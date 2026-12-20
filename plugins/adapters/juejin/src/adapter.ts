@@ -40,6 +40,6 @@ export class JuejinAdapter extends Adapter<JuejinEndpoint, JuejinEndpointConfig,
     });
   }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly juejin: JuejinAdapter; }
 }

@@ -17,7 +17,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT_CONFIG_FILE_NAMES } from '@zhin.js/plugin-runtime';
+import { ROOT_CONFIG_FILE_NAMES } from '@zhin.js/kernel';
 import { expandWorkspaceBraces, workspaceGlobToRegExp, workspacePackageGlobs } from './workspace-packages.js';
 
 /** The command that scaffolds a new project (the `create-zhin-app` package). */

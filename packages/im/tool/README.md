@@ -66,7 +66,7 @@ Tool 文件变化只 reload 对应 Slot，再重建 generation projection。正�
 
 ## 依赖
 
-仅依赖 Next Kernel 与 Feature Kit。AI SDK、模型 provider、approval UI、schema compiler 均不在生产依赖中。
+仅依赖 `@zhin.js/kernel`。AI SDK、模型 provider、approval UI、schema compiler 均不在生产依赖中。
 
 ## 验证
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { adapterFeatureId } from '@zhin.js/adapter';
 import { CONVERSATION_EVENT_MODEL } from '@zhin.js/im-contract';
-import { encodeTaskTarget, rootPluginId, SnapshotStore, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { encodeTaskTarget, rootPluginId, SnapshotStore, type SnapshotState } from '@zhin.js/kernel';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { migrateConversationColumns } from '@zhin.js/core/runtime';
 import type { StructuredDatabase } from '@zhin.js/database';

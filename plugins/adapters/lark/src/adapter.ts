@@ -45,6 +45,6 @@ export class LarkAdapter extends Adapter<LarkEndpoint, LarkEndpointConfig, LarkC
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'lark': LarkAdapter; }
 }

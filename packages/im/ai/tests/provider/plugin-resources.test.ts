@@ -1,4 +1,4 @@
-import { Scope, SnapshotStore, rootPluginId, childPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { Scope, SnapshotStore, rootPluginId, childPluginId, type SnapshotState } from '@zhin.js/kernel';
 import {
   aiProviderDefinitionsToken,
   createSnapshotProviderResolver,

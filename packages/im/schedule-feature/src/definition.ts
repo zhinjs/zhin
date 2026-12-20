@@ -1,5 +1,4 @@
-import type { CapabilityContext } from '@zhin.js/feature-kit';
-import type { ScheduleJobKind } from '@zhin.js/plugin-runtime';
+import type { CapabilityContext, ScheduleJobKind } from '@zhin.js/kernel';
 
 const scheduleBrand = 'zhin.schedule/1' as const;
 
@@ -20,7 +19,7 @@ export interface ScheduleDefinition<TConfig = unknown> {
   execute(context: ScheduleContext<TConfig>): void | Promise<void>;
 }
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addSchedule(localName: string, definition: ScheduleDefinition<TConfig>): void;
     addSchedule(

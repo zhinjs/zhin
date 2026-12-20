@@ -24,7 +24,7 @@ import {
   openAiCompatibleProvider,
   openAiProvider,
 } from '@zhin.js/ai/providers';
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { assistant, context, graphFixture, HOST } from '../../../ai/tests/provider/fixtures.js';
 import { buildAgentPromptCacheStreamOptions } from '../../src/config/zhin-agent-runtime.js';
 import {

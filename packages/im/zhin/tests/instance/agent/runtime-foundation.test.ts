@@ -1,6 +1,6 @@
 import type { ImRuntime } from '@zhin.js/core/runtime';
 import type { AgentRuntime } from '@zhin.js/agent/runtime';
-import { DisposeStack, Scope, rootPluginId } from '@zhin.js/plugin-runtime';
+import { DisposeStack, Scope, rootPluginId } from '@zhin.js/kernel';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentRuntimeFoundation } from '@zhin.js/agent/runtime';
 import type { AgentHostAIConfig } from '@zhin.js/agent/runtime';

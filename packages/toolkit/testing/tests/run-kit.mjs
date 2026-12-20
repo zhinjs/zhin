@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PluginTestKit } from '../src/index.ts';
-import { databaseRootHostToken, databaseHostToken, PluginDatabaseHost, rootPluginId, htmlRendererToken, scheduleRootHostToken, scheduleHostToken, PluginScheduleHost } from '@zhin.js/plugin-runtime';
+import { databaseRootHostToken, databaseHostToken, PluginDatabaseHost, rootPluginId, htmlRendererToken, scheduleRootHostToken, scheduleHostToken, PluginScheduleHost } from '@zhin.js/kernel';
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const temporary = await mkdtemp(join(tmpdir(), 'zhin-test-kit-'));
 const mode = process.argv[2] ?? 'base';
@@ -26,7 +26,7 @@ let kit;
 let stateDatabase;
 const schedules = manualScheduleHost();
 try {
-  for (const name of ['adapter','command','component','middleware','handler','schedule-feature','plugin-runtime','core','permission','im-contract','runtime','tool','skill']) {
+  for (const name of ['adapter','command','component','middleware','handler','schedule-feature','kernel','core','permission','im-contract','runtime','tool','skill']) {
     await link(`@zhin.js/${name}`, join(repo, 'packages/im', name));
   }
   await link('zhin.js', join(repo,'packages/im/zhin'));

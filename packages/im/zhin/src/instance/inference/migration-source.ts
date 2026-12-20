@@ -3,17 +3,13 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseDocument } from 'yaml';
-import {
-  ROOT_CONFIG_FILE_NAMES,
-  selectRootConfigFile,
-} from '@zhin.js/plugin-runtime';
+import { ROOT_CONFIG_FILE_NAMES, selectRootConfigFile, hostModelOwnerId } from '@zhin.js/kernel';
 import { personalSessionOwnerId } from '@zhin.js/agent/personal-session';
 import {
   legacyCatalogStateKey,
   legacyPluginStateId,
   legacyRuntimePolicyStateKey,
 } from '@zhin.js/agent/runtime';
-import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
 import { normalizeProviderJson, type JsonObject } from '@zhin.js/ai/provider';
 
 export { legacyCatalogStateKey, legacyPluginStateId, legacyRuntimePolicyStateKey };
@@ -106,7 +102,7 @@ export async function readLegacyInferenceSources(
       throw new Error('Invalid explicit database connection document');
     }
   }
-  const database: Record<string, import('@zhin.js/plugin-runtime').JsonValue> = {
+  const database: Record<string, import('@zhin.js/kernel').JsonValue> = {
     ...configured,
     dialect: configured.dialect ?? 'sqlite',
   };

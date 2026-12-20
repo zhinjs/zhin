@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rootPluginId, type Locale } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type Locale } from '@zhin.js/kernel';
 import type { AgentCapabilities, ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { PROVENANCE_POLICY, TurnProvenance } from '../../src/security/provenance.js';
 import {

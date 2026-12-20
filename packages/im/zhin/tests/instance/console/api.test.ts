@@ -21,7 +21,7 @@ import {
   tokenId,
   type RuntimeSnapshot,
   type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { registerConsoleRoutes } from '../../../src/instance/console/api-routes.js';
 import { ConsoleConfigurationStore } from '../../../../../host/gateway/src/config/configuration.js';
 import { isKnownConversationSession } from '../../../src/instance/console/conversation-session.js';

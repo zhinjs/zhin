@@ -13,7 +13,7 @@ import {
   type ConfigPatch,
   type PreparedConfigDocument,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   ConfigValidationError,
   RootRuntime,

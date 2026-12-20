@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, writeFile, readFile, realpath, rm } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createConfigDocument, RootRuntime, NodePackageResolver, primaryConfigToken, type ModuleRuntime } from '@zhin.js/runtime';
-import { definePlugin, rootPluginId, childPluginId } from '@zhin.js/plugin-runtime';
+import { definePlugin, rootPluginId, childPluginId } from '@zhin.js/kernel';
 import { dispatchRuntimeConsoleRpc, jsonResponse, pickRpcReply, readJsonBody } from '@zhin.js/host-http';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import { CONFIG_RPC, consoleRpcPermission, type ConsoleConfigExplanation } from '@zhin.js/console-protocol';

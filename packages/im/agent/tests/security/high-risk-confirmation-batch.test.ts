@@ -4,7 +4,7 @@
  * Only config / schedule calls share a target; shell, outbound and file writes only an identical call.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { PROVENANCE_POLICY, TRUSTED_OUTPUT_TAG, TurnProvenance } from '../../src/security/provenance.js';
 import {

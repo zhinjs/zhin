@@ -297,7 +297,7 @@ function withRuntimeDependencies(
 ): Record<string, string> {
   const dependencies = { ...existing };
   setRequiredDependency(dependencies, 'zhin.js');
-  // definePlugin / Host tokens 经 zhin.js 主入口 re-export，勿再强制装 @zhin.js/plugin-runtime。
+  // definePlugin / Host tokens 经 zhin.js 主入口 re-export，勿再强制装 @zhin.js/kernel。
   // CLI Runtime 只需在首次 cutover 时补齐；Feature provider 则必须由每个
   // 声明该能力的 Plugin 直接依赖，不能依靠 Root 或传递依赖隐式挂载。
   if (scaffold) setRequiredDependency(dependencies, '@zhin.js/runtime');

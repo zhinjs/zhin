@@ -7,7 +7,7 @@ import type {
   ProviderRepository,
   ProviderService,
 } from '@zhin.js/ai/provider';
-import { parseEnvUri } from '@zhin.js/plugin-runtime';
+import { parseEnvUri } from '@zhin.js/kernel';
 import {
   type ApiKeyMaterial,
   credentialMaterialFingerprint,

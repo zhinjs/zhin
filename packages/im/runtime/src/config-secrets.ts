@@ -6,7 +6,7 @@
  * `writeOnly` / `secret` / password annotations), or — with no annotation — when its name
  * looks like a credential (`token`, `password`, `secret`, `apiKey`, `privateKey`, `*Token`, …).
  */
-import { environmentReferencesIn, parseEnvUri, type PluginNodeSnapshot, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { environmentReferencesIn, parseEnvUri, type PluginNodeSnapshot, type RuntimeSnapshot } from '@zhin.js/kernel';
 
 export type ConfigSchemaNode = Readonly<Record<string, unknown>>;
 

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { RootController, createCapabilitySlot, createSnapshotView, rootPluginId,
-  type SnapshotState, type FeatureId, type TokenId } from '@zhin.js/plugin-runtime';
+  type SnapshotState, type FeatureId, type TokenId } from '@zhin.js/kernel';
 import { Adapter, AdapterIndex, adapterFeatureId, defineAdapter, createEndpointSpecification,
   endpointEventGatewayToken, endpointSpec, type Endpoint } from '@zhin.js/adapter';
 import { HandlerIndex, defineHandler, handlerFeatureId } from '@zhin.js/handler';

@@ -5,7 +5,7 @@
  * any project is known.
  */
 import { join } from 'node:path';
-import { resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { resolveLocale, type Locale } from '@zhin.js/kernel';
 import { createConfigDocument } from '@zhin.js/runtime/config';
 import { findConfigFile } from '@zhin.js/gateway/project';
 

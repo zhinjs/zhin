@@ -11,7 +11,7 @@ Cloning this repo for the first time, the 20-odd top-level directories can feel 
 | Directory | Contents |
 | --- | --- |
 | `basic/` | Foundation layer: `cli`, `database`, `logger`, `schedule`, `schema` (logging, database, config validation, CLI) |
-| `packages/im/` | IM core layer: `adapter`, `agent`, `ai`, `command`, `component`, `config-file`, `core`, `feature-kit`, `handler`, `isolate`, `kernel`, `mcp-feature`, `middleware`, `plugin-runtime`, `runtime`, `skill`, `tool`, `zhin`, etc. |
+| `packages/im/` | IM core layer: `adapter`, `agent`, `ai`, `command`, `component`, `core`, `handler`, `im-contract`, `kernel` (plugin model, Feature providers and shared primitives), `mcp-feature`, `middleware`, `runtime` (including `config-file` and `isolate`), `skill`, `tool`, `zhin`, etc. |
 | `packages/console/` | Remote Console support packages (`client`, `contract`, `layout`, `page`, `pagemanager`, `plugin-contract`, `protocol`). The Host only provides the API; the UI lives in a separate repo [zhin-console](https://github.com/zhinjs/console) (console.zhin.dev) |
 | `packages/host/` | Host runtime: `http` (`@zhin.js/host-http`), `mcp` (MCP Server), `a2a` (A2A Server), `gateway` (`@zhin.js/gateway`, management gateway, ADR 0054) |
 | `packages/toolkit/` | `create-zhin` (`pnpm create zhin-app`), `scaffold-wizard` (config wizard), `components` (pure JSX visuals), `satori`, `html-renderer`, `speech` |
@@ -37,24 +37,23 @@ Dependencies between core packages are strictly unidirectional, enforced by `pnp
 
 ```mermaid
 flowchart BT
-  contract["plugin-runtime · im-contract · interaction"] --> featureKit["feature-kit"]
-  featureKit --> features["adapter · command · component · middleware · handler"]
-  features --> core["core"]
   basic["logger · schema · schedule · database"] --> kernel["kernel"]
+  contract["im-contract · interaction"] --> features
+  kernel --> features["adapter · command · component · middleware · handler"]
+  features --> core["core"]
   kernel --> core
   basic --> ai["ai"]
   ai --> agent["agent"]
   core --> agent
   core --> zhin["zhin.js"]
-  contract --> runtime["runtime"]
-  featureKit --> runtime
+  kernel --> runtime["runtime"]
   runtime --> instance["zhin.js/instance (instance composition root)"]
   agent --> instance
   runtime --> gateway["@zhin.js/gateway (management gateway)"]
   gateway --> cli["@zhin.js/cli"]
 ```
 
-`plugin-runtime`, `im-contract`, and `interaction` are the foundation contracts. Feature packages describe one capability above them, while `core` assembles the IM path. `kernel` and `ai` contain no IM concepts. The only cross-layer assembly point is `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0), which composes IM, Agent, and Console Host. `@zhin.js/gateway` (`packages/host/gateway`: Console accounts and permissions, terminal, project configuration and package transactions) and `@zhin.js/cli` do not depend on `zhin.js` or IM layers.
+`kernel` is the foundation (plugin model, Feature providers and shared primitives); `im-contract` and `interaction` are the IM contracts. Feature packages describe one capability above them, while `core` assembles the IM path. `kernel` and `ai` depend on no IM layer. The only cross-layer assembly point is `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0), which composes IM, Agent, and Console Host. `@zhin.js/gateway` (`packages/host/gateway`: Console accounts and permissions, terminal, project configuration and package transactions) and `@zhin.js/cli` do not depend on `zhin.js` or IM layers.
 
 ## Four packages and two processes
 
@@ -85,4 +84,4 @@ The two processes talk over a Node IPC control channel whose protocol (route tab
 
 Before making code changes, read [`AGENTS.md`](https://github.com/zhinjs/zhin/blob/main/AGENTS.md) in the repo root -- it is the minimal entry point for AI coding agents and contributors. It contains the project overview and version constraints (Node `>=22.19.0`, pnpm 9, changesets release flow), common commands (`pnpm dev` / `pnpm build` / `pnpm test` / `pnpm check:all`, detailed in [Development Workflow](./development.md)), mandatory code conventions (`.js` extension imports, **new plugins use `definePlugin` / convention directories**, legacy `usePlugin`/`getPlugin` residual rules, unified message chain, etc., detailed in [Code Conventions](./conventions.md)), and a task routing table: which packages and docs to read based on the area of change (core -> `packages/im/core`, AI engine -> `packages/im/ai`, orchestration -> `packages/im/agent`, adapters -> `plugins/adapters`...), plus a list of high-value files that change most often (`plugin.ts`, `adapter.ts`, `dispatcher.ts`, etc.).
 
-Some subdirectories also have their own `AGENTS.md` or `CONTEXT.md` (e.g. `packages/im/plugin-runtime/CONTEXT.md` describes the terminology and constraints around generation / Root lifecycle). When working in a specific package, prioritize the closest one.
+Some subdirectories also have their own `AGENTS.md` or `CONTEXT.md` (e.g. `packages/im/kernel/CONTEXT.md` describes the terminology and constraints around generation / Root lifecycle). When working in a specific package, prioritize the closest one.

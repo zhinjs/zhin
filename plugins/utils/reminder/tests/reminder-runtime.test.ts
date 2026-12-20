@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { childPluginId, rootPluginId, definePlugin, databaseHostToken, databaseRootHostToken, PluginDatabaseHost,
   scheduleHostToken, scheduleRootHostToken, PluginScheduleHost, outboundHostToken, outboundRootHostToken, PluginOutboundHost,
-  pluginVerificationToken, type ScheduleHost, type ScheduleJobRegistration, type PluginVerificationHost } from '../../../../packages/im/plugin-runtime/src/index.js';
+  pluginVerificationToken, type ScheduleHost, type ScheduleJobRegistration, type PluginVerificationHost } from '../../../../packages/im/kernel/src/index.js';
 import commandFeature, { commandFeatureId, CommandIndex } from '../../../../packages/im/command/src/index.js';
 import scheduleFeature from '@zhin.js/schedule-feature';
 import { RootRuntime, type ModuleRuntime } from '../../../../packages/im/runtime/src/index.js';
@@ -26,7 +26,7 @@ import { reminderServiceToken } from '../src/runtime.js';
 import { REMINDER_STATE_KEY, parseReminderInstant, type ReminderBook, type ReminderService } from '../src/service.js';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import { randomUUID } from 'node:crypto';
-import { pluginTaskProviderToken, type PluginTaskProvider, type PluginTaskSnapshot } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { pluginTaskProviderToken, type PluginTaskProvider, type PluginTaskSnapshot } from '../../../../packages/im/kernel/src/index.js';
 import { ADMIN_REMINDER_STATE_KEY, type AdminReminderBook } from '../src/admin-tasks.js';
 
 const target = { endpoint: { adapter: 'sandbox', id: 'main' }, kind: 'channel', id: 'room', parent: { kind: 'channel', id: 'guild' }, threadId: 'topic' } as const;
@@ -477,7 +477,7 @@ async function fixture(settings: Record<string, unknown> = {}, persistence = tru
   const db = createDatabaseHost({ dialect: 'sqlite', filename: join(project, 'state.sqlite') });
   const jobs: ScheduleJobRegistration[] = []; const active = new Set<ScheduleJobRegistration>();
   const schedule: ScheduleHost = { register(job) { jobs.push(job); active.add(job); return () => { active.delete(job); }; }, list: () => [...active] };
-  const send = vi.fn<NonNullable<import('../../../../packages/im/plugin-runtime/src/index.js').OutboundRootHost['sendTarget']>>().mockResolvedValue('message-id');
+  const send = vi.fn<NonNullable<import('../../../../packages/im/kernel/src/index.js').OutboundRootHost['sendTarget']>>().mockResolvedValue('message-id');
   const outbound = { send: vi.fn().mockResolvedValue(null), sendTarget: send };
   const loader: ModuleRuntime = { async load<T>(source: string): Promise<T> { if (!modules.has(source)) throw new Error(`Missing fixture module ${source}`); return modules.get(source) as T; }, async close() {} };
   const makeRuntime = () => new RootRuntime({ projectRoot: project, modules: loader, config: { configVersion: 2, locale: projectLocale, plugins: { alpha: '@test/reminder', beta: '@test/reminder' }, alpha: { commandNamespace: 'a', ...settings }, beta: { commandNamespace: 'b' } }, environment: { name: 'test', mode: 'test', platform: 'node' }, installResources({ resources, admission, handoff }) {

@@ -1,6 +1,6 @@
 import { normalizeSourcePath } from './source-path.js';
 import { basename } from 'node:path';
-import { rootPluginId, type CapabilityId, type PluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type CapabilityId, type PluginId } from '@zhin.js/kernel';
 import type { SourceOwnershipIndex, SourceOwnershipRecord } from './source-ownership.js';
 import { isWithin } from './topology-transaction.js';
 import type { ManifestFieldChange } from './manifest-change.js';

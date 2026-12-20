@@ -7,7 +7,7 @@ import {
   type ControlErrorHandler, type FeatureId, type GenerationCommitListener,
   type PluginId, type RuntimeConfigDocument, type RuntimeSnapshot,
   type SnapshotReader, type Token,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { HOST_RESOURCE_CONFIG_KEYS, type JsonSchema } from './config-composer.js';
 import type {
   ConfigApplicationGroup, ConfigApplicationResult, RootConfigUpdateHandler,

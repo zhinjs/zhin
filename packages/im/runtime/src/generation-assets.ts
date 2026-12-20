@@ -4,7 +4,7 @@ import {
   type Dispose,
   type FeatureId,
   type PluginId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 export class GenerationAssets {
   readonly #scopeLifetimes: ReadonlyMap<PluginId, SharedLifetime>;

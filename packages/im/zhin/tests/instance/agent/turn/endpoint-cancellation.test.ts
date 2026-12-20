@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec,
   type EndpointDesiredRepository, type EndpointDesiredSnapshot, type Endpoint as EndpointContract } from '@zhin.js/adapter';
 import { ImRuntime, ingressRouteToken } from '@zhin.js/core/runtime';
-import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotLease, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotLease, type SnapshotState } from '@zhin.js/kernel';
 import type { TurnRequest } from '@zhin.js/agent';
 import { AgentTurnIngressRoute } from '@zhin.js/agent/runtime';
 

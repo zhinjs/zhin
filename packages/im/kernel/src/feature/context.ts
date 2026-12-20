@@ -1,13 +1,8 @@
 import type { CapabilityOperation } from './operation-resources.js';
-import {
-  bindGenerationAdmission,
-  type FeatureId,
-  type GenerationAdmissionGate,
-  type PluginId,
-  type PluginNodeSnapshot,
-  type RuntimeSnapshot,
-  type Token,
-} from '@zhin.js/plugin-runtime';
+import { bindGenerationAdmission, type GenerationAdmissionGate } from '../admission.js';
+import { type FeatureId, type PluginId } from '../identity.js';
+import { type PluginNodeSnapshot, type RuntimeSnapshot } from '../snapshot.js';
+import { type Token } from '../token.js';
 
 /** Owner-lifetime resources available while constructing a reusable transport. */
 export interface ConstructionContext<TConfig = unknown> {

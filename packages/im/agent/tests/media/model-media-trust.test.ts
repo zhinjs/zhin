@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OutboundRenderer, untrustedContent } from '@zhin.js/core/runtime';
 import type { Segment } from '@zhin.js/im-contract';
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import { publishOutboundElements } from '../../src/media/media-publisher.js';
 import { modelMediaTrust, type OutboundMediaAuthority } from '../../src/media/media-normalize.js';
 import { decodeStructuredReply } from '../../src/outbound/structured-reply.js';

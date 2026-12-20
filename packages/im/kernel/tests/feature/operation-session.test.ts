@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { operationSession, readOperationSession, type OperationSession } from '../src/index.js';
+import { operationSession, readOperationSession, type OperationSession } from '../../src/index.js';
 
 function fixture() {
   class NativeEvent { readonly bytes = Buffer.from('original'); original() { return this; } }

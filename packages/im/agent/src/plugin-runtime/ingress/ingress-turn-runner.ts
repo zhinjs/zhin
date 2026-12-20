@@ -8,7 +8,7 @@ import type {
 } from '@zhin.js/core/runtime';
 import type { InferenceOperationScope } from '@zhin.js/ai/provider';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { PluginId, RuntimeSnapshot, SnapshotLease } from '@zhin.js/plugin-runtime';
+import type { PluginId, RuntimeSnapshot, SnapshotLease } from '@zhin.js/kernel';
 import { createAutoApprovalPort } from '../../session/approval-review-agent.js';
 import type { ApprovalPort } from '../../session/approval-port.js';
 import type { TurnAccessContext, TurnOutcome } from '../../turn/turn-ingress.js';

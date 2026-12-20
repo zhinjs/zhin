@@ -6,7 +6,7 @@ import {
   type GenerationAdmissionBindable,
   type RootResourceInstaller,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 import { httpHostToken, type HttpHost } from './http-host.js';

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
-import type { CapabilityRoot } from '@zhin.js/feature-kit';
 import {
+  type CapabilityRoot,
   GenerationHandoffStack,
   Scope,
   capabilityId,
@@ -45,7 +45,7 @@ import {
   type RootResourceInstaller,
   type SetupCapabilityRegistration,
   type TokenId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { runtimeEnvironmentToken, type RuntimeEnvironment } from './environment.js';
 import { pluginEventsToken } from './plugin-events.js';
 import {
@@ -68,7 +68,7 @@ import { isWithin } from './topology-transaction.js';
 import { createLayeredConfigAccessor } from './layered-config.js';
 import { attachProjectFileWatches } from './project-file-watches.js';
 
-export type { RootResourceContext, RootResourceInstaller } from '@zhin.js/plugin-runtime';
+export type { RootResourceContext, RootResourceInstaller } from '@zhin.js/kernel';
 
 export interface PluginConfigResolver {
   (node: PluginGraphNode): unknown;

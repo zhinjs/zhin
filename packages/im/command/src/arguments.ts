@@ -2,7 +2,7 @@ import type {
   CommandDefinition, CommandParams, CommandOptions, CommandParamSchema,
   CommandParameterValue, CommandSegment, CommandSession,
 } from './definition.js';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { commandDescription, commandMessages } from './messages.js';
 
 export type CommandValidationIssueCode = 'expectedType' | 'expectedArray' | 'minimum' | 'maximum'

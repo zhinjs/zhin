@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConversationRef } from '@zhin.js/plugin-runtime';
+import type { ConversationRef } from '@zhin.js/kernel';
 import { SceneEventIngress, type SceneWakeBatch } from '../../src/plugin-runtime/ingress/scene-event-ingress.js';
 import { createRuntimeTurnRequest } from '../../src/plugin-runtime/ingress/request.js';
 import { createTurnIngress, type TurnRequest } from '../../src/turn/turn-ingress.js';

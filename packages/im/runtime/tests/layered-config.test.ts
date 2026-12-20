@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   childPluginId, definePlugin, featureConversationOverridesToken, primaryConfigToken, rootPluginId,
   type FeatureConversationOverride, type PluginSetupContext, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   ConfigComposer, ConfigSchemaCollisionError, ConfigValidationError, NodePackageResolver, ProjectGraphService, RootRuntime,
   assertFeatureLevelDeclarations, collectFeatureOverrideWarnings, createLayeredConfigAccessor, createPrimaryConfig,

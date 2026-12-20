@@ -1,7 +1,7 @@
 import {
   childPluginId, createCapabilitySlot, rootPluginId, htmlRendererToken, projectLocaleToken,
   type CapabilitySlot, type Locale, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand, type CommandDefinition } from '../src/index.js';
 import { renderCommandMenu } from '../src/command-menu.js';
 

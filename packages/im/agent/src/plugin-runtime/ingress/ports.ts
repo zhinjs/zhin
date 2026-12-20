@@ -1,5 +1,5 @@
 import type { AmbientEngagementConfig } from '@zhin.js/ai';
-import type { Locale, SnapshotLease, SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { Locale, SnapshotLease, SnapshotReader } from '@zhin.js/kernel';
 import type {
   AIService,
   AiControlPlane,

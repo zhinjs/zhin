@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { Adapter, AdapterIndex, adapterFeature, adapterFeatureId, createEndpointSpecification, defineAdapter,
   endpointDesiredRepositoryToken, endpointEventGatewayToken, endpointSpec, type Endpoint as EndpointContract } from '@zhin.js/adapter';
 import commandFeature, { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
-import { definePlugin } from '@zhin.js/plugin-runtime';
+import { definePlugin } from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { createDatabaseHost, installDatabaseHost } from '@zhin.js/core/runtime';
 import { PersistentEndpointRepository } from '../../../src/instance/runtime-endpoints/state.js';

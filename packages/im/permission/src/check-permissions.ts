@@ -1,4 +1,4 @@
-import type { Token } from '@zhin.js/plugin-runtime';
+import type { Token } from '@zhin.js/kernel';
 import { assertPermitSyntax } from './builtin.js';
 import { permissionHostToken } from './token.js';
 import type { PermissionHost } from './host.js';

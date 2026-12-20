@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import { GenerationAdmissionGate, SnapshotStore, generationAdmissionSource, pluginDataMigrationProviderToken,
-  rootPluginId, type SnapshotState, type TokenId } from '@zhin.js/plugin-runtime';
+  rootPluginId, type SnapshotState, type TokenId } from '@zhin.js/kernel';
 import { OwnerApprovalRuntime } from '@zhin.js/agent/security';
 import { createOwnerApprovalMigrationProvider } from '@zhin.js/agent/runtime';
 import { registerDataMigrationRoutes } from '../../../src/instance/console/data-migration-routes.js';

@@ -1,6 +1,6 @@
 import { writeConfigurationPath } from './configuration-fields.js';
 import { isSecretConfigurationPath } from './endpoint-config-drift.js';
-import { PluginConsoleRpcError, type PluginConsoleRpcCall, type PluginConsoleRpcInput, type PluginConsoleRpcJson } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError, type PluginConsoleRpcCall, type PluginConsoleRpcInput, type PluginConsoleRpcJson } from '@zhin.js/kernel';
 import { adapterFeatureId } from './provider.js';
 import { redactSecretText } from '@zhin.js/logger';
 import { isOwnedAdapterDirectory } from './adapter-index.js';

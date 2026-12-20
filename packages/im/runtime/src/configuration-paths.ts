@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { applyConfigPatches, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { applyConfigPatches, type RuntimeConfigDocument } from '@zhin.js/kernel';
 
 export function readConfigurationPath(value: unknown, path: readonly string[]): unknown {
   for (const segment of path) {

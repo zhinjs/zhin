@@ -6,7 +6,7 @@ import {
   rootPluginId,
   childPluginId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { personalSessionOwnerId } from '@zhin.js/agent/personal-session';
 import { aiProviderDefinitionsToken, type ProviderDefinition, type ProviderGraph } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';

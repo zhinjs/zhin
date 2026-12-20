@@ -18,7 +18,7 @@ import {
   rootPluginId,
   type FeatureId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ImRuntime, type IncomingMessage } from '../src/plugin-runtime/im/index.js';
 
 class StatsEndpoint implements Endpoint {

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PluginTestKit, FakeClock, FakeScheduleRootHost } from '../../../packages/toolkit/testing/src/index.ts';
-import { PluginScheduleHost, rootPluginId, scheduleHostToken, scheduleRootHostToken } from '../../../packages/im/plugin-runtime/src/index.ts';
+import { PluginScheduleHost, rootPluginId, scheduleHostToken, scheduleRootHostToken } from '../../../packages/im/kernel/src/index.ts';
 import { createConfigDocument } from '../../../packages/im/runtime/src/config-file/index.ts';
 import { createHttpHost } from '../../../packages/host/http/src/node/index.ts';
 import { installSmokeConsoleUsers } from '../harness/smoke-console-users.mjs';

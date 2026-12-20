@@ -1,5 +1,5 @@
 /**
- * `@zhin.js/plugin-runtime/js-runtime`: the one place Zhin adapts to the JavaScript runtime it runs on (Node.js,
+ * `@zhin.js/kernel/js-runtime`: the one place Zhin adapts to the JavaScript runtime it runs on (Node.js,
  * Bun). Other packages ask {@link currentRuntime} for a {@link JsRuntimeProfile} instead of testing
  * `globalThis.Bun`, `process.versions.*`, `process.execPath` or Node-only module APIs themselves;
  * `pnpm check:runtime-branches` keeps it that way.

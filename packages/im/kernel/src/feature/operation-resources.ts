@@ -1,4 +1,5 @@
-import type { PluginId, Token } from '@zhin.js/plugin-runtime';
+import type { PluginId } from '../identity.js';
+import type { Token } from '../token.js';
 
 /** Resources owned by one admitted execution, independent of reusable owner resources. */
 export interface OperationResourceView {

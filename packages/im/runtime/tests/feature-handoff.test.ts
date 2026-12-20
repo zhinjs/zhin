@@ -6,8 +6,8 @@ import {
   rootPluginId,
   type PreparedGeneration,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
-import { defineFeatureProvider } from '@zhin.js/feature-kit';
+  defineFeatureProvider,
+} from '@zhin.js/kernel';
 import { FeatureProjector } from '../src/feature-projector.js';
 
 describe('Feature projection handoff', () => {

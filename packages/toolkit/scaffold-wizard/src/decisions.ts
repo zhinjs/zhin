@@ -1,4 +1,4 @@
-import { parseEnvUri, type Locale } from '@zhin.js/plugin-runtime';
+import { parseEnvUri, type Locale } from '@zhin.js/kernel';
 import { wizardText } from './messages.js';
 import { inquirer } from './inquirer.js';
 import chalk from 'chalk';

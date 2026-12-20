@@ -3,7 +3,7 @@
  */
 import { segment } from '@zhin.js/core';
 import type { SendContent } from '@zhin.js/core/runtime';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { applyInteractionProfile, type InteractionProfile } from './interaction-profiles.js';
 import { gameMessages } from './messages.js';
 import { buildOrdinalFallbackMap, normalizeChoiceLabel } from './choice-label.js';

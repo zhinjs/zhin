@@ -1,4 +1,4 @@
-import { Scope, DisposeStack, rootPluginId, type SnapshotLease } from '@zhin.js/plugin-runtime';
+import { Scope, DisposeStack, rootPluginId, type SnapshotLease } from '@zhin.js/kernel';
 import { ImRuntime } from '@zhin.js/core/runtime';
 import { aiCompletionToken, type AgentRuntime } from '@zhin.js/agent/runtime';
 import type { ApprovalJudgment } from '@zhin.js/agent/session';

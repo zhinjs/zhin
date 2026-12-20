@@ -1,4 +1,4 @@
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import type { PromptSegment } from './segments/types.js';
 import type { PromptAssemblyRegistry } from './prompt-assembly-registry.js';
 

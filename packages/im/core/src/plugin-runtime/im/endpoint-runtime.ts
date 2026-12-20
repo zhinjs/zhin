@@ -32,7 +32,7 @@ import {
   type EndpointLoginControl,
 } from '@zhin.js/adapter';
 import type { LoginFlowSnapshot } from '../../built/login-assist.js';
-import { normalizeDeliveryTarget, type DeliveryTarget, type CapabilityId, type PluginId, type RuntimeSnapshot, type SnapshotLease, type Locale } from '@zhin.js/plugin-runtime';
+import { normalizeDeliveryTarget, type DeliveryTarget, type CapabilityId, type PluginId, type RuntimeSnapshot, type SnapshotLease, type Locale } from '@zhin.js/kernel';
 import {
   EndpointDeliveryError,
   type ConversationRef,

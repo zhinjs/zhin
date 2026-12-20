@@ -1,9 +1,5 @@
 import { dirname, join } from 'node:path';
-import { featureId } from '@zhin.js/plugin-runtime';
-import {
-  defineFeatureProvider,
-  type SourceConvention,
-} from '@zhin.js/feature-kit';
+import { featureId, defineFeatureProvider, type SourceConvention } from '@zhin.js/kernel';
 import { parseSkillMarkdown } from './definition.js';
 import { SkillIndex } from './skill-index.js';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createToken, rootPluginId, Scope } from '@zhin.js/plugin-runtime';
+import { createToken, rootPluginId, Scope } from '@zhin.js/kernel';
 import {
   aiCompletionToken,
   hasResource,

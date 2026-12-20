@@ -15,8 +15,12 @@ import {
   type ImApprovalDeliveryTarget,
 } from '@zhin.js/agent/runtime';
 import type { SendContent } from '@zhin.js/core';
-import { renderTemplatePaths } from '@zhin.js/kernel';
-import { componentHostToken, type ComponentHost, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import {
+  renderTemplatePaths,
+  componentHostToken,
+  type ComponentHost,
+  type RuntimeSnapshot,
+} from '@zhin.js/kernel';
 import { OutboundRenderer } from '../../../../core/src/plugin-runtime/im/outbound-renderer.js';
 import { HostToolApprovals } from '../../../src/instance/console/tool-approvals.js';
 import { cardText, literalPieces } from './card-text.js';

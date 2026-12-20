@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { open, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { privateDirectory, syncPrivateDirectory } from '@zhin.js/plugin-runtime';
+import { privateDirectory, syncPrivateDirectory } from '@zhin.js/kernel';
 
 export interface WriteMigrationRecordOptions {
   readonly directory: string;

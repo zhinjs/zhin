@@ -5,7 +5,7 @@ import {
   type CapabilitySlot,
   type PluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { UserInteraction, UserInteractionRequest } from '@zhin.js/im-contract';
 import {
   CommandIndex,

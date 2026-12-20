@@ -1,5 +1,5 @@
 import { providerPlanFingerprint, type JsonObject } from '@zhin.js/ai/provider';
-import { rootPluginId, type PersistentStatePort } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type PersistentStatePort } from '@zhin.js/kernel';
 
 export interface MigrationSessionJournal {
   readonly sourceId: string;

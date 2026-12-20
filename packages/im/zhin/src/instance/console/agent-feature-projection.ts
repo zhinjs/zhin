@@ -2,7 +2,7 @@ import { commandFeatureId, isCommandIndex } from '@zhin.js/command';
 import { componentFeatureId, isComponentIndex } from '@zhin.js/component';
 import { isMiddlewareIndex, middlewareFeatureId } from '@zhin.js/middleware';
 import { isPromptSectionIndex, promptSectionFeatureId } from '@zhin.js/prompt-section';
-import { normalizeDeliveryTarget, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { normalizeDeliveryTarget, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { component, OutboundRenderer } from '@zhin.js/core/runtime';
 import type { ConsoleIntrospectionOwner } from '@zhin.js/console-protocol';
 import { displayConsolePath } from './display-path.js';

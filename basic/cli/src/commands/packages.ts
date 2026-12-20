@@ -1,4 +1,4 @@
-import { PLUGIN_CATEGORIES } from '@zhin.js/plugin-runtime';
+import { PLUGIN_CATEGORIES } from '@zhin.js/kernel';
 import { Command } from 'commander';
 import { formatCompact } from '@zhin.js/logger';
 import {

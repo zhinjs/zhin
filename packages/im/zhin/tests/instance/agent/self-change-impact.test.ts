@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HOST_CONFIG_KEYS, SourceOwnershipIndex } from '@zhin.js/runtime';
-import type { PluginId } from '@zhin.js/plugin-runtime';
+import type { PluginId } from '@zhin.js/kernel';
 import { createSelfChangeImpactPort } from '../../../src/instance/agent/module.js';
 
 describe('createSelfChangeImpactPort', () => {

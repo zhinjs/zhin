@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { childPluginId, definePlugin, rootPluginId } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { childPluginId, definePlugin, rootPluginId } from '../../../../packages/im/kernel/src/index.js';
 import commandFeature, { commandFeatureId, CommandIndex, parseCommandDefinition, type CommandMessage } from '../../../../packages/im/command/src/index.js';
 import { parseMiddlewareDefinition } from '@zhin.js/middleware';
 import { RootRuntime, type ModuleRuntime } from '../../../../packages/im/runtime/src/index.js';

@@ -1,4 +1,4 @@
-import { RootController, createSnapshotView, createCapabilitySlot, createGenerationAdmissionGate, createToken, generationAdmissionSource, rootPluginId, type SnapshotState, type TokenId, type CapabilityId, type CapabilitySlot, type FeatureId, type GenerationAdmissionGate } from '@zhin.js/plugin-runtime';
+import { RootController, createSnapshotView, createCapabilitySlot, createGenerationAdmissionGate, createToken, generationAdmissionSource, rootPluginId, type SnapshotState, type TokenId, type CapabilityId, type CapabilitySlot, type FeatureId, type GenerationAdmissionGate } from '@zhin.js/kernel';
 import { AdapterIndex, Adapter, endpointSpec, createEndpointSpecification, type Endpoint, adapterFeatureId, defineAdapter, endpointEventGatewayToken, type EndpointEventSink } from '@zhin.js/adapter';
 import { HandlerIndex, defineHandler, handlerFeatureId } from '@zhin.js/handler';
 import { ImRuntime } from '../../src/plugin-runtime/im/index.js';

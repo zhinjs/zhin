@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 export const managementMessages = createMessages({
   models: { 'zh-CN': '🤖 可用模型:', en: '🤖 Available models:' },

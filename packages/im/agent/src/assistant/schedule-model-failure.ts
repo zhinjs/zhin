@@ -4,7 +4,7 @@
  * and its recipient is told which job did not run and what happens next (not "check your network",
  * which they cannot do).
  */
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 import type { ScheduleModelFailure } from '../schedule-domain/model-failure.js';
 
 /** Delays of the automatic retries after a transient model failure: about 5, then 10 minutes. */

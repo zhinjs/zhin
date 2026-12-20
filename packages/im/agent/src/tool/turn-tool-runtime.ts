@@ -49,7 +49,7 @@ import {
   provenanceSourceKinds,
   type HighRiskRuleExplanation,
 } from '../security/high-risk-explain.js';
-import { createMessages, isLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, isLocale, type Locale } from '@zhin.js/kernel';
 import type { OutboundLeakInspector } from '../security/outbound-leak-guard.js';
 import { resolveTurnTrustLevel } from '../security/trust-level.js';
 import { safeSessionKey } from '../memory-layers.js';

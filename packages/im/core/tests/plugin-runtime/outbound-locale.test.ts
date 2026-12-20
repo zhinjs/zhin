@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, projectLocaleToken, PluginOutboundHost,
-  userLocalePreferencesToken, type Locale, type TokenId, type FeatureId, type SnapshotState } from '@zhin.js/plugin-runtime';
+  userLocalePreferencesToken, type Locale, type TokenId, type FeatureId, type SnapshotState } from '@zhin.js/kernel';
 import { AdapterIndex, Adapter, endpointSpec, createEndpointSpecification, type Endpoint, adapterFeatureId, defineAdapter, endpointEventGatewayToken, type EndpointSendRequest } from '@zhin.js/adapter';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { MiddlewareIndex, middlewareFeatureId, defineMiddleware } from '@zhin.js/middleware';

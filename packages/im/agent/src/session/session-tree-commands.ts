@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { managementMessages as t } from '../init/management-messages.js';
 import type { SessionBranchPoint } from '@zhin.js/ai';
 import { beginTurnSession, type SessionIODeps } from '../session/session-io.js';

@@ -35,7 +35,7 @@ export function declaresAdapterTypeRegistry(source) {
       if (node.name.text === 'AdapterRegistry') {
         const declaration = node.parent && ts.isModuleBlock(node.parent) ? node.parent.parent : undefined;
         if (declaration && ts.isModuleDeclaration(declaration) && ts.isStringLiteral(declaration.name)
-          && declaration.name.text === '@zhin.js/feature-kit') registered = true;
+          && declaration.name.text === '@zhin.js/kernel') registered = true;
         else invalid = true;
       }
     }

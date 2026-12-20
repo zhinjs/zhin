@@ -1,4 +1,4 @@
-import { escapeHtml } from '@zhin.js/plugin-runtime';
+import { escapeHtml } from '@zhin.js/kernel';
 import {
   type ConsoleIndexPage,
   type PageShellDescriptor,

@@ -12,7 +12,7 @@ import {
   type ScheduleJobDisplay,
   type ScheduleJobLastRun,
   type ScheduleJobRegistration,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 
 const logger = getLogger('Schedule');

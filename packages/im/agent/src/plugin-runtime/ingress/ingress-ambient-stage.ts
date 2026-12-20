@@ -6,7 +6,7 @@ import {
 } from '@zhin.js/ai/provider';
 import { reportInboundOutcome, resolveAmbientSwitch, type ImRuntime, type Message, type MessageOutcomeCandidate } from '@zhin.js/core/runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { SnapshotLease } from '@zhin.js/plugin-runtime';
+import type { SnapshotLease } from '@zhin.js/kernel';
 import type { DecisionObservation } from '../index.js';
 import {
   AmbientEngagement,

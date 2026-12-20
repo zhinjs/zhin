@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PermissionHost, permissionHostToken } from '../../../../packages/im/permission/src/index.js';
 import commandFeature, { CommandIndex, commandFeatureId } from '@zhin.js/command';
-import { defineFeatureProvider } from '@zhin.js/feature-kit';
+import { defineFeatureProvider } from '@zhin.js/kernel';
 import { capabilityId, childPluginId, definePlugin, featureId, pluginConsoleRpcToken, rootPluginId, type PluginConsoleRpc } from 'zhin.js';
 import { RootRuntime, type ModuleRuntime } from '../../../../packages/im/runtime/src/index.js';
 import { createTestEndpointEventGateway } from '../../test-utils/endpoint.js';

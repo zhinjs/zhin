@@ -52,7 +52,7 @@ description: 在 Console 本地预览预期消息，导出场景并在独立可�
 
 ```bash
 pnpm add zhin.js @zhin.js/command
-pnpm add -D @zhin.js/testing @zhin.js/plugin-runtime @zhin.js/adapter tsx
+pnpm add -D @zhin.js/testing @zhin.js/kernel @zhin.js/adapter tsx
 ```
 
 `plugin.ts`：

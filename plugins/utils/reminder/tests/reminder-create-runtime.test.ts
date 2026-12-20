@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { Adapter, AdapterIndex, createEndpointSpecification, defineAdapter, endpointSpec, adapterFeatureId, endpointEventGatewayToken, type EndpointSendRequest } from '../../../../packages/im/adapter/src/index.js';
 import { CommandIndex, commandFeatureId } from '../../../../packages/im/command/src/index.js';
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '../../../../packages/im/middleware/src/index.js';
-import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, childPluginId, PluginDatabaseHost, type SnapshotState } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, childPluginId, PluginDatabaseHost, type SnapshotState } from '../../../../packages/im/kernel/src/index.js';
 import { ImRuntime, type IncomingMessage } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import type { OutboundEnvelope } from '../../../../packages/im/core/src/plugin-runtime/im/contracts.js';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';

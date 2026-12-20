@@ -1,7 +1,7 @@
 // `@zhin.js/agent` 是可选 peer：这里只做类型导入，运行时不依赖它（错误按 `name` 识别）。
 import { randomUUID } from 'node:crypto';
 import type { AiSessionOps, DecisionEventLog, SessionOpsChange, SessionOpsConfig, SessionOpsSnapshot } from '@zhin.js/agent';
-import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcMethod, type PluginConsoleRpcStatus } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcMethod, type PluginConsoleRpcStatus } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { MemberLifecycle } from '@zhin.js/agent/runtime';
 

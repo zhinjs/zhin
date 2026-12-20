@@ -16,7 +16,7 @@ import {
   normalizeDeliveryTarget,
   readPrivateDocument,
   rootPluginId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   compileLegacyInferenceMigration,
   type LegacyInferenceMigration,

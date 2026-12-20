@@ -2,7 +2,7 @@
 import { expectTypeOf } from 'vitest';
 import { z } from 'zod';
 import { Schema } from '../../../../../basic/schema/src/index.js';
-import type { PluginSetupContext } from '@zhin.js/plugin-runtime';
+import type { PluginSetupContext } from '@zhin.js/kernel';
 import { defineAgentTool } from '../../src/index.js';
 
 interface Config { readonly apiKey: string }

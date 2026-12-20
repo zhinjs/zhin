@@ -46,7 +46,7 @@ const ranges: PluginStackRanges = {
   '@zhin.js/skill': '^1.1.3',
   '@zhin.js/command': '^1.1.6',
   '@zhin.js/adapter': '^1.1.26',
-  '@zhin.js/feature-kit': '^1.1.10',
+  '@zhin.js/kernel': '^1.1.10',
   '@zhin.js/testing': '^1.1.10',
 };
 
@@ -91,8 +91,8 @@ describe('resolvePluginStackRanges', () => {
 
   it.each(['latest', '^1.0', '*', 'not-a-version'])('refuses a missing or invalid bundled release version: %s', async invalid => {
     const host = await tempDir();
-    expect(() => resolvePluginStackRanges(host, { ...ranges, '@zhin.js/feature-kit': invalid }))
-      .toThrow('release version is unavailable for @zhin.js/feature-kit');
+    expect(() => resolvePluginStackRanges(host, { ...ranges, '@zhin.js/kernel': invalid }))
+      .toThrow('release version is unavailable for @zhin.js/kernel');
     expect(() => resolvePluginStackRanges(host, {})).toThrow('release version is unavailable for zhin.js');
   });
 
@@ -139,9 +139,9 @@ describe('createPluginManifest', () => {
 
   it('adapter registry uses a direct peer and development dependency, without registering FeatureKit as a provider', () => {
     const pkg = manifest('adapter');
-    expect(pkg.peerDependencies['@zhin.js/feature-kit']).toBe(ranges['@zhin.js/feature-kit']);
-    expect(pkg.devDependencies['@zhin.js/feature-kit']).toBe(ranges['@zhin.js/feature-kit']);
-    expect(pkg.zhin.features).not.toContainEqual(expect.objectContaining({ package: '@zhin.js/feature-kit' }));
+    expect(pkg.peerDependencies['@zhin.js/kernel']).toBe(ranges['@zhin.js/kernel']);
+    expect(pkg.devDependencies['@zhin.js/kernel']).toBe(ranges['@zhin.js/kernel']);
+    expect(pkg.zhin.features).not.toContainEqual(expect.objectContaining({ package: '@zhin.js/kernel' }));
   });
 
   it('selects Adapter API 2 independently of engine and unchanged Feature APIs', () => {

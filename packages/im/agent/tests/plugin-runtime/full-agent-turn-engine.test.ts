@@ -2,7 +2,7 @@ import { executionBundle } from '../helpers/execution-bundle.js';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { UsageQuota } from '../../src/security/usage-quota.js';
 import { createUserMessage } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { PromptController } from '../../src/turn/prompt-controller.js';
 import { createTurnIngress } from '../../src/turn/turn-ingress.js';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';

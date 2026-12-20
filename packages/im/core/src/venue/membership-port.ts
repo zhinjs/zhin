@@ -1,4 +1,4 @@
-import type { CapabilityId } from '@zhin.js/plugin-runtime';
+import type { CapabilityId } from '@zhin.js/kernel';
 import type { ConversationRef } from '@zhin.js/im-contract';
 import type {
   ResolvedRoomInfo,

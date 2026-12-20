@@ -21,7 +21,7 @@ it.each(['root', 'unselected-child'] as const)('runs the documentation behavior 
     zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts' } });
   try {
     for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature',
-      'plugin-runtime', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill', 'zhin']) {
+      'kernel', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill', 'zhin']) {
       const destination = join(project, 'node_modules', name === 'zhin' ? 'zhin.js' : `@zhin.js/${name}`);
       await mkdir(dirname(destination), { recursive: true });
       await symlink(join(repo, 'packages/im', name), destination, process.platform === 'win32' ? 'junction' : 'dir');

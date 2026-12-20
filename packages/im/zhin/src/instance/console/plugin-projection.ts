@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { PluginNodeSnapshot, RuntimeSnapshot, Locale } from '@zhin.js/plugin-runtime';
+import type { PluginNodeSnapshot, RuntimeSnapshot, Locale } from '@zhin.js/kernel';
 import { NodePackageResolver, PackageResolutionError } from '@zhin.js/runtime';
 import { readDeclaredPlugins, readProjectPluginLifecycleState } from '@zhin.js/runtime';
 import { displayConsolePath } from './display-path.js';

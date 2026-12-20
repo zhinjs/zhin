@@ -1,5 +1,5 @@
 import { adapterFeatureId } from '@zhin.js/adapter';
-import { childPluginId, createSnapshotView, rootPluginId } from '@zhin.js/plugin-runtime';
+import { childPluginId, createSnapshotView, rootPluginId } from '@zhin.js/kernel';
 import { readConfiguredEndpointKeys } from '../../src/instance/start-command.js';
 
 it('validates root-local endpoints from the exact projected candidate without reading mutable config', async () => {

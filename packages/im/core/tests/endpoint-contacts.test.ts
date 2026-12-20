@@ -18,7 +18,7 @@ import {
   rootPluginId,
   type FeatureId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ImRuntime } from '../src/plugin-runtime/im/index.js';
 
 interface RosterEndpointConfig {

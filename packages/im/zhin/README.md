@@ -19,7 +19,7 @@ AI / Agent 能力在 **`@zhin.js/agent`**（及 `@zhin.js/ai`），须显式安�
 
 | 子路径 | 内容 |
 |--------|------|
-| `zhin.js` | `@zhin.js/core`、`@zhin.js/plugin-runtime`、日志，以及 `checkPermissions` / `permissionHostToken` 和对应权限上下文类型 |
+| `zhin.js` | `@zhin.js/core`、`@zhin.js/kernel`、日志，以及 `checkPermissions` / `permissionHostToken` 和对应权限上下文类型 |
 | `zhin.js/agent` | `@zhin.js/agent` 的 Agent 与多 Agent 协作（Agent Harness）能力 |
 | `zhin.js/ai` | `@zhin.js/ai` 引擎 API |
 | `zhin.js/runtime` | `@zhin.js/runtime` optional-peer facade；不进入默认 IM 闭包 |

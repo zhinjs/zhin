@@ -1,4 +1,4 @@
-import type { CapabilitySlot, Locale, PluginId } from '@zhin.js/plugin-runtime';
+import type { CapabilitySlot, Locale, PluginId } from '@zhin.js/kernel';
 import type { GameDefinition, RuntimeRegisteredGame } from './game-definition.js';
 import type { LeaderboardEntry, UserGameStats } from './game-records.js';
 import { GameSessionCoordinator } from './session-coordinator.js';

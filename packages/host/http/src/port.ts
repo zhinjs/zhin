@@ -4,7 +4,7 @@
  * (the system picks a free port — tests and embedded use). Anything else is a configuration error:
  * the Host never falls back to the default port for an invalid value.
  */
-import { isWholeEnvironmentReference } from '@zhin.js/plugin-runtime';
+import { isWholeEnvironmentReference } from '@zhin.js/kernel';
 
 /** Port the Host listens on when `http.port` is not configured (same as the scaffold writes). */
 export const DEFAULT_HTTP_PORT = 8068;

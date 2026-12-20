@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { chmod, mkdir, open, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { DataMigrationError, type DataMigrationPlan, type DataMigrationReceipt, type DataMigrationInspection, type PluginId } from '@zhin.js/plugin-runtime';
+import { DataMigrationError, type DataMigrationPlan, type DataMigrationReceipt, type DataMigrationInspection, type PluginId } from '@zhin.js/kernel';
 
 /** Durable Host intent; an interrupted mutation is never evidence of a confirmed commit. */
 export type DataMigrationPlanPhase = 'prepared' | 'applying' | 'applied' | 'commit_unknown'

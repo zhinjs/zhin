@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 /**
  * #1250: bilingual text of the IM approval cards and of the `approve` / `deny` replies. The command

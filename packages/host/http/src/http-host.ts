@@ -13,7 +13,7 @@ import {
   generationAdmissionBinder,
   type GenerationAdmissionBindable,
   type GenerationAdmissionGate,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { HttpBodyError, jsonResponse, type HttpRouteContext } from '@zhin.js/host-http-contract';
 import {
   TokenRegistry,

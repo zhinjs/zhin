@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 import { TurnTraceCollector, formatTurnTrace, formatTurnTraceList } from '../../src/trace/index.js';
 
 describe('zhin trace -l (#1250 trace-list-raw-session-keys, cli-datetime-us-locale)', () => {

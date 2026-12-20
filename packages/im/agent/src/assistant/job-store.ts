@@ -1,7 +1,7 @@
 /**
  * Schedule JobStore — SQL persistence (`agent_schedule_jobs`) with legacy file mode as fallback
  */
-import { resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { resolveLocale, type Locale } from '@zhin.js/kernel';
 import type { DatabaseScheduleJobStorage } from './job-storage.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

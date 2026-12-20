@@ -1,6 +1,13 @@
-import type { CapabilityOperationFactory } from '@zhin.js/feature-kit';
+import {
+  type CapabilityOperationFactory,
+  isFeatureOwnerEnabled,
+  resolveEndpointFeatureKey,
+  type CapabilityId,
+  type FeatureId,
+  type PluginId,
+  type RuntimeSnapshot,
+} from '@zhin.js/kernel';
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/core';
-import { isFeatureOwnerEnabled, resolveEndpointFeatureKey, type CapabilityId, type FeatureId, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import { permissionHostToken, type PermissionHost, type PermissionSubject } from '@zhin.js/permission';
 import { turnPermissionSubject, type TurnAccessContext } from '../turn/turn-ingress.js';
 import {

@@ -1,6 +1,6 @@
 import { defineAdapter } from '@zhin.js/adapter';
 import { type ConversationRef } from '@zhin.js/im-contract';
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import { projectOutboundPayload } from '../../src/plugin-runtime/im/outbound-renderer.js';
 import {
   resolveAiOutboundSegments,

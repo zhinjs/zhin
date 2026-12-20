@@ -13,7 +13,7 @@ declare class RegisteredTestAdapter {
   readonly adapterEvents: Record<string, unknown>;
   getEndpoint(instanceId: string): { sendNative(payload: string): void } | undefined;
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'typed-middleware': RegisteredTestAdapter; }
 }
 

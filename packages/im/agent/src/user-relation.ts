@@ -17,7 +17,7 @@
  */
 
 import { getLogger } from '@zhin.js/logger';
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 
 const logger = getLogger('UserRelation');
 

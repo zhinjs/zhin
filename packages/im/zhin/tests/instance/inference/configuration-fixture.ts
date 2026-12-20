@@ -1,7 +1,7 @@
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { definePlugin, rootPluginId } from '@zhin.js/plugin-runtime';
+import { definePlugin, rootPluginId } from '@zhin.js/kernel';
 import { aiProviderDefinitionsToken, type ProviderGraph } from '@zhin.js/ai/provider';
 import { AIService } from '@zhin.js/agent';
 import { createConfigDocument, RootRuntime } from '@zhin.js/runtime';

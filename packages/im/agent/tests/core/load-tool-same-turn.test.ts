@@ -1,6 +1,6 @@
 import { executionBundle } from '../helpers/execution-bundle.js';
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { AgentMessage } from '@zhin.js/ai';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { createDeferredCapabilityPlan } from '../../src/plugin-runtime/deferred-capability-plan.js';

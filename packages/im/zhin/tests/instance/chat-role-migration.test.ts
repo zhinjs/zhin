@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyConfigPatches, type ConfigDocumentPort, type ConfigPatch } from '@zhin.js/plugin-runtime';
+import { applyConfigPatches, type ConfigDocumentPort, type ConfigPatch } from '@zhin.js/kernel';
 import { ChatRoleService, ChatRoleStore, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
 import {
   CHAT_ROLE_MIGRATION_FILE, CHAT_ROLE_MIGRATION_V1_BACKUP, ChatRoleImportBook, LegacyChatRoleConfigError, chatRoleImportId,

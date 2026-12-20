@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   CommandIndex, bindCommandSource, commandFeatureId, type CommandDefinition,
 } from '../../packages/im/command/src/index.js';
-import { createCapabilitySlot, rootPluginId, type CapabilitySlot, type RuntimeSnapshot } from '../../packages/im/plugin-runtime/src/index.js';
+import { createCapabilitySlot, rootPluginId, type CapabilitySlot, type RuntimeSnapshot } from '../../packages/im/kernel/src/index.js';
 
 const pluginsRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const root = rootPluginId();

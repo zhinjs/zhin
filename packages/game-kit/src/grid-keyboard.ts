@@ -4,7 +4,7 @@
  */
 import { segment } from '@zhin.js/core';
 import type { SendContent } from '@zhin.js/core/runtime';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { gameMessages } from './messages.js';
 import type { ChoiceOption } from './choice-keyboard.js';
 import { buildOrdinalFallbackMap } from './choice-label.js';

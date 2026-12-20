@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { isJsxElement, type JSXElement } from '@zhin.js/jsx';
-import { createToken, type PluginId } from '@zhin.js/plugin-runtime';
+import { createToken, type PluginId } from '@zhin.js/kernel';
 import type { ConversationRef, DeliveryReceipt, Segment } from '@zhin.js/im-contract';
 import type { Message, MessageSenderRef, OutboundEnvelope, SendContent } from './contracts.js';
 

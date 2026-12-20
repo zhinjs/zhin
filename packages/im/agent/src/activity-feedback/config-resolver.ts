@@ -7,7 +7,7 @@ import type {
   ResolvedActivityFeedbackPhaseConfig,
 } from './types.js';
 
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { activityMessages } from './messages.js';
 
 function sceneKey(sceneType: ActivitySceneType): 'private' | 'group' | 'channel' {

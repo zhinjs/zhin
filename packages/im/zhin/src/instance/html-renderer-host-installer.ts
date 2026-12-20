@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { htmlRendererToken, type HtmlRendererHost } from '@zhin.js/plugin-runtime';
+import { htmlRendererToken, type HtmlRendererHost } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 
 const logger = getLogger('HtmlRenderer');

@@ -1,11 +1,13 @@
-import type { CapabilitySlot, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import {
+  type CapabilitySlot,
+  type PluginId,
+  type RuntimeSnapshot,
   createCapabilityContext,
   bindOperationInput,
   operationClientAdapter,
   readOperationClient,
   readOperationSession,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import type {
   InboundDispatchSummary,
   MiddlewareContext,

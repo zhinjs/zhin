@@ -1,5 +1,5 @@
 import { parseConversationSessionKey } from '@zhin.js/console-protocol';
-import { INBOX_TABLE_MESSAGE, type DatabaseHost } from '@zhin.js/plugin-runtime';
+import { INBOX_TABLE_MESSAGE, type DatabaseHost } from '@zhin.js/kernel';
 
 /** Verifies canonical IM session keys against the durable Console inbox. */
 export async function isKnownConversationSession(

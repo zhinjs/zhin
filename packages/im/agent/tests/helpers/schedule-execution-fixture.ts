@@ -1,4 +1,4 @@
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { join } from 'node:path';
 import { TimerScheduler } from '../../src/assistant/timer-scheduler.js';
 import { ScheduleJobStore } from '../../src/assistant/job-store.js';

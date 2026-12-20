@@ -1,4 +1,4 @@
-import { SnapshotStore, rootPluginId } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId } from '@zhin.js/kernel';
 import { ModelAvailabilityRegistry } from '@zhin.js/ai';
 import { createInferenceRuntime, normalizeProviderGraph } from '@zhin.js/ai/provider';
 import { codexProvider, deepSeekProvider } from '@zhin.js/ai/providers';

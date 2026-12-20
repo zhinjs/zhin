@@ -80,7 +80,7 @@ export default definePermission({
 ## 层级
 
 ```
-@zhin.js/plugin-runtime
+@zhin.js/kernel
   ↓
 @zhin.js/permission  ← 本包
   ↓

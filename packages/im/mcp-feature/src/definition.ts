@@ -1,4 +1,4 @@
-import type { ConstructionContext } from '@zhin.js/feature-kit';
+import type { ConstructionContext } from '@zhin.js/kernel';
 
 const mcpBrand = 'zhin.mcp/1' as const;
 
@@ -71,7 +71,7 @@ export interface McpDefinition<TConfig = unknown> {
   create(context: ConstructionContext<TConfig>): McpClientInstance | Promise<McpClientInstance>;
 }
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addMcp(localName: string, definition: McpDefinition<TConfig>): void;
   }

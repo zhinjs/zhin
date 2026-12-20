@@ -6,7 +6,7 @@ import {
   type ToolInputJsonSchema,
   type ToolExecutionContext,
 } from '@zhin.js/tool';
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 import {
   addScheduleJob,
   describeScheduleDeliveryTarget,

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { capabilityId, featureId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { capabilityId, featureId, rootPluginId } from '@zhin.js/kernel';
 import { normalizeSourcePath } from '../src/source-path.js';
 import { InvalidationPlanner } from '../src/invalidation-planner.js';
 import { SourceOwnershipIndex } from '../src/source-ownership.js';

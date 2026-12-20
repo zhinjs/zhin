@@ -8,8 +8,9 @@ import type {
   CapabilityContext,
   OperationClientPort,
   RegisteredAdapterName,
-} from '@zhin.js/feature-kit';
-import type { DeliveryTarget, Locale } from '@zhin.js/plugin-runtime';
+  DeliveryTarget,
+  Locale,
+} from '@zhin.js/kernel';
 import type { SelfProfilePort, SelfProfileSnapshot } from '@zhin.js/im-contract';
 import { isToolInputSchema, type ToolInputSchema } from './input-schema.js';
 
@@ -246,7 +247,7 @@ type ToolPlacement = Readonly<{
   skill: string;
 }>;
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addTool<TInput = unknown, TResult = unknown>(
       localName: string,
@@ -520,7 +521,7 @@ defineAgentTool.withConfig = function withConfig<TConfig = unknown>(): AgentTool
 /** @internal Runtime validation for convention-discovered modules. */
 export function parseAgentToolDefinition(
   value: unknown,
-  context?: import('@zhin.js/feature-kit').ValidationContext,
+  context?: import('@zhin.js/kernel').ValidationContext,
 ): AgentToolDefinition {
   if (!value || typeof value !== 'object') throw invalidTool();
   const definition = value as Partial<AgentToolDefinition>;

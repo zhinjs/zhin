@@ -1,5 +1,5 @@
 /** `zhin watch` 纯函数（可单测） */
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 
 export interface WatchProcessMemory {
   rss?: number;

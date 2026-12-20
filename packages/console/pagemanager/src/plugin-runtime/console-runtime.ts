@@ -1,4 +1,4 @@
-import { createToken, type SnapshotReader } from '@zhin.js/plugin-runtime';
+import { createToken, type SnapshotReader } from '@zhin.js/kernel';
 import type { AccessSnapshot } from '@zhin.js/console-contract';
 import { ConsoleCatalog } from './console-catalog.js';
 

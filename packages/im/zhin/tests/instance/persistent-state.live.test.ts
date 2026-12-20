@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { childPluginId, rootPluginId, PluginDatabaseHost, createDeliveryTarget, Scope, userLocalePreferencesToken } from '@zhin.js/plugin-runtime';
+import { childPluginId, rootPluginId, PluginDatabaseHost, createDeliveryTarget, Scope, userLocalePreferencesToken } from '@zhin.js/kernel';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { installLocaleHost } from '@zhin.js/core/runtime';
 import type { DatabaseHostConfig } from '@zhin.js/core/runtime';

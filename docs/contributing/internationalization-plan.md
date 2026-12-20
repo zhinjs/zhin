@@ -36,7 +36,7 @@ sidebar: false
 | `packages/im/core/src/built/user-interaction.ts` | 中文提示，输入同时接受中英；确认按钮内部值为 `yes/no` | 显示、文字输入与合法按钮动作必须分清，不能删掉英文集合后让中文按钮也失效 |
 | `packages/im/core/src/plugin-runtime/im/command-feedback.ts`（`commandMenuReply`；原 `command-menu-navigation.ts` 已删除） | 翻页按钮重新 dispatch 时传入首次菜单记录的 `menu.locale`；页码与上一页 / 下一页按钮经 `createMessages` 按该语言本地化，文字翻页提示由 `packages/im/command/src/messages.ts` 提供 | 已落实：首次菜单与翻页共用固定语言，不因后来点击者或偏好变化混用文案；新增菜单文案须同时补齐 `zh-CN` 与 `en` |
 | `plugins/utils/reminder/src/create-reminder.ts` | 接受 `取消/cancel`，只接受中文“确认”；多处写死 `remind list/create` | 文案、确认规则和可执行示例一起调整 |
-| `packages/im/plugin-runtime/src/persistent-state.ts` | 已有按 owner、完整 endpoint、sender 分区的用户状态 | 复用身份与存储机制，不新建进程级语言 Map |
+| `packages/im/kernel/src/persistent-state.ts` | 已有按 owner、完整 endpoint、sender 分区的用户状态 | 复用身份与存储机制，不新建进程级语言 Map |
 | `packages/im/runtime/src/host-config-schema.json` | 无统一 locale 配置，大量描述为固定中文 | 本地化显示元数据，保持配置字段和值的机器含义不变 |
 | `packages/toolkit/scaffold-wizard` | 创建和增量配置共用向导，但语言未进入共享选项 | 一次语言选择贯通向导和生成配置，避免两套实现 |
 | `packages/im/agent/src/user-profile.ts` | language/preferred_language 偏好只作参考，不决定回复语言（#1250 第 69 批） | 回复语言以用户的语言指令设置为准，见 docs/configuration/localization.md |
@@ -165,6 +165,6 @@ flowchart TD
 - 默认菜单关键词：`packages/im/command/src/provider.ts`
 - 交互文字与按钮：`packages/im/core/src/built/user-interaction.ts`
 - 交互生命周期与入站优先顺序：`packages/im/core/src/plugin-runtime/im/interaction-runtime.ts`、`inbound-runtime.ts`
-- 用户状态及持久化范围：`packages/im/plugin-runtime/src/persistent-state.ts`、`packages/im/core/src/plugin-runtime/im/host/database-state.ts`
+- 用户状态及持久化范围：`packages/im/kernel/src/persistent-state.ts`、`packages/im/core/src/plugin-runtime/im/host/database-state.ts`
 - 提醒真实补问链：`plugins/utils/reminder/src/create-reminder.ts`
 - 项目创建共享选项：`packages/toolkit/scaffold-wizard/src/types.ts`

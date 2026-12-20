@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { wizardText } from './messages.js';
 import { createRequire } from 'node:module';
 import fs from 'fs-extra';
@@ -19,7 +19,7 @@ export const ZHIN_STACK_VERSIONS = {
   '@zhin.js/gateway': 'latest',
   '@zhin.js/agent': 'latest',
   '@zhin.js/database': 'latest',
-  '@zhin.js/plugin-runtime': 'latest',
+  '@zhin.js/kernel': 'latest',
   '@zhin.js/runtime': 'latest',
   '@zhin.js/adapter': 'latest',
   '@zhin.js/command': 'latest',

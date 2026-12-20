@@ -24,7 +24,7 @@ import {
 import { GatewayPackageService } from '@zhin.js/gateway/packages';
 import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
 import { supervisedChildCommand } from '@zhin.js/gateway/supervisor';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { isProcessRunning } from './process.js';
 import type { ReleaseShortfall } from './release-shortfalls.js';
 

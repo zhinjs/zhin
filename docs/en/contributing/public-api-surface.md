@@ -20,7 +20,7 @@ Three tiers:
 
 | API | Stability | Author import | Implementation | One-liner |
 |-----|-----------|---------------|----------------|-----------|
-| `definePlugin` | `stable` | `zhin.js` | `@zhin.js/plugin-runtime` | Convention-based plugin entry, default export from `plugin.ts` |
+| `definePlugin` | `stable` | `zhin.js` | `@zhin.js/kernel` | Convention-based plugin entry, default export from `plugin.ts` |
 | `defineCommand` | `stable` | `zhin.js/command` | `@zhin.js/command` | Command module (default export in `commands/`) |
 | `defineAdapter` | `stable` | `zhin.js/adapter` | `@zhin.js/adapter` | Adapter module (default export in `adapters/`); `create(context)` normally returns `{ client, connect, activate?, send }`, while complex protocols may return an Endpoint subclass |
 | `defineComponent` | `stable` | `zhin.js/component` | `@zhin.js/component` | Satori/SSR component (default export in `components/`) |
@@ -111,13 +111,13 @@ The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Local
 
 | API | Stability | Source Package | One-liner |
 |-----|-----------|----------------|-----------|
-| `RootRuntime` / `RootController` | `internal` | `@zhin.js/plugin-runtime` | Root controller for plugin tree and generations |
-| `CapabilitySlot` | `internal` | `@zhin.js/plugin-runtime` | Capability slot, carrier between features and projections |
-| `SnapshotStore` / `RuntimeSnapshot` | `internal` | `@zhin.js/plugin-runtime` | Atomic snapshot store, input for projections |
+| `RootRuntime` / `RootController` | `internal` | `@zhin.js/kernel` | Root controller for plugin tree and generations |
+| `CapabilitySlot` | `internal` | `@zhin.js/kernel` | Capability slot, carrier between features and projections |
+| `SnapshotStore` / `RuntimeSnapshot` | `internal` | `@zhin.js/kernel` | Atomic snapshot store, input for projections |
 | `AdapterIndex` | `internal` | `@zhin.js/adapter` | Adapter projection, snapshot -> Endpoint assembly |
 | `CommandIndex` | `internal` | `@zhin.js/command` | Command projection, snapshot -> command routing table |
 | `ToolIndex` / `SkillIndex` / `McpIndex` / `PageIndex` / `LayoutIndex`, etc. | `internal` | Various feature packages | Other projections, all internal mechanisms |
-| `defineFeatureProvider` (Feature Provider protocol) | `internal` | `@zhin.js/feature-kit` | Protocol for adding new feature types, aimed at framework extenders, not plugin authors |
+| `defineFeatureProvider` (Feature Provider protocol) | `internal` | `@zhin.js/kernel` | Protocol for adding new feature types, aimed at framework extenders, not plugin authors |
 | `MessageDispatcher` | `internal` | `@zhin.js/core/runtime` | Generation-owned message dispatcher held by `InboundRuntime` |
 | `EndpointRuntime` | `internal` | `@zhin.js/core/runtime` | Generation-leased Endpoint directory, control, and management boundary exposed as `ImRuntime.endpoints` |
 | `RuntimeMessageEventSource` | `internal` | `@zhin.js/core/runtime` | Read-only message observation port exposed as `ImRuntime.messageEvents`; publication remains inside Core |
@@ -138,7 +138,7 @@ The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Local
 | `@zhin.js/core/tool-zod` | `removed` | The Core subpath and Zod 3 structural compatibility were deleted | `@zhin.js/tool` owns the single Zod 4 / JSON Schema input contract |
 | Classic Core `Adapter` / `Endpoint` runtime | `removed` | Classes, capability state, lifecycle helpers, and dedicated tests were deleted | Adapters use `defineAdapter({ createAdapter })`, `Adapter`, structural `Endpoint` / `endpointSpec`, and the generation-owned `AdapterIndex` from `zhin.js/adapter` |
 | Classic Core `Plugin` runtime | `removed` | The Plugin class, Context ALS, duplicate Dispatcher, and inbound pipeline were deleted | Plugin lifecycle belongs to generation snapshots; IM dispatch only uses `ImRuntime` |
-| Kernel `PluginBase` / mutable `Feature` registry | `removed` | The Plugin tree, string DI, prototype extension registry, and self-tests were deleted | Lifecycle belongs to `@zhin.js/plugin-runtime`; discovery and projection belong to `@zhin.js/feature-kit` |
+| Kernel `PluginBase` / mutable `Feature` registry | `removed` | The Plugin tree, string DI, prototype extension registry, and self-tests were deleted | Lifecycle belongs to `@zhin.js/kernel`; discovery and projection belong to `@zhin.js/kernel` |
 | Kernel global Schedule getters/setters | `removed` | `get/setScheduleEngine` and `get/setScheduler` were deleted | Each `ScheduleJobEngine` owns and disposes its scheduler; Host scheduling uses a generation-owned token |
 | `bootstrapNode` / `zhin.js/node` | `removed` | No longer exported | Use `zhin start` |
 | `AgentOrchestrator` / `ResourceHub` | `removed` | Compatibility names are no longer exported | Use `AgentResourceHub` for capability registration; multi-Agent collaboration goes through `@zhin.js/harness` (ADR 0048) |

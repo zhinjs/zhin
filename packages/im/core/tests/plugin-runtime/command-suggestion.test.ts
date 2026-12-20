@@ -1,4 +1,4 @@
-import { childPluginId, createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { childPluginId, createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import type { Message } from '@zhin.js/core/runtime';
 import { suggestCommandReply } from '../../src/plugin-runtime/im/command-suggestion.js';

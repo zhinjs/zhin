@@ -1,4 +1,4 @@
-import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcStatus } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcStatus } from '@zhin.js/kernel';
 import {
   DAY_MS, buildUsageStats, defaultUsageTimeZone, isUsageTimeZone,
   type UsageAccountResolver, type UsageBucket, type UsageProfileResolver, type UsageProviderResolver, type UsageScheduleJobResolver, type UsageStats, type UsageStatsOptions, type UsageStatsPreviousWindow,

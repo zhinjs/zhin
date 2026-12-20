@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { childPluginId, rootPluginId, PluginDatabaseHost, type DeliveryTarget } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { childPluginId, rootPluginId, PluginDatabaseHost, type DeliveryTarget } from '../../../../packages/im/kernel/src/index.js';
 import { createDatabaseHost } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { sqliteAvailable } from '../../../../packages/im/zhin/tests/instance/sqlite-availability.js';
 import { REMINDER_STATE_KEY, ReminderService, type ReminderBook } from '../src/service.js';

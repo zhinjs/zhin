@@ -10,7 +10,7 @@ import {
   type PluginId,
   type SnapshotState,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ComponentIndex, componentFeatureId, defineComponent, type ComponentContext, type ComponentDefinition } from '@zhin.js/component';
 import { component, type SendContent } from '@zhin.js/core/runtime';
 import { Html, jsx } from '@zhin.js/core/jsx';

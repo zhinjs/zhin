@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PermissionHost, describeDeniedPermit, permissionHostToken } from '@zhin.js/permission';
 import { adapterFeatureId } from '@zhin.js/adapter';
-import { rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { JsxButtonRegistry } from '../../src/plugin-runtime/im/interactive-router.js';
 import { inboundOutcomeSink } from '../../src/plugin-runtime/im/inbound-outcome-ledger.js';
 

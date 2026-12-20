@@ -4,7 +4,7 @@ import {
   directoryModules,
   type DirectoryEntry,
   type DiscoveryHost,
-} from '../src/index.js';
+} from '../../src/index.js';
 
 describe('directoryModules', () => {
   it('discovers named index modules and tracks colocated support files', async () => {

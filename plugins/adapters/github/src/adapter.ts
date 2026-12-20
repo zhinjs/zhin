@@ -28,6 +28,6 @@ export class GithubAdapter extends Adapter<GithubEndpoint, GithubEndpointConfig,
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'github': GithubAdapter; }
 }

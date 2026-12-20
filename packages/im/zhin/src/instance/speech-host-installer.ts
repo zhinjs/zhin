@@ -5,7 +5,7 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { AudioTranscriptionPort, MediaBinaryPayload } from '@zhin.js/agent';
 import type { PublicMediaFetchOptions, PublicMediaFetchResult } from '@zhin.js/agent/security';
 import type { InboundAudioUrlSource, InboundAudioUrlTranscription } from '@zhin.js/agent/runtime';
-import type { ConfigDocumentPort, RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import type { ConfigDocumentPort, RuntimeConfigDocument } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 
 export interface SpeechHostConfig {

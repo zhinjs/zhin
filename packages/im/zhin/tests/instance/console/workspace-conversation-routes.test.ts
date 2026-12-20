@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AdapterIndex, Adapter, endpointSpec, createEndpointSpecification, type Endpoint, adapterFeatureId, defineAdapter, endpointEventGatewayToken } from '@zhin.js/adapter';
 import { createHttpHost } from '@zhin.js/host-http/node';
-import { createCapabilitySlot, createSnapshotView, resolveEndpointFeatureKey, SnapshotStore, rootPluginId, childPluginId, type PluginId, type PluginNodeSnapshot, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, createSnapshotView, resolveEndpointFeatureKey, SnapshotStore, rootPluginId, childPluginId, type PluginId, type PluginNodeSnapshot, type SnapshotState } from '@zhin.js/kernel';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { registerWorkspaceConversationRoutes } from '../../../src/instance/console/workspace-conversation-routes.js';
 import { defineWorkspaceConversationTable, readWorkspaceConversationNames } from '../../../src/instance/console/workspace-conversations.js';

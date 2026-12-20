@@ -1,4 +1,4 @@
-import { rootPluginId, userLocalePreferencesToken, type RuntimeSnapshot, type UserLocalePreferences } from '@zhin.js/plugin-runtime';
+import { rootPluginId, userLocalePreferencesToken, type RuntimeSnapshot, type UserLocalePreferences } from '@zhin.js/kernel';
 import type { Message } from '@zhin.js/core';
 import { readUserSetReplyLocale } from '../../src/plugin-runtime/ingress/user-reply-locale.js';
 

@@ -6,7 +6,7 @@ import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, d
   endpointEventGatewayToken, type Endpoint } from '@zhin.js/adapter';
 import { DataMigrationError, GenerationAdmissionGate, SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, generationAdmissionSource,
   pluginDataMigrationProviderToken, rootPluginId, type DataMigrationPlan, type DataMigrationReceipt,
-  type PluginDataMigrationProvider, type SnapshotState, type TokenId } from '@zhin.js/plugin-runtime';
+  type PluginDataMigrationProvider, type SnapshotState, type TokenId } from '@zhin.js/kernel';
 import { DataMigrationController, DataMigrationPlanStore, type StoredDataMigrationPlan } from '@zhin.js/runtime';
 
 class TestEndpoint implements Endpoint {

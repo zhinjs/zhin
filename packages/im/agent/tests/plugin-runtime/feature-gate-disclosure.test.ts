@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   childPluginId, createCapabilitySlot, featureConversationOverridesToken, featureId, primaryConfigToken, rootPluginId,
   type PluginId, type PluginNodeSnapshot, type PrimaryConfig, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { defineAgentTool, ToolIndex, toolFeatureId } from '@zhin.js/tool';
 import { CapabilityIngress, featureGate } from '../../src/plugin-runtime/capability-ingress.js';
 import type { TurnAccessContext } from '../../src/turn/turn-ingress.js';

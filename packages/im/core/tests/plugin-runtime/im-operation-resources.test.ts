@@ -1,5 +1,10 @@
-import { createSnapshotView, rootPluginId, childPluginId } from '@zhin.js/plugin-runtime';
-import { readOperationInputResources, type OperationResourceView } from '@zhin.js/feature-kit';
+import {
+  createSnapshotView,
+  rootPluginId,
+  childPluginId,
+  readOperationInputResources,
+  type OperationResourceView,
+} from '@zhin.js/kernel';
 import { RuntimeMessage } from '../../src/plugin-runtime/im/contracts.js';
 
 function fixture() {

@@ -4,7 +4,7 @@ import type {
   DatabaseHost,
   DatabaseHostModel,
   DatabaseHostTransaction,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   normalizeProviderGraph,
   type JsonObject,

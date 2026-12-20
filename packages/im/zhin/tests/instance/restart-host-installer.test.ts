@@ -18,7 +18,7 @@ import {
   ImRuntime,
 } from '@zhin.js/core/runtime';
 import { chatRolesFromDocument } from './chat-role-fixture.js';
-import { definePlugin, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { definePlugin, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { createConfigDocument, RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import {
   consumePendingRestartReceipt,

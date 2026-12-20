@@ -19,7 +19,7 @@ import {
   CHAT_ROLES_EXPORT_FORMAT, CHAT_ROLES_EXPORT_VERSION, isConsoleChatRolesExport,
   type ConsoleChatRolesExport, type ConsoleChatRolesImportResult,
 } from '@zhin.js/console-protocol';
-import type { FeatureConfigLevel } from '@zhin.js/plugin-runtime';
+import type { FeatureConfigLevel } from '@zhin.js/kernel';
 import {
   CHAT_IDENTITY_SIGHTING_THROTTLE_MS, cleanChatDisplayName, isChatPrincipalId,
   type ChatConsoleLinkVia, type ChatIdentityLinkMethod,

@@ -19,7 +19,7 @@ import {
   type ConfigPatch,
   type RootConfigFormat,
   type Locale,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 const CONSOLE_URL = 'https://console.zhin.dev';
 const SANDBOX_PLUGIN = '@zhin.js/adapter-sandbox';

@@ -1,10 +1,5 @@
 import { dirname, join } from 'node:path';
-import { featureId } from '@zhin.js/plugin-runtime';
-import {
-  defineFeatureProvider,
-  type DiscoveryHost,
-  type SourceConvention,
-} from '@zhin.js/feature-kit';
+import { featureId, defineFeatureProvider, type DiscoveryHost, type SourceConvention } from '@zhin.js/kernel';
 import { AgentIndex } from './agent-index.js';
 import { parseAgentPackage, type AgentResource } from './definition.js';
 

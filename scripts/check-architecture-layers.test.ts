@@ -13,14 +13,12 @@ import {
   checkImport,
   extractBarePackageName,
   findManagementManifestViolations,
-  findPluginForbiddenImports,
   findUndeclaredWorkspaceImports,
   getLayerForFile,
   layerForRelativePath,
   layers,
   packageNameToPath,
   resolveRelativeImport,
-  scanPluginSources,
 } from './check-architecture-layers.mjs';
 import {
   isAgentForbiddenWorkroomReference,
@@ -127,7 +125,7 @@ describe('createRequire and require.resolve bypass detection', () => {
       `r2('@zhin.js/agent');`,
       `res('@zhin.js/core');`,
       `mod.createRequire(import.meta.url)('@zhin.js/harness');`,
-      `mod?.createRequire(import.meta.url)('@zhin.js/plugin-runtime');`,
+      `mod?.createRequire(import.meta.url)('@zhin.js/kernel');`,
       `dynCr(import.meta.url).resolve('@zhin.js/ai');`,
       `(await import('node:module')).createRequire(import.meta.url)('zhin.js');`,
     ].join('\n');
@@ -138,7 +136,7 @@ describe('createRequire and require.resolve bypass detection', () => {
       '@zhin.js/agent',
       '@zhin.js/core',
       '@zhin.js/harness',
-      '@zhin.js/plugin-runtime',
+      '@zhin.js/kernel',
       '@zhin.js/ai',
       'node:module',
       'zhin.js',
@@ -253,7 +251,7 @@ describe('createRequire and require.resolve bypass detection', () => {
     ]);
   });
 
-  it('blocks architecture-layer, plugin-forbidden, workroom, and undeclared-dep bypasses via createRequire / require.resolve', () => {
+  it('blocks architecture-layer, workroom, and undeclared-dep bypasses via createRequire / require.resolve', () => {
     const bypassSource = [
       `import { createRequire } from 'node:module';`,
       `const req = createRequire(import.meta.url);`,
@@ -266,7 +264,6 @@ describe('createRequire and require.resolve bypass detection', () => {
     const extracted = parseImports(bypassSource, typed);
     expect(checkImport('packages/im/core', 'packages/im/core/src/a.ts', extracted[1]!)).toMatchObject({ valid: false });
     expect(checkImport('basic/cli', 'basic/cli/src/a.ts', extracted[4]!)).toMatchObject({ valid: false });
-    expect(findPluginForbiddenImports('plugins/features/demo/src/a.ts', bypassSource).map(v => v.import)).toEqual(['@zhin.js/kernel']);
     expect(findAgentWorkroomViolations({ file: 'packages/im/agent/src/a.ts', content: bypassSource }).map(v => v.import)).toEqual(['@zhin.js/workroom']);
     expect(findUndeclaredWorkspaceImports({
       file: 'packages/im/core/src/a.ts',
@@ -401,7 +398,7 @@ describe('workroom domain directories stay framework-free', () => {
   it.each([
     '@zhin.js/agent',
     '@zhin.js/agent/runtime',
-    '@zhin.js/plugin-runtime',
+    '@zhin.js/kernel',
     '@zhin.js/core',
     'zod',
     'fs',
@@ -553,7 +550,7 @@ describe('ADR 0054 management packages', () => {
       const allowed = layers[key].allowedImports;
       expect(allowed).not.toContain('packages/im');
       expect(allowed).not.toContain('packages/host');
-      expect(allowed).toEqual(expect.arrayContaining(['packages/im/plugin-runtime', 'packages/im/runtime', 'packages/host/http']));
+      expect(allowed).toEqual(expect.arrayContaining(['packages/im/kernel', 'packages/im/runtime', 'packages/host/http']));
     }
     expect(layers['packages/host/gateway'].allowedImports).not.toContain('basic');
     expect(layers['basic/cli'].allowedImports).toContain('packages/host/gateway');
@@ -669,57 +666,3 @@ describe('check-architecture-layers.mjs wiring', () => {
   }, 60_000);
 });
 
-describe('plugin forbidden imports', () => {
-  it('rejects a plugin importing @zhin.js/kernel directly', () => {
-    const found = findPluginForbiddenImports(
-      'plugins/features/demo/src/a.ts',
-      "import { ScheduleEngine } from '@zhin.js/kernel'\nimport type { X } from '@zhin.js/kernel/sub'\n",
-    )
-    expect(found.map(v => v.import)).toEqual(['@zhin.js/kernel', '@zhin.js/kernel/sub'])
-  })
-
-  it('rejects a relative path into kernel source', () => {
-    const found = findPluginForbiddenImports(
-      'plugins/features/demo/src/a.ts',
-      "import { x } from '../../../../packages/im/kernel/src/index.js'\nimport { y } from './local.js'\n",
-    )
-    expect(found.map(v => v.import)).toEqual(['../../../../packages/im/kernel/src/index.js'])
-  })
-
-  it('allows core, zhin.js and external packages', () => {
-    expect(findPluginForbiddenImports(
-      'examples/minimal-bot/src/index.ts',
-      "import { x } from '@zhin.js/core'\nimport { definePlugin } from 'zhin.js'\nimport y from 'kernel-utils'\n",
-    )).toEqual([])
-  })
-
-  it('scans plugins/ and examples/ (skipping tests/ and node_modules/) from a fixture root', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-arch-'))
-    try {
-      const write = (relative: string, text: string) => {
-        fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true })
-        fs.writeFileSync(path.join(root, relative), text)
-      }
-      const bad = "import { ScheduleEngine } from '@zhin.js/kernel'\n"
-      write('plugins/features/demo/src/a.ts', bad)
-      write('examples/bot/src/index.tsx', bad)
-      write('examples/bot/run.mjs', bad)
-      write('plugins/features/demo/lib/index.js', bad)
-      write('plugins/features/demo/tests/a.test.ts', bad)
-      write('plugins/features/demo/node_modules/x/index.ts', bad)
-      write('packages/im/core/src/x.ts', bad)
-      expect(scanPluginSources(root).map(v => v.file).sort()).toEqual([
-        'examples/bot/run.mjs',
-        'examples/bot/src/index.tsx',
-        'plugins/features/demo/src/a.ts',
-      ])
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true })
-    }
-  })
-
-  it('is wired into the script run', () => {
-    const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-architecture-layers.mjs'), 'utf8')
-    expect(source).toMatch(/reverseViolations\.push\(\.\.\.scanPluginSources\(\)\)/u)
-  })
-})

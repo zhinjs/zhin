@@ -304,7 +304,7 @@ const checks = [
   {
     name: 'Runtime Branches',
     command: 'pnpm check:runtime-branches',
-    description: '只有 @zhin.js/plugin-runtime/js-runtime 的适配器能判断 Bun / Node、调用 process.execPath 和 node:module 钩子',
+    description: '只有 @zhin.js/kernel/js-runtime 的适配器能判断 Bun / Node、调用 process.execPath 和 node:module 钩子',
   },
   {
     name: 'Removed Plugin API',

@@ -1,4 +1,4 @@
-import { createRootPrivateToken, encodeStorageIdentity, type DatabaseHost } from '@zhin.js/plugin-runtime';
+import { createRootPrivateToken, encodeStorageIdentity, type DatabaseHost } from '@zhin.js/kernel';
 import { createHash } from 'node:crypto';
 import type { TurnEvent } from '../event/turn-event.js';
 import type { TurnRequest } from '../turn/turn-ingress.js';

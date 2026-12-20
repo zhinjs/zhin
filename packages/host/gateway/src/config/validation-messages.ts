@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
 
 /** The parts of an Ajv `ErrorObject` a configuration message needs. */
 export interface SchemaIssue {

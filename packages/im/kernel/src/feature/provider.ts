@@ -1,12 +1,9 @@
-import type {
-  CapabilitySlot,
-  Dispose,
-  FeatureId,
-  GenerationHandoffParticipant,
-  PluginId,
-  RuntimeSnapshot,
-  Token,
-} from '@zhin.js/plugin-runtime';
+import type { CapabilitySlot } from '../capability.js';
+import type { Dispose } from '../dispose.js';
+import type { FeatureId, PluginId } from '../identity.js';
+import type { GenerationHandoffParticipant } from '../handoff.js';
+import type { RuntimeSnapshot } from '../snapshot.js';
+import type { Token } from '../token.js';
 
 export type SourceTarget = 'server' | 'client';
 

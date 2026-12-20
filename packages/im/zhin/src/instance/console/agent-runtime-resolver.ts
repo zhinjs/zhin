@@ -1,5 +1,5 @@
 import type { ConsoleAgentRuntime } from '@zhin.js/host-http';
-import type { RuntimeSnapshot, SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot, SnapshotReader } from '@zhin.js/kernel';
 import {
   resolveCurrentAgentConsole,
   resolveCurrentAgentIntrospection,

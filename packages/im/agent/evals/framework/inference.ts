@@ -1,6 +1,6 @@
 /** Synthetic model transport installed through the same operation/domain contracts as Host inference.
  * This is deterministic eval evidence; it does not authenticate or contact a provider. */
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { createInferenceRuntime, defineProvider, normalizeProviderGraph, type ModelDefinition } from '@zhin.js/ai/provider';
 import { ModelRuntimeService } from '../../src/model-runtime/service.js';
 import type { EvalCase } from './fixture.js';

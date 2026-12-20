@@ -1,5 +1,12 @@
-import type { CapabilitySlot, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
-import { createCapabilityContext, bindOperationInput, readOperationSession, operationClientAdapter } from '@zhin.js/feature-kit';
+import {
+  type CapabilitySlot,
+  type PluginId,
+  type RuntimeSnapshot,
+  createCapabilityContext,
+  bindOperationInput,
+  readOperationSession,
+  operationClientAdapter,
+} from '@zhin.js/kernel';
 import type { HandlerDefinition } from './definition.js';
 import type {
   HandlerContext,

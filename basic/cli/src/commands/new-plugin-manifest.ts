@@ -12,7 +12,7 @@ export const PLUGIN_STACK_PACKAGES = [
   '@zhin.js/skill',
   '@zhin.js/command',
   '@zhin.js/adapter',
-  '@zhin.js/feature-kit',
+  '@zhin.js/kernel',
   '@zhin.js/testing',
 ] as const;
 export type PluginStackPackage = (typeof PLUGIN_STACK_PACKAGES)[number];
@@ -358,8 +358,8 @@ export function createPluginManifest(input: PluginManifestInput): Record<string,
   };
   // Type augmentation is a direct contract dependency, not a Feature provider.
   if (kind === 'adapter') {
-    peerDependencies['@zhin.js/feature-kit'] = peerRanges['@zhin.js/feature-kit'];
-    devDependencies['@zhin.js/feature-kit'] = devRanges['@zhin.js/feature-kit'];
+    peerDependencies['@zhin.js/kernel'] = peerRanges['@zhin.js/kernel'];
+    devDependencies['@zhin.js/kernel'] = devRanges['@zhin.js/kernel'];
   }
   for (const name of capabilities) {
     peerDependencies[name] = peerRanges[name];

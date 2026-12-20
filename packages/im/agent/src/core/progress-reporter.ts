@@ -12,7 +12,7 @@ import {
   type Model,
 } from '@zhin.js/ai';
 import { looksLikeRawToolMarkup, stripHallucinatedToolCalls, stripThinkBlocks } from './text-sanitize.js';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { turnReplyMessages } from './turn-reply-messages.js';
 import { REPLY_LANGUAGE_RULE, formatReplyLanguageLine } from '../prompt/rules/reply-language.js';
 import { omitInlineBinaryInAssistantMessages } from '../media/inline-binary.js';

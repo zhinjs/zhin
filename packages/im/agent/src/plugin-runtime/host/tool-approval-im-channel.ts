@@ -5,7 +5,7 @@ import {
   type SelfChangeApprovalArgs,
 } from '../../index.js';
 import type { SendContent } from '@zhin.js/core';
-import { formatDateTime, formatList, type Locale } from '@zhin.js/plugin-runtime';
+import { formatDateTime, formatList, type Locale } from '@zhin.js/kernel';
 import { cardLine, cardLiteral, joinCardLines, type CardLine, type CardValues } from '../../init/card-text.js';
 import { managementCommandReference, type AgentCommandPresentation } from '../../init/command-presentation.js';
 import {

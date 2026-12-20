@@ -1,4 +1,4 @@
-import { childPluginId, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { childPluginId, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { PLUGIN_INSTANCE_MIGRATION_GUIDE, readApplicationPluginDeclaration, type ApplicationPluginDeclaration } from './application-plugin-declaration.js';
 import {
   assertFeatureApi,

@@ -16,7 +16,7 @@ import {
   type Mail,
   type Principal,
 } from '@zhin.js/harness';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import {
   AGENT_TASKS_TABLE,
   AGENT_TASK_PROMPTS_TABLE,

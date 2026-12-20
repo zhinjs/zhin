@@ -1,7 +1,7 @@
 import { HttpBodyError, readJsonBody, isProjectPathAllowed, type HttpHost, jsonResponse } from '@zhin.js/host-http';
 import { realpath } from 'node:fs/promises';
 import * as path from 'node:path';
-import type { SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { SnapshotReader } from '@zhin.js/kernel';
 import { agentConsoleDisabledReason, withGenerationAgentConsole } from './agent-console.js';
 import { consoleFeatureDisabled, type ConsoleFeatureDisabledReason } from '@zhin.js/console-protocol';
 import { parseBoundedInteger } from '@zhin.js/gateway/http';

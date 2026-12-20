@@ -9,7 +9,7 @@
  *
  * @module zhin.js
  */
-import { recordAmbientCapability } from '@zhin.js/plugin-runtime';
+import { recordAmbientCapability } from '@zhin.js/kernel';
 import {
   commandFeatureId,
   defineCommand,

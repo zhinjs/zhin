@@ -26,7 +26,11 @@ import {
   type PluginId,
   type PluginNodeSnapshot,
   type FeatureId,
-} from '@zhin.js/plugin-runtime';
+  bindOperationInput,
+  operationInputBinding,
+  readOperationSession,
+  readOperationInputResources,
+} from '@zhin.js/kernel';
 import {
   AdapterIndex,
   Adapter, endpointSpec, createEndpointSpecification, type Endpoint,
@@ -59,7 +63,6 @@ import {
   middlewareFeatureId,
   type MiddlewareNext,
 } from '@zhin.js/middleware';
-import { bindOperationInput, operationInputBinding, readOperationSession, readOperationInputResources } from '@zhin.js/feature-kit';
 import {
   HandlerIndex,
   defineHandler,

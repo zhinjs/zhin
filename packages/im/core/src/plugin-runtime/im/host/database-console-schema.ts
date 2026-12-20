@@ -8,7 +8,7 @@ import type {
   DatabaseHostSchemaChange,
   DatabaseHostSchemaPlan,
   DatabaseHostTableSchema,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { isProtectedConsoleTable, isSystemConsoleTable, type ConsoleSqlDialect } from './database-console-sql.js';
 
 export class ConsoleSchemaRefusal extends Error {

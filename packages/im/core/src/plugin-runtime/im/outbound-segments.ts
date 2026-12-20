@@ -2,7 +2,7 @@ import type {
   CapabilityId,
   HtmlRendererHost,
   RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { activeCapabilityKinds, resolveStaticCapabilities, type AdapterCapabilityProfile } from '@zhin.js/adapter';
 import type { ConversationKind, ConversationRef } from '@zhin.js/im-contract';
 import { htmlToFallbackText } from '../../built/html-to-text.js';

@@ -1,4 +1,4 @@
-import type { PluginId } from '@zhin.js/plugin-runtime';
+import type { PluginId } from '@zhin.js/kernel';
 import type { ToolInputJsonObjectSchema } from '@zhin.js/tool';
 import type { ToolCapability } from '../plugin-runtime/capability-ingress.js';
 import type { TurnRequest } from '../turn/turn-ingress.js';

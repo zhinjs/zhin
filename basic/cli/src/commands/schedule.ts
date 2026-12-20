@@ -2,7 +2,7 @@
  * 持久化调度任务 CLI — 通过运行中 Host 的 `/schedules` 操作。
  * 调度器在首次启动后以数据库为准，离线改 data/schedule-jobs.json 不会生效，因此不再直接改文件。
  */
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 import { Command } from 'commander';
 import { isConsoleFeatureDisabled } from '@zhin.js/console-protocol';
 import { logger } from '../utils/logger.js';

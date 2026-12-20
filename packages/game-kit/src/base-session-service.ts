@@ -1,4 +1,4 @@
-import { createDeliveryTarget, DataMigrationError, encodeStorageIdentity, type DeliveryTarget, type Locale, type TargetMigrationScopes } from '@zhin.js/plugin-runtime';
+import { createDeliveryTarget, DataMigrationError, encodeStorageIdentity, type DeliveryTarget, type Locale, type TargetMigrationScopes } from '@zhin.js/kernel';
 import { channelKey } from './board-sender.js';
 import {
   GameEventBus,

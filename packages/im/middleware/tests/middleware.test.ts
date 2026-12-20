@@ -7,14 +7,12 @@ import {
   type RuntimeSnapshot,
   type PluginId,
   type PluginNodeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import {
   FeatureDiscovery,
   operationSession,
   type OperationSession,
   type DirectoryEntry,
   type DiscoveryHost,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import middlewareFeature, {
   MiddlewareIndex,
@@ -34,7 +32,7 @@ declare class RegisteredTestAdapter {
   readonly adapterEvents: Record<string, unknown>;
   getEndpoint(instanceId: string): MiddlewareTestClient | undefined;
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'middleware-test': RegisteredTestAdapter; }
 }
 

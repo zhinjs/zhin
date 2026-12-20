@@ -1,4 +1,4 @@
-import { projectLocale, resolveLocale, type RuntimeSnapshot, type Locale } from '@zhin.js/plugin-runtime';
+import { projectLocale, resolveLocale, type RuntimeSnapshot, type Locale } from '@zhin.js/kernel';
 import { interactionMessages as t } from '../../built/interaction-messages.js';
 import {
   conversationRefKey,

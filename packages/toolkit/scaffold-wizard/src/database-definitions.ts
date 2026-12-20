@@ -1,4 +1,4 @@
-import { expandEnvironmentValue, type Locale } from '@zhin.js/plugin-runtime';
+import { expandEnvironmentValue, type Locale } from '@zhin.js/kernel';
 import { wizardText } from './messages.js';
 import type { DatabaseConfig } from './types.js';
 

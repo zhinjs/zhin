@@ -1,9 +1,11 @@
 import type { LayoutManifest, LayoutSlot } from '@zhin.js/console-contract';
-import type { CapabilitySlot, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import {
+  type CapabilitySlot,
+  type PluginId,
+  type RuntimeSnapshot,
   OwnerCapabilityIndex,
   type OwnerCapabilityEntry,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import type { LayoutDefinition } from './definition.js';
 
 export const layoutIndexProjection = 'zhin.layout-index/1' as const;

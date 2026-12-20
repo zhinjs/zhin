@@ -1,4 +1,4 @@
-import { decodeStorageIdentity, encodeStorageIdentity, retryRelationalOperation, type DatabaseHost } from '@zhin.js/plugin-runtime';
+import { decodeStorageIdentity, encodeStorageIdentity, retryRelationalOperation, type DatabaseHost } from '@zhin.js/kernel';
 import { createHash } from 'node:crypto';
 import { historyKey, type ScheduleHistoryQuery, type ScheduleHistoryRead, type ScheduleHistoryRecord, type ScheduleHistoryRepository, type StoredScheduleHistorySummary } from './execution-history-store.js';
 

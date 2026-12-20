@@ -4,7 +4,7 @@ import { SessionToldLedger } from '../../src/memory/told-ledger.js';
 import { stampDeliveredMessageId } from '../../src/session/participant-header-stamp.js';
 import type { ReplyPhaseFacts } from '../../src/core/reply-phase.js';
 import { executeAgentTurn } from '../../src/turn/execute-agent-turn.js';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { AgentEventBus } from '../../src/event/ai-event-bus.js';
 import { ZhinAgentEventEmitter } from '../../src/event/event-emitter.js';
 import { createFullAgentTurnEngine } from '../../src/plugin-runtime/full-agent-turn-engine.js';

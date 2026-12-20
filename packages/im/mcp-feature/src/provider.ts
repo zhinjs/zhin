@@ -1,5 +1,4 @@
-import { featureId } from '@zhin.js/plugin-runtime';
-import { capture, captured, defineFeatureProvider, directoryModules } from '@zhin.js/feature-kit';
+import { featureId, capture, captured, defineFeatureProvider, directoryModules } from '@zhin.js/kernel';
 import { parseMcpDefinition } from './definition.js';
 import { McpIndex } from './mcp-index.js';
 

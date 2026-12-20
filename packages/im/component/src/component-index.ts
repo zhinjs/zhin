@@ -1,5 +1,9 @@
-import type { CapabilitySlot, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
-import { createCapabilityContext } from '@zhin.js/feature-kit';
+import {
+  type CapabilitySlot,
+  type PluginId,
+  type RuntimeSnapshot,
+  createCapabilityContext,
+} from '@zhin.js/kernel';
 import type { ComponentContext, ComponentDefinition } from './definition.js';
 
 export interface ComponentDescriptor {

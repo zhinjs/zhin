@@ -17,7 +17,7 @@ Zhin.js is made of dozens of small packages, but **to write bots and plugins you
 | --- | --- |
 | Writing a bot or a regular plugin | `zhin.js` only |
 | Writing AI tools | plus `@zhin.js/tool` (`npx zhin setup --ai` handles it) |
-| Writing a new kind of capability (a Feature) | only `@zhin.js/feature-kit` / `@zhin.js/plugin-runtime` — not `@zhin.js/core` |
+| Writing a new kind of capability (a Feature) | only `@zhin.js/kernel` — not `@zhin.js/core` |
 | Contributing to the framework itself | the layering rules below |
 
 ## Layer overview
@@ -32,8 +32,6 @@ flowchart BT
     end
     subgraph runtime["Runtime base"]
         imc["@zhin.js/im-contract<br/>IM transport & interaction contract"]
-        pr["@zhin.js/plugin-runtime<br/>generation / snapshot / handoff"]
-        fk["@zhin.js/feature-kit<br/>Feature discovery & projection"]
         rt["@zhin.js/runtime<br/>RootRuntime / ProjectGraph / HMR"]
     end
     subgraph kernel["Kernel"]
@@ -57,7 +55,7 @@ flowchart BT
     instance["zhin.js/instance (instance composition root)"]
     cli["@zhin.js/cli"]
 
-    pr --> fk --> ad & cmd & comp & mw & tool
+    k --> ad & cmd & comp & mw & tool
     imc --> ad & cmd & core & agent
     logger & schema & schedule --> k
     logger --> database
@@ -66,7 +64,7 @@ flowchart BT
     ai & core --> agent
     core --> zhin
     agent -. peer .-> zhin
-    pr & fk --> rt
+    k --> rt
     zhin --> host
     rt & core & host & gateway --> instance
     rt --> gateway --> cli
@@ -74,7 +72,7 @@ flowchart BT
 
 Dependencies are defined by each package's `package.json`. Read the diagram from the bottom up:
 
-The foundation consists of two independent zero-dependency contracts: `@zhin.js/plugin-runtime` owns generation, snapshots, disposal, and tokens; `@zhin.js/im-contract` (including `/interaction`) owns transport-neutral identities, segments, conversation events, delivery semantics, and typed user-interaction requests and conclusions. One layer up, `@zhin.js/feature-kit` depends only on the runtime base and provides the registration, discovery, and projection mechanism for Feature providers. Feature-layer packages (adapter / command / component / middleware / handler / tool / skill / ...) depend only on these foundation contracts and do not depend on each other.
+The foundation consists of two independent packages: `@zhin.js/kernel` owns generation, snapshots, disposal, and tokens, the registration, discovery, and projection mechanism for Feature providers, and shared primitives (scheduling, errors, redaction, network), depending only on the basic layer; `@zhin.js/im-contract` (including `/interaction`) is a zero-dependency contract for transport-neutral identities, segments, conversation events, delivery semantics, and typed user-interaction requests and conclusions. Feature-layer packages (adapter / command / component / middleware / handler / tool / skill / ...) depend only on these two and do not depend on each other.
 
 Moving further up, `@zhin.js/core` assembles the adapter / command / component / middleware Features together with the kernel into the IM layer (Plugin, Adapter, Endpoint, message send/receive). The facade package `zhin.js` re-exports core packages as a unified entry -- plugin authors only need `import { ... } from 'zhin.js'`. `@zhin.js/agent`, `@zhin.js/ai`, etc. are optional peer dependencies, so the default installation contains only the IM core, with AI added on demand.
 
@@ -82,10 +80,9 @@ Moving further up, `@zhin.js/core` assembles the adapter / command / component /
 
 | Layer | Package | Responsibility |
 |-------|---------|---------------|
-| Foundation | `basic/logger` `schema` `schedule` `database` (also re-exported by `@zhin.js/kernel`) | Logging, config validation, scheduling, database -- zero/near-zero dependencies |
-| Runtime base & IM contract | `@zhin.js/plugin-runtime` (including `/im-contract` and `/interaction`, imported from `zhin.js`) | Generation transactions, snapshot leases, handoff, explicit capability graphs (`definePluginCapabilityGraph`), plus Endpoint, conversation, segment, and structured user-interaction contracts |
-| Feature mechanism | `@zhin.js/feature-kit` | Declare Feature providers, discover capabilities by convention, project into runtime indexes |
-| Kernel | `@zhin.js/kernel` | Plugin system, error hierarchy, and foundation re-exports -- no IM concepts |
+| Foundation | `basic/logger` `schema` `schedule` `database` | Logging, config validation, calendar scheduling, database -- zero/near-zero dependencies |
+| Kernel | `@zhin.js/kernel` (imported from `zhin.js`) | Generation transactions, snapshot leases, handoff, explicit capability graphs (`definePluginCapabilityGraph`), Host contracts; Feature provider declaration and convention discovery; errors, the schedule engine, redaction, and network primitives -- depends on no IM layer |
+| IM contract | `@zhin.js/im-contract` (including `/interaction`) | Endpoint, conversation, segment, and structured user-interaction contracts |
 | Feature layer | `@zhin.js/adapter` `command` `component` `middleware` ... | Contract for a capability type (e.g. `defineAdapter`) + projection index (e.g. `AdapterIndex`) |
 | AI engine | `@zhin.js/ai` (including provider-auth & model-registry) | Provider, auth, model registry, agentLoop, sessions, memory -- no IM concepts |
 | Agent Harness | `@zhin.js/harness` | Multi-agent collaboration microkernel: per-actor serial Mailbox, Authority attenuation, conserved BudgetLedger, deterministic GuardKernel, shared Blackboard, and single-authority `engagement_events` Journal |
@@ -202,7 +199,7 @@ The project itself is a plugin (the Root Plugin); the instance launched by the g
 
 ## Corollaries of the layering rules
 
-When writing a Feature (a new capability type), depend only on `feature-kit` / `plugin-runtime` -- do not import `core`. `kernel` and `ai` know nothing about IM concepts like "group" or "direct message"; IM concepts only appear in `core` and above. Host packages (`packages/host/http`, `mcp`, `a2a`) sit above `core` and are assembled by the instance composition root `zhin.js/instance`; plugins do not depend on Host processes directly.
+When writing a Feature (a new capability type), depend only on `kernel` -- do not import `core`. `kernel` and `ai` know nothing about IM concepts like "group" or "direct message"; IM concepts only appear in `core` and above. Host packages (`packages/host/http`, `mcp`, `a2a`) sit above `core` and are assembled by the instance composition root `zhin.js/instance`; plugins do not depend on Host processes directly.
 
 ## JSX and visual components
 

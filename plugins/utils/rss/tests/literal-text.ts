@@ -1,5 +1,5 @@
 import { isUntrustedContent } from 'zhin.js';
-import { componentHostToken, type ComponentHost, type RuntimeSnapshot } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { componentHostToken, type ComponentHost, type RuntimeSnapshot } from '../../../../packages/im/kernel/src/index.js';
 import { renderTemplatePaths } from '../../../../packages/im/kernel/src/index.js';
 import { OutboundRenderer } from '../../../../packages/im/core/src/plugin-runtime/im/outbound-renderer.js';
 import type { SendContent } from '../../../../packages/im/core/src/plugin-runtime/im/contracts.js';

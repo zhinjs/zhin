@@ -3,7 +3,7 @@
  * `bypass` modes (never by the master exemption), while `auto` keeps its reviewer and a master who
  * read nothing external gets no extra prompt.
  */
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { resolveApprovalPort } from '../../src/plugin-runtime/ingress/ingress-delivery-helpers.js';
 import { createRuntimeApprovalPort } from '../../src/plugin-runtime/ingress/request-ports.js';

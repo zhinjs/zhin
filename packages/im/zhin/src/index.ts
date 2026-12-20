@@ -8,7 +8,9 @@
 // ================================================================================================
 
 export * from '@zhin.js/core';
-export * from '@zhin.js/plugin-runtime';
+export * from '@zhin.js/kernel';
+// Core wraps these kernel IM identity helpers with its own signatures; the facade keeps Core's.
+export { resolveIMSessionId, resolveIMSceneSessionId, resolveIMSceneIdForSession, type IMSceneKind } from '@zhin.js/core';
 export { command, handler, middleware, component, schedule } from './ambient-helpers.js';
 export { checkPermissions, permissionHostToken, type PermissionContext, type PermissionSubject } from '@zhin.js/permission';
 

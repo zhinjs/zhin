@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { DatabaseHost, DatabaseHostTransaction } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost, DatabaseHostTransaction } from '@zhin.js/kernel';
 import type { ProviderGraph, ProviderCredentialRecord } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import {

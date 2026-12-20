@@ -5,7 +5,7 @@ import { hostProtectedPathsToken, type HostProtectedPaths } from '../security/ho
 import { AgentUsageCollector, agentUsageStoreToken, type AgentUsageStore } from '../security/usage-store.js';
 import { escapeLogText, formatCompact, getLogger } from '@zhin.js/logger';
 import { logTurnUsage, type UsageLogContext } from '../trace/turn-usage-log.js';
-import { readLeasedRootResource, createToken, type PluginId, type SnapshotLease, type SnapshotReader } from '@zhin.js/plugin-runtime';
+import { readLeasedRootResource, createToken, type PluginId, type SnapshotLease, type SnapshotReader } from '@zhin.js/kernel';
 import { applyTurnTrust } from '../security/trust-level.js';
 import type { JournalStore } from '@zhin.js/ai/journal-store';
 import { PersistentTurnJournal } from '../journal/persistent-turn-journal.js';
@@ -330,7 +330,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     args: Record<string, unknown>,
     options: Readonly<{
       jobId: string;
-      locale?: import('@zhin.js/plugin-runtime').Locale;
+      locale?: import('@zhin.js/kernel').Locale;
       signal?: AbortSignal;
       workspaceRoot: string;
       createdBy?: Readonly<{
@@ -685,7 +685,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
   }
 }
 
-function resolveTurnEngine(snapshot: import('@zhin.js/plugin-runtime').RuntimeSnapshot): AgentTurnEngine {
+function resolveTurnEngine(snapshot: import('@zhin.js/kernel').RuntimeSnapshot): AgentTurnEngine {
   const candidate = snapshot.resources.get(snapshot.root)?.get(agentTurnEngineToken.id);
   if (!candidate || typeof (candidate as AgentTurnEngine).run !== 'function') {
     throw new Error('Active generation does not provide an Agent Turn Engine');
@@ -782,7 +782,7 @@ export async function expandMcpTools(
 }
 
 function createIngressTurn(
-  snapshot: import('@zhin.js/plugin-runtime').RuntimeSnapshot,
+  snapshot: import('@zhin.js/kernel').RuntimeSnapshot,
   request: TurnRequest,
   capabilities: AgentCapabilities,
   trace?: TurnTraceCollector,
@@ -830,12 +830,12 @@ function createIngressTurn(
 
 /** The generation's host-protected paths; absent for embedders, which keeps the fail-closed fallback. */
 function resolveHostProtectedPaths(
-  snapshot: import('@zhin.js/plugin-runtime').RuntimeSnapshot,
+  snapshot: import('@zhin.js/kernel').RuntimeSnapshot,
 ): HostProtectedPaths | undefined {
   return snapshot.resources.get(snapshot.root)?.get(hostProtectedPathsToken.id) as HostProtectedPaths | undefined;
 }
 
-function resolveJournalStore(snapshot: import('@zhin.js/plugin-runtime').RuntimeSnapshot): JournalStore {
+function resolveJournalStore(snapshot: import('@zhin.js/kernel').RuntimeSnapshot): JournalStore {
   const store = snapshot.resources.get(snapshot.root)?.get(turnJournalStoreToken.id);
   if (!store
     || typeof (store as JournalStore).append !== 'function'

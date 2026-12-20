@@ -10,7 +10,7 @@
  * answers `restart-required` with its reason codes; anything else is `failed` and the gateway
  * falls back to its stop → start transaction.
  */
-import type { ConfigApplicationResult, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { ConfigApplicationResult, RuntimeSnapshot } from '@zhin.js/kernel';
 import {
   INSTANCE_BRIDGE_FEATURES,
   type GatewayToInstanceMessage,

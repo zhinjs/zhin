@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { PluginTestKit } from '@zhin.js/testing';
-import { capabilityId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { capabilityId, rootPluginId } from '@zhin.js/kernel';
 import { adapterFeatureId } from '@zhin.js/adapter';
 const scenario = JSON.parse(await readFile(new URL('./scenario.json', import.meta.url), 'utf8'));
 const policies = {"text":{"html":"text","markdown":"text","interactive":"text","outboundMedia":["url"]},"rich":{"html":"direct","markdown":"native","interactive":"native","outboundMedia":["base64","url"]}};

@@ -21,10 +21,9 @@
     "test": "vitest run --root ../../.. packages/im/adapter/tests"
   },
   "dependencies": {
-    "@zhin.js/feature-kit": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
-    "@zhin.js/logger": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*"
+    "@zhin.js/kernel": "workspace:*",
+    "@zhin.js/logger": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

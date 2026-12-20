@@ -38,7 +38,7 @@ import {
 import { adapterFeatureId, isAdapterIndex, isSimulationOnlyAdapterIndex, declaresLocalSimulation } from '@zhin.js/adapter';
 import {
   readPluginConfigurationMap, type CapabilityId, type ConfigDocumentPort, type FeatureConfigLevel, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ChatRoleStorageUnavailableError, type InstanceChatRoleService } from './chat-roles.js';
 import { ChatPeople } from './chat-people.js';
 

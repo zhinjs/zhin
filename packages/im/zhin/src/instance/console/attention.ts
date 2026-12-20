@@ -53,7 +53,7 @@ import {
   type ConsoleScopeTarget,
 } from '@zhin.js/console-protocol';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
-import { createMessages, formatList, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, formatList, resolveLocale, type Locale } from '@zhin.js/kernel';
 
 // ---------------------------------------------------------------- sources
 

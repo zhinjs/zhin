@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { MessageAliasTable, createUserMessage, type AssistantMessage, EMPTY_TOKEN_USAGE } from '@zhin.js/ai';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';
 import { createTurnIngress, type TurnPolicyContext } from '../../src/turn/turn-ingress.js';

@@ -2,7 +2,7 @@ import { RuntimeMessage } from '../../../../../core/src/plugin-runtime/im/contra
 import { describe, expect, it, vi } from 'vitest';
 import { AiControlPlane, DecisionEventLog } from '@zhin.js/agent';
 import { ToolApprovalQueue, resolveToolHardGateImApproval } from '@zhin.js/agent/security';
-import { rootPluginId, type RuntimeSnapshot, type SnapshotLease } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type RuntimeSnapshot, type SnapshotLease } from '@zhin.js/kernel';
 import { AgentTurnIngressRoute } from '@zhin.js/agent/runtime';
 import { ImToolApprovalChannel } from '@zhin.js/agent/runtime';
 

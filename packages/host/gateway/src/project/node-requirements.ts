@@ -1,8 +1,8 @@
-import { isNodeVersionSupported as nodeVersionSupported, NODE_VERSION_RANGE } from '@zhin.js/plugin-runtime/js-runtime';
+import { isNodeVersionSupported as nodeVersionSupported, NODE_VERSION_RANGE } from '@zhin.js/kernel/js-runtime';
 
 /**
  * 与 create-zhin-app / 仓库 engines 一致。下限来自 @zhin.js/ai 依赖的 undici 8（engines >=22.19.0，
- * Node 20 上会因缺少 webidl.util.markAsUncloneable 崩溃）。定义在 `@zhin.js/plugin-runtime/js-runtime`。
+ * Node 20 上会因缺少 webidl.util.markAsUncloneable 崩溃）。定义在 `@zhin.js/kernel/js-runtime`。
  */
 export const NODE_ENGINES_HINT = NODE_VERSION_RANGE;
 

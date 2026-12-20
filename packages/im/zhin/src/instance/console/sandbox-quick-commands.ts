@@ -8,7 +8,7 @@ import { MessageDispatcher, type Message } from '@zhin.js/core/runtime';
 import {
   capabilityId, disabledFeatureOwners, resolveEndpointFeatureKey,
   type Locale, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { SandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 
 export interface SandboxCommandItem {

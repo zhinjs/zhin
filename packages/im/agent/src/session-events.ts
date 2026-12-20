@@ -12,8 +12,7 @@
  * - 领域独立：不写 `schedule-jobs.json`，不进 `schedule-manager`；计时见 {@link createSessionEventTimer}。
  */
 import { randomUUID } from 'node:crypto';
-import { ScheduleEngine } from '@zhin.js/kernel';
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { ScheduleEngine, formatDateTime } from '@zhin.js/kernel';
 import type { DecisionActor, DecisionEventInput, DecisionOutcome, DecisionReasonCode } from './decision-events.js';
 
 export const AI_SESSION_EVENTS_TABLE = 'ai_session_events';

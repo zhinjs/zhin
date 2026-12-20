@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import chalk from 'chalk';
 import { Document, isMap, isScalar, isSeq, parseDocument } from 'yaml';
-import { pnpmReadsReleaseAge } from '@zhin.js/plugin-runtime';
+import { pnpmReadsReleaseAge } from '@zhin.js/kernel';
 import { semver } from '../plugin-check/semver.js';
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml';

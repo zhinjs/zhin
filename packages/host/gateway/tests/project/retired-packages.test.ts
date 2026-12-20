@@ -161,6 +161,20 @@ describe('retired @zhin.js packages (#1250 retired-package-not-flagged)', () => 
     expect(uses[1]!.action).toBe(findRetiredZhinPackage('@zhin.js/isolate')!.action);
   });
 
+  it('reports declare module augmentations of a merged package (AdapterRegistry of @zhin.js/feature-kit)', () => {
+    const source = [
+      "import type {} from '@zhin.js/feature-kit';",
+      "declare module '@zhin.js/feature-kit' { interface AdapterRegistry { demo: unknown } }",
+      "declare module '@zhin.js/plugin-runtime/js-runtime' {}",
+      "const module = 'x'; declare('@zhin.js/feature-kit');",
+    ].join('\n');
+    expect(findRetiredImports(source).map(use => [use.line, use.specifier, use.replacement])).toEqual([
+      [1, '@zhin.js/feature-kit', '@zhin.js/kernel'],
+      [2, '@zhin.js/feature-kit', '@zhin.js/kernel'],
+      [3, '@zhin.js/plugin-runtime/js-runtime', '@zhin.js/kernel/js-runtime'],
+    ]);
+  });
+
   it('ignores specifiers in line and block comments and inside other strings', () => {
     const source = [
       "// copied from '@zhin.js/config-yaml'",

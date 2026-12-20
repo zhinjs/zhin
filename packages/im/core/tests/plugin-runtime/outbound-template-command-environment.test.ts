@@ -5,7 +5,7 @@ import { Adapter, AdapterIndex, adapterFeatureId, defineAdapter, createEndpointS
   type Endpoint as EndpointContract } from '@zhin.js/adapter';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { SnapshotStore, createSnapshotView, createCapabilitySlot, rootPluginId, childPluginId, expandEnvironmentValue,
-  type SnapshotState, type PluginId } from '@zhin.js/plugin-runtime';
+  type SnapshotState, type PluginId } from '@zhin.js/kernel';
 import type { ConversationRef } from '@zhin.js/im-contract';
 import { ImRuntime, installComponentHost } from '../../src/plugin-runtime/im/index.js';
 import { MessageDispatcher } from '../../src/plugin-runtime/im/message-dispatcher.js';
@@ -22,7 +22,7 @@ class MemoryEndpoint implements EndpointContract {
 class MemoryAdapter extends Adapter<MemoryEndpoint> {
   protected createEndpoint() { return new MemoryEndpoint(); }
 }
-declare module '@zhin.js/feature-kit' { interface AdapterRegistry { memory: MemoryAdapter } }
+declare module '@zhin.js/kernel' { interface AdapterRegistry { memory: MemoryAdapter } }
 
 interface FixtureOptions {
   readonly prefixes?: readonly (string | undefined)[];

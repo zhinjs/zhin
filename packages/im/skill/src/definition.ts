@@ -3,7 +3,7 @@
  * @module @zhin.js/skill
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import type { ValidationContext } from '@zhin.js/feature-kit';
+import type { ValidationContext } from '@zhin.js/kernel';
 import { load as loadYaml } from 'js-yaml';
 
 /**
@@ -54,7 +54,7 @@ interface SkillPackageSource {
   readonly sourceFile?: string;
 }
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   // Type parameter name must match the base PluginSetupContext declaration (TS2428).
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface PluginSetupContext<TConfig = unknown> {

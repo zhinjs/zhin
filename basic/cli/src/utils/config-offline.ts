@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { type RuntimeConfigDocument, hostModelOwnerId } from '@zhin.js/kernel';
 import {
   ConfigComposer, ConfigValidationError, createConfigDocument, NativeDevelopmentModuleRuntime,
   NodePackageResolver, ProjectGraphService,
@@ -7,7 +7,6 @@ import {
 import { findConfigFile } from '@zhin.js/gateway/project';
 import { createTsxModuleLoader } from '@zhin.js/gateway/project';
 import { loadAiConfigUtils } from '@zhin.js/gateway/config';
-import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
 import { ConsoleConfigurationStore } from '@zhin.js/gateway/config';
 import { withDependencyTransactionLock } from '@zhin.js/host-http';
 

@@ -22,8 +22,8 @@ import {
   type GenerationAdmissionGate,
   type PluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import { createConstructionContext } from '@zhin.js/feature-kit';
+  createConstructionContext,
+} from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   endpointCapabilitiesOf,

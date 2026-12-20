@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import {
   createEndpointSpecification,
   endpointSpec,

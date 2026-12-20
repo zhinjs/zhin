@@ -17,7 +17,7 @@ import {
   turnIntentResolverToken,
   type TurnIntentResolver,
 } from '../turn-intent-resolver.js';
-import type { PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import type { ConversationReference, ConversationResolution } from '@zhin.js/im-contract';
 import {
   adapterLiveEndpointId,

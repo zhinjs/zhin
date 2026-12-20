@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { commandMessages } from './messages.js';
 
 export interface CommandMenuEntry {

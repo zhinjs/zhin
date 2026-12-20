@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { definePlugin, rootPluginId } from '@zhin.js/plugin-runtime';
+import { definePlugin, rootPluginId } from '@zhin.js/kernel';
 import { createConfigDocument, type ModuleRuntime } from '@zhin.js/runtime';
 import { RootHost } from '../../src/instance/root-host.js';
 

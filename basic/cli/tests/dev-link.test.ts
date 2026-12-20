@@ -265,36 +265,36 @@ describe('duplicate zhin instance detection', () => {
   it('names the direct dependency that drags an old copy in, a retired one with its replacement, before overrides (#1250)', () => {
     // The root still declares the retired @zhin.js/config-yaml@1.1.0, which pins old releases.
     const runtime = store('@zhin.js+runtime@1.4.0', '@zhin.js/runtime', { version: '1.4.0' });
-    const pluginRuntime = store('@zhin.js+plugin-runtime@1.4.0', '@zhin.js/plugin-runtime', { version: '1.4.0' });
-    const oldRuntime = store('@zhin.js+runtime@1.1.0', '@zhin.js/runtime', { version: '1.1.0', dependencies: { '@zhin.js/plugin-runtime': '1.1.9' } });
-    const oldPluginRuntime = store('@zhin.js+plugin-runtime@1.1.9', '@zhin.js/plugin-runtime', { version: '1.1.9' });
+    const kernel = store('@zhin.js+kernel@1.4.0', '@zhin.js/kernel', { version: '1.4.0' });
+    const oldRuntime = store('@zhin.js+runtime@1.1.0', '@zhin.js/runtime', { version: '1.1.0', dependencies: { '@zhin.js/kernel': '1.1.9' } });
+    const oldKernel = store('@zhin.js+kernel@1.1.9', '@zhin.js/kernel', { version: '1.1.9' });
     const configYaml = store('@zhin.js+config-yaml@1.1.0', '@zhin.js/config-yaml', { version: '1.1.0', dependencies: { '@zhin.js/runtime': '1.1.0' } });
     // Scoped packages sit one level deeper in their pnpm slot (`node_modules/@zhin.js/<name>`).
     sibling(path.dirname(configYaml), '@zhin.js/runtime', oldRuntime);
-    sibling(path.dirname(oldRuntime), '@zhin.js/plugin-runtime', oldPluginRuntime);
-    pkg(project, { name: 'bot', dependencies: { '@zhin.js/runtime': '^1.4.0', '@zhin.js/plugin-runtime': '^1.4.0', '@zhin.js/config-yaml': '^1.1.0' } });
+    sibling(path.dirname(oldRuntime), '@zhin.js/kernel', oldKernel);
+    pkg(project, { name: 'bot', dependencies: { '@zhin.js/runtime': '^1.4.0', '@zhin.js/kernel': '^1.4.0', '@zhin.js/config-yaml': '^1.1.0' } });
     top('@zhin.js/runtime', runtime);
-    top('@zhin.js/plugin-runtime', pluginRuntime);
+    top('@zhin.js/kernel', kernel);
     top('@zhin.js/config-yaml', configYaml);
 
     const described = describeDuplicateZhinInstances(project);
-    expect([...described.keys()]).toEqual(['@zhin.js/plugin-runtime', '@zhin.js/runtime']);
-    const oldPr = described.get('@zhin.js/plugin-runtime')!.find(copy => copy.version === '1.1.9')!;
-    expect(oldPr.origins).toEqual([{
+    expect([...described.keys()]).toEqual(['@zhin.js/kernel', '@zhin.js/runtime']);
+    const oldKernelCopy = described.get('@zhin.js/kernel')!.find(copy => copy.version === '1.1.9')!;
+    expect(oldKernelCopy.origins).toEqual([{
       project: '根项目',
       direct: '@zhin.js/config-yaml@1.1.0',
       directName: '@zhin.js/config-yaml',
-      path: ['@zhin.js/config-yaml@1.1.0', '@zhin.js/runtime@1.1.0', '@zhin.js/plugin-runtime@1.1.9'],
+      path: ['@zhin.js/config-yaml@1.1.0', '@zhin.js/runtime@1.1.0', '@zhin.js/kernel@1.1.9'],
     }]);
     const { fixes } = formatDuplicateZhinInstances(described);
     const configYamlAction = findRetiredZhinPackage('@zhin.js/config-yaml')!.action;
     // One fix for the retired package, however many copies it drags in (#1250).
-    expect(fixes[0]).toBe('根项目 的直接依赖 @zhin.js/config-yaml@1.1.0 拖进了 @zhin.js/plugin-runtime@1.1.9、@zhin.js/runtime@1.1.0'
-      + '（@zhin.js/config-yaml@1.1.0 → @zhin.js/runtime@1.1.0 → @zhin.js/plugin-runtime@1.1.9；@zhin.js/config-yaml@1.1.0 → @zhin.js/runtime@1.1.0）：'
+    expect(fixes[0]).toBe('根项目 的直接依赖 @zhin.js/config-yaml@1.1.0 拖进了 @zhin.js/kernel@1.1.9、@zhin.js/runtime@1.1.0'
+      + '（@zhin.js/config-yaml@1.1.0 → @zhin.js/runtime@1.1.0 → @zhin.js/kernel@1.1.9；@zhin.js/config-yaml@1.1.0 → @zhin.js/runtime@1.1.0）：'
       + configYamlAction);
     expect(fixes.filter(fix => fix.includes(configYamlAction))).toHaveLength(1);
     // overrides only come last.
-    expect(fixes.at(-1)).toBe('以上都处理后仍有重复，再在 package.json 的 pnpm.overrides 中统一 @zhin.js/plugin-runtime、@zhin.js/runtime 的版本');
+    expect(fixes.at(-1)).toBe('以上都处理后仍有重复，再在 package.json 的 pnpm.overrides 中统一 @zhin.js/kernel、@zhin.js/runtime 的版本');
     expect(fixes.findIndex(fix => fix.includes('overrides'))).toBe(fixes.length - 1);
   });
 

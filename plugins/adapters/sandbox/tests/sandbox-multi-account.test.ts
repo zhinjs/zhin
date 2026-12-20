@@ -17,7 +17,7 @@ import {
   generationAdmissionSource,
   type GenerationAdmissionGate,
   type SnapshotState,
-} from '../../../../packages/im/plugin-runtime/src/index.js';
+} from '../../../../packages/im/kernel/src/index.js';
 import { createEndpointHarness, createTestEndpointEventGateway } from '../../test-utils/endpoint.js';
 import { SandboxWsEndpoint, claimSandboxWsPaths, listSandboxWsEndpoints } from '../src/endpoint.js';
 import { resolveSandboxEndpoint } from '../src/protocol.js';

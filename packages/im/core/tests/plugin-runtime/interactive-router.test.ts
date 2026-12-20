@@ -1,4 +1,4 @@
-import { childPluginId, rootPluginId, type PluginId, type PluginNodeSnapshot, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { childPluginId, rootPluginId, type PluginId, type PluginNodeSnapshot, type RuntimeSnapshot } from '@zhin.js/kernel';
 import type { Segment } from '../../src/built/segment-contract/types.js';
 import { RuntimeInteractiveRouter } from '../../src/plugin-runtime/im/interactive-router.js';
 import type { Message } from '../../src/plugin-runtime/im/contracts.js';

@@ -20,9 +20,8 @@
   },
   "dependencies": {
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/feature-kit": "workspace:*",
-    "@zhin.js/middleware": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*"
+    "@zhin.js/kernel": "workspace:*",
+    "@zhin.js/middleware": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

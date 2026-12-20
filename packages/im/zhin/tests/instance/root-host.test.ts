@@ -20,7 +20,7 @@ it('loads a discovered JSX middleware through the default RootHost in a plain No
       },
     }));
     await writeFile(join(root, 'plugin.js'), `
-      import { definePlugin } from '@zhin.js/plugin-runtime';
+      import { definePlugin } from '@zhin.js/kernel';
       export default definePlugin({ name: 'root' });
     `);
     await writeFile(join(root, 'tsconfig.json'), JSON.stringify({
@@ -72,7 +72,7 @@ it('reloads explicitly written sources without a file watcher', async () => {
       },
     }));
     await writeFile(join(root, 'plugin.js'), `
-      import { definePlugin } from '@zhin.js/plugin-runtime';
+      import { definePlugin } from '@zhin.js/kernel';
       export default definePlugin({ name: 'root' });
     `);
     await mkdir(join(root, 'middlewares/status'), { recursive: true });
@@ -132,7 +132,7 @@ it.each(['helper', 'drift'] as const)('reloads a changed helper without a file w
       },
     }));
     await writeFile(join(root, 'plugin.js'), `
-      import { definePlugin } from '@zhin.js/plugin-runtime';
+      import { definePlugin } from '@zhin.js/kernel';
       export default definePlugin({ name: 'root' });
     `);
     await mkdir(join(root, 'middlewares/status'), { recursive: true });

@@ -6,7 +6,7 @@ import {
   INBOX_TABLE_REQUEST,
   type DatabaseHost,
   type DatabaseHostModel,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   buildInboxMessageRow,
   conversationToInboxChannel,
@@ -335,7 +335,7 @@ describe('InboxMessageRecorder', () => {
 it('records a runtime-added account display name while preserving its complete canonical scene identity', async () => {
   const { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointSpec, endpointEventGatewayToken } = await import('@zhin.js/adapter');
   const { ImRuntime } = await import('@zhin.js/core/runtime');
-  const { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId } = await import('@zhin.js/plugin-runtime');
+  const { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId } = await import('@zhin.js/kernel');
   const { MemoryDesiredRepository } = await import('../../../../../../plugins/adapters/test-utils/desired-repository.js');
   const root = rootPluginId(), im = new ImRuntime();
   class TestEndpoint {

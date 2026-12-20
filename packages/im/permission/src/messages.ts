@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 export const permissionMessages = createMessages({
   unknownRule: { 'zh-CN': '未知或自定义规则未执行；命令声明仅支持内置 DSL', en: 'Unknown or custom rules were not executed; command declarations support only the built-in DSL' },

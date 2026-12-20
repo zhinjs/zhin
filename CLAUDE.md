@@ -44,7 +44,7 @@ Custom lint checks:
 - `pnpm check:prod` — 检查生产环境配置（无 console.log/debugger/TODO/FIXME）
 - `pnpm check:plugin` — 检查插件是否符合标准规范（入口文件、测试、README）
 - `pnpm check:no-platform-branches` — 检测运行时代码是否出现平台名分支（应读适配器能力画像，ADR 0044；白名单 `scripts/no-platform-branches-allowlist.json`）
-- `pnpm check:runtime-branches` — 只有 `@zhin.js/plugin-runtime/js-runtime` 的适配器（`packages/im/plugin-runtime/src/js-runtime/adapters/`）能判断 Bun / Node、使用 `process.execPath` 和 `node:module` 钩子；其他代码用 `currentRuntime()`（白名单 `scripts/runtime-branches-allowlist.json`）
+- `pnpm check:runtime-branches` — 只有 `@zhin.js/kernel/js-runtime` 的适配器（`packages/im/kernel/src/js-runtime/adapters/`）能判断 Bun / Node、使用 `process.execPath` 和 `node:module` 钩子；其他代码用 `currentRuntime()`（白名单 `scripts/runtime-branches-allowlist.json`）
 - `pnpm check:no-removed-plugin-api` — 检测是否重新调用已从 public surface 删除的 Plugin lookup API
 - `pnpm check:plugin-capability-publish` — 带 agent/ 的插件发布清单（files、prepublishOnly）
 - `pnpm check:bundle-integrity` — esbuild 打包发布的官方包（ADR 0068，目前 `@zhin.js/agent`，构建脚本 `scripts/bundle-package.mjs`）：源文件不重复、不遗漏，exports 导出名与 `tsc` 一致；先构建再跑（`--build` 自动构建）
@@ -61,7 +61,8 @@ Build pipeline (`turbo.json`): `build` depends on `^build` (topological), output
 ```
 basic/                      # @zhin.js/logger, schema, database, cli
   ↓
-packages/im/kernel          # Scheduling, errors, identity, utilities
+packages/im/kernel          # Plugin tree, Scope, generations, Host contracts, Feature provider kit,
+                            #   scheduling, errors, redaction, utilities; /js-runtime adapts Node / Bun
   ↓
 packages/im/ai              # AI engine (providers, agents, memory, compaction)
   ↓
@@ -79,13 +80,13 @@ packages/console/{contract,protocol,plugin-contract,page,layout,pagemanager,clie
 packages/toolkit/{create-zhin,components,tailwind,html-renderer}         # 脚手架与渲染库
 ```
 
-**禁止的导入**：kernel 不能导入 ai/core/agent/zhin；ai 不能导入 core/agent/zhin；core 不能导入 agent/zhin；插件不能直接导入 kernel（应通过 `@zhin.js/core`）。
+**禁止的导入**：kernel 不能导入 ai/core/agent/zhin；ai 不能导入 core/agent/zhin；core 不能导入 agent/zhin；kernel 是插件与 Feature 包的底座，插件可以直接导入它（普通插件优先从 `zhin.js` 导入）。
 
 ### Key packages at a glance
 
 | Package | Path | Role |
 |---------|------|------|
-| kernel | `packages/im/kernel/src/` | ScheduleEngine, outbound template path rendering, heartbeat helper, shared utilities |
+| kernel | `packages/im/kernel/src/` | Plugin tree / Scope / generations / Host tokens (`plugin.ts`, `token.ts`, `snapshot.ts`), Feature provider kit (`feature/`), ScheduleEngine, redaction, network, shared utilities; `js-runtime/` adapts Node / Bun |
 | ai | `packages/im/ai/src/` | Provider abstraction, agent loop, sessions, memory, compaction |
 | core | `packages/im/core/src/` | ImRuntime, messages, side events, rendering, interaction |
 | agent | `packages/im/agent/src/` | ZhinAgent orchestrator, security (ExecPolicy, FilePolicy), MCP client |
@@ -229,7 +230,7 @@ Agent harness engineering 提供多层安全防护：执行策略（5 层防御�
 
 | What | Where |
 |------|-------|
-| Plugin definition (`definePlugin`) | `packages/im/plugin-runtime/src/plugin.ts` |
+| Plugin definition (`definePlugin`) | `packages/im/kernel/src/plugin.ts` |
 | Outbound send chain (`OutboundRenderer`) | `packages/im/core/src/plugin-runtime/im/outbound-renderer.ts` |
 | Message dispatcher | `packages/im/core/src/plugin-runtime/im/message-dispatcher.ts` |
 | Agent runtime / turn engine | `packages/im/agent/src/plugin-runtime/` (`agent-runtime.ts`, `full-agent-turn-engine.ts`) |
@@ -253,7 +254,7 @@ Agent harness engineering 提供多层安全防护：执行策略（5 层防御�
 These rules are non-negotiable — violating them will break the project:
 
 1. **Never bypass the send chain** — All outbound messages must flow through `Message.$reply` / Runtime outbound port → `OutboundRenderer` → outbound middleware → platform `Endpoint`.
-2. **Respect the dependency direction** — `basic → kernel → ai → core → agent → zhin`. Lower layers must never import from higher layers. Exception: the Zhin instance composition root `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0) assembles IM/Agent/Console hosts and may import every `packages/im` layer, the protocol Hosts and the Console stack; this exception is scoped to that directory only. `@zhin.js/cli` and `@zhin.js/gateway` must not import `zhin.js` or IM layers (only `@zhin.js/plugin-runtime` contracts and `@zhin.js/runtime` config / project-file tools); the CLI resolves `zhin.js/instance` from the project at run time (`check:architecture` enforces both).
+2. **Respect the dependency direction** — `basic → kernel → ai → core → agent → zhin`. Lower layers must never import from higher layers. Exception: the Zhin instance composition root `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0) assembles IM/Agent/Console hosts and may import every `packages/im` layer, the protocol Hosts and the Console stack; this exception is scoped to that directory only. `@zhin.js/cli` and `@zhin.js/gateway` must not import `zhin.js` or IM layers (only `@zhin.js/kernel` contracts and `@zhin.js/runtime` config / project-file tools); the CLI resolves `zhin.js/instance` from the project at run time (`check:architecture` enforces both).
 3. **`plugin.ts`, if present, must default-export `definePlugin()`** — The Plugin Runtime loader requires it (an entry-less plugin omits `plugin.ts` and its entry entirely); capabilities belong in convention directories (`commands/`, `middlewares/`, `tools/`, …), not in imperative top-level registration.
 4. **Legacy startup is removed** — `zhin.js/node` / `bootstrapNode` and Plugin lookup APIs no longer exist; use `definePlugin()` + `zhin start` (gateway + supervised instance; `zhin runtime start` is its foreground alias) only. `check:no-removed-plugin-api` prevents their reintroduction.
 5. **Use `.js` extensions in imports** — TypeScript local imports require `.js` suffix (`import { x } from './y.js'`).

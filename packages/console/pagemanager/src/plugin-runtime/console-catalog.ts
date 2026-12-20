@@ -8,7 +8,7 @@ import type {
   NavNode,
   PageManifest,
 } from '@zhin.js/console-contract';
-import type { FeatureId, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { FeatureId, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import { isLayoutIndex, layoutFeatureId, type LayoutIndex } from '@zhin.js/layout';
 import { isPageIndex, pageFeatureId, type PageIndex } from '@zhin.js/page';
 import { allowsPage, createAccessIndex } from './access.js';

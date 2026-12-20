@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setImmediate as waitForImmediate } from 'node:timers/promises';
 import { afterEach, describe, expect, it } from 'vitest';
-import { defineFeatureProvider } from '@zhin.js/feature-kit';
 import {
+  defineFeatureProvider,
   childPluginId,
   definePlugin,
   rootPluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import commandFeature, {
   CommandIndex,
   commandFeatureId,

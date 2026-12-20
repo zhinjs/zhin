@@ -1,5 +1,5 @@
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import type { PersonalSessionOwner } from '../../personal-session/index.js';
 
 /** A platform identity as chat roles name it: adapter instance alias + platform user id (ADR 0060 §2.2). */

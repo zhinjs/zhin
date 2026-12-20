@@ -9,7 +9,7 @@ import {
   type TargetMigrationRows,
   type TargetMigrationScopes,
   type TargetMigrationWrite,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { channelKey, gameTargetFromKey } from './board-sender.js';
 
 /** Concrete game tables only: related moves/spectators keep their session references and IDs. */

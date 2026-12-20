@@ -8,12 +8,10 @@ import {
   projectLocaleToken,
   type PluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import {
   FeatureDiscovery,
   type DirectoryEntry,
   type DiscoveryHost,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import toolFeature, {
   ToolIndex,
   defineAgentTool,
@@ -29,7 +27,7 @@ declare class RegisteredTestAdapter {
   readonly adapterEvents: Record<string, unknown>;
   getEndpoint(instanceId: string): ToolTestClient | undefined;
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'tool-test': RegisteredTestAdapter; }
 }
 

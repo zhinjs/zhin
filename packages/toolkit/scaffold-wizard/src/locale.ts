@@ -1,5 +1,5 @@
 import { inquirer } from './inquirer.js';
-import { isLocale, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { isLocale, resolveLocale, type Locale } from '@zhin.js/kernel';
 
 /** Explicit language selection; never infer a location or timezone from language. */
 export async function configureProjectLocale(options: {

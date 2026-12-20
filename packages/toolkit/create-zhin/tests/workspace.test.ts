@@ -14,7 +14,7 @@ import {
   definePluginConsoleRpc,
   pluginConsoleRpcToken,
   type PluginConsoleRpc,
-} from '../../../im/plugin-runtime/src/index.js'
+} from '../../../im/kernel/src/index.js'
 import { reviewAIPlan } from '../../../../tests/helpers/review-ai-plan.js'
 
 const tmpRoots: string[] = []
@@ -147,7 +147,7 @@ describe('createWorkspace', () => {
     expect(pkg.dependencies).not.toHaveProperty('esbuild')
     expect(pkg.dependencies).not.toHaveProperty('react')
     expect(pkg.dependencies).not.toHaveProperty('vite')
-    expect(pkg.dependencies).not.toHaveProperty('@zhin.js/plugin-runtime')
+    expect(pkg.dependencies).not.toHaveProperty('@zhin.js/kernel')
     expect(pkg.dependencies).not.toHaveProperty('@zhin.js/runtime')
     expect(pkg.dependencies).not.toHaveProperty('@zhin.js/command')
     expect(pkg.dependencies).not.toHaveProperty('@zhin.js/host-api')

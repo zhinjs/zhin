@@ -124,7 +124,7 @@ Direct external edits to `zhin.config.yml` or `.env` are equally safe: when `--w
 
 ::: details Host Internal Port Contracts (Maintainer Reference)
 
-`ConfigDocumentPort` and structural patch semantics live in zero-dependency `@zhin.js/plugin-runtime`:
+`ConfigDocumentPort` and structural patch semantics live in zero-dependency `@zhin.js/kernel`:
 
 ```ts
 interface ConfigDocumentPort {

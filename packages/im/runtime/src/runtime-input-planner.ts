@@ -3,7 +3,7 @@ import {
   rootPluginId,
   type PluginId,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ConfigComposer, HOST_CONFIG_KEYS, type ComposedConfig } from './config-composer.js';
 import {
   createEnvStore,

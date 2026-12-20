@@ -21,15 +21,15 @@ const repoRoot = path.resolve(__dirname, '..');
 // 注意（ADR 0054 §0）：Zhin 实例的装配根是 zhin.js 的 `src/instance/`（`zhin.js/instance`
 // 装配 ImRuntime / Agent Host / 运行时侧 Console 后端），因此只有这个目录能导入
 // packages/im 各层、协议 Host 与 Console 栈。@zhin.js/cli 与 @zhin.js/gateway 不得导入
-// IM 层（只允许 plugin-runtime 契约与 runtime 的配置 / 项目文件工具）；CLI 需要实例代码时
+// IM 层（只允许 kernel 契约与 runtime 的配置 / 项目文件工具）；CLI 需要实例代码时
 // 按项目根解析 `zhin.js/instance`，不静态导入。
 // basic/{logger,schema,database} 仍保持最底层约束。
-// Plugin Runtime 新层（约定式插件运行时迁移引入）：
-// plugin-runtime（契约/宿主 token，零 zhin 依赖）→ feature-kit（feature provider 基座）
-// → 9 个 provider 包（adapter/command/component/middleware/handler/tool/skill/agent-feature/mcp-feature）
+// Plugin Runtime 分层：
+// kernel（插件模型、宿主 token、Feature provider 基座与通用原语，不依赖任何 IM 层）
+// → provider 包（adapter/command/component/middleware/handler/tool/skill/agent-feature/mcp-feature）
 // → runtime（RootHost 装配 + isolate / config-file）。
 // packages/host/http-contract 是协议 Host 的最小端口（路由 + body），零业务依赖。
-// packages/host/http 是具体 HTTP / WebSocket Host，仅依赖 basic + plugin-runtime。
+// packages/host/http 是具体 HTTP / WebSocket Host，仅依赖 basic + kernel。
 /** `@zhin.js/cli` and `@zhin.js/gateway`: no IM layer (ADR 0054 §0). */
 export const managementLayerAllowed = Object.freeze([
   // basic/* except basic/cli: the gateway must not import the CLI (the CLI depends on it).
@@ -37,7 +37,7 @@ export const managementLayerAllowed = Object.freeze([
   'basic/schema',
   'basic/database',
   'basic/schedule',
-  'packages/im/plugin-runtime',
+  'packages/im/kernel',
   'packages/im/runtime',
   'packages/host/http',
   'packages/host/http-contract',
@@ -48,9 +48,8 @@ function managementAllowed(extra) {
 const providerLayerAllowed = [
   'basic',
   'packages/im/im-contract',
-  'packages/im/plugin-runtime',
+  'packages/im/kernel',
   'packages/im/permission',
-  'packages/im/feature-kit',
 ];
 export const layers = {
   // Console wire SSOT must remain zero-dependency so browsers, both Hosts and
@@ -63,9 +62,7 @@ export const layers = {
   'packages/toolkit/tailwind': { level: 0, allowedImports: ['packages/im/jsx'] },
   'packages/toolkit/components': { level: 0, allowedImports: ['packages/im/jsx'] },
   'packages/im/im-contract': { level: 0, allowedImports: [] },
-  'packages/im/plugin-runtime': { level: 1, allowedImports: ['basic'] },
-  'packages/im/permission': { level: 1, allowedImports: ['basic', 'packages/im/plugin-runtime'] },
-  'packages/im/feature-kit': { level: 1, allowedImports: ['basic', 'packages/im/plugin-runtime'] },
+  'packages/im/permission': { level: 1, allowedImports: ['basic', 'packages/im/kernel'] },
   'packages/im/adapter': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/command': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/component': { level: 1, allowedImports: providerLayerAllowed },
@@ -80,26 +77,26 @@ export const layers = {
   'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/schedule-feature'] },
   // ADR 0054: the management gateway never loads zhin.js, IM layers or plugin code.
   'packages/host/gateway': { level: 1, allowedImports: managementAllowed(['packages/console/protocol']) },
-  'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/plugin-runtime', 'packages/console/protocol', 'packages/host/http-contract'] },
+  'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/protocol', 'packages/host/http-contract'] },
   'packages/im/kernel': { level: 1, allowedImports: ['basic'] },
-  'packages/im/ai': { level: 2, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/plugin-runtime'] },
+  'packages/im/ai': { level: 2, allowedImports: ['basic', 'packages/im/kernel'] },
   'packages/im/harness': { level: 3, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/kernel', 'packages/im/core'] },
-  'packages/im/core': { level: 3, allowedImports: ['packages/im/feature-kit', 'packages/im/jsx', 'basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/plugin-runtime', 'packages/im/permission', 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler'] },
-  'packages/im/agent': { level: 4, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/plugin-runtime', 'packages/im/permission', 'packages/im/feature-kit', 'packages/im/adapter', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/skill', 'packages/im/tool'] },
-  // define-plugin.ts 是 @zhin.js/plugin-runtime 的门面 re-export（zhin.js/plugin-runtime 子路径），允许。
+  'packages/im/core': { level: 3, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/permission', 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler'] },
+  'packages/im/agent': { level: 4, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/permission', 'packages/im/adapter', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/skill', 'packages/im/tool'] },
+  // define-plugin.ts 是 @zhin.js/kernel 的门面 re-export（zhin.js/plugin-runtime 子路径），允许。
   // ADR 0044 §3: shared OneBot-family raw event → canonical side event mapping; adapters depend on it, core never does.
   'packages/im/adapter-onebot-events': { level: 4, allowedImports: ['basic', 'packages/im/core', 'packages/im/adapter', 'packages/im/im-contract'] },
   // ADR 0054 §0: the instance composition root (moved from basic/cli). The
   // packages/host/gateway edge is temporary (IAM / terminal installers and shared
   // project-file services) until the gateway process owns them (B1.4).
   'packages/im/zhin/src/instance': { level: 6, allowedImports: ['basic', 'packages/im', 'packages/host', 'packages/console', 'packages/toolkit'] },
-  'packages/im/zhin': { level: 5, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/im/runtime', 'packages/im/plugin-runtime', 'packages/im/permission', 'packages/im/middleware', 'packages/im/schedule-feature'] },
+  'packages/im/zhin': { level: 5, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/im/runtime', 'packages/im/permission', 'packages/im/middleware', 'packages/im/schedule-feature'] },
   // Protocol Hosts consume only the narrow HTTP route contract; they must not
   // depend on the concrete HTTP Host implementation.
   'packages/host/mcp': { level: 7, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/tool', 'packages/host/http-contract'] },
   'packages/host/a2a': { level: 7, allowedImports: ['basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/host/http-contract'] },
   'packages/console/contract': { level: 10, allowedImports: ['basic', 'packages/im/ai', 'packages/console/protocol'] },
-  'packages/console/pagemanager': { level: 11, allowedImports: ['basic', 'packages/console/contract', 'packages/im/plugin-runtime', 'packages/im/feature-kit', 'packages/im/runtime'] },
+  'packages/console/pagemanager': { level: 11, allowedImports: ['basic', 'packages/console/contract', 'packages/im/kernel', 'packages/im/runtime'] },
   'packages/console/client': { level: 12, allowedImports: ['basic', 'packages/console/protocol', 'packages/console/contract'] },
 };
 
@@ -129,10 +126,8 @@ export const packageNameToPath = {
   '@zhin.js/host-http-contract': 'packages/host/http-contract',
   '@zhin.js/mcp': 'packages/host/mcp',
   '@zhin.js/a2a': 'packages/host/a2a',
-  '@zhin.js/plugin-runtime': 'packages/im/plugin-runtime',
   '@zhin.js/permission': 'packages/im/permission',
   '@zhin.js/harness': 'packages/im/harness',
-  '@zhin.js/feature-kit': 'packages/im/feature-kit',
   '@zhin.js/adapter': 'packages/im/adapter',
   '@zhin.js/command': 'packages/im/command',
   '@zhin.js/component': 'packages/im/component',
@@ -419,79 +414,6 @@ export function findManagementManifestViolations(manifest, manifestPath, package
   return violations;
 }
 
-/**
- * Plugins and examples reach the kernel only through `@zhin.js/core` (CLAUDE.md, forbidden imports).
- * They are not an architecture layer, so the layer table above never scans them; this list does.
- */
-export const pluginForbiddenPackages = Object.freeze(['@zhin.js/kernel']);
-export const pluginSourceRoots = Object.freeze(['plugins', 'examples']);
-
-/**
- * Imports of packages a plugin or example must not depend on directly.
- * @param {string} file repo-relative path, for the report
- * @param {string} content source text
- * @returns {Array<{ file: string, import: string, reason: string }>}
- */
-export function findPluginForbiddenImports(file, content) {
-  const violations = [];
-  const posixFile = file.replace(/\\/gu, '/');
-  for (const importPath of parseImports(content, { includeTypeOnly: true })) {
-    let forbidden = null;
-    if (importPath.startsWith('.')) {
-      // A relative path into another package's source escapes the package-name rule.
-      const target = path.posix.normalize(path.posix.join(path.posix.dirname(posixFile), importPath));
-      forbidden = pluginForbiddenPackages.find(name => {
-        const layer = packageNameToPath[name];
-        return target === layer || target.startsWith(`${layer}/`);
-      }) ?? null;
-    } else {
-      const packageName = extractBarePackageName(importPath);
-      forbidden = packageName && pluginForbiddenPackages.includes(packageName) ? packageName : null;
-    }
-    if (!forbidden) continue;
-    violations.push({
-      file,
-      import: importPath,
-      reason: `Plugins and examples must not import ${forbidden} directly; use @zhin.js/core (or zhin.js) instead`,
-    });
-  }
-  return violations;
-}
-
-const pluginSourceExtensions = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/u;
-
-/**
- * Like {@link walkTs} but also takes JavaScript modules: plugins and examples ship `.mjs` / `.cjs`
- * scripts. Build output (`lib/`, `dist/`), dependencies and tests stay skipped.
- * @param {string} dir @param {string[]} acc
- */
-function walkPluginSources(dir, acc) {
-  if (!fs.existsSync(dir)) return;
-  for (const name of fs.readdirSync(dir)) {
-    if (skipDirNames.has(name)) continue;
-    const p = path.join(dir, name);
-    const st = fs.statSync(p);
-    if (st.isDirectory()) walkPluginSources(p, acc);
-    else if (pluginSourceExtensions.test(name) && !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(name) && !name.endsWith('.d.ts')) acc.push(p);
-  }
-}
-
-/**
- * Scans `plugins/` and `examples/` under `root` for {@link findPluginForbiddenImports}.
- * @param {string} [root] repository root (tests pass a fixture directory)
- */
-export function scanPluginSources(root = repoRoot) {
-  const violations = [];
-  for (const sourceRoot of pluginSourceRoots) {
-    const files = [];
-    walkPluginSources(path.join(root, sourceRoot), files);
-    for (const file of files) {
-      violations.push(...findPluginForbiddenImports(path.relative(root, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8')));
-    }
-  }
-  return violations;
-}
-
 function managementLayerKey(packageName) {
   return packageName === '@zhin.js/cli' ? 'basic/cli' : 'packages/host/gateway';
 }
@@ -595,7 +517,7 @@ if (violations.length) {
 
   console.error('Architecture layers (bottom → top):');
   console.error('  1. basic/ (logger, schema, database, cli)');
-  console.error('  2. packages/im/kernel (no IM concepts)');
+  console.error('  2. packages/im/kernel (plugin model, Feature kit, primitives; no IM layer)');
   console.error('  3. packages/im/ai (providers, agents, memory)');
   console.error('  4. packages/im/harness & packages/im/core (Plugin, Adapter, Endpoint, Command, Venue, Harness)');
   console.error('  5. packages/im/agent (ZhinAgent, security policies)');
@@ -653,8 +575,6 @@ for (const file of agentFiles) {
   }
 }
 
-// 插件与示例不得直接依赖 kernel（经 @zhin.js/core）。它们不属于任何层，上面的层表扫不到。
-reverseViolations.push(...scanPluginSources());
 
 if (reverseViolations.length) {
   console.error('\nHarness assistant reverse-dependency check: FAILED\n');

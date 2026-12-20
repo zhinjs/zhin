@@ -24,6 +24,6 @@ export class LineAdapter extends Adapter<LineEndpoint, LineEndpointConfig, LineC
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'line': LineAdapter; }
 }

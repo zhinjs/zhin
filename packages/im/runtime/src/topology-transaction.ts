@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import type { PluginId } from '@zhin.js/plugin-runtime';
+import type { PluginId } from '@zhin.js/kernel';
 import type { ZhinFeatureManifest, ZhinPluginManifest } from './manifest.js';
 import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
 

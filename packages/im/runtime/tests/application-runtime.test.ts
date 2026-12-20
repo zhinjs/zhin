@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setImmediate } from 'node:timers/promises';
-import { createCapabilityContext } from '@zhin.js/feature-kit';
 import {
+  createCapabilityContext,
   applyConfigPatches,
   definePlugin,
   rootPluginId,
@@ -12,7 +12,7 @@ import {
   type ConfigPatch,
   type PluginDefinition,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { RootRuntime, primaryConfigToken, type ManifestWarning, type PrimaryConfig, type ModuleRuntime } from '../src/index.js';
 
 const temporary: string[] = [];

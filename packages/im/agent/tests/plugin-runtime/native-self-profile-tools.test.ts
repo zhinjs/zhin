@@ -2,7 +2,7 @@ import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EndpointDeliveryError, type SelfProfilePort, type SelfProfileSnapshot } from '@zhin.js/im-contract';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolExecutionContext } from '@zhin.js/tool';
 import { createNativeSelfProfileToolFeatures, type NativeSelfProfileToolOptions } from '../../src/plugin-runtime/native-self-profile-tools.js';
 import { createTurnIngress, type TurnOrigin } from '../../src/turn/turn-ingress.js';

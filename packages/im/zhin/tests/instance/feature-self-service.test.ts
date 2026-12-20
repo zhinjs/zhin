@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   applyConfigPatches, childPluginId, createCapabilitySlot, featureId, rootPluginId,
   type CapabilitySlot, type PluginId, type RuntimeConfigDocument, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { CommandIndex, type CommandDefinition } from '@zhin.js/command';
 import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
 import type { ConsoleAuditEntry } from '@zhin.js/host-http';

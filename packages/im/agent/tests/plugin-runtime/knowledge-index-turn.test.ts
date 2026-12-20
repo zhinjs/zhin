@@ -1,5 +1,5 @@
 import { createUserMessage } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { UsageQuota } from '../../src/security/usage-quota.js';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import type { AgentTurnExecutionContext } from '../../src/plugin-runtime/agent-runtime.js';

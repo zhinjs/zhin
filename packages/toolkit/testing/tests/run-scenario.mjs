@@ -13,7 +13,7 @@ const link = async (name, source) => {
   await symlink(source, destination, process.platform === 'win32' ? 'junction' : 'dir');
 };
 try {
-  for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature', 'plugin-runtime', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill']) {
+  for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature', 'kernel', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill']) {
     await link(`@zhin.js/${name}`, join(repo, 'packages/im', name));
   }
   await link('@zhin.js/testing', join(repo, 'packages/toolkit/testing'));

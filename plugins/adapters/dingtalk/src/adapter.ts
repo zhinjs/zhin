@@ -44,6 +44,6 @@ export class DingTalkAdapter extends Adapter<DingTalkEndpoint, DingTalkEndpointC
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'dingtalk': DingTalkAdapter; }
 }

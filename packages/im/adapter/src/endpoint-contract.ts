@@ -1,4 +1,4 @@
-import type { CapabilityId } from '@zhin.js/plugin-runtime';
+import type { CapabilityId } from '@zhin.js/kernel';
 import type { ConversationRef, MessageRef, PlatformStanding } from '@zhin.js/im-contract';
 export type { EndpointSendPart, EndpointSendResult } from '@zhin.js/im-contract';
 
@@ -45,7 +45,7 @@ export interface EndpointSendRequest {
   /** Account/operation cancellation; never serialized directly over a worker boundary. */
   readonly signal?: AbortSignal;
   /** Trusted operation language, resolved by the unified send chain. */
-  readonly locale?: import('@zhin.js/plugin-runtime').Locale;
+  readonly locale?: import('@zhin.js/kernel').Locale;
   /** The Endpoint derives its native target from this canonical conversation address. */
   readonly conversation: ConversationRef;
   readonly payload: unknown;

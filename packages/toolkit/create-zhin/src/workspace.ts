@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import fs from 'fs-extra';
 import path from 'path';
 import { fileURLToPath } from 'url';

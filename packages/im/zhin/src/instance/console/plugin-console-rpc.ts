@@ -24,7 +24,7 @@ import {
   type RuntimeSnapshot,
   type SnapshotLease,
   type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 /** Conservative bounds: Console pages need small status shapes, not dumps. */
 export const PLUGIN_CONSOLE_RPC_INPUT_LIMIT = 64 * 1024;

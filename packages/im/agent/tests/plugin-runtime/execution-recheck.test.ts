@@ -3,7 +3,7 @@
  * *current* chat role and the Bot's own standing again instead of the turn-start facts.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { PermissionHost, permissionHostToken, type PermissionSenderRoles } from '@zhin.js/permission';
 import { defineAgentTool, ToolIndex, toolFeatureId } from '@zhin.js/tool';
 import { CapabilityIngress } from '../../src/plugin-runtime/capability-ingress.js';

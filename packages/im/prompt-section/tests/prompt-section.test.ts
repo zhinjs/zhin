@@ -4,12 +4,10 @@ import {
   createCapabilitySlot,
   rootPluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import {
   FeatureDiscovery,
   type DirectoryEntry,
   type DiscoveryHost,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import promptSectionFeature, {
   PromptSectionIndex,
   defineAgentPromptSection,

@@ -16,7 +16,7 @@ import {
   scheduleRootHostToken,
   type DatabaseHost,
   type ScheduleHost,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '../src/index.js';
 
 const temporary: string[] = [];

@@ -44,7 +44,7 @@ export const GAME_RECORDS_DEFINITION: Record<string, unknown> = Object.freeze({
   created_at: { type: 'bigint', default: 0 },
 });
 
-/** Plugin Runtime DatabaseHost 的最小结构（与 @zhin.js/plugin-runtime 的 DatabaseHost 结构对齐） */
+/** Plugin Runtime DatabaseHost 的最小结构（与 @zhin.js/kernel 的 DatabaseHost 结构对齐） */
 export interface GameRecordDatabaseHost extends HostGameDbSource {
   define(name: string, definition: Record<string, unknown>): void;
 }

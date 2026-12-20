@@ -24,7 +24,7 @@
  * inside lists (a credential-like list key such as `tokens`, or list items that are credentials).
  */
 import { isDeepStrictEqual } from 'node:util';
-import { environmentReferencesIn, type PluginId } from '@zhin.js/plugin-runtime';
+import { environmentReferencesIn, type PluginId } from '@zhin.js/kernel';
 import { AdapterManagementError, type EndpointDesiredRecord } from './adapter-types.js';
 import { readConfigurationPath, writeConfigurationPath } from './configuration-fields.js';
 import { endpointCreationConfiguration } from './endpoint-profile.js';

@@ -2,7 +2,7 @@
 // change as a new runtime generation, then check what members actually see in the conversation.
 import assert from 'node:assert/strict';
 import { PluginTestKit, FakeClock, FakeScheduleRootHost } from '../../../packages/toolkit/testing/src/index.ts';
-import { PluginScheduleHost, rootPluginId, scheduleHostToken, scheduleRootHostToken } from '../../../packages/im/plugin-runtime/src/index.ts';
+import { PluginScheduleHost, rootPluginId, scheduleHostToken, scheduleRootHostToken } from '../../../packages/im/kernel/src/index.ts';
 import { createSmokeProject } from '../harness/smoke-project.mjs';
 import { deliveryText, lastDeliveryText, smokeStep } from '../harness/smoke-checks.mjs';
 

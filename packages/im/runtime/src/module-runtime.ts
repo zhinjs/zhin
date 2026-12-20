@@ -3,8 +3,8 @@ import {
   runWithPluginCollector,
   type CollectedCapabilityEntry,
   type Dispose,
-} from '@zhin.js/plugin-runtime';
-import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+  type ClientModuleRequest,
+} from '@zhin.js/kernel';
 import {
   readModuleAmbientCapabilities,
   rememberModuleAmbientCapabilities,

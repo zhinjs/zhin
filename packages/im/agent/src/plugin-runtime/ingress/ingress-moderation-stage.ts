@@ -3,7 +3,7 @@ import type { HostMailbox } from '../../collaboration/host-mailbox.js';
 import type { ImRuntime, Message } from '@zhin.js/core/runtime';
 import type { ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import {
   modelMediaTrust,
   publishOutboundElements,

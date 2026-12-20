@@ -14,7 +14,7 @@ import {
   INBOX_TABLE_NOTICE,
   INBOX_TABLE_REQUEST,
   insertInboxRow,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { StructuredDatabase } from '@zhin.js/database';
 import { migrateConversationColumns, migrateInboxColumns } from '@zhin.js/core/runtime';
 import { createDatabaseHost } from '@zhin.js/core/runtime';

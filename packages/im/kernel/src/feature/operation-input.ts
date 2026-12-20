@@ -1,5 +1,6 @@
 import type { CapabilityOperationFactory } from './operation-resources.js';
-import type { PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { PluginId } from '../identity.js';
+import type { RuntimeSnapshot } from '../snapshot.js';
 
 /** @internal Author binding carried by an operation input, never by global state. */
 export const operationInputBinding = Symbol.for('zhin.operation-input-binding/1');

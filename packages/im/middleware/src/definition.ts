@@ -7,7 +7,7 @@ import type {
   OperationSession,
   CapabilityContext,
   RegisteredAdapterName,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import { assertPermitSyntax } from '@zhin.js/permission';
 import type { MiddlewareContinuation } from './continuation.js';
 export type { MiddlewareContinuation } from './continuation.js';
@@ -71,7 +71,7 @@ export type MiddlewareDefinition<
       handle(context: MiddlewareContext<TInput, TConfig, TAdapter>, next: OutboundMiddlewareNext): void | Promise<void> }
 );
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addMiddleware<TInput = unknown>(
       localName: string,

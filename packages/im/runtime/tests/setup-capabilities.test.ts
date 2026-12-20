@@ -5,8 +5,8 @@ import {
   rootPluginId,
   type CapabilitySlot,
   type SetupCapabilityRegistration,
-} from '@zhin.js/plugin-runtime';
-import { defineFeatureProvider } from '@zhin.js/feature-kit';
+  defineFeatureProvider,
+} from '@zhin.js/kernel';
 import {
   addCapabilitySlot,
   featureSetupAliases,

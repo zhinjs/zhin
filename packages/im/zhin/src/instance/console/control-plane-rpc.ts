@@ -8,7 +8,7 @@ import type {
   ControlTemporaryOverride,
   DecisionEventLog,
 } from '@zhin.js/agent';
-import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcMethod, type PluginConsoleRpcStatus } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcMethod, type PluginConsoleRpcStatus } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 /**

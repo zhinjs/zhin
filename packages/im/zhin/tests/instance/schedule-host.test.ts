@@ -8,7 +8,7 @@ import {
   rootPluginId,
   scheduleHostToken,
   scheduleRootHostToken,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { RootResourceContext } from '@zhin.js/runtime';
 import {
   createScheduleHost,
