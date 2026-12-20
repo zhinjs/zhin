@@ -31,7 +31,7 @@ pnpm add @zhin.js/adapter-icqq @icqqjs/icqq
 pnpm add @icqqjs/qqsign
 ```
 
-`@icqqjs/*` is published on GitHub Packages and needs a token with `read:packages`. To deploy on someone else's server without handing over that token, run `npx zhin vendor` on a machine that has it: `@icqqjs/icqq`, `@icqqjs/qqsign` and the signing binaries for every platform are packed into the project's `vendor/`, and the dependencies point at `file:vendor/…`. Deliver `vendor/` with `package.json` and the lockfile; `pnpm install` there needs no `NPM_TOKEN` (see [CLI reference: vendor](../cli/index.md#vendor)).
+`@icqqjs/*` is published on GitHub Packages and needs a token with `read:packages`. To deploy on someone else's server without handing over that token, run `npx zhin vendor` on a machine that has it: `@icqqjs/icqq`, `@icqqjs/qqsign` and the signing binary for the server platform (default linux-x64, see `--platform`) are packed into the project's `vendor/`, and the dependencies point at `file:vendor/…`. Deliver `vendor/` with `package.json` and the lockfile; `pnpm install` there needs no `NPM_TOKEN` (see [CLI reference: vendor](../cli/index.md#vendor)).
 
 ## Prerequisites
 

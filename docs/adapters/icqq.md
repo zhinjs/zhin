@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/icqq/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/icqq/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=a50bd24008355a1b -->
+<!-- sync-adapter-docs:sha256=09d1cc4c70ee6cb2 -->
 
 # @zhin.js/adapter-icqq
 
@@ -46,7 +46,7 @@ pnpm add @icqqjs/qqsign
 
 ### 部署到别人的服务器（不交出令牌）
 
-在有令牌的机器上运行 `npx zhin vendor`：它把 `@icqqjs/icqq`、`@icqqjs/qqsign` 及各平台的签名原生包打成 tarball 放进项目 `vendor/`，并把依赖改成 `file:vendor/…`。把 `vendor/` 连同 `package.json`、锁文件一起交付，对方服务器直接 `pnpm install`，不需要 `NPM_TOKEN`。详见 [CLI 参考：vendor](https://zhin.js.org/cli/#vendor)。
+在有令牌的机器上运行 `npx zhin vendor`：它把 `@icqqjs/icqq`、`@icqqjs/qqsign` 和客户服务器平台的签名原生包（默认 linux-x64，`--platform` 可改）打成 tarball 放进项目 `vendor/`，并把依赖改成 `file:vendor/…`。把 `vendor/` 连同 `package.json`、锁文件一起交付，对方服务器直接 `pnpm install`，不需要 `NPM_TOKEN`。详见 [CLI 参考：vendor](https://zhin.js.org/cli/#vendor)。
 
 ## 前置条件
 

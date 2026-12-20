@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import {
   checkVendoredPackages,
+  parsePlatformTarget,
+  VendorError,
   readTarballManifest,
   readVendorManifest,
   vendoredInstallSource,
@@ -104,14 +106,14 @@ describe('private package vendoring', () => {
     expect(result.manifest.packages.map(entry => [entry.name, entry.version, entry.direct])).toEqual([
       ['@icqqjs/icqq', '1.13.8', true],
       ['@icqqjs/qqsign', '0.2.13', true],
-      ['@icqqjs/qqsign-darwin-arm64', '0.2.13', false],
       ['@icqqjs/qqsign-linux-x64-gnu', '0.2.13', false],
     ]);
-    // Every platform binary is delivered, not only the one for the machine running the command.
+    // pnpm: only binaries for the target platform (default linux-x64); the others are removed.
+    expect(result.excluded).toEqual(['@icqqjs/qqsign-darwin-arm64']);
+    expect(result.manifest).toMatchObject({ platforms: ['linux-x64'], excluded: ['@icqqjs/qqsign-darwin-arm64'] });
     expect((await readdir(join(root, 'vendor'))).sort()).toEqual([
       'icqqjs-icqq-1.13.8.tgz',
       'icqqjs-qqsign-0.2.13.tgz',
-      'icqqjs-qqsign-darwin-arm64-0.2.13.tgz',
       'icqqjs-qqsign-linux-x64-gnu-0.2.13.tgz',
       'zhin-vendor.json',
     ]);
@@ -125,12 +127,11 @@ describe('private package vendoring', () => {
     expect(manifest.pnpm.overrides).toEqual({
       '@icqqjs/icqq': 'file:vendor/icqqjs-icqq-1.13.8.tgz',
       '@icqqjs/qqsign': 'file:vendor/icqqjs-qqsign-0.2.13.tgz',
-      '@icqqjs/qqsign-darwin-arm64': 'file:vendor/icqqjs-qqsign-darwin-arm64-0.2.13.tgz',
       '@icqqjs/qqsign-linux-x64-gnu': 'file:vendor/icqqjs-qqsign-linux-x64-gnu-0.2.13.tgz',
+      '@icqqjs/qqsign-darwin-arm64': '-',
     });
-    // pnpm installs every vendored platform binary instead of skipping (and, on pnpm 10, mislinking) the others.
-    expect(manifest.pnpm.supportedArchitectures).toEqual({ os: ['current', 'darwin', 'linux'], cpu: ['current', 'arm64', 'x64'] });
-    expect(result.manifest.packages.find(entry => entry.name === '@icqqjs/qqsign-linux-x64-gnu')).toMatchObject({ os: ['linux'], cpu: ['x64'] });
+    // One target: no project-wide supportedArchitectures.
+    expect(manifest.pnpm.supportedArchitectures).toBeUndefined();
     // Public packages are never packed.
     expect(commands.packed.every(spec => spec.startsWith('@icqqjs/'))).toBe(true);
   });
@@ -145,22 +146,29 @@ describe('private package vendoring', () => {
     expect(manifest.pnpm).toBeUndefined();
   });
 
-  it('prefers the installed version, keeps the original range and cleans up on a re-run', async () => {
+  it('prefers the installed version, then the one vendored before, and keeps the original range', async () => {
     await project({ name: 'bot', dependencies: { '@wchats/ipad': '~0.0.1', '@wchats/ipad-sign': '0.0.1' } });
     const registry: Registry = { ...REGISTRY, '@wchats/ipad': { ...REGISTRY['@wchats/ipad'], '0.0.2': {} } };
     await mkdir(join(root, 'node_modules', '@wchats', 'ipad'), { recursive: true });
     await writeFile(join(root, 'node_modules', '@wchats', 'ipad', 'package.json'), JSON.stringify({ name: '@wchats/ipad', version: '0.0.1' }));
     const commands = fakeCommands(registry, { '@wchats': 'https://npm.pkg.github.com/' });
-    await vendorPrivatePackages(root, { commands, manager: 'pnpm' });
+    const first = await vendorPrivatePackages(root, { commands, manager: 'pnpm' });
     expect(commands.packed).toEqual(['@wchats/ipad@0.0.1', '@wchats/ipad-sign@0.0.1']);
+    expect(first.written).toEqual(['package.json', 'vendor/zhin-vendor.json']);
     expect((await readVendorManifest(root))?.packages.find(entry => entry.name === '@wchats/ipad')?.range).toBe('~0.0.1');
 
-    // The installed copy goes away: the re-run resolves the original range again.
+    // Without the installed copy the re-run delivers the same version again, not the newest in range.
     await rm(join(root, 'node_modules'), { recursive: true });
     const again = fakeCommands(registry, { '@wchats': 'https://npm.pkg.github.com/' });
     const result = await vendorPrivatePackages(root, { commands: again, manager: 'pnpm' });
-    expect(again.packed[0]).toBe('@wchats/ipad@~0.0.1');
-    expect(result.removed).toEqual(['vendor/wchats-ipad-0.0.1.tgz']);
+    expect(again.packed[0]).toBe('@wchats/ipad@0.0.1');
+    expect(result.removed).toEqual([]);
+
+    // Installing a newer version is how the delivered version moves.
+    await mkdir(join(root, 'node_modules', '@wchats', 'ipad'), { recursive: true });
+    await writeFile(join(root, 'node_modules', '@wchats', 'ipad', 'package.json'), JSON.stringify({ name: '@wchats/ipad', version: '0.0.2' }));
+    const upgraded = await vendorPrivatePackages(root, { commands: fakeCommands(registry, {}), manager: 'pnpm' });
+    expect(upgraded.removed).toEqual(['vendor/wchats-ipad-0.0.1.tgz']);
     expect((await readdir(join(root, 'vendor'))).sort()).toEqual(['wchats-ipad-0.0.2.tgz', 'wchats-ipad-sign-0.0.1.tgz', 'zhin-vendor.json']);
     expect((await readProject()).dependencies['@wchats/ipad']).toBe('file:vendor/wchats-ipad-0.0.2.tgz');
   });
@@ -168,9 +176,12 @@ describe('private package vendoring', () => {
   it('restores the range of a package that is no longer treated as private', async () => {
     await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' }, pnpm: { overrides: { lodash: '4.17.21' } } });
     await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, { '@wchats': 'https://npm.pkg.github.com/' }), manager: 'pnpm' });
-    await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, {}), manager: 'pnpm', scopes: ['@other'] });
+    const restoredRun = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, {}), manager: 'pnpm', scopes: ['@other'] });
+    expect(restoredRun.restored).toEqual(['@wchats/ipad-sign']);
+    expect(restoredRun.removed).toEqual(['vendor/wchats-ipad-sign-0.0.1.tgz']);
     const manifest = await readProject();
     expect(manifest.dependencies['@wchats/ipad-sign']).toBe('0.0.1');
+    expect((await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, {}), manager: 'pnpm', scopes: ['@other'] })).restored).toEqual([]);
     expect(manifest.pnpm.overrides).toEqual({ lodash: '4.17.21' });
     expect(await readVendorManifest(root)).toBeUndefined();
   });
@@ -188,28 +199,89 @@ describe('private package vendoring', () => {
       lodash: '4.17.21',
       '@icqqjs/icqq': 'file:vendor/icqqjs-icqq-1.13.8.tgz',
       '@icqqjs/qqsign': 'file:vendor/icqqjs-qqsign-0.2.13.tgz',
-      '@icqqjs/qqsign-darwin-arm64': 'file:vendor/icqqjs-qqsign-darwin-arm64-0.2.13.tgz',
       '@icqqjs/qqsign-linux-x64-gnu': 'file:vendor/icqqjs-qqsign-linux-x64-gnu-0.2.13.tgz',
+      '@icqqjs/qqsign-darwin-arm64': '-',
     });
-    expect(workspace.supportedArchitectures).toEqual({ os: ['current', 'darwin', 'linux'], cpu: ['current', 'arm64', 'x64'] });
   });
 
-  it('creates pnpm-workspace.yaml only for pnpm 11, which no longer reads package.json#pnpm', async () => {
+  it('keeps binaries for several targets and lists exactly those in supportedArchitectures', async () => {
+    await project({ name: 'bot', dependencies: { '@icqqjs/qqsign': 'latest' } });
+    const result = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), scopes: ['@icqqjs'], manager: 'pnpm', platforms: ['linux-x64', 'darwin-arm64'] });
+    expect(result.excluded).toEqual([]);
+    expect((await readProject()).pnpm.supportedArchitectures).toEqual({ os: ['current', 'darwin', 'linux'], cpu: ['current', 'arm64', 'x64'], libc: ['current', 'glibc'] });
+    // Back to one target (remembered from the manifest otherwise): the setting it wrote goes away.
+    const again = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), scopes: ['@icqqjs'], manager: 'pnpm', platforms: ['darwin-arm64'] });
+    expect(again.excluded).toEqual(['@icqqjs/qqsign-linux-x64-gnu']);
+    expect((await readProject()).pnpm.supportedArchitectures).toBeUndefined();
+    expect((await readProject()).pnpm.overrides['@icqqjs/qqsign-linux-x64-gnu']).toBe('-');
+    const third = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), scopes: ['@icqqjs'], manager: 'pnpm' });
+    expect(third.manifest.platforms).toEqual(['darwin-arm64']);
+  });
+
+  it('delivers every platform to npm, which installs file: binaries for other platforms fine', async () => {
+    await project({ name: 'bot', dependencies: { '@icqqjs/qqsign': 'latest' } });
+    const result = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), scopes: ['@icqqjs'], manager: 'npm' });
+    expect(result.excluded).toEqual([]);
+    expect(result.manifest.platforms).toBeUndefined();
+    expect(Object.keys((await readProject()).overrides).sort()).toEqual(['@icqqjs/icqq', '@icqqjs/qqsign', '@icqqjs/qqsign-darwin-arm64', '@icqqjs/qqsign-linux-x64-gnu']);
+  });
+
+  it('rejects a malformed platform', () => {
+    expect(() => parsePlatformTarget('linux')).toThrow(VendorError);
+    expect(() => parsePlatformTarget('darwin-arm64-musl')).toThrow(VendorError);
+    expect(parsePlatformTarget('linux-arm64-gnu')).toEqual({ os: 'linux', cpu: 'arm64', libc: 'glibc' });
+    expect(parsePlatformTarget('win32-x64')).toEqual({ os: 'win32', cpu: 'x64' });
+  });
+
+  it('creates pnpm-workspace.yaml only for pnpm 11 (local or pinned), and keeps package.json#pnpm for pnpm 9 / 10', async () => {
     await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' } });
     await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 10 }, scopes: ['@wchats'], manager: 'pnpm' });
     await expect(readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).rejects.toThrow();
     await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 11 }, scopes: ['@wchats'], manager: 'pnpm' });
     const { parse } = await import('yaml');
     expect(parse(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8'))).toEqual({ overrides: { '@wchats/ipad-sign': 'file:vendor/wchats-ipad-sign-0.0.1.tgz' } });
-    // pnpm 11 no longer reads package.json#pnpm: the earlier entries are dropped there.
-    expect((await readProject()).pnpm).toBeUndefined();
+    expect((await readProject()).pnpm.overrides).toEqual({ '@wchats/ipad-sign': 'file:vendor/wchats-ipad-sign-0.0.1.tgz' });
+
+    // A packageManager pin decides over the local pnpm.
+    await rm(join(root, 'pnpm-workspace.yaml'));
+    await writeFile(join(root, 'package.json'), JSON.stringify({ ...(await readProject()), packageManager: 'pnpm@11.2.0' }));
+    await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 9 }, scopes: ['@wchats'], manager: 'pnpm' });
+    expect(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).toContain('@wchats/ipad-sign');
+  });
+
+  it('accepts an empty overrides key in pnpm-workspace.yaml', async () => {
+    await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' } });
+    await writeFile(join(root, 'pnpm-workspace.yaml'), 'overrides:\n');
+    await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), scopes: ['@wchats'], manager: 'pnpm' });
+    const { parse } = await import('yaml');
+    expect(parse(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).overrides).toEqual({ '@wchats/ipad-sign': 'file:vendor/wchats-ipad-sign-0.0.1.tgz' });
+  });
+
+  it('keeps the vendoring on a re-run where the private registry is not configured (the customer machine)', async () => {
+    await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' } });
+    await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, { '@wchats': 'https://npm.pkg.github.com/' }), manager: 'pnpm' });
+    const result = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, {}), manager: 'pnpm' });
+    expect(result.removed).toEqual([]);
+    expect(result.restored).toEqual([]);
+    expect((await readProject()).dependencies['@wchats/ipad-sign']).toBe('file:vendor/wchats-ipad-sign-0.0.1.tgz');
+  });
+
+  it('reuses the version vendored before for a transitive package that is not in the root node_modules', async () => {
+    const registry: Registry = { ...REGISTRY, '@icqqjs/qqsign-linux-x64-gnu': { '0.2.13': {}, '0.2.14': {} } };
+    const first: Registry = { ...registry, '@icqqjs/qqsign': { '0.2.13': { optionalDependencies: { '@icqqjs/qqsign-linux-x64-gnu': '^0.2.13' } } } };
+    await project({ name: 'bot', dependencies: { '@icqqjs/qqsign': '0.2.13' } });
+    const pinned: Registry = { ...first, '@icqqjs/qqsign-linux-x64-gnu': { '0.2.13': {} } };
+    await vendorPrivatePackages(root, { commands: fakeCommands(pinned), scopes: ['@icqqjs'], manager: 'pnpm' });
+    const again = fakeCommands(first);
+    await vendorPrivatePackages(root, { commands: again, scopes: ['@icqqjs'], manager: 'pnpm' });
+    expect(again.packed).toContain('@icqqjs/qqsign-linux-x64-gnu@0.2.13');
   });
 
   it('writes nothing in a dry run', async () => {
     await project({ name: 'bot', dependencies: { '@icqqjs/icqq': 'latest' } });
     const before = await readFile(join(root, 'package.json'), 'utf8');
     const result = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), scopes: ['icqqjs'], dryRun: true, manager: 'pnpm' });
-    expect(result.manifest.packages).toHaveLength(4);
+    expect(result.manifest.packages).toHaveLength(3);
     expect(await readFile(join(root, 'package.json'), 'utf8')).toBe(before);
     await expect(readdir(join(root, 'vendor'))).rejects.toThrow();
   });
@@ -217,16 +289,27 @@ describe('private package vendoring', () => {
   it('reports dependencies a customer machine could not install without the token', async () => {
     await project({ name: 'bot', dependencies: { '@icqqjs/icqq': 'latest' } });
     await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), scopes: ['@icqqjs'], manager: 'pnpm' });
-    expect(await checkVendoredPackages(root)).toEqual([]);
+    expect(await checkVendoredPackages(root, { manager: 'pnpm' })).toEqual([]);
 
     const manifest = await readProject();
     manifest.devDependencies = { '@icqqjs/qqsign': '^0.2.0' };
     await writeFile(join(root, 'package.json'), JSON.stringify(manifest));
     await rm(join(root, 'vendor', 'icqqjs-icqq-1.13.8.tgz'));
-    expect((await checkVendoredPackages(root)).map(issue => [issue.name, issue.problem])).toEqual([
+    delete manifest.pnpm.overrides['@icqqjs/qqsign-darwin-arm64'];
+    delete manifest.pnpm.overrides['@icqqjs/qqsign-linux-x64-gnu'];
+    await writeFile(join(root, 'package.json'), JSON.stringify(manifest));
+    expect((await checkVendoredPackages(root, { manager: 'pnpm' })).map(issue => [issue.name, issue.problem])).toEqual([
       ['@icqqjs/qqsign', 'not-vendored'],
       ['@icqqjs/icqq', 'missing-tarball'],
+      ['@icqqjs/qqsign-linux-x64-gnu', 'missing-override'],
+      ['@icqqjs/qqsign-darwin-arm64', 'missing-override'],
     ]);
+  });
+
+  it('fails the check of a project that was never vendored, finding the private scopes from npm config', async () => {
+    await project({ name: 'bot', dependencies: { '@icqqjs/icqq': '^1.12.2', ms: '^2.1.3' } });
+    const issues = await checkVendoredPackages(root, { commands: fakeCommands(REGISTRY, { '@icqqjs': 'https://npm.pkg.github.com/' }), manager: 'pnpm' });
+    expect(issues.map(issue => [issue.name, issue.problem])).toEqual([['@icqqjs/icqq', 'not-vendored']]);
   });
 
   it('maps a Console install of a vendored package to its tarball', async () => {

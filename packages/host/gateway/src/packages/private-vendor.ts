@@ -5,9 +5,14 @@
  * `@wchats/*` on GitHub Packages). Installing them on a customer's server would mean handing
  * over the registry token. `vendorPrivatePackages` runs where the token already is: it packs
  * every private package the project needs (direct dependencies and their private dependency
- * closure, all platform variants included) into `vendor/`, points `package.json` at those
- * tarballs (`file:vendor/…` plus package-manager overrides for the transitive ones), and records
- * them in `vendor/zhin-vendor.json`. The delivered project then installs without any token.
+ * closure) into `vendor/`, points `package.json` at those tarballs (`file:vendor/…` plus
+ * package-manager overrides for the transitive ones), and records them in
+ * `vendor/zhin-vendor.json`. The delivered project then installs without any token.
+ *
+ * Per-platform binaries (`@icqqjs/qqsign-linux-x64-gnu`, …) are kept for the target platforms only
+ * (default `linux-x64`), and for pnpm the others are removed with a `-` override: pnpm 10 / 11
+ * link a skipped `file:` tarball as the bare file and the install fails with ENOTDIR, so no
+ * vendored binary may be one the installing machine skips. npm / yarn / bun get every platform.
  *
  * The gateway reads the manifest so that a Console install of a vendored package uses the
  * tarball instead of the registry ({@link vendoredInstallSource}).
@@ -16,7 +21,7 @@ import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
-import { Document, isMap, parseDocument } from 'yaml';
+import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import { gunzipSync } from 'node:zlib';
 import { detectPackageManager, resolveCommand, type PackageManagerName } from '../onboarding/package-manager.js';
 
@@ -39,7 +44,7 @@ export interface VendoredPackage {
   readonly range: string;
   /** Declared by the project itself (as opposed to reached through another vendored package). */
   readonly direct: boolean;
-  /** The package's own `os` / `cpu` / `libc` (platform binaries such as `@icqqjs/qqsign-linux-x64-gnu`). */
+  /** The `os` / `cpu` / `libc` a platform binary (`@icqqjs/qqsign-linux-x64-gnu`) declares. */
   readonly os?: readonly string[];
   readonly cpu?: readonly string[];
   readonly libc?: readonly string[];
@@ -50,6 +55,10 @@ export interface VendorManifest {
   /** Scopes treated as private when the manifest was written, e.g. `@icqqjs`. */
   readonly scopes: readonly string[];
   readonly packages: readonly VendoredPackage[];
+  /** Target platforms for pnpm (`linux-x64`, `linux-arm64-musl`, …). */
+  readonly platforms?: readonly string[];
+  /** Platform binaries left out for pnpm (overridden to `-`). */
+  readonly excluded?: readonly string[];
 }
 
 /** What packing one package produced. */
@@ -79,6 +88,11 @@ export interface VendorOptions {
   readonly dryRun?: boolean;
   /** Injection point for tests. */
   readonly commands?: VendorCommands;
+  /**
+   * Platforms the delivered project installs on, `os-cpu[-libc]` (`linux-x64`, `linux-arm64-musl`,
+   * `darwin-arm64`). pnpm only; default: the previous run's, else `linux-x64`.
+   */
+  readonly platforms?: readonly string[];
   /** Package manager whose override field is written; detected from the project otherwise. */
   readonly manager?: PackageManagerName;
   readonly onProgress?: (message: string) => void;
@@ -90,6 +104,12 @@ export interface VendorResult {
   readonly removed: readonly string[];
   /** Ranges a vendored package does not satisfy (one version per name is delivered). */
   readonly conflicts: readonly { readonly name: string; readonly range: string; readonly version: string; readonly requiredBy: string }[];
+  /** Direct dependencies put back to the range they were vendored from (no longer private). */
+  readonly restored: readonly string[];
+  /** Platform binaries left out for pnpm (not one of the target platforms). */
+  readonly excluded: readonly string[];
+  /** Project files written (relative), empty in a dry run. */
+  readonly written: readonly string[];
   readonly manager: PackageManagerName;
   readonly dryRun: boolean;
 }
@@ -153,6 +173,8 @@ export async function readVendorManifest(projectRoot: string): Promise<VendorMan
       version: 1,
       scopes: Object.freeze((Array.isArray(parsed.scopes) ? parsed.scopes : []).filter((scope): scope is string => typeof scope === 'string')),
       packages: Object.freeze(packages.map(entry => Object.freeze({ ...entry }))),
+      ...(Array.isArray(parsed.platforms) ? { platforms: Object.freeze(parsed.platforms.filter((item): item is string => typeof item === 'string')) } : {}),
+      ...(Array.isArray(parsed.excluded) ? { excluded: Object.freeze(parsed.excluded.filter((item): item is string => typeof item === 'string')) } : {}),
     });
   } catch {
     return undefined;
@@ -172,11 +194,18 @@ export function vendoredInstallSource(manifest: VendorManifest | undefined, name
   return `${name}@${fileSpec(entry.file)}`;
 }
 
-/** Reads `package/package.json` from an npm tarball (gzip + ustar/pax). */
-export function readTarballManifest(tarball: Buffer): Record<string, unknown> {
-  const data = gunzipSync(tarball);
+interface TarEntry {
+  readonly header: number;
+  readonly size: number;
+  /** A pax header in front of the entry overrides its size: rewriting it is refused. */
+  readonly paxSize: boolean;
+}
+
+/** Locates `<top>/package.json` in an uncompressed npm tarball (ustar, pax `x`, GNU `L`). */
+function findManifestEntry(data: Buffer): TarEntry {
   let offset = 0;
   let longName: string | undefined;
+  let paxSize = false;
   while (offset + 512 <= data.length) {
     const header = data.subarray(offset, offset + 512);
     if (header.every(byte => byte === 0)) break;
@@ -188,10 +217,12 @@ export function readTarballManifest(tarball: Buffer): Record<string, unknown> {
     const size = Number.parseInt(field(124, 12).trim() || '0', 8);
     const type = field(156, 1);
     const body = data.subarray(offset + 512, offset + 512 + size);
+    const at = offset;
     offset += 512 + Math.ceil(size / 512) * 512;
     if (type === 'x') {
-      const path = /(?:^|\n)\d+ path=([^\n]*)\n/u.exec(body.toString('utf8'));
-      longName = path?.[1];
+      const text = body.toString('utf8');
+      longName = /(?:^|\n)\d+ path=([^\n]*)\n/u.exec(text)?.[1];
+      paxSize = /(?:^|\n)\d+ size=/u.test(text);
       continue;
     }
     if (type === 'L') {
@@ -200,12 +231,21 @@ export function readTarballManifest(tarball: Buffer): Record<string, unknown> {
     }
     const prefix = field(345, 155);
     const name = longName ?? (prefix ? `${prefix}/${field(0, 100)}` : field(0, 100));
+    const sizeFromPax = paxSize;
     longName = undefined;
+    paxSize = false;
     if ((type === '0' || type === '' || type === '\0') && name.split('/').slice(1).join('/') === 'package.json') {
-      return JSON.parse(body.toString('utf8')) as Record<string, unknown>;
+      return { header: at, size, paxSize: sizeFromPax };
     }
   }
   throw new VendorError('tarball has no package.json');
+}
+
+/** Reads `package/package.json` from an npm tarball (gzip + ustar/pax). */
+export function readTarballManifest(tarball: Buffer): Record<string, unknown> {
+  const data = gunzipSync(tarball);
+  const entry = findManifestEntry(data);
+  return JSON.parse(data.subarray(entry.header + 512, entry.header + 512 + entry.size).toString('utf8')) as Record<string, unknown>;
 }
 
 function run(command: string, args: readonly string[], cwd: string): Promise<string> {
@@ -285,62 +325,85 @@ function withOverrides(project: ProjectManifest, manager: PackageManagerName, ov
   return next;
 }
 
-type Architectures = { os: string[]; cpu: string[]; libc?: string[] };
-
-/**
- * pnpm's `supportedArchitectures` covering every vendored platform package. Without it pnpm skips
- * the binaries for other platforms, and pnpm 10 then links a skipped `file:` tarball as a plain
- * file and fails the install (ENOTDIR); installing them all costs only disk space.
- */
-function supportedArchitectures(packages: readonly VendoredPackage[]): Architectures | undefined {
-  const os = new Set<string>();
-  const cpu = new Set<string>();
-  const libc = new Set<string>();
-  for (const entry of packages) {
-    for (const value of entry.os ?? []) if (!value.startsWith('!')) os.add(value);
-    for (const value of entry.cpu ?? []) if (!value.startsWith('!')) cpu.add(value);
-    for (const value of entry.libc ?? []) if (!value.startsWith('!')) libc.add(value);
-  }
-  if (!os.size && !cpu.size && !libc.size) return undefined;
-  return {
-    os: ['current', ...[...os].sort()],
-    cpu: ['current', ...[...cpu].sort()],
-    ...(libc.size ? { libc: ['current', ...[...libc].sort()] } : {}),
-  };
+interface PlatformTarget {
+  readonly os: string;
+  readonly cpu: string;
+  /** Linux only. */
+  readonly libc?: 'glibc' | 'musl';
 }
 
-function mergeArchitectures(existing: unknown, add: Architectures): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-  const current = existing && typeof existing === 'object' ? existing as Record<string, unknown> : {};
-  for (const key of ['os', 'cpu', 'libc'] as const) {
-    const before = Array.isArray(current[key]) ? (current[key] as unknown[]).filter((item): item is string => typeof item === 'string') : [];
-    const values = [...new Set([...before, ...(add[key] ?? [])])];
-    if (values.length) result[key] = values;
-  }
-  return result;
+export const DEFAULT_VENDOR_PLATFORMS: readonly string[] = Object.freeze(['linux-x64']);
+
+/** `linux-x64`, `linux-x64-musl`, `linux-arm64-gnu`, `darwin-arm64`, `win32-x64`. */
+export function parsePlatformTarget(value: string): PlatformTarget {
+  const match = /^([a-z0-9]+)-([a-z0-9]+)(?:-(glibc|gnu|musl))?$/u.exec(value.trim().toLowerCase());
+  if (!match) throw new VendorError(`无效的平台：${value}（写法如 linux-x64、linux-arm64-musl、darwin-arm64）`);
+  const [, os, cpu, libc] = match;
+  if (libc && os !== 'linux') throw new VendorError(`只有 linux 平台能指定 libc：${value}`);
+  return Object.freeze({ os: os!, cpu: cpu!, ...(os === 'linux' ? { libc: libc === 'musl' ? 'musl' as const : 'glibc' as const } : {}) });
 }
 
-/** `pnpm-workspace.yaml` with the vendored overrides (stale `file:vendor/…` ones removed); other content kept. */
-function workspaceWithVendor(text: string, packages: readonly VendoredPackage[], architectures: Architectures | undefined): string {
-  const packed = new Set(packages.map(entry => entry.name));
+function allows(list: readonly string[] | undefined, value: string): boolean {
+  if (!list?.length) return true;
+  if (list.includes(value)) return true;
+  if (list.includes(`!${value}`)) return false;
+  return list.every(item => item.startsWith('!'));
+}
+
+function runsOn(entry: Pick<VendoredPackage, 'os' | 'cpu' | 'libc'>, target: PlatformTarget): boolean {
+  return allows(entry.os, target.os) && allows(entry.cpu, target.cpu) && (!target.libc || allows(entry.libc, target.libc));
+}
+
+/** pnpm `supportedArchitectures` for several targets (plus the installing machine), else `undefined`. */
+function architecturesFor(targets: readonly PlatformTarget[]): Record<string, string[]> | undefined {
+  if (targets.length < 2) return undefined;
+  const unique = (values: (string | undefined)[]) => ['current', ...[...new Set(values.filter((value): value is string => Boolean(value)))].sort()];
+  const libc = targets.some(target => target.libc);
+  return { os: unique(targets.map(target => target.os)), cpu: unique(targets.map(target => target.cpu)), ...(libc ? { libc: unique(targets.map(target => target.libc)) } : {}) };
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+interface VendorOverrides {
+  /** name → `file:vendor/…` or `-`. */
+  readonly entries: ReadonlyMap<string, string>;
+  /** Names an earlier run wrote (`file:vendor/…` values, and its excluded names), for cleanup. */
+  readonly stale: ReadonlySet<string>;
+}
+
+/** `pnpm-workspace.yaml` with the vendored overrides (stale ones removed); other content kept. */
+function workspaceWithVendor(text: string, overridesPlan: VendorOverrides, architectures: { next?: Record<string, string[]>; previous?: Record<string, string[]> }): string {
   const document = text.trim() ? parseDocument(text) : new Document({});
   if (!isMap(document.contents)) throw new VendorError('pnpm-workspace.yaml 不是 YAML 映射，无法写入 overrides');
   const overrides = document.get('overrides');
-  if (isMap(overrides)) {
+  // `overrides:` with nothing under it (null) would make setIn throw.
+  if (document.has('overrides') && !isMap(overrides)) {
+    const node = document.get('overrides', true);
+    if (!(isScalar(node) && node.value === null)) throw new VendorError('pnpm-workspace.yaml 的 overrides 不是映射，无法写入');
+    document.delete('overrides');
+  } else if (isMap(overrides)) {
     for (const item of [...overrides.items]) {
       const key = String((item.key as { value?: unknown } | null)?.value ?? item.key);
       const value = (item.value as { value?: unknown } | null)?.value;
-      if (isVendorSpec(value) && !packed.has(key)) overrides.delete(item.key);
+      const ours = isVendorSpec(value) || (value === '-' && overridesPlan.stale.has(key));
+      if (ours && !overridesPlan.entries.has(key)) overrides.delete(item.key);
     }
   }
-  for (const entry of packages) document.setIn(['overrides', entry.name], fileSpec(entry.file));
+  for (const [name, value] of overridesPlan.entries) document.setIn(['overrides', name], value);
   if (isMap(document.get('overrides')) && !(document.get('overrides') as { items: unknown[] }).items.length) document.delete('overrides');
-  if (architectures) {
-    const existing = document.get('supportedArchitectures');
-    const merged = mergeArchitectures(existing && typeof existing === 'object' && 'toJSON' in existing ? (existing as { toJSON(): unknown }).toJSON() : undefined, architectures);
-    document.set('supportedArchitectures', merged);
-  }
+  const current = document.get('supportedArchitectures');
+  const currentJson = current && typeof current === 'object' && 'toJSON' in current ? (current as { toJSON(): unknown }).toJSON() : current;
+  if (architectures.next) document.set('supportedArchitectures', architectures.next);
+  else if (architectures.previous && sameJson(currentJson, architectures.previous)) document.delete('supportedArchitectures');
   return document.toString();
+}
+
+/** Major of the pnpm a project pins (`packageManager: pnpm@11.2.0`), else `undefined`. */
+function pinnedPnpmMajor(project: ProjectManifest): number | undefined {
+  const match = typeof project.packageManager === 'string' ? /^pnpm@v?(\d+)/u.exec(project.packageManager) : null;
+  return match ? Number(match[1]) : undefined;
 }
 
 /**
@@ -374,57 +437,69 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
     const invalid = scopes.find(scope => !SCOPE.test(scope));
     if (invalid) throw new VendorError(`无效的 scope：${invalid}`);
   } else {
-    const fallback = await commands.defaultRegistry(projectRoot);
-    scopes = [];
-    const candidates = new Set([...direct.keys()].map(scopeOf).filter((scope): scope is string => Boolean(scope)));
-    for (const scope of previous?.scopes ?? []) candidates.add(scope);
-    for (const scope of [...candidates].sort()) {
-      const registry = await commands.scopeRegistry(scope, projectRoot);
-      if (registry && registry !== fallback) scopes.push(scope);
-    }
+    // Scopes vendored before stay private: on a machine without that registry configured (the
+    // customer's, or one whose token lives elsewhere) a re-run must not undo the vendoring.
+    scopes = await detectPrivateScopes(projectRoot, [...direct.keys()], commands, previous?.scopes ?? []);
   }
   const isPrivate = (name: string) => {
     const scope = scopeOf(name);
     return scope !== undefined && scopes.includes(scope);
   };
 
-  const vendorDir = join(projectRoot, VENDOR_DIRECTORY);
-  const packDir = dryRun ? join(projectRoot, '.zhin', 'vendor-dry-run') : vendorDir;
-  await mkdir(packDir, { recursive: true });
+  const platformNames = [...new Set((options.platforms?.length ? options.platforms : previous?.platforms?.length ? previous.platforms : DEFAULT_VENDOR_PLATFORMS)
+    .map(value => value.trim().toLowerCase()))];
+  const targets = platformNames.map(parsePlatformTarget);
+  const filterPlatforms = manager === 'pnpm';
+  const excluded = new Set<string>();
 
   const packed = new Map<string, VendoredPackage>();
   const conflicts: { name: string; range: string; version: string; requiredBy: string }[] = [];
   const queue: { name: string; range: string; requiredBy: string; direct: boolean }[] = [...direct]
     .filter(([name]) => isPrivate(name))
     .map(([name, { range }]) => ({ name, range, requiredBy: 'package.json', direct: true }));
+  const vendorDir = join(projectRoot, VENDOR_DIRECTORY);
+  const packDir = dryRun ? join(projectRoot, '.zhin', 'vendor-dry-run') : vendorDir;
+  if (queue.length) await mkdir(packDir, { recursive: true });
+
   try {
     while (queue.length) {
       const item = queue.shift()!;
       const existing = packed.get(item.name);
+      if (excluded.has(item.name)) continue;
       if (existing) {
         if (semver.validRange(item.range) && !semver.satisfies(existing.version, item.range)) {
           conflicts.push({ name: item.name, range: item.range, version: existing.version, requiredBy: item.requiredBy });
         }
         continue;
       }
-      // Deliver what the project was tested with: the installed version when it satisfies the range.
+      // Deliver what the project was tested with: the installed version, else the one vendored
+      // before (transitive packages are not in the root node_modules), when it satisfies the range.
+      const fits = (version: string | undefined) => version !== undefined && (!semver.validRange(item.range) || semver.satisfies(version, item.range));
       const installed = await installedVersion(projectRoot, item.name);
-      const pinned = installed && (!semver.validRange(item.range) || semver.satisfies(installed, item.range)) ? installed : undefined;
+      const before = previousByName.get(item.name)?.version;
+      const pinned = fits(installed) ? installed : fits(before) ? before : undefined;
       const spec = `${item.name}@${pinned ?? item.range}`;
       progress(`打包 ${spec}`);
       const tarball = await commands.pack(spec, packDir, projectRoot);
       if (tarball.name !== item.name) throw new VendorError(`npm pack ${spec} 返回了 ${tarball.name}`);
-      const dependencies = readTarballManifest(await readFile(join(packDir, tarball.filename)));
+      const tarballPath = join(packDir, tarball.filename);
+      const dependencies = readTarballManifest(await readFile(tarballPath));
       const platform: { os?: readonly string[]; cpu?: readonly string[]; libc?: readonly string[] } = {};
       for (const key of ['os', 'cpu', 'libc'] as const) {
         const value = dependencies[key];
-        if (Array.isArray(value) && value.every(item => typeof item === 'string') && value.length) platform[key] = Object.freeze([...value as string[]]);
+        if (Array.isArray(value) && value.every(entry => typeof entry === 'string') && value.length) platform[key] = Object.freeze([...value as string[]]);
       }
+      if (filterPlatforms && (platform.os || platform.cpu) && !targets.some(target => runsOn(platform, target))) {
+        excluded.add(item.name);
+        await rm(tarballPath, { force: true });
+        continue;
+      }
+      const integrity = tarball.integrity;
       packed.set(item.name, Object.freeze({
         name: item.name,
         version: tarball.version,
         file: vendorPath(tarball.filename),
-        integrity: tarball.integrity,
+        integrity,
         range: item.range,
         direct: item.direct,
         ...platform,
@@ -446,10 +521,20 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
   }
 
   const packages = [...packed.values()].sort((a, b) => a.name.localeCompare(b.name));
-  const manifest: VendorManifest = Object.freeze({ version: 1, scopes: Object.freeze([...scopes]), packages: Object.freeze(packages) });
+  const excludedNames = [...excluded].sort();
+  const manifest: VendorManifest = Object.freeze({
+    version: 1,
+    scopes: Object.freeze([...scopes]),
+    packages: Object.freeze(packages),
+    ...(filterPlatforms ? { platforms: Object.freeze(platformNames), excluded: Object.freeze(excludedNames) } : {}),
+  });
   const keep = new Set(packages.map(entry => entry.file));
   const removed = (previous?.packages ?? []).map(entry => entry.file).filter(file => !keep.has(file));
 
+  const restored = (previous?.packages ?? [])
+    .filter(entry => !packed.has(entry.name) && DIRECT_FIELDS.some(field => isVendorSpec(project[field]?.[entry.name])))
+    .map(entry => entry.name);
+  const written: string[] = [];
   if (!dryRun) {
     for (const file of removed) await rm(join(projectRoot, ...file.split('/')), { force: true });
     let next: ProjectManifest = { ...project };
@@ -464,63 +549,117 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
         if (isVendorSpec(next[field]?.[entry.name])) next = { ...next, [field]: { ...next[field], [entry.name]: entry.range } };
       }
     }
-    // pnpm 11 reads overrides only from pnpm-workspace.yaml (and warns about package.json#pnpm);
-    // pnpm 10 reads both; pnpm 9 only package.json.
-    const workspacePath = join(projectRoot, 'pnpm-workspace.yaml');
-    const workspace = manager === 'pnpm' ? await readFile(workspacePath, 'utf8').catch(() => undefined) : undefined;
-    const pnpmMajor = manager === 'pnpm' ? await commands.pnpmMajor?.(projectRoot) : undefined;
-    const workspaceOnly = pnpmMajor !== undefined && pnpmMajor >= 11;
-    const architectures = supportedArchitectures(packages);
-    if (!workspaceOnly) {
-      const overrides = overridesOf(next, manager);
-      for (const [name, value] of Object.entries(overrides)) {
-        if (isVendorSpec(value) && !packed.has(name)) delete overrides[name];
-      }
-      // Every vendored package, direct ones included: a private package's own dependency on another
-      // one (`@icqqjs/icqq` → `@icqqjs/qqsign`) would otherwise still be fetched from the registry.
-      for (const entry of packages) overrides[entry.name] = fileSpec(entry.file);
-      next = withOverrides(next, manager, overrides);
-      if (manager === 'pnpm' && architectures) {
-        const pnpm = { ...(next.pnpm ?? {}) };
-        pnpm.supportedArchitectures = mergeArchitectures(pnpm.supportedArchitectures, architectures);
-        next = { ...next, pnpm };
-      }
+    // package.json#pnpm is read by pnpm 9 and 10, pnpm-workspace.yaml by pnpm 10 and 11 (pnpm 11
+    // only warns about package.json#pnpm; pnpm 9 refuses a pnpm-workspace.yaml without packages).
+    // So: always package.json, and the workspace file when it exists or the project uses pnpm 11+.
+    const entries = new Map<string, string>();
+    // Every vendored package, direct ones included: a private package's own dependency on another
+    // one (`@icqqjs/icqq` → `@icqqjs/qqsign`) would otherwise still be fetched from the registry.
+    for (const entry of packages) entries.set(entry.name, fileSpec(entry.file));
+    // pnpm drops binaries for other platforms (`-`) instead of asking the private registry for them.
+    for (const name of excludedNames) entries.set(name, '-');
+    const plan: VendorOverrides = { entries, stale: new Set(previous?.excluded ?? []) };
+    const overrides = overridesOf(next, manager);
+    for (const [name, value] of Object.entries(overrides)) {
+      const ours = isVendorSpec(value) || (value === '-' && plan.stale.has(name));
+      if (ours && !entries.has(name)) delete overrides[name];
     }
-    if (workspaceOnly) {
-      // Entries an earlier run left in package.json#pnpm (pnpm 11 ignores them, with a warning).
-      const overrides = overridesOf(next, manager);
-      for (const [name, value] of Object.entries(overrides)) if (isVendorSpec(value)) delete overrides[name];
-      next = withOverrides(next, manager, overrides);
+    for (const [name, value] of entries) overrides[name] = value;
+    next = withOverrides(next, manager, overrides);
+    const architectures = {
+      next: filterPlatforms && packages.some(entry => entry.os || entry.cpu) ? architecturesFor(targets) : undefined,
+      previous: previous?.platforms ? architecturesFor(previous.platforms.map(parsePlatformTarget)) : undefined,
+    };
+    if (manager === 'pnpm') {
+      const pnpm = { ...(next.pnpm ?? {}) };
+      if (architectures.next) pnpm.supportedArchitectures = architectures.next;
+      else if (architectures.previous && sameJson(pnpm.supportedArchitectures, architectures.previous)) delete pnpm.supportedArchitectures;
+      next = Object.keys(pnpm).length ? { ...next, pnpm } : (({ pnpm: _drop, ...rest }) => rest)(next);
     }
-    if (manager === 'pnpm' && (workspace !== undefined || workspaceOnly)) {
-      await writeFile(workspacePath, workspaceWithVendor(workspace ?? '', packages, architectures));
+    // package.json#pnpm is read by pnpm 9 and 10, pnpm-workspace.yaml by pnpm 10 and 11 (pnpm 11
+    // only warns about package.json#pnpm; pnpm 9 refuses a pnpm-workspace.yaml without packages).
+    // So: always package.json, and the workspace file when it exists or the project uses pnpm 11+.
+    if (manager === 'pnpm') {
+      const workspacePath = join(projectRoot, 'pnpm-workspace.yaml');
+      const workspace = await readFile(workspacePath, 'utf8').catch(() => undefined);
+      const pnpmMajor = pinnedPnpmMajor(project) ?? await commands.pnpmMajor?.(projectRoot);
+      if (workspace !== undefined || (pnpmMajor !== undefined && pnpmMajor >= 11)) {
+        const text = workspaceWithVendor(workspace ?? '', plan, architectures);
+        if (text !== workspace) {
+          await writeFile(workspacePath, text);
+          written.push('pnpm-workspace.yaml');
+        }
+      }
     }
     const indent = /^(\s+)"/mu.exec(await readFile(manifestPath, 'utf8'))?.[1] ?? '  ';
-    await writeFile(manifestPath, `${JSON.stringify(next, null, indent)}\n`);
+    const projectText = `${JSON.stringify(next, null, indent)}\n`;
+    if (projectText !== await readFile(manifestPath, 'utf8')) {
+      await writeFile(manifestPath, projectText);
+      written.push('package.json');
+    }
     if (packages.length) {
       await writeFile(join(vendorDir, VENDOR_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
-    } else {
+      written.push(`${VENDOR_DIRECTORY}/${VENDOR_MANIFEST_FILE}`);
+    } else if (previous) {
       await rm(join(vendorDir, VENDOR_MANIFEST_FILE), { force: true });
     }
   }
 
-  return Object.freeze({ manifest, removed: Object.freeze(removed), conflicts: Object.freeze(conflicts), manager, dryRun });
+  return Object.freeze({
+    manifest,
+    removed: Object.freeze(removed),
+    conflicts: Object.freeze(conflicts),
+    restored: Object.freeze(restored),
+    excluded: Object.freeze(excludedNames),
+    written: Object.freeze(written),
+    manager,
+    dryRun,
+  });
+}
+
+/**
+ * Scopes whose registry (npm config in `projectRoot`) differs from the default registry, plus
+ * `known` (scopes vendored before), sorted.
+ */
+async function detectPrivateScopes(projectRoot: string, names: readonly string[], commands: VendorCommands, known: readonly string[]): Promise<string[]> {
+  const scopes = new Set(known);
+  const candidates = new Set(names.map(scopeOf).filter((scope): scope is string => Boolean(scope) && !scopes.has(scope!)));
+  if (candidates.size) {
+    const fallback = await commands.defaultRegistry(projectRoot);
+    for (const scope of candidates) {
+      const registry = await commands.scopeRegistry(scope, projectRoot);
+      if (registry && registry !== fallback) scopes.add(scope);
+    }
+  }
+  return [...scopes].sort();
 }
 
 export interface VendorCheckIssue {
   readonly name: string;
-  readonly problem: 'not-vendored' | 'missing-tarball' | 'not-in-manifest';
+  readonly problem: 'not-vendored' | 'missing-tarball' | 'not-in-manifest' | 'missing-override';
   readonly detail: string;
 }
 
+export interface VendorCheckOptions {
+  readonly scopes?: readonly string[];
+  /** Used only to find private scopes when the project has no manifest and no scopes are given. */
+  readonly commands?: VendorCommands;
+  readonly manager?: PackageManagerName;
+}
+
 /**
- * Checks that a project can install without the private registry: every dependency in a vendored
- * scope points at `vendor/`, and every tarball the manifest lists exists. Offline; no registry access.
+ * Checks that a project can install without the private registry: every dependency in a private
+ * scope points at `vendor/`, every tarball the manifest lists exists, and every vendored package
+ * has its override. No registry access (scopes come from the manifest, `scopes`, or npm config).
  */
-export async function checkVendoredPackages(projectRoot: string, options: { readonly scopes?: readonly string[] } = {}): Promise<readonly VendorCheckIssue[]> {
+export async function checkVendoredPackages(projectRoot: string, options: VendorCheckOptions = {}): Promise<readonly VendorCheckIssue[]> {
   const project = JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8')) as ProjectManifest;
   const manifest = await readVendorManifest(projectRoot);
-  const scopes = new Set([...(options.scopes ?? []), ...(manifest?.scopes ?? [])].map(scope => (scope.startsWith('@') ? scope : `@${scope}`).toLowerCase()));
+  const given = (options.scopes ?? []).map(scope => (scope.startsWith('@') ? scope : `@${scope}`).toLowerCase());
+  const names = DIRECT_FIELDS.flatMap(field => Object.keys(project[field] ?? {}));
+  const scopes = new Set(given.length || manifest
+    ? [...given, ...(manifest?.scopes ?? [])]
+    : await detectPrivateScopes(projectRoot, names, options.commands ?? npmVendorCommands, []));
   const listed = new Map(manifest?.packages.map(entry => [entry.name, entry]) ?? []);
   const issues: VendorCheckIssue[] = [];
   for (const field of DIRECT_FIELDS) {
@@ -531,9 +670,24 @@ export async function checkVendoredPackages(projectRoot: string, options: { read
       else if (!listed.has(name)) issues.push({ name, problem: 'not-in-manifest', detail: `${VENDOR_DIRECTORY}/${VENDOR_MANIFEST_FILE} 没有记录 ${name}` });
     }
   }
+  const manager = options.manager ?? await detectPackageManager(projectRoot);
+  const overrides = overridesOf(project, manager);
+  if (manager === 'pnpm') {
+    const workspace = await readFile(join(projectRoot, 'pnpm-workspace.yaml'), 'utf8').catch(() => undefined);
+    const parsed = workspace ? (parseDocument(workspace).toJS() as { overrides?: Record<string, unknown> } | null) : null;
+    for (const [name, value] of Object.entries(parsed?.overrides ?? {})) overrides[name] ??= value;
+  }
   for (const entry of listed.values()) {
     const exists = await access(join(projectRoot, ...entry.file.split('/'))).then(() => true, () => false);
     if (!exists) issues.push({ name: entry.name, problem: 'missing-tarball', detail: `缺少 ${entry.file}` });
+    if (overrides[entry.name] !== fileSpec(entry.file)) {
+      issues.push({ name: entry.name, problem: 'missing-override', detail: `${manager} 的 overrides 没有把 ${entry.name} 指向 ${entry.file}` });
+    }
+  }
+  if (manager === 'pnpm') {
+    for (const name of manifest?.excluded ?? []) {
+      if (overrides[name] !== '-') issues.push({ name, problem: 'missing-override', detail: `pnpm 的 overrides 没有把其他平台的 ${name} 设为 "-"` });
+    }
   }
   return Object.freeze(issues);
 }
