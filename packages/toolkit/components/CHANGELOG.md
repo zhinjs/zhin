@@ -1,5 +1,12 @@
 # @zhin.js/components
 
+## 1.2.5
+
+### Patch Changes
+
+- Updated dependencies [075ecc7]
+  - @zhin.js/jsx@1.1.21
+
 ## 1.2.4
 
 ### Patch Changes

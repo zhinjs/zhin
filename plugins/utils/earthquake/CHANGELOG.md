@@ -1,5 +1,13 @@
 # @zhin.js/plugin-earthquake
 
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies [075ecc7]
+  - @zhin.js/skill@1.1.30
+  - @zhin.js/tool@1.1.35
+
 ## 0.2.10
 
 ### Patch Changes
