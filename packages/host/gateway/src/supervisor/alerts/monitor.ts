@@ -85,8 +85,13 @@ export class GatewayAlertMonitor {
   #foldedFailures = 0;
   #lastFailure: InstanceFailure | undefined;
   #downTimer: ReturnType<typeof setTimeout> | undefined;
-  /** A down / crashed alert went out: the next `running` is reported as recovery. */
-  #escalated = false;
+  /** `instance.down` / `instance.crashed` were raised for the current outage (sent or not). */
+  #downSent = false;
+  #crashedSent = false;
+  /** A down / crashed alert was delivered: the next `running` is reported as recovery. */
+  #recoveryPending = false;
+  /** Latest account report of the running instance, re-evaluated when alerts are turned on. */
+  #lastEndpoints: readonly InstanceEndpointState[] | undefined;
   // accounts
   readonly #pending = new Map<string, PendingEndpoint>();
   /** Accounts reported offline (kept across instance restarts until they are back or gone). */
@@ -114,8 +119,11 @@ export class GatewayAlertMonitor {
   get settings(): GatewayAlertSettings | undefined { return this.#settings; }
 
   setSettings(settings: GatewayAlertSettings | undefined): void {
+    const enabled = !this.#settings && settings;
     this.#settings = settings;
     if (!settings) this.#clearPending();
+    // Accounts already offline when alerts are turned on are watched from now on.
+    else if (enabled && this.#lastEndpoints) this.#onEndpoints(this.#lastEndpoints);
   }
 
   /** Sends a test notification to every channel (`zhin alert test`); resolves with each result. */
@@ -146,36 +154,44 @@ export class GatewayAlertMonitor {
 
   #onFailure(failure: InstanceFailure): void {
     this.#lastFailure = failure;
-    if (this.#escalated) return;
-    this.#failures += 1;
+    // A storm ends with a second `failure` (`restart-storm`) for the exit already counted.
+    if (failure.reason !== 'restart-storm') this.#failures += 1;
     const settings = this.#settings;
-    if (!settings || this.#downTimer) return;
+    if (!settings || this.#downTimer || this.#downSent || this.#crashedSent) return;
     this.#downTimer = setTimeout(() => {
       this.#downTimer = undefined;
-      if (this.#supervisor.state === 'running' || this.#escalated) return;
-      this.#escalated = true;
       const current = this.#settings;
-      if (!current) return;
-      this.#send(current, 'crash', 'instance.down', 'critical', `实例异常退出，${minutes(current.downAfterMs)}内没能恢复`, [
+      if (!current || this.#supervisor.state === 'running' || this.#downSent || this.#crashedSent) return;
+      this.#downSent = true;
+      if (this.#send(current, 'crash', 'instance.down', 'critical', `实例异常退出，${minutes(current.downAfterMs)}内没能恢复`, [
         ...(this.#lastFailure ? [failureLine(this.#lastFailure)] : []),
         `期间退出 ${this.#failures} 次，网关仍在尝试重启；请检查日志（zhin logs）。`,
         ...this.#logTail(current),
-      ], { failures: this.#failures, state: this.#supervisor.state });
-      this.#failures = 0;
+      ], { failures: this.#failures, state: this.#supervisor.state })) this.#recoveryPending = true;
     }, settings.downAfterMs);
     this.#downTimer.unref?.();
   }
 
   #onState(status: InstanceStatus): void {
-    if (status.state !== 'running') this.#clearPending();
+    if (status.state !== 'running') {
+      this.#clearPending();
+      this.#lastEndpoints = undefined;
+      // Any memory alert ended with the process: reported by the crash, not as "memory dropped".
+      this.#memoryAlerted = false;
+    }
     const settings = this.#settings;
     if (status.state === 'running') {
       clearTimeout(this.#downTimer);
       this.#downTimer = undefined;
-      if (this.#escalated) {
-        this.#escalated = false;
+      const outage = this.#downSent || this.#crashedSent;
+      this.#downSent = false;
+      this.#crashedSent = false;
+      if (this.#recoveryPending) {
+        this.#recoveryPending = false;
         this.#failures = 0;
         if (settings) this.#send(settings, 'recovery', 'instance.recovered', 'info', '实例已恢复运行', [`进程 PID：${status.pid ?? '未知'}`], { state: 'running' });
+      } else if (outage) {
+        this.#failures = 0;
       } else if (this.#failures > 0) {
         const failures = this.#failures + this.#foldedFailures;
         this.#failures = 0;
@@ -196,25 +212,27 @@ export class GatewayAlertMonitor {
     if (status.state === 'crashed') {
       clearTimeout(this.#downTimer);
       this.#downTimer = undefined;
-      if (this.#escalated) return;
-      this.#escalated = true;
+      // Reported once per outage; after `instance.down` it still says the restarts stopped.
+      if (this.#crashedSent) return;
+      this.#crashedSent = true;
       const failures = this.#failures;
-      this.#failures = 0;
       if (!settings) return;
-      this.#send(settings, 'crash', 'instance.crashed', 'critical', '实例多次崩溃，网关已停止自动重启', [
+      if (this.#send(settings, 'crash', 'instance.crashed', 'critical', '实例多次崩溃，网关已停止自动重启', [
         ...(this.#lastFailure ? [failureLine(this.#lastFailure)] : []),
         '机器人已离线，需要人工处理：查看 zhin logs，修复后在 Console 或用 zhin restart 重新启动。',
         ...this.#logTail(settings),
-      ], { failures, state: 'crashed' });
+      ], { failures, state: 'crashed' })) this.#recoveryPending = true;
       return;
     }
     if (status.state === 'stopped') {
-      // A requested stop (Console, CLI, transaction): nothing to report, nothing pending.
+      // A requested stop (Console, CLI, transaction, or the stop half of `zhin restart`): nothing to
+      // report. A reported outage keeps its recovery pending until the instance runs again.
       clearTimeout(this.#downTimer);
       this.#downTimer = undefined;
       this.#failures = 0;
       this.#foldedFailures = 0;
-      this.#escalated = false;
+      this.#downSent = false;
+      this.#crashedSent = false;
     }
   }
 
@@ -227,8 +245,10 @@ export class GatewayAlertMonitor {
   // ---- accounts
 
   #onEndpoints(endpoints: readonly InstanceEndpointState[]): void {
+    if (this.#supervisor.state !== 'running') return;
+    this.#lastEndpoints = endpoints;
     const settings = this.#settings;
-    if (!settings || this.#supervisor.state !== 'running') return;
+    if (!settings) return;
     const present = new Set<string>();
     for (const endpoint of endpoints) {
       present.add(endpoint.id);
@@ -278,7 +298,15 @@ export class GatewayAlertMonitor {
     if (!settings || this.#supervisor.state !== 'running') return;
     const endpoint = pending.state;
     const subject = `endpoint.offline:${id}`;
-    if (this.#coolingDown(settings, subject)) return;
+    const wait = this.#cooldownLeft(settings, subject);
+    if (wait > 0) {
+      // Still offline but alerted recently: check again when the cooldown ends (the instance only
+      // reports changes, so nothing else would re-arm it).
+      const timer = setTimeout(() => this.#endpointTimeout(id), wait);
+      timer.unref?.();
+      this.#pending.set(id, { state: endpoint, timer });
+      return;
+    }
     const phase = PHASE_LABEL[endpoint.phase] ?? endpoint.phase;
     const sent = this.#send(settings, 'offline', 'endpoint.offline', 'warning', `账号 ${this.#accountLabel(endpoint)} 已离线超过 ${minutes(settings.offlineAfterMs)}`, [
       `状态：${phase}`,
@@ -310,6 +338,9 @@ export class GatewayAlertMonitor {
   #onMemoryCleared(cleared: Readonly<{ alert: InstanceMemoryAlert; rss: number }>): void {
     if (!this.#memoryAlerted) return;
     this.#memoryAlerted = false;
+    // Cleared by an exit / restart (the crash says so) or by raising / removing the threshold: RSS
+    // did not drop, so there is nothing to report.
+    if (this.#supervisor.state !== 'running' || cleared.rss >= cleared.alert.thresholdBytes) return;
     const settings = this.#settings;
     if (!settings) return;
     this.#send(settings, 'recovery', 'memory.recovered', 'info', '实例内存已回落', [
@@ -320,8 +351,13 @@ export class GatewayAlertMonitor {
   // ---- delivery
 
   #coolingDown(settings: GatewayAlertSettings, subject: string): boolean {
+    return this.#cooldownLeft(settings, subject) > 0;
+  }
+
+  /** Milliseconds until `subject` may be alerted again (0: now). */
+  #cooldownLeft(settings: GatewayAlertSettings, subject: string): number {
     const last = this.#lastSent.get(subject);
-    return last !== undefined && this.#now() - last < settings.cooldownMs;
+    return last === undefined ? 0 : Math.max(0, last + settings.cooldownMs - this.#now());
   }
 
   #alert(

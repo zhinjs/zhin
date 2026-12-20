@@ -231,7 +231,8 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
   // gateway.alerts edited while the instance keeps running (no restart) still take effect.
   const alertRefreshTimer = alerts && readSettings
     ? setInterval(() => {
-      void readSettings().then((settings) => { alerts.setSettings(settings.alerts); }, () => undefined);
+      // Through refreshSettings: its sequence keeps a slow read from undoing a newer one.
+      void refreshSettings();
     }, (options.alerts ? options.alerts.refreshIntervalMs : undefined) ?? 60_000)
     : undefined;
   alertRefreshTimer?.unref?.();

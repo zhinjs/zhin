@@ -52,6 +52,12 @@ describe('parseGatewayAlertSettings', () => {
     expect([...parsed!.events]).toEqual(['crash', 'offline']);
   });
 
+  it('skips a channel whose header value has a line break', () => {
+    const { parsed, warnings } = settings({ channels: [{ type: 'webhook', url: 'https://example.com', headers: { Authorization: 'Bearer abc\r' } }] });
+    expect(parsed).toBeUndefined();
+    expect(warnings.join('\n')).not.toContain('abc');
+  });
+
   it('keeps defaults for invalid timings', () => {
     const { parsed, warnings } = settings({ offlineAfter: 1, cooldown: -1, logLines: 99, channels: [{ type: 'webhook', url: 'https://example.com' }] });
     expect(parsed).toMatchObject({ offlineAfterMs: 120_000, cooldownMs: 600_000, logLines: 5 });
@@ -204,9 +210,11 @@ describe('GatewayAlertMonitor', () => {
     expect(kinds()).toEqual(['instance.down']);
     supervisor.emit('failure', failure());
     supervisor.setState('crashed');
+    supervisor.emit('failure', failure());
+    supervisor.setState('crashed');
     await vi.advanceTimersByTimeAsync(0);
-    // Already escalated: no second alert for the same outage.
-    expect(kinds()).toEqual(['instance.down']);
+    // The gateway gave up: said once, never twice for the same outage.
+    expect(kinds()).toEqual(['instance.down', 'instance.crashed']);
   });
 
   it('never reports a requested stop', async () => {
@@ -262,6 +270,82 @@ describe('GatewayAlertMonitor', () => {
     supervisor.emit('endpoints', [account(false)]);
     await vi.runAllTimersAsync();
     expect(kinds()).toEqual([]);
+  });
+
+  it('reports the stop of automatic restarts after a down alert, and recovery after zhin restart', async () => {
+    create({ downAfter: 60 });
+    supervisor.setState('running');
+    supervisor.emit('failure', failure());
+    supervisor.setState('backoff');
+    await vi.advanceTimersByTimeAsync(60_000);
+    supervisor.emit('failure', failure());
+    supervisor.emit('failure', { ...failure('storm'), reason: 'restart-storm' });
+    supervisor.setState('crashed');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kinds()).toEqual(['instance.down', 'instance.crashed']);
+    // The storm's second `failure` does not count the same exit twice.
+    expect(bodies[1]?.details).toMatchObject({ failures: 2 });
+    // `zhin restart`: stop (crashed → stopped), then start.
+    supervisor.setState('stopped');
+    supervisor.setState('starting');
+    supervisor.setState('running');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kinds()).toEqual(['instance.down', 'instance.crashed', 'instance.recovered']);
+  });
+
+  it('sends no recovery for an outage that was not reported', async () => {
+    create({ events: ['offline', 'recovery'] });
+    supervisor.setState('running');
+    supervisor.emit('failure', failure());
+    supervisor.setState('crashed');
+    supervisor.setState('running');
+    await vi.runOnlyPendingTimersAsync();
+    expect(kinds()).toEqual([]);
+  });
+
+  it('reports memory recovery only when RSS really dropped while running', async () => {
+    create();
+    supervisor.setState('running');
+    const alert = { rss: 900 * 1024 * 1024, thresholdBytes: 800 * 1024 * 1024, since: 0, at: 0 };
+    supervisor.emit('memory-alert', alert);
+    // Threshold removed while RSS is still high: nothing dropped.
+    supervisor.emit('memory-alert-cleared', { alert, rss: alert.rss });
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    supervisor.emit('memory-alert', alert);
+    // The process exited: the crash reports it, not "memory dropped".
+    supervisor.setState('backoff');
+    supervisor.emit('memory-alert-cleared', { alert, rss: 600 * 1024 * 1024 });
+    supervisor.setState('running');
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    supervisor.emit('memory-alert', alert);
+    supervisor.emit('memory-alert-cleared', { alert, rss: 600 * 1024 * 1024 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kinds()).toEqual(['memory.high', 'memory.high', 'memory.high', 'memory.recovered']);
+  });
+
+  it('reports an account that drops again within the cooldown once the cooldown ends', async () => {
+    create({ offlineAfter: 30, cooldown: 600 });
+    supervisor.setState('running');
+    supervisor.emit('endpoints', [account(false)]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    supervisor.emit('endpoints', [account(true)]);
+    supervisor.emit('endpoints', [account(false)]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(kinds()).toEqual(['endpoint.offline', 'endpoint.recovered']);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(kinds()).toEqual(['endpoint.offline', 'endpoint.recovered', 'endpoint.offline']);
+  });
+
+  it('watches accounts already offline when alerts are turned on', async () => {
+    monitor = new GatewayAlertMonitor({
+      supervisor: supervisor as unknown as AlertSupervisorPort, projectName: 'demo',
+      fetch: async (_url, init) => { bodies.push(JSON.parse(init.body) as Record<string, unknown>); return { ok: true, status: 200, text: async () => '' }; },
+    });
+    supervisor.setState('running');
+    supervisor.emit('endpoints', [account(false)]);
+    monitor.setSettings(parseGatewayAlertSettings({ offlineAfter: 10, channels: [{ type: 'webhook', url: 'https://example.com/hook' }] }, () => undefined));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(kinds()).toEqual(['endpoint.offline']);
   });
 
   it('delivers bot channels through the instance and answers a test', async () => {

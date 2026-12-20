@@ -91,8 +91,8 @@ function parseChannel(value: unknown, index: number, warn: (key: string, hint: s
     let headers: Record<string, string> | undefined;
     if (value.headers !== undefined) {
       const entries = isRecord(value.headers) ? Object.entries(value.headers) : undefined;
-      if (!entries || entries.length > MAX_HEADERS || !entries.every(([name, header]) => /^[A-Za-z0-9-]{1,64}$/u.test(name) && typeof header === 'string' && header.length <= 4096)) {
-        warn(`${key}.headers`, `up to ${MAX_HEADERS} string headers; channel skipped`);
+      if (!entries || entries.length > MAX_HEADERS || !entries.every(([name, header]) => /^[A-Za-z0-9-]{1,64}$/u.test(name) && typeof header === 'string' && header.length <= 4096 && /^[\t\x20-\x7e\x80-\xff]*$/u.test(header))) {
+        warn(`${key}.headers`, `up to ${MAX_HEADERS} string headers without line breaks or control characters; channel skipped`);
         return undefined;
       }
       headers = Object.freeze(Object.fromEntries(entries as [string, string][]));
