@@ -5802,6 +5802,12 @@ packages:
     resolution: {integrity: sha512-xZA4cj7w3D8Q08ruUVvrOafVxgUmq237smb8rt7h/WIsBJTvJKzqw8wl4nIlpRvs3Kpkzy/sVODsnxTePmUGsQ==, tarball: https://npm.pkg.github.com/download/@icqqjs/icqq/1.12.3/e1da56ef7b5894bb6758bd0c3aba881a6bd78bc4}
     engines: {node: '>= v14'}
 
+  '@icqqjs/qqsign@0.1.1':
+    resolution: {integrity: sha512-t5xygciaWI6MBX65lwvlpJd+lIR9m1OQiPGj26r6YTY9xJRnjEuZPtPZkedZTH2C0mpdNtLl5uAAywkcG67RZA==, tarball: https://npm.pkg.github.com/download/@icqqjs/qqsign/0.1.1/2feef492816e0620c2053ace870b09229df46ea8}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@icqqjs/icqq': '*'
+
   '@imhelper/milky-v1@1.0.10':
     resolution: {integrity: sha512-m9+YFu7T6EnDAhlkFg35X8Slzs6FJcjlevpEc6jm6F/W+KZbJCs88Q1+6xStfHlZrnJ1wIsVUgFEeZ3lcy8CBA==}
     peerDependencies:
@@ -7521,6 +7527,9 @@ packages:
     engines: {node: '>=24.0.0 <25'}
     peerDependencies:
       '@wchats/ipad-sign': 0.0.1
+    peerDependenciesMeta:
+      '@wchats/ipad-sign':
+        optional: true
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
@@ -11001,11 +11010,18 @@ snapshots:
       silk-wasm: 3.7.1
       triptrap: 0.0.17
       ws: 8.23.1
+    optionalDependencies:
+      '@icqqjs/qqsign': 0.1.1(@icqqjs/icqq@1.12.3)
     transitivePeerDependencies:
       - bufferutil
       - debug
       - supports-color
       - utf-8-validate
+
+  '@icqqjs/qqsign@0.1.1(@icqqjs/icqq@1.12.3)':
+    dependencies:
+      '@icqqjs/icqq': 1.12.3
+    optional: true
 
   '@imhelper/milky-v1@1.0.10(imhelper@1.0.10)':
     dependencies:
@@ -12851,7 +12867,7 @@ snapshots:
   '@wchats/ipad-sign@0.0.1': {}
 
   '@wchats/ipad@0.0.1(@wchats/ipad-sign@0.0.1)':
-    dependencies:
+    optionalDependencies:
       '@wchats/ipad-sign': 0.0.1
 
   '@workflow/serde@4.1.0': {}
