@@ -1,5 +1,5 @@
 import type { NavNode, PageManifest } from '@zhin.js/console-contract';
-import type { PluginId, PluginNodeSnapshot, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { PluginId, PluginNodeSnapshot, RuntimeSnapshot } from '@zhin.js/kernel';
 
 export function buildNavigation(
   snapshot: RuntimeSnapshot,

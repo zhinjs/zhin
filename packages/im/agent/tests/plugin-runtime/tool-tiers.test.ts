@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { DeferredToolSessionSnapshot } from '@zhin.js/ai';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';

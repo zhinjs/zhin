@@ -2,7 +2,7 @@ import {
   normalizeProviderJson, providerPlanFingerprint, parseCredentialEnvironmentExpression,
   type JsonObject, type ModelDefinition, type ProfileSelection, type ProviderDriverReference,
 } from '@zhin.js/ai/provider';
-import { parseEnvironmentReference, parseEnvUri } from '@zhin.js/plugin-runtime';
+import { parseEnvironmentReference, parseEnvUri } from '@zhin.js/kernel';
 
 /** A source stamp produced by the Host's selected legacy metadata reader, not by HTTP input. */
 export interface LegacyInferenceSource {

@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
-import { SnapshotStore, rootPluginId, type SnapshotState, type PluginConsoleRpc } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState, type PluginConsoleRpc } from '@zhin.js/kernel';
 import { unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/host-http';
 import { ToolApprovalQueue } from '@zhin.js/agent/security';
 import { AssistantStatus } from '../../../src/instance/console/assistant-status.js';

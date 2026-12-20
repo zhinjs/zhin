@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { AgentCapabilities, ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { residentToolNames, resolveDeferredApiTools } from '../../src/tool-catalog/tool-catalog.js';

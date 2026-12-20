@@ -33,7 +33,7 @@
  */
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { commandFeatureId, defineCommand, type CommandContext } from '@zhin.js/command';
-import { createMessages, type Locale, type SnapshotReader } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale, type SnapshotReader } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import type { ChatIdentity } from '@zhin.js/core';
 import type { InboundSecretGuard, InboundSecretMatch, Message } from '@zhin.js/core/runtime';

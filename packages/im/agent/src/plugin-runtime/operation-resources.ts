@@ -1,5 +1,11 @@
-import { createRootPrivateToken, type PluginId, type SnapshotLease, type SnapshotReader } from '@zhin.js/plugin-runtime';
-import type { OperationResourceView, CapabilityOperationFactory } from '@zhin.js/feature-kit';
+import {
+  createRootPrivateToken,
+  type PluginId,
+  type SnapshotLease,
+  type SnapshotReader,
+  type OperationResourceView,
+  type CapabilityOperationFactory,
+} from '@zhin.js/kernel';
 import type { InferenceGraphSnapshot } from '@zhin.js/ai/provider';
 import type { TurnRequest } from '../turn/turn-ingress.js';
 

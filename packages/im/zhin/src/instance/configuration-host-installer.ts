@@ -1,9 +1,8 @@
 import { adapterFeatureId, isAdapterIndex, isSimulationOnlyAdapterIndex, type AdapterIndex } from '@zhin.js/adapter';
 import { commandFeatureId, defineCommand, type CommandContext, type CommandParams } from '@zhin.js/command';
 import type { ConsoleConfigApplicationStatus } from '@zhin.js/console-protocol';
-import { readOperationSession } from '@zhin.js/feature-kit';
+import { readOperationSession, createMessages, type Locale } from '@zhin.js/kernel';
 import { describeGlobalOwnerRequired } from '@zhin.js/permission';
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import { ConfigChatAccessError, ConfigChatRequestRejectedError, parseConfigurationPath, formatConfigurationPath, type ConsoleConfigurationStore } from './console/module.js';
 import type { ConfigurationChatAuthorizer } from '@zhin.js/core/runtime';

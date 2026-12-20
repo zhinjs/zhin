@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import {
   PluginScheduleHost, applyConfigPatches, bindGenerationAdmission, definePlugin, rootPluginId, scheduleHostToken, scheduleRootHostToken,
   type ConfigDocumentPort, type ConfigDocumentSnapshot, type ConfigPatch, type PreparedConfigDocument, type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { createHttpRouter, httpHostToken } from '@zhin.js/host-http';
 import scheduleFeature, { defineSchedule } from '../../../schedule-feature/src/index.js';

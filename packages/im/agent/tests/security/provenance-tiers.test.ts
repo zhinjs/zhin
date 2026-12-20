@@ -2,7 +2,7 @@
  * ADR 0067: per-category provenance levels and trusted first-party read-only output.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { isFirstPartyPluginPackage } from '../../src/plugin-runtime/capability-ingress.js';
 import {

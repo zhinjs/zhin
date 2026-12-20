@@ -4,7 +4,7 @@ import { mkdir, open, readdir, rename, rm, lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import { chatRolesFromMessage, type Message } from '@zhin.js/core';
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import { decodeBase64, inspectMediaBytes } from './media-normalize.js';
 import { DEFAULT_MULTIMODAL_CONFIG } from './media-types.js';
 

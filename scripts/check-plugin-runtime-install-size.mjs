@@ -10,8 +10,10 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const packageManager = JSON.parse(
   fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
 ).packageManager;
-const targetName = process.argv[2] ?? '@zhin.js/plugin-runtime';
-const budgetBytes = (targetName === '@zhin.js/runtime' ? 7 : 5) * 1024 * 1024;
+const targetName = process.argv[2] ?? '@zhin.js/kernel';
+// @zhin.js/runtime: 8 MB since the kernel merge (#1630) — the kernel now brings @zhin.js/schedule and
+// @zhin.js/logger, which a Zhin project already installs through zhin.js, so a project install does not grow.
+const budgetBytes = (targetName === '@zhin.js/runtime' ? 8 : 5) * 1024 * 1024;
 const workspaceGraph = readWorkspaceGraph();
 if (!workspaceGraph.has(targetName)) {
   throw new Error(`Unknown Plugin Runtime install-size target: ${targetName}`);

@@ -1,4 +1,4 @@
-import type { PluginSetupContext } from '@zhin.js/plugin-runtime';
+import type { PluginSetupContext } from '@zhin.js/kernel';
 import { defineSchedule } from '../../src/index.js';
 
 declare const setup: PluginSetupContext<{ interval: number }>;

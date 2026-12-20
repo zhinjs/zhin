@@ -15,7 +15,7 @@
 | Adapter 声明、Endpoint 生命周期与 `AdapterIndex` | `@zhin.js/adapter` |
 | Command 声明与 `CommandIndex` | `@zhin.js/command` |
 | Middleware / Component / Handler 声明 | 对应 Feature 包 |
-| generation、snapshot、资源与插件生命周期 | `@zhin.js/plugin-runtime` |
+| generation、snapshot、资源与插件生命周期 | `@zhin.js/kernel` |
 | 消息规范化、渲染、分发与 IM Runtime | `@zhin.js/core` |
 | Agent 编排、工具安全与 MCP | `@zhin.js/agent` |
 | 进程装配 | `@zhin.js/cli` |

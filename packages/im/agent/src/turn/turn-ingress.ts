@@ -152,7 +152,7 @@ export interface TurnContextState {
 
 export interface TurnInput {
   /** Product-resolved display context, independent of untrusted adapter metadata. */
-  readonly locale?: import('@zhin.js/plugin-runtime').Locale;
+  readonly locale?: import('@zhin.js/kernel').Locale;
   readonly commandPrefix?: string;
   readonly commandMenu?: string;
   readonly text: string;

@@ -3,7 +3,7 @@
  * memory without approval; shared scopes, unattended turns and look-alike plugin tools keep it.
  */
 import { InMemoryMemoryEntryRepository } from '@zhin.js/ai';
-import { rootPluginId, type PluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type PluginId } from '@zhin.js/kernel';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';
 import { createTurnIngress } from '../../src/turn/turn-ingress.js';

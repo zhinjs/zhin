@@ -15,9 +15,13 @@ import {
   type PluginId,
   type RuntimeSnapshot,
   type Locale,
-} from '@zhin.js/plugin-runtime';
+  bindOperationInput,
+  readOperationInputResources,
+  readOperationInputSnapshot,
+  reportOperationInputOutcome,
+  type CapabilityOperationFactory,
+} from '@zhin.js/kernel';
 import type { UserInteractionFactory } from '@zhin.js/im-contract';
-import { bindOperationInput, readOperationInputResources, readOperationInputSnapshot, reportOperationInputOutcome, type CapabilityOperationFactory } from '@zhin.js/feature-kit';
 import {
   describeDeniedPermit,
   parsePermitName,

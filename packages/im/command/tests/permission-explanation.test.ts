@@ -1,4 +1,4 @@
-import { createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { CommandIndex, canManageConversation, commandFeatureId, defineCommand, explainCommandPermissions, toCommandPermissionSubject } from '../src/index.js';
 
 const target = { endpoint: { id: 'endpoint-1', adapter: 'qq' }, kind: 'group', id: 'g1', parent: { kind: 'channel', id: 'parent' }, threadId: 'topic' };

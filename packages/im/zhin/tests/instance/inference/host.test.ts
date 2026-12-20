@@ -6,7 +6,7 @@ import {
   rootPluginId,
   childPluginId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   aiProviderDefinitionsToken,
   createProviderResourceKey,

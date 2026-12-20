@@ -14,7 +14,7 @@ declare class RegisteredTestAdapter {
   readonly adapterEvents: TestClientEvents;
   getEndpoint(instanceId: string): TestClient | undefined;
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'typed': RegisteredTestAdapter; }
 }
 

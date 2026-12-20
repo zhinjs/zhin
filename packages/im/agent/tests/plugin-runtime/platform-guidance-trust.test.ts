@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adapterFeatureId } from '@zhin.js/core';
-import type { PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { type PluginId, type RuntimeSnapshot, rootPluginId } from '@zhin.js/kernel';
 import { permissionHostToken } from '@zhin.js/permission';
 import {
   CapabilityIngress,

@@ -6,7 +6,7 @@ import {
   SnapshotStore, createGenerationAdmissionGate, generationAdmissionSource, pluginTaskProviderToken,
   PluginTaskError, rootPluginId, childPluginId,
   type PluginTaskProvider, type PluginTaskSnapshot, type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { registerPluginTaskRoutes } from '../../../src/instance/console/plugin-task-routes.js';
 
 const hosts: HttpHost[] = [];

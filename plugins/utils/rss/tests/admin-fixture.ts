@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { childPluginId, rootPluginId, definePlugin, databaseHostToken, databaseRootHostToken, PluginDatabaseHost,
   scheduleHostToken, scheduleRootHostToken, PluginScheduleHost, outboundHostToken, outboundRootHostToken, PluginOutboundHost,
   pluginTaskProviderToken, type PluginTaskProvider, type PluginTaskSnapshot, type ScheduleHost, type ScheduleJobRegistration,
-  type OutboundRootHost } from '../../../../packages/im/plugin-runtime/src/index.js';
+  type OutboundRootHost } from '../../../../packages/im/kernel/src/index.js';
 import { RootRuntime, type ModuleRuntime } from '../../../../packages/im/runtime/src/index.js';
 import { createDatabaseHost } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import plugin from '../plugin.js';

@@ -10,7 +10,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { REMOTE_CONSOLE_ORIGIN, type ResolvedHttpConfig } from '@zhin.js/host-http';
 import { GATEWAY_SOCKET_ENV } from '@zhin.js/host-http/bridge';
-import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
+import { currentRuntime } from '@zhin.js/kernel/js-runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { instanceStatus } from '../packages/rpc.js';
 import { createLocalRpcHandler } from '../local/handler.js';

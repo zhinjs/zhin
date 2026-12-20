@@ -9,7 +9,7 @@ import { previewInferenceMigration } from '../../../src/instance/inference/migra
 import { openHeadlessInferenceHost } from '@zhin.js/agent/runtime';
 import { InferenceCredentialStore } from '@zhin.js/agent/runtime';
 import { openAiProvider } from '@zhin.js/ai/providers';
-import { resolveHostCredentialSource } from '@zhin.js/plugin-runtime';
+import { resolveHostCredentialSource } from '@zhin.js/kernel';
 import { validateModelRuntimeConfig } from '../../../../agent/src/model-runtime/validation.js';
 
 async function setup(apiKey = 'synthetic-private-migration-key') {
@@ -233,7 +233,7 @@ it('migrates an original-owner private vault and exact Session selection without
   const { personalSessionIdentity, personalSessionOwnerId } = await import(
     '@zhin.js/agent/personal-session'
   );
-  const { rootPluginId } = await import('@zhin.js/plugin-runtime');
+  const { rootPluginId } = await import('@zhin.js/kernel');
   const { rename } = await import('node:fs/promises');
   const { createHash } = await import('node:crypto');
   const identity = personalSessionIdentity({

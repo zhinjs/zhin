@@ -21,7 +21,7 @@ import type {
   TurnRequest,
   TurnRequestPorts,
 } from '../../turn/turn-ingress.js';
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { capabilityLocalName, type RuntimeSenderRoles } from './request-capabilities.js';
 
 export const approvalMessages = createMessages({

@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PluginTestKit, FakeScheduleRootHost, FakeClock } from '../../../../packages/toolkit/testing/src/index.ts';
-import { scheduleRootHostToken, scheduleHostToken, PluginScheduleHost, rootPluginId } from '../../../../packages/im/plugin-runtime/src/index.ts';
+import { scheduleRootHostToken, scheduleHostToken, PluginScheduleHost, rootPluginId } from '../../../../packages/im/kernel/src/index.ts';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const temporary = await mkdtemp(join(tmpdir(), 'zhin-group-suite-welcome-'));
 let kit;
 const put = async (path, content) => { await mkdir(dirname(path), { recursive: true }); await writeFile(path, content); };
 try {
-  for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature', 'plugin-runtime', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill']) {
+  for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature', 'kernel', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill']) {
     const target = join(temporary, 'node_modules', '@zhin.js', name);
     await mkdir(dirname(target), { recursive: true });
     await symlink(join(repo, 'packages/im', name), target, process.platform === 'win32' ? 'junction' : 'dir');

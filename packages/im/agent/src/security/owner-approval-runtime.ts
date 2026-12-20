@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { managementCommandText, managementCommandReference, type AgentCommandPresentation } from '../init/command-presentation.js';
 import { ownerApprovalMessages as t } from './owner-approval-messages.js';
 import * as path from 'node:path';

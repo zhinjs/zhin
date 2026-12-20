@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 /**
  * #1250: bilingual text of the group-rule card, notices and `rule …` replies. Command spellings are not

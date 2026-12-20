@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import os from 'node:os';
-import { componentHostToken, createToken, htmlRendererToken, projectLocale, type CapabilityId, type ComponentHost, type HtmlRendererHost, type Locale, type TemplateContext, type TemplateCpu, type TemplateMemory, type TemplateOs, type TemplateProcess, type TemplateRuntime, type TemplateTime, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { componentHostToken, createToken, htmlRendererToken, projectLocale, type CapabilityId, type ComponentHost, type HtmlRendererHost, type Locale, type TemplateContext, type TemplateCpu, type TemplateMemory, type TemplateOs, type TemplateProcess, type TemplateRuntime, type TemplateTime, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { isJsxElement, type JSXElement, type JSXRenderable } from '@zhin.js/jsx';
@@ -235,7 +235,7 @@ export class OutboundRenderer {
   async preview(content: SendContent, context: OutboundPreviewContext): Promise<OutboundProjection> {
     const { requester, snapshot, conversation, signal } = context;
     const adapters = requireAdapters(snapshot);
-    const endpointId = conversation.endpoint.id as import('@zhin.js/plugin-runtime').CapabilityId;
+    const endpointId = conversation.endpoint.id as import('@zhin.js/kernel').CapabilityId;
     if (adapters.clientAdapter(endpointId) !== conversation.endpoint.adapter) throw new Error('Preview endpoint identity mismatch');
     if (!adapters.list().find(item => item.id === endpointId)?.capabilities.includes('outbound')) {
       throw new Error('Preview endpoint does not support outbound messages');

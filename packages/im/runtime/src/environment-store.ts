@@ -1,7 +1,7 @@
-import { createToken, expandEnvironmentValue, type PluginId } from '@zhin.js/plugin-runtime';
+import { createToken, expandEnvironmentValue, type PluginId } from '@zhin.js/kernel';
 import type { RuntimeEnvironment } from './environment.js';
 
-export { expandEnvironmentValue } from '@zhin.js/plugin-runtime';
+export { expandEnvironmentValue } from '@zhin.js/kernel';
 
 export type EnvironmentSource = Readonly<Record<string, string | undefined>>;
 

@@ -1,5 +1,4 @@
-import { featureId } from '@zhin.js/plugin-runtime';
-import { capture, defineFeatureProvider, directoryModules } from '@zhin.js/feature-kit';
+import { featureId, capture, defineFeatureProvider, directoryModules } from '@zhin.js/kernel';
 import { parseAgentPromptSectionDefinition } from './definition.js';
 import { PromptSectionIndex } from './prompt-section-index.js';
 

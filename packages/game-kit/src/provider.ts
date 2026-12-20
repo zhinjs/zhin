@@ -1,5 +1,4 @@
-import { featureId } from '@zhin.js/plugin-runtime';
-import { defineFeatureProvider } from '@zhin.js/feature-kit';
+import { featureId, defineFeatureProvider } from '@zhin.js/kernel';
 import { parseGameDefinition, type GameDefinition } from './game-definition.js';
 import { GameIndex } from './game-index.js';
 

@@ -10,7 +10,7 @@ import {
   createSnapshotView,
   rootPluginId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { McpIndex, defineMcp, mcpFeatureId, type McpToolDescriptor } from '@zhin.js/mcp-feature';
 import { PermissionHost, permissionHostToken, type PermissionSenderRoles } from '@zhin.js/permission';
 import {

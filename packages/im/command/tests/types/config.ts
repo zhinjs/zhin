@@ -1,6 +1,6 @@
 /** #857: a typed plugin config in convention command files without losing params inference. */
 import { expectTypeOf } from 'vitest';
-import type { PluginSetupContext } from '@zhin.js/plugin-runtime';
+import type { PluginSetupContext } from '@zhin.js/kernel';
 import { defineCommand, type CommandParameterValue } from '../../src/index.js';
 
 interface Config { readonly prefix: string; readonly limit: number }

@@ -1,4 +1,11 @@
-import { readOperationInputResources } from '@zhin.js/feature-kit';
+import {
+  readOperationInputResources,
+  redactChatIdentityBindText,
+  resolveLocale,
+  type CapabilityId,
+  type PluginId,
+  type RuntimeSnapshot,
+} from '@zhin.js/kernel';
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
 import {
   type CommandMatchInput,
@@ -6,8 +13,6 @@ import {
 } from '@zhin.js/command';
 import type { UserInteractionFactory } from '@zhin.js/im-contract';
 import { formatCompact, getLogger, truncatePreview } from '@zhin.js/logger';
-import { redactChatIdentityBindText } from '@zhin.js/kernel';
-import { resolveLocale, type CapabilityId, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import type { Message, MessageDispatchResult, SendContent } from './contracts.js';
 import { commandMenuReply, renderCommandFeedback } from './command-feedback.js';
 import { gatedCommandIndex } from './feature-gate.js';

@@ -1,6 +1,6 @@
 import type { ChatRole } from '@zhin.js/core';
 import type { Message } from '@zhin.js/core/runtime';
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import type { TurnIntent } from '../turn/turn-ingress.js';
 
 /**

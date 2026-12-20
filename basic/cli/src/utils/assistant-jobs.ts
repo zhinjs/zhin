@@ -1,7 +1,7 @@
 /**
  * CLI 侧调度任务形状（与 @zhin.js/agent ScheduleJob 对齐）
  */
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 export type JobNotifyCli =
   | { channel: 'im'; platform?: string; endpointKey?: string; senderId?: string; sceneId?: string; scope?: string; target?: string | Record<string, unknown> }
   | { channel: 'silent' }

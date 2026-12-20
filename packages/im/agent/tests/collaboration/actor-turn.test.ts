@@ -21,7 +21,7 @@ import {
   type NameScope,
   type Principal,
 } from '@zhin.js/harness';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { actorModelSelection, createActorTurnRunner, renderMailBatch } from '../../src/collaboration/actor-turn.js';
 import type { ActorModelSelection, ActorModelSource, ActorTurnOutcome, CollaborationAgent, CollaborationDirectory, CreateCollaborationTools } from '../../src/collaboration/contracts.js';
 import { traceScopeTurnId, type SubTurnTracing } from '../../src/trace/turn-trace-registry.js';

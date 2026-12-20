@@ -1,5 +1,5 @@
 import { Schema } from '../src/index.js';
-import { definePlugin } from '@zhin.js/plugin-runtime';
+import { definePlugin } from '@zhin.js/kernel';
 
 const schema = Schema.object({
   required: Schema.string().required(),

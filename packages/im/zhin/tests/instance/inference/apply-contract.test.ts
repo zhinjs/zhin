@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { aiProviderDefinitionsToken, type AuthenticationMethod, type ProviderDefinition } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { HostInference } from '@zhin.js/agent/runtime';

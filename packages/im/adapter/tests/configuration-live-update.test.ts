@@ -1,4 +1,4 @@
-import { createSnapshotView, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { createSnapshotView, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { EndpointProfileState } from '../src/endpoint-profile.js';
 import { AdapterManagementError } from '../src/adapter-types.js';
 import { accountRuntimeFixture } from './account-runtime-fixture.js';

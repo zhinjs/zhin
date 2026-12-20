@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ProviderAccount } from '@zhin.js/ai/provider';
-import { parseEnvUri } from '@zhin.js/plugin-runtime';
+import { parseEnvUri } from '@zhin.js/kernel';
 import { credentialMaterialFingerprint, type CredentialPayload, type OpenCredential } from './credentials.js';
 import type { AccountRuntimeContext } from './account-runtime-helpers.js';
 

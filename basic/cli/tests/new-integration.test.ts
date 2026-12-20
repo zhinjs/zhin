@@ -281,7 +281,7 @@ describe('CLI new command integration', () => {
     expect(publicAdapterTs).toContain('extends TestAdapterClient implements Endpoint')
     expect(publicAdapterTs).toContain('extends Adapter<TestAdapterEndpoint, TestAdapterAdapterConfig>')
     expect(publicAdapterTs).toContain('events.run(() => events.message(message))')
-    expect(publicAdapterTs).toContain("declare module '@zhin.js/feature-kit'")
+    expect(publicAdapterTs).toContain("declare module '@zhin.js/kernel'")
     expect(publicAdapterTs).not.toContain('extends Endpoint<')
     expect(publicAdapterTs).toContain('async connect(')
     expect(publicAdapterTs).toContain('async disconnect()')

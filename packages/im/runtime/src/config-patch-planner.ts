@@ -4,7 +4,7 @@ import {
   type ConfigPatch,
   type PluginId,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ConfigComposer, type ComposedConfig } from './config-composer.js';
 import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
 import { collapseRoots } from './topology-transaction.js';

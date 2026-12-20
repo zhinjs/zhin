@@ -1,8 +1,7 @@
-import { operationClientAdapter } from '@zhin.js/feature-kit';
+import { operationClientAdapter, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { explainPermitRules, toPermissionSubject, type PermissionSubject, type PermissionConditionExplanation } from '@zhin.js/permission';
 import { resolveCommandSender, resolveCommandSession, type CommandMessage } from './definition.js';
 import type { CommandDescriptor } from './command-index.js';
-import { resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
 import { commandMessages } from './messages.js';
 
 /** The exact subject projection used by the real command permit gate. No factories or checkers run. */

@@ -1,7 +1,7 @@
 import {
   childPluginId, createCapabilitySlot, rootPluginId,
   type CapabilitySlot, type Locale, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   CommandIndex, commandFeatureId, defineCommand, isUserFacingError, UserFacingError, userFacingErrorText,
   type CommandDefinition,

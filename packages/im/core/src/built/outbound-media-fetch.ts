@@ -31,9 +31,9 @@ import {
   type NetworkAddressLookup,
   type NetworkTransport,
   type PinnedAddressConnect,
+  type Locale,
 } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { Locale } from '@zhin.js/plugin-runtime';
 import { DEFAULT_UNTRUSTED_INLINE_MEDIA_BYTES, mediaRefusalText } from './outbound-media-trust.js';
 
 export const OUTBOUND_MEDIA_FETCH_TIMEOUT_MS = 30_000;

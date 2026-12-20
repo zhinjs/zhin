@@ -4,7 +4,7 @@ import {
   type GenerationAdmissionGate,
   type Locale,
   type Token,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { getLogger } from '@zhin.js/logger';
 import type {
   EndpointEvent,

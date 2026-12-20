@@ -1,6 +1,6 @@
 // zhinjs/zhin#1250: taught answers are outbound templates; user text (captures, nicknames) is data,
 // and replies that quote stored questions, answers, keywords or nicknames show them as written.
-import { componentHostToken, type RuntimeSnapshot } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { componentHostToken, type RuntimeSnapshot } from '../../../../packages/im/kernel/src/index.js';
 import { renderTemplatePaths } from '../../../../packages/im/kernel/src/index.js';
 import { OutboundRenderer, type SendContent } from '@zhin.js/core/runtime';
 import { resolveGroupSuiteConfig } from '../src/config.js';

@@ -5,7 +5,7 @@ import {
   type PrimaryConfig,
   type RuntimeSnapshot,
   type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 interface ReadinessAdapterEndpointDescription {
   readonly id: unknown;

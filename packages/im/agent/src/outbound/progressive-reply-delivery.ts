@@ -1,5 +1,5 @@
 import { EndpointDeliveryError, type ConversationRef, type DeliveryReceipt } from '@zhin.js/im-contract';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { turnReplyMessages } from '../core/turn-reply-messages.js';
 import type { AgentLoopTurnResult } from '../core/agent-core-run.js';
 import type { DeliveryOutcome, ReplyPort, ReplyAnswerContext } from '../turn/turn-ingress.js';

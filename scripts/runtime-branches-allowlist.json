@@ -9,6 +9,6 @@
     "file": "basic/database/src/dialects/sqlite.ts",
     "rule": "exec-path",
     "text": "spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', ISOLATED_READ_CHILD]",
-    "reason": "@zhin.js/database 在 basic/ 层，导入不了 @zhin.js/plugin-runtime/js-runtime。隔离只读子进程用 `-e` 运行，Node 与 Bun（会忽略这个 Node 参数）都能跑。"
+    "reason": "@zhin.js/database 在 basic/ 层，导入不了 @zhin.js/kernel/js-runtime。隔离只读子进程用 `-e` 运行，Node 与 Bun（会忽略这个 Node 参数）都能跑。"
   }
 ]

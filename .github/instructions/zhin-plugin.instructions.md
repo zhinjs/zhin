@@ -10,7 +10,7 @@ applyTo: "plugins/**,examples/**"
   Without `plugin.ts` (no `zhin.entry` / `exports["./zhin"]`) the Plugin is named after its unscoped
   package name and contributes only convention directories.
 - `plugin.ts`, if present, default-exports `definePlugin()` from `zhin.js` (Feature package authors may
-  import from `@zhin.js/plugin-runtime` directly); it owns lifecycle and
+  import from `@zhin.js/kernel` directly); it owns lifecycle and
   Resources, not capability registration.
 - Child packages live one level below `plugins/*`. Logical ancestry comes from `zhin.plugins`, not
   nested directories.

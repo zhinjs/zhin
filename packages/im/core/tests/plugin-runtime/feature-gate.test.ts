@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   childPluginId, createCapabilitySlot, featureConversationOverridesToken, featureId, primaryConfigToken, rootPluginId,
   type CapabilitySlot, type PluginId, type PluginNodeSnapshot, type PrimaryConfig, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '@zhin.js/middleware';
 import { HandlerIndex, defineHandler, handlerFeatureId } from '@zhin.js/handler';

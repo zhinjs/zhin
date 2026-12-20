@@ -1,8 +1,10 @@
-import type { CapabilitySlot, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import {
+  type CapabilitySlot,
+  type PluginId,
+  type RuntimeSnapshot,
   OwnerCapabilityIndex,
   type OwnerCapabilityEntry,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import type { AgentDefinition } from './definition.js';
 
 export interface AgentDescriptor extends AgentDefinition {

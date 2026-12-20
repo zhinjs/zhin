@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 export const interactionMessages = createMessages({
   fallback: { 'zh-CN': '也可以直接回复对应内容。', en: 'You can also reply with the corresponding answer.' },

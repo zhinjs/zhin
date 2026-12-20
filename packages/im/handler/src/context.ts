@@ -1,6 +1,5 @@
-import type { OperationSession, CapabilityContext } from '@zhin.js/feature-kit';
+import type { OperationSession, CapabilityContext, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import type { UserInteraction } from '@zhin.js/im-contract';
-import type { PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 
 /** Handler context contains only generation-safe capabilities and user interactions. */
 export interface HandlerContext<TConfig = unknown, TAdapter extends string | undefined = string | undefined> extends CapabilityContext<TConfig> {

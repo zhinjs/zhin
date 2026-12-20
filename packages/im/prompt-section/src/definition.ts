@@ -42,7 +42,7 @@ export type AgentPromptSectionInput = Omit<
   'layer' | 'order' | 'retention' | 'profiles'
 >>;
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   // Type parameter name must match the base PluginSetupContext declaration (TS2428).
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface PluginSetupContext<TConfig = unknown> {

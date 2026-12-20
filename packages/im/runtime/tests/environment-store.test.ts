@@ -8,7 +8,7 @@ import {
   rootPluginId,
   type PluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   EnvSchemaParseError,
   EnvironmentVariableMissingError,

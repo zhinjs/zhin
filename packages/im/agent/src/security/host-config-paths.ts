@@ -25,7 +25,7 @@
 import { realpathSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import * as path from 'node:path';
-import { ROOT_CONFIG_FILE_NAMES, createToken } from '@zhin.js/plugin-runtime';
+import { ROOT_CONFIG_FILE_NAMES, createToken } from '@zhin.js/kernel';
 import type { ToolProtectedPathData } from '@zhin.js/tool';
 import { checkFileAccess, commandNamesGatewayEndpoint, commandNamesProtectedStore } from './file-policy.js';
 import { classifyBashFileOperation } from './file-role-policy.js';

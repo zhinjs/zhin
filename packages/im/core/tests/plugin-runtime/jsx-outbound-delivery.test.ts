@@ -10,7 +10,7 @@ import {
   type HtmlRendererHost,
   type HtmlRenderOptions,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   AdapterIndex,
   Adapter, endpointSpec, createEndpointSpecification, type Endpoint,

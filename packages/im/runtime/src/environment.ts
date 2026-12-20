@@ -1,4 +1,4 @@
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 
 export type RuntimeMode = 'development' | 'test' | 'production';
 

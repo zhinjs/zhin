@@ -10,9 +10,9 @@ import {
   type PluginScheduleHost,
   type RuntimeSnapshot,
   type PluginId,
-} from '@zhin.js/plugin-runtime';
+  createCapabilityContext,
+} from '@zhin.js/kernel';
 import type { ScheduleDefinition } from './definition.js';
-import { createCapabilityContext } from '@zhin.js/feature-kit';
 
 export class ScheduleIndex {
   readonly $projection = 'zhin.schedule-index/1' as const;

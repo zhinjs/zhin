@@ -1,5 +1,5 @@
 /** Internal composition contract. Not part of the command authoring facade. */
-import { createToken, type Locale, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { createToken, type Locale, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import type { CommandExecutionLimit, CommandExecutionPolicy } from './execution-policy.js';
 import { commandMessages } from './messages.js';
 

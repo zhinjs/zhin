@@ -2,7 +2,7 @@ import { wizardText } from './messages.js';
 import fs from 'fs-extra';
 import path from 'path';
 import yaml from 'yaml';
-import { isLocale, readPluginConfigurationMap, type Locale } from '@zhin.js/plugin-runtime';
+import { isLocale, readPluginConfigurationMap, type Locale } from '@zhin.js/kernel';
 import { readApplicationPluginDeclaration, updateDotenvFile } from '@zhin.js/runtime/config';
 import type { AdapterSetupResult, AISetupConfig, DatabaseConfig, InitOptions } from './types.js';
 import {

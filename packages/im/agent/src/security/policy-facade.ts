@@ -67,7 +67,7 @@ import type { ToolNetworkPolicy } from './network-policy.js';
 import type { ToolDescriptor } from '@zhin.js/tool';
 import type { TurnIngress } from '../turn/turn-ingress.js';
 import { authorizeTurnFileInput } from './turn-file-authority.js';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { MemoryEntryScope } from '@zhin.js/ai';
 import { memoryWriteApprovalTier, resolveMemoryWriteScope } from '../memory/memory-write-policy.js';
 import { hostWriteImpact, type HostProtectedPaths } from './host-config-paths.js';

@@ -4,7 +4,7 @@
  * a name-only category; any stricter marker on the same tool keeps it.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { classifyHighRiskAction, classifyToolOutput, resolveInjectionGuard } from '../../src/security/provenance.js';
 import { readOnlyDeclarationApplies, unattendedApprovalNeed } from '../../src/security/policy-facade.js';

@@ -31,6 +31,6 @@ export class Onebot12Adapter extends Adapter<OneBot12WsEndpoint | OneBot12WssEnd
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly onebot12: Onebot12Adapter; }
 }

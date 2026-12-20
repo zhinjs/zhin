@@ -13,7 +13,7 @@ import {
   type PluginDatabaseHost,
   type PluginSetupContext,
   type Token,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   createHostGameDb,
   createInMemoryGameDb,

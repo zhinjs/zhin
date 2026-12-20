@@ -1,8 +1,25 @@
 import type { EndpointChildLease, EndpointControl, EndpointManagement } from '@zhin.js/adapter';
 import type { JSXElement } from '@zhin.js/jsx';
 import { commandFeatureId, isCommandIndex, type CommandMenuPage } from '@zhin.js/command';
-import { createRootPrivateToken, resolveLocale, type PluginId, type RuntimeSnapshot, type SnapshotLease, type SnapshotReader, type Locale } from '@zhin.js/plugin-runtime';
-import { operationInputBinding, operationInputOutcome, operationInputSignal, operationInputResources, operationInputSnapshot, operationSession, type OperationInputOutcomeCandidate, type OperationSession, type OperationResourceView, type CapabilityOperationFactory } from '@zhin.js/feature-kit';
+import {
+  createRootPrivateToken,
+  resolveLocale,
+  type PluginId,
+  type RuntimeSnapshot,
+  type SnapshotLease,
+  type SnapshotReader,
+  type Locale,
+  operationInputBinding,
+  operationInputOutcome,
+  operationInputSignal,
+  operationInputResources,
+  operationInputSnapshot,
+  operationSession,
+  type OperationInputOutcomeCandidate,
+  type OperationSession,
+  type OperationResourceView,
+  type CapabilityOperationFactory,
+} from '@zhin.js/kernel';
 import type { ConversationRef, DeliveryReceipt, MessageRef, PlatformStanding, SelfProfilePort } from '@zhin.js/im-contract';
 import type { ChatRole, ChatRoleLevels } from '../../built/roles.js';
 import type { MessageOrigin } from './inbound-origin.js';

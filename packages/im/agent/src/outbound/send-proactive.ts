@@ -1,7 +1,7 @@
 import type { AgentOutputElement } from './agent-output.js';
 /** Proactive delivery contracts implemented by the generation-owned IM runtime. */
 import type { IMSceneRef, SendContent } from '@zhin.js/core';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import type { DeliveryReceipt } from '@zhin.js/im-contract';
 
 export type ProactiveSendSource =

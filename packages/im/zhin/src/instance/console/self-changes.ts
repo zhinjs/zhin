@@ -12,7 +12,7 @@ import {
   type PluginConsoleRpc,
   type PluginConsoleRpcInput,
   type PluginConsoleRpcJson,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   CONSOLE_TOOL_APPROVAL_OPERATOR,
   OPS_APPROVE_PERMISSION,

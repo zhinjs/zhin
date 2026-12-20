@@ -7,7 +7,7 @@ import {
   type ConfigDocumentPort,
   type DatabaseHost,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 /**
  * Plugin Runtime 系统日志落库（console logs 页数据源，对齐 legacy

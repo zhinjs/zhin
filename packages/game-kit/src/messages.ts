@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 export const gameMessages = createMessages({
   chooseNumber: { 'zh-CN': '回复数字选择', en: 'Reply with a number to choose' },

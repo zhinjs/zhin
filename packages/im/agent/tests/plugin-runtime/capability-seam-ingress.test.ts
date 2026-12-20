@@ -3,7 +3,7 @@ import {
   createCapabilitySlot,
   rootPluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   ToolIndex,
   defineAgentTool,

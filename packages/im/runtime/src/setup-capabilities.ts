@@ -4,8 +4,9 @@ import {
   type CapabilitySlot,
   type FeatureId,
   type SetupCapabilityRegistration,
-} from '@zhin.js/plugin-runtime';
-import type { CapabilityRoot, FeatureProvider } from '@zhin.js/feature-kit';
+  type CapabilityRoot,
+  type FeatureProvider,
+} from '@zhin.js/kernel';
 
 export function mergeSetupCapabilities(
   capabilities: Map<CapabilityId, CapabilitySlot>,

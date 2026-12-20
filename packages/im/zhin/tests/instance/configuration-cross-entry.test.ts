@@ -11,7 +11,7 @@ import { ImRuntime } from '@zhin.js/core/runtime';
 import { createConsoleEventHub } from '@zhin.js/host-http';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
-import { definePlugin, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { definePlugin, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { createConfigDocument, RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { CONFIG_EXIT_CODES, createConfigCommand } from '../../../../../basic/cli/src/commands/config.js';
 import { requestPluginConsole } from '../../../../../basic/cli/src/plugin-management/console-client.js';

@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { createConfigDocument } from '@zhin.js/runtime';
-import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/plugin-runtime';
+import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/kernel';
 import { createDatabaseHost, resolveDatabaseConfig } from '@zhin.js/core/runtime';
 import { findConfigFile } from '@zhin.js/gateway/project';
 

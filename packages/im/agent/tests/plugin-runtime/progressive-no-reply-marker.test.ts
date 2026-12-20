@@ -4,7 +4,7 @@
  */
 import type { CoreReplyStream, ReplyStreamSnapshot } from '@zhin.js/core/runtime';
 import { createUserMessage } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { AgentLoopTurnInput } from '../../src/core/agent-core-run.js';
 import { AgentEventBus } from '../../src/event/ai-event-bus.js';
 import { ZhinAgentEventEmitter } from '../../src/event/event-emitter.js';

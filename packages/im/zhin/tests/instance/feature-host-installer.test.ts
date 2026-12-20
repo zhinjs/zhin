@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { childPluginId, encodeStorageIdentity, featureId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { childPluginId, encodeStorageIdentity, featureId, rootPluginId } from '@zhin.js/kernel';
 import { simulatedConsoleSpeakerToken } from '@zhin.js/adapter';
 import { chatRolesToken } from '@zhin.js/core';
 import { createFeatureHost, RECENT_EVENT_WINDOW } from '../../src/instance/feature-host-installer.js';

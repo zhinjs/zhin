@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PluginOutboundHost, childPluginId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { PluginOutboundHost, childPluginId, rootPluginId } from '@zhin.js/kernel';
 import {
   createOutboundHost,
   type OutboundRuntimePort,

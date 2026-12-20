@@ -1,6 +1,6 @@
 import { agentSessionSourceFields } from '@zhin.js/ai';
 import type { StructuredDatabase } from '@zhin.js/database';
-import type { DatabaseHost } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost } from '@zhin.js/kernel';
 import {
   personalSessionIdentity,
   personalSessionOwnerId,

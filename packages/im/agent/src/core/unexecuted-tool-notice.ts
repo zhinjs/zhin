@@ -15,7 +15,7 @@
  * "Side-effect tool" = any tool not declared read-only (`readOnly` / `isReadOnly`), the same rule
  * restricted turns already use; undeclared tools count as writing.
  */
-import { createMessages, formatList, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, formatList, type Locale } from '@zhin.js/kernel';
 import { inlineToolName, type ToolCallRecord } from './tool-calls-user-format.js';
 
 /** Tools whose failure is internal plumbing, never an operation the user asked for. */

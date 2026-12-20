@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { applyConfigPatches, definePlugin, type ConfigDocumentPort, type ConfigDocumentSnapshot, type ConfigPatch,
-  type PreparedConfigDocument, type RuntimeConfigDocument, type SnapshotLease } from '@zhin.js/plugin-runtime';
+  type PreparedConfigDocument, type RuntimeConfigDocument, type SnapshotLease } from '@zhin.js/kernel';
 import adapterFeature, { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification,
   defineAdapter, endpointSpec, endpointEventGatewayToken } from '@zhin.js/adapter';
 import commandFeature, { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';

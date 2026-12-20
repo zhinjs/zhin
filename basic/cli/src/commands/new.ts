@@ -29,8 +29,8 @@ interface NewPluginOptions {
 const PLUGIN_KINDS: readonly PluginKind[] = ['normal', 'service', 'adapter'];
 
 /**
- * Plugin identity 约束（见 packages/im/plugin-runtime/src/plugin.ts 的 definePlugin
- * 与 packages/im/plugin-runtime/src/identity.ts）：小写字母开头，仅小写字母/数字/横线。
+ * Plugin identity 约束（见 packages/im/kernel/src/plugin.ts 的 definePlugin
+ * 与 packages/im/kernel/src/identity.ts）：小写字母开头，仅小写字母/数字/横线。
  */
 const PLUGIN_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const PLUGIN_NAME_HINT = '插件名称需匹配 /^[a-z][a-z0-9-]*$/（小写字母开头，仅小写字母、数字、横线）';
@@ -476,7 +476,7 @@ export class ${capitalizedName}Adapter extends Adapter<${capitalizedName}Endpoin
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { '${pluginName}': ${capitalizedName}Adapter }
 }
 

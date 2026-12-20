@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { componentHostToken, type ComponentHost, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import {
+  componentHostToken,
+  type ComponentHost,
+  type RuntimeSnapshot,
+  renderTemplatePaths,
+} from '@zhin.js/kernel';
 import type { ConversationRef } from '@zhin.js/im-contract';
-import { renderTemplatePaths } from '@zhin.js/kernel';
 
 const { execFileMock, execFileSyncMock } = vi.hoisted(() => ({
   execFileMock: vi.fn(),

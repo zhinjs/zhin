@@ -1,6 +1,14 @@
 import { dirname, join } from 'node:path';
-import { featureId } from '@zhin.js/plugin-runtime';
-import { capture, captured, defineFeatureProvider, directoryModules, type DiscoveredSource, type DiscoveryContext, type SourceConvention } from '@zhin.js/feature-kit';
+import {
+  featureId,
+  capture,
+  captured,
+  defineFeatureProvider,
+  directoryModules,
+  type DiscoveredSource,
+  type DiscoveryContext,
+  type SourceConvention,
+} from '@zhin.js/kernel';
 import { defineAgentTool, parseAgentToolDefinition } from './definition.js';
 import { ToolIndex } from './tool-index.js';
 

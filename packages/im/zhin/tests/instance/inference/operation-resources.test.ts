@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Scope, SnapshotStore, rootPluginId, childPluginId, createCapabilitySlot, createRootPrivateToken, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { Scope, SnapshotStore, rootPluginId, childPluginId, createCapabilitySlot, createRootPrivateToken, type SnapshotState } from '@zhin.js/kernel';
 import { RuntimeMessage, imOperationResourcesToken } from '@zhin.js/core/runtime';
 import type { TurnRequest } from '@zhin.js/agent';
 import {

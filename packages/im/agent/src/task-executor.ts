@@ -1,5 +1,5 @@
 /** Delivery boundary for the independent schedule execution domain. */
-import { resolveLocale } from '@zhin.js/plugin-runtime';
+import { resolveLocale } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';

@@ -24,7 +24,7 @@ import {
   type ChatRoleService, type ChatIdentity, type ChatPrincipalRecord, type ChatRole, type ChatRoleChange, type ChatRoleEntry,
   type ChatRoleGrantStore,
 } from '@zhin.js/core';
-import type { DatabaseHost, DatabaseHostModel, FeatureConfigLevel } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost, DatabaseHostModel, FeatureConfigLevel } from '@zhin.js/kernel';
 import { CHAT_ROLES_BACKUP_DIRECTORY_SEGMENTS, CHAT_ROLES_EXPORT_FORMAT, CHAT_ROLES_EXPORT_VERSION, chatRolesBackupFileName } from '@zhin.js/console-protocol';
 import { ChatPrincipalStore, type ChatIdentityLinkMethod } from './chat-principals.js';
 

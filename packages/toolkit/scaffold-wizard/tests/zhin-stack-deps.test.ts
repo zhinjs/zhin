@@ -25,7 +25,7 @@ describe('zhin-stack-deps', () => {
       '@zhin.js/skill': 'latest',
     });
     // Stable Features / runtime 由平台（CLI）与 zhin.js 传递依赖提供，不直列
-    expect(base).not.toHaveProperty('@zhin.js/plugin-runtime');
+    expect(base).not.toHaveProperty('@zhin.js/kernel');
     expect(base).not.toHaveProperty('@zhin.js/runtime');
     expect(base).not.toHaveProperty('@zhin.js/command');
     expect(base).not.toHaveProperty('@zhin.js/host-api');

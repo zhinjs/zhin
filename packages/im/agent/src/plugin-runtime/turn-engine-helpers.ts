@@ -36,7 +36,7 @@ import { OutboundLeakInspector, guardReplyPort, type LeakFinding } from '../secu
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { unattendedApprovalNeed } from '../security/policy-facade.js';
 import { isApprovalPortAvailable } from '../session/approval-port.js';
-import { isLocale } from '@zhin.js/plugin-runtime';
+import { isLocale } from '@zhin.js/kernel';
 import { hostControlPlaneSource } from '../security/host-control-plane.js';
 import type { ContextFile } from '../bootstrap.js';
 import type { KnowledgeIndex } from './native-knowledge-tool.js';

@@ -124,7 +124,7 @@ icqq:
 
 ::: details 宿主内部端口契约（维护者参考）
 
-`ConfigDocumentPort` 与结构化 patch 语义定义在零依赖的 `@zhin.js/plugin-runtime`：
+`ConfigDocumentPort` 与结构化 patch 语义定义在零依赖的 `@zhin.js/kernel`：
 
 ```ts
 interface ConfigDocumentPort {

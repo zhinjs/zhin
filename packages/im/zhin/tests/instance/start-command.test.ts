@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEnvStore, envStoreToken } from '@zhin.js/runtime';
-import { rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import {
   hasAgentConfiguration,
   resolveCurrentEnvironment,

@@ -7,7 +7,7 @@ import {
   INBOX_TABLE_REACTION,
   insertInboxRow,
   type DatabaseHost,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { conversationToInboxChannel } from './inbox.js';
 
 const logger = getLogger('console-inbox');

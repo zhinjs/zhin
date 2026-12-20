@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyConfigPatches, childPluginId, createCapabilitySlot, featureId, rootPluginId,
   type PluginId, type RuntimeConfigDocument, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
 import { dispatchFeatureConsoleRpc, type FeatureRpcAuthorization, type FeatureRpcContext } from '../../../src/instance/console/console-feature-rpc.js';
 import { FeatureOverrideStore } from '../../../src/instance/console/feature-override-store.js';

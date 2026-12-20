@@ -1,4 +1,20 @@
-import { createEnvironmentLookup, findUnsetEnvironmentReferences, resolveHostCredentialSource, type CapabilityId, type EnvironmentLookup } from '@zhin.js/plugin-runtime';
+import {
+  createEnvironmentLookup,
+  findUnsetEnvironmentReferences,
+  resolveHostCredentialSource,
+  type CapabilityId,
+  type EnvironmentLookup,
+  defineInboxTables,
+  DEFAULT_ROOT_CONFIG_FILE_NAME,
+  readPluginConfigurationMap,
+  rootPluginId,
+  ROOT_CONFIG_FILE_NAMES,
+  selectRootConfigFile,
+  type ConfigDocumentPort,
+  type RuntimeConfigDocument,
+  type RuntimeSnapshot,
+  type GenerationAdmissionBindable,
+} from '@zhin.js/kernel';
 import { createConfigurationChatAuthorizer, createSenderEnricher } from '@zhin.js/core/runtime';
 import { chatRoleMigrationAdapterKinds, prepareChatRoleMigration } from './chat-role-migration.js';
 import { prepareFeatureOverrideMigration } from './feature-override-migration.js';
@@ -21,18 +37,6 @@ import {
 } from '@zhin.js/im-contract';
 import { waitForDependencyTransaction } from './dependency-transaction-wait.js';
 import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/host-http';
-import {
-  defineInboxTables,
-  DEFAULT_ROOT_CONFIG_FILE_NAME,
-  readPluginConfigurationMap,
-  rootPluginId,
-  ROOT_CONFIG_FILE_NAMES,
-  selectRootConfigFile,
-  type ConfigDocumentPort,
-  type RuntimeConfigDocument,
-  type RuntimeSnapshot,
-  type GenerationAdmissionBindable,
-} from '@zhin.js/plugin-runtime';
 import { setLevel, getLogger, formatCompact, type LogLevelInput } from '@zhin.js/logger';
 import { describeHmrFailureLog, describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from './hmr-log.js';
 import { CommandConflictLog } from './command-conflict-log.js';
@@ -973,18 +977,18 @@ interface ConfiguredAgentHost {
    * ADR 0060 §4.1 (P3): the configured `ai.personalPrincipals` owners as chat identities of the
    * given generation (imported once as people + Console links).
    */
-  personalPrincipalSeeds(snapshot: import('@zhin.js/plugin-runtime').RuntimeSnapshot | undefined): readonly import('./chat-personal-principals.js').PersonalPrincipalSeed[];
+  personalPrincipalSeeds(snapshot: import('@zhin.js/kernel').RuntimeSnapshot | undefined): readonly import('./chat-personal-principals.js').PersonalPrincipalSeed[];
   registerHttp(http: import('@zhin.js/host-http').HttpHost, base: string): void;
-  ambientModels(input: Readonly<{ lease: import('@zhin.js/plugin-runtime').SnapshotLease; signal: AbortSignal }>): Promise<import('./console/module.js').AmbientJudgeView>;
+  ambientModels(input: Readonly<{ lease: import('@zhin.js/kernel').SnapshotLease; signal: AbortSignal }>): Promise<import('./console/module.js').AmbientJudgeView>;
   /** Drops journaled account / model failures that are no longer current (#1270). */
   pruneFailureJournal(): Promise<void>;
   /** Host model accounts that need an operator (#1270). */
   accountAttention(): Promise<readonly import('./console/module.js').InferenceAccountAttentionRow[]>;
   /** Effect of each `purposes.agents` key in the generation of `lease` (#1270). */
-  purposeEffects(lease: import('@zhin.js/plugin-runtime').SnapshotLease): Promise<Readonly<Record<string, import('./console/module.js').PurposeEffectRow>>>;
+  purposeEffects(lease: import('@zhin.js/kernel').SnapshotLease): Promise<Readonly<Record<string, import('./console/module.js').PurposeEffectRow>>>;
   readonly bindings: NonNullable<ReadinessSource['agentBindings']>;
   attach(
-    snapshots: import('@zhin.js/plugin-runtime').SnapshotReader,
+    snapshots: import('@zhin.js/kernel').SnapshotReader,
     sourceOwnership?: () => import('@zhin.js/runtime').SourceOwnershipIndex,
   ): void;
   install(options: {
@@ -1004,8 +1008,8 @@ interface ConfiguredAgentHost {
 async function loadConfiguredAgentHost(options: Readonly<{
   config: RuntimeConfigDocument | ConfigDocumentPort;
   projectRoot: string;
-  database: import('@zhin.js/plugin-runtime').DatabaseHost;
-  resolveSource: (reference: string | import('@zhin.js/plugin-runtime').EnvironmentExpressionSource) => string | undefined | Promise<string | undefined>;
+  database: import('@zhin.js/kernel').DatabaseHost;
+  resolveSource: (reference: string | import('@zhin.js/kernel').EnvironmentExpressionSource) => string | undefined | Promise<string | undefined>;
   /** ADR 0060 P3: personal inference owners come from these links (late-bound: the chat stores load later). */
   chatLinks?: () => ChatConsoleLinks | undefined;
   /** #1270: preparation and model call failures are written through it. */
@@ -1052,7 +1056,7 @@ async function loadConfiguredAgentHost(options: Readonly<{
     coordinator: new agentHost.AgentTurnCoordinator(),
     turnTraceStore,
   });
-  let snapshotReader: import('@zhin.js/plugin-runtime').SnapshotReader | undefined;
+  let snapshotReader: import('@zhin.js/kernel').SnapshotReader | undefined;
   // ADR 0060 P3: a Console user's personal inference owners are the identities of the person
   // linked to them, addressed in the current generation under the current rootId. The
   // `ai.personalPrincipals` field is only a seed (imported once by the feature host).

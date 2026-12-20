@@ -1,4 +1,4 @@
-import { queryLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { queryLocale, type Locale } from '@zhin.js/kernel';
 import {
   extractBearerToken,
   publicConsoleAccess,

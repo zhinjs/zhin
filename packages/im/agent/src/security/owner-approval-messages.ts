@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 export const ownerApprovalMessages = createMessages({
   empty: { 'zh-CN': 'bash 永久放行: 否\n自定义正则放行: 无', en: 'Permanent bash approval: no\nCustom regex approvals: none' },

@@ -1,4 +1,4 @@
-import type { ValidationContext } from '@zhin.js/feature-kit';
+import type { ValidationContext } from '@zhin.js/kernel';
 
 const agentBrand = 'zhin.agent/1' as const;
 const AGENT_NAME = /^[a-z0-9][a-z0-9-]*$/u;

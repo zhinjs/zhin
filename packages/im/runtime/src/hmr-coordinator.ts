@@ -1,5 +1,5 @@
 import { normalizeSourcePath } from './source-path.js';
-import type { Dispose } from '@zhin.js/plugin-runtime';
+import type { Dispose } from '@zhin.js/kernel';
 import {
   InvalidationPlanner,
   type GenerationInvalidationPlan,

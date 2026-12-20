@@ -9,7 +9,7 @@ import type {
   AiCompletionTokenUsage,
   UsageSubject as CoreUsageSubject,
 } from '@zhin.js/core';
-import type { Token } from '@zhin.js/plugin-runtime';
+import type { Token } from '@zhin.js/kernel';
 import { aiCompletionToken, type AiCompletion, type AiCompletionResult, type UsageSubject } from '@zhin.js/agent';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;

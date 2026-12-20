@@ -7,8 +7,9 @@ import {
   rootPluginId,
   scheduleHostToken,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import { FeatureDiscovery, type DiscoveryHost } from '@zhin.js/feature-kit';
+  FeatureDiscovery,
+  type DiscoveryHost,
+} from '@zhin.js/kernel';
 import scheduleFeature, {
   defineSchedule,
   ScheduleIndex,

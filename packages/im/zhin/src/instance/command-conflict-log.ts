@@ -5,7 +5,7 @@
  * conflicts are listed in the Console 「需要你处理」 (`command.conflict`) and in `zhin doctor`.
  */
 import { commandFeatureId, isCommandIndex, type CommandRouteClaimant, type CommandRouteConflict } from '@zhin.js/command';
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 
 type LogFields = Record<string, string | number | boolean | undefined>;
 

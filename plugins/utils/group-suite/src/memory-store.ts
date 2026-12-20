@@ -1,7 +1,7 @@
 /**
  * In-memory group-suite models used when no DatabaseHost is available.
  *
- * 模型表面与 `@zhin.js/plugin-runtime` 的 DatabaseHostModel 结构兼容
+ * 模型表面与 `@zhin.js/kernel` 的 DatabaseHostModel 结构兼容
  * （where 返回 PromiseLike，host 侧是链式 Selection），
  * plugin.ts 可把 PluginDatabaseHost 直接当 GroupSuiteMemoryDb 用。
  */

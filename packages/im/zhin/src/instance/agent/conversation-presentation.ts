@@ -10,7 +10,7 @@
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
 import { messageLocale } from '@zhin.js/core/runtime';
 import type { ConversationRef } from '@zhin.js/im-contract';
-import { createToken, projectLocale, type Locale, type RuntimeSnapshot, type SnapshotReader } from '@zhin.js/plugin-runtime';
+import { createToken, projectLocale, type Locale, type RuntimeSnapshot, type SnapshotReader } from '@zhin.js/kernel';
 
 export interface ConversationPresentationTarget {
   readonly platform: string;

@@ -1,7 +1,7 @@
 import { bindPlatformEndpoint } from '../../src/endpoint-specification.js';
 import { EventEmitter } from 'node:events';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { capabilityId, featureId, rootPluginId, type CapabilityId, type RuntimeSnapshot, type TokenId, createCapabilitySlot } from '@zhin.js/plugin-runtime';
+import { capabilityId, featureId, rootPluginId, type CapabilityId, type RuntimeSnapshot, type TokenId, createCapabilitySlot } from '@zhin.js/kernel';
 import { Adapter, AdapterIdentityUnsupportedError, AdapterIndex, type ConfigurationIdentityContext, AdapterManagementError, endpointEventGatewayToken, createEndpointSpecification, endpointSpec,
   defineAdapter, parseAdapterDefinition, type EndpointCreationContext, type EndpointDesiredRepository, type EndpointDesiredSnapshot,
   type EndpointDesiredRecord, type EndpointPreviousIdentity, type EndpointConnectionInfo, type Endpoint } from '../../src/index.js';

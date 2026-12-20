@@ -10,7 +10,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 import { namespaceAuthoringName, slotNameFromDir, slotNameFromFile } from '../authoring/bridge.js';
 
 /** `project`: the project root; `local`: `plugins/**`; `installed`: `node_modules` packages with a zhin manifest. */

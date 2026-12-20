@@ -1,4 +1,4 @@
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import type { Message } from './contracts.js';
 import { gatedCommandIndex } from './feature-gate.js';
 

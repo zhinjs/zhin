@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { AdapterIndex, Adapter, endpointSpec, createEndpointSpecification, type Endpoint, adapterFeatureId, defineAdapter, endpointEventGatewayToken } from '@zhin.js/adapter';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import { createCapabilitySlot, createSnapshotView, SnapshotStore, PluginStateStore, rootPluginId, childPluginId,
-  pluginTaskProviderToken, type PluginId, type TokenId, type SnapshotState } from '@zhin.js/plugin-runtime';
+  pluginTaskProviderToken, type PluginId, type TokenId, type SnapshotState } from '@zhin.js/kernel';
 import { ReminderService } from '../../../../../../plugins/utils/reminder/src/service.js';
 import type { ReminderConfig } from '../../../../../../plugins/utils/reminder/src/config.js';
 import { createDatabaseHost } from '@zhin.js/core/runtime';

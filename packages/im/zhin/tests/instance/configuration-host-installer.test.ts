@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import adapterFeature, { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointSpec,
   type EndpointSendRequest } from '@zhin.js/adapter';
 import commandFeature, { commandFeatureId, type CommandIndex } from '@zhin.js/command';
-import { definePlugin, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { definePlugin, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { createConfigDocument, RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { ConsoleConfigurationStore } from '../../src/instance/console/module.js';
 import { installConfigurationHost } from '../../src/instance/configuration-host-installer.js';

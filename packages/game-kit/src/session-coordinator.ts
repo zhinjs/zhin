@@ -67,6 +67,6 @@ export class GameSessionCoordinator implements GameSessionAvailability {
   }
 
 }
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { UserFacingError } from '@zhin.js/core/feature/command';
 import { gameMessages } from './messages.js';

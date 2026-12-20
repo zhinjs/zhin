@@ -1,6 +1,6 @@
 import { normalizeSourcePath } from './source-path.js';
 import { isAbsolute, relative, resolve } from 'node:path';
-import type { CapabilityId, FeatureId, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { CapabilityId, FeatureId, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import type { ZhinFeatureManifest } from './manifest.js';
 import type { ModuleWatchRoot } from './module-runtime.js';
 import type { ProjectGraph, PluginGraphNode } from './project-graph.js';

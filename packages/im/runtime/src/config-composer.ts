@@ -1,7 +1,7 @@
 import {
   FEATURE_OVERRIDES_KEY, escapeJsonPointerSegment, readPluginConfigBlock,
   type RuntimeConfigDocument, type PluginId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   FEATURE_OVERRIDES_SCHEMA, assertFeatureLevelDeclarations, collectFeatureOverrideWarnings, validateFeatureOverrides,
   type FeatureOverrideWarning,

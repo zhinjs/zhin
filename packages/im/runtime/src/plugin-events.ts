@@ -3,7 +3,7 @@ import {
   type PluginEventChannel,
   type PluginId,
   type Scope,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 /** Private local binding; child Scopes cannot inherit their parent's delivery authority. */
 export const pluginEventsToken = createRootPrivateToken<PluginEventInstance>('zhin.runtime.plugin-events');

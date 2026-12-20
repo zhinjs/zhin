@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 
 /**
  * Brand shared across duplicated package copies: recognition never relies on `instanceof`.

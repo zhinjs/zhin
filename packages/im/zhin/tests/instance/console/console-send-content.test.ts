@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { componentHostToken, type ComponentHost, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { componentHostToken, type ComponentHost, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { isUntrustedContent, type SendContent } from '@zhin.js/core';
 import { OutboundRenderer } from '../../../../core/src/plugin-runtime/im/outbound-renderer.js';
 import { consoleSendContent } from '../../../src/instance/console/console-send-content.js';

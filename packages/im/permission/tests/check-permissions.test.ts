@@ -1,4 +1,4 @@
-import { Scope, rootPluginId } from '@zhin.js/plugin-runtime';
+import { Scope, rootPluginId } from '@zhin.js/kernel';
 import { checkPermissions, PermissionHost, permissionHostToken } from '../src/index.js';
 
 describe('shared permission admission', () => {

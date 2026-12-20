@@ -2,7 +2,7 @@ import {
   applyConfigPatches,
   type ConfigPatch,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   ConfigDocumentParseError,
   ConfigFileDocument,

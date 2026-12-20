@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { wizardText } from '@zhin.js/scaffold-wizard';
 import { randomBytes } from 'node:crypto';
 

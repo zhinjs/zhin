@@ -34,6 +34,6 @@ export class MilkyAdapter extends Adapter<MilkyEndpoint, MilkyEndpointConfig, Mi
     }
   }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly milky: MilkyAdapter; }
 }

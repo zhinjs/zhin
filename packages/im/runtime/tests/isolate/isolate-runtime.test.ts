@@ -10,7 +10,7 @@ import {
   SnapshotStore,
   type RuntimeSnapshot,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '../../src/index.js';
 import {
   isolatedPluginToken,

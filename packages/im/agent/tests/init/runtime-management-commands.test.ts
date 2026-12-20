@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { CommandIndex, commandFeatureId } from '@zhin.js/core/feature/command';
 import { executeInboundTurnSpine, inboundOutcomeSink, MessageDispatcher, type Message } from '@zhin.js/core/runtime';
 import { describeCommandDenial, PermissionHost, permissionHostToken } from '@zhin.js/permission';
-import { createCapabilitySlot, rootPluginId, type RuntimeSnapshot, type SnapshotLease } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, rootPluginId, type RuntimeSnapshot, type SnapshotLease } from '@zhin.js/kernel';
 import {
   createRuntimeManagementCommands,
   type RuntimeManagementCommandHost,
@@ -11,7 +11,7 @@ import {
 } from '../../src/init/runtime-management-commands.js';
 import { createDispatchLeaseIssuer, dispatchLeaseToken, dispatchLeaseWithheldToken } from '../../src/plugin-runtime/inference/dispatch-lease.js';
 
-/** `@zhin.js/feature-kit`'s operation hook: the IM runtime's per-message operation resources. */
+/** `@zhin.js/kernel`'s operation hook: the IM runtime's per-message operation resources. */
 const operationInputResources = Symbol.for('zhin.operation-input-resources/1');
 
 type Resources = { has(token: unknown): boolean; use(token: unknown): unknown };

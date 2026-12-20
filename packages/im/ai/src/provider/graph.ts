@@ -6,7 +6,7 @@ import {
   type DecisionPurposePolicy, type DecisionPurpose, type AmbientJudgePolicy,
 } from './types.js';
 import { AMBIENT_JUDGE_KEYS } from './ambient-judge.js';
-import { parseEnvUri } from '@zhin.js/plugin-runtime';
+import { parseEnvUri } from '@zhin.js/kernel';
 
 export const MODEL_KINDS = ['language', 'decision', 'image'] as const;
 export const DECISION_PURPOSES = ['skills', 'tools', 'memory', 'agents', 'approval'] as const;

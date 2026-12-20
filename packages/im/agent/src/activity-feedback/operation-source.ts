@@ -1,5 +1,5 @@
 import { readOperationSession } from '@zhin.js/core';
-import { createDeliveryTarget, type DeliveryTarget } from '@zhin.js/plugin-runtime';
+import { createDeliveryTarget, type DeliveryTarget } from '@zhin.js/kernel';
 
 /** In-memory execution authority; deliberately absent from JSON, logs and model context. */
 export const activityFeedbackSource = Symbol('zhin.activity-feedback.source');

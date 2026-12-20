@@ -1,5 +1,5 @@
-import { createSnapshotView, createToken, rootPluginId } from '@zhin.js/plugin-runtime';
-import { createCapabilityContext, type OperationResourceView } from '../src/index.js';
+import { createSnapshotView, createToken, rootPluginId } from '@zhin.js/kernel';
+import { createCapabilityContext, type OperationResourceView } from '../../src/index.js';
 
 it('uses only explicit operation resources before owner resources without opening a provider or closing a borrowed view', () => {
   const root = rootPluginId(), token = createToken<string>('fixture.operation'), fallback = createToken<string>('fixture.owner');
@@ -9,7 +9,7 @@ it('uses only explicit operation resources before owner resources without openin
     capabilities: new Map(), projections: new Map() });
   const close = vi.fn(async () => undefined), uses = vi.fn();
   const resources: OperationResourceView = { has: value => value.id === token.id,
-    use: <T>(value: import('@zhin.js/plugin-runtime').Token<T>) => { uses(value.id); return 'operation' as T; }, close };
+    use: <T>(value: import('@zhin.js/kernel').Token<T>) => { uses(value.id); return 'operation' as T; }, close };
   const controller = new AbortController();
   const context = createCapabilityContext({ snapshot, ownerId: root, operation: { signal: controller.signal, resources } });
   expect(context.has?.(token)).toBe(true); expect(uses).not.toHaveBeenCalled();

@@ -20,7 +20,7 @@ import {
   featureKeyLevel, formatFeatureResolutionKey, parseFeatureConversationKey, parseFeatureResolutionKey,
   resolveEndpointFeatureKey,
   type FeatureConfigLevel, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 export type { PlatformStanding, PlatformStandingLevel } from '@zhin.js/im-contract';
 export {

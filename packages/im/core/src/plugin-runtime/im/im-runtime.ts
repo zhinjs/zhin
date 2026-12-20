@@ -9,7 +9,7 @@ import {
   type RuntimeSnapshot,
   type SnapshotLease,
   type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import { CommandExecutionBudget, commandExecutionAdmissionToken, type CommandOperationController } from '@zhin.js/command/internal/execution';

@@ -18,6 +18,6 @@ export class EmailAdapter extends Adapter<EmailEndpoint, EmailEndpointConfig, Em
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'email': EmailAdapter; }
 }

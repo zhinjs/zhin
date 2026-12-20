@@ -4,7 +4,7 @@ import { withTestUsers } from '../utils/console-users.js';
 import { ImRuntime } from '@zhin.js/core/runtime';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
-import { SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId, type FeatureId, type PluginId, type TokenId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId, type FeatureId, type PluginId, type TokenId, type SnapshotState } from '@zhin.js/kernel';
 import { registerPermissionExplanationRoutes } from '../../../src/instance/console/permission-explanation-routes.js';
 
 class PermissionClient {
@@ -18,7 +18,7 @@ class PermissionTestAdapter extends Adapter<PermissionEndpoint> {
   constructor(private readonly transmit: () => string, private readonly connect: () => void) { super(); }
   protected createEndpoint() { return new PermissionEndpoint(this.transmit, this.connect); }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'permission-test': PermissionTestAdapter; }
 }
 

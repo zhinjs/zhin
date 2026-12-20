@@ -5,7 +5,7 @@ import {
   type Locale,
   type RuntimeSnapshot,
   type UserLocalePreferences,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 /**
  * #1250 b69: the message locale when it is the sender's own `/language` setting (as opposed to the

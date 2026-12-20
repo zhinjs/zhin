@@ -11,7 +11,7 @@ import tsParser from '@typescript-eslint/parser';
 import consoleUiEslint from '@zhin.js/console-ui/eslint';
 import { rootPluginId } from 'zhin.js';
 import { defineAdapter } from 'zhin.js/adapter';
-import type { PluginConsoleRpcCall } from '@zhin.js/plugin-runtime';
+import type { PluginConsoleRpcCall } from '@zhin.js/kernel';
 import {
   TypeScriptClientBuilder,
   extractPageMetadata,

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import commandFeature, { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { definePlugin, projectLocaleToken, rootPluginId, userLocalePreferencesToken,
-  type DatabaseHost, type RuntimeSnapshot, type UserLocalePreferences } from '@zhin.js/plugin-runtime';
+  type DatabaseHost, type RuntimeSnapshot, type UserLocalePreferences } from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { createDatabaseHost, installDatabaseHost, installLocaleHost, messageLocale } from '@zhin.js/core/runtime';
 import { sqliteAvailable } from './sqlite-availability.js';

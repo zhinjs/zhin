@@ -15,7 +15,7 @@ async function main() {
   const envFile = path.join(project, '.env');
   const env = { ...(fs.existsSync(envFile) ? parseEnv(fs.readFileSync(envFile, 'utf8')) : {}), ...process.env };
   const config = parse(fs.readFileSync(path.join(project, 'zhin.config.yml'), 'utf8'));
-  // Deliberately not the shared parser (`@zhin.js/plugin-runtime` expandEnvironmentValue): this
+  // Deliberately not the shared parser (`@zhin.js/kernel` expandEnvironmentValue): this
   // script runs with plain `node` against a project, before / without a build, and cannot import
   // TypeScript sources. It only reads plain `${VAR}` credentials for a read-only preflight;
   // `${VAR:-default}` is not expanded here (the Runtime does that).

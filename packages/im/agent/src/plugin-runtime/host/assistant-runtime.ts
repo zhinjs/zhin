@@ -1,4 +1,4 @@
-import { resolveLocale, rootPluginId, type Locale } from '@zhin.js/plugin-runtime';
+import { resolveLocale, rootPluginId, type Locale } from '@zhin.js/kernel';
 import type { DeliveryReceipt } from '@zhin.js/im-contract';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

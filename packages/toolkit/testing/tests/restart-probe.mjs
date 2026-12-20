@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { PluginTestKit } from '../src/index.ts';
-import { databaseHostToken,databaseRootHostToken,PluginDatabaseHost,rootPluginId,scheduleRootHostToken,scheduleHostToken,PluginScheduleHost } from '@zhin.js/plugin-runtime';
+import { databaseHostToken,databaseRootHostToken,PluginDatabaseHost,rootPluginId,scheduleRootHostToken,scheduleHostToken,PluginScheduleHost } from '@zhin.js/kernel';
 import { sqliteStateHost } from './sqlite-state-host.mjs';
 import { manualScheduleHost } from './schedule-host.mjs';
 const projectRoot = process.argv[2];

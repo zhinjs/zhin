@@ -41,7 +41,7 @@ import type { ConsoleFeatureOverrideOperator, ConsoleFeatureOverrideSource } fro
 import {
   featureKeyLevel,
   type DatabaseHost, type DatabaseHostModel, type FeatureConfigLevel, type FeatureConversationOverride, type FeatureConversationOverrideReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 export const FEATURE_OVERRIDE_TABLE = 'feature_overrides';
 /** ADR 0055 table, read once to copy its rows (see the module comment). */

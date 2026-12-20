@@ -6,7 +6,7 @@ import { Adapter, AdapterIndex, AdapterManagementError, adapterFeatureId, create
   endpointSpec, type EndpointDesiredRepository, type EndpointDesiredSnapshot, type EndpointDesiredRecord,
   type Endpoint as EndpointContract, type AdapterConsoleSpec } from '@zhin.js/adapter';
 import { SnapshotStore, childPluginId, createToken, createCapabilitySlot, pluginConsoleRpcToken, rootPluginId,
-  type CapabilityId, type PluginConsoleRpcCall, type SnapshotState, type TokenId } from '@zhin.js/plugin-runtime';
+  type CapabilityId, type PluginConsoleRpcCall, type SnapshotState, type TokenId } from '@zhin.js/kernel';
 import { dispatchPluginConsoleRpcRequest } from '../../../src/instance/console/plugin-console-rpc.js';
 import { collectPluginPermissionCatalog } from '../../../src/instance/console/plugin-permission-catalog.js';
 import { CONSOLE_BUILTIN_ROLES, pluginPermissionLevelResolver, resolveConsoleRpcPermission,

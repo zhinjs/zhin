@@ -5,7 +5,7 @@
  * inbound `message.commandMenu` / `formatCommand`. Not exported from the package: the public
  * `OutboundRenderContext` shape is unchanged.
  */
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 
 const renderLocale: unique symbol = Symbol('zhin.outbound-render-locale');
 

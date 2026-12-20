@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId,
   type CapabilityId, type CapabilitySlot, type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec,
   declaresLocalSimulation, isSimulationOnlyAdapterIndex, isTrustedSimulationAdapter, TRUSTED_SIMULATION_ADAPTER_PACKAGES,

@@ -29,10 +29,16 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { commandFeatureId, defineCommand, type CommandContext } from '@zhin.js/command';
 import {
-  containsChatOwnerClaimCode, createChatOwnerClaimCodeScanner, foldChatOwnerClaimText, matchChatOwnerClaimText, registerChatOwnerClaimCode,
+  containsChatOwnerClaimCode,
+  createChatOwnerClaimCodeScanner,
+  foldChatOwnerClaimText,
+  matchChatOwnerClaimText,
+  registerChatOwnerClaimCode,
+  createMessages,
+  type Locale,
+  type SnapshotReader,
 } from '@zhin.js/kernel';
 import { getLogger } from '@zhin.js/logger';
-import { createMessages, type Locale, type SnapshotReader } from '@zhin.js/plugin-runtime';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import type { ChatIdentity } from '@zhin.js/core';
 import type { InboundSecretGuard, Message } from '@zhin.js/core/runtime';

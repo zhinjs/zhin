@@ -25,7 +25,7 @@ import {
   resolveLocalizedPageTitle,
   type ExtendedRuntimeConsolePage,
 } from './entry-projection.js';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { internalErrorResponse } from './internal-error.js';
 
 const clientPublicBase = '/assets/client';

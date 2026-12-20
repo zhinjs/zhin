@@ -1,5 +1,5 @@
 import { isAbsolute, relative, sep } from 'node:path';
-import type { ProjectFileWatch, Scope } from '@zhin.js/plugin-runtime';
+import type { ProjectFileWatch, Scope } from '@zhin.js/kernel';
 import { normalizeSourcePath } from './source-path.js';
 
 /**

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PluginConsoleRpcError } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError } from '@zhin.js/kernel';
 import { AssistantStatus } from '../../../src/instance/console/assistant-status.js';
 import {
   USAGE_STATS_MAX_RANGE_MS, USAGE_STATS_PERMISSION, UsageStatsService, previousUsageWindow, resolveUsageStatsQuery,

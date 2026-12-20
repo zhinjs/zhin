@@ -8,7 +8,7 @@ export const CONSOLE_UI_LOCALES = Object.freeze(['zh-CN', 'en'] as const);
 /**
  * Declared here, not re-exported from `@zhin.js/console-protocol`: this component library has no
  * `@zhin.js/*` dependency (ADR 0063). `tests/contracts/locale-types.test.ts` keeps it equal to
- * `ConsoleLocale` and to `Locale` of `@zhin.js/plugin-runtime`.
+ * `ConsoleLocale` and to `Locale` of `@zhin.js/kernel`.
  */
 export type ConsoleUiLocale = (typeof CONSOLE_UI_LOCALES)[number];
 
@@ -114,7 +114,7 @@ export const CONSOLE_UI_MESSAGES: Readonly<Record<ConsoleUiLocale, ConsoleUiMess
 /**
  * Maps any BCP 47 tag onto a built-in locale: `zh*` → zh-CN, `en*` → en, otherwise the default.
  *
- * Deliberately lenient, unlike `resolveLocale()` of `@zhin.js/plugin-runtime`: the input is the
+ * Deliberately lenient, unlike `resolveLocale()` of `@zhin.js/kernel`: the input is the
  * host's display language, and hosts outside Zhin pass browser tags such as `navigator.language`
  * (`en-US`, `zh-TW`) straight to `ConsoleUiI18nProvider`, whose documented contract accepts any tag.
  */

@@ -5,7 +5,7 @@
  *
  * The same rules as `sessionPartsOf()` of the gateway usage stats (`@zhin.js/gateway/usage`). The
  * Agent package must not depend on the gateway, and these few lines are not plugin contract, so
- * they are kept here rather than in `@zhin.js/plugin-runtime`; a parity test in
+ * they are kept here rather than in `@zhin.js/kernel`; a parity test in
  * `packages/im/zhin/tests/instance/console/` keeps the two in step.
  */
 import type { ToolInvocationOrigin } from '@zhin.js/tool';

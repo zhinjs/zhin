@@ -1,4 +1,4 @@
-import { resolveHostCredentialSource } from '@zhin.js/plugin-runtime';
+import { resolveHostCredentialSource } from '@zhin.js/kernel';
 
 it('uses the trusted environment lookup for legacy references and one private default expression', () => {
   const lookup = vi.fn((key: string) => key === 'PRESENT' ? 'synthetic-environment-key' : key === 'EMPTY' ? '' : undefined);

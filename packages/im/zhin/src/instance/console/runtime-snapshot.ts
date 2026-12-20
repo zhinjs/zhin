@@ -1,4 +1,4 @@
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 
 export function readRuntimeSnapshot(
   accessor?: () => RuntimeSnapshot | undefined,

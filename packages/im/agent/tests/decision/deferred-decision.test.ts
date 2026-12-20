@@ -1,5 +1,5 @@
 import type { DecisionProvider, DecisionQuestions, DecisionRequest, DecisionResult } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { AgentCapabilities, ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { createDeferredCapabilityPlan, primeSkillsForIntent } from '../../src/plugin-runtime/deferred-capability-plan.js';

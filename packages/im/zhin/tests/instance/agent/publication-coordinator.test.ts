@@ -1,5 +1,5 @@
 import { agentHostToken } from '@zhin.js/agent/runtime';
-import { Scope, rootPluginId } from '@zhin.js/plugin-runtime';
+import { Scope, rootPluginId } from '@zhin.js/kernel';
 import { describe, expect, it } from 'vitest';
 import { AgentHostPublicationCoordinator } from '@zhin.js/agent/runtime';
 

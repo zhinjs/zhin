@@ -8,7 +8,7 @@ import {
   featureId,
   rootPluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   createConstructionContext,
   createCapabilityContext,
@@ -21,7 +21,7 @@ import {
   readOperationInputSignal,
   type DiscoveryHost,
   type SourceConvention,
-} from '../src/index.js';
+} from '../../src/index.js';
 
 const convention: SourceConvention = {
   id: 'test-files',

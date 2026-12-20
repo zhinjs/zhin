@@ -9,7 +9,7 @@ import {
   type PluginConsoleRpcJson,
   type SnapshotReader,
   type SnapshotLease,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 /** The existing queue belongs to the exact Agent Root, never a process-level current pointer. */
 export const agentToolApprovalQueueToken = createRootPrivateToken<ToolApprovalQueue>('zhin.host.agent.tool-approval-queue');

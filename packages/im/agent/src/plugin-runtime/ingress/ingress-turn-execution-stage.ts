@@ -1,4 +1,4 @@
-import type { PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import {
   CapabilityIngress,
   rankDecisionCandidates,

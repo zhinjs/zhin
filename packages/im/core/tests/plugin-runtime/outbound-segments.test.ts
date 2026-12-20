@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { HtmlRendererHost, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { HtmlRendererHost, RuntimeSnapshot } from '@zhin.js/kernel';
 import { RuntimeInteractiveRouter } from '../../src/plugin-runtime/im/interactive-router.js';
 import {
   adapterDeclaresLiveDanmaku,

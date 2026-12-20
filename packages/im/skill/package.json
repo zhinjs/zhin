@@ -21,8 +21,7 @@
     "test": "vitest run --root ../../.. packages/im/skill/tests"
   },
   "dependencies": {
-    "@zhin.js/feature-kit": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*",
+    "@zhin.js/kernel": "workspace:*",
     "js-yaml": "^5.4.1"
   },
   "devDependencies": {

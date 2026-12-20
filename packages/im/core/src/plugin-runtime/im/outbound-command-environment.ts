@@ -14,7 +14,7 @@ import {
   type PluginId,
   type RuntimeSnapshot,
   type TemplateCommandPaths,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { gatedCommandIndex } from './feature-gate.js';
 
 export interface OutboundCommandEnvironmentInput {

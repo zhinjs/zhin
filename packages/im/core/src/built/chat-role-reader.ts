@@ -13,7 +13,7 @@ import {
   CHAT_ROLE_LEVELS, chatRoleHeldAt, normalizeChatRoleLevels,
   type ChatRoleLevel, type ChatRoleLevels, type ChatRoleName, type ConversationRef,
 } from '@zhin.js/im-contract';
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import {
   chatPrincipalOf, chatRoleEntryAppliesTo, chatRoleEntryPrincipalId, chatRoleIncludes, chatScopeChain, higherChatRole,
   implicitChatPrincipalId, isChatIdentity, normalizeChatRoleScope,

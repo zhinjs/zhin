@@ -6,8 +6,7 @@ import {
   ClientBuildModuleRuntime,
   TypeScriptClientBuilder,
 } from '../../../console/pagemanager/src/client-build/index.js';
-import { definePlugin, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
-import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+import { definePlugin, type RuntimeSnapshot, type ClientModuleRequest } from '@zhin.js/kernel';
 import layoutFeature, {
   LayoutIndex,
   layoutFeatureId,

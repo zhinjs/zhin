@@ -58,12 +58,12 @@ export interface ScheduleJobCreator {
   roles: readonly (ChatRole | 'user')[];
   name?: string;
   /** Where the creator spoke (IM-created jobs): the address the creator's current role is read from. */
-  chat?: Readonly<{ conversation: import('@zhin.js/plugin-runtime').DeliveryTarget; endpointId: string }>;
+  chat?: Readonly<{ conversation: import('@zhin.js/kernel').DeliveryTarget; endpointId: string }>;
 }
 
 export interface ScheduleJob {
   /** Captured at creation; changes to personal or project preferences do not alter it. */
-  locale?: import('@zhin.js/plugin-runtime').Locale;
+  locale?: import('@zhin.js/kernel').Locale;
   id: string;
   label?: string;
   enabled: boolean;

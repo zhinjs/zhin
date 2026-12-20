@@ -3,10 +3,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  applyConfigPatches, definePlugin,
-  type ConfigDocumentPort, type ConfigDocumentSnapshot, type ConfigPatch, type PreparedConfigDocument, type RuntimeConfigDocument, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+  applyConfigPatches,
+  definePlugin,
+  type ConfigDocumentPort,
+  type ConfigDocumentSnapshot,
+  type ConfigPatch,
+  type PreparedConfigDocument,
+  type RuntimeConfigDocument,
+  type RuntimeSnapshot,
+  type ClientModuleRequest,
+} from '@zhin.js/kernel';
 import commandFeature, { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import middlewareFeature, { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '@zhin.js/middleware';
 import toolFeature, { ToolIndex, defineAgentTool, toolFeatureId } from '@zhin.js/tool';

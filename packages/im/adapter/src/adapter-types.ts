@@ -1,4 +1,4 @@
-import { createFeaturePrivateToken, featureId, type CapabilityId, type PluginId } from '@zhin.js/plugin-runtime';
+import { createFeaturePrivateToken, featureId, type CapabilityId, type PluginId } from '@zhin.js/kernel';
 import type { AdapterCapability, AdapterOperation, AdapterSegmentPolicy } from './definition.js';
 import type { AnyEndpoint } from './endpoint-specification.js';
 import type { EndpointSendRequest, EndpointSendResult } from './endpoint-contract.js';

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { access, lstat, mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { ROOT_CONFIG_FILE_NAMES } from '@zhin.js/plugin-runtime';
+import { ROOT_CONFIG_FILE_NAMES } from '@zhin.js/kernel';
 
 /** Align with Remote Console file manager (paths relative to project root). */
 export const FILE_MANAGER_ALLOWED = Object.freeze([

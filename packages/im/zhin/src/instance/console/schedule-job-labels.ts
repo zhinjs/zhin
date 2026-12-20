@@ -1,4 +1,4 @@
-import type { SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { SnapshotReader } from '@zhin.js/kernel';
 import { withGenerationAgentConsole } from './agent-console.js';
 
 /**

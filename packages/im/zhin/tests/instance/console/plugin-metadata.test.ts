@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { definePlugin } from '@zhin.js/plugin-runtime';
+import { definePlugin } from '@zhin.js/kernel';
 import { createConfigDocument, RootRuntime } from '@zhin.js/runtime';
 import { buildManagedPluginList, buildPluginDetail } from '../../../src/instance/console/plugin-projection.js';
 

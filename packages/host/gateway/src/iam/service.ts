@@ -23,7 +23,7 @@ import type {
   ConsoleRequestMeta,
   ConsoleUserPrincipal,
 } from '@zhin.js/host-http';
-import type { DatabaseHostModel } from '@zhin.js/plugin-runtime';
+import type { DatabaseHostModel } from '@zhin.js/kernel';
 import {
   generateToken,
   hashPassword,

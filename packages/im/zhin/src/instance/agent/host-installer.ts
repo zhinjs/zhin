@@ -18,7 +18,7 @@ import { applyModelCapabilityDefaults, builtinAiProviders } from '@zhin.js/ai/pr
 import { migrateAmbientJudge, readAmbientJudgeMigration, type HostInference } from '@zhin.js/agent/runtime';
 import { turnModelPortToken } from '@zhin.js/agent/model-runtime';
 import { createOwnerApprovalMigrationProvider } from '@zhin.js/agent/runtime';
-import { pluginDataMigrationProviderToken, rootPluginId, type PluginId, type SnapshotReader } from '@zhin.js/plugin-runtime';
+import { pluginDataMigrationProviderToken, rootPluginId, type PluginId, type SnapshotReader } from '@zhin.js/kernel';
 import { getProcessPeerRegistry } from '@zhin.js/adapter';
 import { resolveHostProtectedPaths } from './host-protected-paths.js';
 import { createConversationPresentationResolver } from './conversation-presentation.js';

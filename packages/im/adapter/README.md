@@ -111,7 +111,7 @@ platform `recall(messageId)` shape without leaking that shape into Core.
 
 ## Operation-scoped Client resolution
 
-每个平台通过唯一增补入口 `@zhin.js/feature-kit` 的 `AdapterRegistry` 注册实际 Adapter 类；
+每个平台通过唯一增补入口 `@zhin.js/kernel` 的 `AdapterRegistry` 注册实际 Adapter 类；
 只在该模块增补；门面导出用于读取类型，不作为注册入口。
 Client 和 EventMap 从该类的泛型推断，不再有独立 Client token 或 descriptor lookup。
 Handler 的事件参数携带原生 `client`；Command、Middleware 和 Agent Tool 的

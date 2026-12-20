@@ -40,7 +40,7 @@ const UNITLESS_STYLES = new Set([
 ]);
 
 /**
- * Escapes `&`, `<`, `>`, `"` and `'`. The same escaper as `escapeHtml` of `@zhin.js/plugin-runtime`
+ * Escapes `&`, `<`, `>`, `"` and `'`. The same escaper as `escapeHtml` of `@zhin.js/kernel`
  * (this leaf package cannot depend on it); `tests/contracts/escape-html.test.ts` locks the two together.
  */
 export function escapeHtml(value: string): string {

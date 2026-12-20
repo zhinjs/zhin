@@ -1,5 +1,4 @@
-import type { ConstructionContext, CapabilityContext } from '@zhin.js/feature-kit';
-import { featureId, createToken } from '@zhin.js/plugin-runtime';
+import { type ConstructionContext, type CapabilityContext, featureId, createToken } from '@zhin.js/kernel';
 import { Adapter, createEndpointSpecification, endpointSpec, defineAdapter } from '@zhin.js/adapter';
 import { defineMcp } from '@zhin.js/mcp-feature';
 import { defineCommand } from '@zhin.js/command';
@@ -20,7 +19,7 @@ class FixtureEndpoint {
 class FixtureAdapter extends Adapter<FixtureEndpoint> {
   protected createEndpoint(): FixtureEndpoint { return new FixtureEndpoint(); }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { 'construction-fixture': FixtureAdapter }
 }
 defineCommand({ adapter: 'construction-fixture', execute({ session }) {

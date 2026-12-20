@@ -12,7 +12,7 @@ import {
   type DatabaseHost,
   type RuntimeSnapshot,
   type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import {
   resolvePluginLifecycleFile,

@@ -1,4 +1,4 @@
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { createInferenceRuntime, normalizeProviderGraph, ProviderBindingResourceOwner,
   type ExecutionBinding, type ProviderGraph, type ProviderCallContext, type ProviderExecution, type ProviderDefinition } from '@zhin.js/ai/provider';
 import { graphFixture, context, assistant } from '../../../ai/tests/provider/fixtures.js';

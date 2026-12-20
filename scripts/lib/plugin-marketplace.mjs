@@ -1,6 +1,6 @@
 /**
  * Plugin marketplace metadata for the repository scripts (plugins.json generator, plugin
- * spec check). Mirrors `packages/im/plugin-runtime/src/marketplace-metadata.ts`, the
+ * spec check). Mirrors `packages/im/kernel/src/marketplace-metadata.ts`, the
  * source of truth; `scripts/update-plugins.test.ts` asserts the two lists stay equal.
  */
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PluginConsoleRpcError, createCapabilitySlot, createSnapshotView, rootPluginId, type PluginConsoleRpcCall, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError, createCapabilitySlot, createSnapshotView, rootPluginId, type PluginConsoleRpcCall, type SnapshotState } from '@zhin.js/kernel';
 import { createAdapterConsoleRpc, COMMON_ENDPOINT_CONSOLE_FIELDS, Adapter, AdapterIndex, AdapterIdentityUnsupportedError, AdapterManagementError, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type AdapterConsoleSpec, type Endpoint } from '../src/index.js';
 import { consoleRuntimeView } from '../src/adapter-runtime-console.js';
 import { accountRuntimeFixture } from './account-runtime-fixture.js';

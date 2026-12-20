@@ -1,4 +1,4 @@
-import { createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand, CommandExecutionLimitedError, type CommandExecutionPolicy } from '../src/index.js';
 import { CommandExecutionBudget, commandExecutionAdmissionToken } from '../src/execution-runtime.js';
 

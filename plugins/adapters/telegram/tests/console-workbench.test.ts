@@ -7,7 +7,7 @@ import { classifyClass } from '@zhin.js/console-ui/tailwind-classes';
 import { PageChromeProvider } from '@zhin.js/console-ui';
 import { rootPluginId } from 'zhin.js';
 import { defineAdapter } from 'zhin.js/adapter';
-import type { PluginConsoleRpcCall } from '@zhin.js/plugin-runtime';
+import type { PluginConsoleRpcCall } from '@zhin.js/kernel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import { createAdapterHarness } from '../../test-utils/endpoint.js';

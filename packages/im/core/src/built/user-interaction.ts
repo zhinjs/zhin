@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { interactionMessages as t } from './interaction-messages.js';
 import { isApprovalApproveWord, isApprovalDenyWord, isCancelWord, isConfirmWord, normalizeReplyWord } from './confirm-words.js';
 import type {

@@ -3,8 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { Adapter, AdapterIndex, endpointSpec, createEndpointSpecification, type Endpoint, adapterFeatureId, defineAdapter, endpointEventGatewayToken,
   type EndpointSendRequest, type EndpointDesiredRepository, type EndpointDesiredSnapshot, type EndpointEvent } from '@zhin.js/adapter';
 import { HandlerIndex, handlerFeatureId } from '@zhin.js/handler';
-import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState, type FeatureId } from '@zhin.js/plugin-runtime';
-import { readOperationSession } from '@zhin.js/feature-kit';
+import {
+  SnapshotStore,
+  createCapabilitySlot,
+  createSnapshotView,
+  rootPluginId,
+  type SnapshotState,
+  type FeatureId,
+  readOperationSession,
+} from '@zhin.js/kernel';
 import { defineHandler } from '../src/feature/handler.js';
 import { ImRuntime, type IncomingMessage, type Message, type IncomingNotice, type IncomingRequest, type IncomingSystemEvent, type Notice, type Request, type SystemEvent } from '../src/plugin-runtime/im/index.js';
 

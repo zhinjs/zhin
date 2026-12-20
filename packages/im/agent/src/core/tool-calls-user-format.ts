@@ -7,7 +7,7 @@ import {
   isMediaToolWithBinaryPayload,
   sanitizeToolResult,
 } from '@zhin.js/ai';
-import { createMessages, formatList, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, formatList, type Locale } from '@zhin.js/kernel';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import type { ReplyFallback } from '../event/turn-event.js';
 

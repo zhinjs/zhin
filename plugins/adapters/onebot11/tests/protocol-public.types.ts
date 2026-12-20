@@ -1,7 +1,7 @@
 import { expectTypeOf } from 'vitest';
 import { defineCommand } from 'zhin.js/command';
 import { defineHandler } from 'zhin.js/handler';
-import type { AdapterClient, AdapterInstance } from '@zhin.js/feature-kit';
+import type { AdapterClient, AdapterInstance } from '@zhin.js/kernel';
 import { NapcatAdapter } from '../../napcat/src/index.js';
 import { Onebot11Adapter } from '../../onebot11/src/index.js';
 import { Onebot12Adapter } from '../../onebot12/src/index.js';

@@ -13,7 +13,7 @@ import { MiddlewareIndex, middlewareFeatureId, defineMiddleware } from '@zhin.js
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import { SnapshotStore, createSnapshotView, createCapabilitySlot, rootPluginId, childPluginId,
   featureConversationOverridesToken, primaryConfigToken,
-  type PrimaryConfig, type RuntimeSnapshot, type SnapshotState } from '@zhin.js/plugin-runtime';
+  type PrimaryConfig, type RuntimeSnapshot, type SnapshotState } from '@zhin.js/kernel';
 import { ImRuntime, type Message, type OutboundEnvelope } from '../../src/plugin-runtime/im/index.js';
 import { imOperationResourcesToken, type ImOperationResourcesInput } from '../../src/plugin-runtime/im/contracts.js';
 
@@ -27,7 +27,7 @@ class TestEndpoint implements EndpointContract {
 class TestAdapter extends Adapter<TestEndpoint> {
   protected createEndpoint() { return new TestEndpoint(); }
 }
-declare module '@zhin.js/feature-kit' { interface AdapterRegistry { 'dispatch-test': TestAdapter; } }
+declare module '@zhin.js/kernel' { interface AdapterRegistry { 'dispatch-test': TestAdapter; } }
 
 type DispatchCall = (index: CommandIndex, input: Message) => Promise<CommandDispatchResult>;
 

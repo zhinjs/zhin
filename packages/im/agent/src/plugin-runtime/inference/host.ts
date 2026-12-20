@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { readFeatureConversationOverrides, type DatabaseHost, type RuntimeSnapshot, type SnapshotLease, type SnapshotReader } from '@zhin.js/plugin-runtime';
+import { readFeatureConversationOverrides, type DatabaseHost, type RuntimeSnapshot, type SnapshotLease, type SnapshotReader } from '@zhin.js/kernel';
 import { AMBIENT_ENGAGE_FIELD, AMBIENT_FEATURE_ID } from '@zhin.js/core/runtime';
 import { modelAvailability, type ModelAvailabilityRegistry } from '@zhin.js/ai';
 import {

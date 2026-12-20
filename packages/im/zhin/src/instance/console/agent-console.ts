@@ -1,7 +1,7 @@
 import type {
   ConsoleAgentRuntime,
 } from '@zhin.js/host-http';
-import { tokenId, type RuntimeSnapshot, type SnapshotReader, type TokenId } from '@zhin.js/plugin-runtime';
+import { tokenId, type RuntimeSnapshot, type SnapshotReader, type TokenId } from '@zhin.js/kernel';
 import type { ScheduleExecutionHistoryPort } from '@zhin.js/agent/runtime';
 import type { BoardEntry, EngagementEvent, EngagementSummary } from '@zhin.js/harness';
 import type { VenueDefinition } from '@zhin.js/core';
