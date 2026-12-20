@@ -32,11 +32,15 @@
 "@zhin.js/cli": patch
 "@zhin.js/command": patch
 "@zhin.js/component": patch
+"@zhin.js/console-contract": patch
+"@zhin.js/console-protocol": patch
+"@zhin.js/console-ui": patch
 "@zhin.js/core": patch
 "@zhin.js/game-kit": patch
 "@zhin.js/gateway": patch
 "@zhin.js/handler": patch
 "@zhin.js/host-http": patch
+"@zhin.js/jsx": patch
 "@zhin.js/layout": patch
 "@zhin.js/mcp-feature": patch
 "@zhin.js/middleware": patch
@@ -46,6 +50,7 @@
 "@zhin.js/prompt-section": patch
 "@zhin.js/runtime": patch
 "@zhin.js/scaffold-wizard": patch
+"@zhin.js/schedule": patch
 "@zhin.js/schedule-feature": patch
 "@zhin.js/skill": patch
 "@zhin.js/testing": patch
