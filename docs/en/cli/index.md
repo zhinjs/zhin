@@ -40,6 +40,7 @@ Inside a project that has `@zhin.js/cli` installed, `npx zhin` uses it directly.
 | Add a command, middleware, tool… file to a plugin | `npx zhin create command hello` |
 | Add a local plugin to an existing bot project | `npx zhin new my-plugin` |
 | Update dependencies (stop instance → install → start, rolled back on failure) | `npx zhin update` |
+| Deploy QQ / personal WeChat for someone else without handing over the private-package token | `npx zhin vendor` (see [vendor](#vendor)) |
 | Upgrade Zhin | `npx zhin migrate --dry-run`, then again without `--dry-run` |
 | Install as a start-on-boot system service | `npx zhin service install` |
 
@@ -449,6 +450,28 @@ zhin doctor             # 3. check that "Zhin 包单实例" (single Zhin package
 - The override edits are part of the transaction snapshot: any failure rolls them back together with `package.json` and the lockfile. `--dry-run` lists them in their own "pnpm overrides" group, with each pin's old → new version and the entries to edit by hand.
 
 Updating only other dependencies (e.g. `zhin update @types/node`) leaves the Zhin pins alone.
+
+### vendor: Ship Private Dependencies with the Project {#vendor}
+
+```bash
+zhin vendor [--scope <@scope> ...] [--dry-run] [--no-install]
+zhin vendor --check [--scope <@scope> ...]
+```
+
+The ICQQ (`@icqqjs/*`) and iPad WeChat (`@wchats/*`) SDKs are distributed privately on GitHub Packages and need a registry token to install. When you deploy a bot for someone else and do not want your token on their server, run `zhin vendor` **on a machine that has the token**:
+
+1. It finds dependencies on a private registry: scopes that the project or user `.npmrc` points at a non-default registry (such as `@icqqjs:registry=https://npm.pkg.github.com`), or the scopes given with `--scope`.
+2. It packs them, together with their private transitive dependencies, into `vendor/` with `npm pack`. The installed version wins (you deliver what you tested). Per-platform native packages such as `@icqqjs/qqsign` are packed **for every platform**, so a project packed on a Mac works on a Linux server (about 23 MB for ICQQ).
+3. It points those dependencies in `package.json` at `file:vendor/…` and writes an override for every packed package (pnpm: `package.json#pnpm.overrides` and `supportedArchitectures`, or `pnpm-workspace.yaml` when the project has one or the local pnpm is 11; npm: `overrides`; yarn / bun: `resolutions`). The list is kept in `vendor/zhin-vendor.json`.
+4. It runs the package manager once to refresh the lockfile (`--no-install` skips this).
+
+Deliver `vendor/`, `package.json` and the lockfile (plus `pnpm-workspace.yaml` for pnpm) together; `pnpm install` on the customer's machine then works **without any token**. A literal token in the project `.npmrc` (not a `${NPM_TOKEN}` reference) is listed so you can remove it before delivery. When the customer installs or reinstalls a package listed in `vendor/zhin-vendor.json` from the Console, the gateway installs the tarball instead of asking the private registry.
+
+Running it again repacks from the original version ranges and removes tarballs that are no longer needed; when a scope is no longer treated as private, its dependencies go back to their original ranges. `--dry-run` only lists what would be packed. `--check` works offline: it checks that every dependency in a private scope points at `vendor/` and that every tarball is there, and exits with code 1 otherwise, which suits a delivery script.
+
+::: warning You are delivering the SDK itself
+The tarballs are the full private packages, usable by anyone who has the project. Give them only to people you may distribute them to, and never commit them to a public repository.
+:::
 
 ### search / info: Discover Plugins
 

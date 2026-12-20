@@ -32,6 +32,10 @@ pnpm add @icqqjs/qqsign
 
 签名：未配置 `signApiAddr` 时，若已安装 `@icqqjs/qqsign` 则自动走本地签名。
 
+### 部署到别人的服务器（不交出令牌）
+
+在有令牌的机器上运行 `npx zhin vendor`：它把 `@icqqjs/icqq`、`@icqqjs/qqsign` 及各平台的签名原生包打成 tarball 放进项目 `vendor/`，并把依赖改成 `file:vendor/…`。把 `vendor/` 连同 `package.json`、锁文件一起交付，对方服务器直接 `pnpm install`，不需要 `NPM_TOKEN`。详见 [CLI 参考：vendor](https://zhin.js.org/cli/#vendor)。
+
 ## 前置条件
 
 1. 准备可登录的 QQ 账号，并选择远程 `signApiAddr` 或安装本地 `@icqqjs/qqsign`。

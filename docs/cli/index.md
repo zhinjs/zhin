@@ -40,6 +40,7 @@ npx zhin --help        # 查看全部命令
 | 在插件里新增命令、中间件、工具等文件 | `npx zhin create command hello` |
 | 在已有 Bot 项目里加一个本地插件 | `npx zhin new my-plugin` |
 | 更新依赖（停实例 → 安装 → 启实例，失败回滚） | `npx zhin update` |
+| 替别人部署 QQ / 微信个人号，不交出私有包令牌 | `npx zhin vendor`（见 [vendor](#vendor)） |
 | 升级 Zhin | `npx zhin migrate --dry-run`，确认后去掉 `--dry-run` |
 | 安装为开机自启的系统服务 | `npx zhin service install` |
 
@@ -449,6 +450,28 @@ zhin doctor             # 3. 确认「Zhin 包单实例」等检查通过
 - overrides 的改动和其他文件一样在事务快照里：任一步失败都会连同 `package.json`、lockfile 一起回滚。`--dry-run` 也会单独列出「pnpm overrides」一组，显示每条锁会从哪个版本改到哪个版本、哪些需要手改。
 
 只更新其他依赖（如 `zhin update @types/node`）时不动 Zhin 包的锁。
+
+### vendor：私有依赖随项目交付 {#vendor}
+
+```bash
+zhin vendor [--scope <@scope> ...] [--dry-run] [--no-install]
+zhin vendor --check [--scope <@scope> ...]
+```
+
+ICQQ（`@icqqjs/*`）和 iPad 微信（`@wchats/*`）的 SDK 在 GitHub Packages 私有分发，安装要私有源令牌。替别人部署时不想把自己的令牌放到对方服务器上，就在**有令牌的机器**上运行 `zhin vendor`：
+
+1. 找出私有源上的依赖：项目和用户 `.npmrc` 里指向非默认源的 scope（如 `@icqqjs:registry=https://npm.pkg.github.com`），也可以用 `--scope` 指定；
+2. 用 `npm pack` 把它们连同私有的间接依赖打成 tarball 放进 `vendor/`。已安装的版本优先（交付测试过的那个版本）；`@icqqjs/qqsign` 之类按平台拆分的原生包**全部平台都打包**，所以在 Mac 上打包、交付到 Linux 服务器也能用（ICQQ 一套约 23 MB）；
+3. 把 `package.json` 里的这些依赖改成 `file:vendor/…`，并为每个打包的包写 overrides（pnpm：`package.json#pnpm.overrides` 和 `supportedArchitectures`；项目已有 `pnpm-workspace.yaml` 或本机是 pnpm 11 时写进 `pnpm-workspace.yaml`；npm：`overrides`；yarn / bun：`resolutions`），清单记在 `vendor/zhin-vendor.json`；
+4. 运行一次包管理器刷新锁文件（`--no-install` 跳过）。
+
+交付时把 `vendor/`、`package.json`、锁文件（pnpm 还有 `pnpm-workspace.yaml`）一起提交或拷贝，客户机器 `pnpm install` 就能装上，**不需要任何令牌**。项目 `.npmrc` 里写死的令牌（不是 `${NPM_TOKEN}` 这种变量引用）会被列出来提醒你在交付前删掉。客户在 Console 里安装或重装 `vendor/zhin-vendor.json` 列出的包时，网关也从 tarball 安装，不连私有源。
+
+再次运行会按原来的版本范围重新打包，删掉不再需要的 tarball；某个 scope 不再按私有处理时，对应依赖恢复成原来的版本范围。`--dry-run` 只列出会打包的包，不写文件。`--check` 不联网，只检查私有 scope 的依赖是否都指向 `vendor/` 且 tarball 齐全，不满足时退出码 1，适合放在交付脚本里。
+
+::: warning 交付的是 SDK 本身
+tarball 就是私有包的完整内容，拿到项目的人都能用。只把它交给你有权分发的对象，不要提交到公开仓库。
+:::
 
 ### search / info：发现插件
 
