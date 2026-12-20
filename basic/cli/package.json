@@ -31,7 +31,6 @@
     "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/gateway": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
-    "@zhin.js/js-runtime": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/pagemanager": "workspace:*",
     "@zhin.js/plugin-runtime": "workspace:*",

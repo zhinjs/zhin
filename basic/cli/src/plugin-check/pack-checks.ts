@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { currentRuntime, type ChildCommand } from '@zhin.js/js-runtime';
+import { currentRuntime, type ChildCommand } from '@zhin.js/plugin-runtime/js-runtime';
 import { pathToFileURL } from 'node:url';
 import spawn from 'cross-spawn';
 import {

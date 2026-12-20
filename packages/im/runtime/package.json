@@ -38,7 +38,6 @@
   },
   "dependencies": {
     "@zhin.js/feature-kit": "workspace:*",
-    "@zhin.js/js-runtime": "workspace:*",
     "@zhin.js/plugin-runtime": "workspace:*",
     "ajv": "8.18.0",
     "es-module-lexer": "2.3.1",

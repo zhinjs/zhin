@@ -662,7 +662,7 @@ jobs:
         run: npm install --global bun@1.5.0 && bun --version
 
       - name: Bun loader hooks against a real Bun
-        run: pnpm vitest run basic/js-runtime/tests packages/im/runtime/tests/bun-runtime-hmr.test.ts
+        run: pnpm vitest run packages/im/plugin-runtime/tests/js-runtime packages/im/runtime/tests/bun-runtime-hmr.test.ts
         env:
           ZHIN_TEST_BUN: bun
 

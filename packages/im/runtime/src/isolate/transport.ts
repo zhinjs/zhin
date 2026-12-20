@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
-import { currentRuntime } from '@zhin.js/js-runtime';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import { isolateBootstrap } from './bootstrap.js';
 import type { HostMessage, IsolateMessage } from './protocol.js';
 

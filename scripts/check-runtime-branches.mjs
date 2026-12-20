@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Only `@zhin.js/js-runtime` adapts Zhin to the JavaScript runtime it runs on (Node.js, Bun).
+ * Only `@zhin.js/plugin-runtime/js-runtime` adapts Zhin to the JavaScript runtime it runs on (Node.js, Bun).
  *
  * Production sources of `basic/`, `packages/` and `plugins/` must not test or call runtime-specific
  * APIs themselves; they ask `currentRuntime()` for the runtime profile instead (child commands,
  * module hooks, TypeScript stripping, version requirements). Flagged, outside
- * `basic/js-runtime/src/adapters/`:
+ * `packages/im/plugin-runtime/src/js-runtime/adapters/`:
  *
  * - `globalThis.Bun` / `globalThis.Deno`, `typeof Bun`, `'Bun' in globalThis` and members of the
  *   `Bun` / `Deno` globals,
@@ -27,7 +27,7 @@ import { stripComments } from './lib/strip-comments.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const SCAN_ROOTS = ['basic', 'packages', 'plugins'];
-export const ADAPTER_ROOT = 'basic/js-runtime/src/adapters/';
+export const ADAPTER_ROOT = 'packages/im/plugin-runtime/src/js-runtime/adapters/';
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'lib', 'dist', 'tests', 'test', '__tests__', 'scripts', 'client', 'fixtures', '.turbo']);
 const ALLOWLIST_FILE = path.join(repoRoot, 'scripts/runtime-branches-allowlist.json');
@@ -161,9 +161,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(`runtime-branches-allowlist.json: stale entry ${entry.file} [${entry.rule}] "${entry.text}"`);
   }
   if (violations.length > 0 || stale.length > 0) {
-    console.error('\nAsk currentRuntime() from @zhin.js/js-runtime instead (childCommand, installModuleHooks, stripTypeScriptTypes, assertSupported),');
-    console.error('add the behaviour to an adapter in basic/js-runtime/src/adapters/, or add a reasoned entry to scripts/runtime-branches-allowlist.json.');
+    console.error('\nAsk currentRuntime() from @zhin.js/plugin-runtime/js-runtime instead (childCommand, installModuleHooks, stripTypeScriptTypes, assertSupported),');
+    console.error('add the behaviour to an adapter in packages/im/plugin-runtime/src/js-runtime/adapters/, or add a reasoned entry to scripts/runtime-branches-allowlist.json.');
     process.exit(1);
   }
-  console.log('✓ runtime-specific code stays in @zhin.js/js-runtime adapters');
+  console.log('✓ runtime-specific code stays in @zhin.js/plugin-runtime/js-runtime adapters');
 }

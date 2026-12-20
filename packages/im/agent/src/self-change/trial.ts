@@ -20,7 +20,7 @@
  * 隔离容器里跑：项目依赖只读、草稿拷贝可写、无网络）。插件没有测试或本机没有隔离容器时记 `skipped`。
  * 未注入时该阶段留在 `pendingStages`。
  */
-import { currentRuntime } from '@zhin.js/js-runtime';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import { parseSkillMarkdown } from '@zhin.js/skill';
 import { CHANGE_CONVENTION_DIRS, clipChangeError } from './policy.js';
 import type { SelfChangeRecord, SelfChangeStore } from './store.js';

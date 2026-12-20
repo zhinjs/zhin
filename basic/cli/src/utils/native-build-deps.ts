@@ -8,7 +8,7 @@
  * through `onlyBuiltDependencies`. Without the allowance `node-pty` installs without its binding.
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { currentRuntime } from '@zhin.js/js-runtime';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

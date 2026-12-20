@@ -152,9 +152,6 @@ importers:
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../packages/host/http
-      '@zhin.js/js-runtime':
-        specifier: workspace:*
-        version: link:../js-runtime
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../logger
@@ -219,9 +216,6 @@ importers:
 
   basic/database:
     dependencies:
-      '@zhin.js/js-runtime':
-        specifier: workspace:*
-        version: link:../js-runtime
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../logger
@@ -241,15 +235,6 @@ importers:
       redis:
         specifier: ^6.1.0
         version: 6.1.0(@opentelemetry/api@1.9.1)
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  basic/js-runtime:
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1134,9 +1119,6 @@ importers:
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../http
-      '@zhin.js/js-runtime':
-        specifier: workspace:*
-        version: link:../../../basic/js-runtime
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -1326,9 +1308,6 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../im-contract
-      '@zhin.js/js-runtime':
-        specifier: workspace:*
-        version: link:../../../basic/js-runtime
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1727,9 +1706,6 @@ importers:
       '@zhin.js/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@zhin.js/js-runtime':
-        specifier: workspace:*
-        version: link:../../../basic/js-runtime
       '@zhin.js/plugin-runtime':
         specifier: workspace:*
         version: link:../plugin-runtime
@@ -1887,9 +1863,6 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../im-contract
-      '@zhin.js/js-runtime':
-        specifier: workspace:*
-        version: link:../../../basic/js-runtime
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../kernel

@@ -22,7 +22,7 @@ import {
   CREATE_PROJECT_COMMAND,
   spawnCreateProject,
 } from '../utils/create-project.js';
-import { currentRuntime } from '@zhin.js/js-runtime';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import { NODE_ENGINES_HINT } from '@zhin.js/gateway/project';
 
 const cwd = process.cwd();

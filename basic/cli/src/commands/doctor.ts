@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { currentRuntime } from '@zhin.js/js-runtime';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import chalk from 'chalk';
 import fs from 'fs-extra';
 import path from 'path';

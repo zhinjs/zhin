@@ -8,7 +8,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { INSTANCE_CHILD_ENV } from '@zhin.js/host-http/bridge';
-import { currentRuntime } from '@zhin.js/js-runtime';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { StartOptions } from '@zhin.js/runtime/config';
 import { InstanceSupervisor, type InstanceStatus } from './instance-supervisor.js';
@@ -29,7 +29,7 @@ export function isSupervisedInstanceProcess(
 /**
  * Flags a child running Zhin starts with: the loader configuration of this process plus the
  * runtime's defaults (on Node: compact semi-space, `--experimental-strip-types`, no experimental
- * warnings). The runtime adapter of `@zhin.js/js-runtime` decides; the name predates Bun support.
+ * warnings). The runtime adapter of `@zhin.js/plugin-runtime/js-runtime` decides; the name predates Bun support.
  */
 export function supervisedNodeArguments(
   execArguments: readonly string[] = process.execArgv,

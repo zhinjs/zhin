@@ -90,7 +90,6 @@
     "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/database": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
-    "@zhin.js/js-runtime": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/plugin-runtime": "workspace:*",
     "@zhin.js/runtime": "workspace:*",

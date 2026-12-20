@@ -166,13 +166,12 @@ done < names.txt
 
 ## 包清单
 
-以下 109 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
+以下 108 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
 
-### `basic/`（6）
+### `basic/`（5）
 
 - [ ] `@zhin.js/cli` — `basic/cli`
 - [ ] `@zhin.js/database` — `basic/database`
-- [ ] `@zhin.js/js-runtime` — `basic/js-runtime`
 - [ ] `@zhin.js/logger` — `basic/logger`
 - [ ] `@zhin.js/schedule` — `basic/schedule`
 - [ ] `@zhin.js/schema` — `basic/schema`

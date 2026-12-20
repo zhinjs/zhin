@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { currentRuntime } from '@zhin.js/js-runtime';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 
 interface ResolveResult {
   readonly url: string;
@@ -282,7 +282,7 @@ let registered = false;
 /**
  * Register once for the current process (safe to call from CLI / RootHost).
  *
- * The runtime adapter (`@zhin.js/js-runtime`) applies the hooks: Node prefers the synchronous
+ * The runtime adapter (`@zhin.js/plugin-runtime/js-runtime`) applies the hooks: Node prefers the synchronous
  * in-thread `module.registerHooks()` ({@link resolveSync} / {@link loadSync}) and falls back to
  * `module.register()` of this module ({@link resolve} / {@link load}), whose loader thread cannot
  * see revisions published here, so package-name imports keep one shared instance there (#1250 HMR

@@ -9,7 +9,7 @@ import {
   routeDynamicImports,
   tagLocalImportSpecifiers,
   type BunModuleHookRuntime,
-} from '../src/adapters/bun-module-hooks.js';
+} from '../../src/js-runtime/adapters/bun-module-hooks.js';
 
 const temporary: string[] = [];
 

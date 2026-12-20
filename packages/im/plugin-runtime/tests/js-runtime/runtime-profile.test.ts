@@ -1,4 +1,4 @@
-import { bunGlobal, bunRuntime, detectRuntime, isNodeVersionSupported, nodeRuntime, type BunGlobal, type ModuleHookSet } from '../src/index.js';
+import { bunGlobal, bunRuntime, detectRuntime, isNodeVersionSupported, nodeRuntime, type BunGlobal, type ModuleHookSet } from '../../src/js-runtime/index.js';
 
 const hooks: ModuleHookSet = {
   nodeSyncHooks: { resolve: () => undefined, load: () => undefined },

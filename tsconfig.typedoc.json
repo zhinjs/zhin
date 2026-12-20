@@ -23,8 +23,8 @@
       "@zhin.js/schedule": [
         "./basic/schedule/src/index.ts"
       ],
-      "@zhin.js/js-runtime": [
-        "./basic/js-runtime/src/index.ts"
+      "@zhin.js/plugin-runtime/js-runtime": [
+        "./packages/im/plugin-runtime/src/js-runtime/index.ts"
       ],
       "@zhin.js/kernel": [
         "./packages/im/kernel/src/index.ts"
@@ -218,8 +218,7 @@
     "basic/logger/src/**/*.ts",
     "basic/schema/src/**/*.ts",
     "basic/database/src/**/*.ts",
-    "basic/schedule/src/**/*.ts",
-    "basic/js-runtime/src/**/*.ts"
+    "basic/schedule/src/**/*.ts"
   ],
   "exclude": [
     "**/node_modules/**",

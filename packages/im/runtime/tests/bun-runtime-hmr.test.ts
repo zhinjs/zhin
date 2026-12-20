@@ -6,9 +6,9 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /**
- * HMR of the module runtime on a real Bun process: the Bun adapter of `@zhin.js/js-runtime`
+ * HMR of the module runtime on a real Bun process: the Bun adapter of `@zhin.js/plugin-runtime/js-runtime`
  * applies the generation revisions the runtime publishes (unit tests of the rewrite itself live in
- * `basic/js-runtime/tests/bun-module-hooks.test.ts`).
+ * `packages/im/plugin-runtime/tests/js-runtime/bun-module-hooks.test.ts`).
  */
 
 const execFileAsync = promisify(execFile);
