@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.59
+
+### Patch Changes
+
+- 075ecc7: Merge `@zhin.js/plugin-runtime` and `@zhin.js/feature-kit` into `@zhin.js/kernel`. The kernel is now the one base package for plugins, Feature packages and Hosts: the plugin model (plugin tree, Scope, tokens, snapshots, generations and Host contracts), the Feature provider kit (`defineFeatureProvider`, convention discovery, owner-aware projection) and the shared primitives it already had. The JavaScript runtime adapter moves from `@zhin.js/plugin-runtime/js-runtime` to `@zhin.js/kernel/js-runtime`. Every export keeps its name; rewrite `@zhin.js/plugin-runtime` and `@zhin.js/feature-kit` imports and `declare module` augmentations (such as `AdapterRegistry`) to `@zhin.js/kernel`. `zhin doctor` and `zhin migrate` list both old packages as merged and point at each import and `declare module` to rewrite. `zhin.js` re-exports the whole kernel.
+- b528523: 消息段在不支持的平台逐级降级，不再整条拒发或显示成 `[card]`：适配器用新的 `segments.unsupported` 声明平台没有形式的段，核心把它换成能发的最接近形式（音乐分享 → 封面图 +「🎵 歌名 - 歌手」+ 链接，卡片 → 封面图 + 正文，视频/语音 → 文件 → 链接文字，转发 → 逐行文字，@/表情/骰子 → 文字，引用省略），`rendering.fallbacks` 带 `segment_degraded`。Telegram、KOOK、邮件、OneBot11、钉钉的分享遇到音乐/应用字段不再拒发；NapCat 支持发文件段。新增 `segmentFallbackText()` 供适配器编码器兜底。
+- Updated dependencies [607e9b2]
+- Updated dependencies [075ecc7]
+- Updated dependencies [b528523]
+  - @zhin.js/kernel@1.8.0
+  - @zhin.js/adapter@1.6.18
+  - @zhin.js/agent-feature@1.1.30
+  - @zhin.js/console-contract@1.5.3
+  - @zhin.js/console-protocol@1.10.11
+  - @zhin.js/core@1.15.19
+  - @zhin.js/host-http@1.8.19
+  - @zhin.js/page@1.3.10
+  - @zhin.js/skill@1.1.30
+  - @zhin.js/tool@1.1.35
+  - @zhin.js/client@1.5.16
+
 ## 1.1.58
 
 ### Patch Changes

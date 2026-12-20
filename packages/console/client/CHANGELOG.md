@@ -1,5 +1,15 @@
 # @zhin.js/client
 
+## 1.5.16
+
+### Patch Changes
+
+- Updated dependencies [075ecc7]
+- Updated dependencies [b528523]
+  - @zhin.js/console-protocol@1.10.11
+  - @zhin.js/console-ui@1.3.2
+  - @zhin.js/contract@1.1.45
+
 ## 1.5.15
 
 ### Patch Changes

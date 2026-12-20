@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/http",
-  "version": "1.8.18",
+  "version": "1.8.19",
   "description": "Minimal HTTP and WebSocket host for Plugin Runtime (no Koa)",
   "type": "module",
   "main": "./lib/index.js",

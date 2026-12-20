@@ -1,5 +1,14 @@
 # @zhin.js/adapter-onebot-events
 
+## 0.0.36
+
+### Patch Changes
+
+- Updated dependencies [075ecc7]
+- Updated dependencies [b528523]
+  - @zhin.js/adapter@1.6.18
+  - @zhin.js/core@1.15.19
+
 ## 0.0.35
 
 ### Patch Changes
