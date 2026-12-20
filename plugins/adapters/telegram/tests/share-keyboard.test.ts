@@ -5,7 +5,11 @@ it('maps canonical share title, URL and description into escaped clickable HTML'
     method: 'sendMessage', params: { chat_id: 123, parse_mode: 'HTML', text: '&lt;prefix&gt;<a href="https://example.com/?a=1&amp;b=2">A &lt; B</a>\n&lt;description&gt;' },
   }]);
   expect(() => formatOutboundActions(123, { type: 'share', data: { url: 'javascript:alert(1)', title: 'link' } })).toThrow('HTTP(S)');
-  expect(() => formatOutboundActions(123, { type: 'share', data: { url: 'https://example.com', title: 'link', image: 'https://example.com/a.png' } })).toThrow('not implemented');
+  // Cover, song and app metadata have no Telegram form: the link stays (its preview shows the cover).
+  expect(formatOutboundActions(123, { type: 'share', data: { url: 'https://example.com', title: 'link', image: 'https://example.com/a.png' } })[0])
+    .toMatchObject({ params: { text: '<a href="https://example.com/">link</a>' } });
+  expect(formatOutboundActions(123, { type: 'share', data: { url: 'https://music.example/1', title: '晴天', artist: '周杰伦', description: '周杰伦', audio: 'https://music.example/1.mp3' } })[0])
+    .toMatchObject({ params: { text: '🎵 <a href="https://music.example/1">晴天</a> - 周杰伦' } });
 });
 
 it('preserves valid callback payloads and rejects excessive UTF-8 bytes rather than truncating identity', () => {

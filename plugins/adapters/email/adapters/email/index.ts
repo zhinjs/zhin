@@ -28,6 +28,8 @@ export default defineAdapter<EmailEndpointConfig>({
       messaging: {
         segments: {
           html: 'direct',
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['reply', 'mention', 'forward', 'face', 'dice', 'rps', 'card', 'link', 'qrcode', 'tts'],
           outboundMedia: ['url', 'path', 'base64'],
           markdown: 'native',
           interactive: 'text',

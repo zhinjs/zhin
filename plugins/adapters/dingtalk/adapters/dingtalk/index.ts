@@ -20,6 +20,8 @@ export default defineAdapter<DingTalkEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['reply', 'audio', 'video', 'file', 'card', 'forward', 'face', 'dice', 'rps', 'qrcode', 'tts'],
           outboundMedia: ['url'],
           interactive: 'native',
           markdown: 'native',

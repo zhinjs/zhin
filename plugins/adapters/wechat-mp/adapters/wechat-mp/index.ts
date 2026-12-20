@@ -21,6 +21,8 @@ export default defineAdapter<WeChatMpEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['mention', 'file', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'],
           outboundMedia: ['upload'],
           interactive: 'text',
         },

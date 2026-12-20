@@ -440,14 +440,15 @@ function canonicalToOneBotSegment(segment: OneBot11WireSegment): OneBot11Segment
     case 'keyboard':
       throw new EndpointDeliveryError('unsupported_operation', `OneBot11 standard has no ${segment.type} message segment`, 'not_sent');
     case 'share': {
-      if (['audio', 'artist', 'duration', 'platform', 'config'].some(key => data[key] !== undefined)) {
-        throw new EndpointDeliveryError('unsupported_operation', 'onebot11 rich share metadata is not implemented', 'not_sent');
-      }
       if (typeof data.url !== 'string' || !/^https?:\/\//.test(data.url) || typeof data.title !== 'string' || !data.title) {
         throw new EndpointDeliveryError('unsupported_operation', 'Invalid OneBot11 share URL or title', 'not_sent');
       }
-      return { type: 'share', data: { url: data.url, title: data.title,
-        ...(typeof (data.description ?? data.content) === 'string' ? { content: data.description ?? data.content } : {}),
+      // The standard share has no music or app fields: a song keeps 「🎵 title - artist」 and its cover, app config is left out.
+      const artist = typeof data.artist === 'string' ? data.artist.trim() : '';
+      const music = Boolean(artist || (typeof data.audio === 'string' && data.audio) || (typeof data.platform === 'string' && data.platform));
+      const content = typeof data.description === 'string' && data.description ? data.description : data.content;
+      return { type: 'share', data: { url: data.url, title: `${music ? '🎵 ' : ''}${data.title}${artist ? ` - ${artist}` : ''}`,
+        ...(typeof content === 'string' && content && content.trim() !== artist ? { content } : {}),
         ...(typeof data.image === 'string' ? { image: data.image } : {}) } };
     }
 

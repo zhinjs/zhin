@@ -28,6 +28,8 @@ export default defineAdapter<KookEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['card', 'forward', 'dice', 'rps', 'qrcode', 'tts'],
           outboundMedia: ['url', 'upload'],
           interactive: 'native',
           markdown: 'native',

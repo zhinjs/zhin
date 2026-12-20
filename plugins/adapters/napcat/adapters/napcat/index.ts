@@ -30,6 +30,8 @@ export default defineAdapter<NapCatEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['share', 'card', 'link', 'qrcode', 'tts', 'forward'],
           outboundMedia: ['url', 'base64', 'path'],
           interactive: 'text',
           // Group reactions take QQ face ids (set_msg_emoji_like); private chats have none.

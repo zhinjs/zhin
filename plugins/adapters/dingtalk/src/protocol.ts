@@ -300,14 +300,16 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
       case 'reply':
         throw new EndpointDeliveryError('unsupported_operation', 'DingTalk native quoted replies are not implemented', 'not_sent');
       case 'share': {
-        if (['audio', 'artist', 'duration', 'platform', 'config'].some(key => data[key] !== undefined)) {
-          throw new EndpointDeliveryError('unsupported_operation', 'dingtalk rich share metadata is not implemented', 'not_sent');
-        }
         let url: URL;
         try { url = new URL(String(data.url ?? '')); } catch { throw new EndpointDeliveryError('invalid_payload', 'DingTalk share requires an HTTP(S) URL', 'not_sent'); }
         if (!['https:', 'http:'].includes(url.protocol)) throw new EndpointDeliveryError('invalid_payload', 'DingTalk share requires an HTTP(S) URL', 'not_sent');
         if (media) throw new EndpointDeliveryError('invalid_payload', 'DingTalk accepts one link card per message', 'not_sent');
-        media = { msgtype: 'link', link: { title: String(data.title ?? t(locale, 'link')), text: String(data.description ?? data.content ?? ''), messageUrl: url.toString(), ...(typeof data.image === 'string' ? { picUrl: data.image } : {}) } };
+        // The link card has no music or app fields: a song reads 「🎵 title - artist」 with its cover, app config is left out.
+        const artist = typeof data.artist === 'string' ? data.artist.trim() : '';
+        const music = Boolean(artist || (typeof data.audio === 'string' && data.audio) || (typeof data.platform === 'string' && data.platform));
+        const title = `${music ? '🎵 ' : ''}${String(data.title ?? t(locale, 'link'))}${artist ? ` - ${artist}` : ''}`;
+        const description = String(data.description ?? data.content ?? '');
+        media = { msgtype: 'link', link: { title, text: description, messageUrl: url.toString(), ...(typeof data.image === 'string' ? { picUrl: data.image } : {}) } };
         break;
       }
       case 'keyboard':

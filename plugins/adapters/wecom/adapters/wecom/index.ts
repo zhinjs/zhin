@@ -21,6 +21,8 @@ export default defineAdapter<WecomEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['audio', 'video', 'file', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'qrcode', 'tts'],
           outboundMedia: ['upload'],
           interactive: 'text',
         },

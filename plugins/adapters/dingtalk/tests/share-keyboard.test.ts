@@ -16,8 +16,14 @@ it('preserves surrounding text in the single link card', () => {
   expect(formatOutboundBody([{ type: 'text', data: { text: 'probe-marker' } }, { type: 'share', data: { title: 'Share', url: 'https://example.com', description: 'Details' } }])).toMatchObject({ msgtype: 'link', link: { text: 'probe-marker\nDetails' } });
 });
 
-it.each(['audio', 'artist', 'duration', 'config'])('rejects rich share %s before losing its semantics', key => {
-  expect(() => formatOutboundBody([{ type: 'text', data: { text: 'marker' } }, { type: 'share', data: { url: 'https://example.com', title: 'share', [key]: key === 'duration' ? 1 : key === 'config' ? { appid: 1 } : 'value' } }])).toThrow(expect.objectContaining({ code: 'unsupported_operation', disposition: 'not_sent' }));
+it.each(['audio', 'artist', 'duration', 'config'])('keeps the link card when a share carries %s metadata', key => {
+  expect(formatOutboundBody([{ type: 'text', data: { text: 'marker' } }, { type: 'share', data: { url: 'https://example.com', title: 'share', [key]: key === 'duration' ? 1 : key === 'config' ? { appid: 1 } : 'value' } }]))
+    .toMatchObject({ msgtype: 'link', link: { messageUrl: 'https://example.com/' } });
+});
+
+it('reads a music share as 「🎵 song - artist」 with its cover', () => {
+  expect(formatOutboundBody([{ type: 'share', data: { url: 'https://music.example/1', title: '晴天', artist: '周杰伦', description: '周杰伦', image: 'https://music.example/c.jpg', audio: 'https://music.example/1.mp3' } }]))
+    .toMatchObject({ msgtype: 'link', link: { title: '🎵 晴天 - 周杰伦', picUrl: 'https://music.example/c.jpg', messageUrl: 'https://music.example/1' } });
 });
 
 it('localizes only generated titles while retaining explicit author titles and text', () => {

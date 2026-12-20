@@ -390,10 +390,15 @@ export function formatOutboundMail(
         let url: URL;
         try { url = new URL(String(data.url ?? '')); } catch { throw new EndpointDeliveryError('invalid_payload', 'Email share requires an HTTP(S) URL', 'not_sent'); }
         if (!['http:', 'https:'].includes(url.protocol) || typeof data.title !== 'string' || !data.title.trim()) throw new EndpointDeliveryError('invalid_payload', 'Email share requires URL and title', 'not_sent');
-        if (['image', 'audio', 'artist', 'duration', 'platform', 'config'].some(key => data[key] !== undefined)) throw new EndpointDeliveryError('unsupported_operation', 'Email share media/app metadata is not implemented', 'not_sent');
-        const description = String(data.description ?? data.content ?? '');
-        textParts.push(`${data.title}\n${url.href}${description ? `\n${description}` : ''}`);
-        htmlParts.push(`<a href="${escapeMailHtml(url.href)}">${escapeMailHtml(data.title)}</a>${description ? `<p>${escapeMailHtml(description).replace(/\n/g, '<br>')}</p>` : ''}`);
+        // Music and app metadata have no mail form: a song reads 「🎵 title - artist」 with its cover, app config is left out.
+        const artist = typeof data.artist === 'string' ? data.artist.trim() : '';
+        const music = Boolean(artist || (typeof data.audio === 'string' && data.audio) || (typeof data.platform === 'string' && data.platform));
+        const title = `${music ? '🎵 ' : ''}${data.title.trim()}${artist ? ` - ${artist}` : ''}`;
+        const cover = typeof data.image === 'string' && /^https?:\/\//i.test(data.image) ? data.image : '';
+        const rawDescription = String(data.description ?? data.content ?? '');
+        const description = rawDescription.trim() === artist ? '' : rawDescription;
+        textParts.push(`${title}\n${url.href}${description ? `\n${description}` : ''}`);
+        htmlParts.push(`${cover ? `<a href="${escapeMailHtml(url.href)}"><img src="${escapeMailHtml(cover)}" alt="${escapeMailHtml(data.title)}" style="display:block;max-width:240px;border-radius:8px"></a>` : ''}<a href="${escapeMailHtml(url.href)}">${escapeMailHtml(title)}</a>${description ? `<p>${escapeMailHtml(description).replace(/\n/g, '<br>')}</p>` : ''}`);
         break;
       }
       case 'reply':

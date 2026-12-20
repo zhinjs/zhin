@@ -653,9 +653,13 @@ function buildOutboundActions(
         let url: URL;
         try { url = new URL(String(data.url ?? '')); } catch { throw new EndpointDeliveryError('invalid_payload', 'Telegram share requires an HTTP(S) URL', 'not_sent'); }
         if (!['http:', 'https:'].includes(url.protocol) || typeof data.title !== 'string' || !data.title.trim()) throw new EndpointDeliveryError('invalid_payload', 'Telegram share requires an HTTP(S) URL and title', 'not_sent');
-        if (['image', 'audio', 'artist', 'duration', 'platform', 'config'].some(key => data[key] !== undefined)) throw new EndpointDeliveryError('unsupported_operation', 'Telegram share media and app metadata are not implemented', 'not_sent');
-        textContent += `<a href="${escapeTelegramHtml(url.href)}">${escapeTelegramHtml(data.title)}</a>`;
-        for (const value of [data.description, data.content]) if (typeof value === 'string' && value) textContent += `\n${escapeTelegramHtml(value)}`;
+        // Music and app metadata have no Telegram form: a song reads 「🎵 title - artist」 and the link
+        // preview shows its cover; QQ app config is left out instead of refusing the message.
+        const artist = typeof data.artist === 'string' ? data.artist.trim() : '';
+        const music = Boolean(artist || (typeof data.audio === 'string' && data.audio) || (typeof data.platform === 'string' && data.platform));
+        textContent += `${music ? '🎵 ' : ''}<a href="${escapeTelegramHtml(url.href)}">${escapeTelegramHtml(data.title)}</a>${artist ? ` - ${escapeTelegramHtml(artist)}` : ''}`;
+        const description = typeof data.description === 'string' && data.description ? data.description : data.content;
+        if (typeof description === 'string' && description && description.trim() !== artist) textContent += `\n${escapeTelegramHtml(description)}`;
         break;
       }
       case 'at':

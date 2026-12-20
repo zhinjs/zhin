@@ -100,7 +100,7 @@ export class OutboundDeliveryRuntime {
         incoming: request.incoming,
         ...renderOptions,
       }, request.locale));
-      initialProjection = await projectOutboundPayload(rendered, request.conversation, snapshot, { deferInteractive: true, presentation, signal: renderOptions.signal });
+      initialProjection = await projectOutboundPayload(rendered, request.conversation, snapshot, { deferInteractive: true, presentation, signal: renderOptions.signal, ...(request.locale ? { locale: request.locale } : {}) });
       initialPayload = initialProjection.payload;
     } catch (error) {
       // Preparation precedes the transport boundary; cancellation here is confirmed not sent.
@@ -189,6 +189,7 @@ export class OutboundDeliveryRuntime {
             }
             projection = await projectOutboundPayload(replaced, request.conversation, snapshot, {
               presentation, signal: renderOptions.signal,
+              ...(request.locale ? { locale: request.locale } : {}),
               inheritedFallbacks: retainsInitialSegments(replaced) ? initialProjection.rendering.fallbacks : [],
               rememberFallback: (map) => {
                 for (const value of Object.values(map)) buttonPayloads.add(value);

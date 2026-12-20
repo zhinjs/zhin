@@ -48,6 +48,13 @@ describe('Email rich multipart delivery', () => {
   it('rejects email Bot callbacks and unsupported share metadata before SMTP', () => {
     for (const type of ['keyboard', 'action']) expect(() => formatOutboundMail({ type, data: {} }, options)).toThrow(expect.objectContaining({ code: 'unsupported_operation', disposition: 'not_sent' }));
     expect(() => formatOutboundMail({ type: 'share', data: { title: 'x', url: 'javascript:alert(1)' } }, options)).toThrow();
-    expect(() => formatOutboundMail({ type: 'share', data: { title: 'x', url: 'https://zhin.dev', image: 'x' } }, options)).toThrow(expect.objectContaining({ code: 'unsupported_operation' }));
+  });
+
+  it('sends a music share as its cover, 「🎵 song - artist」 and link instead of refusing it', () => {
+    const mail = formatOutboundMail({ type: 'share', data: { title: '晴天', url: 'https://music.example/1', artist: '周杰伦', image: 'https://music.example/c.jpg', audio: 'https://music.example/1.mp3', config: { appid: 1 } } }, options);
+    expect(JSON.stringify(mail)).toContain('🎵 晴天 - 周杰伦');
+    expect(JSON.stringify(mail)).toContain('<img src=\\"https://music.example/c.jpg\\"');
+    // A cover that is not a web address is left out rather than written into the mail.
+    expect(JSON.stringify(formatOutboundMail({ type: 'share', data: { title: 'x', url: 'https://zhin.dev', image: 'x' } }, options))).not.toContain('<img');
   });
 });

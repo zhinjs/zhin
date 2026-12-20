@@ -21,6 +21,8 @@ export default defineAdapter<SlackEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['forward', 'face', 'dice', 'rps', 'card', 'qrcode', 'tts'],
           outboundMedia: ['url', 'upload', 'path'],
           interactive: 'native',
           // Slack: an actions block holds at most 25 elements; core lists the rest as numbered text (#1250).

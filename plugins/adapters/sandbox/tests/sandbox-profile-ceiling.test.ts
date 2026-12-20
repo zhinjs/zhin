@@ -25,6 +25,8 @@ const profile = sandboxAdapter.profile as AdapterCapabilityProfile;
 const SEGMENT_POLICY_CEILING: Record<string, (value: unknown) => boolean | string> = {
   // Not declared = no allow-list: every segment type passes through.
   supported: (value) => value === undefined,
+  // Not declared = no segment type is degraded to a closer form: the Sandbox shows every type natively.
+  unsupported: (value) => value === undefined,
   html: (value) => value === 'direct',
   markdown: (value) => value === 'native',
   interactive: (value) => value === 'native',

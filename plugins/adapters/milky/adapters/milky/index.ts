@@ -33,6 +33,8 @@ export default defineAdapter<MilkyEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['share', 'card', 'link', 'qrcode', 'tts', 'dice', 'rps'],
           outboundMedia: ['url', 'base64'],
           interactive: 'text',
           // 群消息表情回应（`send_group_message_reaction`），值是 QQ 表情 id。

@@ -26,6 +26,8 @@ export default defineAdapter<WeixinIlinkEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['mention', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'],
           outboundMedia: ['upload'],
           interactive: 'text',
         },

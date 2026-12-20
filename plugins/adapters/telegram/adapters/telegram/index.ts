@@ -21,6 +21,8 @@ export default defineAdapter<TelegramEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['forward', 'face', 'dice', 'rps', 'card', 'link', 'qrcode', 'tts'],
           outboundMedia: ['url', 'upload'],
           interactive: 'native',
           // Telegram: an inline keyboard holds at most 100 buttons; core lists the rest as numbered text (#1250).
