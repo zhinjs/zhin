@@ -69,7 +69,7 @@ beforeAll(async () => {
   await writeFile(path.join(fake, 'package.json'), JSON.stringify({ name: 'zhin.js', version: '0.0.0-fake', type: 'module', exports: { './instance': './instance.mjs' } }));
   await writeFile(path.join(fake, 'instance.mjs'), FAKE_INSTANCE);
   await mkdir(path.join(root, 'node_modules', '@zhin.js'), { recursive: true });
-  await symlink(hostHttp, path.join(root, 'node_modules', '@zhin.js', 'host-http'), 'dir');
+  await symlink(hostHttp, path.join(root, 'node_modules', '@zhin.js', 'http'), 'dir');
 });
 
 afterAll(async () => {
