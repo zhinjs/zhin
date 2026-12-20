@@ -23,7 +23,7 @@ import {
 } from '@zhin.js/gateway/local';
 import { GatewayPackageService } from '@zhin.js/gateway/packages';
 import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
-import { supervisedNodeArguments } from '@zhin.js/gateway/supervisor';
+import { supervisedChildCommand } from '@zhin.js/gateway/supervisor';
 import type { Locale } from '@zhin.js/plugin-runtime';
 import { isProcessRunning } from './process.js';
 import type { ReleaseShortfall } from './release-shortfalls.js';
@@ -473,7 +473,8 @@ export async function startGatewayDaemon(options: StartDaemonOptions): Promise<S
   let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined;
   let child;
   try {
-    child = spawn(process.execPath, [...supervisedNodeArguments(), entry, 'runtime', 'start', '--daemon', ...options.args], {
+    const command = supervisedChildCommand(entry, ['runtime', 'start', '--daemon', ...options.args]);
+    child = spawn(command.command, command.args, {
       cwd: options.root,
       detached: true,
       stdio: ['ignore', fd, fd],

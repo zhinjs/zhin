@@ -1,8 +1,8 @@
 import { readFileSync, statSync } from 'node:fs';
-import * as nodeModule from 'node:module';
-import { createRequire, register } from 'node:module';
+import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 
 interface ResolveResult {
   readonly url: string;
@@ -279,33 +279,28 @@ function transpileJsxSource(
 
 let registered = false;
 
-/** `module.registerHooks()` (Node ≥ 22.15 / 23.5); absent on runtimes without in-thread hooks. */
-type RegisterHooks = (hooks: {
-  resolve: typeof resolveSync;
-  load: typeof loadSync;
-}) => unknown;
-
 /**
  * Register once for the current process (safe to call from CLI / RootHost).
  *
- * Prefers the synchronous in-thread `module.registerHooks()`: `module.register()` runs hooks on
- * a separate loader thread and every import of the main thread then blocks on a cross-thread
- * round trip, which cost about 0.5–0.6 s of startup. Falls back to `module.register()` where
- * in-thread hooks are missing; the loader thread then cannot see revisions published here, so
- * package-name imports keep one shared instance (#1250 HMR degrades, the TypeScript remap stays).
+ * The runtime adapter (`@zhin.js/plugin-runtime/js-runtime`) applies the hooks: Node prefers the synchronous
+ * in-thread `module.registerHooks()` ({@link resolveSync} / {@link loadSync}) and falls back to
+ * `module.register()` of this module ({@link resolve} / {@link load}), whose loader thread cannot
+ * see revisions published here, so package-name imports keep one shared instance there (#1250 HMR
+ * degrades, the TypeScript remap stays). Bun applies the same revisions and JSX settings with a
+ * `Bun.plugin()`.
  */
 export function ensureTypeScriptSpecifierRemap(): void {
   if (registered) return;
   registered = true;
-  const registerHooks = (nodeModule as { registerHooks?: RegisterHooks }).registerHooks;
-  if (typeof registerHooks === 'function') {
-    registerHooks({ resolve: resolveSync, load: loadSync });
-    return;
-  }
-  const hookUrl = import.meta.url.includes('/_chunks/')
-    ? new URL('../typescript-specifier-remap.js', import.meta.url).href
-    : import.meta.url;
-  register(hookUrl);
+  currentRuntime().installModuleHooks({
+    nodeSyncHooks: { resolve: resolveSync, load: loadSync },
+    nodeAsyncHooksUrl: import.meta.url.includes('/_chunks/')
+      ? new URL('../typescript-specifier-remap.js', import.meta.url).href
+      : import.meta.url,
+    hasPackageFileRevisions: () => fileRevisionsByOwner.size > 0,
+    packageFileRevision,
+    transpileJsx: transpileJsxSource,
+  });
 }
 
 /**

@@ -22,11 +22,8 @@ import {
   CREATE_PROJECT_COMMAND,
   spawnCreateProject,
 } from '../utils/create-project.js';
-import {
-  formatNodeRequirementMessage,
-  isNodeVersionSupported,
-  NODE_ENGINES_HINT,
-} from '@zhin.js/gateway/project';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
+import { NODE_ENGINES_HINT } from '@zhin.js/gateway/project';
 
 const cwd = process.cwd();
 
@@ -36,7 +33,7 @@ const cwd = process.cwd();
 
 function checkEnvironment(): { node: boolean; pnpm: boolean; git: boolean } {
   const checks = { node: false, pnpm: false, git: false };
-  checks.node = isNodeVersionSupported(process.version);
+  checks.node = currentRuntime().requirement().supported;
   try {
     execSync('pnpm -v', { encoding: 'utf-8' });
     checks.pnpm = true;
@@ -51,10 +48,12 @@ function checkEnvironment(): { node: boolean; pnpm: boolean; git: boolean } {
 function printEnvironmentCheck(checks: ReturnType<typeof checkEnvironment>): void {
   console.log(chalk.bold.blue('📋 环境检查'));
   console.log('');
+  const runtime = currentRuntime();
+  const requirement = runtime.requirement();
   console.log(
     checks.node
-      ? chalk.green(`  ✓ Node.js (${NODE_ENGINES_HINT})`)
-      : chalk.red(`  ✗ Node.js（需要 ${NODE_ENGINES_HINT}，当前 ${process.version}）`),
+      ? chalk.green(`  ✓ ${runtime.name} (${requirement.range})`)
+      : chalk.red(`  ✗ ${runtime.name}（需要 ${requirement.range}，当前 ${requirement.found}）`),
   );
   console.log(checks.pnpm ? chalk.green('  ✓ pnpm') : chalk.red('  ✗ pnpm (推荐: npm install -g pnpm)'));
   console.log(checks.git ? chalk.green('  ✓ Git') : chalk.yellow('  ○ Git (可选)'));

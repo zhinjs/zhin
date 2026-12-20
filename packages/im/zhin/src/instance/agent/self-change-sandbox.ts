@@ -4,6 +4,7 @@ import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import type {
   SelfChangeSandboxCapability,
   SelfChangeSandboxLoader,
@@ -148,7 +149,8 @@ function spawnRunner(runner: string, cwd: string, timeoutMs: number): Promise<Se
   const env: Record<string, string> = { NODE_ENV: 'test', TMPDIR: tmpdir() };
   for (const key of CHILD_ENV_KEYS) if (process.env[key]) env[key] = process.env[key]!;
   return new Promise(resolvePromise => {
-    const child = spawn(process.execPath, [runner, cwd], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+    const command = currentRuntime().childCommand({ entry: runner, args: [cwd] });
+    const child = spawn(command.command, [...command.args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
     let stdout = '';
     let stderr = '';
     let timedOut = false;

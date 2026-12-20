@@ -10,6 +10,11 @@
       "types": "./lib/index.d.ts",
       "development": "./src/index.ts",
       "import": "./lib/index.js"
+    },
+    "./js-runtime": {
+      "types": "./lib/js-runtime/index.d.ts",
+      "development": "./src/js-runtime/index.ts",
+      "import": "./lib/js-runtime/index.js"
     }
   },
   "files": [
@@ -39,6 +44,10 @@
       ".": {
         "types": "./lib/index.d.ts",
         "import": "./lib/index.js"
+      },
+      "./js-runtime": {
+        "types": "./lib/js-runtime/index.d.ts",
+        "import": "./lib/js-runtime/index.js"
       }
     }
   },

@@ -1,0 +1,14 @@
+[
+  {
+    "file": "basic/cli/src/utils/service-definition.ts",
+    "rule": "exec-path",
+    "text": "options.execPath ?? process.execPath",
+    "reason": "系统服务文件（systemd / launchd / Windows 服务）写入当前可执行文件的绝对路径和 PATH，调用方可用 options.execPath 覆盖；这里要的是落盘的路径本身，不是启动子进程。"
+  },
+  {
+    "file": "basic/database/src/dialects/sqlite.ts",
+    "rule": "exec-path",
+    "text": "spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', ISOLATED_READ_CHILD]",
+    "reason": "@zhin.js/database 在 basic/ 层，导入不了 @zhin.js/plugin-runtime/js-runtime。隔离只读子进程用 `-e` 运行，Node 与 Bun（会忽略这个 Node 参数）都能跑。"
+  }
+]

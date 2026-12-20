@@ -20,7 +20,7 @@
  * 隔离容器里跑：项目依赖只读、草稿拷贝可写、无网络）。插件没有测试或本机没有隔离容器时记 `skipped`。
  * 未注入时该阶段留在 `pendingStages`。
  */
-import { stripTypeScriptTypes } from 'node:module';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import { parseSkillMarkdown } from '@zhin.js/skill';
 import { CHANGE_CONVENTION_DIRS, clipChangeError } from './policy.js';
 import type { SelfChangeRecord, SelfChangeStore } from './store.js';
@@ -463,9 +463,13 @@ function expectedDefine(segments: readonly string[]): string | undefined {
   return undefined;
 }
 
+/**
+ * Checks the TypeScript syntax of a changed file with the transform the current runtime runs
+ * `.ts` files with (Node: `module.stripTypeScriptTypes` in strip mode; Bun: its transpiler).
+ */
 function stripSyntaxError(source: string): string | null {
   try {
-    stripTypeScriptTypes(source, { mode: 'strip' });
+    currentRuntime().stripTypeScriptTypes(source);
     return null;
   } catch (error) {
     return errorMessage(error);

@@ -101,6 +101,10 @@ CLI 通过本地控制套接字与网关通信：
 服务端约定入口也支持 `.tsx`。CLI 会优先交给进程现有 loader；Node 不识别 `.tsx` 时，再为该入口启用隔离的 TSX loader，因此开发 watch、`--no-watch`、前台与后台使用同一条启动命令。项目的 `tsconfig.json` 需设置 `"jsx": "react-jsx"` 和合适的 `"jsxImportSource"`；新脚手架默认使用 `zhin.js`，单文件可用 `/** @jsxImportSource zhin.js */` 覆盖。
 :::
 
+::: details 在 Bun 上运行（实验性）
+Bun 1.5 及以上可以运行网关和实例：`bun --bun zhin start --foreground`（网关以同一个可执行文件拉起实例）。Bun 没有 Node 的 `module.registerHooks()`，运行时改用 `Bun.plugin()` 实现同样的加载钩子：HMR 的跨文件、跨包重载（含 `#` 子路径导入和动态 `import()`）以及本地 `.tsx` 的 JSX 设置与 Node 一致。差别：`import.meta.resolve()` 的结果不带重载版本号。运行时差异集中在 `@zhin.js/plugin-runtime/js-runtime` 的适配器里（版本门槛 Bun >=1.5.0、子进程命令、加载钩子、类型剥离），其他包不直接判断运行时（`pnpm check:runtime-branches` 检查）。Node 仍是正式支持的运行时；夜间验证在 Bun 上跑加载钩子测试和 test-bot 的独立模式冒烟（启动 + 一个 AI 回合），真实平台适配器在 Bun 上未逐个验证。
+:::
+
 ## 启动流程
 
 ```mermaid

@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
 import { isolateBootstrap } from './bootstrap.js';
 import type { HostMessage, IsolateMessage } from './protocol.js';
 
@@ -14,12 +15,12 @@ export interface MessageTransport {
 
 export function createTransport(mode: IsolateMode): MessageTransport {
   const source = `(${isolateBootstrap.toString()})()`;
-  return mode === 'worker'
-    ? new WorkerTransport(new Worker(source, { eval: true }))
-    : new ProcessTransport(spawn(process.execPath, ['-e', source], {
-        stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
-        serialization: 'advanced',
-      }));
+  if (mode === 'worker') return new WorkerTransport(new Worker(source, { eval: true }));
+  const child = currentRuntime().childCommand({ eval: source });
+  return new ProcessTransport(spawn(child.command, [...child.args], {
+    stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+    serialization: 'advanced',
+  }));
 }
 
 class WorkerTransport implements MessageTransport {
