@@ -38,7 +38,10 @@ function tarball(manifest: Record<string, unknown>): Buffer {
 type Registry = Record<string, Record<string, Record<string, unknown>>>;
 
 /** Fake npm: `pack` writes the tarball of the highest version matching the spec. */
-function fakeCommands(registry: Registry, scopes: Record<string, string> = {}): VendorCommands & { packed: string[] } {
+const PRIVATE: Record<string, string> = { '@icqqjs': 'https://npm.pkg.github.com/', '@wchats': 'https://npm.pkg.github.com/' };
+
+/** Fake npm (both private scopes configured unless `scopes` says otherwise). */
+function fakeCommands(registry: Registry, scopes: Record<string, string> = PRIVATE): VendorCommands & { packed: string[] } {
   const packed: string[] = [];
   return {
     packed,
@@ -167,7 +170,7 @@ describe('private package vendoring', () => {
     // Installing a newer version is how the delivered version moves.
     await mkdir(join(root, 'node_modules', '@wchats', 'ipad'), { recursive: true });
     await writeFile(join(root, 'node_modules', '@wchats', 'ipad', 'package.json'), JSON.stringify({ name: '@wchats/ipad', version: '0.0.2' }));
-    const upgraded = await vendorPrivatePackages(root, { commands: fakeCommands(registry, {}), manager: 'pnpm' });
+    const upgraded = await vendorPrivatePackages(root, { commands: fakeCommands(registry), manager: 'pnpm' });
     expect(upgraded.removed).toEqual(['vendor/wchats-ipad-0.0.1.tgz']);
     expect((await readdir(join(root, 'vendor'))).sort()).toEqual(['wchats-ipad-0.0.2.tgz', 'wchats-ipad-sign-0.0.1.tgz', 'zhin-vendor.json']);
     expect((await readProject()).dependencies['@wchats/ipad']).toBe('file:vendor/wchats-ipad-0.0.2.tgz');
@@ -233,20 +236,23 @@ describe('private package vendoring', () => {
     expect(parsePlatformTarget('win32-x64')).toEqual({ os: 'win32', cpu: 'x64' });
   });
 
-  it('creates pnpm-workspace.yaml only for pnpm 11 (local or pinned), and keeps package.json#pnpm for pnpm 9 / 10', async () => {
+  it('creates pnpm-workspace.yaml only for a project pinned to pnpm 11, and keeps package.json#pnpm', async () => {
     await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' } });
-    await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 10 }, scopes: ['@wchats'], manager: 'pnpm' });
+    // A local pnpm 11 alone does not create it (pnpm 9 refuses a workspace file without packages): it warns.
+    const local = await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 11 }, scopes: ['@wchats'], manager: 'pnpm' });
+    expect(local.warnings.join('\n')).toContain('packageManager');
     await expect(readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).rejects.toThrow();
-    await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 11 }, scopes: ['@wchats'], manager: 'pnpm' });
-    const { parse } = await import('yaml');
-    expect(parse(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8'))).toEqual({ overrides: { '@wchats/ipad-sign': 'file:vendor/wchats-ipad-sign-0.0.1.tgz' } });
     expect((await readProject()).pnpm.overrides).toEqual({ '@wchats/ipad-sign': 'file:vendor/wchats-ipad-sign-0.0.1.tgz' });
 
-    // A packageManager pin decides over the local pnpm.
-    await rm(join(root, 'pnpm-workspace.yaml'));
     await writeFile(join(root, 'package.json'), JSON.stringify({ ...(await readProject()), packageManager: 'pnpm@11.2.0' }));
-    await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 9 }, scopes: ['@wchats'], manager: 'pnpm' });
-    expect(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).toContain('@wchats/ipad-sign');
+    const pinned = await vendorPrivatePackages(root, { commands: { ...fakeCommands(REGISTRY), pnpmMajor: async () => 9 }, scopes: ['@wchats'], manager: 'pnpm' });
+    expect(pinned.warnings).toEqual([]);
+    const { parse } = await import('yaml');
+    expect(parse(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8'))).toEqual({ overrides: { '@wchats/ipad-sign': 'file:vendor/wchats-ipad-sign-0.0.1.tgz' } });
+    expect(await checkVendoredPackages(root, { manager: 'pnpm' })).toEqual([]);
+    // pnpm 11 reads only the workspace file: --check looks there.
+    await writeFile(join(root, 'pnpm-workspace.yaml'), 'overrides: {}\n');
+    expect((await checkVendoredPackages(root, { manager: 'pnpm' })).map(issue => issue.problem)).toEqual(['missing-override']);
   });
 
   it('accepts an empty overrides key in pnpm-workspace.yaml', async () => {
@@ -257,13 +263,43 @@ describe('private package vendoring', () => {
     expect(parse(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).overrides).toEqual({ '@wchats/ipad-sign': 'file:vendor/wchats-ipad-sign-0.0.1.tgz' });
   });
 
-  it('keeps the vendoring on a re-run where the private registry is not configured (the customer machine)', async () => {
+  it('refuses to repack where the private registry is not configured (the customer machine), changing nothing', async () => {
     await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' } });
-    await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, { '@wchats': 'https://npm.pkg.github.com/' }), manager: 'pnpm' });
-    const result = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY, {}), manager: 'pnpm' });
-    expect(result.removed).toEqual([]);
-    expect(result.restored).toEqual([]);
-    expect((await readProject()).dependencies['@wchats/ipad-sign']).toBe('file:vendor/wchats-ipad-sign-0.0.1.tgz');
+    await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), manager: 'pnpm' });
+    const before = await readFile(join(root, 'package.json'), 'utf8');
+    const elsewhere = fakeCommands(REGISTRY, {});
+    await expect(vendorPrivatePackages(root, { commands: elsewhere, manager: 'pnpm' })).rejects.toThrow(/@wchats 没有配置私有源/u);
+    // Nothing was asked from the public registry and nothing changed.
+    expect(elsewhere.packed).toEqual([]);
+    expect(await readFile(join(root, 'package.json'), 'utf8')).toBe(before);
+    expect(await readdir(join(root, 'vendor'))).toContain('wchats-ipad-sign-0.0.1.tgz');
+  });
+
+  it('stops when a repacked version differs from the tarball delivered before', async () => {
+    await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' } });
+    await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), manager: 'pnpm' });
+    const tampered = fakeCommands(REGISTRY);
+    const pack = tampered.pack;
+    tampered.pack = async (...args) => ({ ...(await pack(...args)), integrity: 'sha512-other' });
+    await expect(vendorPrivatePackages(root, { commands: tampered, manager: 'pnpm' })).rejects.toThrow(/integrity/u);
+  });
+
+  it('leaves a project without private dependencies untouched', async () => {
+    await project({ name: 'bot', packageManager: 'pnpm@11.1.0', dependencies: { ms: '^2.1.3' } });
+    const before = await readFile(join(root, 'package.json'), 'utf8');
+    const result = await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), manager: 'pnpm' });
+    expect(result.written).toEqual([]);
+    expect(await readFile(join(root, 'package.json'), 'utf8')).toBe(before);
+    await expect(readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).rejects.toThrow();
+  });
+
+  it('rewrites a package declared in both dependencies and devDependencies', async () => {
+    await project({ name: 'bot', dependencies: { '@wchats/ipad-sign': '0.0.1' }, devDependencies: { '@wchats/ipad-sign': '0.0.1' } });
+    await vendorPrivatePackages(root, { commands: fakeCommands(REGISTRY), manager: 'pnpm' });
+    const manifest = await readProject();
+    expect(manifest.dependencies['@wchats/ipad-sign']).toBe('file:vendor/wchats-ipad-sign-0.0.1.tgz');
+    expect(manifest.devDependencies['@wchats/ipad-sign']).toBe('file:vendor/wchats-ipad-sign-0.0.1.tgz');
+    expect(await checkVendoredPackages(root, { manager: 'pnpm' })).toEqual([]);
   });
 
   it('reuses the version vendored before for a transitive package that is not in the root node_modules', async () => {

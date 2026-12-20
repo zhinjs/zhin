@@ -104,6 +104,7 @@ export const vendorCommand = new Command('vendor')
         logger.info(`  目标平台：${result.manifest.platforms.join('、')}${result.excluded.length ? `（不打包其他平台的 ${result.excluded.join('、')}）` : ''}`);
       }
       for (const name of result.restored) logger.info(`  ${result.dryRun ? '将恢复' : '已恢复'} ${name} 原来的版本范围（不再按私有包处理）`);
+      for (const warning of result.warnings) logger.warn(warning);
       for (const conflict of result.conflicts) {
         logger.warn(`${conflict.requiredBy} 需要 ${conflict.name}@${conflict.range}，但只能交付一个版本：${conflict.version}`);
       }

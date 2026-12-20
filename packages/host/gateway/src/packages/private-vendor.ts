@@ -108,6 +108,8 @@ export interface VendorResult {
   readonly restored: readonly string[];
   /** Platform binaries left out for pnpm (not one of the target platforms). */
   readonly excluded: readonly string[];
+  /** Things the caller should tell the user (e.g. a pnpm 11 machine without a pin). */
+  readonly warnings: readonly string[];
   /** Project files written (relative), empty in a dry run. */
   readonly written: readonly string[];
   readonly manager: PackageManagerName;
@@ -168,7 +170,8 @@ export async function readVendorManifest(projectRoot: string): Promise<VendorMan
     if (parsed.version !== 1 || !Array.isArray(parsed.packages)) return undefined;
     const packages = parsed.packages.filter((entry): entry is VendoredPackage => Boolean(entry)
       && typeof entry.name === 'string' && typeof entry.version === 'string'
-      && typeof entry.file === 'string' && entry.file.startsWith(`${VENDOR_DIRECTORY}/`) && !entry.file.includes('..'));
+      && typeof entry.file === 'string' && entry.file.startsWith(`${VENDOR_DIRECTORY}/`) && !entry.file.includes('..')
+      && typeof entry.range === 'string' && entry.range.length > 0);
     return Object.freeze({
       version: 1,
       scopes: Object.freeze((Array.isArray(parsed.scopes) ? parsed.scopes : []).filter((scope): scope is string => typeof scope === 'string')),
@@ -421,13 +424,16 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
   const previousByName = new Map(previous?.packages.map(entry => [entry.name, entry]) ?? []);
 
   // Direct dependencies with the range the project asked for (a vendored entry keeps its original range).
-  const direct = new Map<string, { range: string; field: DependencyField }>();
+  // A package declared in several fields (dependencies and devDependencies) is rewritten in all of them.
+  const direct = new Map<string, { range: string; fields: DependencyField[] }>();
   for (const field of DIRECT_FIELDS) {
     for (const [name, spec] of Object.entries(project[field] ?? {})) {
-      if (direct.has(name) || typeof spec !== 'string') continue;
+      if (typeof spec !== 'string') continue;
       const range = isVendorSpec(spec) ? previousByName.get(name)?.range : spec;
       if (range === undefined) continue;
-      direct.set(name, { range, field });
+      const known = direct.get(name);
+      if (known) known.fields.push(field);
+      else direct.set(name, { range, fields: [field] });
     }
   }
 
@@ -440,6 +446,16 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
     // Scopes vendored before stay private: on a machine without that registry configured (the
     // customer's, or one whose token lives elsewhere) a re-run must not undo the vendoring.
     scopes = await detectPrivateScopes(projectRoot, [...direct.keys()], commands, previous?.scopes ?? []);
+  }
+  // Packing a private scope from a registry that is not its private one would ask the public
+  // registry for those names (404 at best, someone else's package at worst): refuse instead.
+  const used = new Set([...direct.keys()].map(scopeOf).filter((scope): scope is string => scope !== undefined && scopes.includes(scope)));
+  const fallbackRegistry = used.size ? await commands.defaultRegistry(projectRoot) : undefined;
+  for (const scope of used) {
+    const registry = await commands.scopeRegistry(scope, projectRoot);
+    if (!registry || registry === fallbackRegistry) {
+      throw new VendorError(`${scope} 没有配置私有源（npm config get ${scope}:registry），无法重新打包：请在有私有源和令牌的机器上运行；只检查已打包的内容用 zhin vendor --check`);
+    }
   }
   const isPrivate = (name: string) => {
     const scope = scopeOf(name);
@@ -495,6 +511,10 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
         continue;
       }
       const integrity = tarball.integrity;
+      const earlier = previousByName.get(item.name);
+      if (earlier && earlier.version === tarball.version && earlier.integrity !== integrity) {
+        throw new VendorError(`${item.name}@${tarball.version} 的内容和上次打包的不一样（integrity 变了），已停止：请确认私有源配置正确`);
+      }
       packed.set(item.name, Object.freeze({
         name: item.name,
         version: tarball.version,
@@ -535,12 +555,15 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
     .filter(entry => !packed.has(entry.name) && DIRECT_FIELDS.some(field => isVendorSpec(project[field]?.[entry.name])))
     .map(entry => entry.name);
   const written: string[] = [];
-  if (!dryRun) {
+  const warnings: string[] = [];
+  // Nothing private and nothing vendored before: leave every file alone.
+  if (!dryRun && (packages.length || excludedNames.length || previous)) {
     for (const file of removed) await rm(join(projectRoot, ...file.split('/')), { force: true });
     let next: ProjectManifest = { ...project };
     for (const entry of packages) {
-      const target = direct.get(entry.name);
-      if (target) next = { ...next, [target.field]: { ...(next[target.field] ?? {}), [entry.name]: fileSpec(entry.file) } };
+      for (const field of direct.get(entry.name)?.fields ?? []) {
+        next = { ...next, [field]: { ...(next[field] ?? {}), [entry.name]: fileSpec(entry.file) } };
+      }
     }
     // A direct dependency that is no longer private goes back to the range it was vendored from.
     for (const entry of previous?.packages ?? []) {
@@ -582,8 +605,16 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
     if (manager === 'pnpm') {
       const workspacePath = join(projectRoot, 'pnpm-workspace.yaml');
       const workspace = await readFile(workspacePath, 'utf8').catch(() => undefined);
-      const pnpmMajor = pinnedPnpmMajor(project) ?? await commands.pnpmMajor?.(projectRoot);
-      if (workspace !== undefined || (pnpmMajor !== undefined && pnpmMajor >= 11)) {
+      // Created only for a project pinned to pnpm 11+: pnpm 9 (the production Dockerfile's) refuses
+      // a pnpm-workspace.yaml without `packages`, so the local pnpm alone does not decide.
+      const pinned = pinnedPnpmMajor(project);
+      if (workspace === undefined && pinned === undefined) {
+        const local = await commands.pnpmMajor?.(projectRoot);
+        if (local !== undefined && local >= 11) {
+          warnings.push(`本机是 pnpm ${local}，它只读 pnpm-workspace.yaml 的 overrides；项目没有该文件也没有 packageManager，overrides 只写进了 package.json。客户机器用 pnpm 11 时请先在 package.json 写 "packageManager": "pnpm@${local}.x.x" 再运行 zhin vendor`);
+        }
+      }
+      if (workspace !== undefined || (pinned !== undefined && pinned >= 11)) {
         const text = workspaceWithVendor(workspace ?? '', plan, architectures);
         if (text !== workspace) {
           await writeFile(workspacePath, text);
@@ -598,8 +629,12 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
       written.push('package.json');
     }
     if (packages.length) {
-      await writeFile(join(vendorDir, VENDOR_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
-      written.push(`${VENDOR_DIRECTORY}/${VENDOR_MANIFEST_FILE}`);
+      const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
+      const manifestPathOnDisk = join(vendorDir, VENDOR_MANIFEST_FILE);
+      if (manifestText !== await readFile(manifestPathOnDisk, 'utf8').catch(() => undefined)) {
+        await writeFile(manifestPathOnDisk, manifestText);
+        written.push(`${VENDOR_DIRECTORY}/${VENDOR_MANIFEST_FILE}`);
+      }
     } else if (previous) {
       await rm(join(vendorDir, VENDOR_MANIFEST_FILE), { force: true });
     }
@@ -611,6 +646,7 @@ export async function vendorPrivatePackages(projectRoot: string, options: Vendor
     conflicts: Object.freeze(conflicts),
     restored: Object.freeze(restored),
     excluded: Object.freeze(excludedNames),
+    warnings: Object.freeze(warnings),
     written: Object.freeze(written),
     manager,
     dryRun,
@@ -670,23 +706,41 @@ export async function checkVendoredPackages(projectRoot: string, options: Vendor
       else if (!listed.has(name)) issues.push({ name, problem: 'not-in-manifest', detail: `${VENDOR_DIRECTORY}/${VENDOR_MANIFEST_FILE} 没有记录 ${name}` });
     }
   }
-  const manager = options.manager ?? await detectPackageManager(projectRoot);
-  const overrides = overridesOf(project, manager);
-  if (manager === 'pnpm') {
-    const workspace = await readFile(join(projectRoot, 'pnpm-workspace.yaml'), 'utf8').catch(() => undefined);
-    const parsed = workspace ? (parseDocument(workspace).toJS() as { overrides?: Record<string, unknown> } | null) : null;
-    for (const [name, value] of Object.entries(parsed?.overrides ?? {})) overrides[name] ??= value;
-  }
   for (const entry of listed.values()) {
     const exists = await access(join(projectRoot, ...entry.file.split('/'))).then(() => true, () => false);
     if (!exists) issues.push({ name: entry.name, problem: 'missing-tarball', detail: `缺少 ${entry.file}` });
-    if (overrides[entry.name] !== fileSpec(entry.file)) {
-      issues.push({ name: entry.name, problem: 'missing-override', detail: `${manager} 的 overrides 没有把 ${entry.name} 指向 ${entry.file}` });
+    for (const field of DIRECT_FIELDS) {
+      const spec = project[field]?.[entry.name];
+      if (isVendorSpec(spec) && spec !== fileSpec(entry.file)) {
+        issues.push({ name: entry.name, problem: 'not-in-manifest', detail: `${field} 指向 ${spec}，清单里是 ${entry.file}` });
+      }
     }
   }
+  // Each place the installing package manager reads must be complete: package.json for npm /
+  // yarn / bun and pnpm 9–10, pnpm-workspace.yaml for pnpm 10–11 when it exists or pnpm 11 is pinned.
+  const manager = options.manager ?? await detectPackageManager(projectRoot);
+  const sources: { readonly label: string; readonly overrides: Record<string, unknown> }[] = [];
+  const pinned = pinnedPnpmMajor(project);
+  if (manager !== 'pnpm' || pinned === undefined || pinned < 11) {
+    sources.push({ label: manager === 'pnpm' ? 'package.json 的 pnpm.overrides' : `${manager} 的 overrides`, overrides: overridesOf(project, manager) });
+  }
   if (manager === 'pnpm') {
-    for (const name of manifest?.excluded ?? []) {
-      if (overrides[name] !== '-') issues.push({ name, problem: 'missing-override', detail: `pnpm 的 overrides 没有把其他平台的 ${name} 设为 "-"` });
+    const workspace = await readFile(join(projectRoot, 'pnpm-workspace.yaml'), 'utf8').catch(() => undefined);
+    if (workspace !== undefined || (pinned !== undefined && pinned >= 11)) {
+      const parsed = workspace ? (parseDocument(workspace).toJS() as { overrides?: Record<string, unknown> } | null) : null;
+      sources.push({ label: 'pnpm-workspace.yaml 的 overrides', overrides: { ...(parsed?.overrides ?? {}) } });
+    }
+  }
+  for (const source of sources) {
+    for (const entry of listed.values()) {
+      if (source.overrides[entry.name] !== fileSpec(entry.file)) {
+        issues.push({ name: entry.name, problem: 'missing-override', detail: `${source.label} 没有把 ${entry.name} 指向 ${entry.file}` });
+      }
+    }
+    if (manager === 'pnpm') {
+      for (const name of manifest?.excluded ?? []) {
+        if (source.overrides[name] !== '-') issues.push({ name, problem: 'missing-override', detail: `${source.label} 没有把其他平台的 ${name} 设为 "-"` });
+      }
     }
   }
   return Object.freeze(issues);
