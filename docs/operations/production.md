@@ -213,7 +213,7 @@ macOS 使用不带 `--user` 的同一组命令（launchd）。`zhin service inst
 
 高级用法：已有 PM2 环境时，可以用 `create-zhin-app --with pm2` 创建项目（生成 `ecosystem.config.cjs` 与 `pm2:*` 脚本）；Docker 见上文模板。
 
-网关（ADR 0054）常驻并监管实例：Console 重启、依赖变化、实例崩溃都由网关在进程内重启实例，崩溃风暴后实例停在 `crashed` 而网关保持在线（Console 可看日志、可重新启动）。网关只在 SIGTERM / `zhin stop` 时以退出码 0 结束，启动失败时非零；外部 supervisor 只需在网关异常退出时重新拉起。退出码与 systemd 示例见 [zhin start](../cli/runtime.md#退出码)。
+网关（ADR 0054）常驻并监管实例：Console 重启、依赖变化、实例崩溃都由网关在进程内重启实例，崩溃风暴后实例停在 `crashed` 而网关保持在线（Console 可看日志、可重新启动）。要在这些情况下收到通知，配置[掉线与崩溃告警](#alerts)。网关只在 SIGTERM / `zhin stop` 时以退出码 0 结束，启动失败时非零；外部 supervisor 只需在网关异常退出时重新拉起。退出码与 systemd 示例见 [zhin start](../cli/runtime.md#退出码)。
 
 ## 5. 持久状态与备份
 
@@ -234,7 +234,49 @@ PostgreSQL / MySQL 部署要用 Console 的 SQL 控制台时，运行 `zhin db c
 
 ## 6. 监控与告警
 
-监控至少覆盖 HTTP 探针、进程重启次数、Endpoint 在线状态、SSE recovery gap、日志错误率、数据库容量、被冻结待人处理的协作（Engagement）和 Agent 失败/取消比例。
+监控至少覆盖 HTTP 探针、进程重启次数、Endpoint 在线状态、SSE recovery gap、日志错误率、数据库容量、被冻结待人处理的协作（Engagement）和 Agent 失败/取消比例。其中实例崩溃、账号在线状态和内存，网关可以直接推送给你，见下文。
+
+### 掉线与崩溃告警 {#alerts}
+
+网关内置告警：实例崩溃、账号掉线时主动通知部署者本人，不用等用户来报。在 `zhin.config.yml` 里配置 `gateway.alerts`，至少一个渠道：
+
+```yaml
+gateway:
+  alerts:
+    name: 客户A的群机器人        # 告警里显示的部署名，默认是项目目录名
+    channels:
+      # 企业微信群机器人；密钥放 .env：ALERT_WECOM_URL=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…
+      - type: webhook
+        format: wecom
+        url: ${ALERT_WECOM_URL}
+      # 用本实例的另一个账号私聊你（发不了崩溃告警，见下）
+      - type: bot
+        adapter: icqq
+        endpoint: "10001"        # 发送账号，别用被监控的账号
+        to: "20002"              # 你的 QQ 号
+```
+
+配好后运行 `zhin alert test`，每个渠道会收到一条测试通知，命令逐个列出成功或失败原因（网关正在运行时才能用；它会先重新读取 `gateway.alerts`）。
+
+**会通知什么**（`events`，默认全开）：
+
+| 事件 | 什么时候发 |
+| --- | --- |
+| `crash` | 实例异常退出、网关自动重启成功后发一条（冷却期内的多次合并为一条，附最后几行日志）；崩溃风暴后网关停止重启（`crashed`），或崩溃后 `downAfter`（默认 300 秒）内没恢复，立即发紧急告警 |
+| `offline` | 账号持续不在线超过 `offlineAfter`（默认 120 秒）：掉线、被踢、登录失效、等扫码，或实例启动后账号一直没上线；短暂重连不算 |
+| `memory` | 超过 [`gateway.memoryAlert`](./memory.md) |
+| `recovery` | 发过告警的事情恢复了：实例恢复运行、账号重新上线、内存回落 |
+
+在 Console 或 `zhin stop` / `zhin restart` 主动停止、重启实例不会告警；在 Console 停用的账号也不会。同一件事在 `cooldown`（默认 600 秒）内只发一次。
+
+**渠道**：
+
+- `type: webhook` 由网关直接发送，实例挂了也能发。`format` 决定请求体：`json`（通用，字段 `kind`、`level`、`project`、`title`、`text`、`details` 等）、`wecom`（企业微信群机器人）、`dingtalk`（钉钉，开了「加签」时填 `secret`；用「自定义关键词」时把关键词写进 `name`）、`feishu`（飞书，可填 `secret`）、`serverchan`（Server 酱，推到微信）、`bark`（iOS，紧急告警用时效性通知）、`slack`、`discord`。`json` 接收方需要鉴权时用 `headers`。
+- `type: bot` 由运行中的实例用指定账号发出，走正常的发送链，所以能用任何适配器（QQ、Telegram、邮件适配器发邮件等）。实例崩溃时它发不出去，账号自己掉线也发不出去；至少再配一个 webhook。
+
+URL 里通常带着接收方的密钥：写成 `${环境变量}` 放进 `.env`，和 `http.*` 一样展开；`url`、`secret`、`headers` 在 Console 里按密钥字段遮盖。发送失败只记网关日志（`gateway_alert_failed`，不含 URL），不会影响实例。修改 `gateway.alerts` 不用重启，一分钟内生效（实例启动、重启前也会重新读取）。完整字段见[配置参考](../configuration/generated.md)。
+
+告警只在网关运行时有效：网关自身或整台机器宕机时，还需要外部探针（`/pub/health`，或者 UptimeRobot 一类的在线监控）。`--standalone` 和 `--once` 不发告警。
 
 内存：实例常驻内存的构成、测量脚本和可调的 V8 参数（`--max-semi-space-size`、`--max-old-space-size`）见 [内存占用与测量](./memory.md)。
 

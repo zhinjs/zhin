@@ -59,6 +59,24 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `gateway` | object | no | — | Management gateway (zhin start): instance supervision and dependency transactions. |
 | `gateway.readyTimeout` | integer | no | `60` | Seconds the instance has to report ready after a start, a restart or a dependency transaction before the start counts as failed (the transaction then rolls back). Read again before every start, restart and transaction; no gateway restart needed. |
 | `gateway.memoryAlert` | integer | no | — | Instance RSS in MB above which the gateway warns: after three consecutive 30-second samples above it, the gateway log gets an instance_memory_alert line and `zhin status` / gateway.instance.status show the alert; it clears below 90 % of the value. Only a warning: the instance is not restarted. Unset: no alert (the trend is still kept). Read again before every start and restart. |
+| `gateway.alerts` | object | no | — | Notify the person who runs this deployment when the instance crashes or a bot account stays offline (webhook or another bot account). Sent by the gateway; `zhin alert test` sends a test notification. Changes apply within a minute, no restart needed. |
+| `gateway.alerts.enabled` | boolean | no | `true` | Set false to turn alerts off without deleting the channels. |
+| `gateway.alerts.name` | string | no | — | Label of this deployment in every alert (e.g. the customer's name). Default: the project directory name. |
+| `gateway.alerts.events` | array&lt;string: `"crash"`, `"offline"`, `"memory"`, `"recovery"`&gt; | no | `["crash","offline","memory","recovery"]` | Which alerts to send: crash (instance crashed / not back), offline (an account stayed offline), memory (gateway.memoryAlert), recovery (back to normal after an alert). |
+| `gateway.alerts.offlineAfter` | integer | no | `120` | Seconds an account must stay not online (dropped, kicked, login expired, waiting for a QR scan, never came up after a start) before it is reported. |
+| `gateway.alerts.downAfter` | integer | no | `300` | Seconds a crashed instance may take to come back before it is reported as down. A crash the gateway recovers from sooner is reported once it is back; a crash storm is reported at once. |
+| `gateway.alerts.cooldown` | integer | no | `600` | Seconds within which repeated alerts about the same thing (the same account, instance crashes) are folded into one. |
+| `gateway.alerts.logLines` | integer | no | `5` | Last instance log lines attached to a crash alert (masked like the instance log). 0 attaches none. |
+| `gateway.alerts.channels` | array&lt;object&gt; | yes | — | Where alerts go. A webhook is sent by the gateway itself and works while the instance is down; a bot channel needs the instance running (it cannot report a crash). |
+| `gateway.alerts.channels[].type` | string: `"webhook"`, `"bot"` | yes | — | webhook: an HTTP receiver, sent by the gateway (works while the instance is down). bot: one of this instance's accounts sends the alert (needs the instance running). |
+| `gateway.alerts.channels[].url` | string | no | — | Receiver URL; keep keys in .env and write ${ALERT_WEBHOOK_URL}. |
+| `gateway.alerts.channels[].format` | string: `"json"`, `"wecom"`, `"dingtalk"`, `"feishu"`, `"serverchan"`, `"bark"`, `"slack"`, `"discord"` | no | `"json"` | Body shape: json (generic), wecom (WeCom group bot), dingtalk, feishu, serverchan (ServerChan, to WeChat), bark (iOS), slack, discord. |
+| `gateway.alerts.channels[].secret` | string | no | — | Signing secret of a DingTalk / Feishu bot with signature verification. |
+| `gateway.alerts.channels[].headers` | object | no | — | Extra request headers for a json receiver (e.g. Authorization). |
+| `gateway.alerts.channels[].adapter` | string | no | — | Adapter of the sending account, as shown in the Console (icqq, telegram, email …). |
+| `gateway.alerts.channels[].endpoint` | string \| integer | no | — | Sending account name. Use an account other than the ones being watched: an offline account cannot report itself. |
+| `gateway.alerts.channels[].kind` | string: `"private"`, `"group"`, `"channel"` | no | `"private"` | Conversation kind of `to`. |
+| `gateway.alerts.channels[].to` | string \| integer | no | — | User, group or channel id that receives the alert. |
 | `database` | object | no | — | Database Host and dialect connection options. |
 | `database.dialect` | string | no | — | 数据库方言。 |
 | `database.filename` | string | no | — | SQLite 文件路径。 |

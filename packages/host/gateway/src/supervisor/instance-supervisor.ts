@@ -16,6 +16,9 @@ import {
   type GatewayShutdownMessage,
   type InstanceReadyPayload,
   type InstanceRestartRequestPayload,
+  type AlertSendPayload,
+  type AlertSendResultPayload,
+  type InstanceEndpointState,
   type PluginApplyPayload,
   type PluginApplyResultPayload,
 } from '@zhin.js/host-http/bridge';
@@ -139,6 +142,8 @@ export interface InstanceSupervisorEvents {
   'memory-alert': [InstanceMemoryAlert];
   /** RSS fell back below 90 % of the threshold, or the threshold was raised or removed. */
   'memory-alert-cleared': [Readonly<{ alert: InstanceMemoryAlert; rss: number }>];
+  /** Connection state of the running instance's bot accounts (`gateway.alerts`), as reported. */
+  endpoints: [readonly InstanceEndpointState[]];
 }
 
 export const DEFAULT_INSTANCE_READY_TIMEOUT_MS = 60_000;
@@ -157,6 +162,14 @@ export const DEFAULT_PLUGIN_APPLY_TIMEOUT_MS = 60_000;
  */
 export type InstancePluginApplyResult = PluginApplyResultPayload | Readonly<{ outcome: 'unsupported' }>;
 const STDIO_DRAIN_MS = 250;
+/** Time a running instance gets to answer `alert.send`. */
+export const DEFAULT_ALERT_SEND_TIMEOUT_MS = 30_000;
+
+/**
+ * {@link InstanceSupervisor.sendAlert}: the instance's answer, or `unsupported` when no running
+ * instance announced `alert.send` (stopped, crashed, older instance).
+ */
+export type InstanceAlertSendResult = AlertSendResultPayload | Readonly<{ outcome: 'unsupported' }>;
 
 export class InstanceProtocolMismatchError extends Error {
   readonly code = 'ZHIN_INSTANCE_PROTOCOL_MISMATCH';
@@ -218,6 +231,8 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
   #disposed = false;
   /** `plugins.apply` requests waiting for their result, by id. */
   readonly #applies = new Map<string, { readonly child: ChildRecord; settle(result: InstancePluginApplyResult): void }>();
+  /** `alert.send` requests waiting for their result, by id. */
+  readonly #alertSends = new Map<string, { readonly child: ChildRecord; settle(result: InstanceAlertSendResult): void }>();
   readonly #memory: InstanceMemoryTrend;
 
   constructor(options: InstanceSupervisorOptions) {
@@ -338,6 +353,36 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     });
   }
 
+  /**
+   * Asks the running instance to send an alert through one of its bot accounts (`gateway.alerts`
+   * `type: bot`). `failed` when the instance exits or does not answer within `timeoutMs`;
+   * `unsupported` without a running instance that announced `alert.send`.
+   */
+  sendAlert(request: AlertSendPayload, timeoutMs = DEFAULT_ALERT_SEND_TIMEOUT_MS): Promise<InstanceAlertSendResult> {
+    const child = this.#child;
+    const supported = this.#state === 'running' && child?.ready === true
+      && (this.#ready?.features ?? []).includes(INSTANCE_BRIDGE_FEATURES.ALERT_SEND);
+    if (!child || !supported) return Promise.resolve(Object.freeze({ outcome: 'unsupported' as const }));
+    const id = randomUUID();
+    return new Promise<InstanceAlertSendResult>((resolve) => {
+      const timer = setTimeout(() => settle(Object.freeze({ outcome: 'failed' as const, message: `Instance did not answer alert.send within ${timeoutMs} ms` })), timeoutMs);
+      timer.unref?.();
+      const settle = (result: InstanceAlertSendResult): void => {
+        if (!this.#alertSends.delete(id)) return;
+        clearTimeout(timer);
+        resolve(result);
+      };
+      this.#alertSends.set(id, { child, settle });
+      try {
+        child.process.send({ type: 'alert.send', id, payload: { ...request } }, (error) => {
+          if (error) settle(Object.freeze({ outcome: 'failed' as const, message: `alert.send could not be sent: ${error.message}` }));
+        });
+      } catch (error) {
+        settle(Object.freeze({ outcome: 'failed' as const, message: `alert.send could not be sent: ${errorMessage(error)}` }));
+      }
+    });
+  }
+
   /** Manual restart: stop gracefully, then start (not counted by the storm guard). */
   async restart(options: Omit<InstanceStopOptions, 'force'> = {}): Promise<void> {
     await this.stop({ ...options, reason: options.reason ?? 'restart' });
@@ -365,6 +410,9 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       pending.settle(Object.freeze({ outcome: 'failed' as const, message: 'Supervisor disposed' }));
     }
     this.#applies.clear();
+    for (const pending of [...this.#alertSends.values()]) {
+      pending.settle(Object.freeze({ outcome: 'failed' as const, message: 'Supervisor disposed' }));
+    }
     this.#state = 'stopped';
     this.transport.detach('Supervisor disposed');
     this.logs.close();
@@ -483,6 +531,15 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       if (child.ready) this.#emitMemoryChange(this.#memory.record(message.payload, Date.now()));
       return;
     }
+    if (message.type === 'endpoints') {
+      if (child.ready && !child.terminating) this.emit('endpoints', Object.freeze([...message.payload.endpoints]));
+      return;
+    }
+    if (message.type === 'alert.send.result') {
+      const pending = message.id === undefined ? undefined : this.#alertSends.get(message.id);
+      if (pending?.child === child) pending.settle(Object.freeze({ ...message.payload }));
+      return;
+    }
     if (message.type === 'plugins.apply.result') {
       const pending = message.id === undefined ? undefined : this.#applies.get(message.id);
       if (pending?.child === child) pending.settle(Object.freeze({ ...message.payload }));
@@ -519,6 +576,9 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     if (this.#disposed) return;
     for (const pending of [...this.#applies.values()]) {
       if (pending.child === child) pending.settle(Object.freeze({ outcome: 'failed' as const, message: 'Instance exited before answering plugins.apply' }));
+    }
+    for (const pending of [...this.#alertSends.values()]) {
+      if (pending.child === child) pending.settle(Object.freeze({ outcome: 'failed' as const, message: 'Instance exited before answering alert.send' }));
     }
     if (this.#child !== child) return;
     clearTimeout(child.readyTimer);

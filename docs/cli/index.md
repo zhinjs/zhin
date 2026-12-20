@@ -142,6 +142,14 @@ Windows 的限制（本版不改）：
 - `zhin service stop` 用 `schtasks /End`，会**强制结束**进程，网关来不及正常停止实例。
 - 用 NSSM 安装的是 Windows 服务，`zhin service start|stop|restart` 只操作计划任务；请用 `nssm start|stop|restart <名称>` 管理。
 
+### alert：掉线与崩溃告警 {#alert}
+
+```bash
+zhin alert test
+```
+
+向 `gateway.alerts` 的每个渠道发一条测试通知，逐个列出成功或失败原因；有渠道失败时退出码为 1，网关未运行时为 3。配置方法见[生产部署 · 掉线与崩溃告警](../operations/production.md#alerts)。
+
 ### db：Console SQL 的受限账号 {#db}
 
 ```bash

@@ -181,6 +181,8 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
       ...(input.http ? { http: input.http } : {}),
       supervisor,
       transport: () => supervisor.transport,
+      // `--once` is a single check run: nobody needs to be paged about it.
+      ...(options.once ? { alerts: false as const } : {}),
     });
   } catch (error) {
     await control?.close();
@@ -220,6 +222,11 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
     ...(gateway.packages ? { packages: gateway.packages } : {}),
     ...(gateway.console ? { console: gateway.console.localAdmin } : {}),
     info: infoResult,
+    alertTest: async () => {
+      await gateway.refreshSettings();
+      const settings = gateway.alerts?.settings;
+      return { configured: settings !== undefined, results: settings ? await gateway.alerts!.test() : [] };
+    },
     shutdown: () => shutdown(0),
     http: (request) => gateway.http.localRequest(request),
   }));

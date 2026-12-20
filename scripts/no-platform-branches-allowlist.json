@@ -28,5 +28,35 @@
     "name": "line",
     "text": "kind: 'line'",
     "reason": "Same ResultBatchPlan kind (type member and the plan the builder returns), not the LINE platform."
+  },
+  {
+    "file": "packages/host/gateway/src/supervisor/alerts/channels.ts",
+    "name": "wecom",
+    "text": "wecom: {",
+    "reason": "'wecom' is a key of WEBHOOK_RECEIVERS, the request-body formats of gateway.alerts webhook receivers: it shapes the HTTP body for that receiver and never branches on the adapter of an IM account."
+  },
+  {
+    "file": "packages/host/gateway/src/supervisor/alerts/channels.ts",
+    "name": "dingtalk",
+    "text": "dingtalk: {",
+    "reason": "'dingtalk' is a key of WEBHOOK_RECEIVERS, the request-body formats of gateway.alerts webhook receivers: it shapes the HTTP body for that receiver and never branches on the adapter of an IM account."
+  },
+  {
+    "file": "packages/host/gateway/src/supervisor/alerts/channels.ts",
+    "name": "feishu",
+    "text": "feishu: {",
+    "reason": "'feishu' is a key of WEBHOOK_RECEIVERS, the request-body formats of gateway.alerts webhook receivers: it shapes the HTTP body for that receiver and never branches on the adapter of an IM account."
+  },
+  {
+    "file": "packages/host/gateway/src/supervisor/alerts/channels.ts",
+    "name": "slack",
+    "text": "slack: {",
+    "reason": "'slack' is a key of WEBHOOK_RECEIVERS, the request-body formats of gateway.alerts webhook receivers: it shapes the HTTP body for that receiver and never branches on the adapter of an IM account."
+  },
+  {
+    "file": "packages/host/gateway/src/supervisor/alerts/channels.ts",
+    "name": "discord",
+    "text": "discord: {",
+    "reason": "'discord' is a key of WEBHOOK_RECEIVERS, the request-body formats of gateway.alerts webhook receivers: it shapes the HTTP body for that receiver and never branches on the adapter of an IM account."
   }
 ]

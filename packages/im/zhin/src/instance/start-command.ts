@@ -106,6 +106,7 @@ import { DEFAULT_SHUTDOWN_BUDGET_MS, installProcessLifecycle, nodeProcessLifecyc
 import { installProcessRejectionHandler } from './process-rejections.js';
 import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/host-http/bridge';
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
+import { ALERT_SEND_FEATURE, installAlertSendChannel, startEndpointStateReporter } from './gateway-alert-channel.js';
 import { startupReport } from './startup-report.js';
 import { createProviderDisplayIndex } from './inference/provider-display.js';
 import {
@@ -731,6 +732,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
   let stopping: Promise<void> | undefined;
   /** Unsubscribes the gateway's `plugins.apply` handler (#1250); set once the instance is ready. */
   let disposePluginApply: () => void = () => undefined;
+  /** `gateway.alerts`: account state reports and bot-account delivery; set once the instance is ready. */
+  let disposeGatewayAlerts: () => void = () => undefined;
   /** Components whose stop has begun but not settled; reported on a forced exit. */
   const stoppingComponents = new Set<string>();
   const stage = async (name: string, run: () => unknown): Promise<void> => {
@@ -750,6 +753,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     try {
       // No hot plugin apply may start a generation transaction while the Runtime stops.
       disposePluginApply();
+      disposeGatewayAlerts();
       disposeReadiness();
       stopRuntimeFailureSync();
       syncRuntimeFailures({ journal: runtimeFailures, endpoints: runtimeFailureSources.endpoints, mcpServers: runtimeFailureSources.mcpServers });
@@ -886,8 +890,14 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
   controlChannel?.ready({
     generation: snapshot.generation,
     ...(bridgedHttpHost ? { routes: bridgedHttpHost.routeTable() } : {}),
-    ...(controlChannel && !parsed.once ? { features: [PLUGIN_APPLY_FEATURE] } : {}),
+    ...(controlChannel && !parsed.once ? { features: [PLUGIN_APPLY_FEATURE, ALERT_SEND_FEATURE] } : {}),
   });
+  // gateway.alerts: the gateway watches account state and may deliver alerts through an account.
+  if (controlChannel && !parsed.once) {
+    const stopEndpointReports = startEndpointStateReporter({ channel: controlChannel, endpoints: () => im.endpoints.list() });
+    const disposeAlertSend = installAlertSendChannel({ channel: controlChannel, send: (input) => im.endpoints.send(input) });
+    disposeGatewayAlerts = () => { stopEndpointReports(); disposeAlertSend(); };
+  }
   if (parsed.once) {
     // `--once` is a start-up check: it waits (bounded) for every account's first start attempt to
     // settle, then an enabled account whose start failed (failed, or retrying after a failed

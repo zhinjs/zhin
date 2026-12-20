@@ -59,6 +59,24 @@ outline: [2, 3]
 | `gateway` | object | 否 | — | 管理网关（zhin start）：实例监管与依赖事务。 |
 | `gateway.readyTimeout` | integer | 否 | `60` | 实例启动、重启或依赖事务后报告就绪的最长秒数；超时视为启动失败（依赖事务随之回滚）。每次启动、重启与事务前重新读取，修改后无需重启网关。 |
 | `gateway.memoryAlert` | integer | 否 | — | 实例常驻内存（RSS）的告警阈值，单位 MB：连续 3 次（每 30 秒采样一次）超过它时，网关日志记一条 instance_memory_alert，`zhin status` 和 gateway.instance.status 显示告警；降到阈值的 90% 以下后解除。只告警，不会重启实例。不设则不告警（仍记录趋势）。每次启动、重启前重新读取。 |
+| `gateway.alerts` | object | 否 | — | 实例崩溃或机器人账号掉线时主动通知部署者（Webhook 或另一个机器人账号）。由网关发送；`zhin alert test` 发一条测试通知。修改后一分钟内生效，无需重启。 |
+| `gateway.alerts.enabled` | boolean | 否 | `true` | 设为 false 可暂时关闭告警而不删除渠道。 |
+| `gateway.alerts.name` | string | 否 | — | 每条告警里这个部署的名字（例如客户名）。默认是项目目录名。 |
+| `gateway.alerts.events` | array&lt;string: `"crash"`, `"offline"`, `"memory"`, `"recovery"`&gt; | 否 | `["crash","offline","memory","recovery"]` | 发送哪些告警：crash（实例崩溃或没能恢复）、offline（账号持续离线）、memory（超过 gateway.memoryAlert）、recovery（告警后恢复正常）。 |
+| `gateway.alerts.offlineAfter` | integer | 否 | `120` | 账号持续不在线多少秒后告警（掉线、被踢、登录失效、等待扫码、启动后一直没上线）。 |
+| `gateway.alerts.downAfter` | integer | 否 | `300` | 实例崩溃后多少秒内没恢复就报「没能恢复」。更快自动恢复的崩溃在恢复后报一次；崩溃风暴（网关停止重启）立即告警。 |
+| `gateway.alerts.cooldown` | integer | 否 | `600` | 同一件事（同一账号、实例崩溃）的重复告警在多少秒内合并为一条。 |
+| `gateway.alerts.logLines` | integer | 否 | `5` | 崩溃告警附带的实例日志末尾行数（与实例日志同样打码）。0 表示不附带。 |
+| `gateway.alerts.channels` | array&lt;object&gt; | 是 | — | 告警发到哪里。webhook 由网关直接发送，实例挂了也能发；bot 渠道要实例在运行（发不了崩溃告警）。 |
+| `gateway.alerts.channels[].type` | string: `"webhook"`, `"bot"` | 是 | — | webhook：HTTP 接收方，由网关发送（实例挂了也能发）。bot：由本实例的一个账号发出（要实例在运行）。 |
+| `gateway.alerts.channels[].url` | string | 否 | — | 接收地址；密钥放 .env，这里写 ${ALERT_WEBHOOK_URL}。 |
+| `gateway.alerts.channels[].format` | string: `"json"`, `"wecom"`, `"dingtalk"`, `"feishu"`, `"serverchan"`, `"bark"`, `"slack"`, `"discord"` | 否 | `"json"` | 请求体格式：json（通用）、wecom（企业微信群机器人）、dingtalk（钉钉）、feishu（飞书）、serverchan（Server 酱，推到微信）、bark（iOS）、slack、discord。 |
+| `gateway.alerts.channels[].secret` | string | 否 | — | 钉钉 / 飞书机器人开启「加签」时的密钥。 |
+| `gateway.alerts.channels[].headers` | object | 否 | — | json 接收方需要的额外请求头（如 Authorization）。 |
+| `gateway.alerts.channels[].adapter` | string | 否 | — | 发送账号的适配器，与 Console 显示一致（icqq、telegram、email 等）。 |
+| `gateway.alerts.channels[].endpoint` | string \| integer | 否 | — | 发送账号名。用被监控账号之外的账号：掉线的账号没法报告自己掉线。 |
+| `gateway.alerts.channels[].kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | `to` 的会话类型。 |
+| `gateway.alerts.channels[].to` | string \| integer | 否 | — | 接收告警的用户、群或频道 id。 |
 | `database` | object | 否 | — | Database Host 与方言连接参数。 |
 | `database.dialect` | string | 否 | — | 数据库方言。 |
 | `database.filename` | string | 否 | — | SQLite 文件路径。 |

@@ -25,6 +25,27 @@ async function project(config: string, env = ''): Promise<string> {
 }
 
 describe('loadGatewaySettings', () => {
+  it('reads gateway.alerts with ${ENV} placeholders from the project .env files', async () => {
+    const root = await project([
+      'gateway:',
+      '  alerts:',
+      '    name: 客户A',
+      '    channels:',
+      '      - type: webhook',
+      '        format: wecom',
+      '        url: ${ALERT_WEBHOOK_URL}',
+      '      - type: webhook',
+      '        url: ${MISSING_ALERT_URL}',
+      '',
+    ].join('\n'), 'ALERT_WEBHOOK_URL=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=k1\n');
+    const settings = await loadGatewaySettings(root);
+    expect(settings.alerts).toMatchObject({
+      name: '客户A',
+      channels: [{ type: 'webhook', format: 'wecom', url: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=k1' }],
+    });
+    expect(await loadGatewaySettings(await project('gateway:\n  alerts:\n    channels: []\n'))).toEqual({});
+  });
+
   it('reads gateway.readyTimeout in seconds and ignores invalid values', async () => {
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: 180\n'))).toEqual({ readyTimeoutMs: 180_000 });
     expect(await loadGatewaySettings(await project('http:\n  port: 0\n'))).toEqual({});

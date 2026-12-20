@@ -28,6 +28,12 @@ process.on('message', (message) => {
     process.send?.({ type: 'plugins.apply.result', id: message.id, payload: { outcome: env.FAKE_PLUGIN_APPLY, generation: 2 } });
     return;
   }
+  // FAKE_ALERT_SEND: answer alert.send with this outcome.
+  if (message?.type === 'alert.send' && env.FAKE_ALERT_SEND) {
+    console.log(`alert.send ${message.payload.adapter}/${message.payload.endpoint} ${message.payload.kind}:${message.payload.to}`);
+    process.send?.({ type: 'alert.send.result', id: message.id, payload: { outcome: env.FAKE_ALERT_SEND, ...(env.FAKE_ALERT_SEND === 'failed' ? { message: 'endpoint not found' } : {}) } });
+    return;
+  }
   if (message?.type !== 'shutdown') return;
   console.log(`shutdown ${message.payload.reason} ${message.payload.budgetMs}`);
   if (env.FAKE_IGNORE_SHUTDOWN) return;
@@ -42,7 +48,9 @@ if (crashAfter !== undefined) setTimeout(() => { console.error('crashing'); proc
 if (!env.FAKE_NO_READY) {
   setTimeout(() => {
     send('ready', { version: number('FAKE_VERSION') ?? Number(env.ZHIN_RUNTIME_CHILD), pid: process.pid, generation: 1,
-      ...(env.FAKE_PLUGIN_APPLY ? { features: ['plugins.apply'] } : {}) });
+      ...(env.FAKE_PLUGIN_APPLY || env.FAKE_ALERT_SEND ? { features: [...(env.FAKE_PLUGIN_APPLY ? ['plugins.apply'] : []), ...(env.FAKE_ALERT_SEND ? ['alert.send'] : [])] } : {}) });
+    // FAKE_ENDPOINTS: JSON list sent as an `endpoints` report right after ready.
+    if (env.FAKE_ENDPOINTS) send('endpoints', { endpoints: JSON.parse(env.FAKE_ENDPOINTS) });
     // Route tables published after hot reloads carry the newly committed generation.
     for (const generation of (env.FAKE_ROUTE_GENERATIONS ?? '').split(',').filter(Boolean)) {
       send('routes', { table: { revision: Number(generation), generation: Number(generation), apiBase: '/api', http: [], ws: [] } });

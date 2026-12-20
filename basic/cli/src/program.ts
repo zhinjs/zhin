@@ -30,6 +30,7 @@ import { pluginCommand } from './commands/plugin.js';
 import { previewCommand } from './commands/preview.js';
 import { consoleCommand } from './commands/console.js';
 import { dbCommand } from './commands/db.js';
+import { alertCommand } from './commands/alert.js';
 import { setCliFlags } from './utils/cli-flags.js';
 import { findUnknownCommand, formatUnknownCommand } from './utils/unknown-command.js';
 import { localizeCommander, VERSION_OPTION_DESCRIPTION } from './utils/commander-locale.js';
@@ -103,6 +104,7 @@ program.addCommand(useCasesCommand);
 program.addCommand(previewCommand);
 program.addCommand(consoleCommand);
 program.addCommand(dbCommand);
+program.addCommand(alertCommand);
 
 // #1250 cli-commander-english-messages: Commander's own errors and help text in Chinese, for every command.
 localizeCommander(program);
