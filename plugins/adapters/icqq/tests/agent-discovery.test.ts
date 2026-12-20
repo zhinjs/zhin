@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { resolveTurnCapabilities } from '@zhin.js/adapter';
-import { FeatureDiscovery } from '@zhin.js/feature-kit';
+import { FeatureDiscovery } from '@zhin.js/kernel';
 import toolFeature, { ToolIndex, toolFeatureId } from '@zhin.js/tool';
 import skillFeature, { SkillIndex, skillFeatureId } from '@zhin.js/skill';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';

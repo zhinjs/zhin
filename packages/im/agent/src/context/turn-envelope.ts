@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createPromptContextBlock, formatHeader, type TextContentBlock } from '@zhin.js/ai';
 import { getFileMemoryContext, formatMemoryPathsHint } from '../memory-layers.js';
 import type { TurnContextState, TurnRequest } from '../turn/turn-ingress.js';
-import { isLocale } from '@zhin.js/plugin-runtime';
+import { isLocale } from '@zhin.js/kernel';
 import { SCENE_WAKE_METADATA_KEY } from '../scene-events.js';
 import { formatReplyLanguageLine, userSetReplyLocale } from '../prompt/rules/reply-language.js';
 import { formatMergedTurnBlock } from '../turn/merged-turn-context.js';

@@ -1,5 +1,5 @@
 import type { ActivityFeedbackSourceCarrier } from './activity-feedback/operation-source.js';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 
 /** Agent-owned lifecycle event contract shared by Runtime publishers and subscribers. */
 export type AIEventName =

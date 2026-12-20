@@ -1,5 +1,5 @@
 import { adapterFeatureId } from '@zhin.js/adapter';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import {
   chatIdentityOfPersonalOwner, InferenceManagementError, personalOwnersOfIdentities, resolveInferenceManagementPrincipal,
 } from '@zhin.js/agent/runtime';

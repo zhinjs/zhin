@@ -1,5 +1,5 @@
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { managementMessages as t } from '../init/management-messages.js';
 import { projectPromptContext, AUTOCOMPACT_BUFFER_TOKENS, autoCompactAgentMessagesIfNeeded, createAgentCompactionState, estimateAgentMessagesTokens, findKeepRecentStartIndex, type AgentCompactionConfig, type AgentCompactionState, type AgentCompactionExecution, type Context, type ContextRepository, type Model, type AgentMessage, type LlmCompletionPort } from '@zhin.js/ai';
 import type { CompactionConfig } from '../config/zhin-agent-config.js';

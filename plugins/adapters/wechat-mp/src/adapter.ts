@@ -25,6 +25,6 @@ export class WeChatMpAdapter extends Adapter<WeChatMpEndpoint, WeChatMpEndpointC
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'wechat-mp': WeChatMpAdapter; }
 }

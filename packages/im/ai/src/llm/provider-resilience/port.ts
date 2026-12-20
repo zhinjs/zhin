@@ -1,4 +1,4 @@
-import { computeBackoffDelay, sleep } from "@zhin.js/plugin-runtime";
+import { computeBackoffDelay, sleep } from "@zhin.js/kernel";
 import { finishFailureKind } from "../bridge/finish-reason.js";
 import type { AssistantMessage } from "../types/agent-message.js";
 import type { Context } from "../types/context.js";

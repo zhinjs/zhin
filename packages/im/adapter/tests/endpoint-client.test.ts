@@ -1,7 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
-import { readOperationClient } from '@zhin.js/feature-kit';
+import {
+  SnapshotStore,
+  createCapabilitySlot,
+  createSnapshotView,
+  rootPluginId,
+  type SnapshotState,
+  readOperationClient,
+} from '@zhin.js/kernel';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointSpec, endpointEventGatewayToken,
   forwardEndpointClientEvents, type Endpoint, type EndpointEvent } from '../src/index.js';
 

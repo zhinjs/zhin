@@ -6,7 +6,7 @@
  */
 import { describeCommandDenial } from '@zhin.js/permission';
 import type { ConversationRef } from '@zhin.js/im-contract';
-import { createMessages, type Locale, type MessageValues, type PluginId } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale, type MessageValues, type PluginId } from '@zhin.js/kernel';
 
 /** Outcome codes (ADR 0061 §1.1–§1.6). Snake case, append-only. @public */
 export const MESSAGE_OUTCOMES = Object.freeze([

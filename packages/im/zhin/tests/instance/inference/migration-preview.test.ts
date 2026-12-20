@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { personalSessionOwnerId } from '@zhin.js/agent/personal-session';
-import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
+import { hostModelOwnerId } from '@zhin.js/kernel';
 import {
   previewInferenceMigration,
   verifyInferenceMigrationPreview,

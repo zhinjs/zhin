@@ -5,7 +5,7 @@ import {
   type ConsolePluginPermissionInfo,
 } from '@zhin.js/console-protocol';
 import { ConsoleCatalog } from '@zhin.js/pagemanager/plugin-runtime';
-import type { PluginConsoleRpc, PluginId, RuntimeSnapshot, SnapshotLease, SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { PluginConsoleRpc, PluginId, RuntimeSnapshot, SnapshotLease, SnapshotReader } from '@zhin.js/kernel';
 import { ownProvider, type HostConsoleRpcFactory } from './plugin-console-rpc.js';
 
 const publicAccess = Object.freeze({ permissions: [] as string[], roles: [] as string[] });

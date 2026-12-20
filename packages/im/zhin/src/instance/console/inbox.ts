@@ -5,7 +5,7 @@ import {
   INBOX_TABLE_MESSAGE,
   insertInboxRow,
   type DatabaseHost,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { sanitizeConsoleSegments } from './console-segments.js';
 
 const logger = getLogger('console-inbox');

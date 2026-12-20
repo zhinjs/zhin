@@ -31,7 +31,7 @@ describe('package cutover', () => {
       '@zhin.js/component': 'latest',
       '@zhin.js/middleware': 'latest',
     });
-    expect(plan.dependencies['@zhin.js/plugin-runtime']).toBeUndefined();
+    expect(plan.dependencies['@zhin.js/kernel']).toBeUndefined();
     await expect(readFile(plan.entryFile, 'utf8')).rejects.toThrow();
 
     await cutover.apply(plan);

@@ -11,7 +11,7 @@ title: 仓库结构
 | 目录 | 内容 |
 | --- | --- |
 | `basic/` | 基础层：`cli`、`database`、`logger`、`schedule`、`schema`（日志、数据库、配置校验、命令行） |
-| `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`config-file`、`core`、`feature-kit`、`harness`、`isolate`、`kernel`、`mcp-feature`、`middleware`、`plugin-runtime`（含 `im-contract`）、`runtime`（含 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
+| `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im-contract`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
 | `packages/console/` | Remote Console 支撑包（`client`、`layout`、`page`、`pagemanager`、`protocol` 含 `contract`/`review-kit`，以及 Console 与插件页面共用的组件库 `ui`（`@zhin.js/console-ui`，ADR 0063））。Host 提供 Server-Driven Blueprints 与 API，UI 在独立仓库 [zhin-console](https://github.com/zhinjs/console)（console.zhin.dev） |
 | `packages/host/` | Host 运行时：`http`（`@zhin.js/host-http`）、`mcp`（MCP Server）、`a2a`（A2A Server）、`gateway`（`@zhin.js/gateway`，管理网关，ADR 0054） |
 | `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`）、`scaffold-wizard`（配置向导）、`components`（纯 JSX 样式）、`tailwind`（静态工具类）、`html-renderer`（Shotium）、`speech` |
@@ -37,17 +37,16 @@ title: 仓库结构
 
 ```mermaid
 flowchart BT
-  contract["plugin-runtime · im-contract · interaction"] --> featureKit["feature-kit"]
-  featureKit --> features["adapter · command · component · middleware · handler"]
-  features --> core["core"]
   basic["logger · schema · schedule · database"] --> kernel["kernel"]
+  contract["im-contract · interaction"] --> features
+  kernel --> features["adapter · command · component · middleware · handler"]
+  features --> core["core"]
   kernel --> core
   basic --> ai["ai"]
   ai --> agent["agent"]
   core --> agent
   core --> zhin["zhin.js"]
-  contract --> runtime["runtime"]
-  featureKit --> runtime
+  kernel --> runtime["runtime"]
   runtime --> instance["zhin.js/instance（实例装配根）"]
   agent --> instance
   runtime --> gateway["@zhin.js/gateway（管理网关）"]
@@ -56,8 +55,8 @@ flowchart BT
 
 `packages/im/harness`（`@zhin.js/harness`）是 ADR 0048 的多 Agent 协作微内核（Mailbox、Authority、预算账本、Guard Kernel、Engagement Journal），不含 IM 概念；`packages/im/agent/src/collaboration/` 把它接到 Agent 运行时并提供协作工具，多 Bot 协作场所（Venue）在 `packages/im/core/src/venue/`。
 
-`plugin-runtime`、`im-contract` 与 `interaction` 是底层契约；Feature 包在其上描述单一能力，
-`core` 负责组装 IM 链路。`kernel` 与 `ai` 不含 IM 概念。唯一跨层装配点是
+`kernel` 是底座（插件模型、Feature provider 与通用原语），`im-contract` 与 `interaction` 是 IM 契约；Feature 包在其上描述单一能力，
+`core` 负责组装 IM 链路。`kernel` 与 `ai` 不依赖任何 IM 层。唯一跨层装配点是
 `packages/im/zhin/src/instance/`（`zhin.js/instance`，ADR 0054 §0），在这里组合 IM、Agent 与 Console Host。
 `@zhin.js/gateway`（`packages/host/gateway`：Console 账号与权限、终端、项目配置与依赖事务）与
 `@zhin.js/cli` 不依赖 `zhin.js` 与 IM 层。
@@ -104,7 +103,7 @@ CODEOWNERS 负责请求审查；是否要求审查通过由 GitHub 分支保护�
 
 | 模块 | 修改入口 | 状态与职责边界 | 主要验证 |
 | --- | --- | --- | --- |
-| Plugin Runtime / RootRuntime | `packages/im/plugin-runtime/CONTEXT.md`、`packages/im/runtime/src/root-runtime.ts`、`packages/im/runtime/src/host/` | generation、snapshot、资源租约与切换；`runtime/src/host/` 是进程生命周期、就绪探针与发布日志等通用 Host 机制，HTTP/Protocol/Speech/HTML-Renderer Host 安装器在 `packages/im/zhin/src/instance/*-host-installer.ts` | 生命周期与热重载测试、`check:architecture` |
+| Plugin Runtime / RootRuntime | `packages/im/kernel/CONTEXT.md`、`packages/im/runtime/src/root-runtime.ts`、`packages/im/runtime/src/host/` | generation、snapshot、资源租约与切换；`runtime/src/host/` 是进程生命周期、就绪探针与发布日志等通用 Host 机制，HTTP/Protocol/Speech/HTML-Renderer Host 安装器在 `packages/im/zhin/src/instance/*-host-installer.ts` | 生命周期与热重载测试、`check:architecture` |
 | IM / Adapter | `packages/im/core/src/plugin-runtime/im/inbound-spine.ts`、`packages/im/adapter/src/adapter-index.ts` | Core 组合入站脊柱（`inbound-spine` / `inbound-runtime`）与出站链路；Database/Outbound/Inbox Host 位于 `@zhin.js/core/runtime` | 消息链路与端点测试、`check:harness-paths`、`check:adapter-endpoint-boundaries` |
 | Agent / Harness | `packages/im/agent/src/plugin-runtime/ingress/unified-mailbox-spine.ts`、`packages/im/harness/src/harness.ts`、`packages/im/agent/src/collaboration/` | 统一信箱入站脊柱（`unified-mailbox-spine`）与协作护栏分开；Agent/Inference Host 运行时位于 `@zhin.js/agent/runtime`，其安装器在 `packages/im/zhin/src/instance/agent/host-installer.ts` | 领域与持久化测试、`check:architecture` |
 | HTTP / Console | `packages/host/http/src/http-host.ts`、`packages/console/protocol/`、`packages/console/pagemanager/src/shell/page-renderer.ts` | Host 拥有监听与路由；wire 与 Blueprint 契约在 `protocol/`；Console 外壳与 Blueprint 渲染在 `pagemanager/` | Host/RPC 测试、`check:console-protocol-boundaries`、`check:console-contract` |
@@ -128,4 +127,4 @@ CODEOWNERS 负责请求审查；是否要求审查通过由 GitHub 分支保护�
 
 改代码前，先读仓库根目录的 [`AGENTS.md`](https://github.com/zhinjs/zhin/blob/main/AGENTS.md)——它是给 AI 编码代理和贡献者的最小入口。里面有项目概览与版本约束（Node `>=22.19.0`、pnpm 9、changesets 发布流）、常用命令（`pnpm dev` / `pnpm build` / `pnpm test` / `pnpm check:all`，详见[开发流程](./development.md)）、必须遵守的代码约定（`.js` 扩展名导入、**新插件走 `definePlugin` / 约定目录**、Legacy `usePlugin`/`getPlugin` 残留规则、消息统一链路等，详见[代码约定](./conventions.md)），还有一份任务路由：按改动领域列出该看的包和文档（核心 → `packages/im/core`，AI 引擎 → `packages/im/ai`，编排 → `packages/im/agent`，适配器 → `plugins/adapters`……），外加最常改动的高价值文件清单（`plugin.ts`、`adapter.ts`、`dispatcher.ts` 等）。
 
-部分子目录还有自己的 `AGENTS.md` 或 `CONTEXT.md`（如 `packages/im/plugin-runtime/CONTEXT.md` 描述 generation / Root lifecycle 的术语与约束）。在某个包里工作时，优先看离它最近的那一份。
+部分子目录还有自己的 `AGENTS.md` 或 `CONTEXT.md`（如 `packages/im/kernel/CONTEXT.md` 描述 generation / Root lifecycle 的术语与约束）。在某个包里工作时，优先看离它最近的那一份。

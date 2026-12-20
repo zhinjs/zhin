@@ -4,7 +4,7 @@
  */
 
 import type { BudgetAmounts } from '@zhin.js/harness';
-import type { DatabaseHost } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost } from '@zhin.js/kernel';
 import type {
   TurnContinuationActorKind,
   TurnContinuationResolution,

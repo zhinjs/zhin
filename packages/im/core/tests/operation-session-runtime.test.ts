@@ -6,9 +6,16 @@ import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command'
 import { MiddlewareIndex, middlewareFeatureId, defineMiddleware } from '@zhin.js/middleware';
 import { HandlerIndex, handlerFeatureId, defineHandler as defineLifecycleHandler, type HandlerDefinition } from '@zhin.js/handler';
 import { defineHandler } from '../src/feature/handler.js';
-import { readOperationSession, type OperationSession } from '@zhin.js/feature-kit';
-import { SnapshotStore, createSnapshotView, createCapabilitySlot, rootPluginId, childPluginId,
-  type SnapshotState } from '@zhin.js/plugin-runtime';
+import {
+  readOperationSession,
+  type OperationSession,
+  SnapshotStore,
+  createSnapshotView,
+  createCapabilitySlot,
+  rootPluginId,
+  childPluginId,
+  type SnapshotState,
+} from '@zhin.js/kernel';
 import { ImRuntime, type Message, type OutboundEnvelope } from '../src/plugin-runtime/im/index.js';
 
 function deferred() {
@@ -38,7 +45,7 @@ class NativeAdapter extends Adapter<NativeEndpoint> {
   readonly created: NativeEndpoint[] = [];
   protected createEndpoint() { const endpoint = new NativeEndpoint(); this.created.push(endpoint); return endpoint; }
 }
-declare module '@zhin.js/feature-kit' { interface AdapterRegistry { native: NativeAdapter; } }
+declare module '@zhin.js/kernel' { interface AdapterRegistry { native: NativeAdapter; } }
 
 class NativeEvent { readonly buffer = Buffer.from('private'); method() { return 'event'; } }
 

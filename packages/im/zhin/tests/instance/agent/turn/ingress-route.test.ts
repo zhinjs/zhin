@@ -15,7 +15,7 @@ import { MemoryConversationEventStore, type ConversationEvent, type Conversation
 import { ConversationRuntime } from '../../../../../core/src/plugin-runtime/im/conversation-runtime.js';
 import { executeInboundTurnSpine } from '../../../../../core/src/plugin-runtime/im/inbound-spine.js';
 import { createCapabilitySlot, rootPluginId, SnapshotStore, userLocalePreferencesToken, type Locale, type PluginId, type RuntimeSnapshot,
-  type SnapshotLease, type SnapshotReader, type UserLocalePreferences } from '@zhin.js/plugin-runtime';
+  type SnapshotLease, type SnapshotReader, type UserLocalePreferences } from '@zhin.js/kernel';
 import { adapterFeatureId } from '@zhin.js/adapter';
 import { AgentTurnIngressRoute, auditStaleReply, createHostOperationResources, mergedMemberAccess, mergedTurnSenders,
   selectDecisionAgentRoute } from '@zhin.js/agent/runtime';

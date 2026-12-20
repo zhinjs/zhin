@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createEndpointOperation, type EndpointStreaming, type EndpointStreamAcknowledgement, type EndpointMessageStream, type EndpointChildLease, type EndpointStreamSource } from '@zhin.js/adapter';
 import { EndpointDeliveryError, isMediaRef, type DeliveryPart, type DeliveryReceipt, type MessageRef, type Segment } from '@zhin.js/im-contract';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { untrustedContent, type SendContent, type SendRequest } from './contracts.js';
 import type { OutboundMediaTrust } from '../../built/outbound-media-trust.js';
 import { receiptFromEndpointError, type OutboundDeliveryExecution } from './outbound-delivery-runtime.js';

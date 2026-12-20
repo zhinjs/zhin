@@ -1,4 +1,4 @@
-import { computeBackoffDelay } from '@zhin.js/plugin-runtime';
+import { computeBackoffDelay } from '@zhin.js/kernel';
 import type { CredentialPayload, OAuthExchangeFailure, OAuthRecovery } from './credentials.js';
 
 type ReadyOAuth = Extract<CredentialPayload, { status: 'ready'; method: 'oauth' }>;

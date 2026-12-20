@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 export const activityMessages = createMessages({
   queued: { 'zh-CN': '⏳', en: '⏳' },

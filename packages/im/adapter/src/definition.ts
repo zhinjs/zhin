@@ -2,8 +2,7 @@
  * Adapter authoring API consumed from `zhin.js/adapter`.
  * @module zhin.js/adapter
  */
-import type { CapabilityId } from '@zhin.js/plugin-runtime';
-import type { ConstructionContext } from '@zhin.js/feature-kit';
+import type { CapabilityId, ConstructionContext } from '@zhin.js/kernel';
 import type {
   EndpointCapabilities,
   EndpointOperation,
@@ -15,7 +14,7 @@ import {
   type AdapterCapabilityProfile,
   type AdapterCapabilityResolver,
 } from './capability-profile.js';
-export type { AdapterRegistry } from '@zhin.js/feature-kit';
+export type { AdapterRegistry } from '@zhin.js/kernel';
 
 export type { Endpoint } from './endpoint-specification.js';
 export type {
@@ -190,7 +189,7 @@ export interface AdapterDefinition<TConfig = unknown> {
   createAdapter(context: AdapterContext<TConfig>): AdapterInstance;
 }
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addAdapter(
       localName: string,

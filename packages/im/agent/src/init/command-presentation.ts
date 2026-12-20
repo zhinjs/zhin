@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 
 /**
  * Per-operation presentation for the Agent ingress's own unnamespaced short-code commands (`rule …`,

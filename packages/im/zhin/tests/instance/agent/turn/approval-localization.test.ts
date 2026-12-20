@@ -1,6 +1,6 @@
 import { RuntimeInteractionCoordinator } from '../../../../../core/src/plugin-runtime/im/interaction-runtime.js';
 import { createRuntimeApprovalPort } from '@zhin.js/agent/runtime';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { parseUserInteractionAnswer, projectUserInteraction, renderUserInteraction } from '../../../../../core/src/built/user-interaction.js';
 import { resolveKeyboardSegments } from '../../../../../core/src/built/interactive-segments/resolve.js';
 

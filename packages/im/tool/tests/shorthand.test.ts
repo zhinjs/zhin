@@ -7,7 +7,7 @@ import {
   type ZhinToolInputSchema,
 } from '../src/index.js';
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry {
     'tool-shorthand-adapter': { readonly ping: () => string };
   }

@@ -13,7 +13,7 @@ import {
   type InitOptions,
 } from '@zhin.js/scaffold-wizard';
 import type { CreateArgs } from './args.js';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { createText } from './messages.js';
 import { applyCreateDefaults } from './stable-yes-defaults.js';
 import { generateToken, isValidProjectName } from './utils.js';

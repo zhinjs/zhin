@@ -1,4 +1,4 @@
-import { createToken, type Token } from '@zhin.js/plugin-runtime';
+import { createToken, type Token } from '@zhin.js/kernel';
 import type { VenueProjector } from './projector.js';
 import type { VenueRegistry } from './registry.js';
 

@@ -9,7 +9,8 @@ import {
   readPluginConfigurationMap,
   rootPluginId,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+  hostModelOwnerId,
+} from '@zhin.js/kernel';
 import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS, readApplicationPluginDeclaration, parsePluginConfigSchema, withFrameworkPluginConfigFields, createEnvStore, type ConfigFileDocument, type EnvStore, type NodePackageResolver } from '@zhin.js/runtime/config';
 import { loadRuntimeEnvironmentLayers } from '../project/environment.js';
 import { readPluginPackageMap } from './plugin-package-map.js';
@@ -30,7 +31,6 @@ import {
   writeSecretAssignments,
 } from './secret-storage.js';
 import type { LiteralConfigSecret } from '@zhin.js/runtime/config';
-import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
 import {
   assertChatConfigurationAccess, assertChatConfigurationScope, assertChatValueHasNoEnvironmentReference, assertChatOptionalLeaf, chatConfigurationLeaves, chatHostRoots, chatLeafTypes,
   ConfigChatAccessError, type ChatConfigurationScope,
@@ -608,7 +608,7 @@ export class ConsoleConfigurationStore {
     });
   }
 
-  async #validatePrepared(prepared: import('@zhin.js/plugin-runtime').PreparedConfigDocument): Promise<void> {
+  async #validatePrepared(prepared: import('@zhin.js/kernel').PreparedConfigDocument): Promise<void> {
     try { await this.#validateConfiguration?.(prepared.document); }
     catch (error) {
       const failures: unknown[] = [error];

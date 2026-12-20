@@ -33,7 +33,7 @@ import {
   type PluginConsoleRpcJson,
   type Token,
   parseEnvironmentReference,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { EndpointRunningInfo } from './endpoint-commands.js';
 import {
   type ConfiguredEndpointEntry,

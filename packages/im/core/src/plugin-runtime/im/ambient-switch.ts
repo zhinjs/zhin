@@ -16,7 +16,7 @@ import {
   type FeatureConfigLevel,
   type FeatureConversationOverride,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 /** Reserved feature id of group interjection in the feature override store. @public */
 export const AMBIENT_FEATURE_ID = '@ambient';

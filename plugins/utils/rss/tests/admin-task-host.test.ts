@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { Adapter, adapterFeatureId, AdapterIndex, createEndpointSpecification, defineAdapter, endpointSpec, endpointEventGatewayToken } from '../../../../packages/im/adapter/src/index.js';
 import { createHttpHost } from '../../../../packages/host/http/src/node/index.js';
 import { childPluginId, createCapabilitySlot, createSnapshotView, PluginStateStore, pluginTaskProviderToken, rootPluginId,
-  SnapshotStore, type SnapshotState } from '../../../../packages/im/plugin-runtime/src/index.js';
+  SnapshotStore, type SnapshotState } from '../../../../packages/im/kernel/src/index.js';
 import { registerPluginTaskRoutes } from '../../../../packages/im/zhin/src/instance/console/plugin-task-routes.js';
 import { createDatabaseHost } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { sqliteAvailable } from '../../../../packages/im/zhin/tests/instance/sqlite-availability.js';

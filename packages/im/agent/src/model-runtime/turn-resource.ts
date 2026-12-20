@@ -1,4 +1,4 @@
-import { createRootPrivateToken } from '@zhin.js/plugin-runtime';
+import { createRootPrivateToken } from '@zhin.js/kernel';
 import type { TurnRequest } from '../turn/turn-ingress.js';
 import type { ModelExecutionScope, ModelTurnAcquireInput } from './types.js';
 

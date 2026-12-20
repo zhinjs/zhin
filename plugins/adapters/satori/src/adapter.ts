@@ -27,6 +27,6 @@ export class SatoriAdapter extends Adapter<SatoriWsEndpoint | SatoriWebhookEndpo
       : new SatoriWsEndpoint({ id, config, signal });
   }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly satori: SatoriAdapter; }
 }

@@ -1,4 +1,4 @@
-import { createCapabilitySlot, createToken, featureId, rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, createToken, featureId, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { ComponentIndex, componentFeatureId, defineComponent } from '@zhin.js/component';
 

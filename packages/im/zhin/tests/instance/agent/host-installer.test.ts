@@ -9,7 +9,7 @@ import {
   type RuntimeSnapshot,
   definePlugin,
   createPluginEventChannel,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { RootRuntime, createConfigDocument } from '@zhin.js/runtime';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

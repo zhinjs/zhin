@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { ROOT_CONFIG_FILE_NAMES, selectRootConfigFile } from '@zhin.js/plugin-runtime';
+import { ROOT_CONFIG_FILE_NAMES, selectRootConfigFile } from '@zhin.js/kernel';
 import { JsonConfigDocument } from './json-config-document.js';
 import { YamlConfigDocument } from './yaml-config-document.js';
 import type { ConfigFileDocument } from './config-file-document.js';

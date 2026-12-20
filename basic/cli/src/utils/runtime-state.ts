@@ -10,7 +10,7 @@
  * `packages/im/zhin/src/instance/console/runtime-failures.ts`, added by #1270 batch 14); until a
  * release with that writer runs, the file does not exist and nothing is shown.
  */
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 import fs from 'node:fs';
 import path from 'node:path';
 import {

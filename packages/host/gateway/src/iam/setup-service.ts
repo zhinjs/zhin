@@ -6,7 +6,7 @@ import {
   type DatabaseProbeResult,
   type ProbeDialect,
 } from '@zhin.js/database';
-import { expandEnvironmentValue, isWholeEnvironmentReference } from '@zhin.js/plugin-runtime';
+import { expandEnvironmentValue, isWholeEnvironmentReference } from '@zhin.js/kernel';
 import type { DatabaseDialectDefinition } from '@zhin.js/scaffold-wizard';
 import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/host-http';
 import { ConfigCommitRefusedError } from '../config/configuration.js';

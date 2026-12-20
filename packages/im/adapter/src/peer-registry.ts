@@ -1,4 +1,4 @@
-import type { CapabilityId } from '@zhin.js/plugin-runtime';
+import type { CapabilityId } from '@zhin.js/kernel';
 
 /**
  * @internal 框架机制：进程级 Peer Registry。

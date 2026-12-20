@@ -1,16 +1,7 @@
 import type { EndpointEvent } from '@zhin.js/adapter';
-import { bindOperationInput, operationInputBinding } from '@zhin.js/feature-kit';
-import type { HandlerDispatchOptions } from '@zhin.js/handler';
-import type { ConversationRef, DeliveryReceipt, UserInteraction, UserInteractionFactory } from '@zhin.js/im-contract';
-import { formatCompact, getLogger } from '@zhin.js/logger';
-import { userFacingErrorText, userFacingRefusalReason } from '@zhin.js/command';
 import {
-  MiddlewareIndex,
-  isMiddlewareIndex,
-  middlewareFeatureId,
-  type InboundTerminalControl,
-} from '@zhin.js/middleware';
-import {
+  bindOperationInput,
+  operationInputBinding,
   createRootPrivateToken,
   createToken,
   projectLocale,
@@ -23,7 +14,17 @@ import {
   type SnapshotLease,
   type SnapshotReader,
   type UserLocalePreferences,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
+import type { HandlerDispatchOptions } from '@zhin.js/handler';
+import type { ConversationRef, DeliveryReceipt, UserInteraction, UserInteractionFactory } from '@zhin.js/im-contract';
+import { formatCompact, getLogger } from '@zhin.js/logger';
+import { userFacingErrorText, userFacingRefusalReason } from '@zhin.js/command';
+import {
+  MiddlewareIndex,
+  isMiddlewareIndex,
+  middlewareFeatureId,
+  type InboundTerminalControl,
+} from '@zhin.js/middleware';
 import { HandlerIndex, handlerFeatureId, isHandlerIndex } from '../../feature/handler.js';
 import { gatedHandlerIndex, gatedMiddlewareIndex } from './feature-gate.js';
 import { RuntimeNotice, type IncomingNotice, type Notice } from '../../notice.js';

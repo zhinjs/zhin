@@ -11,7 +11,7 @@ import {
   type ChildPluginReference,
   type ResolvedPackage,
 } from '@zhin.js/runtime/config';
-import type { RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import type { RuntimeConfigDocument } from '@zhin.js/kernel';
 import { findConfigFile } from '../project/config-file.js';
 import { isConsoleSchemaJson, jsonSchemaToConsoleSchema } from './console-schema.js';
 

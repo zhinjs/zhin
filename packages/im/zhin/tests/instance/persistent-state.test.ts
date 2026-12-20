@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { childPluginId, rootPluginId, PluginDatabaseHost, createDeliveryTarget } from '@zhin.js/plugin-runtime';
+import { childPluginId, rootPluginId, PluginDatabaseHost, createDeliveryTarget } from '@zhin.js/kernel';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { createDatabaseState, type StateDatabase } from '@zhin.js/core/runtime';
 import { sqliteAvailable } from './sqlite-availability.js';

@@ -10,7 +10,7 @@
  * character set, with non-ASCII shown escaped. A counted background message is named by its sender and
  * time only; the sender's stored name and id are shown literally (`markdownLiteralName`).
  */
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
 import type { BackgroundMessageSummary, HighRiskActionKind, HighRiskConfirmLevel, ProvenanceSource } from './provenance.js';
 import { markdownLiteralName } from '../tool/approval-presentation.js';
 import type { InitiatorTrustLevel } from './trust-level.js';

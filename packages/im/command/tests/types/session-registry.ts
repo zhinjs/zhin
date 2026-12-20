@@ -8,7 +8,7 @@ declare class TypedAdapter {
   getEndpoint(instanceId: string): TypedEndpoint | undefined;
   adapterOnly(): 'typed-adapter';
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'typed-session-test': TypedAdapter }
 }
 export {};

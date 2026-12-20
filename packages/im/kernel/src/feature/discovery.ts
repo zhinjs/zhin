@@ -1,10 +1,5 @@
-import {
-  capabilityId,
-  createCapabilitySlot,
-  type CapabilityId,
-  type CapabilitySlot,
-  type PluginId,
-} from '@zhin.js/plugin-runtime';
+import { capabilityId, type CapabilityId, type PluginId } from '../identity.js';
+import { createCapabilitySlot, type CapabilitySlot } from '../capability.js';
 import type {
   DiscoveredSource,
   DiscoveryHost,

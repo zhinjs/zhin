@@ -200,7 +200,7 @@ export async function devLinkPlugin(projectArg: string, pluginArg: string, optio
     // 相对路径从链接所在目录的真实路径算起（如 macOS 上 /var → /private/var），否则会成为悬空链接。
     else fs.symlinkSync(path.relative(fs.realpathSync(path.dirname(linkPath)), realPlugin), linkPath, 'dir');
   }
-  const patches: import('@zhin.js/plugin-runtime').ConfigPatch[] = [];
+  const patches: import('@zhin.js/kernel').ConfigPatch[] = [];
   if (addDeclaration) patches.push({ op: 'set', path: ['plugins', instanceKey], value: reference });
   if (addConfig) patches.push({ op: 'set', path: [instanceKey], value: {} });
   try {
@@ -255,7 +255,7 @@ export async function devUnlinkPlugin(projectArg: string, instanceKey: string, o
 
   const document = configDocument(project);
   const current = await document.read();
-  const patches: import('@zhin.js/plugin-runtime').ConfigPatch[] = [];
+  const patches: import('@zhin.js/kernel').ConfigPatch[] = [];
   const plugins = (current.document.plugins ?? {}) as Record<string, unknown>;
   if (record!.addedDeclaration && plugins[instanceKey] === `./plugins/${instanceKey}`) patches.push({ op: 'remove', path: ['plugins', instanceKey] });
   const config = current.document[instanceKey];

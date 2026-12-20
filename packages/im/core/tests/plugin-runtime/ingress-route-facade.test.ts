@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createIngressRouteFacade, resolveIngressRoute, ingressRouteToken, type IngressRoute } from '../../src/plugin-runtime/im/inbound-spine.js';
-import { Scope, SnapshotStore, childPluginId, createToken, rootPluginId, type SnapshotLease, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { Scope, SnapshotStore, childPluginId, createToken, rootPluginId, type SnapshotLease, type SnapshotState } from '@zhin.js/kernel';
 
 /**
  * zhinjs/zhin#1250 第 85 批: `ingressRouteToken` is readable from plugin scopes, so it carries only the

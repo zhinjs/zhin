@@ -2,8 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setImmediate as waitForImmediate } from 'node:timers/promises';
-import { defineFeatureProvider, type FeatureProvider } from '@zhin.js/feature-kit';
-import { createToken, definePlugin } from '@zhin.js/plugin-runtime';
+import { defineFeatureProvider, type FeatureProvider, createToken, definePlugin } from '@zhin.js/kernel';
 import commandFeature, { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { RootRuntime, type ModuleRuntime } from '../src/index.js';
 

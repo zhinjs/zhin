@@ -2,7 +2,7 @@
  * 能力接缝 DI Token
  */
 
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import type { SeamIntegration } from './seam-integration.js';
 
 /** Canonical Plugin Runtime resource token consumed by CapabilityIngress. */

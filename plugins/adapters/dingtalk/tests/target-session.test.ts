@@ -11,7 +11,7 @@ import { createHttpHost } from '@zhin.js/host-http/node';
 import { AdapterIndex, adapterFeatureId, endpointEventGatewayToken, type AdapterDefinition } from 'zhin.js/adapter';
 import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState, type TokenId, type FeatureId } from 'zhin.js';
 import { HandlerIndex, handlerFeatureId } from '../../../../packages/im/handler/src/index.js';
-import { readOperationSession, type OperationSession } from '@zhin.js/feature-kit';
+import { readOperationSession, type OperationSession } from '@zhin.js/kernel';
 import { ImRuntime } from '@zhin.js/core/runtime';
 import { defineHandler } from '../../../../packages/im/core/src/feature/handler.js';
 import dingtalk from '../adapters/dingtalk/index.js';

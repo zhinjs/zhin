@@ -10,7 +10,7 @@ import { MiddlewareIndex, middlewareFeatureId, isMiddlewareIndex } from '@zhin.j
 import {
   disabledFeatureOwners, resolveEndpointFeatureKey,
   type FeatureId, type PluginId, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object';

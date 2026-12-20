@@ -1,4 +1,4 @@
-import { childPluginId, createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { childPluginId, createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { defineAgentTool, ToolIndex, toolFeatureId } from '@zhin.js/tool';
 import { CapabilityIngress, type AgentCapabilities } from '../../src/plugin-runtime/capability-ingress.js';
 import { expandMcpTools } from '../../src/plugin-runtime/agent-runtime.js';

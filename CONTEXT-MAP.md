@@ -3,7 +3,7 @@
 ## 上下文
 
 - [Zhin Plugin-first Target Architecture (SSOT)](./docs/target-architecture.md) - 定义 Plugin 树、Feature/Resource 边界、HMR、消息、Agent 和 Console 的规范性目标。
-- [Plugin Runtime](./packages/im/plugin-runtime/CONTEXT.md) - 负责 Plugin tree、generation、Root lifecycle，以及与 Process Host 的 ownership 分工。
+- [Plugin Runtime](./packages/im/kernel/CONTEXT.md) - 负责 Plugin tree、generation、Root lifecycle，以及与 Process Host 的 ownership 分工。
 - [Core IM Runtime](./packages/im/core/CONTEXT.md) - 负责 IM 适配器、消息、调度、命令/AI 路由和出站发送链。
 - [Agent Runtime](./packages/im/agent/CONTEXT.md) - 负责 ZhinAgent 编排、工具、技能、子代理、上下文预算，以及对 `@zhin.js/ai` 的策略适配。
 - [HTTP Host](./packages/host/http/) - Node HTTP/WebSocket、Bearer、CORS、OpenAPI 与 Console transport。

@@ -2,7 +2,7 @@
  * `@zhin.js/*` packages that were merged into another package, renamed or removed, and package
  * subpaths that were deleted (#1250 `retired-package-not-flagged`). Their last releases stay on the
  * registry and keep depending on old Zhin releases: a project that still declares one installs a
- * second copy of `@zhin.js/runtime` / `@zhin.js/plugin-runtime` and fails the single-instance
+ * second copy of `@zhin.js/runtime` / `@zhin.js/kernel` and fails the single-instance
  * check, which no `pnpm.overrides` entry fixes for good. `zhin doctor` and `zhin migrate` read this
  * catalog to name the replacement and tell the user to drop the dependency.
  *
@@ -137,6 +137,14 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
   { name: '@zhin.js/dependency', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/dependency') },
   { name: '@zhin.js/devteam', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/devteam') },
   {
+    // The Plugin Runtime merge (2026-12): feature-kit became part of @zhin.js/kernel.
+    name: '@zhin.js/feature-kit',
+    status: 'merged',
+    replacement: '@zhin.js/kernel',
+    imports: [{ from: '@zhin.js/feature-kit', to: '@zhin.js/kernel', symbols: [] }],
+    action: '已并入 @zhin.js/kernel：把 import 和 declare module 从 @zhin.js/feature-kit 改成 @zhin.js/kernel，然后删除 @zhin.js/feature-kit 依赖',
+  },
+  {
     // cc5c94dd72: plugins/games/shared → packages/game-kit, renamed @zhin.js/game-kit.
     name: '@zhin.js/game-shared',
     status: 'renamed',
@@ -200,6 +208,14 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     replacement: '@zhin.js/html-renderer',
     imports: [],
     action: '已删除，HTML 渲染由 @zhin.js/html-renderer 提供：改为依赖 @zhin.js/html-renderer，然后删除 @zhin.js/plugin-html-renderer 依赖及其插件配置',
+  },
+  {
+    // The Plugin Runtime merge (2026-12): plugin-runtime became @zhin.js/kernel.
+    name: '@zhin.js/plugin-runtime',
+    status: 'merged',
+    replacement: '@zhin.js/kernel',
+    imports: [{ from: '@zhin.js/plugin-runtime', to: '@zhin.js/kernel', symbols: [], subpaths: ['js-runtime'] }],
+    action: '已并入 @zhin.js/kernel：把 import 和 declare module 从 @zhin.js/plugin-runtime 改成 @zhin.js/kernel（@zhin.js/plugin-runtime/js-runtime 改成 @zhin.js/kernel/js-runtime），然后删除 @zhin.js/plugin-runtime 依赖',
   },
   {
     // bff0adbd54: renamed @zhin.js/testing; API and the PluginTestKit class name unchanged.

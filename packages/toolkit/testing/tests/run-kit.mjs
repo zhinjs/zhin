@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PluginTestKit } from '../src/index.ts';
-import { databaseRootHostToken, databaseHostToken, PluginDatabaseHost, rootPluginId, htmlRendererToken, scheduleRootHostToken, scheduleHostToken, PluginScheduleHost } from '@zhin.js/plugin-runtime';
+import { databaseRootHostToken, databaseHostToken, PluginDatabaseHost, rootPluginId, htmlRendererToken, scheduleRootHostToken, scheduleHostToken, PluginScheduleHost } from '@zhin.js/kernel';
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const temporary = await mkdtemp(join(tmpdir(), 'zhin-test-kit-'));
 const mode = process.argv[2] ?? 'base';

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import commandFeature, { commandFeatureId, defineCommand } from '@zhin.js/command';
-import { definePlugin, type DatabaseHost } from '@zhin.js/plugin-runtime';
+import { definePlugin, type DatabaseHost } from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { installLocaleHost } from '@zhin.js/core/runtime';
 class Modules implements ModuleRuntime {

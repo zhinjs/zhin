@@ -6,7 +6,7 @@
  * `conversation`) so the notification never guesses an identity and never uses
  * a private bypass around the unified outbound path.
  */
-import type { Locale, OutboundHost } from '@zhin.js/plugin-runtime';
+import type { Locale, OutboundHost } from '@zhin.js/kernel';
 
 export type AdapterNotifyKind = 'private' | 'group' | 'channel';
 

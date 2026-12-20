@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { SkillDescriptor } from '@zhin.js/skill';
 import { buildCapabilityContext } from '../../src/plugin-runtime/full-agent-turn-engine.js';
 import {

@@ -18,7 +18,7 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   generationAdmissionBinder,
   type GenerationAdmissionBindable,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   createHttpRouter,
   type HttpHost,

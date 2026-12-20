@@ -1,5 +1,4 @@
-import type { CollectedCapabilityEntry, Dispose } from '@zhin.js/plugin-runtime';
-import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+import type { CollectedCapabilityEntry, Dispose, ClientModuleRequest } from '@zhin.js/kernel';
 import type { ModuleRuntime, ModuleWatchRoot } from '@zhin.js/runtime';
 import type { ClientModuleLoader } from './types.js';
 

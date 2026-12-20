@@ -127,7 +127,7 @@ describe('createRequire and require.resolve bypass detection', () => {
       `r2('@zhin.js/agent');`,
       `res('@zhin.js/core');`,
       `mod.createRequire(import.meta.url)('@zhin.js/harness');`,
-      `mod?.createRequire(import.meta.url)('@zhin.js/plugin-runtime');`,
+      `mod?.createRequire(import.meta.url)('@zhin.js/kernel');`,
       `dynCr(import.meta.url).resolve('@zhin.js/ai');`,
       `(await import('node:module')).createRequire(import.meta.url)('zhin.js');`,
     ].join('\n');
@@ -138,7 +138,7 @@ describe('createRequire and require.resolve bypass detection', () => {
       '@zhin.js/agent',
       '@zhin.js/core',
       '@zhin.js/harness',
-      '@zhin.js/plugin-runtime',
+      '@zhin.js/kernel',
       '@zhin.js/ai',
       'node:module',
       'zhin.js',
@@ -401,7 +401,7 @@ describe('workroom domain directories stay framework-free', () => {
   it.each([
     '@zhin.js/agent',
     '@zhin.js/agent/runtime',
-    '@zhin.js/plugin-runtime',
+    '@zhin.js/kernel',
     '@zhin.js/core',
     'zod',
     'fs',
@@ -553,7 +553,7 @@ describe('ADR 0054 management packages', () => {
       const allowed = layers[key].allowedImports;
       expect(allowed).not.toContain('packages/im');
       expect(allowed).not.toContain('packages/host');
-      expect(allowed).toEqual(expect.arrayContaining(['packages/im/plugin-runtime', 'packages/im/runtime', 'packages/host/http']));
+      expect(allowed).toEqual(expect.arrayContaining(['packages/im/kernel', 'packages/im/runtime', 'packages/host/http']));
     }
     expect(layers['packages/host/gateway'].allowedImports).not.toContain('basic');
     expect(layers['basic/cli'].allowedImports).toContain('packages/host/gateway');

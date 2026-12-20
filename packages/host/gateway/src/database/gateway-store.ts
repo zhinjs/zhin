@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { DatabaseHostModel } from '@zhin.js/plugin-runtime';
+import type { DatabaseHostModel } from '@zhin.js/kernel';
 import { defineConsoleIamTables, IAM_TABLES } from '../iam/tables.js';
 import { GATEWAY_SQLITE_BUSY_RETRY_MS, ProjectDatabase, type ProjectDatabaseTransaction } from './project-database.js';
 

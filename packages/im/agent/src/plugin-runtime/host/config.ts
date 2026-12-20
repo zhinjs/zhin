@@ -9,7 +9,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import {
   type ConfigDocumentPort,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   expandOrthogonalAiConfig,
   isOrthogonalAiConfig,

@@ -16,7 +16,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { assertInstanceTable } from '@zhin.js/database';
 import type { ChatIdentity, ChatPrincipalRecord } from '@zhin.js/core';
-import type { DatabaseHost, DatabaseHostModel } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost, DatabaseHostModel } from '@zhin.js/kernel';
 
 export const CHAT_PRINCIPAL_TABLE = 'chat_principals';
 export const CHAT_IDENTITY_TABLE = 'chat_identities';

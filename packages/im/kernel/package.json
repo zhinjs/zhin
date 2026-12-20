@@ -1,7 +1,7 @@
 {
   "name": "@zhin.js/kernel",
   "version": "1.7.5",
-  "description": "Framework-agnostic scheduling, error, identity, and utility primitives",
+  "description": "Zhin.js kernel: plugin tree, Scope, generations and Host contracts, Feature provider kit, and shared primitives",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -10,13 +10,18 @@
       "types": "./lib/index.d.ts",
       "development": "./src/index.ts",
       "import": "./lib/index.js"
+    },
+    "./js-runtime": {
+      "types": "./lib/js-runtime/index.d.ts",
+      "development": "./src/js-runtime/index.ts",
+      "import": "./lib/js-runtime/index.js"
     }
   },
   "files": [
     "lib"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. packages/im/kernel/tests"
   },
@@ -40,6 +45,10 @@
       ".": {
         "types": "./lib/index.d.ts",
         "import": "./lib/index.js"
+      },
+      "./js-runtime": {
+        "types": "./lib/js-runtime/index.d.ts",
+        "import": "./lib/js-runtime/index.js"
       }
     }
   },

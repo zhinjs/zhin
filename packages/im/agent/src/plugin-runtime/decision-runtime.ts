@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import { createProfileReference, type InferenceGraphSnapshot } from '@zhin.js/ai/provider';
 import type { DecisionProvider } from '@zhin.js/ai';
 import type { ModelExecutionScope } from '../model-runtime/types.js';

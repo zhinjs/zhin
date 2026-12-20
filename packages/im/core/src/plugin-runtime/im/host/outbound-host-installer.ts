@@ -12,7 +12,7 @@ import {
   type Locale,
   type CapturedOutboundOperation,
   type RootResourceInstaller,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 const logger = getLogger('OutboundHost');
 

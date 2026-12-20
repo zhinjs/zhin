@@ -1,4 +1,4 @@
-import { createCapabilitySlot, createSnapshotView, rootPluginId } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, createSnapshotView, rootPluginId } from '@zhin.js/kernel';
 import { ComponentIndex, componentFeatureId, defineComponent } from '@zhin.js/component';
 import { Fragment, Html, Image, Mention, Card, Markdown, Face, Text, Share, jsx, renderToSegments } from '../../src/jsx.js';
 import { OutboundRenderer } from '../../src/plugin-runtime/im/outbound-renderer.js';

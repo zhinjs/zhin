@@ -1,6 +1,6 @@
 /** #1250 b33: an execution plan without tools or skills falls back to prompt-based selection. */
 import { describe, expect, it } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { createScheduleCapabilityPlan, isEmptyExecutionPlan, isScheduleManagementTool } from '../../src/plugin-runtime/schedule-capability-plan.js';
 import { describeUnattendedApproval } from '../../src/plugin-runtime/turn-engine-helpers.js';

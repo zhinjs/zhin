@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+import type { ClientModuleRequest } from '@zhin.js/kernel';
 import { CONSOLE_SHARED_MODULES_KEY } from '@zhin.js/contract';
 import { TypeScriptClientBuilder } from '../../src/client-build/index.js';
 import {

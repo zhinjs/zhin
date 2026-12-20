@@ -7,7 +7,7 @@ import { OwnerOperation } from './owner-operation.js';
 
 /**
  * 未锚定 endpoint 的会话地址（结构对齐 `@zhin.js/im-contract` 的
- * `Omit<ConversationRef, 'endpoint'>`；plugin-runtime 是零依赖 kernel 层，
+ * `Omit<ConversationRef, 'endpoint'>`；kernel 是不依赖 IM 契约的底层包，
  * 不能 import IM 契约，故此处独立声明，靠结构类型兼容）。
  */
 export interface OutboundConversation {

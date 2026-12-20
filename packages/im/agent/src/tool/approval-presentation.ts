@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 import { codeDisplayName } from '../security/high-risk-explain.js';
 
 /** Keep internal qualified names out of the question when a tool describes its action. */

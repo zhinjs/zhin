@@ -21,9 +21,8 @@
     "test": "vitest run --root ../../.. packages/im/middleware/tests"
   },
   "dependencies": {
-    "@zhin.js/feature-kit": "workspace:*",
-    "@zhin.js/permission": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*"
+    "@zhin.js/kernel": "workspace:*",
+    "@zhin.js/permission": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

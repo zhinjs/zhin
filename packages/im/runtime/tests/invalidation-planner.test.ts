@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { capabilityId, childPluginId, featureId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { capabilityId, childPluginId, featureId, rootPluginId } from '@zhin.js/kernel';
 import {
   InvalidationPlanner,
   SourceOwnershipIndex,

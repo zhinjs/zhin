@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 
 /** Task-oriented entry points. Installation/configuration remain owned by their existing services. */
 export interface PluginUseCase {

@@ -3,7 +3,7 @@ import { runWithAgentTurnConfiguration } from '../../../../../agent/src/turn/age
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { createCapabilitySlot, createSnapshotView, SnapshotStore, rootPluginId,
-  type CapabilityId, type CapabilitySlot, type FeatureId, type SnapshotState } from '@zhin.js/plugin-runtime';
+  type CapabilityId, type CapabilitySlot, type FeatureId, type SnapshotState } from '@zhin.js/kernel';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type Endpoint } from '@zhin.js/adapter';
 import { ToolIndex, defineAgentTool, toolFeatureId } from '../../../../../tool/src/index.js';
 import { MemoryConversationEventStore, type MessageRef, type Segment } from '@zhin.js/im-contract';

@@ -10,7 +10,7 @@ import {
 } from '@zhin.js/core/runtime';
 import { EndpointDeliveryError, type TextSegment } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { CapabilityId, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { CapabilityId, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import {
   modelMediaTrust,
   publishOutboundElements,

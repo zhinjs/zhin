@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AiControlPlane, DecisionEventLog } from '@zhin.js/agent';
-import { PluginConsoleRpcError } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError } from '@zhin.js/kernel';
 import { AssistantStatus } from '../../../src/instance/console/assistant-status.js';
 import {
   CONTROL_READ_PERMISSION,

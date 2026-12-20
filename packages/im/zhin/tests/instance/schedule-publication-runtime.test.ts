@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import {
   PluginScheduleHost, definePlugin, rootPluginId, scheduleHostToken, scheduleRootHostToken,
   type ScheduleHost,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import scheduleFeature, { defineSchedule } from '../../../schedule-feature/src/index.js';
 import { createScheduleHost } from '../../src/instance/schedule-host-installer.js';

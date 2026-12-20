@@ -2,7 +2,7 @@
  * #1250 security review G2: approval prompts may be shown in a chat. Policy reasons, hard-gate prompts and
  * token-shaped text are masked; execution, fingerprints and scope keys keep the exact arguments.
  */
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { redactApprovalDisplay, redactSecretText } from '../../src/decision-events.js';
 import { formatHardGateQuestion } from '../../src/security/tool-hard-gate.js';
 import { registerSensitiveExecCommand } from '../../src/security/sensitive-exec-commands.js';

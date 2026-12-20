@@ -1,5 +1,5 @@
 import { channelKey } from '../src/board-sender.js';
-import { DisposeStack, outboundHostToken, projectLocaleToken, scheduleHostToken, createToken } from '@zhin.js/plugin-runtime';
+import { DisposeStack, outboundHostToken, projectLocaleToken, scheduleHostToken, createToken } from '@zhin.js/kernel';
 import { defineGamePlugin } from '../src/define-game-plugin.js';
 import { GameEventBus } from '../src/game-events.js';
 import { GameSessionConflictError } from '../src/session-coordinator.js';

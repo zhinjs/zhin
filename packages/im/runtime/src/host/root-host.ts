@@ -2,7 +2,7 @@ import type {
   ConfigDocumentPort,
   Dispose,
   RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   NativeDevelopmentModuleRuntime,
   RootRuntime,

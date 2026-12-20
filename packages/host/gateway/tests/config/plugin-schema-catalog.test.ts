@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PluginSchemaCatalog } from '../../src/config/plugin-schema-catalog.js';
 import { Schema } from '../../../../../basic/schema/src/index.js';
-import { definePlugin, createPluginEventChannel } from '@zhin.js/plugin-runtime';
+import { definePlugin, createPluginEventChannel } from '@zhin.js/kernel';
 import { RootRuntime } from '@zhin.js/runtime';
 import { calendarConfig } from '../../../../../plugins/utils/calendar/src/config.js';
 

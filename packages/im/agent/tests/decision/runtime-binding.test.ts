@@ -1,4 +1,4 @@
-import { createSnapshotView, rootPluginId, SnapshotStore, type SnapshotState, type TokenId } from '@zhin.js/plugin-runtime';
+import { createSnapshotView, rootPluginId, SnapshotStore, type SnapshotState, type TokenId } from '@zhin.js/kernel';
 import { createInferenceRuntime, defineProvider, normalizeProviderGraph, type DecisionPurpose, type InferenceOperationScope } from '@zhin.js/ai/provider';
 import type { DecisionResult } from '@zhin.js/ai';
 import { normalizeAgentDecisionConfig } from '../../src/decision/config.js';

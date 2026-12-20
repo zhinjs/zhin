@@ -1,16 +1,17 @@
 import { publicAvatarUrl, type EndpointChildLease, type EndpointEvent, type PeerRegistry } from '@zhin.js/adapter';
 import type { CommandExecutionBudget, CommandOperationController } from '@zhin.js/command/internal/execution';
-import type { OperationResourceView } from '@zhin.js/feature-kit';
+import {
+  type OperationResourceView,
+  redactChatIdentityBindText,
+  redactSecretText,
+  type CapabilityId,
+  type GenerationAdmissionGate,
+  type PluginId,
+  type RuntimeSnapshot,
+  type SnapshotLease,
+} from '@zhin.js/kernel';
 import { normalizePlatformStanding, type DeliveryReceipt, type UserInteraction } from '@zhin.js/im-contract';
 import { createErrorId, formatCompact, getLogger, truncatePreview } from '@zhin.js/logger';
-import { redactChatIdentityBindText, redactSecretText } from '@zhin.js/kernel';
-import type {
-  CapabilityId,
-  GenerationAdmissionGate,
-  PluginId,
-  RuntimeSnapshot,
-  SnapshotLease,
-} from '@zhin.js/plugin-runtime';
 import type { IncomingNotice, Notice } from '../../notice.js';
 import type { IncomingRequest, Request } from '../../request.js';
 import type { EndpointEventContext } from '../../side-event/base.js';

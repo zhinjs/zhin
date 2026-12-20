@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childPluginId, createCapabilitySlot, rootPluginId } from '@zhin.js/plugin-runtime';
+import { childPluginId, createCapabilitySlot, rootPluginId } from '@zhin.js/kernel';
 import { defineGame, type RuntimeRegisteredGame } from '../src/game-definition.js';
 import { GameIndex } from '../src/game-index.js';
 import { gameFeatureId } from '../src/provider.js';

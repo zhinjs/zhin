@@ -19,6 +19,7 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/console-types` | merged into `@zhin.js/contract` | `@zhin.js/contract` (check the names against its current exports) | rewrite imports, remove the dependency |
 | `@zhin.js/dependency` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/devteam` | retired | no direct replacement | remove the dependency once nothing uses it |
+| `@zhin.js/feature-kit` | merged into `@zhin.js/kernel` | `@zhin.js/kernel` (also for `declare module`) | rewrite imports, remove the dependency |
 | `@zhin.js/game-shared` | renamed `@zhin.js/game-kit` | `@zhin.js/game-kit` (rewrite against its current exports) | rewrite imports, remove the dependency |
 | `@zhin.js/hmr` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/host-api` | removed | none: `zhin start` assembles the Console and HTTP Host | remove the dependency and its plugin configuration |
@@ -29,6 +30,7 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/isolate` | merged into `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-github-notify` | became the GitHub adapter | `@zhin.js/adapter-github` (webhook notifications are part of it) | depend on it, configure it per its docs, remove the old dependency |
 | `@zhin.js/plugin-html-renderer` | removed | `@zhin.js/html-renderer` | switch the dependency, remove the old one and its plugin configuration |
+| `@zhin.js/plugin-runtime` | merged into `@zhin.js/kernel` | `@zhin.js/kernel`; `@zhin.js/plugin-runtime/js-runtime` becomes `@zhin.js/kernel/js-runtime` (also for `declare module`) | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-test-kit` | renamed `@zhin.js/testing` | `@zhin.js/testing` (same API, same `PluginTestKit`) | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-voice` | removed | `@zhin.js/speech`; the config key `voice:` becomes `speech:` | switch the dependency and configuration, remove the old dependency |
 | `@zhin.js/queue-runtime` | retired | no direct replacement | remove the dependency once nothing uses it |

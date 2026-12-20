@@ -9,7 +9,7 @@
 export { Time } from '@zhin.js/kernel';
 
 // ── IM-specific utilities ──
-import { escapeHtml } from "@zhin.js/plugin-runtime";
+import { escapeHtml } from "@zhin.js/kernel";
 import type { MessageElement } from "./types.js";
 import { formatSegmentPreview } from "./built/segment-contract/preview.js";
 import { KeyboardSegment } from "./built/interactive-segments/keyboard-segment.js";

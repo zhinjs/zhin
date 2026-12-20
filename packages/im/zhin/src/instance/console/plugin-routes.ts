@@ -6,7 +6,7 @@ function canManagePlugins(http: HttpHost, principal: ConsolePrincipal | undefine
   if (!principal) return !(http.tokenRegistry?.hasAnyToken() ?? false);
   return principalAllows(principal, 'plugin.manage');
 }
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import { join } from 'node:path';
 import { displayConsolePath } from './display-path.js';
 import {

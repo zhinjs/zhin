@@ -1,4 +1,4 @@
-import type { FeatureId } from '@zhin.js/plugin-runtime';
+import type { FeatureId } from '../identity.js';
 import type { FeatureProvider } from './provider.js';
 
 export class FeatureConflictError extends Error {

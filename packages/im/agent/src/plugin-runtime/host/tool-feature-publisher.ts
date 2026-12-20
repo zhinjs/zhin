@@ -20,7 +20,7 @@ import {
   type KnowledgeIndex,
   type SemanticMemoryRuntime,
 } from '../index.js';
-import type { RootResourceInstaller } from '@zhin.js/plugin-runtime';
+import type { RootResourceInstaller } from '@zhin.js/kernel';
 
 type AddFeature = Parameters<RootResourceInstaller>[0]['addFeature'];
 

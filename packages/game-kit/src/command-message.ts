@@ -1,5 +1,5 @@
 import type { SendContent } from '@zhin.js/core/runtime';
-import { createDeliveryTarget, resolveLocale, type DeliveryTarget, type Locale } from '@zhin.js/plugin-runtime';
+import { createDeliveryTarget, resolveLocale, type DeliveryTarget, type Locale } from '@zhin.js/kernel';
 
 /** A game returns semantic content; Runtime owns native rendering and text fallback. */
 export type GameReply = SendContent;

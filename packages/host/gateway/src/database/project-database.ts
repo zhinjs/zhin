@@ -6,7 +6,7 @@
  * mode (`@zhin.js/database`), so several processes can hold a file open.
  */
 import { GATEWAY_STORE_MARKER_TABLE, isSqliteBusyError, Registry } from '@zhin.js/database';
-import type { DatabaseHostModel, DatabaseHostSelection } from '@zhin.js/plugin-runtime';
+import type { DatabaseHostModel, DatabaseHostSelection } from '@zhin.js/kernel';
 import type { ProjectDatabaseConfig } from './config.js';
 
 /**

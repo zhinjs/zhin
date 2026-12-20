@@ -1,7 +1,7 @@
-import { primaryConfigToken, projectLocaleToken, resolveLocale, type PluginId, type PrimaryConfig, type RuntimeConfigDocument, type SnapshotState, type TokenId } from '@zhin.js/plugin-runtime';
+import { primaryConfigToken, projectLocaleToken, resolveLocale, type PluginId, type PrimaryConfig, type RuntimeConfigDocument, type SnapshotState, type TokenId } from '@zhin.js/kernel';
 import type { EnvStore } from './environment-store.js';
 
-export { primaryConfigToken, type PrimaryConfig } from '@zhin.js/plugin-runtime';
+export { primaryConfigToken, type PrimaryConfig } from '@zhin.js/kernel';
 
 export function createPrimaryConfig(
   document: RuntimeConfigDocument,

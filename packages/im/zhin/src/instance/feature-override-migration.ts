@@ -34,7 +34,7 @@ import {
   readPluginConfigurationMap,
   type ConfigDocumentPort, type ConfigDocumentSnapshot, type RootConfigUpdateHandler, type RuntimeConfigDocument,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { containsEnvironmentReference, type FeatureOverrideStore } from './console/module.js';
 
 export const FEATURE_OVERRIDE_UPGRADE_GUIDE = 'docs/migrations/feature-overrides.md';

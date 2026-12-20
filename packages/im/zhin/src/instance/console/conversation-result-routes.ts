@@ -1,7 +1,7 @@
 import { jsonResponse } from '@zhin.js/host-http';
 import { join } from 'node:path';
 import type { HttpHost } from '@zhin.js/host-http';
-import type { SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { SnapshotReader } from '@zhin.js/kernel';
 import { parseBoundSandboxSession, SandboxWorkspaceBindingError, sandboxScopeForbiddenResponse, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 import { noStore } from './no-store.js';
 import { consoleFeatureDisabled } from '@zhin.js/console-protocol';

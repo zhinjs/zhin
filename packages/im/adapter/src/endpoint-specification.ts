@@ -1,4 +1,4 @@
-import type { GenerationAdmissionGate } from '@zhin.js/plugin-runtime';
+import type { GenerationAdmissionGate } from '@zhin.js/kernel';
 import { EndpointRuntime, bindEndpoint, isEndpointRuntime, type EndpointEventSink, type EndpointSendRequest,
   type EndpointSendResult, type EndpointTransportState } from './endpoint.js';
 import type { EndpointHandoff, EndpointIncomingMessage } from './endpoint-contract.js';
@@ -21,7 +21,7 @@ export interface Endpoint {
 export interface EndpointSpecification {
   readonly events: EndpointEventSink;
   readonly identity: import('./endpoint-contract.js').EndpointIdentity;
-  resolveLocale(senderId?: string): Promise<import('@zhin.js/plugin-runtime').Locale | undefined>;
+  resolveLocale(senderId?: string): Promise<import('@zhin.js/kernel').Locale | undefined>;
   reportSelfUserId(userId: string | undefined): void;
   readonly [specificationRuntime]: EndpointRuntime;
 }

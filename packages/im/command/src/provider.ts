@@ -1,11 +1,12 @@
 import { basename, dirname, join, relative, sep } from 'node:path';
-import { featureId, isCapabilityLocalSegment } from '@zhin.js/plugin-runtime';
 import {
+  featureId,
+  isCapabilityLocalSegment,
   defineFeatureProvider,
   type DiscoveryContext,
   type DiscoveredSource,
   type SourceConvention,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import { CommandIndex, assertParameterSegment } from './command-index.js';
 import {
   bindCommandParameter,

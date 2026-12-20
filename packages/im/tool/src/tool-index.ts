@@ -1,10 +1,15 @@
-import { isLocale, projectLocaleToken, resolveLocale, type CapabilitySlot, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import {
+  isLocale,
+  projectLocaleToken,
+  resolveLocale,
+  type CapabilitySlot,
+  type PluginId,
+  type RuntimeSnapshot,
   OwnerCapabilityIndex,
   createCapabilityContext,
   type OwnerCapabilityEntry,
   type CapabilityOperationFactory,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import type {
   AgentToolDefinition,
   ToolApproval,

@@ -1,4 +1,4 @@
-import { isLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { isLocale, type Locale } from '@zhin.js/kernel';
 
 /**
  * Static policy: per-turn locale remains in the dynamic context, keeping cached prefixes stable.

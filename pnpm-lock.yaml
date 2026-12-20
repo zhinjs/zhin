@@ -152,15 +152,15 @@ importers:
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../packages/host/http
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../logger
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../packages/console/pagemanager
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../../packages/im/plugin-runtime
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../packages/im/runtime
@@ -921,12 +921,9 @@ importers:
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../plugin-contract
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../../im/feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../../im/plugin-runtime
+        version: link:../../im/kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -940,12 +937,9 @@ importers:
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../plugin-contract
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../../im/feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../../im/plugin-runtime
+        version: link:../../im/kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -962,18 +956,15 @@ importers:
       '@zhin.js/contract':
         specifier: workspace:*
         version: link:../contract
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../../im/feature-kit
+        version: link:../../im/kernel
       '@zhin.js/layout':
         specifier: workspace:*
         version: link:../layout
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../page
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../../im/plugin-runtime
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
@@ -1060,15 +1051,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../im/core
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../im/feature-kit
+        version: link:../im/kernel
       '@zhin.js/middleware':
         specifier: workspace:*
         version: link:../im/middleware
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../im/plugin-runtime
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -1119,12 +1107,12 @@ importers:
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../http
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../../im/plugin-runtime
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
@@ -1181,12 +1169,12 @@ importers:
       '@zhin.js/host-http-contract':
         specifier: workspace:*
         version: link:../http-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../../im/plugin-runtime
       '@zhin.js/schedule':
         specifier: workspace:*
         version: link:../../../basic/schedule
@@ -1240,18 +1228,15 @@ importers:
 
   packages/im/adapter:
     dependencies:
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1299,9 +1284,6 @@ importers:
       '@zhin.js/database':
         specifier: workspace:*
         version: link:../../../basic/database
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@zhin.js/harness':
         specifier: workspace:*
         version: link:../harness
@@ -1320,9 +1302,6 @@ importers:
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
       '@zhin.js/prompt-section':
         specifier: workspace:*
         version: link:../prompt-section
@@ -1375,12 +1354,9 @@ importers:
 
   packages/im/agent-feature:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1397,9 +1373,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
       undici:
         specifier: ^8.12.2
         version: 8.12.3
@@ -1443,18 +1416,15 @@ importers:
 
   packages/im/command:
     dependencies:
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
       segment-matcher:
         specifier: ^1.0.5
         version: 1.0.5
@@ -1468,12 +1438,9 @@ importers:
 
   packages/im/component:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1496,9 +1463,6 @@ importers:
       '@zhin.js/database':
         specifier: workspace:*
         version: link:../../../basic/database
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@zhin.js/handler':
         specifier: workspace:*
         version: link:../handler
@@ -1520,9 +1484,6 @@ importers:
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
       '@zhin.js/schedule-feature':
         specifier: workspace:*
         version: link:../schedule-feature
@@ -1546,30 +1507,14 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/im/feature-kit:
-    dependencies:
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
   packages/im/handler:
     dependencies:
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../im-contract
-      '@zhin.js/plugin-runtime':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1630,12 +1575,9 @@ importers:
 
   packages/im/mcp-feature:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1646,15 +1588,12 @@ importers:
 
   packages/im/middleware:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
+        version: link:../kernel
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1665,18 +1604,9 @@ importers:
 
   packages/im/permission:
     dependencies:
-      '@zhin.js/plugin-runtime':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../plugin-runtime
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/im/plugin-runtime:
+        version: link:../kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1687,12 +1617,9 @@ importers:
 
   packages/im/prompt-section:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1703,12 +1630,9 @@ importers:
 
   packages/im/runtime:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
       ajv:
         specifier: 8.18.0
         version: 8.18.0
@@ -1773,12 +1697,9 @@ importers:
 
   packages/im/schedule-feature:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1789,12 +1710,9 @@ importers:
 
   packages/im/skill:
     dependencies:
-      '@zhin.js/feature-kit':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../feature-kit
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
+        version: link:../kernel
       js-yaml:
         specifier: ^5.4.1
         version: 5.5.0
@@ -1808,18 +1726,15 @@ importers:
 
   packages/im/tool:
     dependencies:
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1851,9 +1766,6 @@ importers:
       '@zhin.js/database':
         specifier: workspace:*
         version: link:../../../basic/database
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../feature-kit
       '@zhin.js/harness':
         specifier: workspace:*
         version: link:../harness
@@ -1878,9 +1790,6 @@ importers:
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../plugin-runtime
       '@zhin.js/prompt-section':
         specifier: workspace:*
         version: link:../prompt-section
@@ -1976,9 +1885,9 @@ importers:
 
   packages/toolkit/create-zhin:
     dependencies:
-      '@zhin.js/plugin-runtime':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../../im/plugin-runtime
+        version: link:../../im/kernel
       '@zhin.js/scaffold-wizard':
         specifier: workspace:*
         version: link:../scaffold-wizard
@@ -2020,9 +1929,9 @@ importers:
 
   packages/toolkit/scaffold-wizard:
     dependencies:
-      '@zhin.js/plugin-runtime':
+      '@zhin.js/kernel':
         specifier: workspace:*
-        version: link:../../im/plugin-runtime
+        version: link:../../im/kernel
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
@@ -2094,12 +2003,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../im/core
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../im/kernel
       '@zhin.js/middleware':
         specifier: workspace:*
         version: link:../../im/middleware
-      '@zhin.js/plugin-runtime':
-        specifier: workspace:*
-        version: link:../../im/plugin-runtime
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
@@ -2136,12 +2045,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2179,12 +2088,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2246,9 +2155,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -2258,6 +2164,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2337,15 +2246,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2419,12 +2328,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2480,12 +2389,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2568,9 +2477,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -2580,6 +2486,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2641,12 +2550,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2711,12 +2620,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2769,12 +2678,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2821,15 +2730,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -2912,9 +2821,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -2924,6 +2830,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3006,9 +2915,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -3018,6 +2924,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3094,15 +3003,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3179,9 +3088,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -3191,6 +3097,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3279,15 +3188,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3376,15 +3285,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3461,15 +3370,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3537,15 +3446,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3619,15 +3528,15 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3707,9 +3616,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -3719,6 +3625,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3801,9 +3710,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -3813,6 +3719,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3886,9 +3795,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -3898,6 +3804,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -3962,9 +3871,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -3974,6 +3880,9 @@ importers:
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -4041,12 +3950,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
@@ -5893,12 +5802,6 @@ packages:
     resolution: {integrity: sha512-xZA4cj7w3D8Q08ruUVvrOafVxgUmq237smb8rt7h/WIsBJTvJKzqw8wl4nIlpRvs3Kpkzy/sVODsnxTePmUGsQ==, tarball: https://npm.pkg.github.com/download/@icqqjs/icqq/1.12.3/e1da56ef7b5894bb6758bd0c3aba881a6bd78bc4}
     engines: {node: '>= v14'}
 
-  '@icqqjs/qqsign@0.1.1':
-    resolution: {integrity: sha512-t5xygciaWI6MBX65lwvlpJd+lIR9m1OQiPGj26r6YTY9xJRnjEuZPtPZkedZTH2C0mpdNtLl5uAAywkcG67RZA==, tarball: https://npm.pkg.github.com/download/@icqqjs/qqsign/0.1.1/2feef492816e0620c2053ace870b09229df46ea8}
-    engines: {node: '>=18'}
-    peerDependencies:
-      '@icqqjs/icqq': '*'
-
   '@imhelper/milky-v1@1.0.10':
     resolution: {integrity: sha512-m9+YFu7T6EnDAhlkFg35X8Slzs6FJcjlevpEc6jm6F/W+KZbJCs88Q1+6xStfHlZrnJ1wIsVUgFEeZ3lcy8CBA==}
     peerDependencies:
@@ -7618,9 +7521,6 @@ packages:
     engines: {node: '>=24.0.0 <25'}
     peerDependencies:
       '@wchats/ipad-sign': 0.0.1
-    peerDependenciesMeta:
-      '@wchats/ipad-sign':
-        optional: true
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
@@ -11101,18 +11001,11 @@ snapshots:
       silk-wasm: 3.7.1
       triptrap: 0.0.17
       ws: 8.23.1
-    optionalDependencies:
-      '@icqqjs/qqsign': 0.1.1(@icqqjs/icqq@1.12.3)
     transitivePeerDependencies:
       - bufferutil
       - debug
       - supports-color
       - utf-8-validate
-
-  '@icqqjs/qqsign@0.1.1(@icqqjs/icqq@1.12.3)':
-    dependencies:
-      '@icqqjs/icqq': 1.12.3
-    optional: true
 
   '@imhelper/milky-v1@1.0.10(imhelper@1.0.10)':
     dependencies:
@@ -12958,7 +12851,7 @@ snapshots:
   '@wchats/ipad-sign@0.0.1': {}
 
   '@wchats/ipad@0.0.1(@wchats/ipad-sign@0.0.1)':
-    optionalDependencies:
+    dependencies:
       '@wchats/ipad-sign': 0.0.1
 
   '@workflow/serde@4.1.0': {}

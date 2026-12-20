@@ -7,7 +7,7 @@ import {
   createToken,
   definePlugin,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import commandFeature, {
   CommandIndex,
   commandFeatureId,

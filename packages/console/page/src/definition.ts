@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale, ValidationContext } from '@zhin.js/kernel';
 import {
   definePage as baseDefinePage,
   normalizeClientModuleArtifact,
@@ -57,7 +57,6 @@ import {
   type BlueprintImCardProjection,
   type BlueprintCliPanelOptions,
 } from '@zhin.js/console-contract';
-import type { ValidationContext } from '@zhin.js/feature-kit';
 
 export {
   CONSOLE_PAGE_SECTIONS,

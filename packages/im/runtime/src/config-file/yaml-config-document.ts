@@ -2,7 +2,7 @@ import {
   ConfigPatchPathError,
   type ConfigPatch,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { isDeepStrictEqual } from 'node:util';
 import { isCollection, isMap, isNode, isScalar, isSeq, parseDocument, visit, type Document } from 'yaml';
 import {

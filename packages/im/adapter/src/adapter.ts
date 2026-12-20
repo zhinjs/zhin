@@ -7,7 +7,7 @@ import { configuredSelfProfile, endpointCreationConfiguration, isEndpointProfile
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { EndpointDeliveryError, SELF_PROFILE_FIELDS } from '@zhin.js/im-contract';
-import { computeBackoffDelay, DisposeStack, environmentReferencesIn, GenerationCompensationError, type CapabilityId } from '@zhin.js/plugin-runtime';
+import { computeBackoffDelay, DisposeStack, environmentReferencesIn, GenerationCompensationError, type CapabilityId } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { retireEndpoint, isEndpoint, endpointRuntimeOf, type AnyEndpoint } from './endpoint-specification.js';
 import type { EndpointSendRequest, EndpointSendResult } from './endpoint-contract.js';

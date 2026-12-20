@@ -10,7 +10,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const packageManager = JSON.parse(
   fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
 ).packageManager;
-const targetName = process.argv[2] ?? '@zhin.js/plugin-runtime';
+const targetName = process.argv[2] ?? '@zhin.js/kernel';
 const budgetBytes = (targetName === '@zhin.js/runtime' ? 7 : 5) * 1024 * 1024;
 const workspaceGraph = readWorkspaceGraph();
 if (!workspaceGraph.has(targetName)) {

@@ -9,7 +9,7 @@
  */
 import { getLogger } from '@zhin.js/logger';
 import type { TurnCapabilities } from '@zhin.js/core';
-import { resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { resolveLocale, type Locale } from '@zhin.js/kernel';
 import { labelThirdPartyGuidance } from './third-party-guidance.js';
 
 const logger = getLogger('agent.platform-guidance');

@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 import type { GamePlayer } from './command-message.js';
 
 const messages = createMessages({

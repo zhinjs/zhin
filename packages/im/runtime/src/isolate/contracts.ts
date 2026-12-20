@@ -1,4 +1,4 @@
-import { createToken, type Dispose, type PluginId } from '@zhin.js/plugin-runtime';
+import { createToken, type Dispose, type PluginId } from '@zhin.js/kernel';
 
 export type IsolatedPluginStatus =
   | 'prepared'

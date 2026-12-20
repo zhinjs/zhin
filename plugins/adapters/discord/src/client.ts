@@ -13,6 +13,6 @@ export function requireDiscordGatewayClient(client: DiscordClient): DiscordClien
   throw new Error('This Discord tool requires a Gateway Endpoint Client');
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly discord: DiscordAdapter; }
 }

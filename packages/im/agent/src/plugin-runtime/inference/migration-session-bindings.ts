@@ -20,7 +20,7 @@ import {
   normalizeDatabaseHostConfig,
   type DatabaseHostConfig,
 } from "@zhin.js/core/runtime";
-import { readPrivateDocument, rootPluginId } from "@zhin.js/plugin-runtime";
+import { readPrivateDocument, rootPluginId } from "@zhin.js/kernel";
 import { openHeadlessInferenceHost } from "./headless-host.js";
 import { readStoredInferenceGraph } from "./repository.js";
 import { hostModelOwnerId } from "./host-identity.js";

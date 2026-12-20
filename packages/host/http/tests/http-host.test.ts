@@ -12,7 +12,7 @@ import {
   rootPluginId,
   type GenerationAdmissionGate,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { type HttpHost, type HttpHandler, type WsConnection } from '../src/http-host.js';
 import { createHttpHost } from '../src/node/server.js';
 import { createHttpHostGroup } from '../src/node/listener-group.js';

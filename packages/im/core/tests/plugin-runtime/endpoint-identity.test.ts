@@ -1,5 +1,5 @@
 import { childPluginId, rootPluginId, createCapabilitySlot, createSnapshotView, SnapshotStore,
-  type SnapshotState } from '@zhin.js/plugin-runtime';
+  type SnapshotState } from '@zhin.js/kernel';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter,
   endpointSpec, endpointEventGatewayToken, type Endpoint } from '@zhin.js/adapter';
 import { ImRuntime } from '../../src/plugin-runtime/im/index.js';

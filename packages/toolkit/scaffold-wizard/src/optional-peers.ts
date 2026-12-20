@@ -1,7 +1,7 @@
 import { wizardText } from './messages.js';
 import fs from 'fs-extra';
 import path from 'node:path';
-import { readPluginConfigurationMap, type Locale } from '@zhin.js/plugin-runtime';
+import { readPluginConfigurationMap, type Locale } from '@zhin.js/kernel';
 import { findMissingPackageDependencies, findUnresolvedPackageInstalls, type PackageJsonLike } from './project-deps.js';
 
 export const SPEECH_PACKAGE = '@zhin.js/speech';

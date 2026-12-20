@@ -4,7 +4,7 @@ import {
   createToken,
   outboundHostToken,
   scheduleHostToken,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   BaseSessionService,
   GameSessionConflictError,

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_TOKEN_USAGE, type AgentMessage, type AssistantMessage, type Context, type Model } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { createMissingToolResolver } from '../../src/core/missing-tool-resolver.js';
 import { withoutForbiddenShell } from '../../src/plugin-runtime/native-bash-tool.js';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';

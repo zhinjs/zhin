@@ -1,5 +1,11 @@
-import { bindOperationInput, readOperationSession } from '@zhin.js/feature-kit';
-import { createSnapshotView, rootPluginId, childPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import {
+  bindOperationInput,
+  readOperationSession,
+  createSnapshotView,
+  rootPluginId,
+  childPluginId,
+  type SnapshotState,
+} from '@zhin.js/kernel';
 import { RuntimeMessage } from '../src/plugin-runtime/im/contracts.js';
 
 function fixture() {

@@ -6,7 +6,7 @@ import {
   type MiddlewareTarget,
 } from '../src/index.js';
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry {
     'mw-shorthand-adapter': { readonly tag: string };
   }

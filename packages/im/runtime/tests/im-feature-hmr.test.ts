@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { definePlugin, rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { definePlugin, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import adapterFeature, {
   AdapterIndex,
   Adapter, endpointSpec, createEndpointSpecification, type Endpoint,

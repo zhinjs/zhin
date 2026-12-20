@@ -3,12 +3,10 @@ import {
   type CapabilitySlot,
   type PluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import {
   OwnerCapabilityIndex,
   createConstructionContext,
   type OwnerCapabilityEntry,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import {
   assertMcpClient,
   normalizeMcpToolHints,

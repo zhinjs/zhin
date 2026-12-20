@@ -2,8 +2,11 @@
  * Command authoring API consumed from `zhin.js/command`.
  * @module zhin.js/command
  */
-import { resolveLocale, type Locale, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import {
+  resolveLocale,
+  type Locale,
+  type PluginId,
+  type RuntimeSnapshot,
   createCapabilityContext,
   type CapabilityOperation,
   readOperationClient,
@@ -13,7 +16,7 @@ import {
   type AdapterClient,
   type RegisteredAdapterName,
   type CapabilityContext,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import { assertPermitSyntax } from '@zhin.js/permission';
 import { validateArgumentSchemas } from './arguments.js';
 import type { UserInteraction } from '@zhin.js/im-contract';
@@ -417,7 +420,7 @@ export interface CommandDefinition<
   execute(context: CommandContext<TConfig, TInput, TAdapter>): TResult | Promise<TResult>;
 }
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addCommand<
       TResult = unknown,

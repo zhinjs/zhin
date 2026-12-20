@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createConfigDocument, RootRuntime, ProjectGraphService, type ModuleRuntime } from '@zhin.js/runtime';
 import { loadRuntimeEnvironmentLayers } from '../../../../host/gateway/src/project/environment.js';
-import { definePlugin, pluginVerificationToken } from '@zhin.js/plugin-runtime';
+import { definePlugin, pluginVerificationToken } from '@zhin.js/kernel';
 import { PluginManagementWorkflow, PluginManagementOperationError, NO_RUNNING_INSTANCE, INSTANCE_NOT_REPORTED } from '../../../../host/gateway/src/plugin-management/workflow.js';
 import { PluginManagementActivity } from '../../../../host/gateway/src/plugin-management/activity.js';
 import { createPluginManagementPort } from '../../src/instance/console/api-routes.js';
@@ -646,7 +646,7 @@ describe('#1250 batch 39: status reflects the running instance, or says it was n
   it('an instance that has not committed a generation yet says so', async () => {
     const root = await fixture();
     await mounted(root);
-    const snapshots = { acquire: () => undefined } as unknown as import('@zhin.js/plugin-runtime').SnapshotReader;
+    const snapshots = { acquire: () => undefined } as unknown as import('@zhin.js/kernel').SnapshotReader;
     const state = await new PluginManagementWorkflow(root, { snapshots }).inspect('reminder');
     expect(state).toMatchObject({ status: 'unknown', statusReason: INSTANCE_NOT_REPORTED, restartRequired: false, generation: null });
     // apply inside such an instance still asks for the restart that brings the plugin up.

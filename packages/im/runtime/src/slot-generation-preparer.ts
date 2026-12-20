@@ -4,8 +4,8 @@ import {
   type CapabilityId,
   type Dispose,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
-import { FeatureDiscovery } from '@zhin.js/feature-kit';
+  FeatureDiscovery,
+} from '@zhin.js/kernel';
 import { FeatureProjector, composeGenerationHandoffs } from './feature-projector.js';
 import type { ModuleRuntime } from './module-runtime.js';
 import { NodeDiscoveryHost } from './node-discovery-host.js';

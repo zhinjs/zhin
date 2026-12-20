@@ -43,7 +43,7 @@ Skill definition 没有连接、timer 或 disposer。HMR 替换 Markdown Slot �
 
 ## 依赖
 
-只依赖 Plugin Runtime、Feature Kit 与 YAML frontmatter parser，不依赖 AI SDK 或向量数据库。
+只依赖 `@zhin.js/kernel` 与 YAML frontmatter parser，不依赖 AI SDK 或向量数据库。
 
 ## 验证
 

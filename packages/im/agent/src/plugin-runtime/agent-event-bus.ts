@@ -1,4 +1,4 @@
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import type { AgentEventBus } from '../event/ai-event-bus.js';
 
 /** Generation-owned Agent lifecycle event publication boundary. */

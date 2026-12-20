@@ -30,7 +30,7 @@ import {
   type CapabilitySlot,
   type RuntimeSnapshot,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   AgentIndex,
   agentFeatureId,

@@ -1,6 +1,13 @@
-import { Scope, createFeaturePrivateToken, createRootPrivateToken, createToken, featureId, rootPluginId,
-  type SnapshotState } from '@zhin.js/plugin-runtime';
-import { defineFeatureProvider } from '@zhin.js/feature-kit';
+import {
+  Scope,
+  createFeaturePrivateToken,
+  createRootPrivateToken,
+  createToken,
+  featureId,
+  rootPluginId,
+  type SnapshotState,
+  defineFeatureProvider,
+} from '@zhin.js/kernel';
 import { FeatureProjector } from '../src/feature-projector.js';
 
 it('supplies only the designated Feature with its private Host resource and never publishes it', async () => {

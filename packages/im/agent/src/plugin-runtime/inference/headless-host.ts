@@ -1,6 +1,6 @@
 import type { EnvironmentExpressionSource } from './credentials.js';
 import { aiProviderDefinitionsToken } from '@zhin.js/ai/provider';
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import type { PersonalSessionOwner } from '../../personal-session/index.js';
 import { createDatabaseHost, type DatabaseHostConfig } from '@zhin.js/core/runtime';
 import { HostInference } from './host.js';

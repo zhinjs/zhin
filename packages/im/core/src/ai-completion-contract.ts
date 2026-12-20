@@ -5,7 +5,7 @@
  * optional `@zhin.js/agent`. The agent provides {@link aiCompletionToken} only when an AI host is
  * configured; check with {@link hasResource} (or `context.has?.(token)`) before `use()`.
  */
-import { createToken, type Token } from '@zhin.js/plugin-runtime';
+import { createToken, type Token } from '@zhin.js/kernel';
 import { isOwner } from './built/chat-role-reader.js';
 
 /** Who a completion is billed to (`onBehalfOf`). `groupId` is `${platform}:${endpoint}:${sceneId}` in group / channel chats. */

@@ -28,7 +28,7 @@
 - 全仓库 TypeScript（ESM），测试 Vitest，Lint ESLint 10 + typescript-eslint，构建产物经 turbo 并行。
 - workspace 覆盖：`basic/*`、`packages/im/*`、`packages/console/*`、`packages/toolkit/*`、`packages/host/*`、`packages/game-kit`、`plugins/{adapters,features,games,services,utils}/*`、`examples/*`、`docs`。
 - `basic/`：基础层（cli / database / logger / schedule / schema）。
-- `packages/im/`：IM 核心层（adapter、agent、ai、command、component、core、feature-kit、kernel、mcp-feature、middleware、plugin-runtime、runtime、skill、tool、zhin 等子包）。
+- `packages/im/`：IM 核心层（adapter、agent、ai、command、component、core、kernel、mcp-feature、middleware、runtime、skill、tool、zhin 等子包）。
 - `packages/host/`：Host 运行时（http / mcp / a2a / gateway；legacy router / api 插件包已删除）。`gateway` 是管理网关（ADR 0054：Console 账号与权限、终端、项目配置、依赖事务、实例监管），不依赖 `zhin.js` 与 IM 层；Console Host 由 `zhin.js/instance` 装配。
 - `packages/console/`：Remote Console（Host 只提供 API，UI 在 console.zhin.dev）。
 - `packages/toolkit/`：create-zhin（`pnpm create zhin-app`）、scaffold-wizard（配置向导）、components（纯 JSX 样式组件）、tailwind（静态工具类）、html-renderer（Shotium）、speech。
@@ -41,19 +41,19 @@
 `package.json` 为准。阅读代码时使用下面的最小依赖图：
 
 ```
-plugin-runtime → feature-kit → adapter / command / component / middleware / handler
+logger / schedule → kernel → adapter / command / component / middleware / handler
 im-contract ───────────────────────────────→ adapter / core / agent
-logger / schema / schedule → kernel ──────→ core / agent
-logger ─────────────────────→ ai ─────────→ agent
+kernel ─────────────────────→ ai ─────────→ agent
 feature packages + kernel ────────────────→ core → zhin
-plugin-runtime + feature-kit ─────────────→ runtime → cli
+kernel ───────────────────────────────────→ runtime → gateway → cli
 ```
 
 | 层 | 包 | 一句话 |
 |----|-----|--------|
-| 基础契约 | `@zhin.js/plugin-runtime`（含 `im-contract` 与 `interaction`） | generation、显式能力图（`definePluginCapabilityGraph`）、身份、消息与交互语义；零/近零依赖 |
-| Feature 机制 | `@zhin.js/feature-kit` 与各 Feature 包 | 能力声明、发现和运行时投影 |
-| 基础服务 | `basic/logger` `schema` `schedule` `database`、`@zhin.js/kernel` | 日志、校验、存储、调度与通用机制 |
+| 内核 | `@zhin.js/kernel` | 插件树、Scope、generation、显式能力图（`definePluginCapabilityGraph`）、Host 契约，Feature provider 与约定发现，以及调度、错误、脱敏、网络等通用原语；`/js-runtime` 子路径收口 Node / Bun 差异 |
+| IM 契约 | `@zhin.js/im-contract`（含 `/interaction`） | 身份、消息段、会话与交互语义；零依赖 |
+| Feature 包 | adapter / command / component / middleware / handler / tool / skill 等 | 在 kernel 的 Feature 机制上各自描述一种能力 |
+| 基础服务 | `basic/logger` `schema` `schedule` `database` | 日志、校验、存储、日历调度 |
 | AI 引擎 | `@zhin.js/ai`（含 `provider-auth` 与 `model-registry`） | Provider、认证、模型注册表、agentLoop、会话、记忆；无 IM 概念 |
 | IM 组装 | `@zhin.js/core`（含 `handler`、`actor` 与 `@zhin.js/core/runtime`） | 组合 Adapter、Command、Component、Middleware、多 Bot 同场 Venue、入站脊柱（`inbound-spine`）与 Database/Outbound/Inbox Host |
 | Agent Harness | `@zhin.js/harness` | Actor 邮局（Mail / Mailbox / Engagement）、权限单调衰减、预算守恒、GuardKernel 与 Engagement Journal（ADR 0048） |
@@ -149,7 +149,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 
 ## 高价值路径
 
-- packages/im/plugin-runtime/src/plugin.ts（`definePlugin`、`definePluginCapabilityGraph`）；Resource Token 在同目录 `token.ts`（`createToken`）
+- packages/im/kernel/src/plugin.ts（`definePlugin`、`definePluginCapabilityGraph`）；Resource Token 在同目录 `token.ts`（`createToken`）
 - packages/im/core/src/feature/adapter.ts
 - packages/im/core/src/plugin-runtime/im/inbound-spine.ts（IM 入站准入、去重、分发与渐进回复脊柱）
 - packages/im/core/src/plugin-runtime/im/inbound-runtime.ts（入站编排、交互协调器与会话事实运行时）

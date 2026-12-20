@@ -14,7 +14,7 @@ import {
   type ProfileSelection,
   type ProviderMutationReceipt,
 } from '@zhin.js/ai/provider';
-import { type JsonValue } from '@zhin.js/plugin-runtime';
+import { type JsonValue } from '@zhin.js/kernel';
 import { normalizeDatabaseHostConfig } from '@zhin.js/core/runtime';
 import { assertStopped, withProjectLock } from '@zhin.js/gateway/project';
 import {

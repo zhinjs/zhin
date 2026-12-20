@@ -10,7 +10,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { isHashedSessionKey, parseConversationSessionKey } from '@zhin.js/console-protocol';
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 import { PromptCacheProbe, type PromptCacheHint } from './prompt-cache.js';
 
 export const DAY_MS = 86_400_000;

@@ -9,7 +9,7 @@ import {
   createConfigDocument,
   type ModuleRuntime,
 } from '@zhin.js/runtime';
-import { definePlugin } from '@zhin.js/plugin-runtime';
+import { definePlugin } from '@zhin.js/kernel';
 import { PluginManagementWorkflow } from '../../src/plugin-management/workflow.js';
 import { GatewayPackageService } from '../../src/packages/service.js';
 

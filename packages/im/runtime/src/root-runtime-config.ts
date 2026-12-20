@@ -4,7 +4,7 @@ import {
   type ConfigDocumentPort, type ConfigDocumentSnapshot, type ConfigPatch, type ControlErrorHandler,
   type FeatureId, type PluginId, type PreparedGeneration, type RuntimeConfigDocument,
   type RuntimeSnapshot, type SnapshotReader, type Token,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { APPLICATION_PLUGIN_RESERVED_KEYS } from './application-plugin-declaration.js';
 import {
   ConfigComposer, ConfigValidationError, HOST_RESOURCE_CONFIG_KEYS,

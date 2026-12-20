@@ -1,5 +1,5 @@
 import type { ClientModuleArtifact } from '@zhin.js/console-contract';
-import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+import type { ClientModuleRequest } from '@zhin.js/kernel';
 
 export interface ClientBuildEntry extends ClientModuleRequest {
   readonly source: string;

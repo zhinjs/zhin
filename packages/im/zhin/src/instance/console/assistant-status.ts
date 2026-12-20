@@ -1,6 +1,6 @@
 import type { AmbientEngagementConfig } from '@zhin.js/ai';
 import type { DecisionObservation } from '@zhin.js/agent/runtime';
-import { definePluginConsoleRpc, type PluginConsoleRpc, type PluginConsoleRpcJson } from '@zhin.js/plugin-runtime';
+import { definePluginConsoleRpc, type PluginConsoleRpc, type PluginConsoleRpcJson } from '@zhin.js/kernel';
 import type { AmbientDecision, EngagementCompareReport, EngagementJudgeCall } from '@zhin.js/agent/runtime';
 import { dayKeyOf, defaultUsageTimeZone } from '@zhin.js/gateway/usage';
 import { decisionReplayQueries, type DecisionEventsSource } from './decision-replay.js';

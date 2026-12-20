@@ -2,8 +2,7 @@
  * Component authoring API consumed from `zhin.js/component`.
  * @module zhin.js/component
  */
-import type { PluginNodeSnapshot, Token } from '@zhin.js/plugin-runtime';
-import type { CapabilityContext } from '@zhin.js/feature-kit';
+import type { PluginNodeSnapshot, Token, CapabilityContext } from '@zhin.js/kernel';
 
 const componentBrand = 'zhin.component/1' as const;
 
@@ -40,7 +39,7 @@ export interface ComponentDefinition<
   render(props: TProps, context: ComponentContext<TConfig>): TResult | Promise<TResult>;
 }
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addComponent<TProps = unknown, TResult = unknown>(
       localName: string,

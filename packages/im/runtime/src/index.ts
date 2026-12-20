@@ -1,4 +1,4 @@
-export * from '@zhin.js/plugin-runtime';
+export * from '@zhin.js/kernel';
 export * from './config-composer.js';
 export * from './layered-config.js';
 export * from './config-secrets.js';

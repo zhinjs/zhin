@@ -141,10 +141,10 @@ async function checkPackedAdapterConsumer(plugin, manifest, packedFile, scaffold
     target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', strict: true,
     noEmit: true, skipLibCheck: false, types: ['node'],
   }, include: ['consumer.ts'] }));
-  await writeFile(path.join(consumer, 'independent-platform.d.ts'), `import type {} from '@zhin.js/feature-kit';
+  await writeFile(path.join(consumer, 'independent-platform.d.ts'), `import type {} from '@zhin.js/kernel';
 declare class IndependentEndpoint { independentSdk(value: string): void; }
 declare class IndependentAdapter { getEndpoint(id: string): IndependentEndpoint | undefined; }
-declare module '@zhin.js/feature-kit' { interface AdapterRegistry { 'independent-packed-platform': IndependentAdapter; } }
+declare module '@zhin.js/kernel' { interface AdapterRegistry { 'independent-packed-platform': IndependentAdapter; } }
 `);
   await writeFile(path.join(consumer, 'consumer.ts'), `import '${manifest.name}';
 import './independent-platform.js';

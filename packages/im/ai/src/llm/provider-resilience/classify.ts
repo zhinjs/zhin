@@ -4,7 +4,7 @@ import {
   isFinishFailureMessage,
   type FinishFailureKind,
 } from "../bridge/finish-reason.js";
-import { parseRetryAfterMs } from "@zhin.js/plugin-runtime";
+import { parseRetryAfterMs } from "@zhin.js/kernel";
 import { isContextOverflowError } from "../context-overflow.js";
 import { ProviderProtocolError } from "../../providers/errors.js";
 import { ProviderResponseError } from "../provider-error-facts.js";

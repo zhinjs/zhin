@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DataMigrationError, featureId, normalizeDeliveryTarget, pluginDataMigrationProviderToken, generationAdmissionSource,
   type DataMigrationInventory, type DataMigrationPlan, type DataMigrationReceipt, type DataMigrationInspection, type DeliveryTarget,
   type PluginDataMigrationProvider, type PluginId, type RuntimeSnapshot, type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { DataMigrationPlanStore, type StoredDataMigrationPlan } from './plan-store.js';
 
 interface MigrationAdapterIndexLike {

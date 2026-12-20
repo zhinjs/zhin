@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createToken, type CapabilityId } from '@zhin.js/plugin-runtime';
+import { createToken, type CapabilityId } from '@zhin.js/kernel';
 import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im-contract';
 import type { PeerRegistry } from '@zhin.js/adapter';
 import { getLogger } from '@zhin.js/logger';

@@ -10,8 +10,16 @@ import {
   handlerFeature,
   type HandlerDefinition,
 } from '../src/index.js';
-import { operationInputBinding, operationSession, type OperationSession, type DirectoryEntry, type DiscoveryHost } from '@zhin.js/feature-kit';
-import type { CapabilitySlot, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import {
+  operationInputBinding,
+  operationSession,
+  type OperationSession,
+  type DirectoryEntry,
+  type DiscoveryHost,
+  type CapabilitySlot,
+  type PluginId,
+  type RuntimeSnapshot,
+} from '@zhin.js/kernel';
 
 // ---------------------------------------------------------------------------
 // defineHandler
@@ -418,7 +426,7 @@ async function discoverHandlers(
 }
 
 // The test platform registers its Adapter once, just like an installed platform declaration.
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'handler-test': { readonly adapterEvents: Record<string, unknown>; getEndpoint(instance: string): object | undefined } }
 }
 declare module '../src/definition.js' { interface HandlerEventMap { 'session.message': [event: unknown] } }

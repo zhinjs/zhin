@@ -1,11 +1,19 @@
 import { adapterFeatureId, isAdapterIndex, isSimulationOnlyAdapterIndex } from '@zhin.js/adapter';
 import type { CommandDispatchResult, CommandExecutionLimit, CommandIndex, CommandMenuPage, CommandValidationIssue } from '@zhin.js/command';
-import { readOperationInputResources } from '@zhin.js/feature-kit';
+import {
+  readOperationInputResources,
+  createToken,
+  createMessages,
+  resolveLocale,
+  type CapabilityId,
+  type Locale,
+  type PluginId,
+  type RuntimeSnapshot,
+} from '@zhin.js/kernel';
 import type { ConversationRef } from '@zhin.js/im-contract';
 import { Fragment, jsx } from '@zhin.js/jsx';
 import { describeCommandDenial } from '@zhin.js/permission';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { createToken, createMessages, resolveLocale, type CapabilityId, type Locale, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import type { Message, MessageSenderRef, SendContent } from './contracts.js';
 import { silencesCommandDenial } from './interaction-refusal.js';
 import { resolveOutboundInteractivePolicy, resolveOutboundMarkdownPolicy, resolveOutboundSupportedSegments } from './outbound-segments.js';

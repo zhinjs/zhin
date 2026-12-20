@@ -26,6 +26,6 @@ export class BilibiliLiveAdapter extends Adapter<BilibiliLiveEndpoint, BilibiliL
     return new BilibiliLiveEndpoint({ id: execution.canonicalId, config: resolveBilibiliLiveConfig(input), signal: execution.signal });
   }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'bilibili-live': BilibiliLiveAdapter; }
 }

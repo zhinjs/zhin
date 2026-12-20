@@ -18,7 +18,7 @@ import {
 } from '@zhin.js/core/runtime';
 import type { InferenceOperationScope } from '@zhin.js/ai/provider';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { CapabilityId, RuntimeSnapshot, SnapshotLease } from '@zhin.js/plugin-runtime';
+import type { CapabilityId, RuntimeSnapshot, SnapshotLease } from '@zhin.js/kernel';
 import type { TurnAccessContext } from '../../turn/turn-ingress.js';
 import { speakBlockReasonCode } from '../../decision-events.js';
 import { isCancelIntent } from '../../turn/index.js';

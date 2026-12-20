@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpHost, type ProcessHttpHost } from '@zhin.js/host-http/node';
 import { withTestUsers } from './utils/console-users.js';
 import { adapterFeatureId } from '@zhin.js/adapter';
-import { SnapshotStore, databaseHostToken, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, databaseHostToken, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { createPrimaryConfig, createEnvStore, primaryConfigToken } from '@zhin.js/runtime';
 import { readReadiness, registerReadinessRoutes, type ReadinessPolicy } from '@zhin.js/runtime';
 import { fetchReadiness } from '@zhin.js/runtime';

@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
+import { currentRuntime } from '@zhin.js/kernel/js-runtime';
 import chalk from 'chalk';
 import fs from 'fs-extra';
 import path from 'path';
@@ -7,7 +7,7 @@ import { exec } from 'child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'util';
 import { formatCompact } from '@zhin.js/logger';
-import { readPluginConfigurationMap } from '@zhin.js/plugin-runtime';
+import { readPluginConfigurationMap } from '@zhin.js/kernel';
 import {
   diagnoseAIDependencies,
   formatAIDependencyFixCommand,

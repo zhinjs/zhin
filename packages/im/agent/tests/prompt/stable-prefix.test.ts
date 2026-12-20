@@ -7,7 +7,7 @@ import { structuredReplyInstruction } from '../../src/outbound/structured-reply.
 import { estimatePromptTokens } from '../../src/prompt/estimate-tokens.js';
 import { buildCapabilityContext } from '../../src/plugin-runtime/full-agent-turn-engine.js';
 import { PromptAssemblyRegistry } from '../../src/prompt/prompt-assembly-registry.js';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { SKILL_DISCLOSURE_PROMPT_HINT } from '../../src/skill/progressive-disclosure.js';
 
 type Turn = NonNullable<RichSystemPromptContext['turn']>;

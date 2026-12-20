@@ -15,7 +15,7 @@ import { ImRuntime, imOperationResourcesToken, type Message } from '@zhin.js/cor
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '@zhin.js/middleware';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import { SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, primaryConfigToken, rootPluginId,
-  type PrimaryConfig, type SnapshotState } from '@zhin.js/plugin-runtime';
+  type PrimaryConfig, type SnapshotState } from '@zhin.js/kernel';
 import { createHostOperationResources } from '@zhin.js/agent/runtime';
 import { createRuntimeManagementCommands, type RuntimeManagementDispatch } from '@zhin.js/agent';
 import { dispatchLeaseToken } from '../../../../agent/src/plugin-runtime/inference/dispatch-lease.js';

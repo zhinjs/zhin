@@ -9,7 +9,7 @@ export {
   readOperationClient,
   type AdapterClient,
   type RegisteredAdapterName,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 /** @internal Feature provider installed by the Runtime composition root. */
 export * from './provider.js';
 /** @internal Runtime Tool projection. */

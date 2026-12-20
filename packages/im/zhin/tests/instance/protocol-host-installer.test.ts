@@ -5,7 +5,7 @@ import {
   Scope,
   SnapshotStore,
   rootPluginId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { httpHostToken } from '@zhin.js/host-http';
 import { agentHostToken } from '@zhin.js/agent/runtime';
 import type { RootResourceContext } from '@zhin.js/runtime';

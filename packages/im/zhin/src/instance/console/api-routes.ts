@@ -5,7 +5,7 @@ import type {
   DatabaseHost,
   RuntimeSnapshot,
   SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   createPluginLifecycleStore,
   resolvePluginLifecycleFile,

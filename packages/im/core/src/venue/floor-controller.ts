@@ -1,4 +1,4 @@
-import { sleep as defaultSleep } from '@zhin.js/plugin-runtime';
+import { sleep as defaultSleep } from '@zhin.js/kernel';
 
 export interface VenueFloorControllerOptions {
   readonly minIntervalMs?: number;

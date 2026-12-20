@@ -1,8 +1,6 @@
-import type {
-  CapabilitySlot,
-  PluginId,
-  RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+import type { CapabilitySlot } from '../capability.js';
+import type { PluginId } from '../identity.js';
+import type { RuntimeSnapshot } from '../snapshot.js';
 
 export interface OwnerCapabilityEntry<TDefinition> {
   readonly owner: PluginId;

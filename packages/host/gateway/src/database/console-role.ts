@@ -6,7 +6,7 @@
  */
 import { join } from 'node:path';
 import { createConfigDocument } from '@zhin.js/runtime/config';
-import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/plugin-runtime';
+import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/kernel';
 import {
   consoleRoleName,
   generateConsolePassword,

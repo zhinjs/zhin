@@ -1,4 +1,4 @@
-import { PLUGIN_CATEGORIES, isPluginCategory, type PluginCategory, type Locale } from '@zhin.js/plugin-runtime';
+import { PLUGIN_CATEGORIES, isPluginCategory, type PluginCategory, type Locale } from '@zhin.js/kernel';
 
 export interface PackageReference {
   readonly package: string;

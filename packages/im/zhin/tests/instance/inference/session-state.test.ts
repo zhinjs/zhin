@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { PersonalSessionService, personalSessionIdentity, personalSessionOwnerId } from '@zhin.js/agent/personal-session';
 import { InferenceSessionRepository } from '@zhin.js/agent/runtime';
 import { InferenceSessionManagement } from '@zhin.js/agent/runtime';

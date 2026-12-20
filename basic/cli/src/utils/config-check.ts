@@ -15,7 +15,7 @@ import { expandEnvironmentValue, readApplicationPluginDeclaration } from '@zhin.
 import { DEFAULT_HTTP_PORT, InvalidHttpPortError, describeInvalidPortValue, parseHttpPort } from '@zhin.js/host-http';
 import { findConfigFile, readConfig } from '@zhin.js/gateway/project';
 import { detectLegacyConfig, formatLegacyConfigHint } from '@zhin.js/gateway/project';
-import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
+import { hostModelOwnerId } from '@zhin.js/kernel';
 import { loadAiConfigUtils, type AiConfigUtils } from '@zhin.js/gateway/config';
 
 export type ConfigIssueSeverity = 'error' | 'warn' | 'info';

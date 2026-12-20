@@ -6,8 +6,7 @@ import {
   type InferenceGraphSnapshot,
   type ProviderCallContext,
 } from '@zhin.js/ai/provider';
-import type { OperationResourceView } from '@zhin.js/feature-kit';
-import type { SnapshotLease, SnapshotReader, Token } from '@zhin.js/plugin-runtime';
+import type { OperationResourceView, SnapshotLease, SnapshotReader, Token } from '@zhin.js/kernel';
 import { usageSubjectFromMessage, type UsageSubject } from '@zhin.js/core';
 import type { ImOperationResourcesPort } from '@zhin.js/core/runtime';
 import {

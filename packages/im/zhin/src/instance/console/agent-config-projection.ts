@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { ROOT_CONFIG_FILE_NAMES, selectRootConfigFile } from '@zhin.js/plugin-runtime';
+import { ROOT_CONFIG_FILE_NAMES, selectRootConfigFile } from '@zhin.js/kernel';
 
 type AgentConfiguration = {
   readonly agents?: Record<string, {

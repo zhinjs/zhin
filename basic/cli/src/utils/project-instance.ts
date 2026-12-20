@@ -2,7 +2,7 @@
  * Loads the project's `zhin.js` instance modules (ADR 0054 §0). `@zhin.js/cli` does not depend on
  * `zhin.js` or any IM layer: commands that need instance code resolve it from the project at run time.
  */
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { moduleResolve } from 'import-meta-resolve';

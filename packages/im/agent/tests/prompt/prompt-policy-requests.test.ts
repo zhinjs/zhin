@@ -1,7 +1,7 @@
 import { executionBundle } from '../helpers/execution-bundle.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createUserMessage, type AgentMessage, type AgentTool } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { DEFAULT_CONFIG } from '../../src/config/index.js';
 import { buildBootstrapContextSection } from '../../src/bootstrap.js';
 import { ContextSystem } from '../../src/context/context-system.js';

@@ -4,7 +4,7 @@
  * is testable without starting an instance.
  */
 import { basename, relative } from 'node:path';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type {
   GenerationInvalidationPlan,
   HmrReloadReport,

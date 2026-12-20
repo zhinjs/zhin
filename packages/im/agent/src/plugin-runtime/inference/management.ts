@@ -39,7 +39,7 @@ import {
   type ModelFallbackEvent,
   type ModelUnavailability,
 } from '@zhin.js/ai';
-import { createHostDocumentCipher, parseEnvironmentReference, parseEnvUri } from '@zhin.js/plugin-runtime';
+import { createHostDocumentCipher, parseEnvironmentReference, parseEnvUri } from '@zhin.js/kernel';
 import { InferenceAuthenticationError, InferenceCredentialStore, credentialMaterialFingerprint, environmentExpressionSource, normalizeApiKeyMaterial, type EnvironmentExpressionSource } from './credentials.js';
 import { createPersonalModelFetch } from './personal-network.js';
 import { HostAccountRuntime, type AccountStatusView } from './account-runtime.js';

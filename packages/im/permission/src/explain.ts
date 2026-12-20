@@ -1,6 +1,6 @@
 import { BOT_PERMIT_KINDS, checkBuiltinPermit, parsePermitName, removedPermitReplacement, type PermitKind } from './builtin.js';
 import type { PermissionSubject } from './subject.js';
-import { resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { resolveLocale, type Locale } from '@zhin.js/kernel';
 import { permissionMessages } from './messages.js';
 
 /** A simulation of declared conditions, never an authorization decision. */

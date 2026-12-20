@@ -7,7 +7,7 @@ import {
   resolveLocale,
   type RootResourceInstaller,
   type SnapshotLease,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { VenueDefinition } from '@zhin.js/core';
 import type { ImRuntime } from '@zhin.js/core/runtime';

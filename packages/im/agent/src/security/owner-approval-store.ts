@@ -1,4 +1,4 @@
-import type { DataMigrationInventory, Locale } from '@zhin.js/plugin-runtime';
+import type { DataMigrationInventory, Locale } from '@zhin.js/kernel';
 import { ownerApprovalMessages as t } from './owner-approval-messages.js';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';

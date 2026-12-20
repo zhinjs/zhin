@@ -6,7 +6,7 @@ import { resolveInferenceManagementPrincipal } from '@zhin.js/agent/runtime';
 import { InferenceSessionManagement } from '@zhin.js/agent/runtime';
 import { join } from 'node:path';
 import { InferenceCredentialStore, credentialMaterialFingerprint } from '@zhin.js/agent/runtime';
-import { resolveHostCredentialSource } from '@zhin.js/plugin-runtime';
+import { resolveHostCredentialSource } from '@zhin.js/kernel';
 import { setupInferenceManagement } from './fixtures.js';
 
 async function setup(method: 'api-key' | 'oauth' = 'oauth') {

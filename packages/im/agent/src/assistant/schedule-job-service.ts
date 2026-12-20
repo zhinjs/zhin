@@ -19,7 +19,7 @@ export function generateScheduleJobId(): string {
 }
 
 export interface ScheduleAddInput {
-  locale?: import('@zhin.js/plugin-runtime').Locale;
+  locale?: import('@zhin.js/kernel').Locale;
   id?: string;
   label?: string;
   prompt: string;

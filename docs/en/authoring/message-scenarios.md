@@ -52,7 +52,7 @@ Install the actual dependencies in that directory:
 
 ```bash
 pnpm add zhin.js @zhin.js/command
-pnpm add -D @zhin.js/testing @zhin.js/plugin-runtime @zhin.js/adapter tsx
+pnpm add -D @zhin.js/testing @zhin.js/kernel @zhin.js/adapter tsx
 ```
 
 `plugin.ts`:

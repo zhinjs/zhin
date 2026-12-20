@@ -7,8 +7,6 @@
 ```
 packages/
   im/           # Agent + IM/通道运行时主链（单向依赖）
-    plugin-runtime/  # Plugin tree / Scope / generation，零生产依赖
-    feature-kit/     # 自定义 Feature provider interface
     adapter/
     command/
     component/
@@ -18,9 +16,7 @@ packages/
     agent-feature/
     mcp-feature/
     runtime/         # Root control plane、配置合成、发现与 HMR
-    config-file/     # 事务化 YAML/JSON ConfigDocument adapter
-    isolate/        # 可选 Worker/process 隔离运行时
-    kernel/          # 调度、错误、IM identity 与通用工具
+    kernel/          # 内核：Plugin tree / Scope / generation、Feature provider、通用原语
     ai/
     core/
     agent/
@@ -45,17 +41,16 @@ Remote Console 静态 UI 在独立仓库 [zhinjs/console](https://github.com/zhi
 
 `contract` → `pagemanager` → `client` → `packages/host/http`
 
-Plugin 主链：`plugin-runtime` → `feature-kit` → 领域 Feature → `core` → `agent` → `zhin`
+Plugin 主链：`kernel` → 领域 Feature → `core` → `agent` → `zhin`
 
-`kernel` 只承载框架无关机制；Plugin lifecycle 属于 `plugin-runtime`，能力发现与投影属于
-`feature-kit` 及领域 Feature 包，不再存在第二套 PluginBase / 可变 Feature registry。
+`kernel` 承载 Plugin lifecycle、Feature provider 与约定发现，以及框架无关的通用原语；能力投影属于各领域
+Feature 包，不再存在第二套 PluginBase / 可变 Feature registry。
 
 各子包 README 摘要：
 
 | 包 | 要点 |
 |----|------|
-| [`im/plugin-runtime`](im/plugin-runtime/README.md) | Plugin tree、Scope、RuntimeSnapshot、generation 与 RootController |
-| [`im/feature-kit`](im/feature-kit/README.md) | Feature provider、约定发现、owner-aware projection |
+| [`im/kernel`](im/kernel/README.md) | Plugin tree、Scope、RuntimeSnapshot、generation 与 RootController；Feature provider、约定发现；调度、错误、脱敏等通用原语 |
 | [`im/adapter`](im/adapter/README.md) · [`command`](im/command/README.md) · [`component`](im/component/README.md) · [`middleware`](im/middleware/README.md) | IM 领域 Feature npm 包 |
 | [`im/tool`](im/tool/README.md) · [`skill`](im/skill/README.md) · [`agent-feature`](im/agent-feature/README.md) · [`mcp-feature`](im/mcp-feature/README.md) | Agent 领域 Feature npm 包 |
 | [`im/ai`](im/ai/README.md) | Provider、`agentLoop`、`ModelRegistry` + `getModel` 白名单、`ContextRepository` |

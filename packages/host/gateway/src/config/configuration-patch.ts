@@ -1,5 +1,5 @@
 import { CONFIG_PATCH_LIMITS, HOST_CONFIG_PATCH_PATHS, type ConsoleConfigPatchOperation } from '@zhin.js/console-protocol';
-import type { ConfigPatch, RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import type { ConfigPatch, RuntimeConfigDocument } from '@zhin.js/kernel';
 import { HOST_CONFIG_KEYS } from '@zhin.js/runtime/config';
 import { assertUnambiguousConfigKey } from './configuration-projection.js';
 import { isForbiddenConfigurationPathSegment } from './configuration-path.js';

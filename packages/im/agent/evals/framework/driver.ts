@@ -24,7 +24,7 @@ import {
   routeVenueMessage,
   type VenueDefinition,
 } from '@zhin.js/core';
-import { childPluginId, createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { childPluginId, createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { defineAgentPromptSection, type PromptSectionDescriptor } from '@zhin.js/prompt-section';
 import { ToolIndex, type ToolAvailabilityContext } from '@zhin.js/tool';
 import { collaborationIdle } from '../../src/collaboration/registry.js';

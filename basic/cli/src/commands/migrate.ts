@@ -19,7 +19,7 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import path, { join, resolve } from 'path';
 import { execSync } from 'child_process';
-import { pnpmReadsReleaseAge } from '@zhin.js/plugin-runtime';
+import { pnpmReadsReleaseAge } from '@zhin.js/kernel';
 import { formatCompact } from '@zhin.js/logger';
 import { logger } from '../utils/logger.js';
 import {

@@ -24,7 +24,7 @@
  * it is never sent silently and never sent as is.
  */
 import { fileURLToPath } from 'node:url';
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { ConversationRef } from '@zhin.js/im-contract';
 import { isMediaRef } from './segment-contract/validate.js';

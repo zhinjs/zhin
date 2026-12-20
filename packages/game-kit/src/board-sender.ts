@@ -1,4 +1,4 @@
-import { createDeliveryTarget, encodeTaskTarget, decodeTaskTarget, type DeliveryTarget } from '@zhin.js/plugin-runtime';
+import { createDeliveryTarget, encodeTaskTarget, decodeTaskTarget, type DeliveryTarget } from '@zhin.js/kernel';
 import type { GamePlayer } from './command-message.js';
 
 const SCOPE_VERSION = 'game-target-v1:';

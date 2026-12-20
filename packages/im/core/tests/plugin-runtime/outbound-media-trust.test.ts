@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { componentHostToken, type ComponentHost, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import {
+  componentHostToken,
+  type ComponentHost,
+  type RuntimeSnapshot,
+  renderTemplatePaths,
+} from '@zhin.js/kernel';
 import type { ConversationRef, MediaRef, Segment } from '@zhin.js/im-contract';
-import { renderTemplatePaths } from '@zhin.js/kernel';
 import { OutboundRenderer } from '../../src/plugin-runtime/im/outbound-renderer.js';
 import { untrustedContent, type SendContent } from '../../src/plugin-runtime/im/contracts.js';
 import {

@@ -1,6 +1,6 @@
 import { DefaultFormatter, LogLevel } from '@zhin.js/logger';
 import { describe, expect, it, vi } from 'vitest';
-import { SYSTEM_LOG_TABLE, type DatabaseHost, type DatabaseHostModel } from '@zhin.js/plugin-runtime';
+import { SYSTEM_LOG_TABLE, type DatabaseHost, type DatabaseHostModel } from '@zhin.js/kernel';
 import {
   DEFAULT_SYSTEM_LOG_CONFIG,
   SystemLogDatabaseTransport,

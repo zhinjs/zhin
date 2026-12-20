@@ -20,7 +20,7 @@
 
 | API | 稳定性 | 作者 import | 实现包 | 一句话 |
 |-----|--------|-------------|--------|--------|
-| `definePlugin` / `definePluginCapabilityGraph` | `stable` | `zhin.js` | `@zhin.js/plugin-runtime` | 约定式插件入口与显式能力图声明，`plugin.ts` 默认导出 |
+| `definePlugin` / `definePluginCapabilityGraph` | `stable` | `zhin.js` | `@zhin.js/kernel` | 约定式插件入口与显式能力图声明，`plugin.ts` 默认导出 |
 | `definePage` / `definePageBlueprint` / `defineAdapterPage` / `defineCommentReviewPage` | `experimental` | `@zhin.js/console-contract` | `@zhin.js/console-protocol` | Console 页面元数据与纯 `.ts` Server-Driven Blueprints（支持 Web / IM Card / CLI TUI 多端投影） |
 | `defineCommand` | `stable` | `zhin.js/command` | `@zhin.js/command` | 命令模块（`commands/*/index.ts` 默认导出） |
 | `defineAdapter` | `stable` | `zhin.js/adapter` | `@zhin.js/adapter` | 适配器模块（`adapters/*/index.ts` 默认导出），`create(context)` 默认返回 `{ client, connect, activate?, send }`，复杂协议可返回 Endpoint 子类 |
@@ -116,13 +116,13 @@
 
 | API | 稳定性 | 来源包 | 一句话 |
 |-----|--------|--------|--------|
-| `RootRuntime` / `RootController` | `internal` | `@zhin.js/plugin-runtime` | 插件树与 generation 的根控制器 |
-| `CapabilitySlot` | `internal` | `@zhin.js/plugin-runtime` | 能力槽，feature 与 projection 之间的载体 |
-| `SnapshotStore` / `RuntimeSnapshot` | `internal` | `@zhin.js/plugin-runtime` | 原子快照存储，projection 的输入 |
+| `RootRuntime` / `RootController` | `internal` | `@zhin.js/kernel` | 插件树与 generation 的根控制器 |
+| `CapabilitySlot` | `internal` | `@zhin.js/kernel` | 能力槽，feature 与 projection 之间的载体 |
+| `SnapshotStore` / `RuntimeSnapshot` | `internal` | `@zhin.js/kernel` | 原子快照存储，projection 的输入 |
 | `AdapterIndex` | `internal` | `@zhin.js/adapter` | 适配器 projection，快照 → Endpoint 装配 |
 | `CommandIndex` | `internal` | `@zhin.js/command` | 命令 projection，快照 → 命令路由表 |
 | `ToolIndex` / `SkillIndex` / `McpIndex` / `PageIndex` / `LayoutIndex` 等 | `internal` | 各 feature 包 | 其余 projection，同属内部机制 |
-| `defineFeatureProvider`（Feature Provider 协议） | `internal` | `@zhin.js/feature-kit` | 新增 feature 类型的协议，面向框架扩展者而非插件作者 |
+| `defineFeatureProvider`（Feature Provider 协议） | `internal` | `@zhin.js/kernel` | 新增 feature 类型的协议，面向框架扩展者而非插件作者 |
 | `MessageDispatcher` | `internal` | `@zhin.js/core/runtime` | `InboundRuntime` 持有的 generation-owned 消息分发器 |
 | `EndpointRuntime` | `internal` | `@zhin.js/core/runtime` | `ImRuntime.endpoints` 持有的 generation-leased Endpoint 目录、控制与管理边界 |
 | `RuntimeMessageEventSource` | `internal` | `@zhin.js/core/runtime` | `ImRuntime.messageEvents` 暴露的只读消息观察端口；发布权留在 Core |
@@ -153,8 +153,8 @@
 | `Adapter.Registry` / `Adapter.register` / `Adapter.Factory` | `removed` | 进程级工厂注册表及其唯一自证测试已删除 | Adapter 定义与实例只由 generation-owned `AdapterIndex` 发现和持有 |
 | `Plugin.adapters` / `Plugin.injectAdapter` | `removed` | 经典 Plugin 的重复 Adapter 目录与 service-locator helper 已删除 | 当前 Endpoint 目录只能从 generation-owned `AdapterIndex` 查询 |
 | classic Core `Adapter` / `Endpoint` runtime | `removed` | 类、类型、capability WeakMap、连接与生命周期 helper 及专属测试已删除 | 唯一实现是 `zhin.js/adapter` 的 `defineAdapter({ createAdapter })`、`Adapter`、结构接口 `Endpoint` / `endpointSpec` 与 generation-owned `AdapterIndex` |
-| classic Core `Plugin` runtime | `removed` | Plugin 类、Context ALS、重复 Dispatcher 与入站管线均已删除 | 插件生命周期由 `@zhin.js/plugin-runtime` 的 generation snapshot 管理；IM 分发只走 `ImRuntime` |
-| Kernel `PluginBase` / mutable `Feature` registry | `removed` | Plugin tree、字符串 DI、prototype extension registry 与自证测试已删除 | 生命周期统一属于 `@zhin.js/plugin-runtime`；能力发现和投影统一属于 `@zhin.js/feature-kit` |
+| classic Core `Plugin` runtime | `removed` | Plugin 类、Context ALS、重复 Dispatcher 与入站管线均已删除 | 插件生命周期由 `@zhin.js/kernel` 的 generation snapshot 管理；IM 分发只走 `ImRuntime` |
+| Kernel `PluginBase` / mutable `Feature` registry | `removed` | Plugin tree、字符串 DI、prototype extension registry 与自证测试已删除 | 生命周期统一属于 `@zhin.js/kernel`；能力发现和投影统一属于 `@zhin.js/kernel` |
 | Kernel global Schedule getters/setters | `removed` | `get/setScheduleEngine` 与 `get/setScheduler` 已删除 | 每个 `ScheduleJobEngine` 私有持有并销毁自己的调度引擎，Host 调度走 generation-owned token |
 | `bootstrapNode` / `zhin.js/node` | `removed` | 不再导出 | 唯一启动入口：`zhin start` |
 | `AgentOrchestrator` / `ResourceHub` | `removed` | 兼容名称不再导出 | 能力注册改用 `AgentResourceHub`；多 Agent 协作改走 `@zhin.js/harness`（ADR 0048） |

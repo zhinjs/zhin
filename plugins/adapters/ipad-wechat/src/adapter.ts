@@ -64,6 +64,6 @@ export class IpadWechatAdapter extends Adapter<IpadWechatEndpoint, IpadWechatEnd
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'ipad-wechat': IpadWechatAdapter }
 }

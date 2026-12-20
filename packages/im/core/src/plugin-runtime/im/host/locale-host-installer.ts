@@ -8,7 +8,7 @@ import {
   type DatabaseHost,
   type RootResourceInstaller,
   type UserLocalePreferences,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 const messages = createMessages({
   usage: { 'zh-CN': '用法：{chinese} 或 {english}', en: 'Usage: {chinese} or {english}' },

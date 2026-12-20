@@ -1,4 +1,11 @@
 {
   "defaultReleaseType": "patch",
-  "approvedNonPatchReleases": []
+  "approvedNonPatchReleases": [
+    {
+      "package": "@zhin.js/kernel",
+      "type": "minor",
+      "version": "1.8.0",
+      "reason": "所有者已批准（项目线程「梳理核心包职责并重新划分」，2026-12-20）：@zhin.js/plugin-runtime 与 @zhin.js/feature-kit 并入 @zhin.js/kernel，导出面扩大，旧包停更"
+    }
+  ]
 }

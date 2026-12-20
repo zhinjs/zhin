@@ -75,12 +75,10 @@
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/middleware": "workspace:*",
     "@zhin.js/permission": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*",
     "@zhin.js/schedule-feature": "workspace:*",
     "@zhin.js/schema": "workspace:*",
     "qrcode": "^1.5.4",
-    "@zhin.js/jsx": "workspace:*",
-    "@zhin.js/feature-kit": "workspace:*"
+    "@zhin.js/jsx": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

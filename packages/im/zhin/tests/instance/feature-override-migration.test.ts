@@ -8,7 +8,7 @@ import {
   FEATURE_OVERRIDE_MIGRATION_FILE, FeatureOverrideMigrationReferenceError, LegacyFeatureOverrideConfigError,
   childPluginInstancePaths, prepareFeatureOverrideMigration, readLegacyFeatureOverrideConfig,
 } from '../../src/instance/feature-override-migration.js';
-import { readStoredFeatureOverrides, resolveLayeredConfig } from '@zhin.js/plugin-runtime';
+import { readStoredFeatureOverrides, resolveLayeredConfig } from '@zhin.js/kernel';
 
 const directories: string[] = [];
 afterEach(async () => { for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true }); });

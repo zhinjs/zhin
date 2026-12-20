@@ -14,7 +14,7 @@ export interface AgentInsightsSource {
   /** Host model accounts that need an operator (#1270); absent without an Agent Host. */
   accountAttention?(): Promise<readonly InferenceAccountAttentionRow[]>;
   /** Effect of each `purposes.agents` key, keyed `agents.<key>` (#1270). */
-  purposeEffects?(lease: import('@zhin.js/plugin-runtime').SnapshotLease): Promise<Readonly<Record<string, PurposeEffectRow>>>;
+  purposeEffects?(lease: import('@zhin.js/kernel').SnapshotLease): Promise<Readonly<Record<string, PurposeEffectRow>>>;
 }
 
 /** `HostInference.accountAttention()` row (structural copy: the Agent package is optional). */

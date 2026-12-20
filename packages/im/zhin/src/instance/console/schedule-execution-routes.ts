@@ -1,6 +1,6 @@
 import { jsonResponse } from '@zhin.js/host-http';
 import type { HttpHost } from '@zhin.js/host-http';
-import type { SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { SnapshotReader } from '@zhin.js/kernel';
 import type { ScheduleHistoryCursor, ScheduleExecutionHistoryPort } from '@zhin.js/agent/runtime';
 import { withGenerationAgentConsole } from './agent-console.js';
 import { noStore } from './no-store.js';
