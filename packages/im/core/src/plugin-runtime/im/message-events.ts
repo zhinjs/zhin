@@ -74,7 +74,9 @@ export class MessageBus {
 export const messageBusToken = createToken<MessageBus>('zhin.im.message-bus');
 
 export type OutboundFallbackReason = 'renderer_unavailable' | 'renderer_failed' | 'media_unsupported'
-  | 'html_text_policy' | 'markdown_text_policy' | 'interactive_text_policy';
+  | 'html_text_policy' | 'markdown_text_policy' | 'interactive_text_policy'
+  /** A segment the endpoint has no form for was sent in its closest supported form (`segments.unsupported`). */
+  | 'segment_degraded';
 
 /** Final payload handed to the Endpoint, not a claim about the remote client's display. */
 export interface RuntimeMessageRendering {

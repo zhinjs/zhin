@@ -198,6 +198,21 @@ export function resolveOutboundSupportedSegments(
 }
 
 /**
+ * Whether the endpoint sends a segment type as is for this conversation: listed by `segments.supported`
+ * (when declared) and not listed by `segments.unsupported`. Text always passes.
+ */
+export function resolveOutboundSegmentSendable(
+  adapter: CapabilityId,
+  snapshot: RuntimeSnapshot,
+  conversation?: OutboundConversationScope,
+): (type: string) => boolean {
+  const declared = resolveDeclaredSegments(adapter, snapshot, conversation);
+  const supported = Array.isArray(declared?.supported) ? declared.supported as readonly unknown[] : undefined;
+  const unsupported = Array.isArray(declared?.unsupported) ? declared.unsupported as readonly unknown[] : [];
+  return type => type === 'text' || ((!supported || supported.includes(type)) && !unsupported.includes(type));
+}
+
+/**
  * ADR 0038 §5: the adapter declares `liveDanmaku`, so its inbound messages are
  * live-stream danmaku the Agent answers one window at a time.
  */
@@ -250,9 +265,12 @@ export function resolveAiOutboundSegments(
   const degradesToText = (type: AiOutboundSegmentType) =>
     (type === 'markdown' && resolveOutboundMarkdownPolicy(adapter, snapshot, scope) !== 'native')
     || (type === 'keyboard' && resolveOutboundInteractivePolicy(adapter, snapshot, scope) !== 'native');
+  // Types the endpoint only takes in a degraded form (`segments.unsupported`) are left out: the model
+  // writes them as text itself instead of authoring a card the reader never sees as one.
+  const sendable = resolveOutboundSegmentSendable(adapter, snapshot, scope);
   const deliverableTypes = supported
     ? AI_OUTBOUND_SEGMENT_TYPES.filter(type => type === 'text' || degradesToText(type) || supported.includes(type))
-    : DEFAULT_AI_OUTBOUND_SEGMENT_TYPES;
+    : DEFAULT_AI_OUTBOUND_SEGMENT_TYPES.filter(type => degradesToText(type) || sendable(type));
   const segments = resolveDeclaredSegments(adapter, snapshot, scope) as {
     model?: Record<string, AiSegmentExtension & { scopes?: readonly string[] }>;
     reaction?: AiReactionProfile & { scopes?: readonly string[] };

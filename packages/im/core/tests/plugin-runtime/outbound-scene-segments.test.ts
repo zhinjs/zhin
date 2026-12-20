@@ -1,5 +1,5 @@
 import { defineAdapter } from '@zhin.js/adapter';
-import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import { type ConversationRef } from '@zhin.js/im-contract';
 import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import { projectOutboundPayload } from '../../src/plugin-runtime/im/outbound-renderer.js';
 import {
@@ -107,11 +107,12 @@ describe('outbound segment policy per conversation kind (ADR 0064 F1)', () => {
       .not.toContain('share');
   });
 
-  it('rejects a rich card in the overriding kind and delivers it elsewhere', async () => {
+  it('degrades a rich card in the overriding kind and delivers it natively elsewhere', async () => {
     const group = await projectOutboundPayload([shareCard], conversation('group'), snapshot);
     expect(group.payload).toEqual([shareCard]);
-    await expect(projectOutboundPayload([shareCard], conversation('channel'), snapshot))
-      .rejects.toSatisfy((error: unknown) => error instanceof EndpointDeliveryError && error.code === 'unsupported_operation');
+    const channel = await projectOutboundPayload([shareCard], conversation('channel'), snapshot);
+    expect((channel.payload as { type: string }[]).some(segment => segment.type === 'share')).toBe(false);
+    expect(channel.rendering.fallbacks).toContain('segment_degraded');
   });
 
   it('projects markdown and keyboards with the kind-specific policy', async () => {

@@ -65,3 +65,5 @@ export { createImageSegment } from './image.js';
 export { formatSegmentPreview } from './preview.js';
 export { segmentsToPlainText } from './text.js';
 export { readMentionTarget, readMentionName, readMentionSegmentTarget } from './mention.js';
+export { segmentFallbackText, segmentsFallbackText, type SegmentFallbackTextOptions } from './fallback-text.js';
+export { degradeUnsupportedSegments, type DegradeSegmentsOptions, type DegradedSegments } from './degrade.js';

@@ -3097,12 +3097,37 @@ describe('IM Runtime', () => {
     }
   });
 
-  it('rejects mixed unsupported canonical segments before endpoint delivery instead of confirming text alone', async () => {
-    const sent: unknown[] = [];
+  it('sends a catalog segment outside the declared support in its closest supported form', async () => {
+    const sent: Array<{ payload?: unknown }> = [];
     const fixture = await createFixture([], sent, undefined, undefined, undefined, { adapterSegments: { supported: ['text'] } });
     const receipt = await fixture.im.send({
       conversation: { endpoint: { id: String(fixture.adapter.id), adapter: 'memory' }, kind: 'private', id: 'room-1' },
       requester: rootPluginId(), content: [{ type: 'text', data: { text: 'probe' } }, { type: 'share', data: { title: 'Zhin', url: 'https://zhin.dev', description: 'description' } }],
+    });
+    expect(receipt.status).toBe('sent');
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0])).toContain('probe\\nZhin\\ndescription\\nhttps://zhin.dev');
+    await fixture.adapters.stop(); await fixture.store.close();
+  });
+
+  it('still refuses a platform extension segment outside the declared support instead of confirming text alone', async () => {
+    const sent: unknown[] = [];
+    const fixture = await createFixture([], sent, undefined, undefined, undefined, { adapterSegments: { supported: ['text'] } });
+    const receipt = await fixture.im.send({
+      conversation: { endpoint: { id: String(fixture.adapter.id), adapter: 'memory' }, kind: 'private', id: 'room-1' },
+      requester: rootPluginId(), content: [{ type: 'text', data: { text: 'probe' } }, { type: 'memory:poke', data: { target: '1' } }],
+    });
+    expect(receipt).toMatchObject({ status: 'unsupported', failure: { code: 'unsupported_operation' } });
+    expect(sent).toEqual([]);
+    await fixture.adapters.stop(); await fixture.store.close();
+  });
+
+  it('refuses a message whose every segment degrades to nothing', async () => {
+    const sent: unknown[] = [];
+    const fixture = await createFixture([], sent, undefined, undefined, undefined, { adapterSegments: { supported: ['text'] } });
+    const receipt = await fixture.im.send({
+      conversation: { endpoint: { id: String(fixture.adapter.id), adapter: 'memory' }, kind: 'private', id: 'room-1' },
+      requester: rootPluginId(), content: [{ type: 'reply', data: { message_id: 'm-1' } }],
     });
     expect(receipt).toMatchObject({ status: 'unsupported', failure: { code: 'unsupported_operation' } });
     expect(sent).toEqual([]);

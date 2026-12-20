@@ -22,6 +22,8 @@ export default defineAdapter<GithubEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['share', 'card', 'forward', 'face', 'dice', 'rps', 'qrcode', 'tts'],
           outboundMedia: ['url'],
           interactive: 'text',
           markdown: 'native',

@@ -94,10 +94,17 @@ export interface AdapterSegmentPolicy {
   /**
    * 端点可消费的 canonical 段类型（如 `['text', 'image', 'mention']`）。
    * 声明后，核心完成既有 Markdown/HTML/媒体/交互策略后校验最终段；
-   * 未列出的段使整条消息返回 unsupported，避免丢段后误报完整发送成功。
+   * 未列出的目录内段类型（`OUTBOUND_SEGMENT_CATALOG`）逐级降级为支持的形式（见 `unsupported`），
+   * 未列出的平台扩展段仍使整条消息返回 unsupported，避免丢段后误报完整发送成功。
    * 不声明则不过滤（全部透传，由端点明确拒绝无法实现的段）。
    */
   readonly supported?: readonly string[];
+  /**
+   * 端点没有对应形式的消息段类型（如 `['card', 'share', 'forward']`）。列出的段由核心逐级降级为
+   * 端点支持的最接近形式（音乐分享 → 封面图 + 歌名链接文字，视频 → 文件 → 链接文字），而不是
+   * 透传给端点后被拒发或显示成 `[card]`。`supported` 未列出的类型同样走这条降级链。
+   */
+  readonly unsupported?: readonly string[];
   /** html 段处理策略，缺省 `image`。 */
   readonly html?: HtmlOutboundMode;
   /** 端点可消费的媒体来源形式；缺省表示不做媒体来源协商。 */
@@ -327,6 +334,13 @@ function normalizeSegmentPolicy(
   ) {
     throw new TypeError('Adapter segments.supported must be an array of segment type names');
   }
+  if (
+    policy.unsupported !== undefined
+    && (!Array.isArray(policy.unsupported)
+      || policy.unsupported.some((type) => typeof type !== 'string' || !type || type === 'text'))
+  ) {
+    throw new TypeError('Adapter segments.unsupported must be an array of segment type names other than text');
+  }
   if (policy.html !== undefined && !HTML_OUTBOUND_MODES.includes(policy.html)) {
     throw new TypeError('Adapter segments.html must be direct, image or text');
   }
@@ -366,6 +380,7 @@ function normalizeSegmentPolicy(
   const reaction = normalizeReaction(policy.reaction);
   return Object.freeze({
     ...(policy.supported ? { supported: Object.freeze([...new Set(policy.supported)]) } : {}),
+    ...(policy.unsupported ? { unsupported: Object.freeze([...new Set(policy.unsupported)]) } : {}),
     ...(policy.html ? { html: policy.html } : {}),
     ...(policy.outboundMedia
       ? { outboundMedia: Object.freeze([...new Set(policy.outboundMedia)]) }

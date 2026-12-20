@@ -399,7 +399,7 @@ const MEDIA_DATA_SKIP_KEYS = new Set(['media', 'alt', 'url', 'base64', 'file', '
  * 无 legacy 字段回读）。缺失或形状非法时 warn + 丢弃（返回 null）。
  */
 function oneBotMediaSegment(
-  type: 'image' | 'record' | 'video',
+  type: 'image' | 'record' | 'video' | 'file',
   data: Record<string, unknown>,
 ): MessageSegment | null {
   if (!isMediaRef(data.media)) {
@@ -432,6 +432,7 @@ function canonicalToOneBotSegment(segment: NapCatWireSegment): MessageSegment | 
     case 'markdown':
     case 'share':
     case 'keyboard':
+      // Core degrades these first (`segments.unsupported`, markdown / interactive text policies).
       throw new EndpointDeliveryError('unsupported_operation', `NapCat direct ${segment.type} sending is not supported`, 'not_sent');
 
     case 'mention': {
@@ -454,6 +455,13 @@ function canonicalToOneBotSegment(segment: NapCatWireSegment): MessageSegment | 
       return oneBotMediaSegment(segment.type, data);
     case 'audio':
       return oneBotMediaSegment('record', data);
+    case 'file': {
+      // NapCat's file segment takes the same `file` source plus the shown file name.
+      const segment = oneBotMediaSegment('file', data);
+      const name = typeof data.name === 'string' && data.name ? data.name
+        : isMediaRef(data.media) && data.media.file_name ? data.media.file_name : undefined;
+      return segment && name ? { type: 'file', data: { ...segment.data, name } } : segment;
+    }
     case 'napcat:node':
       // Agent-authored merged-forward node (napcat_send_forward_msg); NapCat sends `node` arrays as a forward.
       return { type: 'node', data };

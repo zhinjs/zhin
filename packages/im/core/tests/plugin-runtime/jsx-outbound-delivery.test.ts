@@ -718,14 +718,14 @@ describe('JSX outbound delivery through a real Endpoint', () => {
     ]);
   });
 
-  it('does not let direct HTML bypass the declared supported-segment contract', async () => {
+  it('degrades a segment outside the declared support next to direct HTML instead of passing it through', async () => {
     const f = await fixture({ segments: { html: 'direct', supported: ['html', 'text'] } });
     const receipt = await f.send([jsx(Html, { children: jsx('b', { children: 'Ready' }) }), segment.mention('alice')]);
-    expect(receipt.status).toBe('unsupported');
-    expect(receipt.failure?.code).toBe('unsupported_operation');
-    expect(f.sent).toEqual([]);
-    expect(f.record).not.toHaveBeenCalled();
-    expect(f.publish).not.toHaveBeenCalled();
+    expect(receipt.status).toBe('sent');
+    expect(f.sent[0]?.payload).toEqual([
+      { type: 'html', data: { html: '<b>Ready</b>', width: 540 } },
+      { type: 'text', data: { text: '@alice ' } },
+    ]);
   });
 
   it('does not let direct HTML bypass canonical validation for other segments', async () => {

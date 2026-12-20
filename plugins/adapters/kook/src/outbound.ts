@@ -54,9 +54,12 @@ export async function sendKookOutbound(
         let url: URL;
         try { url = new URL(data.url); } catch { throw new EndpointDeliveryError('invalid_payload', 'KOOK share requires an HTTP(S) URL', 'not_sent'); }
         if (!['http:', 'https:'].includes(url.protocol) || typeof data.title !== 'string' || !data.title.trim()) throw new EndpointDeliveryError('invalid_payload', 'KOOK share requires URL and title', 'not_sent');
-        if (['image', 'audio', 'artist', 'duration', 'platform', 'config'].some(key => data[key] !== undefined)) throw new EndpointDeliveryError('unsupported_operation', 'KOOK share media/app metadata is not implemented', 'not_sent');
-        modules.push({ type: 'section', mode: 'left', text: { type: 'plain-text', content: data.title } });
-        for (const value of [data.description, data.content]) if (typeof value === 'string' && value) modules.push({ type: 'section', mode: 'left', text: { type: 'plain-text', content: value } });
+        // Music and app metadata have no KOOK card form: a song reads 「🎵 title - artist」, app config is left out.
+        const artist = typeof data.artist === 'string' ? data.artist.trim() : '';
+        const music = Boolean(artist || (typeof data.audio === 'string' && data.audio) || (typeof data.platform === 'string' && data.platform));
+        modules.push({ type: 'section', mode: 'left', text: { type: 'plain-text', content: `${music ? '🎵 ' : ''}${data.title}${artist ? ` - ${artist}` : ''}` } });
+        const description = typeof data.description === 'string' && data.description ? data.description : data.content;
+        if (typeof description === 'string' && description && description.trim() !== artist) modules.push({ type: 'section', mode: 'left', text: { type: 'plain-text', content: description } });
         modules.push({ type: 'action-group', elements: [{ type: 'button', theme: 'secondary', click: 'link', value: url.href, text: { type: 'plain-text', content: t(locale, 'openLink') } }] });
       } else if (item && typeof item === 'object' && item.type === 'image') {
         hasImage = true;

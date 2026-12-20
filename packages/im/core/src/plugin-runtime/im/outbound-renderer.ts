@@ -7,6 +7,9 @@ import { isJsxElement, type JSXElement, type JSXRenderable } from '@zhin.js/jsx'
 import { isNativeMessageTag, renderToSegments, type MessageRenderOptions } from '../../jsx/message-renderer.js';
 import { flattenOutboundArray, MAX_OUTBOUND_ARRAY_DEPTH } from '../../built/outbound-content-arrays.js';
 import { assertCanonicalSegments } from '../../built/segment-contract/assert.js';
+import { isOutboundSegmentType } from '../../built/segment-contract/catalog.js';
+import { degradeUnsupportedSegments } from '../../built/segment-contract/degrade.js';
+import type { Segment } from '../../built/segment-contract/types.js';
 import {
   ComponentIndex,
   componentFeatureId,
@@ -40,6 +43,7 @@ import {
   resolveOutboundInteractivePolicy,
   resolveOutboundMarkdownPolicy,
   resolveOutboundMediaPolicy,
+  resolveOutboundSegmentSendable,
   resolveOutboundSupportedSegments,
 } from './outbound-segments.js';
 
@@ -107,6 +111,10 @@ export function resolveOutboundPresentation(
   }
 }
 
+function safeProjectLocale(snapshot: RuntimeSnapshot): Locale | undefined {
+  try { return projectLocale(snapshot); } catch { return undefined; }
+}
+
 export interface OutboundProjection {
   readonly payload: unknown;
   readonly rendering: RuntimeMessageRendering;
@@ -124,6 +132,8 @@ export async function projectOutboundPayload(
     readonly deferInteractive?: boolean;
     readonly signal?: AbortSignal;
     readonly presentation?: OutboundPresentationPreferences;
+    /** Language of degraded-segment labels (`[图片]` / `[Image]`); defaults to the project locale. */
+    readonly locale?: Locale;
   } = {},
 ): Promise<OutboundProjection> {
   options.signal?.throwIfAborted();
@@ -153,6 +163,19 @@ export async function projectOutboundPayload(
   if (Array.isArray(payload)) {
     payload = payload.filter(item => !(item?.type === 'text' && item.data?.text === ''));
     assertCanonicalSegments(payload);
+    // Segments the endpoint has no form for go out in their closest supported form, not refused.
+    const degraded = degradeUnsupportedSegments(payload as Segment[], {
+      canSend: resolveOutboundSegmentSendable(adapter, snapshot, conversation),
+      degradable: isOutboundSegmentType,
+      locale: options.locale ?? safeProjectLocale(snapshot),
+    });
+    if (degraded.degraded) {
+      reasons.add('segment_degraded');
+      payload = degraded.segments;
+      if (degraded.segments.length === 0) {
+        throw new EndpointDeliveryError('unsupported_operation', 'Adapter does not support any segment of this message', 'not_sent');
+      }
+    }
   }
   const supported = resolveOutboundSupportedSegments(adapter, snapshot, conversation);
   const supportedPayload = options.deferInteractive ? applyOutboundInteractivePolicy(payload, interactive) : payload;

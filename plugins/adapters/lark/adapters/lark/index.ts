@@ -23,6 +23,8 @@ export default defineAdapter<LarkEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'],
           outboundMedia: ['url', 'upload'],
           interactive: 'native',
           markdown: 'native',

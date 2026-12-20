@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { projectOutboundPayload, resolveAiOutboundSegments, resolveOutboundSupportedSegments } from '@zhin.js/core/runtime';
-import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import { type ConversationRef } from '@zhin.js/im-contract';
 import qqAdapter from '../adapters/qq/index.js';
 
 /** ADR 0064 F1: the `channel` section replaces the segment declaration, so guild channels get no rich cards. */
@@ -35,10 +35,13 @@ describe('QQ per-conversation segment declaration', () => {
     expect(resolveAiOutboundSegments(id, snapshot, 'channel').types).not.toContain('share');
   });
 
-  it('refuses a share card for a channel before it reaches the Endpoint', async () => {
+  it('sends a share card to a channel as its cover picture and text instead of refusing it', async () => {
     await expect(projectOutboundPayload([share], conversation('group'), snapshot)).resolves.toMatchObject({ payload: [share] });
-    await expect(projectOutboundPayload([share], conversation('channel'), snapshot)).rejects.toSatisfy(
-      (error: unknown) => error instanceof EndpointDeliveryError && error.code === 'unsupported_operation',
-    );
+    const channel = await projectOutboundPayload([share], conversation('channel'), snapshot);
+    expect(channel.payload).toEqual([
+      { type: 'image', data: { media: { kind: 'url', value: 'https://example.org/a.png' }, alt: '标题' } },
+      { type: 'text', data: { text: '标题\n描述\nhttps://example.org/a' } },
+    ]);
+    expect(channel.rendering.fallbacks).toContain('segment_degraded');
   });
 });

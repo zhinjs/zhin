@@ -29,10 +29,14 @@ import defineWecomAdapter from '../../plugins/adapters/wecom/adapters/wecom/inde
 import defineWeixinIlinkAdapter from '../../plugins/adapters/weixin-ilink/adapters/weixin-ilink/index.js';
 
 const EXPECTED: Record<string, AdapterDefinition['segments']> = {
-  dingtalk: { outboundMedia: ['url'], interactive: 'native', markdown: 'native' },
-  discord: { outboundMedia: ['url', 'upload'], interactive: 'native', interactiveLimits: { maxButtons: 25 }, markdown: 'native' },
-  email: { outboundMedia: ['url', 'path', 'base64'], interactive: 'text', markdown: 'native', html: 'direct' },
-  github: { outboundMedia: ['url'], interactive: 'text', markdown: 'native' },
+  dingtalk: {
+    unsupported: ['reply', 'audio', 'video', 'file', 'card', 'forward', 'face', 'dice', 'rps', 'qrcode', 'tts'], outboundMedia: ['url'], interactive: 'native', markdown: 'native' },
+  discord: {
+    unsupported: ['forward', 'face', 'dice', 'rps', 'card', 'link', 'qrcode', 'tts'], outboundMedia: ['url', 'upload'], interactive: 'native', interactiveLimits: { maxButtons: 25 }, markdown: 'native' },
+  email: {
+    unsupported: ['reply', 'mention', 'forward', 'face', 'dice', 'rps', 'card', 'link', 'qrcode', 'tts'], outboundMedia: ['url', 'path', 'base64'], interactive: 'text', markdown: 'native', html: 'direct' },
+  github: {
+    unsupported: ['share', 'card', 'forward', 'face', 'dice', 'rps', 'qrcode', 'tts'], outboundMedia: ['url'], interactive: 'text', markdown: 'native' },
   icqq: {
     supported: ['text', 'mention', 'image', 'audio', 'video', 'file', 'reply', 'forward', 'face', 'dice', 'rps', 'share'],
     outboundMedia: ['base64', 'url', 'path'],
@@ -56,13 +60,20 @@ const EXPECTED: Record<string, AdapterDefinition['segments']> = {
       },
     },
   },
-  kook: { outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
-  lark: { outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
-  line: { outboundMedia: ['url'], interactive: 'text' },
-  milky: { outboundMedia: ['url', 'base64'], interactive: 'text', reaction: { scopes: ['group'], values: [...QQ_FACE_REACTIONS] } },
-  napcat: { outboundMedia: ['url', 'base64', 'path'], interactive: 'text', reaction: { scopes: ['group'], values: [...QQ_FACE_REACTIONS] } },
-  onebot11: { outboundMedia: ['url', 'base64'], interactive: 'text' },
-  onebot12: { outboundMedia: ['url', 'path', 'base64', 'upload'], interactive: 'text' },
+  kook: {
+    unsupported: ['card', 'forward', 'dice', 'rps', 'qrcode', 'tts'], outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
+  lark: {
+    unsupported: ['forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
+  line: {
+    unsupported: ['mention', 'file', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['url'], interactive: 'text' },
+  milky: {
+    unsupported: ['share', 'card', 'link', 'qrcode', 'tts', 'dice', 'rps'], outboundMedia: ['url', 'base64'], interactive: 'text', reaction: { scopes: ['group'], values: [...QQ_FACE_REACTIONS] } },
+  napcat: {
+    unsupported: ['share', 'card', 'link', 'qrcode', 'tts', 'forward'], outboundMedia: ['url', 'base64', 'path'], interactive: 'text', reaction: { scopes: ['group'], values: [...QQ_FACE_REACTIONS] } },
+  onebot11: {
+    unsupported: ['file', 'card', 'link', 'qrcode', 'tts', 'forward'], outboundMedia: ['url', 'base64'], interactive: 'text' },
+  onebot12: {
+    unsupported: ['share', 'card', 'forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['url', 'path', 'base64', 'upload'], interactive: 'text' },
   qq: {
     supported: ['text', 'mention', 'image', 'audio', 'video', 'file', 'reply', 'markdown', 'keyboard', 'card', 'share'],
     outboundMedia: ['url', 'upload'],
@@ -78,12 +89,18 @@ const EXPECTED: Record<string, AdapterDefinition['segments']> = {
     },
   },
   sandbox: { outboundMedia: ['url', 'base64', 'path'], interactive: 'native', html: 'direct', markdown: 'native' },
-  satori: { outboundMedia: ['url', 'base64'], interactive: 'text' },
-  slack: { outboundMedia: ['url', 'upload', 'path'], interactive: 'native', interactiveLimits: { maxButtons: 25 }, markdown: 'native' },
-  telegram: { outboundMedia: ['url', 'upload'], interactive: 'native', interactiveLimits: { maxButtons: 100 }, markdown: 'native' },
-  'wechat-mp': { outboundMedia: ['upload'], interactive: 'text' },
-  wecom: { outboundMedia: ['upload'], interactive: 'text' },
-  'weixin-ilink': { outboundMedia: ['upload'], interactive: 'text' },
+  satori: {
+    unsupported: ['share', 'card', 'forward', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['url', 'base64'], interactive: 'text' },
+  slack: {
+    unsupported: ['forward', 'face', 'dice', 'rps', 'card', 'qrcode', 'tts'], outboundMedia: ['url', 'upload', 'path'], interactive: 'native', interactiveLimits: { maxButtons: 25 }, markdown: 'native' },
+  telegram: {
+    unsupported: ['forward', 'face', 'dice', 'rps', 'card', 'link', 'qrcode', 'tts'], outboundMedia: ['url', 'upload'], interactive: 'native', interactiveLimits: { maxButtons: 100 }, markdown: 'native' },
+  'wechat-mp': {
+    unsupported: ['mention', 'file', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['upload'], interactive: 'text' },
+  wecom: {
+    unsupported: ['audio', 'video', 'file', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'qrcode', 'tts'], outboundMedia: ['upload'], interactive: 'text' },
+  'weixin-ilink': {
+    unsupported: ['mention', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['upload'], interactive: 'text' },
 };
 
 const ADAPTERS: Record<string, AdapterDefinition> = {

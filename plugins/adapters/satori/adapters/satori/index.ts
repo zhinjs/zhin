@@ -25,6 +25,8 @@ export default defineAdapter<SatoriEndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['share', 'card', 'forward', 'dice', 'rps', 'link', 'qrcode', 'tts'],
           outboundMedia: ['url', 'base64'],
           interactive: 'text',
         },

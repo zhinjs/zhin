@@ -22,6 +22,8 @@ export default defineAdapter<OneBot11EndpointConfig>({
     default: {
       messaging: {
         segments: {
+          // No platform form: Core sends the closest supported form instead (cover + text, file, link text).
+          unsupported: ['file', 'card', 'link', 'qrcode', 'tts', 'forward'],
           outboundMedia: ['url', 'base64'],
           interactive: 'text',
         },

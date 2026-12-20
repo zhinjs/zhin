@@ -201,7 +201,7 @@ export interface ConsoleMessageEventData extends ConsoleEndpointEventData {
   readonly rendering?: Readonly<{
     forms: readonly ('text' | 'image' | 'native')[];
     fallbacks: readonly ('renderer_unavailable' | 'renderer_failed' | 'media_unsupported'
-      | 'html_text_policy' | 'markdown_text_policy' | 'interactive_text_policy')[];
+      | 'html_text_policy' | 'markdown_text_policy' | 'interactive_text_policy' | 'segment_degraded')[];
   }>;
 }
 
