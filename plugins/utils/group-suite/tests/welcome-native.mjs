@@ -12,7 +12,7 @@ const temporary = await mkdtemp(join(tmpdir(), 'zhin-group-suite-welcome-'));
 let kit;
 const put = async (path, content) => { await mkdir(dirname(path), { recursive: true }); await writeFile(path, content); };
 try {
-  for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature', 'plugin-runtime', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill']) {
+  for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature', 'kernel', 'core', 'permission', 'im-contract', 'runtime', 'tool', 'skill']) {
     const target = join(temporary, 'node_modules', '@zhin.js', name);
     await mkdir(dirname(target), { recursive: true });
     await symlink(join(repo, 'packages/im', name), target, process.platform === 'win32' ? 'junction' : 'dir');
