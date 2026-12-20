@@ -8,6 +8,7 @@
  * through `onlyBuiltDependencies`. Without the allowance `node-pty` installs without its binding.
  */
 import { execFile, execFileSync } from 'node:child_process';
+import { currentRuntime } from '@zhin.js/js-runtime';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -687,7 +688,8 @@ export function probeGatewayNativeModule(root: string, moduleName = 'node-pty', 
     // The gateway loads node-pty with ESM `import()`, which ignores NODE_PATH; pnpm scripts set
     // NODE_PATH to its hoisted store, so the child resolves without it.
     const { NODE_PATH: _nodePath, ...env } = process.env;
-    execFile(process.execPath, ['--input-type=module', '-e', PROBE_SCRIPT, moduleName], { cwd: root, env, timeout: timeoutMs, windowsHide: true }, (error, _stdout, stderr) => {
+    const probe = currentRuntime().childCommand({ eval: PROBE_SCRIPT, args: [moduleName], nodeFlags: ['--input-type=module'] });
+    execFile(probe.command, [...probe.args], { cwd: root, env, timeout: timeoutMs, windowsHide: true }, (error, _stdout, stderr) => {
       if (!error) return resolveProbe({ status: 'ok' });
       if ((error as { code?: unknown }).code === NO_GATEWAY_EXIT_CODE) return resolveProbe({ status: 'no-gateway' });
       const reason = String(stderr).trim().split('\n')[0] || error.message;

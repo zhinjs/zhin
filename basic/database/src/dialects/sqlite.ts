@@ -2,6 +2,7 @@ import type { StatementColumnMetadata } from 'node:sqlite';
 import * as fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { currentRuntime } from '@zhin.js/js-runtime';
 import { Dialect, Database } from '../base/index.js';
 
 import { Column, Transaction, TransactionOptions, type StatementQueryOptions } from '../types.js';
@@ -298,7 +299,8 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
     const { spawn } = await import('node:child_process');
     const json = Object.fromEntries([...this.jsonColumns].map(([table, columns]) => [table, [...columns]]));
     const { NODE_OPTIONS: _options, ...env } = process.env;
-    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', ISOLATED_READ_CHILD], {
+    const command = currentRuntime().childCommand({ eval: ISOLATED_READ_CHILD, nodeFlags: ['--disable-warning=ExperimentalWarning'] });
+    const child = spawn(command.command, [...command.args], {
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
       serialization: 'advanced',
       env,

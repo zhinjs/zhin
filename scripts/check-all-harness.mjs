@@ -302,6 +302,11 @@ const checks = [
     description: 'core/agent/ai/adapter/cli 运行时不得出现平台名分支，只读适配器能力（ADR 0044）',
   },
   {
+    name: 'Runtime Branches',
+    command: 'pnpm check:runtime-branches',
+    description: '只有 @zhin.js/js-runtime 的适配器能判断 Bun / Node、调用 process.execPath 和 node:module 钩子',
+  },
+  {
     name: 'Removed Plugin API',
     command: 'pnpm check:no-removed-plugin-api',
     description: '生产源码不得调用已删除的 Plugin lookup 或 latest-generation store API',

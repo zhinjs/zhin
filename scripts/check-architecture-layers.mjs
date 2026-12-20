@@ -24,6 +24,7 @@ const repoRoot = path.resolve(__dirname, '..');
 // IM 层（只允许 plugin-runtime 契约与 runtime 的配置 / 项目文件工具）；CLI 需要实例代码时
 // 按项目根解析 `zhin.js/instance`，不静态导入。
 // basic/{logger,schema,database} 仍保持最底层约束。
+// basic/js-runtime 是唯一适配 JavaScript 运行时（Node / Bun）的包，零依赖，各层都可导入。
 // Plugin Runtime 新层（约定式插件运行时迁移引入）：
 // plugin-runtime（契约/宿主 token，零 zhin 依赖）→ feature-kit（feature provider 基座）
 // → 9 个 provider 包（adapter/command/component/middleware/handler/tool/skill/agent-feature/mcp-feature）
@@ -37,6 +38,7 @@ export const managementLayerAllowed = Object.freeze([
   'basic/schema',
   'basic/database',
   'basic/schedule',
+  'basic/js-runtime',
   'packages/im/plugin-runtime',
   'packages/im/runtime',
   'packages/host/http',
@@ -114,6 +116,7 @@ export const packageNameToPath = {
   '@zhin.js/logger': 'basic/logger',
   '@zhin.js/schema': 'basic/schema',
   '@zhin.js/database': 'basic/database',
+  '@zhin.js/js-runtime': 'basic/js-runtime',
   '@zhin.js/cli': 'basic/cli',
   '@zhin.js/kernel': 'packages/im/kernel',
   '@zhin.js/ai': 'packages/im/ai',

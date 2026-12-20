@@ -3,7 +3,7 @@ import { dirname, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
- * Bun counterpart of the Node module hooks in `typescript-specifier-remap.ts`.
+ * Bun counterpart of the Node module hooks in `@zhin.js/runtime` (`typescript-specifier-remap.ts`).
  *
  * Bun has no `module.registerHooks()` and `module.register()` is a no-op there, so the
  * generation revisions that make HMR reload a module's whole relative import closure (and
@@ -57,14 +57,6 @@ export interface BunModuleHookOptions {
   readonly packageFileRevision: (url: string) => string | undefined;
   /** JavaScript for a local `.tsx` / `.jsx` file, or `undefined` to let Bun transpile it. */
   readonly transpileJsx: (filePath: string, source: string, loader: 'tsx' | 'jsx') => string | undefined;
-}
-
-/** The Bun global when this process runs on Bun. */
-export function bunModuleHookRuntime(): BunModuleHookRuntime | undefined {
-  const bun = (globalThis as { Bun?: Partial<BunModuleHookRuntime> }).Bun;
-  return typeof bun?.plugin === 'function' && typeof bun.resolveSync === 'function' && typeof bun.Transpiler === 'function'
-    ? bun as BunModuleHookRuntime
-    : undefined;
 }
 
 export function installBunModuleHooks(bun: BunModuleHookRuntime, options: BunModuleHookOptions): void {

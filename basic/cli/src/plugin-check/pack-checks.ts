@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { currentRuntime, type ChildCommand } from '@zhin.js/js-runtime';
 import { pathToFileURL } from 'node:url';
 import spawn from 'cross-spawn';
 import {
@@ -177,7 +178,8 @@ export async function smokeImportPackedEntry(
 
   const entryUrl = pathToFileURL(path.join(packageRoot, entry)).href;
   const script = `await import(${JSON.stringify(entryUrl)});`;
-  const result = await runNodeWithTimeout(['--input-type=module', '--eval', script], packageRoot, SMOKE_IMPORT_TIMEOUT_MS);
+  const command = currentRuntime().childCommand({ eval: script, nodeFlags: ['--input-type=module'] });
+  const result = await runWithTimeout(command, packageRoot, SMOKE_IMPORT_TIMEOUT_MS);
   if (result.timedOut) {
     return { errors: [`import 打包入口 ${entry} 超过 ${SMOKE_IMPORT_TIMEOUT_MS / 1000}s 未完成：入口模块不应在加载时启动长任务`], warnings: [] };
   }
@@ -187,13 +189,13 @@ export async function smokeImportPackedEntry(
   return { errors: [], warnings: [] };
 }
 
-function runNodeWithTimeout(
-  args: string[],
+function runWithTimeout(
+  { command, args }: ChildCommand,
   cwd: string,
   timeoutMs: number,
 ): Promise<{ code: number; output: string; timedOut: boolean }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, args, {
+    const child = spawn(command, [...args], {
       cwd,
       env: { ...process.env, NODE_ENV: process.env.NODE_ENV ?? 'production' },
       stdio: ['ignore', 'pipe', 'pipe'],

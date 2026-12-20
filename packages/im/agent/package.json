@@ -142,6 +142,7 @@
     "@zhin.js/feature-kit": "workspace:*",
     "@zhin.js/harness": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
+    "@zhin.js/js-runtime": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/mcp-feature": "workspace:*",

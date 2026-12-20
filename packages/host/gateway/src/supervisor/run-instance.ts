@@ -8,34 +8,11 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { INSTANCE_CHILD_ENV } from '@zhin.js/host-http/bridge';
+import { currentRuntime } from '@zhin.js/js-runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { StartOptions } from '@zhin.js/runtime/config';
-import { isNodeVersionSupported, NODE_ENGINES_HINT } from '../project/node-requirements.js';
 import { InstanceSupervisor, type InstanceStatus } from './instance-supervisor.js';
 import type { InstanceLogOptions } from './instance-logs.js';
-
-const DISABLE_EXPERIMENTAL_WARNING_FLAG = '--disable-warning=ExperimentalWarning';
-const COMPACT_SEMI_SPACE_FLAG = '--max-semi-space-size=2';
-const NODE_LOADER_OPTIONS = new Set([
-  '--conditions',
-  '--experimental-loader',
-  '--import',
-  '--loader',
-  '--max-semi-space-size',
-  '--require',
-  '-C',
-  '-r',
-]);
-
-function hasExplicitSemiSpaceOption(
-  execArguments: readonly string[],
-  nodeOptions: string | undefined,
-): boolean {
-  if (execArguments.some((arg) => arg === '--max-semi-space-size' || arg.startsWith('--max-semi-space-size='))) {
-    return true;
-  }
-  return typeof nodeOptions === 'string' && /(?:^|\s)--max-semi-space-size(?:=|\s|$)/u.test(nodeOptions);
-}
 
 /** Default daemon log file (ADR 0054 §3). */
 export function defaultInstanceLogFile(root: string): string {
@@ -49,33 +26,21 @@ export function isSupervisedInstanceProcess(
   return Boolean(environment[INSTANCE_CHILD_ENV]);
 }
 
-/** Preserve process loader configuration when the supervisor creates a child. */
+/**
+ * Flags a child running Zhin starts with: the loader configuration of this process plus the
+ * runtime's defaults (on Node: compact semi-space, `--experimental-strip-types`, no experimental
+ * warnings). The runtime adapter of `@zhin.js/js-runtime` decides; the name predates Bun support.
+ */
 export function supervisedNodeArguments(
   execArguments: readonly string[] = process.execArgv,
 ): readonly string[] {
-  const inherited: string[] = [];
-  for (let index = 0; index < execArguments.length; index += 1) {
-    const argument = execArguments[index]!;
-    const option = argument.split('=', 1)[0]!;
-    if (!NODE_LOADER_OPTIONS.has(option)) continue;
-    inherited.push(argument);
-    if (argument === option) {
-      const value = execArguments[index + 1];
-      if (value !== undefined) {
-        inherited.push(value);
-        index += 1;
-      }
-    }
-  }
-  const compactSemiSpace = hasExplicitSemiSpaceOption(execArguments, process.env.NODE_OPTIONS)
-    ? []
-    : [COMPACT_SEMI_SPACE_FLAG];
-  return Object.freeze([
-    ...inherited,
-    ...compactSemiSpace,
-    '--experimental-strip-types',
-    DISABLE_EXPERIMENTAL_WARNING_FLAG,
-  ]);
+  return currentRuntime().childExecArguments(execArguments);
+}
+
+/** Command and arguments that run `entry` with `args` as a supervised child on this runtime. */
+export function supervisedChildCommand(entry: string, args: readonly string[]): { command: string; args: string[] } {
+  const child = currentRuntime().childCommand({ entry, args, execArguments: supervisedNodeArguments() });
+  return { command: child.command, args: [...child.args] };
 }
 
 export interface RunSupervisedInstanceOptions {
@@ -112,9 +77,7 @@ const KEEP_ALIVE_POLL_MS = 500;
  * external callers only; new code should use `runGateway`.
  */
 export async function runSupervisedInstance(input: RunSupervisedInstanceOptions): Promise<number> {
-  if (!isNodeVersionSupported()) {
-    throw new Error(`zhin runtime start requires Node ${NODE_ENGINES_HINT}; found ${process.versions.node}`);
-  }
+  currentRuntime().assertSupported('zhin runtime start');
   const entry = input.entry ?? process.argv[1];
   if (!entry) throw new Error('Cannot determine the zhin runtime executable path');
   const { root, options } = input;
@@ -125,8 +88,7 @@ export async function runSupervisedInstance(input: RunSupervisedInstanceOptions)
 
   const supervisor = new InstanceSupervisor({
     spawn: {
-      command: process.execPath,
-      args: [...supervisedNodeArguments(), entry, ...(input.args ?? process.argv.slice(2))],
+      ...supervisedChildCommand(entry, input.args ?? process.argv.slice(2)),
       cwd: root,
     },
     output: options.daemon ? 'pipe' : 'inherit',

@@ -55,6 +55,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@zhin.js/js-runtime": "workspace:*",
     "@zhin.js/logger": "workspace:*"
   },
   "peerDependencies": {

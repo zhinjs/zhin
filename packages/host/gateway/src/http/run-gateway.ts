@@ -10,6 +10,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { REMOTE_CONSOLE_ORIGIN, type ResolvedHttpConfig } from '@zhin.js/host-http';
 import { GATEWAY_SOCKET_ENV } from '@zhin.js/host-http/bridge';
+import { currentRuntime } from '@zhin.js/js-runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { instanceStatus } from '../packages/rpc.js';
 import { createLocalRpcHandler } from '../local/handler.js';
@@ -17,9 +18,8 @@ import { LocalControlServer, LocalSocketError, probeLocalSocket } from '../local
 import { gatewayInfoFile, gatewaySocketPath, isNamedPipe } from '../local/paths.js';
 import type { LocalGatewayInfo, LocalGatewayInfoResult } from '../local/protocol.js';
 import { readGatewayInfo, removeGatewayInfo, writeGatewayInfo } from '../local/state-file.js';
-import { isNodeVersionSupported, NODE_ENGINES_HINT } from '../project/node-requirements.js';
 import { InstanceSupervisor, type InstanceRestartPolicy, type InstanceStatus } from '../supervisor/instance-supervisor.js';
-import { defaultInstanceLogFile, supervisedNodeArguments, type RunSupervisedInstanceOptions } from '../supervisor/run-instance.js';
+import { defaultInstanceLogFile, supervisedChildCommand, type RunSupervisedInstanceOptions } from '../supervisor/run-instance.js';
 import { captureTerminalState, isForegroundProcessGroup } from '../supervisor/terminal-state.js';
 import { gatewayVersion } from './gateway-version.js';
 import { loadGatewayHttpConfig, startGateway, type RunningGateway } from './start-gateway.js';
@@ -102,9 +102,7 @@ function startArguments(args: readonly string[]): readonly string[] {
 
 /** Runs the gateway until it is shut down; resolves with the exit code for this process. */
 export async function runGateway(input: RunGatewayOptions): Promise<number> {
-  if (!isNodeVersionSupported()) {
-    throw new Error(`zhin start requires Node ${NODE_ENGINES_HINT}; found ${process.versions.node}`);
-  }
+  currentRuntime().assertSupported('zhin start');
   const entry = input.entry ?? process.argv[1];
   if (!entry) throw new Error('Cannot determine the zhin executable path');
   const { root, options } = input;
@@ -125,8 +123,7 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
   // gateway.readyTimeout: startGateway re-reads it before every start, restart and transaction.
   const supervisor = new InstanceSupervisor({
     spawn: {
-      command: process.execPath,
-      args: [...supervisedNodeArguments(), entry, ...args],
+      ...supervisedChildCommand(entry, args),
       cwd: root,
       env: {
         ...process.env,

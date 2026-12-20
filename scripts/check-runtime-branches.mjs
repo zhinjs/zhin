@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+/**
+ * Only `@zhin.js/js-runtime` adapts Zhin to the JavaScript runtime it runs on (Node.js, Bun).
+ *
+ * Production sources of `basic/`, `packages/` and `plugins/` must not test or call runtime-specific
+ * APIs themselves; they ask `currentRuntime()` for the runtime profile instead (child commands,
+ * module hooks, TypeScript stripping, version requirements). Flagged, outside
+ * `basic/js-runtime/src/adapters/`:
+ *
+ * - `globalThis.Bun` / `globalThis.Deno` and members of the `Bun` / `Deno` globals,
+ * - `process.versions.bun` / `process.versions.deno`,
+ * - `process.execPath` (spawn through `currentRuntime().childCommand()`),
+ * - `registerHooks`, `register` and `stripTypeScriptTypes` of `node:module`.
+ *
+ * Comments are ignored (shared string-aware stripper), and so are tests, `.d.ts` files, build
+ * output, `scripts/` directories (development tooling that runs on Node) and browser bundles
+ * (`client/`). A genuine exception goes into `scripts/runtime-branches-allowlist.json` with the
+ * file, the rule, a `text` fragment of the line and a reason.
+ */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { stripComments } from './lib/strip-comments.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export const SCAN_ROOTS = ['basic', 'packages', 'plugins'];
+export const ADAPTER_ROOT = 'basic/js-runtime/src/adapters/';
+const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
+const SKIPPED_DIRECTORIES = new Set(['node_modules', 'lib', 'dist', 'tests', 'test', '__tests__', 'scripts', 'client', 'fixtures', '.turbo']);
+const ALLOWLIST_FILE = path.join(repoRoot, 'scripts/runtime-branches-allowlist.json');
+
+const RULES = Object.freeze([
+  { id: 'runtime-global', pattern: /\bglobalThis\s*\.\s*(?:Bun|Deno)\b|(?<![.\w$])(?:Bun|Deno)\s*\.\s*[A-Za-z_$]/u },
+  { id: 'runtime-version', pattern: /\bprocess\s*\.\s*versions\s*\??\.\s*(?:bun|deno)\b|\bprocess\s*\.\s*versions\s*\[\s*['"](?:bun|deno)['"]\s*\]/u },
+  { id: 'exec-path', pattern: /\bprocess\s*\.\s*execPath\b/u },
+]);
+const NODE_MODULE_IMPORT = /\bfrom\s*['"](?:node:)?module['"]|\bimport\s*\(\s*['"](?:node:)?module['"]\s*\)|\bgetBuiltinModule\s*\(\s*['"](?:node:)?module['"]\s*\)/u;
+const MODULE_HOOK_API = /\b(?:registerHooks|stripTypeScriptTypes)\b|\.\s*register\s*\(/u;
+
+function isSourceFile(name) {
+  return SOURCE_FILE.test(name) && !name.endsWith('.d.ts') && !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(name) && !/\.test-d\.ts$/u.test(name);
+}
+
+/** Repository-relative production source files under {@link SCAN_ROOTS}. */
+export function collectSourceFiles(root = repoRoot) {
+  const files = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(path.join(root, directory), { withFileTypes: true })) {
+      const relative = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.')) walk(relative);
+      } else if (entry.isFile() && isSourceFile(entry.name)) {
+        files.push(relative);
+      }
+    }
+  };
+  for (const scanRoot of SCAN_ROOTS) if (fs.existsSync(path.join(root, scanRoot))) walk(scanRoot);
+  return files.sort();
+}
+
+/**
+ * Runtime-specific uses in one file's source.
+ * @param {string} source
+ * @returns {{ rule: string, line: number, text: string }[]}
+ */
+export function findRuntimeBranches(source) {
+  const code = stripComments(source);
+  const lines = code.split('\n');
+  const original = source.split('\n');
+  const importsNodeModule = NODE_MODULE_IMPORT.test(code);
+  const findings = [];
+  /** Lines of `import { … } from 'node:module'` statements, checked as a whole (they may span lines). */
+  const importLines = new Set();
+  if (importsNodeModule) {
+    for (const match of code.matchAll(/import\s*\{[^}]*\}\s*from\s*['"](?:node:)?module['"]/gu)) {
+      const first = code.slice(0, match.index).split('\n').length;
+      const last = first + match[0].split('\n').length - 1;
+      for (let line = first; line <= last; line += 1) importLines.add(line);
+      if (/\b(?:register|registerHooks|stripTypeScriptTypes)\b/u.test(match[0])) {
+        findings.push({ rule: 'node-module-hooks', line: first, text: original[first - 1].trim() });
+      }
+    }
+  }
+  lines.forEach((line, index) => {
+    for (const rule of RULES) {
+      if (rule.pattern.test(line)) findings.push({ rule: rule.id, line: index + 1, text: original[index].trim() });
+    }
+    if (importsNodeModule && !importLines.has(index + 1) && MODULE_HOOK_API.test(line)) {
+      findings.push({ rule: 'node-module-hooks', line: index + 1, text: original[index].trim() });
+    }
+  });
+  return findings;
+}
+
+function loadAllowlist() {
+  if (!fs.existsSync(ALLOWLIST_FILE)) return [];
+  const entries = JSON.parse(fs.readFileSync(ALLOWLIST_FILE, 'utf8'));
+  for (const entry of entries) {
+    if (!entry.file || !entry.rule || !entry.text || !entry.reason) {
+      throw new Error(`runtime-branches-allowlist.json: every entry needs file, rule, text and reason (${JSON.stringify(entry)})`);
+    }
+  }
+  return entries;
+}
+
+export function checkRuntimeBranches(root = repoRoot) {
+  const allowlist = loadAllowlist();
+  const used = new Set();
+  const violations = [];
+  for (const file of collectSourceFiles(root)) {
+    if (file.startsWith(ADAPTER_ROOT)) continue;
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const finding of findRuntimeBranches(source)) {
+      const allowed = allowlist.findIndex((entry) => entry.file === file && entry.rule === finding.rule && finding.text.includes(entry.text));
+      if (allowed >= 0) used.add(allowed);
+      else violations.push({ file, ...finding });
+    }
+  }
+  const stale = allowlist.filter((_, index) => !used.has(index));
+  return { violations, stale };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { violations, stale } = checkRuntimeBranches();
+  for (const violation of violations) {
+    console.error(`${violation.file}:${violation.line} [${violation.rule}] ${violation.text}`);
+  }
+  for (const entry of stale) {
+    console.error(`runtime-branches-allowlist.json: stale entry ${entry.file} [${entry.rule}] "${entry.text}"`);
+  }
+  if (violations.length > 0 || stale.length > 0) {
+    console.error('\nAsk currentRuntime() from @zhin.js/js-runtime instead (childCommand, installModuleHooks, stripTypeScriptTypes, assertSupported),');
+    console.error('add the behaviour to an adapter in basic/js-runtime/src/adapters/, or add a reasoned entry to scripts/runtime-branches-allowlist.json.');
+    process.exit(1);
+  }
+  console.log('✓ runtime-specific code stays in @zhin.js/js-runtime adapters');
+}

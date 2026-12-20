@@ -1,0 +1,8 @@
+[
+  {
+    "file": "basic/cli/src/utils/service-definition.ts",
+    "rule": "exec-path",
+    "text": "options.execPath ?? process.execPath",
+    "reason": "系统服务文件（systemd / launchd / Windows 服务）写入当前可执行文件的绝对路径和 PATH，调用方可用 options.execPath 覆盖；这里要的是落盘的路径本身，不是启动子进程。"
+  }
+]

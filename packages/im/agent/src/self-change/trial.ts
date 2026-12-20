@@ -20,7 +20,7 @@
  * 隔离容器里跑：项目依赖只读、草稿拷贝可写、无网络）。插件没有测试或本机没有隔离容器时记 `skipped`。
  * 未注入时该阶段留在 `pendingStages`。
  */
-import * as nodeModule from 'node:module';
+import { currentRuntime } from '@zhin.js/js-runtime';
 import { parseSkillMarkdown } from '@zhin.js/skill';
 import { CHANGE_CONVENTION_DIRS, clipChangeError } from './policy.js';
 import type { SelfChangeRecord, SelfChangeStore } from './store.js';
@@ -463,20 +463,13 @@ function expectedDefine(segments: readonly string[]): string | undefined {
   return undefined;
 }
 
-type StripTypeScriptTypes = (source: string, options: { mode: 'strip' }) => string;
-type BunTranspiler = new (options: { loader: 'ts' }) => { transformSync(source: string): string };
-
 /**
- * Checks the TypeScript syntax of a changed file. Node: `module.stripTypeScriptTypes` in strip
- * mode (what Node runs the file with). Bun has no such export (a named import of it fails to
- * link there); Bun runs the file through its own transpiler, so that one checks it.
+ * Checks the TypeScript syntax of a changed file with the transform the current runtime runs
+ * `.ts` files with (Node: `module.stripTypeScriptTypes` in strip mode; Bun: its transpiler).
  */
 function stripSyntaxError(source: string): string | null {
   try {
-    const strip = (nodeModule as { stripTypeScriptTypes?: StripTypeScriptTypes }).stripTypeScriptTypes;
-    const Transpiler = (globalThis as { Bun?: { Transpiler?: BunTranspiler } }).Bun?.Transpiler;
-    if (typeof strip === 'function') strip(source, { mode: 'strip' });
-    else if (typeof Transpiler === 'function') new Transpiler({ loader: 'ts' }).transformSync(source);
+    currentRuntime().stripTypeScriptTypes(source);
     return null;
   } catch (error) {
     return errorMessage(error);

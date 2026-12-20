@@ -1,6 +1,11 @@
 ---
+"@zhin.js/js-runtime": patch
 "@zhin.js/runtime": patch
 "@zhin.js/agent": patch
+"@zhin.js/gateway": patch
+"@zhin.js/cli": patch
+"@zhin.js/database": patch
+"zhin.js": patch
 ---
 
-Run on Bun 1.5+ (experimental). Bun has no `module.registerHooks()` and its `module.register()` does nothing, so the runtime now applies its loader hooks through `Bun.plugin()` there: HMR generation revisions reach a module's relative imports and package-name imports of changed workspace Plugin files (#1250), and local `.tsx` / `.jsx` keep the same JSX settings as on Node. The self-change trial no longer imports `stripTypeScriptTypes` by name (a missing export on Bun, which stopped the instance from starting); on Bun it checks syntax with Bun's transpiler.
+Run on Bun 1.5+ (experimental), through one runtime adapter layer. The new `@zhin.js/js-runtime` package is the only place that adapts Zhin to the JavaScript runtime (Node.js, Bun): `currentRuntime()` returns a profile with the version requirement (`assertSupported`), child process commands (`childCommand`, `childExecArguments`), module hook installation (`installModuleHooks`: Node `module.registerHooks()` / `module.register()`, Bun `Bun.plugin()`) and TypeScript stripping (`stripTypeScriptTypes`). On Bun, HMR generation revisions reach a module's relative imports and package-name imports of changed workspace Plugin files (#1250), and local `.tsx` / `.jsx` keep the same JSX settings as on Node. The gateway, the CLI daemon, the isolate transport, the self-change sandbox, the SQLite isolated reader and the native-module probe spawn children through the profile; `zhin start` checks the runtime's own version (Bun 1.4 used to pass as "Node 24" and fail later on `node:sqlite`). `pnpm check:runtime-branches` keeps runtime checks out of every other package.
