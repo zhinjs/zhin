@@ -11,7 +11,7 @@ type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Rec
 /** CI jobs that receive the package credential (read-only; no actions: write / github.token). */
 const CI_CREDENTIAL_PERMISSIONS = { contents: 'read', packages: 'read' };
 /** Jobs that install through `prepare-workspace` instead of an inline install step. */
-const PREPARED_JOBS = ['checks', 'l4-eval', 'package-verify', 'docs'];
+const PREPARED_JOBS = ['checks', 'l4-eval', 'package-verify', 'bun-smoke', 'docs'];
 const PREPARE_WORKSPACE = './.github/actions/prepare-workspace';
 
 function expectNoCredentialOutside(steps: Step[], allowed: readonly Step[]) {

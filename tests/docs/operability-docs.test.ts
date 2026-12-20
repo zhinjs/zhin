@@ -75,8 +75,8 @@ describe('product documentation operability', () => {
       database: { dialect: 'sqlite', filename: './data/bot.db' },
     });
 
-    const nodeRequirements = read('packages/host/gateway/src/project/node-requirements.ts');
-    const engine = nodeRequirements.match(/NODE_ENGINES_HINT = '([^']+)'/u)?.[1];
+    const nodeRequirements = read('basic/js-runtime/src/adapters/node.ts');
+    const engine = nodeRequirements.match(/NODE_VERSION_RANGE = '([^']+)'/u)?.[1];
     expect(engine).toBeTruthy();
     for (const relativePath of [
       'docs/cli/runtime.md',
