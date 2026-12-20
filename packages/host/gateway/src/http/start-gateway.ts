@@ -7,7 +7,7 @@ import type { InstanceTransport } from '@zhin.js/host-http/bridge';
 import { basename, join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { createConfigDocument } from '@zhin.js/runtime/config';
-import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/plugin-runtime';
+import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/kernel';
 import { findConfigFile } from '../project/config-file.js';
 import { personalPrincipalKeyHints, personalPrincipalKeysOf } from '../iam/personal-principal-keys.js';
 import { projectIdentity } from '../project/identity.js';
