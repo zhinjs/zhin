@@ -17,7 +17,7 @@ import {
   type ConfigDocumentSnapshot, type ConfigPatch, type PreparedConfigDocument,
   type SnapshotReader, type PluginNodeSnapshot, type RuntimeSnapshot, type RuntimeConfigDocument,
   type Locale,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type {
   PluginDependencyCheck, PluginInspectOptions, PluginInstallPlan, PluginManagementPort, PluginManagementState,
   PluginUninstallPlan, PluginUpdatePlan, PluginVerificationResult, PluginVerificationPlan,
@@ -968,7 +968,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
         }
         if (needsConfiguration) completed.push('configuration-required');
         else {
-          const patches: import('@zhin.js/plugin-runtime').ConfigPatch[] = [];
+          const patches: import('@zhin.js/kernel').ConfigPatch[] = [];
           if (!Object.hasOwn(entries, target.instanceKey)) patches.push({op: 'set', path: ['plugins', target.instanceKey], value: target.packageName});
           // Defaults stay owned by the package schema (completed at load), not pinned in the file.
           if (!Object.hasOwn(currentConfig.document, target.instanceKey)) patches.push({op: 'set', path: [target.instanceKey], value: await initialPluginInstallConfig(target.packageName)});
@@ -1167,7 +1167,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       const config = configuration ? await configuration.document.read() : undefined;
       if (!config || !configuration) throw new Error('Missing configVersion: 2 configuration');
       const declaration = readApplicationPluginDeclaration(config.document);
-      const patches: import('@zhin.js/plugin-runtime').ConfigPatch[] = [];
+      const patches: import('@zhin.js/kernel').ConfigPatch[] = [];
       if (plan.declared) patches.push({op: 'remove', path: ['plugins', plan.instanceKey]});
       if (plan.hasConfig) patches.push({op: 'remove', path: [plan.instanceKey]});
       if (declaration.disabled.includes(plan.instanceKey)) patches.push({op: 'set', path: ['disable_plugins'], value: declaration.disabled.filter(key => key !== plan.instanceKey)});
@@ -1253,7 +1253,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const lease = this.#options.snapshots?.acquire();
     try {
       const node = lease && [...lease.value.tree.values()].find(item => item.parent === rootPluginId() && item.instanceKey === target.instanceKey && item.packageName === (installed.pkg?.name ?? target.packageName));
-      const host = node && lease?.value.resources.get(node.id)?.get(pluginVerificationToken.id) as import('@zhin.js/plugin-runtime').PluginVerificationHost | undefined;
+      const host = node && lease?.value.resources.get(node.id)?.get(pluginVerificationToken.id) as import('@zhin.js/kernel').PluginVerificationHost | undefined;
       const checks = verificationChecks(host);
       return Object.freeze({ ...target, generation: lease?.value.generation ?? null, projectRevision: revisions.projectRevision, checkRevision: checksRevision(this.#verificationIncarnation, node?.id, checks), checks });
     } finally { lease?.release(); }
@@ -1266,7 +1266,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const lease = this.#options.snapshots?.acquire();
     try {
       const node = lease && [...lease.value.tree.values()].find(item => item.parent === rootPluginId() && item.instanceKey === target.instanceKey && item.packageName === (installed.pkg?.name ?? target.packageName));
-      const host = node && lease?.value.resources.get(node.id)?.get(pluginVerificationToken.id) as import('@zhin.js/plugin-runtime').PluginVerificationHost | undefined;
+      const host = node && lease?.value.resources.get(node.id)?.get(pluginVerificationToken.id) as import('@zhin.js/kernel').PluginVerificationHost | undefined;
       const checks = verificationChecks(host);
       if (expectedGeneration !== (lease?.value.generation ?? null) || typeof expectedProjectRevision !== 'string' || (await this.#revisions()).projectRevision !== expectedProjectRevision || checksRevision(this.#verificationIncarnation, node?.id, checks) !== expectedCheckRevision) throw new Error('Verification plan changed; refresh the check and its effects before approving again');
       const check = checks.find(item => item.id === checkId);
@@ -1296,7 +1296,7 @@ export class PluginManagementOperationError extends Error {
   }
 }
 
-function verificationChecks(host?: import('@zhin.js/plugin-runtime').PluginVerificationHost) {
+function verificationChecks(host?: import('@zhin.js/kernel').PluginVerificationHost) {
   const checks = (host?.checks() ?? []).map(check => {
     if (!check.id || !check.title || !Array.isArray(check.effects) || !check.effects.every(effect => typeof effect === 'string') || !['local', 'platform'].includes(check.scope)) throw new Error('Invalid plugin verification descriptor');
     const titleI18n = verificationTranslations(check.titleI18n, false);
@@ -1320,7 +1320,7 @@ function verificationTranslations<T extends boolean>(value: unknown, list: T, ex
   }
   return Object.freeze(result) as Readonly<Partial<Record<Locale, T extends true ? readonly string[] : string>>>;
 }
-function checksRevision(incarnation: string, owner: string | undefined, checks: readonly import('@zhin.js/plugin-runtime').PluginVerificationCheck[]) {
+function checksRevision(incarnation: string, owner: string | undefined, checks: readonly import('@zhin.js/kernel').PluginVerificationCheck[]) {
   return createHash('sha256').update(JSON.stringify([incarnation, owner, checks])).digest('hex');
 }
 

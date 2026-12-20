@@ -1,6 +1,5 @@
 import { join, sep } from 'node:path';
-import { featureId } from '@zhin.js/plugin-runtime';
-import { defineFeatureProvider, type SourceConvention } from '@zhin.js/feature-kit';
+import { featureId, defineFeatureProvider, type SourceConvention } from '@zhin.js/kernel';
 import { parseLayoutArtifact } from './definition.js';
 import { LayoutIndex } from './layout-index.js';
 

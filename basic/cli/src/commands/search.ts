@@ -8,7 +8,7 @@ import {
   packageAuthorName,
   pickLocalizedText,
   readPluginMarketplaceMetadata,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { logger } from '../utils/logger.js';
 import { output } from '../utils/output.js';
 import {

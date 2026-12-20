@@ -1,6 +1,6 @@
 import { expectTypeOf } from 'vitest';
 import { defineCommand } from '../../src/index.js';
-import type { OperationScene, OperationSession } from '@zhin.js/feature-kit';
+import type { OperationScene, OperationSession } from '@zhin.js/kernel';
 
 const command = defineCommand({
   adapter: 'typed-session-test',

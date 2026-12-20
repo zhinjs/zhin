@@ -18,8 +18,8 @@ import {
   type PluginId,
   type PluginNodeSnapshot,
   type RuntimeSnapshot,
-} from '../../packages/im/plugin-runtime/src/index.js';
-import { FeatureDiscovery, type DirectoryEntry, type DiscoveryHost } from '../../packages/im/feature-kit/src/index.js';
+} from '../../packages/im/kernel/src/index.js';
+import { FeatureDiscovery, type DirectoryEntry, type DiscoveryHost } from '../../packages/im/kernel/src/feature/index.js';
 import commandFeature from '../../packages/im/command/src/provider.js';
 import { CommandIndex, type CommandRouteClaimant, type CommandRouteConflict } from '../../packages/im/command/src/command-index.js';
 

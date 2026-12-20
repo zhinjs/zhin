@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { childPluginId, createSnapshotView, rootPluginId, type PluginId, type PluginNodeSnapshot } from '@zhin.js/plugin-runtime';
+import { childPluginId, createSnapshotView, rootPluginId, type PluginId, type PluginNodeSnapshot } from '@zhin.js/kernel';
 import { createEndpointConfigSource, createEndpointSecretResolver } from '../../../src/instance/runtime-endpoints/config-source.js';
 
 const root = rootPluginId(), owner = childPluginId(root, 'qq');

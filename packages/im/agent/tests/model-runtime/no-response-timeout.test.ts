@@ -1,4 +1,4 @@
-import { SnapshotStore, rootPluginId } from "@zhin.js/plugin-runtime";
+import { SnapshotStore, rootPluginId } from "@zhin.js/kernel";
 import {
   createInferenceRuntime,
   normalizeProviderGraph,

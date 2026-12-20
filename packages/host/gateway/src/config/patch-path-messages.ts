@@ -3,7 +3,7 @@
  * keys (with close candidates), declaration keys, and array indexes outside the array. Shown by
  * `zhin config set|unset` and the Console; they never name RPCs or revisions.
  */
-import type { RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import type { RuntimeConfigDocument } from '@zhin.js/kernel';
 
 function displayPath(path: readonly string[]): string {
   return path.join('.');

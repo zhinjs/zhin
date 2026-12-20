@@ -1,5 +1,5 @@
 import { ADAPTERS, DATABASE_DIALECT_DEFINITIONS, type DatabaseConfig, type InitOptions } from '@zhin.js/scaffold-wizard';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { createText } from './messages.js';
 
 export const TEMPLATE_VALUES = ['default', 'life-assistant'] as const;

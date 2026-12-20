@@ -1,6 +1,6 @@
 import { createTestEventGateway } from '../../test-utils/endpoint.js';
 import { Adapter, AdapterIndex, adapterFeatureId, defineAdapter, endpointEventGatewayToken } from 'zhin.js/adapter';
-import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState } from '../../../../packages/im/kernel/src/index.js';
 import { ImRuntime } from '@zhin.js/core/runtime';
 import type { EmailEndpoint } from '../src/endpoint.js';
 

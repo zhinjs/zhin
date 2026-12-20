@@ -12,7 +12,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { AgentMessage, AgentMessageExtra, AssistantMessage } from '@zhin.js/ai';
-import type { DatabaseHost } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost } from '@zhin.js/kernel';
 import type {
   CancelContinuationAuth,
   CancelContinuationResult,

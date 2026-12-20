@@ -2,7 +2,7 @@
  * Schedule → adapter delivery helper — ADR 0039 P1.
  * Routes scheduled task output through NotificationRouter (unified outbound chain).
  */
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import type { JobNotify } from './types.js';
 import {
   type DeliverResult,

@@ -5,7 +5,7 @@
  */
 import { withTestUsers } from '../utils/console-users.js';
 import { createHttpHost } from '@zhin.js/host-http/node';
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { adapterFeatureId } from '@zhin.js/adapter';
 import { InboundOutcomeLedger, MessageOutcomeLog } from '@zhin.js/core/runtime';
 import { registerConversationOutcomeRoutes } from '../../../src/instance/console/conversation-outcome-routes.js';

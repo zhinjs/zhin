@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createConsoleEventHub } from '@zhin.js/host-http';
 import { createHttpHost } from '@zhin.js/host-http/node';
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { registerConsoleRpcRoute } from '../../../src/instance/console/rpc-route.js';
 import { installTestConsoleUsers, testUser } from '../utils/console-users.js';

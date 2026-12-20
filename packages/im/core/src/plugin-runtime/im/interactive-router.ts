@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { bindOperationInput } from '@zhin.js/feature-kit';
+import { bindOperationInput, type PluginId, type PluginNodeSnapshot, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
 import { jsx } from '@zhin.js/jsx';
-import type { PluginId, PluginNodeSnapshot, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import { interactionMessages as t } from '../../built/interaction-messages.js';
 import { resolvePayloadFromText } from '../../built/interactive-segments/action.js';
 import { isKeyboardSegment } from '../../built/interactive-segments/types.js';

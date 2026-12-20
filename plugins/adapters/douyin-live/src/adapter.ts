@@ -15,6 +15,6 @@ export class DouyinLiveAdapter extends Adapter<DouyinLiveEndpoint, DouyinLiveEnd
     return new DouyinLiveEndpoint({ id: execution.canonicalId, config: resolveDouyinLiveConfig(input), signal: execution.signal });
   }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'douyin-live': DouyinLiveAdapter; }
 }

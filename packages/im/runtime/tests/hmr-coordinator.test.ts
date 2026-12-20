@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capabilityId, childPluginId, featureId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { capabilityId, childPluginId, featureId, rootPluginId } from '@zhin.js/kernel';
 import {
   DEFAULT_WATCH_DEBOUNCE_MS,
   HmrCoordinator,

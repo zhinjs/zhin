@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId,
-  type CapabilityId, type PluginId, type PluginNodeSnapshot, type SnapshotState, type TokenId } from '@zhin.js/plugin-runtime';
+  type CapabilityId, type PluginId, type PluginNodeSnapshot, type SnapshotState, type TokenId } from '@zhin.js/kernel';
 import { Adapter, AdapterIndex, AdapterManagementError, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointSpec,
   endpointEventGatewayToken, type AdapterLoginDeclaration, type Endpoint, type EndpointCreationContext,
   type EndpointDesiredRecord, type EndpointDesiredRepository, type EndpointDesiredSnapshot } from '../src/index.js';

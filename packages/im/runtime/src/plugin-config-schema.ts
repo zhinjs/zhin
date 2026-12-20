@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import type { PluginDefinition } from '@zhin.js/plugin-runtime';
+import type { PluginDefinition } from '@zhin.js/kernel';
 import type { ModuleRuntime } from './module-runtime.js';
 import type { ResolvedPackage } from './package-resolver.js';
 

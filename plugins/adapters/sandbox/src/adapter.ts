@@ -25,6 +25,6 @@ export class SandboxAdapter extends Adapter<SandboxWsEndpoint, SandboxEndpointCo
 function optionalChatRoles(read: () => ChatRoleReader): { chatRoles?: ChatRoleReader } {
   try { return { chatRoles: read() }; } catch { return {}; }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly sandbox: SandboxAdapter; }
 }

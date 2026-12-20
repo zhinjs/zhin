@@ -16,7 +16,7 @@ import {
   type PersistentStatePort,
   type StateRecord,
   type StateScope,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 const scope: StateScope = Object.freeze({ kind: 'plugin' });
 function checked(value: unknown, expected: PersonalSessionIdentity): PersonalSessionState {

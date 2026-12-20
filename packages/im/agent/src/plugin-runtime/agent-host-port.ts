@@ -1,4 +1,4 @@
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import type { AssistantRuntimeHandle } from '../assistant/runtime-contract.js';
 import type { SessionTreeRuntimeHandle } from '../session-tree-runtime.js';
 import type { AgentTraceRuntimeHandle } from './agent-trace-runtime.js';

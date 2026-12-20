@@ -16,7 +16,7 @@ import type {
 } from '@zhin.js/core/runtime';
 import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { createMessages, type Locale, type PluginId, type SnapshotLease } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale, type PluginId, type SnapshotLease } from '@zhin.js/kernel';
 import { HostMailbox } from '../../collaboration/host-mailbox.js';
 import { chatFailureLine, splitOutputMessages, type AgentOutputElement, type DeliveryOutcome } from '../../index.js';
 import type { ApprovalPort } from '../../session/approval-port.js';

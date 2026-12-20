@@ -10,7 +10,7 @@ import {
   type CapabilitySlot,
   type RuntimeSnapshot,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import { ToolIndex, defineAgentTool, toolFeatureId } from '@zhin.js/tool';
 import { AgentIndex, agentFeatureId } from '@zhin.js/agent-feature';

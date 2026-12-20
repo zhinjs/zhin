@@ -9,7 +9,7 @@ import type {
   ConfigPatch,
   PreparedConfigDocument,
   RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { readSourcePluginOrder } from './ordered-config-source.js';
 
 export type ConfigFileFormat = 'YAML' | 'JSON';

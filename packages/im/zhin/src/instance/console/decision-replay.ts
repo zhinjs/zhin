@@ -6,7 +6,7 @@ import type {
   DecisionEventRecord,
   DecisionOutcome,
 } from '@zhin.js/agent';
-import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcStatus } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError, type PluginConsoleRpcInput, type PluginConsoleRpcJson, type PluginConsoleRpcStatus } from '@zhin.js/kernel';
 import { getLogger, formatCompact } from '@zhin.js/logger';
 
 /**

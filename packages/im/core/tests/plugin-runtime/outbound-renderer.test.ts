@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { componentHostToken, createCapabilitySlot, createSnapshotView, rootPluginId, type ComponentHost, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import {
+  componentHostToken,
+  createCapabilitySlot,
+  createSnapshotView,
+  rootPluginId,
+  type ComponentHost,
+  type RuntimeSnapshot,
+  renderTemplatePaths,
+} from '@zhin.js/kernel';
 import { ComponentIndex, componentFeatureId, defineComponent } from '@zhin.js/component';
 import type { ConversationRef } from '@zhin.js/im-contract';
-import { renderTemplatePaths } from '@zhin.js/kernel';
 import { OutboundRenderer } from '../../src/plugin-runtime/im/outbound-renderer.js';
 import { component, type IncomingContext, type SendContent } from '../../src/plugin-runtime/im/contracts.js';
 

@@ -1,7 +1,7 @@
 import { literalText, renderOutbound, TEMPLATE_PROBE } from './literal-text.js';
 import { AdministratorRssTasks, ADMIN_RSS_STATE_KEY, type AdministratorRssBook } from '../src/admin-tasks.js';
 import { resolveRssConfig } from '../src/feed.js';
-import { childPluginId, pluginTaskProviderToken, rootPluginId, SnapshotStore } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { childPluginId, pluginTaskProviderToken, rootPluginId, SnapshotStore } from '../../../../packages/im/kernel/src/index.js';
 import { createTask, target } from './admin-fixture.js';
 
 /** Publishes the provider so its generation admission gate opens (as the Runtime does). */

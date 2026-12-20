@@ -21,8 +21,7 @@
     "test": "vitest run --root ../../.. packages/im/prompt-section/tests"
   },
   "dependencies": {
-    "@zhin.js/feature-kit": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*"
+    "@zhin.js/kernel": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

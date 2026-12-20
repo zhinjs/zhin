@@ -6,7 +6,7 @@ import {
   createCapabilitySlot,
   rootPluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ToolIndex } from '@zhin.js/tool';
 import { createNativeFileToolFeatures } from '../../src/plugin-runtime/native-file-tools.js';
 

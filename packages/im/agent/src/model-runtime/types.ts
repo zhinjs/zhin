@@ -4,7 +4,7 @@ import type {
   ExecutionBinding, InferenceClient, InferenceGraphSnapshot, InferenceOperationScope, InferenceRuntime, ProviderCallContext,
   ProviderExecutionTraits, ProviderGraph,
 } from '@zhin.js/ai/provider';
-import type { SnapshotLease, SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { SnapshotLease, SnapshotReader } from '@zhin.js/kernel';
 import type { TurnRequest } from '../turn/turn-ingress.js';
 import type { PerceptionSettingsInput } from '../config/perception-config.js';
 import type { ResolvedAgentBinding } from '../config/types.js';

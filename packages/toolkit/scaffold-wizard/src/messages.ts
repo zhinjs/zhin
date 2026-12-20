@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { WIZARD_TEMPLATES } from './message-templates.js';
 
 /** Package-owned copy; machine values and user input are only interpolated. */

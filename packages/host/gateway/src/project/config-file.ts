@@ -7,7 +7,7 @@ import {
   selectRootConfigFile,
   type ConfigDocumentSnapshot,
   type PreparedConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 const loadedConfigSource = Symbol('zhin.cli.loaded-config-source');
 type EditableConfig = Record<string, unknown> & {
@@ -48,7 +48,7 @@ export async function prepareConfigSave(
   const current = source?.snapshot ?? await document.read();
   // Validate even a no-op before a caller writes related dependencies or env.
   if (source && (await document.read()).revision !== current.revision) throw new ConfigDocumentConflictError(filePath);
-  const patches: import('@zhin.js/plugin-runtime').ConfigPatch[] = [];
+  const patches: import('@zhin.js/kernel').ConfigPatch[] = [];
   for (const key of new Set([...Object.keys(current.document), ...Object.keys(config)])) {
     if (isDeepStrictEqual(current.document[key], config[key])) continue;
     if (key === 'plugins' && current.document.plugins && config.plugins) {

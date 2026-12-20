@@ -1,5 +1,5 @@
 import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, projectLocaleToken,
-  userLocalePreferencesToken, type TokenId, type SnapshotState, type UserLocalePreferences } from '@zhin.js/plugin-runtime';
+  userLocalePreferencesToken, type TokenId, type SnapshotState, type UserLocalePreferences } from '@zhin.js/kernel';
 import { AdapterIndex, Adapter, endpointSpec, createEndpointSpecification, type Endpoint, adapterFeatureId, defineAdapter, endpointEventGatewayToken } from '@zhin.js/adapter';
 import { ImRuntime } from '../../src/plugin-runtime/im/index.js';
 

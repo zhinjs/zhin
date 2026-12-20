@@ -9,8 +9,8 @@ import {
   type FeatureId,
   type GenerationHandoff,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
-import type { FeatureProvider } from '@zhin.js/feature-kit';
+  type FeatureProvider,
+} from '@zhin.js/kernel';
 
 export type ProjectionState = Omit<SnapshotState, 'projections'>;
 

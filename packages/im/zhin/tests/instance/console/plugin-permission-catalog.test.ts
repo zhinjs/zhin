@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import {
   SnapshotStore, childPluginId, definePluginConsoleRpc, pluginConsoleRpcToken, rootPluginId, type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   collectPluginPermissionCatalog,
   createPluginPermissionCatalogSource,

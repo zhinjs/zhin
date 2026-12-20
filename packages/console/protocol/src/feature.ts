@@ -126,7 +126,7 @@ export function isFeatureConversationId(id: unknown): id is string {
 
 /**
  * `<alias>/<endpointId>/<kind>:<escaped id>` (ADR 0055 §1); throws a `TypeError` on an invalid
- * reference. `@zhin.js/plugin-runtime` keeps the same grammar for runtime resolution (both packages
+ * reference. `@zhin.js/kernel` keeps the same grammar for runtime resolution (both packages
  * are zero-dependency); `tests/contracts/feature-conversation-key.test.ts` locks the two together.
  */
 export function formatFeatureConversationKey(ref: ConsoleFeatureConversationRef): string {

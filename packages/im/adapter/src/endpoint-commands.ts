@@ -16,7 +16,7 @@ import {
   type PluginId,
   type FeatureId,
   type PluginConsoleRpcCall,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { chatRoleHeldAt } from '@zhin.js/im-contract';
 import { isAdapterIndex } from './adapter-index.js';
 import { adapterFeatureId } from './provider.js';

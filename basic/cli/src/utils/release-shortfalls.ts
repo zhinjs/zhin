@@ -18,7 +18,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { readProjectReleaseCooldown, type Locale, type ProjectReleaseCooldown } from '@zhin.js/plugin-runtime';
+import { readProjectReleaseCooldown, type Locale, type ProjectReleaseCooldown } from '@zhin.js/kernel';
 import {
   DEFAULT_RELEASE_CHECK_DEADLINE_MS,
   findReleaseShortfalls,

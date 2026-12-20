@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PluginId } from '@zhin.js/plugin-runtime';
+import type { PluginId } from '@zhin.js/kernel';
 import { AdapterManagementError, createAdapterConsoleRpc, type AdapterConsoleSpec, type EndpointConfigSource } from '../src/index.js';
 import { accountRuntimeFixture } from './account-runtime-fixture.js';
 

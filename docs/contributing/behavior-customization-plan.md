@@ -39,7 +39,7 @@ sidebar: false
 - [菜单计算](../../packages/im/command/src/command-index.ts)与[默认布局](../../packages/im/command/src/command-menu.ts)：已有 menuStyle；目录当前按 owner 列出，不等于按访问者权限过滤。
 - [菜单分页](../../packages/im/core/src/plugin-runtime/im/command-feedback.ts)：按钮直接 dispatch 后再展示，不经过 MessageDispatcher。
 - [出站投递](../../packages/im/core/src/plugin-runtime/im/outbound-delivery-runtime.ts)与[平台投影](../../packages/im/core/src/plugin-runtime/im/outbound-renderer.ts)：先投影后进入现有出站中间件。
-- [Scope](../../packages/im/plugin-runtime/src/token.ts)：已有继承、重复绑定拒绝、封存和生命周期。默认实现不应预先占用供 Root 定制的资源键。
+- [Scope](../../packages/im/kernel/src/token.ts)：已有继承、重复绑定拒绝、封存和生命周期。默认实现不应预先占用供 Root 定制的资源键。
 
 ## 接口与所有权原则
 

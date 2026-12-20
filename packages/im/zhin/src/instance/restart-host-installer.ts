@@ -4,15 +4,16 @@ import { adapterFeatureId, isAdapterIndex, isSimulationOnlyAdapterIndex, type Ad
 import { isConfirmWord, type ChatRoleService } from '@zhin.js/core';
 import { commandFeatureId, defineCommand, type CommandContext } from '@zhin.js/command';
 import { describeGlobalOwnerRequired } from '@zhin.js/permission';
-import { readOperationSession, type OperationSession } from '@zhin.js/feature-kit';
 import {
+  readOperationSession,
+  type OperationSession,
   createMessages,
   normalizeDeliveryTarget,
   resolveLocale,
   type DeliveryTarget,
   type Locale,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import type { ConsoleAuditEntry } from '@zhin.js/host-http';
 import { senderIsGlobalOwner, type ImRuntime } from '@zhin.js/core/runtime';

@@ -1,5 +1,5 @@
 import { isMap, isNode, isScalar, isSeq, parseDocument, visit, type Document, type Node } from 'yaml';
-import { ConfigPatchPathError, type ConfigPatch, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { ConfigPatchPathError, type ConfigPatch, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { ConfigDocumentParseError, type ConfigFileFormat } from './config-file-document.js';
 
 /** Source metadata is separate from JS objects, whose integer keys are reordered. */

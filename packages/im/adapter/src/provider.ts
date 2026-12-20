@@ -1,5 +1,4 @@
-import { featureId } from '@zhin.js/plugin-runtime';
-import { capture, captured, defineFeatureProvider, directoryModules } from '@zhin.js/feature-kit';
+import { featureId, capture, captured, defineFeatureProvider, directoryModules } from '@zhin.js/kernel';
 import { AdapterIndex } from './adapter-index.js';
 // Native Feature entries have generation URLs. Host tokens must retain the
 // canonical package identity rather than following that revisioned closure.

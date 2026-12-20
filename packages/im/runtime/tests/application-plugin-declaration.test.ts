@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { readPluginConfigurationMap } from '@zhin.js/plugin-runtime';
+import { readPluginConfigurationMap } from '@zhin.js/kernel';
 import {
   APPLICATION_PLUGIN_RESERVED_KEYS,
   NodePackageResolver,

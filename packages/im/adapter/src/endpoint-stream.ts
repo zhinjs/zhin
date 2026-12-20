@@ -1,5 +1,5 @@
 import type { ConversationRef, Segment } from '@zhin.js/im-contract';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 
 /** Trusted ingress facts retained with this exact account operation, never model-authored. */
 export interface EndpointStreamSource {

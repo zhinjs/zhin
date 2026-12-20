@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OutboundRenderer } from '@zhin.js/core/runtime';
-import { componentHostToken, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
-import { renderTemplatePaths } from '@zhin.js/kernel';
+import { componentHostToken, type RuntimeSnapshot, renderTemplatePaths } from '@zhin.js/kernel';
 import {
   AI_SESSION_OPS_ROW_ID,
   AiSessionOps,

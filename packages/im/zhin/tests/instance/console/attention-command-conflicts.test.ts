@@ -12,7 +12,7 @@ import {
   type CapabilitySlot,
   type PluginId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand, type CommandDefinition } from '@zhin.js/command';
 import { CONSOLE_ATTENTION_KIND_PERMISSIONS, grantsAllow, type ConsoleGrant, type ConsoleScopeTarget } from '@zhin.js/console-protocol';
 import { createAttentionSources } from '../../../src/instance/console/attention-sources.js';

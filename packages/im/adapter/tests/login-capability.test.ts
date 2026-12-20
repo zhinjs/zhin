@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, createSnapshotView, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import {
   Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointSpec, endpointEventGatewayToken,
   normalizeLoginDeclaration, type AdapterLoginDeclaration, type Endpoint, type EndpointLoginControl,

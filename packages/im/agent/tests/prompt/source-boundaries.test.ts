@@ -1,6 +1,6 @@
 import { executionBundle } from '../helpers/execution-bundle.js';
 import { createUserMessage, type AgentMessage, type AgentTool } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolExecutionContext } from '@zhin.js/tool';
 import { DEFAULT_CONFIG } from '../../src/config/index.js';
 import { buildBootstrapContextSection, type ContextFile } from '../../src/bootstrap.js';

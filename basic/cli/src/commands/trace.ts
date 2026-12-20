@@ -4,7 +4,7 @@
  * graph from `engagement_events` (ADR 0048 H5).
  */
 import { Command } from 'commander';
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 import { sessionDisplayNameOf, sessionLabelOf, shortSessionKey } from '@zhin.js/gateway/usage';
 import { importProjectInstanceCli, type InstanceCliModule } from '../utils/project-instance.js';
 

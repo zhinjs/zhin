@@ -3,8 +3,7 @@
  * configuration lists or platform standing. This module wires that model into the IM Runtime hosts.
  */
 import { isAdapterIndex, type AdapterIndex } from '@zhin.js/adapter';
-import type { OperationSession } from '@zhin.js/feature-kit';
-import type { CapabilityId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { OperationSession, CapabilityId, RuntimeSnapshot } from '@zhin.js/kernel';
 import {
   createChatRoleSenderEnricher, type ChatIdentitySighting, type ChatRoleService,
 } from '../../../built/roles.js';

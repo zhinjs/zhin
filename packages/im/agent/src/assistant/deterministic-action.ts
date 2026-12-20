@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { resolveLocale } from '@zhin.js/plugin-runtime';
+import { resolveLocale } from '@zhin.js/kernel';
 import { isBlockedIpAddress, isBlockedSsrfHostname } from '../security/network-policy.js';
 import { createScheduleAuditRecord } from '../schedule-domain/audit-logger.js';
 import type { ScheduleAttemptContext } from '../schedule-domain/attempt-context.js';

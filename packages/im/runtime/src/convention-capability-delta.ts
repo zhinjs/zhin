@@ -1,6 +1,13 @@
 import { isAbsolute, relative, resolve } from 'node:path';
-import { capabilityId, type CapabilityId, type FeatureId, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
-import { type CapabilityRoot, type FeatureProvider } from '@zhin.js/feature-kit';
+import {
+  capabilityId,
+  type CapabilityId,
+  type FeatureId,
+  type PluginId,
+  type RuntimeSnapshot,
+  type CapabilityRoot,
+  type FeatureProvider,
+} from '@zhin.js/kernel';
 import type { FallbackInvalidation } from './invalidation-planner.js';
 import type { ModuleRuntime } from './module-runtime.js';
 import { NodeDiscoveryHost } from './node-discovery-host.js';

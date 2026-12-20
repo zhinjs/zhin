@@ -11,7 +11,7 @@ import {
   rootPluginId,
   type GenerationAdmissionGate,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { createHttpHostGroup } from '../src/node/listener-group.js';
 import { listHttpHostAddresses } from '../src/addresses.js';
 import type { HttpHost } from '../src/http-host.js';

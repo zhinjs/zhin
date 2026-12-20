@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createDeliveryTarget, databaseHostToken, databaseRootHostToken, definePlugin, outboundHostToken, outboundRootHostToken, PluginOutboundHost, rootPluginId,
   PluginDatabaseHost, PluginScheduleHost, scheduleHostToken, scheduleRootHostToken,
-  type RuntimeSnapshot, type PluginStateStore, type OutboundHost, type DatabaseHost } from '@zhin.js/plugin-runtime';
+  type RuntimeSnapshot, type PluginStateStore, type OutboundHost, type DatabaseHost } from '@zhin.js/kernel';
 import commandFeature, { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { createDatabaseHost, installDatabaseHost } from '@zhin.js/core/runtime';

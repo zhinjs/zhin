@@ -3,7 +3,7 @@ import {
   generationAdmissionBinder,
   type GenerationAdmissionBindable,
   type GenerationAdmissionGate,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type {
   HttpHost,
   HttpRouteRegistration,

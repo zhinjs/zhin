@@ -7,7 +7,7 @@ import {
   type ProviderCredentialRecord,
   type ProviderRepository,
 } from '@zhin.js/ai/provider';
-import { createHostDocumentCipher, type EnvironmentExpressionSource } from '@zhin.js/plugin-runtime';
+import { createHostDocumentCipher, type EnvironmentExpressionSource } from '@zhin.js/kernel';
 
 export type { EnvironmentExpressionSource };
 

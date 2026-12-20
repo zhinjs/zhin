@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { DatabaseHost } from '@zhin.js/plugin-runtime';
-import { resolveLocale, encodeStorageIdentity, decodeStorageIdentity, retryRelationalOperation } from '@zhin.js/plugin-runtime';
+import {
+  type DatabaseHost,
+  resolveLocale,
+  encodeStorageIdentity,
+  decodeStorageIdentity,
+  retryRelationalOperation,
+} from '@zhin.js/kernel';
 import type { ScheduleJob, ScheduleJobFile } from './types.js';
 import { parseScheduledPromptProvenance } from '../security/provenance.js';
 

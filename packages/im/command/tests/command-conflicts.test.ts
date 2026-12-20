@@ -11,7 +11,7 @@ import {
   type CapabilitySlot,
   type PluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand, type CommandDefinition } from '../src/index.js';
 
 const root = rootPluginId();

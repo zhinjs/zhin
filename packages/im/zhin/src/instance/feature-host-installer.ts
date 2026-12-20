@@ -14,7 +14,7 @@ import { getLogger } from '@zhin.js/logger';
 import {
   decodeStorageIdentity, featureConversationOverridesToken, resolveEndpointFeatureKey,
   type DatabaseHost, type PluginId, type RuntimeSnapshot, type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import { ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from './chat-roles.js';
 import { defineChatPrincipalTables } from './chat-principals.js';

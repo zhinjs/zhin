@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId, type SnapshotLease } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type SnapshotLease } from '@zhin.js/kernel';
 import {
   executeInboundTurnSpine,
   InboundOutcomeLedger,

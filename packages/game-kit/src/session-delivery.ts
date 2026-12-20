@@ -1,11 +1,11 @@
-import { resolveLocale, DataMigrationError, type OutboundHost } from '@zhin.js/plugin-runtime';
+import { resolveLocale, DataMigrationError, type OutboundHost } from '@zhin.js/kernel';
 import type { GameEventSession } from './game-events.js';
 import { gameTargetFromKey } from './board-sender.js';
 
 /** New scopes use exact targets. The historical branch preserves existing data behavior pending migration approval. */
 export async function sendGameSessionMessage(input: Readonly<{
   outbound: OutboundHost;
-  session: GameEventSession & Readonly<{ locale?: import('@zhin.js/plugin-runtime').Locale | null }>;
+  session: GameEventSession & Readonly<{ locale?: import('@zhin.js/kernel').Locale | null }>;
   content: string;
 }>): Promise<string | null | undefined> {
   const { outbound, session, content } = input;

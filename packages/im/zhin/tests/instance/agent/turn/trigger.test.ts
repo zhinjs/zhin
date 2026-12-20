@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Message } from '@zhin.js/core/runtime';
-import { capabilityId, featureId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { capabilityId, featureId, rootPluginId } from '@zhin.js/kernel';
 import type { AITriggerConfig } from '@zhin.js/core';
 import {
   isMergeableGroupTurn,

@@ -8,7 +8,7 @@ import {
   type DatabaseHost,
   type RuntimeSnapshot,
   type SnapshotLease,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { StructuredDatabase } from '@zhin.js/database';
 import type { ConversationRef } from '@zhin.js/im-contract';
 import { inferencePolicyKeys } from './turn-context.js';

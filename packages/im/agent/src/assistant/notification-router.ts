@@ -1,7 +1,7 @@
 /**
  * NotificationRouter — 按 JobNotify.channel 分发任务结果（M3）
  */
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { type SendOptions, sceneRefToSendOptions } from '@zhin.js/core';
 import { getLogger, formatCompact } from '@zhin.js/logger';
 import type { JobNotify } from './types.js';

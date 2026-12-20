@@ -41,6 +41,6 @@ export class WeixinIlinkAdapter extends Adapter<WeixinIlinkEndpoint, WeixinIlink
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'weixin-ilink': WeixinIlinkAdapter; }
 }

@@ -2,7 +2,7 @@ export type {
   AdapterClient,
   AdapterEvents,
   RegisteredAdapterName,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 
 /** Convert an EventEmitter-style tuple map into the payload map used by handlers. */
 export type ClientEventPayloads<TEvents extends object> = {

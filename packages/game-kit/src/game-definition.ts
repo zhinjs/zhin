@@ -1,6 +1,6 @@
 import type { GameRecordPort } from './game-records.js';
 import type { GameSessionProvider } from './session-coordinator.js';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 
 const gameBrand = 'zhin.game/1' as const;
 
@@ -31,7 +31,7 @@ export interface GameDefinition extends RuntimeRegisteredGame {
   readonly sessions: GameSessionProvider;
 }
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addGame(localName: string, definition: GameDefinition): void;
   }

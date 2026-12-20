@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ToolApprovalQueue } from '@zhin.js/agent/security';
-import { ROOT_CONFIG_FILE_NAMES, type SnapshotLease } from '@zhin.js/plugin-runtime';
+import { ROOT_CONFIG_FILE_NAMES, type SnapshotLease } from '@zhin.js/kernel';
 import { adapterFeatureId, isAdapterIndex, isEndpointConfigDivergence } from '@zhin.js/adapter';
 import { commandFeatureId, isCommandIndex, type CommandRouteClaimant } from '@zhin.js/command';
 import type {

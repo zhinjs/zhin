@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import type { DeliveryReceipt } from '@zhin.js/im-contract';
 import { RuntimeMessage, type SendContent, type Segment } from '../../src/plugin-runtime/im/contracts.js';
 import { RuntimeInteractionCoordinator } from '../../src/plugin-runtime/im/interaction-runtime.js';

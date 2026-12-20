@@ -6,7 +6,7 @@ import type { Tool } from '@zhin.js/core';
 import { toolInputSchemaToParameters, type ToolInvocationContext } from '@zhin.js/tool';
 import type { ToolCapability } from './capability-ingress.js';
 import type { TurnIngress, TurnRequest } from '../turn/turn-ingress.js';
-import { isLocale } from '@zhin.js/plugin-runtime';
+import { isLocale } from '@zhin.js/kernel';
 import { toProtectedPathData } from '../security/host-config-paths.js';
 
 /** Core transport tool shape plus the generation stamp ToolRuntime validates. */

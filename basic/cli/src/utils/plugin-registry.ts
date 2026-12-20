@@ -7,7 +7,7 @@ import {
   informativeKeywords,
   normalizePluginCategory,
   readPluginMarketplaceMetadata,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { stripNpmVersion } from '../commands/install.js';
 
 /** 插件生态包分类 */

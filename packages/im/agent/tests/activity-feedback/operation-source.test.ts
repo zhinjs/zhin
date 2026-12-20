@@ -1,4 +1,4 @@
-import { operationSession } from '../../../feature-kit/src/operation-session.js';
+import { operationSession } from '../../../kernel/src/feature/operation-session.js';
 import type { Message } from '@zhin.js/core';
 import { ZhinAgentEventEmitter } from '../../src/event/event-emitter.js';
 import { activityFeedbackSource, bindActivityFeedbackSource, bindActivityFeedbackTurnSource } from '../../src/activity-feedback/operation-source.js';

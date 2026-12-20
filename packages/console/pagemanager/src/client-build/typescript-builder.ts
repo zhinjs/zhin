@@ -30,8 +30,7 @@ import {
   type ConsoleAdapterPageBlueprint,
   type ConsolePageBlueprint,
 } from '@zhin.js/console-contract';
-import type { ClientModuleRequest } from '@zhin.js/feature-kit';
-import { rootPluginId, type Locale } from '@zhin.js/plugin-runtime';
+import { type ClientModuleRequest, rootPluginId, type Locale } from '@zhin.js/kernel';
 import { readClientMetadata } from './metadata-worker.js';
 import {
   ALLOWED_ESM_CANONICAL,

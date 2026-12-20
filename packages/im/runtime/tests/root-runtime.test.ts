@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createToken, definePlugin, projectLocaleToken, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { createToken, definePlugin, projectLocaleToken, type RuntimeSnapshot } from '@zhin.js/kernel';
 import commandFeature, {
   CommandIndex,
   commandFeatureId,
@@ -27,7 +27,7 @@ describe('RootRuntime tracer bullet', () => {
     const entered = new Promise<void>(resolve => { pauseEntered = resolve; });
     const held = new Promise<void>(resolve => { finishPause = resolve; });
     const source = join(project, 'plugin.ts');
-    const notices: import('@zhin.js/plugin-runtime').HmrResumeDetails[] = [];
+    const notices: import('@zhin.js/kernel').HmrResumeDetails[] = [];
     modules.set(source, { default: definePlugin({ name: 'root', setup({ events, lifecycle }) {
       events.on('hmr.pause', async event => {
         expect(event.signal.aborted).toBe(false); order.push('pause'); pauseEntered(); await held;

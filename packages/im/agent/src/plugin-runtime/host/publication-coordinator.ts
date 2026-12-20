@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { rootPluginId, type RootResourceInstaller } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type RootResourceInstaller } from '@zhin.js/kernel';
 import {
   reconstructBoardFromEvents,
   summarizeEngagementEvents,

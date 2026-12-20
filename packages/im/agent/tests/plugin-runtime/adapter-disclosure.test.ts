@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { resolveTurnCapabilities, type AdapterCapabilityProfile } from '@zhin.js/adapter';
-import { createCapabilitySlot, rootPluginId, type FeatureId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, rootPluginId, type FeatureId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { parseSkillMarkdown, SkillIndex, skillFeatureId } from '@zhin.js/skill';
 import { ToolIndex, toolFeatureId, parseAgentToolDefinition } from '@zhin.js/tool';
 import { permissionHostToken } from '@zhin.js/permission';

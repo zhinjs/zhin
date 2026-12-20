@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { definePlugin } from '@zhin.js/plugin-runtime';
+import { definePlugin } from '@zhin.js/kernel';
 import { RootHost, type HmrReloadReport, type ModuleRuntime } from '../src/index.js';
 
 const cleanups: Array<() => Promise<void>> = [];

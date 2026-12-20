@@ -1,4 +1,4 @@
-import { childPluginId, createCapabilitySlot, rootPluginId, type Locale, type RuntimeSnapshot, type CapabilitySlot } from '@zhin.js/plugin-runtime';
+import { childPluginId, createCapabilitySlot, rootPluginId, type Locale, type RuntimeSnapshot, type CapabilitySlot } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand, type CommandDefinition } from '../src/index.js';
 import {
   allowedCommandDistance, commandNameDistance, looksLikeImplicitCommand, rankCommandSuggestions, resolveCommandSuggestionConfig,

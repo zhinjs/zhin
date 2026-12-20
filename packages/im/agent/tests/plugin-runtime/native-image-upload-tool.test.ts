@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile, symlink, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolExecutionContext } from '@zhin.js/tool';
 import { createNativeImageUploadToolFeature } from '../../src/plugin-runtime/native-image-upload-tool.js';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';

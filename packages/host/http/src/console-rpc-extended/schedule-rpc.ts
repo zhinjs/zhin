@@ -1,4 +1,4 @@
-import { formatPluginScheduleId, parseLegacyPluginResourceName } from '@zhin.js/plugin-runtime';
+import { formatPluginScheduleId, parseLegacyPluginResourceName } from '@zhin.js/kernel';
 import { parseCron } from '@zhin.js/schedule';
 import type {
   ConsoleRpcExtendedCtx,

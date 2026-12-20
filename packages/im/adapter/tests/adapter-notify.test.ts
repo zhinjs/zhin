@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { OutboundHost } from '@zhin.js/plugin-runtime';
+import type { OutboundHost } from '@zhin.js/kernel';
 import {
   createAdapterOutageNotifier,
   resolveAdapterNotifyTarget,

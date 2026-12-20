@@ -8,7 +8,7 @@
  */
 import type { InferenceOperationScope, ModelKind, ProfileQuery } from '@zhin.js/ai/provider';
 import { adapterDeclaresLiveDanmaku, type Message } from '@zhin.js/core/runtime';
-import type { CapabilityId, RuntimeSnapshot, SnapshotLease } from '@zhin.js/plugin-runtime';
+import type { CapabilityId, RuntimeSnapshot, SnapshotLease } from '@zhin.js/kernel';
 import type { RuntimeManagementOperation } from '../../init/runtime-management-commands.js';
 import type { SessionToldLedger } from '../../memory/told-ledger.js';
 import { sendFixedReply } from './clear-command.js';

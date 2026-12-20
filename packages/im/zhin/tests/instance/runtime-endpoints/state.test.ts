@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { capabilityId, featureId, rootPluginId, type CapabilityId, type PersistentStatePort } from '@zhin.js/plugin-runtime';
+import { capabilityId, featureId, rootPluginId, type CapabilityId, type PersistentStatePort } from '@zhin.js/kernel';
 import { type EndpointDesiredRecord } from '@zhin.js/adapter';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { PersistentEndpointRepository } from '../../../src/instance/runtime-endpoints/state.js';

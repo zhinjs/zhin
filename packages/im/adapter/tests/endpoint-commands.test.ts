@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CommandIndex, commandFeatureId, defineCommand, parseCommandDefinition } from '@zhin.js/command';
-import { createCapabilitySlot, outboundHostToken } from '@zhin.js/plugin-runtime';
+import { createCapabilitySlot, outboundHostToken } from '@zhin.js/kernel';
 import { AdapterManagementError } from '../src/index.js';
 import { createDurableEndpointCommandReply, createEndpointCommands, endpointCommandForbidden, extractEndpointCommandReply,
   formatEndpointList, isEndpointOperator, type EndpointCommandUse, type EndpointCommandsSpec } from '../src/endpoint-commands.js';

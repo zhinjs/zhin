@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childPluginId, featureId, rootPluginId } from '@zhin.js/plugin-runtime';
+import { childPluginId, featureId, rootPluginId } from '@zhin.js/kernel';
 import { GenerationAssets } from '../src/generation-assets.js';
 
 describe('GenerationAssets', () => {

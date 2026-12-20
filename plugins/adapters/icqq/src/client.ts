@@ -17,7 +17,7 @@ export type IcqqClientEventMap = {
   readonly [TName in keyof EventMap]: EventPayload<EventMap[TName]>;
 };
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry {
     readonly icqq: IcqqAdapter;
   }

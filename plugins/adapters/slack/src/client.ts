@@ -17,6 +17,6 @@ export interface SlackUserInfo {
 
 export type SlackClientEventMap = Record<string, SlackEvent>;
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly slack: SlackAdapter; }
 }

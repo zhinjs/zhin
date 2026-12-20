@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveAiConfig } from '@zhin.js/agent/runtime';
 import { createEnvStore } from '@zhin.js/runtime';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { resolveProtocolConfig } from '../../src/instance/protocol-host-installer.js';
 import { resolveSpeechConfig } from '../../src/instance/speech-host-installer.js';
 

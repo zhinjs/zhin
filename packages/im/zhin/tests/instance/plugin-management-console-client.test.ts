@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createConfigDocument, RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
-import { definePlugin, pluginVerificationToken } from '@zhin.js/plugin-runtime';
+import { definePlugin, pluginVerificationToken } from '@zhin.js/kernel';
 import { createConsoleEventHub, type PluginManagementState, type PluginVerificationPlan, type PluginVerificationResult } from '@zhin.js/host-http';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import { PLUGIN_RPC } from '@zhin.js/console-protocol';

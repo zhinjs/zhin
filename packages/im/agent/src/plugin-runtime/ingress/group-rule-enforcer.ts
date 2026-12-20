@@ -64,7 +64,7 @@ import {
   type ToolHardGateResult,
 } from '../../security/index.js';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { formatList, type Locale } from '@zhin.js/plugin-runtime';
+import { formatList, type Locale } from '@zhin.js/kernel';
 import { cardLine, cardLiteral, joinCardLines, quotedLines, type CardLine, type CardValues } from '../../init/card-text.js';
 import { managementCommandReference, type AgentCommandPresentation } from '../../init/command-presentation.js';
 import { checkControlAtIngress } from './control-gate.js';

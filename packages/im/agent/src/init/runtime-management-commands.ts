@@ -38,7 +38,7 @@
 import { defineCommand, UserFacingError, type CommandContext, type CommandDefinition } from '@zhin.js/core/feature/command';
 import type { Message } from '@zhin.js/core/runtime';
 import type { InferenceClient } from '@zhin.js/ai/provider';
-import type { Locale, SnapshotLease } from '@zhin.js/plugin-runtime';
+import type { Locale, SnapshotLease } from '@zhin.js/kernel';
 import { managementMessages as t } from './management-messages.js';
 import { asPrivate } from '../internal/as-private.js';
 import { jumpSessionTree, listSessionTree } from '../session/session-tree-commands.js';

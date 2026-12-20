@@ -27,7 +27,7 @@
  * operation gets {@link dispatchLeaseWithheldToken} instead, and a command that needs the lease tells
  * the sender to send it directly.
  */
-import { createRootPrivateToken, type SnapshotLease } from '@zhin.js/plugin-runtime';
+import { createRootPrivateToken, type SnapshotLease } from '@zhin.js/kernel';
 
 export interface DispatchLeasePort {
   /** An independent lease on the dispatching generation; the caller releases it. */

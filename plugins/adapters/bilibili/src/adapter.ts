@@ -52,6 +52,6 @@ export class BilibiliAdapter extends Adapter<BilibiliEndpoint, BilibiliEndpointC
     });
   }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly bilibili: BilibiliAdapter; }
 }

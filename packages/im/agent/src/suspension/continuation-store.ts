@@ -3,7 +3,7 @@
  * idempotent single-winner resolution (Phase 4B).
  */
 
-import type { DatabaseHost } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost } from '@zhin.js/kernel';
 import {
   computeSuspensionPayloadHash,
   DEFAULT_CONTINUATION_TTL_MS,

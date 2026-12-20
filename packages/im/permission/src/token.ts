@@ -1,4 +1,4 @@
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import type { PermissionHost } from './host.js';
 
 export const permissionHostToken = createToken<PermissionHost>(

@@ -11,7 +11,7 @@
  *   - card:  结构化卡片 (标题 + 正文 + 字段 + 按钮)
  *   - file:  文件附件
  */
-import { escapeHtml } from '@zhin.js/plugin-runtime';
+import { escapeHtml } from '@zhin.js/kernel';
 
 // ============================================================================
 // OutputElement 类型定义

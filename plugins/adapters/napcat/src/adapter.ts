@@ -40,6 +40,6 @@ export class NapcatAdapter extends Adapter<NapcatEndpoint, NapCatEndpointConfig,
     }
   }
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly napcat: NapcatAdapter; }
 }

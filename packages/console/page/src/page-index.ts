@@ -2,8 +2,7 @@ import {
   pageRoute,
   type PageManifest,
 } from '@zhin.js/console-contract';
-import type { CapabilitySlot, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
-import { OwnerCapabilityIndex } from '@zhin.js/feature-kit';
+import { type CapabilitySlot, type PluginId, type RuntimeSnapshot, OwnerCapabilityIndex } from '@zhin.js/kernel';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PageDefinition } from './definition.js';

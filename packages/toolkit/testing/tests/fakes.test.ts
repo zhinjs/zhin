@@ -3,7 +3,7 @@ import { defineCommand } from '@zhin.js/command';
 import { defineMiddleware } from '@zhin.js/middleware';
 import {
   createToken, databaseHostToken, definePlugin, outboundHostToken, scheduleHostToken,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   createFakeMessage, createFakeInteraction, createFakePlugin, fakeResource, runCommand, runMiddleware, runHandler, createCommandContext, runPluginSetup, FakeClock,
 } from '../src/index.js';

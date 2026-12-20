@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   GENERIC_PLUGIN_KEYWORDS as TS_GENERIC_KEYWORDS,
   PLUGIN_CATEGORIES as TS_CATEGORIES,
-} from '../packages/im/plugin-runtime/src/marketplace-metadata.js';
+} from '../packages/im/kernel/src/marketplace-metadata.js';
 import { GENERIC_PLUGIN_KEYWORDS, PLUGIN_CATEGORIES, packageAuthorName } from './lib/plugin-marketplace.mjs';
 import {
   collectWorkspacePlugins,
@@ -102,7 +102,7 @@ describe('update-plugins workspace filter', () => {
     expect(registryStats([{ isOfficial: true, category: 'game' }]).categories).toMatchObject({ game: 1, utility: 0 });
   });
 
-  it('keeps the script lists equal to @zhin.js/plugin-runtime', () => {
+  it('keeps the script lists equal to @zhin.js/kernel', () => {
     expect([...PLUGIN_CATEGORIES]).toEqual([...TS_CATEGORIES]);
     expect([...GENERIC_PLUGIN_KEYWORDS]).toEqual([...TS_GENERIC_KEYWORDS]);
   });

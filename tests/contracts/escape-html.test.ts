@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { escapeHtml as jsxEscapeHtml } from '../../packages/im/jsx/src/render.js';
-import { escapeHtml } from '../../packages/im/plugin-runtime/src/escape-html.js';
+import { escapeHtml } from '../../packages/im/kernel/src/escape-html.js';
 
 /**
- * #1250 b80: `@zhin.js/plugin-runtime` owns the HTML escaper of the IM stack; `@zhin.js/jsx` (a leaf
+ * #1250 b80: `@zhin.js/kernel` owns the HTML escaper of the IM stack; `@zhin.js/jsx` (a leaf
  * that depends only on the IM contract) keeps its own copy for the serializer. Both escape the same
  * five characters the same way.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId, type Locale } from '@zhin.js/plugin-runtime';
+import { rootPluginId, type Locale } from '@zhin.js/kernel';
 import { markdownToPlainText, projectUserInteraction, renderUserInteraction, type UserInteractionRequest } from '@zhin.js/core';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { approvalCardMarkdown, createRuntimeApprovalPort } from '../../src/plugin-runtime/ingress/request-ports.js';

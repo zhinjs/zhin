@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { NativeDevelopmentModuleRuntime } from '../../../../runtime/src/native-development-runtime.ts';
 import { CapabilityIngress } from '../../../src/plugin-runtime/capability-ingress.ts';
 import { defineAgentTool, toolFeatureId } from '../../../../tool/src/index.ts';
-import { createCapabilitySlot, rootPluginId, createToken, featureId } from '../../../../plugin-runtime/src/index.ts';
+import { createCapabilitySlot, rootPluginId, createToken, featureId } from '../../../../kernel/src/index.ts';
 const root=rootPluginId(), resource=createToken('test.operation-resource'), feature=featureId('test.operation-projection');
 const snapshot={generation:7,root,tree:new Map([[root,{id:root,instanceKey:'root',packageName:'@test/root',packageRoot:'/test',children:[]}]]),config:new Map([[root,{label:'old-config'}]]),resources:new Map([[root,new Map([[resource.id,'old-resource']])]]),capabilities:new Map(),projections:new Map([[feature,'old-projection']])};
 let resume; const blocked=new Promise(resolve=>{resume=resolve});

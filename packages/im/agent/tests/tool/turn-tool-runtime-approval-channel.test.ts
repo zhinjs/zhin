@@ -2,7 +2,7 @@
  * #1250: approval denials tell an unattended turn apart from a conversation without an approval channel,
  * an initiator-only confirmation never stands in for an authority's approval, and every turn prompt is audited.
  */
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';
 import { createTurnIngress } from '../../src/turn/turn-ingress.js';

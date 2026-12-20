@@ -6,7 +6,7 @@ import type {
   PluginMetadata,
   PluginLifecycleEventMap,
   Token,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { RuntimeEnvironment } from './environment.js';
 
 export interface IsolatedPluginPrepareRequest {

@@ -7,7 +7,7 @@ import type {
   PluginManagementPort,
 } from '@zhin.js/host-http';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
-import type { DatabaseHost, SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost, SnapshotReader } from '@zhin.js/kernel';
 import type { PluginLifecycleStore } from '@zhin.js/runtime';
 
 export interface ConsoleRpcComposition {

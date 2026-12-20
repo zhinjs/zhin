@@ -6,7 +6,7 @@ import {
   type CapabilityId, type DeliveryTarget, type JsonValue, type PluginId,
   type PluginTask, type PluginTaskAction, type PluginTaskMutationReceipt, type PluginTaskProvider, type PluginTaskSnapshot,
   type RuntimeSnapshot, type SnapshotLease, type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { ConsolePluginTask, ConsolePluginTaskProvider } from '@zhin.js/console-protocol';
 import { noStore } from './no-store.js';
 

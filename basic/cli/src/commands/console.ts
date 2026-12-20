@@ -13,7 +13,7 @@ import inquirer from 'inquirer';
 import {
   CONSOLE_BUILTIN_ROLE_NAMES,
 } from '@zhin.js/console-protocol';
-import { DEFAULT_ROOT_CONFIG_FILE_NAME, expandEnvironmentValue } from '@zhin.js/plugin-runtime';
+import { DEFAULT_ROOT_CONFIG_FILE_NAME, expandEnvironmentValue } from '@zhin.js/kernel';
 import { createConfigDocument } from '@zhin.js/runtime';
 import { ConsoleConfigurationStore } from '@zhin.js/gateway/config';
 import { withDependencyTransactionLock } from '@zhin.js/host-http';

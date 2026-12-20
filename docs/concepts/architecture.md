@@ -17,7 +17,7 @@ Zhin.js 由几十个小包组成，但**写 Bot 和插件时，你几乎只需�
 | --- | --- |
 | 写 Bot、普通插件 | 只依赖 `zhin.js` |
 | 写 AI 工具 | 再加 `@zhin.js/tool`（`npx zhin setup --ai` 会处理） |
-| 写一种新的能力类型（Feature） | 只依赖 `@zhin.js/feature-kit` / `@zhin.js/plugin-runtime`，不要依赖 `@zhin.js/core` |
+| 写一种新的能力类型（Feature） | 只依赖 `@zhin.js/kernel`，不要依赖 `@zhin.js/core` |
 | 给框架本身贡献代码 | 遵守下文的分层规则 |
 
 ## 分层总览
@@ -32,8 +32,6 @@ flowchart BT
     end
     subgraph runtime["运行时底座"]
         imc["@zhin.js/im-contract<br/>IM 传输与用户交互契约"]
-        pr["@zhin.js/plugin-runtime<br/>generation / snapshot / handoff"]
-        fk["@zhin.js/feature-kit<br/>Feature 发现与投影"]
         rt["@zhin.js/runtime<br/>RootRuntime / ProjectGraph / HMR"]
     end
     subgraph kernel["内核"]
@@ -60,7 +58,7 @@ flowchart BT
     gateway["@zhin.js/gateway（管理网关）"]
     cli["@zhin.js/cli"]
 
-    pr --> fk --> ad & cmd & comp & mw & tool
+    k --> ad & cmd & comp & mw & tool
     imc --> ad & cmd & core & agent
     logger & schema & schedule --> k
     logger --> database
@@ -69,8 +67,8 @@ flowchart BT
     ai & core --> agent
     core --> zhin
     agent -. peer .-> zhin
-    pr & fk --> rt
-    pr & logger & schedule & httpContract & wire --> http
+    k --> rt
+    k & logger & httpContract & wire --> http
     core & ai & k & httpContract --> protocolHost
     rt & core & http & protocolHost & gateway --> instance
     rt & http & wire --> gateway
@@ -79,7 +77,7 @@ flowchart BT
 
 依赖关系以各包的 `package.json` 为准。从下往上读这张图：
 
-底座是两个彼此独立的零依赖契约：`@zhin.js/plugin-runtime` 提供 generation、snapshot、dispose 与 token；`@zhin.js/im-contract`（含 `/interaction` 子路径）提供传输中立的身份、消息段、会话事件、投递语义与用户交互的请求及结论。往上一层，`@zhin.js/feature-kit` 只依赖运行时底座，提供 Feature provider 的注册、发现与投影机制。Feature 层各包（adapter / command / component / middleware / handler / tool / skill / …）只依赖这些底层契约，彼此不互相依赖。
+底座是两个彼此独立的包：`@zhin.js/kernel` 提供 generation、snapshot、dispose 与 token，Feature provider 的注册、发现与投影机制，以及调度、错误、脱敏、网络等通用原语，只依赖 basic 层；`@zhin.js/im-contract`（含 `/interaction` 子路径）是零依赖契约，提供传输中立的身份、消息段、会话事件、投递语义与用户交互的请求及结论。Feature 层各包（adapter / command / component / middleware / handler / tool / skill / …）只依赖这两个底座，彼此不互相依赖。
 
 再往上，`@zhin.js/core` 把 adapter / command / component / middleware 四个 Feature 和 kernel 组装成 IM 层（Plugin、Adapter、Endpoint、消息收发）。门面包 `zhin.js` 把核心包重新导出为统一入口——插件作者只需 `import { ... } from 'zhin.js'`。`@zhin.js/agent`、`@zhin.js/ai` 等是可选 peer 依赖，默认安装只含 IM 核心，AI 按需加装。
 
@@ -97,10 +95,9 @@ Core 从实际入站实例捕获单次操作 Session，提供 Adapter、Endpoint
 
 | 层 | 包 | 职责 |
 |----|----|------|
-| 基础层 | `basic/logger` `schema` `schedule` `database`（亦由 `@zhin.js/kernel` 统一再导出） | 日志、配置校验、定时、数据库，零/近零依赖 |
-| 运行时底座与 IM 契约 | `@zhin.js/plugin-runtime`（含 `/im-contract` 与 `/interaction`，用户从 `zhin.js` 导入） | generation 事务、快照租约、handoff、显式能力图（`definePluginCapabilityGraph`），以及 Endpoint、会话、消息段与结构化用户交互契约 |
-| Feature 机制 | `@zhin.js/feature-kit` | 声明 Feature provider、按约定发现能力、投影成运行时索引 |
-| 内核 | `@zhin.js/kernel` | 插件系统、错误体系与基础机制重导出，无 IM 概念 |
+| 基础层 | `basic/logger` `schema` `schedule` `database` | 日志、配置校验、日历调度、数据库，零/近零依赖 |
+| 内核 | `@zhin.js/kernel`（用户从 `zhin.js` 导入） | generation 事务、快照租约、handoff、显式能力图（`definePluginCapabilityGraph`）、Host 契约；声明 Feature provider、按约定发现能力；错误体系、调度引擎、脱敏与网络等通用原语；不依赖任何 IM 层 |
+| IM 契约 | `@zhin.js/im-contract`（含 `/interaction`） | Endpoint、会话、消息段与结构化用户交互契约 |
 | Feature 层 | `@zhin.js/adapter` `command` `component` `middleware` … | 一类能力的契约（如 `defineAdapter`）+ 投影索引（如 `AdapterIndex`） |
 | AI 引擎 | `@zhin.js/ai`（含 provider-auth 与 model-registry） | Provider、认证、模型注册表、agentLoop、会话、记忆，无 IM 概念 |
 | Agent Harness | `@zhin.js/harness` | 多 Agent 协作微内核：Actor 串行信箱（Mailbox）、权限收窄（Authority）、守恒预算账本（BudgetLedger）、确定性准入（GuardKernel）、共享黑板（Blackboard）与唯一事件账本（`engagement_events` Journal） |
@@ -220,10 +217,10 @@ flowchart LR
 
 ## 分层规则的推论
 
-写 Feature（新能力类型）时只依赖 `feature-kit` / `plugin-runtime`，不要 import `core`。
+写 Feature（新能力类型）时只依赖 `kernel`，不要 import `core`。
 `kernel`、`ai` 不知道群、私聊这些 IM 概念。`im-contract` 定义 IM 契约，Adapter 和 Core 消费这些契约。
 Host 均由实例装配根 `zhin.js/instance` 装配，但不属于同一依赖层：HTTP / WebSocket Host 只依赖基础服务、
-Plugin Runtime、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A2A Host
+kernel、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A2A Host
 可以消费 Core、AI 与 Kernel，通过 HTTP 契约接入路由，不依赖具体 HTTP Host 实现。
 插件不直接依赖 Host 进程。
 

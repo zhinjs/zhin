@@ -8,7 +8,7 @@ import {
 } from '@zhin.js/console-protocol';
 import {
   SnapshotStore, childPluginId, definePluginConsoleRpc, pluginConsoleRpcToken, rootPluginId, type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { publicConsoleAccess, unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/host-http';
 import { ToolApprovalQueue } from '@zhin.js/agent/security';
 import { AssistantStatus } from '../../../src/instance/console/assistant-status.js';

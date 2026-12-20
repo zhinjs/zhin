@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter,
   endpointEventGatewayToken, endpointSpec, type Endpoint, type EndpointSendRequest, type EndpointStreaming } from '@zhin.js/adapter';
 import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId,
-  type SnapshotState, type TokenId } from '@zhin.js/plugin-runtime';
+  type SnapshotState, type TokenId } from '@zhin.js/kernel';
 import { EndpointDeliveryError, MemoryConversationEventStore, type MessageRef, type Segment } from '@zhin.js/im-contract';
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId, type MiddlewareDefinition } from '@zhin.js/middleware';
 import { MemoryDesiredRepository } from '../../../../../plugins/adapters/test-utils/desired-repository.js';

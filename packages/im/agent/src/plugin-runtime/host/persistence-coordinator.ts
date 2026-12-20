@@ -5,7 +5,7 @@ import {
   retryRelationalOperation,
   type DatabaseHost,
   type RootResourceInstaller,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   DatabaseEngagementJournal,
   defineEngagementEventMigrationModel,

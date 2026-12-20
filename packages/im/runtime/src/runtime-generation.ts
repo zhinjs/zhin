@@ -4,11 +4,9 @@ import type {
   PreparedGeneration,
   Scope,
   Token,
-} from '@zhin.js/plugin-runtime';
-import type {
   CapabilityRoot,
   FeatureProvider,
-} from '@zhin.js/feature-kit';
+} from '@zhin.js/kernel';
 import type { GenerationAssets } from './generation-assets.js';
 import type { ProjectGraph } from './project-graph.js';
 import type { SourceOwnershipIndex } from './source-ownership.js';

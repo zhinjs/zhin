@@ -3,7 +3,7 @@
  * into the database by ADR 0057 §2), override validation / warnings and the Plugin context
  * accessor behind `configFor` / `isEnabledFor`, which reads the adapter / endpoint /
  * conversation levels from the instance's override store. Pure merge semantics live in
- * `@zhin.js/plugin-runtime`.
+ * `@zhin.js/kernel`.
  */
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 import {
@@ -14,10 +14,10 @@ import {
   resolveFeatureEnabled, resolveFeatureTargetKey, resolveLayeredConfig,
   type FeatureConfigLevel, type FeatureOverrideEntry, type FeatureTarget, type LayeredConfigResolution, type PluginId, type PrimaryConfig,
   type RuntimeConfigDocument, type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { configurationValidator, type JsonSchema } from './config-composer.js';
 
-export type { FeatureConfigLevel } from '@zhin.js/plugin-runtime';
+export type { FeatureConfigLevel } from '@zhin.js/kernel';
 
 type SchemaRecord = Record<string, unknown>;
 const record = (value: unknown): value is SchemaRecord => !!value && typeof value === 'object' && !Array.isArray(value);

@@ -23,8 +23,7 @@
   },
   "dependencies": {
     "@zhin.js/console-contract": "workspace:*",
-    "@zhin.js/feature-kit": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*"
+    "@zhin.js/kernel": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

@@ -5,7 +5,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { chatRoleHeldAt, type Message } from '@zhin.js/core';
-import { formatDateTime } from '@zhin.js/plugin-runtime';
+import { formatDateTime } from '@zhin.js/kernel';
 import { getDataDir } from './bootstrap.js';
 
 /** 解析文件制长期记忆目录（data/memory），不执行文件系统写入。 */

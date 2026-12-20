@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 
 /** Translates only display metadata explicitly supplied by its author. */
 export function commandDescription(

@@ -2,7 +2,7 @@
  * Handler authoring API consumed from `zhin.js/handler`.
  * @module zhin.js/handler
  */
-import type { RegisteredAdapterName } from '@zhin.js/feature-kit';
+import type { RegisteredAdapterName } from '@zhin.js/kernel';
 import type { HandlerContext } from './context.js';
 
 const handlerBrand = 'zhin.handler/1' as const;
@@ -209,7 +209,7 @@ defineHandler.withConfig = function withConfig<TConfig = unknown>(): HandlerDefi
     defineHandler(options)) as unknown as HandlerDefiner<TConfig>;
 };
 
-declare module '@zhin.js/plugin-runtime' {
+declare module '@zhin.js/kernel' {
   interface PluginSetupContext<TConfig = unknown> {
     addHandler<K extends string = string>(
       localName: string,

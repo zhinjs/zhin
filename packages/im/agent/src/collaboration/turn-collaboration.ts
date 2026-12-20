@@ -27,7 +27,7 @@ import type {
 import { AsyncResource } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { getLogger } from '@zhin.js/logger';
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 import type { AgentCore } from '../core/agent-core.js';
 import type { InteractiveRun } from '../core/interactive-run.js';
 import type { ZhinAgentPrivate } from '../internal/agent-host.js';

@@ -36,7 +36,7 @@ import {
   type ConfigDocumentPort,
   type RootResourceInstaller,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   normalizeDatabaseHostConfig,
   type DatabaseHostConfig,

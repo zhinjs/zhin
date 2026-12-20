@@ -15,7 +15,7 @@ import {
 } from '../../scene-facts.js';
 import type { TurnContextState } from '../../turn/turn-ingress.js';
 import type { ToolCapability } from '../capability-ingress.js';
-import type { CapabilityId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { CapabilityId, RuntimeSnapshot } from '@zhin.js/kernel';
 import type { SceneFactRefresher } from './scene-fact-refresher.js';
 import type { ConversationRef, PlatformStanding, SelfProfilePort } from '@zhin.js/im-contract';
 

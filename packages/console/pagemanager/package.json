@@ -41,10 +41,9 @@
   "dependencies": {
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/contract": "workspace:*",
-    "@zhin.js/feature-kit": "workspace:*",
+    "@zhin.js/kernel": "workspace:*",
     "@zhin.js/layout": "workspace:*",
     "@zhin.js/page": "workspace:*",
-    "@zhin.js/plugin-runtime": "workspace:*",
     "@zhin.js/runtime": "workspace:*",
     "esbuild": "^0.28.1"
   },

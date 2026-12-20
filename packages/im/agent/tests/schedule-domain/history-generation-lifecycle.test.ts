@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { RootController, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { RootController, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { FileScheduleHistoryRepository } from '../../src/schedule-domain/execution-history-file.js';
 import { ScheduleExecutionHistory } from '../../src/schedule-domain/execution-history-store.js';
 import type { ScheduleRunContext } from '../../src/schedule-domain/execution-history.js';

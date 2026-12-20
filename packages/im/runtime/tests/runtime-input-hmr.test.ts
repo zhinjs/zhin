@@ -12,7 +12,7 @@ import {
   type ConfigPatch,
   type PreparedConfigDocument,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   RootRuntime,
   createEnvStore,
@@ -126,7 +126,7 @@ describe('RootRuntime watched inputs', () => {
       }) } as T;
       return original<T>(source);
     };
-    const notices: import('@zhin.js/plugin-runtime').HmrResumeDetails[] = [];
+    const notices: import('@zhin.js/kernel').HmrResumeDetails[] = [];
     const runtime = new RootRuntime({ projectRoot: fixture.root, modules: fixture.modules,
       config: fixture.config, environment: testEnvironment,
       installResources({ events }) {

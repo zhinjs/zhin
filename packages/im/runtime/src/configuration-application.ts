@@ -5,4 +5,4 @@ export type {
   RootPluginConfigurationSelection,
   RootConfigUpdateHandler,
   RuntimeControlContext,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';

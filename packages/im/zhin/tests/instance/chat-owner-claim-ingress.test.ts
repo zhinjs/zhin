@@ -8,12 +8,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Adapter, AdapterIndex, createPeerRegistry, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type Endpoint } from '@zhin.js/adapter';
 import { ImRuntime, ingressRouteToken, roomMembershipToken, type IngressRoute } from '@zhin.js/core/runtime';
 import { MemoryConversationEventStore } from '@zhin.js/im-contract';
-import { containsChatOwnerClaimCode } from '@zhin.js/kernel';
-import { addTransport, removeTransport, setLevel, getLogger } from '@zhin.js/logger';
 import {
-  SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId,
-  type CapabilityId, type CapabilitySlot, type FeatureId, type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+  containsChatOwnerClaimCode,
+  SnapshotStore,
+  childPluginId,
+  createCapabilitySlot,
+  createSnapshotView,
+  rootPluginId,
+  type CapabilityId,
+  type CapabilitySlot,
+  type FeatureId,
+  type SnapshotState,
+} from '@zhin.js/kernel';
+import { addTransport, removeTransport, setLevel, getLogger } from '@zhin.js/logger';
 import { ChatRoleService, ChatRoleStore, hasGlobalOwner, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
 import {
   CHAT_OWNER_CLAIM_NATIVE_LIMITS, CHAT_OWNER_CLAIM_NATIVE_WARN_INTERVAL_MS, ChatOwnerClaim, createChatOwnerClaimGuard, inspectNativeClaimPayload,

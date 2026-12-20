@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUserMessage } from '@zhin.js/ai';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { PromptController } from '../../src/turn/prompt-controller.js';
 import { createTurnIngress } from '../../src/turn/turn-ingress.js';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';

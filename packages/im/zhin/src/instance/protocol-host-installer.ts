@@ -5,7 +5,7 @@ import {
   type RuntimeConfigDocument,
   type SnapshotReader,
   type Token,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { join } from 'node:path';
 import { DEFAULT_HTTP_PORT, type ConsolePrincipal, type ConsoleRequestMeta, type HttpHost, type HttpHostOptions } from '@zhin.js/host-http';
 import type { A2AMailboxTransport, RuntimeA2aConfig } from '@zhin.js/a2a/runtime';

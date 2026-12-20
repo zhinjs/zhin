@@ -1,7 +1,7 @@
 import { expectTypeOf } from 'vitest';
 import { defineCommand } from 'zhin.js/command';
 import { defineHandler } from 'zhin.js/handler';
-import type { AdapterEvents } from '@zhin.js/feature-kit';
+import type { AdapterEvents } from '@zhin.js/kernel';
 
 const command = defineCommand({
   adapter: 'icqq', params: { user: { type: 'integer' }, text: { type: 'text' } },

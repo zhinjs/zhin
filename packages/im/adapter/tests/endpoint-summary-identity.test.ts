@@ -4,7 +4,7 @@ import {
   createSnapshotView,
   rootPluginId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   Adapter,
   AdapterIndex,

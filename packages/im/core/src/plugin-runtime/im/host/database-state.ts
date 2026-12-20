@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { BuildQueryResult, QueryParams } from '@zhin.js/database';
-import type { PersistentStatePort, PluginId, StateRecord, StateScope, JsonValue } from '@zhin.js/plugin-runtime';
+import type { PersistentStatePort, PluginId, StateRecord, StateScope, JsonValue } from '@zhin.js/kernel';
 
 const table = '__zhin_persistent_state';
 const definition = {

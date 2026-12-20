@@ -1,3 +1,3 @@
-export { resolveHostCredentialSource } from '@zhin.js/plugin-runtime';
+export { resolveHostCredentialSource } from '@zhin.js/kernel';
 
 

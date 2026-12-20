@@ -1,4 +1,4 @@
-import { definePlugin } from '@zhin.js/plugin-runtime';
+import { definePlugin } from '@zhin.js/kernel';
 import { defineAgentTool } from '@zhin.js/tool';
 import {
   PluginConfigValidationError, createFakeMessage, createFakePlugin, createToolContext, resolvePluginConfig,

@@ -11,7 +11,7 @@
  * when the first lookup cannot reach the registry.
  */
 import { execFile } from 'node:child_process';
-import { compareReleaseVersions, isReleaseExcluded, type Locale } from '@zhin.js/plugin-runtime';
+import { compareReleaseVersions, isReleaseExcluded, type Locale } from '@zhin.js/kernel';
 
 export {
   DEFAULT_RELEASE_COOLDOWN_MINUTES,
@@ -19,7 +19,7 @@ export {
   isReleaseExcluded,
   readProjectReleaseCooldown,
   type ProjectReleaseCooldown,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 /** The whole check (all lookups) ends this long after it began. */
 export const DEFAULT_RELEASE_CHECK_DEADLINE_MS = 10_000;

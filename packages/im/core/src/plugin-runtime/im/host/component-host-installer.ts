@@ -1,10 +1,10 @@
-import { renderTemplatePaths } from '@zhin.js/kernel';
 import {
+  renderTemplatePaths,
   componentHostToken,
   type ComponentHost,
   type RootResourceInstaller,
   type TemplateContext,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 
 function createComponentHost(): ComponentHost {
   return {

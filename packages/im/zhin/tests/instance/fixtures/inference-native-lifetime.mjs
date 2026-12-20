@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { builtinAiProviders } from '@zhin.js/ai/providers';
-import { SnapshotStore, rootPluginId } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId } from '@zhin.js/kernel';
 import { aiProviderDefinitionsToken } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { createUserMessage } from '../../../../ai/src/llm/types/agent-message.ts';

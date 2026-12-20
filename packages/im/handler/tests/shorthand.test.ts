@@ -11,7 +11,7 @@ declare module '../src/index.js' {
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry {
     'shorthand-adapter': { readonly sendPing: (text: string) => void };
   }

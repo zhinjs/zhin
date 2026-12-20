@@ -1,10 +1,11 @@
 {
   "zhin.js": [
     "export * from '@zhin.js/core';",
-    "export * from '@zhin.js/plugin-runtime';",
+    "export * from '@zhin.js/kernel';",
     "export{checkPermissions,permissionHostToken,type PermissionContext,type PermissionSubject}from '@zhin.js/permission';",
     "export{command,handler,middleware,component,schedule}from './ambient-helpers.js';",
-    "export{default as logger,formatCompact,formatCompactLog,formatCompactUsage,truncatePreview}from '@zhin.js/logger';"
+    "export{default as logger,formatCompact,formatCompactLog,formatCompactUsage,truncatePreview}from '@zhin.js/logger';",
+    "export{resolveIMSessionId,resolveIMSceneSessionId,resolveIMSceneIdForSession,type IMSceneKind}from '@zhin.js/core';"
   ],
   "zhin.js/agent": [
     "export * from '@zhin.js/agent';"
@@ -191,7 +192,7 @@
     "export * from '@zhin.js/logger'",
     "export type * from '@zhin.js/im-contract/interaction'",
     "export type{AgentTurnMessage,SyntheticMessageInput}from './built/message-enrich.js'",
-    "export type{CapabilityContext,OperationClientPort,OperationSession,OperationScene,OperationSender,OperationMessage,OperationMessageRef}from '@zhin.js/feature-kit'",
+    "export type{CapabilityContext,OperationClientPort,OperationSession,OperationScene,OperationSender,OperationMessage,OperationMessageRef}from '@zhin.js/kernel'",
     "export type{ConversationRef,DeliveryReceipt}from '@zhin.js/im-contract'",
     "export type{MessageChannel,MessageType}from './message.js'",
     "export type{ScheduleFireCallback,MemoryScheduleRegistration,ScheduleEngineOptions,JobContext,ResolvedJob,ScheduleKind,}from '@zhin.js/kernel'",
@@ -209,7 +210,7 @@
     "export{isChatIdentityBindText,redactChatIdentityBindText}from '@zhin.js/kernel'",
     "export{isConfirmWord,isCancelWord,type ReplyWordOptions}from './built/confirm-words.js'",
     "export{markdownToPlainText}from './built/rich-segments/markdown-to-text.js'",
-    "export{readOperationSession}from '@zhin.js/feature-kit'"
+    "export{readOperationSession}from '@zhin.js/kernel'"
   ],
   "zhin.js/jsx": [
     "export * from '@zhin.js/core/jsx';"
@@ -219,7 +220,7 @@
     "export{component}from './ambient-helpers.js';"
   ],
   "zhin.js/i18n": [
-    "export{createMessages,DEFAULT_LOCALE,SUPPORTED_LOCALES,isLocale,resolveLocale,formatList,projectLocaleToken,type Locale,type MessageCatalog,type MessageValues,type FormatListOptions}from '@zhin.js/plugin-runtime';"
+    "export{createMessages,DEFAULT_LOCALE,SUPPORTED_LOCALES,isLocale,resolveLocale,formatList,projectLocaleToken,type Locale,type MessageCatalog,type MessageValues,type FormatListOptions}from '@zhin.js/kernel';"
   ],
   "@zhin.js/jsx": [
     "export type{HtmlProps,HtmlRenderable}from './element.js';",

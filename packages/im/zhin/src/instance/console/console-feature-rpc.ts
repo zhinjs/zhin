@@ -32,7 +32,7 @@ import {
   FEATURE_ENABLED_KEY, FEATURE_OVERRIDES_KEY, featureConversationEntry, parseFeatureConversationKey,
   readStoredFeatureOverrides, resolveFeatureEnabled, resolveLayeredConfig,
   type FeatureConfigLevel, type FeatureOverrideEntry, type PluginId, type RuntimeConfigDocument, type RuntimeSnapshot, type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   collectFeatureOverrideWarnings, overridableFields, readFeatureConversationDeclaration, readFeatureLevels, validateStoredFeatureOverride,
   type JsonSchema,

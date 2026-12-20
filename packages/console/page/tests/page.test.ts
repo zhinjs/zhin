@@ -7,8 +7,9 @@ import {
   type PluginId,
   type PluginNodeSnapshot,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
-import { FeatureDiscovery, type DiscoveryHost } from '@zhin.js/feature-kit';
+  FeatureDiscovery,
+  type DiscoveryHost,
+} from '@zhin.js/kernel';
 import pageFeature, {
   PageIndex,
   createAdapterConsolePage,

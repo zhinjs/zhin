@@ -13,7 +13,7 @@ import {
   runWithPluginCollector,
   type CollectedCapabilityEntry,
   type Dispose,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 // Type-only: the index (and es-module-lexer's WebAssembly memory) loads on first use (#1250).
 import type {
   ModuleDependencyIndex,

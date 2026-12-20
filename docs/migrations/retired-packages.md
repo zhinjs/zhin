@@ -19,6 +19,7 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/console-types` | 并入 `@zhin.js/contract` | `@zhin.js/contract`（导出名以它的当前版本为准） | 改写 import 后删除依赖 |
 | `@zhin.js/dependency` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/devteam` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
+| `@zhin.js/feature-kit` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/game-shared` | 改名为 `@zhin.js/game-kit` | `@zhin.js/game-kit`（按它的当前导出改写） | 改写 import 后删除依赖 |
 | `@zhin.js/hmr` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/host-api` | 已删除 | 无：`zhin start` 自动装配 Console 与 HTTP Host | 删除依赖及其插件配置 |
@@ -29,6 +30,7 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/isolate` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-github-notify` | 改为 GitHub 适配器 | `@zhin.js/adapter-github`（Webhook 通知是它的一部分） | 改依赖、按它的文档配置后删除旧依赖 |
 | `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/html-renderer` | 改依赖后删除旧依赖及其插件配置 |
+| `@zhin.js/plugin-runtime` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`，`@zhin.js/plugin-runtime/js-runtime` 改成 `@zhin.js/kernel/js-runtime`（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-test-kit` | 改名为 `@zhin.js/testing` | `@zhin.js/testing`（API 与 `PluginTestKit` 不变） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-voice` | 已删除 | `@zhin.js/speech`，配置键 `voice:` 改为 `speech:` | 改依赖与配置后删除旧依赖 |
 | `@zhin.js/queue-runtime` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |

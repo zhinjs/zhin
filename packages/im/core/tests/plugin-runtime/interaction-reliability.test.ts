@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SnapshotStore, rootPluginId, createGenerationAdmissionGate, outboundHostToken, PluginOutboundHost,
-  type SnapshotState } from '@zhin.js/plugin-runtime';
+  type SnapshotState } from '@zhin.js/kernel';
 import type { DeliveryReceipt } from '@zhin.js/im-contract';
 import { RuntimeMessage, type SendContent, type Segment } from '../../src/plugin-runtime/im/contracts.js';
 import { RuntimeInteractionCoordinator } from '../../src/plugin-runtime/im/interaction-runtime.js';

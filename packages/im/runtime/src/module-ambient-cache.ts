@@ -1,4 +1,4 @@
-import type { CollectedCapabilityEntry } from '@zhin.js/plugin-runtime';
+import type { CollectedCapabilityEntry } from '@zhin.js/kernel';
 
 /**
  * Process-scoped WeakMap associating an evaluated ESM module namespace object with the

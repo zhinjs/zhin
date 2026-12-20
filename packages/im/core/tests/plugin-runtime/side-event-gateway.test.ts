@@ -7,7 +7,7 @@ import {
   createSnapshotView,
   rootPluginId,
   type FeatureId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   AdapterIndex,
   Adapter, endpointSpec, createEndpointSpecification, type Endpoint,

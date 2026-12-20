@@ -24,7 +24,7 @@ import {
   type FeatureId,
   type PluginId,
   type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { Message } from '../../src/plugin-runtime/im/contracts.js';
 import {
   MessageDispatcher,

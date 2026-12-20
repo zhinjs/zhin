@@ -1,4 +1,4 @@
-import { parseEnvironmentReference, type EnvironmentReferenceOperator } from '@zhin.js/plugin-runtime';
+import { parseEnvironmentReference, type EnvironmentReferenceOperator } from '@zhin.js/kernel';
 
 /** One complete environment-default template; the fallback can itself be secret. Never include this result in public metadata. */
 export interface CredentialEnvironmentExpression {
@@ -9,7 +9,7 @@ export interface CredentialEnvironmentExpression {
 
 /**
  * Pure syntax check: a whole `${VAR:-default}` / `${VAR:=default}` reference (the expander's own
- * parser, `@zhin.js/plugin-runtime` `parseEnvironmentReference`). Expansion belongs to the Host's
+ * parser, `@zhin.js/kernel` `parseEnvironmentReference`). Expansion belongs to the Host's
  * existing environment store, not migration or model code.
  */
 export function parseCredentialEnvironmentExpression(input: unknown): CredentialEnvironmentExpression | undefined {

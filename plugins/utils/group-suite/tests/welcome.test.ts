@@ -12,7 +12,7 @@ import { normalizeWelcomeConversations, welcomeConversationAllowed } from '../sr
 import { Adapter, AdapterIndex, createEndpointSpecification, defineAdapter, endpointSpec, adapterFeatureId, endpointEventGatewayToken, type EndpointSendRequest } from '../../../../packages/im/adapter/src/index.js';
 import { HandlerIndex, handlerFeatureId } from '../../../../packages/im/handler/src/index.js';
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '../../../../packages/im/middleware/src/index.js';
-import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, childPluginId, type SnapshotState } from '../../../../packages/im/plugin-runtime/src/index.js';
+import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, childPluginId, type SnapshotState } from '../../../../packages/im/kernel/src/index.js';
 import { CommandIndex, commandFeatureId, defineCommand } from '../../../../packages/im/command/src/index.js';
 import { ImRuntime, installComponentHost, memberWelcomeOwnerToken, outboundMessageToken, type IncomingNotice, type OutboundEnvelope } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { EndpointDeliveryError } from '../../../../packages/im/im-contract/src/index.js';

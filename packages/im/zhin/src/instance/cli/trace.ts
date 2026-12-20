@@ -15,7 +15,7 @@ import {
   type EngagementJournalDatabase,
   type EngagementSummary,
 } from '@zhin.js/harness';
-import type { DatabaseHost } from '@zhin.js/plugin-runtime';
+import type { DatabaseHost } from '@zhin.js/kernel';
 import { createCliProjectDatabaseHost } from './project-database.js';
 
 /**

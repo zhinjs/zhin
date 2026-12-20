@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   SnapshotStore, createCapabilitySlot, createSnapshotView, htmlRendererToken, rootPluginId,
   type CapabilityId, type CapabilitySlot, type FeatureId, type SnapshotState, type TokenId,
-} from '../../../../packages/im/plugin-runtime/src/index.js';
+} from '../../../../packages/im/kernel/src/index.js';
 import { AdapterIndex, adapterFeatureId, endpointEventGatewayToken } from 'zhin.js/adapter';
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '../../../../packages/im/middleware/src/index.js';
 import { ImRuntime, loginAssistToken, type OutboundEnvelope, type SendContent } from '@zhin.js/core/runtime';

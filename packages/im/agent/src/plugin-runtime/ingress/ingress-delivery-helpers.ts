@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import {
   createBypassApprovalPort,
   REACTION_SEGMENT_TYPE,

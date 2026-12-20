@@ -1,6 +1,6 @@
 import type { OwnerApprovalRuntime } from '../../security/index.js';
 import { DataMigrationError, generationAdmissionSource, type GenerationAdmissionGate,
-  type PluginDataMigrationProvider } from '@zhin.js/plugin-runtime';
+  type PluginDataMigrationProvider } from '@zhin.js/kernel';
 
 /** Approval history can be inspected, but never activated by a data binding operation. */
 export function createOwnerApprovalMigrationProvider(input: Readonly<{

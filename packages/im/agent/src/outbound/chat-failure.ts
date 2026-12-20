@@ -6,7 +6,7 @@
  * error stays in the logs, and non-chat origins keep the precise operator messages.
  */
 import { providerFailureKind, type FinishFailureKind, type ProviderErrorKind } from '@zhin.js/ai';
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 
 export type ChatFailureKind =
   | ProviderErrorKind

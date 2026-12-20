@@ -193,7 +193,7 @@ export interface ScheduleJobRow {
   id: string;
   cron: string;
   description?: string;
-  /** Host display metadata (`ScheduleJobDisplay` in `@zhin.js/plugin-runtime`). */
+  /** Host display metadata (`ScheduleJobDisplay` in `@zhin.js/kernel`). */
   title?: string;
   titleI18n?: Readonly<Partial<Record<string, string>>>;
   kind?: 'plugin-internal' | 'user-task';

@@ -44,7 +44,7 @@ export interface Group {
 }
 
 export interface SendOptions extends MessageChannel{
-  locale?: import('@zhin.js/plugin-runtime').Locale
+  locale?: import('@zhin.js/kernel').Locale
   context:string
   endpoint:string
   content:SendContent

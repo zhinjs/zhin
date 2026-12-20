@@ -1,5 +1,5 @@
 import type { AuthScope } from './token-registry.js';
-import type { DatabaseHostConsole } from '@zhin.js/plugin-runtime';
+import type { DatabaseHostConsole } from '@zhin.js/kernel';
 import {
   CONFIG_PATCH_LIMITS,
   CONFIG_RPC,
@@ -126,7 +126,7 @@ export interface PluginVerificationPlan {
   readonly generation: number | null;
   readonly projectRevision: string;
   readonly checkRevision: string;
-  readonly checks: readonly import('@zhin.js/plugin-runtime').PluginVerificationCheck[];
+  readonly checks: readonly import('@zhin.js/kernel').PluginVerificationCheck[];
 }
 
 export interface PluginVerificationResult {
@@ -138,9 +138,9 @@ export interface PluginVerificationResult {
   readonly status: 'passed' | 'failed' | 'not-configured';
   readonly scope: 'local' | 'platform' | null;
   readonly summary: string;
-  readonly summaryI18n?: import('@zhin.js/plugin-runtime').PluginVerificationOutcome['summaryI18n'];
+  readonly summaryI18n?: import('@zhin.js/kernel').PluginVerificationOutcome['summaryI18n'];
   readonly evidence: readonly string[];
-  readonly evidenceI18n?: import('@zhin.js/plugin-runtime').PluginVerificationOutcome['evidenceI18n'];
+  readonly evidenceI18n?: import('@zhin.js/kernel').PluginVerificationOutcome['evidenceI18n'];
 }
 
 /** `inspect` options. `dependencies: 'skip'` leaves the project-wide graph check out (`dependencies: 'unchecked'`). */

@@ -5,7 +5,7 @@ import { ToolIndex, isToolIndex, defineAgentTool, toolFeatureId } from '../../..
 import { SkillIndex, isSkillIndex } from '../../../../skill/src/index.ts';
 import { AgentIndex, isAgentIndex } from '../../../../agent-feature/src/index.ts';
 import { McpIndex, isMcpIndex } from '../../../../mcp-feature/src/index.ts';
-import { createCapabilitySlot, rootPluginId } from '../../../../plugin-runtime/src/index.ts';
+import { createCapabilitySlot, rootPluginId } from '../../../../kernel/src/index.ts';
 const root=rootPluginId();
 const snapshot={generation:7,root,tree:new Map([[root,{id:root,instanceKey:'root',packageName:'@test/root',packageRoot:'/test',children:[]}]]),config:new Map([[root,{}]]),resources:new Map([[root,new Map()]]),capabilities:new Map(),projections:new Map()};
 const slot=createCapabilitySlot({owner:root,feature:toolFeatureId,localName:'echo',source:'/tools/echo/index.ts',definition:defineAgentTool({description:'Local echo',requiresApproval:'never',execute:input=>input})});

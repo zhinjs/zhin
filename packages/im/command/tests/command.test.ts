@@ -7,7 +7,12 @@ import {
   type PluginId,
   rootPluginId,
   type RuntimeSnapshot,
-} from '@zhin.js/plugin-runtime';
+  FeatureDiscovery,
+  operationSession,
+  type OperationSession,
+  type DirectoryEntry,
+  type DiscoveryHost,
+} from '@zhin.js/kernel';
 import {
   CommandIndex,
   CommandPathSyntaxError,
@@ -20,13 +25,6 @@ import {
   type CommandParameterDefinition,
 } from '../src/index.js';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
-import {
-  FeatureDiscovery,
-  operationSession,
-  type OperationSession,
-  type DirectoryEntry,
-  type DiscoveryHost,
-} from '@zhin.js/feature-kit';
 
 type TestPluginId = ReturnType<typeof rootPluginId>;
 
@@ -38,7 +36,7 @@ declare class RegisteredTestAdapter {
   readonly adapterEvents: Record<string, unknown>;
   getEndpoint(instanceId: string): CommandTestClient | undefined;
 }
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'command-test': RegisteredTestAdapter; }
 }
 

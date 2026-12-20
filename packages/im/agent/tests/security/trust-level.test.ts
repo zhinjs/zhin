@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId } from '@zhin.js/plugin-runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import {
   TRUST_LEVEL_POLICY,
   TRUST_RESTRICTION_REASON,

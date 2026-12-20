@@ -11,7 +11,7 @@ import {
   rootPluginId,
   scheduleHostToken,
   scheduleRootHostToken,
-} from '../../../packages/im/plugin-runtime/src/index.ts';
+} from '../../../packages/im/kernel/src/index.ts';
 import { createDatabaseHost } from '../../../packages/im/core/src/plugin-runtime/im/host/database-host-installer.ts';
 
 /**

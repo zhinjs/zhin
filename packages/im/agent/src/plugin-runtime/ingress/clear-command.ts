@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, type Locale } from '@zhin.js/kernel';
 import { reportInboundOutcome, type Message } from '@zhin.js/core/runtime';
 import { sessionKeyLedgerId, type SessionToldLedger } from '../../memory/told-ledger.js';
 import { deliveredMessageContextRef, deliveredTextDigest } from '../../session/context-provenance.js';

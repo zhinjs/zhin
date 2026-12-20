@@ -15,7 +15,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse as parseDotenv } from 'dotenv';
 import { updateDotenvFile } from '@zhin.js/runtime/config';
-import { parseEnvironmentReference, type ConfigPatch, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
+import { parseEnvironmentReference, type ConfigPatch, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { dotenvLine, findProjectLiteralSecrets, literalSecretEnvironmentName, readDocumentPath as readPath } from './literal-secrets.js';
 
 /** How a patch stores secret values: `env` (default) or `plain` (explicit opt-out, e.g. `zhin config set --plain`). */

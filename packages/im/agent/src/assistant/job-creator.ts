@@ -1,5 +1,5 @@
 import { expandChatRole, hostChatRole, isChatRole, type ChatRole } from '@zhin.js/core';
-import { normalizeDeliveryTarget } from '@zhin.js/plugin-runtime';
+import { normalizeDeliveryTarget } from '@zhin.js/kernel';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { ScheduleJobCreator } from './types.js';
 

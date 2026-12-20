@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AiSessionOps, DecisionEventLog } from '@zhin.js/agent';
-import { PluginConsoleRpcError } from '@zhin.js/plugin-runtime';
+import { PluginConsoleRpcError } from '@zhin.js/kernel';
 import { AssistantStatus } from '../../../src/instance/console/assistant-status.js';
 import {
   SESSION_OPS_READ_PERMISSION,

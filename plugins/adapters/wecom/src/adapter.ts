@@ -25,6 +25,6 @@ export class WecomAdapter extends Adapter<WecomEndpoint, WecomEndpointConfig, We
   }
 }
 
-declare module '@zhin.js/feature-kit' {
+declare module '@zhin.js/kernel' {
   interface AdapterRegistry { readonly 'wecom': WecomAdapter; }
 }

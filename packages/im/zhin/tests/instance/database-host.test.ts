@@ -16,7 +16,7 @@ import {
   PluginDatabaseHost,
   Scope,
   rootPluginId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { Registry } from '@zhin.js/database';
 
 describe('DatabaseHost', () => {

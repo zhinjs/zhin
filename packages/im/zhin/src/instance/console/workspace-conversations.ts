@@ -3,7 +3,7 @@ import { adapterFeatureId, isAdapterIndex, resolveStaticCapabilities } from '@zh
 import {
   decodeStorageIdentity, encodeStorageIdentity, parseFeatureConversationKey, resolveEndpointFeatureKey,
   type DatabaseHost, type DatabaseHostModel, type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type { SandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 
 const TABLE = 'console_conversations';

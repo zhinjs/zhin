@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { rootPluginId } from "@zhin.js/plugin-runtime";
+import { rootPluginId, hostModelOwnerId } from '@zhin.js/kernel';
 import {
   personalSessionIdentity,
   personalSessionOwnerId,
@@ -28,7 +28,6 @@ import {
   readSessionBindingsPreview,
 } from "../../../src/instance/inference/migration-session-bindings.js";
 import * as journals from "@zhin.js/agent/runtime";
-import { hostModelOwnerId } from "@zhin.js/plugin-runtime";
 
 async function fixture() {
   const root = await realpath(

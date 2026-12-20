@@ -10,7 +10,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { readPluginMarketplaceMetadata } from '@zhin.js/plugin-runtime';
+import { readPluginMarketplaceMetadata } from '@zhin.js/kernel';
 import { classifyPackage } from './plugin-registry.js';
 import { locateProjectRoot } from './project-root.js';
 

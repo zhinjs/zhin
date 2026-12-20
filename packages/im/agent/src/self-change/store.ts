@@ -14,7 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 import type { DecisionActor, DecisionEventInput, DecisionReasonCode } from '../decision-events.js';
 import type { HostProtectedPaths } from '../security/host-config-paths.js';
 import {

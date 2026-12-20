@@ -30,7 +30,7 @@ import {
   readPluginMarketplaceMetadata,
   readProjectReleaseCooldown,
   type PluginLocalizedText,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   clampPositiveInt,
   decodePathParam,

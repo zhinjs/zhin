@@ -7,7 +7,7 @@ import type {
   ConsoleEventPayloadMap,
   KnownConsoleEventType,
 } from '@zhin.js/console-protocol';
-import { createToken } from '@zhin.js/plugin-runtime';
+import { createToken } from '@zhin.js/kernel';
 
 /**
  * Console 实时事件枢纽（Plugin Runtime Host 的 `/api/events` SSE 事件源）。

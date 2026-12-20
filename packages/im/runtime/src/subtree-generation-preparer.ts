@@ -7,8 +7,8 @@ import {
   type PluginId,
   type RuntimeSnapshot,
   type RuntimeConfigDocument,
-} from '@zhin.js/plugin-runtime';
-import { FeatureDiscovery } from '@zhin.js/feature-kit';
+  FeatureDiscovery,
+} from '@zhin.js/kernel';
 import type { RuntimeEnvironment } from './environment.js';
 import type { EnvironmentLayers } from './environment-store.js';
 import { FeatureProjector, composeGenerationHandoffs } from './feature-projector.js';

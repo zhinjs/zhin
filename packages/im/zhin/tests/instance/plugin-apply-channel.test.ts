@@ -1,4 +1,4 @@
-import type { ConfigApplicationGroup, ConfigApplicationResult, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { ConfigApplicationGroup, ConfigApplicationResult, RuntimeSnapshot } from '@zhin.js/kernel';
 import type { GatewayToInstanceMessage, InstanceToGatewayMessage } from '@zhin.js/host-http/bridge';
 import { applyPluginToggle, installPluginApplyChannel, PLUGIN_APPLY_FEATURE, type PluginApplyRuntime } from '../../src/instance/plugin-apply-channel.js';
 

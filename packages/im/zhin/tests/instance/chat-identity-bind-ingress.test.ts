@@ -10,7 +10,7 @@ import { MemoryConversationEventStore } from '@zhin.js/im-contract';
 import {
   SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId,
   type CapabilityId, type CapabilitySlot, type FeatureId, type SnapshotState,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { ChatRoleService, ChatRoleStore, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
 import { ChatPeople } from '../../src/instance/chat-people.js';
 import { ChatOwnerClaim, createChatOwnerClaimGuard } from '../../src/instance/chat-owner-claim.js';

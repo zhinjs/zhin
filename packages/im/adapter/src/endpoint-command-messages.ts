@@ -1,4 +1,4 @@
-import { createMessages } from '@zhin.js/plugin-runtime';
+import { createMessages } from '@zhin.js/kernel';
 
 export const endpointCommandMessages = createMessages({
   forbidden: { 'zh-CN': '仅聊天角色 owner 可执行 {adapter} endpoint 管理命令', en: 'Only the chat role owner may manage {adapter} endpoints' },

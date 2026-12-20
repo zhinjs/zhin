@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LoginAssist } from '@zhin.js/core';
 import { createConsoleEventHub } from '@zhin.js/host-http';
 import { createHttpHost } from '@zhin.js/host-http/node';
-import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { ToolApprovalQueue } from '@zhin.js/agent/security';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import type { ConsoleAttentionList } from '@zhin.js/console-protocol';

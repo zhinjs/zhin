@@ -1,2 +1,2 @@
-export { hostModelOwnerId } from '@zhin.js/plugin-runtime';
+export { hostModelOwnerId } from '@zhin.js/kernel';
 

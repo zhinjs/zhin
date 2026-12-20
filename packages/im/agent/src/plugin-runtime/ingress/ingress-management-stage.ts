@@ -1,7 +1,7 @@
 import { adapterFeatureId, isAdapterIndex, isSimulationOnlyAdapterIndex } from '@zhin.js/adapter';
 import { isOwner } from '@zhin.js/core';
 import type { Message, SendContent } from '@zhin.js/core/runtime';
-import type { RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { managementCommandText } from '../../index.js';
 import type { TurnAccessContext } from '../../turn/index.js';

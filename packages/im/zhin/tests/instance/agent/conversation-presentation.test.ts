@@ -9,7 +9,7 @@ import { cardText } from './card-text.js';
 import {
   childPluginId, featureId, projectLocaleToken, rootPluginId, userLocalePreferencesToken,
   type Locale, type RuntimeSnapshot, type SnapshotReader,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import { createConversationPresentationResolver } from '../../../src/instance/agent/conversation-presentation.js';
 
 const root = rootPluginId();

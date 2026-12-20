@@ -1,6 +1,6 @@
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { randomUUID } from 'node:crypto';
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { escapeLogText, formatCompact, getLogger, redactSecretText } from '@zhin.js/logger';
 
 import type { ReplyFallback, TurnEvent } from '../event/turn-event.js';

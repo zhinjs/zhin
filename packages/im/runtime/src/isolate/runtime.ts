@@ -6,7 +6,7 @@ import {
   type PluginId,
   type PluginMetadata,
   type PluginLifecycleEventMap,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import type {
   IsolatedPluginPrepareRequest,
   IsolatedPluginRuntimePort,

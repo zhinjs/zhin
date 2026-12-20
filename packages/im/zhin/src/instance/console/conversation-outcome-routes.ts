@@ -9,7 +9,7 @@
  */
 import { invalidLocaleResponse, jsonResponse, type HttpHost } from '@zhin.js/host-http';
 import { formatMessageOutcome, type MessageOutcomeReader, type MessageOutcomeRecord } from '@zhin.js/core/runtime';
-import { queryLocale, type Locale, type SnapshotReader } from '@zhin.js/plugin-runtime';
+import { queryLocale, type Locale, type SnapshotReader } from '@zhin.js/kernel';
 import type { ConsoleConversationOutcome } from '@zhin.js/console-protocol';
 import { parseBoundSandboxSession, SandboxWorkspaceBindingError, sandboxScopeForbiddenResponse, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 import { noStore } from './no-store.js';

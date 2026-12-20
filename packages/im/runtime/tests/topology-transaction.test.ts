@@ -3,7 +3,7 @@ import {
   childPluginId,
   rootPluginId,
   type PluginId,
-} from '@zhin.js/plugin-runtime';
+} from '@zhin.js/kernel';
 import {
   TopologyTransactionPlanner,
   type PluginGraphNode,

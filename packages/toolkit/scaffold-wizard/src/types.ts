@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import type { AISetupConfig } from './ai.js';
 import type { AdapterSetupResult } from './adapter.js';
 import { DATABASE_DIALECT_DEFINITIONS } from './database-definitions.js';

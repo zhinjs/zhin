@@ -20,7 +20,7 @@
  * count. MCP tools, web pages, files and stored memory are external content even when read-only.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import type { InitiatorTrustLevel } from './trust-level.js';
 import { describeProvenanceChain, describeProvenanceReason } from './high-risk-explain.js';
 import { hasNonAsciiToolName, isFileWriteToolName, isOutboundToolName, toolNameSpellings } from './trust-level.js';

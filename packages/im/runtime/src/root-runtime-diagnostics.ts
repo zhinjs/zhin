@@ -1,13 +1,30 @@
 import { resolve } from 'node:path';
 import {
-  DisposeStack, createSnapshotView, rootPluginId,
-  type CapabilityId, type CapabilitySlot, type ControlErrorHandler, type Dispose,
-  type FeatureId, type HmrEventDetails, type HmrOutcome, type HmrReloadScope,
-  type HmrResumeDetails, type PluginId, type PrepareTransaction, type RootController,
-  type RuntimeConfigDocument, type RuntimeSnapshot, type SnapshotLease,
-  type SnapshotReader, type SnapshotState,
-} from '@zhin.js/plugin-runtime';
-import { FeatureCatalog, FeatureDiscovery, type CapabilityRoot, type FeatureProvider } from '@zhin.js/feature-kit';
+  DisposeStack,
+  createSnapshotView,
+  rootPluginId,
+  type CapabilityId,
+  type CapabilitySlot,
+  type ControlErrorHandler,
+  type Dispose,
+  type FeatureId,
+  type HmrEventDetails,
+  type HmrOutcome,
+  type HmrReloadScope,
+  type HmrResumeDetails,
+  type PluginId,
+  type PrepareTransaction,
+  type RootController,
+  type RuntimeConfigDocument,
+  type RuntimeSnapshot,
+  type SnapshotLease,
+  type SnapshotReader,
+  type SnapshotState,
+  FeatureCatalog,
+  FeatureDiscovery,
+  type CapabilityRoot,
+  type FeatureProvider,
+} from '@zhin.js/kernel';
 import {
   capabilityDeltaFromSlots, capabilityDeltaIds, ConventionCapabilityDeltaResolver,
   filterCapabilityDelta, mergeCapabilityDeltas, type CapabilityDelta,

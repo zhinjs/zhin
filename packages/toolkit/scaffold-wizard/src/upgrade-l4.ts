@@ -1,4 +1,4 @@
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { wizardText } from './messages.js';
 import fs from 'fs-extra';
 import path from 'node:path';

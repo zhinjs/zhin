@@ -2,7 +2,7 @@ import { activityFeedbackSource, type ActivityFeedbackSourceCarrier } from './op
 import type { TypingIndicatorOptions } from '../typing-indicator/index.js';
 import type { AIEventPayload } from '../ai-event-subscriber.js';
 import type { ActivitySceneType } from './types.js';
-import { isLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { isLocale, type Locale } from '@zhin.js/kernel';
 
 /** 单次 activity phase 操作的归一化上下文（由 AI 事件 payload 解析） */
 export interface ActivityFeedbackEventContext extends ActivityFeedbackSourceCarrier {

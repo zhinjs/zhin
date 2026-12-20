@@ -1,4 +1,4 @@
-import type { DeliveryTarget } from '@zhin.js/plugin-runtime';
+import type { DeliveryTarget } from '@zhin.js/kernel';
 
 /** Existing Owner-wide policy, anchored to the non-reusable logical account identity. */
 export interface OwnerApprovalAddress {

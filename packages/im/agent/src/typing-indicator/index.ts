@@ -9,7 +9,7 @@
  */
 
 import { getLogger } from '@zhin.js/logger';
-import type { Locale } from '@zhin.js/plugin-runtime';
+import type { Locale } from '@zhin.js/kernel';
 import { activityMessages } from '../activity-feedback/messages.js';
 
 const logger = getLogger('TypingIndicator');
