@@ -323,9 +323,9 @@ export function formatMessage(
       continue;
     }
 
-    // Unknown brace expression: emit literally.
-    out += `{${inner}}`;
-    i = j;
+    // Unknown brace expression (e.g. JS object literal `{ title: '{v0}' }`): emit literal '{' and continue scanning inside.
+    out += '{';
+    i += 1;
   }
 
   return out;

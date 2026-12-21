@@ -19,7 +19,8 @@ describe('CLI display language and dates (#1250)', () => {
     await writeFile(path.join(root, 'zhin.config.yml'), 'configVersion: 2\nlocale: en\n');
     expect(await projectDisplayLocale(root)).toBe('en');
     expect(await projectDisplayLocale(root, 'zh-CN')).toBe('zh-CN');
-    expect(await projectDisplayLocale(root, 'fr')).toBe('zh-CN');
+    expect(await projectDisplayLocale(root, 'ja')).toBe('ja');
+    expect(await projectDisplayLocale(root, 'not a locale!')).toBe('zh-CN');
   });
 
   it('schedule list and watch print YYYY-MM-DD HH:mm:ss (24-hour), not the US locale', () => {

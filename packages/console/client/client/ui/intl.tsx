@@ -279,8 +279,8 @@ export function formatMessage(
       continue;
     }
 
-    out += `{${inner}}`;
-    i = j;
+    out += '{';
+    i += 1;
   }
 
   return out;
