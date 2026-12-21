@@ -178,6 +178,16 @@ describe('reminder Console RPC and declarative page', () => {
     expect((await service.getConsoleSnapshot()).reminders.find(item => item.id === id)).toMatchObject({ intervalMs: 90 * 60_000, repeat: 'custom' });
     await expect(run('update', { id, text: '晨会', when: '2020-01-01 10:00' })).rejects.toMatchObject({ code: 'invalid_input' });
 
+    // Sending the row's own time back keeps the exact instant, even seconds before it fires.
+    const exact = start + 90_500;
+    await service.updateById(id, { text: '晨会', at: exact, intervalMs: null });
+    const shown = (await service.getConsoleSnapshot()).reminders.find(item => item.id === id)!.when;
+    vi.mocked(Date.now).mockReturnValue(start + 90_000);
+    await run('update', { id, text: '早会', when: shown, repeat: 'none' });
+    expect((await service.getConsoleSnapshot()).reminders.find(item => item.id === id)).toMatchObject({ text: '早会', nextFireAt: new Date(exact).toISOString() });
+    // English input reports the English grammar's reason.
+    await expect(run('update', { id, text: '早会', when: 'tomorrow at 25:00' })).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/^[^\u4e00-\u9fff]+$/u) });
+
     await run('cancel', { id });
     await expect(run('update', { id, text: '晨会', when: '2026-10-22 10:00' })).rejects.toMatchObject({ code: 'conflict' });
     service.stop();

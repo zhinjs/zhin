@@ -64,11 +64,13 @@ function parseRepeat(raw: unknown, keepCustom = false): number | null | undefine
 /** `10 分钟后` / `明天 9 点` / `2026-12-21 09:00` / `in 10 minutes`, read in the configured timezone. */
 function parseWhen(raw: string, timezone: string): number {
   const now = Date.now();
+  // English input (`in 10 minutes`, `tomorrow at 09:00`) reports the English grammar's reason.
+  const order = /^[a-z]/iu.test(raw) ? ['en', 'zh-CN'] as const : ['zh-CN', 'en'] as const;
   try {
-    return parseNaturalReminderTime(raw, { now, timezone, locale: 'zh-CN' }).at;
+    return parseNaturalReminderTime(raw, { now, timezone, locale: order[0] }).at;
   } catch (error) {
     try {
-      return parseNaturalReminderTime(raw, { now, timezone, locale: 'en' }).at;
+      return parseNaturalReminderTime(raw, { now, timezone, locale: order[1] }).at;
     } catch {
       throw new PluginConsoleRpcError('invalid_input', error instanceof Error ? error.message : '时间格式无效');
     }
@@ -109,7 +111,9 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
             nextFireAt: task.nextRunAt ? new Date(task.nextRunAt).toISOString() : '',
             detail: task.detail ?? '',
           }));
-        } catch {
+        } catch (error) {
+          // The personal list still loads; the task center reports the administrator side itself.
+          console.warn(`[reminder] administrator reminders unavailable: ${error instanceof Error ? error.message : String(error)}`);
           adminReminders = [];
         }
         return { ...snapshot, adminReminders } as unknown as PluginConsoleRpcJson;
@@ -183,7 +187,10 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
           if (!text) throw new PluginConsoleRpcError('invalid_input', '请输入提醒内容');
           const when = typeof input.when === 'string' ? input.when.trim() : '';
           if (!when) throw new PluginConsoleRpcError('invalid_input', '请填写触发时间');
-          const at = parseWhen(when, svc.timezone);
+          const current = (await svc.getConsoleSnapshot()).reminders.find(item => item.id === id);
+          // The form sends the row's own time back unchanged: keep the exact instant (an imminent
+          // or DST-ambiguous wall-clock time would not parse back), so editing only the text works.
+          const at = current && when === current.when ? undefined : parseWhen(when, svc.timezone);
           const intervalMs = parseRepeat(input.repeat, true);
           const updated = await asInputError(() => svc.updateById(id, { text, at, intervalMs }));
           if (!updated) throw new PluginConsoleRpcError('conflict', '这条提醒已经触发、取消或不存在，请刷新');

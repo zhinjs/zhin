@@ -262,13 +262,13 @@ export class ReminderService {
   /**
    * Console edit of a pending reminder: text, next fire time and repeat interval. Returns false when
    * the reminder no longer exists or is not pending (already fired, cancelled or unconfirmed);
-   * `intervalMs: undefined` keeps the current repeat.
+   * `at` / `intervalMs: undefined` keep the current time / repeat.
    */
-  async updateById(id: string, patch: Readonly<{ text: string; at: number; intervalMs: number | null | undefined }>, locale?: Locale): Promise<boolean> {
+  async updateById(id: string, patch: Readonly<{ text: string; at: number | undefined; intervalMs: number | null | undefined }>, locale?: Locale): Promise<boolean> {
     this.#assertLive(locale);
     const now = Date.now();
     if (!patch.text.trim() || patch.text.length > 500) throw new ReminderInputError(t(locale, 'contentInvalid'));
-    if (!Number.isSafeInteger(patch.at) || patch.at <= now || patch.at - now > MAX_DELAY_SECONDS * 1000) throw new ReminderInputError(t(locale, 'futureRequired'));
+    if (patch.at !== undefined && (!Number.isSafeInteger(patch.at) || patch.at <= now || patch.at - now > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale, 'futureRequired'));
     if (patch.intervalMs !== null && patch.intervalMs !== undefined && (!Number.isSafeInteger(patch.intervalMs) || patch.intervalMs < 60_000 || patch.intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale, 'intervalInvalid'));
     let updated = false;
     await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => {
@@ -277,7 +277,10 @@ export class ReminderService {
         if (task.id !== id || task.status !== 'pending') return task;
         updated = true;
         // `intervalMs: undefined` keeps the current repeat (a custom interval the form cannot show).
-        return { ...task, text: patch.text, nextRunAt: patch.at, intervalMs: patch.intervalMs === undefined ? task.intervalMs : patch.intervalMs };
+        // A new time or text replaces the story of the old run (skipped, feature disabled, …).
+        const { detailKey: _detailKey, failureCode: _failureCode, ...rest } = task;
+        return { ...rest, detail: '', text: patch.text, nextRunAt: patch.at ?? task.nextRunAt,
+          intervalMs: patch.intervalMs === undefined ? task.intervalMs : patch.intervalMs };
       });
       return { version: 1, tasks };
     });
