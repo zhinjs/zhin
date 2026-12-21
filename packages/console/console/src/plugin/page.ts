@@ -1,7 +1,7 @@
 /**
  * Console navigation sections (ADR 0052); a Page declares which one its entry belongs to.
  * Kept dependency-free here; `tests/contracts/console-page-sections.test.ts` keeps it equal
- * to the wire vocabulary in `@zhin.js/console-protocol`.
+ * to the wire vocabulary in `@zhin.js/console`.
  */
 export const CONSOLE_PAGE_SECTIONS = Object.freeze([
   'overview', 'conversations', 'features', 'plugins', 'ops', 'access',
@@ -12,7 +12,7 @@ export type ConsolePageSection = (typeof CONSOLE_PAGE_SECTIONS)[number];
 /**
  * Display language of Page `titleI18n` / `keywords` and declarative UI. Kept dependency-free like
  * the sections above; `tests/contracts/locale-types.test.ts` keeps it equal to `ConsoleLocale` of
- * `@zhin.js/console-protocol` and `Locale` of `@zhin.js/kernel`.
+ * `@zhin.js/console` and `Locale` of `@zhin.js/kernel`.
  */
 export type ConsoleLocale = 'zh-CN' | 'en';
 
@@ -347,7 +347,9 @@ export type DeclarativeValueExpr =
    * A value the status RPC already localized: `data[path]` is `{ 'zh-CN': …, en: … }` (or a plain
    * string), and the viewer's locale picks one, falling back to `zh-CN` / `zh`.
    */
-  | { readonly $i18n: string; readonly fallback?: string | number | boolean };
+  | { readonly $i18n: string; readonly fallback?: string | number | boolean }
+  /** `data[path]` is a cron expression, read out in plain words (「每 5 分钟」); unknown shapes stay raw. */
+  | { readonly $cron: string };
 
 /** Picks the viewer's locale from a `{ 'zh-CN' | zh | en: … }` record; plain values pass through. */
 export function pickLocalizedDataValue(value: unknown, locale: ConsoleLocale): unknown {
@@ -369,8 +371,48 @@ export function isDeclarativeValueExpr(value: unknown): value is DeclarativeValu
     (rec.$map !== null && typeof rec.$map === 'object') ||
     (rec.$join !== null && typeof rec.$join === 'object') ||
     Array.isArray(rec.$coalesce) ||
-    typeof rec.$i18n === 'string'
+    typeof rec.$i18n === 'string' ||
+    typeof rec.$cron === 'string'
   );
+}
+
+const CRON_WEEKDAYS = {
+  'zh-CN': ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+} as const;
+
+/**
+ * Plain-language reading of common cron shapes (5 or 6 fields, seconds first when 6), the same
+ * shapes the Console schedule pages read out. Unknown shapes return `undefined` so callers show
+ * the raw expression. The Console renderer (`@zhin.js/client`) and the browser stub of this package
+ * (`@zhin.js/pagemanager` `CONSOLE_CONTRACT_STUB`) keep identical copies.
+ */
+export function describeCron(expression: unknown, locale: ConsoleLocale): string | undefined {
+  const parts = String(expression ?? '').trim().split(/\s+/u);
+  if (parts.length !== 5 && parts.length !== 6) return undefined;
+  const [sec, min, hour, dom, mon, dow] = (parts.length === 6 ? parts : ['0', ...parts]) as [string, string, string, string, string, string];
+  const en = locale === 'en';
+  const step = (field: string) => /^\*\/([1-9]\d*)$/u.exec(field)?.[1];
+  const fixed = (field: string, max: number) => (/^\d+$/u.test(field) && Number(field) <= max ? Number(field) : undefined);
+  const clock = (h: number, m: number) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  if (dom !== '*' || mon !== '*') return undefined;
+  const s = fixed(sec, 59), m = fixed(min, 59), h = fixed(hour, 23);
+  if (dow === '*') {
+    if (step(sec) && min === '*' && hour === '*') return en ? `Every ${step(sec)} seconds` : `每 ${step(sec)} 秒`;
+    if (sec === '*' && min === '*' && hour === '*') return en ? 'Every second' : '每秒';
+    if (s === undefined) return undefined;
+    if (min === '*' && hour === '*') return en ? 'Every minute' : '每分钟';
+    if (step(min) && hour === '*') return en ? `Every ${step(min)} minutes` : `每 ${step(min)} 分钟`;
+    if (m !== undefined && hour === '*') return en ? `Hourly at minute ${m}` : `每小时第 ${m} 分`;
+    if (m === 0 && step(hour)) return en ? `Every ${step(hour)} hours` : `每 ${step(hour)} 小时`;
+    if (m !== undefined && h !== undefined) return en ? `Daily at ${clock(h, m)}` : `每天 ${clock(h, m)}`;
+    return undefined;
+  }
+  const day = fixed(dow, 7);
+  if (day !== undefined && s !== undefined && m !== undefined && h !== undefined) {
+    return en ? `Every ${CRON_WEEKDAYS.en[day % 7]} at ${clock(h, m)}` : `每${CRON_WEEKDAYS['zh-CN'][day % 7]} ${clock(h, m)}`;
+  }
+  return undefined;
 }
 
 export function resolveDataPath(data: unknown, path: string): unknown {
@@ -480,6 +522,11 @@ export function evaluateDeclarativeValue(
   if (typeof rec.$i18n === 'string') {
     const val = pickLocalizedDataValue(resolveDataPath(data, rec.$i18n), locale);
     return val !== undefined && val !== null && val !== '' ? val : rec.fallback;
+  }
+  if (typeof rec.$cron === 'string') {
+    const raw = resolveDataPath(data, rec.$cron);
+    if (raw === undefined || raw === null || raw === '') return undefined;
+    return describeCron(raw, locale) ?? String(raw);
   }
   return undefined;
 }
@@ -605,6 +652,12 @@ export interface DeclarativeActionSpec<TData = Record<string, unknown>> {
   readonly disabled?: boolean | ((data: TData | undefined) => boolean);
   readonly successMessage?: DeclarativeI18nText;
   /**
+   * Header placement of an action without an inline form. `true` puts it in the 「更多」 menu,
+   * `false` keeps it a button. Left out: with more than two header actions, only `primary` ones
+   * (or the first, when none is) stay buttons and the rest go to the menu.
+   */
+  readonly overflow?: boolean;
+  /**
    * Shows the RPC's answer inline, right under this action's form, instead of a page-top banner.
    * Expressions read the action's result object (not the page status).
    */
@@ -693,17 +746,33 @@ export interface DeclarativeRowActionSpec<
   readonly confirm?: DeclarativeI18nText;
   readonly confirmLabel?: DeclarativeI18nText;
   readonly idParamKey?: string;
+  /**
+   * RPC payload. Without it the payload is `{ [idParamKey ?? 'id']: rowKey, ...values }`, where
+   * `values` are the form values of an action with {@link fields} (empty otherwise).
+   */
   readonly params?: (
     row: TRow,
     rowKey: string,
     data: TData | undefined,
+    values: Readonly<Record<string, string>>,
   ) => Readonly<Record<string, unknown>>;
+  /** Runs instead of the RPC; `values` are the form values of an action with {@link fields}. */
   readonly onExecute?: (
     row: TRow,
     rowKey: string,
     ctx: DeclarativePageContext<TData>,
+    values: Readonly<Record<string, string>>,
   ) => unknown;
   readonly disabled?: boolean | ((row: TRow) => boolean);
+  /** Leaves the button out for a row (e.g. 「暂停」 on a paused row, 「恢复」 on a running one). */
+  readonly hidden?: (row: TRow) => boolean;
+  /**
+   * Opens an edit dialog instead of running at once. Each field starts from the row's value under
+   * its `key` (objects such as a `DeliveryTarget` as JSON), else from its `defaultValue`.
+   */
+  readonly fields?: readonly DeclarativeActionFieldSpec[];
+  /** Dialog description for an action with {@link fields}. */
+  readonly description?: DeclarativeI18nText;
   readonly successMessage?: DeclarativeI18nText;
 }
 
@@ -720,6 +789,19 @@ export interface DeclarativeSectionSpec<
   readonly collapsible?: boolean;
   readonly defaultCollapsed?: boolean;
   readonly emptyText?: DeclarativeI18nText;
+  /** Second line of the empty state, e.g. how else to create the first record. */
+  readonly emptyDescription?: DeclarativeI18nText;
+  /**
+   * Name of a page action offered as a button in the empty state (e.g. 「添加第一个订阅」). It must
+   * be a dialog action (`modal` / `display: 'dialog'`) or one without fields; an inline-form action
+   * is not offered.
+   */
+  readonly emptyAction?: string;
+  /**
+   * Data path of the full record count when the status RPC returns only the first rows; the
+   * section then says how many are shown out of how many.
+   */
+  readonly totalKey?: string;
   readonly rowKey?: keyof TRow & string;
   readonly selectable?: boolean;
   readonly batchActions?: readonly DeclarativeBatchActionSpec<TRow, TData>[];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG_RPC, CONSOLE_WRITE_PERMISSIONS, consoleRpcPermission, type ConsoleConfigPatchRequest, type ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
+import { CONFIG_RPC, CONSOLE_WRITE_PERMISSIONS, consoleRpcPermission, type ConsoleConfigPatchRequest, type ConsoleConfigPatchResult } from '@zhin.js/console';
 import { dispatchRuntimeConsoleRpc, pickRpcReply } from '../src/console-rpc.js';
 import type { ConsolePrincipal } from '../src/access-control.js';
 import { VIEWER } from './fixtures/principals.js';

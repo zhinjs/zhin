@@ -8,7 +8,7 @@
  * conversation picker lists. Reads go through the existing Console RPCs, so the existing
  * permission map applies (`endpoint.view`; a principal without it simply gets no names).
  */
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { captureAuthRequest, consoleRpc } from '../console-utils/remoteApi.js';
 

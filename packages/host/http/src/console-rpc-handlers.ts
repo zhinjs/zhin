@@ -8,7 +8,7 @@ import {
   type ConsoleProxyMediaKind,
   type ConsoleSendFailure,
   type ConsoleSendFailureStatus,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import type {
   ConversationAddress,
   RuntimeConsoleRpcContext,

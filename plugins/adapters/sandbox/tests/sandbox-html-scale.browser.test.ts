@@ -25,7 +25,7 @@ const browserAvailable = Boolean(chromium && (executablePath ? existsSync(execut
 
 const consoleUiStyles = (() => {
   try {
-    return readFileSync(require.resolve('@zhin.js/console-ui/styles.css'), 'utf8');
+    return readFileSync(require.resolve('@zhin.js/ui/styles.css'), 'utf8');
   } catch {
     return '';
   }

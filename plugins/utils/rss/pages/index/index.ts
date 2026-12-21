@@ -1,4 +1,4 @@
-import { definePage, definePageBlueprint } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';
 
 export interface RssSubscriptionItem {
   readonly id: string;

@@ -80,7 +80,9 @@ export const SearchableSelectField = forwardRef<HTMLButtonElement, SearchableSel
   const optionId = (optionValue: string) => `${listId}-${order.indexOf(optionValue)}`
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Modal like Radix Select: the popover takes its own scroll lock. A non-modal popover opened from a
+    // Dialog sits outside the Dialog's lock, so wheel and trackpad scrolling of the list were swallowed.
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           ref={ref}

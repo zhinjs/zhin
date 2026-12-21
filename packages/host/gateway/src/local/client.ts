@@ -2,7 +2,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { lstat } from 'node:fs/promises';
 import { connect, type Socket } from 'node:net';
-import type { GatewayPackageEvent, GatewayRpcErrorDetails } from '@zhin.js/console-protocol';
+import type { GatewayPackageEvent, GatewayRpcErrorDetails } from '@zhin.js/console';
 import { gatewaySocketPath, isNamedPipe } from './paths.js';
 import {
   handshakeProof,

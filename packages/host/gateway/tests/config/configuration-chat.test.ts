@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ConfigDocumentConflictError, createConfigDocument } from '@zhin.js/runtime';
-import type { ConsoleConfigApplication } from '@zhin.js/console-protocol';
+import type { ConsoleConfigApplication } from '@zhin.js/console';
 import { ConsoleConfigurationStore, ConfigChatRequestRejectedError } from '../../src/config/configuration.js';
 import { ConfigChatAccessError, assertChatConfigurationAccess } from '../../src/config/configuration-chat-policy.js';
 import { parseConfigurationPath, formatConfigurationPath } from '../../src/config/configuration-path.js';

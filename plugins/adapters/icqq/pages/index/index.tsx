@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import {
   AdapterAccountCard,
   AdapterEmptyGuide,
@@ -29,7 +29,7 @@ import {
   usePageChrome,
   type QrStageStatus,
   type WorkbenchStatusTone,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { AccountFormDialog } from './AccountFormDialog.js';
 import { AssetsPanel } from './AssetsPanel.js';
 import { ProtocolQsignPanel, RiskReconnectPanel } from './DiagnosticsPanel.js';

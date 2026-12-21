@@ -1,4 +1,4 @@
-import { PLUGIN_RPC } from '@zhin.js/console-protocol';
+import { PLUGIN_RPC } from '@zhin.js/console';
 import type {
   RuntimeConsoleRpcContext,
   RuntimeConsoleRpcMessage,

@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { SatoriWorkbench } from './SatoriWorkbench.js';
 import type { SatoriWorkbenchProps } from './types.js';
 

@@ -17,9 +17,8 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@zhin.js/console-protocol": "workspace:*",
-    "@zhin.js/console-ui": "workspace:*",
-    "@zhin.js/contract": "workspace:*"
+    "@zhin.js/console": "workspace:*",
+    "@zhin.js/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18"

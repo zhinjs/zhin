@@ -10,7 +10,7 @@ import {
   type InstanceRequestContext,
   type InstanceWsOpenInfo,
 } from '@zhin.js/http/bridge';
-import type { ConsolePluginPermissionInfo, GatewayPackageEvent } from '@zhin.js/console-protocol';
+import type { ConsolePluginPermissionInfo, GatewayPackageEvent } from '@zhin.js/console';
 import { startGateway, type GatewayInstanceTransport, type RunningGateway } from '../../src/http/start-gateway.js';
 import { GatewayHttpServer } from '../../src/http/gateway-http-server.js';
 import { registerGatewayEventRoutes } from '../../src/http/gateway-events.js';

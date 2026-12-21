@@ -5,7 +5,7 @@ import type {
   AdapterConsoleFieldView,
   AdapterConsoleStatus,
 } from '@zhin.js/client';
-import type { ConsoleEndpointSummary } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary } from '@zhin.js/console';
 import type { QqBotKind, QqIntent } from '../../src/qq-intents.js';
 import type { QqSdkLogLevel } from '../../src/sdk-logger.js';
 

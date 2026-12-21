@@ -19,7 +19,7 @@ import {
   type ConsoleRuntimeFailure,
   type ConsoleRuntimeFailureJournal,
   type ConsoleRuntimeFailureSource,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { attentionFailureReason } from './attention.js';
 
 const SOURCES: ReadonlySet<string> = new Set(['account', 'endpoint', 'mcp', 'model']);

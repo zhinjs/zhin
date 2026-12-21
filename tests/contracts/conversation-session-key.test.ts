@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatConversationSessionKey, isHashedSessionKey, parseConversationSessionKey,
-} from '../../packages/console/protocol/src/session-key.js';
+} from '../../packages/console/console/src/session-key.js';
 import { resolveIMSessionId } from '../../packages/im/kernel/src/im-identity.js';
 
 /**

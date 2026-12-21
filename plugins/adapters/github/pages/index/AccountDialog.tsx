@@ -13,7 +13,7 @@ import {
   Input,
   Textarea,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   CheckIcon,
   CopyIcon,

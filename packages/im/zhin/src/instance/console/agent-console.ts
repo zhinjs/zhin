@@ -5,7 +5,7 @@ import { tokenId, type RuntimeSnapshot, type SnapshotReader, type TokenId } from
 import type { ScheduleExecutionHistoryPort } from '@zhin.js/agent/runtime';
 import type { BoardEntry, EngagementEvent, EngagementSummary } from '@zhin.js/harness';
 import type { VenueDefinition } from '@zhin.js/core';
-import type { ConsoleMcpConnectTestResult } from '@zhin.js/console-protocol';
+import type { ConsoleMcpConnectTestResult } from '@zhin.js/console';
 
 /**
  * 新 Runtime 的 agent 门面。Session tree 仍由独立服务端口提供；Agent 本体只从

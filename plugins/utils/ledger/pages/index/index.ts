@@ -1,4 +1,4 @@
-import { definePage, createDeclarativePage, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
+import { definePage, createDeclarativePage, type DeclarativeColumnSpec } from '@zhin.js/console/plugin';
 import type { LedgerConsoleSnapshot, LedgerConsoleSubscriber } from '../../src/service.js';
 
 export const meta = definePage({

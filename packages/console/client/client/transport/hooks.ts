@@ -7,7 +7,7 @@ import {
   type ConsoleEnvChange,
   type ConsoleEnvFileView,
   type GatewayPackageTransactionResult,
-} from "@zhin.js/console-protocol";
+} from "@zhin.js/console";
 
 /**
  * 每次连接会话只对同一 key 自动加载一次：失败后不再零退避死循环

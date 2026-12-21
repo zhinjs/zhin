@@ -79,7 +79,7 @@ const checks = [
   {
     name: 'Console UI Styles',
     command: 'pnpm check:console-ui-styles',
-    description: '@zhin.js/console-ui stylelint：只用令牌与尺度内取值；生成物与 tokens/tokens.mjs 一致（ADR 0063 D17、D20）',
+    description: '@zhin.js/ui stylelint：只用令牌与尺度内取值；生成物与 tokens/tokens.mjs 一致（ADR 0063 D17、D20）',
   },
   {
     name: 'IM Send Path',
@@ -104,7 +104,7 @@ const checks = [
   {
     name: 'Plugin UI Audit',
     command: 'pnpm check:plugin-ui-audit',
-    description: '官方插件页面的 Playwright 全项审计门禁（ADR 0063；默认用 @zhin.js/client 的渲染器挂载模块，需先构建 @zhin.js/console-ui 并装好 Chromium）',
+    description: '官方插件页面的 Playwright 全项审计门禁（ADR 0063；默认用 @zhin.js/client 的渲染器挂载模块，需先构建 @zhin.js/ui 并装好 Chromium）',
   },
   {
     name: 'Bundle Integrity',

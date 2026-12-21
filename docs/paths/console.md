@@ -121,7 +121,7 @@ Venue 写在 `zhin.config.yml` 的 `ai.venues`，Agent 之间能联系谁写在 
 
 `file` 表示该静态字段写在文件中，`schema-default` 表示本次已保存候选由声明的默认值补齐，`unset` 表示仍未设置。`equal` 只证明读取时该字段与当前实例运行代一致，不证明旧运行代也来自同一文件或默认值；运行代历史来源始终为未知。敏感字段及环境引用隐藏且不比较，不展示最终值、默认值或环境变量名。
 
-首版支持静态对象/标量 Schema，例如当前 Reminder、Repeater 的声明。Schema 含数组、字典、组合分支或引用时整份解释不支持；当前 Calendar 的 union 属于此类，GroupSuite、RSS 尚未声明 Schema。继续使用“查看完整源码”，原有源码回退不会丢字段。解释读取不改变保存或生效状态，也不会自动申请应用；文件或运行代在读取中变化时须重新读取。协议边界见 [Console 协议说明](https://github.com/zhinjs/zhin/tree/main/packages/console/protocol)。
+首版支持静态对象/标量 Schema，例如当前 Reminder、Repeater 的声明。Schema 含数组、字典、组合分支或引用时整份解释不支持；当前 Calendar 的 union 属于此类，GroupSuite、RSS 尚未声明 Schema。继续使用“查看完整源码”，原有源码回退不会丢字段。解释读取不改变保存或生效状态，也不会自动申请应用；文件或运行代在读取中变化时须重新读取。协议边界见 [Console 协议说明](https://github.com/zhinjs/zhin/tree/main/packages/console/console)。
 
 ## 7. 出问题时按这个顺序查
 

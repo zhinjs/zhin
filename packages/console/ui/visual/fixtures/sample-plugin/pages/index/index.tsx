@@ -1,6 +1,6 @@
-/** Fixture for auditPluginPages (visual/audit.spec.ts): a hand-written plugin page built from @zhin.js/console-ui. */
+/** Fixture for auditPluginPages (visual/audit.spec.ts): a hand-written plugin page built from @zhin.js/ui. */
 import './style.css'
-import { Button, Card, CardContent, CardHeader, CardTitle, Section, StatusBadge, usePageChrome } from '@zhin.js/console-ui'
+import { Button, Card, CardContent, CardHeader, CardTitle, Section, StatusBadge, usePageChrome } from '@zhin.js/ui'
 
 export const meta = { title: '示例插件页', description: '审计用的手写插件页面。' }
 

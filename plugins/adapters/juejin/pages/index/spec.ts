@@ -2,7 +2,7 @@ import type {
   CommentReviewBlueprintSpec,
   CommentReviewDraftBase,
   CommentReviewEndpointBase,
-} from '@zhin.js/console-contract';
+} from '@zhin.js/console/plugin';
 
 /** 与插件 `src/console.ts` 返回的结构保持一致（只读视图）。 */
 export interface JuejinDraft extends CommentReviewDraftBase {

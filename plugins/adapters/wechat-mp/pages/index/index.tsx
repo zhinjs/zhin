@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { WechatMpWorkbench, type WechatMpWorkbenchProps } from './WechatMpWorkbench.js';
 
 export const meta = definePage({

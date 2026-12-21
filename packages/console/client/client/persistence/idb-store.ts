@@ -1,4 +1,4 @@
-import { parseConsoleInboxEvent } from "@zhin.js/console-protocol";
+import { parseConsoleInboxEvent } from "@zhin.js/console";
 
 const DB_NAME = "zhin-console";
 const DB_VERSION = 2;

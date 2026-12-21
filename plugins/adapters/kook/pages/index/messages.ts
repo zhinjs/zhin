@@ -1,4 +1,4 @@
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 
 export const KOOK_MESSAGES: Readonly<Record<string, string>> = {
   'KOOK 机器人': 'KOOK Bots',

@@ -5,7 +5,7 @@ import {
   hasGlobalOwnerGrant,
   type GatewayAuthorizedPackage,
   type GatewayTransactionOperation,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { authorizeInstall, parseInstallRequest, type InstallAllowlist } from '../onboarding/allowlist.js';
 import { OnboardingError } from '../onboarding/errors.js';
 import { GatewayError } from './errors.js';

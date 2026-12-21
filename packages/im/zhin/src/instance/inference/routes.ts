@@ -13,7 +13,7 @@ import {
 } from '@zhin.js/http';
 import { withNoStore } from '../console/no-store.js';
 import { preparationHint } from '../console/attention.js';
-import type { ConsoleErrorDetails, ConsoleErrorNextStep } from '@zhin.js/console-protocol';
+import type { ConsoleErrorDetails, ConsoleErrorNextStep } from '@zhin.js/console';
 
 /** The authenticated Console user behind a request, as the management principal id. */
 function principalId(principal: ConsolePrincipal | undefined): { principalId?: string } {
@@ -230,7 +230,7 @@ interface RouteFailure {
     path?: string }>;
   /** Operator-facing text replacing the generic one when the failure is actionable. */
   readonly message?: string;
-  /** What the operator can do next (#1270); `ConsoleErrorNextStep` of `@zhin.js/console-protocol`. */
+  /** What the operator can do next (#1270); `ConsoleErrorNextStep` of `@zhin.js/console`. */
   readonly nextStep?: ConsoleErrorNextStep;
   /** Why an environment reference was refused (#1250); its text is {@link INFERENCE_ENVIRONMENT_REFUSALS}. */
   readonly reason?: keyof typeof INFERENCE_ENVIRONMENT_REFUSALS;

@@ -1,4 +1,4 @@
-import type { ConsoleAdapterLoginDeclaration, ConsoleLoginFlow, ConsoleLoginOutcome } from '@zhin.js/console-protocol';
+import type { ConsoleAdapterLoginDeclaration, ConsoleLoginFlow, ConsoleLoginOutcome } from '@zhin.js/console';
 interface LoginEndpointIdentity {
   readonly canonicalId: string;
   readonly instanceId: string;

@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
-import { classifyClass } from '@zhin.js/console-ui/tailwind-classes';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
+import { classifyClass } from '@zhin.js/ui/tailwind-classes';
 import { ESLint } from 'eslint';
 import tsParser from '@typescript-eslint/parser';
-import consoleUiEslint from '@zhin.js/console-ui/eslint';
+import consoleUiEslint from '@zhin.js/ui/eslint';
 import {
   AdapterIndex,
   AdapterManagementError,

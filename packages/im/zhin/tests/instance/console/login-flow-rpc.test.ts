@@ -5,7 +5,7 @@ import { createConfigDocument, createPluginLifecycleStore } from '@zhin.js/runti
 import { ImRuntime } from '@zhin.js/core/runtime';
 import { createConsoleEventHub, type ConsoleAccessProvider, type ConsoleAuditEntry, type ConsoleUserPrincipal } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
-import { CONSOLE_BUILTIN_ROLES } from '@zhin.js/console-protocol';
+import { CONSOLE_BUILTIN_ROLES } from '@zhin.js/console';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startConsoleControlPlane } from '../../../src/instance/console/api-installer.js';

@@ -1,4 +1,4 @@
-import { defineCommentReviewPage, definePage } from '@zhin.js/console-contract';
+import { defineCommentReviewPage, definePage } from '@zhin.js/console/plugin';
 import { spec } from './spec.js';
 
 export const meta = definePage({

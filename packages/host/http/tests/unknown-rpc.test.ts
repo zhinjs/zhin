@@ -11,7 +11,7 @@ import {
   ENDPOINT_RPC,
   PLUGIN_RPC,
   resolveConsoleRpcPermission,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import {
   authorizeConsoleHttp,
   authorizeConsoleRpc,

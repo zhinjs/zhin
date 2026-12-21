@@ -11,7 +11,7 @@ import {
   Input,
   SelectField,
   Switch,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { SecretInput, useLocale } from '@zhin.js/client';
 import { IconCheck, IconCopy } from './icons.js';
 import { QQ_WORKBENCH_MESSAGES } from './messages.js';

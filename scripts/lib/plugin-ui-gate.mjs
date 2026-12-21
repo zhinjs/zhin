@@ -4,7 +4,7 @@
  * One gate list (`scripts/plugin-ui-gate.json`) decides, per official plugin, whether page UI
  * problems are CI errors (`gated`) or only reported (`pending`). Two checks share it:
  * - `pnpm check:plugin`: the static rules 1–6 of `zhin plugin check`;
- * - `pnpm check:plugin-ui-audit`: the Playwright full audit from `@zhin.js/console-ui`.
+ * - `pnpm check:plugin-ui-audit`: the Playwright full audit from `@zhin.js/ui`.
  * Waivers are inline only (`// zhin-ui-ignore <rule>: <reason>`, `data-zhin-ui-ignore="<check>: <reason>"`);
  * the gate list has no switch that turns a check off for a plugin or a file.
  */
@@ -133,7 +133,7 @@ export function evaluateStaticUiGate(gate, reports, formatFinding) {
 }
 
 /**
- * Shape `auditPluginPages()` of `@zhin.js/console-ui` must resolve to (see docs/authoring/console-pages.md).
+ * Shape `auditPluginPages()` of `@zhin.js/ui` must resolve to (see docs/authoring/console-pages.md).
  * @typedef {{ check: string, width: number, theme: 'light' | 'dark', message: string, selector?: string }} AuditViolation
  * @typedef {{ check: string, reason: string, selector?: string }} AuditExemption
  * @typedef {{ plugin: string, page: string, mounted?: boolean, skipped?: string, violations: AuditViolation[], exemptions?: AuditExemption[] }} AuditPageResult

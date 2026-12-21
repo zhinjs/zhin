@@ -11,7 +11,7 @@ import {
   SearchableSelectField,
   SelectField,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { pickText } from './i18n.js';
 import { callConsoleRpc, callPluginRpc, describeConsoleError } from './rpc.js';
 import type {

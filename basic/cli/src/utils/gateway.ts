@@ -12,7 +12,7 @@ import {
   type GatewayPackageOperation,
   type GatewayPackageTransactionResult,
   type GatewayPluginConfigurationNeed,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import {
   gatewayLogFile,
   LocalGatewayClient,

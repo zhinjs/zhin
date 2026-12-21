@@ -18,12 +18,12 @@ describe('release version coverage', () => {
     expect(findUncoveredPackageChanges({
       packages: [
         {
-          name: '@zhin.js/console-contract',
+          name: '@zhin.js/console',
           version: '1.1.0',
-          directory: 'packages/console/plugin-contract',
+          directory: 'packages/console/console',
           changedFiles: [
-            'packages/console/plugin-contract/src/page.ts',
-            'packages/console/plugin-contract/tests/contract.test.ts',
+            'packages/console/console/src/plugin/page.ts',
+            'packages/console/console/tests/plugin/contract.test.ts',
           ],
         },
         {
@@ -36,9 +36,9 @@ describe('release version coverage', () => {
       plannedPackages: new Set(),
     })).toEqual([
       {
-        name: '@zhin.js/console-contract',
+        name: '@zhin.js/console',
         version: '1.1.0',
-        changedFiles: ['packages/console/plugin-contract/src/page.ts'],
+        changedFiles: ['packages/console/console/src/plugin/page.ts'],
       },
     ]);
   });

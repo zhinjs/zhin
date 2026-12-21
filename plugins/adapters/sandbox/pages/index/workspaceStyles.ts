@@ -8,7 +8,7 @@
  * the one the Console produced: every selector is scoped to the page with `:where(.zhin-sandbox)`, which
  * adds no specificity, and the rules stay unlayered as they were in the Console.
  * Plain CSS: no Tailwind utilities, `@apply` or theme functions. Values read the Console theme tokens.
- * Step 2 (the page renders `@zhin.js/console-ui`): element rules skip library controls with
+ * Step 2 (the page renders `@zhin.js/ui`): element rules skip library controls with
  * `:where(:not(.console-control, [data-state]))` (no added specificity), rules for markup the page no longer
  * renders were removed, and `styles.ts` adds the layout for the components.
  */

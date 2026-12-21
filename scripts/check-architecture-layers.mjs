@@ -53,7 +53,7 @@ const providerLayerAllowed = [
 export const layers = {
   // Console wire SSOT must remain zero-dependency so browsers, both Hosts and
   // external Console builds can share it without pulling runtime packages.
-  'packages/console/protocol': { level: 0, allowedImports: [] },
+  'packages/console/console': { level: 0, allowedImports: [] },
   // @zhin.js/http/contract: the protocol Hosts' narrow route + body port, zero dependencies.
   'packages/host/http/src/contract': { level: 0, allowedImports: [] },
   'basic/cli': { level: 0, allowedImports: managementAllowed(['basic', 'packages/host/gateway', 'packages/console']) },
@@ -76,8 +76,8 @@ export const layers = {
   'packages/im/schedule-feature': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/schedule-feature'] },
   // ADR 0054: the management gateway never loads zhin.js, IM layers or plugin code.
-  'packages/host/gateway': { level: 1, allowedImports: managementAllowed(['packages/console/protocol']) },
-  'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/protocol', 'packages/host/http/src/contract'] },
+  'packages/host/gateway': { level: 1, allowedImports: managementAllowed(['packages/console/console']) },
+  'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/console', 'packages/host/http/src/contract'] },
   'packages/im/kernel': { level: 1, allowedImports: ['basic'] },
   'packages/im/ai': { level: 2, allowedImports: ['basic', 'packages/im/kernel'] },
   'packages/im/harness': { level: 3, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/kernel', 'packages/im/core'] },
@@ -95,9 +95,8 @@ export const layers = {
   // depend on the concrete HTTP Host implementation.
   'packages/host/mcp': { level: 7, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/tool', 'packages/host/http/src/contract'] },
   'packages/host/a2a': { level: 7, allowedImports: ['basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/host/http/src/contract'] },
-  'packages/console/contract': { level: 10, allowedImports: ['basic', 'packages/im/ai', 'packages/console/protocol'] },
-  'packages/console/pagemanager': { level: 11, allowedImports: ['basic', 'packages/console/contract', 'packages/im/kernel', 'packages/im/runtime'] },
-  'packages/console/client': { level: 12, allowedImports: ['basic', 'packages/console/protocol', 'packages/console/contract'] },
+  'packages/console/pagemanager': { level: 11, allowedImports: ['basic', 'packages/console/console', 'packages/im/kernel', 'packages/im/runtime'] },
+  'packages/console/client': { level: 12, allowedImports: ['basic', 'packages/console/console'] },
 };
 
 // 重叠层级（basic/cli ⊂ basic）按最长路径优先解析
@@ -141,8 +140,7 @@ export const packageNameToPath = {
   '@zhin.js/schedule-feature': 'packages/im/schedule-feature',
   '@zhin.js/runtime': 'packages/im/runtime',
   '@zhin.js/im-contract': 'packages/im/im-contract',
-  '@zhin.js/console-protocol': 'packages/console/protocol',
-  '@zhin.js/contract': 'packages/console/contract',
+  '@zhin.js/console': 'packages/console/console',
   '@zhin.js/pagemanager': 'packages/console/pagemanager',
   '@zhin.js/client': 'packages/console/client',
 };
@@ -463,8 +461,8 @@ for (const layerPath of layerPathsBySpecificity) {
 // it. These wire contracts must remain safe for their independent consumers.
 const zeroRuntimeDependencyContracts = [
   {
-    directory: 'packages/console/protocol',
-    packageName: '@zhin.js/console-protocol',
+    directory: 'packages/console/console',
+    packageName: '@zhin.js/console',
   },
 ];
 for (const contract of zeroRuntimeDependencyContracts) {
@@ -475,6 +473,8 @@ for (const contract of zeroRuntimeDependencyContracts) {
   ));
   for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
     for (const dependency of Object.keys(manifest[section] ?? {})) {
+      // An optional peer used only for types (react for the /entries types) is never installed by it.
+      if (section === 'peerDependencies' && manifest.peerDependenciesMeta?.[dependency]?.optional === true) continue;
       violations.push({
         file: manifestPath,
         import: dependency,
@@ -540,7 +540,7 @@ if (violations.length) {
   console.error('  4. packages/im/harness & packages/im/core (Plugin, Adapter, Endpoint, Command, Venue, Harness)');
   console.error('  5. packages/im/agent (ZhinAgent, security policies)');
   console.error('  6. packages/im/zhin (main entry)');
-  console.error('  (parallel) packages/console/{contract,pagemanager,client}\n');
+  console.error('  (parallel) packages/console/{console,pagemanager,client}\n');
 
   console.error('Each layer can only import from layers below it.');
   console.error('See CLAUDE.md for details.\n');

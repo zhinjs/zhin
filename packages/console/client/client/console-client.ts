@@ -1,7 +1,7 @@
 import type {
   PluginRegisterHostApi,
   RuntimeEnv,
-} from '@zhin.js/contract';
+} from '@zhin.js/console/entries';
 import type * as React from 'react';
 import { ConsoleApp, createConsoleApp } from './app.js';
 import { ConsoleTransport } from './transport/console-transport.js';

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roots = [
   path.join(repoRoot, 'packages/console/client/client'),
-  path.join(repoRoot, 'packages/console/contract/src'),
+  path.join(repoRoot, 'packages/console/console/src/entries'),
 ];
 const violations = [];
 

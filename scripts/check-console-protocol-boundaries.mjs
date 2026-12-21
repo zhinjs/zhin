@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const extendedRpcDirectory = 'packages/host/http/src/console-rpc-extended';
 const files = [
-  'packages/console/protocol/src/index.ts',
+  'packages/console/console/src/index.ts',
   'packages/host/http/src/console-rpc.ts',
   ...fs.readdirSync(path.join(repoRoot, extendedRpcDirectory), { withFileTypes: true })
     .filter(entry => entry.isFile() && entry.name.endsWith('.ts'))
@@ -38,13 +38,13 @@ for (const relative of files) {
 }
 
 const protocolSource = fs.readFileSync(
-  path.join(repoRoot, 'packages/console/protocol/src/index.ts'),
+  path.join(repoRoot, 'packages/console/console/src/index.ts'),
   'utf8',
 );
 const snakeCaseContract = /readonly\s+[a-z][a-z0-9]*_[a-z0-9_]+\??\s*:/u.exec(protocolSource);
 if (snakeCaseContract) {
   violations.push({
-    file: 'packages/console/protocol/src/index.ts',
+    file: 'packages/console/console/src/index.ts',
     line: protocolSource.slice(0, snakeCaseContract.index).split(/\r?\n/u).length,
     label: 'snake_case Console contract field',
   });

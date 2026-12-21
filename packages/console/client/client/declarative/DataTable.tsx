@@ -1,9 +1,9 @@
 /**
- * `DataTable` on the `@zhin.js/console-ui` table (ADR 0063 P2): search, sorting, paging, selection
+ * `DataTable` on the `@zhin.js/ui` table (ADR 0063 P2): search, sorting, paging, selection
  * with batch actions, row actions and expandable rows. In a container narrower than `sm` the
  * console-ui `Table` turns its rows into cards by itself (D18 第 6 条) instead of scrolling sideways.
  */
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Button,
@@ -16,7 +16,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { useLocale, type PluginUiText } from '../ui/locale.js';
 import { ActionButton, EmptyBlock, ToneBadge } from '../renderer/kit.js';
 import {
@@ -54,6 +54,10 @@ export interface DataTableRowAction<TRow = Record<string, unknown>> {
   readonly confirm?: DeclarativeI18nText;
   readonly confirmLabel?: DeclarativeI18nText;
   readonly disabled?: boolean | ((row: TRow, index: number) => boolean);
+  /** Runs without any confirmation, even for `danger` (the action opens its own dialog). */
+  readonly noConfirm?: boolean;
+  /** Leaves the button out for this row. */
+  readonly hidden?: (row: TRow, index: number) => boolean;
   /** Shows the action as running for this row. */
   readonly busy?: boolean | ((row: TRow, index: number) => boolean);
   readonly onExecute: (row: TRow, index: number) => unknown;
@@ -341,6 +345,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
     return column.render ? column.render(value, row, index) : renderSmartValue(value, column.key, `dt-r${index}-${column.key}`, copy, t, column);
   };
   const rowActionButtons = (row: TRow, index: number) => (rowActions ?? []).map((action, actionIndex) => {
+    if (action.hidden?.(row, index)) return null;
     const text = pickText(action.label, locale, t);
     return (
       <ActionButton
@@ -350,6 +355,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
         variant={action.variant}
         fallbackVariant="ghost"
         locale={locale}
+        noConfirm={action.noConfirm}
         confirm={actionText(action.confirm, locale, t)}
         confirmLabel={actionText(action.confirmLabel, locale, t)}
         disabled={typeof action.disabled === 'function' ? action.disabled(row, index) : Boolean(action.disabled)}

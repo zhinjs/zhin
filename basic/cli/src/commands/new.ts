@@ -535,7 +535,7 @@ ${readmeUse}
 - \`schema.json\`：实例配置（\`<instanceKey>\`）的 JSON Schema，也是本插件唯一的配置声明。如改用 \`definePlugin({ config: Schema.object(...) })\` 获得自动推导的配置类型，请先删除 \`schema.json\`：两者同时存在会拒绝启动，Zhin 不会替你挑一个（见 https://zhin.js.org/authoring/define-plugin#choose-a-config-source）
 ${kind === 'normal' ? '- `commands/**/index.ts`：命令入口（`defineCommand`），目录段 `[name]` 声明动态参数（类型在 `params` 中定义）\n' : ''}${kind === 'adapter' ? '- `adapters/<name>/index.ts`：薄约定入口（`defineAdapter`），`createAdapter` 返回 Adapter 实例\n- `src/adapter.ts`：公开 Client、Endpoint、Adapter、配置与 AdapterRegistry 类型注册，经 `src/index.ts` 导出\n' : ''}- \`skills/<name>/SKILL.md\`：AI 技能包，可附带参考资料与脚本（随 npm 包发布）
 - \`skills/<name>/tools/<tool_name>/index.ts\`：随技能按需激活的渐进披露 AI 工具（\`defineAgentTool\`，需在 \`SKILL.md\` 的 \`tools\` frontmatter 声明）；全局常驻工具则放在根 \`tools/<tool_name>/index.ts\`
-- \`pages/index/index.ts\`：声明式控制台页面（\`definePage\` + \`ConsolePageBlueprint\`，来自 \`@zhin.js/console-contract\`），配合 \`plugin.ts\` 注册 \`definePluginConsoleRpc\`
+- \`pages/index/index.ts\`：声明式控制台页面（\`definePage\` + \`ConsolePageBlueprint\`，来自 \`@zhin.js/console/plugin\`），配合 \`plugin.ts\` 注册 \`definePluginConsoleRpc\`
 - \`tests/\`：Vitest 运行时契约测试
 
 ## AI 技能（skills）

@@ -120,7 +120,7 @@ function sanitizeBlueprintJson(blueprint: Readonly<Record<string, unknown>>): Re
   return Object.freeze({ ...rest });
 }
 
-/** Console shell entry shape consumed by `@zhin.js/contract` clients. */
+/** Console shell entry shape consumed by `@zhin.js/console/entries` clients. */
 export type ConsoleEntryBody = {
   readonly id: string;
   readonly name: string;

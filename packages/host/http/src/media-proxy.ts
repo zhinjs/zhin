@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
-import type { ConsoleProxyMediaKind, ConsoleProxyMediaResult } from '@zhin.js/console-protocol';
+import type { ConsoleProxyMediaKind, ConsoleProxyMediaResult } from '@zhin.js/console';
 
 /** Maximum response payload accepted by the Host media proxy (10 MiB). */
 export const MEDIA_PROXY_MAX_BYTES = 10 * 1024 * 1024;

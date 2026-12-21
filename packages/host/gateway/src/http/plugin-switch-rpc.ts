@@ -39,7 +39,7 @@ import {
   type ConsoleDenialReason,
   type ConsoleFeatureWarning,
   type GatewayPackageTransactionResult,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { DEFAULT_ROOT_CONFIG_FILE_NAME, FEATURE_OVERRIDES_KEY, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { collectFeatureOverrideWarnings, createConfigDocument } from '@zhin.js/runtime/config';
 import { formatCompact, getLogger } from '@zhin.js/logger';

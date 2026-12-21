@@ -1,5 +1,5 @@
 /** Maps local socket requests onto the gateway RPC with principal `'local'` (ADR 0054 §6). */
-import { GATEWAY_RPC } from '@zhin.js/console-protocol';
+import { GATEWAY_RPC } from '@zhin.js/console';
 import type { GatewayRpcDispatcher } from '../packages/rpc.js';
 import type { GatewayPackageService } from '../packages/service.js';
 import type { LocalRequestHandler, LocalRequestResult } from './local-socket.js';

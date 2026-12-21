@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
 import { milkyConsoleSpec } from '../src/console-spec.js';
 import { createMilkyConsoleRpc } from '../src/console.js';
 import MilkyConsolePage, { MilkyWorkbench, meta } from '../pages/index/index.js';
@@ -31,12 +31,12 @@ const testsDir = typeof __dirname === 'string'
   : path.resolve(process.cwd(), 'plugins/adapters/milky/tests');
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(path.resolve(testsDir, '../package.json'));
-const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/ui/package.json'));
 const { renderToStaticMarkup, renderToString } = consoleUiRequire('react-dom/server') as {
   renderToStaticMarkup: (element: React.ReactElement) => string;
   renderToString: (element: React.ReactElement) => string;
 };
-const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/ui/tailwind-classes');
 
 function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
   return renderToString(

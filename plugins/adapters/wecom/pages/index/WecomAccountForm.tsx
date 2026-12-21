@@ -10,7 +10,7 @@ import {
   Grid,
   Input,
   Switch,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { SecretInput } from '@zhin.js/client';
 import { IconCheck, IconCopy, IconKey } from './icons.js';
 import type { WecomWorkbenchMessages } from './messages.js';

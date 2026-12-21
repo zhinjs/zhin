@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONSOLE_RPC_PERMISSIONS, resolveConsoleRpcPermission } from '@zhin.js/console-protocol';
+import { CONSOLE_RPC_PERMISSIONS, resolveConsoleRpcPermission } from '@zhin.js/console';
 import {
   authorizeConsoleHttp,
   authorizeConsoleRpc,

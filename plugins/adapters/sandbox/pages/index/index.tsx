@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import SandboxChat, { type SandboxPageProps } from './SandboxChat.js';
 
 export const meta = definePage({

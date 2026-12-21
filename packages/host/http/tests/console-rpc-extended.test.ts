@@ -5,7 +5,7 @@ import {
   type ConsoleRpcExtendedCtx,
 } from '../src/console-rpc-extended/index.js';
 import { authorizeConsoleRpc } from '../src/access-control.js';
-import { isConsoleEndpointCapabilityUnsupported } from '@zhin.js/console-protocol';
+import { isConsoleEndpointCapabilityUnsupported } from '@zhin.js/console';
 import { VIEWER } from './fixtures/principals.js';
 
 function makeCtx(overrides: Partial<ConsoleRpcExtendedCtx> = {}): ConsoleRpcExtendedCtx {

@@ -12,7 +12,7 @@ import {
   Input,
   Segmented,
   Switch,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { IconCheck, IconCopy } from './icons.js';
 import type { DingtalkWorkbenchMessages } from './messages.js';
 import type { DingtalkFormValues } from './types.js';

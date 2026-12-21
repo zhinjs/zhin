@@ -1,5 +1,5 @@
 import React from 'react';
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import TelegramWorkbench, { type TelegramWorkbenchProps } from './TelegramWorkbench.js';
 
 export const meta = definePage({

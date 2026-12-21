@@ -3,7 +3,7 @@ import {
   applyConfigPatches, childPluginId, createCapabilitySlot, featureId, rootPluginId,
   type PluginId, type RuntimeConfigDocument, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
+import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console';
 import { dispatchFeatureConsoleRpc, type FeatureRpcAuthorization, type FeatureRpcContext } from '../../../src/instance/console/console-feature-rpc.js';
 import { FeatureOverrideStore } from '../../../src/instance/console/feature-override-store.js';
 import { consoleOverrideOperator } from '../../../src/instance/console/rpc-route.js';

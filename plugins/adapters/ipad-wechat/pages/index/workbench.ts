@@ -19,8 +19,8 @@ import type {
   ConsoleEndpointPhase,
   ConsoleLoginFlow,
   ConsoleLoginTask,
-} from '@zhin.js/console-protocol';
-import type { ConsoleStatus, WorkbenchStatusTone } from '@zhin.js/console-ui';
+} from '@zhin.js/console';
+import type { ConsoleStatus, WorkbenchStatusTone } from '@zhin.js/ui';
 import type { IpadWechatDeviceAccountSummary } from '../../src/console.js';
 
 export const IPAD_WECHAT_ADAPTER_KEY = 'ipad-wechat';

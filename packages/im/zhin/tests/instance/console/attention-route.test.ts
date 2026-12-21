@@ -5,7 +5,7 @@ import { createHttpHost } from '@zhin.js/http/node';
 import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { ToolApprovalQueue } from '@zhin.js/agent/security';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
-import type { ConsoleAttentionList } from '@zhin.js/console-protocol';
+import type { ConsoleAttentionList } from '@zhin.js/console';
 import { registerConsoleRpcRoute } from '../../../src/instance/console/rpc-route.js';
 import { agentToolApprovalQueueToken } from '../../../src/instance/console/tool-approvals.js';
 import { testUser, withTestUsers } from '../utils/console-users.js';

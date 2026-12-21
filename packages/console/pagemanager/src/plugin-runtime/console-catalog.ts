@@ -7,7 +7,7 @@ import type {
   LayoutSlot,
   NavNode,
   PageManifest,
-} from '@zhin.js/console-contract';
+} from '@zhin.js/console/plugin';
 import type { FeatureId, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import { isLayoutIndex, layoutFeatureId, type LayoutIndex } from '@zhin.js/layout';
 import { isPageIndex, pageFeatureId, type PageIndex } from '@zhin.js/page';

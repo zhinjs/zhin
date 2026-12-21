@@ -1,5 +1,5 @@
 /**
- * @zhin.js/console-ui design tokens — the single source of truth (ADR 0063 D16, D17).
+ * @zhin.js/ui design tokens — the single source of truth (ADR 0063 D16, D17).
  *
  * Everything that sizes the Console is defined here once and only here. `tokens/generate.mjs`
  * turns it into the files that consumers read; none of them may be edited by hand:

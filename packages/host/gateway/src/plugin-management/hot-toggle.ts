@@ -5,7 +5,7 @@
  */
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { GatewayPluginRestartReason } from '@zhin.js/console-protocol';
+import type { GatewayPluginRestartReason } from '@zhin.js/console';
 
 export interface HotToggleBlocker {
   readonly reason: Extract<GatewayPluginRestartReason, 'manifest' | 'native-module' | 'dependencies-changed'>;

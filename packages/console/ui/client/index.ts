@@ -1,7 +1,7 @@
 /**
- * @zhin.js/console-ui — the one component library of the Zhin Console and plugin pages (ADR 0063).
- * Styles ship precompiled: import `@zhin.js/console-ui/styles.css` (tokens + components) once, or
- * `@zhin.js/console-ui/tokens.css` for the tokens alone.
+ * @zhin.js/ui — the one component library of the Zhin Console and plugin pages (ADR 0063).
+ * Styles ship precompiled: import `@zhin.js/ui/styles.css` (tokens + components) once, or
+ * `@zhin.js/ui/tokens.css` for the tokens alone.
  */
 export { cn, type ClassValue } from './cn.js';
 export { CONSOLE_UI_VERSION } from './version.js';

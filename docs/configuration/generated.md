@@ -56,6 +56,17 @@ outline: [2, 3]
 | `console.terminal.ssh[].insecureAcceptAnyHostKey` | boolean | 否 | — | 不校验主机密钥、接受任意密钥（不安全，可被中间人攻击）；仅在不填 hostFingerprint 时使用，Console 会把该目标标为不安全。 |
 | `console.loginAssist` | object | 否 | — | Console 中的登录辅助（ADR 0058）。 |
 | `console.loginAssist.captchaHelperUrl` | string | 否 | — | 独立源上的验证码辅助页；默认 https://zhin.js.org/login-assist/tcaptcha.html。 |
+| `console.loginTickets` | object | 否 | — | 受信任的登录票据：由你信任的系统签发的短时签名票据（JWT），可登录到已有的 Console 账号。网关启动时读取。 |
+| `console.loginTickets.issuers` | array&lt;object&gt; | 否 | — | 接受的签发方；每个签名密钥一条。 |
+| `console.loginTickets.issuers[].name` | string | 是 | — | 审计日志里显示的短 id。 |
+| `console.loginTickets.issuers[].issuer` | string | 是 | — | 票据 iss 必须等于它。 |
+| `console.loginTickets.issuers[].audience` | string | 是 | — | 票据 aud 必须等于或包含它（标识本部署）。 |
+| `console.loginTickets.issuers[].keyId` | string | 否 | — | 要求票据头的 kid 等于它，用于密钥轮换。 |
+| `console.loginTickets.issuers[].secret` | string | 否 | — | HS256 共享密钥（至少 32 字节）；请用 ${VAR} 引用。 |
+| `console.loginTickets.issuers[].publicKey` | string | 否 | — | PEM 公钥（Ed25519 → EdDSA，P-256 → ES256，RSA ≥ 2048 位 → RS256）。 |
+| `console.loginTickets.issuers[].publicKeyFile` | string | 否 | — | PEM 公钥文件（相对项目根，可用 ~）。 |
+| `console.loginTickets.issuers[].subjects` | object | 否 | — | sub → Console 用户名；省略时 sub 就是用户名。 |
+| `console.loginTickets.issuers[].maxAge` | integer | 否 | `300` | 可接受的最长票据有效期（exp - iat），秒。 |
 | `gateway` | object | 否 | — | 管理网关（zhin start）：实例监管与依赖事务。 |
 | `gateway.readyTimeout` | integer | 否 | `60` | 实例启动、重启或依赖事务后报告就绪的最长秒数；超时视为启动失败（依赖事务随之回滚）。每次启动、重启与事务前重新读取，修改后无需重启网关。 |
 | `gateway.memoryAlert` | integer | 否 | — | 实例常驻内存（RSS）的告警阈值，单位 MB：连续 3 次（每 30 秒采样一次）超过它时，网关日志记一条 instance_memory_alert，`zhin status` 和 gateway.instance.status 显示告警；降到阈值的 90% 以下后解除。只告警，不会重启实例。不设则不告警（仍记录趋势）。每次启动、重启前重新读取。 |

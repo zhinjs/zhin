@@ -14,7 +14,7 @@
 import {
   CHAT_ROLES_RPC,
   type ConsoleChatRoleImportsListResult, type ConsoleChatRoleImportsResolveResult,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { ChatRoleStorageUnavailableError, hasGlobalOwner, type InstanceChatRoleService } from '../chat-roles.js';
 import type { ChatRoleAudit, ChatRoleImportBook } from '../chat-role-migration.js';
 import { personalPrincipalPending, type PersonalPrincipalImportBook } from '../chat-personal-principals.js';

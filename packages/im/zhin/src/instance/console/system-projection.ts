@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { EndpointRuntimeSummary } from '@zhin.js/core/runtime';
-import type { ConsoleProcessSample } from '@zhin.js/console-protocol';
+import type { ConsoleProcessSample } from '@zhin.js/console';
 
 export type SystemOsMemory = {
   readonly freeMem: number;

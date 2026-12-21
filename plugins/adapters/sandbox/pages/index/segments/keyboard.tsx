@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-import { Button } from '@zhin.js/console-ui';
+import { Button } from '@zhin.js/ui';
 import { sandboxText } from '../messages.js';
 import { recordItems, type SandboxSegmentRenderer } from './context.js';
 

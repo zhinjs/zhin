@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConsolePrincipal } from '@zhin.js/http';
-import { GATEWAY_RPC } from '@zhin.js/console-protocol';
+import { GATEWAY_RPC } from '@zhin.js/console';
 import {
   createGatewayRpcDispatcher,
   dispatchGatewayRpc,

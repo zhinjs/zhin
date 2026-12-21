@@ -1,4 +1,4 @@
-import type { ClientModuleArtifact } from '@zhin.js/console-contract';
+import type { ClientModuleArtifact } from '@zhin.js/console/plugin';
 import type { ClientModuleRequest } from '@zhin.js/kernel';
 
 export interface ClientBuildEntry extends ClientModuleRequest {

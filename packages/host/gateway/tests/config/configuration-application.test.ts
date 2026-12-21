@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ConsoleConfigApplication } from '@zhin.js/console-protocol';
+import type { ConsoleConfigApplication } from '@zhin.js/console';
 import { createConfigDocument, ConfigValidationError, ConfigurationSupersededError } from '@zhin.js/runtime';
 import { ConsoleConfigurationStore } from '../../src/config/configuration.js';
 

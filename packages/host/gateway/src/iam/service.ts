@@ -15,7 +15,7 @@ import {
   type ConsolePluginPermissionInfo,
   type ConsolePluginPermissionLevelResolver,
   type ConsoleRolePluginPermission,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import type {
   ConsoleAccessProvider,
   ConsoleAuditEntry,
@@ -34,8 +34,9 @@ import {
   verifyPassword,
 } from './crypto.js';
 import { isDatabaseBusyError } from '../database/project-database.js';
+import { LoginTicketError, verifyLoginTicket, type LoginTicketConfig, type LoginTicketRejection } from './login-tickets.js';
 import { LoginRateLimiter } from './rate-limit.js';
-import { IAM_TABLES } from './tables.js';
+import { IAM_TABLES, LOGIN_TICKET_TABLE } from './tables.js';
 
 export type IamErrorCode =
   | 'invalid_input' | 'not_found' | 'conflict' | 'forbidden' | 'last_owner'
@@ -425,6 +426,75 @@ export class ConsoleIamService implements ConsoleAccessProvider {
     return { ...issued, user: (await this.getUser(String(row.id)))! };
   }
 
+  /**
+   * Exchanges a login ticket (`console.loginTickets`) for a session of the account its subject
+   * maps to. Every refusal answers the same 401 and is audited with its reason; failures count
+   * against the caller's address like failed password logins.
+   */
+  async exchangeLoginTicket(ticket: unknown, config: LoginTicketConfig | undefined, meta: ConsoleRequestMeta = {}): Promise<{
+    token: string; expiresAt: number; user: ConsoleUserView;
+  }> {
+    this.#requireReady();
+    const keys = [`ticket-ip:${meta.ip ?? 'unknown'}`];
+    const ip = meta.ip ? { ip: meta.ip } : {};
+    const wait = this.#limiter.retryAfter(keys);
+    if (wait > 0) {
+      this.audit({ actor: 'ticket', action: 'auth.ticket', outcome: 'denied', detail: { reason: 'rate_limited' }, ...ip });
+      throw new IamError('rate_limited', '登录尝试过多，请稍后再试', wait);
+    }
+    const refuse = (reason: LoginTicketRejection, issuer?: string, subject?: string, userId?: string): never => {
+      this.#limiter.fail(keys);
+      this.audit({
+        actor: userId ? `user:${userId}` : issuer ? `ticket:${issuer}` : 'ticket',
+        action: 'auth.ticket',
+        outcome: 'denied',
+        detail: { reason, ...(issuer ? { issuer } : {}), ...(subject !== undefined ? { subject: subject.slice(0, 256) } : {}) },
+        ...ip,
+      });
+      throw new IamError('unauthorized', '登录票据无效或已过期');
+    };
+    if (!config) return refuse('not_configured');
+    let verified;
+    try {
+      verified = verifyLoginTicket(ticket, config, this.#now());
+    } catch (error) {
+      if (error instanceof LoginTicketError) return refuse(error.reason, error.issuer, error.subject);
+      throw error;
+    }
+    const { issuer, subject } = verified;
+    const [row] = await this.#model('users').select('id', 'disabled').where({ username: verified.username });
+    if (!row || Number(row.disabled) === 1) return refuse('unknown_user', issuer, subject);
+    const userId = String(row.id);
+    const consumed = await this.#serialize(() => this.#consumeTicket(sha256(`${issuer}\u0000${verified.ticketId}`), issuer, userId, verified.expiresAt));
+    if (!consumed) return refuse('replayed', issuer, subject, userId);
+    const issued = await this.#issueSession(userId, meta);
+    this.audit({ actor: `user:${userId}`, action: 'auth.ticket', outcome: 'ok', detail: { issuer, subject: subject.slice(0, 256) }, ...ip });
+    return { ...issued, user: (await this.getUser(userId))! };
+  }
+
+  /** Records a ticket as used; false if it already was. */
+  async #consumeTicket(id: string, issuer: string, userId: string, expiresAt: number): Promise<boolean> {
+    const tickets = this.#ticketModel();
+    const [existing] = await tickets.select('id').where({ id });
+    if (existing) return false;
+    try {
+      await tickets.insert({ id, issuer, user_id: userId, expires_at: expiresAt, used_at: this.#now() });
+    } catch (error) {
+      // Another process (or a racing request) recorded it first.
+      let raced: unknown;
+      try { [raced] = await tickets.select('id').where({ id }); } catch { /* report the insert error */ }
+      if (raced) return false;
+      throw error;
+    }
+    return true;
+  }
+
+  #ticketModel(): DatabaseHostModel {
+    const model = this.#db.models.get(LOGIN_TICKET_TABLE);
+    if (!model) throw new IamError('unavailable', '访问控制数据表不可用');
+    return model;
+  }
+
   async #issueSession(userId: string, meta: ConsoleRequestMeta): Promise<{ token: string; expiresAt: number }> {
     const token = generateToken();
     const now = this.#now();
@@ -774,6 +844,7 @@ export class ConsoleIamService implements ConsoleAccessProvider {
     const now = this.#now();
     await this.#model('audit').delete().where({ at: { $lt: now - this.#retention } });
     await this.#model('sessions').delete().where({ expires_at: { $lt: now } });
+    if (this.#db.models.get(LOGIN_TICKET_TABLE)) await this.#ticketModel().delete().where({ expires_at: { $lt: now } });
   }
 
   // ------------------------------------------------------------------ helpers

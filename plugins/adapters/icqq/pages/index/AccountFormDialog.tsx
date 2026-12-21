@@ -13,7 +13,7 @@ import {
   SelectField,
   Switch,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { SecretInput } from '@zhin.js/client';
 import { IconZap } from './icons.js';
 import type { IcqqAccountFormValues, QsignCheckResponse } from './types.js';

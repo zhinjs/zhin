@@ -23,7 +23,7 @@ import {
   type ConsoleAuditEntry,
   type ConsoleUserPrincipal,
 } from '../src/access-control.js';
-import { CONSOLE_BUILTIN_ROLES } from '@zhin.js/console-protocol';
+import { CONSOLE_BUILTIN_ROLES } from '@zhin.js/console';
 
 const hosts: Array<ReturnType<typeof createHttpHost>> = [];
 

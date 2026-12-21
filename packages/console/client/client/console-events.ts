@@ -1,7 +1,7 @@
 import type {
   ConsoleEventHistoryPage,
   ConsoleEventHistoryQuery,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { getToken, resolveApiUrl } from './console-utils/remoteApi.js';
 
 export interface FetchConsoleEventHistoryOptions {

@@ -12,7 +12,7 @@ import {
   StatusBadge,
   Switch,
   type ConsoleStatus,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { cn } from '../console-utils/cn.js';
 
 export interface AdapterWorkbenchAlert {

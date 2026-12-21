@@ -22,9 +22,12 @@ packages/
     agent/
     zhin/
   console/      # 控制台栈（与 IM 平行）
-    contract/
+    console/      # @zhin.js/console 契约（/plugin、/entries 子路径）
+    page/
+    layout/
     pagemanager/
     client/
+    ui/           # @zhin.js/ui 浏览器组件库
   toolkit/      # 脚手架与独立库
     create-zhin/
     scaffold-wizard/   # 共享项目配置向导（create-zhin-app + zhin setup）
@@ -38,7 +41,7 @@ Remote Console 静态 UI 在独立仓库 [zhinjs/console](https://github.com/zhi
 
 ## 构建顺序（Host）
 
-`contract` → `pagemanager` → `client` → `packages/host/http`
+`console` → `pagemanager` → `client` → `packages/host/http`
 
 Plugin 主链：`kernel` → 领域 Feature → `core` → `agent` → `zhin`
 

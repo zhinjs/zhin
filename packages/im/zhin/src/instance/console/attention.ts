@@ -51,7 +51,7 @@ import {
   type ConsoleAttentionSubject,
   type ConsoleConfigSource,
   type ConsoleScopeTarget,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import { createMessages, formatList, resolveLocale, type Locale } from '@zhin.js/kernel';
 

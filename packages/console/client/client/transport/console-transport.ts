@@ -44,7 +44,7 @@ import {
   type ConsoleConfigSource,
   type ConsoleConfigPatchRequest,
   type ConsoleConfigPatchResult,
-} from "@zhin.js/console-protocol";
+} from "@zhin.js/console";
 
 interface ConsoleEventCursor {
   readonly runtimeId: string;

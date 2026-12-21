@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GatewayPackageEvent, GatewayPackageTransactionResult } from '@zhin.js/console-protocol';
+import type { GatewayPackageEvent, GatewayPackageTransactionResult } from '@zhin.js/console';
 import { gatewaySocketPath, LocalControlServer } from '@zhin.js/gateway/local';
 import { GatewayPackageService, type PackageWorkflowPort } from '@zhin.js/gateway/packages';
 import { splitStartArguments } from '../src/commands/lifecycle.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { consoleRpcPermission } from '@zhin.js/console-protocol';
+import { consoleRpcPermission } from '@zhin.js/console';
 import { VIEWER } from './fixtures/principals.js';
 import { dispatchRuntimeConsoleRpc, pickRpcReply } from '../src/console-rpc.js';
 

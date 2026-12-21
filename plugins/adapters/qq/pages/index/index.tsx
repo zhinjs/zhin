@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { QqWorkbench, type QqWorkbenchProps } from './QqWorkbench.js';
 
 export const meta = definePage({

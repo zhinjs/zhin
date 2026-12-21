@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONSOLE_RPC_PERMISSIONS, LOGIN_RPC } from '@zhin.js/console-protocol';
+import { CONSOLE_RPC_PERMISSIONS, LOGIN_RPC } from '@zhin.js/console';
 import { type ConsolePrincipal, type ConsoleUserPrincipal } from '../src/access-control.js';
 import { dispatchRuntimeConsoleRpc } from '../src/console-rpc.js';
 import { dispatchExtendedConsoleRpc, loginAuditDetail } from '../src/console-rpc-extended/index.js';

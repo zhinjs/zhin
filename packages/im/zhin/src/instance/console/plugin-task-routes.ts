@@ -7,7 +7,7 @@ import {
   type PluginTask, type PluginTaskAction, type PluginTaskMutationReceipt, type PluginTaskProvider, type PluginTaskSnapshot,
   type RuntimeSnapshot, type SnapshotLease, type SnapshotReader,
 } from '@zhin.js/kernel';
-import type { ConsolePluginTask, ConsolePluginTaskProvider } from '@zhin.js/console-protocol';
+import type { ConsolePluginTask, ConsolePluginTaskProvider } from '@zhin.js/console';
 import { noStore } from './no-store.js';
 
 const taskMessages = createMessages({

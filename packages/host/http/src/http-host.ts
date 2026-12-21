@@ -33,7 +33,7 @@ import {
   webSocketDenialReason,
   type ConsolePrincipal,
 } from './access-control.js';
-import type { ConsoleDenialReason } from '@zhin.js/console-protocol';
+import type { ConsoleDenialReason } from '@zhin.js/console';
 import type { HttpHostAddress } from './host-options.js';
 
 export type { HttpHostAddress } from './host-options.js';

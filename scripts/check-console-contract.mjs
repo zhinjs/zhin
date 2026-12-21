@@ -81,7 +81,7 @@ try {
   const workspacePackages = await listWorkspacePackages();
   const workspaceByName = new Map(workspacePackages.map((entry) => [entry.name, entry]));
   const packClosure = resolveWorkspacePackClosure(workspacePackages, [
-    '@zhin.js/console-protocol',
+    '@zhin.js/console',
     '@zhin.js/client',
   ]);
   const buildArgs = packClosure.flatMap(({ name }) => ['--filter', name]);
@@ -101,16 +101,16 @@ try {
   });
 
   const packedPackages = await readPackedPackages();
-  const protocolPack = packedPackages.get('@zhin.js/console-protocol');
+  const protocolPack = packedPackages.get('@zhin.js/console');
   const clientPack = packedPackages.get('@zhin.js/client');
   if (!protocolPack || !clientPack) {
     throw new Error('Packed Console protocol/client artifacts are missing');
   }
   const protocolManifest = protocolPack.manifest;
   const clientManifest = clientPack.manifest;
-  if (clientManifest.dependencies?.['@zhin.js/console-protocol'] !== protocolManifest.version) {
+  if (clientManifest.dependencies?.['@zhin.js/console'] !== protocolManifest.version) {
     throw new Error(
-      'Packed @zhin.js/client must depend on the packed @zhin.js/console-protocol version',
+      'Packed @zhin.js/client must depend on the packed @zhin.js/console version',
     );
   }
   for (const entry of packClosure) {

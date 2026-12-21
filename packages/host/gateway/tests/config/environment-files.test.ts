@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ENV_MASK_CHAR, maskConsoleEnvValue } from '@zhin.js/console-protocol';
+import { ENV_MASK_CHAR, maskConsoleEnvValue } from '@zhin.js/console';
 import { parse } from 'dotenv';
 import {
   applyEnvChanges,

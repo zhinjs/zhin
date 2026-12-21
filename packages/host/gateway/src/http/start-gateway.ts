@@ -8,7 +8,7 @@ import { basename, join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { createConfigDocument } from '@zhin.js/runtime/config';
 import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/kernel';
-import { GATEWAY_INSTANCE_HEALTH_PATH, type GatewayInstanceHealthReply } from '@zhin.js/console-protocol';
+import { GATEWAY_INSTANCE_HEALTH_PATH, type GatewayInstanceHealthReply } from '@zhin.js/console';
 import { findConfigFile } from '../project/config-file.js';
 import { personalPrincipalKeyHints, personalPrincipalKeysOf } from '../iam/personal-principal-keys.js';
 import { projectIdentity } from '../project/identity.js';

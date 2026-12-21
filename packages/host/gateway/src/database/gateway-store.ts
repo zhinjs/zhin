@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseHostModel } from '@zhin.js/kernel';
-import { defineConsoleIamTables, IAM_TABLES } from '../iam/tables.js';
+import { defineConsoleIamTables, IAM_TABLES, LOGIN_TICKET_TABLE, LOGIN_TICKET_TABLE_DEFINITION } from '../iam/tables.js';
 import { GATEWAY_SQLITE_BUSY_RETRY_MS, ProjectDatabase, type ProjectDatabaseTransaction } from './project-database.js';
 
 /** Project-relative path of the gateway store. */
@@ -78,6 +78,7 @@ export async function openGatewayStore(projectRoot: string, options: OpenGateway
   restrict(filename);
   const database = new ProjectDatabase({ dialect: 'sqlite', filename, busyRetryMs: options.busyRetryMs ?? GATEWAY_SQLITE_BUSY_RETRY_MS });
   defineConsoleIamTables(database);
+  database.define(LOGIN_TICKET_TABLE, { ...LOGIN_TICKET_TABLE_DEFINITION });
   database.define(GATEWAY_META_TABLE, META_DEFINITION);
   await database.start();
   for (const suffix of ['', '-wal', '-shm']) restrict(`${filename}${suffix}`);

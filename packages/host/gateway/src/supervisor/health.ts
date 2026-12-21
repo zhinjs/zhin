@@ -16,7 +16,7 @@ import type {
   GatewayInstanceHealthProblem,
   GatewayInstanceHealthReport,
   GatewayInstanceState,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import type { InstanceEndpointState } from '@zhin.js/http/bridge';
 import type { InstanceStatus, InstanceSupervisor } from './instance-supervisor.js';
 import { DEFAULT_ALERT_OFFLINE_AFTER_S } from './alerts/settings.js';

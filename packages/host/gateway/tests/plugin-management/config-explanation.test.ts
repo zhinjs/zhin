@@ -5,7 +5,7 @@ import { createConfigDocument, RootRuntime, NodePackageResolver, primaryConfigTo
 import { definePlugin, rootPluginId, childPluginId } from '@zhin.js/kernel';
 import { dispatchRuntimeConsoleRpc, jsonResponse, pickRpcReply, readJsonBody } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
-import { CONFIG_RPC, consoleRpcPermission, type ConsoleConfigExplanation } from '@zhin.js/console-protocol';
+import { CONFIG_RPC, consoleRpcPermission, type ConsoleConfigExplanation } from '@zhin.js/console';
 import { withTestUsers } from '../utils/console-users.js';
 import { PluginManagementWorkflow } from '../../src/plugin-management/workflow.js';
 

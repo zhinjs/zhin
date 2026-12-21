@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build of @zhin.js/console-ui:
+ * Build of @zhin.js/ui:
  *   0. tokens/generate.mjs: tokens/tokens.mjs → client/styles/generated/* (ADR 0063 D17)
  *   1. tsc: client/ → dist/ (ESM + .d.ts)
  *   2. dist/version.js gets the package.json version (CONSOLE_UI_VERSION)
@@ -37,7 +37,7 @@ run(require.resolve('typescript/bin/tsc'), ['-p', 'tsconfig.json']);
 
 writeFileSync(
   join(dist, 'version.js'),
-  `/** Published version of @zhin.js/console-ui (written by scripts/build.mjs). */\nexport const CONSOLE_UI_VERSION = ${JSON.stringify(manifest.version)};\n`,
+  `/** Published version of @zhin.js/ui (written by scripts/build.mjs). */\nexport const CONSOLE_UI_VERSION = ${JSON.stringify(manifest.version)};\n`,
 );
 
 writeFileSync(join(dist, 'styles.css'), await compileStyles());
@@ -69,7 +69,7 @@ writeFileSync(
   join(dist, 'exports.json'),
   `${JSON.stringify({ name: manifest.name, version: manifest.version, exports: names }, null, 2)}\n`,
 );
-console.log(`@zhin.js/console-ui ${manifest.version}: ${names.length} runtime exports, dist/styles.css, dist/tokens.css, dist/theme.css, dist/scale.json`);
+console.log(`@zhin.js/ui ${manifest.version}: ${names.length} runtime exports, dist/styles.css, dist/tokens.css, dist/theme.css, dist/scale.json`);
 
 /**
  * Tailwind 4 compile of client/styles/styles.css. Candidates are the whitespace-separated words of

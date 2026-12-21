@@ -27,7 +27,7 @@ import {
   type ConsoleFeatureLock, type ConsoleFeatureMatrixCell, type ConsoleFeatureMatrixResult, type ConsoleFeatureMatrixRow,
   type ConsoleFeaturePermission, type ConsoleFeatureRpcType, type ConsoleFeatureSummary, type ConsoleFeatureWarning,
   type ConsoleFeatureWriteResult, type ConsoleFeatureOverrideOperator, type ConsoleFeatureCapabilities,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import {
   FEATURE_ENABLED_KEY, FEATURE_OVERRIDES_KEY, featureConversationEntry, parseFeatureConversationKey,
   readStoredFeatureOverrides, resolveFeatureEnabled, resolveLayeredConfig,
