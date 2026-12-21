@@ -36,13 +36,13 @@ export default createDeclarativePage<GameHubConsoleStatus>({
       label: { zh: '有战绩的玩家', en: 'Players with records' },
       value: 'playerCount',
       hint: {
-        zh: '按控制台见过的会话和玩家统计',
-        en: 'Counted from the chats and players seen so far',
+        zh: '排行榜和战绩表里列出的玩家',
+        en: 'Players listed on the leaderboard and stats tables',
       },
     },
     {
       key: 'topPlayer',
-      label: { zh: '榜首', en: 'Top player' },
+      label: { zh: '榜首', en: 'Top score' },
       value: (data, ctx) => {
         const top = data.topPlayer;
         if (!top) return ctx.locale === 'en' ? 'Nobody yet' : '还没有人上榜';
@@ -134,6 +134,10 @@ export default createDeclarativePage<GameHubConsoleStatus>({
       title: { zh: '已加载游戏', en: 'Registered Games' },
       layout: 'table',
       rowKey: 'id',
+      description: {
+        zh: '开局指令不含指令前缀；会话设了前缀（比如 /）时，发送前要加上',
+        en: 'Start commands are shown without a command prefix; add it if the chat uses one (such as /)',
+      },
       emptyText: { zh: '还没有装小游戏', en: 'No games installed yet' },
       emptyDescription: {
         zh: '在「插件市场」装一个小游戏插件（比如猜数字），装好后会出现在这里',
@@ -143,7 +147,6 @@ export default createDeclarativePage<GameHubConsoleStatus>({
       renderExpandedRow: (row, _index, ctx) => {
         const en = ctx.locale === 'en';
         const lines = [`${en ? 'Game ID' : '游戏 ID'}: ${row.id}`];
-        if (row.aliases) lines.push(`${en ? 'Aliases' : '别名'}: ${row.aliases}`);
         return lines.join('\n');
       },
       columns: [
@@ -169,6 +172,10 @@ export default createDeclarativePage<GameHubConsoleStatus>({
           label: { zh: '开局指令', en: 'Start command' },
           type: 'code',
           copyable: true,
+        },
+        {
+          key: 'aliases',
+          label: { zh: '别名', en: 'Aliases' },
         },
         {
           key: 'description',
@@ -221,14 +228,13 @@ export default createDeclarativePage<GameHubConsoleStatus>({
       },
       emptyAction: 'query-stats',
       items: 'userStats',
-      renderExpandedRow: (row, _index, ctx) => `${ctx.locale === 'en' ? 'Player ID' : '玩家 ID'}: ${row.userId}`,
       columns: [
         { key: 'userName', label: { zh: '玩家', en: 'Player' }, sortable: true },
+        { key: 'userId', label: { zh: '玩家 ID', en: 'Player ID' }, type: 'code', copyable: true },
         { key: 'gameName', label: { zh: '游戏', en: 'Game' }, sortable: true },
         {
           key: 'wins',
           label: { zh: '胜 / 负 / 平', en: 'W / L / D' },
-          sortable: true,
           render: (_value, row) => `${row.wins} / ${row.losses} / ${row.draws}`,
         },
         { key: 'games', label: { zh: '总场次', en: 'Games' }, type: 'number', align: 'right', sortable: true },

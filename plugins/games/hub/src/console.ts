@@ -405,7 +405,7 @@ async function collectUserStats(
       } catch {
         stats = [];
       }
-      return stats.map((s) => {
+      return stats.filter((s) => s.games > 0).map((s) => {
         const game = index.get(s.gameId);
         return {
           id: `${player.userId}:${s.gameId}`,
