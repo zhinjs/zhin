@@ -583,7 +583,7 @@
                     "type": "object",
                     "additionalProperties": {
                       "type": "string",
-                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+                      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
                     },
                     "description": "sub → Console username; when omitted, sub is the username.",
                     "x-descriptionZh": "sub → Console 用户名；省略时 sub 就是用户名。"

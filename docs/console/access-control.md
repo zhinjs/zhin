@@ -138,7 +138,7 @@ console:
         # maxAge: 300                      # 可选：票据最长有效期（exp - iat），秒，默认 300，最多 3600
 ```
 
-- 密钥三选一：`secret`（HS256 共享密钥，至少 32 字节，用 `${VAR}` 引用 `.env`），`publicKey` / `publicKeyFile`（PEM 公钥：Ed25519 → EdDSA，P-256 → ES256，RSA 2048 位以上 → RS256）。能用公钥就用公钥，网关上不保存能签票据的东西。
+- 密钥三选一：`secret`（HS256 共享密钥，至少 32 字节，用 `${VAR}` 引用 `.env`），`publicKey` / `publicKeyFile`（PEM 公钥：Ed25519 → EdDSA，P-256 → ES256，RSA 2048 位以上 → RS256）。能用公钥就用公钥，网关上不保存能签票据的东西；误填私钥会被拒绝。
 - 算法由配置的密钥决定，票据头里的 `alg` 只用来匹配，`none` 和换算法一律拒绝。
 - 轮换密钥：同一 `issuer` 写两条，各带 `keyId`，票据头的 `kid` 选哪条。
 - 网关启动时读取这一段；改完运行 `zhin restart`。配置写错时网关照常启动，日志里有 `gateway_login_tickets_invalid`，所有票据都被拒绝。
@@ -151,7 +151,7 @@ console:
 | --- | --- |
 | `iss` | 等于配置的 `issuer` |
 | `aud` | 字符串或数组，等于或包含配置的 `audience` |
-| `sub` | 映射到 Console 用户名（见 `subjects`） |
+| `sub` | 映射到 Console 用户名：不配 `subjects` 时必须原样等于用户名（小写，不做大小写或空白转换） |
 | `jti` | 每张票据唯一；同一张只能换一次，已用过的记在 `gateway.db` 里直到过期 |
 | `iat` / `exp` | 必填，`exp - iat` 不超过 `maxAge`；容许 60 秒时钟偏差 |
 | `nbf` | 可选 |

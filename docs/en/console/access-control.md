@@ -138,7 +138,7 @@ console:
         # maxAge: 300                      # optional: longest ticket lifetime (exp - iat), seconds; default 300, at most 3600
 ```
 
-- One key source: `secret` (HS256 shared secret, at least 32 bytes, referenced from `.env` with `${VAR}`), or `publicKey` / `publicKeyFile` (PEM: Ed25519 → EdDSA, P-256 → ES256, RSA of 2048 bits or more → RS256). Prefer a public key: then the gateway holds nothing that can sign tickets.
+- One key source: `secret` (HS256 shared secret, at least 32 bytes, referenced from `.env` with `${VAR}`), or `publicKey` / `publicKeyFile` (PEM: Ed25519 → EdDSA, P-256 → ES256, RSA of 2048 bits or more → RS256). Prefer a public key: then the gateway holds nothing that can sign tickets; a private key pasted there is refused.
 - The configured key fixes the algorithm; the ticket's `alg` header is only matched against it, so `none` and algorithm swaps are refused.
 - Key rotation: two entries for the same `issuer`, each with a `keyId`; the ticket's `kid` header selects one.
 - The gateway reads this block at start; run `zhin restart` after changing it. An invalid block does not stop the gateway: it logs `gateway_login_tickets_invalid` and refuses every ticket.
@@ -151,7 +151,7 @@ A ticket is a compact JWT (JWS); any JWT library can sign it:
 | --- | --- |
 | `iss` | Equals the configured `issuer` |
 | `aud` | A string or an array that equals or contains the configured `audience` |
-| `sub` | Maps to a Console username (see `subjects`) |
+| `sub` | Maps to a Console username: without `subjects` it must equal the username exactly (lowercase, no case folding or trimming) |
 | `jti` | Unique per ticket; each ticket is exchanged once, and used ones are kept in `gateway.db` until they expire |
 | `iat` / `exp` | Required; `exp - iat` at most `maxAge`; 60 seconds of clock skew are tolerated |
 | `nbf` | Optional |

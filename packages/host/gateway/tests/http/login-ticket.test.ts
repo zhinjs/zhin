@@ -134,7 +134,7 @@ describe('POST /auth/ticket', () => {
     for (const config of ['configVersion: 2\nplugins: {}\n', `${CONFIG}        maxAge: 99999\n`]) {
       const { call, iam } = await start(config);
       expect((await call('POST', '/auth/ticket', { ticket: ticket() })).status).toBe(401);
-      expect((await auditOf(iam)).map(entry => (entry.detail as { reason: string }).reason)).toEqual(['disabled']);
+      expect((await auditOf(iam)).map(entry => (entry.detail as { reason: string }).reason)).toEqual(['not_configured']);
       await Promise.all(gateways.splice(0).map(gateway => gateway.close()));
     }
   });

@@ -442,7 +442,7 @@ export class ConsoleIamService implements ConsoleAccessProvider {
       this.audit({ actor: 'ticket', action: 'auth.ticket', outcome: 'denied', detail: { reason: 'rate_limited' }, ...ip });
       throw new IamError('rate_limited', '登录尝试过多，请稍后再试', wait);
     }
-    const refuse = (reason: LoginTicketRejection | 'disabled', issuer?: string, subject?: string, userId?: string): never => {
+    const refuse = (reason: LoginTicketRejection, issuer?: string, subject?: string, userId?: string): never => {
       this.#limiter.fail(keys);
       this.audit({
         actor: userId ? `user:${userId}` : issuer ? `ticket:${issuer}` : 'ticket',
@@ -453,7 +453,7 @@ export class ConsoleIamService implements ConsoleAccessProvider {
       });
       throw new IamError('unauthorized', '登录票据无效或已过期');
     };
-    if (!config) return refuse('disabled');
+    if (!config) return refuse('not_configured');
     let verified;
     try {
       verified = verifyLoginTicket(ticket, config, this.#now());

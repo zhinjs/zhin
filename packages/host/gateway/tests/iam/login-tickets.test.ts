@@ -97,14 +97,27 @@ describe('login ticket configuration', () => {
     expect(() => parse({ publicKey: pem(weak.publicKey) })).toThrow(/2048/u);
     expect(() => parse({ publicKey: pem(secp384.publicKey) })).toThrow(/P-256/u);
     expect(() => parse({ publicKeyFile: 'missing.pem' })).toThrow(LoginTicketConfigError);
+    // A private key pasted by mistake is refused, not silently reduced to its public half.
+    expect(() => parse({ publicKey: ed.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() })).toThrow(/private key/u);
   });
 });
 
 describe('verifyLoginTicket', () => {
   it('accepts a valid HS256 ticket and maps sub to the username', () => {
-    const verified = verifyLoginTicket(hs256(claims({ sub: 'Alice' })), hsConfig(), NOW);
-    expect(verified).toMatchObject({ issuer: 'portal', subject: 'Alice', username: 'alice', ticketId: 't-1' });
+    const verified = verifyLoginTicket(hs256(claims()), hsConfig(), NOW);
+    expect(verified).toMatchObject({ issuer: 'portal', subject: 'alice', username: 'alice', ticketId: 't-1' });
     expect(verified.expiresAt).toBeGreaterThan(NOW);
+    // No case folding or trimming: `Alice` and `alice ` are not `alice`.
+    for (const sub of ['Alice', 'alice ']) expect(reason(() => verifyLoginTicket(hs256(claims({ sub })), hsConfig(), NOW)), sub).toBe('unknown_subject');
+  });
+
+  it('tries every entry that shares the key until one accepts the claims', () => {
+    const config = parseLoginTicketConfig({ issuers: [
+      { name: 'staging', issuer: 'https://portal.example', audience: 'deploy-staging', secret: SECRET },
+      { name: 'prod', issuer: 'https://portal.example', audience: 'deploy-1', secret: SECRET },
+    ] }, { projectRoot: '/' })!;
+    expect(verifyLoginTicket(hs256(claims()), config, NOW).issuer).toBe('prod');
+    expect(reason(() => verifyLoginTicket(hs256(claims({ aud: 'other' })), config, NOW))).toBe('audience');
   });
 
   it('accepts EdDSA, ES256 and RS256 tickets', () => {

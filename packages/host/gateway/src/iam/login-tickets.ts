@@ -46,7 +46,8 @@ export class LoginTicketConfigError extends Error {
 /** Why a ticket was refused (audit only; callers always get the same generic answer). */
 export type LoginTicketRejection =
   | 'malformed' | 'unknown_issuer' | 'bad_signature' | 'expired' | 'not_yet_valid'
-  | 'too_long_lived' | 'audience' | 'missing_claim' | 'unknown_subject' | 'replayed' | 'unknown_user';
+  | 'too_long_lived' | 'audience' | 'missing_claim' | 'unknown_subject' | 'replayed' | 'unknown_user'
+  | 'not_configured';
 
 export class LoginTicketError extends Error {
   constructor(readonly reason: LoginTicketRejection, readonly issuer?: string, readonly subject?: string) {
@@ -133,9 +134,12 @@ function parseIssuer(raw: unknown, path: string, options: ParseLoginTicketConfig
     const pem = sources[0] === 'publicKey'
       ? requiredString(value.publicKey, `${path}.publicKey`)
       : readKeyFile(requiredString(value.publicKeyFile, `${path}.publicKeyFile`), `${path}.publicKeyFile`, options.projectRoot);
+    const text = pem.replace(/\\n/gu, '\n');
+    // createPublicKey would derive the public half of a private key: refuse to hold a signing key.
+    if (/PRIVATE KEY/u.test(text)) throw new LoginTicketConfigError(`${path}.${sources[0]}`, 'is a private key; configure the issuer\'s public key');
     let publicKey: KeyObject;
     try {
-      publicKey = createPublicKey(pem.replace(/\\n/gu, '\n'));
+      publicKey = createPublicKey(text);
     } catch (error) {
       throw new LoginTicketConfigError(`${path}.${sources[0]}`, `not a PEM public key (${error instanceof Error ? error.message : String(error)})`);
     }
@@ -158,10 +162,10 @@ function parseSubjects(raw: unknown, path: string): ReadonlyMap<string, string> 
   const value = record(raw, path);
   const out = new Map<string, string>();
   for (const [subject, username] of Object.entries(value)) {
-    if (typeof username !== 'string' || !USERNAME.test(username.trim().toLowerCase())) {
-      throw new LoginTicketConfigError(`${path}.${subject}`, 'must be a Console username');
+    if (typeof username !== 'string' || !USERNAME.test(username)) {
+      throw new LoginTicketConfigError(`${path}.${subject}`, 'must be a Console username (lowercase)');
     }
-    out.set(subject, username.trim().toLowerCase());
+    out.set(subject, username);
   }
   return out;
 }
@@ -228,9 +232,22 @@ export function verifyLoginTicket(ticket: unknown, config: LoginTicketConfig, no
   if (!candidates.length) throw new LoginTicketError('unknown_issuer');
   const signed = Buffer.from(`${parts[0]}.${parts[1]}`, 'ascii');
   const signature = Buffer.from(parts[2]!, 'base64url');
-  const entry = candidates.find(candidate => signatureValid(candidate, signed, signature));
-  if (!entry) throw new LoginTicketError('bad_signature', candidates[0]!.name);
+  const verified = candidates.filter(candidate => signatureValid(candidate, signed, signature));
+  if (!verified.length) throw new LoginTicketError('bad_signature', candidates[0]!.name);
+  // Entries may share a key and differ in audience / subjects: the first whose claims pass wins.
+  let refusal: LoginTicketError | undefined;
+  for (const entry of verified) {
+    try {
+      return checkClaims(entry, claims, now);
+    } catch (error) {
+      if (!(error instanceof LoginTicketError)) throw error;
+      refusal ??= error;
+    }
+  }
+  throw refusal!;
+}
 
+function checkClaims(entry: LoginTicketIssuerConfig, claims: Record<string, unknown>, now: number): VerifiedLoginTicket {
   const fail = (reason: LoginTicketRejection, subject?: string): never => { throw new LoginTicketError(reason, entry.name, subject); };
   const sub = typeof claims.sub === 'string' && claims.sub && claims.sub.length <= 256 ? claims.sub : fail('missing_claim');
   const jti = typeof claims.jti === 'string' && claims.jti && claims.jti.length <= 256 ? claims.jti : fail('missing_claim', sub);
@@ -244,12 +261,9 @@ export function verifyLoginTicket(ticket: unknown, config: LoginTicketConfig, no
   const aud = claims.aud;
   const audiences = typeof aud === 'string' ? [aud] : Array.isArray(aud) ? aud.filter((item): item is string => typeof item === 'string') : [];
   if (!audiences.includes(entry.audience)) fail('audience', sub);
-  let username: string | undefined;
-  if (entry.subjects) username = entry.subjects.get(sub);
-  else {
-    const candidate = sub.trim().toLowerCase();
-    if (USERNAME.test(candidate)) username = candidate;
-  }
+  // Without `subjects`, `sub` must already be a Console username: no case folding or trimming,
+  // so two issuer subjects never land on one account.
+  const username = entry.subjects ? entry.subjects.get(sub) : USERNAME.test(sub) ? sub : undefined;
   if (!username) fail('unknown_subject', sub);
   return Object.freeze({
     issuer: entry.name,
