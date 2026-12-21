@@ -173,6 +173,30 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     expect((await context.rpc('iam.users.list', {})).status).toBe(401);
   });
 
+  it('waits for the store-marker write that follows setup before close() returns', async () => {
+    // The first owner triggers a fire-and-forget store-marker check that opens the project database
+    // (`.zhin/data.sqlite`). It used to outlive `close()`, so removing the project right after the
+    // close raced the SQLite write (ENOTEMPTY on `.zhin`).
+    const context = await gatewayOnly();
+    const opened = vi.spyOn(ProjectDatabase.prototype, 'start');
+    const stopped = vi.spyOn(ProjectDatabase.prototype, 'stop');
+    try {
+      expect((await context.call('POST', '/auth/setup', { username: 'owner', password: PASSWORD })).status).toBe(201);
+      await context.gateway.close();
+      const afterClose = { opened: opened.mock.calls.length, stopped: stopped.mock.calls.length };
+      // The marker check opened the project database and closed it again before close() returned.
+      expect(afterClose.opened).toBeGreaterThan(0);
+      expect(Math.max(...stopped.mock.invocationCallOrder)).toBeGreaterThan(Math.max(...opened.mock.invocationCallOrder));
+      // Nothing opens the project database once the gateway is closed.
+      await context.gateway.console!.ensureStoreMarker();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect({ opened: opened.mock.calls.length, stopped: stopped.mock.calls.length }).toEqual(afterClose);
+    } finally {
+      opened.mockRestore();
+      stopped.mockRestore();
+    }
+  });
+
   it('keeps every IAM write to signed-in sessions: API tokens only read IAM (#1250)', async () => {
     const context = await gatewayOnly({ token: 'setup-token' });
     // The bootstrap token is stopped by the access gate before these routes, as before (not `session_required`).
