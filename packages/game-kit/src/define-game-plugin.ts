@@ -151,7 +151,7 @@ export function defineGamePlugin<
                 const locale = resolveLocale(row.locale);
                 await sendGameSessionMessage({ outbound, session: row,
                   content: typeof stale.message === 'function' ? stale.message(row) : stale.message
-                    ?? gameMessages(locale, 'stale', { icon: options.game.icon,
+                    ?? gameMessages(locale)('stale', { icon: options.game.icon,
                       title: options.game.titleI18n?.[locale] ?? options.game.title }) });
               },
             );

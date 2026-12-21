@@ -17,7 +17,7 @@ export default defineAgentTool<{ name: string }>({
     const role = await client.pickGuild(currentGuild(context)).createRole(name);
     return {
       success: true,
-      message: t(context.locale, 'roleCreated', { p0: name }),
+      message: t(context.locale)('roleCreated', { p0: name }),
       role: { id: role.role_id, name: role.name },
     };
   },

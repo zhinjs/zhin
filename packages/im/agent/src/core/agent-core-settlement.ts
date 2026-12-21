@@ -538,7 +538,7 @@ export async function finalizeTurnReplyAndOutput(params: {
   // was hit mid-exploration). Ask the model for a tools-off summary instead of
   // showing raw tool output.
   const stopped = input.interactiveRun && (state.lastAssistantHadToolCalls || state.lastAssistantNeedsHostReply || state.iterations === 0)
-    ? input.interactiveRun.check() ?? (progressStalled ? turnReplyMessages(input.turnContext.input?.locale, 'stalled') : undefined)
+    ? input.interactiveRun.check() ?? (progressStalled ? turnReplyMessages(input.turnContext.input?.locale)('stalled') : undefined)
     : undefined;
   if (replyPhases && stopped) state.phaseStopped = true;
   const needsReplyRecovery = !state.phaseSettled && !state.phaseStopped && !state.replyRun?.offered && !stopped && !(input.interactiveRun && state.lastAssistantNeedsHostReply)

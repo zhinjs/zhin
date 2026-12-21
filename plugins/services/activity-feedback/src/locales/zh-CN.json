@@ -1,0 +1,9 @@
+{
+  "messages": {
+    "iteration": "处理中 [{iteration}/{maxIterations}]...",
+    "toolCall": "调用工具：{tool}…",
+    "toolDone": "工具 {tool} 已完成，继续处理…",
+    "toolIncomplete": "工具 {tool} 未完成，继续处理…",
+    "thinking": "思考中..."
+  }
+}

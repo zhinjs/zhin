@@ -1,0 +1,28 @@
+{
+  "game-command-help": {
+    "help": "帮助",
+    "start": "开始新局",
+    "continue": "继续当前对局",
+    "quit": "结束当前对局（不计胜负）",
+    "forfeit": "认输并结束对局",
+    "bot": "人机对战",
+    "join": "加入排队",
+    "leave": "离开排队",
+    "spectate": "观战",
+    "unknown": "未知子命令：{action}",
+    "noGame": "你没有进行中的对局。",
+    "startHint": "发送「{command}」开始。"
+  },
+  "messages": {
+    "chooseNumber": "回复数字选择",
+    "replyOrdinalOrLabel": "回复序号或按钮文字也可以",
+    "replyLabel": "回复按钮文字也可以",
+    "lobby": "🎮 游戏大厅",
+    "noGames": "暂无已加载的游戏插件。",
+    "installGame": "安装并启用 `@zhin.js/plugin-guess-number` 等游戏包后重试。",
+    "loaded": "已加载：",
+    "startHint": "发送对应命令开始；进行中可按各游戏说明直接回复。",
+    "conflict": "你在当前频道已有进行中的「{active}」对局，请先结束它，再开始「{requested}」。",
+    "stale": "{icon} {title}对局因长时间无操作已结束。"
+  }
+}

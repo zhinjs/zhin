@@ -262,9 +262,9 @@ describe('Console page routes ?locale= (#1250 batch 77)', () => {
     'GET /console/api/pages': '/console/api/pages', 'GET /console': '/console', 'GET /pages': '/pages',
   };
 
-  it.each(Object.keys(paths))('%s answers an unsupported or repeated locale with 400 invalid_locale', async (name) => {
+  it.each(Object.keys(paths))('%s answers an invalid or repeated locale with 400 invalid_locale', async (name) => {
     const handler = handlers()[name as keyof ReturnType<typeof handlers>];
-    for (const query of ['locale=en-US', 'locale=fr', 'locale=', 'locale=en&locale=zh-CN']) {
+    for (const query of ['locale=not_a_locale!', 'locale=123', 'locale=', 'locale=en&locale=zh-CN']) {
       const response = await call(handler, `http://localhost${paths[name]}?${query}`);
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual(invalidLocale);

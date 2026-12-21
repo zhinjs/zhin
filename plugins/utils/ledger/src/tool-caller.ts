@@ -34,7 +34,7 @@ function isImOrigin(
 function resolveToolConversation(context: LedgerToolCallerContext, locale: Locale): DeliveryTarget {
   const origin = context.origin;
   if (!isImOrigin(origin)) {
-    throw new LedgerInputError(t(locale, 'actor'));
+    throw new LedgerInputError(t(locale)('actor'));
   }
   let endpointId = origin.conversation?.endpoint.id ?? origin.endpoint;
   if (typeof context.project === 'function') {
@@ -57,7 +57,7 @@ function resolveToolConversation(context: LedgerToolCallerContext, locale: Local
     }
   }
   if (!endpointId) {
-    throw new LedgerInputError(t(locale, 'actor'));
+    throw new LedgerInputError(t(locale)('actor'));
   }
   if (origin.conversation) {
     return createDeliveryTarget({
@@ -82,7 +82,7 @@ export function ledgerCallerFromTool(context: LedgerToolCallerContext): LedgerCa
   const locale = resolveLocale(context.locale);
   const senderId = (context.principal?.subjectId ?? context.senderId)?.trim();
   if (!senderId) {
-    throw new LedgerInputError(t(locale, 'actor'));
+    throw new LedgerInputError(t(locale)('actor'));
   }
   const conversation = resolveToolConversation(context, locale);
   const endpoint = conversation.endpoint;

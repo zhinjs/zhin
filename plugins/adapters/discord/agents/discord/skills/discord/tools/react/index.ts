@@ -17,10 +17,10 @@ export default defineAgentTool<{ message_id: string; emoji: string }>({
     const client = requireDiscordGatewayClient(context.$client);
     const channel = await client.channels.fetch(channelId);
     if (!channel?.isTextBased() || !channel.messages) {
-      throw new Error(t(context.locale, 'notTextChannel', { p0: channelId }));
+      throw new Error(t(context.locale)('notTextChannel', { p0: channelId }));
     }
     const message = await channel.messages.fetch(message_id);
     await message.react(emoji);
-    return { success: true, message: t(context.locale, 'reactionAdded', { p0: emoji }) };
+    return { success: true, message: t(context.locale)('reactionAdded', { p0: emoji }) };
   },
 });

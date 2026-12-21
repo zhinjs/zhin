@@ -104,7 +104,7 @@ export function renderUserInteraction(
         ...(view.purpose ? { purpose: view.purpose } : {}),
         rows: chunk(buttons, 5),
         fallback: {
-          hint: t(locale, 'fallback'),
+          hint: t(locale)('fallback'),
           map: Object.fromEntries(buttons.map((button, index) => [String(index + 1), button.payload])),
         },
       },
@@ -154,22 +154,22 @@ export function parseUserInteractionAnswer(
   const raw = rawInput.trim();
   switch (request.type) {
     case 'text': {
-      if (raw.length < (request.minLength ?? 0)) return invalid(t(locale, 'minLength', { count: request.minLength! }));
+      if (raw.length < (request.minLength ?? 0)) return invalid(t(locale)('minLength', { count: request.minLength! }));
       if (request.maxLength !== undefined && raw.length > request.maxLength) {
-        return invalid(t(locale, 'maxLength', { count: request.maxLength }));
+        return invalid(t(locale)('maxLength', { count: request.maxLength }));
       }
       if (request.pattern) {
         request.pattern.lastIndex = 0;
-        if (!request.pattern.test(raw)) return invalid(t(locale, 'pattern'));
+        if (!request.pattern.test(raw)) return invalid(t(locale)('pattern'));
       }
       return valid(raw);
     }
     case 'number': {
       const value = Number(raw);
-      if (!raw || !Number.isFinite(value)) return invalid(t(locale, 'number'));
-      if (request.integer && !Number.isInteger(value)) return invalid(t(locale, 'integer'));
-      if (request.min !== undefined && value < request.min) return invalid(t(locale, 'min', { count: request.min }));
-      if (request.max !== undefined && value > request.max) return invalid(t(locale, 'max', { count: request.max }));
+      if (!raw || !Number.isFinite(value)) return invalid(t(locale)('number'));
+      if (request.integer && !Number.isInteger(value)) return invalid(t(locale)('integer'));
+      if (request.min !== undefined && value < request.min) return invalid(t(locale)('min', { count: request.min }));
+      if (request.max !== undefined && value > request.max) return invalid(t(locale)('max', { count: request.max }));
       return valid(value);
     }
     case 'confirm': {
@@ -182,37 +182,37 @@ export function parseUserInteractionAnswer(
       const cancelLabel = request.cancelLabel ? normalizeReplyWord(request.cancelLabel) : '';
       if (word === '1' || isConfirmWord(raw, YES_NO) || (confirmLabel && word === confirmLabel)) return valid(true);
       if (word === '2' || isCancelWord(raw, YES_NO) || (cancelLabel && word === cancelLabel)) return valid(false);
-      return invalid(t(locale, 'confirmOrCancel'));
+      return invalid(t(locale)('confirmOrCancel'));
     }
     case 'select': {
       const option = resolveOption(request.options, raw, request.purpose === 'approval');
-      return option ? valid(option.value) : invalid(t(locale, 'select'));
+      return option ? valid(option.value) : invalid(t(locale)('select'));
     }
     case 'multiselect': {
       const separator = request.separator ?? ',';
       const tokens = raw.split(separator).map((token) => token.trim()).filter(Boolean);
       const selected = uniqueOptions(tokens.map((token) => resolveOption(request.options, token)));
-      if (selected.length !== tokens.length) return invalid(t(locale, 'invalidSelection'));
-      if (selected.length < (request.minSelections ?? 0)) return invalid(t(locale, 'minSelections', { count: request.minSelections! }));
+      if (selected.length !== tokens.length) return invalid(t(locale)('invalidSelection'));
+      if (selected.length < (request.minSelections ?? 0)) return invalid(t(locale)('minSelections', { count: request.minSelections! }));
       if (request.maxSelections !== undefined && selected.length > request.maxSelections) {
-        return invalid(t(locale, 'maxSelections', { count: request.maxSelections }));
+        return invalid(t(locale)('maxSelections', { count: request.maxSelections }));
       }
       return valid(Object.freeze(selected.map((option) => option.value)));
     }
     case 'list': {
       const separator = request.separator ?? ',';
       const tokens = raw.split(separator).map((token) => token.trim()).filter(Boolean);
-      if (tokens.length < (request.minItems ?? 0)) return invalid(t(locale, 'minItems', { count: request.minItems! }));
-      if (request.maxItems !== undefined && tokens.length > request.maxItems) return invalid(t(locale, 'maxItems', { count: request.maxItems }));
+      if (tokens.length < (request.minItems ?? 0)) return invalid(t(locale)('minItems', { count: request.minItems! }));
+      if (request.maxItems !== undefined && tokens.length > request.maxItems) return invalid(t(locale)('maxItems', { count: request.maxItems }));
       if (request.valueType === 'number') {
         const values = tokens.map(Number);
-        return values.every(Number.isFinite) ? valid(Object.freeze(values)) : invalid(t(locale, 'invalidNumbers'));
+        return values.every(Number.isFinite) ? valid(Object.freeze(values)) : invalid(t(locale)('invalidNumbers'));
       }
       if (request.valueType === 'boolean') {
         const values = tokens.map(value => parseBoolean(value));
         return values.every((value) => value !== undefined)
           ? valid(Object.freeze(values as boolean[]))
-          : invalid(t(locale, 'invalidBooleans'));
+          : invalid(t(locale)('invalidBooleans'));
       }
       return valid(Object.freeze(tokens));
     }
@@ -222,8 +222,8 @@ export function parseUserInteractionAnswer(
 function actionsFor(request: UserInteractionRequest, locale: Locale): UserInteractionAction[] | undefined {
   if (request.type === 'confirm') {
     return [
-      { label: request.confirmLabel ?? t(locale, 'confirm'), value: 'yes', style: 'primary' },
-      { label: request.cancelLabel ?? t(locale, 'cancel'), value: 'no', style: 'danger' },
+      { label: request.confirmLabel ?? t(locale)('confirm'), value: 'yes', style: 'primary' },
+      { label: request.cancelLabel ?? t(locale)('cancel'), value: 'no', style: 'danger' },
     ];
   }
   // Every option becomes a button; the endpoint's capability profile decides how many it shows
@@ -236,11 +236,11 @@ function actionsFor(request: UserInteractionRequest, locale: Locale): UserIntera
 
 function instructionFor(request: UserInteractionRequest, locale: Locale): string | undefined {
   switch (request.type) {
-    case 'confirm': return t(locale, 'confirmation');
-    case 'number': return t(locale, 'numberInstruction');
-    case 'select': return t(locale, 'selection');
-    case 'multiselect': return t(locale, 'multiple', { separator: request.separator ?? ',' });
-    case 'list': return t(locale, 'list', { separator: request.separator ?? ',' });
+    case 'confirm': return t(locale)('confirmation');
+    case 'number': return t(locale)('numberInstruction');
+    case 'select': return t(locale)('selection');
+    case 'multiselect': return t(locale)('multiple', { separator: request.separator ?? ',' });
+    case 'list': return t(locale)('list', { separator: request.separator ?? ',' });
     default: return undefined;
   }
 }

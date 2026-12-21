@@ -16,6 +16,8 @@ import * as os from 'node:os';
 import {
   findUnsafeShellSyntax,
   scanShellSegment,
+  findEvaluatedExpansion,
+  findUnsafeInputRedirect,
   splitCompoundCommand,
   splitPipeSegments,
 } from './shell-syntax.js';
@@ -957,6 +959,14 @@ export function findBashWriteOrExecRisk(segment: string): string | undefined {
   if (!scan.balanced) return '命令引号未闭合，无法判定是否只读。';
   if (scan.hasProcessSubstitution) return '命令含进程替换，可执行任意命令。';
   if (scan.hasBackground) return '命令含后台执行符 &。';
+  if (scan.hasParenthesis) return '命令含未加引号的括号（函数定义、子 shell 等），可执行任意命令。';
+  if (scan.hasFdVariableRedirect) return '命令含 {变量}重定向，会给变量赋值并求值下标。';
+  const evaluated = findEvaluatedExpansion(segment);
+  if (evaluated) return evaluated;
+  for (const source of scan.inputRedirects) {
+    const reason = findUnsafeInputRedirect(source);
+    if (reason) return reason;
+  }
   if (hasEvaluatedExpansion(segment)) return '命令含带下标或算术求值的展开，可执行任意命令。';
   if (NETWORK_DEVICE_PATH.test(segment)) return '命令访问 /dev/tcp 或 /dev/udp，会建立网络连接。';
   const writeTarget = scan.outputRedirects.find(target => !isBenignRedirectTarget(target));

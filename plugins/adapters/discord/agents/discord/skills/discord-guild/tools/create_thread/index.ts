@@ -20,7 +20,7 @@ export default defineAgentTool<{ name: string; message_id?: string; auto_archive
     const { channelId: channel_id } = currentGuildChannel(context);
     const client = requireDiscordGatewayClient(context.$client);
     const channel = await client.channels.fetch(channel_id);
-    if (!channel || !('threads' in channel) || channel.isThreadOnly()) throw new Error(t(context.locale, 'threadsUnsupported', { p0: channel_id }));
+    if (!channel || !('threads' in channel) || channel.isThreadOnly()) throw new Error(t(context.locale)('threadsUnsupported', { p0: channel_id }));
     const duration = auto_archive_duration || 1440;
     if (!Object.values(ThreadAutoArchiveDuration).includes(duration)) throw new Error('Unsupported Discord thread auto archive duration');
     const thread = await channel.threads.create({
@@ -28,6 +28,6 @@ export default defineAgentTool<{ name: string; message_id?: string; auto_archive
       autoArchiveDuration: duration,
       ...(message_id ? { startMessage: message_id } : {}),
     });
-    return { success: true, thread_id: thread.id, message: t(context.locale, 'threadCreated', { p0: name }) };
+    return { success: true, thread_id: thread.id, message: t(context.locale)('threadCreated', { p0: name }) };
   },
 });

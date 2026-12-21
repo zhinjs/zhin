@@ -28,7 +28,7 @@ export function explainPermitRules(
     if (!parsed) {
       const replacement = removedPermitReplacement(rule);
       return Object.freeze({ index, rule, kind: 'unknown', outcome: replacement ? 'mismatch' : 'not_evaluated',
-        reason: replacement ? `${rule} → ${replacement}` : permissionMessages(locale, 'unknownRule') });
+        reason: replacement ? `${rule} → ${replacement}` : permissionMessages(locale)('unknownRule') });
     }
     const { kind, values } = parsed;
     const roleKind = kind === 'role' || kind === 'platform' || kind === 'platform-role' || kind === 'platform-permission';
@@ -41,7 +41,7 @@ export function explainPermitRules(
     const missing = kind === 'role' ? 'missingRole' : roleKind ? 'missingPlatform' : botKind ? 'missingBot' : kind === 'user' ? 'missingUser' : 'missingScene';
     return Object.freeze({ index, rule, kind, values: Object.freeze([...values]),
       outcome: known ? (checkBuiltinPermit(rule, subject) ? 'match' : 'mismatch') : 'unknown',
-      reason: permissionMessages(locale, 'combination', { meaning: permissionMessages(locale, known ? kind : missing) }) });
+      reason: permissionMessages(locale)('combination', { meaning: permissionMessages(locale)(known ? kind : missing) }) });
   }));
 }
 
@@ -79,13 +79,13 @@ function requiresGlobalOwner(values: readonly string[]): boolean {
 
 /** Where a global owner is granted (#1250: `绑定 <码>` needs no command prefix; a Sandbox-only project uses the Sandbox identity). */
 function globalOwnerGrant(locale: Locale, options: Pick<PermitDenialOptions, 'bindCommand' | 'commandPrefix' | 'simulationOnly'>): string {
-  if (options.simulationOnly === true) return permissionMessages(locale, 'globalOwnerGrantSimulation');
-  return permissionMessages(locale, 'globalOwnerGrant', { bind: permissionMessages(locale, 'bindWord') });
+  if (options.simulationOnly === true) return permissionMessages(locale)('globalOwnerGrantSimulation');
+  return permissionMessages(locale)('globalOwnerGrant', { bind: permissionMessages(locale)('bindWord') });
 }
 
 function roleDenial(values: readonly string[], locale: Locale, options: PermitDenialOptions): string {
-  if (requiresGlobalOwner(values)) return sentences(locale, permissionMessages(locale, 'deniedGlobalOwner'), globalOwnerGrant(locale, options));
-  return permissionMessages(locale, options.standing === 'owner' || options.standing === 'admin' ? 'deniedRoleStanding' : 'deniedRole');
+  if (requiresGlobalOwner(values)) return sentences(locale, permissionMessages(locale)('deniedGlobalOwner'), globalOwnerGrant(locale, options));
+  return permissionMessages(locale)(options.standing === 'owner' || options.standing === 'admin' ? 'deniedRoleStanding' : 'deniedRole');
 }
 
 /**
@@ -98,18 +98,18 @@ function roleDenial(values: readonly string[], locale: Locale, options: PermitDe
 export function describeDeniedPermit(permit: string, locale?: Locale, options: PermitDenialOptions = {}): string {
   const resolved = resolveLocale(locale);
   const parsed = parsePermitName(permit);
-  if (!parsed) return permissionMessages(resolved, 'deniedGeneric');
+  if (!parsed) return permissionMessages(resolved)('deniedGeneric');
   const value = parsed.values.join(', ');
   switch (parsed.kind) {
     case 'role': return roleDenial(parsed.values, resolved, options);
-    case 'platform': return permissionMessages(resolved, parsed.values[0] === 'owner' ? 'deniedPlatformOwner' : 'deniedPlatformAdmin');
-    case 'platform-role': return permissionMessages(resolved, 'deniedPlatformRole', { value });
-    case 'platform-permission': return permissionMessages(resolved, 'deniedPlatformPermission', { value });
-    case 'bot': return permissionMessages(resolved, parsed.values[0] === 'owner' ? 'deniedBotOwner' : 'deniedBotAdmin');
-    case 'bot-role': return permissionMessages(resolved, 'deniedBotRole', { value });
-    case 'bot-permission': return permissionMessages(resolved, 'deniedBotPermission', { value });
-    case 'user': return permissionMessages(resolved, 'deniedUser');
-    default: return permissionMessages(resolved, 'deniedScene');
+    case 'platform': return permissionMessages(resolved)(parsed.values[0] === 'owner' ? 'deniedPlatformOwner' : 'deniedPlatformAdmin');
+    case 'platform-role': return permissionMessages(resolved)('deniedPlatformRole', { value });
+    case 'platform-permission': return permissionMessages(resolved)('deniedPlatformPermission', { value });
+    case 'bot': return permissionMessages(resolved)(parsed.values[0] === 'owner' ? 'deniedBotOwner' : 'deniedBotAdmin');
+    case 'bot-role': return permissionMessages(resolved)('deniedBotRole', { value });
+    case 'bot-permission': return permissionMessages(resolved)('deniedBotPermission', { value });
+    case 'user': return permissionMessages(resolved)('deniedUser');
+    default: return permissionMessages(resolved)('deniedScene');
   }
 }
 
@@ -122,18 +122,18 @@ export function describeDeniedPermit(permit: string, locale?: Locale, options: P
  */
 export function describeCommandDenial(permit: string | undefined, locale?: Locale, options: PermitDenialOptions = {}): string {
   const resolved = resolveLocale(locale);
-  if (typeof permit !== 'string') return permissionMessages(resolved, 'deniedCommand');
+  if (typeof permit !== 'string') return permissionMessages(resolved)('deniedCommand');
   const parsed = parsePermitName(permit);
-  if (!parsed) return permissionMessages(resolved, 'deniedCommand');
+  if (!parsed) return permissionMessages(resolved)('deniedCommand');
   if (parsed.kind === 'role') {
     return requiresGlobalOwner(parsed.values) ? describeGlobalOwnerRequired(resolved, options)
-      : sentences(resolved, permissionMessages(resolved, 'deniedCommand'), roleDenial(parsed.values, resolved, options));
+      : sentences(resolved, permissionMessages(resolved)('deniedCommand'), roleDenial(parsed.values, resolved, options));
   }
-  if (parsed.kind === 'private' && parsed.values.every((value) => value === '' || value === '*')) return permissionMessages(resolved, 'deniedPrivate');
+  if (parsed.kind === 'private' && parsed.values.every((value) => value === '' || value === '*')) return permissionMessages(resolved)('deniedPrivate');
   if (parsed.kind === 'platform' || parsed.kind === 'platform-role' || parsed.kind === 'platform-permission' || BOT_PERMIT_KINDS.has(parsed.kind)) {
-    return sentences(resolved, permissionMessages(resolved, 'deniedCommandHere'), options.reason || describeDeniedPermit(permit, resolved));
+    return sentences(resolved, permissionMessages(resolved)('deniedCommandHere'), options.reason || describeDeniedPermit(permit, resolved));
   }
-  return permissionMessages(resolved, 'deniedCommand');
+  return permissionMessages(resolved)('deniedCommand');
 }
 
 /**
@@ -143,7 +143,7 @@ export function describeCommandDenial(permit: string | undefined, locale?: Local
  */
 export function describeGlobalOwnerRequired(locale?: Locale, options: Readonly<{ privateChat?: boolean; bindCommand?: string; commandPrefix?: string; simulationOnly?: boolean }> = {}): string {
   const resolved = resolveLocale(locale);
-  return sentences(resolved, permissionMessages(resolved, options.privateChat ? 'globalOwnerPrivateOnly' : 'globalOwnerOnly'), globalOwnerGrant(resolved, options));
+  return sentences(resolved, permissionMessages(resolved)(options.privateChat ? 'globalOwnerPrivateOnly' : 'globalOwnerOnly'), globalOwnerGrant(resolved, options));
 }
 
 /**
@@ -151,5 +151,5 @@ export function describeGlobalOwnerRequired(locale?: Locale, options: Readonly<{
  * a private chat, or the zhin chat role `admin` of the conversation.
  */
 export function describeConversationManagerDenial(locale?: Locale): string {
-  return permissionMessages(resolveLocale(locale), 'deniedConversationManager');
+  return permissionMessages(resolveLocale(locale))('deniedConversationManager');
 }

@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
+import { createTranslator, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { WIZARD_TEMPLATES } from './message-templates.js';
 
 /** Package-owned copy; machine values and user input are only interpolated. */
@@ -1937,7 +1937,10 @@ export const WIZARD_MESSAGES = {
   }
 } as const;
 
-const render = createMessages(WIZARD_MESSAGES);
+const render = createTranslator({
+  'zh-CN': Object.fromEntries(Object.entries(WIZARD_MESSAGES).map(([k, v]) => [k, v['zh-CN']])),
+  en: Object.fromEntries(Object.entries(WIZARD_MESSAGES).map(([k, v]) => [k, v.en])),
+});
 
 /** Explicit locale; never rewrites rendered prompts or registers global language state. */
 export function wizardText(locale: Locale | undefined, message: string, values: readonly unknown[] = []): string {
@@ -1948,5 +1951,5 @@ export function wizardText(locale: Locale | undefined, message: string, values: 
   const source = WIZARD_MESSAGES[message as keyof typeof WIZARD_MESSAGES]['zh-CN'];
   for (const match of source.matchAll(/\{([a-zA-Z][\w]*)\}/gu)) parameters[match[1]!] = match[0];
   values.forEach((value, index) => { parameters[`v${index}`] = String(value); });
-  return render(resolveLocale(locale), message as keyof typeof WIZARD_MESSAGES, parameters);
+  return render(resolveLocale(locale))(message as keyof typeof WIZARD_MESSAGES, parameters);
 }

@@ -25,6 +25,6 @@ export default defineAgentTool<{
       if ((error as { data?: { error?: string } })?.data?.error !== 'already_reacted') throw error;
     }
     const success = true;
-    return { success, message: success ? t(context.locale, 'slackReactionAdded', { p0: emoji }) : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('slackReactionAdded', { p0: emoji }) : t(context.locale)('operationFailed') };
   },
 });

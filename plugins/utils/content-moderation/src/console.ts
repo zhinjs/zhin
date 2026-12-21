@@ -71,26 +71,28 @@ export interface ModerationCheckTextResult {
   /** Sources that flagged the text, with their severity and reason. */
   readonly flaggedSources?: readonly { readonly sourceId: string; readonly severity: string; readonly reason?: string }[];
   /** Localized summaries for the Console page (`$i18n`). */
-  readonly decisionI18n?: Readonly<Record<Locale, string>>;
-  readonly severityI18n?: Readonly<Record<Locale, string>>;
-  readonly actionsI18n?: Readonly<Record<Locale, string>>;
+  readonly decisionI18n?: LocalizedLabel;
+  readonly severityI18n?: LocalizedLabel;
+  readonly actionsI18n?: LocalizedLabel;
   readonly hitsText?: string;
   readonly sourcesText?: string;
 }
 
-const DECISION_LABELS: Readonly<Record<ModerationCheckTextResult['decision'], Readonly<Record<Locale, string>>>> = {
+type LocalizedLabel = Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>;
+
+const DECISION_LABELS: Readonly<Record<ModerationCheckTextResult['decision'], LocalizedLabel>> = {
   allow: { 'zh-CN': '通过', en: 'Allowed' },
   flag: { 'zh-CN': '标记（不拦截）', en: 'Flagged (not blocked)' },
   block: { 'zh-CN': '拦截', en: 'Blocked' },
 };
-const SEVERITY_LABELS: Readonly<Record<string, Readonly<Record<Locale, string>>>> = {
+const SEVERITY_LABELS: Readonly<Record<string, LocalizedLabel>> = {
   pass: { 'zh-CN': '无风险', en: 'None' },
   low: { 'zh-CN': '低', en: 'Low' },
   medium: { 'zh-CN': '中', en: 'Medium' },
   high: { 'zh-CN': '高', en: 'High' },
   critical: { 'zh-CN': '严重', en: 'Critical' },
 };
-const ACTION_LABELS: Readonly<Record<string, Readonly<Record<Locale, string>>>> = {
+const ACTION_LABELS: Readonly<Record<string, LocalizedLabel>> = {
   allow: { 'zh-CN': '放行', en: 'allow' },
   log: { 'zh-CN': '记录日志', en: 'log' },
   reply: { 'zh-CN': '回复提醒', en: 'reply with a warning' },
@@ -99,7 +101,7 @@ const ACTION_LABELS: Readonly<Record<string, Readonly<Record<Locale, string>>>> 
   recall: { 'zh-CN': '撤回消息', en: 'recall the message' },
 };
 
-function labelOf(table: Readonly<Record<string, Readonly<Record<Locale, string>>>>, key: string) {
+function labelOf(table: Readonly<Record<string, LocalizedLabel>>, key: string): LocalizedLabel {
   return table[key] ?? { 'zh-CN': key, en: key };
 }
 

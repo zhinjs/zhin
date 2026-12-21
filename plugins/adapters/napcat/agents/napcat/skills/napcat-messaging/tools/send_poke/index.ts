@@ -14,8 +14,8 @@ export default defineAgentTool<{ user_id?: number }>({
   async execute({ user_id }, context) {
     const target = currentTarget(context);
     const userId = target.type === 'group' ? user_id : target.id;
-    if (userId === undefined) return { success: false, message: t(context.locale, 'pokeTargetRequired') };
+    if (userId === undefined) return { success: false, message: t(context.locale)('pokeTargetRequired') };
     await context.$client.sendPoke(userId, target.type === 'group' ? target.id : undefined);
-    return { success: true, message: t(context.locale, 'userPoked', { p0: userId }) };
+    return { success: true, message: t(context.locale)('userPoked', { p0: userId }) };
   },
 });

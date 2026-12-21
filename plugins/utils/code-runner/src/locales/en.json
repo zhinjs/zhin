@@ -1,0 +1,14 @@
+{
+  "i18n": {
+    "language": "Unsupported language: {language}. Supported: {supported}",
+    "length": "Code exceeds the {max}-character limit (currently {length}).",
+    "request": "API request failed: {status} {text}",
+    "unconfigured": "No code-runner backend is configured. Set endpoint in the code-runner configuration (e.g. a self-hosted Piston at http://127.0.0.1:2000/api/v2/execute).",
+    "notFound": "The code-runner backend returned 404; check that endpoint matches provider: {status} {text}",
+    "exit": "Process exited with code {code}",
+    "signal": "Process killed by signal: {signal}",
+    "timeout": "Request timed out after {seconds}s.",
+    "unknown": "Unknown error",
+    "empty": "(no output)"
+  }
+}

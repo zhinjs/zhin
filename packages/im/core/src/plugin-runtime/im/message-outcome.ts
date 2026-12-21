@@ -6,7 +6,7 @@
  */
 import { describeCommandDenial } from '@zhin.js/permission';
 import type { ConversationRef } from '@zhin.js/im-contract';
-import { createMessages, type Locale, type MessageValues, type PluginId } from '@zhin.js/kernel';
+import { createTranslator, type Locale, type MessageValues, type PluginId } from '@zhin.js/kernel';
 
 /** Outcome codes (ADR 0061 §1.1–§1.6). Snake case, append-only. @public */
 export const MESSAGE_OUTCOMES = Object.freeze([
@@ -148,7 +148,7 @@ export function defaultOutcomeReply(outcome: MessageOutcome): MessageOutcomeRepl
   return REPLY[TIER[outcome]] ?? (NO_REPLY.has(outcome) ? 'no' : 'yes');
 }
 
-type Bilingual = Readonly<Record<Locale, string>>;
+type Bilingual = Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>;
 
 /** Human-readable templates per code (ADR 0061 §1): `sender` for the person who sent it, `admin` for administrators. @public */
 export interface MessageOutcomeTemplate {
@@ -235,14 +235,19 @@ const REASON_TEMPLATES: Readonly<Partial<Record<MessageOutcome, Readonly<Record<
 
 /**
  * #1250 第 81 批: the templates rendered through the repository's one bilingual catalog
- * (`createMessages`), which checks at load that both languages use the same placeholders. Keys are
+ * (`createTranslator`), which checks at load that both languages use the same placeholders. Keys are
  * `<outcome>.<audience>` and `<outcome>:<reason>.<audience>`.
  */
-const outcomeMessages = createMessages(Object.fromEntries(checkOutcomePlaceholders([
+const outcomeTemplatePairs = checkOutcomePlaceholders([
   ...Object.entries(MESSAGE_OUTCOME_TEMPLATES).map(([code, template]) => [code, template] as const),
   ...Object.entries(REASON_TEMPLATES).flatMap(([code, reasons]) =>
     Object.entries(reasons ?? {}).map(([reason, template]) => [`${code}:${reason}`, template] as const)),
-]).flatMap(([key, template]) => [[`${key}.sender`, template.sender], [`${key}.admin`, template.admin]])));
+]).flatMap(([key, template]) => [[`${key}.sender`, template.sender], [`${key}.admin`, template.admin]] as const);
+
+const outcomeMessages = createTranslator({
+  'zh-CN': Object.fromEntries(outcomeTemplatePairs.map(([k, v]) => [k, v['zh-CN']])),
+  en: Object.fromEntries(outcomeTemplatePairs.map(([k, v]) => [k, v.en])),
+});
 
 /**
  * Load-time guard (#1250 第 81 批): a placeholder outside {@link MESSAGE_OUTCOME_PLACEHOLDERS} gets no
@@ -254,6 +259,7 @@ function checkOutcomePlaceholders<T extends readonly (readonly [string, MessageO
   for (const [key, template] of entries) {
     for (const [audience, texts] of Object.entries(template)) {
       for (const [locale, text] of Object.entries(texts as Bilingual)) {
+        if (typeof text !== 'string') continue;
         for (const [, name] of text.matchAll(/\{(\w+)\}/gu)) {
           if (!known.has(name!)) throw new Error(`Message outcome template ${key}.${audience} (${locale}) uses unknown placeholder {${name}}`);
         }
@@ -276,7 +282,7 @@ export function formatMessageOutcome(
   // Own keys only: a reason such as `constructor` must not reach `Object.prototype`.
   const key = record.reason && reasons && Object.hasOwn(reasons, record.reason) ? `${record.outcome}:${record.reason}`
     : Object.hasOwn(MESSAGE_OUTCOME_TEMPLATES, record.outcome) ? record.outcome : 'unrecorded';
-  return outcomeMessages(options.locale, `${key}.${options.audience}`, outcomeValues(record, options));
+  return outcomeMessages(options.locale)(`${key}.${options.audience}`, outcomeValues(record, options));
 }
 
 /** Every placeholder's value: the record field, or `—` when absent or hidden from this audience. */

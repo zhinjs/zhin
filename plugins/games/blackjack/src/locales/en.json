@@ -1,0 +1,27 @@
+{
+  "game-flow": {
+    "text1": "You already have an active blackjack game. Continue using its controls.",
+    "text2": "{p0} is playing blackjack in this channel.",
+    "text3": "You have no active blackjack game.",
+    "text4": "This game no longer exists.",
+    "text5": "This game belongs to another player.",
+    "text6": "This game has ended. Choose Play again.",
+    "text7": "The deck is empty.",
+    "text8": "Invalid action."
+  },
+  "view": {
+    "text1": "🃏 **Blackjack**",
+    "text2": "Your hand: {p0}",
+    "text3": "Dealer: {p0}",
+    "text4": "🎉 **You won!**",
+    "text5": "💀 **You lost**",
+    "text6": "🤝 **Draw**",
+    "text7": "🏳️ **You quit this game.**",
+    "text8": "Choose “Play again” to start a new game.",
+    "text9": "Get as close to {p0} as possible without going over.",
+    "text10": "🔄 Play again",
+    "text11": "➕ Hit",
+    "text12": "✋ Stand",
+    "text13": "🏳️ Quit"
+  }
+}

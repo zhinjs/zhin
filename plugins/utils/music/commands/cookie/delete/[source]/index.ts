@@ -15,7 +15,7 @@ export default defineCommand({
     const key = String(args[0] ?? '').trim();
 
     if (!VALID_SOURCES.has(source)) {
-      return t(locale, 'unsupported', { source });
+      return t(locale)('unsupported', { source });
     }
     if (!key) {
       const command = formatCommand('cookie delete');
@@ -23,6 +23,6 @@ export default defineCommand({
     }
 
     await use(musicRuntimeToken).credentials.delete(source as MusicSource, key);
-    return t(locale, 'deleted', { source: sourceName(source as MusicSource, locale), key });
+    return t(locale)('deleted', { source: sourceName(source as MusicSource, locale), key });
   },
 });

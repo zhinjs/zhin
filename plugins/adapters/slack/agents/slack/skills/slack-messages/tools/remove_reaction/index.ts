@@ -28,6 +28,6 @@ export default defineAgentTool<{
       if ((error as { data?: { error?: string } })?.data?.error !== 'no_reaction') throw error;
     }
     const success = true;
-    return { success, message: success ? t(context.locale, 'slackReactionRemoved', { p0: name }) : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('slackReactionRemoved', { p0: name }) : t(context.locale)('operationFailed') };
   },
 });

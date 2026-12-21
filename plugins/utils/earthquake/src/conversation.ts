@@ -31,8 +31,8 @@ function isThreaded(input: Record<string, unknown>): boolean {
 }
 
 export function conversationError(input: unknown, locale: Locale = 'zh-CN'): string {
-  if (isRecord(input) && isThreaded(input)) return t(locale, 'noThread');
-  return t(locale, 'conversation');
+  if (isRecord(input) && isThreaded(input)) return t(locale)('noThread');
+  return t(locale)('conversation');
 }
 
 /** Returns null when the input has no complete, un-threaded conversation address. */

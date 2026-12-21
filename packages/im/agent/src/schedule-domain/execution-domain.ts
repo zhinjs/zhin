@@ -1,6 +1,6 @@
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { randomUUID } from 'node:crypto';
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
+import { createTranslator, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { escapeLogText, formatCompact, getLogger, redactSecretText } from '@zhin.js/logger';
 
 import type { ReplyFallback, TurnEvent } from '../event/turn-event.js';
@@ -27,6 +27,8 @@ import type { ToolOperationEvidencePort } from '../tool/tool-operation-evidence.
 import type { ScheduleObservationOwner } from './execution-history.js';
 import { ScheduleExecutionHistory } from './execution-history-store.js';
 import { ScheduleHistoryReporter } from './history-observer.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 export interface ScheduleExecutionResult {
   success: boolean;
@@ -169,15 +171,11 @@ function resolveBudget(config: Required<ZhinAgentConfig>, job: ScheduleJob): Sch
   };
 }
 
-const terminationMessages = createMessages({
-  token_limit: { 'zh-CN': '[任务因 token 预算耗尽被终止]', en: '[Task stopped: token budget used up]' },
-  tool_limit: { 'zh-CN': '[任务因工具调用预算耗尽被终止]', en: '[Task stopped: tool call budget used up]' },
-  timeout: { 'zh-CN': '[任务因执行超时被终止]', en: '[Task stopped: it ran out of time]' },
-});
+const terminationMessages = createTranslator({ "zh-CN": localeZhCN["schedule-domain"]["execution-domain"], en: localeEn["schedule-domain"]["execution-domain"] });
 
 /** The note appended to a cut-short scheduled reply, in the job's language (#1250). */
 function terminationNote(reason: NonNullable<ScheduleAuditRecord['budgetTerminated']>, locale: Locale): string {
-  return terminationMessages(locale, reason === 'token_limit' || reason === 'tool_limit' ? reason : 'timeout');
+  return terminationMessages(locale)(reason === 'token_limit' || reason === 'tool_limit' ? reason : 'timeout');
 }
 
 export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {

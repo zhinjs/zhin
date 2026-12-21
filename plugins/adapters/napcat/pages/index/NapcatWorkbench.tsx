@@ -1,3 +1,5 @@
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   Activity,
@@ -21,8 +23,9 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  translate,
-  useLocale,
+  KIT_MESSAGES,
+  createTranslator,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -160,12 +163,15 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 }
 
 export default function NapcatWorkbench(props: NapcatWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale(NAPCAT_WORKBENCH_DICTIONARY);
+  const detectedLocale = useCurrentLocale();
   const locale = props.localeOverride ?? detectedLocale;
-  const t = useCallback(
-    (zh: string, ...values: readonly (string | number)[]) => translate(locale, NAPCAT_WORKBENCH_DICTIONARY, zh, ...values),
-    [locale],
-  );
+  const translator = useMemo(() => createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } })(locale), [locale]);
+  const t = useCallback((zh: string, ...values: readonly (string | number)[]) => {
+    if (values.length === 0) return translator(zh);
+    const map: Record<string, string | number> = {};
+    for (let i = 0; i < values.length; i++) map[String(i)] = values[i]!;
+    return translator(zh, map);
+  }, [translator]);
 
   const hasInitialSnapshot = props.initialStatus !== undefined
     || props.initialEndpoints !== undefined

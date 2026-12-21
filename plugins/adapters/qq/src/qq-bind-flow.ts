@@ -93,7 +93,7 @@ export function startQqBindFlow(
         task = await createBindTask();
       } catch (err) {
         throw new Error(
-          t(options.locale, 'bindTaskFailed', { error: err instanceof Error ? err.message : String(err) }),
+          t(options.locale)('bindTaskFailed', { error: err instanceof Error ? err.message : String(err) }),
           { cause: err },
         );
       }

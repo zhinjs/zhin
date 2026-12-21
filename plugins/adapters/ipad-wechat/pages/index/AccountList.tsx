@@ -1,10 +1,10 @@
+import type { WorkbenchI18n } from './workbench.js';
 import React from 'react';
 import {
   AdapterAccountCard,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
-  type PluginUiText,
 } from '@zhin.js/client';
 import {
   accountChatHref,
@@ -27,7 +27,7 @@ export interface AccountListProps {
   readonly onTestConnection?: (account: IpadWechatAccountView) => void | Promise<void>;
   readonly onEdit?: (account: IpadWechatAccountView) => void;
   readonly onDelete?: (account: IpadWechatAccountView) => void;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 function toIpadCardState(account: IpadWechatAccountView, pending: boolean): AdapterAccountCardState {
@@ -170,7 +170,7 @@ export function AccountList({
             primaryAction={
               cardState === 'verify'
                 ? {
-                    label: account.verifyChallenge ? t('打开验证页') : t('查看待扫码 ({0})', 1),
+                    label: account.verifyChallenge ? t('打开验证页') : t('查看待扫码 ({0})', { 0: 1 }),
                     variant: 'primary',
                     onClick: () => {
                       onSelectAccount(account.id);

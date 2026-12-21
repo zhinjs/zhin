@@ -1,0 +1,79 @@
+{
+  "agents": {
+    "github": {
+      "messages": {
+        "missingUser": "❌ Cannot resolve the current user.",
+        "missingClientId": "❌ This endpoint has no GitHub App client_id; account linking is unavailable.",
+        "dbNotReady": "❌ Database is not ready.",
+        "alreadyBound": "⚠️ GitHub account already linked: {login}\nUnlink it before linking another account.",
+        "openDeviceLink": "🔗 Open this link in a browser to authorize:",
+        "deviceCode": "📋 Enter this code: **{code}**",
+        "waiting": "⏳ Waiting for authorization… (valid for {minutes} minutes)",
+        "bound": "✅ GitHub account linked!\n👤 {login}",
+        "bindInProgress": "⏳ A GitHub account link is already waiting for authorization. Finish it or wait for it to expire.",
+        "bindExpired": "⌛ GitHub authorization timed out; no account was linked. Start account linking again.",
+        "bindDenied": "🚫 GitHub authorization was denied; no account was linked.",
+        "bindFailed": "❌ GitHub account linking failed: {error}",
+        "bindVerifyFailed": "❌ Authorization succeeded, but the GitHub account could not be verified; no account was linked. Start account linking again.",
+        "flowFailed": "❌ Could not start Device Flow: {error}",
+        "notBound": "📭 No GitHub account is linked.",
+        "unbound": "✅ GitHub account unlinked: {login}",
+        "bindHint": "📭 No GitHub account is linked.\n🔗 Start account linking first.",
+        "account": "👤 Linked GitHub account: {login}\n📅 Linked at: {date}",
+        "expired": "⚠️ Account {login} is linked, but its token has expired.\n🔗 Unlink it, then link it again.",
+        "missingApp": "❌ No GitHub App is configured for this endpoint.",
+        "install": "🔗 Install the GitHub App in your repository using this link:\n   {url}",
+        "installed": "\n\n📋 Current installations ({count}):"
+      },
+      "skills": {
+        "github-repository": {
+          "handlers": {
+            "appRequired": "GitHub App authentication (app_id + private_key) is required for bot writes",
+            "contextRequired": "No IM context. Use this tool from an Issue/PR comment thread",
+            "channelRequiredForRepo": "Use a GitHub Issue/PR channel or provide a full channel (only repo={repo} is available)",
+            "channelRequired": "Cannot resolve the GitHub channel (Issue/PR comment context is required)",
+            "workspaceReady": "✅ Workspace ready",
+            "branch": "🌿 Branch `{branch}` (base: `{base}`)",
+            "fileFailed": "❌ Failed to update the file: {error}",
+            "fileUpdated": "✅ Updated `{path}` @ `{branch}`",
+            "prFailed": "❌ Failed to create the PR: {error}",
+            "prCreated": "✅ PR #{number} created\n🔗 {url}"
+          }
+        },
+        "github-subscriptions": {
+          "handlers": {
+            "starred": "⭐ Starred: {repo}",
+            "unstarred": "💔 Unstarred: {repo}",
+            "notStarred": "☆ Not starred: {repo}",
+            "unknownAction": "❌ Unknown action: {action}",
+            "missingChannel": "❌ Current chat channel is unavailable",
+            "databaseNotReady": "❌ Database is not ready",
+            "invalidEvents": "❌ Invalid event types. Available: {events}",
+            "updated": "✅ Subscription updated: {repo}\n📡 Events: {events}",
+            "subscribed": "✅ Subscribed to {repo}\n📡 Events: {events}\n📌 Notifications will be sent to this channel",
+            "notSubscribed": "📭 This channel is not subscribed to {repo}",
+            "unsubscribed": "✅ Unsubscribed from {repo}",
+            "empty": "📭 This channel has no GitHub subscriptions",
+            "list": "📋 Channel subscriptions ({count}):\n\n",
+            "noEvents": "(no events)"
+          }
+        }
+      }
+    }
+  },
+  "github-channel-context": {
+    "missingHead": "Cannot read the head branch of PR #{number}"
+  },
+  "workspace-manager": {
+    "invalidRepo": "Invalid repository name: {value}",
+    "invalidRef": "Invalid git ref: {value}",
+    "missingGit": "git is not installed",
+    "appRequired": "GitHub App authentication is not configured; the workspace is unavailable",
+    "repoTokenUnavailable": "Cannot obtain an Installation Token for {repo}",
+    "missingIdentity": "Cannot resolve the GitHub App bot identity",
+    "missingWorkspace": "Workspace does not exist: {path}. Prepare the workspace first",
+    "missingToken": "Installation Token is unavailable",
+    "noChanges": "No changes to commit",
+    "pushed": "Pushed to origin/{branch}"
+  }
+}

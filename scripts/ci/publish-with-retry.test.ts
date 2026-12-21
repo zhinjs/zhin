@@ -37,6 +37,24 @@ describe('publish-with-retry', () => {
     ).toBe(false);
   });
 
+  it('classifies pnpm 11 native publish errors by the code changeset publish prints', () => {
+    // pnpm 11 `--json` errors have no `summary`, so changesets prints `<code> undefined`.
+    const block = (code: string) =>
+      [
+        `🦋  error an error occurred while publishing @zhin.js/http: ${code} undefined `,
+        '🦋  error [WARN] The "pnpm" field in package.json is no longer read by pnpm.',
+      ].join('\n');
+    expect(isRetryablePublishError(block('E500'))).toBe(true);
+    expect(isRetryablePublishError(block('E503'))).toBe(true);
+    expect(isRetryablePublishError(block('E429'))).toBe(true);
+    expect(isRetryablePublishError(block('UND_ERR_SOCKET'))).toBe(true);
+    expect(isRetryablePublishError(block('UND_ERR_CONNECT_TIMEOUT'))).toBe(true);
+    expect(isRetryablePublishError(block('E401'))).toBe(false);
+    expect(isRetryablePublishError(block('E403'))).toBe(false);
+    expect(isRetryablePublishError(block('E404'))).toBe(false);
+    expect(isRetryablePublishError([block('E500'), block('E403')].join('\n'))).toBe(false);
+  });
+
   it('retries transient failures with linear backoff and succeeds once remaining packages publish', async () => {
     const delays: number[] = [];
     const logs: string[] = [];

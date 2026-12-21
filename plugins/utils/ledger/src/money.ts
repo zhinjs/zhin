@@ -33,14 +33,14 @@ function invalid(reason: string): AmountParseResult {
 export function parseAmountToCents(raw: string, locale?: Locale): AmountParseResult {
   const normalized = toHalfWidth(raw.trim());
   const withoutCurrency = normalized.replace(CURRENCY_PREFIX, '').replace(CURRENCY_SUFFIX, '').trim();
-  if (withoutCurrency.startsWith('-')) return invalid(t(locale, 'negative'));
+  if (withoutCurrency.startsWith('-')) return invalid(t(locale)('negative'));
   const match = AMOUNT_PATTERN.exec(withoutCurrency);
-  if (!match) return invalid(t(locale, 'amountFormat'));
+  if (!match) return invalid(t(locale)('amountFormat'));
   const wholeYuan = Number(match[1]);
   const fractionDigits = (match[2] ?? '').padEnd(2, '0');
   const cents = wholeYuan * 100 + Number(fractionDigits);
-  if (cents === 0) return invalid(t(locale, 'zero'));
-  if (cents > MAX_ENTRY_CENTS) return invalid(t(locale, 'amountMax'));
+  if (cents === 0) return invalid(t(locale)('zero'));
+  if (cents > MAX_ENTRY_CENTS) return invalid(t(locale)('amountMax'));
   return { ok: true, cents };
 }
 

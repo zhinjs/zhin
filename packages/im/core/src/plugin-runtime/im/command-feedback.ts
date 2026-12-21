@@ -3,7 +3,7 @@ import type { CommandDispatchResult, CommandExecutionLimit, CommandIndex, Comman
 import {
   readOperationInputResources,
   createToken,
-  createMessages,
+  createTranslator,
   resolveLocale,
   type CapabilityId,
   type Locale,
@@ -17,6 +17,8 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { Message, MessageSenderRef, SendContent } from './contracts.js';
 import { silencesCommandDenial } from './interaction-refusal.js';
 import { resolveOutboundInteractivePolicy, resolveOutboundMarkdownPolicy, resolveOutboundSupportedSegments } from './outbound-segments.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
 interface CommandFeedbackIdentity {
   readonly command?: string;
@@ -62,14 +64,7 @@ function feedbackFrom(result: CommandDispatchResult): CommandFeedback | undefine
   return undefined;
 }
 
-const feedbackMessages = createMessages({
-  // Permit refusals: `describeCommandDenial` (`@zhin.js/permission`), the one source of their text (#1250 第 78 批).
-  cooldown: { 'zh-CN': '此指令仍在冷却，请稍后再试。', en: 'This command is on cooldown. Try again later.' },
-  wait: { 'zh-CN': '此指令仍在冷却，约 {seconds} 秒后再试。', en: 'This command is on cooldown. Try again in about {seconds} seconds.' },
-  busy: { 'zh-CN': '你的上一条同类指令仍在处理中，请等待执行完成，避免重复触发。', en: 'Your previous command is still running. Wait for it to finish before trying again.' },
-  capacity: { 'zh-CN': '当前繁忙，本次指令未被接纳，请稍后再试。', en: 'The service is busy. This command was not accepted; try again later.' },
-  identity: { 'zh-CN': '当前缺少可信身份或有效执行上下文，本次指令未被接纳。请管理员检查适配器及当前运行状态。', en: 'This command was not accepted because a trusted identity or valid execution context is missing. Ask an administrator to check the adapter and runtime.' },
-});
+const feedbackMessages = createTranslator({ "zh-CN": localeZhCN["plugin-runtime"].im["command-feedback"].feedbackMessages, en: localeEn["plugin-runtime"].im["command-feedback"].feedbackMessages });
 
 function defaultFeedback(feedback: CommandFeedback, locale: Locale, standing?: string, bindCommand?: string, simulationOnly = false): string {
   if (feedback.status === 'invalid') {
@@ -84,10 +79,10 @@ function defaultFeedback(feedback: CommandFeedback, locale: Locale, standing?: s
   const waitMs = feedback.limit?.retryAfterMs;
   return reason === 'cooldown'
     ? typeof waitMs === 'number' && waitMs > 0
-      ? feedbackMessages(locale, 'wait', { seconds: Math.ceil(waitMs / 1000) }) : feedbackMessages(locale, 'cooldown')
-    : reason === 'busy' ? feedbackMessages(locale, 'busy')
-    : reason === 'capacity' ? feedbackMessages(locale, 'capacity')
-    : feedbackMessages(locale, 'identity');
+      ? feedbackMessages(locale)('wait', { seconds: Math.ceil(waitMs / 1000) }) : feedbackMessages(locale)('cooldown')
+    : reason === 'busy' ? feedbackMessages(locale)('busy')
+    : reason === 'capacity' ? feedbackMessages(locale)('capacity')
+    : feedbackMessages(locale)('identity');
 }
 
 /**
@@ -187,11 +182,7 @@ export async function presentCommandMenu(
   }
 }
 
-const menuMessages = createMessages({
-  page: { 'zh-CN': '**指令菜单** · 第 {page}/{pages} 页', en: '**Command menu** · Page {page}/{pages}' },
-  previous: { 'zh-CN': '上一页', en: 'Previous' },
-  next: { 'zh-CN': '下一页', en: 'Next' },
-});
+const menuMessages = createTranslator({ "zh-CN": localeZhCN["plugin-runtime"].im["command-feedback"].menuMessages, en: localeEn["plugin-runtime"].im["command-feedback"].menuMessages });
 
 /** Rendering dependencies for one menu response; callbacks retain the same generation. */
 export interface CommandMenuReplyContext {
@@ -224,10 +215,10 @@ export async function commandMenuReply(result: CommandDispatchResult, { commands
     },
   });
   return [content,
-    { type: 'markdown', data: { content: menuMessages(menu.locale, 'page', { page: menu.page, pages: menu.pages }) } },
+    { type: 'markdown', data: { content: menuMessages(menu.locale)('page', { page: menu.page, pages: menu.pages }) } },
     jsx(Fragment, { children: [
-      button(menu.page - 1, menuMessages(menu.locale, 'previous'), menu.page === 1),
-      button(menu.page + 1, menuMessages(menu.locale, 'next'), menu.page === menu.pages),
+      button(menu.page - 1, menuMessages(menu.locale)('previous'), menu.page === 1),
+      button(menu.page + 1, menuMessages(menu.locale)('next'), menu.page === menu.pages),
     ] }),
   ];
 }

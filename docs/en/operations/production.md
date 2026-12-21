@@ -223,7 +223,7 @@ An instance started with `--no-watch` watches no files and does not analyze the 
 
 Advanced: in an existing PM2 setup, create the project with `create-zhin-app --with pm2` (adds `ecosystem.config.cjs` and `pm2:*` scripts); Docker is covered by the templates above.
 
-The gateway (ADR 0054) is long-lived and supervises the instance: Console restarts, dependency changes and instance crashes are handled by restarting the instance inside the gateway; after a crash storm the instance stays `crashed` while the gateway stays online (the Console shows the logs and can start it again). The gateway exits with code 0 on SIGTERM / `zhin stop` and non-zero when it fails to start; an external supervisor only needs to restart it after an abnormal exit. Exit codes and a systemd example: [zhin start](../cli/runtime.md#exit-codes).
+The gateway (ADR 0054) is long-lived and supervises the instance: Console restarts, dependency changes and instance crashes are handled by restarting the instance inside the gateway; after a crash storm the instance stays `crashed` while the gateway stays online (the Console shows the logs and can start it again). To be notified when that happens, configure [crash and offline alerts](#alerts). The gateway exits with code 0 on SIGTERM / `zhin stop` and non-zero when it fails to start; an external supervisor only needs to restart it after an abnormal exit. Exit codes and a systemd example: [zhin start](../cli/runtime.md#exit-codes).
 
 ## 5. Durable state and backup
 
@@ -244,7 +244,49 @@ To use the Console SQL editor on PostgreSQL / MySQL, create the restricted accou
 
 ## 6. Monitoring and alerts
 
-Monitor the HTTP probe, restart count, Endpoint health, SSE recovery gaps, error rate, database capacity, collaborations (Engagements) frozen and waiting for a human, and Agent failure/cancellation ratio.
+Monitor the HTTP probe, restart count, Endpoint health, SSE recovery gaps, error rate, database capacity, collaborations (Engagements) frozen and waiting for a human, and Agent failure/cancellation ratio. The gateway can push instance crashes, account state and memory to you directly; see below.
+
+### Crash and offline alerts {#alerts}
+
+The gateway notifies the person who runs the deployment when the instance crashes or an account goes offline, so the bot's users are not the first to notice. Configure `gateway.alerts` in `zhin.config.yml` with at least one channel:
+
+```yaml
+gateway:
+  alerts:
+    name: Customer A bot         # deployment label in every alert; default: the project directory name
+    channels:
+      # WeCom group bot; keep the key in .env: ALERT_WECOM_URL=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…
+      - type: webhook
+        format: wecom
+        url: ${ALERT_WECOM_URL}
+      # another account of this instance messages you (cannot report crashes, see below)
+      - type: bot
+        adapter: telegram
+        endpoint: ops            # sending account, not one of the watched ones
+        to: "123456789"          # your chat id
+```
+
+Then run `zhin alert test`: every channel gets a test notification and the command lists each result (needs a running gateway; it re-reads `gateway.alerts` first).
+
+**What is reported** (`events`, all on by default):
+
+| Event | When |
+| --- | --- |
+| `crash` | The instance exited unexpectedly and the gateway restarted it: one alert once it is back (crashes within the cooldown are folded, with the last log lines). A crash storm that stops the restarts (`crashed`), or a crash not recovered within `downAfter` (default 300 s), is reported at once as critical |
+| `offline` | An account stays not online longer than `offlineAfter` (default 120 s): dropped, kicked, login expired, waiting for a QR scan, or never came up after a start. A short reconnect is not reported |
+| `memory` | Above [`gateway.memoryAlert`](./memory.md) |
+| `recovery` | Something that was alerted is back: the instance runs again, the account is online, memory dropped |
+
+Stopping or restarting the instance from the Console or with `zhin stop` / `zhin restart` is never reported, nor is an account stopped in the Console. The same thing is reported at most once per `cooldown` (default 600 s).
+
+**Channels**:
+
+- `type: webhook` is sent by the gateway itself, so it works while the instance is down. `format` picks the body: `json` (generic: `kind`, `level`, `project`, `title`, `text`, `details` …), `wecom` (WeCom group bot), `dingtalk` (set `secret` when signing is on; with keyword security put the keyword in `name`), `feishu` (optional `secret`), `serverchan` (ServerChan, to WeChat), `bark` (iOS; critical alerts are time-sensitive), `slack`, `discord`. Use `headers` when a `json` receiver needs authentication.
+- `type: bot` is sent by the running instance through the named account along the regular send chain, so any adapter works (QQ, Telegram, the email adapter for e-mail …). It cannot send while the instance is down or when that account is the one offline: configure a webhook as well.
+
+Webhook URLs usually carry the receiver's key: write `${VARIABLE}` and keep it in `.env`; it expands like `http.*`, and the Console masks `url`, `secret` and `headers` as secrets. A failed delivery is only logged by the gateway (`gateway_alert_failed`, without the URL) and never affects the instance. Changes to `gateway.alerts` need no restart: they apply within a minute (and before every instance start or restart). All fields: [configuration reference](../configuration/generated.md).
+
+Alerts need the gateway: when the gateway itself or the whole machine is down, an external probe (`/pub/health`, or an uptime service) still has to notice. `--standalone` and `--once` send no alerts.
 
 Memory: what the instance's resident memory consists of, the measuring script and the V8 options to tune (`--max-semi-space-size`, `--max-old-space-size`) are in [Memory usage and measurement](./memory.md).
 

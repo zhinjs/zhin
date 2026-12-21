@@ -15,7 +15,8 @@ import {
   Input,
 } from '@zhin.js/ui';
 import { ChoiceSelect, NoticeBlock, ToneBadge } from '../renderer/kit.js';
-import { useLocale } from './locale.js';
+import { useCurrentLocale, useTranslations } from './intl.js';
+import { KIT_MESSAGES } from './kit-messages.js';
 import {
   conversationAddressKey,
   conversationKindLabel,
@@ -94,7 +95,8 @@ export function ConversationPicker({
   allowManual = true,
   limit,
 }: ConversationPickerProps) {
-  const { locale, t } = useLocale();
+  const t = useTranslations(undefined, KIT_MESSAGES);
+  const locale = t.locale;
   const { directory, loading, error, inboxAvailable } = useSharedConversationDirectory();
   const [query, setQuery] = useState('');
   const [manual, setManual] = useState(false);
@@ -263,7 +265,7 @@ export interface ConversationLabelProps {
 
 /** Display name of a stored conversation; unparsable values are shown as they are. */
 export function ConversationLabel({ value, showAccount }: ConversationLabelProps) {
-  const { locale } = useLocale();
+  const locale = useCurrentLocale();
   const address = parseConversationAddress(value);
   const { directory } = useSharedConversationDirectory({ enabled: address !== undefined });
   if (!address) {

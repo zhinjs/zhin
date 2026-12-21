@@ -1,9 +1,5 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-export const messages = createMessages({
-  iteration: { 'zh-CN': '处理中 [{iteration}/{maxIterations}]...', en: 'Working [{iteration}/{maxIterations}]...' },
-  toolCall: { 'zh-CN': '调用工具：{tool}…', en: 'Calling tool: {tool}…' },
-  toolDone: { 'zh-CN': '工具 {tool} 已完成，继续处理…', en: 'Tool {tool} completed; continuing…' },
-  toolIncomplete: { 'zh-CN': '工具 {tool} 未完成，继续处理…', en: 'Tool {tool} did not complete; continuing…' },
-  thinking: { 'zh-CN': '思考中...', en: 'Thinking...' },
-});
+export const messages = createTranslator({ "zh-CN": localeZhCN.messages, en: localeEn.messages });

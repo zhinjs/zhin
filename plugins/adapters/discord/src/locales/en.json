@@ -1,0 +1,26 @@
+{
+  "agents": {
+    "discord": {
+      "messages": {
+        "guildChannelRequired": "This operation requires the current Discord server channel",
+        "conversationRequired": "This operation requires the current Discord conversation",
+        "roleMissing": "Role {p0} does not exist in this server",
+        "roleAboveRequester": "Role {p0} is not below your highest role, so you cannot manage it",
+        "reactionAdded": "Reaction added: {p0}",
+        "notTextChannel": "Channel {p0} is not a text channel",
+        "embedSent": "Embed sent",
+        "invalidFields": "fields must be a JSON array",
+        "operationFailed": "Operation failed",
+        "memberRoleAdded": "Role added to user {p0}",
+        "threadCreated": "Thread \"{p0}\" created",
+        "threadsUnsupported": "Channel {p0} does not support creating threads",
+        "forumCreated": "Forum post \"{p0}\" created",
+        "notForumChannel": "Channel {p0} is not a forum channel (ask from a post in the forum)",
+        "memberRoleRemoved": "Role removed from user {p0}"
+      }
+    }
+  },
+  "webhook": {
+    "processing": "Processing command: {command}"
+  }
+}

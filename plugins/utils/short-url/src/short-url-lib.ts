@@ -16,9 +16,9 @@ export function isValidUrl(input: string): boolean {
 export async function shortenUrl(url: string, locale?: Locale): Promise<string> {
   const api = `https://is.gd/create.php?format=json&url=${encodeURIComponent(url)}`;
   const res = await fetch(api, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  if (!res.ok) throw new Error(t(locale, 'serviceError', { status: res.status }));
+  if (!res.ok) throw new Error(t(locale)('serviceError', { status: res.status }));
   const data = (await res.json()) as { shorturl?: string; errorcode?: number; errormessage?: string };
-  if (!data.shorturl) throw new Error(data.errormessage ?? t(locale, 'noResult'));
+  if (!data.shorturl) throw new Error(data.errormessage ?? t(locale)('noResult'));
   return data.shorturl;
 }
 
@@ -31,5 +31,5 @@ export async function expandUrl(url: string, locale?: Locale, lookup?: HostLooku
   await response.body?.cancel();
   if (finalUrl !== new URL(url).href) return finalUrl;
   if (response.ok) return url;
-  throw new Error(t(locale, 'expandError', { status: response.status }));
+  throw new Error(t(locale)('expandError', { status: response.status }));
 }

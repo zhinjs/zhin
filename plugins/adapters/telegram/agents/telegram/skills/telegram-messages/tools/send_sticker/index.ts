@@ -13,6 +13,6 @@ export default defineAgentTool<{ sticker: string }>({
   async execute({ sticker }, context) {
     // `telegram:sticker` is the Telegram adapter's namespaced outbound segment.
     const result = await sendToCurrentChat(context, { type: 'telegram:sticker', data: { sticker } });
-    return { ...result, message: t(context.locale, result.success ? 'stickerSent' : 'operationFailed') };
+    return { ...result, message: t(context.locale)(result.success ? 'stickerSent' : 'operationFailed') };
   },
 });

@@ -63,7 +63,7 @@ export async function deliverProgressiveReply(
   }
   if (receipt.failure?.code === 'stream_buffer_limit') {
     // A resource-stop explanation is a separate Host message, never a regenerated model answer.
-    const notice: AgentOutputElement[] = [{ type: 'text', content: turnReplyMessages(locale, 'replyLimit') }];
+    const notice: AgentOutputElement[] = [{ type: 'text', content: turnReplyMessages(locale)('replyLimit') }];
     try {
       const notified = await send(notice);
       if (notified.status === 'sent') {

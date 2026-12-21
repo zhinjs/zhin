@@ -24,6 +24,6 @@ export default defineAgentTool<{ user_id: string; role_id: string }>({
       roles: { remove(id: string): Promise<unknown> };
     };
     await member.roles.remove(role_id);
-    return { success: true, message: t(context.locale, 'memberRoleRemoved', { p0: user_id }) };
+    return { success: true, message: t(context.locale)('memberRoleRemoved', { p0: user_id }) };
   },
 });

@@ -1,0 +1,25 @@
+{
+  "endpoint-command-messages": {
+    "forbidden": "Only the chat role owner may manage {adapter} endpoints",
+    "running": "[Running {adapter} endpoints]",
+    "runtimeConfigured": "[Persistent {adapter} accounts]",
+    "migrationRequired": "An administrator must review and confirm the one-time account migration in Console. Nothing was written.",
+    "runtimeAdded": "Account “{id}” was saved without starting. Start it manually in Console; no process restart is needed.",
+    "runtimeRemoved": "Removal of “{id}” was saved. Its connection is being cancelled and closed; check execution status in Console.",
+    "runtimeFailed": "The account operation failed. Check the input or Console.",
+    "runtimeUnknown": "The account commit outcome is unknown. Refresh Console to verify its state; do not resubmit.",
+    "runtimeConflict": "Account configuration changed. Refresh Console before another action.",
+    "runtimeNotFound": "Account “{id}” does not exist.",
+    "credential": "sensitive field",
+    "none": "  (none)",
+    "fieldList": "\nFields: {fields}",
+    "required": "required",
+    "addUsage": "Usage: {command} <id> <key=value...>{fields}",
+    "noCommand": "No chat command entry can be confirmed in this context. View the command menu in the target conversation.",
+    "missingFields": "Missing required fields: {fields}. {usage}",
+    "removeUsage": "Usage: {command} <id>",
+    "listDescription": "List {adapter} account configuration and runtime status",
+    "addDescription": "Save a {adapter} account without starting it",
+    "removeDescription": "Remove a {key} account and close its connection"
+  }
+}

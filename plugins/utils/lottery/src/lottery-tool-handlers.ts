@@ -30,11 +30,11 @@ export async function handleGetModelState(runtime: LotteryRuntime, game?: string
 
 export async function handleComputeRecommend(runtime: LotteryRuntime, game: string, locale: Locale = resolveLocale(runtime.locale)): Promise<string> {
   const gid = parseGameId(game);
-  if (!gid) return t(locale, 'invalidGame');
+  if (!gid) return t(locale)('invalidGame');
   const { db, config: cfg } = runtime;
   const kl8 = lotteryKl8(cfg);
   const draws = await loadDraws(db, gid, cfg.historyLimit);
-  if (!draws.length) return t(locale, 'syncRequired');
+  if (!draws.length) return t(locale)('syncRequired');
   const pick = recommendGame(gid, draws, {
     locale,
     pickCount: gid === 'kl8' ? kl8.pickCount : cfg.pickCount,
@@ -48,7 +48,7 @@ export async function handleComputeRecommend(runtime: LotteryRuntime, game: stri
 
 export async function handleSavePrediction(runtime: LotteryRuntime, game: string, numbersJson: string, locale: Locale = resolveLocale(runtime.locale)): Promise<string> {
   const gid = parseGameId(game);
-  if (!gid) return t(locale, 'invalidGame');
+  if (!gid) return t(locale)('invalidGame');
   const { db } = runtime;
   const numbers = JSON.parse(numbersJson);
   const weights = await loadGameWeights(db, gid);
@@ -71,7 +71,7 @@ export async function handleListPending(runtime: LotteryRuntime, game?: string):
 
 export async function handleStatsSnapshot(runtime: LotteryRuntime, game: string, locale: Locale = resolveLocale(runtime.locale)): Promise<string> {
   const gid = parseGameId(game);
-  if (!gid) return t(locale, 'invalidGame');
+  if (!gid) return t(locale)('invalidGame');
   const { db, config: cfg } = runtime;
   const kl8 = lotteryKl8(cfg);
   const draws = await loadDraws(db, gid, Math.min(30, cfg.historyLimit));

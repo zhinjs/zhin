@@ -13,12 +13,12 @@ export default defineCommand<LotteryConfig>({
   params: { game: { type: 'string' } },
   async execute({ params, args, use, locale }) {
     const gid = parseGameId(String(params.game ?? ''));
-    if (!gid) return t(locale, 'gameRequired');
+    if (!gid) return t(locale)('gameRequired');
     const { db } = use(lotteryRuntimeToken);
     // count 原来是第二动态段，约定式命令只支持单动态文件参数，改从 args 取
     const count = Math.min(50, Math.max(1, Number(args[0]) || 10));
     const draws = await loadDraws(db, gid, count);
-    if (!draws.length) return t(locale, 'noData');
+    if (!draws.length) return t(locale)('noData');
     return draws.map((d) => `${d.issue} ${d.drawTime} ${JSON.stringify(d.numbers)}`).join('\n');
   },
 });

@@ -64,22 +64,21 @@ describe('mrkdwnToPlainFallback', () => {
     const adversarial = (repeats: number) => '<a|'.repeat(repeats);
     expect(mrkdwnToPlainFallback(adversarial(4))).toBe('<a|<a|<a|<a|');
 
-    // Two guards, each measured as the best of three runs of one input, so a loaded
-    // runner (the full suite, coverage instrumentation) does not decide the result:
-    // - growth: a quadratic scan grows ~16x when the input grows 4x;
-    // - a ceiling far below the ~1.8 s the replaced regexes needed for the large input.
-    const fastest = (input: string) => {
-      let best = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < 3; i += 1) {
-        const started = performance.now();
-        mrkdwnToPlainFallback(input);
-        best = Math.min(best, performance.now() - started);
-      }
-      return best;
-    };
-    const small = fastest(adversarial(6_250));
-    const large = fastest(adversarial(25_000));
-    expect(large / Math.max(small, 0.5)).toBeLessThan(8);
-    expect(large).toBeLessThan(500);
+    // One guard: an absolute ceiling, kept far from both sides. The linear scan handles
+    // 150 000 characters in a few milliseconds; the replaced regexes needed seconds (they
+    // grow with the square of the length: ~1.8 s for 75 000 characters). A growth ratio
+    // between two sizes is not used: allocation and GC make even the linear scan grow
+    // unevenly, so a ratio limit tight enough to tell linear from quadratic growth
+    // flaked on loaded runners.
+    // Up to three runs keep a single pause on a shared runner from deciding the result,
+    // and the loop stops at the first run under the ceiling.
+    const input = adversarial(50_000);
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 3 && best >= 250; i += 1) {
+      const started = performance.now();
+      mrkdwnToPlainFallback(input);
+      best = Math.min(best, performance.now() - started);
+    }
+    expect(best).toBeLessThan(250);
   });
 });

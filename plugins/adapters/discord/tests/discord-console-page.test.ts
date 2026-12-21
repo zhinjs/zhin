@@ -334,7 +334,7 @@ describe('Discord custom TSX console workbench', () => {
     expect(combined).toContain('JSON.parse');
     expect(combined).toContain('handleUnauthorized');
     expect(combined).toContain('resolvePluginId');
-    expect(combined).toContain('useLocale');
+    expect(combined).toContain('useTranslations');
     expect(combined).toContain('/scope/discord/');
     expect(combined).toContain('WorkbenchDrawer');
     expect(combined).toContain('AdapterWorkbenchShell');

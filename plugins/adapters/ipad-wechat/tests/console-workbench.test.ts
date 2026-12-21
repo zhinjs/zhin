@@ -405,7 +405,7 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(combined).toContain('res.text()');
     expect(combined).toContain('JSON.parse');
     expect(combined).toContain('handleUnauthorized');
-    expect(combined).toContain('useLocale');
+    expect(combined).toContain('useCurrentLocale');
     expect(combined).toContain('resolvePluginId');
     expect(combined).toContain('/scope/');
     expect(combined).not.toContain('Math.random');
@@ -424,12 +424,12 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(guideTitleMatch?.[1]).toBeTruthy();
     expect(qrTitleMatch![1]).not.toBe(guideTitleMatch![1]);
 
-    const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-    const qrEnMatch = workbenchTs.match(new RegExp(`'${escapeRegExp(qrTitleMatch![1])}':\\s*'([^']+)'`));
-    const guideEnMatch = workbenchTs.match(new RegExp(`'${escapeRegExp(guideTitleMatch![1])}':\\s*'([^']+)'`));
-    expect(qrEnMatch?.[1]).toBeTruthy();
-    expect(guideEnMatch?.[1]).toBeTruthy();
-    expect(qrEnMatch![1]).not.toBe(guideEnMatch![1]);
+    const enDict = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../pages/index/locales/en.json'), 'utf8')) as Record<string, string>;
+    const qrEn = enDict[qrTitleMatch![1]];
+    const guideEn = enDict[guideTitleMatch![1]];
+    expect(qrEn).toBeTruthy();
+    expect(guideEn).toBeTruthy();
+    expect(qrEn).not.toBe(guideEn);
   });
 
   it('uses @zhin.js/ui workbench primitives, clean .js imports, and passes static UI rules 1-6', () => {
@@ -455,7 +455,7 @@ describe('ipad-wechat console workbench backend & contracts', () => {
       expect(forbiddenNative.test(content), `${file} contains a forbidden native HTML control`).toBe(false);
       expect(offScaleSpacing.test(content), `${file} contains forbidden 0.5 spacing`).toBe(false);
       for (const match of content.matchAll(relativeImport)) {
-        expect(match[1]?.endsWith('.js'), `${file} relative import "${match[1]}" must use .js`).toBe(true);
+        expect(match[1]?.endsWith('.js') || match[1]?.endsWith('.json'), `${file} relative import "${match[1]}" must use .js or .json`).toBe(true);
       }
     }
 

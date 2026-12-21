@@ -17,7 +17,9 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  KIT_MESSAGES,
+  createTranslator,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -54,7 +56,8 @@ import {
   type KeyValueItem,
 } from '@zhin.js/ui';
 import { KookAccountForm, type KookEditorState } from './KookAccountForm.js';
-import { KOOK_MESSAGES } from './messages.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 import {
   buildWebhookPreviewUrl,
   callKookConsoleRpc,
@@ -234,15 +237,12 @@ export default function KookWorkbench({
   pluginIdOverride,
   localeOverride,
 }: KookWorkbenchProps = {}) {
-  const { locale: detectedLocale, t: rawT } = useLocale(KOOK_MESSAGES);
-  const locale: ConsoleLocale = localeOverride ?? (detectedLocale === 'en' ? 'en' : 'zh-CN');
-  const t = useCallback((zh: string, ...args: readonly (string | number)[]) => {
-    if (localeOverride) {
-      const template = localeOverride === 'en' ? (KOOK_MESSAGES[zh] ?? zh) : zh;
-      return template.replace(/\{(\d+)\}/gu, (_m, i) => String(args[Number(i)] ?? ''));
-    }
-    return rawT(zh, ...args);
-  }, [localeOverride, rawT]);
+  const detectedLocale = useCurrentLocale();
+  const locale: ConsoleLocale = localeOverride ?? detectedLocale;
+  const t = useMemo(() => createTranslator({
+    'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN },
+    en: { ...KIT_MESSAGES.en, ...localeEn },
+  })(locale), [locale]);
 
   const hasInitialSnapshot = initialStatus !== undefined
     || initialEndpoints !== undefined
@@ -659,8 +659,8 @@ export default function KookWorkbench({
       setNotice({
         tone: result.connected ? 'success' : 'destructive',
         message: result.connected
-          ? (result.latencyMs === undefined ? t('连接测试通过：{0}', detail) : t('连接测试通过：{0}（{1} ms）', detail, result.latencyMs))
-          : t('连接测试未通过：{0}', detail),
+          ? (result.latencyMs === undefined ? t('连接测试通过：{0}', { 0: detail }) : t('连接测试通过：{0}（{1} ms）', { 0: detail, 1: result.latencyMs }))
+          : t('连接测试未通过：{0}', { 0: detail }),
       });
     } catch (err) {
       if (!mountedRef.current) return;
@@ -684,7 +684,7 @@ export default function KookWorkbench({
         });
         if (!mountedRef.current) return;
         setPendingMigration(undefined);
-        setNotice({ tone: 'success', message: t('已导入配置文件账号「{0}」。', id) });
+        setNotice({ tone: 'success', message: t('已导入配置文件账号「{0}」。', { 0: id }) });
         await loadAll(false);
       } catch (err) {
         if (!mountedRef.current) return;
@@ -817,8 +817,8 @@ export default function KookWorkbench({
 
   const statusSummary = accounts.length > 0
     ? stats.failed > 0
-      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
-      : t('{0} / {1} 在线', stats.online, accounts.length)
+      ? t('{0} 在线 · {1} 异常', { 0: stats.online, 1: stats.failed })
+      : t('{0} / {1} 在线', { 0: stats.online, 1: accounts.length })
     : t('未接入机器人');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
@@ -930,7 +930,7 @@ export default function KookWorkbench({
                             <Badge variant="outline">{activeLogLevel}</Badge>
                             {selectedDuration ? (
                               <Badge variant="secondary">
-                                <span className="tabular-nums">{t('在线 {0}', selectedDuration)}</span>
+                                <span className="tabular-nums">{t('在线 {0}', { 0: selectedDuration })}</span>
                               </Badge>
                             ) : null}
                             {selectedAccount.summary?.messageStats ? (
@@ -1022,7 +1022,7 @@ export default function KookWorkbench({
                                   <span>{selectedTestOutcome.connected ? t('探针检测通过') : t('探针检测异常')}</span>
                                   {selectedTestOutcome.latencyMs !== undefined ? (
                                     <Badge variant={selectedTestOutcome.connected ? 'success' : 'destructive'}>
-                                      <span className="tabular-nums">{t('延迟 {0} ms', selectedTestOutcome.latencyMs)}</span>
+                                      <span className="tabular-nums">{t('延迟 {0} ms', { 0: selectedTestOutcome.latencyMs })}</span>
                                     </Badge>
                                   ) : null}
                                   {selectedTestOutcome.phase ? (
@@ -1228,7 +1228,7 @@ export default function KookWorkbench({
                     <CardTitle>{t('配置文件漂移与写回同步')}</CardTitle>
                     <CardDescription>
                       {driftImportTargets.length > 0
-                        ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', driftImportTargets.length)
+                        ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', { 0: driftImportTargets.length })
                         : t('当前运行时账号与 zhin.config.yml 保持一致，也可主动把持久化账号写回配置文件。')}
                     </CardDescription>
                   </CardHeader>
@@ -1313,7 +1313,7 @@ export default function KookWorkbench({
             }
             description={
               editor?.mode === 'edit'
-                ? t('账号「{0}」详情', editor.originalId ?? editor.id)
+                ? t('账号「{0}」详情', { 0: editor.originalId ?? editor.id })
                 : t('填写 KOOK Bot Token 并选择 WebSocket 或 Webhook 连接模式。')
             }
           >
@@ -1343,7 +1343,7 @@ export default function KookWorkbench({
               if (!open && !busyKey) setDeleteTarget(undefined);
             }}
             title={t('确认删除账号')}
-            description={deleteTarget ? t('确定删除 KOOK 账号「{0}」吗？该账号连接会被停止并从控制台清单移除。', deleteTarget.id) : undefined}
+            description={deleteTarget ? t('确定删除 KOOK 账号「{0}」吗？该账号连接会被停止并从控制台清单移除。', { 0: deleteTarget.id }) : undefined}
             confirmLabel={t('确认删除')}
             cancelLabel={t('取消')}
             variant="destructive"
@@ -1354,7 +1354,7 @@ export default function KookWorkbench({
                 onSuccess: () => {
                   setDeleteTarget(undefined);
                   if (selectedId === target.id) setSelectedId(null);
-                  setNotice({ tone: 'success', message: t('已删除账号「{0}」。', target.id) });
+                  setNotice({ tone: 'success', message: t('已删除账号「{0}」。', { 0: target.id }) });
                 },
               });
             }}
@@ -1461,7 +1461,7 @@ export default function KookWorkbench({
             selected={selectedAccount?.id === acc.id}
             enabled={acc.desiredEnabled}
             toggleDisabled={mutationLocked || acc.retiring}
-            toggleLabel={t('启停 KOOK 实例 {0}', acc.id)}
+            toggleLabel={t('启停 KOOK 实例 {0}', { 0: acc.id })}
             onToggleEnabled={acc.instanceId && canManage ? () => handleToggleStartStop(acc) : undefined}
             menuItems={menuItems}
             metrics={metrics}
@@ -1469,7 +1469,7 @@ export default function KookWorkbench({
             errorMessage={acc.summary?.lastError?.message || t('连接启动失败，请检查 Bot Token 后重试。')}
             footerMeta={
               acc.values['apiProxy.port']
-                ? `${isWebhook ? 'Webhook' : 'WebSocket'} · ${t('已启用代理 :{0}', acc.values['apiProxy.port'])}`
+                ? `${isWebhook ? 'Webhook' : 'WebSocket'} · ${t('已启用代理 :{0}', { 0: acc.values['apiProxy.port'] })}`
                 : (isWebhook ? 'Webhook' : 'WebSocket')
             }
             secondaryAction={

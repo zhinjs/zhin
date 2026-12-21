@@ -189,5 +189,5 @@ export async function runLotteryPipeline(
 
 export function formatPipelineReply(result: PipelineStepResult, locale?: Locale): string {
   if (result.reportText.trim()) return result.reportText.trim();
-  return t(locale, 'noPicks');
+  return t(locale)('noPicks');
 }

@@ -11,6 +11,6 @@ export default defineAgentTool<Record<string, never>>({
   tags: ['telegram'],
   async execute(_input, context) {
     const count = await context.$client.getChatMemberCount(currentChat(context));
-    return { count, message: t(context.locale, 'memberCount', { p0: count }) };
+    return { count, message: t(context.locale)('memberCount', { p0: count }) };
   },
 });

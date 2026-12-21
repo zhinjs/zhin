@@ -15,7 +15,8 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  KIT_MESSAGES,
+  useTranslations,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -53,7 +54,8 @@ import {
   type KeyValueItem,
 } from '@zhin.js/ui';
 import { DiscordAccountForm, type DiscordEditorState } from './DiscordAccountForm.js';
-import { DISCORD_MESSAGES } from './messages.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 import {
   buildDiscordInviteUrl,
   buildInteractionsPreviewUrl,
@@ -253,8 +255,12 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
   } = props;
   const hasInitialSnapshot = initialStatus !== undefined || initialEndpoints !== undefined;
 
-  const { locale: rawLocale, t } = useLocale(DISCORD_MESSAGES);
-  const locale: ConsoleLocale = rawLocale === 'en' ? 'en' : 'zh-CN';
+  const catalog = useMemo(() => ({
+    'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN },
+    en: { ...KIT_MESSAGES.en, ...localeEn },
+  }), []);
+  const t = useTranslations(undefined, catalog);
+  const locale: ConsoleLocale = t.locale;
 
   const [pluginId, setPluginId] = useState<string | undefined>(pluginIdOverride);
   const [status, setStatus] = useState<AdapterConsoleStatus>(() => normalizeDiscordStatus(initialStatus ?? {}));
@@ -712,9 +718,9 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
         tone: result.connected ? 'success' : 'destructive',
         message: result.connected
           ? (result.latencyMs === undefined
-            ? t('连接测试通过：{0}', detail)
-            : t('连接测试通过：{0}（{1} ms）', detail, result.latencyMs))
-          : t('连接测试未通过：{0}', detail),
+            ? t('连接测试通过：{0}', { 0: detail })
+            : t('连接测试通过：{0}（{1} ms）', { 0: detail, 1: result.latencyMs }))
+          : t('连接测试未通过：{0}', { 0: detail }),
       });
     } catch (err) {
       if (!mountedRef.current) return;
@@ -738,7 +744,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
         });
         if (!mountedRef.current) return;
         setPendingMigration(undefined);
-        setNotice({ tone: 'success', message: t('已导入配置文件账号「{0}」。', id) });
+        setNotice({ tone: 'success', message: t('已导入配置文件账号「{0}」。', { 0: id }) });
         await loadAll(false);
       } catch (err) {
         if (!mountedRef.current) return;
@@ -876,7 +882,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
           key: 'intents',
           label: 'Intents',
           value: activeParsedIntents.length > 0
-            ? t('已选 {0} 项 Intents', activeParsedIntents.length)
+            ? t('已选 {0} 项 Intents', { 0: activeParsedIntents.length })
             : t('默认 Intents（含消息正文）'),
         }]),
       ]
@@ -906,8 +912,8 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
 
   const statusSummary = accounts.length > 0
     ? stats.failed > 0
-      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
-      : t('{0} / {1} 在线', stats.online, accounts.length)
+      ? t('{0} 在线 · {1} 异常', { 0: stats.online, 1: stats.failed })
+      : t('{0} / {1} 在线', { 0: stats.online, 1: accounts.length })
     : t('未接入实例');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
@@ -1019,7 +1025,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
                           ) : null}
                         </ContentStack>
                         <CardDescription>
-                          {selectedDuration ? `${t('在线 {0}', selectedDuration)} · ` : ''}
+                          {selectedDuration ? `${t('在线 {0}', { 0: selectedDuration })} · ` : ''}
                           {selectedAccount.summary?.messageStats
                             ? `↑ ${selectedAccount.summary.messageStats.sent} · ↓ ${selectedAccount.summary.messageStats.received}`
                             : t('点击测试当前 Token 与 Gateway/Interactions 网关连通性。')}
@@ -1100,13 +1106,13 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
                               <span>{selectedTestOutcome.connected ? t('连通通过') : t('连通异常')}</span>
                               {selectedTestOutcome.latencyMs !== undefined ? (
                                 <Badge variant="outline">
-                                  <span className="tabular-nums">{t('延迟 {0} ms', selectedTestOutcome.latencyMs)}</span>
+                                  <span className="tabular-nums">{t('延迟 {0} ms', { 0: selectedTestOutcome.latencyMs })}</span>
                                 </Badge>
                               ) : null}
                               {selectedTestOutcome.message ? <span>{selectedTestOutcome.message}</span> : null}
                               {selectedTestOutcome.checkedAt ? (
                                 <span className="text-xs text-muted-foreground">
-                                  {t('检查时间：{0}', new Date(selectedTestOutcome.checkedAt).toLocaleTimeString())}
+                                  {t('检查时间：{0}', { 0: new Date(selectedTestOutcome.checkedAt).toLocaleTimeString() })}
                                 </span>
                               ) : null}
                             </ContentStack>
@@ -1187,8 +1193,8 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
                     <Alert variant={activeHasMessageContent ? 'success' : 'warning'}>
                       <AlertDescription>
                         {activeHasMessageContent
-                          ? t('当前启用 {0} / 9 项（含 MESSAGE CONTENT INTENT）', activeEffectiveIntents.length)
-                          : t('当前仅 {0} / 9 项启用，未包含 MESSAGE CONTENT INTENT (32768)', activeEffectiveIntents.length)}
+                          ? t('当前启用 {0} / 9 项（含 MESSAGE CONTENT INTENT）', { 0: activeEffectiveIntents.length })
+                          : t('当前仅 {0} / 9 项启用，未包含 MESSAGE CONTENT INTENT (32768)', { 0: activeEffectiveIntents.length })}
                       </AlertDescription>
                     </Alert>
 
@@ -1381,7 +1387,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
                   <CardTitle>{t('配置文件漂移与写回同步')}</CardTitle>
                   <CardDescription>
                     {driftImportTargets.length > 0
-                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', driftImportTargets.length)
+                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', { 0: driftImportTargets.length })
                       : t('当前运行时账号与 zhin.config.yml 保持一致，也可主动把持久化账号写回配置文件。')}
                   </CardDescription>
                 </CardHeader>
@@ -1460,7 +1466,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
             }
             description={
               editor?.mode === 'edit'
-                ? t('账号「{0}」配置编辑', editor.originalId ?? editor.id)
+                ? t('账号「{0}」配置编辑', { 0: editor.originalId ?? editor.id })
                 : t('填写 Discord Bot Token 与 Intents，连接 Discord 服务器并开放直达会话。')
             }
             footer={(
@@ -1539,7 +1545,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
             title={t('确认删除账号')}
             description={
               deleteTarget
-                ? t('确定删除 Discord 账号「{0}」吗？该账号 Gateway/Interactions 服务将被停止并移除。', deleteTarget.endpointId)
+                ? t('确定删除 Discord 账号「{0}」吗？该账号 Gateway/Interactions 服务将被停止并移除。', { 0: deleteTarget.endpointId })
                 : undefined
             }
             confirmLabel={t('确认删除')}
@@ -1551,7 +1557,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
               await runMutation(`remove:${target.instanceId}`, 'remove', { instanceId: target.instanceId }, {
                 onSuccess: () => {
                   setDeleteTarget(undefined);
-                  setNotice({ tone: 'success', message: t('已删除账号「{0}」。', target.endpointId) });
+                  setNotice({ tone: 'success', message: t('已删除账号「{0}」。', { 0: target.endpointId }) });
                 },
               });
             }}
@@ -1662,7 +1668,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
             selected={selectedAccount?.id === acc.id}
             enabled={acc.desiredEnabled}
             toggleDisabled={mutationLocked || acc.retiring || accBusy}
-            toggleLabel={t('启用或停用实例 {0}', acc.id)}
+            toggleLabel={t('启用或停用实例 {0}', { 0: acc.id })}
             onToggleEnabled={
               canUpdate && acc.runtimeEndpoint
                 ? () => handleToggleStartStop(acc.runtimeEndpoint!)

@@ -300,9 +300,9 @@ export class EarthquakeService {
   #formatPush(events: readonly EarthquakeEvent[], previouslyRateLimited: number, locale: Locale): string {
     const limit = this.config.maxEventsPerMessage;
     const shown = events.slice(0, limit);
-    const title = events.length === 1 ? t(locale, 'alert') : t(locale, 'alerts', { count: events.length });
+    const title = events.length === 1 ? t(locale)('alert') : t(locale)('alerts', { count: events.length });
     const footer = previouslyRateLimited > 0
-      ? t(locale, 'rateLimited', { count: previouslyRateLimited })
+      ? t(locale)('rateLimited', { count: previouslyRateLimited })
       : undefined;
     return formatEventList({
       title,

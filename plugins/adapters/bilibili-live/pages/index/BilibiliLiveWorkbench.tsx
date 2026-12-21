@@ -30,7 +30,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -165,7 +165,7 @@ export function BilibiliLiveWorkbench({
   pluginIdOverride,
   localeOverride,
 }: BilibiliLiveWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale = localeOverride ?? detectedLocale;
   const msg = BILIBILI_LIVE_WORKBENCH_MESSAGES[locale];
 

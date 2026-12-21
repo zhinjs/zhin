@@ -53,7 +53,7 @@ export async function buildDailyReport(
     date: dateStr,
     locale: resolveLocale(config.locale),
     picks,
-    disclaimer: t(config.locale, 'disclaimer'),
+    disclaimer: t(config.locale)('disclaimer'),
     accuracyOverview: accuracyOverview || undefined,
   };
 }
@@ -64,17 +64,17 @@ export function formatDailyReportText(report: DailyReport, aiExplanation?: strin
     const extra = aiExplanation?.trim();
     return extra ? `${report.body.trim()}\n\n${extra}` : report.body.trim();
   }
-  const lines = [t(locale, 'dailyTitle', { date: report.date }), ''];
+  const lines = [t(locale)('dailyTitle', { date: report.date }), ''];
   if (report.backtestOverview?.trim()) {
     lines.push(report.backtestOverview.trim());
     lines.push('');
   }
   if (report.weightFallbackGames?.length) {
-    lines.push(t(locale, 'weightFallback', { games: report.weightFallbackGames.join(', ') }));
+    lines.push(t(locale)('weightFallback', { games: report.weightFallbackGames.join(', ') }));
     lines.push('');
   }
   if (report.accuracyOverview) {
-    lines.push(t(locale, 'accuracyOverview', { overview: report.accuracyOverview }));
+    lines.push(t(locale)('accuracyOverview', { overview: report.accuracyOverview }));
     lines.push('');
   }
   for (const pick of report.picks) {
@@ -86,7 +86,7 @@ export function formatDailyReportText(report: DailyReport, aiExplanation?: strin
     lines.push(aiExplanation.trim());
     lines.push('');
   } else {
-    lines.push(t(locale, 'statsExplanation'));
+    lines.push(t(locale)('statsExplanation'));
     lines.push('');
   }
   lines.push(report.disclaimer);
@@ -174,7 +174,7 @@ export async function resolveTodayReport(
     date: lotteryDateKey(date),
     locale: resolveLocale(locale),
     picks,
-    disclaimer: t(locale, 'disclaimer'),
+    disclaimer: t(locale)('disclaimer'),
   };
 }
 

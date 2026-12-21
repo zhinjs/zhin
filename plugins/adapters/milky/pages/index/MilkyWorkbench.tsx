@@ -30,7 +30,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -176,7 +176,7 @@ export function MilkyWorkbench({
   initialSelectedKey,
   initialStageTab,
 }: MilkyWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale: ConsoleLocale = localeOverride ?? initialLocale ?? detectedLocale;
   const msg = MILKY_WORKBENCH_MESSAGES[locale];
 

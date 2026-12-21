@@ -1,0 +1,26 @@
+{
+  "commands": {
+    "games": {
+      "__action__": {
+        "start": "发送 `{command}` 开始 {title}"
+      }
+    },
+    "战绩": {
+      "empty": "暂无战绩记录。",
+      "menu": "发送 `{command}` 查看游戏。",
+      "title": "📊 **你的战绩**",
+      "draws": " {count} 平",
+      "record": "• {title}：{wins} 胜 {losses} 负{draws}（{games} 局，得分 {score}）"
+    },
+    "排行": {
+      "__query__": {
+        "empty": "{title} 在本群暂无排行。",
+        "menu": "发送 `{command}` 查看游戏。",
+        "entry": "{rank}. {name} — {wins} 胜 / {games} 局（得分 {score}）",
+        "title": "🏆 **{title} 本群排行**",
+        "noGames": "暂无已注册游戏。",
+        "missing": "未找到游戏「{query}」。可选：{names}"
+      }
+    }
+  }
+}

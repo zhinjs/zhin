@@ -10,6 +10,6 @@ export default defineAgentTool<{ message: string }>({
   },
   requiresApproval: 'never',
   execute({ message }, context) {
-    return t(context.locale, 'announcement', { message });
+    return t(context.locale)('announcement', { message });
   },
 });

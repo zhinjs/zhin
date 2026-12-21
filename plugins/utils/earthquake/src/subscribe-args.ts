@@ -32,15 +32,15 @@ export function parseSubscribeArgs(tokens: readonly string[], locale: Locale = '
       continue;
     }
     if (magnitude !== undefined) {
-      return { error: t(locale, 'order') };
+      return { error: t(locale)('order') };
     }
     if (token.length > 20) {
-      return { error: t(locale, 'longRegion', { region: token.slice(0, 20) }) };
+      return { error: t(locale)('longRegion', { region: token.slice(0, 20) }) };
     }
     if (!regions.includes(token)) regions.push(token);
   }
   if (regions.length > MAX_REGIONS_PER_SUBSCRIPTION) {
-    return { error: t(locale, 'maxRegions', { count: MAX_REGIONS_PER_SUBSCRIPTION }) };
+    return { error: t(locale)('maxRegions', { count: MAX_REGIONS_PER_SUBSCRIPTION }) };
   }
   return { minMagnitude, regions };
 }

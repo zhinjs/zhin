@@ -29,7 +29,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -182,7 +182,7 @@ export function WechatMpWorkbench({
   pluginIdOverride,
   localeOverride,
 }: WechatMpWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale = localeOverride ?? detectedLocale;
   const msg = WECHAT_MP_WORKBENCH_MESSAGES[locale];
 

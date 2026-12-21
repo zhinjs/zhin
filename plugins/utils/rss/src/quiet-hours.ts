@@ -2,7 +2,7 @@ import { adminText, type AdminTextKey } from './admin-i18n.js';
 
 export class LocalizedQuietHoursError extends TypeError {
   readonly messageKey: AdminTextKey;
-  constructor(messageKey: AdminTextKey) { super(adminText('zh-CN', messageKey)); this.messageKey = messageKey; }
+  constructor(messageKey: AdminTextKey) { super(adminText('zh-CN')(messageKey)); this.messageKey = messageKey; }
 }
 
 export type RssQuietHours = {

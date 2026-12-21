@@ -15,7 +15,7 @@ export default defineAgentTool<{ user_ids: string; content: string }>({
     const endpoint = context.$client;
     const msgContent = { msgtype: 'text', text: { content } };
     const success = await endpoint.sendWorkNotice(user_ids.split(','), msgContent);
-    return { success, message: success ? t(context.locale, 'workNoticeSent') : t(context.locale, 'sendFailed') };
+    return { success, message: success ? t(context.locale)('workNoticeSent') : t(context.locale)('sendFailed') };
   },
 });
 

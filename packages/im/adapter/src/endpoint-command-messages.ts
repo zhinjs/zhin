@@ -1,25 +1,5 @@
-import { createMessages } from '@zhin.js/kernel';
+import { createTranslator } from '@zhin.js/kernel';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-export const endpointCommandMessages = createMessages({
-  forbidden: { 'zh-CN': '仅聊天角色 owner 可执行 {adapter} endpoint 管理命令', en: 'Only the chat role owner may manage {adapter} endpoints' },
-  running: { 'zh-CN': '【运行中的 {adapter} endpoints】', en: '[Running {adapter} endpoints]' },
-  runtimeConfigured: { 'zh-CN': '【{adapter} 持久账号配置】', en: '[Persistent {adapter} accounts]' },
-  migrationRequired: { 'zh-CN': '请管理员先在 Console 核对账号清单并确认一次迁移；当前尚未写入。', en: 'An administrator must review and confirm the one-time account migration in Console. Nothing was written.' },
-  runtimeAdded: { 'zh-CN': '账号「{id}」配置已保存，尚未启动；可在 Console 手动启动，无需重启进程。', en: 'Account “{id}” was saved without starting. Start it manually in Console; no process restart is needed.' },
-  runtimeRemoved: { 'zh-CN': '账号「{id}」删除配置已保存，正在取消并关闭目标连接；请在 Console 查看执行状态。', en: 'Removal of “{id}” was saved. Its connection is being cancelled and closed; check execution status in Console.' },
-  runtimeFailed: { 'zh-CN': '账号操作未能完成，请检查输入或查看 Console。', en: 'The account operation failed. Check the input or Console.' },
-  runtimeUnknown: { 'zh-CN': '账号提交结果未知，请刷新 Console 核实状态，勿重复提交。', en: 'The account commit outcome is unknown. Refresh Console to verify its state; do not resubmit.' },
-  runtimeConflict: { 'zh-CN': '账号配置已变化，请刷新 Console 后再操作。', en: 'Account configuration changed. Refresh Console before another action.' },
-  runtimeNotFound: { 'zh-CN': '账号「{id}」不存在。', en: 'Account “{id}” does not exist.' },
-  credential: { 'zh-CN': '敏感字段', en: 'sensitive field' },
-  none: { 'zh-CN': '  （无）', en: '  (none)' },
-  fieldList: { 'zh-CN': '\n字段：{fields}', en: '\nFields: {fields}' },
-  required: { 'zh-CN': '必填', en: 'required' },
-  addUsage: { 'zh-CN': '用法：{command} <id> <key=value...>{fields}', en: 'Usage: {command} <id> <key=value...>{fields}' },
-  noCommand: { 'zh-CN': '当前没有可确认的聊天命令入口，请在目标会话查看指令菜单。', en: 'No chat command entry can be confirmed in this context. View the command menu in the target conversation.' },
-  missingFields: { 'zh-CN': '缺少必填字段：{fields}。{usage}', en: 'Missing required fields: {fields}. {usage}' },
-  removeUsage: { 'zh-CN': '用法：{command} <id>', en: 'Usage: {command} <id>' },
-  listDescription: { 'zh-CN': '列出 {adapter} 运行状态与持久账号配置', en: 'List {adapter} account configuration and runtime status' },
-  addDescription: { 'zh-CN': '保存 {adapter} 账号配置，之后手动启动', en: 'Save a {adapter} account without starting it' },
-  removeDescription: { 'zh-CN': '移除 {key} 账号配置并关闭目标连接', en: 'Remove a {key} account and close its connection' },
-});
+export const endpointCommandMessages = createTranslator({ "zh-CN": localeZhCN["endpoint-command-messages"], en: localeEn["endpoint-command-messages"] });

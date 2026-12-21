@@ -131,7 +131,33 @@ export {
   type UsePluginRpcOptions,
   type UsePluginDataOptions,
 } from './ui/rpc.js';
-export { useLocale, detectLocale, translate, formatClock, type PluginUiText } from './ui/locale.js';
+export { formatClock } from './ui/intl.js';
+export { KIT_MESSAGES } from './ui/kit-messages.js';
+export {
+  DEFAULT_INTL_LOCALE,
+  INTL_BUILTIN_LOCALES,
+  IntlProvider,
+  canonicalizeLocale,
+  createFormatter,
+  createTranslator,
+  formatMessage,
+  resolveLocaleChain,
+  useCurrentLocale,
+  useFormatter,
+  useTranslations,
+  type IntlFormatter,
+  type IntlLocaleLoader,
+  type IntlLocaleLoaderMap,
+  type IntlLocaleMessagesMap,
+  type IntlMessageTree,
+  type IntlMessageValue,
+  type IntlMessageValues,
+  type IntlNamespaceKeyOf,
+  type IntlNestedKeyOf,
+  type IntlProviderProps,
+  type IntlSubtreeAt,
+  type IntlTranslator,
+} from './ui/intl.js';
 
 // Declarative page renderer on @zhin.js/ui (ADR 0063 P2).
 export {

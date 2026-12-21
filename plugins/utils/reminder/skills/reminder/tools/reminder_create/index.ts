@@ -46,7 +46,7 @@ export default defineAgentTool({
       ].filter(Boolean);
       if (modes.length !== 1) {
         throw new ReminderInputError(
-          t(context.locale, 'toolMode')
+          t(context.locale)('toolMode')
         );
       }
       const service = context.use(reminderServiceToken);
@@ -59,12 +59,12 @@ export default defineAgentTool({
           Date.now() + intervalMs,
           intervalMs
         );
-        return `${t(context.locale, 'createdPeriodic')}\n${service.describe(task, context.locale)}`;
+        return `${t(context.locale)('createdPeriodic')}\n${service.describe(task, context.locale)}`;
       }
       if (after) {
         const delayMs = parseRelativeDelayMs(after, context.locale);
         const task = await service.add(actor, text, Date.now() + delayMs, null);
-        return `${t(context.locale, 'created')}\n${service.describe(task, context.locale)}`;
+        return `${t(context.locale)('created')}\n${service.describe(task, context.locale)}`;
       }
       const task = await service.add(
         actor,
@@ -72,7 +72,7 @@ export default defineAgentTool({
         parseReminderInstant(at!, context.locale),
         null
       );
-      return `${t(context.locale, 'created')}\n${service.describe(task, context.locale)}`;
+      return `${t(context.locale)('created')}\n${service.describe(task, context.locale)}`;
     });
   },
 });

@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from '@zhin.js/kernel';
+import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { reportInboundOutcome, type Message } from '@zhin.js/core/runtime';
 import { sessionKeyLedgerId, type SessionToldLedger } from '../../memory/told-ledger.js';
 import { deliveredMessageContextRef, deliveredTextDigest } from '../../session/context-provenance.js';
@@ -23,11 +23,14 @@ export const CLEARED_MESSAGE = Object.freeze({
   en: 'Cleared the AI conversation context for this session. Long-term memory and scheduled tasks are not affected.',
 });
 
-export const clearCommandMessages = createMessages({ cleared: CLEARED_MESSAGE });
+export const clearCommandMessages = createTranslator({
+  'zh-CN': { cleared: CLEARED_MESSAGE['zh-CN'] },
+  en: { cleared: CLEARED_MESSAGE.en },
+});
 
 /** The fixed confirmation sent after a clear. */
 export function clearedText(locale: Locale | undefined): string {
-  return clearCommandMessages(locale, 'cleared');
+  return clearCommandMessages(locale)('cleared');
 }
 
 /** The leading mentions of a group message (same shape the command suggestion strips). */

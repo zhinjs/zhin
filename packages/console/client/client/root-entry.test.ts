@@ -10,7 +10,7 @@ describe('@zhin.js/client root entry', () => {
   it('exports the data, locale, plugin ID helpers and the declarative renderer (ADR 0063 D14)', async () => {
     const root = await import('./index.js');
     for (const name of [
-      'usePluginRpc', 'usePluginData', 'useRpcResource', 'useLocale', 'detectLocale', 'translate', 'formatClock',
+      'usePluginRpc', 'usePluginData', 'useRpcResource', 'useTranslations', 'useCurrentLocale', 'useFormatter', 'IntlProvider', 'formatClock',
       'resolvePluginId', 'resolveSyncPluginId', 'resolveAdapterConsolePluginId',
       'DeclarativePageView', 'createDeclarativePage', 'DataTable', 'DECLARATIVE_PAGE_CAPABILITIES',
       'AdapterConsolePage', 'ADAPTER_CONSOLE_PAGE_CAPABILITIES', 'createCommentReviewPage',

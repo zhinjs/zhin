@@ -12,7 +12,7 @@ export function currentGuild(context: KookToolContext): string {
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'kook' ? origin.conversation : undefined;
   const guildId = conversation?.kind === 'channel' && conversation.parent?.kind === 'channel' ? conversation.parent.id : '';
-  if (!guildId) throw new Error(t(context.locale, 'guildRequired'));
+  if (!guildId) throw new Error(t(context.locale)('guildRequired'));
   context.signal?.throwIfAborted();
   return guildId;
 }
@@ -74,12 +74,12 @@ export async function requireRoleBelowRequester(context: KookToolContext, guildI
   const id = String(roleId).trim();
   const hierarchy = await guildHierarchy(context, guildId);
   const target = hierarchy.positions.get(id);
-  if (id === EVERYONE_ROLE_ID || target === undefined) return t(context.locale, 'roleMissing', { p0: roleId });
+  if (id === EVERYONE_ROLE_ID || target === undefined) return t(context.locale)('roleMissing', { p0: roleId });
   const requester = requesterOf(context);
-  if (!requester) return t(context.locale, 'roleAboveRequester', { p0: roleId });
+  if (!requester) return t(context.locale)('roleAboveRequester', { p0: roleId });
   if (requester === hierarchy.ownerId) return undefined;
   const best = await highestPosition(context, guildId, requester, hierarchy);
-  return best !== undefined && target > best ? undefined : t(context.locale, 'roleAboveRequester', { p0: roleId });
+  return best !== undefined && target > best ? undefined : t(context.locale)('roleAboveRequester', { p0: roleId });
 }
 
 /**
@@ -90,10 +90,10 @@ export async function requireMemberBelowRequester(context: KookToolContext, guil
   const hierarchy = await guildHierarchy(context, guildId);
   const requester = requesterOf(context);
   const target = String(userId).trim();
-  if (!requester || target === hierarchy.ownerId) return t(context.locale, 'memberAboveRequester', { p0: userId });
+  if (!requester || target === hierarchy.ownerId) return t(context.locale)('memberAboveRequester', { p0: userId });
   if (requester === hierarchy.ownerId) return undefined;
   const mine = await highestPosition(context, guildId, requester, hierarchy);
-  if (mine === undefined) return t(context.locale, 'memberAboveRequester', { p0: userId });
+  if (mine === undefined) return t(context.locale)('memberAboveRequester', { p0: userId });
   const theirs = await highestPosition(context, guildId, target, hierarchy);
-  return theirs === undefined || theirs > mine ? undefined : t(context.locale, 'memberAboveRequester', { p0: userId });
+  return theirs === undefined || theirs > mine ? undefined : t(context.locale)('memberAboveRequester', { p0: userId });
 }

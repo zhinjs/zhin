@@ -7,7 +7,7 @@ import { describeGlobalOwnerRequired } from '@zhin.js/permission';
 import {
   readOperationSession,
   type OperationSession,
-  createMessages,
+  createTranslator,
   normalizeDeliveryTarget,
   resolveLocale,
   type DeliveryTarget,
@@ -19,6 +19,8 @@ import type { ConsoleAuditEntry } from '@zhin.js/http';
 import { senderIsGlobalOwner, type ImRuntime } from '@zhin.js/core/runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { unauthorizedCommandReply } from './unauthorized-command-reply.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 const RESTART_RECEIPT_RELATIVE_PATH = join('.zhin', 'restart-receipt.json');
 /** Stale restart receipts older than 5 minutes are discarded without sending. */
@@ -29,36 +31,7 @@ const ENDPOINT_POLL_INTERVAL_MS = 200;
 /** #1250: a `restart` must be confirmed by the same sender in the same conversation within this window. */
 export const RESTART_CONFIRM_WINDOW_MS = 60_000;
 
-const messages = createMessages({
-  description: {
-    'zh-CN': '安全重启 Bot 进程（需二次确认），重启完成后于当前会话回报结果（仅限全局 Bot 主人）',
-    en: 'Safely restart the Bot process (needs a confirmation) and report the outcome in this conversation (global Bot owner only)',
-  },
-  confirmPrompt: {
-    'zh-CN': '⚠️ 将重启实例，所有会话会短暂中断。{seconds} 秒内回复 {command} 以确认。',
-    en: '⚠️ This restarts the instance and briefly interrupts every conversation. Reply {command} within {seconds} seconds to confirm.',
-  },
-  confirmMissing: {
-    'zh-CN': '没有待确认的重启，或确认已过期；请重新发送 {command}。',
-    en: 'No restart is waiting for confirmation, or it expired. Send {command} again.',
-  },
-  usage: {
-    'zh-CN': 'ℹ️ 用法：{command}，再在 {seconds} 秒内发送 {confirm} 确认。',
-    en: 'ℹ️ Usage: {command}, then send {confirm} within {seconds} seconds to confirm.',
-  },
-  unsupported: {
-    'zh-CN': '当前进程未受 Supervisor 守护（如使用了 --once 或裸 node 启动），无法在聊天中自动重启；请在宿主机重启服务。',
-    en: 'This process is not supervised (e.g. started with --once or bare node) and cannot self-restart from chat.',
-  },
-  restarting: {
-    'zh-CN': '🔄 正在重启 Bot，重启完成后将在当前会话通知你…',
-    en: '🔄 Restarting Bot. Will report back in this conversation once online...',
-  },
-  persistFailed: {
-    'zh-CN': '无法写入重启回执，已取消重启。',
-    en: 'Failed to persist restart receipt; restart aborted.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance["restart-host-installer"], en: localeEn.instance["restart-host-installer"] });
 
 export interface PendingRestartReceipt {
   readonly version: 1;
@@ -187,8 +160,8 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
       commandFeatureId,
       'restart',
       defineCommand({
-        description: messages('zh-CN', 'description'),
-        descriptionI18n: { en: messages('en', 'description') },
+        description: messages('zh-CN')('description'),
+        descriptionI18n: { en: messages('en')('description') },
         alias: ['重启', 'reboot'],
         params: { action: { type: 'string', optional: true, suggestions: ['confirm'] } },
         options: {},
@@ -225,7 +198,7 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
           }
           if (!options.restartSupported()) {
             audit('restart', 'denied', 'unsupported');
-            return messages(locale, 'unsupported');
+            return messages(locale)('unsupported');
           }
           const restartCommand = command.formatCommand('restart') ?? 'restart';
           const confirmCommand = `${restartCommand} confirm`;
@@ -236,11 +209,11 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
           if (!action) {
             pending.set(pendingKey, { conversationKey, expiresAt: now() + RESTART_CONFIRM_WINDOW_MS });
             audit('restart', 'ok', 'confirmation-requested');
-            return messages(locale, 'confirmPrompt', { seconds, command: confirmCommand });
+            return messages(locale)('confirmPrompt', { seconds, command: confirmCommand });
           }
           // #1250 第 74 批：确认词中英文都认（`confirm` / `确认` / `确定` / `ok` / `yes` …，见 `@zhin.js/core`）。
           if (!isConfirmWord(action)) {
-            return messages(locale, 'usage', { command: restartCommand, confirm: confirmCommand, seconds });
+            return messages(locale)('usage', { command: restartCommand, confirm: confirmCommand, seconds });
           }
           const awaiting = pending.get(pendingKey);
           if (!awaiting || awaiting.expiresAt < now() || awaiting.conversationKey !== conversationKey) {
@@ -252,7 +225,7 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
             const othersOnly = !awaiting && [...pending].some(([key, entry]) =>
               key !== pendingKey && entry.conversationKey === conversationKey && entry.expiresAt >= now());
             audit('restart', 'denied', othersOnly ? 'confirmation-not-own' : 'confirmation-missing');
-            const missing = messages(locale, 'confirmMissing', { command: restartCommand });
+            const missing = messages(locale)('confirmMissing', { command: restartCommand });
             return othersOnly ? unauthorized(missing, 'confirmation-not-own', true) : missing;
           }
           pending.delete(pendingKey);
@@ -268,7 +241,7 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
             });
           } catch {
             audit('restart', 'error', 'receipt-not-persisted');
-            return messages(locale, 'persistFailed');
+            return messages(locale)('persistFailed');
           }
           audit('restart', 'ok', 'confirmed');
           logger.info(formatCompact({
@@ -284,7 +257,7 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
             void options.requestRestart();
           }, delayMs);
           timer.unref?.();
-          return messages(locale, 'restarting');
+          return messages(locale)('restarting');
         },
       }),
     );

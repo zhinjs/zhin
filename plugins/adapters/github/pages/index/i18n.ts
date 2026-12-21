@@ -1,6 +1,6 @@
 import type { WorkbenchLocale } from './types.js';
 
-export { useLocale } from '@zhin.js/client';
+export { useCurrentLocale, useTranslations } from '@zhin.js/client';
 
 export function pickText(locale: WorkbenchLocale, zh: string, en: string): string {
   return locale === 'en' ? en : zh;

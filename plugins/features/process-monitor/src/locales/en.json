@@ -1,0 +1,20 @@
+{
+  "i18n": {
+    "days": "{days}d {hours}h",
+    "hours": "{hours}h {minutes}m",
+    "minutes": "{minutes}m",
+    "seconds": "{seconds}s",
+    "title": "📊 Process status",
+    "pid": "🚀 Current PID: {pid}",
+    "uptime": "⏱️  Uptime: {duration}",
+    "memory": "💾 Memory usage: {memory} MB",
+    "restarts": "🔄 Total restarts: {count}",
+    "crashes": "💥 Crashes: {count}",
+    "totalUptime": "📈 Total uptime: {duration}",
+    "host": "🖥️  Host: {host}",
+    "since": "📅 Totals above since {date}{estimated}",
+    "sinceEstimated": " (estimated from the state file)",
+    "last24h": "🕒 Last 24 hours: {crashes} crashes, {restarts} restarts",
+    "platform": "💻 Platform: {platform}"
+  }
+}

@@ -32,7 +32,7 @@ export function admissionRejectionNotice(
   locale?: Locale,
 ): string | undefined {
   // `stopped` has its own notice; `not_addressed` is never shown.
-  if (reason === 'queue_full' || reason === 'expired') return t(locale, reason);
+  if (reason === 'queue_full' || reason === 'expired') return t(locale)(reason);
   return undefined;
 }
 

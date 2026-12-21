@@ -19,7 +19,7 @@ export default defineAgentTool<{ user_id?: string; group_id?: string }>({
   async execute({ user_id: userId, group_id: requestedGroupId }, context) {
     const runtime = context.use(groupSuiteRuntimeToken);
     const model = getCheckinModel(runtime.db);
-    if (!model) return t(context.locale, 'checkinDb');
+    if (!model) return t(context.locale)('checkinDb');
     const groupId = conversationKey(toolGroupConversation(context, requestedGroupId));
     const query = {
       ...(userId ? { user_id: userId } : {}),
@@ -27,12 +27,12 @@ export default defineAgentTool<{ user_id?: string; group_id?: string }>({
     };
     const rows = await model.select().where(query);
     if (userId) {
-      if (rows.length === 0) return t(context.locale, 'userCheckinEmpty', { user: userId });
+      if (rows.length === 0) return t(context.locale)('userCheckinEmpty', { user: userId });
       const user = rows[0]!;
-      return t(context.locale, 'userCheckinInfo', { name: String(user.user_name ?? userId), points: Number(user.points ?? 0), total: Number(user.total_checkins ?? 0), streak: Number(user.streak ?? 0), max: Number(user.max_streak ?? 0), last: String(user.last_checkin ?? '') });
+      return t(context.locale)('userCheckinInfo', { name: String(user.user_name ?? userId), points: Number(user.points ?? 0), total: Number(user.total_checkins ?? 0), streak: Number(user.streak ?? 0), max: Number(user.max_streak ?? 0), last: String(user.last_checkin ?? '') });
     }
     const totalPoints = rows.reduce((sum, user) => sum + Number(user.points ?? 0), 0);
     const todayCount = rows.filter((user) => user.last_checkin === todayStr()).length;
-    return t(context.locale, 'checkinOverview', { users: rows.length, points: totalPoints, today: todayCount });
+    return t(context.locale)('checkinOverview', { users: rows.length, points: totalPoints, today: todayCount });
   },
 });

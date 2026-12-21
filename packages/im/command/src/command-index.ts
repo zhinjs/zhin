@@ -433,7 +433,7 @@ export class CommandIndex {
         namespace,
         // A preferred alias that was skipped (taken by another command) is not displayed.
         preferredSegments: Object.freeze(Object.fromEntries(Object.entries(slot.definition.preferredAliasI18n ?? {})
-          .filter(([, entry]) => routedAliases.has(splitCommand(entry).join(' ')))
+          .filter((pair): pair is [string, string] => typeof pair[1] === 'string' && routedAliases.has(splitCommand(pair[1]).join(' ')))
           .map(([locale, entry]) =>
             [locale, Object.freeze([...namespace, ...aliasRuntimeSegments(entry, primarySegments.slice(namespace.length))])]))),
         parameter,
@@ -506,7 +506,7 @@ export class CommandIndex {
   /** Return the configured menu entry only when the calling environment is known. */
   formatMenu(prefix: string | undefined, locale: Locale): string | undefined {
     if (prefix === undefined || !this.#menu) return undefined;
-    return prefix + (this.#menu.keyword ?? commandMessages(locale, 'menuKeyword'));
+    return prefix + (this.#menu.keyword ?? commandMessages(locale)('menuKeyword'));
   }
 
   has(name: string): boolean {
@@ -528,7 +528,7 @@ export class CommandIndex {
   routes(input: CommandMatchInput, locale: Locale = 'zh-CN', source?: unknown): boolean {
     const text = typeof input === 'string' ? input.trim() : exactMessageText(input);
     if (this.#menu && text !== undefined) {
-      const keyword = this.#menu.keyword ?? commandMessages(locale, 'menuKeyword');
+      const keyword = this.#menu.keyword ?? commandMessages(locale)('menuKeyword');
       const first = (text.split(/\s/u)[0] ?? '').replace(/^\//u, '').toLowerCase();
       if (text === keyword || text.startsWith(`${keyword} `)
         || (this.#menu.keyword === undefined && DEFAULT_MENU_KEYWORDS.has(first))) return true;
@@ -601,7 +601,7 @@ export class CommandIndex {
     const names = await this.suggest(text, options);
     if (names.length === 0) return undefined;
     const locale = options.locale ?? commandLocale(options.source, options.snapshot ?? this.snapshot);
-    return commandMessages(locale, 'didYouMean', { commands: formatList(locale, names) });
+    return commandMessages(locale)('didYouMean', { commands: formatList(locale, names) });
   }
 
   async execute(name: string, args: readonly string[] = [], operationSnapshot: RuntimeSnapshot = this.snapshot): Promise<unknown> {
@@ -666,7 +666,7 @@ export class CommandIndex {
     const sourcePrefix = commandPrefix ?? sourceCommandPrefix(source);
     const prefix = sourcePrefix ?? '';
     if (this.#menu) {
-      const keyword = this.#menu.keyword ?? commandMessages(locale, 'menuKeyword');
+      const keyword = this.#menu.keyword ?? commandMessages(locale)('menuKeyword');
       const menuResult = await this.#dispatchMenu(input, { commandPrefix: prefix, snapshot: operationSnapshot, locale, keyword, source });
       if (menuResult !== undefined) {
         return Object.freeze({
@@ -706,7 +706,7 @@ export class CommandIndex {
     const help = commandHelp(commandDisplayName(match.command, locale), definition, prefix, locale);
     if (match.helpRequested) {
       const subcommands = await this.#subcommandLines(staticPrefix(match.command.segments), { prefix, source, snapshot: operationSnapshot, locale });
-      const value = subcommands.length > 0 ? [help, '', commandMessages(locale, 'subcommandTitle'), ...subcommands].join('\n') : help;
+      const value = subcommands.length > 0 ? [help, '', commandMessages(locale)('subcommandTitle'), ...subcommands].join('\n') : help;
       return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value });
     }
     const parsed = parseCommandArguments(definition, match.remaining, resolveDynamicParams(match.params, authorSource), resolveCommandSession(authorSource), locale);
@@ -768,8 +768,8 @@ export class CommandIndex {
     const group = words.join(' ');
     const owner = this.#commands.find(record => startsWithWords(record.segments, words))?.slot.owner ?? context.snapshot.root;
     return Object.freeze({ matched: true, status: 'executed', command: group, owner,
-      value: [commandMessages(context.locale, 'groupTitle', { group: `${context.prefix}${group}` }), ...lines,
-        '', commandMessages(context.locale, 'helpHint', { command: `${context.prefix}${group} <…>` })].join('\n') });
+      value: [commandMessages(context.locale)('groupTitle', { group: `${context.prefix}${group}` }), ...lines,
+        '', commandMessages(context.locale)('helpHint', { command: `${context.prefix}${group} <…>` })].join('\n') });
   }
 
   /**
@@ -994,7 +994,7 @@ export class CommandIndex {
         const pageText = args[flag + 1] ?? '';
         if (flag > 1 || args.length !== flag + 2 || !/^[1-9]\d*$/u.test(pageText)
           || !Number.isSafeInteger(Number(pageText))) {
-          return { value: commandMessages(locale, 'invalidPage', { command: `${commandPrefix}${keyword}` }) };
+          return { value: commandMessages(locale)('invalidPage', { command: `${commandPrefix}${keyword}` }) };
         }
         return this.#buildMenu({ pluginKey: flag === 1 ? args[0] : undefined, page: Number(pageText) }, context);
       }
@@ -1011,7 +1011,7 @@ export class CommandIndex {
       : root;
 
     const node = snapshot.tree.get(targetId);
-    if (!node) return { value: commandMessages(locale, 'missingPlugin', { plugin: pluginKey ?? '' }) };
+    if (!node) return { value: commandMessages(locale)('missingPlugin', { plugin: pluginKey ?? '' }) };
 
     const listable = await Promise.all(this.#commands.map(async (cmd) => (await this.#listable(cmd, source, snapshot)) ? cmd : undefined));
     const available = listable.filter((cmd): cmd is CommandRecord => cmd !== undefined);
@@ -1035,17 +1035,17 @@ export class CommandIndex {
 
     const pages = Math.max(1, Math.ceil((effectiveCommands.length + children.length) / MENU_PAGE_SIZE));
     const invocation = `${commandPrefix}${keyword}${pluginKey ? ` ${pluginKey}` : ''}`;
-    if (page > pages) return { value: commandMessages(locale, 'pageOutOfRange', { pages, command: invocation }) };
+    if (page > pages) return { value: commandMessages(locale)('pageOutOfRange', { pages, command: invocation }) };
     const offset = (page - 1) * MENU_PAGE_SIZE;
     const pageCommands = effectiveCommands.slice(offset, offset + MENU_PAGE_SIZE);
     const pageChildren = children.slice(Math.max(0, offset - effectiveCommands.length), Math.max(0, offset + MENU_PAGE_SIZE - effectiveCommands.length));
 
     // The Root's internal instance key ("root") is not a name: use the project's display name, else a plain title.
     const rootName = targetId === root ? node.metadata?.displayName : undefined;
-    const displayKey = pluginKey ?? (targetId === root ? rootName ?? commandMessages(locale, 'rootMenuName') : node.instanceKey);
+    const displayKey = pluginKey ?? (targetId === root ? rootName ?? commandMessages(locale)('rootMenuName') : node.instanceKey);
     const lines: string[] = [targetId === root && !rootName
-      ? commandMessages(locale, 'rootMenuTitle') : commandMessages(locale, 'menuTitle', { plugin: displayKey })];
-    if (pages > 1) lines.push(commandMessages(locale, 'menuSummary', { page, pages, commands: effectiveCommands.length, plugins: children.length }));
+      ? commandMessages(locale)('rootMenuTitle') : commandMessages(locale)('menuTitle', { plugin: displayKey })];
+    if (pages > 1) lines.push(commandMessages(locale)('menuSummary', { page, pages, commands: effectiveCommands.length, plugins: children.length }));
 
     if (pageCommands.length > 0) {
       lines.push('');
@@ -1058,7 +1058,7 @@ export class CommandIndex {
 
     if (pageChildren.length > 0) {
       lines.push('');
-      lines.push(commandMessages(locale, 'childPlugins'));
+      lines.push(commandMessages(locale)('childPlugins'));
       for (const child of pageChildren) {
         const childKey = pluginKey ? `${pluginKey}.${child.instanceKey}` : child.instanceKey;
         const label = child.metadata?.displayName ?? child.instanceKey;
@@ -1068,13 +1068,13 @@ export class CommandIndex {
 
     if (effectiveCommands.length === 0 && children.length === 0) {
       lines.push('');
-      lines.push(commandMessages(locale, 'emptyMenu'));
+      lines.push(commandMessages(locale)('emptyMenu'));
     }
 
     const hints: string[] = [];
-    if (children.length > 0) hints.push(commandMessages(locale, 'pluginHint', { command: `${commandPrefix}${keyword}` }));
-    if (page > 1) hints.push(commandMessages(locale, 'previousPage', { command: `${invocation} --page ${page - 1}` }));
-    if (page < pages) hints.push(commandMessages(locale, 'nextPage', { command: `${invocation} --page ${page + 1}` }));
+    if (children.length > 0) hints.push(commandMessages(locale)('pluginHint', { command: `${commandPrefix}${keyword}` }));
+    if (page > 1) hints.push(commandMessages(locale)('previousPage', { command: `${invocation} --page ${page - 1}` }));
+    if (page < pages) hints.push(commandMessages(locale)('nextPage', { command: `${invocation} --page ${page + 1}` }));
     const hint = hints.length ? hints.join('\n') : undefined;
     if (hint) {
       lines.push('');

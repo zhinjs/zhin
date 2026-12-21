@@ -20,7 +20,7 @@ export default defineAgentTool<GroupMemberInfoInput>({
     const group_id = currentGroup(context);
     // pickMember 返回的是实体对象，序列化后只剩 `{}`：模型会据此以为成员不在群里。按 group_kick 的口径实时查询。
     const info = await freshMember(context.$client, group_id, user_id);
-    if (!info) return { success: false, message: t(context.locale, 'memberMissing') };
+    if (!info) return { success: false, message: t(context.locale)('memberMissing') };
     return {
       success: true,
       member: {

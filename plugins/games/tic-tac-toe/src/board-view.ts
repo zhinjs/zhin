@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import type { SendContent } from '@zhin.js/core/runtime';
 import {
   buildGridKeyboard,
@@ -17,6 +17,8 @@ import {
   X,
   O,
 } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /** 游戏前缀（用于 payload） */
 export const TTT_PREFIX = 'ttt';
@@ -66,7 +68,7 @@ export function buildBoardInteractive(options: {
     cols: 3,
     cells: boardToCells(board, highlight),
     // 进行中：明说回复 1–9 按棋盘位置落子（#1250 game-button-label-text-not-accepted）。
-    statusLine: terminal ? statusLine : `${statusLine}\n${messages(options.locale, 'text1')}`,
+    statusLine: terminal ? statusLine : `${statusLine}\n${messages(options.locale)('text1')}`,
     terminal,
     omitAsciiBoard,
     renderAscii: renderTttAscii,
@@ -74,7 +76,7 @@ export function buildBoardInteractive(options: {
     numbering: 'position',
     replyHint: terminal ? 'ordinal-or-label' : false,
     postChoices: terminal
-      ? [{ id: 'restart', label: messages(options.locale, 'text2'), style: 'primary' }]
+      ? [{ id: 'restart', label: messages(options.locale)('text2'), style: 'primary' }]
       : undefined,
     channelType,
   });
@@ -102,7 +104,4 @@ export function markName(mark: Cell): string {
   return mark === X ? '✕' : '○';
 }
 
-const messages = createMessages({
-  text1: { 'zh-CN': "回复 1–9 在对应位置落子（左上为 1，右下为 9）", en: "Reply 1–9 to place a piece (1 = top left, 9 = bottom right)" },
-  text2: { 'zh-CN': "🔄 再来一局", en: "🔄 Play again" },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["board-view"], en: localeEn["board-view"] });

@@ -44,7 +44,7 @@ export interface ChoiceKeyboardOptions {
 
 /** 游戏卡片统一的回复提示行（#1250 game-button-label-text-not-accepted）。 */
 function choiceReplyHintLine(kind: 'ordinal-or-label' | 'label', locale?: Locale): string {
-  return gameMessages(locale, kind === 'label' ? 'replyLabel' : 'replyOrdinalOrLabel');
+  return gameMessages(locale)(kind === 'label' ? 'replyLabel' : 'replyOrdinalOrLabel');
 }
 
 /**

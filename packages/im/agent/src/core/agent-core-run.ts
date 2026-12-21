@@ -262,7 +262,7 @@ export async function* runAgentLoopTextTurnRun(
   const progressState = () => ({
     steps: state.iterations,
     interimText: !state.answering && state.lastAssistantHadToolCalls ? state.lastAssistantText : undefined,
-    activityText: turnReplyMessages(input.turnContext.input?.locale, state.activeTools > 0 ? 'waiting' : 'working'),
+    activityText: turnReplyMessages(input.turnContext.input?.locale)(state.activeTools > 0 ? 'waiting' : 'working'),
   });
   stopProgressFn = input.interactiveRun && !state.answering ? reporter?.watch(progressState) : undefined;
   const restartProgress = () => {

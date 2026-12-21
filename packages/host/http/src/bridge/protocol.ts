@@ -38,6 +38,10 @@ import type { RouteMeta } from '../openapi.js';
  * ({@link INSTANCE_BRIDGE_FEATURES}) and the gateway only sends them to an instance that did:
  * - `plugins.apply` / `plugins.apply.result` (zhinjs/zhin#1250): apply a plugin enable / disable
  *   written to the root configuration in the running generation, without a process restart.
+ * - `alert.send` / `alert.send.result`: deliver a `gateway.alerts` notification through one of
+ *   the instance's bot accounts (the regular outbound send chain).
+ *
+ * Instance → gateway reports the gateway may not know are ignored by it (`memory`, `endpoints`).
  */
 export const INSTANCE_BRIDGE_PROTOCOL_VERSION = 3;
 
@@ -45,6 +49,8 @@ export const INSTANCE_BRIDGE_PROTOCOL_VERSION = 3;
 export const INSTANCE_BRIDGE_FEATURES = Object.freeze({
   /** Answers `plugins.apply` with `plugins.apply.result`. */
   PLUGINS_APPLY: 'plugins.apply',
+  /** Answers `alert.send` with `alert.send.result`. */
+  ALERT_SEND: 'alert.send',
 } as const);
 
 export type InstanceBridgeFeature = (typeof INSTANCE_BRIDGE_FEATURES)[keyof typeof INSTANCE_BRIDGE_FEATURES];
@@ -263,7 +269,42 @@ export interface InstanceMemoryPayload {
   readonly at: number;
 }
 
+/** Connection state of one bot account, as the instance reports it in `endpoints`. */
+export interface InstanceEndpointState {
+  /** Stable account id within the instance (capability id). */
+  readonly id: string;
+  /** Adapter the account belongs to (what `alert.send` takes as `adapter`). */
+  readonly adapter: string;
+  /** Account name (what `alert.send` takes as `endpoint`). */
+  readonly name: string;
+  readonly online: boolean;
+  /** Adapter phase, e.g. `starting`, `reconnecting`, `failed`, `awaiting_assist`. */
+  readonly phase: string;
+  /** Stopped on purpose (Console stop, shutdown): never an outage. */
+  readonly stopped?: boolean;
+  /** Redacted reason of the last failed start, `category: message`. */
+  readonly error?: string;
+}
+
+/**
+ * Connection state of every bot account, sent after `ready` and whenever it changes:
+ * `gateway.alerts` watches accounts that stay offline. A gateway that does not know the type
+ * ignores it, so this needs no protocol version.
+ */
+export interface InstanceEndpointsPayload {
+  readonly endpoints: readonly InstanceEndpointState[];
+}
+
+/** Outcome of one `alert.send`; `message` is a redacted failure text. */
+export interface AlertSendResultPayload {
+  readonly outcome: 'sent' | 'failed';
+  readonly message?: string;
+}
+
 export type InstanceCatalogMessage = BridgeMessage<'catalog', InstanceCatalogPayload>;
+export type InstanceEndpointsMessage = BridgeMessage<'endpoints', InstanceEndpointsPayload>;
+/** Answer to the gateway's `alert.send` with the same `id`. */
+export type InstanceAlertSendResultMessage = BridgeStreamMessage<'alert.send.result', AlertSendResultPayload>;
 export type InstanceMemoryMessage = BridgeMessage<'memory', InstanceMemoryPayload>;
 export type InstanceAuditMessage = BridgeMessage<'audit', InstanceAuditPayload>;
 /** Answer to the gateway's `plugins.apply` with the same `id`. */
@@ -274,7 +315,9 @@ export type InstanceToGatewayMessage =
   | InstanceCatalogMessage
   | InstanceAuditMessage
   | InstanceMemoryMessage
+  | InstanceEndpointsMessage
   | InstancePluginApplyResultMessage
+  | InstanceAlertSendResultMessage
   | InstanceRestartRequestMessage
   | InstanceRoutesMessage
   | HttpResponseHeadMessage
@@ -341,7 +384,24 @@ export interface PluginApplyPayload {
   readonly revision: string;
 }
 
+/**
+ * Send a `gateway.alerts` notification as plain text through one bot account of the instance
+ * (`type: bot` channel). The instance sends it through the outbound send chain and answers
+ * `alert.send.result`. Sent only to instances that announced {@link INSTANCE_BRIDGE_FEATURES.ALERT_SEND}.
+ */
+export interface AlertSendPayload {
+  /** Adapter name, as in the Console (`icqq`, `telegram`, …). */
+  readonly adapter: string;
+  /** Account name (endpoint key). */
+  readonly endpoint: string;
+  readonly kind: 'private' | 'group' | 'channel';
+  /** Conversation id: user, group or channel id on the platform. */
+  readonly to: string;
+  readonly text: string;
+}
+
 export type GatewayShutdownMessage = BridgeMessage<'shutdown', GatewayShutdownPayload>;
+export type GatewayAlertSendMessage = BridgeStreamMessage<'alert.send', AlertSendPayload>;
 export type GatewayPluginApplyMessage = BridgeStreamMessage<'plugins.apply', PluginApplyPayload>;
 export type GatewayPrincipalRevokedMessage = BridgeMessage<'principal-revoked', PrincipalRevokedPayload>;
 export type GatewayAddressesMessage = BridgeMessage<'host.addresses', { readonly addresses: readonly HttpHostAddress[] }>;
@@ -355,6 +415,7 @@ export type WsOpenMessage = BridgeStreamMessage<'ws.open', WsOpenPayload>;
 export type GatewayToInstanceMessage =
   | GatewayShutdownMessage
   | GatewayPluginApplyMessage
+  | GatewayAlertSendMessage
   | GatewayPrincipalRevokedMessage
   | GatewayAddressesMessage
   | HttpRequestMessage
@@ -527,6 +588,18 @@ function isPluginApplyResult(payload: Record<string, unknown>): boolean {
   return payload.message === undefined || isText(payload.message);
 }
 
+const MAX_ENDPOINT_STATES = 1024;
+/** Longest alert text the instance accepts in `alert.send`. */
+export const MAX_ALERT_TEXT_LENGTH = 8192;
+
+function isEndpointState(value: unknown): value is InstanceEndpointState {
+  if (!isRecord(value)) return false;
+  if (!isText(value.id, 512) || !isText(value.adapter, 256) || !isText(value.name, 256) || !isText(value.phase, 64)) return false;
+  if (typeof value.online !== 'boolean') return false;
+  if (value.stopped !== undefined && typeof value.stopped !== 'boolean') return false;
+  return value.error === undefined || isText(value.error);
+}
+
 function isOptionalPrincipal(value: unknown): boolean {
   return value === undefined || parseBridgePrincipal(value) !== undefined;
 }
@@ -568,6 +641,10 @@ export function parseInstanceMessage(
       return MEMORY_FIELDS.every((field) => isFiniteNonNegative(payload[field]))
         ? value as unknown as InstanceMemoryMessage
         : undefined;
+    case 'endpoints':
+      return Array.isArray(payload.endpoints) && payload.endpoints.length <= MAX_ENDPOINT_STATES && payload.endpoints.every(isEndpointState)
+        ? value as unknown as InstanceEndpointsMessage
+        : undefined;
     default:
       break;
   }
@@ -575,6 +652,9 @@ export function parseInstanceMessage(
   switch (value.type) {
     case 'plugins.apply.result':
       return isPluginApplyResult(payload) ? value as unknown as InstancePluginApplyResultMessage : undefined;
+    case 'alert.send.result':
+      if (payload.outcome !== 'sent' && payload.outcome !== 'failed') return undefined;
+      return payload.message === undefined || isText(payload.message) ? value as unknown as InstanceAlertSendResultMessage : undefined;
     case 'http.response.head':
       if (!Number.isSafeInteger(payload.status) || (payload.status as number) < 200 || (payload.status as number) > 599) return undefined;
       if (payload.statusText !== undefined && !isText(payload.statusText)) return undefined;
@@ -628,6 +708,11 @@ export function parseGatewayMessage(
       if (!isText(payload.instanceKey, 256) || !/^[a-z0-9][a-z0-9-]*$/u.test(payload.instanceKey)) return undefined;
       if (typeof payload.enabled !== 'boolean' || !isText(payload.revision, 256)) return undefined;
       return value as unknown as GatewayPluginApplyMessage;
+    case 'alert.send':
+      if (!isText(payload.adapter, 256) || payload.adapter.length === 0 || !isText(payload.endpoint, 256) || payload.endpoint.length === 0) return undefined;
+      if (payload.kind !== 'private' && payload.kind !== 'group' && payload.kind !== 'channel') return undefined;
+      if (!isText(payload.to, 256) || payload.to.length === 0 || !isText(payload.text, MAX_ALERT_TEXT_LENGTH)) return undefined;
+      return value as unknown as GatewayAlertSendMessage;
     case 'http.request':
       if (!isText(payload.method, 16) || !/^[A-Za-z]+$/u.test(payload.method)) return undefined;
       if (!isText(payload.url, limits.maxHeadBytes) || typeof payload.body !== 'boolean') return undefined;

@@ -10,7 +10,7 @@ export default defineCommand<BilibiliConfig>({
   params: { room: { type: 'string', description: '直播间号或直播间链接', descriptionI18n: { en: "Live room ID or URL" } } },
   async execute({ locale, formatCommand, params, use }) {
     const roomId = parseRoomId(String(params.room ?? ''));
-    if (!roomId) return messages(locale, 'room') + commandHint(locale, formatCommand('bili live'), '<room>');
+    if (!roomId) return messages(locale)('room') + commandHint(locale, formatCommand('bili live'), '<room>');
     const { client } = use(bilibiliRuntimeToken);
     try {
       const room = await client.getRoomInfo(roomId);
@@ -23,8 +23,8 @@ export default defineCommand<BilibiliConfig>({
       }
       return formatRoom(room, uname, liveTime, Date.now(), locale);
     } catch (error) {
-      if (error instanceof BiliApiError && error.kind === 'not_found') return messages(locale, 'missingRoom', { room: roomId });
-      return messages(locale, 'failed', { error: (error as Error).message });
+      if (error instanceof BiliApiError && error.kind === 'not_found') return messages(locale)('missingRoom', { room: roomId });
+      return messages(locale)('failed', { error: (error as Error).message });
     }
   },
 });

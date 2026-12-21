@@ -16,7 +16,7 @@ export async function runCalendarTool(
   } catch (error) {
     if (error instanceof CalendarError) throw new CalendarError(error.code, error.params, locale);
     if (error instanceof OAuthTokenError) {
-      if (error.code === 'invalid_grant' || error.code === 'not_authorized') return t(locale, error.code === 'invalid_grant' ? 'lost' : 'notAuthorized', { provider: 'Calendar' });
+      if (error.code === 'invalid_grant' || error.code === 'not_authorized') return t(locale)(error.code === 'invalid_grant' ? 'lost' : 'notAuthorized', { provider: 'Calendar' });
       return error.presentation?.format(locale) ?? error.message;
     }
     throw error;

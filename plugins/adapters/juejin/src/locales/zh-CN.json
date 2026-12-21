@@ -1,0 +1,43 @@
+{
+  "login-text": {
+    "none": "掘金适配器还没有启动",
+    "ok": "[{id}] 已登录：{name}（Cookie 来自配置 / 环境变量）",
+    "expired": "[{id}] 登录已失效，请更新 JUEJIN_COOKIE 后重启",
+    "anonymous": "[{id}] 未登录（只读轮询公开评论，无法发送）",
+    "drafts": "待审草稿 {count} 条",
+    "circuit": "已熔断（{code}），轮询与发送已停止"
+  },
+  "review": {
+    "sending": "（发送中）",
+    "interrupted": "（上次发送结果未知，可能已经发出，请先到掘金确认）",
+    "noticeDraft": "掘金有一条新评论回复等你审批：",
+    "noticeReview": "去 Console「掘金评论审批」页处理，或：{command}",
+    "noticeReviewConsole": "去 Console「掘金评论审批」页处理",
+    "noticeExpired": "掘金登录已失效（Cookie 来自配置 / 环境变量），暂时无法发送评论。请更新 Cookie 后重启。",
+    "original": "  原评论 {author}：{text}",
+    "reply": "  拟回复：{text}",
+    "empty": "没有待审的掘金评论草稿",
+    "more": "（只显示最新 {shown} 条，共 {total} 条）",
+    "list": "待审草稿 {count} 条：",
+    "sendHint": "发送：{command}",
+    "editHint": "改写：{command}",
+    "dropHint": "丢弃：{command}",
+    "content": "<新内容>",
+    "editUsage": "用法：{command} <id> {content}",
+    "editRequired": "请提供草稿的新内容。当前环境无法确定改写指令的调用方式。",
+    "missing": "找不到草稿 {id}",
+    "edited": "已改写，还没发出：",
+    "approveHint": "确认无误后：{command}",
+    "dropped": "已丢弃草稿 {id}（未发送）",
+    "sent": "已发到掘金：{url}",
+    "failed": "草稿 {id} 操作失败：{error}",
+    "busy": "草稿 {id} 正在发送，请稍等",
+    "disabled": "当前不允许出站（sendMode 为 off，或文章已不在白名单）",
+    "circuit": "掘金风控熔断，草稿 {id} 已保留未发。请到网页端确认账号状态，处理后重启插件。",
+    "cookie": "掘金未登录或登录已失效，无法发送（草稿已保留）。请更新 JUEJIN_COOKIE 后重启。",
+    "limited": "发得太快了，请 {seconds} 秒后再发（草稿 {id} 已保留）",
+    "invalid": "草稿内容不合法：回复不能为空，且不能超过 {limit} 个字符。",
+    "unknown": "掘金没有确认结果，草稿 {id} 可能已经发出。请先到文章评论区确认，再决定重发或丢弃。",
+    "platform": "掘金返回错误，草稿 {id} 已保留：{error}"
+  }
+}

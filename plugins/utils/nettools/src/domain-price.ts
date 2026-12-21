@@ -175,21 +175,21 @@ function compareByCnyPrice(left: PriceEntry, right: PriceEntry): number {
 }
 
 export function formatPriceComparison(comparison: PriceComparison, limit: number, locale: Locale = 'zh-CN'): string {
-  const label = messages(locale, comparison.kind);
+  const label = messages(locale)(comparison.kind);
   if (comparison.entries.length === 0) {
-    return messages(locale, 'noPrice', { suffix: comparison.suffix, kind: label });
+    return messages(locale)('noPrice', { suffix: comparison.suffix, kind: label });
   }
-  const lines = [messages(locale, 'priceHeader', { suffix: comparison.suffix, kind: label })];
+  const lines = [messages(locale)('priceHeader', { suffix: comparison.suffix, kind: label })];
   comparison.entries.slice(0, limit).forEach((entry, index) => {
     const cny = entry.priceCny === undefined ? '' : `（≈¥${entry.priceCny.toFixed(2)}）`;
-    const promo = entry.hasPromoCode ? messages(locale, 'promo') : '';
+    const promo = entry.hasPromoCode ? messages(locale)('promo') : '';
     lines.push(`${index + 1}. ${entry.registrar}：${entry.price} ${entry.currency}${cny}${promo}`);
   });
   if (comparison.entries.length > limit) {
-    lines.push(messages(locale, 'registrars', { count: comparison.entries.length }));
+    lines.push(messages(locale)('registrars', { count: comparison.entries.length }));
   }
-  const updated = comparison.updatedAt ? messages(locale, 'priceUpdated', { date: comparison.updatedAt }) : '';
-  lines.push(messages(locale, 'priceNote', { updated }));
+  const updated = comparison.updatedAt ? messages(locale)('priceUpdated', { date: comparison.updatedAt }) : '';
+  lines.push(messages(locale)('priceNote', { updated }));
   return lines.join('\n');
 }
 

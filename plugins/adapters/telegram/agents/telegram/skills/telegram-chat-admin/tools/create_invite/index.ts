@@ -13,6 +13,6 @@ export default defineAgentTool<Record<string, never>>({
   async execute(_args, context) {
     const endpoint = context.$client;
     const link = await endpoint.createInviteLink(currentChat(context));
-    return { invite_link: link, message: t(context.locale, 'inviteLink', { p0: link }) };
+    return { invite_link: link, message: t(context.locale)('inviteLink', { p0: link }) };
   },
 });

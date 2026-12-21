@@ -84,9 +84,9 @@ export async function runCode(
   backend?: CodeRunnerBackend,
 ): Promise<RunResult> {
   const lang = normalizeLanguage(language);
-  if (!lang) return failure(t(locale, 'language', { language: language.toLowerCase().trim(), supported: supportedList() }));
-  if (code.length > MAX_CODE_LENGTH) return failure(t(locale, 'length', { max: MAX_CODE_LENGTH, length: code.length }));
-  if (!backend) return failure(t(locale, 'unconfigured'));
+  if (!lang) return failure(t(locale)('language', { language: language.toLowerCase().trim(), supported: supportedList() }));
+  if (code.length > MAX_CODE_LENGTH) return failure(t(locale)('length', { max: MAX_CODE_LENGTH, length: code.length }));
+  if (!backend) return failure(t(locale)('unconfigured'));
 
   const fileName = SUPPORTED_LANGUAGES[lang]!;
   const glot = backend.provider === 'glot';
@@ -107,7 +107,7 @@ export async function runCode(
 
     if (!response.ok) {
       const key = response.status === 404 ? 'notFound' : 'request';
-      return failure(t(locale, key, { status: response.status, text: response.statusText }));
+      return failure(t(locale)(key, { status: response.status, text: response.statusText }));
     }
 
     const data = (await response.json()) as Record<string, unknown>;
@@ -117,7 +117,7 @@ export async function runCode(
     return fromPiston(data, locale);
   } catch (e: unknown) {
     const err = e as Error;
-    return failure(err.name === 'TimeoutError' ? t(locale, 'timeout', { seconds: timeoutSeconds }) : err.message || t(locale, 'unknown'));
+    return failure(err.name === 'TimeoutError' ? t(locale)('timeout', { seconds: timeoutSeconds }) : err.message || t(locale)('unknown'));
   }
 }
 
@@ -129,11 +129,11 @@ function fromPiston(data: Record<string, unknown>, locale?: Locale): RunResult {
   if (typeof data.message === 'string' && !data.run) return failure(data.message);
   const compile = (data.compile ?? undefined) as PistonStage | undefined;
   if (compile && typeof compile.code === 'number' && compile.code !== 0) {
-    return { stdout: str(compile.stdout), stderr: str(compile.stderr), error: t(locale, 'exit', { code: compile.code }) };
+    return { stdout: str(compile.stdout), stderr: str(compile.stderr), error: t(locale)('exit', { code: compile.code }) };
   }
   const run = (data.run ?? {}) as PistonStage;
-  const error = run.signal ? t(locale, 'signal', { signal: run.signal })
-    : typeof run.code === 'number' && run.code !== 0 ? t(locale, 'exit', { code: run.code }) : '';
+  const error = run.signal ? t(locale)('signal', { signal: run.signal })
+    : typeof run.code === 'number' && run.code !== 0 ? t(locale)('exit', { code: run.code }) : '';
   return { stdout: str(run.stdout), stderr: str(run.stderr), error };
 }
 
@@ -142,5 +142,5 @@ export function formatResult(result: RunResult, locale?: Locale): string {
   if (result.stdout) parts.push(`[stdout]\n${result.stdout}`);
   if (result.stderr) parts.push(`[stderr]\n${result.stderr}`);
   if (result.error) parts.push(`[error]\n${result.error}`);
-  return parts.length ? parts.join('\n') : t(locale, 'empty');
+  return parts.length ? parts.join('\n') : t(locale)('empty');
 }

@@ -1,0 +1,13 @@
+{
+  "endpoint": {
+    "readOnly": "This connection is a read-only demo and cannot run Agent tasks.",
+    "connected": "Connected to Sandbox “{target}”",
+    "protocol": "Using the Node Host Console sandbox protocol ({path})",
+    "profile": "The conversation uses a persistent runtime profile.",
+    "invalidFrame": "The conversation subscription or message format is invalid.",
+    "receiveFailed": "The bot could not process this input: {error}",
+    "undelivered": "This input did not reach the bot (the instance may be restarting or switching); send it again shortly. The instance log has the details.",
+    "asMeTimeout": "Creating the Sandbox identity timed out ({seconds} s)",
+    "mediaRejected": "A file in this message belongs to another conversation, has expired, has an invalid signature or names a path on the host; the message was not sent."
+  }
+}
