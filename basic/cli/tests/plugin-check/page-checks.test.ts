@@ -39,7 +39,7 @@ describe('page UI rules 1–6', () => {
     expect(PAGE_UI_RULES.map((rule) => rule.id)).toEqual([1, 2, 3, 4, 5, 6]);
     for (const rule of PAGE_UI_RULES) {
       expect(rule.meaning).not.toBe('');
-      expect(rule.fix).toMatch(/console-ui|definePage|主题|组件/u);
+      expect(rule.fix).toMatch(/@zhin\.js\/ui|definePage|主题|组件/u);
     }
   });
 

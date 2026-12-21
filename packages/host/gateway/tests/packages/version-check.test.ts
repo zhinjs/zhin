@@ -47,7 +47,9 @@ describe('gateway version check (zhinjs/console#64)', () => {
   it('covers zhin.js, the gateway, Console packages and installed @zhin.js plugins only', () => {
     expect(isVersionCheckedPackage({ name: 'zhin.js' })).toBe(true);
     expect(isVersionCheckedPackage({ name: '@zhin.js/gateway' })).toBe(true);
-    expect(isVersionCheckedPackage({ name: '@zhin.js/console-client' })).toBe(true);
+    expect(isVersionCheckedPackage({ name: '@zhin.js/console' })).toBe(true);
+    expect(isVersionCheckedPackage({ name: '@zhin.js/ui' })).toBe(true);
+    expect(isVersionCheckedPackage({ name: '@zhin.js/console-protocol' })).toBe(false);
     expect(isVersionCheckedPackage({ name: '@zhin.js/adapter-qq', kind: 'plugin' })).toBe(true);
     expect(isVersionCheckedPackage({ name: '@zhin.js/tool', kind: 'feature' })).toBe(false);
     expect(isVersionCheckedPackage({ name: 'zhin-plugin-x', kind: 'plugin' })).toBe(false);
@@ -88,7 +90,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
     expect(report.truncated).toBe(false);
     expect(report.packages.find(row => row.name === '@zhin.js/gateway')).toMatchObject({ range: null, installed: '1.6.1', latest: '1.7.0', needsMigrate: true });
     expect(report.packages.find(row => row.name === '@zhin.js/adapter-sandbox')).toMatchObject({ latestInRange: true, updateAvailable: true, needsMigrate: false });
-    expect(calls.sort()).toEqual(['@zhin.js/adapter-sandbox', '@zhin.js/ui', '@zhin.js/gateway', 'zhin.js']);
+    expect(calls.sort()).toEqual(['@zhin.js/adapter-sandbox', '@zhin.js/gateway', '@zhin.js/ui', 'zhin.js']);
 
     now += 5 * 60 * 60 * 1000;
     expect((await checker.check()).checkedAt).toBe(1_000);
@@ -219,7 +221,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
       },
     });
     const report = await checker.check();
-    // Probe at 0 (5 s), gateway at 4 s (4 s left), console-ui at 7 s (1 s left); adapter-sandbox never starts.
+    // Probe at 0 (5 s), gateway at 4 s (4 s left), @zhin.js/ui at 7 s (1 s left); adapter-sandbox never starts.
     expect(timeouts).toEqual({ 'zhin.js': 5_000, '@zhin.js/gateway': 4_000, '@zhin.js/ui': 1_000 });
     expect(report.registryReachable).toBe(true);
     expect(report.incomplete).toBe(true);
@@ -248,7 +250,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
       inventory: async () => [
         installed('@zhin.js/ui', '^1.2.0', '1.2.0', 'library'),
         installed('@zhin.js/adapter-sandbox', '^1.0.0', '1.0.0', 'plugin'),
-        installed('@zhin.js/console-client', '^1.4.0', '1.4.0', 'library'),
+        installed('@zhin.js/console', '^3.1.0', '3.1.0', 'library'),
         installed('zhin.js', '^1.6.0', '1.6.0'),
       ],
       gatewayVersion: () => '1.6.1',
@@ -256,7 +258,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
     });
     const report = await checker.check();
     expect(report.packages.map(row => row.name)).toEqual([
-      'zhin.js', '@zhin.js/gateway', '@zhin.js/console-client', '@zhin.js/ui', '@zhin.js/adapter-sandbox',
+      'zhin.js', '@zhin.js/gateway', '@zhin.js/console', '@zhin.js/ui', '@zhin.js/adapter-sandbox',
     ]);
   });
 
