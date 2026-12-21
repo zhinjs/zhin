@@ -1,5 +1,25 @@
 # @zhin.js/console
 
+## 3.1.0
+
+### Minor Changes
+
+- e549854: `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract` are merged into `@zhin.js/console` (3.1.0; the name's 3.0.x releases were an early Console service plugin): the wire contract is the main entry, the plugin Page / Layout contract is `@zhin.js/console/plugin`, and the browser entry registration types are `@zhin.js/console/entries` (the `SIDE_EVENT_*`, `INBOX_RPC` and `ENDPOINT_RPC` re-exports are gone; import them from `@zhin.js/console`). `@zhin.js/console-ui` is published as `@zhin.js/ui` with the same API and subpaths; change plugin `peerDependencies` too. The remote Console updates separately from projects: the UI library registers itself under both `@zhin.js/ui` and the old `@zhin.js/console-ui` shared-module id, and newly built plugin pages fall back to the old id on a Console that has not updated yet. Plugin page sources must import `@zhin.js/ui` and `@zhin.js/console/plugin` to build with this `@zhin.js/pagemanager`. `zhin doctor` and `zhin migrate` list the four old packages and point at each import to rewrite.
+
+### Patch Changes
+
+- 43ce5b6: Add `GET {base}/gateway/health` (`status.view`): the deployment's health as the gateway sees it, answered by the gateway itself so it also works while the instance is down. It folds the instance process (state, PID, uptime, recent restarts, last failure), every bot account's state and the latest memory sample into `ok` / `degraded` / `down` (HTTP 200 / 200 / 503), using the same rules as `gateway.alerts`: an account counts as offline after `gateway.alerts.offlineAfter`, memory once the `gateway.memoryAlert` alert is raised. Meant for monitoring and control planes that poll many deployments; `/pub/health` and `/pub/ready` are unchanged.
+- 4871da2: feat(gateway): trusted login tickets. `console.loginTickets.issuers` lists issuers whose short-lived signed tickets (compact JWT: EdDSA, ES256, RS256 or HS256) sign in to an existing Console account through `POST {base}/auth/ticket`. The configured key fixes the algorithm, `iss` / `aud` / `exp` / `iat` / `jti` are required, each ticket works once (used ones are kept in `.zhin/gateway.db` until they expire), `sub` maps to a username (or through `subjects`), and permissions still come from that account's role bindings. Every exchange is audited as `auth.ticket` with the refusal reason; refusals all answer the same 401 and are rate-limited per IP. Agent self-change treats `console.loginTickets` as security-sensitive.
+- 9d62ed9: Implement zero-dependency isomorphic `next-intl`-style multi-language i18n across Node and Browser (ADR 0071):
+
+  - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
+  - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
+  - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
+  - Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+
+- eb31ec9: Declarative plugin pages can manage their records, not only list, create and delete them. A row action with `fields` opens an edit dialog prefilled from the row and sends `{ id, ...values }`; `hidden` leaves a row action out for some rows (pause / resume). A section takes `emptyDescription`, `emptyAction` (a page action offered in the empty state) and `totalKey` (says when the list is cut short). The `{ $cron: path }` value expression reads a cron expression in plain words (「每 5 分钟」), and `describeCron` is exported. With more than two header actions, only primary ones stay buttons and the rest go to a 「更多」 menu; `overflow` overrides.
+- e0b49db: RSS Console page: subscription health (fetch / delivery failures), latest article, edit (rename / move conversation), check one feed now, read-only list of administrator subscriptions. Adding a subscription from the Console now reads the feed first, keeps old posts from flooding the chat and respects the per-conversation limit. Declarative pages gain badge `labels`, line-broken expanded rows, a "Save" submit button on row edit dialogs and a non-wrapping actions column.
+
 ## 1.10.11
 
 ### Patch Changes

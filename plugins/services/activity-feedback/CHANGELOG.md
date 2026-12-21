@@ -1,5 +1,22 @@
 # @zhin.js/service-activity-feedback
 
+## 1.1.62
+
+### Patch Changes
+
+- 9d62ed9: Implement zero-dependency isomorphic `next-intl`-style multi-language i18n across Node and Browser (ADR 0071):
+
+  - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
+  - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
+  - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
+  - Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+
+- Updated dependencies [4871da2]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [d3c30b0]
+- Updated dependencies [38a83ab]
+  - @zhin.js/agent@1.11.22
+
 ## 1.1.61
 
 ### Patch Changes

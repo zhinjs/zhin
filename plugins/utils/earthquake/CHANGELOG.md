@@ -1,5 +1,28 @@
 # @zhin.js/plugin-earthquake
 
+## 0.2.12
+
+### Patch Changes
+
+- 33a4b9a: Earthquake Console page: list, add (pick a chat), edit and remove subscriptions, see CENC / USGS source health and the last poll, and look up recent quakes without pushing them.
+- 9d62ed9: Implement zero-dependency isomorphic `next-intl`-style multi-language i18n across Node and Browser (ADR 0071):
+
+  - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
+  - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
+  - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
+  - Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+
+- Updated dependencies [e549854]
+- Updated dependencies [43ce5b6]
+- Updated dependencies [4871da2]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [eb31ec9]
+- Updated dependencies [e0b49db]
+  - @zhin.js/console@3.1.0
+  - @zhin.js/page@1.3.11
+  - @zhin.js/skill@1.1.31
+  - @zhin.js/tool@1.1.36
+
 ## 0.2.11
 
 ### Patch Changes
