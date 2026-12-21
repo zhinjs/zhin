@@ -1,5 +1,39 @@
 # @zhin.js/agent
 
+## 1.11.22
+
+### Patch Changes
+
+- 4871da2: feat(gateway): trusted login tickets. `console.loginTickets.issuers` lists issuers whose short-lived signed tickets (compact JWT: EdDSA, ES256, RS256 or HS256) sign in to an existing Console account through `POST {base}/auth/ticket`. The configured key fixes the algorithm, `iss` / `aud` / `exp` / `iat` / `jti` are required, each ticket works once (used ones are kept in `.zhin/gateway.db` until they expire), `sub` maps to a username (or through `subjects`), and permissions still come from that account's role bindings. Every exchange is audited as `auth.ticket` with the refusal reason; refusals all answer the same 401 and are rate-limited per IP. Agent self-change treats `console.loginTickets` as security-sensitive.
+- 9d62ed9: Implement zero-dependency isomorphic `next-intl`-style multi-language i18n across Node and Browser (ADR 0071):
+
+  - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
+  - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
+  - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
+  - Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+
+- d3c30b0: 执行策略的只读判定收紧，下面这些写法不再算只读、不再免审批放行（它们不含字面的 `$(`，bash 仍会执行命令或建立网络连接）：单引号外除 `$NAME`、`${NAME}`、`${#NAME}` 以外的 `${...}` 扩展（`${x:=...}`、`${x@P}`、`${!x}`、`${HOME:$y}` 子串偏移等）、`$'...'` 与 `$"..."` 引用、`$[...]`，`printf -v`（下标会被求值执行）、未加引号的括号（`cat () ( cmd ); cat x` 这类函数定义）、`{变量}<file` 形式的重定向（会给变量赋值并求值下标），以及去引号后指向 `/dev/` 下的绝对路径（`/dev/null`、`/dev/stdin`、`/dev/zero`、`/dev/random`、`/dev/urandom` 除外）、或含 `$`、`{`、开头 `~` 展开的输入重定向（如 `cat <"/dev/"tcp/host/80`、`cat </de{v..v}/tcp/host/80`）。
+- 38a83ab: 读过工作区文件、网页等内容之后，没有副作用的 `bash` 命令（`echo noop`、`true`、`cat`、`grep`、`ls` 等，按执行策略的只读判定）不再弹「操作确认」；`confirmHighRisk.shell: always` 照旧每次确认，有写入或执行副作用的命令照旧确认。只由 `echo` / `printf` / `true` / `false` / `:` 组成的命令，输出不再记作新来源，不会让同回合后面的调用因此重新确认。
+
+  执行策略的只读判定同时收紧：`printf -v`、带数组下标或 `$[...]` 的参数展开（即使命令替换写在单引号里也会被 bash 求值执行）、访问 `/dev/tcp` / `/dev/udp`、`tail -f`、`ack --output` 不再算只读，不再免审批放行。
+
+- Updated dependencies [108ab92]
+- Updated dependencies [7e08a4f]
+- Updated dependencies [e549854]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [6c864a9]
+  - @zhin.js/ai@1.9.20
+  - @zhin.js/kernel@1.8.1
+  - @zhin.js/adapter@1.6.19
+  - @zhin.js/core@1.15.20
+  - @zhin.js/permission@1.3.11
+  - @zhin.js/agent-feature@1.1.31
+  - @zhin.js/mcp-feature@1.2.10
+  - @zhin.js/prompt-section@1.1.30
+  - @zhin.js/skill@1.1.31
+  - @zhin.js/tool@1.1.36
+
 ## 1.11.21
 
 ### Patch Changes

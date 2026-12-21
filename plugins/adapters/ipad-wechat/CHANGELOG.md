@@ -1,5 +1,34 @@
 # @zhin.js/adapter-ipad-wechat
 
+## 0.0.27
+
+### Patch Changes
+
+- e549854: `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract` are merged into `@zhin.js/console` (3.1.0; the name's 3.0.x releases were an early Console service plugin): the wire contract is the main entry, the plugin Page / Layout contract is `@zhin.js/console/plugin`, and the browser entry registration types are `@zhin.js/console/entries` (the `SIDE_EVENT_*`, `INBOX_RPC` and `ENDPOINT_RPC` re-exports are gone; import them from `@zhin.js/console`). `@zhin.js/console-ui` is published as `@zhin.js/ui` with the same API and subpaths; change plugin `peerDependencies` too. The remote Console updates separately from projects: the UI library registers itself under both `@zhin.js/ui` and the old `@zhin.js/console-ui` shared-module id, and newly built plugin pages fall back to the old id on a Console that has not updated yet. Plugin page sources must import `@zhin.js/ui` and `@zhin.js/console/plugin` to build with this `@zhin.js/pagemanager`. `zhin doctor` and `zhin migrate` list the four old packages and point at each import to rewrite.
+- 9d62ed9: Implement zero-dependency isomorphic `next-intl`-style multi-language i18n across Node and Browser (ADR 0071):
+
+  - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
+  - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
+  - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
+  - Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+
+- 220cff0: feat(cli): `zhin vendor` packs private-registry dependencies (`@icqqjs/*`, `@wchats/*` on GitHub Packages) with their private dependency closure into the project's `vendor/`, points `package.json` at the tarballs and writes the package-manager overrides, so a bot delivered to someone else's server installs without the registry token. pnpm projects get the native binaries for the target platforms only (`--platform`, default `linux-x64`). `zhin vendor --check` verifies a project offline. A Console install of a package listed in `vendor/zhin-vendor.json` installs the tarball instead of asking the private registry.
+- 108ab92: The Console workbench builds its translator once at module load instead of caching it in a mutable module binding, which `check:adapter-endpoint-boundaries` rejects.
+- Updated dependencies [e549854]
+- Updated dependencies [43ce5b6]
+- Updated dependencies [4871da2]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [eb31ec9]
+- Updated dependencies [e0b49db]
+- Updated dependencies [6c864a9]
+  - @zhin.js/console@3.1.0
+  - @zhin.js/client@1.5.17
+  - @zhin.js/page@1.3.11
+  - @zhin.js/kernel@1.8.1
+  - @zhin.js/adapter@1.6.19
+  - @zhin.js/core@1.15.20
+
 ## 0.0.26
 
 ### Patch Changes
