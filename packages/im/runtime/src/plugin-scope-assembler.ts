@@ -494,9 +494,16 @@ interface EntryCapability extends CollectedCapabilityEntry {
  * `zhin.<feature>/<version>` brand whose Feature is mounted for this Plugin (for example
  * `zhin.agent-tool/1` when the Agent tool Feature is installed). Unknown brands are ignored.
  */
-function featureForBrand(brand: string, mounted: (feature: string) => boolean): string | undefined {
+function featureForBrand(
+  brand: string,
+  mounted: (feature: string) => boolean,
+  requireMounted: boolean,
+): string | undefined {
   const known = BRAND_TO_FEATURE_ID[brand];
-  if (known) return known;
+  // Without a Plugin definition the built-in brands are the module's whole content (legacy
+  // behaviour); next to `definePlugin` an export for a Feature the Plugin does not mount is
+  // just a reusable value, not a capability.
+  if (known) return !requireMounted || mounted(known) ? known : undefined;
   const feature = /^(zhin\.[a-z][a-z0-9.-]*)\/\d+$/u.exec(brand)?.[1];
   return feature !== undefined && mounted(feature) ? feature : undefined;
 }
@@ -530,7 +537,7 @@ function resolvePluginModule(
       if (!value || typeof value !== 'object' || !('$feature' in value)) continue;
       const brand = (value as { readonly $feature?: unknown }).$feature;
       if (typeof brand !== 'string') continue;
-      const feature = featureForBrand(brand, mounted);
+      const feature = featureForBrand(brand, mounted, definition !== undefined);
       if (!feature) continue;
       if (recordedDefs.has(value)) continue;
       const localName = normalizeExportCapabilityName(exportName);

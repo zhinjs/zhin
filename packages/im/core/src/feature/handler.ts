@@ -143,7 +143,7 @@ export function defineHandler(
   event: string,
   handle: (this: HandlerContext, ...args: unknown[]) => void | Promise<void>,
 ): Readonly<HandlerDefinition<string>>;
-/** Event omitted: derived from the capability name (`handlers/<name>` or the export name). */
+/** Event omitted: derived from the `handlers/<name>` directory. A named export in `plugin.ts` should pass the event. */
 export function defineHandler(
   handle: (this: HandlerContext, ...args: unknown[]) => void | Promise<void>,
 ): Readonly<HandlerDefinition<string>>;
@@ -155,11 +155,16 @@ export function defineHandler(
     | string
     | ((this: HandlerContext, ...args: unknown[]) => void | Promise<void>),
   second?: unknown,
+  third?: unknown,
 ): Readonly<HandlerDefinition> {
   if (typeof first === 'function') return defineHandlerFeature(first);
   if (typeof first === 'string') {
     if (typeof second !== 'function') throw new TypeError('Handler handle must be a function');
-    return defineHandlerFeature(first, second as (this: HandlerContext, ...args: unknown[]) => void | Promise<void>);
+    return defineHandlerFeature(
+      first,
+      second as (this: HandlerContext, ...args: unknown[]) => void | Promise<void>,
+      third as { readonly adapter?: undefined },
+    );
   }
   const options = first;
   if (!('adapter' in options) || typeof options.adapter !== 'string'
