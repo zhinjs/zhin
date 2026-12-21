@@ -2,7 +2,7 @@ import { LarkClient, type LarkClientEventMap, type LarkFetch } from './client.js
 import { Adapter, type AdapterContext, type ConfigurationIdentityContext, type EndpointCreationContext } from 'zhin.js/adapter';
 import { LarkEndpoint } from './endpoint.js';
 import { resolveLarkConfig, type LarkEndpointConfig } from './protocol.js';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { larkFailureReason } from './failure-reason.js';
 
 export { larkFailureReason };

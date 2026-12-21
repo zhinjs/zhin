@@ -12,7 +12,7 @@ tier: Advanced
 
 # @zhin.js/adapter-qq
 
-Zhin.js QQ 官方机器人适配器（Plugin Runtime），默认通过 **WebSocket Gateway**（`qq-official-bot`）收发消息（无需 host-router / host-http）。
+Zhin.js QQ 官方机器人适配器（Plugin Runtime），默认通过 **WebSocket Gateway**（`qq-official-bot`）收发消息（无需 `@zhin.js/http`）。
 
 ## 功能
 
@@ -41,7 +41,7 @@ pnpm add @zhin.js/adapter-qq
 - `@zhin.js/core` — `endpoint[endpointSpec].events` 入站、`outboundMessageToken` 出站
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
-- **无需** `@zhin.js/host-http` / `@zhin.js/host-router`（WebSocket 路径）
+- **无需** `@zhin.js/http` / `@zhin.js/host-router`（WebSocket 路径）
 
 入站：`endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })`（ConversationRef 结构化寻址）
 
@@ -53,7 +53,7 @@ pnpm add @zhin.js/adapter-qq
 |------|------|
 | **AppID / Secret** | [QQ 开放平台](https://q.qq.com/) 创建机器人应用并获取 |
 | **WebSocket（默认）** | `qq-official-bot` 正向连接；无需公网回调 |
-| **host-http** | WebSocket **不需要**；Webhook / middleware 模式需要（经 `httpHostToken`） |
+| **`@zhin.js/http`** | WebSocket **不需要**；Webhook / middleware 模式需要（经 `httpHostToken`） |
 
 必填字段（`endpoints[i]`）：`id`、`appid`、`secret`。
 

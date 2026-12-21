@@ -248,17 +248,17 @@
       "@zhin.js/gateway/database": [
         "./packages/host/gateway/src/database.ts"
       ],
-      "@zhin.js/host-http": [
+      "@zhin.js/http": [
         "./packages/host/http/src/index.ts"
       ],
-      "@zhin.js/host-http/node": [
+      "@zhin.js/http/node": [
         "./packages/host/http/src/node/index.ts"
       ],
-      "@zhin.js/host-http/bridge": [
+      "@zhin.js/http/bridge": [
         "./packages/host/http/src/bridge/index.ts"
       ],
-      "@zhin.js/host-http-contract": [
-        "./packages/host/http-contract/src/index.ts"
+      "@zhin.js/http/contract": [
+        "./packages/host/http/src/contract/index.ts"
       ],
       "@zhin.js/html-renderer": [
         "./packages/toolkit/html-renderer/src/index.ts"

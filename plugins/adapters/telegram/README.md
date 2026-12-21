@@ -4,7 +4,7 @@ Zhin.js Telegram Bot API 适配器（Plugin Runtime），默认通过 **长轮�
 
 ## 功能
 
-- 长轮询 `getUpdates` 入站（默认；无需公网 IP / host-http）
+- 长轮询 `getUpdates` 入站（默认；无需公网 IP / `@zhin.js/http`）
 - 解析 text / image / video / audio / voice / document / sticker / location / callback_query
 - 支持私聊与群组
 - 出站 `send({ conversation, payload })` → Bot API（Markdown→安全 HTML / media / keyboard）
@@ -35,7 +35,7 @@ pnpm add @zhin.js/adapter-telegram
 - `@zhin.js/core` — `endpoint[endpointSpec].events` 入站、`outboundMessageToken` 出站
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
-- **无需** `@zhin.js/host-http`（polling 路径）
+- **无需** `@zhin.js/http`（polling 路径）
 
 入站：`endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })`（`conversation` 为 ConversationRef，由 `telegramInboundConversation` 归一化）
 
@@ -53,7 +53,7 @@ pnpm add @zhin.js/adapter-telegram
 | **Bot Token** | 通过 [@BotFather](https://t.me/botfather) 创建并获取 Token |
 | **Polling（默认）** | 本地/生产均可；主动拉取更新，无需公网 HTTPS |
 | **网络** | 出站可访问 `api.telegram.org` |
-| **host-http** | Polling **不需要**；Webhook **需要** CLI HTTP Host |
+| **`@zhin.js/http`** | Polling **不需要**；Webhook **需要** CLI HTTP Host |
 
 必填字段（`endpoints[i]`）：`id`、`token`。
 

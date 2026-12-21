@@ -11,7 +11,7 @@ import {
  * TelegramEndpoint — lifecycle, outbound, admit, Bot API helpers for agent tools.
  */
 import { readFile } from 'node:fs/promises';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import {
   EndpointDeliveryError,
   type ConversationRef,

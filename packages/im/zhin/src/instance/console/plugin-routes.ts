@@ -1,5 +1,5 @@
 import type { ImRuntime } from '@zhin.js/core/runtime';
-import { jsonResponse, principalAllows, type ConsolePrincipal, type HttpHost, type PluginManagementPort } from '@zhin.js/host-http';
+import { jsonResponse, principalAllows, type ConsolePrincipal, type HttpHost, type PluginManagementPort } from '@zhin.js/http';
 
 /** Plugin management needs `plugin.manage`; a test host without a resolved principal is open. */
 function canManagePlugins(http: HttpHost, principal: ConsolePrincipal | undefined): boolean {

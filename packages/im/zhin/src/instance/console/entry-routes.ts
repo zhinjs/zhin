@@ -1,4 +1,4 @@
-import { invalidLocaleResponse, jsonResponse, type HttpHost } from '@zhin.js/host-http';
+import { invalidLocaleResponse, jsonResponse, type HttpHost } from '@zhin.js/http';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { buildConsoleEntriesBody, listPages, pageTitleLocale, requestConsoleAccess } from './entry-projection.js';
 import { internalErrorResponse } from './internal-error.js';

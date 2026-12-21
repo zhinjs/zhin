@@ -18,7 +18,7 @@ import {
   type InstanceRestartRequestPayload,
   type PluginApplyPayload,
   type PluginApplyResultPayload,
-} from '@zhin.js/host-http/bridge';
+} from '@zhin.js/http/bridge';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_SHUTDOWN_BUDGET_MS } from '@zhin.js/runtime/config';
 import { InstanceLogCollector, type InstanceLogLine, type InstanceLogOptions } from './instance-logs.js';

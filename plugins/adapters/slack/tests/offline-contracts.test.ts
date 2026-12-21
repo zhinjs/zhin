@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import { slackFixture } from './fixture.js';
 import { resolveSlackConfig, type SlackMessageEvent } from '../src/protocol.js';
 import type { SlackSocketLike } from '../src/endpoint.js';

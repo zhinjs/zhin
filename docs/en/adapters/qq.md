@@ -12,7 +12,7 @@ This page translates [`plugins/adapters/qq/README.md`](https://github.com/zhinjs
 
 # @zhin.js/adapter-qq
 
-Zhin.js QQ Official Bot adapter (Plugin Runtime). By default, it sends and receives messages via the **WebSocket Gateway** (`qq-official-bot`), requiring no host-router / host-http.
+Zhin.js QQ Official Bot adapter (Plugin Runtime). By default, it sends and receives messages via the **WebSocket Gateway** (`qq-official-bot`), requiring no `@zhin.js/http`.
 
 ## Features
 
@@ -37,7 +37,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
-- **Does not require** `@zhin.js/host-http` / `@zhin.js/host-router` (WebSocket path)
+- **Does not require** `@zhin.js/http` / `@zhin.js/host-router` (WebSocket path)
 
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`kind: 'private'|'group'|'channel'`; the owning guild lands in `parent`)
 Outbound: `send({ conversation, payload })` -> `sendPrivateMessage` / `sendGroupMessage` / `sendGuildMessage`
@@ -48,7 +48,7 @@ Outbound: `send({ conversation, payload })` -> `sendPrivateMessage` / `sendGroup
 |-------------|-------------|
 | **AppID / Secret** | Create a bot application on the [QQ Open Platform](https://q.qq.com/) and obtain them |
 | **WebSocket (default)** | `qq-official-bot` forward connection; no public callback needed |
-| **host-http** | **Not needed** for WebSocket; required for Webhook / middleware mode (via `httpHostToken`) |
+| **`@zhin.js/http`** | **Not needed** for WebSocket; required for Webhook / middleware mode (via `httpHostToken`) |
 
 Required fields (`endpoints[i]`): `name`, `appid`, `secret`.
 

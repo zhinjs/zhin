@@ -89,7 +89,7 @@
   "dependencies": {
     "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/database": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/runtime": "workspace:*",

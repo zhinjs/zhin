@@ -7,7 +7,7 @@ import {
   type Token,
 } from '@zhin.js/kernel';
 import { join } from 'node:path';
-import { DEFAULT_HTTP_PORT, type ConsolePrincipal, type ConsoleRequestMeta, type HttpHost, type HttpHostOptions } from '@zhin.js/host-http';
+import { DEFAULT_HTTP_PORT, type ConsolePrincipal, type ConsoleRequestMeta, type HttpHost, type HttpHostOptions } from '@zhin.js/http';
 import type { A2AMailboxTransport, RuntimeA2aConfig } from '@zhin.js/a2a/runtime';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 
@@ -71,7 +71,7 @@ export interface InstallProtocolHostsOptions {
 export function installProtocolHosts(options: InstallProtocolHostsOptions): RootResourceInstaller {
   return async ({ resources, lifecycle }) => {
     const resolved = await resolveProtocolConfig(options.config, options.http);
-    const { httpHostToken, requestMeta } = await import('@zhin.js/host-http');
+    const { httpHostToken, requestMeta } = await import('@zhin.js/http');
     const http = resources.use(httpHostToken);
 
     if (resolved.mcp && resolved.mcp.enabled !== false) {

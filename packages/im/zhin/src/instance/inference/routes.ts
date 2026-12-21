@@ -10,7 +10,7 @@ import {
   type ConsoleAuditEntry,
   type ConsolePrincipal,
   type HttpHost,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import { withNoStore } from '../console/no-store.js';
 import { preparationHint } from '../console/attention.js';
 import type { ConsoleErrorDetails, ConsoleErrorNextStep } from '@zhin.js/console-protocol';

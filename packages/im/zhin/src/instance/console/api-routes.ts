@@ -1,4 +1,4 @@
-import { registerConsoleRestPages, type ConsoleEventHub, type HttpHost } from '@zhin.js/host-http';
+import { registerConsoleRestPages, type ConsoleEventHub, type HttpHost } from '@zhin.js/http';
 import type { ImRuntime } from '@zhin.js/core/runtime';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import type {

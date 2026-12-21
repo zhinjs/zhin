@@ -37,17 +37,17 @@ Sandbox needs no external account. Start the project with `zhin start` (the mana
 ### Plugin Runtime (`zhin start`)
 
 - `@zhin.js/adapter` — convention-based `adapters/sandbox/index.ts`
-- `@zhin.js/host-http` — `httpHostToken` provided by Root (WebSocket `/sandbox` + Console HTTP)
+- `@zhin.js/http` — `httpHostToken` provided by Root (WebSocket `/sandbox` + Console HTTP)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
 - `@zhin.js/page` + `pages/index/index.tsx` — ADR 0046 convention page (`definePage`; route `/sandbox`)
 
-The instance `zhin start` launches loads `@zhin.js/host-http`, `ConsoleRuntime`, and `ClientBuildModuleRuntime` (the management gateway listens for HTTP and forwards). Open `http://<host>:<port>/console` to browse pages. The Sandbox page (route `/sandbox`, sharing the same path as WebSocket `/sandbox`: GET opens the page, Upgrade goes to WS) has a built-in chat shell.
+The instance `zhin start` launches loads `@zhin.js/http`, `ConsoleRuntime`, and `ClientBuildModuleRuntime` (the management gateway listens for HTTP and forwards). Open `http://<host>:<port>/console` to browse pages. The Sandbox page (route `/sandbox`, sharing the same path as WebSocket `/sandbox`: GET opens the page, Upgrade goes to WS) has a built-in chat shell.
 
 The old `client/` (`register(api)` / `pageManager.addEntry`) is kept only as a reference for the legacy Host stack and is **not** the Plugin Runtime production entry point.
 
 ### Legacy Host Stack (removed)
 
-The original legacy plugin packages `@zhin.js/host-router` (HTTP service) and `@zhin.js/host-api` (Host-side Console API, `addEntry` to register Sandbox extensions) have been removed. `zhin dev` now auto-assembles the Console/HTTP Host via `@zhin.js/cli` (`@zhin.js/host-http` + `@zhin.js/pagemanager`), so no Host plugins need to be installed.
+The original legacy plugin packages `@zhin.js/host-router` (HTTP service) and `@zhin.js/host-api` (Host-side Console API, `addEntry` to register Sandbox extensions) have been removed. `zhin dev` now auto-assembles the Console/HTTP Host via `@zhin.js/cli` (`@zhin.js/http` + `@zhin.js/pagemanager`), so no Host plugins need to be installed.
 
 - `@zhin.js/client` — Remote Console client SDK (UI lives in the zhin-console repo)
 

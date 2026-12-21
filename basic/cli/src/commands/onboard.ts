@@ -17,7 +17,7 @@ import { readPluginConfigurationMap } from '@zhin.js/kernel';
 import { logger } from '../utils/logger.js';
 import { nonInteractiveMessage, stdinIsInteractive } from '../utils/interactive.js';
 import { saveConfig } from '@zhin.js/gateway/project';
-import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { withDependencyTransactionLock } from '@zhin.js/http';
 import {
   CREATE_PROJECT_COMMAND,
   spawnCreateProject,

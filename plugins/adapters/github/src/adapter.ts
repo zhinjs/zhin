@@ -3,7 +3,7 @@ import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin
 import { GithubEndpoint } from './endpoint.js';
 import { resolveGithubConfig, type GithubEndpointConfig } from './protocol.js';
 import type { GithubClientEventMap } from './client.js';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { databaseHostToken } from 'zhin.js';
 
 export class GithubAdapter extends Adapter<GithubEndpoint, GithubEndpointConfig, GithubClientEventMap> {

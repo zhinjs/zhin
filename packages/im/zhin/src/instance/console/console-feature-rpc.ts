@@ -38,7 +38,7 @@ import {
   type JsonSchema,
 } from '@zhin.js/runtime';
 import { maskConfigValue } from '@zhin.js/gateway/config';
-import { PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/host-http';
+import { PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/http';
 import { AMBIENT_ENGAGE_FIELD, AMBIENT_FEATURE_ID, resolveAmbientSwitchAt } from '@zhin.js/core/runtime';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import type { FeatureOverrideStore } from './feature-override-store.js';

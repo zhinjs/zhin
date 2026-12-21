@@ -6,7 +6,7 @@ import {
   type HttpHost,
   type RouteContext,
   type RuntimeConsolePage,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 
 export type ConsolePageTitleI18n = Readonly<Partial<Record<Locale | string, string>>>;

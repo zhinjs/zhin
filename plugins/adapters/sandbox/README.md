@@ -27,12 +27,12 @@ Sandbox 不需要外部账号。只需用 `zhin start` 启动项目（管理网�
 ### Plugin Runtime（`zhin start`）
 
 - `@zhin.js/adapter` — 约定式 `adapters/sandbox/index.ts`
-- `@zhin.js/host-http` — Root 提供的 `httpHostToken`（WebSocket `/sandbox` + Console HTTP）
+- `@zhin.js/http` — Root 提供的 `httpHostToken`（WebSocket `/sandbox` + Console HTTP）
 - `@zhin.js/core` — `endpointSpec.events` 入站、`outboundMessageToken` 出站
 - `@zhin.js/page` + `pages/index/index.tsx` — ADR 0046 约定页（`definePage`；路由 `/sandbox`）
 - `@zhin.js/console-ui`（peerDependency，由 Console 提供单例）— 页面的按钮、输入框、下拉框、开关、页签、菜单和确认对话框（ADR 0063）
 
-`zhin start` 拉起的实例装载 `@zhin.js/host-http`、`ConsoleRuntime` 与
+`zhin start` 拉起的实例装载 `@zhin.js/http`、`ConsoleRuntime` 与
 `ClientBuildModuleRuntime`（HTTP 由管理网关监听并转发）。打开 `http://<host>:<port>/console` 可浏览页面；Sandbox 页
 （路由 `/sandbox`，与 WebSocket `/sandbox` 同 path：GET 开页、Upgrade 走 WS）内置聊天壳。
 
@@ -45,7 +45,7 @@ Sandbox 不需要外部账号。只需用 `zhin start` 启动项目（管理网�
 
 ### 旧 Host 栈（已删除）
 
-原 legacy 插件包 `@zhin.js/host-router`（HTTP 服务）与 `@zhin.js/host-api`（Host 侧 Console API，`addEntry` 注册 Sandbox 扩展）已删除；`zhin dev` 现由 `@zhin.js/cli` 自动装配 Console/HTTP Host（`@zhin.js/host-http` + `@zhin.js/pagemanager`），无需安装任何 Host 插件。
+原 legacy 插件包 `@zhin.js/host-router`（HTTP 服务）与 `@zhin.js/host-api`（Host 侧 Console API，`addEntry` 注册 Sandbox 扩展）已删除；`zhin dev` 现由 `@zhin.js/cli` 自动装配 Console/HTTP Host（`@zhin.js/http` + `@zhin.js/pagemanager`），无需安装任何 Host 插件。
 
 - `@zhin.js/client` — Remote Console 客户端 SDK（UI 在 zhin-console 仓库）
 

@@ -1,5 +1,5 @@
 import type { ConfigApplicationGroup, ConfigApplicationResult, RuntimeSnapshot } from '@zhin.js/kernel';
-import type { GatewayToInstanceMessage, InstanceToGatewayMessage } from '@zhin.js/host-http/bridge';
+import type { GatewayToInstanceMessage, InstanceToGatewayMessage } from '@zhin.js/http/bridge';
 import { applyPluginToggle, installPluginApplyChannel, PLUGIN_APPLY_FEATURE, type PluginApplyRuntime } from '../../src/instance/plugin-apply-channel.js';
 
 /** zhinjs/zhin#1250: the instance answers the gateway's `plugins.apply` from its committed generation. */

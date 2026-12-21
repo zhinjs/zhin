@@ -1,7 +1,7 @@
 import type {
   ConsoleRpcExtendedCtx,
   ConsoleScheduleEngine,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import type { AgentConsolePort } from './agent-console.js';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import { describeScheduleTarget, scheduleEndpointLookup } from './schedule-target.js';

@@ -1,5 +1,5 @@
 import { createServer, request as httpRequest, type Server } from 'node:http';
-import { createNodeRequest, writeNodeResponse } from '@zhin.js/host-http/node';
+import { createNodeRequest, writeNodeResponse } from '@zhin.js/http/node';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { StreamResponse } from '@a2a-js/sdk';

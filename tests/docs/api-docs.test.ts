@@ -21,7 +21,7 @@ const publicModules = [
   { source: 'packages/im/prompt-section/src/definition.ts', module: '@zhin.js/prompt-section' },
   { source: 'packages/im/core/src/plugin-runtime/im/public-api.ts', module: 'zhin.js/core/runtime' },
   { source: 'packages/im/agent/src/resource-hub/public-api.ts', module: 'zhin.js/agent' },
-  { source: 'packages/host/http/src/public-api.ts', module: '@zhin.js/host-http' },
+  { source: 'packages/host/http/src/public-api.ts', module: '@zhin.js/http' },
 ] as const;
 
 describe('generated API reference', () => {

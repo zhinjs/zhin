@@ -10,7 +10,7 @@
  */
 import { access, mkdir, readFile, rename, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
-import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { withDependencyTransactionLock } from '@zhin.js/http';
 import { isDeepStrictEqual } from 'node:util';
 import { atomicWriteFile, YamlConfigDocument } from '@zhin.js/runtime';
 import { Document, isMap, isNode, isScalar, parseDocument } from 'yaml';

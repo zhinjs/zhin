@@ -8,7 +8,7 @@ import {
   migrateLegacyPluginTables,
   resolveDatabaseConfig,
 } from '@zhin.js/core/runtime';
-import { dispatchRuntimeConsoleRpc, pickRpcReply } from '@zhin.js/host-http';
+import { dispatchRuntimeConsoleRpc, pickRpcReply } from '@zhin.js/http';
 import {
   childPluginId,
   GenerationHandoffStack,

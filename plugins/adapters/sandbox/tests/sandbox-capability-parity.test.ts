@@ -6,8 +6,8 @@ import { createCapabilitySlot, createSnapshotView, SnapshotStore, rootPluginId, 
 import { ImRuntime, type RuntimeMessageEvent } from '@zhin.js/core/runtime';
 import { OUTBOUND_SEGMENT_CATALOG } from '@zhin.js/core';
 import { MemoryConversationEventStore } from '@zhin.js/im-contract';
-import { httpHostToken } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { httpHostToken } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import sandboxAdapter from '../adapters/sandbox/index.js';
 import { renderSandboxSegments, type SandboxSegmentRenderContext } from '../pages/index/segments/index.js';
 

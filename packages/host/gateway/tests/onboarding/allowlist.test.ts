@@ -1,5 +1,5 @@
 import { DATABASE_DIALECT_DEFINITIONS, ADAPTERS, AI_STACK_VERSIONS } from '@zhin.js/scaffold-wizard';
-import type { ConsolePrincipal } from '@zhin.js/host-http';
+import type { ConsolePrincipal } from '@zhin.js/http';
 import {
   authorizeInstall, createInstallAllowlist, isSafeVersionSpec, OnboardingError, parseInstallRequest,
 } from '../../src/onboarding/index.js';

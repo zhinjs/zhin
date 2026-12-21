@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readJsonBody, principalAllows, type ConsolePrincipal, type HttpHost, jsonResponse } from '@zhin.js/host-http';
+import { readJsonBody, principalAllows, type ConsolePrincipal, type HttpHost, jsonResponse } from '@zhin.js/http';
 import type { SnapshotReader } from '@zhin.js/kernel';
 import { parseCron } from '@zhin.js/schedule';
 import { agentConsoleDisabledReason, withGenerationAgentConsole } from './agent-console.js';

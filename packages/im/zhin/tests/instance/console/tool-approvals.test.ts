@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { SnapshotStore, rootPluginId, type SnapshotState, type PluginConsoleRpc } from '@zhin.js/kernel';
-import { unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/host-http';
+import { unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/http';
 import { ToolApprovalQueue } from '@zhin.js/agent/security';
 import { AssistantStatus } from '../../../src/instance/console/assistant-status.js';
 import { dispatchPluginConsoleRpcRequest } from '../../../src/instance/console/plugin-console-rpc.js';

@@ -149,7 +149,7 @@ importers:
       '@zhin.js/gateway':
         specifier: workspace:*
         version: link:../../packages/host/gateway
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../packages/host/http
       '@zhin.js/kernel':
@@ -1073,9 +1073,9 @@ importers:
       '@zhin.js/harness':
         specifier: workspace:*
         version: link:../../im/harness
-      '@zhin.js/host-http-contract':
+      '@zhin.js/http':
         specifier: workspace:*
-        version: link:../http-contract
+        version: link:../http
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1083,9 +1083,6 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../im/agent
-      '@zhin.js/host-http':
-        specifier: workspace:*
-        version: link:../http
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../im/permission
@@ -1104,7 +1101,7 @@ importers:
       '@zhin.js/database':
         specifier: workspace:*
         version: link:../../../basic/database
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../http
       '@zhin.js/kernel':
@@ -1166,9 +1163,6 @@ importers:
       '@zhin.js/console-protocol':
         specifier: workspace:*
         version: link:../../console/protocol
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../http-contract
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../../im/kernel
@@ -1192,23 +1186,14 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/host/http-contract:
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
   packages/host/mcp:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.0
         version: 1.32.2(zod@4.6.7)
-      '@zhin.js/host-http-contract':
+      '@zhin.js/http':
         specifier: workspace:*
-        version: link:../http-contract
+        version: link:../http
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../im/tool
@@ -1219,9 +1204,6 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
-      '@zhin.js/host-http':
-        specifier: workspace:*
-        version: link:../http
       zhin.js:
         specifier: workspace:*
         version: link:../../im/zhin
@@ -1769,7 +1751,7 @@ importers:
       '@zhin.js/harness':
         specifier: workspace:*
         version: link:../harness
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../host/http
       '@zhin.js/im-contract':
@@ -2155,12 +2137,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -2246,7 +2225,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -2477,12 +2456,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -2730,7 +2706,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -2821,12 +2797,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -2915,12 +2888,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -3003,7 +2973,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -3088,12 +3058,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -3188,7 +3155,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -3285,7 +3252,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -3370,7 +3337,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -3446,7 +3413,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -3528,7 +3495,7 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/im-contract':
@@ -3616,12 +3583,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -3710,12 +3674,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -3795,12 +3756,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -3871,12 +3829,9 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/host-http-contract':
-        specifier: workspace:*
-        version: link:../../../packages/host/http-contract
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -3972,7 +3927,7 @@ importers:
       '@zhin.js/console-ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       react:
@@ -4466,7 +4421,7 @@ importers:
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
-      '@zhin.js/host-http':
+      '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
       '@zhin.js/page':

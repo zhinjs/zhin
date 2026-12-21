@@ -8,7 +8,7 @@ import { findConfigFile } from '@zhin.js/gateway/project';
 import { createTsxModuleLoader } from '@zhin.js/gateway/project';
 import { loadAiConfigUtils } from '@zhin.js/gateway/config';
 import { ConsoleConfigurationStore } from '@zhin.js/gateway/config';
-import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { withDependencyTransactionLock } from '@zhin.js/http';
 
 export function requireConfigFile(root: string): string {
   const name = findConfigFile(root);

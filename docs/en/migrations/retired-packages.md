@@ -22,10 +22,11 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/feature-kit` | merged into `@zhin.js/kernel` | `@zhin.js/kernel` (also for `declare module`) | rewrite imports, remove the dependency |
 | `@zhin.js/game-shared` | renamed `@zhin.js/game-kit` | `@zhin.js/game-kit` (rewrite against its current exports) | rewrite imports, remove the dependency |
 | `@zhin.js/hmr` | retired | no direct replacement | remove the dependency once nothing uses it |
+| `@zhin.js/host-http` | renamed `@zhin.js/http` | `@zhin.js/http`; the `/node` and `/bridge` subpaths stay (also for `declare module`) | rewrite imports, remove the dependency |
+| `@zhin.js/host-http-contract` | merged into `@zhin.js/http` | `@zhin.js/http/contract` | rewrite imports, depend on `@zhin.js/http` instead |
 | `@zhin.js/host-api` | removed | none: `zhin start` assembles the Console and HTTP Host | remove the dependency and its plugin configuration |
-| `@zhin.js/host-router` | removed | none: `@zhin.js/host-http`, assembled by `zhin start`, serves HTTP | remove the dependency and its plugin configuration |
-| `@zhin.js/http` | removed (renamed `@zhin.js/host-router` first, which is removed too) | none: `@zhin.js/host-http`, assembled by `zhin start`, serves HTTP | remove the dependency and its plugin configuration |
-| `@zhin.js/http-host` | removed (split into `@zhin.js/host-router` and `@zhin.js/host-api`, both removed too) | none: `@zhin.js/host-http`, assembled by `zhin start`, serves HTTP | remove the dependency |
+| `@zhin.js/host-router` | removed | none: `@zhin.js/http`, assembled by `zhin start`, serves HTTP | remove the dependency and its plugin configuration |
+| `@zhin.js/http-host` | removed (split into `@zhin.js/host-router` and `@zhin.js/host-api`, both removed too) | none: `@zhin.js/http`, assembled by `zhin start`, serves HTTP | remove the dependency |
 | `@zhin.js/interaction` | merged into `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | rewrite imports, remove the dependency |
 | `@zhin.js/isolate` | merged into `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-github-notify` | became the GitHub adapter | `@zhin.js/adapter-github` (webhook notifications are part of it) | depend on it, configure it per its docs, remove the old dependency |
@@ -41,6 +42,8 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/workroom` | removed | none: declare groups or channels shared by several bots in `ai.venues`, and the collaboration scope in `collaboration` of `agents/<name>/agent.json` | remove the dependency |
 
 "No direct replacement" means the repository history names no package that took over: those entries only tell you to remove the dependency and suggest no replacement path.
+
+`@zhin.js/http` 1.0.x was an early HTTP service plugin and is removed; from 1.9.0 on the name publishes the HTTP Host (formerly `@zhin.js/host-http`). If the project configuration still loads `@zhin.js/http` as a plugin, drop that entry.
 
 ## Deleted subpaths
 

@@ -1,6 +1,6 @@
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { telegramDeliveryFixture, telegramFixture } from './fixture.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import { resolveTelegramConfig } from '../src/protocol.js';
 import type { TelegramFetch } from '../src/telegram-client.js';
 import { TelegramOwnReactions, telegramReactionNotices, telegramReactionValue, toTelegramReactionEmoji } from '../src/reaction.js';

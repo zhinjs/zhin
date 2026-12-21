@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import type { ConsolePrincipal } from '@zhin.js/host-http';
+import type { ConsolePrincipal } from '@zhin.js/http';
 import { CONSOLE_PERMISSIONS, grantsAllow } from '@zhin.js/console-protocol';
 import { loadProjectConfig } from '@zhin.js/scaffold-wizard';
 import { PluginManagementWorkflow, type PluginManagementOptions } from '../plugin-management/workflow.js';

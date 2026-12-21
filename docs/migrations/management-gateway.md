@@ -200,7 +200,7 @@ http.route('POST', '/my-plugin/hook', async (req: IncomingMessage, res: ServerRe
 现在：
 
 ```ts
-import { readJsonBody, jsonResponse } from '@zhin.js/host-http';
+import { readJsonBody, jsonResponse } from '@zhin.js/http';
 
 http.route('POST', '/my-plugin/hook', async (request, { url, params, remoteAddress }) => {
   const body = await readJsonBody(request, { limit: 1024 * 1024 }); // 超限抛出 HttpBodyError(413)
@@ -212,10 +212,10 @@ http.route('POST', '/my-plugin/hook', async (request, { url, params, remoteAddre
 ```
 
 - 上下文字段：`url`（解析后的 URL）、`params`（路径参数；前缀路由 `/x/*` 的剩余部分在 `params['*']`）、`remoteAddress`，`{base}` 下的路由还有 `principal`（网关认证后的调用者）。
-- 这些工具来自 `@zhin.js/host-http`（契约包 `@zhin.js/host-http-contract` 的再导出）。读请求体用 `readBodyBytes` / `readTextBody` / `readJsonBody`（默认上限 1 MiB，`limit` 可调）；需要验签的 Webhook 用 `readBodyBytes` 拿原始字节再验。
+- 这些工具来自 `@zhin.js/http`（契约包 `@zhin.js/http/contract` 的再导出）。读请求体用 `readBodyBytes` / `readTextBody` / `readJsonBody`（默认上限 1 MiB，`limit` 可调）；需要验签的 Webhook 用 `readBodyBytes` 拿原始字节再验。
 - 构造响应用 `new Response(...)`、`jsonResponse`、`emptyResponse`。SSE 与大文件下载用 `createResponseStream()`（带背压）配合 `SSE_HEADERS`。
 - 处理函数抛出的未预期异常只返回通用错误信息，细节写日志；需要给调用方看的错误请自己返回 `Response`。
-- Node 服务器实现移到了 `@zhin.js/host-http/node`，只在 `--standalone` 与测试里使用；插件不要直接导入它。
+- Node 服务器实现移到了 `@zhin.js/http/node`，只在 `--standalone` 与测试里使用；插件不要直接导入它。
 
 ### WebSocket 路由
 
@@ -250,7 +250,7 @@ const release = handle.onConnection((connection) => {
 
 适配器的反向 WebSocket（OneBot 11 / 12、NapCat、Milky 的 `connection: wss`）与 Webhook 不经过 Console 账号，由插件用自己的凭据鉴权，网关原样转发：
 
-- 自己写的反向 WS 用 `http.ws(path, { auth: 'protocol' })` 注册，在 `onConnection` 里用 `verifyProtocolAccessToken(accessToken, connection)`（`@zhin.js/host-http`）校验对端，失败时 `connection.close(4003, 'Unauthorized')`。
+- 自己写的反向 WS 用 `http.ws(path, { auth: 'protocol' })` 注册，在 `onConnection` 里用 `verifyProtocolAccessToken(accessToken, connection)`（`@zhin.js/http`）校验对端，失败时 `connection.close(4003, 'Unauthorized')`。
 - 校验接受 `Authorization: Bearer <access_token>` 或 `?access_token=`。
 - **没配 `access_token` 时只接受回环地址（127.0.0.1 / ::1）的连接。**
 

@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { INSTANCE_BRIDGE_PROTOCOL_VERSION, IpcInstanceTransport } from '@zhin.js/host-http/bridge';
+import { INSTANCE_BRIDGE_PROTOCOL_VERSION, IpcInstanceTransport } from '@zhin.js/http/bridge';
 
 const repo = resolve('.');
 const fixtureSource = join(repo, 'examples/minimal-bot');
@@ -86,7 +86,7 @@ function startAndRestart(root: string, port: number, mode: 'restart' | 'early-re
       if (message?.type !== 'test:modules') return;
       // Import level: Node's fetch (Request / Response) and third-party HTTP clients (undici for
       // LLM proxies) load node:http internally; what must never happen is a Zhin module importing
-      // the Node HTTP stack / ws, or the Node transport of @zhin.js/host-http being loaded.
+      // the Node HTTP stack / ws, or the Node transport of @zhin.js/http being loaded.
       const files = Object.keys(createRequire(import.meta.url).cache ?? {}).concat(loadedUrls);
       process.send?.({ type: 'test:modules', payload: {
         zhinHttpImporters: httpImporters.filter(parent => !/[\\/]node_modules[\\/]/u.test(parent)),

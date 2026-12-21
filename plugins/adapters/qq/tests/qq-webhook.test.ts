@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { type HttpHost } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { type HttpHost } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import {
   registerQqWebhookRoutes,
   type QqHttpBotTransport,

@@ -1,7 +1,7 @@
 // Instance for the CLI-supervised gateway test: run as `<entry> runtime start …` by
 // runGateway, serves its routes over the control channel only (no listener of its own).
 // Console accounts live in the gateway (B1.4): this instance only sees forwarded principals.
-import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/host-http/bridge';
+import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/http/bridge';
 
 const channel = openInstanceControlChannel();
 if (!channel) throw new Error('expected a gateway control channel');

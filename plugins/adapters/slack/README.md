@@ -32,7 +32,7 @@ pnpm add @zhin.js/adapter-slack
 
 - `@zhin.js/adapter` — 约定式 `adapters/slack/index.ts`（`defineAdapter`）
 - `@zhin.js/core` — `endpoint[endpointSpec].events` 入站、`outboundMessageToken` 出站
-- `@zhin.js/host-http` — 仅 HTTP 模式需要 `httpHostToken` 注册 Events 路由
+- `@zhin.js/http` — 仅 HTTP 模式需要 `httpHostToken` 注册 Events 路由
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
 

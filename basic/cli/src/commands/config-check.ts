@@ -8,7 +8,7 @@ import {
   type ConfigIssue,
 } from '../utils/config-check.js';
 import { saveConfig } from '@zhin.js/gateway/project';
-import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, withDependencyTransactionLock } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, withDependencyTransactionLock } from '@zhin.js/http';
 import { logger } from '../utils/logger.js';
 import { loadRuntimeEnvironmentLayers } from '@zhin.js/gateway/project';
 

@@ -5,7 +5,7 @@ import { OneBotV11Client } from '@imhelper/onebot-v11';
 import { describe, expect, it, vi } from 'vitest';
 import { listEndpointManagementCapabilities } from 'zhin.js/adapter';
 import type { OutboundMessageService } from '@zhin.js/core/runtime';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createOneBot11EndpointManagement } from '../src/endpoint-management.js';
 import {

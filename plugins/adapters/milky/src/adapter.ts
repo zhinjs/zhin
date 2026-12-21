@@ -1,5 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { callApi, resolveMilkyConfig, type MilkyEndpointConfig } from './protocol.js';
 import { MilkyWsEndpoint, MilkyWssEndpoint, MilkySseEndpoint, MilkyWebhookEndpoint } from './endpoint.js';
 import { readMilkyResponse, type MilkyClientEventMap } from './client.js';

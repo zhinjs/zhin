@@ -28,7 +28,7 @@
     "src/agent/prompts.ts": "test-only prompt helper imported by tests/agent-surface.test.ts; not part of the public exports surface",
     "src/agent/read-skills.ts": "reached only through src/agent/prompts.ts (test-only)"
   },
-  "@zhin.js/host-http": {
+  "@zhin.js/http": {
     "src/console-rpc-extended/contracts.ts": "internal console-rpc contract definitions; not part of the public exports surface",
     "src/public-api.ts": "typedoc entry (typedoc.json); HTTP host API is exported from the package root"
   }

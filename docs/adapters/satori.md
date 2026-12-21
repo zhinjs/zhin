@@ -36,7 +36,7 @@ pnpm add @zhin.js/adapter-satori
 - `@zhin.js/adapter` — 约定式 `adapters/satori/index.ts`（`defineAdapter`）
 - `@zhin.js/core` — `endpointSpec.events` 入站、统一出站管道
 - `zhin.js` — `plugin.ts`（`definePlugin`）
-- `@zhin.js/host-http` — Webhook 模式需 `httpHostToken` 注册 POST 路由
+- `@zhin.js/http` — Webhook 模式需 `httpHostToken` 注册 POST 路由
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`（`baseUrl` / `token` / …）
 
 入站：`endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })`（`conversation` 为 ConversationRef：DIRECT 频道 → kind `private`，其余 → kind `group`、所属 guild 进 `parent`）

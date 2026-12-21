@@ -15,7 +15,7 @@ import {
   type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
-import type { ConsoleAuditEntry } from '@zhin.js/host-http';
+import type { ConsoleAuditEntry } from '@zhin.js/http';
 import { senderIsGlobalOwner, type ImRuntime } from '@zhin.js/core/runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { unauthorizedCommandReply } from './unauthorized-command-reply.js';

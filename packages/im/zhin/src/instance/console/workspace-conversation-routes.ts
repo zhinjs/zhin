@@ -1,4 +1,4 @@
-import { HttpBodyError, invalidLocaleResponse, readJsonBody, type HttpHost, jsonResponse } from '@zhin.js/host-http';
+import { HttpBodyError, invalidLocaleResponse, readJsonBody, type HttpHost, jsonResponse } from '@zhin.js/http';
 import { queryLocale, type DatabaseHost, type SnapshotReader } from '@zhin.js/kernel';
 import { SandboxWorkspaceBindingError, sandboxScopeForbiddenResponse, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 import {

@@ -9,7 +9,7 @@ import {
   type AdapterDefinition,
 } from 'zhin.js/adapter';
 import type { OutboundMessageService } from '@zhin.js/core/runtime';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 import { resolveActivityFeedbackPhaseConfig } from '../../../packages/im/agent/src/activity-feedback/config-resolver.js';
 
 import bilibili from '../bilibili/adapters/bilibili/index.js';

@@ -35,7 +35,7 @@ pnpm add @zhin.js/adapter-email
 | **邮箱账号** | 可用的 SMTP 发信与 IMAP 收信账号 |
 | **应用专用密码** | Gmail、Outlook 等常需应用密码 |
 | **网络** | 出站可连 SMTP/IMAP 端口（465/587/993 等） |
-| **host-http** | 不需要；IMAP 轮询在适配器内完成 |
+| **`@zhin.js/http`** | 不需要；IMAP 轮询在适配器内完成 |
 
 ## 最小配置
 

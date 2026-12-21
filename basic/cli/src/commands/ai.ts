@@ -12,7 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { environmentReferencesIn, parseEnvUri } from '@zhin.js/kernel';
 import { atomicWriteFile, createConfigDocument } from '@zhin.js/runtime';
 import { findConfigFile } from '@zhin.js/gateway/project';
-import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { withDependencyTransactionLock } from '@zhin.js/http';
 import { hostGet, hostPost, loadHostHttpConfig, type HostFetchResult, type HostHttpConfig } from '../utils/host-http.js';
 import { normalizedTrigger, pendingAmbientTriggerKeys, retiredAmbientTriggerValues, type AmbientJudgeView } from '../utils/ambient-judge-check.js';
 import { migrateProjectAiConfig } from '../libs/ai-config-migrate.js';

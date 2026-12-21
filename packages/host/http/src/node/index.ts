@@ -1,8 +1,8 @@
 /**
- * Node transport for the HTTP Host (`@zhin.js/host-http/node`): the in-process listener
+ * Node transport for the HTTP Host (`@zhin.js/http/node`): the in-process listener
  * and the Node `http` / `ws` ↔ Web standard conversion. The only entry of this package
  * that loads `node:http`, `node:https` or `ws`.
- * @module @zhin.js/host-http/node
+ * @module @zhin.js/http/node
  */
 export { createHttpHost, type ProcessHttpHost } from './server.js';
 export { createHttpHostGroup } from './listener-group.js';

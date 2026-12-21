@@ -3,10 +3,10 @@
  * sessions → turns → one turn. Requires the `full` auth scope, like the live
  * trace route; every response goes through a redaction pass again.
  */
-import { jsonResponse } from '@zhin.js/host-http';
+import { jsonResponse } from '@zhin.js/http';
 import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
 import type { TurnTrace } from '@zhin.js/agent/trace';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 import { parseBoundedInteger } from '@zhin.js/gateway/http';
 import { noStore } from './no-store.js';
 

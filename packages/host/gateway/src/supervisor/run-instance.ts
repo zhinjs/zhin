@@ -7,7 +7,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { INSTANCE_CHILD_ENV } from '@zhin.js/host-http/bridge';
+import { INSTANCE_CHILD_ENV } from '@zhin.js/http/bridge';
 import { currentRuntime } from '@zhin.js/kernel/js-runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { StartOptions } from '@zhin.js/runtime/config';

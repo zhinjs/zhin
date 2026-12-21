@@ -1,5 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { WebClient, type WebClientOptions } from '@slack/web-api';
 import { getAdapterLogger } from '@zhin.js/logger';
 import { SlackEndpoint } from './endpoint.js';

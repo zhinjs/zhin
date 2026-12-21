@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHostProtectedPaths, type HostProtectedPaths } from '@zhin.js/agent';
-import { GATEWAY_SOCKET_ENV } from '@zhin.js/host-http/bridge';
+import { GATEWAY_SOCKET_ENV } from '@zhin.js/http/bridge';
 import { resolvePluginLifecycleFile } from '@zhin.js/runtime';
 
 /**

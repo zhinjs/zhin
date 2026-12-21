@@ -23,9 +23,9 @@ sidebar: false
 | `create-zhin-app` | 初始化 Zhin 项目（ADR 0053 §1） | 只依赖 `@zhin.js/scaffold-wizard` |
 | `@zhin.js/cli`（`zhin` 命令） | 管理项目：`start / stop / restart / status / logs`、`install / uninstall / update`、`console init / user`、`setup`、插件开发工具（`new`、`build`、`pub`、`doctor` 等）。网关在运行时经本地套接字调用网关；不在运行时直接操作项目文件与数据库 | 依赖 `@zhin.js/gateway`（拉起网关、复用其服务），**不依赖 IM 层** |
 | `@zhin.js/gateway`（新，`packages/host/gateway`） | 管理网关进程：HTTP 服务器、认证与 RBAC、初始化与引导、实例监管、依赖事务、终端、日志、本地套接字 | 依赖 `host-http`、`database`、`console-protocol`、`runtime`（仅配置与项目文件工具）、`scaffold-wizard`（驱动 / 适配器 / AI 定义）；**不依赖 `zhin.js` 与 IM 层**，按项目解析实例入口后以子进程拉起 |
-| `zhin.js` | Zhin 实例：IM Runtime、插件、适配器、Agent，以及实例的装配根（原 `basic/cli/src/plugin-runtime/` 的启动装配与运行时侧 Console 后端迁入）。入口 `zhin.js/instance`，只能由网关拉起 | 现有 IM 层；HTTP 只通过 `BridgedHttpHost`（`@zhin.js/host-http/bridge`） |
+| `zhin.js` | Zhin 实例：IM Runtime、插件、适配器、Agent，以及实例的装配根（原 `basic/cli/src/plugin-runtime/` 的启动装配与运行时侧 Console 后端迁入）。入口 `zhin.js/instance`，只能由网关拉起 | 现有 IM 层；HTTP 只通过 `BridgedHttpHost`（`@zhin.js/http/bridge`） |
 
-- 网关与实例之间的 IPC 协议（消息类型、版本号）定义在 `@zhin.js/host-http/bridge`，两边共用；`ready` 消息携带协议版本，不兼容时网关拒绝并在 Console 提示升级。
+- 网关与实例之间的 IPC 协议（消息类型、版本号）定义在 `@zhin.js/http/bridge`，两边共用；`ready` 消息携带协议版本，不兼容时网关拒绝并在 Console 提示升级。
 - 网关和实例可以独立升级：网关解析项目 `node_modules` 里的 `zhin.js/instance`，不打包实例代码。
 - 新项目依赖：`zhin.js`、`@zhin.js/gateway`、`@zhin.js/cli`。
 - CLAUDE.md 中「`basic/cli` 是装配根、可导入 IM 层」的例外改为「`zhin.js` 的实例装配根」；`@zhin.js/cli` 与 `@zhin.js/gateway` 不得导入 IM 层（`check:architecture` 增加规则）。
@@ -36,14 +36,14 @@ sidebar: false
 |---|---|---|
 | 启动 | `zhin start`（`pnpm dev` 即 `zhin start --foreground --watch …`）拉起 `@zhin.js/gateway` 常驻进程（取代现有 supervisor） | 只能由网关拉起；入口 `zhin.js/instance` |
 | 职责 | 唯一对外端口；**认证**（会话、API 令牌、初始化令牌）；初始化与引导；实例起停、崩溃重启、日志采集；依赖安装 / 卸载 / 升级；原始配置文件与 `.env` 读写（实例离线时）；终端；审计；本地 Console 静态资源 | IM Runtime、插件、适配器、Agent、定时任务；**绝大部分 Console API**（依赖运行时快照）；插件自己的 HTTP / WS 路由 |
-| 加载插件 | 否。可以使用 `@zhin.js/runtime`、`@zhin.js/database`、`@zhin.js/host-http` 等库做配置解析与项目文件操作，但不创建 Runtime、不执行插件代码 | 是 |
+| 加载插件 | 否。可以使用 `@zhin.js/runtime`、`@zhin.js/database`、`@zhin.js/http` 等库做配置解析与项目文件操作，但不创建 Runtime、不执行插件代码 | 是 |
 | 挂了怎么办 | 由系统服务（`zhin service install`）或容器重启 | 网关按策略重启；Console 照常可用，显示实例状态与日志 |
 
 ### 2. 实例不含 HTTP 服务器：路由在实例声明，由网关承载
 
 实例进程不再监听任何端口，也不依赖 `node:http` / `ws`。插件、适配器、Console 后端仍然注册 HTTP 与 WebSocket 路由，但路由表通过控制通道交给网关，由网关唯一的 HTTP 服务器接收请求、转发给实例处理。
 
-为此，`@zhin.js/host-http` 的路由契约改为**与传输无关**的 Web 标准形式（不再暴露 Node 的 `IncomingMessage` / `ServerResponse` / 原始 `WebSocket`）：
+为此，`@zhin.js/http` 的路由契约改为**与传输无关**的 Web 标准形式（不再暴露 Node 的 `IncomingMessage` / `ServerResponse` / 原始 `WebSocket`）：
 
 ```ts
 type HttpHandler = (request: Request, context: RouteContext) => Response | Promise<Response>;
@@ -90,7 +90,7 @@ interface HttpHost {
 
 **认证只在网关**（B1.4）：会话、API 令牌与初始化令牌都由网关在自己的数据库连接上解析；实例的令牌表是“关闭”的——不认开放 Host、不认初始化令牌、不解析任何 bearer，权限只来自随请求转发的主体（开放 Host 时网关转发 `{ kind: 'bootstrap', open: true }`，初始化令牌转发 `{ kind: 'bootstrap', open: false }`）。实例自己的协议面（MCP / A2A）按转发主体判断 `mcp.access` / `a2a.access`。早期的过渡消息 `auth.authenticate` / `auth.result` / `auth.state` / `auth.audit` 已删除（协议版本 3）。
 
-**授权在处理处完成**：实例的 Console RPC 分发点按 `CONSOLE_RPC_PERMISSIONS`（ADR 0049 §3）检查随请求转发的主体——只有分发点知道 RPC 类型与载荷里的作用域目标。网关自有路由由网关检查。两边用 `@zhin.js/host-http` 的同一个访问控制模块与同一份权限表。控制通道只存在于父子进程之间，主体随消息传递，不需要签名。
+**授权在处理处完成**：实例的 Console RPC 分发点按 `CONSOLE_RPC_PERMISSIONS`（ADR 0049 §3）检查随请求转发的主体——只有分发点知道 RPC 类型与载荷里的作用域目标。网关自有路由由网关检查。两边用 `@zhin.js/http` 的同一个访问控制模块与同一份权限表。控制通道只存在于父子进程之间，主体随消息传递，不需要签名。
 
 **控制通道**：Node 子进程 IPC（`spawn(..., { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'advanced' })`，可直接传 `Uint8Array`）。消息为 `{ type, id?, payload }`：
 
@@ -174,7 +174,7 @@ interface HttpHost {
 ## 落盘位置
 
 - 网关：`packages/host/gateway/src/`（`gateway.ts` 装配、`instance-supervisor.ts`、`http-server.ts`、`local-socket.ts`、`packages-service.ts`、`instance-logs.ts`；ADR 0049 的 `iam/`、ADR 0051 的 `terminal/`、ADR 0053 的 `onboarding/` 从 `basic/cli` 迁入）
-- 桥接与 IPC 协议、传输无关的路由契约：`@zhin.js/host-http`（`./bridge` 子路径）
+- 桥接与 IPC 协议、传输无关的路由契约：`@zhin.js/http`（`./bridge` 子路径）
 - 实例：`packages/im/zhin/src/instance/`（装配根、`BridgedHttpHost` 接入、`restart-request`；运行时侧 Console 后端从 `basic/cli/src/plugin-runtime/console/` 迁入）
 - CLI：`basic/cli/src/commands/`（`start`、`stop`、`restart`、`status`、`logs`、`install`、`uninstall`、`update`、`console`、`setup`）
 

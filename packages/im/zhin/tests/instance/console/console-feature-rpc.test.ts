@@ -4,7 +4,7 @@ import {
   type PluginId, type RuntimeConfigDocument, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
-import { PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/host-http';
+import { PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/http';
 import {
   createFeatureRpcContext, dispatchFeatureConsoleRpc, type FeatureRpcContext,
 } from '../../../src/instance/console/console-feature-rpc.js';

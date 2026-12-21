@@ -17,7 +17,7 @@
  */
 import type { ConsoleEventHistoryPage, GatewayPackageEvent } from '@zhin.js/console-protocol';
 import { GATEWAY_PACKAGES_PROGRESS, GATEWAY_PACKAGES_PROGRESS_PATH } from '@zhin.js/console-protocol';
-import { jsonResponse, type RouteContext } from '@zhin.js/host-http';
+import { jsonResponse, type RouteContext } from '@zhin.js/http';
 import type { GatewayHttpServer } from './gateway-http-server.js';
 
 const KEEPALIVE_MS = 15_000;

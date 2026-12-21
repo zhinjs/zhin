@@ -55,9 +55,9 @@ describe('@zhin.js/gateway package boundary', () => {
   it('keeps the Node HTTP stack out of the subpaths the instance imports', async () => {
     // zhin.js/instance imports `/http` (response helpers); only `/server` may load the Node listener.
     const http = await readFile(join(packageRoot, 'src', 'http.ts'), 'utf8');
-    expect(http).not.toMatch(/gateway-http-server|start-gateway|host-http\/node/u);
+    expect(http).not.toMatch(/gateway-http-server|start-gateway|zhin\.js\/http\/node/u);
     for (const file of [...await sources(join(packageRoot, 'src', 'supervisor')), ...await sources(join(packageRoot, 'src', 'local'))]) {
-      expect(await readFile(file, 'utf8'), file).not.toMatch(/host-http\/node|['"]ws['"]|node:http'/u);
+      expect(await readFile(file, 'utf8'), file).not.toMatch(/zhin\.js\/http\/node|['"]ws['"]|node:http'/u);
     }
   });
 

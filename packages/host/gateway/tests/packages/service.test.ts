@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, DEPENDENCY_TRANSACTION_LOCK_FILE, saveProjectFile, type ConsolePrincipal } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, DEPENDENCY_TRANSACTION_LOCK_FILE, saveProjectFile, type ConsolePrincipal } from '@zhin.js/http';
 import type { GatewayPackageEvent } from '@zhin.js/console-protocol';
 import {
   GatewayError,

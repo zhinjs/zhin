@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { provisionConsoleRole, Registry, type ConsoleRolePlan } from '@zhin.js/database';
-import { dispatchRuntimeConsoleRpc, pickRpcReply } from '@zhin.js/host-http';
+import { dispatchRuntimeConsoleRpc, pickRpcReply } from '@zhin.js/http';
 import { createLiveMysqlDatabase, createLivePgDatabase, liveMysqlBase, livePgBase, type LiveDatabase } from '../../../../../basic/database/tests/support/live-database.js';
 
 /**

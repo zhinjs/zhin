@@ -2,8 +2,8 @@
  * Gateway composition (ADR 0054 §1): the HTTP server and the instance supervisor, joined by a
  * pluggable instance transport (the bridge supplies the IPC one). CLI wiring lives elsewhere.
  */
-import { isLoopbackHost, resolveHttpConfig, type ResolvedHttpConfig, type TokenRegistry } from '@zhin.js/host-http';
-import type { InstanceTransport } from '@zhin.js/host-http/bridge';
+import { isLoopbackHost, resolveHttpConfig, type ResolvedHttpConfig, type TokenRegistry } from '@zhin.js/http';
+import type { InstanceTransport } from '@zhin.js/http/bridge';
 import { join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { createConfigDocument } from '@zhin.js/runtime/config';
@@ -32,7 +32,7 @@ const logger = getLogger('gateway');
 export interface GatewayInstanceTransport extends InstanceTransport, Omit<GatewayConsoleInstancePort, 'ready' | 'onRoutes'> {
   dispose?(): void | Promise<void>;
   /** Told the bound listener addresses after listen (the instance's `HttpHost.address`). */
-  setAddresses?(addresses: readonly import('@zhin.js/host-http').HttpHostAddress[]): void;
+  setAddresses?(addresses: readonly import('@zhin.js/http').HttpHostAddress[]): void;
 }
 
 export interface InstanceTransportFactoryContext {

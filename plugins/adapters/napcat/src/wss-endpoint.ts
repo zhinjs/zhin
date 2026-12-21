@@ -13,7 +13,7 @@ import {
   type EndpointSendRequest,
   type EndpointTransportState,
 } from 'zhin.js/adapter';
-import { verifyProtocolAccessToken, type HttpHost, type WsConnection } from '@zhin.js/host-http';
+import { verifyProtocolAccessToken, type HttpHost, type WsConnection } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { createNapCatEndpointManagement } from './endpoint-management.js';

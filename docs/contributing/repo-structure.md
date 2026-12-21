@@ -13,7 +13,7 @@ title: 仓库结构
 | `basic/` | 基础层：`cli`、`database`、`logger`、`schedule`、`schema`（日志、数据库、配置校验、命令行） |
 | `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im-contract`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
 | `packages/console/` | Remote Console 支撑包（`client`、`layout`、`page`、`pagemanager`、`protocol` 含 `contract`/`review-kit`，以及 Console 与插件页面共用的组件库 `ui`（`@zhin.js/console-ui`，ADR 0063））。Host 提供 Server-Driven Blueprints 与 API，UI 在独立仓库 [zhin-console](https://github.com/zhinjs/console)（console.zhin.dev） |
-| `packages/host/` | Host 运行时：`http`（`@zhin.js/host-http`）、`mcp`（MCP Server）、`a2a`（A2A Server）、`gateway`（`@zhin.js/gateway`，管理网关，ADR 0054） |
+| `packages/host/` | Host 运行时：`http`（`@zhin.js/http`）、`mcp`（MCP Server）、`a2a`（A2A Server）、`gateway`（`@zhin.js/gateway`，管理网关，ADR 0054） |
 | `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`）、`scaffold-wizard`（配置向导）、`components`（纯 JSX 样式）、`tailwind`（静态工具类）、`html-renderer`（Shotium）、`speech` |
 | `packages/game-kit/` | 游戏开发套件（供 `plugins/games/` 使用） |
 | `plugins/adapters/` | 平台适配器：sandbox、qq、icqq、napcat、onebot11/12、discord、telegram、slack、kook、dingtalk、lark、line、wecom、email、github、satori 等 |
@@ -70,7 +70,7 @@ flowchart BT
 | `@zhin.js/gateway` | `packages/host/gateway` | 网关进程：唯一的 HTTP 端口、认证、`console_*` 表、初始化与引导、终端、实例监管、依赖事务、日志 |
 | `zhin.js` | `packages/im/zhin`（实例装配根 `src/instance/`） | 实例进程：由网关以子进程拉起，IM Runtime、插件、适配器、Agent、大部分 Console API |
 
-两个进程之间是 Node IPC 控制通道，协议（路由表、分块请求 / 响应、WebSocket 帧、`restart-request`、`shutdown`、`catalog`、`audit`）在 `packages/host/http/src/bridge/`（`@zhin.js/host-http/bridge`），两边共用。改协议时同时改两边并提升协议版本；网关与实例的版本必须一起发布。进程模型与所有权见[分层架构](../concepts/architecture.md#gateway-and-instance)。
+两个进程之间是 Node IPC 控制通道，协议（路由表、分块请求 / 响应、WebSocket 帧、`restart-request`、`shutdown`、`catalog`、`audit`）在 `packages/host/http/src/bridge/`（`@zhin.js/http/bridge`），两边共用。改协议时同时改两边并提升协议版本；网关与实例的版本必须一起发布。进程模型与所有权见[分层架构](../concepts/architecture.md#gateway-and-instance)。
 
 | 改什么 | 在哪里 |
 | --- | --- |

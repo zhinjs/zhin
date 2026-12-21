@@ -8,7 +8,7 @@ import { createChatRoleReader } from '@zhin.js/core';
 import { simulatedConsoleSpeakerToken } from '@zhin.js/adapter';
 import { Scope, childPluginId, featureId, readFeaturePrivateResource, rootPluginId } from '@zhin.js/kernel';
 import { createSimulatedConsoleSpeakerHost } from '../../src/instance/feature-host-installer.js';
-import { authorizeConsoleRpc, createHttpRouter, type ConsolePrincipal } from '@zhin.js/host-http';
+import { authorizeConsoleRpc, createHttpRouter, type ConsolePrincipal } from '@zhin.js/http';
 import { CHAT_PRINCIPALS_RPC, CHAT_ROLES_BACKUP_DIRECTORY_SEGMENTS, CHAT_ROLES_RPC, CONSOLE_BUILTIN_ROLES } from '@zhin.js/console-protocol';
 import {
   ChatRoleService, ChatRoleStore, defineChatRoleTable, hasGlobalOwner, type InstanceChatRoleService,

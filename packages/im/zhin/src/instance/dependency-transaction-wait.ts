@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/http';
 
 export interface DependencyTransactionWaitOptions {
   /** Give up waiting after this long; the caller then proceeds (its commit is refused if still locked). */

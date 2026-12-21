@@ -2,7 +2,7 @@ import { WecomClient, type WecomClientEventMap } from './client.js';
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
 import { WecomEndpoint } from './endpoint.js';
 import { resolveWecomConfig, type WecomEndpointConfig } from './protocol.js';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 
 export class WecomAdapter extends Adapter<WecomEndpoint, WecomEndpointConfig, WecomClientEventMap> {
   readonly #context: AdapterContext<WecomEndpointConfig>;

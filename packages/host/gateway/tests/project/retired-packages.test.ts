@@ -45,7 +45,7 @@ const FORMER_REGISTRY_PACKAGES = [
   '@zhin.js/adapter-process', '@zhin.js/ai-provider', '@zhin.js/config-file', '@zhin.js/config-yaml',
   '@zhin.js/console', '@zhin.js/console-app', '@zhin.js/console-core', '@zhin.js/console-types',
   '@zhin.js/dependency', '@zhin.js/devteam', '@zhin.js/game-shared', '@zhin.js/hmr', '@zhin.js/host-api',
-  '@zhin.js/host-router', '@zhin.js/http', '@zhin.js/http-host', '@zhin.js/interaction', '@zhin.js/isolate',
+  '@zhin.js/host-router', '@zhin.js/http-host', '@zhin.js/interaction', '@zhin.js/isolate',
   '@zhin.js/plugin-github-notify', '@zhin.js/plugin-html-renderer', '@zhin.js/plugin-test-kit',
   '@zhin.js/plugin-voice', '@zhin.js/queue-runtime', '@zhin.js/satori', '@zhin.js/sensitive-filter',
   '@zhin.js/storage-port', '@zhin.js/types', '@zhin.js/workroom',
@@ -173,6 +173,21 @@ describe('retired @zhin.js packages (#1250 retired-package-not-flagged)', () => 
       [2, '@zhin.js/feature-kit', '@zhin.js/kernel'],
       [3, '@zhin.js/plugin-runtime/js-runtime', '@zhin.js/kernel/js-runtime'],
     ]);
+  });
+
+  it('maps the HTTP Host rename and its contract subpath (@zhin.js/host-http, @zhin.js/host-http-contract)', () => {
+    const source = [
+      "import { createHttpHost } from '@zhin.js/host-http';",
+      "import { readTextBody } from '@zhin.js/host-http-contract';",
+      "import { startNodeHttpHost } from '@zhin.js/host-http/node';",
+      "import { http } from '@zhin.js/http';",
+    ].join('\n');
+    expect(findRetiredImports(source).map(use => [use.line, use.specifier, use.replacement])).toEqual([
+      [1, '@zhin.js/host-http', '@zhin.js/http'],
+      [2, '@zhin.js/host-http-contract', '@zhin.js/http/contract'],
+      [3, '@zhin.js/host-http/node', '@zhin.js/http/node'],
+    ]);
+    expect(findRetiredZhinPackage('@zhin.js/http')).toBeUndefined();
   });
 
   it('ignores specifiers in line and block comments and inside other strings', () => {

@@ -15,7 +15,7 @@ import {
   type RuntimeEndpointSendInput,
   type RuntimeEndpointMessageAtInput,
   type RuntimeResolvedForwardEntry,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import type { ConversationRef, ConversationReference, ForwardEntry } from '@zhin.js/im-contract';
 import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
 import {

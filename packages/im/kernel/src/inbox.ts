@@ -133,7 +133,7 @@ export async function insertInboxRow(
   return true;
 }
 
-/** Console SSE 事件 fan-out 的最小结构（@zhin.js/host-http ConsoleEventHub 满足该形状）。 */
+/** Console SSE 事件 fan-out 的最小结构（@zhin.js/http ConsoleEventHub 满足该形状）。 */
 export interface RuntimeEventPublisher {
   publish(type: string, data: unknown): void;
 }

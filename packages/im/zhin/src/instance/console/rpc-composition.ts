@@ -5,7 +5,7 @@ import type {
   ConsoleAccess,
   ConsoleEventHub,
   PluginManagementPort,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import type { DatabaseHost, SnapshotReader } from '@zhin.js/kernel';
 import type { PluginLifecycleStore } from '@zhin.js/runtime';
@@ -67,7 +67,7 @@ export interface ConsoleRpcConfigurationPort {
   replaceEnvironmentFile?(filename: string, content: string): Promise<void>;
   readSchema(pluginName?: string): Promise<unknown>;
   readAllSchemas(): Promise<Record<string, unknown>>;
-  validatePluginConfig(pluginName: string, data: unknown): Promise<import('@zhin.js/host-http').PluginConfigValidation>;
+  validatePluginConfig(pluginName: string, data: unknown): Promise<import('@zhin.js/http').PluginConfigValidation>;
   listKeys(): Promise<string[]>;
 }
 

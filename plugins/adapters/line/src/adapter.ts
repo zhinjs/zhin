@@ -3,7 +3,7 @@ import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin
 import { LineEndpoint } from './endpoint.js';
 import { resolveLineConfig, type LineEndpointConfig } from './protocol.js';
 import type { LineClientEventMap } from './client.js';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 
 export class LineAdapter extends Adapter<LineEndpoint, LineEndpointConfig, LineClientEventMap> {
   readonly #context: AdapterContext<LineEndpointConfig>;

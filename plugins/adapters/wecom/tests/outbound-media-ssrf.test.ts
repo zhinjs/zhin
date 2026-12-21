@@ -2,7 +2,7 @@ import { createEndpointHarness } from '../../test-utils/endpoint.js';
 import { BLOCKED_MEDIA_URLS, fakeOutboundMediaNetwork, PUBLIC_MEDIA_URL } from '../../test-utils/outbound-media.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import { WecomEndpoint } from '../src/endpoint.js';
 import { resolveMediaBinary } from '../src/media-upload.js';
 import { resolveWecomConfig } from '../src/protocol.js';

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
 import { installRuntimeA2a } from '../src/runtime.js';
 

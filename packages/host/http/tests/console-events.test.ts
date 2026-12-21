@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { createResponseStream } from '@zhin.js/host-http-contract';
+import { createResponseStream } from '@zhin.js/http/contract';
 import { createConsoleEventHub, serializeConsoleEvent, type ConsoleEventSink } from '../src/console-events.js';
 
 type FakeSink = ConsoleEventSink & { emit(event: 'drain' | 'close'): void };

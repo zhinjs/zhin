@@ -7,7 +7,7 @@ import {
   ConsoleRuntime,
   consoleRuntimeToken,
 } from '@zhin.js/pagemanager/plugin-runtime';
-import { invalidLocaleResponse, jsonResponse, type ConsoleAccess, type HttpHandler, type HttpHost } from '@zhin.js/host-http';
+import { invalidLocaleResponse, jsonResponse, type ConsoleAccess, type HttpHandler, type HttpHost } from '@zhin.js/http';
 import {
   NativeDevelopmentModuleRuntime,
   type ModuleRuntime,

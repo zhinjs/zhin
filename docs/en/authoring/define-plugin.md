@@ -392,7 +392,7 @@ export default definePlugin({
 
 ### Framework resources (Host tokens)
 
-All come from `zhin.js` except `httpHostToken` (from `@zhin.js/host-http`). A token is absent when its capability isn't configured, so `has()` before `use()`.
+All come from `zhin.js` except `httpHostToken` (from `@zhin.js/http`). A token is absent when its capability isn't configured, so `has()` before `use()`.
 
 | Token | Available when | Main methods |
 | --- | --- | --- |

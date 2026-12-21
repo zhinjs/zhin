@@ -14,7 +14,7 @@ import {
   type EndpointSendRequest,
   type PendingRpcRequest,
 } from 'zhin.js/adapter';
-import { verifyProtocolAccessToken, type HttpHost, type WsConnection } from '@zhin.js/host-http';
+import { verifyProtocolAccessToken, type HttpHost, type WsConnection } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { createOneBot12EndpointManagement } from './endpoint-management.js';

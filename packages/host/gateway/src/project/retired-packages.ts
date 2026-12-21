@@ -160,24 +160,33 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已删除：zhin start 自动装配 Console 与 HTTP Host，不再需要 Host 插件；删除 @zhin.js/host-api 依赖及其插件配置',
   },
   {
+    // The package regrouping (2026-12): the HTTP Host is published as @zhin.js/http.
+    name: '@zhin.js/host-http',
+    status: 'renamed',
+    replacement: '@zhin.js/http',
+    imports: [{ from: '@zhin.js/host-http', to: '@zhin.js/http', symbols: [], subpaths: ['node', 'bridge'] }],
+    action: '已改名为 @zhin.js/http（API 不变）：把 import 和 declare module 从 @zhin.js/host-http 改成 @zhin.js/http（/node、/bridge 子路径照旧），然后删除 @zhin.js/host-http 依赖',
+  },
+  {
+    // The package regrouping (2026-12): the route + body contract became the /contract subpath.
+    name: '@zhin.js/host-http-contract',
+    status: 'merged',
+    replacement: '@zhin.js/http',
+    imports: [{ from: '@zhin.js/host-http-contract', to: '@zhin.js/http/contract', symbols: [] }],
+    action: '已并入 @zhin.js/http：把 import 从 @zhin.js/host-http-contract 改成 @zhin.js/http/contract，依赖改成 @zhin.js/http，然后删除 @zhin.js/host-http-contract 依赖',
+  },
+  {
     name: '@zhin.js/host-router',
     status: 'removed',
     imports: [],
-    action: '已删除：HTTP 服务由 zhin start 装配的 @zhin.js/host-http 提供；删除 @zhin.js/host-router 依赖及其插件配置',
-  },
-  {
-    // 90d9efd682: plugins/services/http became @zhin.js/host-router, deleted in 3e925d0e9d.
-    name: '@zhin.js/http',
-    status: 'removed',
-    imports: [],
-    action: '已删除（先改名为 @zhin.js/host-router，后者也已删除）：HTTP 服务由 zhin start 装配的 @zhin.js/host-http 提供；删除 @zhin.js/http 依赖及其插件配置',
+    action: '已删除：HTTP 服务由 zhin start 装配的 @zhin.js/http 提供；删除 @zhin.js/host-router 依赖及其插件配置',
   },
   {
     // 90d9efd682: split into @zhin.js/host-router and @zhin.js/host-api, both deleted in 3e925d0e9d.
     name: '@zhin.js/http-host',
     status: 'removed',
     imports: [],
-    action: '已删除（拆进 @zhin.js/host-router 与 @zhin.js/host-api，两者也已删除）：HTTP 服务由 zhin start 装配的 @zhin.js/host-http 提供；删除 @zhin.js/http-host 依赖',
+    action: '已删除（拆进 @zhin.js/host-router 与 @zhin.js/host-api，两者也已删除）：HTTP 服务由 zhin start 装配的 @zhin.js/http 提供；删除 @zhin.js/http-host 依赖',
   },
   {
     name: '@zhin.js/interaction',

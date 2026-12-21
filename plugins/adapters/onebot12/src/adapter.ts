@@ -1,5 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { resolveOneBot12Config, type OneBot12EndpointConfig } from './protocol.js';
 import { OneBot12WsEndpoint } from './ws-endpoint.js';
 import { OneBot12WssEndpoint } from './wss-endpoint.js';

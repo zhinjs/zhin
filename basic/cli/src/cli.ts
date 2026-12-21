@@ -7,7 +7,7 @@
  * launches the project's `zhin.js/instance`; it must not load the CLI's command tree (scaffold
  * wizard, plugin tooling, preview, …) and keep it resident for the instance's lifetime (#1250).
  */
-import { INSTANCE_CHILD_ENV } from '@zhin.js/host-http/bridge';
+import { INSTANCE_CHILD_ENV } from '@zhin.js/http/bridge';
 
 const args = process.argv.slice(2);
 

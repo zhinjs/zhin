@@ -53,7 +53,7 @@ Three tiers:
 | `scheduleHostToken` | `stable` | `zhin.js` | Scheduled task Host capability |
 | `outboundHostToken` | `stable` | `zhin.js` | Cross-platform outbound message capability |
 | `outboundMessageToken` | `stable` | `@zhin.js/core` (`zhin.js/core/runtime`) | Inbound message delivery gateway (used by adapters) |
-| `httpHostToken` | `stable` | `@zhin.js/host-http` | HTTP/WS Host capability (used by Console, Webhooks) |
+| `httpHostToken` | `stable` | `@zhin.js/http` | HTTP/WS Host capability (used by Console, Webhooks) |
 
 ### Language and command references
 
@@ -91,7 +91,7 @@ The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Local
 | `endpoints[i]` | `stable` | `@zhin.js/cli` assembly layer | Adapter instance list (includes `master` / `trusted` / `commandPrefix`) |
 | `commandPrefix` | `stable` | `MessageDispatcher` | Command prefix, top-level instance + per-endpoint override |
 | `ai` | `stable` | `@zhin.js/cli` AI Host assembly | AI/Agent configuration |
-| `http` | `stable` | `@zhin.js/host-http` assembly | HTTP Host configuration |
+| `http` | `stable` | `@zhin.js/http` assembly | HTTP Host configuration |
 | `database` | `stable` | database Host assembly | Database configuration |
 | `speech` | `stable` | speech Host assembly | Speech configuration |
 | `log_level` | `stable` | `@zhin.js/cli` | Log level (`ZHIN_LOG_LEVEL` can override) |

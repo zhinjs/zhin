@@ -34,7 +34,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 
 - `@zhin.js/adapter` — convention-based `adapters/wechat-mp/index.ts` (`defineAdapter`)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
-- `@zhin.js/host-http` — `httpHostToken` registers Webhook route (**not** legacy host-router/Koa)
+- `@zhin.js/http` — `httpHostToken` registers Webhook route (**not** legacy host-router/Koa)
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
 
@@ -47,7 +47,7 @@ Outbound: `send({ conversation, payload })` -> passive reply XML (default) or Cu
 |-------------|-------------|
 | **Official Account** | A registered WeChat Official Account; obtain `AppID` and `AppSecret` from the [WeChat Official Account Platform](https://mp.weixin.qq.com/) |
 | **Server configuration** | Configure Token (must match the `token` field); server URL must be publicly accessible |
-| **host-http** | **Required** — Runtime Host provides HTTP; the adapter registers GET/POST on `path` |
+| **`@zhin.js/http`** | **Required** — Runtime Host provides HTTP; the adapter registers GET/POST on `path` |
 | **Response time limit** | WeChat requires a response within **5 seconds**; timeouts will cause connection failure |
 | **Reply mode** | Default `replyMode: passive` (subscription account passive reply); service accounts can set `customer_service` |
 | **Message encryption** | Optional; `encrypt: true` + `encodingAESKey`; `encryptMode: compatible` (default) or `secure` |

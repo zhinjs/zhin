@@ -9,7 +9,7 @@ import { resolvePerceptionConfig } from '../../../agent/src/config/perception-co
 import { resolveRecallOptions } from '../../../agent/src/memory/semantic-recall.js';
 import { createSpeechPipeline } from '../../../../toolkit/speech/src/pipeline.js';
 import { resolveAgentHostMcpServers } from '@zhin.js/agent/runtime';
-import { resolveHttpConfig } from '@zhin.js/host-http';
+import { resolveHttpConfig } from '@zhin.js/http';
 
 describe('Host schema null compatibility with actual configuration consumers', () => {
   it('does not offer retired switches as usable fields, while preserving saved unknown properties', () => {

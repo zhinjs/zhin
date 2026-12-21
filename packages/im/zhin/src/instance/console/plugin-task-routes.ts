@@ -1,5 +1,5 @@
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
-import { HttpBodyError, extractBearerToken, isExplicitConsolePrincipal, jsonResponse, readJsonBody, type HttpHost, type RouteContext } from '@zhin.js/host-http';
+import { HttpBodyError, extractBearerToken, isExplicitConsolePrincipal, jsonResponse, readJsonBody, type HttpHost, type RouteContext } from '@zhin.js/http';
 import {
   GenerationAdmissionGate, generationAdmissionSource, normalizeDeliveryTarget,
   PluginTaskError, pluginTaskProviderToken, createMessages, isLocale, queryLocale, resolveLocale, type Locale,

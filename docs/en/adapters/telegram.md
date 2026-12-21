@@ -16,7 +16,7 @@ Zhin.js Telegram Bot API adapter (Plugin Runtime). By default, it sends and rece
 
 ## Features
 
-- Long polling `getUpdates` inbound (default; no public IP / host-http required)
+- Long polling `getUpdates` inbound (default; no public IP / `@zhin.js/http` required)
 - Parses text / image / video / audio / voice / document / sticker / location / callback_query
 - Supports private chat and groups
 - Outbound `send({ conversation, payload })` -> Bot API (text / media / keyboard)
@@ -37,7 +37,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
-- **Does not require** `@zhin.js/host-http` (polling path)
+- **Does not require** `@zhin.js/http` (polling path)
 
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`conversation.id` is the chatId)
 Outbound: `send({ conversation, payload })` -> Telegram Bot API (chat_id is `conversation.id`)
@@ -54,7 +54,7 @@ Outbound: `send({ conversation, payload })` -> Telegram Bot API (chat_id is `con
 | **Bot Token** | Create and obtain a Token via [@BotFather](https://t.me/botfather) |
 | **Polling (default)** | Works for both local and production; actively pulls updates, no public HTTPS needed |
 | **Network** | Outbound must be able to reach `api.telegram.org` |
-| **host-http** | **Not needed** for Polling; Webhook deferred to next milestone |
+| **`@zhin.js/http`** | **Not needed** for Polling; Webhook deferred to next milestone |
 
 Required fields (`endpoints[i]`): `name`, `token`.
 

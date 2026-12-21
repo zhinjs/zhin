@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   HOST_CONFIG_PATCH_PATHS, type ConsoleConfigApplication, type ConsoleConfigApplicationStatus, type ConsoleConfigApplyResult, type ConsoleConfigPatchRequest, type ConsoleConfigPatchResult, type ConsoleConfigProjectPatchResult, type ConsoleConfigProjectRead, type ConsoleConfigProjectReadRequest, type ConsoleConfigSource,
 } from '@zhin.js/console-protocol';
-import type { PluginConfigValidation } from '@zhin.js/host-http';
+import type { PluginConfigValidation } from '@zhin.js/http';
 import {
   applyConfigPatches,
   findUnsetEnvironmentReferences,

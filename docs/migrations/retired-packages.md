@@ -22,10 +22,11 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/feature-kit` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/game-shared` | 改名为 `@zhin.js/game-kit` | `@zhin.js/game-kit`（按它的当前导出改写） | 改写 import 后删除依赖 |
 | `@zhin.js/hmr` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
+| `@zhin.js/host-http` | 改名为 `@zhin.js/http` | `@zhin.js/http`，`/node`、`/bridge` 子路径照旧（`declare module` 也改成它） | 改写 import 后删除依赖 |
+| `@zhin.js/host-http-contract` | 并入 `@zhin.js/http` | `@zhin.js/http/contract` | 改写 import，依赖改成 `@zhin.js/http` |
 | `@zhin.js/host-api` | 已删除 | 无：`zhin start` 自动装配 Console 与 HTTP Host | 删除依赖及其插件配置 |
-| `@zhin.js/host-router` | 已删除 | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/host-http` 提供 | 删除依赖及其插件配置 |
-| `@zhin.js/http` | 已删除（先改名为 `@zhin.js/host-router`，后者也已删除） | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/host-http` 提供 | 删除依赖及其插件配置 |
-| `@zhin.js/http-host` | 已删除（拆进 `@zhin.js/host-router` 与 `@zhin.js/host-api`，两者也已删除） | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/host-http` 提供 | 删除依赖 |
+| `@zhin.js/host-router` | 已删除 | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/http` 提供 | 删除依赖及其插件配置 |
+| `@zhin.js/http-host` | 已删除（拆进 `@zhin.js/host-router` 与 `@zhin.js/host-api`，两者也已删除） | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/http` 提供 | 删除依赖 |
 | `@zhin.js/interaction` | 并入 `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | 改写 import 后删除依赖 |
 | `@zhin.js/isolate` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-github-notify` | 改为 GitHub 适配器 | `@zhin.js/adapter-github`（Webhook 通知是它的一部分） | 改依赖、按它的文档配置后删除旧依赖 |
@@ -41,6 +42,8 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/workroom` | 已删除 | 无：多 Bot 共享的群或频道改在 `ai.venues` 声明，协作范围写在 `agents/<name>/agent.json` 的 `collaboration` | 删除依赖 |
 
 「无直接替代」表示仓库历史里找不到接手它的包：这些条目只提示删除依赖，不推荐替代路径。
+
+`@zhin.js/http` 的 1.0.x 版本是早期的 HTTP 服务插件，已经删除；从 1.9.0 起这个包名发布的是 HTTP Host（原 `@zhin.js/host-http`）。项目配置里如果还把 `@zhin.js/http` 当插件加载，删掉那一项即可。
 
 ## 已删除的子路径
 

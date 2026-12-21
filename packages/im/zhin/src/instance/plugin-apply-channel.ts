@@ -17,7 +17,7 @@ import {
   type InstanceToGatewayMessage,
   type PluginApplyPayload,
   type PluginApplyResultPayload,
-} from '@zhin.js/host-http/bridge';
+} from '@zhin.js/http/bridge';
 
 /** The parts of the Root runtime the handler drives. */
 export interface PluginApplyRuntime {

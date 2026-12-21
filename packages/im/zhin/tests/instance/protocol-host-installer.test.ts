@@ -6,7 +6,7 @@ import {
   SnapshotStore,
   rootPluginId,
 } from '@zhin.js/kernel';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { agentHostToken } from '@zhin.js/agent/runtime';
 import type { RootResourceContext } from '@zhin.js/runtime';
 import {

@@ -19,7 +19,7 @@ import {
   type RemoteMailTransport,
   type TrustLevel,
 } from '@zhin.js/harness';
-import { HttpBodyError, jsonResponse, readJsonBody, type HttpRouteHost } from '@zhin.js/host-http-contract';
+import { HttpBodyError, jsonResponse, readJsonBody, type HttpRouteHost } from '@zhin.js/http/contract';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
 import { verifyA2aBearer } from './auth.js';
 import {

@@ -150,7 +150,7 @@ The gateway ends only on Ctrl+C / SIGTERM in the foreground (and SIGHUP in the f
 
 ### Control channel and restarts
 
-The supervisor spawns the instance over Node IPC (`serialization: 'advanced'`, ADR 0054 §3); the protocol lives in `@zhin.js/host-http/bridge`:
+The supervisor spawns the instance over Node IPC (`serialization: 'advanced'`, ADR 0054 §3); the protocol lives in `@zhin.js/http/bridge`:
 
 | Direction | Message | Meaning |
 | --- | --- | --- |
