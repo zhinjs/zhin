@@ -910,9 +910,24 @@ const COMMAND_SIDE_EFFECTS: Readonly<Record<string, (args: readonly string[]) =>
   file: args => args.some(arg => /^-[A-Za-z]*C/.test(arg) || arg === '--compile'),
   rg: args => args.some(arg => arg.startsWith('--pre') || arg.startsWith('--hostname-bin')),
   ag: args => args.some(arg => arg.startsWith('--pager')),
-  ack: args => args.some(arg => arg.startsWith('--pager')),
   less: args => args.some(arg => /^-[A-Za-z]*[oO]/.test(arg) || /^--log-file/i.test(arg)),
+  // Older ack evaluates `--output` as Perl.
+  ack: args => args.some(arg => arg.startsWith('--pager') || arg.startsWith('--output')),
+  // `printf -v NAME` assigns a variable; an array subscript in NAME is evaluated and can run commands
+  // (`printf -v 'a[$(id)]' x`), and `-v PATH` changes what later segments run.
+  printf: args => args.some(arg => arg.startsWith('-v')),
+  // Follows the file forever: never finishes on its own.
+  tail: args => args.some(arg => /^-[A-Za-z]*[fF]/.test(arg) || arg.startsWith('--follow')),
 };
+
+/**
+ * Expansions whose subscript or arithmetic bash evaluates even when the command substitution in it is
+ * single-quoted (`echo ${a['$(id)']}`, `$[ ... ]`), so `findUnsafeShellSyntax` cannot see the command.
+ */
+const EVALUATED_EXPANSION = /\$\{[^}]*\[|\$\[/u;
+
+/** bash opens `/dev/tcp/host/port` and `/dev/udp/...` as network sockets (and resolves the host name). */
+const NETWORK_DEVICE_PATH = /\/dev\/(?:tcp|udp)\//u;
 
 function isBenignRedirectTarget(target: string): boolean {
   return target === '/dev/null' || /^&(\d+|-)$/.test(target);
@@ -930,6 +945,8 @@ export function findBashWriteOrExecRisk(segment: string): string | undefined {
   if (!scan.balanced) return '命令引号未闭合，无法判定是否只读。';
   if (scan.hasProcessSubstitution) return '命令含进程替换，可执行任意命令。';
   if (scan.hasBackground) return '命令含后台执行符 &。';
+  if (EVALUATED_EXPANSION.test(segment)) return '命令含带下标或算术求值的展开，可执行任意命令。';
+  if (NETWORK_DEVICE_PATH.test(segment)) return '命令访问 /dev/tcp 或 /dev/udp，会建立网络连接。';
   const writeTarget = scan.outputRedirects.find(target => !isBenignRedirectTarget(target));
   if (writeTarget !== undefined) return `命令含输出重定向（写入 ${writeTarget || '文件'}）。`;
 
