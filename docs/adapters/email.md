@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/email/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/email/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=b4766edfa80e458c -->
+<!-- sync-adapter-docs:sha256=cbbd27e951f45807 -->
 
 # @zhin.js/adapter-email
 

@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/satori/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/satori/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=16a17074247acba9 -->
+<!-- sync-adapter-docs:sha256=aee95a11ab8a2f6c -->
 
 # @zhin.js/adapter-satori
 

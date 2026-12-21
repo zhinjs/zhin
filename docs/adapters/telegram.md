@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/telegram/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/telegram/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=8f15d4435c84e80f -->
+<!-- sync-adapter-docs:sha256=5a0a4c4db63ba98d -->
 
 # @zhin.js/adapter-telegram
 
