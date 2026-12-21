@@ -166,7 +166,7 @@ done < names.txt
 
 ## 包清单
 
-以下 103 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
+以下 104 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
 
 ### `basic/`（5）
 
@@ -278,8 +278,9 @@ done < names.txt
 - [ ] `@zhin.js/plugin-tic-tac-toe` — `plugins/games/tic-tac-toe`
 - [ ] `@zhin.js/plugin-word-riddle` — `plugins/games/word-riddle`
 
-### `plugins/services/`（2）
+### `plugins/services/`（3）
 
+- [ ] `@zhin.js/acp` — `plugins/services/acp`
 - [ ] `@zhin.js/service-activity-feedback` — `plugins/services/activity-feedback`
 - [ ] `@zhin.js/service-typesafe` — `plugins/services/typesafe`
 
