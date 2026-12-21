@@ -72,6 +72,21 @@ export const IAM_TABLE_DEFINITIONS: Readonly<Record<string, Record<string, unkno
   },
 });
 
+/**
+ * Login tickets already exchanged (`id` = sha256 of issuer name and `jti`), kept until the ticket
+ * expires so each works once. Only in gateway.db (`openGatewayStore`), not one of {@link IAM_TABLES}:
+ * nothing to import from or revert to a project database.
+ */
+export const LOGIN_TICKET_TABLE = 'console_login_tickets';
+
+export const LOGIN_TICKET_TABLE_DEFINITION: Readonly<Record<string, unknown>> = Object.freeze({
+  id,
+  issuer: { type: 'text', length: 64, nullable: false },
+  user_id: { type: 'text', length: 64, nullable: false },
+  expires_at: time(),
+  used_at: time(),
+});
+
 export interface IamTableHost {
   readonly started: boolean;
   define(name: string, definition: Record<string, unknown>): void;
