@@ -213,7 +213,17 @@ export default definePageBlueprint<EarthquakeConsoleStatus>({
           label: { zh: '地区', en: 'Regions' },
           render: (value, _row, ctx) => (typeof value === 'string' && value ? value : ctx.locale === 'en' ? 'Worldwide' : '全球'),
         },
-        { key: 'createdAt', label: { zh: '添加时间', en: 'Added' }, type: 'datetime', sortable: true },
+        {
+          key: 'createdAt',
+          label: { zh: '添加日期', en: 'Added' },
+          sortable: true,
+          // Date only: when a chat subscribed matters by the day, and it keeps this column apart from the source times.
+          render: (value, _row, ctx) => {
+            const time = typeof value === 'string' && value ? new Date(value) : undefined;
+            if (!time || Number.isNaN(time.getTime())) return '—';
+            return time.toLocaleDateString(ctx.locale === 'en' ? 'en' : 'zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric' });
+          },
+        },
       ],
     },
     {
