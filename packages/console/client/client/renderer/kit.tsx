@@ -106,6 +106,8 @@ export interface ActionButtonProps {
   readonly children?: React.ReactNode;
   /** Declarative variant (`primary` / `secondary` / `ghost` / `danger` …). */
   readonly variant?: string;
+  /** Runs at once, even for `danger`: the action asks in its own dialog. */
+  readonly noConfirm?: boolean;
   /** Variant when `variant` is not set. */
   readonly fallbackVariant?: UiButtonVariant;
   readonly size?: 'sm' | 'default';
@@ -131,11 +133,11 @@ export interface ActionButtonProps {
 /** A page / row / batch action button; asks for confirmation in a dialog when it must. */
 export function ActionButton({
   label, children, variant, fallbackVariant = 'outline', size = 'sm', icon, busy, disabled,
-  confirm, confirmLabel, confirmText, locale, title, beforeConfirm, onRun, ...aria
+  confirm, confirmLabel, confirmText, locale, title, beforeConfirm, onRun, noConfirm, ...aria
 }: ActionButtonProps) {
   const [open, setOpen] = useState(false);
   const danger = isDangerVariant(variant);
-  const message = resolveConfirmMessage({ variant, confirm, label }, locale);
+  const message = noConfirm ? undefined : resolveConfirmMessage({ variant, confirm, label }, locale);
   const uiVariant = variant ? buttonVariantFor(variant, fallbackVariant) : fallbackVariant;
   return (
     <>
