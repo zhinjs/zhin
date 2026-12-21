@@ -21,11 +21,11 @@ Three tiers:
 | API | Stability | Author import | Implementation | One-liner |
 |-----|-----------|---------------|----------------|-----------|
 | `definePlugin` | `stable` | `zhin.js` | `@zhin.js/kernel` | Convention-based plugin entry, default export from `plugin.ts` |
-| `defineCommand` | `stable` | `zhin.js/command` | `@zhin.js/command` | Command module (default export in `commands/`) |
+| `command` | `stable` | `zhin.js/command` | `@zhin.js/command` | Command module (default export in `commands/`) |
 | `defineAdapter` | `stable` | `zhin.js/adapter` | `@zhin.js/adapter` | Adapter module (default export in `adapters/`); `create(context)` normally returns `{ client, connect, activate?, send }`, while complex protocols may return an Endpoint subclass |
-| `defineComponent` | `stable` | `zhin.js/component` | `@zhin.js/component` | Satori/SSR component (default export in `components/`) |
-| `defineMiddleware` | `stable` | `zhin.js/middleware` | `@zhin.js/middleware` | Middleware module (default export in `middlewares/`) |
-| `defineHandler` | `stable` | `zhin.js/handler` | `@zhin.js/handler` | Lifecycle event handler (default export in `handlers/`; `/` → `.` event inference) |
+| `component` | `stable` | `zhin.js/component` | `@zhin.js/component` | Satori/SSR component (default export in `components/`) |
+| `middleware` | `stable` | `zhin.js/middleware` | `@zhin.js/middleware` | Middleware module (default export in `middlewares/`) |
+| `handler` | `stable` | `zhin.js/handler` | `@zhin.js/handler` | Lifecycle event handler (default export in `handlers/`; `/` → `.` event inference) |
 | `defineAgentTool` | `experimental` | `@zhin.js/tool` (`tools/<name>/index.ts`) | `@zhin.js/tool` | AI tool module, auto-discovered by Agent |
 | `defineAgentPromptSection` | `experimental` | `@zhin.js/prompt-section` | `@zhin.js/prompt-section` | Generation-owned Prompt section with layer, retention budget, and profile scope |
 
@@ -77,7 +77,7 @@ The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Local
 | API | Stability | Source Package | One-liner |
 |-----|-----------|----------------|-----------|
 | `usePlugin()` / `getPlugin()` | `removed` | none (no longer exported) | The only entry is `definePlugin` + `zhin start` |
-| `MessageCommand` / `CommandFeature` | `removed` | none (no longer exported) | Commands use `defineCommand` and Runtime `CommandIndex` |
+| `MessageCommand` / `CommandFeature` | `removed` | none (no longer exported) | Commands use `command` and Runtime `CommandIndex` |
 | `bootstrapNode` / `zhin.js/node` | `removed` | none (subpath deleted) | The only startup entry is `zhin start` |
 | `AgentMessageSenderExtra` / `SenderScope` | `removed` | none (no longer exported) | Participant identity lives only in `UserMessage.actor` |
 | `buildSenderPrefix` / `applySenderExtraToUserMessage` / `stripSenderPrefixFromText` | `removed` | none (no longer exported) | The AI boundary renders participant labels from actor and never infers identity from text or extra |
@@ -131,7 +131,7 @@ The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Local
 | Item | Stability | Status | One-liner |
 |------|-----------|--------|-----------|
 | Legacy `usePlugin()` / `getPlugin()` plugin system | `removed` | Deleted from source and the public surface | The only entry is `definePlugin` + `zhin start` |
-| `MessageCommand` / classic `CommandFeature` | `removed` | Deleted from source and the public surface | Commands use `defineCommand` and Runtime `CommandIndex` |
+| `MessageCommand` / classic `CommandFeature` | `removed` | Deleted from source and the public surface | Commands use `command` and Runtime `CommandIndex` |
 | Core `ToolFeature` / `SkillFeature` | `removed` | Deleted from source and the public surface | Tool / Skill use Feature providers, generation projections, and Agent `CapabilityIngress` |
 | Agent `FeatureCapabilityIngress` | `removed` | Deleted from source and the public surface | Agent retains only the `CapabilityIngress` that reads Runtime snapshots |
 | `@zhin.js/tools` and the Agent authoring Tool bridge | `removed` | The subpath and duplicate definition/context/discovery were deleted | Author Tools through `@zhin.js/tool` and `tools/<name>/index.ts` |

@@ -1,10 +1,10 @@
 /**
- * Legacy top-level authoring helpers for single-file bots and plugins.
+ * Zero-boilerplate authoring helpers, the same call in a single file and in convention directories.
  *
- * @deprecated Write each capability with its `defineX(...)` definer in both places instead:
- * `export const hello = defineCommand(...)` in `plugin.ts` (the export name is the capability
- * name), or `export default defineCommand(...)` in `commands/hello/index.ts` (the path is the
- * name). These helpers keep working for existing code.
+ * `plugin.ts`: `command('hello', fn, opts)` registers the `hello` command.
+ * `commands/hello/index.ts`: `export default command(fn, opts)` — same call without the name,
+ * which comes from the directory. `handler`, `middleware`, `component` and `schedule` follow the
+ * same rule (name first in a single file, omitted in a convention file).
  *
  * When invoked inside a plugin module evaluated by Zhin's runtime loader,
  * named calls (`command('hello', fn)`, `schedule('morning', '0 0 9 * * *', fn)`, etc.)
@@ -45,12 +45,13 @@ import {
   type MiddlewareTarget,
   type OutboundMiddlewareNext,
 } from '@zhin.js/core/feature/middleware';
-import { middlewareFeatureId } from '@zhin.js/middleware';
+import { defineMiddleware as defineMiddlewarePackage, middlewareFeatureId } from '@zhin.js/middleware';
 import {
   defineSchedule,
   parseScheduleDefinition,
   scheduleFeatureId,
   type ScheduleContext,
+  type ScheduleDefiner,
   type ScheduleDefinition,
   type ScheduleShorthandOptions,
 } from '@zhin.js/schedule-feature';
@@ -79,7 +80,6 @@ function hasFeatureBrand(value: unknown, brand: string): boolean {
 
 // ── command ──────────────────────────────────────────────────────────────
 
-/** @deprecated Use `defineCommand(...)` instead: `export const hello = defineCommand(...)` in `plugin.ts`, or `export default defineCommand(...)` in its convention directory. */
 export function command<
   TConfig = unknown,
   const TResult = unknown,
@@ -88,7 +88,6 @@ export function command<
   name: string,
   execute: (context: CommandContext<TConfig, TInput, undefined>) => TResult | Promise<TResult>,
 ): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, undefined, {}, {}>>;
-/** @deprecated Use `defineCommand(...)` instead: `export const hello = defineCommand(...)` in `plugin.ts`, or `export default defineCommand(...)` in its convention directory. */
 export function command<
   TConfig = unknown,
   const TResult = unknown,
@@ -101,7 +100,6 @@ export function command<
   execute: (context: TypedCommandContext<TConfig, TInput, DeclaredCommandAdapter<D>, P, O>) => TResult | Promise<TResult>,
   options: CommandShorthandOptions<TConfig, TResult, TInput, P, O> & D,
 ): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
-/** @deprecated Use `defineCommand(...)` instead: `export const hello = defineCommand(...)` in `plugin.ts`, or `export default defineCommand(...)` in its convention directory. */
 export function command<
   TConfig = unknown,
   const TResult = unknown,
@@ -116,7 +114,6 @@ export function command<
       | { readonly reply: TResult; readonly execute?: undefined }
     )),
 ): Readonly<CommandDefinition<TConfig, TResult, TInput, TAdapter>>;
-/** @deprecated Use `defineCommand(...)` instead: `export const hello = defineCommand(...)` in `plugin.ts`, or `export default defineCommand(...)` in its convention directory. */
 export function command<
   TConfig = unknown,
   const TResult = unknown,
@@ -124,7 +121,18 @@ export function command<
 >(
   execute: (context: CommandContext<TConfig, TInput, undefined>) => TResult | Promise<TResult>,
 ): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, undefined, {}, {}>>;
-/** @deprecated Use `defineCommand(...)` instead: `export const hello = defineCommand(...)` in `plugin.ts`, or `export default defineCommand(...)` in its convention directory. */
+/** Convention-file form of `command(name, execute, options)`: the name comes from the directory. */
+export function command<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+  const P extends CommandParams = {},
+  const O extends CommandOptions = {},
+  const D extends CommandShorthandOptions<TConfig, TResult, TInput, P, O> = CommandShorthandOptions<TConfig, TResult, TInput, P, O>,
+>(
+  execute: (context: TypedCommandContext<TConfig, TInput, DeclaredCommandAdapter<D>, P, O>) => TResult | Promise<TResult>,
+  options: CommandShorthandOptions<TConfig, TResult, TInput, P, O> & D,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
 export function command<
   TConfig = unknown,
   const TResult = unknown,
@@ -140,7 +148,6 @@ export function command<
     | { readonly reply: TResult; readonly execute?: undefined }
   ),
 ): Readonly<CommandDefinition<TConfig, TResult, TInput, undefined>>;
-/** @deprecated Use `defineCommand(...)` instead: `export const hello = defineCommand(...)` in `plugin.ts`, or `export default defineCommand(...)` in its convention directory. */
 export function command(
   first: unknown,
   second?: unknown,
@@ -153,7 +160,7 @@ export function command(
         if (!third || typeof third !== 'object' || Array.isArray(third)) {
           throw new TypeError('Command options must be an object');
         }
-        def = defineCommand({ ...(third as Record<string, unknown>), execute: second } as never);
+        def = defineCommand(second as never, third as never) as Readonly<CommandDefinition>;
       } else {
         def = defineCommand(second as never);
       }
@@ -165,12 +172,11 @@ export function command(
     recordAmbientCapability(String(commandFeatureId), first, def);
     return def;
   }
-  return defineCommand(first as never);
+  return defineCommand(first as never, second as never) as Readonly<CommandDefinition>;
 }
 
 // ── handler ──────────────────────────────────────────────────────────────
 
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler<
   K extends keyof HandlerEventMap & string,
   TConfig = unknown,
@@ -183,14 +189,12 @@ export function handler<
   ) => void | Promise<void>,
   options?: { readonly adapter?: string },
 ): Readonly<HandlerDefinition<K, TConfig>>;
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler<TConfig = unknown>(
   name: string,
   event: string,
   handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
   options?: { readonly adapter?: string },
 ): Readonly<HandlerDefinition<string, TConfig>>;
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler<
   K extends keyof HandlerEventMap & string,
   TConfig = unknown,
@@ -202,28 +206,23 @@ export function handler<
   ) => void | Promise<void>,
   options?: { readonly adapter?: string },
 ): Readonly<HandlerDefinition<K, TConfig>>;
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler<TConfig = unknown>(
   event: string,
   handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
   options?: { readonly adapter?: string },
 ): Readonly<HandlerDefinition<string, TConfig>>;
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler<K extends string = string, TConfig = unknown>(
   name: string,
   definition:
     | HandlerDefinition<K, TConfig>
     | { readonly event?: K; readonly adapter?: string; handle(this: HandlerContext<TConfig>, ...args: unknown[]): void | Promise<void> },
 ): Readonly<HandlerDefinition<K, TConfig>>;
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler<TConfig = unknown>(
   handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
 ): Readonly<HandlerDefinition<string, TConfig>>;
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler<K extends string = string, TConfig = unknown>(
   definition: { readonly event?: K; readonly adapter?: string; handle(this: HandlerContext<TConfig>, ...args: unknown[]): void | Promise<void> },
 ): Readonly<HandlerDefinition<K, TConfig>>;
-/** @deprecated Use `defineHandler(...)` instead: `export const onJoin = defineHandler(...)` in `plugin.ts`, or `export default defineHandler(...)` in its convention directory. */
 export function handler(
   first: unknown,
   second?: unknown,
@@ -268,7 +267,6 @@ type OutboundMwOptions = Omit<MiddlewareDefinitionBase<undefined>, '$feature' | 
   readonly incremental?: true;
 };
 
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = OutboundEnvelope, TConfig = unknown>(
   name: string,
   target: 'outbound',
@@ -279,7 +277,6 @@ export function middleware<TInput = OutboundEnvelope, TConfig = unknown>(
   ) => void | Promise<void>,
   options?: OutboundMwOptions,
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = Message, TConfig = unknown>(
   name: string,
   target: 'inbound',
@@ -290,7 +287,6 @@ export function middleware<TInput = Message, TConfig = unknown>(
   ) => unknown,
   options?: InboundMwOptions,
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = OutboundEnvelope, TConfig = unknown>(
   target: 'outbound',
   handle: (
@@ -300,7 +296,6 @@ export function middleware<TInput = OutboundEnvelope, TConfig = unknown>(
   ) => void | Promise<void>,
   options?: OutboundMwOptions,
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = Message, TConfig = unknown>(
   target: 'inbound',
   handle: (
@@ -310,7 +305,6 @@ export function middleware<TInput = Message, TConfig = unknown>(
   ) => unknown,
   options?: InboundMwOptions,
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = Message, TConfig = unknown>(
   name: string,
   handle: (
@@ -320,20 +314,18 @@ export function middleware<TInput = Message, TConfig = unknown>(
   ) => unknown,
   options?: InboundMwOptions,
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = Message, TConfig = unknown>(
   name: string,
   definition: FeatureMiddlewareDefinition<TInput, TConfig, string | undefined>,
 ): Readonly<FeatureMiddlewareDefinition<TInput, TConfig, string | undefined>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = Message, TConfig = unknown>(
   handle: (
     this: FeatureMiddlewareContext<TInput, TConfig, undefined>,
     context: FeatureMiddlewareContext<TInput, TConfig, undefined>,
     next: MiddlewareNext,
   ) => unknown,
+  options?: InboundMwOptions,
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = Message, TConfig = unknown>(
   definition: Omit<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>, '$feature' | 'phase' | 'order' | 'target'> & {
     readonly target?: 'inbound';
@@ -342,7 +334,6 @@ export function middleware<TInput = Message, TConfig = unknown>(
     readonly order?: number;
   },
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware<TInput = OutboundEnvelope, TConfig = unknown>(
   definition: Omit<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>, '$feature' | 'phase' | 'order'> & {
     readonly phase?: MiddlewarePhase;
@@ -350,7 +341,6 @@ export function middleware<TInput = OutboundEnvelope, TConfig = unknown>(
     readonly order?: number;
   },
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
-/** @deprecated Use `defineMiddleware(...)` instead: `export const audit = defineMiddleware(...)` in `plugin.ts`, or `export default defineMiddleware(...)` in its convention directory. */
 export function middleware(
   first: unknown,
   second?: unknown,
@@ -384,18 +374,19 @@ export function middleware(
     recordAmbientCapability(String(middlewareFeatureId), first, def);
     return def;
   }
+  if (typeof first === 'function' && second !== undefined) {
+    return defineMw({ ...(second as Record<string, unknown>), handle: first });
+  }
   return defineMw(first);
 }
 
 // ── component ────────────────────────────────────────────────────────────
 
-/** @deprecated Use `defineComponent(...)` instead: `export const badge = defineComponent(...)` in `plugin.ts`, or `export default defineComponent(...)` in its convention directory. */
 export function component<TProps = unknown, TResult = unknown, TConfig = unknown>(
   name: string,
   render: (props: TProps, context: ComponentContext<TConfig>) => TResult | Promise<TResult>,
   options?: ComponentShorthandOptions<TProps, TResult, TConfig>,
 ): Readonly<ComponentDefinition<TProps, TResult, TConfig>>;
-/** @deprecated Use `defineComponent(...)` instead: `export const badge = defineComponent(...)` in `plugin.ts`, or `export default defineComponent(...)` in its convention directory. */
 export function component<TProps = unknown, TResult = unknown, TConfig = unknown>(
   name: string,
   definition: ComponentDefinition<TProps, TResult, TConfig>,
@@ -404,16 +395,13 @@ export function component(
   name: string,
   props?: Record<string, unknown>,
 ): ComponentCall;
-/** @deprecated Use `defineComponent(...)` instead: `export const badge = defineComponent(...)` in `plugin.ts`, or `export default defineComponent(...)` in its convention directory. */
 export function component<TProps = unknown, TResult = unknown, TConfig = unknown>(
   render: (props: TProps, context: ComponentContext<TConfig>) => TResult | Promise<TResult>,
   options?: ComponentShorthandOptions<TProps, TResult, TConfig>,
 ): Readonly<ComponentDefinition<TProps, TResult, TConfig>>;
-/** @deprecated Use `defineComponent(...)` instead: `export const badge = defineComponent(...)` in `plugin.ts`, or `export default defineComponent(...)` in its convention directory. */
 export function component<TProps = unknown, TResult = unknown, TConfig = unknown>(
   definition: Omit<ComponentDefinition<TProps, TResult, TConfig>, '$feature'>,
 ): Readonly<ComponentDefinition<TProps, TResult, TConfig>>;
-/** @deprecated Use `defineComponent(...)` instead: `export const badge = defineComponent(...)` in `plugin.ts`, or `export default defineComponent(...)` in its convention directory. */
 export function component(
   first: unknown,
   second?: unknown,
@@ -437,29 +425,24 @@ export function component(
 
 // ── schedule ─────────────────────────────────────────────────────────────
 
-/** @deprecated Use `defineSchedule(...)` instead: `export const morning = defineSchedule(...)` in `plugin.ts`, or `export default defineSchedule(...)` in its convention directory. */
 export function schedule<TConfig = unknown>(
   name: string,
   cron: string,
   execute: (context: ScheduleContext<TConfig>) => void | Promise<void>,
   options?: ScheduleShorthandOptions<TConfig>,
 ): Readonly<ScheduleDefinition<TConfig>>;
-/** @deprecated Use `defineSchedule(...)` instead: `export const morning = defineSchedule(...)` in `plugin.ts`, or `export default defineSchedule(...)` in its convention directory. */
 export function schedule<TConfig = unknown>(
   name: string,
   definition: ScheduleDefinition<TConfig>,
 ): Readonly<ScheduleDefinition<TConfig>>;
-/** @deprecated Use `defineSchedule(...)` instead: `export const morning = defineSchedule(...)` in `plugin.ts`, or `export default defineSchedule(...)` in its convention directory. */
 export function schedule<TConfig = unknown>(
   cron: string,
   execute: (context: ScheduleContext<TConfig>) => void | Promise<void>,
   options?: ScheduleShorthandOptions<TConfig>,
 ): Readonly<ScheduleDefinition<TConfig>>;
-/** @deprecated Use `defineSchedule(...)` instead: `export const morning = defineSchedule(...)` in `plugin.ts`, or `export default defineSchedule(...)` in its convention directory. */
 export function schedule<TConfig = unknown>(
   definition: ScheduleDefinition<TConfig>,
 ): Readonly<ScheduleDefinition<TConfig>>;
-/** @deprecated Use `defineSchedule(...)` instead: `export const morning = defineSchedule(...)` in `plugin.ts`, or `export default defineSchedule(...)` in its convention directory. */
 export function schedule(
   first: unknown,
   second?: unknown,
@@ -481,3 +464,12 @@ export function schedule(
   }
   return defineSchedule(first as never);
 }
+
+// ── typed plugin config ──────────────────────────────────────────────────
+// `command.withConfig<Config>()({...})` fixes the plugin config type for a convention file,
+// same as the underlying definers; params / options / props stay inferred.
+command.withConfig = defineCommand.withConfig;
+handler.withConfig = defineCoreHandler.withConfig;
+middleware.withConfig = defineMiddlewarePackage.withConfig;
+component.withConfig = defineComponent.withConfig;
+schedule.withConfig = defineSchedule.withConfig as <TConfig = unknown>() => ScheduleDefiner<TConfig>;

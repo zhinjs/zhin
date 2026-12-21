@@ -29,38 +29,37 @@ Skills and Agents are the exception: they are described in Markdown / JSON, with
 
 ## Single-file style {#single-file}
 
-If you don't want folders, write capabilities straight in `plugin.ts`. **The code is the same as in convention directories; only where the name comes from differs**: a folder file uses `export default` and takes the folder name, `plugin.ts` uses a named export and takes the export name.
+If you don't want folders, write capabilities straight in `plugin.ts`. **Both places use the same function**: in a single file the name is the first argument; in a convention directory you drop the name (the folder name is used) and `export default` the call.
 
-| Convention directory | Single `plugin.ts` |
+| Single `plugin.ts` | Convention directory |
 | --- | --- |
-| `commands/hello/index.ts`: `export default defineCommand(...)` | `export const hello = defineCommand(...)` |
-| `components/status-card/index.tsx`: `export default defineComponent(...)` | `export const statusCard = defineComponent(...)` |
-| `middlewares/audit/index.ts`: `export default defineMiddleware(...)` | `export const audit = defineMiddleware(...)` |
-| `handlers/on-join/index.ts`: `export default defineHandler('notice.group.increase', ...)` | `export const onJoin = defineHandler('notice.group.increase', ...)` |
-| `schedules/morning/index.ts`: `export default defineSchedule('0 0 9 * * *', ...)` | `export const morning = defineSchedule('0 0 9 * * *', ...)` |
+| `command('hello', fn, { description })` | `commands/hello/index.ts`: `export default command(fn, { description })` |
+| `component('status-card', render)` | `components/status-card/index.tsx`: `export default component(render)` |
+| `middleware('audit', fn)` | `middlewares/audit/index.ts`: `export default middleware(fn)` |
+| `handler('on-join', 'notice.group.increase', fn)` | `handlers/on-join/index.ts`: `export default handler('notice.group.increase', fn)` |
+| `schedule('morning', '0 0 9 * * *', fn)` | `schedules/morning/index.ts`: `export default schedule('0 0 9 * * *', fn)` |
 
 ```ts
 // plugin.ts
-import { defineCommand } from 'zhin.js';
+import { command } from 'zhin.js';
 
-export const hello = defineCommand(() => 'Hello', { description: 'Say hello' });
+command('hello', () => 'Hello', { description: 'Say hello' });
 ```
 
-- `defineCommand`, `defineComponent`, `defineMiddleware`, `defineHandler` and `defineSchedule` all import from `zhin.js`, so both styles share one import.
-- camelCase export names become kebab-case: `statusCard` → `status-card`, and `_` becomes `-`. Non-ASCII names are used as-is (`export const 问候 = ...` → `/问候`).
-- When `plugin.ts` also does `export default definePlugin({ ... })`, the named exports still register. Passing the same definition object to `addCommand` in `setup` does not register it twice; the same name with a different definition fails at startup.
+- `command`, `component`, `middleware`, `handler` and `schedule` all import from `zhin.js`.
+- When `plugin.ts` also does `export default definePlugin({ ... })`, top-level `command('hello', ...)` calls still register. Passing the same definition object to `addCommand` in `setup` does not register it twice; the same name with a different definition fails at startup.
+- Named exports work too: `export const hello = command(...)` — the export name is the name (camelCase becomes kebab-case).
 - Space-separated subcommands (`commands/group/mute/`) and parameter folders (`[name]/`) need directories; for names only known at runtime use `setup({ addCommand })`.
-- The old top-level `command('hello', ...)`, `handler(...)`, `middleware(...)` and `schedule(...)` helpers still work but are no longer recommended.
 
 ## Quick lookup
 
 | Folder | What it's for | Default export | Docs |
 | --- | --- | --- | --- |
-| `commands/` | Commands users run as `/xxx` | `defineCommand()` | [Commands](./commands.md) |
-| `middlewares/` | Interceptors every message passes: keyword replies, filters | `defineMiddleware()` | [Middleware & components](./middleware-components.md) |
-| `handlers/` | Platform events: joins, friend requests, login | `defineHandler()` | [This page](#handlers-platform-events) |
-| `components/` | Reusable JSX message cards | `defineComponent()` | [Middleware & components](./middleware-components.md) |
-| `schedules/` | Scheduled jobs | `defineSchedule()` | [This page](#schedules-scheduled-jobs) |
+| `commands/` | Commands users run as `/xxx` | `command()` | [Commands](./commands.md) |
+| `middlewares/` | Interceptors every message passes: keyword replies, filters | `middleware()` | [Middleware & components](./middleware-components.md) |
+| `handlers/` | Platform events: joins, friend requests, login | `handler()` | [This page](#handlers-platform-events) |
+| `components/` | Reusable JSX message cards | `component()` | [Middleware & components](./middleware-components.md) |
+| `schedules/` | Scheduled jobs | `schedule()` | [This page](#schedules-scheduled-jobs) |
 | `adapters/` | Connecting a new platform | `defineAdapter()` | [Adapter authoring](./adapters.md) |
 | `pages/` | Custom pages in Console | page component | [Console pages](./console-pages.md) |
 | `tools/` | Functions the AI can call | `defineAgentTool()` | [Agent tools](./agent-tools.md) |
@@ -84,9 +83,9 @@ No need to hand-write the folder and manifest: run `npx zhin create <command|mid
 
 ```ts
 // commands/lottery-today/index.ts  →  /lottery-today
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: "Show today's pick",
   async execute() {
     return "Today's pick is…"; // the return value is the reply
@@ -96,13 +95,13 @@ export default defineCommand({
 
 Nested folders are subcommands: `commands/admin/ban/index.ts` is `/admin ban`. Params can be folders too: `[name]` required, `[[name]]` optional, `[...name]` captures the rest. Full params, options and permissions: [Commands](./commands.md).
 
-A command has at most one param folder, and it must be the last folder before `index.ts`. `commands/term/[word]/[...definition]/index.ts` throws `CommandPathSyntaxError`; write `commands/term/[word]/index.ts` instead and declare the remaining params after the folder param in `defineCommand({ params })`:
+A command has at most one param folder, and it must be the last folder before `index.ts`. `commands/term/[word]/[...definition]/index.ts` throws `CommandPathSyntaxError`; write `commands/term/[word]/index.ts` instead and declare the remaining params after the folder param in `command({ params })`:
 
 ```ts
 // commands/term/[word]/index.ts  →  /term <word> <...definition>
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   params: {
     word: { type: 'string' },                    // folder param, must come first
     definition: { type: 'text', rest: true },    // the rest of the input
@@ -115,10 +114,10 @@ export default defineCommand({
 
 ```ts
 // middlewares/keyword-reply/index.ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import type { Message } from 'zhin.js';
 
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   async handle({ input }, next) {
     if (input.content === 'morning') return 'Good morning!'; // match: reply directly
     return next();                                           // no match: pass to later middleware and commands
@@ -134,9 +133,9 @@ Middleware handles *messages*; handlers handle *events*: joins, leaves, friend r
 
 ```ts
 // handlers/request-receive/index.ts
-import { defineHandler } from 'zhin.js/handler';
+import { handler } from 'zhin.js/handler';
 
-export default defineHandler({
+export default handler({
   event: 'request.receive', // dotted event names must be explicit
   async handle(event) {
     const request = event.payload;
@@ -164,16 +163,16 @@ Events you can listen to:
   - Notice / Request `conversation?`, `actor?`, `target?` are present only when they exist; Request always has `actor`. SystemEvent has none of the three.
 - `$client` and Request's `$approve()` / `$reject()` are valid only while the event is being handled. Read raw platform fields from `metadata`; for strongly typed SDK events, use a native-event handler with `adapter`.
 - Adapters report events through `endpoint[endpointSpec].events`, and the runtime builds these standard objects.
-- `addHandler(name, defineHandler(...))` in `setup` works the same way.
+- In a single file, `handler('on-join', 'notice.group.increase', fn)` works the same way.
 :::
 
 ### components/: message cards
 
 ```tsx
 // components/status-card/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 
-export default defineComponent<{ title: string }>({
+export default component<{ title: string }>({
   render: ({ title }) => <text>{title}: online</text>,
 });
 ```
@@ -182,11 +181,11 @@ Render it from a command with `component('status-card', { title: '…' })`. Plat
 
 ### schedules/: scheduled jobs
 
-`schedules/<name>/index.ts` default-exports `defineSchedule(...)`. `execute(ctx)` gets the plugin config and `use(token)` / `has(token)` for that run; `addSchedule` in `plugin.ts` registers the same definition.
+`schedules/<name>/index.ts` default-exports `schedule(...)`. `execute(ctx)` gets the plugin config and `use(token)` / `has(token)` for that run; in a single file write `schedule('morning', '0 0 9 * * *', fn)`.
 
 Console **Operations → Scheduled tasks** reads these optional fields: `title` (a human title instead of the internal id), `titleI18n` (e.g. `{ en: 'Poll feeds' }`) and `kind` (default `plugin-internal` for a plugin's own polling / housekeeping; `user-task` for work a person scheduled). The Host records the start, end and success / failure of each job's most recent actual run. `register()` on `scheduleHostToken` accepts the same fields.
 
-When a capability in a convention folder needs a strongly typed plugin config `TConfig`, alongside `defineCommand.withConfig<TConfig>()`, `defineMiddleware.withConfig<TConfig>()`, `defineComponent.withConfig<TConfig>()` and `defineAgentTool.withConfig<TConfig>()`, handlers, schedules and MCP servers also provide `defineHandler.withConfig<TConfig>()`, `defineSchedule.withConfig<TConfig>()` and `defineMcp.withConfig<TConfig>()`.
+When a capability in a convention folder needs a strongly typed plugin config `TConfig`, alongside `command.withConfig<TConfig>()`, `middleware.withConfig<TConfig>()`, `component.withConfig<TConfig>()` and `defineAgentTool.withConfig<TConfig>()`, handlers, schedules and MCP servers also provide `handler.withConfig<TConfig>()`, `schedule.withConfig<TConfig>()` and `defineMcp.withConfig<TConfig>()`.
 
 A job has no incoming message to reply to; send messages with proactive delivery (see [definePlugin · Send messages proactively](./define-plugin.md)). Data that must survive restarts belongs in persistent storage such as the database — never cache `ctx` or client objects. Full examples: [Schedule Feature](https://github.com/zhinjs/zhin/blob/main/packages/im/schedule-feature/README.md) and the [persistent reminder plugin](https://github.com/zhinjs/zhin/blob/main/plugins/utils/reminder/README.md).
 
@@ -309,10 +308,10 @@ A capability's full id is `owner\0feature\0localName` (`\0`-separated). `target:
 
 | Folder | File shape | Recursive | target | Feature package | featureId | Default export |
 | --- | --- | --- | --- | --- | --- | --- |
-| `commands/` | route folders + `index.ts` / `index.tsx` | yes (segments form levels) | server | `@zhin.js/command` | `zhin.command` | `defineCommand(...)` |
-| `middlewares/` | `<name>/index.ts` | named folder | server | `@zhin.js/middleware` | `zhin.middleware` | `defineMiddleware(...)` |
-| `handlers/` | `<name>/index.ts` | named folder | server | `@zhin.js/handler` | `zhin.handler` | `defineHandler(...)` |
-| `components/` | `<name>/index.ts` / `index.tsx` | named folder | server | `@zhin.js/component` | `zhin.component` | `defineComponent(...)` |
+| `commands/` | route folders + `index.ts` / `index.tsx` | yes (segments form levels) | server | `@zhin.js/command` | `zhin.command` | `command(...)` |
+| `middlewares/` | `<name>/index.ts` | named folder | server | `@zhin.js/middleware` | `zhin.middleware` | `middleware(...)` |
+| `handlers/` | `<name>/index.ts` | named folder | server | `@zhin.js/handler` | `zhin.handler` | `handler(...)` |
+| `components/` | `<name>/index.ts` / `index.tsx` | named folder | server | `@zhin.js/component` | `zhin.component` | `component(...)` |
 | `adapters/` | `<name>/index.ts` | named folder | server | `@zhin.js/adapter` | `zhin.adapter` | `defineAdapter(...)` |
 | `tools/` | `<name>/index.ts` | named folder | server | `@zhin.js/tool` | `zhin.agent-tool` | `defineAgentTool(...)` |
 | `hooks/` | `<name>/index.ts` | named folder | server | `zhin.js/agent` | Agent Hook | `defineHook(...)` |
@@ -320,7 +319,7 @@ A capability's full id is `owner\0feature\0localName` (`\0`-separated). `target:
 | `skills/` | subfolder + `SKILL.md` | one level | server | `@zhin.js/skill` | `zhin.skill` | Markdown text |
 | `agents/` | `<name>/agent.json` + 3 core Markdown files | one level | server | `@zhin.js/agent-feature` | `zhin.agent` | folder-based Agent definition |
 | `mcps/` | `<name>/index.ts` | named folder | server | `@zhin.js/mcp-feature` | `zhin.mcp` | `defineMcp(...)` |
-| `schedules/` | `<name>/index.ts` | named folder | server | `@zhin.js/schedule-feature` | `zhin.schedule` | `defineSchedule(...)` |
+| `schedules/` | `<name>/index.ts` | named folder | server | `@zhin.js/schedule-feature` | `zhin.schedule` | `schedule(...)` |
 | `pages/` | `<name>/index.ts(x)`; `nav` / `footer` are layout slots | named folder | client | `@zhin.js/page` / `@zhin.js/layout` | `zhin.page` / `zhin.layout` | page artifacts |
 
 Apps depending on `zhin.js` import `define*` from facade subpaths: `zhin.js/command`, `zhin.js/middleware`, `zhin.js/handler`, `zhin.js/adapter`, `zhin.js/component`, plus `definePlugin` from `zhin.js`.

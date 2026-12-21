@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runWithPluginCollector } from 'zhin.js';
 import { runStartCommand } from 'zhin.js/instance';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -23,15 +24,16 @@ afterEach(() => {
 });
 
 describe('single-file-bot runtime contract', () => {
-  it('declares hello, status, and 问候 as named defineCommand exports without definePlugin', async () => {
+  it('registers hello, status, and 问候 via top-level command() without definePlugin', async () => {
     const entryUrl = pathToFileURL(path.join(botRoot, 'plugin.ts')).href;
-    const mod = await import(`${entryUrl}?test-exports=${Date.now()}`) as Record<string, unknown>;
+    const { entries } = await runWithPluginCollector(
+      () => import(`${entryUrl}?test-collector=${Date.now()}`),
+    );
 
-    expect(mod.default).toBeUndefined();
     const commands = new Map<string, CommandDefinition>(
-      Object.entries(mod)
-        .filter(([, value]) => (value as { $feature?: unknown } | undefined)?.$feature === 'zhin.command/1')
-        .map(([name, value]) => [name, value as CommandDefinition]),
+      entries
+        .filter((entry) => entry.featureId === String(commandFeatureId))
+        .map((entry) => [entry.name, entry.definition as CommandDefinition]),
     );
 
     expect([...commands.keys()]).toEqual(['hello', 'status', '问候']);

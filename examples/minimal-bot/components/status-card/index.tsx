@@ -1,4 +1,4 @@
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import type { JSXRenderable } from 'zhin.js/jsx';
 import { CardCanvas, Card, CardHeader, Row, StatChip } from '@zhin.js/components';
 
@@ -7,7 +7,7 @@ interface StatusCardProps {
   readonly lines: readonly { readonly label: JSXRenderable; readonly value: JSXRenderable }[];
 }
 
-export default defineComponent<StatusCardProps>({
+export default component<StatusCardProps>({
   previewProps: { title: '服务状态', lines: [{ label: 'RSS', value: '42MB' }, { label: '任务', value: 0 }] },
   render({ title, lines }) {
     return (

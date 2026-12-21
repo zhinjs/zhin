@@ -65,29 +65,23 @@ export default definePlugin({
 | --- | --- |
 | Add one command, middleware, component or AI tool | A convention directory, one file per capability. Editing it reloads only that file |
 | Share a database table, client or schedule between several capabilities | Create it in `setup`, then provide it to them |
-| Write a whole small bot in one file | `export const hello = defineCommand(...)` in `plugin.ts`, written like a convention directory; see [Single-file style](./conventions.md#single-file) |
+| Write a whole small bot in one file | `command('hello', ...)` in `plugin.ts`, the same function as in convention directories; see [Single-file style](./conventions.md#single-file) |
 | Names only known at runtime (registering in a loop, etc.) | Shortcuts like `addCommand(name, ...)` in `setup` |
 
-Pick one style per capability. If a command registered in `setup`, exported from `plugin.ts`, or placed in `commands/` shares a name with another, startup fails with a duplicate error — they never silently override each other.
+Pick one style per capability. If a command registered in `setup`, declared at the top of `plugin.ts`, or placed in `commands/` shares a name with another, startup fails with a duplicate error — they never silently override each other.
 
 ## Common tasks
 
 ### Write commands and components in one file
 
-Write capabilities in `plugin.ts` as named exports. The definitions are exactly the ones you would put in convention directories, and **the export name is the capability name**. When you need config or `setup`, keep default-exporting `definePlugin`; both can live in the same file:
+Write capabilities at the top level of `plugin.ts` with `command`, `component` and friends, name first. When you need config or `setup`, keep default-exporting `definePlugin`; both can live in the same file:
 
 ```ts
 // plugin.ts
-import { definePlugin, defineCommand, defineComponent } from 'zhin.js';
+import { definePlugin, command, component } from 'zhin.js';
 
-export const hello = defineCommand({
-  description: 'Say hello',
-  execute: () => 'Hello.',
-});
-
-export const status = defineComponent({
-  render: () => 'online',
-});
+command('hello', () => 'Hello.', { description: 'Say hello' });
+component('status', () => 'online');
 
 export default definePlugin({
   name: 'single-file-bot',
@@ -97,7 +91,7 @@ export default definePlugin({
 });
 ```
 
-When the file grows, move each definition into `commands/hello/index.ts` or `components/status/index.tsx` and change `export const hello =` to `export default`. After the split, editing one command reloads just that command instead of the whole plugin.
+When the file grows, move them to `commands/hello/index.ts` and `components/status/index.tsx`, drop the name and `export default` the call: `export default command(() => 'Hello.', { description: 'Say hello' })`. After the split, editing one command reloads just that command instead of the whole plugin.
 
 The `setup` shortcuts — `addCommand`, `addComponent`, `addMiddleware`, `addHandler`, `addAdapter` — still work, for names only known at runtime (for example registering from a list in a loop).
 
@@ -363,7 +357,7 @@ async setup(context) {
 | `resources` | Get and provide resources: `has(token)`, `use(token)`, `provide(token, value, dispose?)` |
 | `lifecycle` | `lifecycle.add(dispose)` registers cleanups, run in reverse on hot reload or unload |
 | `handoff` | Lets custom resources take part in the hot-reload switch; see "Hot-reload handoff" below |
-| `addCommand` / `addComponent` / `addMiddleware` / `addHandler` / `addAdapter` | Register that capability under a name computed at runtime; for fixed names prefer named exports or convention directories |
+| `addCommand` / `addComponent` / `addMiddleware` / `addHandler` / `addAdapter` | Register that capability under a name computed at runtime; for fixed names prefer top-level `command(...)` or convention directories |
 | `addTool` / `addSkill` / `addAgent` / `addMcp` | Register AI capabilities (requires the AI features) |
 | `addFeature(feature, name, definition)` | Generic registration; the shortcuts above are typed versions of it |
 

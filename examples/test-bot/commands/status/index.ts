@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import * as os from 'node:os';
 function formatSize(size: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -11,7 +11,7 @@ function formatTime(time: number): string {
   const seconds = time % 60;
   return `${hours}h ${minutes}m ${seconds.toFixed(0)}s`;
 }
-export default defineCommand({
+export default command({
   description: '进程 / 主机简况',
   execute: () => {
     return [

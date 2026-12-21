@@ -69,9 +69,9 @@ export default definePlugin({
 `commands/hello/index.ts`:
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   permit: ['role(admin)'],
   execute: ({ input }) => [{
     type: 'text',

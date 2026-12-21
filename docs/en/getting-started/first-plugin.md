@@ -21,7 +21,7 @@ This page writes four files by hand to explain each part. In practice, generate 
 :::
 
 ::: details Just want the least code possible?
-One file can hold a command too: write `export const ping = defineCommand({ ... })` in `plugin.ts` — the same definition as in `commands/ping/index.ts`, with a named export instead of `export default`. See [single-file-bot](../examples/index.md#single-file-bot-one-plugin-ts-is-a-bot) (in Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`). This page shows the "one capability per file" layout that scales better as features grow.
+One file can hold a command too: write `command('ping', () => 'pong')` in `plugin.ts` — the same call as `export default command(() => 'pong')` in `commands/ping/index.ts`, plus the name. See [single-file-bot](../examples/index.md#single-file-bot-one-plugin-ts-is-a-bot) (in Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`). This page shows the "one capability per file" layout that scales better as features grow.
 :::
 
 ## The files you will create
@@ -134,13 +134,13 @@ You don't register the command in the entry — the file in the next step is dis
 ## 3. The command: commands/ping/index.ts
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
 interface PingPongConfig {
   reply: string;
 }
 
-export default defineCommand.withConfig<PingPongConfig>()({
+export default command.withConfig<PingPongConfig>()({
   description: 'Reply with the configured text',
   execute({ config }) {
     return config.reply;
@@ -150,7 +150,7 @@ export default defineCommand.withConfig<PingPongConfig>()({
 
 **The folder path is the command name**: `commands/ping/index.ts` is `/ping`, and `commands/admin/ban/index.ts` is `/admin ban`. Only `index.ts` is the command entry; other files in the same folder can be imported as helpers.
 
-The `config` passed to `execute` is the same config `setup` reads. `defineCommand.withConfig<PingPongConfig>()` fixes the config type first and the second call defines the command, so `params` and `options` are still inferred (see [Commands · Type the config](../authoring/commands.md#typed-config)). For params, options and permissions, see [Commands](../authoring/commands.md).
+The `config` passed to `execute` is the same config `setup` reads. `command.withConfig<PingPongConfig>()` fixes the config type first and the second call defines the command, so `params` and `options` are still inferred (see [Commands · Type the config](../authoring/commands.md#typed-config)). For params, options and permissions, see [Commands](../authoring/commands.md).
 
 ## 4. Config options: schema.json
 

@@ -132,10 +132,10 @@ Read request bodies with `request.json()` / `text()` / `arrayBuffer()` / `body`,
 `aiCompletionToken` and its types are imported from the `zhin.js` main entry, so a plugin does not need to depend on `@zhin.js/agent`. The runtime provides the resource only when AI (`@zhin.js/agent`) is installed and configured, so check before calling `use()`:
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { aiCompletionToken, hasResource, isAiCompletionQuotaError, usageSubjectFromMessage } from 'zhin.js';
 
-export default defineCommand({
+export default command({
   execute: async (context) => {
     if (!hasResource(context, aiCompletionToken)) return 'AI is not configured, cannot summarize';
     const onBehalfOf = context.input ? usageSubjectFromMessage(context.input) : undefined;

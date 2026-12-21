@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import * as os from 'node:os';
 
 function formatSize(size: number): string {
@@ -12,7 +12,7 @@ function formatSize(size: number): string {
   return `${value.toFixed(2)}${units[index]}`;
 }
 
-export default defineCommand({
+export default command({
   description: '查看进程内存（RSS / heap / external）',
   execute: () => {
     const mem = process.memoryUsage();

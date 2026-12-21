@@ -65,29 +65,23 @@ export default definePlugin({
 | --- | --- |
 | 一个命令、中间件、组件、AI 工具 | 放进约定目录，一个文件一个能力。修改时只重载这一个文件 |
 | 多个能力共用一个数据库表、客户端或定时任务 | 在 `setup` 里创建，再提供给各个能力 |
-| 想用一个文件写完整个小 Bot | 在 `plugin.ts` 里 `export const hello = defineCommand(...)`，写法与约定目录相同，见[单文件写法](./conventions.md#single-file) |
+| 想用一个文件写完整个小 Bot | 在 `plugin.ts` 里 `command('hello', ...)`，与约定目录是同一个函数，见[单文件写法](./conventions.md#single-file) |
 | 名字要运行时才知道（循环批量注册等） | 在 `setup` 里用 `addCommand(name, ...)` 等快捷方法 |
 
-同一个能力只选一种写法。`setup` 里注册的、`plugin.ts` 命名导出的和 `commands/` 里的命令如果同名，启动时会报重复错误，而不是互相覆盖。
+同一个能力只选一种写法。`setup` 里注册的、`plugin.ts` 顶层写的和 `commands/` 里的命令如果同名，启动时会报重复错误，而不是互相覆盖。
 
 ## 常见需求
 
 ### 在一个文件里写命令和组件
 
-在 `plugin.ts` 里用命名导出写能力，定义与约定目录里的完全一样，**导出名就是能力名**。需要配置或 `setup` 时照常默认导出 `definePlugin`，两者可以同时存在：
+在 `plugin.ts` 顶层用 `command`、`component` 等写能力，第一个参数是名字。需要配置或 `setup` 时照常默认导出 `definePlugin`，两者可以同时存在：
 
 ```ts
 // plugin.ts
-import { definePlugin, defineCommand, defineComponent } from 'zhin.js';
+import { definePlugin, command, component } from 'zhin.js';
 
-export const hello = defineCommand({
-  description: 'Say hello',
-  execute: () => 'Hello.',
-});
-
-export const status = defineComponent({
-  render: () => 'online',
-});
+command('hello', () => 'Hello.', { description: 'Say hello' });
+component('status', () => 'online');
 
 export default definePlugin({
   name: 'single-file-bot',
@@ -97,7 +91,7 @@ export default definePlugin({
 });
 ```
 
-代码变多后，把每个 definition 移到 `commands/hello/index.ts`、`components/status/index.tsx`，`export const hello =` 改成 `export default` 即可。拆开后，修改一个命令只会重载这个命令，而不是整个插件。
+代码变多后，挪到 `commands/hello/index.ts`、`components/status/index.tsx`，去掉名字并 `export default`：`export default command(() => 'Hello.', { description: 'Say hello' })`。拆开后，修改一个命令只会重载这个命令，而不是整个插件。
 
 `setup` 上的 `addCommand`、`addComponent`、`addMiddleware`、`addHandler`、`addAdapter` 等快捷方法仍然可用，适合名字要运行时才知道的场景（例如按列表循环注册）。
 
@@ -363,7 +357,7 @@ async setup(context) {
 | `resources` | 取用和提供资源：`has(token)`、`use(token)`、`provide(token, value, dispose?)` |
 | `lifecycle` | `lifecycle.add(dispose)` 登记清理函数，热重载或卸载时逆序执行 |
 | `handoff` | 让自定义资源参与热重载切换，见下文「热重载交接」 |
-| `addCommand` / `addComponent` / `addMiddleware` / `addHandler` / `addAdapter` | 按运行时算出的名字注册对应能力；名字固定时优先用命名导出或约定目录 |
+| `addCommand` / `addComponent` / `addMiddleware` / `addHandler` / `addAdapter` | 按运行时算出的名字注册对应能力；名字固定时优先用顶层 `command(...)` 或约定目录 |
 | `addTool` / `addSkill` / `addAgent` / `addMcp` | 注册 AI 相关能力（需安装 AI 能力） |
 | `addFeature(feature, name, definition)` | 通用注册入口，上面的快捷方法都是它的类型化版本 |
 

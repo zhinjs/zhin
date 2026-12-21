@@ -131,7 +131,7 @@ export function parseConventionName(kind: CreateKind, name: string): { segments:
     if (kind === 'command' && segment.startsWith('[')) {
       throw new CreateConventionError(
         `zhin create 只生成必填参数目录 [name]，且只能放在最后一段、前面至少有一段命令名：${JSON.stringify(name)}。`
-          + '[[name]] / [...name] / [[...name]] 请手动创建目录并在 defineCommand({ params }) 声明（见 https://zhin.js.org/authoring/commands）',
+          + '[[name]] / [...name] / [[...name]] 请手动创建目录并在 command({ params }) 声明（见 https://zhin.js.org/authoring/commands）',
       );
     }
     throw new CreateConventionError(`无效的名称段 ${JSON.stringify(segment)}（${JSON.stringify(name)}）：${hint}`);
@@ -158,19 +158,19 @@ export function conventionTemplate(
     case 'command': {
       const { parameter } = options;
       if (!parameter) {
-        return `import { defineCommand } from 'zhin.js/command';
+        return `import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '${label} 命令',
   execute: () => '${label}：运行中',
 });
 `;
       }
       const route = segments.slice(0, -1).join(' ');
-      return `import { defineCommand } from 'zhin.js/command';
+      return `import { command } from 'zhin.js/command';
 
 /** 目录 [${parameter}] 是必填参数，类型在 params 中声明：发送 \`${route} 你好\` 时 params${propertyAccess(parameter)} 为「你好」。 */
-export default defineCommand({
+export default command({
   description: '${route} 命令',
   params: {
     ${propertyKey(parameter)}: { type: 'string', description: '${parameter} 参数' },
@@ -180,10 +180,10 @@ export default defineCommand({
 `;
     }
     case 'middleware':
-      return `import { defineMiddleware } from 'zhin.js/middleware';
+      return `import { middleware } from 'zhin.js/middleware';
 
 /** 入站消息中间件：不处理时调用 next() 交给后续中间件与命令。 */
-export default defineMiddleware({
+export default middleware({
   handle(_context, next) {
     return next();
   },
@@ -200,9 +200,9 @@ export default defineMiddleware({
     // TODO: 处理 ${event}
     void args;
   },`;
-      return `import { defineHandler } from 'zhin.js/handler';
+      return `import { handler } from 'zhin.js/handler';
 
-export default defineHandler({
+export default handler({
   event: '${event}',
 ${handle}
 });
@@ -231,13 +231,13 @@ export default defineAgentTool<{ text: string }>({
     case 'component': {
       const name = segments[0];
       const props = `${toCapitalizedName(name)}Props`;
-      return `import { defineComponent } from 'zhin.js/component';
+      return `import { component } from 'zhin.js/component';
 
 interface ${props} {
   readonly title?: string;
 }
 
-export default defineComponent<${props}>({
+export default component<${props}>({
   render({ title = '${name}' }) {
     return <text>{title}</text>;
   },
@@ -359,11 +359,11 @@ export const createCommand = new Command('create')
   .addHelpText('after', [
     '',
     '生成位置：',
-    '  command     commands/<path>/index.ts      defineCommand（zhin.js/command）',
-    '  middleware  middlewares/<name>/index.ts   defineMiddleware（zhin.js/middleware）',
-    '  handler     handlers/<path>/index.ts      defineHandler（zhin.js/handler）',
+    '  command     commands/<path>/index.ts      command（zhin.js/command）',
+    '  middleware  middlewares/<name>/index.ts   middleware（zhin.js/middleware）',
+    '  handler     handlers/<path>/index.ts      handler（zhin.js/handler）',
     '  tool        tools/<name>/index.ts         defineAgentTool（@zhin.js/tool）',
-    '  component   components/<name>/index.tsx   defineComponent（zhin.js/component）',
+    '  component   components/<name>/index.tsx   component（zhin.js/component）',
     '',
     '示例：',
     '  zhin create command gh/issue',

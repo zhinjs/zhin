@@ -9,11 +9,11 @@
 只想快速验证想法？一个 `plugin.ts` 就够了，不需要配置文件、数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)）。Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`：
 
 ```ts
-import { defineCommand } from 'zhin.js';
+import { command } from 'zhin.js';
 
-export const hello = defineCommand(() => 'Hello from single-file-bot! 👋', { description: '打招呼' });
-
-export const 问候 = defineCommand(
+command('hello', () => 'Hello from single-file-bot! 👋', { description: '打招呼' });
+command(
+  '问候',
   async ({ prompt }) => {
     const name = await prompt('怎么称呼你？');
     return name ? `你好，${name}！很高兴认识你` : '已取消输入';
@@ -22,7 +22,7 @@ export const 问候 = defineCommand(
 );
 ```
 
-导出名就是命令名。以后拆成目录时，把它挪到 `commands/hello/index.ts` 并改成 `export default`，定义本身不用改（见[单文件写法](../authoring/conventions.md#single-file)）。
+以后拆成目录时，把它挪到 `commands/hello/index.ts`，写成 `export default command(() => ..., { description: '打招呼' })`，只是去掉名字（见[单文件写法](../authoring/conventions.md#single-file)）。
 
 需要时再按需扩展：
 - **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）
@@ -116,9 +116,9 @@ my-bot/
 
 ```ts
 // commands/roll/index.ts  →  /roll [sides]
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '掷一个指定面数的骰子',
   params: {
     sides: { type: 'integer', min: 2, max: 100, default: 6 },
@@ -133,9 +133,9 @@ export default defineCommand({
 
 ```tsx
 // commands/card/index.tsx  →  /card
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '发送一张带互动按钮的卡片',
   execute: () => (
     <card title="⚡ 今日状态打卡">

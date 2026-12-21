@@ -33,11 +33,11 @@ export default definePlugin({
 
 | 放在这里 | 得到 | 写法 |
 | --- | --- | --- |
-| `commands/hello/index.ts` | `/hello` 命令 | `defineCommand()` |
-| `middlewares/<name>/index.ts` | 每条消息都会经过的中间件 | `defineMiddleware()` |
-| `components/<name>/index.tsx` | 可复用的消息卡片（JSX） | `defineComponent()` |
-| `handlers/<name>/index.ts` | 平台事件处理（入群、撤回…） | `defineHandler()` |
-| `schedules/<name>/index.ts` | 定时任务 | `defineSchedule()` |
+| `commands/hello/index.ts` | `/hello` 命令 | `command()` |
+| `middlewares/<name>/index.ts` | 每条消息都会经过的中间件 | `middleware()` |
+| `components/<name>/index.tsx` | 可复用的消息卡片（JSX） | `component()` |
+| `handlers/<name>/index.ts` | 平台事件处理（入群、撤回…） | `handler()` |
+| `schedules/<name>/index.ts` | 定时任务 | `schedule()` |
 | `tools/<name>/index.ts` | 给 AI 调用的工具 | `defineAgentTool()` |
 | `pages/<name>/index.tsx` | Console 里的自定义页面 | `definePage()` |
 
@@ -45,7 +45,7 @@ export default definePlugin({
 
 ### 3. 命令（Command）
 
-用户发 `/hello`、`/remind 10 喝水` 这类消息时执行的函数。参数、选项、权限和 `--help` 都在 `defineCommand()` 里声明；命令前缀按平台账号单独配置（默认 Sandbox 为 `/`）。详见 [命令](../authoring/commands.md)。
+用户发 `/hello`、`/remind 10 喝水` 这类消息时执行的函数。参数、选项、权限和 `--help` 都在 `command()` 里声明；命令前缀按平台账号单独配置（默认 Sandbox 为 `/`）。详见 [命令](../authoring/commands.md)。
 
 ### 4. 平台适配器与账号（Adapter）
 

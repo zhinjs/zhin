@@ -6,12 +6,8 @@ import {
   PluginScheduleHost,
   command,
   component,
-  defineCommand,
   defineComponent,
-  defineHandler,
-  defineMiddleware,
   definePlugin,
-  defineSchedule,
   handler,
   middleware,
   recordAmbientCapability,
@@ -30,6 +26,10 @@ import {
 import middlewareFeature, { middlewareFeatureId, type MiddlewareIndex } from '@zhin.js/middleware';
 import scheduleFeature, { scheduleFeatureId, type ScheduleIndex } from '@zhin.js/schedule-feature';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
+import { defineCommand } from '../src/command.js';
+import { defineHandler } from '../src/handler.js';
+import { defineMiddleware } from '../src/middleware.js';
+import { defineSchedule } from '../src/schedule.js';
 import { defineFeatureProvider, featureId, type CapabilitySlot } from '@zhin.js/kernel';
 
 const tempDirs: string[] = [];
@@ -659,5 +659,56 @@ describe('zero-boilerplate ambient authoring (Plan C)', () => {
     } finally {
       await runtime.stop();
     }
+  });
+
+  it('registers top-level command(name, ...) next to a default definePlugin and accepts the nameless convention-file form', async () => {
+    const dir = createTempProject('ambient-with-plugin-bot');
+    const entryPath = join(dir, 'bot.ts');
+    const modules = new DynamicModuleRuntime(
+      dir,
+      new Map([
+        [
+          entryPath,
+          () => {
+            const shared = command('shared', () => 'shared');
+            command('hello', () => 'hi', { description: 'Say hello' });
+            return {
+              default: definePlugin({
+                name: 'ambient-with-plugin-bot',
+                setup({ addCommand }) {
+                  addCommand('shared', shared);
+                },
+              }),
+            };
+          },
+        ],
+      ]),
+    );
+    const runtime = new RootRuntime({
+      projectRoot: dir,
+      modules,
+      environment: { name: 'test', mode: 'test', platform: 'node' },
+      config: { configVersion: 2, plugins: {} },
+      installResources: ({ resources }) => {
+        resources.provide(scheduleHostToken, createStubScheduleHost().host);
+      },
+    });
+    try {
+      const snapshot = await runtime.start();
+      const commands = snapshot.projections.get(commandFeatureId) as CommandIndex;
+      expect(commands.list().map((c) => c.name).sort()).toEqual(['hello', 'shared']);
+      expect(commands.list().find((c) => c.name === 'hello')?.description).toBe('Say hello');
+    } finally {
+      await runtime.stop();
+    }
+
+    const nameless = command(({ params }) => params.city, {
+      description: 'Weather',
+      params: { city: { type: 'string', required: true } },
+    });
+    expect(nameless.description).toBe('Weather');
+    expect(nameless.alias).toBeUndefined();
+    const audit = middleware(async (_ctx, next) => next(), { order: 5 });
+    expect(audit.order).toBe(5);
   });
 });

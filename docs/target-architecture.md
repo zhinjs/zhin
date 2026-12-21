@@ -122,10 +122,10 @@ disposal. Standard providers use the following conventions:
 
 | Feature | Convention | Runtime consumer |
 | --- | --- | --- |
-| Command | `commands/**/*/index.ts(x)` / `defineCommand()` | CommandIndex |
-| Component | `components/**/*/index.ts(x)` / `defineComponent()` | OutboundRenderer |
-| Middleware | `middlewares/**/*/index.ts` / `defineMiddleware()` | Inbound/outbound pipeline |
-| Handler | `handlers/**/*/index.ts` / `defineHandler()` (`.`-joined localName) | HandlerIndex (`message.receive` wired in ImRuntime) |
+| Command | `commands/**/*/index.ts(x)` / `command()` | CommandIndex |
+| Component | `components/**/*/index.ts(x)` / `component()` | OutboundRenderer |
+| Middleware | `middlewares/**/*/index.ts` / `middleware()` | Inbound/outbound pipeline |
+| Handler | `handlers/**/*/index.ts` / `handler()` (`.`-joined localName) | HandlerIndex (`message.receive` wired in ImRuntime) |
 | Adapter | `adapters/**/*/index.ts` / `defineAdapter()` | AdapterIndex |
 | Tool | root, Agent, Skill, or Agent-Skill `tools/<name>/index.ts` / `defineAgentTool()` | Progressive Agent capability catalog |
 | Hook | `hooks/<name>/index.ts` / `defineHook()` | Agent lifecycle hook registry |

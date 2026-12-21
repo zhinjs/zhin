@@ -1,6 +1,6 @@
 ---
 name: plugin-develop
-description: "Implement Zhin.js plugin features with Plugin Runtime: defineCommand, defineAgentTool, defineSchedule, middleware, pages. Use when asked to add a command, register a tool, wire schedules, extend middleware, or build a console page. Triggers: 插件开发, add command, 加命令, 写插件功能, defineCommand."
+description: "Implement Zhin.js plugin features with Plugin Runtime: command, defineAgentTool, schedule, middleware, pages. Use when asked to add a command, register a tool, wire schedules, extend middleware, or build a console page. Triggers: 插件开发, add command, 加命令, 写插件功能, command."
 keywords:
   - plugin
   - command
@@ -12,7 +12,7 @@ keywords:
   - 加命令
   - 写插件功能
   - 加工具
-  - defineCommand
+  - command
 tags:
   - zhin
   - plugin
@@ -38,11 +38,11 @@ tags:
 
 | 能力 | 做法 | 目录 / 位置 |
 |------|------|-------------|
-| 聊天命令 | `defineCommand()` default export | `commands/**/*/index.ts`（`$` 入口路径即路由） |
+| 聊天命令 | `command()` default export | `commands/**/*/index.ts`（`$` 入口路径即路由） |
 | AI 工具 | `defineAgentTool()` | `tools/<name>/index.ts` |
-| 中间件 | `defineMiddleware()` | `middlewares/*/index.ts` |
-| 组件 | `defineComponent()` | `components/*/index.tsx` |
-| 定时任务 | `defineSchedule()`（或 `scheduleHostToken.register(...)`） | `schedules/<name>/index.ts` |
+| 中间件 | `middleware()` | `middlewares/*/index.ts` |
+| 组件 | `component()` | `components/*/index.tsx` |
+| 定时任务 | `schedule()`（或 `scheduleHostToken.register(...)`） | `schedules/<name>/index.ts` |
 | 控制台页 | `definePage()` | `pages/*/index.tsx` |
 | 单文件 demo | `setup({ addCommand })` | 仅 `examples/single-file-bot` 风格 |
 
@@ -52,16 +52,16 @@ tags:
 ### 第 2 步：实现（禁止旧 API）
 
 - **禁止**：`usePlugin`、`getPlugin`、`MessageCommand`、`plugin.addCommand`、`addCron(new Cron)`、`useContext('web')` 旧写法
-- **命令**：文件路径是路由 SSOT；参数用 Next.js 风格文件名（`[name].ts` 必需 / `[[name]].ts` 可选 / `[...name].ts` 捕获所有），类型与默认值在 `defineCommand({ params })` 中声明；`execute` 读 `params` / `args` / `input`
+- **命令**：文件路径是路由 SSOT；参数用 Next.js 风格文件名（`[name].ts` 必需 / `[[name]].ts` 可选 / `[...name].ts` 捕获所有），类型与默认值在 `command({ params })` 中声明；`execute` 读 `params` / `args` / `input`
 - **出站**：走统一发送链（`$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件），禁止直调平台 Bot
 - 本地导入带 `.js` 扩展名
 
 **命令示例** `commands/greet/[name]/index.ts`：
 
 ```typescript
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '问候用户',
   params: {
     name: { type: 'string', description: '用户名字' },
@@ -93,9 +93,9 @@ export default defineAgentTool({
 **定时任务** `schedules/hourly/index.ts`（需要动态注册时，须先检查 `if (!context.resources.has(scheduleHostToken)) return;` 再通过 `context.resources.use(scheduleHostToken).register(...)` 配合 `context.lifecycle.add(...)` 注册）：
 
 ```typescript
-import { defineSchedule } from 'zhin.js/schedule';
+import { schedule } from 'zhin.js/schedule';
 
-export default defineSchedule({
+export default schedule({
   title: '每小时巡检',
   cron: '0 * * * *',
   async execute() {

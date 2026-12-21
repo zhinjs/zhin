@@ -65,7 +65,7 @@ export default definePlugin<LotteryConfig>({
 
 ```ts
 // commands/lottery-today/index.ts
-export default defineCommand({
+export default command({
   description: 'Show today report',
   async execute({ use }) {
     const runtime = use(lotteryRuntimeToken);

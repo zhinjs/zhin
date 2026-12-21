@@ -37,8 +37,8 @@ description: "用一页说清 Zhin.js 解决什么问题、适合谁、一个 Bo
 | 组成部分 | 它是什么 | 你需要做什么 |
 | --- | --- | --- |
 | **插件** | 你的项目本身就是一个插件；功能多了可拆成子插件或直接装现成插件 | 放进约定目录或装 npm 包，在 `zhin.config.yml` 里启用 |
-| **命令** | 用户发 `/hello` 时执行的函数 | 在 `commands/hello/index.ts` 里写 `defineCommand()` |
-| **中间件** | 每条消息都会经过的拦截器，适合关键词回复、过滤 | 在 `middlewares/` 里写 `defineMiddleware()` |
+| **命令** | 用户发 `/hello` 时执行的函数 | 在 `commands/hello/index.ts` 里写 `command()` |
+| **中间件** | 每条消息都会经过的拦截器，适合关键词回复、过滤 | 在 `middlewares/` 里写 `middleware()` |
 | **适配器** | 把某个聊天平台接进来的插件包，如 `@zhin.js/adapter-qq` | 在 Console 或 `npx zhin setup --adapters` 里选择并填凭据 |
 | **AI Agent**（可选） | 没匹配到命令的消息交给大模型回答，模型还能调用你写的工具 | 运行 `npx zhin setup --ai`，在 `tools/` 里写工具 |
 | **Console** | 浏览器里的管理后台 [console.zhin.dev](https://console.zhin.dev) | 无需部署，填入 Bot 的地址即可管理账号、配置与日志 |

@@ -18,10 +18,10 @@ Commands, middleware and components can all return JSX directly: the same conten
 
 ```ts
 // middlewares/keyword-reply/index.ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import type { Message } from 'zhin.js';
 
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   handle({ input }, next) {
     if (input.content === 'status') return 'online';
     return next();
@@ -48,7 +48,7 @@ When a user sends "status" the bot replies "online"; everything else goes throug
 ### Control the order
 
 ```ts
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   phase: 'before-dispatch', // default; or 'after-dispatch'
   order: 10,                // default 0; lower runs first
   handle({ input }, next) { /* ... */ },
@@ -62,7 +62,7 @@ Sorting compares `phase` → `order` → plugin mount order → capability id.
 Inbound middleware can declare `permit`, with the same rules and evaluator as commands and Agent tools (the sender's zhin role, the sender's platform standing `platform:*`, the bot's own standing `bot:*`; see [Chat roles](../concepts/chat-roles.md)):
 
 ```ts
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   permit: ['group()', 'bot:admin'],   // only in groups where the bot is an admin
   async handle({ input }, next) { /* recall offending messages… */ await next(); },
 });
@@ -72,17 +72,17 @@ When unmet, the message **skips** that middleware and the chain continues; no re
 
 The middleware argument also has `config` (plugin config), `has(token)`, `use(token)` (plugin services), `session`, `signal`, `onAfterDispatch`, `owner` and `generation`. Declare `adapter` and `$client` gets that platform SDK's type.
 
-To give `config` a strong TypeScript type, use `defineMiddleware.withConfig<MyConfig>()`:
+To give `config` a strong TypeScript type, use `middleware.withConfig<MyConfig>()`:
 
 ```ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import { databaseHostToken } from 'zhin.js';
 
 interface MyConfig {
   triggerWord: string;
 }
 
-export default defineMiddleware.withConfig<MyConfig>()({
+export default middleware.withConfig<MyConfig>()({
   handle({ input, config, has, use }, next) {
     if (input.content === config.triggerWord) {
       const db = has(databaseHostToken) ? use(databaseHostToken) : undefined;
@@ -99,10 +99,10 @@ With `target: 'outbound'`, the middleware handles messages **about to be sent**:
 
 ```tsx
 // middlewares/review/index.tsx
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import type { OutboundEnvelope } from 'zhin.js/core/runtime';
 
-export default defineMiddleware<OutboundEnvelope>({
+export default middleware<OutboundEnvelope>({
   target: 'outbound',
   async handle({ input }, next) {
     input.replace(<text>Reviewed content</text>); // rewrite the content
@@ -136,9 +136,9 @@ Lowercase tags are built-in message elements; no import needed:
 
 ```tsx
 // commands/hi/index.tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   execute: () => <>
     hello
     <image src="https://example.com/photo.png" />
@@ -163,7 +163,7 @@ When the user clicks, `onClick` runs in the original conversation and its return
 - Returning a string, segment or JSX from `onClick` replies once; `null`, `undefined` or booleans send nothing; the number `0` replies `0`. You can also call `message.$reply()` inside the callback.
 - Callbacks are valid only for the original conversation and current version: they expire after an hour, a plugin hot reload, or a process restart.
 - To restrict who may click, give the button a `permit` (the same rules and evaluator as commands, applied to the **clicker**): `<button permit={['platform:admin']} onClick={…}>`. When unmet the callback does not run and the clicker gets the reason. You can still check `message.sender` in the callback yourself.
-- Components (`defineComponent`) are pure renderers and take no `permit`; the chat-triggered entry is the callback button, gated as above.
+- Components (`component`) are pure renderers and take no `permit`; the chat-triggered entry is the callback button, gated as above.
 - Fallback numbers increase over the process lifetime and are never reused; interleaved conversations may skip numbers but stay isolated. Adjacent `<button>`s are numbered as one group.
 - The callback function never goes to the platform; the framework binds a random token, and native-button platforms report it back via callback.
 :::
@@ -182,10 +182,10 @@ Side-by-side example (install the component library with `pnpm add @zhin.js/comp
 
 ```tsx
 // commands/status/index.tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { Card, CardHeader, Badge } from '@zhin.js/components';
 
-export default defineCommand({
+export default command({
   execute: () => (
     <>
       {/* 1. Platform-native segments + interactive button */}
@@ -265,7 +265,7 @@ Register a card you use often as a component and call it by name from any comman
 
 ```tsx
 // components/status-card/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import type { JSXRenderable } from 'zhin.js/jsx';
 import { Card, CardHeader, KvTable } from '@zhin.js/components';
 
@@ -274,7 +274,7 @@ interface Props {
   rows: readonly { label: JSXRenderable; value: JSXRenderable }[];
 }
 
-export default defineComponent<Props>({
+export default component<Props>({
   render: ({ title, rows }) => <html><Card><CardHeader title={title} /><KvTable rows={rows} /></Card></html>,
 });
 ```
@@ -290,9 +290,9 @@ In `.tsx`, registered components also work as tags without an import:
 
 ```tsx
 // components/music/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 
-export default defineComponent<{ title: string; url: string; audio?: string }>({
+export default component<{ title: string; url: string; audio?: string }>({
   render: (props) => <share {...props} />,
 });
 
@@ -306,18 +306,18 @@ export default defineComponent<{ title: string; url: string; audio?: string }>({
 
 ### Typed config and plugin services inside components
 
-The second parameter of `render(props, context)` gives components full access to the plugin's `config`, `has(token)` and `use(token)`. Use `defineComponent.withConfig<MyConfig>()` to type the plugin config before declaring the component's Props type:
+The second parameter of `render(props, context)` gives components full access to the plugin's `config`, `has(token)` and `use(token)`. Use `component.withConfig<MyConfig>()` to type the plugin config before declaring the component's Props type:
 
 ```tsx
 // components/status-card/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import { databaseHostToken } from 'zhin.js';
 
 interface MyConfig {
   brandTitle: string;
 }
 
-export default defineComponent.withConfig<MyConfig>()<{ title: string }>({
+export default component.withConfig<MyConfig>()<{ title: string }>({
   name: 'status-card',
   render(props, { config, has, use }) {
     const dbReady = has(databaseHostToken) && Boolean(use(databaseHostToken));
@@ -331,10 +331,10 @@ export default defineComponent.withConfig<MyConfig>()<{ title: string }>({
 `zhin preview` renders components outside a running instance, so there are no real plugin services. While previewing, `use(token)` returns the stand-in listed in `previewServices`, and `has(token)` is `true` only for listed tokens. A token without a stand-in fails the preview with a message naming it (`预览环境没有提供 <token>，可在组件的 previewServices 里给一个替身`). Like `previewProps`, it is used only for previews; the running instance always uses the real services. Do not put secrets in it.
 
 ```tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import { weatherToken } from '../../src/tokens.js';
 
-export default defineComponent<{ city: string }>({
+export default component<{ city: string }>({
   previewProps: { city: 'Shanghai' },
   previewServices: [{ token: weatherToken, value: { today: async () => 'Sunny 22°C' } }],
   async render({ city }, { use }) {
@@ -388,7 +388,7 @@ Lowercase tags map to segment types and their attributes to segment data, with t
 ## Going deeper
 
 ::: details Type inference and JSX details
-- `defineMiddleware` from `zhin.js/middleware` types inbound `handle` input as `Message` and outbound as `OutboundEnvelope` by default, so common cases need no assertions. The underlying `@zhin.js/middleware` keeps a generic `unknown` default; non-IM Host calls never fabricate a message. A handler's `interaction` may be missing — check before use.
+- `middleware` from `zhin.js/middleware` types inbound `handle` input as `Message` and outbound as `OutboundEnvelope` by default, so common cases need no assertions. The underlying `@zhin.js/middleware` keeps a generic `unknown` default; non-IM Host calls never fabricate a message. A handler's `interaction` may be missing — check before use.
 - Server convention entries support `commands/**/index.tsx`, `middlewares/<name>/index.tsx` and `components/<name>/index.tsx`; the CLI transpiles JSX in development and production uses build output. Browser Console pages use a separate build.
 - Text inside HTML is escaped by default; the string `'<b>content</b>'` is always text. Only `rawHtml()` or `<Raw html={...} />` inserts trusted HTML.
 - Plain function components like `Foo` need no registration and may return segments, text, JSX, arrays, async results or `null` (omitted). HTML tags and HTML display components belong inside `<html>` only.

@@ -252,10 +252,10 @@ Compliance: official CLI plus the owner's own ChatGPT account, personal use only
 When a plugin needs to call a model directly, get a client bound to the current execution scope through `aiInferenceClientToken`:
 
 ```ts
-import { defineCommand } from '@zhin.js/command';
+import { command } from '@zhin.js/command';
 import { aiInferenceClientToken } from '@zhin.js/ai/provider';
 
-export default defineCommand({
+export default command({
   description: 'List available model profiles',
   async execute(context) {
     const models = context.use(aiInferenceClientToken);

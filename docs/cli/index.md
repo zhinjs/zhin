@@ -351,11 +351,11 @@ zhin create <command|middleware|handler|tool|component> <name> [--cwd <插件目
 
 | 类型 | 生成文件 | 默认导出 | Feature 包 |
 | --- | --- | --- | --- |
-| `command` | `commands/<path>/index.ts` | `defineCommand`（`zhin.js/command`） | `@zhin.js/command` |
-| `middleware` | `middlewares/<name>/index.ts` | `defineMiddleware`（`zhin.js/middleware`） | `@zhin.js/middleware` |
-| `handler` | `handlers/<path>/index.ts` | `defineHandler`（`zhin.js/handler`） | `@zhin.js/handler` |
+| `command` | `commands/<path>/index.ts` | `command`（`zhin.js/command`） | `@zhin.js/command` |
+| `middleware` | `middlewares/<name>/index.ts` | `middleware`（`zhin.js/middleware`） | `@zhin.js/middleware` |
+| `handler` | `handlers/<path>/index.ts` | `handler`（`zhin.js/handler`） | `@zhin.js/handler` |
 | `tool` | `tools/<name>/index.ts` | `defineAgentTool`（`@zhin.js/tool`） | `@zhin.js/tool` |
-| `component` | `components/<name>/index.tsx` | `defineComponent`（`zhin.js/component`） | `@zhin.js/component` |
+| `component` | `components/<name>/index.tsx` | `component`（`zhin.js/component`） | `@zhin.js/component` |
 
 ```bash
 zhin create command gh/issue                         # commands/gh/issue/index.ts → /gh issue

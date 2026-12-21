@@ -45,11 +45,12 @@
 One file (`plugin.ts`), no config file, no database, no AI required ([full example](./examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
 
 ```ts
-import { defineCommand } from 'zhin.js'
+import { command } from 'zhin.js'
 
-export const hello = defineCommand(() => 'Hello from Zhin! 👋', { description: 'Say hello' })
+command('hello', () => 'Hello from Zhin! 👋', { description: 'Say hello' })
 
-export const greet = defineCommand(
+command(
+  'greet',
   async ({ prompt }) => {
     const name = await prompt('What should I call you?')
     return name ? `Nice to meet you, ${name}!` : 'Cancelled'
@@ -104,9 +105,9 @@ Write interactive cards once in JSX (`commands/poll/index.tsx`). On platforms th
 
 ```tsx
 // commands/poll/index.tsx  →  /poll "Release v1.2 today?"
-import { defineCommand } from 'zhin.js/command'
+import { command } from 'zhin.js/command'
 
-export default defineCommand({
+export default command({
   description: 'Start a quick one-click poll',
   params: {
     topic: { type: 'text', default: 'Ship it today?' },

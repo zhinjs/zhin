@@ -26,16 +26,16 @@ export default definePlugin({
 // ── commands/hello/index.ts ────────────────────────────────────────────────────────
 // 文件路径即命令路由：commands/hello/index.ts -> `hello`
 //
-// import { defineCommand } from 'zhin.js/command';
+// import { command } from 'zhin.js/command';
 //
-// export default defineCommand({
+// export default command({
 //   description: 'Example command',
 //   execute({ params, args, input, config }) {
 //     return `hello, ${params.name ?? 'world'}`;
 //   },
 // });
 //
-// 带参数的路由用 Next.js 风格方括号文件名，类型与默认值在 defineCommand({ params }) 中声明：
+// 带参数的路由用 Next.js 风格方括号文件名，类型与默认值在 command({ params }) 中声明：
 //   commands/hello/[[name]]/index.ts  ->  `hello [name]`（可选；params: { name: { type: 'string', default: 'world' } }）
 //   commands/hello/[name]/index.ts    ->  `hello <name>`（必需；params: { name: { type: 'string' } }）
 //   commands/gh/issue/list/index.ts   ->  `gh issue list`

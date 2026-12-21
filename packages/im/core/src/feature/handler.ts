@@ -195,3 +195,6 @@ export function defineHandler(
     },
   });
 }
+
+/** Same as `@zhin.js/handler`: fix the plugin config type, then define the handler. */
+defineHandler.withConfig = defineHandlerFeature.withConfig;

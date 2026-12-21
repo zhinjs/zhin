@@ -28,9 +28,9 @@ Sandbox 是内置的模拟聊天窗口，不需要任何平台账号；`--adapte
 创建 `commands/roll/index.ts`：
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '掷一个六面骰子',
   execute: () => `🎲 ${1 + Math.floor(Math.random() * 6)}`,
 });

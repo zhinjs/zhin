@@ -1,10 +1,10 @@
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 
 /**
  * Async component that rejects — verifies Runtime component error handling.
  * Used by `/test-err`.
  */
-export default defineComponent({
+export default component({
   async render() {
     await new Promise<void>((_resolve, reject) => {
       setTimeout(() => {

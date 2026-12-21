@@ -3,21 +3,18 @@
 **一个 `plugin.ts` 就是一个机器人。** Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`；本示例不建 `commands/`、`components/` 等任何子目录。
 
 ```ts
-import { defineCommand } from 'zhin.js';
+import { command } from 'zhin.js';
 
-export const hello = defineCommand(
-  () => 'Hello from single-file-bot! 👋 (试试发送 /status 查看运行状态)',
-  { description: '打招呼' },
-);
+command('hello', () => 'Hello from single-file-bot! 👋 (试试发送 /status 查看运行状态)', { description: '打招呼' });
 
-export const status = defineCommand(() => {
+command('status', () => {
   const rssMb = Math.round(process.memoryUsage().rss / 1024 / 1024);
   return `single-file-bot 运行中 | RSS ${rssMb}MB`;
 }, { description: '查看运行状态' });
 ```
 
-**导出名就是命令名**（`export const hello` → `/hello`）。这和目录约定是同一种写法：放进
-`commands/hello/index.ts` 时，把 `export const hello =` 换成 `export default`，定义本身一个字都不用改。
+拆成目录时是同一个调用：放进 `commands/hello/index.ts`，去掉名字并默认导出，
+`export default command(() => 'Hello …', { description: '打招呼' })`。
 
 ## 30 秒跑起来
 
@@ -48,8 +45,8 @@ pnpm dev          # = zhin start --foreground --watch source config
 
 - `package.json#zhin.entry` → `./plugin.ts`，`zhin start` 拉起的实例加载入口插件
 - 主配置 `plugins` 声明 `@zhin.js/adapter-sandbox`（可选再挂真实平台，如 `@zhin.js/adapter-icqq`）
-- `plugin.ts` 的命名导出（`export const hello = defineCommand(...)`）与 `commands/` 目录发现进**同一个** `CommandIndex`（冲突检查、generation 事务一致）
-- 需要配置、`setup` 时照常 `export default definePlugin({ ... })`，命名导出的能力同样会注册
+- 顶层 `command('hello', …)` 与 `commands/` 目录发现进**同一个** `CommandIndex`（冲突检查、generation 事务一致）
+- 需要配置、`setup` 时照常 `export default definePlugin({ ... })`，顶层 `command(...)` 同样会注册
 
 ## 什么时候该升级成目录布局
 
@@ -60,7 +57,5 @@ pnpm dev          # = zhin start --foreground --watch source config
 - 带参数文件路由（如 `commands/remind/[time]/index.ts`）
 - 希望改单个能力时只重建对应 Feature projection，而不是重载整个单文件插件
 
-组件、中间件、事件处理、定时任务同理：`export const card = defineComponent(...)`、
-`export const audit = defineMiddleware(...)`、`export const onJoin = defineHandler('notice.group.increase', ...)`、
-`export const morning = defineSchedule('0 0 9 * * *', ...)`。拆成目录后 definition 不用改，默认导出到对应约定文件即可。
-名字要在运行时才算得出来时（例如循环批量注册），再用 `setup({ addCommand })`。
+`component`、`middleware`、`handler`、`schedule` 同理：单文件第一个参数写名字，目录里去掉名字 `export default`。
+名字要运行时才算得出来时（例如循环批量注册），再用 `setup({ addCommand })`；自定义 Feature 用 `addFeature(featureId, localName, definition)`。

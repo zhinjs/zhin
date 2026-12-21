@@ -45,11 +45,12 @@
 只需一个 `plugin.ts`，不要配置文件、不要数据库、不要模型 Key（[完整示例](./examples/single-file-bot/plugin.ts)）。Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`：
 
 ```ts
-import { defineCommand } from 'zhin.js'
+import { command } from 'zhin.js'
 
-export const hello = defineCommand(() => 'Hello from Zhin! 👋', { description: '打招呼' })
+command('hello', () => 'Hello from Zhin! 👋', { description: '打招呼' })
 
-export const 问候 = defineCommand(
+command(
+  '问候',
   async ({ prompt }) => {
     const name = await prompt('怎么称呼你？')
     return name ? `你好，${name}！很高兴认识你` : '已取消输入'
@@ -104,9 +105,9 @@ Zhin.js 是面向**聊天平台机器人**的 TypeScript 框架——社群运�
 
 ```tsx
 // commands/poll/index.tsx  →  /poll "今天发版吗？"
-import { defineCommand } from 'zhin.js/command'
+import { command } from 'zhin.js/command'
 
-export default defineCommand({
+export default command({
   description: '发起一键投票',
   params: {
     topic: { type: 'text', default: '今天发版吗？' },

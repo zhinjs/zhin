@@ -1,6 +1,6 @@
 // @ts-nocheck — 复制到真实插件的 components/user-badge/index.tsx。
 // tsconfig: jsx=react-jsx, jsxImportSource=zhin.js。
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import type { JSXRenderable } from 'zhin.js/jsx';
 
 interface UserBadgeProps {
@@ -8,7 +8,7 @@ interface UserBadgeProps {
   level?: number;
 }
 
-export default defineComponent<UserBadgeProps>({
+export default component<UserBadgeProps>({
   render({ name, level = 1 }) {
     return <span><strong>{name}</strong> Lv.{level}</span>;
   },

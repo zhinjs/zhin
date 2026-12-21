@@ -1,7 +1,7 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { selfDeliveryProjectToken } from '../../../src/pipeline.js';
 
-export default defineCommand({
+export default command({
   description: 'Select a GitHub Issue with explicit acceptance criteria',
   params: { issue: { type: 'number' } },
   async execute(context) {

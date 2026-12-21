@@ -1,4 +1,4 @@
-import { defineCommand } from "zhin.js/command";
+import { command } from "zhin.js/command";
 import { outboundMessageToken, raw } from "zhin.js/core/runtime";
 import {
   buildZtReportHtml,
@@ -42,7 +42,7 @@ function readFrameworkCounts(
  * （zhin 聊天角色 `admin`，owner 包含 admin）使用；要求全局角色可改成 `admin@global`。
  * 照抄时不要去掉这条限制，也不要把 MAC / 完整 IP 加回卡片。
  */
-export default defineCommand({
+export default command({
   description: "系统状态卡片（富报告，仅 owner / 管理员）",
   permit: ["admin"],
   execute: async (context) => {

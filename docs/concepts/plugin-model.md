@@ -164,5 +164,5 @@ CLI 启动管理网关，网关拉起的实例以当前目录为项目根，读�
 | `addFeature` | setup 内声明 Capability 的通用入口；对应 Feature 包会扩展 `addCommand` / `addComponent` / `addMiddleware` / `addHandler` / `addAdapter` / `addAgent` / `addSkill` / `addTool` / `addMcp` |
 
 `setup` 可同步/异步返回一个 `Dispose`，或直接往 `lifecycle` 里挂清理函数。
-入口模块的命名导出（`export const hello = defineCommand(...)`）、setup 注册与约定目录发现进入同一个 Feature projection；
+入口模块顶层的 `command('hello', ...)` 等调用、setup 注册与约定目录发现进入同一个 Feature projection；
 前两者适合单文件 Bot（setup 用于运行时才确定名字的情况），后者适合规模化组织与文件级局部 HMR。

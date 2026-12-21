@@ -9,7 +9,7 @@ Zhin.js 由几十个小包组成，但**写 Bot 和插件时，你几乎只需�
 
 ## 先记住三件事
 
-1. **对外只有一个入口。** `zhin.js` 重新导出插件作者需要的 API：`definePlugin` 从 `zhin.js` 导入，`defineCommand` 等从 `zhin.js/command`、`zhin.js/middleware` 等子路径导入。
+1. **对外只有一个入口。** `zhin.js` 重新导出插件作者需要的 API：`definePlugin` 从 `zhin.js` 导入，`command` 等从 `zhin.js/command`、`zhin.js/middleware` 等子路径导入。
 2. **AI 是可选的。** 默认安装只有 IM 核心（不到 10MB）；`@zhin.js/agent`、`@zhin.js/ai` 是可选依赖，通过 `zhin.js/agent`、`zhin.js/ai` 使用。
 3. **依赖只能向下。** 上层包可以依赖下层，下层永远不知道上层的存在。这条规则由 `pnpm check:architecture` 在 CI 中强制检查，不是口头约定。
 

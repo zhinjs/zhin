@@ -1,6 +1,6 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Plugin Runtime smoke — reply pong',
   execute: () => 'pong',
 });

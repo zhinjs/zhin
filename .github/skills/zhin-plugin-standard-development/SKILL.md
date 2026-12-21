@@ -19,13 +19,13 @@ user-invocable: true
 
 | 目录 | API |
 |------|-----|
-| `commands/**/index.ts` | `defineCommand()`（目录路径即路由；`[name]` / `[[name]]` / `[...name]` / `[[...name]]` 传参，类型与默认值在 `params` 中声明） |
-| `middlewares/<name>/index.ts` | `defineMiddleware()` |
-| `handlers/<name>/index.ts` | `defineHandler()` |
-| `components/<name>/index.tsx` | `defineComponent()` |
+| `commands/**/index.ts` | `command()`（目录路径即路由；`[name]` / `[[name]]` / `[...name]` / `[[...name]]` 传参，类型与默认值在 `params` 中声明） |
+| `middlewares/<name>/index.ts` | `middleware()` |
+| `handlers/<name>/index.ts` | `handler()` |
+| `components/<name>/index.tsx` | `component()` |
 | `tools/<name>/index.ts` | `defineAgentTool()` |
 | `mcps/<name>/index.ts` | `defineMcp()` |
-| `schedules/<name>/index.ts` | `defineSchedule()`；也可在 `plugin.ts` 注入 |
+| `schedules/<name>/index.ts` | `schedule()`；也可在 `plugin.ts` 注入 |
 | `hooks/<name>/index.ts` | `defineHook()` |
 | `pages/<name>/index.tsx` | `definePage()`（`nav/` / `footer/` 为布局槽） |
 | `skills/<name>/SKILL.md` | Markdown Skill |
@@ -86,13 +86,13 @@ Sass/SCSS、Less、Stylus、PostCSS 等样式构建；使用内联 style、主�
 
 | 类型 | 重点 | 位置 |
 |------|------|------|
-| 命令 | `defineCommand`，路径即路由 | `commands/**/index.ts` |
-| 中间件 / 入站过滤 | `defineMiddleware`，`target: 'inbound'` | `middlewares/<name>/index.ts` |
+| 命令 | `command`，路径即路由 | `commands/**/index.ts` |
+| 中间件 / 入站过滤 | `middleware`，`target: 'inbound'` | `middlewares/<name>/index.ts` |
 | 出站改写 | `target: 'outbound'` | `middlewares/<name>/index.ts` |
-| 定时 | `defineSchedule`，或 setup 注入 | `schedules/<name>/index.ts` / `plugin.ts` |
-| Handler | `defineHandler`，显式声明事件 | `handlers/<name>/index.ts` |
+| 定时 | `schedule`，或 setup 注入 | `schedules/<name>/index.ts` / `plugin.ts` |
+| Handler | `handler`，显式声明事件 | `handlers/<name>/index.ts` |
 | Hook | `defineHook` | `hooks/<name>/index.ts` |
-| 组件 | `defineComponent` | `components/<name>/index.tsx` |
+| 组件 | `component` | `components/<name>/index.tsx` |
 | AI 工具 | `defineAgentTool` | `tools/<name>/index.ts` |
 | Skill | `SKILL.md`，按需披露专用工具 | `skills/<name>/SKILL.md` |
 | Agent | `agent.json` + 提示词与边界文件 | `agents/<name>/` |

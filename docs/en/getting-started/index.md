@@ -9,11 +9,11 @@ This page takes you from zero to a running Zhin Bot, then shows how to drop para
 Just testing an idea? One `plugin.ts` is enough — no config file, database, or API key ([full example](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
 
 ```ts
-import { defineCommand } from 'zhin.js';
+import { command } from 'zhin.js';
 
-export const hello = defineCommand(() => 'Hello from single-file-bot! 👋', { description: 'Say hello' });
-
-export const greet = defineCommand(
+command('hello', () => 'Hello from single-file-bot! 👋', { description: 'Say hello' });
+command(
+  'greet',
   async ({ prompt }) => {
     const name = await prompt('What should I call you?');
     return name ? `Nice to meet you, ${name}!` : 'Cancelled';
@@ -22,7 +22,7 @@ export const greet = defineCommand(
 );
 ```
 
-The export name is the command name. When you split into folders later, move it to `commands/hello/index.ts` as `export default`; the definition itself stays the same (see [Single-file style](../authoring/conventions.md#single-file)).
+When you split into folders later, move it to `commands/hello/index.ts` as `export default command(() => ..., { description: 'Say hello' })` — the same call without the name (see [Single-file style](../authoring/conventions.md#single-file)).
 
 Grow only when you need to:
 - **More commands & platforms** → `npm create zhin-app` below (`<10MB` IM core · [IM Bot path](../paths/im-bot.md))
@@ -116,9 +116,9 @@ Create `commands/roll/index.ts`, save, and send `/roll 20` or `/roll --help` in 
 
 ```ts
 // commands/roll/index.ts  →  /roll [sides]
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Roll a die with N sides',
   params: {
     sides: { type: 'integer', min: 2, max: 100, default: 6 },
@@ -133,9 +133,9 @@ Create `commands/card/index.tsx` (note the `.tsx` extension). Platforms with nat
 
 ```tsx
 // commands/card/index.tsx  →  /card
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Send an interactive status check-in card',
   execute: () => (
     <card title="⚡ Daily Check-in">
