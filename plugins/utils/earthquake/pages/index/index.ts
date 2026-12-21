@@ -62,10 +62,14 @@ export default definePageBlueprint<EarthquakeConsoleStatus>({
       key: 'pollCron',
       label: { zh: '检查频率', en: 'Check frequency' },
       value: { $cron: 'pollCron' },
-      hint: { $format: { zh: '时区 {0}', en: 'Time zone {0}' }, args: ['timezone'] },
-      badge: {
-        label: { $map: { path: 'canPush', cases: { false: { zh: '不能推送', en: 'Cannot send' } } } },
-        tone: 'danger',
+      hint: {
+        $map: {
+          path: 'canPush',
+          cases: {
+            true: { zh: '到点检查，有新地震就推送', en: 'Checks on schedule and pushes new quakes' },
+            false: { zh: '没有出站发送能力，暂时不会推送', en: 'Outbound delivery unavailable; nothing is sent' },
+          },
+        },
       },
     },
     {
@@ -74,14 +78,14 @@ export default definePageBlueprint<EarthquakeConsoleStatus>({
       value: (data, ctx) => {
         const en = ctx.locale === 'en';
         if (!data.lastPollAt) return en ? 'Not yet' : '还没检查过';
-        const time = new Date(data.lastPollAt).toLocaleTimeString(en ? 'en' : 'zh-CN', {
-          hour: '2-digit', minute: '2-digit', timeZone: data.timezone || undefined,
+        const time = new Date(data.lastPollAt).toLocaleString(en ? 'en' : 'zh-CN', {
+          month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: data.timezone || undefined,
         });
         return data.lastPollStatus === 'failed' ? `${time} · ${en ? 'failed' : '失败'}` : time;
       },
       hint: {
-        $format: { zh: '新地震 {0} 条，推送 {1} 次', en: '{0} new quakes, {1} pushes' },
-        args: ['lastPollNewEvents', 'lastPollPushed'],
+        $format: { zh: '新地震 {0} 条，推送 {1} 次，失败 {2} 次', en: '{0} new quakes, {1} pushes, {2} failed' },
+        args: ['lastPollNewEvents', 'lastPollPushed', 'lastPollFailedPushes'],
       },
     },
     {
@@ -113,6 +117,16 @@ export default definePageBlueprint<EarthquakeConsoleStatus>({
         },
         MAGNITUDE_FIELD,
         REGIONS_FIELD,
+        {
+          key: 'locale',
+          label: { zh: '推送语言', en: 'Alert language' },
+          type: 'segmented',
+          defaultValue: 'zh-CN',
+          options: [
+            { value: 'zh-CN', label: { zh: '中文', en: 'Chinese' } },
+            { value: 'en', label: { zh: '英文', en: 'English' } },
+          ],
+        },
       ],
     },
     {
@@ -181,7 +195,7 @@ export default definePageBlueprint<EarthquakeConsoleStatus>({
           `${en ? 'Chat' : '会话'}：${row.place}`,
           row.createdBy ? `${en ? 'Added by' : '添加人'}：${row.createdBy === 'console' ? 'Console' : row.createdBy}` : '',
           row.conversation === null
-            ? (en ? 'An older subscription waiting for its chat address to be migrated; it is not pushed until then.' : '旧版订阅，等会话地址迁移完成前不会推送。')
+            ? (en ? 'An older subscription waiting for its chat address to be migrated; it cannot be pushed, edited or removed until then.' : '旧版订阅，会话地址迁移完成前不会推送，也不能修改或退订。')
             : '',
         ].filter(Boolean);
         return lines.join('\n');

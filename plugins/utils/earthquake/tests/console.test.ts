@@ -48,6 +48,7 @@ describe('earthquake Console RPC', () => {
     const [saved] = await store.list();
     expect(saved).toMatchObject({ adapter: 'sandbox', endpointKey: 'bot', conversationKind: 'group', conversationId: 'g1', minMagnitude: 4.5, regions: ['四川', '云南'], createdBy: 'console' });
     expect(saved!.target).toMatchObject({ kind: 'group', id: 'g1' });
+    expect(saved!.locale).toBe('zh-CN');
 
     const status = await invoke('status');
     expect(status).toMatchObject({
@@ -56,6 +57,7 @@ describe('earthquake Console RPC', () => {
       subscriptions: [{ id: subscriptionKey(saved!), minMagnitude: 4.5, regions: '四川 云南', conversation: { id: 'g1' } }],
       sources: [{ id: 'usgs', state: 'pending' }],
       lastPollAt: '',
+      lastPollNewEvents: null,
     });
 
     const id = subscriptionKey(saved!);
@@ -79,6 +81,34 @@ describe('earthquake Console RPC', () => {
     expect(() => consoleMagnitude('11', 5)).toThrow(/0 到 10/u);
     expect(consoleMagnitude('M5.25', 5)).toBe(5.3);
     expect(() => consoleRegions('a b c d e f')).toThrow(/5/u);
+  });
+
+  it('subscribes with an English alert language', async () => {
+    const { store, invoke } = setup();
+    await invoke('subscribe', { conversation: group, locale: 'en' });
+    expect((await store.list())[0]!.locale).toBe('en');
+  });
+
+  it('refuses to edit or remove a legacy row without an exact target', async () => {
+    const { store, invoke } = setup();
+    const legacy = { adapter: 'sandbox', endpointKey: 'bot', conversationKind: 'group' as const, conversationId: 'old', minMagnitude: 5, regions: [], createdBy: 'u1', createdAt: '' };
+    await store.upsert(legacy);
+    const id = subscriptionKey(legacy);
+    const status = await invoke('status');
+    expect(status.subscriptions).toMatchObject([{ id, conversation: null, place: 'sandbox / group / old' }]);
+    await expect(invoke('update', { id, minMagnitude: 6 })).rejects.toMatchObject({ code: 'conflict' });
+    await expect(invoke('unsubscribe', { id })).rejects.toMatchObject({ code: 'conflict' });
+    expect(await store.list()).toHaveLength(1);
+  });
+
+  it('does not bring back a subscription removed while it was edited', async () => {
+    const { store } = setup();
+    await store.upsert({ target: undefined, adapter: 'a', endpointKey: 'b', conversationKind: 'group', conversationId: 'c', minMagnitude: 5, regions: [], createdBy: '', createdAt: '' });
+    const id = subscriptionKey((await store.list())[0]!);
+    const [removed, updated] = await Promise.all([store.remove(id), store.updateExisting(id, { minMagnitude: 6, regions: [] })]);
+    expect(removed).toBe(true);
+    expect(updated).toBe(false);
+    expect(await store.list()).toEqual([]);
   });
 
   it('shows source health, the last poll and recent quakes', async () => {

@@ -8,8 +8,8 @@ import {
   type PluginConsoleRpcJson,
 } from 'zhin.js';
 import { createDeliveryTarget, type DeliveryTarget } from 'zhin.js/plugin-runtime';
+import { resolveLocale } from 'zhin.js/i18n';
 import { MAX_REGIONS_PER_SUBSCRIPTION } from './config.js';
-import { earthquakeServiceToken } from './runtime.js';
 import { EarthquakeUnavailableError, type EarthquakeService } from './service.js';
 import { SubscriptionLimitError, subscriptionKey, type EarthquakeSubscription } from './subscriptions.js';
 
@@ -54,24 +54,19 @@ export interface EarthquakeConsoleStatus {
   readonly lastPollAt: string;
   /** `ok` / `failed`, empty before the first poll. */
   readonly lastPollStatus: string;
-  readonly lastPollNewEvents: number;
-  readonly lastPollPushed: number;
-  readonly lastPollFailedPushes: number;
+  /** Null before the first poll. */
+  readonly lastPollNewEvents: number | null;
+  readonly lastPollPushed: number | null;
+  readonly lastPollFailedPushes: number | null;
   readonly lastPollError: string;
 }
 
-function resolveService(provided: EarthquakeService | undefined, call: PluginConsoleRpcCall): EarthquakeService {
-  const runtime = call.runtime as { use?: (token: typeof earthquakeServiceToken) => EarthquakeService } | undefined;
-  let fromRuntime: EarthquakeService | undefined;
-  try {
-    fromRuntime = runtime?.use?.(earthquakeServiceToken);
-  } catch {
-    fromRuntime = undefined;
-  }
-  const service = fromRuntime ?? provided;
-  if (!service) throw new PluginConsoleRpcError('unavailable', '地震速报服务尚未就绪');
-  return service;
+function resolveService(provided: EarthquakeService | undefined, _call: PluginConsoleRpcCall): EarthquakeService {
+  if (!provided) throw new PluginConsoleRpcError('unavailable', '地震速报服务尚未就绪');
+  return provided;
 }
+
+const LEGACY_MESSAGE = '这是旧版订阅，等会话地址迁移完成后才能修改或退订';
 
 /** The conversation picker submits a `DeliveryTarget` (as JSON); threads are refused like the chat command does. */
 export function consoleConversationTarget(raw: unknown): DeliveryTarget {
@@ -173,9 +168,9 @@ export async function buildEarthquakeConsoleStatus(service: EarthquakeService): 
     sources,
     lastPollAt: iso(lastPoll?.at),
     lastPollStatus: lastPoll?.status ?? '',
-    lastPollNewEvents: lastPoll?.newEvents ?? 0,
-    lastPollPushed: lastPoll?.pushed ?? 0,
-    lastPollFailedPushes: lastPoll?.failedPushes ?? 0,
+    lastPollNewEvents: lastPoll?.newEvents ?? null,
+    lastPollPushed: lastPoll?.pushed ?? null,
+    lastPollFailedPushes: lastPoll?.failedPushes ?? null,
     lastPollError: lastPoll?.error ?? '',
   };
 }
@@ -217,8 +212,10 @@ export function createEarthquakeConsoleRpc(service?: EarthquakeService): PluginC
           const target = consoleConversationTarget(input.conversation);
           const minMagnitude = consoleMagnitude(input.minMagnitude, svc.config.defaultMinMagnitude);
           const regions = consoleRegions(input.regions);
+          const locale = resolveLocale(typeof input.locale === 'string' && input.locale ? input.locale : undefined);
           try {
             const { created } = await svc.store.upsert({
+              locale,
               target,
               adapter: target.endpoint.adapter,
               endpointKey: target.endpoint.id,
@@ -247,9 +244,12 @@ export function createEarthquakeConsoleRpc(service?: EarthquakeService): PluginC
           if (!id) throw new PluginConsoleRpcError('invalid_input', '请指定要修改的订阅');
           const current = await svc.store.get(id);
           if (!current) throw new PluginConsoleRpcError('not_found', '这个订阅已经不在了，请刷新');
+          if (!current.target) throw new PluginConsoleRpcError('conflict', LEGACY_MESSAGE);
           const minMagnitude = consoleMagnitude(input.minMagnitude, current.minMagnitude);
           const regions = input.regions === undefined ? [...current.regions] : consoleRegions(input.regions);
-          await svc.store.upsert({ ...current, minMagnitude, regions });
+          // Written in one serialized step: an unsubscribe that lands in between is not undone.
+          const updated = await svc.store.updateExisting(id, { minMagnitude, regions });
+          if (!updated) throw new PluginConsoleRpcError('not_found', '这个订阅已经不在了，请刷新');
           return { ok: true };
         },
       },
@@ -260,6 +260,8 @@ export function createEarthquakeConsoleRpc(service?: EarthquakeService): PluginC
           const svc = resolveService(service, call);
           const id = typeof input.id === 'string' ? input.id : '';
           if (!id) throw new PluginConsoleRpcError('invalid_input', '请指定要取消的订阅');
+          const current = await svc.store.get(id);
+          if (current && !current.target) throw new PluginConsoleRpcError('conflict', LEGACY_MESSAGE);
           const removed = await svc.store.remove(id);
           if (!removed) throw new PluginConsoleRpcError('not_found', '这个订阅已经不在了，请刷新');
           return { ok: true };
@@ -284,7 +286,7 @@ export function createEarthquakeConsoleRpc(service?: EarthquakeService): PluginC
           }
           const lines = result.events.map((event) => {
             const report = event.primary;
-            const depth = report.depthKm === undefined ? '' : `，深 ${Math.round(report.depthKm)} km`;
+            const depth = report.depthKm === undefined ? '' : ` · ${Math.round(report.depthKm)} km`;
             return `${formatEventTime(report.time, svc.config.timezone)}  M${report.magnitude.toFixed(1)}  ${report.location}${depth}`;
           });
           return {
@@ -292,7 +294,7 @@ export function createEarthquakeConsoleRpc(service?: EarthquakeService): PluginC
             total: result.total,
             shown: result.events.length,
             stale: result.stale,
-            list: lines.length > 0 ? lines.join('\n') : '这段时间没有符合条件的地震',
+            list: lines.length > 0 ? lines.join('\n') : '—',
           };
         },
       },
