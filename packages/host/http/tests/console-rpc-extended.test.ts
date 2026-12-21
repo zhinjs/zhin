@@ -898,7 +898,23 @@ describe('dispatchExtendedConsoleRpc', () => {
         actionKind: 'webhook',
         webhook: { url: 'https://example.com/hook', headers: { Authorization: '***' } },
       }, ctx)).toMatchObject({ error: expect.stringContaining('Authorization') });
+      // Moving the URL to another origin does not carry the stored secret along.
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { url: 'https://attacker.example/hook', headers: { Authorization: '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('别的站点') });
       expect(engine.updateJob).not.toHaveBeenCalled();
+    });
+
+    it('refuses a redacted placeholder as a sensitive header value in schedule:add', async () => {
+      const engine = { listJobs: vi.fn().mockResolvedValue([]), addJob: vi.fn(async (job: unknown) => job) };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine as never });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        actionKind: 'webhook',
+        webhook: { url: 'https://example.com/hook', headers: { 'X-Api-Key': '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('X-Api-Key') });
+      expect(engine.addJob).not.toHaveBeenCalled();
     });
 
     it('normalizes canonical, Console, flat and string IM delivery targets and rejects incomplete ones', () => {
