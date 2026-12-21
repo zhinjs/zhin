@@ -107,7 +107,7 @@ describe('OneBot 11 Console Workbench', () => {
     };
 
     const pagesDir = path.resolve(process.cwd(), 'plugins/adapters/onebot11/pages/index');
-    const files = fs.readdirSync(pagesDir);
+    const files = fs.readdirSync(pagesDir).filter((file) => /\.(?:ts|tsx)$/u.test(file));
     expect(files).not.toContain('index.ts');
     const classLiteralRe = /className\s*=\s*["']([^"']+)["']/gu;
     for (const file of files) {
