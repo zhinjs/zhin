@@ -1,5 +1,24 @@
 # @zhin.js/game-shared
 
+## 1.2.21
+
+### Patch Changes
+
+- 9d62ed9: Implement zero-dependency isomorphic `next-intl`-style multi-language i18n across Node and Browser (ADR 0071):
+
+  - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
+  - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
+  - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
+  - Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+
+- Updated dependencies [e549854]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [6c864a9]
+  - @zhin.js/kernel@1.8.1
+  - @zhin.js/core@1.15.20
+  - @zhin.js/middleware@1.1.33
+
 ## 1.2.20
 
 ### Patch Changes

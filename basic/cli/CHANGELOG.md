@@ -1,5 +1,50 @@
 # @zhin.js/cli
 
+## 1.10.20
+
+### Patch Changes
+
+- acee1a9: `zhin install`（`-g` 除外）、`zhin uninstall`、`zhin migrate` 先检查是否在项目根目录，规则同 `zhin start`：非 Zhin 项目或项目子目录里运行时说明原因（子目录给出项目根和重跑命令）并以 1 退出。此前 install / uninstall 会在当前目录跑依赖事务，失败后留下空 `.zhin/` 并报误导的「run zhin setup」；migrate 在本地插件包（如 `plugins/foo/`）里会把它当项目改写 `package.json`、补 `data/` `plugins/` 目录并运行 `pnpm install`。
+- 391b2ed: `zhin start` / `zhin console` / `zhin doctor` treat a pnpm workspace member with its own `zhin.config.*` as its own project, so `pnpm dev` in the zhin monorepo (examples/minimal-bot) starts again instead of refusing with "当前目录不是项目根".
+- e549854: `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract` are merged into `@zhin.js/console` (3.1.0; the name's 3.0.x releases were an early Console service plugin): the wire contract is the main entry, the plugin Page / Layout contract is `@zhin.js/console/plugin`, and the browser entry registration types are `@zhin.js/console/entries` (the `SIDE_EVENT_*`, `INBOX_RPC` and `ENDPOINT_RPC` re-exports are gone; import them from `@zhin.js/console`). `@zhin.js/console-ui` is published as `@zhin.js/ui` with the same API and subpaths; change plugin `peerDependencies` too. The remote Console updates separately from projects: the UI library registers itself under both `@zhin.js/ui` and the old `@zhin.js/console-ui` shared-module id, and newly built plugin pages fall back to the old id on a Console that has not updated yet. Plugin page sources must import `@zhin.js/ui` and `@zhin.js/console/plugin` to build with this `@zhin.js/pagemanager`. `zhin doctor` and `zhin migrate` list the four old packages and point at each import to rewrite.
+- f781ef9: Add `gateway.alerts`: the gateway notifies the person who runs a deployment when the instance crashes (recovered, stuck in `crashed`, or not back within `downAfter`), when a bot account stays offline, when `gateway.memoryAlert` fires, and when things recover. Channels: webhooks sent by the gateway itself (generic JSON, WeCom, DingTalk, Feishu, ServerChan, Bark, Slack, Discord) and `type: bot` channels sent by another account of the running instance through the outbound send chain. The instance reports account state to the gateway over the control channel (`endpoints`) and answers `alert.send`. `zhin alert test` sends a test notification to every channel.
+- 2d968b3: `@zhin.js/host-http` is published as `@zhin.js/http`, and `@zhin.js/host-http-contract` is merged into it as the `@zhin.js/http/contract` subpath. The API is unchanged: replace `@zhin.js/host-http` with `@zhin.js/http` (the `/node` and `/bridge` subpaths stay) and `@zhin.js/host-http-contract` with `@zhin.js/http/contract`, then drop the old dependencies. `@zhin.js/http/contract` still imports nothing outside itself, so protocol hosts and adapter webhooks can use it without loading the HTTP Host. `zhin doctor` and `zhin migrate` list both old packages and point at each import and `declare module` to rewrite.
+- 7a9880b: fix(gateway): onboarding 的「连上聊天渠道」（adapters）步骤不再把 Sandbox 当成已配置的真实渠道。新项目只装了 Sandbox 时，网关首次读取 onboarding 状态不会再自动把 adapters 记为 done；`zhin setup` 只选 Sandbox 时也不再把该步骤写成 done。适配器目录新增 `simulated` 标记区分本地模拟渠道。
+- 73637fa: 生产环境（`NODE_ENV=production`，如官方生产容器模板）下通过 Console 安装、卸载或升级插件时，pnpm 9 和 npm 会顺带删掉 `devDependencies`（输出 "devDependencies: skipped because NODE_ENV is set to production"），其中的 `typescript` 被删后实例编译 Console 页面报「Console Page/Layout compilation requires the optional typescript peer dependency」，起不来。现在网关执行依赖变更时保留 `devDependencies`（pnpm 设 `npm_config_production=false`，npm 设 `npm_config_include=dev`；环境里已显式配置这些项时不覆盖）。`create-zhin-app` 生成的项目把 `typescript` 放进 `dependencies`，`--prod` 安装也不会丢；`zhin runtime migrate` 不再给这种项目往 devDependencies 重复补 typescript，`zhin doctor` 的修复建议改为 `pnpm add typescript`。
+- d8f9549: Bump `semver` to 7.8.6 to pick up the fix for GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing).
+- 6c864a9: 统一单文件和约定目录的能力写法：两处用同一个函数。单文件 `plugin.ts` 里 `command('hello', fn, opts)`；挪到 `commands/hello/index.ts` 时去掉名字并默认导出 `export default command(fn, opts)`。`handler`、`middleware`、`component`、`schedule` 同理。
+
+  - `plugin.ts` 同时 `export default definePlugin(...)` 时，顶层 `command('hello', ...)` 和带能力品牌的命名导出现在也会注册（以前会被静默忽略）；同一个定义在 `setup` 里再 `addCommand` 一次不会重复注册，同名不同定义会启动报错。
+  - `command(fn, opts)`、`middleware(fn, opts)` 新增不带名字的形式；`defineCommand(execute, options)` 同步支持。
+  - `command.withConfig<Config>()` 等与 `defineX.withConfig` 相同；`zhin.js/command`、`/handler`、`/middleware`、`/schedule` 子路径也导出短名。文档、示例和 `zhin new` / `zhin create` 模板统一改用短名，`defineX` / `addX` 留作底层 API。
+  - `zhin.js/handler` 的 `defineHandler` 支持 `(event, handle)` 简写。
+  - 入口的命名导出也能声明已挂载 Feature 的其他能力（如 `defineAgentTool`）。
+  - 行为变更：`plugin.ts` 有 `export default definePlugin` 时，只为复用或测试而导出的能力定义会按导出名注册；请改为不导出或放到别的模块。
+
+- 220cff0: feat(cli): `zhin vendor` packs private-registry dependencies (`@icqqjs/*`, `@wchats/*` on GitHub Packages) with their private dependency closure into the project's `vendor/`, points `package.json` at the tarballs and writes the package-manager overrides, so a bot delivered to someone else's server installs without the registry token. pnpm projects get the native binaries for the target platforms only (`--platform`, default `linux-x64`). `zhin vendor --check` verifies a project offline. A Console install of a package listed in `vendor/zhin-vendor.json` installs the tarball instead of asking the private registry.
+- Updated dependencies [e549854]
+- Updated dependencies [014c5f6]
+- Updated dependencies [f781ef9]
+- Updated dependencies [43ce5b6]
+- Updated dependencies [4871da2]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [7a9880b]
+- Updated dependencies [eb31ec9]
+- Updated dependencies [73637fa]
+- Updated dependencies [e0b49db]
+- Updated dependencies [8f326b6]
+- Updated dependencies [d8f9549]
+- Updated dependencies [6c864a9]
+- Updated dependencies [220cff0]
+  - @zhin.js/console@3.1.0
+  - @zhin.js/pagemanager@1.3.18
+  - @zhin.js/gateway@1.9.20
+  - @zhin.js/http@1.9.0
+  - @zhin.js/kernel@1.8.1
+  - @zhin.js/runtime@1.8.11
+  - @zhin.js/scaffold-wizard@1.4.19
+
 ## 1.10.19
 
 ### Patch Changes

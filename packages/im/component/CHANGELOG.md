@@ -1,5 +1,14 @@
 # @zhin.js/component
 
+## 1.2.11
+
+### Patch Changes
+
+- Updated dependencies [e549854]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+  - @zhin.js/kernel@1.8.1
+
 ## 1.2.10
 
 ### Patch Changes

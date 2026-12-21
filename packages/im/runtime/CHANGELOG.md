@@ -1,5 +1,27 @@
 # @zhin.js/runtime
 
+## 1.8.11
+
+### Patch Changes
+
+- e549854: `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract` are merged into `@zhin.js/console` (3.1.0; the name's 3.0.x releases were an early Console service plugin): the wire contract is the main entry, the plugin Page / Layout contract is `@zhin.js/console/plugin`, and the browser entry registration types are `@zhin.js/console/entries` (the `SIDE_EVENT_*`, `INBOX_RPC` and `ENDPOINT_RPC` re-exports are gone; import them from `@zhin.js/console`). `@zhin.js/console-ui` is published as `@zhin.js/ui` with the same API and subpaths; change plugin `peerDependencies` too. The remote Console updates separately from projects: the UI library registers itself under both `@zhin.js/ui` and the old `@zhin.js/console-ui` shared-module id, and newly built plugin pages fall back to the old id on a Console that has not updated yet. Plugin page sources must import `@zhin.js/ui` and `@zhin.js/console/plugin` to build with this `@zhin.js/pagemanager`. `zhin doctor` and `zhin migrate` list the four old packages and point at each import to rewrite.
+- f781ef9: Add `gateway.alerts`: the gateway notifies the person who runs a deployment when the instance crashes (recovered, stuck in `crashed`, or not back within `downAfter`), when a bot account stays offline, when `gateway.memoryAlert` fires, and when things recover. Channels: webhooks sent by the gateway itself (generic JSON, WeCom, DingTalk, Feishu, ServerChan, Bark, Slack, Discord) and `type: bot` channels sent by another account of the running instance through the outbound send chain. The instance reports account state to the gateway over the control channel (`endpoints`) and answers `alert.send`. `zhin alert test` sends a test notification to every channel.
+- 4871da2: feat(gateway): trusted login tickets. `console.loginTickets.issuers` lists issuers whose short-lived signed tickets (compact JWT: EdDSA, ES256, RS256 or HS256) sign in to an existing Console account through `POST {base}/auth/ticket`. The configured key fixes the algorithm, `iss` / `aud` / `exp` / `iat` / `jti` are required, each ticket works once (used ones are kept in `.zhin/gateway.db` until they expire), `sub` maps to a username (or through `subjects`), and permissions still come from that account's role bindings. Every exchange is audited as `auth.ticket` with the refusal reason; refusals all answer the same 401 and are rate-limited per IP. Agent self-change treats `console.loginTickets` as security-sensitive.
+- d8f9549: Bump `semver` to 7.8.6 to pick up the fix for GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing).
+- 6c864a9: 统一单文件和约定目录的能力写法：两处用同一个函数。单文件 `plugin.ts` 里 `command('hello', fn, opts)`；挪到 `commands/hello/index.ts` 时去掉名字并默认导出 `export default command(fn, opts)`。`handler`、`middleware`、`component`、`schedule` 同理。
+
+  - `plugin.ts` 同时 `export default definePlugin(...)` 时，顶层 `command('hello', ...)` 和带能力品牌的命名导出现在也会注册（以前会被静默忽略）；同一个定义在 `setup` 里再 `addCommand` 一次不会重复注册，同名不同定义会启动报错。
+  - `command(fn, opts)`、`middleware(fn, opts)` 新增不带名字的形式；`defineCommand(execute, options)` 同步支持。
+  - `command.withConfig<Config>()` 等与 `defineX.withConfig` 相同；`zhin.js/command`、`/handler`、`/middleware`、`/schedule` 子路径也导出短名。文档、示例和 `zhin new` / `zhin create` 模板统一改用短名，`defineX` / `addX` 留作底层 API。
+  - `zhin.js/handler` 的 `defineHandler` 支持 `(event, handle)` 简写。
+  - 入口的命名导出也能声明已挂载 Feature 的其他能力（如 `defineAgentTool`）。
+  - 行为变更：`plugin.ts` 有 `export default definePlugin` 时，只为复用或测试而导出的能力定义会按导出名注册；请改为不导出或放到别的模块。
+
+- Updated dependencies [e549854]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+  - @zhin.js/kernel@1.8.1
+
 ## 1.8.10
 
 ### Patch Changes

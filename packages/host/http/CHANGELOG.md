@@ -1,5 +1,29 @@
 # @zhin.js/host-http
 
+## 1.9.0
+
+### Minor Changes
+
+- 2d968b3: `@zhin.js/host-http` is published as `@zhin.js/http`, and `@zhin.js/host-http-contract` is merged into it as the `@zhin.js/http/contract` subpath. The API is unchanged: replace `@zhin.js/host-http` with `@zhin.js/http` (the `/node` and `/bridge` subpaths stay) and `@zhin.js/host-http-contract` with `@zhin.js/http/contract`, then drop the old dependencies. `@zhin.js/http/contract` still imports nothing outside itself, so protocol hosts and adapter webhooks can use it without loading the HTTP Host. `zhin doctor` and `zhin migrate` list both old packages and point at each import and `declare module` to rewrite.
+
+### Patch Changes
+
+- e549854: `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract` are merged into `@zhin.js/console` (3.1.0; the name's 3.0.x releases were an early Console service plugin): the wire contract is the main entry, the plugin Page / Layout contract is `@zhin.js/console/plugin`, and the browser entry registration types are `@zhin.js/console/entries` (the `SIDE_EVENT_*`, `INBOX_RPC` and `ENDPOINT_RPC` re-exports are gone; import them from `@zhin.js/console`). `@zhin.js/console-ui` is published as `@zhin.js/ui` with the same API and subpaths; change plugin `peerDependencies` too. The remote Console updates separately from projects: the UI library registers itself under both `@zhin.js/ui` and the old `@zhin.js/console-ui` shared-module id, and newly built plugin pages fall back to the old id on a Console that has not updated yet. Plugin page sources must import `@zhin.js/ui` and `@zhin.js/console/plugin` to build with this `@zhin.js/pagemanager`. `zhin doctor` and `zhin migrate` list the four old packages and point at each import to rewrite.
+- f781ef9: Add `gateway.alerts`: the gateway notifies the person who runs a deployment when the instance crashes (recovered, stuck in `crashed`, or not back within `downAfter`), when a bot account stays offline, when `gateway.memoryAlert` fires, and when things recover. Channels: webhooks sent by the gateway itself (generic JSON, WeCom, DingTalk, Feishu, ServerChan, Bark, Slack, Discord) and `type: bot` channels sent by another account of the running instance through the outbound send chain. The instance reports account state to the gateway over the control channel (`endpoints`) and answers `alert.send`. `zhin alert test` sends a test notification to every channel.
+- 8f326b6: 编辑 Webhook 定时任务不再把密钥覆盖成 `***`：`schedule:list` 把 Authorization 等敏感请求头显示为 `***`，Console 编辑框原样回传后，`schedule:update` 现在把仍是 `***` 的敏感头当作「保持原值」，按请求头名（不区分大小写）取回任务里存的真实值；没有可保留的原值时报错，不再把占位符存成密钥。
+
+  同时：URL 换到别的站点（origin 不同）时，`***` 不会把原密钥带过去，需重新填写；`schedule:add` 拒绝把敏感头存成 `***`。
+
+- Updated dependencies [e549854]
+- Updated dependencies [43ce5b6]
+- Updated dependencies [4871da2]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [eb31ec9]
+- Updated dependencies [e0b49db]
+  - @zhin.js/console@3.1.0
+  - @zhin.js/kernel@1.8.1
+
 ## 1.8.19
 
 ### Patch Changes
