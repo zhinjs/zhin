@@ -56,6 +56,13 @@ export default createDeclarativePage<LedgerConsoleSnapshot>({
         en: 'Send today\'s report now to subscribers who have not had it?',
       },
       confirmLabel: { zh: '发送', en: 'Send' },
+      result: {
+        title: { zh: '补发结果', en: 'Result' },
+        tone: 'success',
+        entries: [
+          { label: { zh: '本次发送', en: 'Reports sent' }, value: { $path: 'sent', fallback: 0 } },
+        ],
+      },
     },
   ],
   sections: [
@@ -81,8 +88,11 @@ export default createDeclarativePage<LedgerConsoleSnapshot>({
             en: 'Stop this person\'s daily report? They can turn it on again in chat.',
           },
           confirmLabel: { zh: '停发', en: 'Stop' },
+          successMessage: { zh: '已停发这位用户的日报', en: 'Daily report stopped' },
         },
       ],
+      // The raw account key, for rows whose private conversation could not be read back.
+      renderExpandedRow: (row, _index, ctx) => `${ctx.locale === 'en' ? 'Account key' : '账号标识'}: ${row.ownerKey}`,
       columns: [
         { key: 'conversation', label: { zh: '用户', en: 'User' }, type: 'conversation' },
         {

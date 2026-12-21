@@ -217,7 +217,7 @@ describe('ledger AI tools, Console RPC, and declarative page', () => {
       },
     } as unknown as PluginConsoleRpcCall;
     const actionResult = await runtimeRpc.methods.get('runDailyReports')!.handler({}, runtimeCall);
-    expect(actionResult).toEqual({ sent: 1, message: '已发送 1 份日报' });
+    expect(actionResult).toEqual({ sent: 1 });
 
     // An operator can stop one person's report; the person can turn it on again in chat.
     const stop = runtimeRpc.methods.get('stopReport')!;
@@ -240,5 +240,8 @@ describe('ledger AI tools, Console RPC, and declarative page', () => {
       requiredPermissions: ['ledger:read'],
     });
     expect(typeof LedgerPage).toBe('function');
+    // The stop row action sends the row's ownerKey to the `stop-report` RPC.
+    const spec = (LedgerPage as unknown as { spec: { sections: readonly { rowKey?: string; rowActions?: readonly { name: string; idParamKey?: string }[] }[] } }).spec;
+    expect(spec.sections[0]).toMatchObject({ rowKey: 'ownerKey', rowActions: [{ name: 'stop-report', idParamKey: 'ownerKey' }] });
   });
 });

@@ -38,7 +38,7 @@ export function createLedgerConsoleRpc(service?: LedgerService): PluginConsoleRp
           if (!ownerKey) throw new PluginConsoleRpcError('invalid_input', '请提供用户');
           const stopped = await resolveService(service, call).stopDailyReport(ownerKey);
           if (!stopped) throw new PluginConsoleRpcError('not_found', '这位用户已经没有订阅日报，请刷新');
-          return { ok: true, message: '已停发这位用户的日报' };
+          return { ok: true };
         },
       },
       'run-daily-reports': {
@@ -46,7 +46,7 @@ export function createLedgerConsoleRpc(service?: LedgerService): PluginConsoleRp
         requiredPermissions: ['ledger:write'],
         async handler(_input, call) {
           const sent = await resolveService(service, call).runDailyReports();
-          return { sent, message: sent > 0 ? `已发送 ${sent} 份日报` : '没有需要补发的日报（还没到发送时间，或今天都已发过）' };
+          return { sent };
         },
       },
     },
