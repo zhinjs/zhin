@@ -21,6 +21,8 @@ const TRANSIENT_PATTERNS = [
   /an error occurred while publishing \S+: E(?:429|500|502|503|504|TIMEDOUT|CONNRESET|AI_AGAIN|NOTFOUND)\b/i,
   /\b(?:429 Too Many Requests|500 Internal Server Error|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout)\b/i,
   /\b(?:ETIMEDOUT|ECONNRESET|EAI_AGAIN|socket hang up)\b/i,
+  // pnpm 11 fetches with undici: socket / connect failures surface as UND_ERR_* codes.
+  /an error occurred while publishing \S+: (?:UND_ERR_(?:SOCKET|CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CLOSED)|ECONNREFUSED)\b/i,
 ];
 
 const FATAL_PATTERNS = [

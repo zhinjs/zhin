@@ -256,11 +256,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Authentication (see docs/contributing/publishing.md):
-          # - npm first tries trusted publishing (OIDC) for each package. That
+          # - pnpm 11 first tries trusted publishing (OIDC) for each package. That
           #   works for every package with a trusted publisher on npmjs.com and
           #   always attaches provenance.
           # - If a package has no trusted publisher yet (or the OIDC exchange
-          #   fails), npm falls back to the npm token below. Set the repository
+          #   fails), pnpm falls back to the npm token below. Set the repository
           #   variable NPM_TRUSTED_PUBLISHING_ONLY=true to drop the token once
           #   every package has a trusted publisher.
           # - The fallback is only ever an npm token. PERSONAL_TOKEN is a GitHub
@@ -270,7 +270,7 @@ jobs:
           NPM_TOKEN: ${{ vars.NPM_TRUSTED_PUBLISHING_ONLY != 'true' && secrets.NPM_TOKEN || '' }}
           NODE_AUTH_TOKEN: ${{ vars.NPM_TRUSTED_PUBLISHING_ONLY != 'true' && secrets.NPM_TOKEN || '' }}
           # Token-based publishes get provenance too (needs id-token: write).
-          # pnpm 11 reads only PNPM_CONFIG_* variables.
+          # pnpm 11 ignores NPM_CONFIG_PROVENANCE; it needs the PNPM_CONFIG_ spelling.
           PNPM_CONFIG_PROVENANCE: 'true'
 
       - name: push tags and create GitHub releases

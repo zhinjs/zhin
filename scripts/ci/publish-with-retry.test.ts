@@ -47,6 +47,8 @@ describe('publish-with-retry', () => {
     expect(isRetryablePublishError(block('E500'))).toBe(true);
     expect(isRetryablePublishError(block('E503'))).toBe(true);
     expect(isRetryablePublishError(block('E429'))).toBe(true);
+    expect(isRetryablePublishError(block('UND_ERR_SOCKET'))).toBe(true);
+    expect(isRetryablePublishError(block('UND_ERR_CONNECT_TIMEOUT'))).toBe(true);
     expect(isRetryablePublishError(block('E401'))).toBe(false);
     expect(isRetryablePublishError(block('E403'))).toBe(false);
     expect(isRetryablePublishError(block('E404'))).toBe(false);
