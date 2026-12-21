@@ -77,4 +77,4 @@ Implement zero-dependency isomorphic `next-intl`-style multi-language i18n acros
 - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
 - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
 - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
-- Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+- Migration of all server `createMessages` and browser `useLocale` call sites across the monorepo; `createMessages` (`zhin.js/i18n`) and `useLocale` / `detectLocale` / `translate` (`@zhin.js/client`) stay available as deprecated compatibility APIs for third-party plugins

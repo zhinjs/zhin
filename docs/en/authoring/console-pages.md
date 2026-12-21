@@ -600,17 +600,22 @@ Plugin pages do not draw their own header or container. **The Console renders th
 - **Hand-written `.tsx` pages** render only content from their default export, with components from `@zhin.js/ui` (declare it in `peerDependencies`; the Console provides one shared copy). For header actions or the refresh control call `usePageChrome` and let the shell place them; it returns `false` when no shell listens, and the page may then draw them itself:
 
 ```tsx
-import { useLocale, usePluginRpc } from '@zhin.js/client';
+import { usePluginRpc, useTranslations } from '@zhin.js/client';
 import { Button, Section, usePageChrome } from '@zhin.js/ui';
 
+const MESSAGES = {
+  'zh-CN': { fetchNow: '立即抓取', feeds: '订阅' },
+  en: { fetchNow: 'Fetch now', feeds: 'Feeds' },
+};
+
 export default function Feeds() {
-  const { t } = useLocale();
+  const t = useTranslations(undefined, MESSAGES);
   const status = usePluginRpc<{ feeds: string[] }>('root/rss', 'status');
   usePageChrome({
-    actions: <Button size="sm" variant="outline" onClick={() => void status.refresh()}>{t('立即抓取')}</Button>,
+    actions: <Button size="sm" variant="outline" onClick={() => void status.refresh()}>{t('fetchNow')}</Button>,
     refresh: { onRefresh: status.refresh, updatedAt: status.lastSuccessAt ?? null, refreshing: status.refreshing },
   });
-  return <Section title={t('订阅')}>…</Section>;
+  return <Section title={t('feeds')}>…</Section>;
 }
 ```
 
@@ -695,7 +700,7 @@ No "please", no exclamation marks; one name per thing across the plugin.
 | Old export (`@zhin.js/client/ui`) | New home |
 | --- | --- |
 | `usePluginRpc`, `usePluginData`, `useRpcResource` and their types | `@zhin.js/client` root entry |
-| `useLocale`, `detectLocale`, `translate`, `formatClock` and their types | `@zhin.js/client` root entry |
+| `useLocale`, `detectLocale`, `translate`, `formatClock` and their types | `@zhin.js/client` root entry (`useLocale`, `detectLocale` and `translate` are deprecated; use `useTranslations` / `useCurrentLocale` in new code, ADR 0071) |
 | `resolvePluginId`, `resolveSyncPluginId`, `resolveAdapterConsolePluginId` | `@zhin.js/client` root entry |
 | `DeclarativePageView`, `createDeclarativePage`, `DataTable` and the declarative types | `@zhin.js/client` root entry (`DataTable` now uses the new table component; column `fixed` and `responsiveStack` no longer apply, a narrow container shows cards instead) |
 | Conversation helpers such as `ConversationPicker`, `ConversationLabel`, `useConversationDirectory` | `@zhin.js/client` root entry |

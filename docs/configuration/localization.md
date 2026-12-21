@@ -65,21 +65,20 @@ AI 生成正文的语言按以下顺序决定：
 
 ```ts
 import { defineCommand } from 'zhin.js/command';
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-const t = createMessages({
-  done: { 'zh-CN': '完成；查看详情：{command}', en: 'Done. View details: {command}' },
-  unavailable: { 'zh-CN': '已完成。', en: 'Done.' },
+const messages = createTranslator({
+  'zh-CN': { done: '完成；查看详情：{command}', unavailable: '已完成。' },
+  en: { done: 'Done. View details: {command}', unavailable: 'Done.' },
 });
 
 export default defineCommand({
   description: '完成任务',
   descriptionI18n: { en: 'Complete the task' },
   execute(context) {
+    const t = messages(context.locale);
     const command = context.formatCommand('status');
-    return command === undefined
-      ? t(context.locale, 'unavailable')
-      : t(context.locale, 'done', { command });
+    return command === undefined ? t('unavailable') : t('done', { command });
   },
 });
 ```
@@ -95,7 +94,9 @@ preferredAliasI18n: { en: 'earthquake subscribe' },
 
 首选别名必须实际出现在 `alias` 中。菜单、help 和 `formatCommand()` 复用同一索引，不会把翻译后的文字误当作可执行路径。
 
-`createMessages()` 要求每个 key 同时提供两种语言，且占位符名称一致。替换只执行一次；用户内容中的 `{name}` 不会再次展开。结果是普通文本，HTML 转义继续由 JSX/渲染器负责。
+`createTranslator()` 按语言分目录（可嵌套命名空间，`messages(locale, 'ns')` 取子树），缺的键沿回退链查找（如 `zh-HK → zh-TW → zh-CN → en`），支持 `{var}`、`plural`、`select`（ADR 0071）。替换只执行一次；用户内容中的 `{name}` 不会再次展开。结果是普通文本，HTML 转义继续由 JSX/渲染器负责。
+
+旧的 `createMessages({ key: { 'zh-CN', en } })` 写法已标记弃用但仍可用：`zh-*` 读中文，其余语言读英文。新代码请用 `createTranslator()`。
 
 列举多项时用 `formatList(locale, items)`（`zhin.js/i18n`），不要手写分隔符：中文用 `、`，英文用 `, `，例如 `formatList('en', ['a', 'b'])` 得到 `a, b`。较长的短语传 `{ separator: 'comma' }`（`，` / `, `），分句传 `{ separator: 'semicolon' }`（`；` / `; `）。它只做拼接，英文不会加 `and`，也不转义或排序。
 

@@ -3,6 +3,7 @@ export {
   BUILTIN_LOCALES,
   canonicalizeLocale,
   createFormatter,
+  createMessages,
   createTranslator,
   DEFAULT_LOCALE,
   formatDateTime,
