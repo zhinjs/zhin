@@ -28,5 +28,17 @@
     "name": "line",
     "text": "kind: 'line'",
     "reason": "Same ResultBatchPlan kind (type member and the plan the builder returns), not the LINE platform."
+  },
+  {
+    "file": "packages/im/ai/src/providers/codex-app-server-client.ts",
+    "name": "line",
+    "text": "lines.on('line'",
+    "reason": "Node.js readline Interface 'line' event name for JSONL stdio framing, not the LINE platform."
+  },
+  {
+    "file": "packages/im/ai/src/providers/codex-app-server.ts",
+    "name": "sandbox",
+    "text": "sandbox: 'read-only'",
+    "reason": "Codex app-server thread/start JSON-RPC parameter selecting Codex CLI's read-only sandbox mode, not the sandbox IM adapter."
   }
 ]
