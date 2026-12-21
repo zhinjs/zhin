@@ -169,6 +169,28 @@ describe('project root resolution: parents, workspaces, package.json (#1250 revi
     expect(locateProjectRoot(other)).toBe(other);
   });
 
+  // `pnpm dev` in the zhin monorepo: the root package.json depends on zhin.js, but each bot under
+  // examples/ has its own zhin.config.yml and must start as its own project.
+  it('a workspace member with its own zhin.config.* is its own project', async () => {
+    const { locateProjectRoot, requireProjectRoot } = await import('../src/utils/project-root.js');
+    const root = await tempDir();
+    await writeFile(path.join(root, 'package.json'), zhinPackage('monorepo', 'devDependencies'));
+    await writeFile(path.join(root, 'pnpm-workspace.yaml'), "packages:\n  - 'examples/*'\n");
+    const bot = path.join(root, 'examples', 'bot');
+    await mkdir(path.join(bot, 'commands'), { recursive: true });
+    await writeFile(path.join(bot, 'package.json'), zhinPackage('bot'));
+    await writeFile(path.join(bot, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
+    expect(locateProjectRoot(bot)).toBe(bot);
+    expect(requireProjectRoot(bot)).toEqual({ ok: true, root: bot });
+    expect(locateProjectRoot(path.join(bot, 'commands'))).toBe(bot);
+    // A stray generic config.json does not detach a member from the workspace root.
+    const member = path.join(root, 'examples', 'lib');
+    await mkdir(member, { recursive: true });
+    await writeFile(path.join(member, 'package.json'), zhinPackage('lib'));
+    await writeFile(path.join(member, 'config.json'), '{}');
+    expect(locateProjectRoot(member)).toBe(root);
+  });
+
   it('a member excluded by a ! glob is its own project', async () => {
     const { locateProjectRoot } = await import('../src/utils/project-root.js');
     const root = await tempDir();
