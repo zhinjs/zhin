@@ -181,12 +181,74 @@ function isSensitiveWebhookHeader(name: string): boolean {
     || /(?:token|secret|key|password)/u.test(normalized);
 }
 
+/** Stands in for a sensitive webhook header value in `schedule:list`. */
+const REDACTED_WEBHOOK_HEADER_VALUE = '***';
+
 function redactWebhookHeaders(headers: Record<string, unknown>): Record<string, unknown> {
   const redacted: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(headers)) {
-    redacted[name] = isSensitiveWebhookHeader(name) ? '***' : value;
+    redacted[name] = isSensitiveWebhookHeader(name) ? REDACTED_WEBHOOK_HEADER_VALUE : value;
   }
   return redacted;
+}
+
+/**
+ * `schedule:list` shows sensitive webhook headers as `***`, and an edit form sends them
+ * back unchanged. A sensitive header whose value is still `***` therefore keeps the value
+ * the job already stores (matched by name, case-insensitively) instead of overwriting the
+ * secret with the placeholder. A placeholder with no stored value to keep is an error, and
+ * so is one on a webhook whose URL moved to another origin: a writer who only ever saw `***`
+ * must not be able to send the stored secret to a host of their choosing.
+ */
+function restoreRedactedWebhookHeaders(
+  webhook: ConsoleWebhookInput,
+  existingAction: Record<string, unknown> | undefined,
+): { webhook: ConsoleWebhookInput } | { error: string } {
+  if (!webhook.headers) return { webhook };
+  const rawExisting = existingAction?.kind === 'webhook' ? existingAction.headers : undefined;
+  const existing = rawExisting && typeof rawExisting === 'object' && !Array.isArray(rawExisting)
+    ? rawExisting as Record<string, unknown>
+    : {};
+  const sameOrigin = typeof existingAction?.url === 'string'
+    && webhookOrigin(existingAction.url) !== undefined
+    && webhookOrigin(existingAction.url) === webhookOrigin(webhook.url);
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(webhook.headers)) {
+    if (value !== REDACTED_WEBHOOK_HEADER_VALUE || !isSensitiveWebhookHeader(name)) {
+      headers[name] = value;
+      continue;
+    }
+    if (Object.keys(existing).length > 0 && !sameOrigin) {
+      return { error: `webhook.url 换到了别的站点，webhook.headers["${name}"] 的原值不会带过去，请重新填写真实值` };
+    }
+    const stored = typeof existing[name] === 'string'
+      ? existing[name]
+      : Object.entries(existing).find(([key, v]) =>
+        key.trim().toLowerCase() === name.trim().toLowerCase() && typeof v === 'string')?.[1];
+    if (typeof stored !== 'string') {
+      return { error: `webhook.headers["${name}"] 是隐藏占位符 ${REDACTED_WEBHOOK_HEADER_VALUE}，但任务里没有可保留的原值，请填写真实值` };
+    }
+    headers[name] = stored;
+  }
+  return { webhook: { ...webhook, headers } };
+}
+
+function webhookOrigin(url: string): string | undefined {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `schedule:add` has no stored value to keep: a sensitive header must not be saved as `***`. */
+function rejectRedactedWebhookHeaders(webhook: ConsoleWebhookInput): { error: string } | undefined {
+  for (const [name, value] of Object.entries(webhook.headers ?? {})) {
+    if (value === REDACTED_WEBHOOK_HEADER_VALUE && isSensitiveWebhookHeader(name)) {
+      return { error: `webhook.headers["${name}"] 是隐藏占位符 ${REDACTED_WEBHOOK_HEADER_VALUE}，请填写真实值` };
+    }
+  }
+  return undefined;
 }
 
 function parseToolsField(value: unknown): { tools?: string[] } | { error: string } {
@@ -625,6 +687,8 @@ export async function addSchedule(
   } else {
     const webhookRes = parseWebhookField(d.webhook);
     if ('error' in webhookRes) return webhookRes;
+    const placeholder = rejectRedactedWebhookHeaders(webhookRes.webhook);
+    if (placeholder) return placeholder;
     action = { kind: 'webhook', ...webhookRes.webhook };
   }
 
@@ -842,6 +906,11 @@ export async function updateSchedule(
     }
     if (effectiveKind !== 'webhook' && patch.webhook !== undefined) {
       return { error: `非 Webhook 任务不能指定 webhook: ${id}` };
+    }
+    if (patch.webhook) {
+      const restored = restoreRedactedWebhookHeaders(patch.webhook, existing.action as Record<string, unknown> | undefined);
+      if ('error' in restored) return restored;
+      patch.webhook = restored.webhook;
     }
     // Enforce endpoint.operate on BOTH existing IM target and any new IM target.
     const existingNotify = existing.notify as { channel?: unknown; target?: unknown } | undefined;
