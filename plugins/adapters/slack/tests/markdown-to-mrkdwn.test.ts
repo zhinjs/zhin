@@ -68,7 +68,7 @@ describe('mrkdwnToPlainFallback', () => {
     // 150 000 characters in a few milliseconds; the replaced regexes needed seconds (they
     // grow with the square of the length: ~1.8 s for 75 000 characters). A growth ratio
     // between two sizes is not used: allocation and GC make even the linear scan grow
-    // unevenly, so a ratio limit tight enough to tell 8x from 64x flaked on loaded runners.
+    // unevenly, so a ratio limit tight enough to tell linear from quadratic growth flaked on loaded runners.
     // Up to three runs keep a single pause on a shared runner from deciding the result,
     // and the loop stops at the first run under the ceiling.
     const input = adversarial(50_000);
