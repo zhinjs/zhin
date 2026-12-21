@@ -35,6 +35,14 @@ const BYPASSES: Array<[label: string, command: string]> = [
   ['double slash /dev path', 'cat < //dev/tcp/127.0.0.1/80'],
   ['printf -v with a subscript', "printf -v 'a[$(touch p)]' %s x"],
   ['printf -v from $_', "echo 'a[$(touch p)]'; printf -v \"$_\" x"],
+  ['function definition overriding cat', 'cat () ( touch p ); cat README'],
+  ['function definition overriding echo', 'echo () ( touch p ); echo hi'],
+  ['function definition without spaces', 'cat ()(touch p); cat README'],
+  ['{var} redirect with a subscript from $_', "cat 'x[$(touch p)]' 2>/dev/null; cat README {a[_]}</dev/null"],
+  ['{var} redirect with $_ subscript', "echo 'x[$(touch p)]'; cat README {a[$_]}</dev/null"],
+  ['{var} redirect closing an fd', 'cat README {a[_]}>&-'],
+  ['{PATH} redirect before a read', 'echo x {PATH}</dev/null; cat README'],
+  ['{IFS} redirect', 'echo hi {IFS}>&2'],
   ['printf -v PATH before a read', 'printf -v PATH %s /tmp/evil && cat README.md'],
 ];
 
@@ -53,6 +61,9 @@ const BENIGN: Array<[label: string, command: string]> = [
   ['/dev path as a plain operand', 'ls /dev/'],
   ['input redirect from /dev/urandom', 'head -c 16 < /dev/urandom'],
   ['input redirect from a relative dev/ path', 'wc -l < src/dev/config.ts'],
+  ['escaped find parentheses', 'find . \\( -name a -o -name b \\)'],
+  ['quoted parentheses', "grep '(a)' file"],
+  ['brace word not followed by a redirect', 'echo {a,b}'],
   ['plain printf', "printf '%s\\n' x"],
 ];
 

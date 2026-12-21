@@ -418,6 +418,10 @@ export interface ShellSegmentScan {
   hasBackground: boolean;
   /** Unquoted `<(` or `>(`. */
   hasProcessSubstitution: boolean;
+  /** Unquoted `(` or `)`: a function definition (`cat () ( cmd )`), subshell or extglob. */
+  hasParenthesis: boolean;
+  /** `{name}<file` / `{name}>&-`: bash assigns the new fd to `name` (evaluating any subscript). */
+  hasFdVariableRedirect: boolean;
   /** False when a quote or trailing backslash is left open. */
   balanced: boolean;
 }
@@ -429,7 +433,8 @@ export interface ShellSegmentScan {
 export function scanShellSegment(segment: string): ShellSegmentScan {
   const scan: ShellSegmentScan = {
     words: [], rawWords: [], outputRedirects: [], inputRedirects: [],
-    hasBackground: false, hasProcessSubstitution: false, balanced: true,
+    hasBackground: false, hasProcessSubstitution: false, hasParenthesis: false,
+    hasFdVariableRedirect: false, balanced: true,
   };
   let i = 0;
   const n = segment.length;
@@ -455,6 +460,7 @@ export function scanShellSegment(segment: string): ShellSegmentScan {
         continue;
       }
       if (isWordEnd(ch)) break;
+      if (ch === '(' || ch === ')') scan.hasParenthesis = true;
       i++;
     }
     return i > start ? segment.slice(start, i) : undefined;
@@ -502,6 +508,10 @@ export function scanShellSegment(segment: string): ShellSegmentScan {
     if (raw === undefined) { i++; continue; }
     // `2>file`: the fd number belongs to the redirection, not to the words.
     if (/^\d+$/.test(raw) && (segment[i] === '>' || segment[i] === '<')) continue;
+    if (/^\{.*\}$/su.test(raw) && (segment[i] === '>' || segment[i] === '<')) {
+      scan.hasFdVariableRedirect = true;
+      continue;
+    }
     pushWord(raw);
   }
   return scan;
