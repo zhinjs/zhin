@@ -48,6 +48,7 @@ command('hello', () => '你好', { description: '打招呼' });
 
 - `command`、`component`、`middleware`、`handler`、`schedule` 都从 `zhin.js` 导入。
 - `plugin.ts` 同时 `export default definePlugin({ ... })` 时，顶层 `command('hello', ...)` 照样注册。`setup` 里把同一个定义对象再 `addCommand` 一次不会重复注册；名字相同但定义不同会启动报错。
+- 单文件里名字必须写在第一个参数：不带名字的 `handler('notice.group.increase', fn)`、`schedule('0 0 9 * * *', fn)` 只返回定义、不会注册（除非把它命名导出）。`command` 的第一个字符串是命令名，不是触发模式；别名写在 `alias` 里。
 - 也可以用命名导出：`export const hello = command(...)`，导出名就是名字（驼峰转连字符）。
 - 带空格的子命令（`commands/group/mute/`）和参数目录（`[name]/`）只能用目录表达；名字要运行时才知道时用 `setup({ addCommand })`。
 

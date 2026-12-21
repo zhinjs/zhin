@@ -48,6 +48,7 @@ command('hello', () => 'Hello', { description: 'Say hello' });
 
 - `command`, `component`, `middleware`, `handler` and `schedule` all import from `zhin.js`.
 - When `plugin.ts` also does `export default definePlugin({ ... })`, top-level `command('hello', ...)` calls still register. Passing the same definition object to `addCommand` in `setup` does not register it twice; the same name with a different definition fails at startup.
+- In a single file the name must be the first argument: a nameless `handler('notice.group.increase', fn)` or `schedule('0 0 9 * * *', fn)` only returns a definition and registers nothing (unless you export it). The first string of `command` is the command name, not a trigger pattern; put aliases in `alias`.
 - Named exports work too: `export const hello = command(...)` — the export name is the name (camelCase becomes kebab-case).
 - Space-separated subcommands (`commands/group/mute/`) and parameter folders (`[name]/`) need directories; for names only known at runtime use `setup({ addCommand })`.
 

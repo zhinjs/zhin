@@ -45,7 +45,12 @@ import {
   type MiddlewareTarget,
   type OutboundMiddlewareNext,
 } from '@zhin.js/core/feature/middleware';
-import { defineMiddleware as defineMiddlewarePackage, middlewareFeatureId } from '@zhin.js/middleware';
+import {
+  defineMiddleware as defineMiddlewarePackage,
+  middlewareFeatureId,
+  type MiddlewareAuthoringDefinition,
+  type MiddlewareDefinition as PackageMiddlewareDefinition,
+} from '@zhin.js/middleware';
 import {
   defineSchedule,
   parseScheduleDefinition,
@@ -470,6 +475,15 @@ export function schedule(
 // same as the underlying definers; params / options / props stay inferred.
 command.withConfig = defineCommand.withConfig;
 handler.withConfig = defineCoreHandler.withConfig;
-middleware.withConfig = defineMiddlewarePackage.withConfig;
+/** `middleware.withConfig<Config>()`: inbound input defaults to `Message`, outbound to `OutboundEnvelope`. */
+export interface ImMiddlewareDefiner<TConfig> {
+  <TInput = OutboundEnvelope>(
+    definition: Extract<MiddlewareAuthoringDefinition<TInput, TConfig>, { readonly target: 'outbound' }>,
+  ): Readonly<Extract<PackageMiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
+  <TInput = Message>(
+    definition: Extract<MiddlewareAuthoringDefinition<TInput, TConfig>, { readonly target?: 'inbound' }>,
+  ): Readonly<Extract<PackageMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
+}
+middleware.withConfig = defineMiddlewarePackage.withConfig as <TConfig = unknown>() => ImMiddlewareDefiner<TConfig>;
 component.withConfig = defineComponent.withConfig;
 schedule.withConfig = defineSchedule.withConfig as <TConfig = unknown>() => ScheduleDefiner<TConfig>;

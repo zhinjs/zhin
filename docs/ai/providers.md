@@ -257,7 +257,7 @@ purposes:
 插件需要直接调用模型时，通过 `aiInferenceClientToken` 获取绑定到当前执行作用域的客户端：
 
 ```ts
-import { command } from '@zhin.js/command';
+import { command } from 'zhin.js/command';
 import { aiInferenceClientToken } from '@zhin.js/ai/provider';
 
 export default command({
