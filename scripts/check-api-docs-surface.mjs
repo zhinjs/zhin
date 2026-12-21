@@ -7,10 +7,16 @@ import {
 } from 'typedoc';
 
 const expectedSurface = new Map([
-  ['zhin.js/i18n', ['createTranslator', 'createFormatter', 'formatMessage', 'DEFAULT_LOCALE', 'BUILTIN_LOCALES',
-    'SUPPORTED_LOCALES', 'canonicalizeLocale', 'isLocale', 'resolveLocale', 'resolveLocaleChain',
-    'formatList', 'FormatListOptions', 'projectLocaleToken', 'Locale', 'BuiltInLocale', 'Translator', 'IntlFormatter',
-    'MessageTree', 'LocaleMessagesMap', 'MessageValues']],
+  ['zhin.js/i18n', [
+    'BUILTIN_LOCALES', 'BuiltInLocale', 'CreateTranslatorOptions', 'DEFAULT_LOCALE',
+    'FormatDateTimeOptions', 'FormatListOptions', 'FormatMessageOptions', 'IntlFormatter',
+    'Locale', 'LocaleMessagesMap', 'MessageCatalog', 'MessageTree', 'MessageValue',
+    'MessageValues', 'NamespaceKeyOf', 'NestedKeyOf', 'SUPPORTED_LOCALES', 'SubtreeAt',
+    'Translator', 'UserLocalePreferences', 'canonicalizeLocale', 'createFormatter',
+    'createTranslator', 'formatDateTime', 'formatList', 'formatMessage', 'isLocale',
+    'lookupMessage', 'projectLocale', 'projectLocaleToken', 'queryLocale', 'resolveLocale',
+    'resolveLocaleChain', 'userLocalePreferencesToken',
+  ]],
   ['@zhin.js/http', [
     'AuthenticatedTokenPrincipal', 'HttpHost', 'HttpHostAddress', 'WsConnection',
     'WsHandle', 'AuthScope', 'HttpHandler', 'ListedRoute', 'OpenApiParameter',
