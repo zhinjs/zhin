@@ -429,7 +429,7 @@ export async function tryStopActiveMailTurn(input: {
     }
   }
   if (stopped === 'stopped') {
-    await reply(t(message.locale, 'stopped'));
+    await reply(t(message.locale)('stopped'));
     logger.info(formatCompact({ op: 'agent_host_turn_stopped', sessionKey: stoppedKey }));
     return true;
   }

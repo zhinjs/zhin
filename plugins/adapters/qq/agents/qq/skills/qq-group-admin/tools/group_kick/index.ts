@@ -23,16 +23,16 @@ export default defineAgentTool({
       requireGroupManager(context, group),
       client.groupService.getMemberInfo(group, user_id),
     ]);
-    if (!self) return { success: false, message: t(context.locale, 'botNotManager') };
+    if (!self) return { success: false, message: t(context.locale)('botNotManager') };
     if (member.member_openid !== user_id || member.member_role !== 'member' || member.bot || user_id === self.member_openid) {
-      return { success: false, message: t(context.locale, 'targetNotMember') };
+      return { success: false, message: t(context.locale)('targetNotMember') };
     }
     context.signal.throwIfAborted();
     const { blacklistFailed } = await kickQqGroupMember(client, { groupId: group, userId: user_id, addToBlacklist: blacklist === true });
     return {
       success: true,
-      message: t(context.locale, 'memberKicked', { p0: member.username || user_id }),
-      ...(blacklistFailed ? { warning: t(context.locale, 'blacklistFailed') } : {}),
+      message: t(context.locale)('memberKicked', { p0: member.username || user_id }),
+      ...(blacklistFailed ? { warning: t(context.locale)('blacklistFailed') } : {}),
     };
   },
 });

@@ -29,11 +29,11 @@ export function formatEvent(event: EarthquakeEvent, timezone: string, locale: Lo
   const headline = `M${formatMagnitude(eventMagnitude(event))} ${primary.location}`;
   const details = [`${formatEventTime(primary.time, timezone)} (${timezone})`];
   if (primary.depthKm !== undefined) {
-    details.push(t(locale, 'depth', { depth: Math.round(primary.depthKm) }));
+    details.push(t(locale)('depth', { depth: Math.round(primary.depthKm) }));
   }
   details.push(`${primary.latitude.toFixed(2)}, ${primary.longitude.toFixed(2)}`);
   const sources = event.reports.map((report) => `${sourceLabel(report.source)} M${formatMagnitude(report.magnitude)}`);
-  const lines = [headline, `  ${details.join(' · ')}`, `  ${t(locale, 'sources', { sources: sources.join(' / ') })}`];
+  const lines = [headline, `  ${details.join(' · ')}`, `  ${t(locale)('sources', { sources: sources.join(' / ') })}`];
   const link = event.reports.find((report) => report.url)?.url;
   if (link) {
     lines.push(`  ${link}`);
@@ -45,10 +45,10 @@ export function formatSourceWarnings(outcomes: readonly SourceOutcome[], locale:
   const failed = outcomes.filter((outcome) => !outcome.ok);
   if (failed.length === 0) return undefined;
   const parts = failed.map((outcome) => {
-    const reason = outcome.skipped ? t(locale, 'cooling') : outcome.error ?? t(locale, 'failed');
+    const reason = outcome.skipped ? t(locale)('cooling') : outcome.error ?? t(locale)('failed');
     return `${sourceLabel(outcome.source)}（${reason}）`;
   });
-  return t(locale, 'sourceWarning', { sources: formatList(locale, parts, { separator: 'semicolon' }) });
+  return t(locale)('sourceWarning', { sources: formatList(locale, parts, { separator: 'semicolon' }) });
 }
 
 export function formatEventList(options: {
@@ -62,7 +62,7 @@ export function formatEventList(options: {
   const blocks = options.events.map((event, index) => `${index + 1}. ${formatEvent(event, options.timezone, options.locale)}`);
   const lines = [options.title, ...blocks];
   if (options.hiddenCount && options.hiddenCount > 0) {
-    lines.push(t(options.locale ?? 'zh-CN', 'hidden', { count: options.hiddenCount }));
+    lines.push(t(options.locale ?? 'zh-CN')('hidden', { count: options.hiddenCount }));
   }
   for (const extra of options.footer ?? []) {
     if (extra) lines.push(extra);

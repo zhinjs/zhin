@@ -19,8 +19,8 @@ export default defineAgentTool({
       const service = context.use(reminderServiceToken);
       const ok = await service.cancel(reminderActorFromTool(context), id);
       return ok
-        ? t(context.locale, 'toolCancelled', { id })
-        : t(context.locale, 'toolNotFound', { id });
+        ? t(context.locale)('toolCancelled', { id })
+        : t(context.locale)('toolNotFound', { id });
     });
   },
 });

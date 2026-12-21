@@ -7,7 +7,7 @@ import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type O
 import type { WebClient } from '@slack/web-api';
 import { markdownToMrkdwn, mrkdwnToPlainFallback, splitMrkdwnText } from './markdown-to-mrkdwn.js';
 import { formatOutboundWire, keyboardToBlockKitBlocks, type SlackBlock } from './protocol.js';
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 
 export interface SlackOutboundResult {
   ts: string;
@@ -96,8 +96,13 @@ export async function editSlackContent(
   await createEndpointOperation({ signal }).run(() => client.chat.update(updateOpts));
 }
 
-const outboundMessages = createMessages({
-  truncated: { 'zh-CN': '[内容过长，已截断]', en: '[Content too long, truncated]' },
+const outboundMessages = createTranslator({
+  "zh-CN": {
+    truncated: '[内容过长，已截断]',
+  },
+  en: {
+    truncated: '[Content too long, truncated]',
+  },
 });
 
 /**
@@ -111,7 +116,7 @@ function fitEditBlocks(blocks: readonly SlackBlock[], locale?: Locale): SlackBlo
   const actions = blocks.filter(isActionsBlock);
   // Room for the notice and at least one block of text next to the buttons.
   if (actions.length > max - 2) return blocks.slice(0, max);
-  const notice = { type: 'section', text: { type: 'mrkdwn', text: outboundMessages(locale, 'truncated') } } as SlackBlock;
+  const notice = { type: 'section', text: { type: 'mrkdwn', text: outboundMessages(locale)('truncated') } } as SlackBlock;
   const others = blocks.filter(block => !isActionsBlock(block)).slice(0, max - actions.length - 1);
   return [...others, notice, ...actions];
 }

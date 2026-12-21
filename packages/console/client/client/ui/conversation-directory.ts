@@ -260,14 +260,15 @@ export function endpointShortName(endpointId: string): string | undefined {
   return name || undefined;
 }
 
-const KIND_LABELS: Readonly<Record<ConversationKind, Readonly<Record<ConsoleLocale, string>>>> = {
+const KIND_LABELS: Readonly<Record<ConversationKind, Readonly<Partial<Record<ConsoleLocale, string>> & { readonly 'zh-CN': string; readonly en: string }>>> = {
   private: { 'zh-CN': '私聊', en: 'Private' },
   group: { 'zh-CN': '群聊', en: 'Group' },
   channel: { 'zh-CN': '频道', en: 'Channel' },
 };
 
 export function conversationKindLabel(kind: ConversationKind, locale: ConsoleLocale = 'zh-CN'): string {
-  return KIND_LABELS[kind][locale];
+  const map = KIND_LABELS[kind];
+  return map[locale] ?? (locale.toLowerCase().startsWith('zh') ? map['zh-CN'] : map.en);
 }
 
 /**

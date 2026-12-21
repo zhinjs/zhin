@@ -14,7 +14,7 @@ export default defineCommand<LotteryConfig>({
     const report = await loadTodayReport(db);
     if (!report) {
       const command = formatCommand('lottery');
-      return command ? t(locale, 'noReportCommand', { command }) : t(locale, 'noReport');
+      return command ? t(locale)('noReportCommand', { command }) : t(locale)('noReport');
     }
     return formatDailyReportText(report, '');
   },

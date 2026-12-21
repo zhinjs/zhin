@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale } from 'zhin.js/i18n';
 import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import type { TttSessionRow } from './models.js';
 import { buildBoardInteractive } from './board-view.js';
@@ -68,13 +68,13 @@ export async function restartFromTerminal(
   return services.session.runInScope({ scope: channelKey(message), run: async () => {
     const session = await services.session.getById(sessionId);
     const locale = resolveLocale(session ? session.locale : message.locale);
-    if (!session) return messages(locale, 'text1');
-    if (session.status === 'active') return messages(locale, 'text2');
+    if (!session) return messages(locale)('text1');
+    if (session.status === 'active') return messages(locale)('text2');
     const mark = playerMark(message.sender.id, {
       playerX: session.player_x,
       playerO: session.player_o,
     });
-    if (!mark) return messages(locale, 'text3');
+    if (!mark) return messages(locale)('text3');
     // PvP 局重开仍是 PvP（原班人马），不静默降级为人机
     if (!isBotSession(session)) {
       const board = await startPvpGame(
@@ -108,10 +108,10 @@ export async function handleMove(
     const session = await services.session.getById(sessionId);
     const locale = resolveLocale(session ? session.locale : message.locale);
     if (!session || session.status !== 'active') {
-      return messages(locale, 'text4');
+      return messages(locale)('text4');
     }
     if (session.channel_key !== channelKey(message)) {
-      return messages(locale, 'text5');
+      return messages(locale)('text5');
     }
 
     const mark = playerMark(message.sender.id, {
@@ -119,17 +119,17 @@ export async function handleMove(
       playerO: session.player_o,
     });
     if (!mark) {
-      return messages(locale, 'text3');
+      return messages(locale)('text3');
     }
     if (mark !== turnCell(session)) {
       const turn = turnCell(session);
       const { id, name } = playerRefForMark(session, turn);
-      return messages(locale, 'text6', { p0: formatPlayerWithMark(id, name, cellLabel(turn) as '✕' | '○', locale) });
+      return messages(locale)('text6', { p0: formatPlayerWithMark(id, name, cellLabel(turn) as '✕' | '○', locale) });
     }
 
     const board = parseBoard(session.board);
     if (!validMove(board, cell)) {
-      return messages(locale, 'text7');
+      return messages(locale)('text7');
     }
 
     const nextBoard = applyMove(board, cell, mark);
@@ -155,7 +155,7 @@ export async function handleMove(
       return renderBoard({ player: message, session: updated, statusLine: status, terminal: true, highlight: win.line });
     }
     if (draw) {
-      return renderBoard({ player: message, session: updated, statusLine: messages(locale, 'text8'), terminal: true });
+      return renderBoard({ player: message, session: updated, statusLine: messages(locale)('text8'), terminal: true });
     }
 
     // 人机：玩家落子后立刻由服务端代下，避免先发「轮到机器人」再发终盘（QQ 被动消息多耗一次）
@@ -194,7 +194,7 @@ export async function startBotGame(
     const ch = channelKey(message);
     const active = await services.session.getActiveByChannel(ch);
     const locale = resolveLocale(active ? active.locale : message.locale);
-    if (active) return messages(locale, 'text9');
+    if (active) return messages(locale)('text9');
 
     const session = await services.session.createSession({
       message,
@@ -205,9 +205,9 @@ export async function startBotGame(
       boardJson: JSON.stringify([0, 0, 0, 0, 0, 0, 0, 0, 0]),
     });
 
-    const status = messages(locale, 'text10', { p0: formatRosterLine(session) });
+    const status = messages(locale)('text10', { p0: formatRosterLine(session) });
     const board = renderBoard({ player: message, session: session, statusLine: status, terminal: false });
-    const success = messages(locale, 'text11');
+    const success = messages(locale)('text11');
     return Array.isArray(board) ? [...board, success] : [board, success];
   } });
 }
@@ -222,7 +222,7 @@ export async function startPvpGame(
     const ch = channelKey(message);
     const active = await services.session.getActiveByChannel(ch);
     const locale = resolveLocale(active ? active.locale : message.locale);
-    if (active) return messages(locale, 'text9');
+    if (active) return messages(locale)('text9');
 
     const session = await services.session.createSession({
       message,
@@ -233,22 +233,38 @@ export async function startPvpGame(
       boardJson: JSON.stringify([0, 0, 0, 0, 0, 0, 0, 0, 0]),
     });
     const opener = formatPlayerWithMark(session.player_x, session.player_x_name, '✕');
-    const status = messages(locale, 'text12', { p0: formatRosterLine(session), p1: opener });
+    const status = messages(locale)('text12', { p0: formatRosterLine(session), p1: opener });
     return renderBoard({ player: message, session: session, statusLine: status, terminal: false });
   } });
 }
 
-const messages = createMessages({
-  text1: { 'zh-CN': "对局不存在。", en: "This game no longer exists." },
-  text2: { 'zh-CN': "对局尚未结束，无法重开。", en: "Finish the current game before restarting." },
-  text3: { 'zh-CN': "你不是本局玩家。", en: "You are not a player in this game." },
-  text4: { 'zh-CN': "对局不存在或已结束。", en: "This game does not exist or has ended." },
-  text5: { 'zh-CN': "请在开局频道落子。", en: "Make your move in the channel where this game started." },
-  text6: { 'zh-CN': "还没轮到你（当前轮到 {p0}）。", en: "It is not your turn ({p0} to play)." },
-  text7: { 'zh-CN': "该位置不可落子。", en: "That cell is unavailable." },
-  text8: { 'zh-CN': "平局。", en: "Draw." },
-  text9: { 'zh-CN': "当前频道已有进行中的对局。", en: "This channel already has an active game." },
-  text10: { 'zh-CN': "{p0} · 你先手 (✕)", en: "{p0} · You play first (✕)" },
-  text11: { 'zh-CN': "\n\n开局成功！点击空格或回复数字 1–9 落子。", en: "\n\nGame started! Choose an empty cell or reply with a number 1–9." },
-  text12: { 'zh-CN': "{p0} · 先手：{p1}", en: "{p0} · First player: {p1}" },
+const messages = createTranslator({
+  "zh-CN": {
+    text1: "对局不存在。",
+    text2: "对局尚未结束，无法重开。",
+    text3: "你不是本局玩家。",
+    text4: "对局不存在或已结束。",
+    text5: "请在开局频道落子。",
+    text6: "还没轮到你（当前轮到 {p0}）。",
+    text7: "该位置不可落子。",
+    text8: "平局。",
+    text9: "当前频道已有进行中的对局。",
+    text10: "{p0} · 你先手 (✕)",
+    text11: "\n\n开局成功！点击空格或回复数字 1–9 落子。",
+    text12: "{p0} · 先手：{p1}",
+  },
+  en: {
+    text1: "This game no longer exists.",
+    text2: "Finish the current game before restarting.",
+    text3: "You are not a player in this game.",
+    text4: "This game does not exist or has ended.",
+    text5: "Make your move in the channel where this game started.",
+    text6: "It is not your turn ({p0} to play).",
+    text7: "That cell is unavailable.",
+    text8: "Draw.",
+    text9: "This channel already has an active game.",
+    text10: "{p0} · You play first (✕)",
+    text11: "\n\nGame started! Choose an empty cell or reply with a number 1–9.",
+    text12: "{p0} · First player: {p1}",
+  },
 });

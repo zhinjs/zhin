@@ -24,7 +24,7 @@
  * it is never sent silently and never sent as is.
  */
 import { fileURLToPath } from 'node:url';
-import { createMessages, type Locale } from '@zhin.js/kernel';
+import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { ConversationRef } from '@zhin.js/im-contract';
 import { isMediaRef } from './segment-contract/validate.js';
@@ -202,14 +202,25 @@ function isRemoteSourceString(value: string): boolean {
  * #1250 第 81 批: the visible text that replaces refused outbound media, one catalog for both refusal
  * points (the source check here and the URL fetch in `outbound-media-fetch.ts`).
  */
-const mediaRefusalMessages = createMessages({
-  image: { 'zh-CN': '图片', en: 'image' },
-  audio: { 'zh-CN': '语音', en: 'audio' },
-  video: { 'zh-CN': '视频', en: 'video' },
-  file: { 'zh-CN': '文件', en: 'file' },
-  attachment: { 'zh-CN': '附件', en: 'attachment' },
-  sourceRefused: { 'zh-CN': '[{label}未发送：媒体来源不被允许]', en: '[{label} not sent: media source not allowed]' },
-  addressRefused: { 'zh-CN': '[{label}未发送：媒体地址不被允许]', en: '[{label} not sent: media address not allowed]' },
+const mediaRefusalMessages = createTranslator({
+  "zh-CN": {
+    image: '图片',
+    audio: '语音',
+    video: '视频',
+    file: '文件',
+    attachment: '附件',
+    sourceRefused: '[{label}未发送：媒体来源不被允许]',
+    addressRefused: '[{label}未发送：媒体地址不被允许]',
+  },
+  en: {
+    image: 'image',
+    audio: 'audio',
+    video: 'video',
+    file: 'file',
+    attachment: 'attachment',
+    sourceRefused: '[{label} not sent: media source not allowed]',
+    addressRefused: '[{label} not sent: media address not allowed]',
+  },
 });
 
 const MEDIA_LABELS: Readonly<Record<string, 'image' | 'audio' | 'video' | 'file'>> = Object.freeze({
@@ -218,8 +229,8 @@ const MEDIA_LABELS: Readonly<Record<string, 'image' | 'audio' | 'video' | 'file'
 
 /** @internal The refusal text for a media segment: `source` (not trusted here) or `address` (URL refused). */
 export function mediaRefusalText(segmentType: string, cause: 'source' | 'address', locale: Locale | undefined): string {
-  const label = mediaRefusalMessages(locale, Object.hasOwn(MEDIA_LABELS, segmentType) ? MEDIA_LABELS[segmentType]! : 'attachment');
-  return mediaRefusalMessages(locale, cause === 'source' ? 'sourceRefused' : 'addressRefused', { label });
+  const label = mediaRefusalMessages(locale)(Object.hasOwn(MEDIA_LABELS, segmentType) ? MEDIA_LABELS[segmentType]! : 'attachment');
+  return mediaRefusalMessages(locale)(cause === 'source' ? 'sourceRefused' : 'addressRefused', { label });
 }
 
 function refusalNotice(type: string, locale: Locale | undefined): Segment {

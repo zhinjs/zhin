@@ -26,7 +26,7 @@ export function ledgerOwnerKey(adapter: string, endpointId: string, senderId: st
 /** Builds the caller from a command message; commands without a real sender are refused. */
 export function ledgerCaller(input: CommandMessage | undefined, locale: Locale = resolveLocale(input?.locale)): LedgerCaller {
   const senderId = input?.sender?.id;
-  if (!input || !senderId) throw new LedgerInputError(t(locale, 'actor'));
+  if (!input || !senderId) throw new LedgerInputError(t(locale)('actor'));
   const conversation = createDeliveryTarget(input);
   const endpoint = conversation.endpoint;
   const isPrivate = conversation.kind === 'private';

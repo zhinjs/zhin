@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale, type Locale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale, type Locale } from 'zhin.js/i18n';
 import type { Message } from 'zhin.js';
 import { getCurrentCommMessage } from '@zhin.js/agent/security';
 import type { GithubEndpoint } from '../../../../src/endpoint.js';
@@ -23,18 +23,18 @@ export async function executeGithubStar(args: { action: 'star' | 'unstar' | 'che
   switch (args.action) {
     case 'star': {
       const r = await gh.starRepo(args.repo);
-      return r.ok ? t(locale, 'starred', { repo: args.repo }) : `❌ ${r.data?.message || JSON.stringify(r.data)}`;
+      return r.ok ? t(locale)('starred', { repo: args.repo }) : `❌ ${r.data?.message || JSON.stringify(r.data)}`;
     }
     case 'unstar': {
       const r = await gh.unstarRepo(args.repo);
-      return r.ok ? t(locale, 'unstarred', { repo: args.repo }) : `❌ ${r.data?.message || JSON.stringify(r.data)}`;
+      return r.ok ? t(locale)('unstarred', { repo: args.repo }) : `❌ ${r.data?.message || JSON.stringify(r.data)}`;
     }
     case 'check': {
       const starred = await gh.isStarred(args.repo);
-      return starred ? t(locale, 'starred', { repo: args.repo }) : t(locale, 'notStarred', { repo: args.repo });
+      return starred ? t(locale)('starred', { repo: args.repo }) : t(locale)('notStarred', { repo: args.repo });
     }
     default:
-      return t(locale, 'unknownAction', { action: args.action });
+      return t(locale)('unknownAction', { action: args.action });
   }
 }
 
@@ -42,17 +42,17 @@ export async function executeGithubSubscribe(args: { repo: string; events?: stri
   const msg = commMessage ?? getCurrentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.sender?.id || !msg?.conversation.id || !msg?.endpointId) {
-    return t(locale, 'missingChannel');
+    return t(locale)('missingChannel');
   }
 
   const model = subscriptionsModel(client);
-  if (!model) return t(locale, 'databaseNotReady');
+  if (!model) return t(locale)('databaseNotReady');
 
   const validEvents: EventType[] = ['push', 'issue', 'star', 'fork', 'unstar', 'pull_request'];
   const events: EventType[] = args.events
     ? args.events.split(',').map((s) => s.trim()).filter((e): e is EventType => validEvents.includes(e as EventType))
     : validEvents;
-  if (!events.length) return t(locale, 'invalidEvents', { events: validEvents.join(', ') });
+  if (!events.length) return t(locale)('invalidEvents', { events: validEvents.join(', ') });
 
   const [existing] = await model.select().where({
     repo: args.repo,
@@ -62,7 +62,7 @@ export async function executeGithubSubscribe(args: { repo: string; events?: stri
   });
   if (existing) {
     await model.update({ events, target_type: msg.conversation.kind || 'private' }).where({ id: existing.id });
-    return t(locale, 'updated', { repo: args.repo, events: events.join(', ') });
+    return t(locale)('updated', { repo: args.repo, events: events.join(', ') });
   }
 
   await model.insert({
@@ -74,18 +74,18 @@ export async function executeGithubSubscribe(args: { repo: string; events?: stri
     adapter: msg.clientAdapter,
     endpoint: msg.endpointId,
   });
-  return t(locale, 'subscribed', { repo: args.repo, events: events.join(', ') });
+  return t(locale)('subscribed', { repo: args.repo, events: events.join(', ') });
 }
 
 export async function executeGithubUnsubscribe(args: { repo: string }, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
   const msg = commMessage ?? getCurrentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.conversation.id || !msg?.endpointId) {
-    return t(locale, 'missingChannel');
+    return t(locale)('missingChannel');
   }
 
   const model = subscriptionsModel(client);
-  if (!model) return t(locale, 'databaseNotReady');
+  if (!model) return t(locale)('databaseNotReady');
 
   const [existing] = await model.select().where({
     repo: args.repo,
@@ -93,91 +93,67 @@ export async function executeGithubUnsubscribe(args: { repo: string }, client: G
     adapter: msg.clientAdapter,
     endpoint: msg.endpointId,
   });
-  if (!existing) return t(locale, 'notSubscribed', { repo: args.repo });
+  if (!existing) return t(locale)('notSubscribed', { repo: args.repo });
 
   await model.delete().where({ id: existing.id });
-  return t(locale, 'unsubscribed', { repo: args.repo });
+  return t(locale)('unsubscribed', { repo: args.repo });
 }
 
 export async function executeGithubSubscriptions(_args: Record<string, never>, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
   const msg = commMessage ?? getCurrentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.conversation.id || !msg?.endpointId) {
-    return t(locale, 'missingChannel');
+    return t(locale)('missingChannel');
   }
 
   const model = subscriptionsModel(client);
-  if (!model) return t(locale, 'databaseNotReady');
+  if (!model) return t(locale)('databaseNotReady');
 
   const subs = await model.select().where({
     target_id: msg.conversation.id,
     adapter: msg.clientAdapter,
     endpoint: msg.endpointId,
   });
-  if (!subs?.length) return t(locale, 'empty');
+  if (!subs?.length) return t(locale)('empty');
 
-  return t(locale, 'list', { count: subs.length }) +
+  return t(locale)('list', { count: subs.length }) +
     subs.map((s: any) => {
       const events = Array.isArray(s.events) ? s.events : [];
-      return `  📦 ${s.repo}\n     📡 ${events.join(', ') || t(locale, 'noEvents')}`;
+      return `  📦 ${s.repo}\n     📡 ${events.join(', ') || t(locale)('noEvents')}`;
     }).join('\n\n');
 }
 
-const t = createMessages({
-  "starred": {
-    "zh-CN": "⭐ 已 Star {repo}",
-    "en": "⭐ Starred: {repo}"
+const t = createTranslator({
+  "zh-CN": {
+    starred: "⭐ 已 Star {repo}",
+    unstarred: "💔 已取消 Star {repo}",
+    notStarred: "☆ 尚未 Star {repo}",
+    unknownAction: "❌ 未知操作: {action}",
+    missingChannel: "❌ 无法获取当前聊天通道信息",
+    databaseNotReady: "❌ 数据库未就绪",
+    invalidEvents: "❌ 无效的事件类型，可选: {events}",
+    updated: "✅ 已更新订阅 {repo}\n📡 事件: {events}",
+    subscribed: "✅ 已订阅 {repo}\n📡 事件: {events}\n📌 通知将推送到当前通道",
+    notSubscribed: "📭 当前通道未订阅 {repo}",
+    unsubscribed: "✅ 已取消订阅 {repo}",
+    empty: "📭 当前通道没有任何 GitHub 订阅",
+    list: "📋 当前通道订阅 ({count}):\n\n",
+    noEvents: "(无事件)",
   },
-  "unstarred": {
-    "zh-CN": "💔 已取消 Star {repo}",
-    "en": "💔 Unstarred: {repo}"
+  en: {
+    starred: "⭐ Starred: {repo}",
+    unstarred: "💔 Unstarred: {repo}",
+    notStarred: "☆ Not starred: {repo}",
+    unknownAction: "❌ Unknown action: {action}",
+    missingChannel: "❌ Current chat channel is unavailable",
+    databaseNotReady: "❌ Database is not ready",
+    invalidEvents: "❌ Invalid event types. Available: {events}",
+    updated: "✅ Subscription updated: {repo}\n📡 Events: {events}",
+    subscribed: "✅ Subscribed to {repo}\n📡 Events: {events}\n📌 Notifications will be sent to this channel",
+    notSubscribed: "📭 This channel is not subscribed to {repo}",
+    unsubscribed: "✅ Unsubscribed from {repo}",
+    empty: "📭 This channel has no GitHub subscriptions",
+    list: "📋 Channel subscriptions ({count}):\n\n",
+    noEvents: "(no events)",
   },
-  "notStarred": {
-    "zh-CN": "☆ 尚未 Star {repo}",
-    "en": "☆ Not starred: {repo}"
-  },
-  "unknownAction": {
-    "zh-CN": "❌ 未知操作: {action}",
-    "en": "❌ Unknown action: {action}"
-  },
-  "missingChannel": {
-    "zh-CN": "❌ 无法获取当前聊天通道信息",
-    "en": "❌ Current chat channel is unavailable"
-  },
-  "databaseNotReady": {
-    "zh-CN": "❌ 数据库未就绪",
-    "en": "❌ Database is not ready"
-  },
-  "invalidEvents": {
-    "zh-CN": "❌ 无效的事件类型，可选: {events}",
-    "en": "❌ Invalid event types. Available: {events}"
-  },
-  "updated": {
-    "zh-CN": "✅ 已更新订阅 {repo}\n📡 事件: {events}",
-    "en": "✅ Subscription updated: {repo}\n📡 Events: {events}"
-  },
-  "subscribed": {
-    "zh-CN": "✅ 已订阅 {repo}\n📡 事件: {events}\n📌 通知将推送到当前通道",
-    "en": "✅ Subscribed to {repo}\n📡 Events: {events}\n📌 Notifications will be sent to this channel"
-  },
-  "notSubscribed": {
-    "zh-CN": "📭 当前通道未订阅 {repo}",
-    "en": "📭 This channel is not subscribed to {repo}"
-  },
-  "unsubscribed": {
-    "zh-CN": "✅ 已取消订阅 {repo}",
-    "en": "✅ Unsubscribed from {repo}"
-  },
-  "empty": {
-    "zh-CN": "📭 当前通道没有任何 GitHub 订阅",
-    "en": "📭 This channel has no GitHub subscriptions"
-  },
-  "list": {
-    "zh-CN": "📋 当前通道订阅 ({count}):\n\n",
-    "en": "📋 Channel subscriptions ({count}):\n\n"
-  },
-  "noEvents": {
-    "zh-CN": "(无事件)",
-    "en": "(no events)"
-  }
 });

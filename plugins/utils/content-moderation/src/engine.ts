@@ -457,7 +457,7 @@ export class ModerationEngine {
 
     if (actionSet.has('reply') && options.direction === 'inbound') {
       try {
-        await options.hooks.reply?.(this.#config.replyTemplate ?? moderationMessages(options.locale, 'blocked'));
+        await options.hooks.reply?.(this.#config.replyTemplate ?? moderationMessages(options.locale)('blocked'));
       } catch (error) {
         this.#logger.warn(formatCompact({
           op: 'moderation_reply_failed',

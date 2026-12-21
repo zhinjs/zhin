@@ -1,5 +1,5 @@
 import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 /**
  * WeChat Official Account (MP) protocol helpers — no legacy Adapter/Endpoint.
  * Canonicalization is owned by gateway/core before endpoint.send.
@@ -374,14 +374,19 @@ export function formatInboundContent(msg: WeChatMessage): string {
 /**
  * Built-in passive XML for subscribe etc. Empty string = fall through to gateway.
  */
-const passiveMessages = createMessages({
-  subscribed: { 'zh-CN': '感谢关注！', en: 'Thank you for following!' },
+const passiveMessages = createTranslator({
+  "zh-CN": {
+    subscribed: '感谢关注！',
+  },
+  en: {
+    subscribed: 'Thank you for following!',
+  },
 });
 
 export function resolveEventPassiveReply(msg: WeChatMessage, locale?: Locale): string {
   if (msg.MsgType !== 'event') return '';
   if (msg.Event === 'subscribe') {
-    return buildTextReply(msg, passiveMessages(locale, 'subscribed'));
+    return buildTextReply(msg, passiveMessages(locale)('subscribed'));
   }
   return '';
 }

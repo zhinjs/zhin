@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import { secureRandomItem } from '@zhin.js/game-kit';
 
 export const RPS_PREFIX = 'rps';
@@ -49,5 +49,16 @@ export const RPS_ENTRY_MOVE_WORDS: readonly string[] = Object.freeze(Object.keys
 
 export const WIN_TARGET = 3;
 
-const moveMessages = createMessages({ rock: { 'zh-CN': '✊ 石头', en: '✊ Rock' }, paper: { 'zh-CN': '✋ 布', en: '✋ Paper' }, scissors: { 'zh-CN': '✌️ 剪刀', en: '✌️ Scissors' } });
-export function moveLabel(move: RpsMove, locale?: Locale | null): string { return moveMessages(locale ?? undefined, move); }
+const moveMessages = createTranslator({
+  "zh-CN": {
+    rock: '✊ 石头',
+    paper: '✋ 布',
+    scissors: '✌️ 剪刀',
+  },
+  en: {
+    rock: '✊ Rock',
+    paper: '✋ Paper',
+    scissors: '✌️ Scissors',
+  },
+});
+export function moveLabel(move: RpsMove, locale?: Locale | null): string { return moveMessages(locale ?? undefined)(move); }

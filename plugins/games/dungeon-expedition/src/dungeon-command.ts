@@ -1,4 +1,4 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 import { gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import {
   continueDungeon,
@@ -8,25 +8,43 @@ import {
 import type { SessionService } from './session-service.js';
 import { dungeonSessionToken } from './view.js';
 
-const messages = createMessages({
-  title: { 'zh-CN': '地牢远征 · 1-4 人确定性回合冒险', en: 'Dungeon Expedition · Turn-based adventure for 1–4 players' },
-  start: { 'zh-CN': '创建远征队', en: 'Create a party' },
-  join: { 'zh-CN': '加入当前频道的队伍', en: 'Join this channel’s party' },
-  ready: { 'zh-CN': '切换准备状态', en: 'Toggle readiness' },
-  go: { 'zh-CN': '队长开始远征', en: 'Leader starts the expedition' },
-  explore: { 'zh-CN': '探索下一房间', en: 'Explore the next room' },
-  attack: { 'zh-CN': '攻击', en: 'Attack' }, defend: { 'zh-CN': '防御', en: 'Defend' }, potion: { 'zh-CN': '使用药水', en: 'Use a potion' },
-  status: { 'zh-CN': '刷新当前界面', en: 'View current status' },
-  abort: { 'zh-CN': '队长结束远征', en: 'Leader ends the expedition' },
-  empty: { 'zh-CN': '当前频道没有远征队。', en: 'This channel has no expedition party.' },
+const messages = createTranslator({
+  "zh-CN": {
+    title: '地牢远征 · 1-4 人确定性回合冒险',
+    start: '创建远征队',
+    join: '加入当前频道的队伍',
+    ready: '切换准备状态',
+    go: '队长开始远征',
+    explore: '探索下一房间',
+    attack: '攻击',
+    defend: '防御',
+    potion: '使用药水',
+    status: '刷新当前界面',
+    abort: '队长结束远征',
+    empty: '当前频道没有远征队。',
+  },
+  en: {
+    title: 'Dungeon Expedition · Turn-based adventure for 1–4 players',
+    start: 'Create a party',
+    join: 'Join this channel’s party',
+    ready: 'Toggle readiness',
+    go: 'Leader starts the expedition',
+    explore: 'Explore the next room',
+    attack: 'Attack',
+    defend: 'Defend',
+    potion: 'Use a potion',
+    status: 'View current status',
+    abort: 'Leader ends the expedition',
+    empty: 'This channel has no expedition party.',
+  },
 });
 export function getDungeonHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   const command = message.formatCommand?.('dungeon');
   const actions = ['start', 'join', 'ready', 'go', 'explore', 'attack', 'defend', 'potion', 'status', 'abort'] as const;
   // 子命令与命令名同一种语言（plugins/games/README.md「命令命名约定」）：`地牢远征 开始` / `dungeon start`。
   const zh = command !== undefined && /\p{Script=Han}/u.test(command);
-  return [messages(message.locale, 'title'), ...(command === undefined ? [] : actions.map(action =>
-    `${command} ${zh ? ZH_ACTION_NAMES[action] : action} — ${messages(message.locale, action)}`))].join('\n');
+  return [messages(message.locale)('title'), ...(command === undefined ? [] : actions.map(action =>
+    `${command} ${zh ? ZH_ACTION_NAMES[action] : action} — ${messages(message.locale)(action)}`))].join('\n');
 }
 export const DUNGEON_HELP = getDungeonHelp();
 
@@ -84,14 +102,14 @@ export async function runDungeonCommand(
     if (action === 'status') {
       // #1250: with no party here, the bare command explains how to start one instead of a dead end.
       if (!(await service.getActiveByChannel(channelKey(message)))) {
-        return [messages(message.locale, 'empty'), '', getDungeonHelp(message), gameCommandHint(message, 'dungeon')]
+        return [messages(message.locale)('empty'), '', getDungeonHelp(message), gameCommandHint(message, 'dungeon')]
           .filter((line, index) => index < 3 || line).join('\n');
       }
       return continueDungeon(service, message);
     }
 
     const session = await service.getActiveByChannel(channelKey(message));
-    if (!session) return messages(message.locale, 'empty') + gameCommandHint(message, 'dungeon');
+    if (!session) return messages(message.locale)('empty') + gameCommandHint(message, 'dungeon');
     return handleDungeonChoice(
       service,
       message,

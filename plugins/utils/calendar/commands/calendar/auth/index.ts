@@ -13,10 +13,10 @@ export default defineCommand({
   async execute({ input, params, use, locale, formatCommand }) {
     const provider = parseOAuthProvider(params.provider);
     if (!provider) {
-      return formatCommand('calendar auth') ? t(locale, 'usage', { command: formatCommand('calendar auth')! }) : t(locale, 'providerInput');
+      return formatCommand('calendar auth') ? t(locale)('usage', { command: formatCommand('calendar auth')! }) : t(locale)('providerInput');
     }
     if (!input?.sender?.id) {
-      return t(locale, 'chatRequired');
+      return t(locale)('chatRequired');
     }
     const requester = {
       sender_id: input.sender.id,

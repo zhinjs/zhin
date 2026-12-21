@@ -1,56 +1,34 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-export const messages = createMessages({
-  "channelRequired": {
-    "zh-CN": "此操作仅支持当前 Slack 频道",
-    "en": "This operation requires the current Slack channel"
+export const messages = createTranslator({
+  "zh-CN": {
+    channelRequired: "此操作仅支持当前 Slack 频道",
+    operationFailed: "操作失败",
+    channelArchived: "已归档频道",
+    channelInvited: "已邀请用户加入频道",
+    purposeUpdated: "频道用途已更新",
+    topicUpdated: "已设置频道话题",
+    channelRestored: "频道已恢复",
+    slackReactionAdded: "已添加反应 :{p0}:",
+    messageEdited: "消息已编辑",
+    messagePinned: "已置顶消息",
+    slackReactionRemoved: "已移除反应 :{p0}:",
+    messageUnpinned: "已取消置顶",
+    slackUserMissing: "Slack 用户不存在: {p0}",
   },
-  "operationFailed": {
-    "zh-CN": "操作失败",
-    "en": "Operation failed"
+  en: {
+    channelRequired: "This operation requires the current Slack channel",
+    operationFailed: "Operation failed",
+    channelArchived: "Channel archived",
+    channelInvited: "Users invited to the channel",
+    purposeUpdated: "Channel purpose updated",
+    topicUpdated: "Channel topic updated",
+    channelRestored: "Channel restored",
+    slackReactionAdded: "Reaction added: :{p0}:",
+    messageEdited: "Message edited",
+    messagePinned: "Message pinned",
+    slackReactionRemoved: "Reaction removed: :{p0}:",
+    messageUnpinned: "Message unpinned",
+    slackUserMissing: "Slack user does not exist: {p0}",
   },
-  "channelArchived": {
-    "zh-CN": "已归档频道",
-    "en": "Channel archived"
-  },
-  "channelInvited": {
-    "zh-CN": "已邀请用户加入频道",
-    "en": "Users invited to the channel"
-  },
-  "purposeUpdated": {
-    "zh-CN": "频道用途已更新",
-    "en": "Channel purpose updated"
-  },
-  "topicUpdated": {
-    "zh-CN": "已设置频道话题",
-    "en": "Channel topic updated"
-  },
-  "channelRestored": {
-    "zh-CN": "频道已恢复",
-    "en": "Channel restored"
-  },
-  "slackReactionAdded": {
-    "zh-CN": "已添加反应 :{p0}:",
-    "en": "Reaction added: :{p0}:"
-  },
-  "messageEdited": {
-    "zh-CN": "消息已编辑",
-    "en": "Message edited"
-  },
-  "messagePinned": {
-    "zh-CN": "已置顶消息",
-    "en": "Message pinned"
-  },
-  "slackReactionRemoved": {
-    "zh-CN": "已移除反应 :{p0}:",
-    "en": "Reaction removed: :{p0}:"
-  },
-  "messageUnpinned": {
-    "zh-CN": "已取消置顶",
-    "en": "Message unpinned"
-  },
-  "slackUserMissing": {
-    "zh-CN": "Slack 用户不存在: {p0}",
-    "en": "Slack user does not exist: {p0}"
-  }
 });

@@ -215,14 +215,14 @@ function parseDnsRecord(raw: unknown): DnsRecord | undefined {
 }
 
 export function formatDnsAnswer(answer: DnsAnswer, maxRecords = 20, locale: Locale = 'zh-CN'): string {
-  const header = messages(locale, 'dnsHeader', { name: answer.name, type: answer.type, provider: answer.provider, verified: answer.authenticated ? messages(locale, 'verified') : '' });
+  const header = messages(locale)('dnsHeader', { name: answer.name, type: answer.type, provider: answer.provider, verified: answer.authenticated ? messages(locale)('verified') : '' });
   if (answer.status === 'NXDOMAIN') {
-    return `${header}\n${messages(locale, 'nxdomain')}`;
+    return `${header}\n${messages(locale)('nxdomain')}`;
   }
   const matching = answer.records.filter((record) => record.type === answer.type);
   const chain = answer.records.filter((record) => record.type !== answer.type);
   if (matching.length === 0 && chain.length === 0) {
-    return `${header}\n${messages(locale, 'noRecord', { type: answer.type })}`;
+    return `${header}\n${messages(locale)('noRecord', { type: answer.type })}`;
   }
   const lines = [header];
   for (const record of chain.slice(0, maxRecords)) {
@@ -233,10 +233,10 @@ export function formatDnsAnswer(answer: DnsAnswer, maxRecords = 20, locale: Loca
     lines.push(`• ${truncate(record.data)}  (TTL ${record.ttl})`);
   }
   if (matching.length > shown.length) {
-    lines.push(messages(locale, 'moreRecords', { count: matching.length - shown.length }));
+    lines.push(messages(locale)('moreRecords', { count: matching.length - shown.length }));
   }
   if (matching.length === 0) {
-    lines.push(messages(locale, 'noDirectRecord', { type: answer.type }));
+    lines.push(messages(locale)('noDirectRecord', { type: answer.type }));
   }
   return lines.join('\n');
 }

@@ -33,7 +33,7 @@
  */
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { commandFeatureId, defineCommand, type CommandContext } from '@zhin.js/command';
-import { createMessages, type Locale, type SnapshotReader } from '@zhin.js/kernel';
+import { createTranslator, type Locale, type SnapshotReader } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import type { ChatIdentity } from '@zhin.js/core';
 import type { InboundSecretGuard, InboundSecretMatch, Message } from '@zhin.js/core/runtime';
@@ -237,27 +237,37 @@ export class ChatIdentityBindCodes {
   }
 }
 
-const messages = createMessages({
-  description: { 'zh-CN': '私聊发送 Console 给出的绑定码，把你的聊天身份绑定到 Console 账号', en: 'Bind your chat identity to a Console account with the code the Console shows (private chat)' },
-  // #1250: `{command}` is the command as this conversation sends it (its real prefix included).
-  usage: { 'zh-CN': '用法：{command} <绑定码>（在 Console「把聊天身份绑定到我」获取，只接受私聊）', en: 'Usage: {command} <code> (get it from the Console, "Bind my chat identity"; private chat only)' },
-  commandWord: { 'zh-CN': '绑定', en: 'bind' },
-  notPrivate: { 'zh-CN': '绑定只接受私聊。若刚才发送的是有效绑定码，它已作废，请在 Console 重新获取并私聊机器人发送。', en: 'Binding is accepted in private chats only. If that was a valid code it has been revoked; get a new one in the Console and send it privately.' },
-  simulated: { 'zh-CN': '这个适配器上不接受绑定（模拟适配器的发言者 id 可由客户端自选）。', en: 'Binding is not accepted on this adapter (a simulation lets clients choose the sender id).' },
-  invalid: { 'zh-CN': '绑定码不正确或已过期。', en: 'The code is wrong or has expired.' },
-  locked: { 'zh-CN': '错误次数过多，请 10 分钟后再试。', en: 'Too many wrong codes; try again in 10 minutes.' },
-  unpersisted: { 'zh-CN': '未保存：聊天身份需要关系型项目数据库（sqlite / mysql / pg）。', en: 'Not saved: chat identities need a relational project database (sqlite / mysql / pg).' },
-  bound: {
-    'zh-CN': '已绑定：你的聊天身份（{identity}）已关联到 Console 账号 {account}。如果这不是你本人的 Console 账号，请立即联系主人在 Console「聊天成员」页解除。',
-    en: 'Bound: your chat identity ({identity}) is now linked to the Console account {account}. If that is not your own Console account, ask the owner to unlink it in the Console right away.',
+const messages = createTranslator({
+  "zh-CN": {
+    description: '私聊发送 Console 给出的绑定码，把你的聊天身份绑定到 Console 账号',
+    usage: '用法：{command} <绑定码>（在 Console「把聊天身份绑定到我」获取，只接受私聊）',
+    commandWord: '绑定',
+    notPrivate: '绑定只接受私聊。若刚才发送的是有效绑定码，它已作废，请在 Console 重新获取并私聊机器人发送。',
+    simulated: '这个适配器上不接受绑定（模拟适配器的发言者 id 可由客户端自选）。',
+    invalid: '绑定码不正确或已过期。',
+    locked: '错误次数过多，请 10 分钟后再试。',
+    unpersisted: '未保存：聊天身份需要关系型项目数据库（sqlite / mysql / pg）。',
+    bound: '已绑定：你的聊天身份（{identity}）已关联到 Console 账号 {account}。如果这不是你本人的 Console 账号，请立即联系主人在 Console「聊天成员」页解除。',
+    unchanged: '这个聊天身份已经绑定到 Console 账号 {account}。',
+    ownedElsewhere: '未绑定：这个聊天身份已属于另一个人（已关联其他 Console 账号或其他身份）。请联系主人在 Console「聊天成员」页处理。',
+    needsAdmin: '未绑定：这个码来自 Console 账号 {account}，绑定会把聊天角色带给该账号或带到另一个身份上，需要持有全局 iam.manage 的 Console 用户生成绑定码，或由主人在 Console 链接 / 归并。若你不认识这个账号，请忽略并告知主人。',
+    failed: '绑定失败：{error}',
   },
-  unchanged: { 'zh-CN': '这个聊天身份已经绑定到 Console 账号 {account}。', en: 'This chat identity is already bound to the Console account {account}.' },
-  ownedElsewhere: { 'zh-CN': '未绑定：这个聊天身份已属于另一个人（已关联其他 Console 账号或其他身份）。请联系主人在 Console「聊天成员」页处理。', en: 'Not bound: this chat identity already belongs to another person. Ask the owner to resolve it in the Console.' },
-  needsAdmin: {
-    'zh-CN': '未绑定：这个码来自 Console 账号 {account}，绑定会把聊天角色带给该账号或带到另一个身份上，需要持有全局 iam.manage 的 Console 用户生成绑定码，或由主人在 Console 链接 / 归并。若你不认识这个账号，请忽略并告知主人。',
-    en: 'Not bound: the code comes from the Console account {account}; binding would hand chat roles to that account or carry them to another identity. A Console user with global iam.manage must create the code, or the owner links / merges in the Console. If you do not know that account, ignore it and tell the owner.',
+  en: {
+    description: 'Bind your chat identity to a Console account with the code the Console shows (private chat)',
+    usage: 'Usage: {command} <code> (get it from the Console, "Bind my chat identity"; private chat only)',
+    commandWord: 'bind',
+    notPrivate: 'Binding is accepted in private chats only. If that was a valid code it has been revoked; get a new one in the Console and send it privately.',
+    simulated: 'Binding is not accepted on this adapter (a simulation lets clients choose the sender id).',
+    invalid: 'The code is wrong or has expired.',
+    locked: 'Too many wrong codes; try again in 10 minutes.',
+    unpersisted: 'Not saved: chat identities need a relational project database (sqlite / mysql / pg).',
+    bound: 'Bound: your chat identity ({identity}) is now linked to the Console account {account}. If that is not your own Console account, ask the owner to unlink it in the Console right away.',
+    unchanged: 'This chat identity is already bound to the Console account {account}.',
+    ownedElsewhere: 'Not bound: this chat identity already belongs to another person. Ask the owner to resolve it in the Console.',
+    needsAdmin: 'Not bound: the code comes from the Console account {account}; binding would hand chat roles to that account or carry them to another identity. A Console user with global iam.manage must create the code, or the owner links / merges in the Console. If you do not know that account, ignore it and tell the owner.',
+    failed: 'Binding failed: {error}',
   },
-  failed: { 'zh-CN': '绑定失败：{error}', en: 'Binding failed: {error}' },
 });
 
 /** `「Alice」（Console 用户 ab12…）`: names the account so the identity's holder can recognise it. */
@@ -280,30 +290,30 @@ export async function executeIdentityBind(
 ): Promise<string> {
   const { locale, actor } = input;
   if (!actor || typeof actor !== 'object') return identityBindActorFailureText(actor ?? 'no-conversation', locale);
-  if (!input.code) return messages(locale, 'usage', { command: input.command ?? messages(locale, 'commandWord') });
+  if (!input.code) return messages(locale)('usage', { command: input.command ?? messages(locale)('commandWord') });
   let redemption: ChatBindRedemption;
   try {
     redemption = await codes.redeem({ code: input.code, identity: actor.identity, kind: actor.kind, adapterKind: input.adapterKind });
   } catch (error) {
-    return messages(locale, 'failed', { error: (error as Error).message });
+    return messages(locale)('failed', { error: (error as Error).message });
   }
   const account = consoleAccountText(redemption.consoleAccount, locale);
   switch (redemption.outcome) {
-    case 'bound': return messages(locale, 'bound', { identity: `${actor.identity.adapter}:${actor.identity.userId}`, account });
-    case 'unchanged': return messages(locale, 'unchanged', { account });
-    case 'owned-elsewhere': return messages(locale, 'ownedElsewhere');
-    case 'needs-admin': return messages(locale, 'needsAdmin', { account });
-    case 'not-private': return messages(locale, 'notPrivate');
-    case 'simulated': return messages(locale, 'simulated');
-    case 'locked': return messages(locale, 'locked');
-    case 'unpersisted': return messages(locale, 'unpersisted');
-    default: return messages(locale, 'invalid');
+    case 'bound': return messages(locale)('bound', { identity: `${actor.identity.adapter}:${actor.identity.userId}`, account });
+    case 'unchanged': return messages(locale)('unchanged', { account });
+    case 'owned-elsewhere': return messages(locale)('ownedElsewhere');
+    case 'needs-admin': return messages(locale)('needsAdmin', { account });
+    case 'not-private': return messages(locale)('notPrivate');
+    case 'simulated': return messages(locale)('simulated');
+    case 'locked': return messages(locale)('locked');
+    case 'unpersisted': return messages(locale)('unpersisted');
+    default: return messages(locale)('invalid');
   }
 }
 
 /** Why a bind cannot name its sender: a simulated sender gets the bind's own wording (#1250). */
 function identityBindActorFailureText(reason: FeatureChatActorFailure, locale: Locale): string {
-  return reason === 'simulated-sender' ? messages(locale, 'simulated') : featureChatActorFailureText(reason, locale);
+  return reason === 'simulated-sender' ? messages(locale)('simulated') : featureChatActorFailureText(reason, locale);
 }
 
 /** Root command `bind` (alias `绑定`); installed whenever commands are. */
@@ -311,7 +321,7 @@ export function installChatIdentityBind(options: Readonly<{ codes: ChatIdentityB
   return context => {
     if (!context.hasFeature?.(commandFeatureId)) return;
     context.addFeature(commandFeatureId, 'bind', defineCommand({
-      description: messages('zh-CN', 'description'), descriptionI18n: { en: messages('en', 'description') },
+      description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
       alias: ['绑定'], preferredAliasI18n: { 'zh-CN': '绑定' }, options: {},
       execute: (command: CommandContext) => {
         const lease = options.snapshots.acquire();

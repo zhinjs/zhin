@@ -77,15 +77,15 @@ export function mapIcqqLoginError(event: unknown, locale?: Locale, uin?: string)
   return Object.freeze({
     code,
     next: rule?.next ?? 'relogin',
-    message: rule?.messageKey ? t(locale, rule.messageKey, { uin: uin || '<uin>' })
-      : sanitizeIcqqLoginMessage(text) || t(locale, LABEL_KEYS[code]),
+    message: rule?.messageKey ? t(locale)(rule.messageKey, { uin: uin || '<uin>' })
+      : sanitizeIcqqLoginMessage(text) || t(locale)(LABEL_KEYS[code]),
     ...(platformCode !== undefined ? { platformCode } : {}),
   });
 }
 
 /** Localized label of an error code. */
 export function icqqLoginErrorLabel(code: LoginErrorCode, locale?: Locale): string {
-  return t(locale, LABEL_KEYS[code]);
+  return t(locale)(LABEL_KEYS[code]);
 }
 
 /** Classify a failed `sendSmsCode()`: too frequent → `rate_limited`, anything else `unknown`. */

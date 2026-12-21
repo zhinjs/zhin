@@ -18,11 +18,11 @@ export default async function (client: SixtySClient, args: { text: string; to?: 
     (typeof data === 'string' ? data : '');
   const tgtLang = asString(target.type_desc) || asString(target.type);
   const lines = [
-    t(locale, 'translation'),
+    t(locale)('translation'),
     '',
-    t(locale, 'source', { language: srcLang ? ` (${srcLang})` : '', text: srcText }),
-    t(locale, 'target', { language: tgtLang ? ` (${tgtLang})` : '', text: tgtText }),
+    t(locale)('source', { language: srcLang ? ` (${srcLang})` : '', text: srcText }),
+    t(locale)('target', { language: tgtLang ? ` (${tgtLang})` : '', text: tgtText }),
   ];
-  if (target.pronounce) lines.push(t(locale, 'pronounce', { value: asString(target.pronounce) }));
+  if (target.pronounce) lines.push(t(locale)('pronounce', { value: asString(target.pronounce) }));
   return lines.join('\n');
 }

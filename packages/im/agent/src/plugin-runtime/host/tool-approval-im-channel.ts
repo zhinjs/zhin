@@ -162,32 +162,32 @@ export class ImToolApprovalChannel {
       return text;
     };
     if (!settings.enabled && !ownerSettles) {
-      return refuse(t(locale, selfChange && input.scope !== 'private' ? 'selfPrivateOnly' : 'channelOff'));
+      return refuse(t(locale)(selfChange && input.scope !== 'private' ? 'selfPrivateOnly' : 'channelOff'));
     }
     const channel = ownerSettles && input.scope === 'private' ? 'im_dm' : commandChannel(settings, input);
     if (!channel) {
-      return refuse(t(locale, settings.delivery === 'approver_group' && settings.enabled ? 'privateOrGroupOnly' : 'privateOnly'));
+      return refuse(t(locale)(settings.delivery === 'approver_group' && settings.enabled ? 'privateOrGroupOnly' : 'privateOnly'));
     }
-    if (!authorized) return refuse(t(locale, 'notApprover'));
+    if (!authorized) return refuse(t(locale)('notApprover'));
     if (!current || !current.origin || current.origin.platform !== input.platform) {
-      return t(locale, 'notFound', { id: approvalId });
+      return t(locale)('notFound', { id: approvalId });
     }
     if (isOriginConversation(current, input)) {
-      return t(locale, 'originConversation');
+      return t(locale)('originConversation');
     }
     if (current.status !== 'pending') {
-      return t(locale, 'alreadyDecided', { id: approvalId, status: statusLabel(current.status, locale) });
+      return t(locale)('alreadyDecided', { id: approvalId, status: statusLabel(current.status, locale) });
     }
     const settled = queue.resolve(approvalId, approve, imApprovalOperatorId(input.platform, input.senderId), { channel });
     if (!settled) {
       const latest = queue.get(approvalId);
-      return t(locale, 'alreadyDecided', { id: approvalId, status: statusLabel(latest?.status ?? 'expired', locale) });
+      return t(locale)('alreadyDecided', { id: approvalId, status: statusLabel(latest?.status ?? 'expired', locale) });
     }
     if (selfChange) {
       const changeId = (settled.args as Partial<SelfChangeApprovalArgs>).changeId ?? '';
-      return t(locale, approve ? 'selfApproved' : 'selfRejected', { change: changeId, id: approvalId });
+      return t(locale)(approve ? 'selfApproved' : 'selfRejected', { change: changeId, id: approvalId });
     }
-    return t(locale, approve ? 'approved' : 'denied', { id: approvalId, tool: settled.toolName });
+    return t(locale)(approve ? 'approved' : 'denied', { id: approvalId, tool: settled.toolName });
   }
 
   async #presentation(target: ImApprovalDeliveryTarget): Promise<AgentCommandPresentation> {
@@ -214,11 +214,11 @@ function isSelfChangeCard(entry: ToolApprovalEntry): boolean {
 type DangerousCategory = NonNullable<ToolApprovalEntry['category']>;
 
 /** One catalog line in `locale`; {@link cardLiteral} values stay literal pieces. */
-function line(locale: Locale | undefined, key: Parameters<typeof t>[1], values?: CardValues): CardLine {
-  return cardLine(plain => t(locale, key, plain), values);
+function line(locale: Locale | undefined, key: Parameters<ReturnType<typeof t>>[0], values?: CardValues): CardLine {
+  return cardLine(plain => t(locale)(key, plain), values);
 }
 
-const CATEGORY_KEYS: Readonly<Record<DangerousCategory, Parameters<typeof t>[1]>> = Object.freeze({
+const CATEGORY_KEYS: Readonly<Record<DangerousCategory, Parameters<ReturnType<typeof t>>[0]>> = Object.freeze({
   member: 'categoryMember',
   publish: 'categoryPublish',
   funds: 'categoryFunds',
@@ -240,7 +240,7 @@ function cardCommands(entry: ToolApprovalEntry, presentation: AgentCommandPresen
   return {
     approve: managementCommandReference(`approve ${entry.id}`, prefix) ?? `approve ${entry.id}`,
     deny: managementCommandReference(`deny ${entry.id}`, prefix) ?? `deny ${entry.id}`,
-    hint: prefix === undefined ? t(presentation.locale, 'cardPrefixUnknown') : undefined,
+    hint: prefix === undefined ? t(presentation.locale)('cardPrefixUnknown') : undefined,
   };
 }
 
@@ -257,7 +257,7 @@ export function formatImApprovalCard(
   const locale = presentation.locale;
   const origin = entry.origin;
   const conversation = origin ? `${origin.platform} ${origin.scope ?? 'scene'}:${origin.sceneId}` : entry.sessionKey;
-  const category = entry.category ? t(locale, 'cardCategory', { label: t(locale, CATEGORY_KEYS[entry.category]) }) : '';
+  const category = entry.category ? t(locale)('cardCategory', { label: t(locale)(CATEGORY_KEYS[entry.category]) }) : '';
   const commands = cardCommands(entry, presentation);
   // Tool name, conversation, requester and arguments are plugin / platform / model values: literal.
   return joinCardLines([
@@ -324,12 +324,12 @@ function diffExcerptLines(args: Partial<SelfChangeApprovalArgs>, locale: Locale 
   const excerpt = Array.isArray(args.diffExcerpt)
     ? args.diffExcerpt.filter((line): line is string => typeof line === 'string')
     : null;
-  const warning = t(locale, 'blindWarning');
+  const warning = t(locale)('blindWarning');
   if (!excerpt) {
-    return [t(locale, 'diffUnavailable'), warning];
+    return [t(locale)('diffUnavailable'), warning];
   }
   if (excerpt.length === 0) {
-    return [t(locale, 'diffEmpty'), warning];
+    return [t(locale)('diffEmpty'), warning];
   }
   const kept: string[] = [];
   let bytes = 0;
@@ -343,31 +343,31 @@ function diffExcerptLines(args: Partial<SelfChangeApprovalArgs>, locale: Locale 
   const truncated = args.diffExcerptTruncated === true || kept.length < excerpt.length;
   // Each excerpt line is quoted (`│ ` is framework text) and literal: `${…}` in a diff stays as written.
   return [
-    t(locale, 'diffHeader'),
+    t(locale)('diffHeader'),
     ...kept.map(text => cardLine(values => `│ ${values.text}`, { text: cardLiteral(text) })),
-    t(locale, truncated ? 'diffTruncated' : 'diffComplete'),
+    t(locale)(truncated ? 'diffTruncated' : 'diffComplete'),
     warning,
   ];
 }
 
 function trialLine(args: Partial<SelfChangeApprovalArgs>, locale: Locale | undefined): CardLine {
-  const verdict = cardLiteral(args.trial === undefined ? '-' : String(args.trial).replace(/^passed/u, t(locale, 'trialPassed')));
+  const verdict = cardLiteral(args.trial === undefined ? '-' : String(args.trial).replace(/^passed/u, t(locale)('trialPassed')));
   const skipped = Array.isArray(args.skippedChecks)
     ? args.skippedChecks.filter((name): name is string => typeof name === 'string' && name.length > 0)
     : [];
   if (skipped.length === 0) return line(locale, 'selfTrial', { verdict });
   const omitted = typeof args.skippedChecksOmitted === 'number' && args.skippedChecksOmitted > 0 ? args.skippedChecksOmitted : 0;
-  const more = omitted > 0 ? t(locale, 'selfTrialMore', { count: omitted }) : '';
+  const more = omitted > 0 ? t(locale)('selfTrialMore', { count: omitted }) : '';
   return line(locale, 'selfTrialSkipped', { verdict, names: cardLiteral(formatList(locale, skipped, { separator: 'comma' })), more });
 }
 
 function impactLabel(impact: unknown, locale: Locale | undefined): string {
   const text = typeof impact === 'string' ? impact : 'unknown';
-  const estimated = text.endsWith('(estimated)') ? t(locale, 'impactEstimated') : '';
-  if (text.startsWith('none')) return `${t(locale, 'impactNone')}${estimated}`;
-  if (text.startsWith('generation')) return `${t(locale, 'impactGeneration')}${estimated}`;
-  if (text.startsWith('process')) return `${t(locale, 'impactProcess')}${estimated}`;
-  return t(locale, 'impactUnknown');
+  const estimated = text.endsWith('(estimated)') ? t(locale)('impactEstimated') : '';
+  if (text.startsWith('none')) return `${t(locale)('impactNone')}${estimated}`;
+  if (text.startsWith('generation')) return `${t(locale)('impactGeneration')}${estimated}`;
+  if (text.startsWith('process')) return `${t(locale)('impactProcess')}${estimated}`;
+  return t(locale)('impactUnknown');
 }
 
 function deliveryTargets(
@@ -412,15 +412,15 @@ function isOriginConversation(entry: ToolApprovalEntry, input: ImApprovalCommand
 function statusLabel(status: ToolApprovalEntry['status'], locale: Locale | undefined): string {
   switch (status) {
     case 'approved':
-      return t(locale, 'statusApproved');
+      return t(locale)('statusApproved');
     case 'consumed':
-      return t(locale, 'statusConsumed');
+      return t(locale)('statusConsumed');
     case 'denied':
-      return t(locale, 'statusDenied');
+      return t(locale)('statusDenied');
     case 'expired':
-      return t(locale, 'statusExpired');
+      return t(locale)('statusExpired');
     default:
-      return t(locale, 'statusOther');
+      return t(locale)('statusOther');
   }
 }
 

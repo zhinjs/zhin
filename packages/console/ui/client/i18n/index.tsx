@@ -31,7 +31,7 @@ export function createConsoleUiI18n(
   messages?: Partial<ConsoleUiMessages>,
 ): ConsoleUiI18n {
   const resolved = resolveConsoleUiLocale(locale);
-  const table = CONSOLE_UI_MESSAGES[resolved];
+  const table = CONSOLE_UI_MESSAGES[resolved] ?? CONSOLE_UI_MESSAGES['zh-CN'];
   return Object.freeze({
     locale: resolved,
     t(key: ConsoleUiMessageKey, values?: readonly unknown[]) {

@@ -28,7 +28,7 @@ export const EXHAUSTED_TURN_SUMMARY_TIMEOUT_MS = 30_000;
 
 /** Shown when the summary call itself fails. Must never contain tool output. */
 export const EXHAUSTED_TURN_FALLBACK_REPLY =
-  turnReplyMessages('zh-CN', 'exhausted');
+  turnReplyMessages('zh-CN')('exhausted');
 
 export function buildExhaustedTurnInstruction(maxIterations: number, locale?: Locale, localeSetByUser = false): string {
   const language = formatReplyLanguageLine(locale, localeSetByUser);
@@ -99,6 +99,6 @@ export async function summarizeExhaustedTurn(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.warn(formatCompact({ exhaustedTurnSummary: 'fail', error: truncatePreview(message) }));
-    return { reply: turnReplyMessages(input.locale, 'exhausted') };
+    return { reply: turnReplyMessages(input.locale)('exhausted') };
   }
 }

@@ -5,5 +5,5 @@ import type { SixtySClient } from '../client.js';
 
 export default async function (client: SixtySClient, args: { limit?: number }, locale?: Locale) {
   const data = await client.fetch<ListItem[]>('/toutiao', undefined, locale);
-  return [t(locale, 'toutiao'), '', formatList(data, args.limit || 10)].join('\n');
+  return [t(locale)('toutiao'), '', formatList(data, args.limit || 10)].join('\n');
 }

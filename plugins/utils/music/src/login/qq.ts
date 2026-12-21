@@ -109,27 +109,27 @@ export class QQLoginProvider implements QrLoginProvider {
       }, async (response) => ({ response, text: await response.text() }));
 
       if (text.includes('二维码未失效')) {
-        return { status: 'waiting', message: t(locale, 'waiting') };
+        return { status: 'waiting', message: t(locale)('waiting') };
       }
       if (text.includes('二维码认证中') || text.includes('已扫码')) {
-        return { status: 'scanned', message: t(locale, 'scanned') };
+        return { status: 'scanned', message: t(locale)('scanned') };
       }
       if (text.includes('二维码已失效')) {
-        return { status: 'expired', message: t(locale, 'expired') };
+        return { status: 'expired', message: t(locale)('expired') };
       }
       if (text.includes('登录成功') || text.includes('ptsigx')) {
         return await this.handleLoginSuccess(text, response.headers, locale);
       }
 
       if (!text) {
-        return { status: 'error', message: t(locale, 'emptyResponse', { status: response.status }) };
+        return { status: 'error', message: t(locale)('emptyResponse', { status: response.status }) };
       }
 
-      return { status: 'waiting', message: t(locale, 'waiting') };
+      return { status: 'waiting', message: t(locale)('waiting') };
     } catch (err) {
       return {
         status: 'error',
-        message: t(locale, 'pollFailed', { error: describeMusicError(err, locale) }),
+        message: t(locale)('pollFailed', { error: describeMusicError(err, locale) }),
       };
     }
   }
@@ -142,13 +142,13 @@ export class QQLoginProvider implements QrLoginProvider {
         redirect: 'manual',
       }, async (response) => extractSetCookies(response.headers));
       if (cookie) {
-        return { status: 'confirmed', message: t(locale, 'confirmed'), cookie };
+        return { status: 'confirmed', message: t(locale)('confirmed'), cookie };
       }
     }
     const cookie = extractSetCookies(headers);
     return {
       status: cookie ? 'confirmed' : 'error',
-      message: t(locale, cookie ? 'confirmed' : 'cookieFailed'),
+      message: t(locale)(cookie ? 'confirmed' : 'cookieFailed'),
       cookie: cookie || undefined,
     };
   }

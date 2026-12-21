@@ -80,7 +80,7 @@ export function computeProMetrics(
       const idx = Math.min(2, Math.floor((n - poolMin) / size));
       z[idx] = (z[idx] ?? 0) + 1;
     }
-    zones = t(locale, 'zones', { zones: z.join(':') });
+    zones = t(locale)('zones', { zones: z.join(':') });
   }
 
   const rows = draws.map((d) => extractFlat(d.numbers, gameId)).filter((a) => a.length);
@@ -94,13 +94,13 @@ export function computeProMetrics(
     .join(',');
 
   return {
-    oddEven: t(locale, 'oddEven', { odd, even }),
-    bigSmall: t(locale, 'bigSmall', { big, small }),
+    oddEven: t(locale)('oddEven', { odd, even }),
+    bigSmall: t(locale)('bigSmall', { big, small }),
     sum,
     span,
     zones,
-    recentHot: recentHot ? t(locale, 'recentHot', { numbers: recentHot }) : '',
-    modelWeights: t(locale, 'weights', { weights: formatWeights(weights) }),
+    recentHot: recentHot ? t(locale)('recentHot', { numbers: recentHot }) : '',
+    modelWeights: t(locale)('weights', { weights: formatWeights(weights) }),
   };
 }
 
@@ -120,7 +120,7 @@ export function computeDigitProMetrics(
     for (let d = 0; d <= 9; d++) freq.set(d, 0);
     col.slice(0, RECENT_WINDOW).forEach((n) => freq.set(n, (freq.get(n) ?? 0) + 1));
     const top = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d]) => d);
-    posHints.push(t(locale, 'digitPos', { position: pos + 1, numbers: top.join(',') }));
+    posHints.push(t(locale)('digitPos', { position: pos + 1, numbers: top.join(',') }));
   }
   return {
     oddEven: '',
@@ -129,7 +129,7 @@ export function computeDigitProMetrics(
     span,
     digitPos: posHints.join(' '),
     recentHot: '',
-    modelWeights: t(locale, 'weights', { weights: formatWeights(weights) }),
+    modelWeights: t(locale)('weights', { weights: formatWeights(weights) }),
   };
 }
 

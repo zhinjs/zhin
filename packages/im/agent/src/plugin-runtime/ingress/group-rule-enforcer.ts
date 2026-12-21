@@ -77,10 +77,10 @@ const TRIGGER_KEYS = Object.freeze({
   advertising: 'triggerAdvertising',
   abuse: 'triggerAbuse',
   flood: 'triggerFlood',
-} as const satisfies Record<GroupRuleTrigger, Parameters<typeof t>[1]>);
+} as const satisfies Record<GroupRuleTrigger, Parameters<ReturnType<typeof t>>[0]>);
 
 function triggerLabel(trigger: GroupRuleTrigger, locale: Locale | undefined): string {
-  return t(locale, TRIGGER_KEYS[trigger]);
+  return t(locale)(TRIGGER_KEYS[trigger]);
 }
 
 /**
@@ -93,17 +93,17 @@ function ruleCommand(command: string, presentation: AgentCommandPresentation): s
 
 /** The card's reminder line after bare commands: empty when the prefix is known. */
 function prefixHint(presentation: AgentCommandPresentation): string {
-  return presentation.commandPrefix === undefined ? t(presentation.locale, 'cardPrefixUnknown') : '';
+  return presentation.commandPrefix === undefined ? t(presentation.locale)('cardPrefixUnknown') : '';
 }
 
 /** The same reminder inside a sentence, right after the command (#1250). */
 function inlinePrefixHint(locale: Locale | undefined, prefix: string | undefined): string {
-  return prefix === undefined ? t(locale, 'inlinePrefixHint') : '';
+  return prefix === undefined ? t(locale)('inlinePrefixHint') : '';
 }
 
 /** One catalog line in `locale`; {@link cardLiteral} values stay literal pieces. */
-function line(locale: Locale | undefined, key: Parameters<typeof t>[1], values?: CardValues): CardLine {
-  return cardLine(plain => t(locale, key, plain), values);
+function line(locale: Locale | undefined, key: Parameters<ReturnType<typeof t>>[0], values?: CardValues): CardLine {
+  return cardLine(plain => t(locale)(key, plain), values);
 }
 
 /** 自动禁言交给硬闸评估的工具名：核心名单里的 `member` 类（ADR 0036 §3）。 */
@@ -222,9 +222,9 @@ const QUEUE_ONLY_APPROVAL: ApprovalPort = Object.freeze({
 });
 
 function formatDuration(sec: number, locale?: Locale): string {
-  if (sec % 3600 === 0) return t(locale, 'hours', { count: sec / 3600 });
-  if (sec % 60 === 0) return t(locale, 'minutes', { count: sec / 60 });
-  return t(locale, 'seconds', { count: sec });
+  if (sec % 3600 === 0) return t(locale)('hours', { count: sec / 3600 });
+  if (sec % 60 === 0) return t(locale)('minutes', { count: sec / 60 });
+  return t(locale)('seconds', { count: sec });
 }
 
 function hitCode(action: GroupRuleAction): DecisionReasonCode {
@@ -258,18 +258,18 @@ export function formatGroupRuleNotice(
   let text: string;
   switch (action) {
     case 'remind':
-      text = t(locale, 'noticeRemind', { label, code });
+      text = t(locale)('noticeRemind', { label, code });
       break;
     case 'warn':
-      text = t(locale, 'noticeWarn', { label, code });
+      text = t(locale)('noticeWarn', { label, code });
       break;
     case 'mute': {
       const stage = rule.ladder.find((item) => item.action === 'mute');
-      text = t(locale, 'noticeMute', { label, code, duration: formatDuration(stage?.durationSec ?? 0, locale) });
+      text = t(locale)('noticeMute', { label, code, duration: formatDuration(stage?.durationSec ?? 0, locale) });
       break;
     }
     default:
-      text = t(locale, 'noticeKick', { label, code });
+      text = t(locale)('noticeKick', { label, code });
   }
   return [{ type: 'mention', id: memberId, ...(memberName ? { name: memberName } : {}) }, { type: 'text', text }];
 }
@@ -644,7 +644,7 @@ export class GroupRuleEnforcer {
     const presentation = ctx.effects.presentation ?? {};
     const delivered = await this.#send(ctx, [{
       type: 'text',
-      text: t(presentation.locale, 'botNotAdmin', {
+      text: t(presentation.locale)('botNotAdmin', {
         code, command: ruleCommand(`rule disable ${code}`, presentation),
         hint: inlinePrefixHint(presentation.locale, presentation.commandPrefix),
       }),
@@ -742,7 +742,7 @@ export const DEFAULT_GROUP_RULE_MUTE_SEC = 600;
 const TEMPLATE_CONTENT_KEYS = Object.freeze({
   advertising: 'templateAdvertising',
   abuse: 'templateAbuse',
-} as const satisfies Record<GroupRuleViolationTrigger, Parameters<typeof t>[1]>);
+} as const satisfies Record<GroupRuleViolationTrigger, Parameters<ReturnType<typeof t>>[0]>);
 
 /** 默认模板：与原 content-moderation 写死阶梯一致；说明按项目语言（#1250）。 */
 export function defaultGroupRuleTemplate(trigger: GroupRuleViolationTrigger, locale?: Locale): GroupRuleSpecInput {
@@ -751,7 +751,7 @@ export function defaultGroupRuleTemplate(trigger: GroupRuleViolationTrigger, loc
     ladder: [{ action: 'remind' }, { action: 'warn' }, { action: 'mute', durationSec: DEFAULT_GROUP_RULE_MUTE_SEC }],
     windowMs: DEFAULT_GROUP_RULE_WINDOW_MS,
     exempt: { ownerAndAdmins: true, userIds: [] },
-    content: t(locale, TEMPLATE_CONTENT_KEYS[trigger]),
+    content: t(locale)(TEMPLATE_CONTENT_KEYS[trigger]),
   };
 }
 
@@ -857,20 +857,20 @@ const RULE_COMMAND = /^rules?(?:\s+(approve|reject|disable)\s+(\S+))?\s*$/iu;
 export function formatGroupRuleStage(stage: GroupRuleStage, locale?: Locale): string {
   switch (stage.action) {
     case 'remind':
-      return t(locale, 'stageRemind');
+      return t(locale)('stageRemind');
     case 'warn':
-      return t(locale, 'stageWarn');
+      return t(locale)('stageWarn');
     case 'mute':
-      return t(locale, 'stageMute', { duration: formatDuration(stage.durationSec ?? 0, locale) });
+      return t(locale)('stageMute', { duration: formatDuration(stage.durationSec ?? 0, locale) });
     case 'suggest_kick':
-      return t(locale, 'stageKick');
+      return t(locale)('stageKick');
     default:
       return String((stage as { action: unknown }).action);
   }
 }
 
 function formatLadder(rule: GroupRuleRecord, locale: Locale | undefined): string {
-  return rule.ladder.map(stage => formatGroupRuleStage(stage, locale)).join(t(locale, 'stageSeparator'));
+  return rule.ladder.map(stage => formatGroupRuleStage(stage, locale)).join(t(locale)('stageSeparator'));
 }
 
 /**
@@ -886,28 +886,28 @@ export function formatGroupRuleCard(
   const code = groupRuleHashShort(rule.contentHash);
   const extraExempt = rule.exempt.userIds.length;
   const exempt = formatList(locale, [
-    rule.exempt.ownerAndAdmins ? t(locale, 'exemptOwners') : undefined,
-    extraExempt ? t(locale, 'exemptExtra', { count: extraExempt }) : undefined,
-  ].filter((part): part is string => !!part), { separator: 'comma' }) || t(locale, 'exemptNone');
+    rule.exempt.ownerAndAdmins ? t(locale)('exemptOwners') : undefined,
+    extraExempt ? t(locale)('exemptExtra', { count: extraExempt }) : undefined,
+  ].filter((part): part is string => !!part), { separator: 'comma' }) || t(locale)('exemptNone');
   // The rule's notes are user / model text: a quoted, literal block under the header, never compiled and
   // never a line of its own that could read like the card's command lines.
   return joinCardLines([
-    t(locale, 'cardTitle', { code }),
-    t(locale, 'cardTrigger', { label: triggerLabel(rule.trigger, locale) }),
-    ...rule.ladder.map((stage, index) => t(locale, 'cardStage', { index: index + 1, stage: formatGroupRuleStage(stage, locale) })),
-    t(locale, 'cardWindow', { duration: formatDuration(Math.round(rule.windowMs / 1000), locale) }),
-    t(locale, 'cardExempt', { exempt }),
-    ...(rule.content ? [t(locale, 'cardContent'), ...quotedLines(rule.content)] : []),
-    t(locale, 'cardApprove', { command: ruleCommand(`rule approve ${code}`, presentation) }),
-    t(locale, 'cardReject', { command: ruleCommand(`rule reject ${code}`, presentation) }),
+    t(locale)('cardTitle', { code }),
+    t(locale)('cardTrigger', { label: triggerLabel(rule.trigger, locale) }),
+    ...rule.ladder.map((stage, index) => t(locale)('cardStage', { index: index + 1, stage: formatGroupRuleStage(stage, locale) })),
+    t(locale)('cardWindow', { duration: formatDuration(Math.round(rule.windowMs / 1000), locale) }),
+    t(locale)('cardExempt', { exempt }),
+    ...(rule.content ? [t(locale)('cardContent'), ...quotedLines(rule.content)] : []),
+    t(locale)('cardApprove', { command: ruleCommand(`rule approve ${code}`, presentation) }),
+    t(locale)('cardReject', { command: ruleCommand(`rule reject ${code}`, presentation) }),
     prefixHint(presentation),
-    t(locale, 'cardFooter', { duration: formatDuration(Math.round(approvalTtlMs / 1000), locale) }),
+    t(locale)('cardFooter', { duration: formatDuration(Math.round(approvalTtlMs / 1000), locale) }),
   ]);
 }
 
 function summaryLine(rule: GroupRuleRecord, locale: Locale | undefined): string {
-  const status = t(locale, rule.status === 'active' ? 'statusActive' : 'statusPending');
-  return t(locale, 'summary', {
+  const status = t(locale)(rule.status === 'active' ? 'statusActive' : 'statusPending');
+  return t(locale)('summary', {
     code: groupRuleHashShort(rule.contentHash), status, label: triggerLabel(rule.trigger, locale), ladder: formatLadder(rule, locale),
   });
 }
@@ -950,7 +950,7 @@ export class GroupRuleImChannel {
     let format: ((presentation: AgentCommandPresentation) => SendContent) | undefined;
     if (transition.reasonCode === 'rule_submitted') format = presentation => formatGroupRuleCard(rule, approvalTtlMs, presentation);
     else if (transition.reasonCode === 'rule_approved' && rule.approvedVia === 'console') {
-      format = presentation => t(presentation.locale, 'consoleApproved', { summary: summaryLine(rule, presentation.locale) });
+      format = presentation => t(presentation.locale)('consoleApproved', { summary: summaryLine(rule, presentation.locale) });
     }
     if (!format) return undefined;
     return this.#sendToGroup(rule, transition.endpoint ?? null, format);
@@ -1000,18 +1000,18 @@ export class GroupRuleImChannel {
     // groups only or that rules are unavailable.
     if (verb && !this.#isApprover(input)) {
       input.onUnauthorized?.('not_rule_approver');
-      return t(locale, 'approverOnly');
+      return t(locale)('approverOnly');
     }
-    if (input.scope !== 'group') return t(locale, 'groupOnly');
+    if (input.scope !== 'group') return t(locale)('groupOnly');
     const store = this.#deps.rules();
-    if (!store) return t(locale, 'unavailable');
+    if (!store) return t(locale)('unavailable');
     const scene = { platform: input.platform, sceneId: `group:${input.sceneId}` };
     try {
       const open = (await store.list(scene)).filter((rule) => rule.status === 'active' || rule.status === 'pending');
       if (!verb) {
         return open.length
-          ? [t(locale, 'listHeader'), ...open.map(rule => summaryLine(rule, locale))].join('\n')
-          : t(locale, 'listEmpty');
+          ? [t(locale)('listHeader'), ...open.map(rule => summaryLine(rule, locale))].join('\n')
+          : t(locale)('listEmpty');
       }
       const key = match[2]!.toLowerCase();
       const actorId = input.senderId;
@@ -1022,13 +1022,13 @@ export class GroupRuleImChannel {
           : open.find((rule) => groupRuleHashShort(rule.contentHash) === key);
         if (!target) return line(locale, 'disableMissing', { key: cardLiteral(key) });
         await store.disable({ id: target.id, expectedRevision: target.revision, ...common, reason: 'disabled in group' });
-        return t(locale, 'disabled', { code: groupRuleHashShort(target.contentHash), label: triggerLabel(target.trigger, locale) });
+        return t(locale)('disabled', { code: groupRuleHashShort(target.contentHash), label: triggerLabel(target.trigger, locale) });
       }
       const target = open.find((rule) => rule.status === 'pending' && groupRuleHashShort(rule.contentHash) === key);
       if (!target) return line(locale, 'pendingMissing', { key: cardLiteral(key) });
       if (verb === 'reject') {
         await store.reject({ id: target.id, expectedRevision: target.revision, ...common, reason: 'rejected in group' });
-        return t(locale, 'rejected', { key });
+        return t(locale)('rejected', { key });
       }
       const approved = await store.approve({
         id: target.id,
@@ -1037,19 +1037,19 @@ export class GroupRuleImChannel {
         approvedVia: 'im',
         contentHash: target.contentHash,
       });
-      const replaced = approved.superseded?.length ? t(locale, 'replaced') : '';
-      return t(locale, 'approved', { key, label: triggerLabel(target.trigger, locale), ladder: formatLadder(target, locale), replaced });
+      const replaced = approved.superseded?.length ? t(locale)('replaced') : '';
+      return t(locale)('approved', { key, label: triggerLabel(target.trigger, locale), ladder: formatLadder(target, locale), replaced });
     } catch (error) {
       const name = error instanceof Error ? error.name : '';
       if (name === 'GroupRuleRevisionConflictError' || name === 'GroupRuleStateError' || name === 'GroupRuleHashMismatchError') {
         // The sender's own prefix: this reply answers a command that just arrived with it.
-        return t(locale, 'conflict', {
+        return t(locale)('conflict', {
           command: managementCommandReference('rules', input.commandPrefix) ?? 'rules',
           hint: inlinePrefixHint(locale, input.commandPrefix),
         });
       }
       logger.warn(formatCompact({ op: 'group_rule_command_failed', error: error instanceof Error ? error.message : String(error) }));
-      return t(locale, 'failed');
+      return t(locale)('failed');
     }
   }
 }

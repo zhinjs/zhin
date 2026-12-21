@@ -8,7 +8,7 @@
  * execution history is observed, not a new store.
  */
 import {
-  createMessages,
+  createTranslator,
   resolveLocale,
   ScheduleEngine,
   getNextRun,
@@ -53,9 +53,15 @@ import {
 } from './deterministic-action.js';
 
 const logger = getLogger('timer-scheduler');
-const messages = createMessages({
-  failed: { 'zh-CN': '[任务失败] {label}: {error}', en: '[Task failed] {label}: {error}' },
-  degraded: { 'zh-CN': '[任务未完成] {label}: {error}', en: '[Task not completed] {label}: {error}' },
+const messages = createTranslator({
+  "zh-CN": {
+    failed: '[任务失败] {label}: {error}',
+    degraded: '[任务未完成] {label}: {error}',
+  },
+  en: {
+    failed: '[Task failed] {label}: {error}',
+    degraded: '[Task not completed] {label}: {error}',
+  },
 });
 
 export type ScheduleDispose = () => void;
@@ -606,7 +612,7 @@ export class TimerScheduler {
       }
     } else if ((!result.success || (degraded && !alreadyExplained)) && notifyFailures) {
       if (deliverable) {
-        const msg = messages(job.locale, degraded ? 'degraded' : 'failed', { label: job.label || jobId, error: result.error || 'unknown error' });
+        const msg = messages(job.locale)(degraded ? 'degraded' : 'failed', { label: job.label || jobId, error: result.error || 'unknown error' });
         await this.#deliverFailureNotice(job, notify, msg, ranAt);
       }
     }

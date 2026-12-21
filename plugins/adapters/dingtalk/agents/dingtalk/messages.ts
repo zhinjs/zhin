@@ -1,32 +1,22 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-export const messages = createMessages({
-  "createFailed": {
-    "zh-CN": "创建失败",
-    "en": "Creation failed"
+export const messages = createTranslator({
+  "zh-CN": {
+    createFailed: "创建失败",
+    chatCreated: "群聊创建成功: {p0}",
+    sendFailed: "发送失败",
+    workNoticeSent: "工作通知已发送",
+    addFailed: "添加失败",
+    membersAdded: "成员添加成功",
+    chatUpdated: "群聊设置已更新",
   },
-  "chatCreated": {
-    "zh-CN": "群聊创建成功: {p0}",
-    "en": "Group chat created: {p0}"
+  en: {
+    createFailed: "Creation failed",
+    chatCreated: "Group chat created: {p0}",
+    sendFailed: "Delivery failed",
+    workNoticeSent: "Work notification sent",
+    addFailed: "Could not add members",
+    membersAdded: "Members added",
+    chatUpdated: "Group chat settings updated",
   },
-  "sendFailed": {
-    "zh-CN": "发送失败",
-    "en": "Delivery failed"
-  },
-  "workNoticeSent": {
-    "zh-CN": "工作通知已发送",
-    "en": "Work notification sent"
-  },
-  "addFailed": {
-    "zh-CN": "添加失败",
-    "en": "Could not add members"
-  },
-  "membersAdded": {
-    "zh-CN": "成员添加成功",
-    "en": "Members added"
-  },
-  "chatUpdated": {
-    "zh-CN": "群聊设置已更新",
-    "en": "Group chat settings updated"
-  }
 });

@@ -594,13 +594,13 @@ export class AgentCompactionRuntime {
       },
     );
     if (cfg.enabled === false) {
-      return { ok: false, message: t(options.locale, 'compactDisabled') };
+      return { ok: false, message: t(options.locale)('compactDisabled') };
     }
 
     const loaded = await repo.loadContext(options.sessionId);
     const messages = loaded.messages;
     if (messages.length < 2) {
-      return { ok: false, message: t(options.locale, 'compactShort') };
+      return { ok: false, message: t(options.locale)('compactShort') };
     }
 
     const compacted = await this.transformContext(messages, undefined, {
@@ -611,7 +611,7 @@ export class AgentCompactionRuntime {
     const saved = estimateAgentMessagesTokens(projectPromptContext(messages)) - estimateAgentMessagesTokens(projectPromptContext(compacted));
     return {
       ok: true,
-      message: t(options.locale, 'compacted', { saved: Math.max(0, saved), recent: cfg.keepRecentTokens ?? 20_000 }),
+      message: t(options.locale)('compacted', { saved: Math.max(0, saved), recent: cfg.keepRecentTokens ?? 20_000 }),
     };
   }
 

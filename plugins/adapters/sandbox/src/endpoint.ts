@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale, type Locale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale, type Locale } from 'zhin.js/i18n';
 import { createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, type EndpointSendRequest,
   type EndpointStreaming, type EndpointStreamRequest, type EndpointMessageStream, type EndpointStreamAcknowledgement,
   type EndpointControl, type AdapterConsoleSpeakerPort, type EndpointManagement, type EndpointManagementRequest,
@@ -295,19 +295,29 @@ export function createSandboxReadinessGate(probe: ShellIsolationProbe): Readonly
   });
 }
 
-const messages = createMessages({
-  readOnly: { 'zh-CN': '当前连接是只读演示权限，不能运行 Agent 任务。', en: 'This connection is a read-only demo and cannot run Agent tasks.' },
-  connected: { 'zh-CN': '已连接 Sandbox「{target}」', en: 'Connected to Sandbox “{target}”' },
-  protocol: { 'zh-CN': '与 Node Host 控制台沙盒协议一致（{path}）', en: 'Using the Node Host Console sandbox protocol ({path})' },
-  profile: { 'zh-CN': '会话已启用持久化运行配置。', en: 'The conversation uses a persistent runtime profile.' },
-  invalidFrame: { 'zh-CN': '会话订阅或消息格式无效。', en: 'The conversation subscription or message format is invalid.' },
-  receiveFailed: { 'zh-CN': '机器人没能处理这条输入：{error}', en: 'The bot could not process this input: {error}' },
-  undelivered: {
-    'zh-CN': '这条输入没有送到机器人（实例可能正在重启或切换），请稍后重发；详情见实例日志。',
-    en: 'This input did not reach the bot (the instance may be restarting or switching); send it again shortly. The instance log has the details.',
+const messages = createTranslator({
+  "zh-CN": {
+    readOnly: '当前连接是只读演示权限，不能运行 Agent 任务。',
+    connected: '已连接 Sandbox「{target}」',
+    protocol: '与 Node Host 控制台沙盒协议一致（{path}）',
+    profile: '会话已启用持久化运行配置。',
+    invalidFrame: '会话订阅或消息格式无效。',
+    receiveFailed: '机器人没能处理这条输入：{error}',
+    undelivered: '这条输入没有送到机器人（实例可能正在重启或切换），请稍后重发；详情见实例日志。',
+    asMeTimeout: '建立 Sandbox 身份超时（{seconds} 秒）',
+    mediaRejected: '消息里的文件不属于这个会话、已过期、签名无效，或指向本机路径，没有发送。',
   },
-  asMeTimeout: { 'zh-CN': '建立 Sandbox 身份超时（{seconds} 秒）', en: 'Creating the Sandbox identity timed out ({seconds} s)' },
-  mediaRejected: { 'zh-CN': '消息里的文件不属于这个会话、已过期、签名无效，或指向本机路径，没有发送。', en: 'A file in this message belongs to another conversation, has expired, has an invalid signature or names a path on the host; the message was not sent.' },
+  en: {
+    readOnly: 'This connection is a read-only demo and cannot run Agent tasks.',
+    connected: 'Connected to Sandbox “{target}”',
+    protocol: 'Using the Node Host Console sandbox protocol ({path})',
+    profile: 'The conversation uses a persistent runtime profile.',
+    invalidFrame: 'The conversation subscription or message format is invalid.',
+    receiveFailed: 'The bot could not process this input: {error}',
+    undelivered: 'This input did not reach the bot (the instance may be restarting or switching); send it again shortly. The instance log has the details.',
+    asMeTimeout: 'Creating the Sandbox identity timed out ({seconds} s)',
+    mediaRejected: 'A file in this message belongs to another conversation, has expired, has an invalid signature or names a path on the host; the message was not sent.',
+  },
 });
 
 /** How often expired uploads are swept (also once at start). */
@@ -774,7 +784,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
               type: 'error',
               id: owner,
               endpoint: target,
-              content: [{ type: 'text', data: { text: messages(this.#locale, 'readOnly') } }],
+              content: [{ type: 'text', data: { text: messages(this.#locale)('readOnly') } }],
               timestamp: Date.now(),
             }));
             return;
@@ -786,7 +796,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
           if (frame.kind === 'invalid') {
             socket.send(JSON.stringify({
               type: 'error', endpoint: target, connectionId,
-              content: [{ type: 'text', data: { text: messages(this.#locale, 'invalidFrame') } }],
+              content: [{ type: 'text', data: { text: messages(this.#locale)('invalidFrame') } }],
               timestamp: Date.now(),
             }));
             return;
@@ -818,7 +828,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
             socket.send(JSON.stringify({
               type: 'error', code: 'sandbox_media_rejected', endpoint: target, connectionId,
               id: sceneId, conversation: { type: parsed.type, id: sceneId }, ...(parsed.messageId ? { messageId: parsed.messageId } : {}),
-              content: [{ type: 'text', data: { text: messages(this.#locale, 'mediaRejected') } }],
+              content: [{ type: 'text', data: { text: messages(this.#locale)('mediaRejected') } }],
               timestamp: Date.now(),
             }));
             return;
@@ -899,7 +909,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
               socket.send(JSON.stringify({
                 type: 'error', code: 'sandbox_gateway_receive_failed', endpoint: target, connectionId,
                 id: scene.id, conversation: scene, messageId,
-                content: [{ type: 'text', data: { text: messages(this.#locale, 'receiveFailed', { error: error.slice(0, 200) }) } }],
+                content: [{ type: 'text', data: { text: messages(this.#locale)('receiveFailed', { error: error.slice(0, 200) }) } }],
                 timestamp: Date.now(),
               }));
             } catch { /* silent-ok: the socket is gone; the run log keeps the failure */ }
@@ -963,9 +973,9 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
           type: 'text',
           data: {
             text: [
-              messages(this.#locale, 'connected', { target }),
-              messages(this.#locale, 'protocol', { path: this.wsPathValue }),
-              messages(this.#locale, 'profile'),
+              messages(this.#locale)('connected', { target }),
+              messages(this.#locale)('protocol', { path: this.wsPathValue }),
+              messages(this.#locale)('profile'),
             ].join('\n'),
           },
         }],
@@ -993,7 +1003,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
         type: 'error', code: 'sandbox_gateway_receive_failed', endpoint: source.target, connectionId: source.connectionId,
         id: scene.id, conversation: scene, ...(frame.message.messageId ? { messageId: frame.message.messageId } : {}),
         // The reason stays in the instance log (`sandbox_receive_failed`): internal error text is not for the page.
-        content: [{ type: 'text', data: { text: messages(this.#locale, 'undelivered') } }],
+        content: [{ type: 'text', data: { text: messages(this.#locale)('undelivered') } }],
         timestamp: Date.now(),
       }));
     } catch { /* silent-ok: the socket is gone; the run log keeps the failure */ }
@@ -1052,7 +1062,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
       await Promise.race([
         port.ensure(conversation, principal),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error(messages(this.#locale, 'asMeTimeout', { seconds: Math.ceil(timeoutMs / 1000) }))), timeoutMs);
+          timer = setTimeout(() => reject(new Error(messages(this.#locale)('asMeTimeout', { seconds: Math.ceil(timeoutMs / 1000) }))), timeoutMs);
           timer.unref?.();
         }),
       ]);

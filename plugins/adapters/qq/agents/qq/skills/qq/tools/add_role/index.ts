@@ -18,6 +18,6 @@ export default defineAgentTool<{ user_id: string; role_id: string }>({
     const client = context.$client;
     await client.memberService.addMemberRole(guild_id, channel_id, user_id, role_id);
     const success = true;
-    return { success, message: success ? t(context.locale, 'roleAdded') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('roleAdded') : t(context.locale)('operationFailed') };
   },
 });

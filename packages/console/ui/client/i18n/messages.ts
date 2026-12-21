@@ -3,14 +3,15 @@
  * Keys are stable ids; values use `{0}`, `{1}` … placeholders.
  * The zh-CN / en strings are the ones the Console used before the components moved here.
  */
-export const CONSOLE_UI_LOCALES = Object.freeze(['zh-CN', 'en'] as const);
+export const CONSOLE_UI_LOCALES = Object.freeze(['zh-CN', 'zh-TW', 'en', 'ja', 'ko'] as const);
 
 /**
  * Declared here, not re-exported from `@zhin.js/console`: this component library has no
- * `@zhin.js/*` dependency (ADR 0063). `tests/contracts/locale-types.test.ts` keeps it equal to
- * `ConsoleLocale` and to `Locale` of `@zhin.js/kernel`.
+ * `@zhin.js/*` dependency (ADR 0063 / ADR 0071). `tests/contracts/locale-types.test.ts` keeps it
+ * equal to `ConsoleLocale` and to `Locale` of `@zhin.js/kernel`.
  */
-export type ConsoleUiLocale = (typeof CONSOLE_UI_LOCALES)[number];
+export type ConsoleUiBuiltInLocale = (typeof CONSOLE_UI_LOCALES)[number];
+export type ConsoleUiLocale = ConsoleUiBuiltInLocale | (string & {});
 
 export const DEFAULT_CONSOLE_UI_LOCALE: ConsoleUiLocale = 'zh-CN';
 
@@ -106,7 +107,10 @@ const en: ConsoleUiMessages = {
   'toast.undo': 'Undo',
 };
 
-export const CONSOLE_UI_MESSAGES: Readonly<Record<ConsoleUiLocale, ConsoleUiMessages>> = Object.freeze({
+export const CONSOLE_UI_MESSAGES: Readonly<
+  Partial<Record<ConsoleUiLocale, ConsoleUiMessages>>
+  & { readonly 'zh-CN': ConsoleUiMessages; readonly en: ConsoleUiMessages }
+> = Object.freeze({
   'zh-CN': Object.freeze({ ...zhCN }),
   en: Object.freeze({ ...en }),
 });

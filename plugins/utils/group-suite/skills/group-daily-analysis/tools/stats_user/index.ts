@@ -22,13 +22,13 @@ export default defineAgentTool<{ user_id: string; group_id?: string }>({
     const runtime = context.use(groupSuiteRuntimeToken);
     await flushStatsBuffer(runtime);
     const model = getStatsModel(runtime.db);
-    if (!model) return t(context.locale, 'statsDb');
+    if (!model) return t(context.locale)('statsDb');
     const groupId = conversationKey(toolGroupConversation(context, requestedGroupId));
     const rows = await model.select().where({
       user_id: userId,
       group_id: groupId,
     });
-    if (rows.length === 0) return t(context.locale, 'userStatsEmpty', { user: userId });
+    if (rows.length === 0) return t(context.locale)('userStatsEmpty', { user: userId });
     const today = todayStr();
     const weekStart = weekStartStr();
     let todayCount = 0;
@@ -41,6 +41,6 @@ export default defineAgentTool<{ user_id: string; group_id?: string }>({
       if (row.date === today) todayCount += count;
     }
     const name = String(rows[0]!.user_name ?? userId);
-    return t(context.locale, 'userStatsInfo', { name, today: todayCount, week: weekCount, total: totalCount, days: rows.length });
+    return t(context.locale)('userStatsInfo', { name, today: todayCount, week: weekCount, total: totalCount, days: rows.length });
   },
 });

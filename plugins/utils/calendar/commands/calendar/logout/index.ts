@@ -12,7 +12,7 @@ export default defineCommand({
   async execute({ params, use, locale, formatCommand }) {
     const provider = parseOAuthProvider(params.provider);
     if (!provider) {
-      return formatCommand('calendar logout') ? t(locale, 'usage', { command: formatCommand('calendar logout')! }) : t(locale, 'providerInput');
+      return formatCommand('calendar logout') ? t(locale)('usage', { command: formatCommand('calendar logout')! }) : t(locale)('providerInput');
     }
     return use(calendarRuntimeToken).auth.logout(provider, locale);
   },

@@ -23,14 +23,14 @@ export default defineAgentTool({
       requireGroupManager(context, group),
       client.groupService.getMemberInfo(group, user_id),
     ]);
-    if (!self) return { success: false, message: t(context.locale, 'botNotManager') };
+    if (!self) return { success: false, message: t(context.locale)('botNotManager') };
     // 官方：新增 / 更新禁言只能作用于普通成员；解除不限制。
     if (member.member_openid !== user_id || (seconds > 0 && (member.member_role !== 'member' || member.bot))) {
-      return { success: false, message: t(context.locale, 'targetNotMember') };
+      return { success: false, message: t(context.locale)('targetNotMember') };
     }
     context.signal.throwIfAborted();
     await muteQqGroupMember(client, { groupId: group, userId: user_id, durationSeconds: seconds });
     const user = member.username || user_id;
-    return { success: true, message: seconds === 0 ? t(context.locale, 'unmuted', { user }) : t(context.locale, 'muted', { user, seconds }) };
+    return { success: true, message: seconds === 0 ? t(context.locale)('unmuted', { user }) : t(context.locale)('muted', { user, seconds }) };
   },
 });

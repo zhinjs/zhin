@@ -18,12 +18,12 @@ export default defineAgentTool<{ name: string; content: string; tags?: string }>
   async execute({ name, content, tags }, context) {
     // A forum post reports the forum as its conversation id and the post as `threadId`.
     const { conversationChannelId: channel_id, guildId } = currentChannel(context);
-    if (!guildId) throw new Error(t(context.locale, 'guildChannelRequired'));
+    if (!guildId) throw new Error(t(context.locale)('guildChannelRequired'));
     const client = requireDiscordGatewayClient(context.$client);
     const tagList = tags ? tags.split(',').map((t: string) => t.trim()) : undefined;
     const channel = await client.channels.fetch(channel_id);
     if (!channel || channel.type !== ChannelType.GuildForum) {
-      throw new Error(t(context.locale, 'notForumChannel', { p0: channel_id }));
+      throw new Error(t(context.locale)('notForumChannel', { p0: channel_id }));
     }
     const tagIds = tagList?.length
       ? channel.availableTags?.filter((tag) => tagList.includes(tag.name)).map((tag) => tag.id)
@@ -33,6 +33,6 @@ export default defineAgentTool<{ name: string; content: string; tags?: string }>
       message: { content },
       ...(tagIds?.length ? { appliedTags: tagIds } : {}),
     });
-    return { success: true, thread_id: thread.id, message: t(context.locale, 'forumCreated', { p0: name }) };
+    return { success: true, thread_id: thread.id, message: t(context.locale)('forumCreated', { p0: name }) };
   },
 });

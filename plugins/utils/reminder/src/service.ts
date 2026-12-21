@@ -16,7 +16,7 @@ export class ReminderInputError extends Error {}
 type ReminderDetailKey = 'userCancelled' | 'skipped' | 'unknown' | 'unconfirmed' | 'delivered' | 'deliveryFailed' | 'checkUnconfirmed' | 'featureDisabled';
 const detailKeys: readonly ReminderDetailKey[] = ['userCancelled', 'skipped', 'unknown', 'unconfirmed', 'delivered', 'deliveryFailed', 'checkUnconfirmed', 'featureDisabled'];
 function taskDetail(locale: Locale | undefined, detailKey: ReminderDetailKey, failureCode?: string) {
-  return { detailKey, detail: t(locale, detailKey, { code: failureCode ?? '' }), failureCode: failureCode ?? null };
+  return { detailKey, detail: t(locale)(detailKey, { code: failureCode ?? '' }), failureCode: failureCode ?? null };
 }
 
 type TaskStatus = 'pending' | 'unknown' | 'delivered' | 'failed' | 'cancelled';
@@ -96,9 +96,9 @@ export class ReminderService {
     assertActor(actor);
     const now = Date.now();
     const locale = resolveLocale(actor.locale);
-    if (!text.trim() || text.length > 500) throw new ReminderInputError(t(locale, 'contentInvalid'));
-    if (!Number.isSafeInteger(at) || at <= now || at - now > MAX_DELAY_SECONDS * 1000) throw new ReminderInputError(t(locale, 'futureRequired'));
-    if (intervalMs !== null && (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000 || intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale, 'intervalInvalid'));
+    if (!text.trim() || text.length > 500) throw new ReminderInputError(t(locale)('contentInvalid'));
+    if (!Number.isSafeInteger(at) || at <= now || at - now > MAX_DELAY_SECONDS * 1000) throw new ReminderInputError(t(locale)('futureRequired'));
+    if (intervalMs !== null && (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000 || intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale)('intervalInvalid'));
     const task: ReminderTask = { id: randomUUID(), senderId: actor.senderId, target: createDeliveryTarget({ conversation: actor.target }),
       locale, text, createdAt: now, nextRunAt: at, intervalMs, status: 'pending', claimId: null, lastRunAt: null, detail: '' };
     await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => {
@@ -106,8 +106,8 @@ export class ReminderService {
       // Completed history is disposable; unconfirmed tasks require an explicit
       // user decision and continue to count against the storage quota.
       const active = book.tasks.filter(item => item.status === 'pending' || item.status === 'unknown');
-      if (active.length >= this.#config.maxTasks) throw new ReminderInputError(t(locale, 'instanceLimit'));
-      if (active.filter(item => sameActor(item, actor)).length >= this.#config.maxTasksPerSender) throw new ReminderInputError(t(locale, 'actorLimit'));
+      if (active.length >= this.#config.maxTasks) throw new ReminderInputError(t(locale)('instanceLimit'));
+      if (active.filter(item => sameActor(item, actor)).length >= this.#config.maxTasksPerSender) throw new ReminderInputError(t(locale)('actorLimit'));
       const historyLimit = Math.max(0, this.#config.maxTasks - active.length - 1);
       const history = historyLimit > 0 ? book.tasks.filter(item => item.status !== 'pending' && item.status !== 'unknown').slice(-historyLimit) : [];
       return boundedBook([...active, ...history, task], locale);
@@ -176,7 +176,7 @@ export class ReminderService {
           // recurring ones skip this run and keep their schedule for when the switch is back on.
           status = task.intervalMs === null ? 'failed' : 'pending'; detail = taskDetail(task.locale, 'featureDisabled');
         } else try {
-          const id = await this.#outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale), 'notification', { text: task.text })), { locale: resolveLocale(task.locale) });
+          const id = await this.#outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale))('notification', { text: task.text })), { locale: resolveLocale(task.locale) });
           if (id) { status = task.intervalMs === null ? 'delivered' : 'pending'; detail = taskDetail(task.locale, 'delivered'); }
         } catch (error) {
           if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') {
@@ -195,9 +195,9 @@ export class ReminderService {
   describe(task: ReminderTask, locale: Locale = resolveLocale(task.locale)): string {
     // #1250: `YYYY-MM-DD HH:mm:ss` in the configured zone, as the creation preview shows it.
     const date = formatDateTime(task.nextRunAt, locale, { timeZone: this.#config.timezone });
-    const state = t(locale, { pending: 'pending', unknown: 'unknownStatus', delivered: 'deliveredStatus', failed: 'failedStatus', cancelled: 'cancelledStatus' }[task.status] as 'pending' | 'unknownStatus' | 'deliveredStatus' | 'failedStatus' | 'cancelledStatus');
-    const detail = task.detailKey ? t(locale, task.detailKey, { code: task.failureCode ?? '' }) : task.detail;
-    return `${task.id} | ${state} | ${date} (${this.#config.timezone})${task.intervalMs === null ? '' : ` | ${t(locale, 'every', { seconds: task.intervalMs / 1000 })}`}`
+    const state = t(locale)({ pending: 'pending', unknown: 'unknownStatus', delivered: 'deliveredStatus', failed: 'failedStatus', cancelled: 'cancelledStatus' }[task.status] as 'pending' | 'unknownStatus' | 'deliveredStatus' | 'failedStatus' | 'cancelledStatus');
+    const detail = task.detailKey ? t(locale)(task.detailKey, { code: task.failureCode ?? '' }) : task.detail;
+    return `${task.id} | ${state} | ${date} (${this.#config.timezone})${task.intervalMs === null ? '' : ` | ${t(locale)('every', { seconds: task.intervalMs / 1000 })}`}`
       + `\n${task.text}${detail ? `\n${detail}` : ''}`;
   }
 
@@ -214,7 +214,7 @@ export class ReminderService {
     });
     const reminders: ReminderConsoleItem[] = sorted.map(task => {
       const detail = task.detailKey
-        ? t(resolveLocale(task.locale), task.detailKey, { code: task.failureCode ?? '' })
+        ? t(resolveLocale(task.locale))(task.detailKey, { code: task.failureCode ?? '' })
         : task.detail;
       return {
         id: task.id,
@@ -267,9 +267,9 @@ export class ReminderService {
   async updateById(id: string, patch: Readonly<{ text: string; at: number | undefined; intervalMs: number | null | undefined }>, locale?: Locale): Promise<boolean> {
     this.#assertLive(locale);
     const now = Date.now();
-    if (!patch.text.trim() || patch.text.length > 500) throw new ReminderInputError(t(locale, 'contentInvalid'));
-    if (patch.at !== undefined && (!Number.isSafeInteger(patch.at) || patch.at <= now || patch.at - now > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale, 'futureRequired'));
-    if (patch.intervalMs !== null && patch.intervalMs !== undefined && (!Number.isSafeInteger(patch.intervalMs) || patch.intervalMs < 60_000 || patch.intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale, 'intervalInvalid'));
+    if (!patch.text.trim() || patch.text.length > 500) throw new ReminderInputError(t(locale)('contentInvalid'));
+    if (patch.at !== undefined && (!Number.isSafeInteger(patch.at) || patch.at <= now || patch.at - now > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale)('futureRequired'));
+    if (patch.intervalMs !== null && patch.intervalMs !== undefined && (!Number.isSafeInteger(patch.intervalMs) || patch.intervalMs < 60_000 || patch.intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale)('intervalInvalid'));
     let updated = false;
     await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => {
       if (!current || !Array.isArray(current.tasks)) return current;
@@ -325,7 +325,7 @@ export class ReminderService {
     return cleared;
   }
 
-  #assertLive(locale?: Locale): void { if (this.#stopped) throw new Error(t(locale, 'serviceStopped')); }
+  #assertLive(locale?: Locale): void { if (this.#stopped) throw new Error(t(locale)('serviceStopped')); }
 }
 
 function sameActor(task: ReminderTask, actor: ReminderActor): boolean {
@@ -349,15 +349,15 @@ function readBook(value: ReminderBook | undefined, locale?: Locale): ReminderBoo
       createDeliveryTarget({ conversation: task.target });
     }
     return boundedBook(value.tasks);
-  } catch { throw new Error(t(locale, 'invalidState')); }
+  } catch { throw new Error(t(locale)('invalidState')); }
 }
 function boundedBook(tasks: readonly ReminderTask[], locale?: Locale): ReminderBook {
   const book: ReminderBook = { version: 1, tasks };
-  if (new TextEncoder().encode(JSON.stringify(book)).byteLength > 60 * 1024) throw new ReminderInputError(t(locale, 'storageLimit'));
+  if (new TextEncoder().encode(JSON.stringify(book)).byteLength > 60 * 1024) throw new ReminderInputError(t(locale)('storageLimit'));
   return book;
 }
 
 function assertActor(actor: ReminderActor): void {
-  if (!actor.senderId) throw new ReminderInputError(t(actor.locale, 'toolSender'));
+  if (!actor.senderId) throw new ReminderInputError(t(actor.locale)('toolSender'));
   createDeliveryTarget({ conversation: actor.target });
 }

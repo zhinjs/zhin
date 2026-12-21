@@ -1,73 +1,44 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-export const messages = createMessages({
-  bindTaskFailed: { 'zh-CN': '获取绑定任务失败: {error}', en: 'Could not create the binding task: {error}' },
-  "kindPrompt": {
-    "zh-CN": "请回复 public（公域）或 private（私域），确认后保存账号；需手动启动。",
-    "en": "Reply public or private to save the account, then start it explicitly."
+export const messages = createTranslator({
+  "zh-CN": {
+    bindTaskFailed: '获取绑定任务失败: {error}',
+    kindPrompt: "请回复 public（公域）或 private（私域），确认后保存账号；需手动启动。",
+    cancelHint: "也可发 {command} 取消。",
+    bindingBusy: "⚠️ 有进行中的扫码绑定，请先取消当前绑定流程",
+    kindBusy: "⚠️ endpoint「{id}」等待公域/私域选择，请回复 public/private",
+    endpointSaved: "✅ 已按 botKind={kind} 保存账号「{id}」。\nintents: {intents}。\n尚未启动，请显式启动此账号。",
+    existingFlow: "已有进行中的 QQ 机器人绑定或待确认的公域/私域选择，请先取消后再试",
+    scanLink: "请用手机 QQ 打开以下链接完成扫码绑定（二维码图片出站暂未支持，故发送链接）：\n{url}",
+    qrExpired: "二维码已过期，正在刷新，请扫描新链接…",
+    noInteractiveKind: "\n（当前会话无法交互选择公/私域；私域请手动改配置。）",
+    scanned: "✅ 扫码成功！endpoint「{id}」。\n{prompt}",
+    writeFailed: "绑定成功但写入配置失败：{error}",
+    bindingFailed: "❌ QQ 绑定失败：{error}",
+    cancelled: "已取消进行中的 QQ 绑定流程",
+    pendingCancelled: "已取消 endpoint「{name}」的绑定（尚未写入任何文件）",
+    noFlow: "当前没有进行中的 QQ 绑定流程",
+    kindUnrecognized: "未识别「{raw}」。{prompt}",
+    configFailed: "写入配置失败：{error}",
   },
-  "cancelHint": {
-    "zh-CN": "也可发 {command} 取消。",
-    "en": "Send {command} to cancel."
+  en: {
+    bindTaskFailed: 'Could not create the binding task: {error}',
+    kindPrompt: "Reply public or private to save the account, then start it explicitly.",
+    cancelHint: "Send {command} to cancel.",
+    bindingBusy: "⚠️ A QR binding is in progress; cancel it before starting another",
+    kindBusy: "⚠️ Endpoint “{id}” is waiting for public/private selection",
+    endpointSaved: "✅ Saved account “{id}” with botKind={kind}.\nintents: {intents}.\nThe account is inactive; start it explicitly.",
+    existingFlow: "A QQ binding or public/private selection is already in progress; cancel it before trying again",
+    scanLink: "Open this link in mobile QQ to scan and bind the bot:\n{url}",
+    qrExpired: "The QR code expired. Refreshing; scan the new link…",
+    noInteractiveKind: "\n(This source cannot answer public/private selection. Edit the configuration manually for a private bot.)",
+    scanned: "✅ QR binding succeeded for endpoint “{id}”.\n{prompt}",
+    writeFailed: "Binding succeeded but configuration could not be saved: {error}",
+    bindingFailed: "❌ QQ binding failed: {error}",
+    cancelled: "The active QQ binding was cancelled",
+    pendingCancelled: "Binding for endpoint “{name}” cancelled; no files were written",
+    noFlow: "No QQ binding is in progress",
+    kindUnrecognized: "Unrecognized answer “{raw}”. {prompt}",
+    configFailed: "Could not save configuration: {error}",
   },
-  "bindingBusy": {
-    "zh-CN": "⚠️ 有进行中的扫码绑定，请先取消当前绑定流程",
-    "en": "⚠️ A QR binding is in progress; cancel it before starting another"
-  },
-  "kindBusy": {
-    "zh-CN": "⚠️ endpoint「{id}」等待公域/私域选择，请回复 public/private",
-    "en": "⚠️ Endpoint “{id}” is waiting for public/private selection"
-  },
-  "endpointSaved": {
-    "zh-CN": "✅ 已按 botKind={kind} 保存账号「{id}」。\nintents: {intents}。\n尚未启动，请显式启动此账号。",
-    "en": "✅ Saved account “{id}” with botKind={kind}.\nintents: {intents}.\nThe account is inactive; start it explicitly."
-  },
-  "existingFlow": {
-    "zh-CN": "已有进行中的 QQ 机器人绑定或待确认的公域/私域选择，请先取消后再试",
-    "en": "A QQ binding or public/private selection is already in progress; cancel it before trying again"
-  },
-  "scanLink": {
-    "zh-CN": "请用手机 QQ 打开以下链接完成扫码绑定（二维码图片出站暂未支持，故发送链接）：\n{url}",
-    "en": "Open this link in mobile QQ to scan and bind the bot:\n{url}"
-  },
-  "qrExpired": {
-    "zh-CN": "二维码已过期，正在刷新，请扫描新链接…",
-    "en": "The QR code expired. Refreshing; scan the new link…"
-  },
-  "noInteractiveKind": {
-    "zh-CN": "\n（当前会话无法交互选择公/私域；私域请手动改配置。）",
-    "en": "\n(This source cannot answer public/private selection. Edit the configuration manually for a private bot.)"
-  },
-  "scanned": {
-    "zh-CN": "✅ 扫码成功！endpoint「{id}」。\n{prompt}",
-    "en": "✅ QR binding succeeded for endpoint “{id}”.\n{prompt}"
-  },
-  "writeFailed": {
-    "zh-CN": "绑定成功但写入配置失败：{error}",
-    "en": "Binding succeeded but configuration could not be saved: {error}"
-  },
-  "bindingFailed": {
-    "zh-CN": "❌ QQ 绑定失败：{error}",
-    "en": "❌ QQ binding failed: {error}"
-  },
-  "cancelled": {
-    "zh-CN": "已取消进行中的 QQ 绑定流程",
-    "en": "The active QQ binding was cancelled"
-  },
-  "pendingCancelled": {
-    "zh-CN": "已取消 endpoint「{name}」的绑定（尚未写入任何文件）",
-    "en": "Binding for endpoint “{name}” cancelled; no files were written"
-  },
-  "noFlow": {
-    "zh-CN": "当前没有进行中的 QQ 绑定流程",
-    "en": "No QQ binding is in progress"
-  },
-  "kindUnrecognized": {
-    "zh-CN": "未识别「{raw}」。{prompt}",
-    "en": "Unrecognized answer “{raw}”. {prompt}"
-  },
-  "configFailed": {
-    "zh-CN": "写入配置失败：{error}",
-    "en": "Could not save configuration: {error}"
-  }
 });

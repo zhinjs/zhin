@@ -22,10 +22,10 @@ export async function createPersonalReminder(
   const locale = resolveLocale(context.locale);
   const createCommand = context.formatCommand('remind create');
   const listCommand = context.formatCommand('remind list');
-  const restart = createCommand ? t(locale, 'restartCommand', { command: createCommand }) : t(locale, 'restart');
-  const timeoutText = `${t(locale, 'flowTimeout')} ${restart}`;
-  const checkExisting = listCommand ? t(locale, 'checkCommand', { command: listCommand }) : t(locale, 'checkNoCommand');
-  if (!context.input?.sender?.id || !context.interaction || !context.input.$replyFrom && !context.input.$reply) return t(locale, 'needsChat');
+  const restart = createCommand ? t(locale)('restartCommand', { command: createCommand }) : t(locale)('restart');
+  const timeoutText = `${t(locale)('flowTimeout')} ${restart}`;
+  const checkExisting = listCommand ? t(locale)('checkCommand', { command: listCommand }) : t(locale)('checkNoCommand');
+  if (!context.input?.sender?.id || !context.interaction || !context.input.$replyFrom && !context.input.$reply) return t(locale)('needsChat');
   const deadline = Date.now() + FLOW_TIMEOUT;
   let creating = false;
   try {
@@ -56,7 +56,7 @@ export async function createPersonalReminder(
       // ADR 0061 P5: only the person who started the reminder answers; an invalid answer re-sends
       // the prompt at most once (Core), so chatting meanwhile is not answered with the whole prompt again.
       const reply = (await interaction.ask({ type: 'text', title, description,
-        tip: t(locale, 'answerTip'), maxLength, answeredBy: 'target',
+        tip: t(locale)('answerTip'), maxLength, answeredBy: 'target',
         timeout: remaining, timeoutText, signal: context.signal,
       })).trim();
       checkDeadline(); checkCancel(reply); return reply;
@@ -68,7 +68,7 @@ export async function createPersonalReminder(
     let timeError = '';
     while (!parsed) {
       checkDeadline();
-      if (!expression) expression = await ask('time', t(locale, 'askWhen'), [timeError, t(locale, 'whenHelp', { timezone })].filter(Boolean).join('\n'), 200);
+      if (!expression) expression = await ask('time', t(locale)('askWhen'), [timeError, t(locale)('whenHelp', { timezone })].filter(Boolean).join('\n'), 200);
       try {
         parsed = parseNaturalReminderTime(expression, { now: Date.now(), timezone, locale });
       }
@@ -80,42 +80,42 @@ export async function createPersonalReminder(
     let text = parameters.text?.trim();
     let textError = '';
     while (!text || text.length > 500 || isCommand(text)) {
-      if (text) textError = isCommand(text) ? t(locale, 'bodyCommand') : t(locale, 'bodyLimit');
-      text = await ask('body', t(locale, 'askBody'), [textError, t(locale, 'bodyHelp')].filter(Boolean).join('\n'), 500);
+      if (text) textError = isCommand(text) ? t(locale)('bodyCommand') : t(locale)('bodyLimit');
+      text = await ask('body', t(locale)('askBody'), [textError, t(locale)('bodyHelp')].filter(Boolean).join('\n'), 500);
     }
     const target = actor.target;
-    const scene = `${target.kind} ${target.id}${target.parent ? `; ${t(locale, 'parent')} ${target.parent.kind} ${target.parent.id}` : ''}${target.threadId ? `; ${t(locale, 'thread')} ${target.threadId}` : ''}`;
+    const scene = `${target.kind} ${target.id}${target.parent ? `; ${t(locale)('parent')} ${target.parent.kind} ${target.parent.id}` : ''}${target.threadId ? `; ${t(locale)('thread')} ${target.threadId}` : ''}`;
     // #1250: the account's name, not its internal adapter / capability IDs.
     const account = reminderAccountName(context.input, target.endpoint);
     // #1250 (reminder-confirm-text-only): the preview is the confirmation prompt itself — one message,
     // so other chat cannot land between them — and Core's `confirm` type gives 确认 / 取消 buttons
     // where the platform has them and numbered text options elsewhere. Values from the sender or the
     // platform are code, so the prompt's Markdown never interprets them (shown verbatim on both).
-    const preview = t(locale, 'preview', { time: formatReminderTime(parsed.at, parsed.timezone),
+    const preview = t(locale)('preview', { time: formatReminderTime(parsed.at, parsed.timezone),
       scene: markdownCode(scene), account: markdownCode(account), text: markdownFence(text) });
     // ADR 0061 P5: only the person who started the reminder answers; anything that is not an
     // explicit confirmation or cancellation keeps the prompt waiting (re-sent at most once by Core).
-    const confirmed = await interaction.ask({ type: 'confirm', title: t(locale, 'askConfirm'),
-      description: `${preview}\n\n${checkExisting}`, tip: t(locale, 'confirmHelp'), answeredBy: 'target',
-      invalidText: t(locale, 'confirmInvalid'), timeout: stepRemaining('confirmation'), timeoutText, signal: context.signal,
+    const confirmed = await interaction.ask({ type: 'confirm', title: t(locale)('askConfirm'),
+      description: `${preview}\n\n${checkExisting}`, tip: t(locale)('confirmHelp'), answeredBy: 'target',
+      invalidText: t(locale)('confirmInvalid'), timeout: stepRemaining('confirmation'), timeoutText, signal: context.signal,
     });
     if (!confirmed) throw new ReminderCreationCancelled();
     checkDeadline();
-    if (parsed.at <= Date.now()) return `${t(locale, 'expired')} ${restart}`;
+    if (parsed.at <= Date.now()) return `${t(locale)('expired')} ${restart}`;
     const service = context.use(reminderServiceToken);
     creating = true;
     const task = await service.add(actor, text, parsed.at, null);
-    return `${t(locale, 'personalCreated')}\n${service.describe(task, locale)}`;
+    return `${t(locale)('personalCreated')}\n${service.describe(task, locale)}`;
   } catch (error) {
-    if (error instanceof ReminderCreationCancelled) return t(locale, 'flowCancelled');
-    if (error instanceof ReminderInputError) return t(locale, 'notCreated', { error: error.message });
+    if (error instanceof ReminderCreationCancelled) return t(locale)('flowCancelled');
+    if (error instanceof ReminderInputError) return t(locale)('notCreated', { error: error.message });
     if (creating) return checkExisting;
     if (context.signal.aborted
       || error instanceof Error && ['UserInteractionTimeoutError', 'UserInteractionSupersededError', 'UserInteractionCancelledError', 'AbortError'].includes(error.name)) return undefined;
     if (error instanceof Error && /(?:retired|inactive generation|scope has ended)/iu.test(error.message)) return undefined;
     // Core reports ask timeouts itself; this deadline can instead expire during preview delivery.
     if (error instanceof ReminderCreationDeadline) return timeoutText;
-    if (error instanceof Error && error.name === 'UserInteractionDeliveryError') return t(locale, 'previewFailed');
+    if (error instanceof Error && error.name === 'UserInteractionDeliveryError') return t(locale)('previewFailed');
     throw error;
   }
 }

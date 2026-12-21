@@ -18,6 +18,6 @@ export default defineAgentTool<{
     const client = context.$client;
     await client.pins.add({ channel, timestamp });
     const success = true;
-    return { success, message: success ? t(context.locale, 'messagePinned') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('messagePinned') : t(context.locale)('operationFailed') };
   },
 });

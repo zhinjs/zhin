@@ -25,13 +25,13 @@ export function qrcodeDescriptor(input: { image?: string }, locale?: Locale): Lo
   return {
     id: ICQQ_CHALLENGE_IDS.qrcode,
     kind: 'qrcode',
-    title: t(locale, 'qrTitle'),
+    title: t(locale)('qrTitle'),
     help: {
-      short: t(locale, 'qrShort'),
-      steps: [t(locale, 'qrStepScan'), t(locale, 'qrStepConfirm'), t(locale, 'qrStepContinue')],
+      short: t(locale)('qrShort'),
+      steps: [t(locale)('qrStepScan'), t(locale)('qrStepConfirm'), t(locale)('qrStepContinue')],
     },
     media: { ...(input.image ? { qrImage: input.image } : {}), refreshable: true },
-    actions: [{ id: 'confirm', label: t(locale, 'qrConfirm'), variant: 'primary' }],
+    actions: [{ id: 'confirm', label: t(locale)('qrConfirm'), variant: 'primary' }],
   };
 }
 
@@ -40,39 +40,39 @@ export function sliderDescriptor(url: string | undefined, locale?: Locale): Logi
   return {
     id: ICQQ_CHALLENGE_IDS.slider,
     kind: 'slider',
-    title: t(locale, 'sliderTitle'),
+    title: t(locale)('sliderTitle'),
     help: {
-      short: t(locale, 'sliderShort'),
+      short: t(locale)('sliderShort'),
       steps: [
-        { text: t(locale, 'sliderStepOpen'), ...(url ? { blockId: 'slider-link', doneWhen: 'opened' as const } : {}) },
-        t(locale, 'sliderStepDevtools'),
-        t(locale, 'sliderStepCopy'),
+        { text: t(locale)('sliderStepOpen'), ...(url ? { blockId: 'slider-link', doneWhen: 'opened' as const } : {}) },
+        t(locale)('sliderStepDevtools'),
+        t(locale)('sliderStepCopy'),
       ],
     },
-    ...(url ? { blocks: [{ kind: 'link' as const, id: 'slider-link', label: t(locale, 'sliderLink'), url }] } : {}),
+    ...(url ? { blocks: [{ kind: 'link' as const, id: 'slider-link', label: t(locale)('sliderLink'), url }] } : {}),
     ...(query ? { media: { captcha: { provider: 'tencent' as const, query } } } : {}),
-    input: { kind: 'ticket', label: t(locale, 'sliderInput'), extract: 'ticket-json-or-url' },
-    actions: [{ id: 'submit', label: t(locale, 'loginSubmit'), variant: 'primary', requiresInput: true }],
+    input: { kind: 'ticket', label: t(locale)('sliderInput'), extract: 'ticket-json-or-url' },
+    actions: [{ id: 'submit', label: t(locale)('loginSubmit'), variant: 'primary', requiresInput: true }],
   };
 }
 
 export function deviceDescriptor(input: { url?: string; phone?: string }, locale?: Locale): LoginChallengeDescriptor {
   const steps: LoginHelpStep[] = [
-    input.url ? { text: t(locale, 'deviceStepScan'), blockId: 'verify-link', doneWhen: 'opened' } : t(locale, 'deviceStepNoLink'),
-    t(locale, 'deviceStepVerify'),
-    t(locale, 'deviceStepContinue'),
+    input.url ? { text: t(locale)('deviceStepScan'), blockId: 'verify-link', doneWhen: 'opened' } : t(locale)('deviceStepNoLink'),
+    t(locale)('deviceStepVerify'),
+    t(locale)('deviceStepContinue'),
   ];
-  if (input.phone) steps.push(t(locale, 'deviceStepSms'));
+  if (input.phone) steps.push(t(locale)('deviceStepSms'));
   return {
     id: ICQQ_CHALLENGE_IDS.device,
     kind: 'device',
-    title: t(locale, 'deviceTitle'),
-    help: { short: t(locale, 'deviceShort'), steps },
-    ...(input.url ? { blocks: [{ kind: 'link' as const, id: 'verify-link', label: t(locale, 'deviceLink'), url: input.url, showQr: true }] } : {}),
+    title: t(locale)('deviceTitle'),
+    help: { short: t(locale)('deviceShort'), steps },
+    ...(input.url ? { blocks: [{ kind: 'link' as const, id: 'verify-link', label: t(locale)('deviceLink'), url: input.url, showQr: true }] } : {}),
     actions: [
-      { id: 'continue', label: t(locale, 'deviceContinue'), variant: 'primary' },
+      { id: 'continue', label: t(locale)('deviceContinue'), variant: 'primary' },
       // The SDK only reports a phone when SMS verification is possible for this lock.
-      ...(input.phone ? [{ id: 'sms', label: t(locale, 'deviceSms'), variant: 'secondary' as const }] : []),
+      ...(input.phone ? [{ id: 'sms', label: t(locale)('deviceSms'), variant: 'secondary' as const }] : []),
     ],
   };
 }
@@ -81,12 +81,12 @@ export function smsDescriptor(input: { phone?: string }, locale?: Locale): Login
   return {
     id: ICQQ_CHALLENGE_IDS.sms,
     kind: 'sms',
-    title: t(locale, 'smsTitle'),
-    help: { short: t(locale, 'smsShort', { phone: input.phone || t(locale, 'smsPhoneFallback') }) },
-    input: { kind: 'code', label: t(locale, 'smsInput'), length: 6, pattern: '^\\d{6}$', patternHint: t(locale, 'smsHint') },
+    title: t(locale)('smsTitle'),
+    help: { short: t(locale)('smsShort', { phone: input.phone || t(locale)('smsPhoneFallback') }) },
+    input: { kind: 'code', label: t(locale)('smsInput'), length: 6, pattern: '^\\d{6}$', patternHint: t(locale)('smsHint') },
     actions: [
-      { id: 'submit', label: t(locale, 'loginSubmit'), variant: 'primary', requiresInput: true },
-      { id: 'resend', label: t(locale, 'smsResend'), variant: 'secondary', cooldownMs: ICQQ_SMS_COOLDOWN_MS },
+      { id: 'submit', label: t(locale)('loginSubmit'), variant: 'primary', requiresInput: true },
+      { id: 'resend', label: t(locale)('smsResend'), variant: 'secondary', cooldownMs: ICQQ_SMS_COOLDOWN_MS },
     ],
   };
 }
@@ -95,27 +95,27 @@ export function authDescriptor(input: { url?: string; device?: unknown }, locale
   const deviceJson = formatDeviceJson(input.device);
   const hasLink = !!input.url;
   const steps: LoginHelpStep[] = [];
-  if (deviceJson) steps.push({ text: t(locale, 'authStepCopy'), blockId: 'device-json', doneWhen: 'copied' });
-  steps.push(hasLink ? { text: t(locale, 'authStepOpen'), blockId: 'verify-link', doneWhen: 'opened' } : t(locale, 'authStepOpen'));
-  steps.push(deviceJson ? { text: t(locale, 'authStepScript'), blockId: 'helper-script', doneWhen: 'copied' } : t(locale, 'authStepVerify'));
-  steps.push({ text: t(locale, 'authStepContinue'), doneWhen: 'manual' });
+  if (deviceJson) steps.push({ text: t(locale)('authStepCopy'), blockId: 'device-json', doneWhen: 'copied' });
+  steps.push(hasLink ? { text: t(locale)('authStepOpen'), blockId: 'verify-link', doneWhen: 'opened' } : t(locale)('authStepOpen'));
+  steps.push(deviceJson ? { text: t(locale)('authStepScript'), blockId: 'helper-script', doneWhen: 'copied' } : t(locale)('authStepVerify'));
+  steps.push({ text: t(locale)('authStepContinue'), doneWhen: 'manual' });
   return {
     id: ICQQ_CHALLENGE_IDS.auth,
     kind: 'auth',
-    title: t(locale, 'authTitle'),
-    help: { short: t(locale, 'authShort'), steps, ...(deviceJson ? { warning: t(locale, 'authWarning') } : {}) },
+    title: t(locale)('authTitle'),
+    help: { short: t(locale)('authShort'), steps, ...(deviceJson ? { warning: t(locale)('authWarning') } : {}) },
     blocks: [
       ...(deviceJson ? [{
-        kind: 'copy' as const, id: 'device-json', label: t(locale, 'authJson'), content: deviceJson, format: 'json' as const,
+        kind: 'copy' as const, id: 'device-json', label: t(locale)('authJson'), content: deviceJson, format: 'json' as const,
         sensitive: true, ...(hasLink ? { thenOpen: 'verify-link' } : {}),
       }] : []),
-      ...(hasLink ? [{ kind: 'link' as const, id: 'verify-link', label: t(locale, 'authLink'), url: input.url!, showQr: true }] : []),
+      ...(hasLink ? [{ kind: 'link' as const, id: 'verify-link', label: t(locale)('authLink'), url: input.url!, showQr: true }] : []),
       ...(deviceJson ? [{
-        kind: 'copy' as const, id: 'helper-script', label: t(locale, 'authScript'), content: icqqAuthHelperScript(locale),
-        format: 'script' as const, collapsed: true, collapsedLabel: t(locale, 'authScriptCollapsed'), bookmarklet: true,
+        kind: 'copy' as const, id: 'helper-script', label: t(locale)('authScript'), content: icqqAuthHelperScript(locale),
+        format: 'script' as const, collapsed: true, collapsedLabel: t(locale)('authScriptCollapsed'), bookmarklet: true,
       }] : []),
     ],
-    actions: [{ id: 'continue', label: t(locale, 'authContinue'), variant: 'primary' }],
+    actions: [{ id: 'continue', label: t(locale)('authContinue'), variant: 'primary' }],
   };
 }
 

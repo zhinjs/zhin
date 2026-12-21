@@ -11,7 +11,7 @@ export type SlackToolContext = ToolExecutionContext<unknown, 'slack'>;
 export function currentChannel(context: SlackToolContext, options: { readonly allowDirect?: boolean } = {}): string {
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'slack' ? origin.conversation : undefined;
-  if (!conversation || (conversation.kind === 'private' && !options.allowDirect)) throw new Error(t(context.locale, 'channelRequired'));
+  if (!conversation || (conversation.kind === 'private' && !options.allowDirect)) throw new Error(t(context.locale)('channelRequired'));
   context.signal?.throwIfAborted();
   return conversation.id;
 }

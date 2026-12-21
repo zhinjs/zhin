@@ -1,4 +1,4 @@
-import { createMessages, formatList, type Locale } from 'zhin.js/i18n';
+import { createTranslator, formatList, type Locale } from 'zhin.js/i18n';
 
 const catalog = {
   "cloudMetadata": {
@@ -318,7 +318,10 @@ const catalog = {
     "en": "An error occurred: {detail}"
   }
 } as const;
-const translate = createMessages(catalog);
+const translate = createTranslator({
+  'zh-CN': Object.fromEntries(Object.entries(catalog).map(([k, v]) => [k, v['zh-CN']])) as Record<keyof typeof catalog, string>,
+  en: Object.fromEntries(Object.entries(catalog).map(([k, v]) => [k, v.en])) as Record<keyof typeof catalog, string>,
+});
 
 export type NettoolsMessageKey = keyof typeof catalog;
 export type NettoolsMessageValue = string | number | NettoolsMessage | readonly (string | NettoolsMessage)[];
@@ -338,5 +341,5 @@ export function formatMessage(detail: NettoolsMessage, locale: Locale = 'zh-CN')
     if (Array.isArray(item)) return formatList(locale, item.map((part) => String(value(part))), { separator: 'semicolon' });
     return formatMessage(item as NettoolsMessage, locale);
   };
-  return translate(locale, detail.key, Object.fromEntries(Object.entries(detail.values).map(([key, item]) => [key, value(item)])));
+  return translate(locale)(detail.key, Object.fromEntries(Object.entries(detail.values).map(([key, item]) => [key, value(item)])));
 }

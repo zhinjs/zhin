@@ -1,12 +1,24 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-export const messages = createMessages({
-  views: { 'zh-CN': '播放', en: 'Views' },
-  danmaku: { 'zh-CN': '弹幕', en: 'Danmaku' },
-  likes: { 'zh-CN': '点赞', en: 'Likes' },
-  status: { 'zh-CN': '状态', en: 'Status' },
-  comments: { 'zh-CN': '评论', en: 'Comments' },
-  language: { 'zh-CN': '语言', en: 'Language' },
-  douyin: { 'zh-CN': '抖音', en: 'Douyin' },
-  xiaohongshu: { 'zh-CN': '小红书', en: 'Xiaohongshu' },
+export const messages = createTranslator({
+  "zh-CN": {
+    views: '播放',
+    danmaku: '弹幕',
+    likes: '点赞',
+    status: '状态',
+    comments: '评论',
+    language: '语言',
+    douyin: '抖音',
+    xiaohongshu: '小红书',
+  },
+  en: {
+    views: 'Views',
+    danmaku: 'Danmaku',
+    likes: 'Likes',
+    status: 'Status',
+    comments: 'Comments',
+    language: 'Language',
+    douyin: 'Douyin',
+    xiaohongshu: 'Xiaohongshu',
+  },
 });

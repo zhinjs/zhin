@@ -15,7 +15,7 @@ export default defineCommand({
     const [key, ...valueParts] = args.map(String);
 
     if (!VALID_SOURCES.has(source)) {
-      return t(locale, 'unsupported', { source }) + '\n' + t(locale, 'sources', { sources: [...VALID_SOURCES].join(', ') });
+      return t(locale)('unsupported', { source }) + '\n' + t(locale)('sources', { sources: [...VALID_SOURCES].join(', ') });
     }
     if (!key || valueParts.length === 0) {
       const command = formatCommand('cookie set');
@@ -23,6 +23,6 @@ export default defineCommand({
     }
 
     await use(musicRuntimeToken).credentials.set(source as MusicSource, key, valueParts.join(' '));
-    return t(locale, 'saved', { source: sourceName(source as MusicSource, locale), key });
+    return t(locale)('saved', { source: sourceName(source as MusicSource, locale), key });
   },
 });

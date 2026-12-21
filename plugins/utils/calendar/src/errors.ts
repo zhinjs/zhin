@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 
 const catalog = {
   timezone: { 'zh-CN': '未知时区：{value}', en: 'Unknown timezone: {value}' },
@@ -17,7 +17,10 @@ const catalog = {
   refreshHttp: { 'zh-CN': '{provider}: token 刷新失败 HTTP {status}：{detail}', en: '{provider}: token refresh failed, HTTP {status}: {detail}' },
   refreshAccessMissing: { 'zh-CN': '{provider}: 刷新响应缺少 access_token', en: '{provider}: the refresh response has no access_token' },
 } as const;
-const messages = createMessages(catalog);
+const messages = createTranslator({
+  'zh-CN': Object.fromEntries(Object.entries(catalog).map(([k, v]) => [k, v['zh-CN']])) as Record<keyof typeof catalog, string>,
+  en: Object.fromEntries(Object.entries(catalog).map(([k, v]) => [k, v.en])) as Record<keyof typeof catalog, string>,
+});
 
 /** Calendar-owned failures retain their code and raw parameters until presentation. */
 export class CalendarError extends Error {
@@ -25,10 +28,10 @@ export class CalendarError extends Error {
   readonly params: Readonly<Record<string, string | number>>;
 
   constructor(code: keyof typeof catalog, params: Readonly<Record<string, string | number>> = {}, locale?: Locale) {
-    super(messages(locale, code, params));
+    super(messages(locale)(code, params));
     this.name = 'CalendarError';
     this.code = code;
     this.params = params;
   }
-  format(locale?: Locale): string { return messages(locale, this.code, this.params); }
+  format(locale?: Locale): string { return messages(locale)(this.code, this.params); }
 }

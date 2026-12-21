@@ -350,29 +350,29 @@ function unregistered(domain: string, source: string): WhoisRecord {
 
 export function formatWhoisRecord(record: WhoisRecord, locale: Locale = 'zh-CN'): string {
   if (!record.registered) {
-    return messages(locale, 'noWhois', { domain: record.domain });
+    return messages(locale)('noWhois', { domain: record.domain });
   }
-  const lines = [messages(locale, 'whoisHeader', { domain: record.domain, source: record.source })];
+  const lines = [messages(locale)('whoisHeader', { domain: record.domain, source: record.source })];
   if (record.registrar) {
-    lines.push(messages(locale, 'registrar', { value: record.registrar }));
+    lines.push(messages(locale)('registrar', { value: record.registrar }));
   }
   if (record.createdAt) {
-    lines.push(messages(locale, 'createdAt', { value: formatDate(record.createdAt) }));
+    lines.push(messages(locale)('createdAt', { value: formatDate(record.createdAt) }));
   }
   if (record.expiresAt) {
-    lines.push(messages(locale, 'expiresAt', { value: formatDate(record.expiresAt) }));
+    lines.push(messages(locale)('expiresAt', { value: formatDate(record.expiresAt) }));
   }
   if (record.updatedAt) {
-    lines.push(messages(locale, 'updatedAt', { value: formatDate(record.updatedAt) }));
+    lines.push(messages(locale)('updatedAt', { value: formatDate(record.updatedAt) }));
   }
   if (record.statuses.length > 0) {
-    lines.push(messages(locale, 'status', { value: record.statuses.join(', ') }));
+    lines.push(messages(locale)('status', { value: record.statuses.join(', ') }));
   }
   if (record.nameservers.length > 0) {
-    lines.push(messages(locale, 'nameservers', { value: record.nameservers.join(', ') }));
+    lines.push(messages(locale)('nameservers', { value: record.nameservers.join(', ') }));
   }
   if (record.dnssec !== undefined) {
-    lines.push(messages(locale, 'dnssec', { value: messages(locale, record.dnssec ? 'enabled' : 'disabled') }));
+    lines.push(messages(locale)('dnssec', { value: messages(locale)(record.dnssec ? 'enabled' : 'disabled') }));
   }
   return lines.join('\n');
 }

@@ -1,16 +1,14 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-export const messages = createMessages({
-  "groupRequired": {
-    "zh-CN": "此操作仅支持当前 QQ 群",
-    "en": "This operation requires the current QQ group"
+export const messages = createTranslator({
+  "zh-CN": {
+    groupRequired: "此操作仅支持当前 QQ 群",
+    setFailed: "设置失败",
+    titleChanged: "已将 {p0} 的头衔设为 \"{p1}\"",
   },
-  "setFailed": {
-    "zh-CN": "设置失败",
-    "en": "Update failed"
+  en: {
+    groupRequired: "This operation requires the current QQ group",
+    setFailed: "Update failed",
+    titleChanged: "Title for {p0} set to \"{p1}\"",
   },
-  "titleChanged": {
-    "zh-CN": "已将 {p0} 的头衔设为 \"{p1}\"",
-    "en": "Title for {p0} set to \"{p1}\""
-  }
 });

@@ -29,7 +29,7 @@ function hasUnsupportedAddress(input: unknown): boolean {
 }
 
 export function channelSourceError(input: unknown, locale: Locale = 'zh-CN'): string {
-  return messages(locale, hasUnsupportedAddress(input) ? 'address' : 'source');
+  return messages(locale)(hasUnsupportedAddress(input) ? 'address' : 'source');
 }
 
 /** No IM source means no destination; callers must not invent a global subscription. */

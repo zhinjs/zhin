@@ -21,7 +21,7 @@ export default defineAgentTool<{
   }, context) {
     const endpoint = context.$client;
     const result = await endpoint.uploadFile(file_path, file_type);
-    if (result === null) return { success: false, file_key: null, message: t(context.locale, 'fileUploadFailed') };
-    return { success: true, file_key: result, message: t(context.locale, 'fileUploaded', { p0: result }) };
+    if (result === null) return { success: false, file_key: null, message: t(context.locale)('fileUploadFailed') };
+    return { success: true, file_key: result, message: t(context.locale)('fileUploaded', { p0: result }) };
   },
 });

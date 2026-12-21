@@ -2,7 +2,7 @@
  * Parse GitHub Issue/PR channel context from IM messages.
  */
 import type { Message } from 'zhin.js';
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import { buildChannelId, parseChannelId, type ParsedChannel } from './types.js';
 import type { GhClient } from './gh-client.js';
 
@@ -33,7 +33,7 @@ export async function resolveWorkspaceBranch(
       const base = pr.data.base?.ref ?? 'main';
       return { branch: pr.data.head.ref, base };
     }
-    throw new Error(t(locale, 'missingHead', { number: ctx.number }));
+    throw new Error(t(locale)('missingHead', { number: ctx.number }));
   }
 
   const repoInfo = await gh.getRepo(ctx.repo);
@@ -47,6 +47,11 @@ export function formatChannelContext(ctx: GitHubChannelContext): string {
   return buildChannelId(ctx.repo, ctx.type, ctx.number);
 }
 
-const t = createMessages({
-  missingHead: { 'zh-CN': '无法读取 PR #{number} 的 head 分支', en: 'Cannot read the head branch of PR #{number}' },
+const t = createTranslator({
+  "zh-CN": {
+    missingHead: '无法读取 PR #{number} 的 head 分支',
+  },
+  en: {
+    missingHead: 'Cannot read the head branch of PR #{number}',
+  },
 });

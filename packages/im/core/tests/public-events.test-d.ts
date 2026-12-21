@@ -44,16 +44,21 @@ defineHandler({
 });
 
 // Language and command references are part of the same public/runtime Message contract.
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import type { Message as CoreMessage } from '@zhin.js/core';
 import type { Message as RuntimeMessage } from '@zhin.js/core/runtime';
 expectTypeOf<Message>().toEqualTypeOf<CoreMessage>();
 expectTypeOf<Message>().toEqualTypeOf<RuntimeMessage>();
 expectTypeOf<Message['locale']>().toEqualTypeOf<Locale>();
 expectTypeOf<Message['formatCommand']>().returns.toEqualTypeOf<string | undefined>();
-const translate = createMessages({ greeting: { 'zh-CN': '你好 {name}', en: 'Hello {name}' } });
-translate('en', 'greeting', { name: 'Ada' });
-// @ts-expect-error Incomplete catalogs must not silently lose one language.
-createMessages({ missing: { 'zh-CN': '只有中文' } });
+const translate = createTranslator({
+  "zh-CN": {
+    greeting: '你好 {name}',
+  },
+  en: {
+    greeting: 'Hello {name}',
+  },
+});
+translate('en')('greeting', { name: 'Ada' });
 // @ts-expect-error Catalog keys are checked at the authoring boundary.
-translate('en', 'missing');
+translate('en')('missing');

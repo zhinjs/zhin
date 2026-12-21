@@ -10,7 +10,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createMessages, type Locale } from '@zhin.js/kernel';
+import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { namespaceAuthoringName, slotNameFromDir, slotNameFromFile } from '../authoring/bridge.js';
 
 /** `project`: the project root; `local`: `plugins/**`; `installed`: `node_modules` packages with a zhin manifest. */
@@ -281,57 +281,72 @@ export async function buildAgentSurfaceInfoReport(
   return { cwd, workspaceAgents, plugins, totals, bySource };
 }
 
-const t = createMessages({
-  title: { 'zh-CN': 'Agent 能力（项目目录：{cwd}）', en: 'Agent capabilities (project: {cwd})' },
-  totals: {
-    'zh-CN': '合计：{plugins} 个来源包、{tools} 个工具、{skills} 个技能、{workspaceAgents} 个工作区 Agent',
-    en: 'Totals: {plugins} package(s), {tools} tool(s), {skills} skill(s), {workspaceAgents} workspace agent(s)',
+const t = createTranslator({
+  "zh-CN": {
+    title: 'Agent 能力（项目目录：{cwd}）',
+    totals: '合计：{plugins} 个来源包、{tools} 个工具、{skills} 个技能、{workspaceAgents} 个工作区 Agent',
+    bySource: '  {source}：{plugins} 个包、{tools} 个工具、{skills} 个技能',
+    scope: '只统计项目文件中的约定目录；框架内置工具与 MCP 工具不在其中（运行时实际可用的工具数见 zhin trace）。',
+    "source.project": '项目根目录',
+    "source.local": '本地插件（plugins/）',
+    "source.installed": '已安装的插件（node_modules）',
+    workspaceAgents: '工作区 Agent（agents/）：',
+    "agent.complete": '完整',
+    "agent.incomplete": '缺少核心文件',
+    "agent.none": '不是 Agent（没有 agent.json）',
+    tools: '  工具：{list}',
+    skills: '  技能：{list}',
+    hooks: '  Hook：{list}',
+    promptSections: '  Prompt 段：{list}',
+    subagents: '  子 Agent：{list}',
+    main: '  主 Agent：AGENTS.md',
+    evals: '  评测：{list}',
+    empty: '  （没有能力）',
+    none: '在项目根目录、plugins/、node_modules 与 agents/ 中没有找到 Agent 能力。',
   },
-  bySource: { 'zh-CN': '  {source}：{plugins} 个包、{tools} 个工具、{skills} 个技能', en: '  {source}: {plugins} package(s), {tools} tool(s), {skills} skill(s)' },
-  scope: {
-    'zh-CN': '只统计项目文件中的约定目录；框架内置工具与 MCP 工具不在其中（运行时实际可用的工具数见 zhin trace）。',
-    en: 'Counts the convention directories in project files only; framework built-in and MCP tools are not included (zhin trace shows the tools available at run time).',
-  },
-  'source.project': { 'zh-CN': '项目根目录', en: 'Project root' },
-  'source.local': { 'zh-CN': '本地插件（plugins/）', en: 'Local plugins (plugins/)' },
-  'source.installed': { 'zh-CN': '已安装的插件（node_modules）', en: 'Installed plugins (node_modules)' },
-  workspaceAgents: { 'zh-CN': '工作区 Agent（agents/）：', en: 'Workspace agents (agents/):' },
-  'agent.complete': { 'zh-CN': '完整', en: 'complete' },
-  'agent.incomplete': { 'zh-CN': '缺少核心文件', en: 'incomplete' },
-  'agent.none': { 'zh-CN': '不是 Agent（没有 agent.json）', en: 'not an agent' },
-  tools: { 'zh-CN': '  工具：{list}', en: '  tools: {list}' },
-  skills: { 'zh-CN': '  技能：{list}', en: '  skills: {list}' },
-  hooks: { 'zh-CN': '  Hook：{list}', en: '  hooks: {list}' },
-  promptSections: { 'zh-CN': '  Prompt 段：{list}', en: '  prompt sections: {list}' },
-  subagents: { 'zh-CN': '  子 Agent：{list}', en: '  subagents: {list}' },
-  main: { 'zh-CN': '  主 Agent：AGENTS.md', en: '  main: AGENTS.md' },
-  evals: { 'zh-CN': '  评测：{list}', en: '  evals: {list}' },
-  empty: { 'zh-CN': '  （没有能力）', en: '  (no capabilities)' },
-  none: {
-    'zh-CN': '在项目根目录、plugins/、node_modules 与 agents/ 中没有找到 Agent 能力。',
-    en: 'No Agent capabilities found in the project root, plugins/, node_modules or agents/.',
+  en: {
+    title: 'Agent capabilities (project: {cwd})',
+    totals: 'Totals: {plugins} package(s), {tools} tool(s), {skills} skill(s), {workspaceAgents} workspace agent(s)',
+    bySource: '  {source}: {plugins} package(s), {tools} tool(s), {skills} skill(s)',
+    scope: 'Counts the convention directories in project files only; framework built-in and MCP tools are not included (zhin trace shows the tools available at run time).',
+    "source.project": 'Project root',
+    "source.local": 'Local plugins (plugins/)',
+    "source.installed": 'Installed plugins (node_modules)',
+    workspaceAgents: 'Workspace agents (agents/):',
+    "agent.complete": 'complete',
+    "agent.incomplete": 'incomplete',
+    "agent.none": 'not an agent',
+    tools: '  tools: {list}',
+    skills: '  skills: {list}',
+    hooks: '  hooks: {list}',
+    promptSections: '  prompt sections: {list}',
+    subagents: '  subagents: {list}',
+    main: '  main: AGENTS.md',
+    evals: '  evals: {list}',
+    empty: '  (no capabilities)',
+    none: 'No Agent capabilities found in the project root, plugins/, node_modules or agents/.',
   },
 });
 
 /** Human-readable report in the CLI's display language (`zh-CN` by default). */
 export function formatAgentSurfaceInfoReport(report: AgentSurfaceInfoReport, locale?: Locale): string {
   const lines: string[] = [
-    t(locale, 'title', { cwd: report.cwd }),
+    t(locale)('title', { cwd: report.cwd }),
     '',
-    t(locale, 'totals', { plugins: report.totals.plugins, tools: report.totals.tools, skills: report.totals.skills, workspaceAgents: report.totals.workspaceAgents }),
+    t(locale)('totals', { plugins: report.totals.plugins, tools: report.totals.tools, skills: report.totals.skills, workspaceAgents: report.totals.workspaceAgents }),
   ];
   // Older reports (no `source`) have no per-source counts.
   for (const source of report.bySource ? AGENT_SURFACE_SOURCES : []) {
     const counts = report.bySource[source];
     if (!counts?.plugins) continue;
-    lines.push(t(locale, 'bySource', { source: t(locale, `source.${source}`), plugins: counts.plugins, tools: counts.tools, skills: counts.skills }));
+    lines.push(t(locale)('bySource', { source: t(locale)(`source.${source}`), plugins: counts.plugins, tools: counts.tools, skills: counts.skills }));
   }
-  lines.push(t(locale, 'scope'), '');
+  lines.push(t(locale)('scope'), '');
 
   if (report.workspaceAgents.length) {
-    lines.push(t(locale, 'workspaceAgents'));
+    lines.push(t(locale)('workspaceAgents'));
     for (const a of report.workspaceAgents) {
-      const status = t(locale, a.coreComplete ? 'agent.complete' : a.hasManifest ? 'agent.incomplete' : 'agent.none');
+      const status = t(locale)(a.coreComplete ? 'agent.complete' : a.hasManifest ? 'agent.incomplete' : 'agent.none');
       lines.push(`  - ${a.name}  (${status})`);
     }
     lines.push('');
@@ -341,25 +356,25 @@ export function formatAgentSurfaceInfoReport(report: AgentSurfaceInfoReport, loc
   for (const p of report.plugins) {
     if (p.source && p.source !== section) {
       section = p.source;
-      lines.push(`[${t(locale, `source.${p.source}`)}]`);
+      lines.push(`[${t(locale)(`source.${p.source}`)}]`);
     }
     lines.push(`${p.pluginName}  [${p.packageRoot}]`);
-    if (p.tools.length) lines.push(t(locale, 'tools', { list: p.tools.join(', ') }));
-    if (p.skills.length) lines.push(t(locale, 'skills', { list: p.skills.join(', ') }));
-    if (p.hooks.length) lines.push(t(locale, 'hooks', { list: p.hooks.join(', ') }));
-    if (p.promptSections.length) lines.push(t(locale, 'promptSections', { list: p.promptSections.join(', ') }));
-    if (p.subagents.length) lines.push(t(locale, 'subagents', { list: p.subagents.join(', ') }));
-    if (p.hasAgentsMd) lines.push(t(locale, 'main'));
-    if (p.evals.length) lines.push(t(locale, 'evals', { list: p.evals.join(', ') }));
+    if (p.tools.length) lines.push(t(locale)('tools', { list: p.tools.join(', ') }));
+    if (p.skills.length) lines.push(t(locale)('skills', { list: p.skills.join(', ') }));
+    if (p.hooks.length) lines.push(t(locale)('hooks', { list: p.hooks.join(', ') }));
+    if (p.promptSections.length) lines.push(t(locale)('promptSections', { list: p.promptSections.join(', ') }));
+    if (p.subagents.length) lines.push(t(locale)('subagents', { list: p.subagents.join(', ') }));
+    if (p.hasAgentsMd) lines.push(t(locale)('main'));
+    if (p.evals.length) lines.push(t(locale)('evals', { list: p.evals.join(', ') }));
     if (!p.tools.length && !p.skills.length && !p.hooks.length
       && !p.promptSections.length && !p.subagents.length && !p.evals.length && !p.hasAgentsMd) {
-      lines.push(t(locale, 'empty'));
+      lines.push(t(locale)('empty'));
     }
     lines.push('');
   }
 
   if (!report.plugins.length && !report.workspaceAgents.length) {
-    lines.push(t(locale, 'none'));
+    lines.push(t(locale)('none'));
   }
 
   return lines.join('\n').trimEnd();

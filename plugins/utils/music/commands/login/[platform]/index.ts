@@ -24,7 +24,7 @@ export default defineCommand<unknown, string, Message>({
     const platform = String(params.platform ?? '').trim();
 
     const ids = resolveMessageIds(input);
-    if (!ids) return t(locale, 'conversation');
+    if (!ids) return t(locale)('conversation');
     const key = loginSessionKey(ids.conversation, ids.senderId);
     const runtime = use(musicRuntimeToken);
 
@@ -32,18 +32,18 @@ export default defineCommand<unknown, string, Message>({
     const flowLocale = existing?.locale ?? locale;
     const cancelInput = flowLocale === 'en' ? 'cancel' : '取消';
     const command = formatCommand('login');
-    const cancelHint = command === undefined ? '' : t(flowLocale, 'cancelHint', { command: `${command} ${cancelInput}` });
+    const cancelHint = command === undefined ? '' : t(flowLocale)('cancelHint', { command: `${command} ${cancelInput}` });
     if (platform === cancelInput) {
-      return t(flowLocale, runtime.logins.cancel(key) ? 'cancelLogin' : 'noLogin');
+      return t(flowLocale)(runtime.logins.cancel(key) ? 'cancelLogin' : 'noLogin');
     }
 
     const source = QR_LOGIN_SOURCES[platform];
     if (!source) {
-      return t(flowLocale, 'platform', { platform });
+      return t(flowLocale)('platform', { platform });
     }
 
     if (existing) {
-      return [t(flowLocale, 'active', { source: displayName(existing.source, flowLocale) }), cancelHint].filter(Boolean).join('\n');
+      return [t(flowLocale)('active', { source: displayName(existing.source, flowLocale) }), cancelHint].filter(Boolean).join('\n');
     }
 
     const sourceName = displayName(source, locale);
@@ -51,23 +51,23 @@ export default defineCommand<unknown, string, Message>({
     try {
       qrResult = await runtime.logins.start(source, key, locale);
     } catch (err) {
-      return t(locale, 'qrFailed', { source: sourceName, error: describeMusicError(err, locale) });
+      return t(locale)('qrFailed', { source: sourceName, error: describeMusicError(err, locale) });
     }
 
     const replyFn = input?.$reply;
-    if (!replyFn) return t(locale, 'noReply');
+    if (!replyFn) return t(locale)('noReply');
 
     await replyFn([
-      t(locale, 'scan', { source: sourceName }) + '\n',
+      t(locale)('scan', { source: sourceName }) + '\n',
       qrResult.imageSegment,
-      '\n' + [t(locale, 'valid'), cancelHint].filter(Boolean).join('\n'),
+      '\n' + [t(locale)('valid'), cancelHint].filter(Boolean).join('\n'),
     ]);
 
     const finalResult = await runtime.logins.poll(key, async (result) => {
       if (result.status === 'scanned') {
         await replyFn(`[${sourceName}] ${result.message}`);
       } else if (result.status === 'confirmed') {
-        await replyFn(`[${sourceName}] ${t(locale, 'success')}`);
+        await replyFn(`[${sourceName}] ${t(locale)('success')}`);
       } else if (result.status === 'expired' || result.status === 'error') {
         await replyFn(`[${sourceName}] ${result.message}`);
       }

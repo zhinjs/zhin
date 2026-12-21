@@ -19,7 +19,7 @@ export class NeteaseLoginProvider implements QrLoginProvider {
       (response) => response.json() as Promise<{ code: number; unikey?: string }>,
     );
     if (keyData.code !== 200 || !keyData.unikey) {
-      throw new Error(t(locale, 'neteaseQr'));
+      throw new Error(t(locale)('neteaseQr'));
     }
 
     const loginUrl = `https://music.163.com/login?codekey=${keyData.unikey}`;
@@ -46,26 +46,26 @@ export class NeteaseLoginProvider implements QrLoginProvider {
 
       switch (data.code) {
         case 801:
-          return { status: 'waiting', message: t(locale, 'waiting') };
+          return { status: 'waiting', message: t(locale)('waiting') };
         case 802:
-          return { status: 'scanned', message: t(locale, 'scanned') };
+          return { status: 'scanned', message: t(locale)('scanned') };
         case 800:
-          return { status: 'expired', message: t(locale, 'expired') };
+          return { status: 'expired', message: t(locale)('expired') };
         case 803: {
           const cookie = extractSetCookies(response.headers);
           return {
             status: 'confirmed',
-            message: t(locale, 'confirmed'),
+            message: t(locale)('confirmed'),
             cookie: cookie || undefined,
           };
         }
         default:
-          return { status: 'error', message: data.message ?? t(locale, 'unknown') };
+          return { status: 'error', message: data.message ?? t(locale)('unknown') };
       }
     } catch (err) {
       return {
         status: 'error',
-        message: t(locale, 'pollFailed', { error: describeMusicError(err, locale) }),
+        message: t(locale)('pollFailed', { error: describeMusicError(err, locale) }),
       };
     }
   }

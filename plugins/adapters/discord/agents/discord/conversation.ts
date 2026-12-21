@@ -13,7 +13,7 @@ export function currentGuildChannel(context: DiscordToolContext): { guildId: str
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'discord' ? origin.conversation : undefined;
   const guildId = conversation?.kind === 'channel' && conversation.parent?.kind === 'channel' ? conversation.parent.id : '';
-  if (!conversation || !guildId) throw new Error(t(context.locale, 'guildChannelRequired'));
+  if (!conversation || !guildId) throw new Error(t(context.locale)('guildChannelRequired'));
   context.signal?.throwIfAborted();
   return { guildId, channelId: conversation.threadId ?? conversation.id };
 }
@@ -26,7 +26,7 @@ export function currentGuildChannel(context: DiscordToolContext): { guildId: str
 export function currentChannel(context: DiscordToolContext): { channelId: string; conversationChannelId: string; guildId?: string } {
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'discord' ? origin.conversation : undefined;
-  if (!conversation?.id) throw new Error(t(context.locale, 'conversationRequired'));
+  if (!conversation?.id) throw new Error(t(context.locale)('conversationRequired'));
   context.signal?.throwIfAborted();
   const guildId = conversation.kind === 'channel' && conversation.parent?.kind === 'channel' ? conversation.parent.id : undefined;
   return { channelId: conversation.threadId ?? conversation.id, conversationChannelId: conversation.id, ...(guildId ? { guildId } : {}) };
@@ -39,7 +39,7 @@ export function currentChannel(context: DiscordToolContext): { channelId: string
 export async function sendToCurrentConversation(context: DiscordToolContext, content: SendContent) {
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'discord' ? origin.conversation : undefined;
-  if (!conversation?.id) throw new Error(t(context.locale, 'conversationRequired'));
+  if (!conversation?.id) throw new Error(t(context.locale)('conversationRequired'));
   context.signal?.throwIfAborted();
   // Built from model input: Core admits only remote / inline media and platform tokens (ADR 0056 §2).
   const receipt = await context.use(outboundMessageToken).send({
@@ -66,12 +66,12 @@ interface GuildLike {
 export async function requireRoleBelowRequester(context: DiscordToolContext, guild: GuildLike, roleId: string): Promise<string | undefined> {
   const role = await guild.roles.fetch(roleId);
   context.signal?.throwIfAborted();
-  if (!role || role.id === guild.id) return t(context.locale, 'roleMissing', { p0: roleId });
-  if (role.managed) return t(context.locale, 'roleAboveRequester', { p0: roleId });
+  if (!role || role.id === guild.id) return t(context.locale)('roleMissing', { p0: roleId });
+  if (role.managed) return t(context.locale)('roleAboveRequester', { p0: roleId });
   const requester = context.principal?.subjectId?.trim();
-  if (!requester) return t(context.locale, 'roleAboveRequester', { p0: roleId });
+  if (!requester) return t(context.locale)('roleAboveRequester', { p0: roleId });
   if (requester === guild.ownerId) return undefined;
   const member = await guild.members.fetch(requester);
   context.signal?.throwIfAborted();
-  return role.position < member.roles.highest.position ? undefined : t(context.locale, 'roleAboveRequester', { p0: roleId });
+  return role.position < member.roles.highest.position ? undefined : t(context.locale)('roleAboveRequester', { p0: roleId });
 }

@@ -60,7 +60,7 @@ export async function sendKookOutbound(
         modules.push({ type: 'section', mode: 'left', text: { type: 'plain-text', content: `${music ? '🎵 ' : ''}${data.title}${artist ? ` - ${artist}` : ''}` } });
         const description = typeof data.description === 'string' && data.description ? data.description : data.content;
         if (typeof description === 'string' && description && description.trim() !== artist) modules.push({ type: 'section', mode: 'left', text: { type: 'plain-text', content: description } });
-        modules.push({ type: 'action-group', elements: [{ type: 'button', theme: 'secondary', click: 'link', value: url.href, text: { type: 'plain-text', content: t(locale, 'openLink') } }] });
+        modules.push({ type: 'action-group', elements: [{ type: 'button', theme: 'secondary', click: 'link', value: url.href, text: { type: 'plain-text', content: t(locale)('openLink') } }] });
       } else if (item && typeof item === 'object' && item.type === 'image') {
         hasImage = true;
         const media = item.data?.media;

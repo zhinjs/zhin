@@ -16,11 +16,11 @@ export default defineCommand<RssConfig>({
   async execute({ params, config, input, use, locale }) {
     const runtime = use(rssRuntimeToken);
     const Subs = getRssSubs(runtime.db);
-    if (!Subs) return t(locale, 'databaseRetry');
+    if (!Subs) return t(locale)('databaseRetry');
 
     const url = String(params.url ?? '').trim();
-    if (!url) return t(locale, 'urlRequired');
-    if (!/^https?:\/\//i.test(url)) return t(locale, 'httpRequired');
+    if (!url) return t(locale)('urlRequired');
+    if (!/^https?:\/\//i.test(url)) return t(locale)('httpRequired');
 
     const channel = extractChannelInfo(input);
     if (!channel) return channelSourceError(input, locale);
@@ -31,13 +31,13 @@ export default defineCommand<RssConfig>({
         url,
         ...subscriptionScope(channel),
       });
-      if (existing.length > 0) return t(locale, 'existing');
+      if (existing.length > 0) return t(locale)('existing');
 
       const currentSubs = await Subs.select().where({
         ...subscriptionScope(channel),
       });
       if (currentSubs.length >= cfg.maxPerGroup) {
-        return t(locale, 'limit', { max: cfg.maxPerGroup });
+        return t(locale)('limit', { max: cfg.maxPerGroup });
       }
 
       let feedTitle = '';
@@ -46,7 +46,7 @@ export default defineCommand<RssConfig>({
         feedTitle = title;
         await markItemsSeen(runtime, url, items);
       } catch (e) {
-        return feedText(t(locale, 'loadFailed', { error: (e as Error).message }));
+        return feedText(t(locale)('loadFailed', { error: (e as Error).message }));
       }
 
       await Subs.insert({
@@ -59,7 +59,7 @@ export default defineCommand<RssConfig>({
         locale,
       });
 
-      return feedText(t(locale, 'added', { feed: feedTitle || url }));
+      return feedText(t(locale)('added', { feed: feedTitle || url }));
     };
     return runtime.migrationScopes ? runtime.migrationScopes.run({ scope: subscriptionMigrationScope({ target: channel.target,
       adapterName: channel.adapterName, endpointKey: channel.endpointKey, channelType: channel.channelType, channelId: channel.channelId }), run }) : run();

@@ -1,5 +1,5 @@
 import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 import { continueGame, handleChoice, startGame } from './game-flow.js';
 import { parseMove } from './engine.js';
 import type { SessionService } from './session-service.js';
@@ -23,7 +23,7 @@ export async function runRpsCommand(
       const active = await services.getActiveByChannel(ch);
       const lines = [getRpsHelp(message), ''];
       if (active) {
-        lines.push(messages(active.locale ?? undefined, 'text1', { p0: active.player_name, p1: active.player_wins, p2: active.bot_wins }));
+        lines.push(messages(active.locale ?? undefined)('text1', { p0: active.player_name, p1: active.player_wins, p2: active.bot_wins }));
       } else {
         lines.push(gameCommandFeedback(message, 'noGame'), gameCommandHint(message, 'rps'));
       }
@@ -55,6 +55,11 @@ export async function runRpsCommand(
   } });
 }
 
-const messages = createMessages({
-  text1: { 'zh-CN': "进行中：{p0} · {p1}:{p2}", en: "Playing: {p0} · {p1}:{p2}" },
+const messages = createTranslator({
+  "zh-CN": {
+    text1: "进行中：{p0} · {p1}:{p2}",
+  },
+  en: {
+    text1: "Playing: {p0} · {p1}:{p2}",
+  },
 });

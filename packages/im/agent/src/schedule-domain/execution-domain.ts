@@ -1,6 +1,6 @@
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { randomUUID } from 'node:crypto';
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
+import { createTranslator, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { escapeLogText, formatCompact, getLogger, redactSecretText } from '@zhin.js/logger';
 
 import type { ReplyFallback, TurnEvent } from '../event/turn-event.js';
@@ -169,15 +169,22 @@ function resolveBudget(config: Required<ZhinAgentConfig>, job: ScheduleJob): Sch
   };
 }
 
-const terminationMessages = createMessages({
-  token_limit: { 'zh-CN': '[任务因 token 预算耗尽被终止]', en: '[Task stopped: token budget used up]' },
-  tool_limit: { 'zh-CN': '[任务因工具调用预算耗尽被终止]', en: '[Task stopped: tool call budget used up]' },
-  timeout: { 'zh-CN': '[任务因执行超时被终止]', en: '[Task stopped: it ran out of time]' },
+const terminationMessages = createTranslator({
+  "zh-CN": {
+    token_limit: '[任务因 token 预算耗尽被终止]',
+    tool_limit: '[任务因工具调用预算耗尽被终止]',
+    timeout: '[任务因执行超时被终止]',
+  },
+  en: {
+    token_limit: '[Task stopped: token budget used up]',
+    tool_limit: '[Task stopped: tool call budget used up]',
+    timeout: '[Task stopped: it ran out of time]',
+  },
 });
 
 /** The note appended to a cut-short scheduled reply, in the job's language (#1250). */
 function terminationNote(reason: NonNullable<ScheduleAuditRecord['budgetTerminated']>, locale: Locale): string {
-  return terminationMessages(locale, reason === 'token_limit' || reason === 'tool_limit' ? reason : 'timeout');
+  return terminationMessages(locale)(reason === 'token_limit' || reason === 'tool_limit' ? reason : 'timeout');
 }
 
 export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {

@@ -43,7 +43,7 @@ export default defineMiddleware<CommandMessage>({
     const botKind = parseQqBotKindAnswer(raw, pending.locale);
     if (!botKind) {
       await context.input.$reply?.(
-        t(pending.locale, 'kindUnrecognized', { raw, prompt: qqBotKindPrompt(pending.locale, pending.cancelCommand) }),
+        t(pending.locale)('kindUnrecognized', { raw, prompt: qqBotKindPrompt(pending.locale, pending.cancelCommand) }),
       );
       return;
     }
@@ -57,7 +57,7 @@ export default defineMiddleware<CommandMessage>({
       await context.input.$reply?.(text);
     } catch (error) {
       await context.input.$reply?.(
-        t(pending.locale, 'configFailed', { error: error instanceof Error ? error.message : String(error) }),
+        t(pending.locale)('configFailed', { error: error instanceof Error ? error.message : String(error) }),
       );
     }
   },

@@ -1,19 +1,35 @@
-import { createMessages, type Locale } from '@zhin.js/kernel';
+import { createTranslator, type Locale } from '@zhin.js/kernel';
 import type { GamePlayer } from './command-message.js';
 
-const messages = createMessages({
-  help: { 'zh-CN': '帮助', en: 'Help' },
-  start: { 'zh-CN': '开始新局', en: 'Start a game' },
-  continue: { 'zh-CN': '继续当前对局', en: 'Continue the current game' },
-  quit: { 'zh-CN': '结束当前对局（不计胜负）', en: 'End the current game (no result recorded)' },
-  forfeit: { 'zh-CN': '认输并结束对局', en: 'Concede and end the game' },
-  bot: { 'zh-CN': '人机对战', en: 'Play against the bot' },
-  join: { 'zh-CN': '加入排队', en: 'Join the queue' },
-  leave: { 'zh-CN': '离开排队', en: 'Leave the queue' },
-  spectate: { 'zh-CN': '观战', en: 'Spectate' },
-  unknown: { 'zh-CN': '未知子命令：{action}', en: 'Unknown subcommand: {action}' },
-  noGame: { 'zh-CN': '你没有进行中的对局。', en: 'You have no active game.' },
-  startHint: { 'zh-CN': '发送「{command}」开始。', en: 'Send “{command}” to start.' },
+const messages = createTranslator({
+  "zh-CN": {
+    help: '帮助',
+    start: '开始新局',
+    continue: '继续当前对局',
+    quit: '结束当前对局（不计胜负）',
+    forfeit: '认输并结束对局',
+    bot: '人机对战',
+    join: '加入排队',
+    leave: '离开排队',
+    spectate: '观战',
+    unknown: '未知子命令：{action}',
+    noGame: '你没有进行中的对局。',
+    startHint: '发送「{command}」开始。',
+  },
+  en: {
+    help: 'Help',
+    start: 'Start a game',
+    continue: 'Continue the current game',
+    quit: 'End the current game (no result recorded)',
+    forfeit: 'Concede and end the game',
+    bot: 'Play against the bot',
+    join: 'Join the queue',
+    leave: 'Leave the queue',
+    spectate: 'Spectate',
+    unknown: 'Unknown subcommand: {action}',
+    noGame: 'You have no active game.',
+    startHint: 'Send “{command}” to start.',
+  },
 });
 
 /**
@@ -45,7 +61,7 @@ function gameActionName(command: string, action: string): string {
 
 export function gameCommandHint(message: Pick<GamePlayer, 'locale' | 'formatCommand'>, path: string, action = 'start'): string {
   const command = message.formatCommand?.(path);
-  return command === undefined ? '' : messages(message.locale, 'startHint', { command: `${command} ${gameActionName(command, action)}` });
+  return command === undefined ? '' : messages(message.locale)('startHint', { command: `${command} ${gameActionName(command, action)}` });
 }
 
 export interface GameHelpRequest {
@@ -65,8 +81,8 @@ export function formatGameHelp(input: GameHelpRequest): string {
   const lines = [title[locale]];
   const command = message.formatCommand?.(path);
   if (command !== undefined) {
-    lines.push(`${command} --help — ${messages(locale, 'help')}`);
-    for (const action of actions) lines.push(`${command} ${gameActionName(command, action)} — ${messages(locale, action)}`);
+    lines.push(`${command} --help — ${messages(locale)('help')}`);
+    for (const action of actions) lines.push(`${command} ${gameActionName(command, action)} — ${messages(locale)(action)}`);
   }
   if (footer) lines.push('', footer[locale]);
   return lines.join('\n');
@@ -75,5 +91,5 @@ export function formatGameHelp(input: GameHelpRequest): string {
 export function gameCommandFeedback(message: Pick<GamePlayer, 'locale'>, key: 'unknown', action: string): string;
 export function gameCommandFeedback(message: Pick<GamePlayer, 'locale'>, key: 'noGame'): string;
 export function gameCommandFeedback(message: Pick<GamePlayer, 'locale'>, key: 'unknown' | 'noGame', action = ''): string {
-  return messages(message.locale, key, { action });
+  return messages(message.locale)(key, { action });
 }

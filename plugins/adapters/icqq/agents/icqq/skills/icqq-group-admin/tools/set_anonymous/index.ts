@@ -16,8 +16,8 @@ export default defineAgentTool<{ enable?: boolean }>({
     const group_id = currentGroup(context);
     const client = context.$client;
     const on = enable ?? true;
-    if (!isGroupManager(await freshMember(client, group_id, client.uin))) return { success: false, message: t(context.locale, 'anonymousForbidden') };
+    if (!isGroupManager(await freshMember(client, group_id, client.uin))) return { success: false, message: t(context.locale)('anonymousForbidden') };
     await client.setGroupAnonymous(group_id, on);
-    return { success: true, message: on ? t(context.locale, 'anonymousEnabled') : t(context.locale, 'anonymousDisabled') };
+    return { success: true, message: on ? t(context.locale)('anonymousEnabled') : t(context.locale)('anonymousDisabled') };
   },
 });

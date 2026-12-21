@@ -15,7 +15,7 @@
  * "Side-effect tool" = any tool not declared read-only (`readOnly` / `isReadOnly`), the same rule
  * restricted turns already use; undeclared tools count as writing.
  */
-import { createMessages, formatList, type Locale } from '@zhin.js/kernel';
+import { createTranslator, formatList, type Locale } from '@zhin.js/kernel';
 import { inlineToolName, type ToolCallRecord } from './tool-calls-user-format.js';
 
 /** Tools whose failure is internal plumbing, never an operation the user asked for. */
@@ -81,26 +81,41 @@ const ACTION_KIND_PATTERNS: ReadonlyArray<readonly [UnexecutedActionKind, RegExp
  * join the parts differently (one bracket with `；` in zh-CN, one bracket per part in en), so the
  * sentence shapes `only` / `both` are entries too, not code branches.
  */
-const noticeMessages = createMessages({
-  reminder: { 'zh-CN': '提醒', en: 'reminders' },
-  memory: { 'zh-CN': '记忆', en: 'memory' },
-  config: { 'zh-CN': '配置', en: 'configuration' },
-  command: { 'zh-CN': '命令', en: 'commands' },
-  file: { 'zh-CN': '文件', en: 'files' },
-  voice: { 'zh-CN': '语音', en: 'voice' },
-  message: { 'zh-CN': '消息发送', en: 'messages' },
-  /** No known kind among the calls. */
-  kindsNone: { 'zh-CN': '部分', en: 'some actions' },
-  /** Exactly the named kinds. */
-  kindsExact: { 'zh-CN': '{labels}', en: '{labels}' },
-  /** Several known kinds: zh-CN marks the list as open (「等」), en lists them as they are. */
-  kindsSeveral: { 'zh-CN': '{labels}等', en: '{labels}' },
-  /** Known kinds plus calls of no known kind. */
-  kindsMore: { 'zh-CN': '{labels}等', en: '{labels} and other actions' },
-  notRun: { 'zh-CN': '{kinds}操作未执行', en: '(Not done: {kinds}.)' },
-  reported: { 'zh-CN': '{kinds}操作报告失败，是否已部分生效不确定', en: '(Reported as failed, may be partly done: {kinds}.)' },
-  only: { 'zh-CN': '（{part}）', en: '{part}' },
-  both: { 'zh-CN': '（{notRun}；{reported}）', en: '{notRun} {reported}' },
+const noticeMessages = createTranslator({
+  "zh-CN": {
+    reminder: '提醒',
+    memory: '记忆',
+    config: '配置',
+    command: '命令',
+    file: '文件',
+    voice: '语音',
+    message: '消息发送',
+    kindsNone: '部分',
+    kindsExact: '{labels}',
+    kindsSeveral: '{labels}等',
+    kindsMore: '{labels}等',
+    notRun: '{kinds}操作未执行',
+    reported: '{kinds}操作报告失败，是否已部分生效不确定',
+    only: '（{part}）',
+    both: '（{notRun}；{reported}）',
+  },
+  en: {
+    reminder: 'reminders',
+    memory: 'memory',
+    config: 'configuration',
+    command: 'commands',
+    file: 'files',
+    voice: 'voice',
+    message: 'messages',
+    kindsNone: 'some actions',
+    kindsExact: '{labels}',
+    kindsSeveral: '{labels}',
+    kindsMore: '{labels} and other actions',
+    notRun: '(Not done: {kinds}.)',
+    reported: '(Reported as failed, may be partly done: {kinds}.)',
+    only: '{part}',
+    both: '{notRun} {reported}',
+  },
 });
 
 /**
@@ -114,11 +129,11 @@ const noticeMessages = createMessages({
 export function formatUnexecutedNotice(calls: readonly ToolCallRecord[], locale?: Locale): string {
   const notRun = calls.filter((call) => call.reported !== true);
   const reported = calls.filter((call) => call.reported === true);
-  const notRunPart = notRun.length ? noticeMessages(locale, 'notRun', { kinds: kindsText(notRun, locale) }) : '';
-  const reportedPart = reported.length ? noticeMessages(locale, 'reported', { kinds: kindsText(reported, locale) }) : '';
-  if (notRunPart && reportedPart) return noticeMessages(locale, 'both', { notRun: notRunPart, reported: reportedPart });
+  const notRunPart = notRun.length ? noticeMessages(locale)('notRun', { kinds: kindsText(notRun, locale) }) : '';
+  const reportedPart = reported.length ? noticeMessages(locale)('reported', { kinds: kindsText(reported, locale) }) : '';
+  if (notRunPart && reportedPart) return noticeMessages(locale)('both', { notRun: notRunPart, reported: reportedPart });
   const part = notRunPart || reportedPart;
-  return part ? noticeMessages(locale, 'only', { part }) : '';
+  return part ? noticeMessages(locale)('only', { part }) : '';
 }
 
 function kindsText(calls: readonly ToolCallRecord[], locale: Locale | undefined): string {
@@ -130,10 +145,10 @@ function kindsText(calls: readonly ToolCallRecord[], locale: Locale | undefined)
       unknown = true;
       continue;
     }
-    const label = noticeMessages(locale, kind);
+    const label = noticeMessages(locale)(kind);
     if (!labels.includes(label)) labels.push(label);
   }
-  if (labels.length === 0) return noticeMessages(locale, 'kindsNone');
+  if (labels.length === 0) return noticeMessages(locale)('kindsNone');
   const list = formatList(locale, labels);
-  return noticeMessages(locale, unknown ? 'kindsMore' : labels.length > 1 ? 'kindsSeveral' : 'kindsExact', { labels: list });
+  return noticeMessages(locale)(unknown ? 'kindsMore' : labels.length > 1 ? 'kindsSeveral' : 'kindsExact', { labels: list });
 }

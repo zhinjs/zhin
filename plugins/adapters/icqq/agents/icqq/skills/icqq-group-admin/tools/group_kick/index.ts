@@ -22,9 +22,9 @@ export default defineAgentTool<{ user_id: number; reason: string }>({
       client.getGroupMemberInfo(group_id, user_id, true),
     ]);
     if (user_id === client.uin || (self.role !== 'owner' && self.role !== 'admin')
-      || member.role !== 'member') return { success: false, message: t(context.locale, 'kickForbidden') };
+      || member.role !== 'member') return { success: false, message: t(context.locale)('kickForbidden') };
     context.signal.throwIfAborted();
-    if (!await client.setGroupKick(group_id, user_id)) return { success: false, message: t(context.locale, 'kickUnconfirmed') };
-    return { success: true, message: t(context.locale, 'memberKicked', { p0: user_id }) };
+    if (!await client.setGroupKick(group_id, user_id)) return { success: false, message: t(context.locale)('kickUnconfirmed') };
+    return { success: true, message: t(context.locale)('memberKicked', { p0: user_id }) };
   },
 });

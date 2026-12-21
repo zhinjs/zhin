@@ -18,15 +18,15 @@ export default defineAgentTool<{ question: string; options: string; is_anonymous
     try {
       optList = JSON.parse(options);
     } catch {
-      return { success: false, message: t(context.locale, 'invalidPollOptions') };
+      return { success: false, message: t(context.locale)('invalidPollOptions') };
     }
     if (!Array.isArray(optList) || optList.length < 2) {
-      return { success: false, message: t(context.locale, 'pollOptionCount') };
+      return { success: false, message: t(context.locale)('pollOptionCount') };
     }
     // `telegram:poll` is the Telegram adapter's namespaced outbound segment.
     const result = await sendToCurrentChat(context, { type: 'telegram:poll', data: {
       question, options: optList, is_anonymous: is_anonymous ?? true, allows_multiple_answers: allows_multiple ?? false,
     } });
-    return { ...result, message: t(context.locale, result.success ? 'pollSent' : 'operationFailed') };
+    return { ...result, message: t(context.locale)(result.success ? 'pollSent' : 'operationFailed') };
   },
 });

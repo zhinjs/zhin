@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale, type Locale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale, type Locale } from 'zhin.js/i18n';
 import type { SendContent } from '@zhin.js/core/runtime';
 import {
   buildChoiceKeyboard,
@@ -34,8 +34,8 @@ export function choicesForState(state: Readonly<DungeonState>, locale?: Locale):
 /** The leader's end-confirmation choices (#1250); numbered 1 / 2 like the confirmation card. */
 export function abortConfirmChoices(locale?: Locale): ChoiceOption[] {
   return [
-    { id: 'abort_confirm', label: messages(locale, 'confirmEndYes'), style: 'danger' },
-    { id: 'status', label: messages(locale, 'confirmEndNo'), style: 'secondary' },
+    { id: 'abort_confirm', label: messages(locale)('confirmEndYes'), style: 'danger' },
+    { id: 'status', label: messages(locale)('confirmEndNo'), style: 'secondary' },
   ];
 }
 
@@ -53,7 +53,7 @@ export function buildDungeonAbortConfirm(session: DungeonSessionRow, state: Read
   return buildChoiceKeyboard({
     gamePrefix: DUNGEON_PREFIX,
     sessionId: dungeonSessionToken(session),
-    narrative: [messages(locale, 'confirmEnd'), summaryLine(state, locale)].join('\n'),
+    narrative: [messages(locale)('confirmEnd'), summaryLine(state, locale)].join('\n'),
     choices: abortConfirmChoices(locale),
     buttonsPerRow: 2,
     locale,
@@ -64,38 +64,38 @@ export function buildDungeonAbortConfirm(session: DungeonSessionRow, state: Read
 
 function summaryLine(state: Readonly<DungeonState>, locale?: Locale): string {
   const gold = state.players.reduce((sum, player) => sum + player.gold, 0);
-  return messages(locale, 'summary', { floor: state.floor, rooms: state.roomsCleared, gold });
+  return messages(locale)('summary', { floor: state.floor, rooms: state.roomsCleared, gold });
 }
 
 function allChoicesForState(state: Readonly<DungeonState>, locale?: Locale): ChoiceOption[] {
   if (state.phase === 'completed') {
     return [{
       id: 'restart',
-      label: messages(locale, 'text1'),
+      label: messages(locale)('text1'),
       style: 'primary',
       keepEnabledWhenTerminal: true,
     }];
   }
   if (state.phase === 'lobby') {
     return [
-      { id: 'join', label: messages(locale, 'text2'), style: 'secondary' },
-      { id: 'ready', label: messages(locale, 'text3'), style: 'secondary' },
-      { id: 'start', label: messages(locale, 'text4'), style: 'primary' },
-      { id: 'abort', label: messages(locale, 'text5'), style: 'danger' },
+      { id: 'join', label: messages(locale)('text2'), style: 'secondary' },
+      { id: 'ready', label: messages(locale)('text3'), style: 'secondary' },
+      { id: 'start', label: messages(locale)('text4'), style: 'primary' },
+      { id: 'abort', label: messages(locale)('text5'), style: 'danger' },
     ];
   }
   if (state.phase === 'combat') {
     return [
-      { id: 'attack', label: messages(locale, 'text6'), style: 'primary' },
-      { id: 'defend', label: messages(locale, 'text7'), style: 'secondary' },
-      { id: 'potion', label: messages(locale, 'text8'), style: 'secondary' },
-      { id: 'abort', label: messages(locale, 'text9'), style: 'danger' },
+      { id: 'attack', label: messages(locale)('text6'), style: 'primary' },
+      { id: 'defend', label: messages(locale)('text7'), style: 'secondary' },
+      { id: 'potion', label: messages(locale)('text8'), style: 'secondary' },
+      { id: 'abort', label: messages(locale)('text9'), style: 'danger' },
     ];
   }
   return [
-    { id: 'explore', label: messages(locale, 'text10'), style: 'primary' },
-    { id: 'potion', label: messages(locale, 'text11'), style: 'secondary' },
-    { id: 'abort', label: messages(locale, 'text9'), style: 'danger' },
+    { id: 'explore', label: messages(locale)('text10'), style: 'primary' },
+    { id: 'potion', label: messages(locale)('text11'), style: 'secondary' },
+    { id: 'abort', label: messages(locale)('text9'), style: 'danger' },
   ];
 }
 
@@ -107,36 +107,36 @@ export function buildDungeonView(
   const locale = resolveLocale(session.locale);
   const current = activePlayer(state);
   const lines = [
-    messages(locale, 'text12', { p0: state.floor, p1: 3, p2: state.room, p3: 4 }),
-    messages(locale, 'text13', { p0: phaseLabel(state, locale) }),
+    messages(locale)('text12', { p0: state.floor, p1: 3, p2: state.room, p3: 4 }),
+    messages(locale)('text13', { p0: phaseLabel(state, locale) }),
     '',
     ...state.players.map((player, index) => {
-      const turn = current?.id === player.id && state.phase !== 'lobby' ? messages(locale, 'text14') : '';
-      const ready = state.phase === 'lobby' ? player.ready ? messages(locale, 'text15') : messages(locale, 'text16') : '';
+      const turn = current?.id === player.id && state.phase !== 'lobby' ? messages(locale)('text14') : '';
+      const ready = state.phase === 'lobby' ? player.ready ? messages(locale)('text15') : messages(locale)('text16') : '';
       return `${index + 1}. ${player.name}${ready} HP ${player.hp}/${player.maxHp}`
-        + messages(locale, 'text17', { p0: player.potions, p1: player.gold, p2: turn });
+        + messages(locale)('text17', { p0: player.potions, p1: player.gold, p2: turn });
     }),
   ];
   if (state.enemy) {
     lines.push(
       '',
-      `${state.enemy.boss ? messages(locale, 'text18') : messages(locale, 'text19')}：${state.enemy.name}`,
-      messages(locale, 'text20', { p0: state.enemy.hp, p1: state.enemy.maxHp, p2: state.enemy.attack }),
+      `${state.enemy.boss ? messages(locale)('text18') : messages(locale)('text19')}：${state.enemy.name}`,
+      messages(locale)('text20', { p0: state.enemy.hp, p1: state.enemy.maxHp, p2: state.enemy.attack }),
     );
   }
-  lines.push('', messages(locale, 'text21'), ...state.log.slice(-4).map((line) => `- ${line}`));
+  lines.push('', messages(locale)('text21'), ...state.log.slice(-4).map((line) => `- ${line}`));
   if (state.phase === 'completed') {
     lines.push(
       '',
       state.result === 'victory'
-        ? messages(locale, 'text22')
+        ? messages(locale)('text22')
         : state.result === 'aborted'
-          ? messages(locale, 'text23')
-          : messages(locale, 'text24'),
+          ? messages(locale)('text23')
+          : messages(locale)('text24'),
       summaryLine(state, locale),
     );
   }
-  if (state.phase === 'lobby' && state.players.length < MAX_PARTY) lines.push('', messages(locale, 'joinHint'));
+  if (state.phase === 'lobby' && state.players.length < MAX_PARTY) lines.push('', messages(locale)('joinHint'));
 
   const choices = choicesForState(state, locale);
   return buildChoiceKeyboard({
@@ -153,48 +153,87 @@ export function buildDungeonView(
 }
 
 function phaseLabel(state: Readonly<DungeonState>, locale?: Locale): string {
-  if (state.phase === 'lobby') return messages(locale, 'text25');
-  if (state.phase === 'exploring') return messages(locale, 'text26');
-  if (state.phase === 'combat') return messages(locale, 'text27');
-  if (state.result === 'victory') return messages(locale, 'text28');
-  if (state.result === 'aborted') return messages(locale, 'text29');
-  return messages(locale, 'text30');
+  if (state.phase === 'lobby') return messages(locale)('text25');
+  if (state.phase === 'exploring') return messages(locale)('text26');
+  if (state.phase === 'combat') return messages(locale)('text27');
+  if (state.result === 'victory') return messages(locale)('text28');
+  if (state.result === 'aborted') return messages(locale)('text29');
+  return messages(locale)('text30');
 }
 
-const messages = createMessages({
-  confirmEnd: { 'zh-CN': "确定要结束本次远征吗？", en: "End this expedition?" },
-  confirmEndYes: { 'zh-CN': "确认结束", en: "End it" },
-  confirmEndNo: { 'zh-CN': "继续远征", en: "Keep going" },
-  summary: { 'zh-CN': "本局结算：到达第 {floor} 层 · 清理 {rooms} 个房间 · 队伍金币 {gold}", en: "Round summary: reached floor {floor} · {rooms} rooms cleared · party gold {gold}" },
-  joinHint: { 'zh-CN': "其他人回复「加入队伍」入队；全员准备后由队长开始远征。", en: "Others reply 加入队伍 (Join party) to join; the leader starts once everyone is ready." },
-  text1: { 'zh-CN': "再来一局", en: "Play again" },
-  text2: { 'zh-CN': "加入队伍", en: "Join party" },
-  text3: { 'zh-CN': "准备/取消", en: "Ready / Not ready" },
-  text4: { 'zh-CN': "开始远征", en: "Start expedition" },
-  text5: { 'zh-CN': "解散队伍", en: "Disband party" },
-  text6: { 'zh-CN': "攻击", en: "Attack" },
-  text7: { 'zh-CN': "防御", en: "Defend" },
-  text8: { 'zh-CN': "药水", en: "Potion" },
-  text9: { 'zh-CN': "结束远征", en: "End expedition" },
-  text10: { 'zh-CN': "探索下一房间", en: "Explore next room" },
-  text11: { 'zh-CN': "使用药水", en: "Use potion" },
-  text12: { 'zh-CN': "地牢远征 · 第 {p0}/{p1} 层 · 房间 {p2}/{p3}", en: "Dungeon Expedition · Floor {p0}/{p1} · Room {p2}/{p3}" },
-  text13: { 'zh-CN': "状态：{p0}", en: "Status: {p0}" },
-  text14: { 'zh-CN': " <- 当前回合", en: " <- Current turn" },
-  text15: { 'zh-CN': " [已准备]", en: " [Ready]" },
-  text16: { 'zh-CN': " [未准备]", en: " [Not ready]" },
-  text17: { 'zh-CN': " · 药水 {p0} · 金币 {p1}{p2}", en: " · Potions {p0} · Gold {p1}{p2}" },
-  text18: { 'zh-CN': "守层者", en: "Floor guardian" },
-  text19: { 'zh-CN': "敌人", en: "Enemy" },
-  text20: { 'zh-CN': "HP {p0}/{p1} · 攻击 {p2}", en: "HP {p0}/{p1} · Attack {p2}" },
-  text21: { 'zh-CN': "最近事件：", en: "Recent events:" },
-  text22: { 'zh-CN': "远征胜利，地牢已被征服。", en: "Expedition victory! The dungeon is conquered." },
-  text23: { 'zh-CN': "本次远征由队长结束。", en: "The leader ended this expedition." },
-  text24: { 'zh-CN': "远征失败，队伍全员倒下。", en: "Expedition failed. The entire party fell." },
-  text25: { 'zh-CN': "等待队员", en: "Waiting for players" },
-  text26: { 'zh-CN': "探索中", en: "Exploring" },
-  text27: { 'zh-CN': "战斗中", en: "In combat" },
-  text28: { 'zh-CN': "胜利", en: "Victory" },
-  text29: { 'zh-CN': "已结束", en: "Ended" },
-  text30: { 'zh-CN': "失败", en: "Defeat" },
+const messages = createTranslator({
+  "zh-CN": {
+    confirmEnd: "确定要结束本次远征吗？",
+    confirmEndYes: "确认结束",
+    confirmEndNo: "继续远征",
+    summary: "本局结算：到达第 {floor} 层 · 清理 {rooms} 个房间 · 队伍金币 {gold}",
+    joinHint: "其他人回复「加入队伍」入队；全员准备后由队长开始远征。",
+    text1: "再来一局",
+    text2: "加入队伍",
+    text3: "准备/取消",
+    text4: "开始远征",
+    text5: "解散队伍",
+    text6: "攻击",
+    text7: "防御",
+    text8: "药水",
+    text9: "结束远征",
+    text10: "探索下一房间",
+    text11: "使用药水",
+    text12: "地牢远征 · 第 {p0}/{p1} 层 · 房间 {p2}/{p3}",
+    text13: "状态：{p0}",
+    text14: " <- 当前回合",
+    text15: " [已准备]",
+    text16: " [未准备]",
+    text17: " · 药水 {p0} · 金币 {p1}{p2}",
+    text18: "守层者",
+    text19: "敌人",
+    text20: "HP {p0}/{p1} · 攻击 {p2}",
+    text21: "最近事件：",
+    text22: "远征胜利，地牢已被征服。",
+    text23: "本次远征由队长结束。",
+    text24: "远征失败，队伍全员倒下。",
+    text25: "等待队员",
+    text26: "探索中",
+    text27: "战斗中",
+    text28: "胜利",
+    text29: "已结束",
+    text30: "失败",
+  },
+  en: {
+    confirmEnd: "End this expedition?",
+    confirmEndYes: "End it",
+    confirmEndNo: "Keep going",
+    summary: "Round summary: reached floor {floor} · {rooms} rooms cleared · party gold {gold}",
+    joinHint: "Others reply 加入队伍 (Join party) to join; the leader starts once everyone is ready.",
+    text1: "Play again",
+    text2: "Join party",
+    text3: "Ready / Not ready",
+    text4: "Start expedition",
+    text5: "Disband party",
+    text6: "Attack",
+    text7: "Defend",
+    text8: "Potion",
+    text9: "End expedition",
+    text10: "Explore next room",
+    text11: "Use potion",
+    text12: "Dungeon Expedition · Floor {p0}/{p1} · Room {p2}/{p3}",
+    text13: "Status: {p0}",
+    text14: " <- Current turn",
+    text15: " [Ready]",
+    text16: " [Not ready]",
+    text17: " · Potions {p0} · Gold {p1}{p2}",
+    text18: "Floor guardian",
+    text19: "Enemy",
+    text20: "HP {p0}/{p1} · Attack {p2}",
+    text21: "Recent events:",
+    text22: "Expedition victory! The dungeon is conquered.",
+    text23: "The leader ended this expedition.",
+    text24: "Expedition failed. The entire party fell.",
+    text25: "Waiting for players",
+    text26: "Exploring",
+    text27: "In combat",
+    text28: "Victory",
+    text29: "Ended",
+    text30: "Defeat",
+  },
 });

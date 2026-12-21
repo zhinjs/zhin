@@ -23,7 +23,7 @@ export default defineAgentTool<{ chat_id: string; name?: string; owner?: string;
     if (add_members) options.add_useridlist = add_members.split(',').map((s: string) => s.trim());
     if (remove_members) options.del_useridlist = remove_members.split(',').map((s: string) => s.trim());
     await endpoint.updateChat(chat_id, options);
-    return { success: true, message: t(context.locale, 'chatUpdated') };
+    return { success: true, message: t(context.locale)('chatUpdated') };
   },
 });
 

@@ -33,16 +33,16 @@ export class SixtySClient {
     } catch (error) {
       const cause = error as Error;
       throw new Error(
-        cause.name === 'TimeoutError' ? t(locale, 'requestTimeout') : t(locale, 'requestFailed', { detail: cause.message }),
+        cause.name === 'TimeoutError' ? t(locale)('requestTimeout') : t(locale)('requestFailed', { detail: cause.message }),
         { cause: error },
       );
     }
     if (!response.ok) {
-      throw new Error(t(locale, 'httpError', { status: response.status, text: response.statusText }));
+      throw new Error(t(locale)('httpError', { status: response.status, text: response.statusText }));
     }
     const contentType = response.headers.get('content-type') ?? '';
     if (!contentType.includes('application/json')) {
-      throw new Error(t(locale, 'jsonError', { type: contentType || 'unknown' }));
+      throw new Error(t(locale)('jsonError', { type: contentType || 'unknown' }));
     }
     const envelope = (await response.json()) as {
       error?: string;
@@ -53,7 +53,7 @@ export class SixtySClient {
     };
     if (envelope.error) throw new Error(envelope.error);
     if (envelope.code !== undefined && envelope.code !== 200 && envelope.code !== 0) {
-      throw new Error(envelope.message || envelope.msg || t(locale, 'apiError', { code: envelope.code }));
+      throw new Error(envelope.message || envelope.msg || t(locale)('apiError', { code: envelope.code }));
     }
     return (envelope.data ?? envelope) as T;
   }

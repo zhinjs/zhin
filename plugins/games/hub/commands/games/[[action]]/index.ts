@@ -1,9 +1,14 @@
 import { defineCommand } from 'zhin.js/command';
 import { gameFeatureId, type GameIndex } from '@zhin.js/game-kit';
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-const messages = createMessages({
-  start: { 'zh-CN': '发送 `{command}` 开始 {title}', en: 'Send `{command}` to start {title}' },
+const messages = createTranslator({
+  "zh-CN": {
+    start: '发送 `{command}` 开始 {title}',
+  },
+  en: {
+    start: 'Send `{command}` to start {title}',
+  },
 });
 
 export default defineCommand({
@@ -23,7 +28,7 @@ export default defineCommand({
         const command = games.formatCommand(game.id, formatCommand);
         const quickStart = game.quickStartI18n?.[locale] ?? game.quickStart;
         const start = quickStart ? ` ${quickStart}` : '';
-        if (command) return messages(locale, 'start', { command: command + start,
+        if (command) return messages(locale)('start', { command: command + start,
           title: game.titleI18n?.[locale] ?? game.title });
       }
     }

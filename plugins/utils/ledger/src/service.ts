@@ -126,17 +126,17 @@ export class LedgerService {
     });
     const amount = caller.isPrivate ? formatCents(amountCents) : MASKED_AMOUNT;
     const noteText = note ? ` · ${note}` : '';
-    return t(caller.locale, 'added', { seq, category, amount, note: noteText });
+    return t(caller.locale)('added', { seq, category, amount, note: noteText });
   }
 
   async deleteEntry(caller: LedgerCaller, seq: number): Promise<string> {
     await this.#rememberPrivate(caller);
     return this.#withUserLock(caller.ownerKey, async () => {
       const entry = await this.#store.findEntry(caller.ownerKey, seq);
-      if (!entry) return t(caller.locale, 'notFound', { seq });
+      if (!entry) return t(caller.locale)('notFound', { seq });
       await this.#store.deleteEntry(caller.ownerKey, seq);
       const amount = caller.isPrivate ? formatCents(entry.amountCents) : MASKED_AMOUNT;
-      return t(caller.locale, 'deleted', { seq, category: entry.category, amount });
+      return t(caller.locale)('deleted', { seq, category: entry.category, amount });
     });
   }
 
@@ -149,19 +149,19 @@ export class LedgerService {
   async periodSummary(caller: LedgerCaller, period: LedgerPeriod): Promise<string> {
     const entries = await this.#entriesIn(caller.ownerKey, period);
     const reply = formatPeriodSummary(summarize(entries, period, this.#now(), this.#config.timezone, caller.locale), caller.locale);
-    return this.#deliver(caller, reply, t(caller.locale, 'spending', { period: periodLabel(period, caller.locale) }));
+    return this.#deliver(caller, reply, t(caller.locale)('spending', { period: periodLabel(period, caller.locale) }));
   }
 
   async categoryStatistics(caller: LedgerCaller, period: LedgerPeriod): Promise<string> {
     const entries = await this.#entriesIn(caller.ownerKey, period);
     const reply = formatCategoryStatistics(summarize(entries, period, this.#now(), this.#config.timezone, caller.locale), caller.locale);
-    return this.#deliver(caller, reply, t(caller.locale, 'statistics'));
+    return this.#deliver(caller, reply, t(caller.locale)('statistics'));
   }
 
   async listEntries(caller: LedgerCaller, period: LedgerPeriod): Promise<string> {
     const entries = await this.#entriesIn(caller.ownerKey, period);
     const reply = formatEntryList(entries, period, this.#now(), this.#config.timezone, caller.locale);
-    return this.#deliver(caller, reply, t(caller.locale, 'entryList', { period: periodLabel(period, caller.locale) }));
+    return this.#deliver(caller, reply, t(caller.locale)('entryList', { period: periodLabel(period, caller.locale) }));
   }
 
   /** Private chat: full reply. Group/channel: try a private message, else the masked reply. */
@@ -172,8 +172,8 @@ export class LedgerService {
     }
     if (reply.full === reply.masked) return reply.full;
     const delivered = await this.#sendPrivately(caller, reply.full);
-    if (delivered) return t(caller.locale, 'privateSent', { title });
-    return t(caller.locale, 'privateFallback', { text: reply.masked });
+    if (delivered) return t(caller.locale)('privateSent', { title });
+    return t(caller.locale)('privateFallback', { text: reply.masked });
   }
 
   async #sendPrivately(caller: LedgerCaller, content: string): Promise<boolean> {
@@ -194,29 +194,29 @@ export class LedgerService {
 
   async dailyReport(caller: LedgerCaller, action: DailyReportAction, commandHead?: string): Promise<string> {
     await this.#rememberPrivate(caller);
-    const hint = (action: 'on' | 'off') => commandHead ? t(caller.locale, 'commandHint', { command: `${commandHead} ${resolveLocale(caller.locale) === 'en' ? action : action === 'on' ? '开启' : '关闭'}` }) : '';
+    const hint = (action: 'on' | 'off') => commandHead ? t(caller.locale)('commandHint', { command: `${commandHead} ${resolveLocale(caller.locale) === 'en' ? action : action === 'on' ? '开启' : '关闭'}` }) : '';
     const reportTime = this.#config.reportTime;
     const user = await this.#store.getUser(caller.ownerKey);
     if (action === 'status') {
-      if (user?.reportEnabled) return t(caller.locale, 'reportEnabled', { time: reportTime, timezone: this.#config.timezone });
-      return [t(caller.locale, 'reportDisabled'), hint('on')].filter(Boolean).join(' ');
+      if (user?.reportEnabled) return t(caller.locale)('reportEnabled', { time: reportTime, timezone: this.#config.timezone });
+      return [t(caller.locale)('reportDisabled'), hint('on')].filter(Boolean).join(' ');
     }
     if (action === 'off') {
       await this.#store.setReport(caller.ownerKey, false, undefined, user?.lastReportDate ?? '');
-      return t(caller.locale, 'reportOff');
+      return t(caller.locale)('reportOff');
     }
-    if (!this.#outbound?.sendTarget) return t(caller.locale, 'noPrivate');
-    const confirmation = [t(caller.locale, 'reportOn', { time: reportTime, timezone: this.#config.timezone }), hint('off')].filter(Boolean).join(' ');
+    if (!this.#outbound?.sendTarget) return t(caller.locale)('noPrivate');
+    const confirmation = [t(caller.locale)('reportOn', { time: reportTime, timezone: this.#config.timezone }), hint('off')].filter(Boolean).join(' ');
     if (!caller.isPrivate) {
       const reachable = await this.#sendPrivately(caller, confirmation);
-      if (!reachable) return [t(caller.locale, 'cannotPrivate'), hint('on')].filter(Boolean).join(' ');
+      if (!reachable) return [t(caller.locale)('cannotPrivate'), hint('on')].filter(Boolean).join(' ');
     }
     const nowMs = this.#now();
     const today = localDateKey(nowMs, this.#config.timezone);
     const alreadyPastReportTime = localTimeKey(nowMs, this.#config.timezone) >= reportTime;
     const lastReportDate = alreadyPastReportTime ? today : '';
     await this.#store.setReport(caller.ownerKey, true, await this.#privateTargetOf(caller), lastReportDate, resolveLocale(caller.locale));
-    return caller.isPrivate ? confirmation : t(caller.locale, 'reportOnPrivate');
+    return caller.isPrivate ? confirmation : t(caller.locale)('reportOnPrivate');
   }
 
   /**
@@ -240,7 +240,7 @@ export class LedgerService {
       if (entries.length === 0 && !this.#reportWhenEmptyFor(subscriber.reportTarget)) continue;
       const summary = formatPeriodSummary(summarize(entries, 'today', nowMs, timezone, subscriber.reportLocale), subscriber.reportLocale);
       try {
-        await this.#outbound.sendTarget(subscriber.reportTarget, t(subscriber.reportLocale, 'report', { text: summary.full }), { locale: resolveLocale(subscriber.reportLocale) });
+        await this.#outbound.sendTarget(subscriber.reportTarget, t(subscriber.reportLocale)('report', { text: summary.full }), { locale: resolveLocale(subscriber.reportLocale) });
         sent += 1;
       } catch (error) {
         logger.warn(`daily report delivery failed: ${error instanceof Error ? error.message : String(error)}`);

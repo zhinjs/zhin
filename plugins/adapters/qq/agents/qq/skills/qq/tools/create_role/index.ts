@@ -17,6 +17,6 @@ export default defineAgentTool<{ name: string; color?: number }>({
     const { guildId: guild_id } = currentGuildChannel(context);
     const client = context.$client;
     const role = await client.guildService.createRole(guild_id, { name, color: color || 0, hoist: 0 });
-    return { success: !!role, role, message: role ? t(context.locale, 'namedRoleCreated', { p0: name }) : t(context.locale, 'createFailed') };
+    return { success: !!role, role, message: role ? t(context.locale)('namedRoleCreated', { p0: name }) : t(context.locale)('createFailed') };
   },
 });

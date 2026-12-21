@@ -5,7 +5,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { BOOK_ANSWERS } from './book-data.js';
 
 export function bookUsage(locale: Locale = 'zh-CN', command?: string): string {
-  return [messages(locale, 'bookTitle'), ...(command === undefined ? [] : [messages(locale, 'bookUsage', { command })]), messages(locale, 'bookIntro')].join('\n');
+  return [messages(locale)('bookTitle'), ...(command === undefined ? [] : [messages(locale)('bookUsage', { command })]), messages(locale)('bookIntro')].join('\n');
 }
 export const BOOK_USAGE = bookUsage();
 
@@ -45,5 +45,5 @@ export function pickBookAnswer(input: BookPickInput, answers: readonly string[] 
 }
 
 export function replyBook(question: string, answer: string, locale: Locale = 'zh-CN'): string {
-  return messages(locale, 'bookReply', { question, answer });
+  return messages(locale)('bookReply', { question, answer });
 }

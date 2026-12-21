@@ -53,12 +53,12 @@ export function extractQqCommandReply(input: unknown): QqCommandReply {
 }
 
 function busyFooter(state: QqRuntimeState, locale?: Locale): string | undefined {
-  if (state.bindFlow) return t(locale, 'bindingBusy') + (state.bindFlow.cancelCommand ? `\n${t(locale, 'cancelHint', { command: state.bindFlow.cancelCommand })}` : '');
+  if (state.bindFlow) return t(locale)('bindingBusy') + (state.bindFlow.cancelCommand ? `\n${t(locale)('cancelHint', { command: state.bindFlow.cancelCommand })}` : '');
   if (state.pendingBotKind) {
-    return t(locale, 'kindBusy', { id: state.pendingBotKind.endpointId });
+    return t(locale)('kindBusy', { id: state.pendingBotKind.endpointId });
   }
   if (state.consoleBind?.state === 'scanned') {
-    return t(locale, 'kindBusy', { id: state.consoleBind.pending?.endpointId ?? 'QQ' });
+    return t(locale)('kindBusy', { id: state.consoleBind.pending?.endpointId ?? 'QQ' });
   }
   return undefined;
 }
@@ -80,7 +80,7 @@ async function writeEndpointWithBotKind(
     appSecret: pending.appSecret,
     botKind,
   }, save);
-  return t(pending.locale, 'endpointSaved', {
+  return t(pending.locale)('endpointSaved', {
     kind: result.botKind,
     id: result.endpointId,
     intents: result.intents.join(', '),
@@ -116,7 +116,7 @@ export function runQqEndpointAdd(
 ): Promise<string> {
   if (state.bindFlow || state.pendingBotKind || state.consoleBind?.pending || state.consoleBind?.state === 'waiting') {
     return Promise.resolve(
-      t(locale, 'existingFlow'),
+      t(locale)('existingFlow'),
     );
   }
   state.consoleBind = null;
@@ -140,12 +140,12 @@ export function runQqEndpointAdd(
         onQrDisplayed: (url) => {
           // QQ 出站当前仅支持纯文本（富媒体未迁移），二维码只能发链接文本
           settle(
-            t(locale, 'scanLink', { url }),
+            t(locale)('scanLink', { url }),
           );
         },
         onQrExpired: async () => {
           try {
-            await reply(t(locale, 'qrExpired'));
+            await reply(t(locale)('qrExpired'));
           } catch {
             // same as settle follow-up: best-effort after command scope ends
           }
@@ -169,7 +169,7 @@ export function runQqEndpointAdd(
                   'public',
                   save,
                 ) +
-                t(locale, 'noInteractiveKind'),
+                t(locale)('noInteractiveKind'),
               );
               return;
             }
@@ -181,15 +181,15 @@ export function runQqEndpointAdd(
               sessionKey, locale, cancelCommand, commandHeads, save,
             };
             settle(
-              t(locale, 'scanned', { id: finalName, prompt: qqBotKindPrompt(locale, cancelCommand) }),
+              t(locale)('scanned', { id: finalName, prompt: qqBotKindPrompt(locale, cancelCommand) }),
             );
           } catch (error) {
-            settle(t(locale, 'writeFailed', { error: error instanceof Error ? error.message : String(error) }));
+            settle(t(locale)('writeFailed', { error: error instanceof Error ? error.message : String(error) }));
           }
         },
         onFailure: (error) => {
           state.bindFlow = null;
-          settle(t(locale, 'bindingFailed', { error: error.message }));
+          settle(t(locale)('bindingFailed', { error: error.message }));
         },
       },
       { source: 'zhin', locale },
@@ -205,18 +205,18 @@ export function runQqEndpointCancel(state: QqRuntimeState, preference?: Locale):
     state.bindFlow.stop();
     state.bindFlow = null;
     cancelQqConsoleBind(state);
-    return t(locale, 'cancelled');
+    return t(locale)('cancelled');
   }
   if (state.pendingBotKind) {
     const name = state.pendingBotKind.endpointId;
     state.pendingBotKind = null;
-    return t(locale, 'pendingCancelled', { name });
+    return t(locale)('pendingCancelled', { name });
   }
   if (state.consoleBind) {
     cancelQqConsoleBind(state);
-    return t(locale, 'cancelled');
+    return t(locale)('cancelled');
   }
-  return t(locale, 'noFlow');
+  return t(locale)('noFlow');
 }
 
 /**

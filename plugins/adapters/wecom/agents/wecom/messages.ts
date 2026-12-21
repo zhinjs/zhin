@@ -1,12 +1,12 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-export const messages = createMessages({
-  "sendFailed": {
-    "zh-CN": "发送失败",
-    "en": "Delivery failed"
+export const messages = createTranslator({
+  "zh-CN": {
+    sendFailed: "发送失败",
+    messageSent: "消息已发送",
   },
-  "messageSent": {
-    "zh-CN": "消息已发送",
-    "en": "Message sent"
-  }
+  en: {
+    sendFailed: "Delivery failed",
+    messageSent: "Message sent",
+  },
 });

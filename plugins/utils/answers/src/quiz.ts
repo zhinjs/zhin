@@ -62,19 +62,19 @@ export function pickQuestion(bank: readonly QuizQuestion[], exceptId?: string): 
 }
 
 export function formatQuestion(kind: QuizKind, question: QuizQuestion, timeoutSeconds: number, locale: Locale = 'zh-CN'): string {
-  const head = messages(locale, kind);
+  const head = messages(locale)(kind);
   const options = question.options.map((option, index) => `${QUIZ_LETTERS[index]}. ${option}`);
   const letters = QUIZ_LETTERS.slice(0, question.options.length).join('/');
   return [`${head}【${question.category}】`, '', question.question, '', ...options, '',
-    messages(locale, 'answer', { letters, seconds: timeoutSeconds })].join('\n');
+    messages(locale)('answer', { letters, seconds: timeoutSeconds })].join('\n');
 }
 
 export function formatJudgement(judgement: QuizJudgement): string {
   const { question, kind } = judgement.pending;
   const locale = resolveLocale(judgement.pending.locale);
   const answerText = `${question.answer}. ${question.options[QUIZ_LETTERS.indexOf(question.answer)]}`;
-  const verdict = judgement.correct ? messages(locale, 'correct') : messages(locale, 'incorrect', { answer: answerText });
-  const footer = kind === 'driving' ? messages(locale, 'drivingFooter') : '';
+  const verdict = judgement.correct ? messages(locale)('correct') : messages(locale)('incorrect', { answer: answerText });
+  const footer = kind === 'driving' ? messages(locale)('drivingFooter') : '';
   return `${verdict}\n💡 ${question.explanation}${footer}`;
 }
 

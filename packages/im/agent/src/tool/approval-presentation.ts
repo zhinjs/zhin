@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from '@zhin.js/kernel';
+import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { codeDisplayName } from '../security/high-risk-explain.js';
 
 /** Keep internal qualified names out of the question when a tool describes its action. */
@@ -25,14 +25,14 @@ export interface ApprovalActionTool {
 /** #1250 b100: longest upstream description shown on the first line, in code points (before `…`). */
 export const MAX_UPSTREAM_ACTION_CHARS = 200;
 
-const actionMessages = createMessages({
-  upstream: {
-    'zh-CN': '上游描述（MCP 服务 {server} 提供，未经核实）：{text}',
-    en: 'Upstream description (from MCP server {server}, unverified): {text}',
+const actionMessages = createTranslator({
+  "zh-CN": {
+    upstream: '上游描述（MCP 服务 {server} 提供，未经核实）：{text}',
+    mcpCall: '调用 MCP 服务 {server} 的工具 {tool}',
   },
-  mcpCall: {
-    'zh-CN': '调用 MCP 服务 {server} 的工具 {tool}',
-    en: 'Calling tool {tool} of MCP server {server}',
+  en: {
+    upstream: 'Upstream description (from MCP server {server}, unverified): {text}',
+    mcpCall: 'Calling tool {tool} of MCP server {server}',
   },
 });
 
@@ -128,9 +128,9 @@ export function describeApprovalAction(tool: ApprovalActionTool, locale?: Locale
     const prefix = `${server}__`;
     const upstreamName = tool.name.startsWith(prefix) && tool.name.length > prefix.length
       ? tool.name.slice(prefix.length) : tool.name;
-    return actionMessages(locale, 'mcpCall', { server: codeDisplayName(server), tool: codeDisplayName(upstreamName) });
+    return actionMessages(locale)('mcpCall', { server: codeDisplayName(server), tool: codeDisplayName(upstreamName) });
   }
-  return actionMessages(locale, 'upstream', {
+  return actionMessages(locale)('upstream', {
     server: codeDisplayName(server),
     // #1250 b102: shown literally (one inline code span), never as Markdown.
     text: markdownLiteral(truncate(first, MAX_UPSTREAM_ACTION_CHARS)),

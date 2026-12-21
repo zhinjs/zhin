@@ -15,7 +15,7 @@ export function isRemoteMediaSource(value: string): boolean {
 }
 
 export function requireRemoteMedia(context: NapcatToolContext, value: string, field: string): void {
-  if (!isRemoteMediaSource(value)) throw new Error(t(context.locale, 'hostMediaRefused', { p0: field }));
+  if (!isRemoteMediaSource(value)) throw new Error(t(context.locale)('hostMediaRefused', { p0: field }));
 }
 
 const MEDIA_KEYS = ['file', 'url', 'path', 'image', 'thumb', 'audio'] as const;
@@ -25,7 +25,7 @@ const MEDIA_KEYS = ['file', 'url', 'path', 'image', 'thumb', 'audio'] as const;
  * every referenced message (`node.data.id`) must belong to the current conversation.
  */
 export async function requireSafeForwardNodes(context: NapcatToolContext, nodes: readonly unknown[], depth = 0): Promise<void> {
-  if (depth > 4) throw new Error(t(context.locale, 'forwardTooDeep'));
+  if (depth > 4) throw new Error(t(context.locale)('forwardTooDeep'));
   for (const node of nodes) {
     if (!node || typeof node !== 'object') continue;
     const data = (node as { data?: Record<string, unknown> }).data ?? {};

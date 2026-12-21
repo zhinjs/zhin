@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import {
   getRiddleById,
   type RiddleEntry,
@@ -25,12 +25,18 @@ export function checkAnswer(entry: RiddleEntry, raw: string): boolean {
 }
 
 export function typeLabel(type: RiddleType, locale?: Locale): string {
-  return type === 'char' ? messages(locale, 'text1') : messages(locale, 'text2');
+  return type === 'char' ? messages(locale)('text1') : messages(locale)('text2');
 }
 
 export { getRiddleById };
 
-const messages = createMessages({
-  text1: { 'zh-CN': "字谜", en: "Chinese Character Riddles" },
-  text2: { 'zh-CN': "猜成语", en: "Chinese Idiom Riddles" },
+const messages = createTranslator({
+  "zh-CN": {
+    text1: "字谜",
+    text2: "猜成语",
+  },
+  en: {
+    text1: "Chinese Character Riddles",
+    text2: "Chinese Idiom Riddles",
+  },
 });

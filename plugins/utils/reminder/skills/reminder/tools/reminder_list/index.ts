@@ -16,7 +16,7 @@ export default defineAgentTool({
     return replyReminder(async () => {
       const service = context.use(reminderServiceToken);
       const tasks = await service.list(reminderActorFromTool(context));
-      if (tasks.length === 0) return t(context.locale, 'toolEmpty');
+      if (tasks.length === 0) return t(context.locale)('toolEmpty');
       return tasks.map((task) => service.describe(task, context.locale)).join("\n---\n");
     });
   },

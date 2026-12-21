@@ -11,7 +11,7 @@ export default defineCommand({
     return replyReminderCommand(async () => {
       const service = use(reminderServiceToken);
       const task = await service.add(reminderActor(input, locale), params.text, parseReminderInstant(params.time, locale), null);
-      return `${t(locale, 'created')}\n${service.describe(task, locale)}`;
+      return `${t(locale)('created')}\n${service.describe(task, locale)}`;
     });
   },
 });

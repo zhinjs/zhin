@@ -63,16 +63,16 @@ function sharePercent(partCents: number, totalCents: number): string {
 export function formatPeriodSummary(summary: PeriodSummary, locale?: Locale): LedgerReply {
   const label = periodLabel(summary.period, locale);
   if (summary.count === 0) {
-    const empty = t(locale, 'emptySummary', { period: label, range: summary.range });
+    const empty = t(locale)('emptySummary', { period: label, range: summary.range });
     return { full: empty, masked: empty };
   }
-  const header = t(locale, 'summaryHeader', { period: label, range: summary.range });
-  const fullLines = [header, t(locale, 'total', { amount: formatCents(summary.totalCents), count: summary.count })];
-  const maskedLines = [header, t(locale, 'total', { amount: MASKED_AMOUNT, count: summary.count })];
+  const header = t(locale)('summaryHeader', { period: label, range: summary.range });
+  const fullLines = [header, t(locale)('total', { amount: formatCents(summary.totalCents), count: summary.count })];
+  const maskedLines = [header, t(locale)('total', { amount: MASKED_AMOUNT, count: summary.count })];
   for (const category of summary.categories) {
     const share = sharePercent(category.totalCents, summary.totalCents);
-    fullLines.push(t(locale, 'categoryFull', { category: category.category, amount: formatCents(category.totalCents), count: category.count, share }));
-    maskedLines.push(t(locale, 'categoryMasked', { category: category.category, amount: MASKED_AMOUNT, count: category.count }));
+    fullLines.push(t(locale)('categoryFull', { category: category.category, amount: formatCents(category.totalCents), count: category.count, share }));
+    maskedLines.push(t(locale)('categoryMasked', { category: category.category, amount: MASKED_AMOUNT, count: category.count }));
   }
   return { full: fullLines.join('\n'), masked: maskedLines.join('\n') };
 }
@@ -80,20 +80,20 @@ export function formatPeriodSummary(summary: PeriodSummary, locale?: Locale): Le
 export function formatCategoryStatistics(summary: PeriodSummary, locale?: Locale): LedgerReply {
   const label = periodLabel(summary.period, locale);
   if (summary.count === 0) {
-    const empty = t(locale, 'emptyStats', { period: label, range: summary.range });
+    const empty = t(locale)('emptyStats', { period: label, range: summary.range });
     return { full: empty, masked: empty };
   }
-  const header = t(locale, 'statsHeader', { period: label, range: summary.range });
+  const header = t(locale)('statsHeader', { period: label, range: summary.range });
   const fullLines = [header];
   const maskedLines = [header];
   for (const category of summary.categories) {
     const averageCents = Math.round(category.totalCents / category.count);
     const share = sharePercent(category.totalCents, summary.totalCents);
-    fullLines.push(t(locale, 'statsFull', { category: category.category, amount: formatCents(category.totalCents), count: category.count, average: formatCents(averageCents), max: formatCents(category.largestCents), share }));
-    maskedLines.push(t(locale, 'statsMasked', { category: category.category, count: category.count }));
+    fullLines.push(t(locale)('statsFull', { category: category.category, amount: formatCents(category.totalCents), count: category.count, average: formatCents(averageCents), max: formatCents(category.largestCents), share }));
+    maskedLines.push(t(locale)('statsMasked', { category: category.category, count: category.count }));
   }
-  fullLines.push(t(locale, 'categoryCountTotal', { count: summary.categories.length, amount: formatCents(summary.totalCents) }));
-  maskedLines.push(t(locale, 'categoryCount', { count: summary.categories.length }));
+  fullLines.push(t(locale)('categoryCountTotal', { count: summary.categories.length, amount: formatCents(summary.totalCents) }));
+  maskedLines.push(t(locale)('categoryCount', { count: summary.categories.length }));
   return { full: fullLines.join('\n'), masked: maskedLines.join('\n') };
 }
 
@@ -104,12 +104,12 @@ export function formatEntryList(entries: readonly LedgerEntry[], period: LedgerP
   const label = periodLabel(period, locale);
   const range = describePeriodRange(nowMs, period, timeZone, locale);
   if (entries.length === 0) {
-    const empty = t(locale, 'emptyList', { period: label, range });
+    const empty = t(locale)('emptyList', { period: label, range });
     return { full: empty, masked: empty };
   }
   const newestFirst = [...entries].sort((left, right) => right.createdAt - left.createdAt || right.seq - left.seq);
   const shown = newestFirst.slice(0, MAX_LISTED_ENTRIES);
-  const header = t(locale, 'listHeader', { period: label, range });
+  const header = t(locale)('listHeader', { period: label, range });
   const fullLines = [header];
   const maskedLines = [header];
   for (const entry of shown) {
@@ -119,7 +119,7 @@ export function formatEntryList(entries: readonly LedgerEntry[], period: LedgerP
     maskedLines.push(`#${entry.seq} ${date} ${entry.category} ${MASKED_AMOUNT}`);
   }
   if (newestFirst.length > shown.length) {
-    const more = t(locale, 'more', { count: newestFirst.length - shown.length });
+    const more = t(locale)('more', { count: newestFirst.length - shown.length });
     fullLines.push(more);
     maskedLines.push(more);
   }

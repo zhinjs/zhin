@@ -41,7 +41,7 @@ export function isEndpointOperator(_config: unknown, input: unknown): boolean {
 
 /** add/remove 的拒绝文案（list 只读，不校验）。 */
 export function endpointCommandForbidden(adapterDisplayName: string, locale: Locale = 'zh-CN'): string {
-  return endpointCommandMessages(locale, 'forbidden', { adapter: adapterDisplayName });
+  return endpointCommandMessages(locale)('forbidden', { adapter: adapterDisplayName });
 }
 
 // ---------------------------------------------------------------------------
@@ -255,17 +255,17 @@ export function formatEndpointList(
   const running = [...source.running];
   const locale = resolveLocale(source.locale);
   const lines: string[] = [];
-  lines.push(endpointCommandMessages(locale, 'running', { adapter: spec.adapterDisplayName }));
+  lines.push(endpointCommandMessages(locale)('running', { adapter: spec.adapterDisplayName }));
   if (running.length === 0) {
-    lines.push(endpointCommandMessages(locale, 'none'));
+    lines.push(endpointCommandMessages(locale)('none'));
   } else {
     for (const endpoint of running) {
       lines.push(endpoint.mode ? `  - ${endpoint.id}（${endpoint.mode}）` : `  - ${endpoint.id}`);
     }
   }
-  lines.push(endpointCommandMessages(locale, 'runtimeConfigured', { adapter: spec.adapterDisplayName, key: spec.adapterKey }));
+  lines.push(endpointCommandMessages(locale)('runtimeConfigured', { adapter: spec.adapterDisplayName, key: spec.adapterKey }));
   if (source.configured.length === 0) {
-    lines.push(endpointCommandMessages(locale, 'none'));
+    lines.push(endpointCommandMessages(locale)('none'));
   } else {
     for (const entry of source.configured) {
       const detail = spec.describeEntry?.(entry, locale);
@@ -277,19 +277,19 @@ export function formatEndpointList(
 }
 
 function addUsage(spec: EndpointCommandsSpec, locale: Locale, command?: string): string {
-  if (command === undefined) return endpointCommandMessages(locale, 'noCommand');
+  if (command === undefined) return endpointCommandMessages(locale)('noCommand');
   const fields = spec.fields ?? [];
   const fieldText = fields.length === 0
     ? ''
-    : endpointCommandMessages(locale, 'fieldList', { fields: formatList(locale, fields.map((field) => {
+    : endpointCommandMessages(locale)('fieldList', { fields: formatList(locale, fields.map((field) => {
       const marks = formatList(locale, [
-        field.required ? endpointCommandMessages(locale, 'required') : '',
-        field.env ? endpointCommandMessages(locale, 'credential') : '',
+        field.required ? endpointCommandMessages(locale)('required') : '',
+        field.env ? endpointCommandMessages(locale)('credential') : '',
         field.descriptionI18n?.[locale] ?? field.description ?? '',
       ].filter(Boolean), { separator: 'comma' });
       return marks ? `${field.key}（${marks}）` : field.key;
     })) });
-  return endpointCommandMessages(locale, 'addUsage', { command, fields: fieldText });
+  return endpointCommandMessages(locale)('addUsage', { command, fields: fieldText });
 }
 
 /** 解析命令所属 owner 的真实账号目录，不回退项目文件资源。 */
@@ -324,10 +324,10 @@ function runtimePairs(args: readonly string[]): Record<string, string> {
 
 async function runtimeCommandMutation(runtime: NonNullable<ReturnType<typeof commandRuntime>>, action: 'add' | 'remove', id: string,
   values: Record<string, string> | undefined, locale: Locale): Promise<string> {
-  if (runtime.adapter.needsMigration) return endpointCommandMessages(locale, 'migrationRequired');
+  if (runtime.adapter.needsMigration) return endpointCommandMessages(locale)('migrationRequired');
   if (action === 'add') {
     const missing = runtime.consoleSpec.fields?.filter(field => field.required && !values?.[field.key]?.trim()) ?? [];
-    if (missing.length) return endpointCommandMessages(locale, 'missingFields', {
+    if (missing.length) return endpointCommandMessages(locale)('missingFields', {
       fields: formatList(locale, missing.map(field => field.key)), usage: '',
     });
   }
@@ -336,15 +336,15 @@ async function runtimeCommandMutation(runtime: NonNullable<ReturnType<typeof com
       expectedGeneration: runtime.generation, expectedRevision: runtime.revision, id,
       ...(values ? { values } : {}),
     });
-    return endpointCommandMessages(locale, action === 'add' ? 'runtimeAdded' : 'runtimeRemoved', { id });
+    return endpointCommandMessages(locale)(action === 'add' ? 'runtimeAdded' : 'runtimeRemoved', { id });
   } catch (error) {
     if (error instanceof PluginConsoleRpcError) {
       if (error.code === 'invalid_input') return error.message;
-      if (error.code === 'conflict') return endpointCommandMessages(locale, 'runtimeConflict');
-      if (error.code === 'not_found') return endpointCommandMessages(locale, 'runtimeNotFound', { id });
-      if (error.code === 'commit_unknown') return endpointCommandMessages(locale, 'runtimeUnknown');
+      if (error.code === 'conflict') return endpointCommandMessages(locale)('runtimeConflict');
+      if (error.code === 'not_found') return endpointCommandMessages(locale)('runtimeNotFound', { id });
+      if (error.code === 'commit_unknown') return endpointCommandMessages(locale)('runtimeUnknown');
     }
-    return endpointCommandMessages(locale, 'runtimeFailed');
+    return endpointCommandMessages(locale)('runtimeFailed');
   }
 }
 
@@ -354,8 +354,8 @@ export function createEndpointCommands<TCommand>(
 ): EndpointCommands<TCommand> {
   return Object.freeze({
     list: defineCommand({
-      description: endpointCommandMessages('zh-CN', 'listDescription', { adapter: spec.adapterDisplayName }),
-      descriptionI18n: { en: endpointCommandMessages('en', 'listDescription', { adapter: spec.adapterDisplayName }) },
+      description: endpointCommandMessages('zh-CN')('listDescription', { adapter: spec.adapterDisplayName }),
+      descriptionI18n: { en: endpointCommandMessages('en')('listDescription', { adapter: spec.adapterDisplayName }) },
       async execute(context) {
         const { use, locale: preference } = context;
         const locale = resolveLocale(preference);
@@ -369,9 +369,9 @@ export function createEndpointCommands<TCommand>(
     }),
     add: defineCommand({
       description: spec.addDescription
-        ?? endpointCommandMessages('zh-CN', 'addDescription', { adapter: spec.adapterDisplayName }),
+        ?? endpointCommandMessages('zh-CN')('addDescription', { adapter: spec.adapterDisplayName }),
       descriptionI18n: spec.addDescriptionI18n ?? (spec.addDescription === undefined
-        ? { en: endpointCommandMessages('en', 'addDescription', { adapter: spec.adapterDisplayName }) } : undefined),
+        ? { en: endpointCommandMessages('en')('addDescription', { adapter: spec.adapterDisplayName }) } : undefined),
       params: { id: { type: 'string', description: 'endpoint ID' } },
       async execute(context) {
         const { config, input, params, args, locale: preference, formatCommand } = context;
@@ -379,16 +379,16 @@ export function createEndpointCommands<TCommand>(
         if (!isEndpointOperator(config, input)) return endpointCommandForbidden(spec.adapterDisplayName, locale);
         const id = endpointIdParam(params);
         const runtime = commandRuntime(spec, context);
-        if (runtime.adapter.needsMigration) return endpointCommandMessages(locale, 'migrationRequired');
+        if (runtime.adapter.needsMigration) return endpointCommandMessages(locale)('migrationRequired');
         if (!id) return addUsage(spec, locale, formatCommand?.(`${spec.adapterKey} endpoint add`));
         let values: Record<string, string>;
-        try { values = runtimePairs(args); } catch { return endpointCommandMessages(locale, 'runtimeFailed'); }
+        try { values = runtimePairs(args); } catch { return endpointCommandMessages(locale)('runtimeFailed'); }
         return runtimeCommandMutation(runtime, 'add', id, values, locale);
       },
     }),
     remove: defineCommand({
-      description: endpointCommandMessages('zh-CN', 'removeDescription', { key: spec.adapterKey }),
-      descriptionI18n: { en: endpointCommandMessages('en', 'removeDescription', { key: spec.adapterKey }) },
+      description: endpointCommandMessages('zh-CN')('removeDescription', { key: spec.adapterKey }),
+      descriptionI18n: { en: endpointCommandMessages('en')('removeDescription', { key: spec.adapterKey }) },
       params: { id: { type: 'string', description: 'endpoint ID' } },
       async execute(context) {
         const { config, input, params, locale: preference, formatCommand } = context;
@@ -398,7 +398,7 @@ export function createEndpointCommands<TCommand>(
         const id = endpointIdParam(params);
         if (!id) {
           const command = formatCommand?.(`${spec.adapterKey} endpoint remove`);
-          return endpointCommandMessages(locale, command ? 'removeUsage' : 'noCommand', command ? { command } : {});
+          return endpointCommandMessages(locale)(command ? 'removeUsage' : 'noCommand', command ? { command } : {});
         }
         return runtimeCommandMutation(runtime, 'remove', id, undefined, locale);
       },

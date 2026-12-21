@@ -13,7 +13,7 @@ export default defineAgentTool<{ name: string; members: string; owner?: string }
   async execute({ name, members, owner   }: { name: string; members: string; owner?: string }, context) {
     const endpoint = context.$client;
     const chatId = await endpoint.createChat(name, members.split(','), owner);
-    return { success: !!chatId, chat_id: chatId, message: chatId ? t(context.locale, 'chatCreated', { p0: chatId }) : t(context.locale, 'createFailed') };
+    return { success: !!chatId, chat_id: chatId, message: chatId ? t(context.locale)('chatCreated', { p0: chatId }) : t(context.locale)('createFailed') };
   },
 });
 

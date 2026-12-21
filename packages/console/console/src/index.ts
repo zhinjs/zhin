@@ -531,7 +531,10 @@ export interface ConsoleEndpointFailure {
 /** Raw transport state an Adapter reports for an Endpoint. */
 export type ConsoleEndpointTransportState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed' | 'stopped' | 'unknown';
 
-const ENDPOINT_TRANSPORT_LABELS: Readonly<Record<ConsoleLocale, Readonly<Record<ConsoleEndpointTransportState, string>>>> = Object.freeze({
+const ENDPOINT_TRANSPORT_LABELS: Readonly<
+  Partial<Record<ConsoleLocale, Readonly<Record<ConsoleEndpointTransportState, string>>>>
+  & { readonly 'zh-CN': Readonly<Record<ConsoleEndpointTransportState, string>>; readonly en: Readonly<Record<ConsoleEndpointTransportState, string>> }
+> = Object.freeze({
   'zh-CN': Object.freeze({ idle: '未连接', connecting: '连接中', open: '已连接', reconnecting: '重连中', closed: '已断开', stopped: '已停用', unknown: '状态未知' }),
   en: Object.freeze({ idle: 'Not connected', connecting: 'Connecting', open: 'Connected', reconnecting: 'Reconnecting', closed: 'Disconnected', stopped: 'Stopped', unknown: 'Unknown' }),
 });

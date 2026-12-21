@@ -13,11 +13,11 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
   params: { keyword: { type: 'string' } },
   async execute(context) {
     const keyword = String(context.params.keyword ?? '');
-    if (!keyword) return t(context.locale, 'keywordRemoveRequired');
+    if (!keyword) return t(context.locale)('keywordRemoveRequired');
     const repository = keywordsForCommand(context.input, context);
     if (typeof repository === 'string') return repository;
-    if (!(await repository.read()).some(([entry]) => entry === keyword)) return echoReply(mark => t(context.locale, 'keywordMissing', { keyword: mark(keyword) }));
+    if (!(await repository.read()).some(([entry]) => entry === keyword)) return echoReply(mark => t(context.locale)('keywordMissing', { keyword: mark(keyword) }));
     await repository.update(store => { store.delete(keyword); });
-    return echoReply(mark => t(context.locale, 'keywordRemoved', { keyword: mark(keyword) }));
+    return echoReply(mark => t(context.locale)('keywordRemoved', { keyword: mark(keyword) }));
   },
 });

@@ -31,7 +31,7 @@ function isStale(item: FeedItem, cutoffMs: number): boolean {
 }
 
 export function formatNewItems(feedTitle: string, items: FeedItem[], maxItems: number, locale: Locale = 'zh-CN'): string {
-  const lines = [t(locale, 'newItems', { title: feedTitle, count: items.length })];
+  const lines = [t(locale)('newItems', { title: feedTitle, count: items.length })];
   for (const item of items.slice(0, maxItems)) {
     lines.push('');
     lines.push(`${item.title}`);
@@ -39,7 +39,7 @@ export function formatNewItems(feedTitle: string, items: FeedItem[], maxItems: n
     if (item.link) lines.push(item.link);
   }
   if (items.length > maxItems) {
-    lines.push(t(locale, 'moreSource', { count: items.length - maxItems }));
+    lines.push(t(locale)('moreSource', { count: items.length - maxItems }));
   }
   return lines.join('\n');
 }
@@ -148,7 +148,7 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
   const Seen = getRssSeen(runtime.db);
   const Subs = getRssSubs(runtime.db);
   if (!Seen || !Subs) {
-    return { text: t(locale, 'databaseUnavailable'), totalNew: 0, pushed: 0 };
+    return { text: t(locale)('databaseUnavailable'), totalNew: 0, pushed: 0 };
   }
 
   const parts: string[] = [];
@@ -182,7 +182,7 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
       const newItems = items.filter((item) => item.guid && !seenGuids.has(item.guid)
         && !isStale(item, now - SEEN_RETENTION_MS));
       if (newItems.length === 0) {
-        parts.push(t(locale, 'noNew', { title: title || url }));
+        parts.push(t(locale)('noNew', { title: title || url }));
         return;
       }
       await markItemsSeen(runtime, url, newItems, seenGuids);
@@ -191,7 +191,7 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
       parts.push(body);
       pushed += await pushToSubscribers({ runtime, feed: { url, title: title || url, items: newItems } });
     } catch (e) {
-      parts.push(t(locale, 'checkFailed', { url, error: (e as Error).message }));
+      parts.push(t(locale)('checkFailed', { url, error: (e as Error).message }));
       const previous = runtime.health?.feeds.get(url);
       runtime.health?.feeds.set(url, {
         checkedAt: Date.now(),
@@ -201,13 +201,13 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
     }
   });
 
-  if (parts.length === 0) return { text: t(locale, 'nothingToCheck'), totalNew: 0, pushed: 0 };
+  if (parts.length === 0) return { text: t(locale)('nothingToCheck'), totalNew: 0, pushed: 0 };
   const pushNote = runtime.outbound
-    ? (pushed > 0 ? t(locale, 'pushed', { count: pushed }) : t(locale, 'notPushed'))
-    : t(locale, 'localOnly');
+    ? (pushed > 0 ? t(locale)('pushed', { count: pushed }) : t(locale)('notPushed'))
+    : t(locale)('localOnly');
   const header = totalNew > 0
-    ? t(locale, 'checked', { count: totalNew, pushNote })
-    : t(locale, 'checkedEmpty');
+    ? t(locale)('checked', { count: totalNew, pushNote })
+    : t(locale)('checkedEmpty');
   return { text: `${header}\n\n${parts.join('\n\n')}`, totalNew, pushed };
 }
 
@@ -240,9 +240,9 @@ export async function cleanOldSeen(runtime: RssRuntime): Promise<void> {
 export async function pollAllFeeds(runtime: RssRuntime): Promise<CheckResult> {
   const locale = resolveLocale(runtime.locale);
   const Subs = getRssSubs(runtime.db);
-  if (!Subs) return { text: t(locale, 'databaseUnavailable'), totalNew: 0, pushed: 0 };
+  if (!Subs) return { text: t(locale)('databaseUnavailable'), totalNew: 0, pushed: 0 };
   const all = await Subs.select();
   const urls = [...new Set(all.map((s) => String(s.url ?? '')).filter(Boolean))];
-  if (urls.length === 0) return { text: t(locale, 'noFeeds'), totalNew: 0, pushed: 0 };
+  if (urls.length === 0) return { text: t(locale)('noFeeds'), totalNew: 0, pushed: 0 };
   return checkSubscriptions(runtime, { urls, locale });
 }

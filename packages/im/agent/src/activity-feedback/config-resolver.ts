@@ -29,8 +29,8 @@ function resolvePlatformPhaseDefault(
   const supportsReaction = kind?.reaction === true;
   const supportsEdit = kind?.edit === true;
   const supportsTyping = feedback?.mode === 'typing';
-  const emoji = feedback?.emoji ?? activityMessages(locale, 'queued');
-  const statusText = feedback?.text ?? activityMessages(locale, 'active');
+  const emoji = feedback?.emoji ?? activityMessages(locale)('queued');
+  const statusText = feedback?.text ?? activityMessages(locale)('active');
   const platformConfig = feedback?.refreshSeconds
     ? { platformConfig: { keepaliveIntervalMs: feedback.refreshSeconds * 1000 } }
     : {};
@@ -48,7 +48,7 @@ function resolvePlatformPhaseDefault(
 
   if (phase === 'thinking') {
     if (supportsEdit) {
-      return { type: 'message', message: activityMessages(locale, 'thinking'), autoRemove: true };
+      return { type: 'message', message: activityMessages(locale)('thinking'), autoRemove: true };
     }
     if (supportsReaction) {
       return { type: 'reaction', emoji, autoRemove: true };
@@ -56,11 +56,11 @@ function resolvePlatformPhaseDefault(
     if (supportsTyping) {
       return { type: 'typing', autoRemove: true, ...platformConfig };
     }
-    return { type: 'message', message: activityMessages(locale, 'thinking'), autoRemove: true };
+    return { type: 'message', message: activityMessages(locale)('thinking'), autoRemove: true };
   }
 
   if (phase === 'schedule_start' || phase === 'schedule_finish' || phase === 'schedule_error') {
-    return { type: 'message', message: activityMessages(locale, phase), autoRemove: true };
+    return { type: 'message', message: activityMessages(locale)(phase), autoRemove: true };
   }
 
   // active
@@ -105,7 +105,7 @@ export function resolveActivityFeedbackPhaseConfig(
   if (type === 'reaction') {
     return {
       type: 'reaction',
-      emoji: merged.emoji ?? defaults.emoji ?? activityMessages(locale, 'queued'),
+      emoji: merged.emoji ?? defaults.emoji ?? activityMessages(locale)('queued'),
       autoRemove: merged.autoRemove ?? true,
       removeDelay: merged.removeDelay,
       platformConfig: merged.platformConfig,
@@ -121,7 +121,7 @@ export function resolveActivityFeedbackPhaseConfig(
   }
   return {
     type: 'message',
-    message: merged.message ?? defaults.message ?? activityMessages(locale, phase),
+    message: merged.message ?? defaults.message ?? activityMessages(locale)(phase),
     autoRemove: merged.autoRemove ?? true,
     removeDelay: merged.removeDelay,
     platformConfig: merged.platformConfig,

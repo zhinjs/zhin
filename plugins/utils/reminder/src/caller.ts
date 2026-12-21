@@ -6,7 +6,7 @@ import { ReminderInputError, type ReminderActor } from './service.js';
 import { reminderText } from './literal.js';
 
 export function reminderActor(input: CommandMessage | undefined, locale: Locale = resolveLocale(input?.locale)): ReminderActor {
-  if (!input?.sender?.id) throw new ReminderInputError(t(locale, 'actorRequired'));
+  if (!input?.sender?.id) throw new ReminderInputError(t(locale)('actorRequired'));
   return { senderId: input.sender.id, target: createDeliveryTarget(input), locale };
 }
 

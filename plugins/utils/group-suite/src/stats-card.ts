@@ -26,31 +26,31 @@ export async function buildStatsRankHtml(
 ): Promise<string> {
   const meta = data.empty
     ? undefined
-    : t(locale, 'cardMeta', { people: data.participantCount, messages: formatCount(data.totalMessages), rank: data.myRank != null ? t(locale, 'cardRank', { rank: data.myRank }) : '' });
+    : t(locale)('cardMeta', { people: data.participantCount, messages: formatCount(data.totalMessages), rank: data.myRank != null ? t(locale)('cardRank', { rank: data.myRank }) : '' });
 
   const body = elevatedCard(
     data.empty
       ? [
           jsx(CardHeader, { title: data.title }),
-          jsx(EmptyState, { message: t(locale, 'noStats') }),
+          jsx(EmptyState, { message: t(locale)('noStats') }),
         ]
       : [
           jsx(CardHeader, { title: data.title, subtitle: meta }),
           jsx(Row, {
             children: [
               jsx(StatChip, {
-                label: t(locale, 'participants'),
+                label: t(locale)('participants'),
                 value: formatCount(data.participantCount),
                 accent: T.accentCpu,
               }),
               jsx(StatChip, {
-                label: t(locale, 'messages'),
+                label: t(locale)('messages'),
                 value: formatCount(data.totalMessages),
                 accent: T.accentMem,
               }),
               data.myRank != null
                 ? jsx(StatChip, {
-                    label: t(locale, 'myRank'),
+                    label: t(locale)('myRank'),
                     value: `#${data.myRank}`,
                     accent: T.accentDisk,
                   })
@@ -60,12 +60,12 @@ export async function buildStatsRankHtml(
             style: "margin-bottom:6px",
           }),
           jsx(Section, {
-            title: t(locale, 'leaderboard'),
+            title: t(locale)('leaderboard'),
             children: data.entries.map((entry) =>
               jsx(BarRow, {
                 rank: entry.rank,
                 label: entry.name,
-                value: t(locale, 'messageCount', { count: entry.count }),
+                value: t(locale)('messageCount', { count: entry.count }),
                 percent: entry.percent,
               })
             ),
@@ -83,17 +83,17 @@ export async function buildMyStatsHtml(
   const body = elevatedCard([
     jsx(CardHeader, {
       title: data.userName,
-      subtitle: t(locale, 'myStatsSubtitle', { scope: data.scope, days: data.activeDays }),
+      subtitle: t(locale)('myStatsSubtitle', { scope: data.scope, days: data.activeDays }),
     }),
     jsx(Row, {
       children: [
         jsx(StatChip, {
-          label: t(locale, 'today'),
+          label: t(locale)('today'),
           value: formatCount(data.todayCount),
           accent: T.accentMem,
         }),
         jsx(StatChip, {
-          label: t(locale, 'week'),
+          label: t(locale)('week'),
           value: formatCount(data.weekCount),
           accent: T.accentCpu,
         }),
@@ -104,12 +104,12 @@ export async function buildMyStatsHtml(
     jsx(Row, {
       children: [
         jsx(StatChip, {
-          label: t(locale, 'month'),
+          label: t(locale)('month'),
           value: formatCount(data.monthCount),
           accent: T.barWarn,
         }),
         jsx(StatChip, {
-          label: t(locale, 'total'),
+          label: t(locale)('total'),
           value: formatCount(data.totalCount),
           accent: T.accentDisk,
         }),

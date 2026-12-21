@@ -16,7 +16,7 @@ import type {
 } from '@zhin.js/core/runtime';
 import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { createMessages, type Locale, type PluginId, type SnapshotLease } from '@zhin.js/kernel';
+import { createTranslator, type Locale, type PluginId, type SnapshotLease } from '@zhin.js/kernel';
 import { HostMailbox } from '../../collaboration/host-mailbox.js';
 import { chatFailureLine, splitOutputMessages, type AgentOutputElement, type DeliveryOutcome } from '../../index.js';
 import type { ApprovalPort } from '../../session/approval-port.js';
@@ -109,10 +109,17 @@ import { SessionEventDispatcher } from './session-event-dispatch.js';
 
 const logger = getLogger('agent');
 
-export const ingressMessages = createMessages({
-  stopped: { 'zh-CN': '好的，已停止当前回复。', en: 'OK, stopped the current reply.' },
-  queue_full: { 'zh-CN': '前面还有几条消息在处理，请稍后再发。', en: 'Other messages are still being processed. Please try again shortly.' },
-  expired: { 'zh-CN': '这条消息排队太久，已跳过，需要的话请重新发送。', en: 'This message waited too long and was skipped. Please send it again if needed.' },
+export const ingressMessages = createTranslator({
+  "zh-CN": {
+    stopped: '好的，已停止当前回复。',
+    queue_full: '前面还有几条消息在处理，请稍后再发。',
+    expired: '这条消息排队太久，已跳过，需要的话请重新发送。',
+  },
+  en: {
+    stopped: 'OK, stopped the current reply.',
+    queue_full: 'Other messages are still being processed. Please try again shortly.',
+    expired: 'This message waited too long and was skipped. Please send it again if needed.',
+  },
 });
 
 const DEFAULT_TRIGGER_TIMEOUT_MS = 60_000;

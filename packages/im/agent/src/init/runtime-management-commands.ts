@@ -176,7 +176,7 @@ class ManagementUnavailableError extends UserFacingError {
     super('Management commands are not available on this instance', { reason: MANAGEMENT_UNAVAILABLE });
   }
   override format(locale?: Locale): string {
-    return t(locale, 'managementUnavailable');
+    return t(locale)('managementUnavailable');
   }
 }
 
@@ -191,7 +191,7 @@ class DirectCommandRequiredError extends UserFacingError {
     this.#command = command;
   }
   override format(locale?: Locale): string {
-    return t(locale, 'directCommandRequired', { command: this.#command });
+    return t(locale)('directCommandRequired', { command: this.#command });
   }
 }
 
@@ -209,7 +209,7 @@ export class DispatchLeaseRejectedError extends UserFacingError {
     super('The dispatch lease does not belong to this Root', { reason: DISPATCH_LEASE_REJECTED });
   }
   override format(locale?: Locale): string {
-    return t(locale, 'dispatchLeaseRejected');
+    return t(locale)('dispatchLeaseRejected');
   }
 }
 
@@ -276,7 +276,7 @@ export function createRuntimeManagementCommands(host: RuntimeManagementCommandHo
         ...described('models'), permit: [RUNTIME_MANAGEMENT_PERMIT], options: {},
         execute: command => open('models', command, async operation => {
           const profiles = await listLanguageProfiles(operation);
-          return [t(command.locale, 'models'), ...profiles.map(profile => `  • ${profile.label ?? profile.reference.id} (${profile.model})`)].join('\n');
+          return [t(command.locale)('models'), ...profiles.map(profile => `  • ${profile.label ?? profile.reference.id} (${profile.model})`)].join('\n');
         }),
       }),
     },
@@ -286,7 +286,7 @@ export function createRuntimeManagementCommands(host: RuntimeManagementCommandHo
         ...described('health'), permit: [RUNTIME_MANAGEMENT_PERMIT], options: {},
         execute: command => open('health', command, async operation => {
           const profiles = await listLanguageProfiles(operation);
-          return `${t(command.locale, 'health')}\n${profiles.length} configured language profiles`;
+          return `${t(command.locale)('health')}\n${profiles.length} configured language profiles`;
         }),
       }),
     },
@@ -342,7 +342,7 @@ export function createRuntimeManagementCommands(host: RuntimeManagementCommandHo
             return undefined;
           }
           return open('reset', command, async operation => {
-            const text = t(command.locale, await host.zhinAgent.archiveSession(operation.sessionKey) ? 'archived' : 'noSession');
+            const text = t(command.locale)(await host.zhinAgent.archiveSession(operation.sessionKey) ? 'archived' : 'noSession');
             if (!operation.replyFixed) return text;
             await operation.replyFixed(text);
             return undefined;
@@ -363,9 +363,9 @@ export function createRuntimeManagementCommands(host: RuntimeManagementCommandHo
  */
 function memoryCommands(runtime: SemanticMemoryRuntime): RuntimeManagementCommand[] {
   const scopeOf = (command: ManagementCommandContext): Readonly<{ scope: 'user'; scope_key: string }> | string => {
-    if (!runtime.active) return t(command.locale, 'memoryUnavailable');
+    if (!runtime.active) return t(command.locale)('memoryUnavailable');
     const senderId = inputOf(command).sender?.id?.trim();
-    return senderId ? { scope: 'user', scope_key: senderId } : t(command.locale, 'memoryIdentity');
+    return senderId ? { scope: 'user', scope_key: senderId } : t(command.locale)('memoryIdentity');
   };
   const forgetCommand = (command: ManagementCommandContext) => command.formatCommand('memory forget') ?? 'memory forget';
   return [
@@ -377,13 +377,13 @@ function memoryCommands(runtime: SemanticMemoryRuntime): RuntimeManagementComman
           const scope = scopeOf(command);
           if (typeof scope === 'string') return scope;
           if (inputOf(command).conversation.kind !== 'private') {
-            return t(command.locale, 'memoryPrivateOnly', { command: command.formatCommand('memory') ?? 'memory' });
+            return t(command.locale)('memoryPrivateOnly', { command: command.formatCommand('memory') ?? 'memory' });
           }
           const entries = await runtime.list({ ...scope, limit: MEMORY_LIST_LIMIT }, command.signal);
-          if (entries.length === 0) return t(command.locale, 'noMemory');
-          return [t(command.locale, 'memories', { count: entries.length })]
+          if (entries.length === 0) return t(command.locale)('noMemory');
+          return [t(command.locale)('memories', { count: entries.length })]
             .concat(entries.map((entry, index) => `${index + 1}. ${entry.key}: ${entry.content}  [id ${entry.id}]`))
-            .concat(t(command.locale, 'forgetHint', { command: forgetCommand(command) }))
+            .concat(t(command.locale)('forgetHint', { command: forgetCommand(command) }))
             .join('\n');
         },
       }),
@@ -396,15 +396,15 @@ function memoryCommands(runtime: SemanticMemoryRuntime): RuntimeManagementComman
           const scope = scopeOf(command);
           if (typeof scope === 'string') return scope;
           const target = command.args.join(' ').trim();
-          if (!target) return t(command.locale, 'forgetUsage', { command: forgetCommand(command) });
+          if (!target) return t(command.locale)('forgetUsage', { command: forgetCommand(command) });
           const entries = await runtime.list({ ...scope, limit: Number.MAX_SAFE_INTEGER }, command.signal);
           const matches = target.toLowerCase() === 'all'
             ? entries
             : entries.filter(entry => entry.id === target || entry.key === target);
-          if (matches.length === 0) return t(command.locale, 'noMatch', { target });
+          if (matches.length === 0) return t(command.locale)('noMatch', { target });
           for (const entry of matches) await runtime.delete(entry.id, command.signal);
           // A count only (also in a group): the forgotten entries are never echoed.
-          return t(command.locale, 'forgotten', { count: matches.length });
+          return t(command.locale)('forgotten', { count: matches.length });
         },
       }),
     },

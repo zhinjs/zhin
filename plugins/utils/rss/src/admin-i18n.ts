@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import { PluginTaskError } from 'zhin.js/plugin-runtime';
 
 const catalog = {
@@ -203,20 +203,23 @@ const catalog = {
     "en": "Use HH:mm in 24-hour format; quiet start and end must be different."
   }
 } as const;
-export const adminText = createMessages(catalog);
+export const adminText = createTranslator({
+  'zh-CN': Object.fromEntries(Object.entries(catalog).map(([k, v]) => [k, v['zh-CN']])) as Record<keyof typeof catalog, string>,
+  en: Object.fromEntries(Object.entries(catalog).map(([k, v]) => [k, v.en])) as Record<keyof typeof catalog, string>,
+});
 export type AdminTextKey = keyof typeof catalog;
 export function isAdminTextKey(value: unknown): value is AdminTextKey { return typeof value === 'string' && Object.hasOwn(catalog, value); }
 
 /** Persist a stable presentation key; preserve legacy text for older readers. */
-export function taskDetail(detailKey: AdminTextKey) { return { detailKey, detail: adminText('zh-CN', detailKey) }; }
+export function taskDetail(detailKey: AdminTextKey) { return { detailKey, detail: adminText('zh-CN')(detailKey) }; }
 export function formatTaskDetail(task: { detail: string; detailKey?: AdminTextKey }, locale?: Locale): string {
-  return task.detailKey ? adminText(locale, task.detailKey) : task.detail;
+  return task.detailKey ? adminText(locale)(task.detailKey) : task.detail;
 }
 
 export class LocalizedTaskError extends PluginTaskError {
   readonly messageKey: AdminTextKey;
   constructor(code: ConstructorParameters<typeof PluginTaskError>[0], messageKey: AdminTextKey) {
-    super(code, adminText('zh-CN', messageKey)); this.messageKey = messageKey;
+    super(code, adminText('zh-CN')(messageKey)); this.messageKey = messageKey;
   }
-  localize(locale?: Locale): PluginTaskError { return new PluginTaskError(this.code, adminText(locale, this.messageKey)); }
+  localize(locale?: Locale): PluginTaskError { return new PluginTaskError(this.code, adminText(locale)(this.messageKey)); }
 }

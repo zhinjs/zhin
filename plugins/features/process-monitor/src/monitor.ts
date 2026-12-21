@@ -76,10 +76,10 @@ export function formatUptime(ms: number, locale?: Locale): string {
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-  if (days > 0) return t(locale, 'days', { days, hours: hours % 24 });
-  if (hours > 0) return t(locale, 'hours', { hours, minutes: minutes % 60 });
-  if (minutes > 0) return t(locale, 'minutes', { minutes });
-  return t(locale, 'seconds', { seconds });
+  if (days > 0) return t(locale)('days', { days, hours: hours % 24 });
+  if (hours > 0) return t(locale)('hours', { hours, minutes: minutes % 60 });
+  if (minutes > 0) return t(locale)('minutes', { minutes });
+  return t(locale)('seconds', { seconds });
 }
 
 export function classifyStartup(
@@ -666,23 +666,23 @@ export class ProcessMonitor {
   formatStatus(locale?: Locale): string {
     const memory = process.memoryUsage();
     return [
-      t(locale, 'title'),
+      t(locale)('title'),
       '',
-      t(locale, 'pid', { pid: process.pid }),
-      t(locale, 'uptime', { duration: formatUptime(this.#now() - this.#startTime, locale) }),
-      t(locale, 'memory', { memory: Math.round(memory.heapUsed / 1024 / 1024) }),
-      t(locale, 'restarts', { count: this.#state.restartCount }),
-      t(locale, 'crashes', { count: this.#state.crashCount }),
-      t(locale, 'totalUptime', { duration: formatUptime(this.#state.totalUptime, locale) }),
-      ...(this.#state.trackingSince === undefined ? [] : [t(locale, 'since', {
+      t(locale)('pid', { pid: process.pid }),
+      t(locale)('uptime', { duration: formatUptime(this.#now() - this.#startTime, locale) }),
+      t(locale)('memory', { memory: Math.round(memory.heapUsed / 1024 / 1024) }),
+      t(locale)('restarts', { count: this.#state.restartCount }),
+      t(locale)('crashes', { count: this.#state.crashCount }),
+      t(locale)('totalUptime', { duration: formatUptime(this.#state.totalUptime, locale) }),
+      ...(this.#state.trackingSince === undefined ? [] : [t(locale)('since', {
         date: formatDay(this.#state.trackingSince),
-        estimated: this.#state.trackingSinceEstimated ? t(locale, 'sinceEstimated') : '',
+        estimated: this.#state.trackingSinceEstimated ? t(locale)('sinceEstimated') : '',
       })]),
-      ...(this.#state.eventsSince === undefined ? [] : [t(locale, 'last24h', {
+      ...(this.#state.eventsSince === undefined ? [] : [t(locale)('last24h', {
         crashes: this.recentEvents().crashes, restarts: this.recentEvents().restarts,
       })]),
-      t(locale, 'host', { host: os.hostname() }),
-      t(locale, 'platform', { platform: `${os.platform()}-${os.arch()}` }),
+      t(locale)('host', { host: os.hostname() }),
+      t(locale)('platform', { platform: `${os.platform()}-${os.arch()}` }),
       `📦 Node: ${process.version}`,
     ].join('\n');
   }
