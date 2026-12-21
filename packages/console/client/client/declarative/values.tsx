@@ -29,6 +29,8 @@ export interface SmartValueOptions {
   readonly kind?: DeclarativeColumnType;
   readonly copyable?: boolean;
   readonly toneMap?: Readonly<Record<string, BadgeTone>>;
+  /** Display text per raw value, already in the viewer's language; the tone still follows the raw value. */
+  readonly labels?: Readonly<Record<string, string>>;
 }
 
 export interface CopyState {
@@ -268,7 +270,10 @@ export function renderSmartValue(
   }
   if (type === 'badge') {
     const text = String(raw);
-    return <ToneBadge tone={spec?.toneMap?.[text] ?? classifySemanticStatus(text) ?? 'neutral'}>{text}</ToneBadge>;
+    return <ToneBadge tone={spec?.toneMap?.[text] ?? classifySemanticStatus(text) ?? 'neutral'}>{(spec?.labels && Object.prototype.hasOwnProperty.call(spec.labels, text) ? spec.labels[text] : undefined) ?? text}</ToneBadge>;
+  }
+  if (typeof raw === 'string' && spec?.labels && Object.prototype.hasOwnProperty.call(spec.labels, raw)) {
+    return spec.labels[raw];
   }
   if (type === 'datetime') {
     const date = typeof raw === 'number' || typeof raw === 'string' ? new Date(raw) : null;

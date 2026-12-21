@@ -8,6 +8,12 @@ import { fetchFeed, type FeedItem } from './feed.js';
 import { getRssSeen, getRssSubs } from './db-store.js';
 import type { RssRuntime } from './runtime.js';
 
+/** Error text for the Console: never the credentials of a feed URL. */
+export function healthErrorText(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.replace(/(\/\/)[^/\s@]+@/gu, '$1').slice(0, 300);
+}
+
 /** Seen rows are kept this long after the item was last present in its feed. */
 export const SEEN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 /** Seen rows of items still in the feed are re-stamped at most this often. */
@@ -103,8 +109,10 @@ async function pushToSubscribers(input: RssFeedPushRequest): Promise<number> {
         content: formatNewItems(feedTitle, items, runtime.config.maxItems, resolveLocale(sub.locale)),
       });
       pushed += 1;
+      if (sub.id != null) runtime.health?.deliveries.set(String(sub.id), { at: Date.now() });
     } catch (error) {
       console.warn('[rss] subscription delivery failed:', error instanceof Error ? error.message : String(error));
+      if (sub.id != null) runtime.health?.deliveries.set(String(sub.id), { at: Date.now(), error: healthErrorText(error) });
     }
   }
   return pushed;
@@ -114,6 +122,24 @@ async function pushToSubscribers(input: RssFeedPushRequest): Promise<number> {
  * Check subscribed feeds for new items and mark them seen.
  * When OutboundHost is wired, pushes formatted text to each subscriber channel.
  */
+const feedLocks = new WeakMap<object, Map<string, Promise<void>>>();
+
+/** Runs `work` after every earlier check of the same feed (same database) has finished. */
+async function withFeedLock(runtime: RssRuntime, url: string, work: () => Promise<void>): Promise<void> {
+  const key = (runtime.db && typeof runtime.db === 'object' ? runtime.db : runtime) as object;
+  let locks = feedLocks.get(key);
+  if (!locks) feedLocks.set(key, locks = new Map());
+  const previous = locks.get(url) ?? Promise.resolve();
+  const current = previous.then(work);
+  const tail = current.catch(() => undefined);
+  locks.set(url, tail);
+  try {
+    await current;
+  } finally {
+    if (locks.get(url) === tail) locks.delete(url);
+  }
+}
+
 export async function checkSubscriptions(runtime: RssRuntime, options: {
   urls: readonly string[];
   locale?: Locale;
@@ -129,9 +155,16 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
   let totalNew = 0;
   let pushed = 0;
 
-  for (const url of options.urls) {
+  // One check per feed at a time: a Console "check now" racing the scheduled poll would otherwise
+  // read the seen table before either marks the new items and push them twice.
+  for (const url of options.urls) await withFeedLock(runtime, url, async () => {
     try {
       const { title, items } = await fetchFeed(url, runtime.config);
+      const newest = items[0];
+      runtime.health?.feeds.set(url, {
+        checkedAt: Date.now(),
+        ...(newest ? { latest: { title: newest.title, link: newest.link } } : {}),
+      });
       const seenRows = await Seen.select().where({ feed_url: url });
       const seenAt = new Map(seenRows.map((r) => [String(r.item_guid ?? ''), String(r.seen_at ?? '')]));
       const seenGuids = new Set(seenAt.keys());
@@ -150,7 +183,7 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
         && !isStale(item, now - SEEN_RETENTION_MS));
       if (newItems.length === 0) {
         parts.push(t(locale, 'noNew', { title: title || url }));
-        continue;
+        return;
       }
       await markItemsSeen(runtime, url, newItems, seenGuids);
       totalNew += newItems.length;
@@ -159,8 +192,14 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
       pushed += await pushToSubscribers({ runtime, feed: { url, title: title || url, items: newItems } });
     } catch (e) {
       parts.push(t(locale, 'checkFailed', { url, error: (e as Error).message }));
+      const previous = runtime.health?.feeds.get(url);
+      runtime.health?.feeds.set(url, {
+        checkedAt: Date.now(),
+        error: healthErrorText(e),
+        ...(previous?.latest ? { latest: previous.latest } : {}),
+      });
     }
-  }
+  });
 
   if (parts.length === 0) return { text: t(locale, 'nothingToCheck'), totalNew: 0, pushed: 0 };
   const pushNote = runtime.outbound
