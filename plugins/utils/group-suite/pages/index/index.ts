@@ -146,6 +146,7 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
             kind: row.kind,
             groupId: row.groupId,
             keyword: row.keyword,
+            regex: row.id.endsWith('::regex'),
             reply: values.reply,
           }),
           successMessage: { zh: '回复已更新', en: 'Reply updated' },

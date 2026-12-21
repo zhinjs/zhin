@@ -563,13 +563,18 @@ export function createGroupSuiteConsoleRpc(
             if (!QA) {
               throw new PluginConsoleRpcError('unavailable', '问答数据表尚未初始化');
             }
-            const where = groupId === 'global'
+            // A regex rule and a plain rule may share the question text; edit only the row picked.
+            // Stored as 1/0 or true/false depending on the writer, so match on the stored value.
+            const isRegex = input.regex === true || input.regex === 'true';
+            const base = groupId === 'global'
               ? { question: keyword, context_type: 'global' }
               : { question: keyword, context_id: groupId };
-            const matched = (await QA.select().where(where)) as GroupSuiteRow[];
+            const matched = ((await QA.select().where(base)) as GroupSuiteRow[]).filter(row => Boolean(row.is_regex) === isRegex);
             if (matched.length > 0) {
               try {
-                await QA.update({ answer: reply, updated_at: ts() }).where(where);
+                for (const stored of new Set(matched.map(row => row.is_regex))) {
+                  await QA.update({ answer: reply, updated_at: ts() }).where({ ...base, is_regex: stored });
+                }
               } finally {
                 forgetTeachRules(runtime);
               }
@@ -581,7 +586,7 @@ export function createGroupSuiteConsoleRpc(
             const keywordState = resolveKeywordState();
             if (!cfg.ephemeralKeywords && keywordState && target) {
               try {
-                await keywords(
+                const dictionary = keywords(
                   { conversation: target },
                   {
                     config: cfg,
@@ -590,12 +595,17 @@ export function createGroupSuiteConsoleRpc(
                       throw new Error(`Unexpected token: ${String(token)}`);
                     }) as never,
                   },
-                ).update((store) => {
-                  if (store.has(keyword)) {
-                    store.set(keyword, reply);
-                    updated = true;
-                  }
-                });
+                );
+                // Write only when the rule exists; the updater may run again on a retry, so the
+                // outcome is taken from its last run.
+                if ((await dictionary.read()).some(([key]) => key === keyword)) {
+                  let hit = false;
+                  await dictionary.update((store) => {
+                    hit = store.has(keyword);
+                    if (hit) store.set(keyword, reply);
+                  });
+                  if (hit) updated = true;
+                }
               } catch (error) {
                 if (error instanceof PluginConsoleRpcError) throw error;
                 throw new PluginConsoleRpcError('invalid_input', error instanceof Error ? error.message : String(error));
