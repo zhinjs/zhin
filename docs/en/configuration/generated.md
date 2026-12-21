@@ -1857,6 +1857,8 @@ _This Schema declares no fields._
 
 [`plugins/services/acp/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/services/acp/schema.json)
 
+> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; every field can be overridden per adapter / account; conversation fields: switch only
+
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `acp.enabled` | boolean | no | `true` | 关闭后不再允许启动新的 ACP 编程代理会话。 |

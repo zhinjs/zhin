@@ -1857,6 +1857,8 @@ _该 Schema 没有声明字段。_
 
 [`plugins/services/acp/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/services/acp/schema.json)
 
+> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；全部字段可在适配器 / 账号层覆盖；会话层字段: 仅开关
+
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
 | `acp.enabled` | boolean | 否 | `true` | 关闭后不再允许启动新的 ACP 编程代理会话。 |

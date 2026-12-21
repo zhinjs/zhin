@@ -4,6 +4,9 @@
   "description": "通过 Agent Client Protocol (ACP) 接入本机 IDE/CLI 编程协作者（ADR 0070）。",
   "type": "object",
   "additionalProperties": false,
+  "x-zhin-config": {
+    "levels": ["global", "adapter", "endpoint", "conversation"]
+  },
   "properties": {
     "enabled": {
       "type": "boolean",
