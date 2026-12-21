@@ -18,6 +18,7 @@ import { recordAmbientCapability } from '@zhin.js/kernel';
 import {
   commandFeatureId,
   defineCommand,
+  type CommandAuthoringDefinition,
   type CommandContext,
   type CommandDefinition,
   type CommandMessage,
@@ -137,6 +138,17 @@ export function command<
 >(
   execute: (context: TypedCommandContext<TConfig, TInput, DeclaredCommandAdapter<D>, P, O>) => TResult | Promise<TResult>,
   options: CommandShorthandOptions<TConfig, TResult, TInput, P, O> & D,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
+/** Convention-file form with full inference, same as `defineCommand({...})` (including `adapter`). */
+export function command<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+  const P extends CommandParams = {},
+  const O extends CommandOptions = {},
+  const D extends CommandAuthoringDefinition<TConfig, TResult, TInput, P, O> = CommandAuthoringDefinition<TConfig, TResult, TInput, P, O>,
+>(
+  definition: CommandAuthoringDefinition<TConfig, TResult, TInput, P, O> & D,
 ): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
 export function command<
   TConfig = unknown,
