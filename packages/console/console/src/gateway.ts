@@ -416,6 +416,100 @@ export interface GatewayHealth {
   readonly project?: Readonly<{ id: string }>;
 }
 
+// ---- instance health (process, accounts, memory) ----
+
+/**
+ * `GET {base}/gateway/health` (`status.view`): the deployment's health as the gateway sees it,
+ * answered by the gateway itself, so it also works while the instance is down. Meant for
+ * monitoring and control planes that poll many deployments; `/pub/health` stays the bare liveness
+ * probe and `/pub/ready` the runtime readiness probe. Answers 200 for `ok` / `degraded` and 503
+ * for `down`, with the same body.
+ *
+ * The verdict follows `gateway.alerts`: an account counts as offline only once it has not been
+ * online for `gateway.alerts.offlineAfter` (default 120 s), and memory only once the
+ * `gateway.memoryAlert` alert is raised.
+ */
+export const GATEWAY_INSTANCE_HEALTH_PATH = '/gateway/health' as const;
+
+/**
+ * `ok`: the instance runs, every account is online (or stopped on purpose) and memory is below
+ * `gateway.memoryAlert`. `degraded`: the instance runs but an account is offline past the grace,
+ * or the memory alert is raised. `down`: the instance does not run (crashed, restarting, starting,
+ * stopped).
+ */
+export type GatewayInstanceHealthStatus = 'ok' | 'degraded' | 'down';
+
+/** Why the verdict is not `ok`; one entry per cause. */
+export interface GatewayInstanceHealthProblem {
+  /**
+   * `instance_not_running` (`state` says which), `endpoint_offline` (`endpoint` names the
+   * account as `adapter/name`), `memory_high`.
+   */
+  readonly code: 'instance_not_running' | 'endpoint_offline' | 'memory_high';
+  readonly state?: GatewayInstanceState;
+  readonly endpoint?: string;
+}
+
+export interface GatewayInstanceHealthEndpoint {
+  /** Stable account id within the instance. */
+  readonly id: string;
+  readonly adapter: string;
+  readonly name: string;
+  readonly online: boolean;
+  /** Adapter phase: `online`, `starting`, `reconnecting`, `offline`, `failed`, `awaiting_assist`, … */
+  readonly phase: string;
+  /** Stopped on purpose (Console stop): never counted as offline. */
+  readonly stopped?: boolean;
+  /** Redacted reason of the last failed start. */
+  readonly error?: string;
+  /** ISO time the gateway first saw the account not online (absent while online or stopped). */
+  readonly offlineSince?: string;
+  /** Offline past `gateway.alerts.offlineAfter`: this account makes the verdict `degraded`. */
+  readonly unhealthy: boolean;
+}
+
+export interface GatewayInstanceHealthReport {
+  readonly status: GatewayInstanceHealthStatus;
+  readonly checkedAt: string;
+  readonly problems: readonly GatewayInstanceHealthProblem[];
+  readonly gateway: Readonly<{ pid: number; uptimeMs: number; version?: string }>;
+  readonly instance: Readonly<{
+    state: GatewayInstanceState;
+    ready: boolean;
+    pid?: number;
+    /** ISO time of the current process's `ready`. */
+    startedAt?: string;
+    uptimeMs?: number;
+    generation?: number;
+    /** Automatic restarts inside the supervisor's storm window. */
+    recentRestarts: number;
+    /** Last failure, without its log lines (read those with `zhin logs`). */
+    lastFailure?: Readonly<{ reason: string; message: string; at: string; exitCode: number | null; signal: string | null }>;
+  }>;
+  /** Latest sample of the instance process; absent until it sent one (every 30 s) or while it does not run. */
+  readonly memory?: Readonly<{
+    rss: number;
+    heapUsed: number;
+    peakRss: number;
+    /** `gateway.memoryAlert` in bytes. */
+    thresholdBytes?: number;
+    /** The memory alert is raised (RSS stayed above the threshold). */
+    alert: boolean;
+  }>;
+  /**
+   * Bot accounts as the instance last reported them; `null` while no running instance reported
+   * any (stopped, starting, or an instance older than the report).
+   */
+  readonly endpoints: readonly GatewayInstanceHealthEndpoint[] | null;
+  /** Grace before an account that is not online makes the verdict `degraded` (`gateway.alerts.offlineAfter`). */
+  readonly offlineAfterMs: number;
+}
+
+export interface GatewayInstanceHealthReply {
+  readonly success: boolean;
+  readonly data: GatewayInstanceHealthReport;
+}
+
 // ---- gateway.instance.* ----
 
 export type GatewayInstanceState = 'stopped' | 'starting' | 'running' | 'stopping' | 'backoff' | 'crashed';

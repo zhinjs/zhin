@@ -1,10 +1,22 @@
 # Zhin.js Docker deployment
 
-Zhin.js does not currently publish an official container image. Do not use
-`ghcr.io/zhinjs/zhin`: that legacy image path and its custom entrypoint are not
-part of the supported runtime contract.
+There are two supported ways to run Zhin in a container:
 
-Use the project-built, lockfile-pinned templates instead:
+1. **The official image** `ghcr.io/zhinjs/zhin` (linux/amd64, linux/arm64), built from
+   [`deploy/image`](deploy/image/README.md): a ready-to-run Zhin project that lives in the `/app`
+   volume. Plugins, adapters and configuration changed in the Console persist in the volume.
+   Suits quick starts, many small deployments and Kubernetes clusters.
+
+   ```bash
+   docker run -d --name zhin -p 127.0.0.1:8068:8068 -v zhin:/app \
+     -e ZHIN_OWNER_PASSWORD='at least 10 characters' ghcr.io/zhinjs/zhin
+   ```
+
+   Image tags follow the zhin.js release (`1.11.20`, `1.11`, `latest`). Images pushed to this
+   path before the `deploy/image` build (with their own custom entrypoint) are unsupported.
+
+2. **Project-built, lockfile-pinned templates**, for projects with their own code, pinned
+   dependencies or private packages:
 
 - [中文生产部署指南](docs/operations/production.md)
 - [English production guide](docs/en/operations/production.md)

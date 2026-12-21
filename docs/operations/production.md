@@ -103,7 +103,22 @@ zhin doctor --live http://127.0.0.1:8068/control --json
 
 ## 3. 可复制的部署模板
 
-模板不依赖尚未发布的官方 Zhin 镜像，而是从你的项目和 lockfile 构建可追溯镜像。先确保项目的 `package.json` 包含 `build` 与 `start`，并将 `http.host` 设为 `0.0.0.0`（仅容器内；公网仍应经过 TLS 入口）。
+### 官方镜像 {#official-image}
+
+`ghcr.io/zhinjs/zhin`（linux/amd64、linux/arm64，标签为 zhin.js 版本号、`主.次` 和 `latest`）是一个装好依赖的 Zhin 项目，整个项目放在 `/app` 卷里：首次启动把镜像里的项目复制进卷，之后每次启动都运行卷里的项目，所以在 Console 里装的插件、适配器和改的配置重启、升级镜像都不会丢。也可以把自己的项目挂到 `/app`（缺 `node_modules` 时自动安装）。
+
+```bash
+docker run -d --name zhin -p 127.0.0.1:8068:8068 -v zhin:/app \
+  -e ZHIN_OWNER_PASSWORD='至少 10 位的密码' ghcr.io/zhinjs/zhin
+```
+
+`ZHIN_OWNER_PASSWORD`（生产环境请用 `ZHIN_OWNER_PASSWORD_FILE` 指向挂载的密钥文件：容器变量会留在 `docker inspect` 里）在端口打开前创建所有者 `ZHIN_OWNER`（默认 `admin`），已有所有者时忽略；不想用它就设 `HTTP_TOKEN`，在 Console 里完成初始化。两个都没有且还没有所有者时容器拒绝启动。Kubernetes、集群部署和全部环境变量见仓库的 [deploy/image/README.md](https://github.com/zhinjs/zhin/blob/main/deploy/image/README.md)。
+
+镜像用的是脚手架默认项目；需要固定依赖版本、私有包或自己的构建步骤时，用下面的模板从你的项目构建。
+
+### 从项目构建
+
+模板从你的项目和 lockfile 构建可追溯镜像。先确保项目的 `package.json` 包含 `build` 与 `start`，并将 `http.host` 设为 `0.0.0.0`（仅容器内；公网仍应经过 TLS 入口）。
 
 ### Docker Compose
 
@@ -285,6 +300,24 @@ gateway:
 - `type: bot` 由运行中的实例用指定账号发出，走正常的发送链，所以能用任何适配器（QQ、Telegram、邮件适配器发邮件等）。实例崩溃时它发不出去，账号自己掉线也发不出去；至少再配一个 webhook。
 
 URL 里通常带着接收方的密钥：写成 `${环境变量}` 放进 `.env`，和 `http.*` 一样展开；`url`、`secret`、`headers` 在 Console 里按密钥字段遮盖。发送失败只记网关日志（`gateway_alert_failed`，不含 URL），不会影响实例。修改 `gateway.alerts` 不用重启，一分钟内生效（实例启动、重启前也会重新读取）。完整字段见[配置参考](../configuration/generated.md)。
+
+### 健康详情接口 {#instance-health}
+
+`GET /api/gateway/health`（自定义 `http.base` 同样生效）由网关直接回答，实例挂了也能查，适合监控系统或管理多个部署的控制面轮询。需要带 `status.view` 权限的 API 令牌（`Authorization: Bearer …`）：
+
+```bash
+curl -H "Authorization: Bearer $ZHIN_CONSOLE_TOKEN" http://127.0.0.1:8068/api/gateway/health
+```
+
+返回 `{ success, data }`，`data.status` 是一句话结论：
+
+| `status` | HTTP | 含义 |
+| --- | --- | --- |
+| `ok` | 200 | 实例在运行，账号都在线（或在 Console 停用），内存没超 `gateway.memoryAlert` |
+| `degraded` | 200 | 实例在运行，但有账号持续不在线超过 `gateway.alerts.offlineAfter`（默认 120 秒），或内存告警已触发 |
+| `down` | 503 | 实例没在运行：崩溃、重启中、启动中或被主动停止 |
+
+判定与[掉线与崩溃告警](#alerts)一致：短暂重连不算掉线，内存要持续超阈值才算。`data.problems` 逐条列出原因（`instance_not_running`、`endpoint_offline`、`memory_high`），`data.instance` 是进程（PID、运行时长、最近重启次数、最后一次失败原因，不含日志），`data.endpoints` 是各账号（适配器、名称、`phase`、`offlineSince`），`data.memory` 是最近一次采样（RSS、堆、峰值、阈值）。实例没在运行或还没上报时 `endpoints` 为 `null`。`/pub/health` 仍只做存活探针、`/pub/ready` 仍只做就绪探针，它们不需要令牌，也不暴露账号信息。
 
 告警只在网关运行时有效：网关自身或整台机器宕机时，还需要外部探针（`/pub/health`，或者 UptimeRobot 一类的在线监控）。`--standalone` 和 `--once` 不发告警。
 

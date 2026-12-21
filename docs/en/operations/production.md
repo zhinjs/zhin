@@ -103,7 +103,22 @@ Exit status is 0 when ready and 1 for non-readiness, authentication or request f
 
 ## 3. Copy-ready deployment templates
 
-The templates do not depend on an unpublished official Zhin image. They build a traceable image from your project and lockfile. Ensure `package.json` has `build` and `start` scripts, and set `http.host` to `0.0.0.0` inside containers; keep the public edge behind TLS.
+### Official image {#official-image}
+
+`ghcr.io/zhinjs/zhin` (linux/amd64, linux/arm64; tagged with the zhin.js version, `major.minor` and `latest`) is a Zhin project with its dependencies installed that lives in the `/app` volume: the first start copies the image's project into the volume, and every later start runs the project in the volume, so plugins, adapters and configuration changed in the Console survive restarts and image upgrades. You can also mount your own project at `/app` (its dependencies are installed when `node_modules` is missing).
+
+```bash
+docker run -d --name zhin -p 127.0.0.1:8068:8068 -v zhin:/app \
+  -e ZHIN_OWNER_PASSWORD='at least 10 characters' ghcr.io/zhinjs/zhin
+```
+
+`ZHIN_OWNER_PASSWORD` (in production use `ZHIN_OWNER_PASSWORD_FILE` with a mounted secret file: a container variable stays visible in `docker inspect`) creates the owner `ZHIN_OWNER` (default `admin`) before the port opens and is ignored once an owner exists; set `HTTP_TOKEN` instead to finish setup in the Console. Without either and without an owner the container refuses to start. Kubernetes, clusters and every variable: [deploy/image/README.md](https://github.com/zhinjs/zhin/blob/main/deploy/image/README.md).
+
+The image runs the scaffold's default project; to pin dependency versions, use private packages or your own build steps, build from your project with the templates below.
+
+### Building from your project
+
+The templates build a traceable image from your project and lockfile. Ensure `package.json` has `build` and `start` scripts, and set `http.host` to `0.0.0.0` inside containers; keep the public edge behind TLS.
 
 ### Docker Compose
 
@@ -285,6 +300,24 @@ Stopping or restarting the instance from the Console or with `zhin stop` / `zhin
 - `type: bot` is sent by the running instance through the named account along the regular send chain, so any adapter works (QQ, Telegram, the email adapter for e-mail …). It cannot send while the instance is down or when that account is the one offline: configure a webhook as well.
 
 Webhook URLs usually carry the receiver's key: write `${VARIABLE}` and keep it in `.env`; it expands like `http.*`, and the Console masks `url`, `secret` and `headers` as secrets. A failed delivery is only logged by the gateway (`gateway_alert_failed`, without the URL) and never affects the instance. Changes to `gateway.alerts` need no restart: they apply within a minute (and before every instance start or restart). All fields: [configuration reference](../configuration/generated.md).
+
+### Health details {#instance-health}
+
+`GET /api/gateway/health` (a custom `http.base` applies) is answered by the gateway itself, so it also works while the instance is down. It is meant for monitoring and for control planes that poll many deployments, and needs an API token with `status.view` (`Authorization: Bearer …`):
+
+```bash
+curl -H "Authorization: Bearer $ZHIN_CONSOLE_TOKEN" http://127.0.0.1:8068/api/gateway/health
+```
+
+It returns `{ success, data }`; `data.status` is the verdict:
+
+| `status` | HTTP | Meaning |
+| --- | --- | --- |
+| `ok` | 200 | The instance runs, every account is online (or stopped in the Console), memory is below `gateway.memoryAlert` |
+| `degraded` | 200 | The instance runs, but an account has not been online for `gateway.alerts.offlineAfter` (default 120 s), or the memory alert is raised |
+| `down` | 503 | The instance does not run: crashed, restarting, starting, or stopped on purpose |
+
+The rules are those of [crash and offline alerts](#alerts): a short reconnect is not offline, and memory counts only once it stays above the threshold. `data.problems` lists the causes (`instance_not_running`, `endpoint_offline`, `memory_high`), `data.instance` the process (PID, uptime, recent restarts, last failure without its log lines), `data.endpoints` the accounts (adapter, name, `phase`, `offlineSince`) and `data.memory` the latest sample (RSS, heap, peak, threshold). `endpoints` is `null` while the instance does not run or has not reported yet. `/pub/health` stays the liveness probe and `/pub/ready` the readiness probe; neither needs a token or shows accounts.
 
 Alerts need the gateway: when the gateway itself or the whole machine is down, an external probe (`/pub/health`, or an uptime service) still has to notice. `--standalone` and `--once` send no alerts.
 

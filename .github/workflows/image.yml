@@ -1,0 +1,156 @@
+name: Container image
+
+# Official image ghcr.io/zhinjs/zhin (deploy/image): a ready-to-run Zhin project that lives in the
+# /app volume, for Docker, Compose and Kubernetes clusters (linux/amd64 + linux/arm64).
+#
+# - After every successful "Build and Publish" run on main, the image is built and smoke-tested,
+#   and pushed when GHCR has no image for the zhin.js version it installed yet (tags: <zhin.js
+#   version>, <major>.<minor>, latest).
+# - Pull requests that touch deploy/image build it and smoke-test it without pushing.
+# - Manual runs can force a rebuild (e.g. for base image security updates).
+
+on:
+  workflow_run:
+    workflows: ['Build and Publish']
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths:
+      - 'deploy/image/**'
+      - '.github/workflows/image.yml'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild and push even if the image for the current zhin.js version exists'
+        type: boolean
+        default: false
+
+concurrency:
+  group: container-image-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/zhinjs/zhin
+
+jobs:
+  image:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+
+      - name: decide
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          create=$(npm view create-zhin-app version)
+          echo "create-zhin-app: $create"
+          # Both builds below scaffold with the same create-zhin-app release.
+          echo "create=$create" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = pull_request ]; then echo "push=false" >> "$GITHUB_OUTPUT"; else echo "push=true" >> "$GITHUB_OUTPUT"; fi
+
+      # Before the existence check: GHCR packages start private, and an anonymous check would never
+      # see the image.
+      - name: log in to GHCR
+        if: steps.plan.outputs.push == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: steps.plan.outputs.push == 'true'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: build (linux/amd64, for the smoke test)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/image
+          platforms: linux/amd64
+          load: true
+          build-args: CREATE_ZHIN_VERSION=${{ steps.plan.outputs.create }}
+          tags: zhin-image:smoke
+          cache-from: type=gha,scope=zhin-image
+          cache-to: type=gha,mode=max,scope=zhin-image
+
+      - name: smoke test
+        id: smoke
+        run: |
+          docker volume create zhin-smoke
+          # Without an owner password or bootstrap token the container refuses to start.
+          if docker run --rm -v zhin-smoke:/app zhin-image:smoke > refused.log 2>&1; then
+            echo "expected the first start without credentials to fail"; cat refused.log; exit 1
+          fi
+          grep -q 'no owner yet' refused.log
+          docker run -d --name zhin-smoke -p 127.0.0.1:8068:8068 -v zhin-smoke:/app \
+            -e ZHIN_OWNER_PASSWORD="$(openssl rand -hex 16)" zhin-image:smoke
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8068/pub/ready > /dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8068/pub/health
+          curl -fsS http://127.0.0.1:8068/pub/ready
+          # The health details need a token (status.view).
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8068/api/gateway/health)" = 401
+          # A restart keeps the project and the owner (no credentials needed any more).
+          docker restart zhin-smoke
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8068/pub/ready > /dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8068/pub/ready
+          version=$(docker run --rm --entrypoint cat zhin-image:smoke /opt/zhin/project/.zhin-image-version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Image smoke test passed (zhin.js $version)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: smoke test logs
+        if: failure()
+        run: docker logs zhin-smoke || true
+
+      # Keyed by the zhin.js the image actually installed (the scaffold's ranges decide it).
+      - name: tags
+        id: tags
+        if: steps.plan.outputs.push == 'true'
+        env:
+          VERSION: ${{ steps.smoke.outputs.version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" != true ] && docker manifest inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+            echo "$IMAGE:$VERSION already exists; nothing to push" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "push=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "push=true" >> "$GITHUB_OUTPUT"
+          minor=$(echo "$VERSION" | cut -d. -f1,2)
+          {
+            echo 'list<<EOF'
+            echo "$IMAGE:$VERSION"
+            echo "$IMAGE:$minor"
+            echo "$IMAGE:latest"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      # Rebuilt per platform (esbuild and other optional binaries differ), from the same
+      # create-zhin-app release; the amd64 layers come from the smoke build's cache.
+      - name: build and push (linux/amd64, linux/arm64)
+        if: steps.tags.outputs.push == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/image
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: CREATE_ZHIN_VERSION=${{ steps.plan.outputs.create }}
+          tags: ${{ steps.tags.outputs.list }}
+          labels: org.opencontainers.image.version=${{ steps.smoke.outputs.version }}
+          cache-from: type=gha,scope=zhin-image
+          provenance: true
+          sbom: true
