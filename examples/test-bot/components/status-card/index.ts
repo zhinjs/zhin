@@ -1,4 +1,4 @@
-import { defineComponent } from "zhin.js/component";
+import { component } from "zhin.js/component";
 import { jsx, type JSXRenderable } from "zhin.js/jsx";
 import {
   CardCanvas,
@@ -18,7 +18,7 @@ interface StatusCardProps {
 }
 
 /** 对齐 minimal-bot status-card；供 /zt 使用。 */
-export default defineComponent<StatusCardProps>({
+export default component<StatusCardProps>({
   render({ title, lines }) {
     // 一行最多 3 个 StatChip（24px 值文本），多了换行，避免挤压裁切。
     const rows: ReturnType<typeof jsx>[] = [];

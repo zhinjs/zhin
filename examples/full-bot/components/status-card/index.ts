@@ -1,4 +1,4 @@
-import { defineComponent } from "zhin.js/component";
+import { component } from "zhin.js/component";
 import { jsx, type JSXRenderable } from "zhin.js/jsx";
 import {
   CardCanvas,
@@ -17,7 +17,7 @@ interface StatusCardProps {
   }[];
 }
 
-export default defineComponent<StatusCardProps>({
+export default component<StatusCardProps>({
   previewProps: {
     title: "Full Bot 服务状态",
     lines: [

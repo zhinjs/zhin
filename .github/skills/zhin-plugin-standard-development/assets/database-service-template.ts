@@ -58,10 +58,10 @@ export default definePlugin({
 });
 
 // ── commands/profile/index.ts ────────────────────────────────────────────────
-// import { defineCommand } from 'zhin.js/command';
+// import { command } from 'zhin.js/command';
 // import { profileStoreToken } from '../../plugin.js';
 //
-// export default defineCommand({
+// export default command({
 //   description: 'Show current user profile',
 //   async execute(context) {
 //     const store = context.use(profileStoreToken);

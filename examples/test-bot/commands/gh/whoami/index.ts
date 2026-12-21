@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import {
   platformIdentity,
   requireOauthModel,
@@ -6,7 +6,7 @@ import {
 } from '../../../lib/github-oauth.js';
 import { resolveGhClient, resolveGithubEndpoint } from '../../../lib/github-api.js';
 
-export default defineCommand({
+export default command({
   description: '查看 Bot / App 与当前用户绑定状态',
   execute: async (context) => {
     const { input } = context;

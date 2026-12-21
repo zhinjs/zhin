@@ -1,6 +1,6 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Stable IM command smoke',
   execute: () => [
     'Hello from minimal-bot.',

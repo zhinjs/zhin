@@ -1,8 +1,8 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { formatBytes } from '../../lib/bytes.js';
 
 /** Trigger V8 GC when process was started with --expose-gc. */
-export default defineCommand({
+export default command({
   description: '强制 GC（需 NODE_OPTIONS=--expose-gc）',
   execute: () => {
     const gc = (globalThis as { gc?: () => void }).gc;

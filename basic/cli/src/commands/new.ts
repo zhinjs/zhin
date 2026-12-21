@@ -284,7 +284,7 @@ export const displayName = '${capitalizedName}${kind === 'adapter' ? ' Adapter' 
 ${kind === 'normal' ? `
 /**
  * 插件配置（app 配置 <instanceKey>）的类型，与 schema.json 保持一致。
- * 约定目录里用 defineCommand.withConfig<${capitalizedName}Config>()({...}) 拿到有类型的 config。
+ * 约定目录里用 command.withConfig<${capitalizedName}Config>()({...}) 拿到有类型的 config。
  */
 export interface ${capitalizedName}Config {
   readonly echoPrefix?: string;
@@ -367,7 +367,7 @@ import { displayName } from './src/index.js';
 
 /**
  * 约定式插件入口（Plugin Runtime）：
- * - commands/ 下的 defineCommand 模块即命令（文件名即命令名，支持 [param] 动态段目录）
+ * - commands/ 下的 command 模块即命令（文件名即命令名，支持 [param] 动态段目录）
  * - 如需初始化 / 清理逻辑，添加 setup(context)（参考 zhin new --type service）
 ${configSourceNote}
  */
@@ -382,9 +382,9 @@ export default definePlugin({
   }
 
   if (kind === 'normal') {
-    const commandTs = `import { defineCommand } from 'zhin.js/command';
+    const commandTs = `import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '${capitalizedName} 示例命令',
   execute() {
     return '${capitalizedName} 运行中！';
@@ -393,15 +393,15 @@ export default defineCommand({
 `;
     await fs.outputFile(path.join(pluginDir, 'commands', pluginName, 'index.ts'), commandTs, 'utf8');
 
-    const echoCommandTs = `import { defineCommand } from 'zhin.js/command';
+    const echoCommandTs = `import { command } from 'zhin.js/command';
 import { formatEcho, type ${capitalizedName}Config } from '../../../../src/index.js';
 
 /**
  * 子命令 + 动态段：目录 commands/${pluginName}/echo 是 ${pluginName} 的子命令，[text] 声明一个必需参数，类型在 params 中定义。
  * 聊天中发送 \`${pluginName} echo 你好\` 即可触发，params.text 为「你好」。
- * defineCommand.withConfig<Config>() 先固定 config 类型，params 仍从定义推断（params.text: string）。
+ * command.withConfig<Config>() 先固定 config 类型，params 仍从定义推断（params.text: string）。
  */
-export default defineCommand.withConfig<${capitalizedName}Config>()({
+export default command.withConfig<${capitalizedName}Config>()({
   description: '回显一段文本（动态段示例）',
   params: {
     text: { type: 'string', description: '要回显的文本' },
@@ -499,7 +499,7 @@ export default defineAdapter<${capitalizedName}AdapterConfig>({
       ? `${capitalizedName} 适配器（\`zhin new --type adapter\` 生成）：约定式 Plugin Runtime 形态，\`adapters/\` 下的 \`defineAdapter\` 模块即适配器；Adapter 管理账号配置与生命周期；Endpoint 继承平台 Client，通过 endpointSpec 接入统一消息链路，保留原生 API 与事件。`
       : kind === 'service'
         ? `${capitalizedName} 服务插件（\`zhin new --type service\` 生成）：\`plugin.ts\` 的 \`setup(context)\` 负责初始化与清理，宿主资源（database/schedule/outbound）经 \`context.resources\` 按需取用。`
-        : `${capitalizedName} 普通插件（\`zhin new\` / \`--type normal\` 生成）：\`commands/\` 下的 \`defineCommand\` 模块即命令，含动态段 \`[text]\` 示例。`;
+        : `${capitalizedName} 普通插件（\`zhin new\` / \`--type normal\` 生成）：\`commands/\` 下的 \`command\` 模块即命令，含动态段 \`[text]\` 示例。`;
 
   const standaloneUse = `在 Bot 项目安装本插件：\`pnpm add ${packageName}\`（发布前联调：在本目录 \`pnpm pack\` 后在 Bot 根目录 \`pnpm add -w <tgz 路径>\`；需要热重载时在 Bot 根目录执行 \`zhin dev link <本目录>\`，见 https://zhin.js.org/authoring/local-dev#dev-link-plugin。不要直接 \`pnpm add <本目录>\`，会出现 zhin 包多实例）。主配置使用以下格式；实例业务配置在顶层同名块，结构见 \`schema.json\`：
 
@@ -533,7 +533,7 @@ ${readmeUse}
 - \`plugin.ts\`：插件入口（\`definePlugin\`）。\`zhin.entry\` 写的是 \`./plugin.js\`：本地运行时自动回退到 \`plugin.ts\`，npm 包里是打包时生成的 \`plugin.js\`
 - \`src/\`：库代码，\`pnpm build\` 编译到 \`lib/\`（\`.js\` + \`.d.ts\`），也是 \`import '${packageName}'\` 的入口；\`plugin.ts\` 和约定目录用 \`./src/xxx.js\` 这样的相对路径引用
 - \`schema.json\`：实例配置（\`<instanceKey>\`）的 JSON Schema，也是本插件唯一的配置声明。如改用 \`definePlugin({ config: Schema.object(...) })\` 获得自动推导的配置类型，请先删除 \`schema.json\`：两者同时存在会拒绝启动，Zhin 不会替你挑一个（见 https://zhin.js.org/authoring/define-plugin#choose-a-config-source）
-${kind === 'normal' ? '- `commands/**/index.ts`：命令入口（`defineCommand`），目录段 `[name]` 声明动态参数（类型在 `params` 中定义）\n' : ''}${kind === 'adapter' ? '- `adapters/<name>/index.ts`：薄约定入口（`defineAdapter`），`createAdapter` 返回 Adapter 实例\n- `src/adapter.ts`：公开 Client、Endpoint、Adapter、配置与 AdapterRegistry 类型注册，经 `src/index.ts` 导出\n' : ''}- \`skills/<name>/SKILL.md\`：AI 技能包，可附带参考资料与脚本（随 npm 包发布）
+${kind === 'normal' ? '- `commands/**/index.ts`：命令入口（`command`），目录段 `[name]` 声明动态参数（类型在 `params` 中定义）\n' : ''}${kind === 'adapter' ? '- `adapters/<name>/index.ts`：薄约定入口（`defineAdapter`），`createAdapter` 返回 Adapter 实例\n- `src/adapter.ts`：公开 Client、Endpoint、Adapter、配置与 AdapterRegistry 类型注册，经 `src/index.ts` 导出\n' : ''}- \`skills/<name>/SKILL.md\`：AI 技能包，可附带参考资料与脚本（随 npm 包发布）
 - \`skills/<name>/tools/<tool_name>/index.ts\`：随技能按需激活的渐进披露 AI 工具（\`defineAgentTool\`，需在 \`SKILL.md\` 的 \`tools\` frontmatter 声明）；全局常驻工具则放在根 \`tools/<tool_name>/index.ts\`
 - \`pages/index/index.ts\`：声明式控制台页面（\`definePage\` + \`ConsolePageBlueprint\`，来自 \`@zhin.js/console/plugin\`），配合 \`plugin.ts\` 注册 \`definePluginConsoleRpc\`
 - \`tests/\`：Vitest 运行时契约测试

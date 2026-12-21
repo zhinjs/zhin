@@ -1,5 +1,5 @@
 ---
-title: "Commands (defineCommand)"
+title: "Commands (command)"
 description: "Write /xxx commands — params, options, aliases, permissions, image and card replies, subcommands, command prefixes, and what happens on bad input"
 ---
 
@@ -17,9 +17,9 @@ Create `commands/hello/index.ts` in the plugin root:
 
 ```ts
 // commands/hello/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Say hello',
   execute: () => 'Hello from zhin.',
 });
@@ -31,45 +31,37 @@ Save, send `/hello`, and the bot replies `Hello from zhin.`.
 - **Whatever `execute` returns is the reply.**
 - `description` shows up in the command list and help — always write one.
 
-For concise commands in convention files, you can pass the handler directly, or use `defineCommand(pattern, execute, options?)` to declare an explicit trigger alias and metadata:
+For concise commands in convention files, you can pass the handler directly, or use `command(execute, options)` to add metadata:
 
 ```ts
 // commands/rename/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand(async ({ prompt }) => {
+export default command(async ({ prompt }) => {
   const name = await prompt('What should your new nickname be?', { timeout: 30 });
   return name ? `I'll call you ${name} from now on` : 'Timed out — nickname unchanged';
 });
 ```
 
 ```ts
-// Shorthand with an explicit trigger alias and description
-export default defineCommand('nickname', async ({ prompt }) => {
+// Shorthand with a description; put aliases in options.alias
+export default command(async ({ prompt }) => {
   const name = await prompt('What should your new nickname be?', { timeout: 30 });
   return name ? `I'll call you ${name} from now on` : 'Timed out — nickname unchanged';
 }, { description: 'Change nickname' });
 ```
 
 ::: details Single-file style
-If you don't want folders, register the same definition in `plugin.ts`; the result is identical:
+If you don't want folders, use `command` in `plugin.ts` with the command name first:
 
 ```ts
-import { definePlugin } from 'zhin.js';
-import { defineCommand } from 'zhin.js/command';
+// plugin.ts
+import { command } from 'zhin.js';
 
-export default definePlugin({
-  name: 'my-bot',
-  setup({ addCommand }) {
-    addCommand('hello', defineCommand({
-      description: 'Say hello',
-      execute: () => 'Hello from one file.',
-    }));
-  },
-});
+command('hello', () => 'Hello from one file.', { description: 'Say hello' });
 ```
 
-Both styles share the same command table and conflict detection. As commands grow, move them into `commands/`; editing one then reloads only that file.
+Moving it to `commands/hello/index.ts` is the same call without the name, default-exported: `export default command(() => 'Hello from one file.', { description: 'Say hello' })`. Both styles share the same command table and conflict detection, and `plugin.ts` may still `export default definePlugin({...})`. See [Single-file style](./conventions.md#single-file).
 :::
 
 ## Fixed replies and pattern triggers
@@ -78,9 +70,9 @@ When the reply never changes, use `reply` instead of `execute`. To let a plain s
 
 ```ts
 // commands/demo/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({ description: 'Status', match: /^demo$/, reply: 'All good' });
+export default command({ description: 'Status', match: /^demo$/, reply: 'All good' });
 ```
 
 - Use either `reply` or `execute`. `reply` can be text, message segments or JSX.
@@ -89,7 +81,7 @@ export default defineCommand({ description: 'Status', match: /^demo$/, reply: 'A
 - The result is in `context.match`, with named groups in `match.groups`:
 
 ```ts
-export default defineCommand({
+export default command({
   description: 'Weather',
   match: /^weather (?<city>\S+)$/u,
   execute: ({ match }) => `Looking up the weather in ${match?.groups?.city}`,
@@ -106,9 +98,9 @@ Declare params in order under `params`; the `params` passed to `execute` gets th
 
 ```ts
 // commands/remind/index.ts  →  /remind 10 drink water
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Create a reminder',
   params: {
     minutes: { type: 'integer', min: 1, max: 1440, description: 'Minutes' },
@@ -144,7 +136,7 @@ All param types: [Reference · Param types](#param-types).
 Options are switches like `--count 2` or `-q` that can appear anywhere:
 
 ```ts
-export default defineCommand({
+export default command({
   description: 'Create a reminder',
   params: {
     minutes: { type: 'integer', min: 1 },
@@ -170,7 +162,7 @@ Once a command declares `params` or `options`, `/remind --help` shows help gener
 ### Aliases and shortcuts
 
 ```ts
-export default defineCommand({
+export default command({
   description: 'Like',
   alias: ['zan'],                         // /zan runs this command
   shortcut: { 'max likes': { count: 10 } }, // sending exactly "max likes" is like passing count=10
@@ -186,7 +178,7 @@ Aliases may be multi-word (e.g. `'gh issue'`). A shortcut fires only when the tr
 Declare rules with `permit`; the bot refuses when they aren't met:
 
 ```ts
-export default defineCommand({
+export default command({
   description: 'Wipe data',
   permit: ['owner'],              // the bot owner (chat role owner) only
   execute: () => 'Wiped',
@@ -208,7 +200,7 @@ All rules in the array must pass (**AND**); commas inside one rule mean **any of
 Commands share the rules and the evaluator with Agent tools / skills (three dimensions: the sender's zhin role, the sender's platform standing and the bot's own platform standing). A platform action the bot performs usually names both:
 
 ```ts
-export default defineCommand({
+export default command({
   description: 'Mute a member',
   permit: ['group()', 'platform:admin', 'bot:admin'],  // the sender is a group admin, and so is the bot
   execute: async () => { /* … */ },
@@ -235,9 +227,9 @@ Add `execution` to individual expensive commands. Commands without it keep their
 
 ```ts
 import { setTimeout as delay } from 'node:timers/promises';
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Demonstrate cooldown and concurrency for a slow task',
   execution: { cooldownMs: 10_000, maxConcurrent: 1, progressAfterMs: 1_500 },
   async execute({ signal }) {
@@ -276,10 +268,10 @@ Save a command as `.tsx` (e.g. `commands/poll/index.tsx`) to return JSX directly
 
 ```tsx
 // commands/poll/index.tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { Card, CardHeader, Badge } from '@zhin.js/components';
 
-export default defineCommand({
+export default command({
   description: 'Start a release confirmation poll',
   execute: () => (
     <>
@@ -308,10 +300,10 @@ You can also invoke a registered component by name:
 
 ```ts
 // commands/card/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { component } from 'zhin.js/component';
 
-export default defineCommand({
+export default command({
   description: 'Status card',
   execute: () => component('status-card', { title: 'my-bot', lines: [] }),
 });
@@ -323,9 +315,9 @@ For common follow-up prompts (text, yes/no confirmation, single choice), use the
 
 ```ts
 // commands/rename/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand(async ({ prompt, confirm, choose, reply }) => {
+export default command(async ({ prompt, confirm, choose, reply }) => {
   const name = await prompt('What should your new nickname be?', { timeout: 30 });
   if (!name) return 'Timed out — nickname unchanged';
 
@@ -347,9 +339,9 @@ When you need finer validation (`min`/`max`/`pattern`, `number`, `multiselect`, 
 
 ```ts
 // commands/deploy/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Interactive deploy wizard',
   async execute({ interaction }) {
     if (!interaction) return 'Interactive prompts are not supported in this environment';
@@ -399,7 +391,7 @@ While a prompt waits (ADR 0061 decision 11, revised, #1250):
 ### Know who sent it and where
 
 ```ts
-export default defineCommand({
+export default command({
   description: 'Who and where',
   execute: ({ adapter, endpoint, scene, sender }) =>
     `${sender?.name ?? sender?.id} @ ${scene?.type}:${scene?.id} via ${adapter}/${endpoint} roles=${sender?.role.join(',')}`,
@@ -413,7 +405,7 @@ export default defineCommand({
 Services provided in `setup` with `context.resources.provide(token, value)` are available in commands via `use(token)`:
 
 ```ts
-export default defineCommand({
+export default command({
   description: "Show today's pick",
   async execute({ use }) {
     const { db } = use(lotteryRuntimeToken);
@@ -426,13 +418,13 @@ export default defineCommand({
 
 ### Type the config {#typed-config}
 
-A command in a convention folder does not know which plugin it belongs to, so `config` is `unknown` by default. Use `defineCommand.withConfig`: fix the config type first, then define the command:
+A command in a convention folder does not know which plugin it belongs to, so `config` is `unknown` by default. Use `command.withConfig`: fix the config type first, then define the command:
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import type { EchoConfig } from '../../../src/index.js'; // keep in sync with schema.json
 
-export default defineCommand.withConfig<EchoConfig>()({
+export default command.withConfig<EchoConfig>()({
   params: { text: { type: 'string' } },
   execute({ params, config }) {
     return `${config.prefix ?? ''}${params.text}`; // params.text: string, config: EchoConfig
@@ -440,9 +432,9 @@ export default defineCommand.withConfig<EchoConfig>()({
 });
 ```
 
-The function `defineCommand.withConfig<EchoConfig>()` returns can be reused: write `export const defineEchoCommand = defineCommand.withConfig<EchoConfig>()` once in `src/` and call it from each command file.
+The function `command.withConfig<EchoConfig>()` returns can be reused: write `export const defineEchoCommand = command.withConfig<EchoConfig>()` once in `src/` and call it from each command file.
 
-The older `defineCommand<EchoConfig>({...})` still works, but TypeScript cannot infer the remaining type arguments once one is given explicitly, so `params` falls back to `Record<string, CommandParameterValue>`. Use `withConfig` when you want `params` and `options` inferred.
+The older `command<EchoConfig>({...})` still works, but TypeScript cannot infer the remaining type arguments once one is given explicitly, so `params` falls back to `Record<string, CommandParameterValue>`. Use `withConfig` when you want `params` and `options` inferred.
 
 ### Subcommands
 
@@ -496,9 +488,9 @@ Param types can be message segments such as `image` or `mention`:
 
 ```ts
 // commands/upload/[asset]/index.ts  →  /upload [image] caption text
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   params: {
     asset: { type: 'image', description: 'Image to upload' },
   },
@@ -585,9 +577,9 @@ menuStyle:
 Load installed adapter declarations once in the project, for example by including `"node"` and `"@zhin.js/adapter-icqq"` in `compilerOptions.types` while preserving existing entries. Business commands do not import Adapter classes. Installing a package alone does not make TypeScript scan its declarations.
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   adapter: 'icqq',
   params: { text: { type: 'text' } },
   options: { silent: { type: 'boolean', default: false } },
@@ -618,7 +610,7 @@ Stopping or reconnecting the account cancels the captured signal. Framework repl
 | `execute` throws a `UserFacingError` | Replies with its `format(locale)` (default `message`) through the normal reply chain |
 | `execute` throws anything else | Nothing about the error is sent; it is logged |
 
-Expected, user-caused refusals (such as "there is already a game running in this channel") can throw `UserFacingError` (`import { UserFacingError } from 'zhin.js/command'`), or a subclass overriding `format(locale)` for localization. Its text is sent to the user as is: never put stack traces, internal ids or raw upstream errors in it. A `UserFacingError` thrown by an inbound middleware (`defineMiddleware`) or an event handler (`defineHandler`) is answered the same way in that conversation (a middleware replies as its own author; a handler replies in the message / notice / request conversation and dispatch continues with the next handler); any other error is only logged, never sent to the user.
+Expected, user-caused refusals (such as "there is already a game running in this channel") can throw `UserFacingError` (`import { UserFacingError } from 'zhin.js/command'`), or a subclass overriding `format(locale)` for localization. Its text is sent to the user as is: never put stack traces, internal ids or raw upstream errors in it. A `UserFacingError` thrown by an inbound middleware (`middleware`) or an event handler (`handler`) is answered the same way in that conversation (a middleware replies as its own author; a handler replies in the message / notice / request conversation and dispatch continues with the next handler); any other error is only logged, never sent to the user.
 
 Param errors are reported only when the input is clearly a given command: `remind nope` gets an error, while `reminder 3` or ordinary chat isn't treated as a command. Permission checks run before param validation.
 
@@ -746,10 +738,10 @@ To turn a button callback (or any inbound message) into a command, take the comm
 
 ```ts
 // middlewares/vote-buttons/index.ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import { commandFeatureId, type CommandIndex } from '@zhin.js/command';
 
-export default defineMiddleware({
+export default middleware({
   async handle(context, next) {
     const payload = context.input.content;
     if (!payload.startsWith('vote ')) return next();
@@ -775,7 +767,7 @@ export default defineMiddleware({
 ### Endpoint management commands for adapters
 
 ::: details Generate list / add / remove commands for an adapter
-`createEndpointCommands(spec, defineCommand)` generates `<adapter> endpoint list / add / remove` and shares the owning Adapter and persistence with Console. Declare platform-specific QR or login commands separately rather than hiding them in a generic `bindFlow` callback.
+`createEndpointCommands(spec, command)` generates `<adapter> endpoint list / add / remove` and shares the owning Adapter and persistence with Console. Declare platform-specific QR or login commands separately rather than hiding them in a generic `bindFlow` callback.
 
 - `list` reads account configuration and runtime status from the owning Adapter, without another Endpoint Map.
 - `add <id> <key=value...>` saves disabled configuration only. Start the account manually in Console.
@@ -787,14 +779,14 @@ export default defineMiddleware({
 ```ts
 // src/telegram-endpoint-commands.ts
 import { createEndpointCommands } from 'zhin.js/adapter';
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
 export const telegramEndpointCommands = createEndpointCommands({
   adapterKey: 'telegram',
   adapterDisplayName: 'Telegram',
   fields: [{ key: 'token', required: true, env: true,
     description: 'Telegram bot token' }],
-}, defineCommand);
+}, command);
 
 // commands/telegram/endpoint/list/index.ts
 export default telegramEndpointCommands.list;

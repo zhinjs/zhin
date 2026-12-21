@@ -22,6 +22,8 @@ command(
 );
 ```
 
+When you split into folders later, move it to `commands/hello/index.ts` as `export default command(() => ..., { description: 'Say hello' })` — the same call without the name (see [Single-file style](../authoring/conventions.md#single-file)).
+
 Grow only when you need to:
 - **More commands & platforms** → `npm create zhin-app` below (`<10MB` IM core · [IM Bot path](../paths/im-bot.md))
 - **Add AI** → `npx zhin setup --ai` (paste one API key · [AI overview](../ai/index.md))
@@ -114,9 +116,9 @@ Create `commands/roll/index.ts`, save, and send `/roll 20` or `/roll --help` in 
 
 ```ts
 // commands/roll/index.ts  →  /roll [sides]
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Roll a die with N sides',
   params: {
     sides: { type: 'integer', min: 2, max: 100, default: 6 },
@@ -131,9 +133,9 @@ Create `commands/card/index.tsx` (note the `.tsx` extension). Platforms with nat
 
 ```tsx
 // commands/card/index.tsx  →  /card
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Send an interactive status check-in card',
   execute: () => (
     <card title="⚡ Daily Check-in">

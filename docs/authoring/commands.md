@@ -1,5 +1,5 @@
 ---
-title: "命令（defineCommand）"
+title: "命令（command）"
 description: "编写 /xxx 命令：参数、选项、别名、权限、回复图片与卡片、子命令、命令前缀，以及输入有误时的行为"
 ---
 
@@ -17,9 +17,9 @@ description: "编写 /xxx 命令：参数、选项、别名、权限、回复图
 
 ```ts
 // commands/hello/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '打个招呼',
   execute: () => 'Hello from zhin.',
 });
@@ -31,45 +31,37 @@ export default defineCommand({
 - **`execute` 的返回值就是回复。**
 - `description` 会出现在命令列表和帮助里，建议都写上。
 
-约定目录里的轻量命令也可以直接传函数，或者用 `defineCommand(pattern, execute, options?)` 同时声明触发名与元数据：
+约定目录里的轻量命令也可以直接传函数，或者用 `command(execute, options)` 同时写元数据：
 
 ```ts
 // commands/改昵称/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand(async ({ prompt }) => {
+export default command(async ({ prompt }) => {
   const name = await prompt('新昵称是什么？', { timeout: 30 });
   return name ? `以后叫你 ${name}` : '超时了，昵称没改';
 });
 ```
 
 ```ts
-// 带触发别名与描述的简写
-export default defineCommand('改昵称', async ({ prompt }) => {
+// 带描述的简写；需要别名时在 options 里写 alias
+export default command(async ({ prompt }) => {
   const name = await prompt('新昵称是什么？', { timeout: 30 });
   return name ? `以后叫你 ${name}` : '超时了，昵称没改';
 }, { description: '修改昵称' });
 ```
 
 ::: details 单文件写法
-不想建目录时，可以在 `plugin.ts` 里注册同一个定义，效果完全相同：
+不想建目录时，在 `plugin.ts` 里用 `command`，第一个参数写命令名：
 
 ```ts
-import { definePlugin } from 'zhin.js';
-import { defineCommand } from 'zhin.js/command';
+// plugin.ts
+import { command } from 'zhin.js';
 
-export default definePlugin({
-  name: 'my-bot',
-  setup({ addCommand }) {
-    addCommand('hello', defineCommand({
-      description: '打个招呼',
-      execute: () => 'Hello from one file.',
-    }));
-  },
-});
+command('hello', () => 'Hello from one file.', { description: '打个招呼' });
 ```
 
-两种写法共用同一套命令表和冲突检测。命令变多后移到 `commands/` 目录，修改单个命令时只会重载这一个文件。
+挪到 `commands/hello/index.ts` 时是同一个调用，去掉名字再 `export default`：`export default command(() => 'Hello from one file.', { description: '打个招呼' })`。两种写法共用同一套命令表和冲突检测；`plugin.ts` 同时 `export default definePlugin({...})` 也没关系。详见[单文件写法](./conventions.md#single-file)。
 :::
 
 ## 固定回复与正则触发
@@ -78,9 +70,9 @@ export default definePlugin({
 
 ```ts
 // commands/demo/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({ description: '状态', match: /^demo$/, reply: '一切正常' });
+export default command({ description: '状态', match: /^demo$/, reply: '一切正常' });
 ```
 
 - `reply` 与 `execute` 二选一，可以是文本、消息段或 JSX。
@@ -89,7 +81,7 @@ export default defineCommand({ description: '状态', match: /^demo$/, reply: '�
 - 匹配结果在 `context.match`，具名捕获组在 `match.groups`：
 
 ```ts
-export default defineCommand({
+export default command({
   description: '查天气',
   match: /^(?<city>\S+)天气$/u,
   execute: ({ match }) => `正在查 ${match?.groups?.city} 的天气`,
@@ -106,9 +98,9 @@ export default defineCommand({
 
 ```ts
 // commands/remind/index.ts  →  /remind 10 喝水
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '创建提醒',
   params: {
     minutes: { type: 'integer', min: 1, max: 1440, description: '分钟数' },
@@ -144,7 +136,7 @@ export default defineCommand({
 选项是 `--count 2`、`-q` 这类可以出现在任意位置的开关：
 
 ```ts
-export default defineCommand({
+export default command({
   description: '创建提醒',
   params: {
     minutes: { type: 'integer', min: 1 },
@@ -170,7 +162,7 @@ export default defineCommand({
 ### 起别名和快捷方式
 
 ```ts
-export default defineCommand({
+export default command({
   description: '点赞',
   alias: ['zan'],                         // /zan 等价于本命令
   shortcut: { '赞满': { count: 10 } },     // 用户整句发"赞满"时，相当于传入 count=10
@@ -186,7 +178,7 @@ export default defineCommand({
 用 `permit` 声明规则，不满足时 Bot 拒绝执行：
 
 ```ts
-export default defineCommand({
+export default command({
   description: '清空数据',
   permit: ['owner'],              // 仅主人（聊天角色 owner）可用
   execute: () => '已清空',
@@ -208,7 +200,7 @@ export default defineCommand({
 命令与 Agent 工具 / 技能共用同一套规则和同一个评估器（三条维度：发送者的 zhin 角色、发送者的平台身份、机器人自身的平台身份）。需要机器人执行的平台操作通常同时写两类条件：
 
 ```ts
-export default defineCommand({
+export default command({
   description: '禁言成员',
   permit: ['group()', 'platform:admin', 'bot:admin'],  // 发送者是群管理员，机器人自己也是
   execute: async () => { /* … */ },
@@ -237,9 +229,9 @@ if (!(await checkPermissions(context, ['group(team)', 'role(trusted)']))) return
 
 ```ts
 import { setTimeout as delay } from 'node:timers/promises';
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '演示有冷却和并发限制的耗时任务',
   execution: { cooldownMs: 10_000, maxConcurrent: 1, progressAfterMs: 1_500 },
   async execute({ signal }) {
@@ -278,10 +270,10 @@ export default defineCommand({
 
 ```tsx
 // commands/poll/index.tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { Card, CardHeader, Badge } from '@zhin.js/components';
 
-export default defineCommand({
+export default command({
   description: '发起发布确认投票',
   execute: () => (
     <>
@@ -310,10 +302,10 @@ Node 原生只能去掉 `.ts` 的类型，不能编译 JSX。实例第一次加�
 
 ```ts
 // commands/card/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { component } from 'zhin.js/component';
 
-export default defineCommand({
+export default command({
   description: '状态卡片',
   execute: () => component('status-card', { title: 'my-bot', lines: [] }),
 });
@@ -325,9 +317,9 @@ export default defineCommand({
 
 ```ts
 // commands/改昵称/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand(async ({ prompt, confirm, choose, reply }) => {
+export default command(async ({ prompt, confirm, choose, reply }) => {
   const name = await prompt('新昵称是什么？', { timeout: 30 });
   if (!name) return '超时了，昵称没改';
 
@@ -349,9 +341,9 @@ export default defineCommand(async ({ prompt, confirm, choose, reply }) => {
 
 ```ts
 // commands/deploy/index.ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '交互式发布向导',
   async execute({ interaction }) {
     if (!interaction) return '当前环境不支持多轮交互';
@@ -401,7 +393,7 @@ export default defineCommand({
 ### 知道是谁、在哪里发的
 
 ```ts
-export default defineCommand({
+export default command({
   description: '谁在哪',
   execute: ({ adapter, endpoint, scene, sender }) =>
     `${sender?.name ?? sender?.id} @ ${scene?.type}:${scene?.id} via ${adapter}/${endpoint} roles=${sender?.role.join(',')}`,
@@ -415,7 +407,7 @@ export default defineCommand({
 在 `plugin.ts` 的 `setup` 里用 `context.resources.provide(token, value)` 提供的服务，命令里用 `use(token)` 取出：
 
 ```ts
-export default defineCommand({
+export default command({
   description: '查看今日推荐',
   async execute({ use }) {
     const { db } = use(lotteryRuntimeToken);
@@ -428,13 +420,13 @@ export default defineCommand({
 
 ### 给 config 加类型 {#typed-config}
 
-约定目录里的命令不知道自己属于哪个插件，`config` 默认是 `unknown`。用 `defineCommand.withConfig` 先固定配置类型，再定义命令：
+约定目录里的命令不知道自己属于哪个插件，`config` 默认是 `unknown`。用 `command.withConfig` 先固定配置类型，再定义命令：
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import type { EchoConfig } from '../../../src/index.js'; // 与 schema.json 保持一致
 
-export default defineCommand.withConfig<EchoConfig>()({
+export default command.withConfig<EchoConfig>()({
   params: { text: { type: 'string' } },
   execute({ params, config }) {
     return `${config.prefix ?? ''}${params.text}`; // params.text: string，config: EchoConfig
@@ -442,9 +434,9 @@ export default defineCommand.withConfig<EchoConfig>()({
 });
 ```
 
-`defineCommand.withConfig<EchoConfig>()` 返回的函数可以复用：在 `src/` 里写一次 `export const defineEchoCommand = defineCommand.withConfig<EchoConfig>()`，各个命令文件直接调用它即可。
+`command.withConfig<EchoConfig>()` 返回的函数可以复用：在 `src/` 里写一次 `export const defineEchoCommand = command.withConfig<EchoConfig>()`，各个命令文件直接调用它即可。
 
-旧写法 `defineCommand<EchoConfig>({...})` 仍然有效，但 TypeScript 不支持只写一部分类型参数、其余自动推断，`params` 会退化成 `Record<string, CommandParameterValue>`。需要 `params` / `options` 推断时请用 `withConfig`。
+旧写法 `command<EchoConfig>({...})` 仍然有效，但 TypeScript 不支持只写一部分类型参数、其余自动推断，`params` 会退化成 `Record<string, CommandParameterValue>`。需要 `params` / `options` 推断时请用 `withConfig`。
 
 ### 子命令
 
@@ -498,9 +490,9 @@ plugins:
 
 ```ts
 // commands/upload/[asset]/index.ts  →  /upload [图片] 说明文字
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   params: {
     asset: { type: 'image', description: '要上传的图片' },
   },
@@ -587,9 +579,9 @@ menuStyle:
 在项目统一声明入口加载已安装的适配器类型，业务命令不需要引入 Adapter 类。例如项目 `tsconfig.json` 的 `compilerOptions.types` 可包含 `"node"`、`"@zhin.js/adapter-icqq"`；保留原有类型条目。仅安装 npm 包并不会让 TypeScript 自动扫描它。
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   adapter: 'icqq',
   params: { text: { type: 'text' } },
   options: { silent: { type: 'boolean', default: false } },
@@ -620,7 +612,7 @@ Session 是当前操作的只读视图。账号停止或重连会取消它的 `s
 | `execute` 抛出 `UserFacingError` | 回复它的 `format(locale)`（默认 `message`），经正常回复链发出 |
 | `execute` 抛出其他错误 | 不回复错误内容，只记录日志 |
 
-预期内、由用户造成的拒绝（例如「本频道已有进行中的对局」）可以直接抛出 `UserFacingError`（`import { UserFacingError } from 'zhin.js/command'`），或继承它并覆写 `format(locale)` 做本地化。它的文本会原样发给用户，不要放堆栈、内部 id 或上游原始错误。 入站中间件（`defineMiddleware`）与事件处理器（`defineHandler`）抛出的 `UserFacingError` 同样会作为回复发回该会话（中间件的回复作者是该中间件，处理器在消息 / 通知 / 请求的会话里回复后继续下一个处理器）；其他错误只记日志，不会发给用户。
+预期内、由用户造成的拒绝（例如「本频道已有进行中的对局」）可以直接抛出 `UserFacingError`（`import { UserFacingError } from 'zhin.js/command'`），或继承它并覆写 `format(locale)` 做本地化。它的文本会原样发给用户，不要放堆栈、内部 id 或上游原始错误。 入站中间件（`middleware`）与事件处理器（`handler`）抛出的 `UserFacingError` 同样会作为回复发回该会话（中间件的回复作者是该中间件，处理器在消息 / 通知 / 请求的会话里回复后继续下一个处理器）；其他错误只记日志，不会发给用户。
 
 只有能确定是某个命令时才会提示参数错误。例如 `remind nope` 会提示；而 `reminder 3` 或普通聊天不会被当作命令。权限检查先于参数校验。
 
@@ -748,10 +740,10 @@ flowchart LR
 
 ```ts
 // middlewares/vote-buttons/index.ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import { commandFeatureId, type CommandIndex } from '@zhin.js/command';
 
-export default defineMiddleware({
+export default middleware({
   async handle(context, next) {
     const payload = context.input.content;
     if (!payload.startsWith('vote ')) return next();
@@ -777,7 +769,7 @@ export default defineMiddleware({
 ### 适配器的 endpoint 管理命令
 
 ::: details 给适配器生成 list / add / remove 命令
-`createEndpointCommands(spec, defineCommand)` 生成 `<adapter> endpoint list / add / remove`，与 Console 使用同一所属 Adapter 和持久化配置。平台特有的扫码或登录命令另行声明，不把它们藏在通用 `bindFlow` 回调中。
+`createEndpointCommands(spec, command)` 生成 `<adapter> endpoint list / add / remove`，与 Console 使用同一所属 Adapter 和持久化配置。平台特有的扫码或登录命令另行声明，不把它们藏在通用 `bindFlow` 回调中。
 
 - `list` 读取所属 Adapter 的账号配置与运行状态，不维护第二份 Endpoint Map。
 - `add <id> <key=value...>` 只保存配置，账号停用；之后在 Console 手动启动。
@@ -789,14 +781,14 @@ export default defineMiddleware({
 ```ts
 // src/telegram-endpoint-commands.ts
 import { createEndpointCommands } from 'zhin.js/adapter';
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
 export const telegramEndpointCommands = createEndpointCommands({
   adapterKey: 'telegram',
   adapterDisplayName: 'Telegram',
   fields: [{ key: 'token', required: true, env: true,
     description: 'Telegram bot token' }],
-}, defineCommand);
+}, command);
 
 // commands/telegram/endpoint/list/index.ts
 export default telegramEndpointCommands.list;

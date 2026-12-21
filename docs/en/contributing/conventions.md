@@ -24,7 +24,7 @@ import { DisposeStack } from './dispose';           // Wrong
 The only startup path is `zhin start` (the management gateway launches the instance; `zhin runtime start` is an alias for `zhin start --foreground`). For new plugins:
 
 - `plugin.ts` default-exports `definePlugin()` (import from `zhin.js`)
-- Capabilities go in convention directories (`commands/` -> `defineCommand`, `tools/` -> `defineAgentTool`, ...), one default export per file
+- Capabilities go in convention directories (`commands/` -> `command`, `tools/` -> `defineAgentTool`, ...), one default export per file
 - **Do not** use `usePlugin()` / `getPlugin()` / `MessageCommand` anymore
 
 See [Writing Your First Plugin](../getting-started/first-plugin.md), [definePlugin](../authoring/define-plugin.md).

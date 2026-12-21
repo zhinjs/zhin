@@ -119,9 +119,9 @@ The first global owner: grant it under Chat roles in the Console; without a Cons
 ## In code
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   // The sender is a group admin, and so is the bot itself
   permit: ['group()', 'platform:admin', 'bot:admin'],
   execute: () => '…',

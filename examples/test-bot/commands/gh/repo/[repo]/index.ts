@@ -1,7 +1,7 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { ghApiMessage, ghDate, resolveGhClient } from '../../../../lib/github-api.js';
 
-export default defineCommand({
+export default command({
   description: '查看仓库信息',
   params: { repo: { type: 'string' } },
   execute: async (context) => {

@@ -1,4 +1,4 @@
-import { defineCommand, type CommandSegment } from 'zhin.js/command';
+import { command, type CommandSegment } from 'zhin.js/command';
 import type { IcqqClient } from '@zhin.js/adapter-icqq';
 
 const MAX_TIMES = 20;
@@ -77,7 +77,7 @@ export function parseZanArgs(input: {
 }
 
 /** ICQQ 点赞（竖大拇指）。每人每天约最多 20 次。 */
-export default defineCommand({
+export default command({
   adapter: 'icqq',
   description: 'ICQQ 点赞：赞我 [@用户|QQ号] [次数]',
   alias: ['zan'],

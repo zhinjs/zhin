@@ -95,10 +95,10 @@ describe('minimal-bot Stable Plugin Runtime contract', () => {
     expect(fs.existsSync(path.join(botRoot, 'src', 'plugins'))).toBe(false);
 
     for (const source of ['commands/hello/index.ts', 'commands/card/index.ts']) {
-      expect(fs.readFileSync(path.join(botRoot, source), 'utf8')).toContain('defineCommand');
+      expect(fs.readFileSync(path.join(botRoot, source), 'utf8')).toContain('export default command(');
     }
     expect(fs.readFileSync(path.join(botRoot, 'components/status-card/index.tsx'), 'utf8'))
-      .toContain('defineComponent');
+      .toContain('export default component');
     expect(fs.readFileSync(path.join(botRoot, 'adapters/terminal/index.ts'), 'utf8'))
       .toContain('defineAdapter');
     expect(fs.readFileSync(path.join(botRoot, 'tools/echo/index.ts'), 'utf8'))

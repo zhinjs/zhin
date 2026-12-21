@@ -2,7 +2,7 @@
 
 优先阅读根目录 `AGENTS.md`。它是仓库级入口。
 
-> **Plugin Runtime 为准。** 新插件只用 `definePlugin` + 约定目录（`defineCommand` 等）。  
+> **Plugin Runtime 为准。** 新插件只用 `definePlugin` + 约定目录（`command` 等）。  
 > **禁止**教 / 写 `usePlugin()`、`MessageCommand`、`bootstrapNode` / `zhin.js/node`。  
 > 插件创作面：`.github/instructions/zhin-plugin.instructions.md`  
 > 标准流程：skill `zhin-plugin-standard-development`  
@@ -35,9 +35,9 @@ export default definePlugin({
 
 ```typescript
 // commands/hello/[name]/index.ts — 路径即路由，类型在 params 中声明
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '打招呼',
   params: {
     name: { type: 'string', description: '名字' },
@@ -48,20 +48,20 @@ export default defineCommand({
 });
 ```
 
-单文件 demo：`examples/single-file-bot/plugin.ts`（`command(...)` 或 `setup({ addCommand })`）。
+单文件 demo：`examples/single-file-bot/plugin.ts`（`command('hello', fn, opts)`；挪到约定目录时是同一个调用去掉名字：`export default command(fn, opts)`；`setup({ addCommand })` 只用于运行时才确定名字的注册）。
 
 ## 约定目录
 
 | 目录 | API |
 |------|-----|
-| `commands/**/*/index.ts` | `defineCommand()` |
-| `middlewares/*/index.ts` | `defineMiddleware()` |
-| `handlers/<name>/index.ts` | `defineHandler()` |
-| `components/*/index.tsx` | `defineComponent()` |
+| `commands/**/*/index.ts` | `command()` |
+| `middlewares/*/index.ts` | `middleware()` |
+| `handlers/<name>/index.ts` | `handler()` |
+| `components/*/index.tsx` | `component()` |
 | `tools/<name>/index.ts` | `defineAgentTool()` |
 | `hooks/<name>/index.ts` | `defineHook()` |
 | `mcps/<name>/index.ts` | `defineMcp()` |
-| `schedules/<name>/index.ts` | `defineSchedule()` |
+| `schedules/<name>/index.ts` | `schedule()` |
 | `agents/<agent>/tools/<name>/index.ts` | Agent-private `defineAgentTool()` |
 | `skills/<skill>/tools/<name>/index.ts` | Skill-private `defineAgentTool()` |
 | `agents/<agent>/skills/<skill>/tools/<name>/index.ts` | Agent-Skill-private `defineAgentTool()` |
@@ -120,7 +120,7 @@ http.ws('/my-plugin/ws', { auth: 'protocol' }).onConnection((connection) => {
 
 | API | 替代 |
 |-----|------|
-| `usePlugin` / `getPlugin` / `MessageCommand` | `definePlugin` / `defineCommand` |
+| `usePlugin` / `getPlugin` / `MessageCommand` | `definePlugin` / `command` |
 | `bootstrapNode` / `zhin.js/node` | `zhin start`（网关 + 受监管实例；`zhin runtime start` = 前台别名） |
 | `addCron(new Cron)` / 经典 `useContext` | `scheduleHostToken` / `context.resources` |
 | `examples/test-bot` 当作用户模板 | `minimal-bot` → `full-bot` |

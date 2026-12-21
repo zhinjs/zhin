@@ -1,7 +1,7 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { rollDice } from '../../lib/dice.js';
 
-export default defineCommand({
+export default command({
   description: '掷骰子：dice [count] [faces]',
   execute: ({ args }) => {
     const count = args[0] === undefined ? 1 : Number(args[0]);

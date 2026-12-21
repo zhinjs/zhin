@@ -33,11 +33,11 @@ As your bot grows, mount child plugins or third-party packages under `plugins:` 
 
 | Put it here | You get | Author with |
 | --- | --- | --- |
-| `commands/hello/index.ts` | a `/hello` command | `defineCommand()` |
-| `middlewares/<name>/index.ts` | middleware every message passes through | `defineMiddleware()` |
-| `components/<name>/index.tsx` | a reusable message card (JSX) | `defineComponent()` |
-| `handlers/<name>/index.ts` | platform event handling (joins, recalls…) | `defineHandler()` |
-| `schedules/<name>/index.ts` | a scheduled job | `defineSchedule()` |
+| `commands/hello/index.ts` | a `/hello` command | `command()` |
+| `middlewares/<name>/index.ts` | middleware every message passes through | `middleware()` |
+| `components/<name>/index.tsx` | a reusable message card (JSX) | `component()` |
+| `handlers/<name>/index.ts` | platform event handling (joins, recalls…) | `handler()` |
+| `schedules/<name>/index.ts` | a scheduled job | `schedule()` |
 | `tools/<name>/index.ts` | a tool the AI can call | `defineAgentTool()` |
 | `pages/<name>/index.tsx` | a custom page in Console | `definePage()` |
 
@@ -45,7 +45,7 @@ Full list: [Convention directories](../authoring/conventions.md).
 
 ### 3. Command
 
-A function that runs when a user sends something like `/hello` or `/remind 10 drink water`. Params, options, permissions and `--help` are declared in `defineCommand()`. Command prefixes are configured per platform account (the default Sandbox uses `/`). More: [Commands](../authoring/commands.md).
+A function that runs when a user sends something like `/hello` or `/remind 10 drink water`. Params, options, permissions and `--help` are declared in `command()`. Command prefixes are configured per platform account (the default Sandbox uses `/`). More: [Commands](../authoring/commands.md).
 
 ### 4. Platform adapters & accounts (Adapter)
 

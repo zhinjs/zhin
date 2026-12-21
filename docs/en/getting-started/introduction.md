@@ -37,8 +37,8 @@ Keep this picture in mind — the rest of the docs zoom into one box at a time:
 | Part | What it is | What you do |
 | --- | --- | --- |
 | **Plugin** | Your project itself is a plugin; split into child plugins or install ready-made ones as it grows | Drop files into convention folders or enable packages in `zhin.config.yml` |
-| **Command** | A function that runs when a user sends `/hello` | Write `defineCommand()` in `commands/hello/index.ts` |
-| **Middleware** | An interceptor every message passes through — keyword replies, filters | Write `defineMiddleware()` in `middlewares/` |
+| **Command** | A function that runs when a user sends `/hello` | Write `command()` in `commands/hello/index.ts` |
+| **Middleware** | An interceptor every message passes through — keyword replies, filters | Write `middleware()` in `middlewares/` |
 | **Adapter** | A plugin package that connects one chat platform, e.g. `@zhin.js/adapter-qq` | Pick it and fill in credentials in Console or via `npx zhin setup --adapters` |
 | **AI Agent** (optional) | Messages that match no command go to an LLM, which can call your tools | Run `npx zhin setup --ai` and write tools in `tools/` |
 | **Console** | A browser admin UI at [console.zhin.dev](https://console.zhin.dev) | Nothing to deploy — connect to your bot's address to manage accounts, config and logs |

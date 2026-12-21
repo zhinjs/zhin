@@ -22,15 +22,15 @@
 |-----|--------|-------------|--------|--------|
 | `definePlugin` / `definePluginCapabilityGraph` | `stable` | `zhin.js` | `@zhin.js/kernel` | 约定式插件入口与显式能力图声明，`plugin.ts` 默认导出 |
 | `definePage` / `definePageBlueprint` / `defineAdapterPage` / `defineCommentReviewPage` | `experimental` | `@zhin.js/console/plugin` | `@zhin.js/console` | Console 页面元数据与纯 `.ts` Server-Driven Blueprints（支持 Web / IM Card / CLI TUI 多端投影） |
-| `defineCommand` | `stable` | `zhin.js/command` | `@zhin.js/command` | 命令模块（`commands/*/index.ts` 默认导出） |
+| `command` | `stable` | `zhin.js/command` | `@zhin.js/command` | 命令模块（`commands/*/index.ts` 默认导出） |
 | `defineAdapter` | `stable` | `zhin.js/adapter` | `@zhin.js/adapter` | 适配器模块（`adapters/*/index.ts` 默认导出），`create(context)` 默认返回 `{ client, connect, activate?, send }`，复杂协议可返回 Endpoint 子类 |
-| `defineComponent` | `stable` | `zhin.js/component` | `@zhin.js/component` | Satori/SSR 组件（`components/*/index.ts(x)` 默认导出） |
-| `defineMiddleware` | `stable` | `zhin.js/middleware` | `@zhin.js/middleware` | 中间件模块（`middlewares/*/index.ts` 默认导出） |
-| `defineHandler` | `stable` | `zhin.js/handler` | `@zhin.js/handler` | Lifecycle 事件处理器（`handlers/<name>/index.ts` 默认导出；带点事件显式声明 `event`） |
+| `component` | `stable` | `zhin.js/component` | `@zhin.js/component` | Satori/SSR 组件（`components/*/index.ts(x)` 默认导出） |
+| `middleware` | `stable` | `zhin.js/middleware` | `@zhin.js/middleware` | 中间件模块（`middlewares/*/index.ts` 默认导出） |
+| `handler` | `stable` | `zhin.js/handler` | `@zhin.js/handler` | Lifecycle 事件处理器（`handlers/<name>/index.ts` 默认导出；带点事件显式声明 `event`） |
 | `defineAgentTool` | `experimental` | `@zhin.js/tool`（`tools/<name>/index.ts`） | `@zhin.js/tool` | AI 工具模块，Agent 自动发现 |
 | `defineAgentPromptSection` | `experimental` | `@zhin.js/prompt-section` | `@zhin.js/prompt-section` | generation-owned Prompt 分段，声明 layer、预算保留级别与适用 profile |
 | `defineMcp` | `experimental` | `@zhin.js/mcp-feature` | `@zhin.js/mcp-feature` | generation-owned MCP 连接（`mcps/<name>/index.ts`） |
-| `defineSchedule` | `experimental` | `@zhin.js/schedule-feature` | `@zhin.js/schedule-feature` | generation-owned 定时任务（`schedules/<name>/index.ts` 或 `plugin.ts` 注入） |
+| `schedule` | `experimental` | `@zhin.js/schedule-feature` | `@zhin.js/schedule-feature` | generation-owned 定时任务（`schedules/<name>/index.ts` 或 `plugin.ts` 注入） |
 
 > 注意：**没有 `defineAgentSkill`**。Agent 技能是纯 Markdown（`skills/<name>/SKILL.md`，由 `@zhin.js/skill` 的 `parseSkillMarkdown` 解析），不是代码符号。
 
@@ -82,7 +82,7 @@
 | API | 稳定性 | 来源包 | 一句话 |
 |-----|--------|--------|--------|
 | `usePlugin()` / `getPlugin()` | `removed` | 无（不再导出） | 唯一入口为 `definePlugin` + `zhin start` |
-| `MessageCommand` / `CommandFeature` | `removed` | 无（不再导出） | 命令统一使用 `defineCommand` + Runtime `CommandIndex` |
+| `MessageCommand` / `CommandFeature` | `removed` | 无（不再导出） | 命令统一使用 `command` + Runtime `CommandIndex` |
 | `bootstrapNode` / `zhin.js/node` | `removed` | 无（子路径已删除） | 唯一启动入口为 `zhin start` |
 | `AgentMessageSenderExtra` / `SenderScope` | `removed` | 无（不再导出） | 参与者身份只存于 `UserMessage.actor` |
 | `buildSenderPrefix` / `applySenderExtraToUserMessage` / `stripSenderPrefixFromText` | `removed` | 无（不再导出） | 参与者标签由 AI 边界从 actor 渲染，不再从文本或 extra 推断身份 |
@@ -138,7 +138,7 @@
 | 项 | 稳定性 | 现状 | 一句话 |
 |----|--------|------|--------|
 | legacy `usePlugin()` / `getPlugin()` 插件体系 | `removed` | 源码与 public surface 均已删除 | 唯一入口：`definePlugin` + `zhin start` |
-| `MessageCommand` / classic `CommandFeature` | `removed` | 源码与 public surface 均已删除 | 命令统一走 `defineCommand` + Runtime `CommandIndex` |
+| `MessageCommand` / classic `CommandFeature` | `removed` | 源码与 public surface 均已删除 | 命令统一走 `command` + Runtime `CommandIndex` |
 | Core `ToolFeature` / `SkillFeature` | `removed` | 源码与 public surface 均已删除 | Tool / Skill 统一走 Feature provider、generation projection 与 Agent `CapabilityIngress` |
 | Agent `FeatureCapabilityIngress` | `removed` | 源码与 public surface 均已删除 | Agent 只保留读取 Runtime snapshot 的 `CapabilityIngress` |
 | Agent `AgentFeature` / `MCPFeature` | `removed` | 源码与 public surface 均已删除 | Agent / MCP 声明统一由各自 Feature provider 投影为 generation-owned `AgentIndex` / `McpIndex` |

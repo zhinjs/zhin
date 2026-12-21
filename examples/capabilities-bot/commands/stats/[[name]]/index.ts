@@ -1,12 +1,12 @@
 import { databaseHostToken } from 'zhin.js';
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
 interface ShowcaseConfig {
   greeting: string;
 }
 
 /** stats [name] —— 问候 + 数据库计数（演示命令侧 use(databaseHostToken) 与配置注入） */
-export default defineCommand<ShowcaseConfig, Promise<string>>({
+export default command<ShowcaseConfig, Promise<string>>({
   description: '问候并累计呼叫次数（showcase_counter 表）',
   params: { name: { type: 'string', default: 'world' } },
   async execute({ config, params, use }) {

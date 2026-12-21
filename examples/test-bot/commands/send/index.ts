@@ -1,6 +1,6 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '发送制定内容到当前会话',
   execute: ({ segments}) => segments,
 });

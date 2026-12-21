@@ -103,10 +103,10 @@ ICQQ adapter。协议层只接受这份展开后的 endpoint 配置，不读取�
 所有 Feature 都使用同一个 `adapter` 字段完成类型缩窄与运行时过滤：
 
 ```ts
-import { defineHandler } from 'zhin.js/handler'
+import { handler } from 'zhin.js/handler'
 import '@zhin.js/adapter-icqq'
 
-export default defineHandler({
+export default handler({
   adapter: 'icqq',
   event: 'request.group.add',
   async handle({ client, event }) {
@@ -122,7 +122,7 @@ export default defineHandler({
 Command context 的 `$client` 是按需读取的 getter：
 
 ```ts
-export default defineCommand({
+export default command({
   adapter: 'icqq',
   async execute(context) {
     await context.$client.sendLike(Number(context.sender!.id), 10)
@@ -134,7 +134,7 @@ export default defineCommand({
 Middleware 使用同一个判别字段；不声明 `adapter` 时 `$client` 的类型是 `unknown`：
 
 ```ts
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   target: 'inbound',
   adapter: 'icqq',
   async handle(context, next) {

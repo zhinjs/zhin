@@ -27,15 +27,40 @@ my-plugin/
 
 Skill 和 Agent 是例外：它们用 Markdown / JSON 描述，入口分别是 `skills/<name>/SKILL.md` 和 `agents/<name>/agent.json`。
 
+## 单文件写法 {#single-file}
+
+不想建目录时，能力可以直接写在 `plugin.ts` 里。**两处是同一个函数**：单文件第一个参数写名字，约定目录里省掉名字（名字取目录名）并 `export default`。
+
+| `plugin.ts` 单文件 | 约定目录 |
+| --- | --- |
+| `command('hello', fn, { description })` | `commands/hello/index.ts`：`export default command(fn, { description })` |
+| `component('status-card', render)` | `components/status-card/index.tsx`：`export default component(render)` |
+| `middleware('audit', fn)` | `middlewares/audit/index.ts`：`export default middleware(fn)` |
+| `handler('on-join', 'notice.group.increase', fn)` | `handlers/on-join/index.ts`：`export default handler('notice.group.increase', fn)` |
+| `schedule('morning', '0 0 9 * * *', fn)` | `schedules/morning/index.ts`：`export default schedule('0 0 9 * * *', fn)` |
+
+```ts
+// plugin.ts
+import { command } from 'zhin.js';
+
+command('hello', () => '你好', { description: '打招呼' });
+```
+
+- `command`、`component`、`middleware`、`handler`、`schedule` 都从 `zhin.js` 导入。
+- `plugin.ts` 同时 `export default definePlugin({ ... })` 时，顶层 `command('hello', ...)` 照样注册。`setup` 里把同一个定义对象再 `addCommand` 一次不会重复注册；名字相同但定义不同会启动报错。
+- 单文件里名字必须写在第一个参数：不带名字的 `handler('notice.group.increase', fn)`、`schedule('0 0 9 * * *', fn)` 只返回定义、不会注册（除非把它命名导出）。`command` 的第一个字符串是命令名，不是触发模式；别名写在 `alias` 里。
+- 也可以用命名导出：`export const hello = command(...)`，导出名就是名字（驼峰转连字符）。
+- 带空格的子命令（`commands/group/mute/`）和参数目录（`[name]/`）只能用目录表达；名字要运行时才知道时用 `setup({ addCommand })`。
+
 ## 目录速查
 
 | 目录 | 用来做什么 | 默认导出 | 详细文档 |
 | --- | --- | --- | --- |
-| `commands/` | 用户输入 `/xxx` 时执行的命令 | `defineCommand()` | [命令](./commands.md) |
-| `middlewares/` | 每条消息都经过的拦截器：关键词回复、过滤 | `defineMiddleware()` | [中间件与组件](./middleware-components.md) |
-| `handlers/` | 监听平台事件：入群、好友申请、登录 | `defineHandler()` | [本页](#handlers-监听平台事件) |
-| `components/` | 可复用的 JSX 消息卡片 | `defineComponent()` | [中间件与组件](./middleware-components.md) |
-| `schedules/` | 定时任务 | `defineSchedule()` | [本页](#schedules-定时任务) |
+| `commands/` | 用户输入 `/xxx` 时执行的命令 | `command()` | [命令](./commands.md) |
+| `middlewares/` | 每条消息都经过的拦截器：关键词回复、过滤 | `middleware()` | [中间件与组件](./middleware-components.md) |
+| `handlers/` | 监听平台事件：入群、好友申请、登录 | `handler()` | [本页](#handlers-监听平台事件) |
+| `components/` | 可复用的 JSX 消息卡片 | `component()` | [中间件与组件](./middleware-components.md) |
+| `schedules/` | 定时任务 | `schedule()` | [本页](#schedules-定时任务) |
 | `adapters/` | 接入一个新平台 | `defineAdapter()` | [适配器开发](./adapters.md) |
 | `pages/` | Console 里的自定义页面 | 页面组件 | [Console 页面](./console-pages.md) |
 | `tools/` | 给 AI 调用的函数 | `defineAgentTool()` | [Agent 工具](./agent-tools.md) |
@@ -59,9 +84,9 @@ Skill 和 Agent 是例外：它们用 Markdown / JSON 描述，入口分别是 `
 
 ```ts
 // commands/lottery-today/index.ts  →  /lottery-today
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '查看今日推荐',
   async execute() {
     return '今天的推荐是……'; // 返回值就是回复
@@ -71,13 +96,13 @@ export default defineCommand({
 
 嵌套目录就是子命令：`commands/admin/ban/index.ts` 对应 `/admin ban`。参数可以写成目录：`[name]` 必填、`[[name]]` 可选、`[...name]` 捕获剩余所有内容。参数、选项、权限的完整写法见 [命令](./commands.md)。
 
-一条命令最多只有一个参数目录，而且必须是 `index.ts` 前的最后一层目录。`commands/term/[word]/[...definition]/index.ts` 会报 `CommandPathSyntaxError`；应写成 `commands/term/[word]/index.ts`，其余参数在 `defineCommand({ params })` 里接在目录参数后面声明：
+一条命令最多只有一个参数目录，而且必须是 `index.ts` 前的最后一层目录。`commands/term/[word]/[...definition]/index.ts` 会报 `CommandPathSyntaxError`；应写成 `commands/term/[word]/index.ts`，其余参数在 `command({ params })` 里接在目录参数后面声明：
 
 ```ts
 // commands/term/[word]/index.ts  →  /term <word> <...definition>
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   params: {
     word: { type: 'string' },                    // 目录参数，必须放在第一项
     definition: { type: 'text', rest: true },    // 剩余输入
@@ -90,10 +115,10 @@ export default defineCommand({
 
 ```ts
 // middlewares/keyword-reply/index.ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import type { Message } from 'zhin.js';
 
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   async handle({ input }, next) {
     if (input.content === '早') return '早上好！'; // 命中：直接回复
     return next();                                  // 未命中：交给后续中间件和命令
@@ -109,9 +134,9 @@ export default defineMiddleware<Message>({
 
 ```ts
 // handlers/request-receive/index.ts
-import { defineHandler } from 'zhin.js/handler';
+import { handler } from 'zhin.js/handler';
 
-export default defineHandler({
+export default handler({
   event: 'request.receive', // 带点的事件名需要显式写出
   async handle(event) {
     const request = event.payload;
@@ -139,16 +164,16 @@ export default defineHandler({
   - Notice / Request 的 `conversation?`、`actor?`、`target?` 只在实际存在时提供；Request 的 `actor` 必有。SystemEvent 没有这三个字段。
 - `$client`、Request 的 `$approve()` / `$reject()` 只在本次处理期间有效，处理结束后失效。平台原始字段从 `metadata` 读取；需要平台 SDK 的强类型事件时，使用带 `adapter` 的原生事件 handler。
 - 适配器统一通过 `endpoint[endpointSpec].events` 上报事件，由运行时构造上面这些标准对象。
-- 也可以在 `setup` 里用 `addHandler(name, defineHandler(...))` 注册，效果相同。
+- 单文件里写 `handler('on-join', 'notice.group.increase', fn)`，效果相同。
 :::
 
 ### components/：消息卡片
 
 ```tsx
 // components/status-card/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 
-export default defineComponent<{ title: string }>({
+export default component<{ title: string }>({
   render: ({ title }) => <text>{title}：在线</text>,
 });
 ```
@@ -157,11 +182,11 @@ export default defineComponent<{ title: string }>({
 
 ### schedules/：定时任务
 
-`schedules/<name>/index.ts` 默认导出 `defineSchedule(...)`。`execute(ctx)` 能拿到本次执行的插件配置和 `use(token)` / `has(token)`，也可以在 `plugin.ts` 里用 `addSchedule` 注册同一定义。
+`schedules/<name>/index.ts` 默认导出 `schedule(...)`。`execute(ctx)` 能拿到本次执行的插件配置和 `use(token)` / `has(token)`，单文件里写 `schedule('morning', '0 0 9 * * *', fn)`。
 
 Console「运维 → 定时任务」按以下可选字段展示任务：`title`（中文标题，替代内部 ID）、`titleI18n`（如 `{ en: 'Poll feeds' }`）、`kind`（默认 `plugin-internal`，表示插件自己的轮询 / 清理；由用户安排的任务用 `user-task`）。Host 会记录每个任务最近一次实际执行的开始时间、结束时间和成功 / 失败。直接调用 `scheduleHostToken` 的 `register()` 也接受同样的字段。
 
-当约定目录里的能力需要强类型插件配置 `TConfig` 时，除了 `defineCommand.withConfig<TConfig>()`、`defineMiddleware.withConfig<TConfig>()`、`defineComponent.withConfig<TConfig>()` 和 `defineAgentTool.withConfig<TConfig>()`，事件、定时任务和 MCP 同样支持 `defineHandler.withConfig<TConfig>()`、`defineSchedule.withConfig<TConfig>()` 和 `defineMcp.withConfig<TConfig>()`。
+当约定目录里的能力需要强类型插件配置 `TConfig` 时，除了 `command.withConfig<TConfig>()`、`middleware.withConfig<TConfig>()`、`component.withConfig<TConfig>()` 和 `defineAgentTool.withConfig<TConfig>()`，事件、定时任务和 MCP 同样支持 `handler.withConfig<TConfig>()`、`schedule.withConfig<TConfig>()` 和 `defineMcp.withConfig<TConfig>()`。
 
 定时任务没有"收到的消息"可回复；要发消息请使用主动推送（见 [definePlugin · 主动发消息](./define-plugin.md)）。需要在重启后保留的数据，应保存到数据库等持久存储，不要缓存 `ctx` 或客户端对象。完整示例见 [Schedule Feature](https://github.com/zhinjs/zhin/blob/main/packages/im/schedule-feature/README.md) 与 [持久提醒插件](https://github.com/zhinjs/zhin/blob/main/plugins/utils/reminder/README.md)。
 
@@ -284,10 +309,10 @@ flowchart LR
 
 | 目录 | 文件形态 | 递归 | target | Feature 包 | featureId | 默认导出 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `commands/` | 路由目录 + `index.ts` / `index.tsx` | 是（目录段拼层级） | server | `@zhin.js/command` | `zhin.command` | `defineCommand(...)` |
-| `middlewares/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/middleware` | `zhin.middleware` | `defineMiddleware(...)` |
-| `handlers/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/handler` | `zhin.handler` | `defineHandler(...)` |
-| `components/` | `<name>/index.ts` / `index.tsx` | 命名目录 | server | `@zhin.js/component` | `zhin.component` | `defineComponent(...)` |
+| `commands/` | 路由目录 + `index.ts` / `index.tsx` | 是（目录段拼层级） | server | `@zhin.js/command` | `zhin.command` | `command(...)` |
+| `middlewares/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/middleware` | `zhin.middleware` | `middleware(...)` |
+| `handlers/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/handler` | `zhin.handler` | `handler(...)` |
+| `components/` | `<name>/index.ts` / `index.tsx` | 命名目录 | server | `@zhin.js/component` | `zhin.component` | `component(...)` |
 | `adapters/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/adapter` | `zhin.adapter` | `defineAdapter(...)` |
 | `tools/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/tool` | `zhin.agent-tool` | `defineAgentTool(...)` |
 | `hooks/` | `<name>/index.ts` | 命名目录 | server | `zhin.js/agent` | Agent Hook | `defineHook(...)` |
@@ -295,7 +320,7 @@ flowchart LR
 | `skills/` | 子目录 + `SKILL.md` | 一层 | server | `@zhin.js/skill` | `zhin.skill` | Markdown 文本 |
 | `agents/` | `<name>/agent.json` + 3 个核心 Markdown | 一层 | server | `@zhin.js/agent-feature` | `zhin.agent` | 目录化 Agent 定义 |
 | `mcps/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/mcp-feature` | `zhin.mcp` | `defineMcp(...)` |
-| `schedules/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/schedule-feature` | `zhin.schedule` | `defineSchedule(...)` |
+| `schedules/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/schedule-feature` | `zhin.schedule` | `schedule(...)` |
 | `pages/` | `<name>/index.ts(x)`；`nav` / `footer` 为布局槽 | 命名目录 | client | `@zhin.js/page` / `@zhin.js/layout` | `zhin.page` / `zhin.layout` | 页面构件 |
 
 依赖 `zhin.js` 的应用可从门面子路径导入 `define*`：`zhin.js/command`、`zhin.js/middleware`、`zhin.js/handler`、`zhin.js/adapter`、`zhin.js/component`，以及主入口 `zhin.js` 的 `definePlugin`。

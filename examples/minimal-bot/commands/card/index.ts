@@ -1,7 +1,7 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { component } from 'zhin.js/component';
 
-export default defineCommand({
+export default command({
   description: 'Render the status component',
   execute: () => {
     const memory = process.memoryUsage();

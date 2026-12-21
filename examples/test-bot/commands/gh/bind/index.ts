@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import {
   bindWithPat,
   platformIdentity,
@@ -11,7 +11,7 @@ import { resolveGithubEndpoint } from '../../../lib/github-api.js';
  * Bind the chat user to a GitHub identity (PAT or Device Flow).
  * Persists into DatabaseHost `github_oauth_users` — never logs the token.
  */
-export default defineCommand({
+export default command({
   description: '绑定 GitHub 账号（PAT 或 Device Flow）',
   execute: async (context) => {
     const { args, input } = context;

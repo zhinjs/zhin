@@ -74,7 +74,7 @@ describe('zhin create: convention files and manifest features', () => {
     expect(result.pluginDirectory).toBe(root);
     const source = fs.readFileSync(path.join(root, file), 'utf8');
     expect(source).toContain(`from '${importFrom}'`);
-    expect(source).toMatch(/^export default define[A-Za-z]+(?:<[^>]+>)?\(/mu);
+    expect(source).toMatch(/^export default (?:define[A-Za-z]+|command|middleware|handler|component|schedule)(?:<[^>]+>)?\(/mu);
 
     const manifest = readManifest();
     const features = manifest.zhin.features.filter((entry: { package: string }) => entry.package === feature);
@@ -171,7 +171,7 @@ describe('zhin create: refusals', () => {
 
     const forced = createConvention({ kind: 'command', name: 'hello', cwd: root, force: true });
     expect(forced.overwritten).toBe(true);
-    expect(fs.readFileSync(file, 'utf8')).toContain('defineCommand');
+    expect(fs.readFileSync(file, 'utf8')).toContain('export default command(');
   });
 
   it.each([

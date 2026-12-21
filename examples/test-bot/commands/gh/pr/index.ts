@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import {
   ghApiMessage,
   ghDate,
@@ -7,7 +7,7 @@ import {
   resolveGhClient,
 } from '../../../lib/github-api.js';
 
-export default defineCommand({
+export default command({
   description: '查看 PR 详情',
   execute: async (context) => {
     const { args } = context;

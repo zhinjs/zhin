@@ -64,7 +64,7 @@ plugins/{name}/
 ├── plugin.ts             # definePlugin 入口（只做装配）
 ├── tsconfig.json
 ├── README.md
-├── commands/             # defineCommand，路径即路由
+├── commands/             # command，路径即路由
 │   └── hello.ts
 ├── tests/
 │   └── hello.test.ts
@@ -79,9 +79,9 @@ plugins/{name}/
 
 | 目录 | API |
 |------|-----|
-| `commands/**/*/index.ts` | `defineCommand()`；未加 `$` 的文件是普通依赖模块 |
-| `middlewares/*/index.ts` | `defineMiddleware()` |
-| `components/*/index.tsx` | `defineComponent()` |
+| `commands/**/*/index.ts` | `command()`；未加 `$` 的文件是普通依赖模块 |
+| `middlewares/*/index.ts` | `middleware()` |
+| `components/*/index.tsx` | `component()` |
 | `tools/<name>/index.ts` | `defineAgentTool()` |
 | `pages/*/index.tsx` | `definePage()` |
 | `skills/<name>/SKILL.md` | Markdown Skill 入口 |
@@ -146,9 +146,9 @@ export default definePlugin({
 `commands/hello/index.ts`（文件路径即路由 `hello`）：
 
 ```typescript
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '打招呼',
   execute() {
     return 'Hello!';
@@ -156,7 +156,7 @@ export default defineCommand({
 });
 ```
 
-带参数用 Next.js 风格方括号目录，例如 `commands/hello/[[name]]/index.ts` → `hello [name]`（可选）；类型与默认值在 `defineCommand({ params })` 中声明（如 `params: { name: { type: 'string', default: 'world' } }`），在 `execute` 里读 `params.name`。必需参数用 `[name]/index.ts`，捕获所有用 `[...name]/index.ts`（运行时 `params.name` 为 `string[]`）。
+带参数用 Next.js 风格方括号目录，例如 `commands/hello/[[name]]/index.ts` → `hello [name]`（可选）；类型与默认值在 `command({ params })` 中声明（如 `params: { name: { type: 'string', default: 'world' } }`），在 `execute` 里读 `params.name`。必需参数用 `[name]/index.ts`，捕获所有用 `[...name]/index.ts`（运行时 `params.name` 为 `string[]`）。
 
 ### 第 6 步：生成 tsconfig.json
 
@@ -180,7 +180,7 @@ export default defineCommand({
 
 ### 第 7 步：测试与 README
 
-- 测试：对 `defineCommand` 的 `execute` 做纯函数测，或按仓库现有 Runtime 测试模式装配；**不要**再写 `new Plugin('/path')` 旧生命周期测。
+- 测试：对 `command` 的 `execute` 做纯函数测，或按仓库现有 Runtime 测试模式装配；**不要**再写 `new Plugin('/path')` 旧生命周期测。
 - README：说明命令怎么触发、依赖哪些 Feature、`zhin start` 如何加载本包。
 
 ### 第 8 步：输出格式

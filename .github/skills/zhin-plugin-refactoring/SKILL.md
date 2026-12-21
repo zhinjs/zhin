@@ -151,7 +151,7 @@ pnpm check:hook-authoring-boundaries
 
 | 触发条件 | 一线处理 | 仍失败 |
 |----------|----------|--------|
-| 重构后命令不触发 | 对比重构前后 `commands/` 约定目录的 `defineCommand` 导出与文件路径 | 回滚该模块，逐文件迁移 |
+| 重构后命令不触发 | 对比重构前后 `commands/` 约定目录的 `command` 导出与文件路径 | 回滚该模块，逐文件迁移 |
 | 测试大面积失败 | 先恢复行为再谈结构；用 git 对比入口装配 | 🔴 暂停拆文件，只修回归 |
 | Host 资源未装配 | 确认 `context.resources.has(token)` 守卫与 `lifecycle` 清理 | 对照 [重构迁移清单](./references/refactor-migration-checklist.md) |
 

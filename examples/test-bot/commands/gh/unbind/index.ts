@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import {
   platformIdentity,
   requireOauthModel,
@@ -6,7 +6,7 @@ import {
 } from '../../../lib/github-oauth.js';
 import { resolveGithubEndpoint } from '../../../lib/github-api.js';
 
-export default defineCommand({
+export default command({
   description: '解绑 GitHub 账号',
   execute: async (context) => {
     const { input } = context;

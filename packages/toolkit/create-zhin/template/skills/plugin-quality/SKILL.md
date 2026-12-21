@@ -50,7 +50,7 @@ plugin.addCommand(new MessageCommand('hi').action(() => 'hi'))
 // ✅ Runtime
 import { definePlugin } from 'zhin.js'
 export default definePlugin({ name: 'my-plugin', setup() {} })
-// + commands/hi/index.ts → defineCommand(...)
+// + commands/hi/index.ts → command(...)
 ```
 
 ### 2. 生命周期与资源

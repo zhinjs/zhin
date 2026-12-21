@@ -119,9 +119,9 @@ interface PlatformStanding {
 ## 在代码里使用
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   // 发言者是群管理员，且机器人自己也是管理员
   permit: ['group()', 'platform:admin', 'bot:admin'],
   execute: () => '…',

@@ -28,9 +28,9 @@ Sandbox is a built-in simulated chat window; it needs no platform account. `--ad
 Create `commands/roll/index.ts`:
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Roll a six-sided die',
   execute: () => `🎲 ${1 + Math.floor(Math.random() * 6)}`,
 });
