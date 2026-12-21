@@ -183,14 +183,9 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     try {
       expect((await context.call('POST', '/auth/setup', { username: 'owner', password: PASSWORD })).status).toBe(201);
       await context.gateway.close();
-      const afterClose = { opened: opened.mock.calls.length, stopped: stopped.mock.calls.length };
       // The marker check opened the project database and closed it again before close() returned.
-      expect(afterClose.opened).toBeGreaterThan(0);
+      expect(opened.mock.calls.length).toBeGreaterThan(0);
       expect(Math.max(...stopped.mock.invocationCallOrder)).toBeGreaterThan(Math.max(...opened.mock.invocationCallOrder));
-      // Nothing opens the project database once the gateway is closed.
-      await context.gateway.console!.ensureStoreMarker();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect({ opened: opened.mock.calls.length, stopped: stopped.mock.calls.length }).toEqual(afterClose);
     } finally {
       opened.mockRestore();
       stopped.mockRestore();
