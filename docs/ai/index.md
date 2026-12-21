@@ -186,7 +186,7 @@ ai:
 ```
 
 - 上例的 `floo` 是 Floo 的远程 MCP 服务器：Floo 让 Agent 构建并在生产环境运行 Web 应用（托管、Postgres、登录、定时任务与文件存储，都通过 MCP 管理）。把你的 Floo API 密钥填入 `FLOO_KEY` 环境变量，绑定后 Bot 就能用 Floo 的工具创建应用、部署并查看日志。详见 [Floo MCP 文档](https://getfloo.com/docs/guides/mcp)。
-- 上例的 `healthvietnam` 是无需鉴权的公开远程 MCP 服务器（[Health Vietnam](https://github.com/healthvietnam/healthvietnam.com)，CC-BY-4.0）：无需 API Key 或 OAuth，通过 Streamable HTTP 提供 12 个只读工具（37 项临床/WHO 亚太营养指标计算器、医学指南、15 语种健康目录查询），仅用于公开科普参考，请勿发送个人健康隐私数据（PHI）。
+- 上例的 `healthvietnam` 是无需鉴权的公开远程 MCP 服务器（[Health Vietnam](https://github.com/healthvietnam/healthvietnam.com)，CC-BY-4.0）：无需 API Key 或 OAuth，通过 Streamable HTTP 提供 12 个只读工具（60 项临床/WHO 亚太营养指标计算器、52 项循证健康测评方法学、医学指南与 15 语种健康目录查询），仅用于公开科普参考，请勿发送个人健康隐私数据（PHI）。
 - 连接成功后，对方的工具以带服务器名前缀的名字加入工具池，但每个回合只拿得到所用 Agent 的 `mcpServers` 里列出的服务器的工具。IM 消息（包括路由给插件子 Agent 的回合）一律按 `ai.agents.zhin.mcpServers` 取；其他 Agent 的绑定只用于点名该 Agent 的回合（定时任务、A2A 等协议入口）。只写 `ai.agents.zhin: {}` 而不写 `mcpServers`，聊天里一个 MCP 工具也用不了。
 - 已连接却没有任何 Agent 绑定的服务器，`zhin status` 会在该行注明「已连接但没有 Agent 能用」，`zhin doctor` 与 Console「需要你处理」也会列出它（`mcp.unbound`）；Agent 的就绪日志写成 `ready | zhin | mcp: - | 未绑定: github(待连接)`，`mcp:` 段只列这个 Agent 真正绑定的服务器。
 - **任何一个服务器连接失败，新配置都不会生效**，旧版本继续服务。
