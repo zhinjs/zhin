@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
-import { unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/host-http';
+import { unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/http';
 import { SelfChangeApprovals, SelfChangeStore } from '@zhin.js/agent';
 import { ToolApprovalQueue } from '@zhin.js/agent/security';
 import { dispatchPluginConsoleRpcRequest } from '../../../src/instance/console/plugin-console-rpc.js';

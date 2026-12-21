@@ -7,7 +7,7 @@ import {
   pluginConsoleRpcToken,
   type DeliveryTarget,
 } from "zhin.js";
-import { httpHostToken } from "@zhin.js/host-http";
+import { httpHostToken } from "@zhin.js/http";
 import { createCalendarNotifier } from "./src/notify.js";
 import {
   assertCalendarTimezone,

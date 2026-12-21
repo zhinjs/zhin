@@ -12,7 +12,7 @@ This page translates [`plugins/adapters/discord/README.md`](https://github.com/z
 
 # @zhin.js/adapter-discord
 
-Zhin.js Discord adapter (Plugin Runtime). By default, it sends and receives messages via the **Gateway WebSocket** (discord.js), requiring no host-router / host-http.
+Zhin.js Discord adapter (Plugin Runtime). By default, it sends and receives messages via the **Gateway WebSocket** (discord.js), requiring no `@zhin.js/http`.
 
 ## Features
 
@@ -38,7 +38,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
-- **Does not require** `@zhin.js/host-http` / `@zhin.js/host-router` (Gateway path)
+- **Does not require** `@zhin.js/http` / `@zhin.js/host-router` (Gateway path)
 
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`conversation.id` is the channelId; guild channels carry `parent`)
 Outbound: `send({ conversation, payload })` -> discord.js channel.send (`conversation.id` is the channelId)
@@ -55,7 +55,7 @@ Outbound: `send({ conversation, payload })` -> discord.js channel.send (`convers
 | **Bot Token** | Create an application on the [Discord Developer Portal](https://discord.com/developers/applications) and obtain a Token |
 | **MESSAGE CONTENT INTENT** | Must be enabled to read message content |
 | **Gateway (default)** | Works for both local and production; discord.js connects to the Gateway, no public HTTPS needed |
-| **host-http** | **Not needed** for Gateway; Interactions webhook deferred to next milestone |
+| **`@zhin.js/http`** | **Not needed** for Gateway; Interactions webhook deferred to next milestone |
 
 Required fields (`endpoints[i]`): `name`, `token`.
 

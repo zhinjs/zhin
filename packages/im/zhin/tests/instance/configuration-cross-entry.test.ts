@@ -8,8 +8,8 @@ import adapterFeature, { Adapter, AdapterIndex, adapterFeatureId, createEndpoint
 import commandFeature from '@zhin.js/command';
 import type { ConsoleConfigApplyResult, ConsoleConfigPatchResult, ConsoleConfigSource } from '@zhin.js/console-protocol';
 import { ImRuntime } from '@zhin.js/core/runtime';
-import { createConsoleEventHub } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createConsoleEventHub } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { definePlugin, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { createConfigDocument, RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';

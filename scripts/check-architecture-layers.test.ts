@@ -561,7 +561,7 @@ describe('ADR 0054 management packages', () => {
   it('rejects IM-layer dependencies in any manifest section', () => {
     const violations = findManagementManifestViolations({
       dependencies: { '@zhin.js/runtime': 'workspace:*', '@zhin.js/core': 'workspace:*' },
-      devDependencies: { 'zhin.js': 'workspace:*', '@zhin.js/host-http': 'workspace:*' },
+      devDependencies: { 'zhin.js': 'workspace:*', '@zhin.js/http': 'workspace:*' },
       peerDependencies: { '@zhin.js/agent': 'workspace:^' },
       optionalDependencies: { '@zhin.js/mcp': 'workspace:*' },
     }, 'basic/cli/package.json', '@zhin.js/cli');

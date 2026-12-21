@@ -150,7 +150,7 @@ flowchart TD
 
 ### 控制通道与重启
 
-监管进程以 Node IPC（`serialization: 'advanced'`）拉起实例（ADR 0054 §3），协议定义在 `@zhin.js/host-http/bridge`：
+监管进程以 Node IPC（`serialization: 'advanced'`）拉起实例（ADR 0054 §3），协议定义在 `@zhin.js/http/bridge`：
 
 | 方向 | 消息 | 说明 |
 | --- | --- | --- |

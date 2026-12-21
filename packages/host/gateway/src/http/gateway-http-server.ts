@@ -41,13 +41,13 @@ import {
   type WsTransport,
   type WsUpgradeDecision,
   type WsUpgradeRequest,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import {
   InstanceTransportError,
   type InstanceTransport,
   type InstanceWsOpenInfo,
-} from '@zhin.js/host-http/bridge';
-import { createNodeHttpListener, type NodeHttpListener } from '@zhin.js/host-http/node';
+} from '@zhin.js/http/bridge';
+import { createNodeHttpListener, type NodeHttpListener } from '@zhin.js/http/node';
 import {
   CONSOLE_CAPABILITIES_PATH,
   CONSOLE_FEATURES,

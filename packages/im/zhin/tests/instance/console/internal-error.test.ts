@@ -1,4 +1,4 @@
-import type { HttpHandler } from '@zhin.js/host-http';
+import type { HttpHandler } from '@zhin.js/http';
 import { getLogger } from '@zhin.js/logger';
 import { internalErrorResponse } from '../../../src/instance/console/internal-error.js';
 import { registerConsoleSystemRoutes } from '../../../src/instance/console/system-routes.js';

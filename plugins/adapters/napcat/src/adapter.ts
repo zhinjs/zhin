@@ -1,5 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { callNapCatHttpAction, resolveNapCatConfig, type NapCatEndpointConfig } from './protocol.js';
 import { NapCatWsEndpoint } from './ws-endpoint.js';
 import { NapCatWssEndpoint } from './wss-endpoint.js';

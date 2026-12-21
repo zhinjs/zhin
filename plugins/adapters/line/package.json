@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-line",
-  "version": "1.1.58",
+  "version": "1.1.59",
   "description": "LINE adapter: private, group and room messages through the Messaging API webhook.",
   "keywords": [
     "zhin.js",
@@ -43,8 +43,7 @@
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
-    "@zhin.js/host-http-contract": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
@@ -59,7 +58,7 @@
     "@zhin.js/command": "workspace:^",
     "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
-    "@zhin.js/host-http": "workspace:^",
+    "@zhin.js/http": "workspace:^",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zhin.js": "workspace:^"

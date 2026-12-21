@@ -1,7 +1,7 @@
-import { jsonResponse } from '@zhin.js/host-http';
+import { jsonResponse } from '@zhin.js/http';
 import type { ImRuntime } from '@zhin.js/core/runtime';
 import { conversationEventQueryFields, conversationRefKey, readStoredConversationEvent, type ConversationEvent, type ConversationRef, type MessageRef } from '@zhin.js/im-contract';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 import { encodeStorageIdentity, type DatabaseHost, type SnapshotReader } from '@zhin.js/kernel';
 import { parseConversationSessionKey } from '@zhin.js/console-protocol';
 import { projectConsoleSegment } from './console-segments.js';

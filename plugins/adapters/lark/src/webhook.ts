@@ -3,8 +3,8 @@
  */
 import type { LarkCardAction } from './cards.js';
 import { isLarkReactionEventType, type LarkReactionEvent, type LarkReactionEventType } from './reaction.js';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
-import { readTextBody } from '@zhin.js/host-http-contract';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import { readTextBody } from '@zhin.js/http/contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   decryptLarkEvent,

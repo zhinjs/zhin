@@ -44,6 +44,8 @@ pnpm add @zhin.js/adapter-ipad-wechat @wchats/ipad@0.0.1 @wchats/ipad-sign@0.0.1
 
 Both SDK packages are optional peers: without them the plugin still loads, and starting an account fails with a hint to install them. Their versions must match each other.
 
+To deploy for someone else without putting your token on their server, run `npx zhin vendor` on a machine that has the token: both SDKs are packed into the project's `vendor/` and the dependencies point at `file:vendor/…`. Deliver `vendor/` together with `package.json` and the lockfile, and `pnpm install` works there without a token (see [CLI reference: vendor](../cli/index.md#vendor)). Give the SDK only to people you may distribute it to.
+
 ## Minimal Configuration
 
 ```yaml

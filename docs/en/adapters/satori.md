@@ -38,7 +38,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 - `@zhin.js/adapter` — convention-based `adapters/satori/index.ts` (`defineAdapter`)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
 - `zhin.js` — `plugin.ts` (`definePlugin`)
-- `@zhin.js/host-http` — Webhook mode requires `httpHostToken` to register POST route
+- `@zhin.js/http` — Webhook mode requires `httpHostToken` to register POST route
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json` (`baseUrl` / `token` / ...)
 
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`conversation.id` is the channelId; guild lands in `parent`)

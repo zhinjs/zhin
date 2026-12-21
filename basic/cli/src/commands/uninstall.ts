@@ -81,12 +81,22 @@ async function removeLocalPluginDir(cwd: string, name: string, removeDir: boolea
 
 interface UninstallOptions { removePkg?: boolean; removeDir?: boolean }
 
-function requireProject(cwd: string): void {
-  if (!fs.existsSync(path.join(cwd, 'package.json'))) {
-    const project = requireProjectRoot(cwd);
-    logger.error(project.ok ? '当前目录不是有效的项目（缺少 package.json）' : project.message);
+/**
+ * #1250 cli-install-no-project-check: only at the project root. From a sub-directory with its own
+ * `package.json` (e.g. `plugins/foo/`) the package transaction failed after creating a stray
+ * `.zhin/`; `command` is the `zhin uninstall …` to re-run at the root.
+ */
+function requireProject(cwd: string, command: readonly string[]): void {
+  const project = requireProjectRoot(cwd, { command });
+  if (!project.ok) {
+    logger.error(project.message);
     process.exit(1);
   }
+}
+
+/** The uninstall flags given, as written on the command line. */
+function uninstallFlags(options: UninstallOptions): string[] {
+  return [...(options.removePkg ? ['--remove-pkg'] : []), ...(options.removeDir ? ['--remove-dir'] : [])];
 }
 
 /** `zhin uninstall plugin <name>` and an auto-detected plugin. */
@@ -206,8 +216,9 @@ const pluginCommand = new Command('plugin')
   .option('--remove-dir', '同时删除本地插件目录 ./plugins/<name>，不再询问')
   .action(async (name: string, _options: UninstallOptions, command: Command) => {
     const cwd = process.cwd();
-    requireProject(cwd);
-    await uninstallPlugin(cwd, name, command.optsWithGlobals<UninstallOptions>());
+    const options = command.optsWithGlobals<UninstallOptions>();
+    requireProject(cwd, ['zhin', 'uninstall', 'plugin', name, ...uninstallFlags(options)]);
+    await uninstallPlugin(cwd, name, options);
   });
 
 const adapterCommand = new Command('adapter')
@@ -216,11 +227,12 @@ const adapterCommand = new Command('adapter')
   .option('--remove-pkg', '同时从 package.json 中移除依赖')
   .action(async (name: string, _options: UninstallOptions, command: Command) => {
     const cwd = process.cwd();
-    requireProject(cwd);
+    const options = command.optsWithGlobals<UninstallOptions>();
+    requireProject(cwd, ['zhin', 'uninstall', 'adapter', name, ...uninstallFlags({ removePkg: options.removePkg })]);
     const { PluginManagementWorkflow } = await import('@zhin.js/gateway/plugin-management');
     const direct = await new PluginManagementWorkflow(cwd).inspect(name);
     const target = adapterUninstallTarget(name, direct.declared);
-    await uninstallAdapter(cwd, name, target, command.optsWithGlobals<UninstallOptions>());
+    await uninstallAdapter(cwd, name, target, options);
   });
 
 export const uninstallCommand = new Command('uninstall')
@@ -240,7 +252,7 @@ export const uninstallCommand = new Command('uninstall')
       return;
     }
     const cwd = process.cwd();
-    requireProject(cwd);
+    requireProject(cwd, ['zhin', 'uninstall', name, ...uninstallFlags(options)]);
     const [{ PluginManagementWorkflow, uninstallPresence }, { declaredDependencyNames }] = await Promise.all([
       import('@zhin.js/gateway/plugin-management'), import('@zhin.js/gateway/packages'),
     ]);

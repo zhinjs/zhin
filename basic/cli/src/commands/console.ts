@@ -16,7 +16,7 @@ import {
 import { DEFAULT_ROOT_CONFIG_FILE_NAME, expandEnvironmentValue } from '@zhin.js/kernel';
 import { createConfigDocument } from '@zhin.js/runtime';
 import { ConsoleConfigurationStore } from '@zhin.js/gateway/config';
-import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { withDependencyTransactionLock } from '@zhin.js/http';
 import { readEnvFile, writeEnvFile } from '@zhin.js/gateway/config';
 import { projectEnvironment } from '@zhin.js/gateway/iam';
 import { accountInputProblem, ConsoleIamService, IamError, type ConsoleUserView, type SetupDatabaseInput, type SetupStatus } from '@zhin.js/gateway/iam';

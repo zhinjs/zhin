@@ -6,7 +6,7 @@ import {
   type AdapterMutationResult,
   type EndpointCreationContext,
 } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { REST, Routes } from 'discord.js';
 import { DiscordGatewayEndpoint, DiscordInteractionsEndpoint } from './endpoint.js';
 import { createDiscordRestApiAgent } from './rest-api-proxy.js';

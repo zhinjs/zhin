@@ -1,6 +1,6 @@
 // Instance for the long-lived gateway tests: logs a line, can crash on start (FAKE_CRASH=1)
 // or on request (POST /crash), and stops on the gateway's `shutdown`.
-import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/host-http/bridge';
+import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/http/bridge';
 
 console.log(`fake instance up ${process.pid}`);
 if (process.env.FAKE_CRASH === '1') {

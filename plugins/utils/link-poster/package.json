@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/plugin-link-poster",
-  "version": "1.1.55",
+  "version": "1.1.56",
   "description": "Detects Bilibili, GitHub, Douyin and Xiaohongshu links and renders preview cards.",
   "keywords": [
     "zhin.js",

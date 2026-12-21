@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/mcp",
-  "version": "1.1.43",
+  "version": "1.1.44",
   "description": "Model Context Protocol (MCP) service for Zhin.js - AI assistant integration",
   "type": "module",
   "main": "./lib/index.js",
@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
-    "@zhin.js/host-http-contract": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "zod": "^4.4.3"
   },
@@ -54,7 +54,6 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
-    "@zhin.js/host-http": "workspace:*",
     "zhin.js": "workspace:*"
   },
   "files": [

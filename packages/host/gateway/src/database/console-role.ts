@@ -15,7 +15,7 @@ import {
   scrubSecret,
   type ConsoleCredentialDialect,
 } from '@zhin.js/database';
-import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { withDependencyTransactionLock } from '@zhin.js/http';
 import { ConfigCommitRefusedError, ConsoleConfigurationStore } from '../config/configuration.js';
 import { readEnvFile, writeEnvFile } from '../config/environment-files.js';
 import { upsertDotenv } from '../iam/setup-service.js';

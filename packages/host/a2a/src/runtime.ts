@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DefaultRequestHandler, ServerCallContext, type A2ARequestHandler, type TaskStore } from '@a2a-js/sdk/server';
 import { AGENT_CARD_PATH, type AgentCard } from '@a2a-js/sdk';
-import { jsonResponse, type HttpRouteHost } from '@zhin.js/host-http-contract';
+import { jsonResponse, type HttpRouteHost } from '@zhin.js/http/contract';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
 import { buildAgentCardForBinding } from './card-builder.js';
 import { ZhinA2AExecutor } from './agent-executor.js';

@@ -1,5 +1,5 @@
-import { type HttpHost } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { type HttpHost } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import { withTestUsers } from '../utils/console-users.js';
 import { CONVERSATION_EVENT_MODEL, CONVERSATION_CURSOR_MODEL, DatabaseConversationEventStore, type ConversationEvent, type ConversationEventReader, type ConversationRef, type Segment } from '@zhin.js/im-contract';
 import type { StructuredDatabase } from '@zhin.js/database';

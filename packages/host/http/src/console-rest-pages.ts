@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import type { HttpHost } from './http-host.js';
 import { readJsonBody } from './json-body.js';
 import { invalidLocaleResponse } from './locale-response.js';
-import { jsonResponse } from '@zhin.js/host-http-contract';
+import { jsonResponse } from './contract/index.js';
 import {
   MarketplaceDetailCache,
   MarketplaceRegistry,

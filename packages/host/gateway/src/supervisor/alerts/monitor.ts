@@ -15,7 +15,7 @@
  */
 import { hostname } from 'node:os';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { InstanceEndpointState } from '@zhin.js/host-http/bridge';
+import type { InstanceEndpointState } from '@zhin.js/http/bridge';
 import type { InstanceMemoryAlert } from '../memory-trend.js';
 import type { InstanceFailure, InstanceStatus, InstanceSupervisor } from '../instance-supervisor.js';
 import { deliverAlert, type AlertFetch, type GatewayAlert, type GatewayAlertDelivery, type GatewayAlertKind, type GatewayAlertLevel } from './channels.js';

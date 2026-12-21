@@ -7,8 +7,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
-import type { HttpHost } from '@zhin.js/host-http';
+import { createHttpHost } from '@zhin.js/http/node';
+import type { HttpHost } from '@zhin.js/http';
 import type { EndpointEvent } from 'zhin.js/adapter';
 import {
   SnapshotStore,

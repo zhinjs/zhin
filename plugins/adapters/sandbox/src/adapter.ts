@@ -1,5 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { projectLocaleToken, resolveLocale } from 'zhin.js/i18n';
 import { chatRolesToken, type ChatRoleReader } from 'zhin.js';
 import { resolveSandboxEndpoint, type SandboxEndpointConfig } from './protocol.js';

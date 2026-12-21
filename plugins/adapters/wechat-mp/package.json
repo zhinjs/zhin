@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-wechat-mp",
-  "version": "1.1.58",
+  "version": "1.1.59",
   "type": "module",
   "description": "WeChat Official Account adapter: HTTP webhook messaging with signature checks and optional AES encryption.",
   "keywords": [
@@ -28,8 +28,7 @@
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
-    "@zhin.js/host-http-contract": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
@@ -43,7 +42,7 @@
     "@zhin.js/console-contract": "workspace:^",
     "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
-    "@zhin.js/host-http": "workspace:^",
+    "@zhin.js/http": "workspace:^",
     "@zhin.js/page": "workspace:^",
     "react": "^19.0.0",
     "zhin.js": "workspace:^"

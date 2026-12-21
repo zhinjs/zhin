@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-weixin-ilink",
-  "version": "1.2.20",
+  "version": "1.2.21",
   "type": "module",
   "description": "Weixin iLink adapter: personal WeChat through the iLink API (ClawBot), long-polling text and media messages.",
   "keywords": [
@@ -95,7 +95,7 @@
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@zhin.js/console-ui": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "react": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",

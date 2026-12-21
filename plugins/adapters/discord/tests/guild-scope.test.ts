@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PermissionFlagsBits } from 'discord.js';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import { createDiscordEndpointManagement, DiscordInteractionsEndpoint } from '../src/endpoint.js';
 import { resolveDiscordConfig } from '../src/protocol.js';
 import { discordGuildPermissionNamesFromChannelBitfield } from '../src/sender-standing.js';

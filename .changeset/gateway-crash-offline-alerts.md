@@ -1,6 +1,6 @@
 ---
 '@zhin.js/gateway': patch
-'@zhin.js/host-http': patch
+'@zhin.js/http': patch
 'zhin.js': patch
 '@zhin.js/cli': patch
 '@zhin.js/runtime': patch

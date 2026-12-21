@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isUntrustedContent } from '@zhin.js/core';
-import type { GatewayToInstanceMessage, InstanceToGatewayMessage } from '@zhin.js/host-http/bridge';
+import type { GatewayToInstanceMessage, InstanceToGatewayMessage } from '@zhin.js/http/bridge';
 import {
   ALERT_SEND_FEATURE,
   endpointState,

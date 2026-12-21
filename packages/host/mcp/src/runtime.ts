@@ -4,8 +4,8 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import {
   type HttpRouteHost,
   type HttpRouteRegistration,
-} from '@zhin.js/host-http-contract';
-import { HttpBodyError, jsonResponse, readJsonBody } from '@zhin.js/host-http-contract';
+} from '@zhin.js/http/contract';
+import { HttpBodyError, jsonResponse, readJsonBody } from '@zhin.js/http/contract';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';

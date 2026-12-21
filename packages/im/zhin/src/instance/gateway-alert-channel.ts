@@ -15,7 +15,7 @@ import {
   type GatewayToInstanceMessage,
   type InstanceEndpointState,
   type InstanceToGatewayMessage,
-} from '@zhin.js/host-http/bridge';
+} from '@zhin.js/http/bridge';
 
 /** `ready.features` entry of an instance that answers `alert.send`. */
 export const ALERT_SEND_FEATURE = INSTANCE_BRIDGE_FEATURES.ALERT_SEND;

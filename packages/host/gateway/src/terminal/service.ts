@@ -72,7 +72,7 @@ export interface TerminalSessionInfo {
   readonly startedAt: number;
 }
 
-/** Structural subset of a `WsConnection` (`@zhin.js/host-http`). */
+/** Structural subset of a `WsConnection` (`@zhin.js/http`). */
 export interface TerminalSocket {
   /** Text frames as strings, binary frames as bytes. */
   send(data: string | Uint8Array): void;

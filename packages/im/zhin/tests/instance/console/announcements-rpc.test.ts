@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiAnnouncements, DecisionEventLog } from '@zhin.js/agent';
 import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
-import type { ConsoleAccess } from '@zhin.js/host-http';
+import type { ConsoleAccess } from '@zhin.js/http';
 import { AssistantStatus } from '../../../src/instance/console/assistant-status.js';
 import {
   ANNOUNCEMENTS_APPROVE_PERMISSION,

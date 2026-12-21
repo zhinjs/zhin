@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/http';
 import { parse as parseYaml } from 'yaml';
 import type {
   GatewayAuthorizedPackage,

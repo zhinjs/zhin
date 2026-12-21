@@ -2,7 +2,7 @@ import { endpointSpec, type Endpoint } from 'zhin.js/adapter';
 /**
  * KOOK webhook HTTP: verify → parse → admit.
  */
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   isKookWebhookChallenge,

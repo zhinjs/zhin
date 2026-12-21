@@ -28,7 +28,7 @@ import {
 } from '@a2a-js/sdk/server';
 import { isLegacyJsonRpcMethod } from '@a2a-js/sdk/compat/v0_3';
 import { LegacyJsonRpcTransportHandler } from '@a2a-js/sdk/compat/v0_3/server';
-import { HttpBodyError, readJsonBody } from '@zhin.js/host-http-contract';
+import { HttpBodyError, readJsonBody } from '@zhin.js/http/contract';
 import {
   A2aCallLoopError,
   ZhinServerCallContext,

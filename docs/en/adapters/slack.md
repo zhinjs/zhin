@@ -34,7 +34,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 
 - `@zhin.js/adapter` — convention-based `adapters/slack/index.ts` (`defineAdapter`)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
-- `@zhin.js/host-http` — only needed for HTTP mode to register Events route via `httpHostToken`
+- `@zhin.js/http` — only needed for HTTP mode to register Events route via `httpHostToken`
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
 

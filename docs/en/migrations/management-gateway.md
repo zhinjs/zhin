@@ -200,7 +200,7 @@ http.route('POST', '/my-plugin/hook', async (req: IncomingMessage, res: ServerRe
 Now:
 
 ```ts
-import { readJsonBody, jsonResponse } from '@zhin.js/host-http';
+import { readJsonBody, jsonResponse } from '@zhin.js/http';
 
 http.route('POST', '/my-plugin/hook', async (request, { url, params, remoteAddress }) => {
   const body = await readJsonBody(request, { limit: 1024 * 1024 }); // throws HttpBodyError(413) when too large
@@ -212,10 +212,10 @@ http.route('POST', '/my-plugin/hook', async (request, { url, params, remoteAddre
 ```
 
 - Context fields: `url` (parsed URL), `params` (path parameters; for a prefix route `/x/*` the remainder is `params['*']`), `remoteAddress`, and for routes under `{base}` also `principal` (the caller the gateway authenticated).
-- These helpers come from `@zhin.js/host-http` (re-exported from the contract package `@zhin.js/host-http-contract`). Read bodies with `readBodyBytes` / `readTextBody` / `readJsonBody` (1 MiB limit by default, adjustable with `limit`); webhooks that verify signatures should read the raw bytes with `readBodyBytes`.
+- These helpers come from `@zhin.js/http` (re-exported from the contract package `@zhin.js/http/contract`). Read bodies with `readBodyBytes` / `readTextBody` / `readJsonBody` (1 MiB limit by default, adjustable with `limit`); webhooks that verify signatures should read the raw bytes with `readBodyBytes`.
 - Build responses with `new Response(...)`, `jsonResponse` or `emptyResponse`. SSE and large downloads use `createResponseStream()` (with backpressure) and `SSE_HEADERS`.
 - An unexpected exception in a handler returns only a generic error message; details go to the log. Return your own `Response` for errors the caller should see.
-- The Node server implementation moved to `@zhin.js/host-http/node` and is only used by `--standalone` and tests; plugins must not import it.
+- The Node server implementation moved to `@zhin.js/http/node` and is only used by `--standalone` and tests; plugins must not import it.
 
 ### WebSocket routes
 
@@ -250,7 +250,7 @@ const release = handle.onConnection((connection) => {
 
 Adapter reverse WebSockets (`connection: wss` for OneBot 11 / 12, NapCat, Milky) and webhooks do not use Console accounts: the plugin authenticates them with its own credential, and the gateway forwards them unchanged.
 
-- Register your own reverse WS with `http.ws(path, { auth: 'protocol' })` and check the peer in `onConnection` with `verifyProtocolAccessToken(accessToken, connection)` (`@zhin.js/host-http`), closing with `connection.close(4003, 'Unauthorized')` on failure.
+- Register your own reverse WS with `http.ws(path, { auth: 'protocol' })` and check the peer in `onConnection` with `verifyProtocolAccessToken(accessToken, connection)` (`@zhin.js/http`), closing with `connection.close(4003, 'Unauthorized')` on failure.
 - The check accepts `Authorization: Bearer <access_token>` or `?access_token=`.
 - **Without `access_token`, only loopback peers (127.0.0.1 / ::1) are accepted.**
 

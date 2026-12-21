@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
-import { TokenRegistry, type HttpHandler } from '@zhin.js/host-http';
+import { TokenRegistry, type HttpHandler } from '@zhin.js/http';
 import {
   createConsoleHostModules,
   registerConsoleHttp,

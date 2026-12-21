@@ -61,6 +61,7 @@ import { checkCliFreshness, formatOutdatedCliAdvice } from '../utils/cli-freshne
 import { semver } from '../plugin-check/semver.js';
 import { isMap, isScalar, parseDocument } from 'yaml';
 import { isSymbolicLink, listWorkspacePackageDirs, workspaceRelative } from '../utils/workspace-packages.js';
+import { locateProjectRoot, requireProjectRoot, rerunAtRoot } from '../utils/project-root.js';
 
 const cwd = process.cwd();
 
@@ -82,6 +83,14 @@ function isZhinProject(dir: string): boolean {
     return CORE_PACKAGE in deps || 'zhin' in deps;
   } catch {
     return false;
+  }
+}
+
+/** The nearest directory above `dir` whose package.json declares zhin / zhin.js. */
+function enclosingZhinPackage(dir: string): string | undefined {
+  for (let current = path.dirname(path.resolve(dir)); ; current = path.dirname(current)) {
+    if (isZhinProject(current)) return current;
+    if (path.dirname(current) === current) return undefined;
   }
 }
 
@@ -866,6 +875,16 @@ export function reportRetiredPackages(
   return dependencies.length;
 }
 
+/** `zhin migrate …` with the options given, for re-running it at the project root. */
+function migrateRerunCommand(options: { dryRun?: boolean; install?: boolean; includePinned?: boolean }): string[] {
+  return [
+    'zhin', 'migrate',
+    ...(options.dryRun ? ['--dry-run'] : []),
+    ...(options.install === false ? ['--no-install'] : []),
+    ...(options.includePinned ? ['--include-pinned'] : []),
+  ];
+}
+
 export const migrateCommand = new Command('migrate')
   .description('升级项目依赖、scripts 与目录结构；v1 配置（缺少 configVersion: 2）请用 zhin migrate instances')
   .option('--dry-run', '仅打印将要执行的操作，不写入文件也不安装依赖', false)
@@ -884,6 +903,23 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
     console.log('');
     console.log(chalk.bold.cyan('  Zhin 项目升级 (migrate)'));
     console.log('');
+
+    // #1250 cli-install-no-project-check: from a sub-directory (e.g. a local plugin package that
+    // depends on zhin.js) migrate rewrote that package as a project; only the project root counts.
+    const command = migrateRerunCommand(options);
+    const project = requireProjectRoot(cwd, { command });
+    // A legacy project that only declares the old `zhin` package (no project root by the shared
+    // rule anywhere up the tree) is still migrated, but only at its top: a package below another
+    // one that declares zhin / zhin.js (a local plugin) is refused like any sub-directory.
+    const legacyProject = !project.ok && isZhinProject(cwd) && locateProjectRoot(cwd) === undefined;
+    const legacyParent = legacyProject ? enclosingZhinPackage(cwd) : undefined;
+    if (!project.ok && (!legacyProject || legacyParent)) {
+      logger.error(legacyParent
+        ? `当前目录不是项目根：项目根在 ${legacyParent}，请在那里运行：${rerunAtRoot(legacyParent, command)}`
+        : project.message);
+      process.exitCode = 1;
+      return;
+    }
 
     if (!isZhinProject(cwd)) {
       logger.error('当前目录不是 Zhin 项目（package.json 中未找到 zhin.js 依赖）');

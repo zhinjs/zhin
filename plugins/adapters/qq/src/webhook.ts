@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { Bot, ReceiverMode } from 'qq-official-bot';
 import { EventEmitter } from 'node:events';
-import { readBodyBytes, type HttpHost, type HttpRouteRegistration } from '@zhin.js/host-http';
+import { readBodyBytes, type HttpHost, type HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { ResolvedQqHttpConfig } from './protocol.js';
 import { DEFAULT_QQ_SDK_LOG_LEVEL } from './sdk-logger.js';

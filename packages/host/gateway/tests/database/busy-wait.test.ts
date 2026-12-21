@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EMPTY_ROUTE_TABLE } from '@zhin.js/host-http/bridge';
+import { EMPTY_ROUTE_TABLE } from '@zhin.js/http/bridge';
 import { startGateway, type GatewayInstanceTransport, type RunningGateway } from '../../src/http/start-gateway.js';
 import { GATEWAY_SQLITE_BUSY_RETRY_MS } from '../../src/database/index.js';
 

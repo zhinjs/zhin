@@ -2,7 +2,7 @@ import { Adapter, AdapterIdentityUnsupportedError, type AdapterContext, type End
 import { WeChatMpEndpoint } from './endpoint.js';
 import { resolveWeChatMpConfig, type WeChatMpEndpointConfig } from './protocol.js';
 import type { WeChatMpClientEventMap } from './client.js';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 
 export class WeChatMpAdapter extends Adapter<WeChatMpEndpoint, WeChatMpEndpointConfig, WeChatMpClientEventMap> {
   readonly #context: AdapterContext<WeChatMpEndpointConfig>;

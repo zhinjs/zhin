@@ -47,7 +47,7 @@ import {
   type EndpointManagementRequest,
   avatarField,
 } from 'zhin.js/adapter';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger, truncatePreview } from '@zhin.js/logger';
 import type { OutboundMediaFetcher } from '@zhin.js/core';
 import type { CapabilityId } from 'zhin.js';

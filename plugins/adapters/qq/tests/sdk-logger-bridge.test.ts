@@ -14,7 +14,7 @@ import { qqHttpBotOptions } from '../src/webhook.js';
 import { QqHttpEndpoint, QqWebsocketEndpoint } from '../src/endpoint.js';
 import { qqConsoleSpec } from '../src/qq-console-spec.js';
 import { QqAdapter } from '../src/adapter.js';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 
 function target() {
   return { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };

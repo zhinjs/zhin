@@ -3,7 +3,7 @@ import {
   PluginConsoleRpcError, SnapshotStore, childPluginId, definePluginConsoleRpc, pluginConsoleRpcToken, rootPluginId,
   featureId, type PluginConsoleRpcDefinition, type SnapshotState,
 } from '@zhin.js/kernel';
-import { publicConsoleAccess, unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/host-http';
+import { publicConsoleAccess, unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/http';
 import { dispatchPluginConsoleRpcRequest } from '../../../src/instance/console/plugin-console-rpc.js';
 
 const scoped = (permissions: string[] = [], roles: string[] = []): ConsoleAccess => ({ unrestricted: false, permissions, roles });

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
-import { dispatchRuntimeConsoleRpc, pickRpcReply, rpcAuditDetail } from '@zhin.js/host-http';
+import { dispatchRuntimeConsoleRpc, pickRpcReply, rpcAuditDetail } from '@zhin.js/http';
 import { ProjectDatabase } from '@zhin.js/gateway/database';
 import { defineConsoleIamTables, IAM_TABLES } from '@zhin.js/gateway/iam';
 

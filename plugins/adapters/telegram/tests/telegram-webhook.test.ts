@@ -1,6 +1,6 @@
 import { telegramFixture } from './fixture.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createHttpHost, type HttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost, type HttpHost } from '@zhin.js/http/node';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import type { TelegramFetch } from '../src/endpoint.js';
 import { resolveTelegramConfig, type TelegramMessage } from '../src/protocol.js';

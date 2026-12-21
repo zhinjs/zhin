@@ -23,7 +23,7 @@ API Reference 直接读取 Zhin 的公开创作入口、Host 契约和 JSDoc。�
 | 解析 Skill Markdown | `@zhin.js/skill` |
 | 注入 Prompt Section | `@zhin.js/prompt-section`（experimental） |
 | 使用数据库、调度与跨平台发送 Host | `zhin.js` 的 `databaseHostToken`、`scheduleHostToken`、`outboundHostToken` |
-| 注册 HTTP / WebSocket 路由 | `@zhin.js/host-http` 的 `httpHostToken` |
+| 注册 HTTP / WebSocket 路由 | `@zhin.js/http` 的 `httpHostToken` |
 | 接入 IM 消息网关 | `zhin.js/core/runtime` 的 `outboundMessageToken` |
 | 注册 Agent 支持资源 | `zhin.js/agent` 的 `AgentResourceHub`（Skill/SubAgent/MCP/Hook，experimental） |
 

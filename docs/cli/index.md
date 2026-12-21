@@ -40,6 +40,7 @@ npx zhin --help        # 查看全部命令
 | 在插件里新增命令、中间件、工具等文件 | `npx zhin create command hello` |
 | 在已有 Bot 项目里加一个本地插件 | `npx zhin new my-plugin` |
 | 更新依赖（停实例 → 安装 → 启实例，失败回滚） | `npx zhin update` |
+| 替别人部署 QQ / 微信个人号，不交出私有包令牌 | `npx zhin vendor`（见 [vendor](#vendor)） |
 | 升级 Zhin | `npx zhin migrate --dry-run`，确认后去掉 `--dry-run` |
 | 安装为开机自启的系统服务 | `npx zhin service install` |
 
@@ -297,6 +298,8 @@ zhin onboard [--quick] [--flow quickstart|full]
 zhin migrate [--dry-run] [--no-install] [--include-pinned]
 ```
 
+只在项目根目录运行，规则同 `zhin start`：在非项目目录或项目子目录（如本地插件包 `plugins/foo/`）运行时说明原因（子目录给出项目根和带原参数的重跑命令）并以退出码 1 结束，不改 `package.json`、不建目录、不运行包管理器。
+
 正在运行的 CLI 若落后于 registry 上最新的 `@zhin.js/cli`，`--dry-run` 和正式执行都只打印醒目的黄色提示，然后按当前 CLI 的规则继续，不会中断，也没有跳过这次检查的选项。它还会清理旧版多写的内容，并在 `--dry-run` 里列出：去掉首尾空白、把连续空白压成一个空格后，与旧 CLI 写入的 `zhin start --mode production --no-watch` 相同的 `scripts.daemon`（命令文字有别的保留），以及不受 `minimumReleaseAge` 限制的项目里 zhin 包的 `name@version` 排除条目（其他条目保留）。预演和正式执行用同一个 CLI：先 `npx @zhin.js/cli@latest migrate --dry-run`，确认后再运行 `npx @zhin.js/cli@latest migrate`（pnpm 项目把这两次调用换成 `pnpm dlx @zhin.js/cli@latest`）。详见下文与[版本兼容与迁移](../operations/upgrades.md)。
 
 把旧版本 Zhin 项目升级到最新：依赖、scripts 与目录结构。已并入或停更的 `@zhin.js` 包（见[已并入或停更的包](../migrations/retired-packages.md)）不升级；「已停更的 Zhin 包」一步列出声明它们的 `package.json`、替代包，以及项目源码里要改写的 import（文件与行号，如 `src/config.ts:2 '@zhin.js/config-yaml' → '@zhin.js/runtime'`；已删除的子路径 `@zhin.js/agent/tools` 同样列出，改为 `@zhin.js/tool`）。`zhin migrate` 不自动改写源码，也不删除这些依赖：停更包导出的内容不一定全部搬进了替代包，改完 import 后自己删除依赖再运行 `pnpm install`。源码扫描跳过隐藏目录与 `node_modules`、`dist`、`build`、`out`、`coverage` 等依赖与构建产物目录；`lib` 也跳过，除非所在包的 `package.json`（`main` / `module` / `exports`）指向 `lib` 里的 `.js` 文件、且没有 `src` 目录（用纯 JavaScript 写的包，`lib` 就是源码）。最多读 5000 个源文件、访问 20000 个目录条目，达到上限时 `zhin migrate` 与 `zhin doctor` 都会提示「仅扫描了前 N 个源文件」；检查本身出错（如工作区文件读不了）时只打印警告，迁移照常继续。`--dry-run` 只打印计划，结束时提示「dry-run 结束：未写入任何文件，也未安装依赖。」；`--no-install` 跳过最后的 `pnpm install`。依赖升级到 registry（按项目 npm 配置，含镜像）上的最新发布：范围写成 `^x.y.z`，精确版本保持精确，`package.json#pnpm.overrides` 与 `pnpm-workspace.yaml` 的 `overrides:` 中的 `@zhin.js/*` 按目标 `zhin.js` 的依赖对齐。pnpm 工作区（`pnpm-workspace.yaml` 的 `packages`）里的每个包也一并升级 zhin 依赖：精确版本同样升级（保持精确），`workspace:`、`link:`、`file:` 等本地来源不动；scripts、engines 只改根目录。精确版本（如 `1.1.6`）默认保留，`--include-pinned` 才会一并升级；`npm:` 别名、`link:`、`file:`、git 等非 registry 来源即使加 `--include-pinned` 也保留（改写成 `^x.y.z` 会丢掉别名或来源）。完整升级流程见 [版本兼容与迁移](../operations/upgrades.md)。
@@ -382,6 +385,8 @@ zhin create tool lookup
 zhin install <插件名或 git 地址> [--no-enable] [--dry-run]
 ```
 
+只在项目根目录运行（`-g` 全局安装除外），规则同 `zhin start`：在非项目目录或项目子目录运行时说明原因（子目录给出项目根和带原参数的重跑命令）并以退出码 1 结束，不运行包管理器、不写任何文件（包括 `.zhin/`）。
+
 默认会用 pnpm 安装，再把包引用写进 `zhin.config.yml` 的 `plugins.<instanceKey>`；业务参数写在顶层同名实例块，启停由 `disable_plugins` 控制（用 [`zhin enable` / `zhin disable`](#enable-disable) 修改）。插件 Schema 有无默认值的必填字段（例如适配器的 `endpoints` 账号）时，只安装依赖、不写声明，并提示缺少的配置项：在 Console 填写后声明（`gateway.plugins.declare`），或运行 `zhin setup --adapters`，或手动在配置文件中添加 `plugins.<instanceKey>` 与实例块后重启。
 
 | 选项 | 说明 |
@@ -402,6 +407,8 @@ zhin uninstall <name> [--remove-pkg] [--remove-dir]
 zhin uninstall plugin <name> [--remove-pkg] [--remove-dir]
 zhin uninstall adapter <name> [--remove-pkg]
 ```
+
+只在项目根目录运行，规则同 `zhin install`：在非项目目录或项目子目录（如 `plugins/foo/`）运行时说明原因并以退出码 1 结束，不写任何文件。
 
 `zhin uninstall <name>` 与 `zhin install <name>` 对称，自动判断类型：`name` 是本项目的依赖或已声明的插件实例时按写法卸载（包名含 `adapter-` 的按适配器处理），否则按官方适配器的简称（`icqq` → `@zhin.js/adapter-icqq`）查找；都不是时报「`<name> 没有安装`」并以非零状态退出，提示 `zhin uninstall plugin` / `adapter` 的写法。按写法的名字和它代表的官方适配器在项目里都有、又是不同的包时（例如同时依赖库 `icqq` 和 `@zhin.js/adapter-icqq`），报歧义、什么也不卸载并以非零状态退出，请改用 `zhin uninstall plugin icqq` 或 `zhin uninstall adapter icqq` 写明。「已安装」指 `package.json`（含工作区成员）的依赖里有这个包、已在 `plugins` 声明了实例，或配置里有它的段；只是能从 `node_modules` 解析到（例如被提升的间接依赖）不算。`zhin uninstall help` 显示本命令的帮助。`plugin` / `adapter` 子命令照旧可用。`name` 可以是 npm 包名或 instanceKey；没有安装的名字（不是依赖、也不是已声明的插件实例）会被拒绝（退出码非零），不会停启实例；`--remove-pkg` 同时从 `package.json` 移除依赖。卸载插件时若存在本地插件目录 `./plugins/<name>`：加 `--remove-dir` 直接删除、不再询问（交互终端也一样）；不加时在交互终端里询问（默认保留），非交互环境（管道、CI）保留目录。`package.json` 仍依赖这个本地包（没加 `--remove-pkg`，或还有其他实例在用）时，目录一律保留并给出提示，以免留下指向已删目录的依赖。网关在运行时经网关执行（停启实例、失败回滚）。系统服务用 `zhin service uninstall` 卸载。
 
@@ -457,6 +464,29 @@ zhin doctor             # 3. 确认「Zhin 包单实例」等检查通过
 - overrides 的改动和其他文件一样在事务快照里：任一步失败都会连同 `package.json`、lockfile 一起回滚。`--dry-run` 也会单独列出「pnpm overrides」一组，显示每条锁会从哪个版本改到哪个版本、哪些需要手改。
 
 只更新其他依赖（如 `zhin update @types/node`）时不动 Zhin 包的锁。
+
+### vendor：私有依赖随项目交付 {#vendor}
+
+```bash
+zhin vendor [--scope <@scope> ...] [--platform <平台> ...] [--dry-run] [--no-install]
+zhin vendor --check [--scope <@scope> ...]
+```
+
+ICQQ（`@icqqjs/*`）和 iPad 微信（`@wchats/*`）的 SDK 在 GitHub Packages 私有分发，安装要私有源令牌。替别人部署时不想把自己的令牌放到对方服务器上，就在**有令牌的机器**上运行 `zhin vendor`：
+
+1. 找出私有源上的依赖：项目和用户 `.npmrc` 里指向非默认源的 scope（如 `@icqqjs:registry=https://npm.pkg.github.com`），也可以用 `--scope` 指定；上次打包过的 scope 一直按私有处理；在没配这个私有源的机器上再次运行会直接报错、不改任何文件（不会去公共源拉同名包），已打包的版本重新打包后内容变了也会停止；
+2. 用 `npm pack` 把它们连同私有的间接依赖打成 tarball 放进 `vendor/`。版本依次取已安装的、上次打包的，最后才按版本范围取最新，保证交付的是测试过的版本（要升级就先装上新版本再运行）；
+3. `@icqqjs/qqsign` 之类按平台拆分的原生包，pnpm 项目只打包客户机器平台的那一个（`--platform`，可重复，如 `linux-x64`、`linux-arm64`、`linux-x64-musl`、`darwin-arm64`；默认沿用上次，首次为 `linux-x64`），其他平台的在 overrides 里设为 `-` 去掉。ICQQ 一套约 3.4 MB。指定多个平台时会写 pnpm 的 `supportedArchitectures`，整个项目都会装这几个平台的原生包。npm / yarn / bun 项目打包全部平台；
+4. 把 `package.json` 里的这些依赖改成 `file:vendor/…`，并为每个打包的包写 overrides（pnpm：`package.json#pnpm.overrides`，项目已有 `pnpm-workspace.yaml` 或 `packageManager` 固定为 pnpm 11 时也写进 `pnpm-workspace.yaml`（pnpm 9 不认没有 `packages` 的该文件，所以只看本机 pnpm 版本不会新建它，只提示你写 `packageManager`）；npm：`overrides`；yarn / bun：`resolutions`），清单记在 `vendor/zhin-vendor.json`；
+5. 刷新锁文件（`--no-install` 跳过）。pnpm 只运行 `pnpm install --lockfile-only`：原生包是按目标平台打包的，在别的平台上完整安装会失败，所以打包机器不是目标平台时，不要再在这个项目里运行 `pnpm install`。
+
+交付时把 `vendor/`、`package.json`、锁文件（pnpm 还有 `pnpm-workspace.yaml`）一起提交或拷贝，客户机器 `pnpm install` 就能装上，**不需要任何令牌**。客户机器最好用和你同一大版本的 pnpm（在 `package.json` 写 `packageManager`）：pnpm 9 只读 `package.json` 的 overrides，pnpm 11 只读 `pnpm-workspace.yaml` 的。项目 `.npmrc` 里写死的令牌（不是 `${NPM_TOKEN}` 这种变量引用）会被列出来提醒你在交付前删掉。客户在 Console 里安装或重装 `vendor/zhin-vendor.json` 列出的包时，网关也从 tarball 安装，不连私有源。
+
+再次运行会删掉不再需要的 tarball，并列出改写了哪些文件；用 `--scope` 指定别的 scope 时，原来打包的依赖恢复成原来的版本范围。`--dry-run` 只列出会打包的包，不写文件。`--check` 不联网，检查私有 scope 的依赖是否都指向 `vendor/`、tarball 是否齐全、overrides 是否写全，不满足时退出码 1，适合放在交付脚本里；从没打包过的项目按 `.npmrc` 找私有 scope，有私有依赖就不通过。
+
+::: warning 交付的是 SDK 本身
+tarball 就是私有包的完整内容，拿到项目的人都能用。只把它交给你有权分发的对象，不要提交到公开仓库。
+:::
 
 ### search / info：发现插件
 

@@ -1,8 +1,8 @@
-import { jsonResponse } from '@zhin.js/host-http';
+import { jsonResponse } from '@zhin.js/http';
 import { commandFeatureId, isCommandIndex } from '@zhin.js/command';
 import { componentFeatureId, isComponentIndex } from '@zhin.js/component';
 import type { ImRuntime } from '@zhin.js/core/runtime';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import {
   listSnapshotPlugins,

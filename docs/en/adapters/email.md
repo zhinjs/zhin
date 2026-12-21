@@ -47,7 +47,7 @@ Outbound: `send({ conversation, payload })` -> nodemailer (recipient is `convers
 | **Email account** | A working SMTP sending and IMAP receiving account |
 | **App-specific password** | Gmail, Outlook, etc. often require an app password |
 | **Network** | Outbound must be able to connect to SMTP/IMAP ports (465/587/993, etc.) |
-| **host-http** | Not required; IMAP polling is handled within the adapter |
+| **`@zhin.js/http`** | Not required; IMAP polling is handled within the adapter |
 
 ## Minimal Configuration
 

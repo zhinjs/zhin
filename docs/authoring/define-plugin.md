@@ -392,7 +392,7 @@ export default definePlugin({
 
 ### 框架提供的资源（Host token）
 
-除 `httpHostToken` 来自 `@zhin.js/host-http` 外，都从 `zhin.js` 导入。没有配置对应能力时 token 不存在，请先 `has()` 再 `use()`。
+除 `httpHostToken` 来自 `@zhin.js/http` 外，都从 `zhin.js` 导入。没有配置对应能力时 token 不存在，请先 `has()` 再 `use()`。
 
 | token | 什么时候可用 | 主要方法 |
 | --- | --- | --- |

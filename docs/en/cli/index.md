@@ -40,6 +40,7 @@ Inside a project that has `@zhin.js/cli` installed, `npx zhin` uses it directly.
 | Add a command, middleware, tool… file to a plugin | `npx zhin create command hello` |
 | Add a local plugin to an existing bot project | `npx zhin new my-plugin` |
 | Update dependencies (stop instance → install → start, rolled back on failure) | `npx zhin update` |
+| Deploy QQ / personal WeChat for someone else without handing over the private-package token | `npx zhin vendor` (see [vendor](#vendor)) |
 | Upgrade Zhin | `npx zhin migrate --dry-run`, then again without `--dry-run` |
 | Install as a start-on-boot system service | `npx zhin service install` |
 
@@ -297,6 +298,8 @@ Reuses existing config, environment variables and data in a project, letting you
 zhin migrate [--dry-run] [--no-install] [--include-pinned]
 ```
 
+Runs only at the project root, by the same rule as `zhin start`: outside a project or in a sub-directory of one (such as a local plugin package `plugins/foo/`) it says why (in a sub-directory naming the project root and the command to re-run there with the same arguments) and exits with code 1 without editing `package.json`, creating directories or running the package manager.
+
 When the running CLI is behind the registry's latest `@zhin.js/cli`, both `--dry-run` and a real run only print a prominent yellow warning and then continue by the current CLI's rules. There is no flag to skip the check. It also cleans up what an older CLI added, listing the changes in `--dry-run`: a `scripts.daemon` that matches `zhin start --mode production --no-watch` after trimming and collapsing repeated whitespace (a command that differs by more than whitespace stays), and the Zhin `name@version` exclusions in a project where no `minimumReleaseAge` gate applies (other entries stay). Rehearse and apply with the same CLI: `npx @zhin.js/cli@latest migrate --dry-run`, then `npx @zhin.js/cli@latest migrate` (or `pnpm dlx @zhin.js/cli@latest` for both). See below and [Compatibility and migration](../operations/upgrades.md).
 
 Upgrades an older Zhin project to the latest: dependencies, scripts and folder structure. Merged or retired `@zhin.js` packages (see [Merged and retired packages](../migrations/retired-packages.md)) are not upgraded; the retired-packages step lists the `package.json` that declares each one, its replacement, and the imports to rewrite in the project's sources (file and line, e.g. `src/config.ts:2 '@zhin.js/config-yaml' → '@zhin.js/runtime'`; the deleted subpath `@zhin.js/agent/tools` is listed the same way, with `@zhin.js/tool`). `zhin migrate` neither rewrites sources nor removes these dependencies: a retired package may export more than its replacement took over, so rewrite the imports, remove the dependency yourself and run `pnpm install`. The source scan skips hidden directories and dependency or build output directories such as `node_modules`, `dist`, `build`, `out` and `coverage`; `lib` is skipped too, unless the package's `package.json` (`main` / `module` / `exports`) points to a `.js` file in `lib` and it has no `src` directory (a package written in plain JavaScript, whose `lib` is its source). It reads at most 5000 source files and visits at most 20000 directory entries; at a limit both `zhin migrate` and `zhin doctor` say 「仅扫描了前 N 个源文件」 (only the first N source files were scanned). When the check itself fails (an unreadable workspace file, for example) it only prints a warning and the migration goes on. `--dry-run` only prints the plan and ends with 「dry-run 结束：未写入任何文件，也未安装依赖。」; `--no-install` skips the final `pnpm install`. Dependencies move to the newest release on the registry your npm configuration points to (mirrors included): ranges become `^x.y.z`, exact versions stay exact, and `@zhin.js/*` entries in `package.json#pnpm.overrides` and in `pnpm-workspace.yaml` `overrides:` are aligned with the dependencies of the target `zhin.js`. Every member package of the pnpm workspace (`pnpm-workspace.yaml` `packages`) gets its Zhin dependencies upgraded too: exact versions move as well (staying exact), local sources (`workspace:`, `link:`, `file:`) are left alone; scripts and engines change only at the root. Exact versions (such as `1.1.6`) are kept unless you pass `--include-pinned`; `npm:` aliases, `link:`, `file:`, git and other non-registry sources are kept even with `--include-pinned` (rewriting them as `^x.y.z` would drop the alias or the source). Full upgrade flow: [Compatibility and migration](../operations/upgrades.md).
@@ -382,6 +385,8 @@ zhin create tool lookup
 zhin install <plugin name or git URL> [--no-enable] [--dry-run]
 ```
 
+Runs only at the project root (except `-g`), by the same rule as `zhin start`: outside a project or in a sub-directory of one it says why (in a sub-directory naming the project root and the command to re-run there with the same arguments) and exits with code 1 without running the package manager or writing any file (`.zhin/` included).
+
 By default it installs with pnpm and writes the package reference into `plugins.<instanceKey>` in `zhin.config.yml`. Business settings use the top-level alias block; `disable_plugins` controls activation (change it with [`zhin enable` / `zhin disable`](#enable-disable)). When the plugin schema has required fields without defaults (such as an adapter's `endpoints` accounts), only the dependency is installed, nothing is declared, and the missing fields are printed: fill them in the Console and declare the plugin there (`gateway.plugins.declare`), run `zhin setup --adapters`, or add `plugins.<instanceKey>` and the instance block to the config file yourself and restart.
 
 | Option | Description |
@@ -402,6 +407,8 @@ zhin uninstall <name> [--remove-pkg] [--remove-dir]
 zhin uninstall plugin <name> [--remove-pkg] [--remove-dir]
 zhin uninstall adapter <name> [--remove-pkg]
 ```
+
+Runs only at the project root, by the same rule as `zhin install`: outside a project or in a sub-directory of one (such as `plugins/foo/`) it says why and exits with code 1 without writing any file.
 
 `zhin uninstall <name>` mirrors `zhin install <name>` and detects the type: a dependency of the project or a declared plugin instance is removed as written (a package whose name contains `adapter-` counts as an adapter), otherwise the name is read as an official adapter's short name (`icqq` → `@zhin.js/adapter-icqq`); when it is neither, the CLI says `<name> is not installed` (in Chinese), exits non-zero and shows the `zhin uninstall plugin` / `adapter` forms. When both the name as written and the official adapter it stands for are in the project as different packages (for example a library `icqq` next to `@zhin.js/adapter-icqq`), the name is reported as ambiguous: nothing is removed, the exit is non-zero, and you choose with `zhin uninstall plugin icqq` or `zhin uninstall adapter icqq`. "Installed" means listed in the dependencies of `package.json` (workspace members included), declared under `plugins`, or having a config section; a package that only resolves from `node_modules` (such as a hoisted transitive dependency) does not count. `zhin uninstall help` shows this command's help. The `plugin` / `adapter` subcommands still work. `name` can be an npm package name or an instanceKey; a name that is not installed (neither a dependency nor a declared plugin instance) is refused with a non-zero exit, without stopping or starting the instance; `--remove-pkg` also removes the dependency from `package.json`. When a plugin has a local directory `./plugins/<name>`, `--remove-dir` deletes it without asking (on a terminal too); without the flag a terminal is asked (default: keep) and a non-interactive run (a pipe, CI) keeps it. While `package.json` still depends on that local package (no `--remove-pkg`, or another instance still uses it) the directory is always kept, with a notice, so no dependency is left pointing at a deleted directory. While the gateway runs, the uninstall goes through it (instance stopped and started, rolled back on failure). Remove the system service with `zhin service uninstall`.
 
@@ -457,6 +464,29 @@ zhin doctor             # 3. check that "Zhin 包单实例" (single Zhin package
 - The override edits are part of the transaction snapshot: any failure rolls them back together with `package.json` and the lockfile. `--dry-run` lists them in their own "pnpm overrides" group, with each pin's old → new version and the entries to edit by hand.
 
 Updating only other dependencies (e.g. `zhin update @types/node`) leaves the Zhin pins alone.
+
+### vendor: Ship Private Dependencies with the Project {#vendor}
+
+```bash
+zhin vendor [--scope <@scope> ...] [--platform <platform> ...] [--dry-run] [--no-install]
+zhin vendor --check [--scope <@scope> ...]
+```
+
+The ICQQ (`@icqqjs/*`) and iPad WeChat (`@wchats/*`) SDKs are distributed privately on GitHub Packages and need a registry token to install. When you deploy a bot for someone else and do not want your token on their server, run `zhin vendor` **on a machine that has the token**:
+
+1. It finds dependencies on a private registry: scopes that the project or user `.npmrc` points at a non-default registry (such as `@icqqjs:registry=https://npm.pkg.github.com`), or the scopes given with `--scope`. Scopes packed before stay private; on a machine without that private registry configured a re-run fails without changing anything (it never asks the public registry for those names), and it also stops when a repacked version differs from the tarball delivered before.
+2. It packs them, together with their private transitive dependencies, into `vendor/` with `npm pack`. The version is the installed one, else the one packed before, and only then the newest in range, so you deliver what you tested (install a newer version first to move it).
+3. For per-platform native packages such as `@icqqjs/qqsign`, a pnpm project gets only the binary for the customer's platform (`--platform`, repeatable: `linux-x64`, `linux-arm64`, `linux-x64-musl`, `darwin-arm64`; default: the previous run's, first `linux-x64`); the others are removed with a `-` override. ICQQ is about 3.4 MB. With several platforms pnpm's `supportedArchitectures` is written, so the whole project installs native binaries for those platforms. npm / yarn / bun projects get every platform.
+4. It points those dependencies in `package.json` at `file:vendor/…` and writes an override for every packed package (pnpm: `package.json#pnpm.overrides`, plus `pnpm-workspace.yaml` when the project has one or `packageManager` pins pnpm 11 (pnpm 9 rejects that file without `packages`, so the local pnpm alone never creates it; you are told to set `packageManager`); npm: `overrides`; yarn / bun: `resolutions`). The list is kept in `vendor/zhin-vendor.json`.
+5. It refreshes the lockfile (`--no-install` skips this). pnpm only runs `pnpm install --lockfile-only`: the binaries are for the target platform and a full install elsewhere fails, so do not run `pnpm install` in this project on a machine that is not a target platform.
+
+Deliver `vendor/`, `package.json` and the lockfile (plus `pnpm-workspace.yaml` for pnpm) together; `pnpm install` on the customer's machine then works **without any token**. Use the same pnpm major there (set `packageManager` in `package.json`): pnpm 9 reads overrides only from `package.json`, pnpm 11 only from `pnpm-workspace.yaml`. A literal token in the project `.npmrc` (not a `${NPM_TOKEN}` reference) is listed so you can remove it before delivery. When the customer installs or reinstalls a package listed in `vendor/zhin-vendor.json` from the Console, the gateway installs the tarball instead of asking the private registry.
+
+Running it again removes tarballs that are no longer needed and lists the files it rewrote; given other scopes with `--scope`, the dependencies packed before go back to their original ranges. `--dry-run` only lists what would be packed. `--check` works offline: it checks that every dependency in a private scope points at `vendor/`, that every tarball is there and that the overrides are complete, and exits with code 1 otherwise, which suits a delivery script. A project never packed is checked against the private scopes in `.npmrc`, so private dependencies fail it.
+
+::: warning You are delivering the SDK itself
+The tarballs are the full private packages, usable by anyone who has the project. Give them only to people you may distribute them to, and never commit them to a public repository.
+:::
 
 ### search / info: Discover Plugins
 

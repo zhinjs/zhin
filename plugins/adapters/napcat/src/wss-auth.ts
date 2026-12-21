@@ -1,4 +1,4 @@
-import { verifyProtocolAccessToken, type ProtocolAuthRequest } from '@zhin.js/host-http';
+import { verifyProtocolAccessToken, type ProtocolAuthRequest } from '@zhin.js/http';
 
 export function verifyNapCatAccessToken(
   accessToken: string | undefined,

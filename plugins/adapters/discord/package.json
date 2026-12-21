@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-discord",
-  "version": "1.1.59",
+  "version": "1.1.60",
   "description": "Discord adapter: direct messages, groups and guild channels over the Gateway WebSocket, no public URL needed.",
   "keywords": [
     "zhin.js",
@@ -45,7 +45,7 @@
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
@@ -84,7 +84,7 @@
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@zhin.js/console-ui": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "ajv": "8.18.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

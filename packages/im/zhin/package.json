@@ -1,6 +1,6 @@
 {
   "name": "zhin.js",
-  "version": "1.11.19",
+  "version": "1.11.20",
   "description": "Zhin.js IM 核心（<10MB 安装预算）；AI 请另装 @zhin.js/agent",
   "type": "module",
   "main": "./lib/index.js",
@@ -117,7 +117,7 @@
     "@zhin.js/core": "workspace:*",
     "@zhin.js/database": "workspace:*",
     "@zhin.js/harness": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",

@@ -122,6 +122,16 @@ printf '%s\n' "$OWNER_PASSWORD" | docker compose exec -T zhin ./node_modules/.bi
 
 The image's `CMD` is `pnpm start`, the foreground `zhin start --foreground --mode production --no-watch`: the container's main process is the management gateway, which supervises and restarts the instance. Compose injects Provider, Adapter, and other secrets from `.env`, while requiring `HTTP_TOKEN`. It runs as non-root with a read-only root filesystem. Only `data/`, `.zhin/`, and the temporary directory are writable, and both state directories use named volumes. Database-consistent backups are still required.
 
+::: tip Using ICQQ / iPad WeChat (private packages)
+The template Dockerfile installs dependencies from `package.json` and the lockfile alone, so `@icqqjs/*` / `@wchats/*` fail to install where the build has no private-registry token. Run [`zhin vendor`](../cli/index.md#vendor) on a machine with the token to pack them into `vendor/`, then add one line after `COPY … package.json pnpm-lock.yaml ./` in the Dockerfile:
+
+```dockerfile
+COPY --chown=node:node vendor ./vendor
+```
+
+Neither the image build nor the customer's server needs the token any more.
+:::
+
 ### systemd
 
 Download <a href="/deploy/production/zhin@.service" download>zhin@.service</a>. The Linux username is the instance name and the project lives at `/srv/zhin/<user>`:

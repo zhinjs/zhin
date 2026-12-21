@@ -6,7 +6,7 @@ import {
   type ConfigDocumentPort, type ConfigDocumentSnapshot, type ConfigPatch, type PreparedConfigDocument, type RuntimeConfigDocument,
 } from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
-import { createHttpRouter, httpHostToken } from '@zhin.js/host-http';
+import { createHttpRouter, httpHostToken } from '@zhin.js/http';
 import scheduleFeature, { defineSchedule } from '../../../schedule-feature/src/index.js';
 import { createScheduleHost } from '../../src/instance/schedule-host-installer.js';
 import { applyPluginToggle } from '../../src/instance/plugin-apply-channel.js';

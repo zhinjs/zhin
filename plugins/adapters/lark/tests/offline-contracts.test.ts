@@ -1,7 +1,7 @@
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import { createEndpointHarness, createTestEndpointEventGateway, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { LarkEndpoint } from '../src/endpoint.js';
 import { resolveLarkConfig, type LarkMessage } from '../src/protocol.js';

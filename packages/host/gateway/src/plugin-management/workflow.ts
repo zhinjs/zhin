@@ -21,7 +21,7 @@ import {
 import type {
   PluginDependencyCheck, PluginInspectOptions, PluginInstallPlan, PluginManagementPort, PluginManagementState,
   PluginUninstallPlan, PluginUpdatePlan, PluginVerificationResult, PluginVerificationPlan,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import { ConsoleConfigurationStore } from '../config/configuration.js';
 import { explainConfigFields } from './config-explanation.js';
 import type { ConsoleConfigExplanation, GatewayPluginConfigurationNeed } from '@zhin.js/console-protocol';
@@ -34,6 +34,7 @@ import { hotToggleBlocker, type HotToggleBlocker } from './hot-toggle.js';
 import { installSavesExact } from './exact-pins.js';
 import { findConfigFile } from '../project/config-file.js';
 import { declaredDependencyNames } from '../packages/declared.js';
+import { readVendorManifest, vendoredInstallSource } from '../packages/private-vendor.js';
 import { PluginNotInstalledError, uninstallPresence } from './not-installed.js';
 
 const execute = promisify(execFile);
@@ -926,7 +927,9 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (options.source || options.saveDev || installedProject.dependencies?.[spec.name] !== spec.version
         || !spec.version || !existing.installed
         || existing.error || existing.version !== spec.version) {
-        const source = options.source ?? spec.spec;
+        // A package delivered as a tarball in `vendor/` (`zhin vendor`) installs from it: the
+        // customer's machine has no token for the private registry it came from.
+        const source = options.source ?? vendoredInstallSource(await readVendorManifest(this.#root), spec.name, spec.version) ?? spec.spec;
         // #1250: follow the project's own style when its Zhin packages are pinned to exact versions.
         const exact = installSavesExact(source, installedProject);
         this.#invalidateAllCaches();

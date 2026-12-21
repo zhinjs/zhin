@@ -413,7 +413,7 @@ ai:
     });
 
     it('the runtime default port is the one the scaffold writes', async () => {
-      const { DEFAULT_HTTP_PORT } = await import('@zhin.js/host-http');
+      const { DEFAULT_HTTP_PORT } = await import('@zhin.js/http');
       const { DEFAULT_CREATE_BOT_HTTP_PORT } = await import('@zhin.js/scaffold-wizard');
       expect(DEFAULT_HTTP_PORT).toBe(DEFAULT_CREATE_BOT_HTTP_PORT);
     });

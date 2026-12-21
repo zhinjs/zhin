@@ -4,7 +4,7 @@
  * route returns that outcome — code, reason and the sender-facing text — for the live binding only.
  */
 import { withTestUsers } from '../utils/console-users.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { adapterFeatureId } from '@zhin.js/adapter';
 import { InboundOutcomeLedger, MessageOutcomeLog } from '@zhin.js/core/runtime';

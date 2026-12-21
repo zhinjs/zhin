@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { INSTANCE_CHILD_ENV } from '@zhin.js/host-http/bridge';
+import { INSTANCE_CHILD_ENV } from '@zhin.js/http/bridge';
 import { InstanceGatewayRequiredError, runStartCommand } from '../../../src/instance/start-command.js';
 
 const directories: string[] = [];

@@ -1,4 +1,4 @@
-import { HttpBodyError, jsonResponse, type HttpHandler } from '@zhin.js/host-http';
+import { HttpBodyError, jsonResponse, type HttpHandler } from '@zhin.js/http';
 
 /** Adds `Cache-Control: no-store` unless the response already sets a cache policy. */
 export function withNoStore(response: Response): Response {

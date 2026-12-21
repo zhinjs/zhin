@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-qq",
-  "version": "1.1.58",
+  "version": "1.1.59",
   "description": "QQ official bot adapter: private, group and guild channel messages over the WebSocket gateway.",
   "keywords": [
     "zhin.js",
@@ -44,7 +44,7 @@
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
@@ -84,7 +84,7 @@
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@zhin.js/console-ui": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "react": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",

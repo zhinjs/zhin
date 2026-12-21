@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import WebSocket from 'ws';
-import { createResponseStream, jsonResponse, readJsonBody, SSE_HEADERS } from '@zhin.js/host-http-contract';
+import { createResponseStream, jsonResponse, readJsonBody, SSE_HEADERS } from '@zhin.js/http/contract';
 import { createHttpHost, type ProcessHttpHost } from '../src/node/server.js';
 import { writeNodeResponse } from '../src/node/node-http.js';
 import type { WsConnection } from '../src/http-host.js';

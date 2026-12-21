@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 import { readEnvFile, writeEnvFile } from '../config/environment-files.js';
 import type { ProjectDatabaseConfig } from '../database/config.js';
 import { openGatewayStore, type GatewayStore } from '../database/gateway-store.js';

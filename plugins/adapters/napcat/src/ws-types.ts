@@ -1,4 +1,4 @@
-import type { WsConnection } from '@zhin.js/host-http';
+import type { WsConnection } from '@zhin.js/http';
 
 /** Minimal WS surface used by the endpoint (real `ws` or test mock). */
 export interface NapCatWsSocket {

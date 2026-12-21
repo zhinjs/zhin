@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-napcat",
-  "version": "1.1.58",
+  "version": "1.1.59",
   "description": "NapCatQQ adapter: OneBot 11 plus NapCat extension APIs over forward / reverse WebSocket or HTTP.",
   "keywords": [
     "zhin.js",
@@ -57,8 +57,7 @@
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
-    "@zhin.js/host-http-contract": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
@@ -76,7 +75,7 @@
     "@types/react-dom": "^19.2.4",
     "@types/ws": "^8.18.1",
     "@zhin.js/console-ui": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/pagemanager": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

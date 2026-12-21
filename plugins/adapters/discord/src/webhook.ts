@@ -3,7 +3,7 @@ import { endpointSpec, type Endpoint } from 'zhin.js/adapter';
  * Discord interactions HTTP: signature → parse → admit.
  */
 import { createMessages } from 'zhin.js/i18n';
-import { readTextBody, type HttpHost, type HttpRouteRegistration } from '@zhin.js/host-http';
+import { readTextBody, type HttpHost, type HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   interactionToInboundMessage,

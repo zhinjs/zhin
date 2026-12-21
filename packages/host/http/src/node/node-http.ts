@@ -1,6 +1,6 @@
 /**
  * Node `http` / `ws` ↔ Web standard conversion (ADR 0054 §2). This module and the
- * server built on it are the only places in `@zhin.js/host-http` that load
+ * server built on it are the only places in `@zhin.js/http` that load
  * `node:http` or `ws`; the gateway reuses them for its listener.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';

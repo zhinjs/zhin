@@ -36,7 +36,7 @@ import {
   type ConversationDbModel,
 } from '@zhin.js/im-contract';
 import { waitForDependencyTransaction } from './dependency-transaction-wait.js';
-import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/host-http';
+import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/http';
 import { setLevel, getLogger, formatCompact, type LogLevelInput } from '@zhin.js/logger';
 import { describeHmrFailureLog, describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from './hmr-log.js';
 import { CommandConflictLog } from './command-conflict-log.js';
@@ -76,7 +76,7 @@ import {
   syncRuntimeFailures,
   readScheduleJobLabels,
 } from './console/module.js';
-import { DEFAULT_HTTP_PORT, installHttpHost, resolveHttpConfig } from '@zhin.js/host-http';
+import { DEFAULT_HTTP_PORT, installHttpHost, resolveHttpConfig } from '@zhin.js/http';
 import { createDatabaseHost, installDatabaseHost, resolveDatabaseConfig } from '@zhin.js/core/runtime';
 import { installLocaleHost } from '@zhin.js/core/runtime';
 import { installConfigurationHost } from './configuration-host-installer.js';
@@ -108,7 +108,7 @@ import {
 } from '@zhin.js/runtime';
 import { DEFAULT_SHUTDOWN_BUDGET_MS, installProcessLifecycle, nodeProcessLifecycleAdapter } from './process-lifecycle.js';
 import { installProcessRejectionHandler } from './process-rejections.js';
-import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/host-http/bridge';
+import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/http/bridge';
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
 import { ALERT_SEND_FEATURE, installAlertSendChannel, startEndpointStateReporter } from './gateway-alert-channel.js';
 import { startupReport } from './startup-report.js';
@@ -141,7 +141,7 @@ export interface StartCommandOptions {
   readonly exit?: (code: number) => void;
   /**
    * Development / test only (also `--standalone`): without a gateway control channel, serve HTTP
-   * from an in-process Node server (`@zhin.js/host-http/node`, loaded on demand). Without it the
+   * from an in-process Node server (`@zhin.js/http/node`, loaded on demand). Without it the
    * instance refuses to start unsupervised (ADR 0054 §3). Ignored under the gateway, which owns
    * the only HTTP server: the instance then serves its routes through `BridgedHttpHost`.
    */
@@ -167,7 +167,7 @@ type InstanceHttpHost = HttpHost & GenerationAdmissionBindable<HttpHost> & {
 
 /** Loads the Node transport only in standalone mode: the bridged instance never loads `node:http` / `ws`. */
 async function createStandaloneHttpHost(listeners: readonly HttpHostOptions[]): Promise<InstanceHttpHost> {
-  const { createHttpHostGroup } = await import('@zhin.js/host-http/node');
+  const { createHttpHostGroup } = await import('@zhin.js/http/node');
   return createHttpHostGroup(listeners);
 }
 
@@ -978,7 +978,7 @@ interface ConfiguredAgentHost {
    * given generation (imported once as people + Console links).
    */
   personalPrincipalSeeds(snapshot: import('@zhin.js/kernel').RuntimeSnapshot | undefined): readonly import('./chat-personal-principals.js').PersonalPrincipalSeed[];
-  registerHttp(http: import('@zhin.js/host-http').HttpHost, base: string): void;
+  registerHttp(http: import('@zhin.js/http').HttpHost, base: string): void;
   ambientModels(input: Readonly<{ lease: import('@zhin.js/kernel').SnapshotLease; signal: AbortSignal }>): Promise<import('./console/module.js').AmbientJudgeView>;
   /** Drops journaled account / model failures that are no longer current (#1270). */
   pruneFailureJournal(): Promise<void>;

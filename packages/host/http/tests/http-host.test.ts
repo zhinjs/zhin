@@ -17,7 +17,7 @@ import { type HttpHost, type HttpHandler, type WsConnection } from '../src/http-
 import { createHttpHost } from '../src/node/server.js';
 import { createHttpHostGroup } from '../src/node/listener-group.js';
 import { listHttpHostAddresses } from '../src/addresses.js';
-import { createResponseStream, jsonResponse } from '@zhin.js/host-http-contract';
+import { createResponseStream, jsonResponse } from '@zhin.js/http/contract';
 import {
   type ConsoleAccessProvider,
   type ConsoleAuditEntry,

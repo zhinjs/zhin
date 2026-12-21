@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isLoopbackHost, jsonResponse, TokenRegistry } from '@zhin.js/host-http';
+import { isLoopbackHost, jsonResponse, TokenRegistry } from '@zhin.js/http';
 import { assertNotOpenOnNetwork, loadGatewayHttpConfig, loadGatewaySettings, OpenHostOnNetworkError, startGateway, type RunningGateway } from '../../src/http/start-gateway.js';
-import { EMPTY_ROUTE_TABLE, type InstanceTransport } from '@zhin.js/host-http/bridge';
+import { EMPTY_ROUTE_TABLE, type InstanceTransport } from '@zhin.js/http/bridge';
 
 const fixture = fileURLToPath(new URL('../supervisor/fixtures/fake-instance.mjs', import.meta.url));
 const gateways: RunningGateway[] = [];

@@ -1,5 +1,5 @@
 import { CONSOLE_BUILTIN_ROLES, type ConsoleBindingScope, type ConsoleBuiltinRoleName } from '@zhin.js/console-protocol';
-import type { ConsoleAuditEntry, ConsoleUserPrincipal, HttpHost } from '@zhin.js/host-http';
+import type { ConsoleAuditEntry, ConsoleUserPrincipal, HttpHost } from '@zhin.js/http';
 
 /** A signed-in Console user holding one built-in role at one scope. */
 export function testUser(role: ConsoleBuiltinRoleName, scope: ConsoleBindingScope = { kind: 'global' }, id: string = role): ConsoleUserPrincipal {

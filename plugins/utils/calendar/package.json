@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/plugin-calendar",
-  "version": "0.1.46",
+  "version": "0.1.47",
   "description": "CalDAV, Google Calendar and Outlook event lookup and creation for the Agent, with authorization done in chat.",
   "keywords": [
     "zhin.js",
@@ -52,7 +52,7 @@
   "dependencies": {
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/http": "workspace:*",
     "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",

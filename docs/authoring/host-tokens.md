@@ -89,14 +89,14 @@ export default definePlugin<ReminderConfig>({
 | Token | 得到 | 主要方法 |
 | --- | --- | --- |
 | `htmlRendererToken`（`zhin.js`） | `HtmlRendererHost` | `render(html, opts)` → PNG；需安装 `@zhin.js/html-renderer`，未安装时出站 HTML 降级为文字 |
-| `httpHostToken`（`@zhin.js/host-http`） | `HttpHost` | `route(method, path, handler, meta?)` 注册 HTTP 路由（Console、MCP、A2A、适配器 webhook 共用）；`ws(path, { auth? })` 注册 WebSocket |
+| `httpHostToken`（`@zhin.js/http`） | `HttpHost` | `route(method, path, handler, meta?)` 注册 HTTP 路由（Console、MCP、A2A、适配器 webhook 共用）；`ws(path, { auth? })` 注册 WebSocket |
 
 #### HTTP 路由契约
 
 路由与传输无关（ADR 0054 §2）：处理函数收 Web 标准 `Request`，返回 `Response`；WebSocket 收到 `WsConnection`。不要导入 `node:http` / `ws`。
 
 ```ts
-import { createResponseStream, httpHostToken, jsonResponse, readJsonBody, readTextBody, SSE_HEADERS, verifyProtocolAccessToken } from '@zhin.js/host-http';
+import { createResponseStream, httpHostToken, jsonResponse, readJsonBody, readTextBody, SSE_HEADERS, verifyProtocolAccessToken } from '@zhin.js/http';
 
 const http = context.resources.use(httpHostToken);
 

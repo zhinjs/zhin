@@ -89,14 +89,14 @@ export default definePlugin<ReminderConfig>({
 | Token | You get | Main methods |
 | --- | --- | --- |
 | `htmlRendererToken` (`zhin.js`) | `HtmlRendererHost` | `render(html, opts)` → PNG; requires `@zhin.js/html-renderer`, otherwise outbound HTML falls back to text |
-| `httpHostToken` (`@zhin.js/host-http`) | `HttpHost` | `route(method, path, handler, meta?)` registers HTTP routes (shared by Console, MCP, A2A and adapter webhooks); `ws(path, { auth? })` registers WebSockets |
+| `httpHostToken` (`@zhin.js/http`) | `HttpHost` | `route(method, path, handler, meta?)` registers HTTP routes (shared by Console, MCP, A2A and adapter webhooks); `ws(path, { auth? })` registers WebSockets |
 
 #### HTTP route contract
 
 Routes are transport independent (ADR 0054 §2): a handler takes a Web standard `Request` and returns a `Response`; a WebSocket route receives a `WsConnection`. Do not import `node:http` or `ws`.
 
 ```ts
-import { createResponseStream, httpHostToken, jsonResponse, readJsonBody, readTextBody, SSE_HEADERS, verifyProtocolAccessToken } from '@zhin.js/host-http';
+import { createResponseStream, httpHostToken, jsonResponse, readJsonBody, readTextBody, SSE_HEADERS, verifyProtocolAccessToken } from '@zhin.js/http';
 
 const http = context.resources.use(httpHostToken);
 

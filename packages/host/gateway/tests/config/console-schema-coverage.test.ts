@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createConfigDocument, HOST_CONFIG_KEYS, HOST_CONFIG_SCHEMA } from '@zhin.js/runtime';
-import { dispatchRuntimeConsoleRpc } from '@zhin.js/host-http';
+import { dispatchRuntimeConsoleRpc } from '@zhin.js/http';
 import { jsonSchemaToConsoleSchema } from '../../src/config/console-schema.js';
 import { ConsoleConfigurationStore } from '../../src/config/configuration.js';
 import { PluginSchemaCatalog } from '../../src/config/plugin-schema-catalog.js';

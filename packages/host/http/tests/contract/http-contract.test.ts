@@ -7,7 +7,7 @@ import {
   readBodyBytes,
   readJsonBody,
   readTextBody,
-} from '../src/index.js';
+} from '../../src/contract/index.js';
 
 /** A POST Request whose body arrives in the given chunks; reports whether it was read to the end. */
 function requestOf(chunks: readonly (string | Uint8Array)[]): { request: Request; drained: () => boolean } {

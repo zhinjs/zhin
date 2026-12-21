@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { jsonResponse, type HttpHost, type WsConnection } from '@zhin.js/host-http';
+import { jsonResponse, type HttpHost, type WsConnection } from '@zhin.js/http';
 import { GatewayHttpServer } from '../../src/http/gateway-http-server.js';
 import { createGatewayConsoleRpc } from '../../src/http/console-rpc.js';
 import { createGatewayRpcDispatcher } from '../../src/packages/rpc.js';
@@ -12,7 +12,7 @@ import {
   type InstanceRequestContext,
   type InstanceTransport,
   type InstanceWsOpenInfo,
-} from '@zhin.js/host-http/bridge';
+} from '@zhin.js/http/bridge';
 import { installTestConsoleUsers } from '../utils/console-users.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { INSTANCE_BRIDGE_PROTOCOL_VERSION, INSTANCE_CHILD_ENV } from '@zhin.js/host-http/bridge';
+import { INSTANCE_BRIDGE_PROTOCOL_VERSION, INSTANCE_CHILD_ENV } from '@zhin.js/http/bridge';
 import {
   InstanceProtocolMismatchError,
   InstanceStartError,

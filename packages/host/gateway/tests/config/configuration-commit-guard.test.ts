@@ -6,7 +6,7 @@ import {
   DEPENDENCY_TRANSACTION_BUSY_MESSAGE,
   DEPENDENCY_TRANSACTION_LOCK_FILE,
   withDependencyTransactionLock,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import { ConfigChatRequestRejectedError, ConfigCommitRefusedError, ConsoleConfigurationStore } from '../../src/config/configuration.js';
 
 const roots: string[] = [];

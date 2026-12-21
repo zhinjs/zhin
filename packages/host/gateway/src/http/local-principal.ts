@@ -5,7 +5,7 @@
  * entries name it `user:local`.
  */
 import { CONSOLE_PERMISSION_LIST } from '@zhin.js/console-protocol';
-import { LOCAL_SOCKET_CREDENTIAL_ID, LOCAL_SOCKET_USER_ID, type ConsoleUserPrincipal } from '@zhin.js/host-http';
+import { LOCAL_SOCKET_CREDENTIAL_ID, LOCAL_SOCKET_USER_ID, type ConsoleUserPrincipal } from '@zhin.js/http';
 
 export const LOCAL_OWNER_PRINCIPAL: ConsoleUserPrincipal = Object.freeze({
   kind: 'user',

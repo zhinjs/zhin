@@ -2,8 +2,8 @@
  * Telegram webhook HTTP: secret token → parse → handle update.
  */
 import { timingSafeEqual } from 'node:crypto';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
-import { readTextBody } from '@zhin.js/host-http-contract';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import { readTextBody } from '@zhin.js/http/contract';
 import { getLogger } from '@zhin.js/logger';
 import { type ResolvedTelegramConfig, type TelegramUpdate } from './protocol.js';
 

@@ -90,7 +90,7 @@ packages/toolkit/{create-zhin,components,tailwind,html-renderer}         # 脚�
 | ai | `packages/im/ai/src/` | Provider abstraction, agent loop, sessions, memory, compaction |
 | core | `packages/im/core/src/` | ImRuntime, messages, side events, rendering, interaction |
 | agent | `packages/im/agent/src/` | ZhinAgent orchestrator, security (ExecPolicy, FilePolicy), MCP client |
-| host-http | `packages/host/http/src/` | 极简 HTTP/WS Host（Bearer、CORS，无 Koa）、Console 访问控制门禁；Console/管理面由 `zhin.js/instance` 装配 |
+| http | `packages/host/http/src/` | 极简 HTTP/WS Host（Bearer、CORS，无 Koa）、Console 访问控制门禁；Console/管理面由 `zhin.js/instance` 装配 |
 | gateway | `packages/host/gateway/src/` | 管理网关（ADR 0054）：Console 账号与权限（`iam/`）、终端（`terminal/`）、项目配置与 `.env`、依赖事务、实例监管；不依赖 `zhin.js` 与 IM 层 |
 | instance | `packages/im/zhin/src/instance/` | Zhin 实例装配根（`zhin.js/instance`）：IM Runtime、Agent Host、运行时侧 Console 后端 |
 | mcp / a2a | `packages/host/{mcp,a2a}/src/` | MCP Server、A2A Server |

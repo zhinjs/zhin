@@ -34,10 +34,10 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 
 - `@zhin.js/adapter` — convention-based `adapters/kook/index.ts` (`defineAdapter`)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
-- `@zhin.js/host-http` — Webhook mode POST route (not needed for WebSocket)
+- `@zhin.js/http` — Webhook mode POST route (not needed for WebSocket)
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
-- **WebSocket path does not require** `@zhin.js/host-http` / `@zhin.js/host-router`
+- **WebSocket path does not require** `@zhin.js/http` / `@zhin.js/host-router`
 
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`kind: 'channel'` carries the guild in `parent`)
 Outbound: `send({ conversation, payload })` -> `sendChannelMsg` / `sendPrivateMsg`
@@ -50,7 +50,7 @@ Outbound: `send({ conversation, payload })` -> `sendChannelMsg` / `sendPrivateMs
 | **Invite to server** | Invite the bot to the target server and grant permissions such as view channels and send messages |
 | **WebSocket (default)** | `kook-client` forward connection; no public URL needed |
 | **Webhook** | Requires public HTTPS + Host `httpHostToken`; mutually exclusive with WebSocket |
-| **host-http** | Only needed for Webhook mode |
+| **`@zhin.js/http`** | Only needed for Webhook mode |
 
 Required fields (`endpoints[i]`): `name`, `token`.
 

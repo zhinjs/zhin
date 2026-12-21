@@ -65,8 +65,8 @@
       "@zhin.js/im-contract/interaction": [
         "./packages/im/im-contract/src/interaction.ts"
       ],
-      "@zhin.js/host-http-contract": [
-        "./packages/host/http-contract/src/index.ts"
+      "@zhin.js/http/contract": [
+        "./packages/host/http/src/contract/index.ts"
       ],
       "@zhin.js/agent-feature": [
         "./packages/im/agent-feature/src/index.ts"
@@ -116,7 +116,7 @@
       "@zhin.js/a2a": [
         "./packages/host/a2a/src/index.ts"
       ],
-      "@zhin.js/host-http": [
+      "@zhin.js/http": [
         "./packages/host/http/src/index.ts"
       ],
       "zhin.js": [

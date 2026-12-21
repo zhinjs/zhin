@@ -1,6 +1,6 @@
 import type {
   ConsoleAgentRuntime,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import { tokenId, type RuntimeSnapshot, type SnapshotReader, type TokenId } from '@zhin.js/kernel';
 import type { ScheduleExecutionHistoryPort } from '@zhin.js/agent/runtime';
 import type { BoardEntry, EngagementEvent, EngagementSummary } from '@zhin.js/harness';
@@ -10,7 +10,7 @@ import type { ConsoleMcpConnectTestResult } from '@zhin.js/console-protocol';
 /**
  * 新 Runtime 的 agent 门面。Session tree 仍由独立服务端口提供；Agent 本体只从
  * 当前 generation snapshot 的 agentHostToken 解析。模块按请求惰性加载，agent
- * 未安装/未 init 时降级（host-http 返回 503 / 空列表 + note）。
+ * 未安装/未 init 时降级（@zhin.js/http 返回 503 / 空列表 + note）。
  */
 const defaultAgentHostToken = Object.freeze({ id: tokenId('zhin.host.agent') });
 

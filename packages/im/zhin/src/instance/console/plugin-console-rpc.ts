@@ -1,5 +1,5 @@
 import { adapterFeatureId, consoleAccountTarget, isAdapterIndex, type AdapterConsoleConfigAction, type AdapterConsoleMutation } from '@zhin.js/adapter';
-import type { ConsoleAccess } from '@zhin.js/host-http';
+import type { ConsoleAccess } from '@zhin.js/http';
 import {
   CONSOLE_PERMISSIONS,
   grantsAllow,

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createConfigDocument } from '@zhin.js/runtime';
 import { validateModelRuntimeConfig } from '@zhin.js/agent/config';
-import { dispatchRuntimeConsoleRpc } from '@zhin.js/host-http';
+import { dispatchRuntimeConsoleRpc } from '@zhin.js/http';
 import { ConsoleConfigurationStore } from '../../../../../host/gateway/src/config/configuration.js';
 
 const loader = vi.hoisted(() => ({ available: true }));

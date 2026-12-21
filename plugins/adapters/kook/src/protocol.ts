@@ -3,7 +3,7 @@ import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adap
 
 import { createDecipheriv, timingSafeEqual } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
-import { readBodyBytes } from '@zhin.js/host-http';
+import { readBodyBytes } from '@zhin.js/http';
 import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { Locale } from 'zhin.js/i18n';

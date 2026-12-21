@@ -12,7 +12,7 @@ import {
   validateDatabaseConfig,
 } from '@zhin.js/scaffold-wizard';
 import { expandEnvironmentValue, readApplicationPluginDeclaration } from '@zhin.js/runtime';
-import { DEFAULT_HTTP_PORT, InvalidHttpPortError, describeInvalidPortValue, parseHttpPort } from '@zhin.js/host-http';
+import { DEFAULT_HTTP_PORT, InvalidHttpPortError, describeInvalidPortValue, parseHttpPort } from '@zhin.js/http';
 import { findConfigFile, readConfig } from '@zhin.js/gateway/project';
 import { detectLegacyConfig, formatLegacyConfigHint } from '@zhin.js/gateway/project';
 import { hostModelOwnerId } from '@zhin.js/kernel';

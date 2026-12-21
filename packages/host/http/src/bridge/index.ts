@@ -1,4 +1,4 @@
-/** `@zhin.js/host-http/bridge` — gateway ↔ instance control channel and HTTP bridge (ADR 0054 §3). */
+/** `@zhin.js/http/bridge` — gateway ↔ instance control channel and HTTP bridge (ADR 0054 §3). */
 export * from './protocol.js';
 export * from './control-channel.js';
 export {

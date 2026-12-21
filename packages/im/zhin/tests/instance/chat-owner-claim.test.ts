@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isProjectPathAllowed } from '@zhin.js/host-http';
+import { isProjectPathAllowed } from '@zhin.js/http';
 import { ChatRoleService, ChatRoleStore, hasGlobalOwner, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
 import {
   CHAT_OWNER_CLAIM_FILE, CHAT_OWNER_CLAIM_MAX_FAILURES, CHAT_OWNER_CLAIM_MAX_SENDER_FAILURES, CHAT_OWNER_CLAIM_SENDER_WINDOW_MS, ChatOwnerClaim, chatOwnerClaimCodeHash, executeOwnerClaim, generateChatOwnerClaimCode,

@@ -154,7 +154,7 @@ export function buildOpenApiDocument(
       title: options.title ?? 'Zhin Plugin Runtime Host',
       version: options.version ?? '0.0.0',
       description:
-        'Runtime route catalog for @zhin.js/host-http. Register routes via HttpHost.route().',
+        'Runtime route catalog for @zhin.js/http. Register routes via HttpHost.route().',
     },
     paths,
     components: {

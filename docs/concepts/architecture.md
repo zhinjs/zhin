@@ -120,8 +120,8 @@ Core 从实际入站实例捕获单次操作 Session，提供 Adapter、Endpoint
 | --- | --- | --- |
 | `create-zhin-app` | 建项目：只问语言、项目名、初始化令牌（ADR 0053） | 只依赖 `@zhin.js/scaffold-wizard` |
 | `@zhin.js/cli`（`zhin` 命令） | 管理项目：`start / stop / restart / status / logs`、`install / uninstall / update`、`console init / user`、`setup`、插件开发工具 | 依赖 `@zhin.js/gateway`，**不依赖 `zhin.js` 与 IM 层** |
-| `@zhin.js/gateway` | 管理网关进程：HTTP 服务器、认证与权限、初始化与引导、实例监管、依赖事务、终端、日志、本地控制套接字 | 依赖 `host-http`、`database`、`console-protocol`、`runtime`（仅配置与项目文件工具）、`scaffold-wizard`；**不依赖 `zhin.js` 与 IM 层，不加载插件** |
-| `zhin.js` | Zhin 实例：IM Runtime、插件、适配器、Agent；实例装配根 `zhin.js/instance` | 现有 IM 层；HTTP 只通过 `BridgedHttpHost`（`@zhin.js/host-http/bridge`） |
+| `@zhin.js/gateway` | 管理网关进程：HTTP 服务器、认证与权限、初始化与引导、实例监管、依赖事务、终端、日志、本地控制套接字 | 依赖 `@zhin.js/http`、`database`、`console-protocol`、`runtime`（仅配置与项目文件工具）、`scaffold-wizard`；**不依赖 `zhin.js` 与 IM 层，不加载插件** |
+| `zhin.js` | Zhin 实例：IM Runtime、插件、适配器、Agent；实例装配根 `zhin.js/instance` | 现有 IM 层；HTTP 只通过 `BridgedHttpHost`（`@zhin.js/http/bridge`） |
 
 新项目依赖 `zhin.js`、`@zhin.js/gateway` 与 `@zhin.js/cli`。`pnpm check:architecture` 强制 CLI 与网关不导入 IM 层。
 
@@ -176,7 +176,7 @@ flowchart LR
 | 插件、适配器、Agent、定时任务、大部分 Console API | 实例 | 依赖运行时快照 |
 | 插件自己的 HTTP / WS 路由 | 实例声明，网关承载 | Webhook、反向 WS 不经网关认证，由插件自己鉴权 |
 
-网关与实例的 IPC 协议（消息类型、版本号）定义在 `@zhin.js/host-http/bridge`，两边共用；版本不兼容时网关拒绝该实例。网关按项目解析 `node_modules` 里的 `zhin.js/instance` 并以子进程拉起，不打包实例代码。只支持一个项目一个实例（内部以 `instanceId = 'default'` 表达）。
+网关与实例的 IPC 协议（消息类型、版本号）定义在 `@zhin.js/http/bridge`，两边共用；版本不兼容时网关拒绝该实例。网关按项目解析 `node_modules` 里的 `zhin.js/instance` 并以子进程拉起，不打包实例代码。只支持一个项目一个实例（内部以 `instanceId = 'default'` 表达）。
 
 ### 实例装配根：`zhin.js/instance` {#composition-root}
 

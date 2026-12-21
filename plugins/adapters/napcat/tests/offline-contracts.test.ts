@@ -1,7 +1,7 @@
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import type { EndpointEvent } from 'zhin.js/adapter';
 import { wsConnectionFromMock } from '../../test-utils/http.js';
 import { createEndpointHarness, createTestEndpointEventGateway, createTestEventGateway } from '../../test-utils/endpoint.js';

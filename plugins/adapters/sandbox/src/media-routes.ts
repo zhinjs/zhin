@@ -24,7 +24,7 @@ import {
   type ConsolePrincipal,
   type HttpHost,
   type RouteContext,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import { SandboxMediaError, type SandboxMediaConversation, type SandboxMediaMeta, type SandboxMediaStore } from './media-store.js';
 import { SANDBOX_MEDIA_PUBLIC_PREFIX, sandboxMediaUploadPath } from './media-url.js';
 

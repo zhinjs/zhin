@@ -1,5 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { TelegramEndpoint, type TelegramEndpointOptions } from './endpoint.js';
 import { TelegramClient } from './telegram-client.js';
 import { resolveTelegramConfig, type TelegramEndpointConfig } from './protocol.js';

@@ -2,7 +2,7 @@
  * Satori webhook HTTP: token → opcode → parse → admit.
  */
 import { timingSafeEqual } from 'node:crypto';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { getLogger } from '@zhin.js/logger';
 import {
   SatoriOpcode,

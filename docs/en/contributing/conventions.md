@@ -85,7 +85,7 @@ This is a lint-level guard rail: destructuring (`const { send } = endpoint`), al
 
 ## Host Token Pattern
 
-The HTTP Host (`@zhin.js/host-http`) authenticates every request with a Bearer credential:
+The HTTP Host (`@zhin.js/http`) authenticates every request with a Bearer credential:
 
 - Client requests include `Authorization: Bearer <token>` (a session token, an API token, or `http.token` before setup); the server resolves it with `TokenRegistry` (`packages/host/http/src/token-registry.ts`), with `extractBearerToken` parsing the header.
 - Token comparison uses `timingSafeEqualString` (constant-time comparison) -- do not hand-write `===` comparisons.

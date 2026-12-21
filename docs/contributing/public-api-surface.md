@@ -58,7 +58,7 @@
 | `scheduleHostToken` | `stable` | `zhin.js` | 定时任务 Host 能力 |
 | `outboundHostToken` | `stable` | `zhin.js` | 跨平台出站消息能力 |
 | `outboundMessageToken` | `stable` | `@zhin.js/core`（`zhin.js/core/runtime`） | 入站消息投递网关（适配器用） |
-| `httpHostToken` | `stable` | `@zhin.js/host-http` | HTTP/WS Host 能力（Console、Webhook 用） |
+| `httpHostToken` | `stable` | `@zhin.js/http` | HTTP/WS Host 能力（Console、Webhook 用） |
 
 ### 语言与命令指引
 
@@ -96,7 +96,7 @@
 | `endpoints[i]` | `stable` | `@zhin.js/cli` 装配层 | 适配器实例列表（含 `master` / `trusted` / `commandPrefix`） |
 | `commandPrefix` | `stable` | `MessageDispatcher` | 命令前缀，实例顶层 + endpoints 逐项覆盖 |
 | `ai` | `stable` | `@zhin.js/cli` AI Host 装配 | AI/Agent 配置 |
-| `http` | `stable` | `@zhin.js/host-http` 装配 | HTTP Host 配置 |
+| `http` | `stable` | `@zhin.js/http` 装配 | HTTP Host 配置 |
 | `database` | `stable` | database Host 装配 | 数据库配置 |
 | `speech` | `stable` | speech Host 装配 | 语音配置 |
 | `log_level` | `stable` | `@zhin.js/cli` | 日志级别（`ZHIN_LOG_LEVEL` 可覆盖） |

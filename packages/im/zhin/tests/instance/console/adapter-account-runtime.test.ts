@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/host-http';
+import { unrestrictedConsoleAccess, type ConsoleAccess } from '@zhin.js/http';
 import { Adapter, AdapterIndex, AdapterManagementError, adapterFeatureId, createAdapterConsoleRpc,
   createEndpointSpecification, defineAdapter, endpointEventGatewayToken,
   createEndpointCommands,

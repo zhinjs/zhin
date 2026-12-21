@@ -1,5 +1,15 @@
 # @zhin.js/runtime
 
+## 1.8.10
+
+### Patch Changes
+
+- 607e9b2: Run on Bun 1.5+ (experimental), through one runtime adapter layer. The new `@zhin.js/kernel/js-runtime` subpath is the only place that adapts Zhin to the JavaScript runtime (Node.js, Bun): `currentRuntime()` returns a profile with the version requirement (`assertSupported`), child process commands (`childCommand`, `childExecArguments`), module hook installation (`installModuleHooks`: Node `module.registerHooks()` / `module.register()`, Bun `Bun.plugin()`) and TypeScript stripping (`stripTypeScriptTypes`). On Bun, HMR generation revisions reach a module's relative imports and package-name imports of changed workspace Plugin files (#1250), and local `.tsx` / `.jsx` keep the same JSX settings as on Node. The gateway, the CLI daemon, the isolate transport, the self-change sandbox, the plugin check and the native-module probe spawn children through the profile; `zhin start`, `zhin doctor` and `zhin onboard` check the runtime's own version (Bun 1.4 used to pass as "Node 24" and fail later on `node:sqlite`). `pnpm check:runtime-branches` keeps runtime checks out of every other package.
+- 075ecc7: Merge `@zhin.js/plugin-runtime` and `@zhin.js/feature-kit` into `@zhin.js/kernel`. The kernel is now the one base package for plugins, Feature packages and Hosts: the plugin model (plugin tree, Scope, tokens, snapshots, generations and Host contracts), the Feature provider kit (`defineFeatureProvider`, convention discovery, owner-aware projection) and the shared primitives it already had. The JavaScript runtime adapter moves from `@zhin.js/plugin-runtime/js-runtime` to `@zhin.js/kernel/js-runtime`. Every export keeps its name; rewrite `@zhin.js/plugin-runtime` and `@zhin.js/feature-kit` imports and `declare module` augmentations (such as `AdapterRegistry`) to `@zhin.js/kernel`. `zhin doctor` and `zhin migrate` list both old packages as merged and point at each import and `declare module` to rewrite. `zhin.js` re-exports the whole kernel.
+- Updated dependencies [607e9b2]
+- Updated dependencies [075ecc7]
+  - @zhin.js/kernel@1.8.0
+
 ## 1.8.9
 
 ### Patch Changes

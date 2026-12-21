@@ -1,5 +1,5 @@
 import { LoginAssist } from '@zhin.js/core';
-import { createConsoleEventHub } from '@zhin.js/host-http';
+import { createConsoleEventHub } from '@zhin.js/http';
 import { ConsoleLoginAssistBindings } from '../../../src/instance/console/login-assist-binding.js';
 
 describe('ConsoleLoginAssistBindings', () => {

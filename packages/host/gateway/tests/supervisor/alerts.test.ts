@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AlertSendPayload, InstanceEndpointState } from '@zhin.js/host-http/bridge';
+import type { AlertSendPayload, InstanceEndpointState } from '@zhin.js/http/bridge';
 import { parseGatewayAlertSettings, type GatewayAlertSettings } from '../../src/supervisor/alerts/settings.js';
 import { alertText, deliverAlert, receiverError, webhookRequest, type AlertFetch, type GatewayAlert } from '../../src/supervisor/alerts/channels.js';
 import { GatewayAlertMonitor, type AlertSupervisorPort } from '../../src/supervisor/alerts/monitor.js';

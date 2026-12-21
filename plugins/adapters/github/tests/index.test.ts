@@ -15,6 +15,6 @@ describe('@zhin.js/adapter-github package', () => {
     expect(pkg.exports['.'].development).toBe('./src/index.ts');
     expect(pkg.zhin?.entry).toBe('./plugin.js');
     expect(pkg.dependencies['@zhin.js/adapter']).toBe('workspace:*');
-    expect(pkg.dependencies['@zhin.js/host-http']).toBe('workspace:*');
+    expect(pkg.dependencies['@zhin.js/http']).toBe('workspace:*');
   });
 });

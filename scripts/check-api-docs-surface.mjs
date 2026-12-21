@@ -9,7 +9,7 @@ import {
 const expectedSurface = new Map([
   ['zhin.js/i18n', ['createMessages', 'DEFAULT_LOCALE', 'SUPPORTED_LOCALES', 'isLocale', 'resolveLocale',
     'formatList', 'FormatListOptions', 'projectLocaleToken', 'Locale', 'MessageCatalog', 'MessageValues']],
-  ['@zhin.js/host-http', [
+  ['@zhin.js/http', [
     'AuthenticatedTokenPrincipal', 'HttpHost', 'HttpHostAddress', 'WsConnection',
     'WsHandle', 'AuthScope', 'HttpHandler', 'ListedRoute', 'OpenApiParameter',
     'RouteMeta', 'HttpRouteRegistration', 'httpHostToken', 'RouteContext', 'WsRouteOptions',
@@ -122,7 +122,7 @@ for (const [module, expected] of expectedSurface) {
 }
 
 const expectedMembers = new Map([
-  ['@zhin.js/host-http.HttpHost', ['address', 'listRoutes', 'route', 'ws']],
+  ['@zhin.js/http.HttpHost', ['address', 'listRoutes', 'route', 'ws']],
   ['zhin.js/agent.AgentResourceHub', [
     'addAgentPreset', 'addHook', 'addMcp', 'addSkill', 'addSubAgent',
     'connectMcp', 'createHookEvent', 'disconnectMcp', 'getHooksForEvent',

@@ -34,7 +34,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 
 - `@zhin.js/adapter` — convention-based `adapters/line/index.ts` (`defineAdapter`)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
-- `@zhin.js/host-http` — `httpHostToken` registers Webhook route (**not** legacy host-router/Koa)
+- `@zhin.js/http` — `httpHostToken` registers Webhook route (**not** legacy host-router/Koa)
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
 
@@ -129,7 +129,7 @@ Reading requires `line:read`; writes require `line:write`. A global owner is unr
 
 | Issue | Investigation |
 |-------|---------------|
-| Webhook Verify fails | Check HTTPS certificate, domain resolution, and port reachability; confirm host-http is listening |
+| Webhook Verify fails | Check HTTPS certificate, domain resolution, and port reachability; confirm `@zhin.js/http` is listening |
 | Signature verification 403 | Confirm Channel Secret matches the Console |
 | Send 401 | Confirm Channel Access Token has not expired |
 | Send 400 | Check if the message format conforms to the LINE API specification |

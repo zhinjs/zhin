@@ -1,4 +1,4 @@
-import type { ConsoleAgentRuntime } from '@zhin.js/host-http';
+import type { ConsoleAgentRuntime } from '@zhin.js/http';
 import type { RuntimeSnapshot, SnapshotReader } from '@zhin.js/kernel';
 import {
   resolveCurrentAgentConsole,

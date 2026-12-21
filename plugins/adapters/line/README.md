@@ -22,7 +22,7 @@ pnpm add @zhin.js/adapter-line
 
 - `@zhin.js/adapter` — 约定式 `adapters/line/index.ts`（`defineAdapter`）
 - `@zhin.js/core` — `endpointSpec.events` 入站、`outboundMessageToken` 出站
-- `@zhin.js/host-http` — `httpHostToken` 注册 Webhook 路由（**非** legacy host-router/Koa）
+- `@zhin.js/http` — `httpHostToken` 注册 Webhook 路由（**非** legacy host-router/Koa）
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
 
@@ -114,7 +114,7 @@ LINE 要求 Webhook URL 以 HTTPS 开头。常见方案：
 
 | 问题 | 排查方法 |
 |------|---------|
-| Webhook Verify 失败 | 检查 HTTPS 证书、域名解析、端口是否可达；确认 host-http 已 listen |
+| Webhook Verify 失败 | 检查 HTTPS 证书、域名解析、端口是否可达；确认 `@zhin.js/http` 已 listen |
 | 签名验证 403 | 确认 Channel Secret 与 Console 一致 |
 | 发送 401 | 确认 Channel Access Token 未过期 |
 | 发送 400 | 检查消息格式是否符合 LINE API 规范 |

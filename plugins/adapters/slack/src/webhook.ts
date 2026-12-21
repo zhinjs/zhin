@@ -1,8 +1,8 @@
 /**
  * Slack webhook HTTP: signature → parse → admit.
  */
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
-import { readTextBody } from '@zhin.js/host-http-contract';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import { readTextBody } from '@zhin.js/http/contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   headerValue,

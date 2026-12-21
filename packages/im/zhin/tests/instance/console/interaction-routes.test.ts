@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { withTestUsers } from '../utils/console-users.js';
-import { type HttpHost } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { type HttpHost } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import { adapterFeatureId } from '@zhin.js/adapter';
 import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { ImRuntime, RuntimeMessage } from '@zhin.js/core/runtime';

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { HttpResponseStream } from '@zhin.js/host-http-contract';
+import type { HttpResponseStream } from './contract/index.js';
 import type {
   ConsoleEventEnvelope,
   ConsoleEventHistoryPage,

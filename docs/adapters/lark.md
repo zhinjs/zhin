@@ -47,7 +47,7 @@ pnpm add @zhin.js/adapter-lark
 
 - `@zhin.js/adapter` — 约定式 `adapters/lark/index.ts`（`defineAdapter`）
 - `@zhin.js/core` — `endpointSpec.events` 入站、`outboundMessageToken` 出站
-- `@zhin.js/host-http` — `httpHostToken` 注册 Webhook 路由（**非** legacy host-router/Koa）
+- `@zhin.js/http` — `httpHostToken` 注册 Webhook 路由（**非** legacy host-router/Koa）
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
 

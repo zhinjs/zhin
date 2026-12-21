@@ -1,5 +1,5 @@
 import type { RuntimeMessageEventSource, RuntimeSceneEventSource } from '@zhin.js/core/runtime';
-import type { ConsoleEventHub } from '@zhin.js/host-http';
+import type { ConsoleEventHub } from '@zhin.js/http';
 import type { DatabaseHost } from '@zhin.js/kernel';
 import { publishMessageEvent } from './events.js';
 import { InboxEndpointNames, InboxMessageRecorder, type InboxRuntimePort } from './inbox.js';

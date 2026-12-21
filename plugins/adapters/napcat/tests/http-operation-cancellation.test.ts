@@ -4,7 +4,7 @@ import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createEndpointHarness } from '../../test-utils/endpoint.js';
 import { NapCatHttpEndpoint } from '../src/http-endpoint.js';
 import { resolveNapCatConfig, type NapCatHttpConfig } from '../src/protocol.js';
-import type { HttpHost } from '@zhin.js/host-http';
+import type { HttpHost } from '@zhin.js/http';
 
 const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => { for (const close of cleanups.splice(0).reverse()) await close(); });

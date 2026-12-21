@@ -56,7 +56,7 @@ https://console.zhin.dev/?apiBaseUrl=http%3A%2F%2F127.0.0.1%3A8068#token=<初始
 | `GET {base}/auth/me` | 持有 `plugin.manage` 的调用方也会拿到 `onboarding` |
 | RPC `onboarding.update` | `{ step: 'ai' \| 'adapters' \| 'finish', status: 'done' \| 'skipped' }`；需要 `plugin.manage`，`ai` 另需 `agent.configure`，`adapters` 另需 `endpoint.manage` |
 
-已有项目升级后，配置里已经有的数据库 / 适配器 / AI 步骤自动标为完成，只剩创建所有者。
+已有项目升级后，配置里已经有的数据库 / 适配器 / AI 步骤自动标为完成，只剩创建所有者。Sandbox 是本地模拟渠道，不算已连上聊天渠道：只配了 Sandbox 时适配器步骤仍待完成。
 
 ## 命令行对等 {#cli}
 
