@@ -332,12 +332,13 @@ export function classifyToolFailure(tool: ToolView, settings: Pick<InjectionGuar
 
 /**
  * What a native `bash` call can do, for the provenance gate only (ADR 0067 D2):
- * - `inert`: nothing but neutral commands (`echo`, `printf`, `true`, `false`, `:`), with no `$` expansion,
- *   glob or input redirection: it changes nothing and reads nothing, and its output is the model's own text;
+ * - `inert`: nothing but neutral commands (`echo`, `printf`, `true`, `false`, `:`), with no glob or input
+ *   redirection: it changes nothing and reads nothing, and its output is the model's own text;
  * - `read_only`: `classifyBashCommand` finds no write or exec side effect (searches, reads, listings), the
  *   same rule exec policy uses to run it without approval; like `read_file` / `grep`, it reads, so its
  *   output is still recorded as external content;
- * - undefined: any other call, any other tool, or a command that is not a string.
+ * - undefined: any other call, any other tool, a command that is not a string, any command with `$`, or one
+ *   that names a device other than `/dev/null` and the standard streams.
  *
  * A command that is read-only cannot carry out what injected text asked for, so the provenance gate does
  * not ask before it (an `always` category still asks). Every other policy (workspace, protected paths,
@@ -350,10 +351,15 @@ export function shellCommandEffect(
   if (toolName !== 'bash') return undefined;
   const command = input.command;
   if (typeof command !== 'string' || command.trim() === '') return undefined;
+  // Stricter than the read-only rule: no expansion at all (`${x@P}`, `${!x}`, `${HOME:$y}`, `$'\x24('` can
+  // be assembled so that no literal `$(` or `[` appears), and no device path other than the standard
+  // streams once quotes and escapes are removed (`</dev/"tcp"/host/80` opens a socket).
+  if (command.includes('$')) return undefined;
+  if (/\/dev\/(?!(?:null|stdin|stdout|stderr)(?![\w/.{*?[-]))/u.test(command.replace(/['"\\]/gu, ''))) return undefined;
   const classification = classifyBashCommand(command);
   if (!classification.isReadOnly) return undefined;
   const neutralOnly = !classification.isSearch && !classification.isRead && !classification.isList;
-  return neutralOnly && !/[$*?[<]/u.test(command) ? 'inert' : 'read_only';
+  return neutralOnly && !/[*?[<]/u.test(command) ? 'inert' : 'read_only';
 }
 
 /** Whether a completed call of `tool` brought lower-trust content into the turn (trusted output included). */
