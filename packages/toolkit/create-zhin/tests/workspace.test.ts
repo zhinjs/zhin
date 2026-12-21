@@ -155,6 +155,9 @@ describe('createWorkspace', () => {
     // ADR 0054 §0: CLI, gateway and zhin.js are production dependencies of one release (`--prod` keeps `zhin start`).
     expect(pkg.dependencies['@zhin.js/cli']).toBe(scaffoldDependencyRange('@zhin.js/cli'))
     expect(pkg.devDependencies).not.toHaveProperty('@zhin.js/cli')
+    // The instance compiles pages/ with typescript: a devDependency is pruned under NODE_ENV=production / --prod.
+    expect(pkg.dependencies.typescript).toBe('^6.0.0')
+    expect(pkg.devDependencies).not.toHaveProperty('typescript')
     expect(pkg.dependencies['@zhin.js/gateway']).toBe(scaffoldDependencyRange('@zhin.js/gateway'))
     expect(pkg.dependencies['@zhin.js/gateway']).not.toBe('latest')
     expect(pkg.engines.node).toBe('>=22.19.0')

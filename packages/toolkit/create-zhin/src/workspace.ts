@@ -148,10 +148,12 @@ export async function createWorkspace(projectPath: string, projectName: string, 
       ...aiDeps,
       ...cardDeps,
       ...consoleFeatureDeps,
+      // Runtime, not tooling: the instance compiles pages/ (Console Page/Layout metadata) with it.
+      // As a devDependency it is pruned under NODE_ENV=production and the instance cannot start.
+      'typescript': '^6.0.0',
     }),
     devDependencies: withScaffoldVersionRanges({
       '@types/node': '^25.0.0',
-      'typescript': '^6.0.0',
       ...(extras.pm2 ? { 'pm2': '^6.0.0' } : {}),
     }),
     engines: {
