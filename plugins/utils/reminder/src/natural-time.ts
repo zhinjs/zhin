@@ -27,6 +27,7 @@ const EN_LOCAL = /^(today|tomorrow|(?:the )?day after tomorrow)\s+at\s+(\d{1,2}:
 const LOCAL = /^(今天|明天|后天)\s*(凌晨|上午|中午|下午|晚上)?\s*(.+)$/u;
 const POINT = new RegExp(`^(${NUMBER})\\s*点(?:\\s*(半)|\\s*(${NUMBER})\\s*分(?:\\s*(${NUMBER})\\s*秒)?)?$`, 'u');
 const DIGITS = '零一二三四五六七八九';
+const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2}) +(\d{1,2}):(\d{2})(?::(\d{2}))?$/u;
 const HELP = 'timeGrammar';
 
 /** Parse a bounded, explicit grammar; this never reads the machine's default timezone. */
@@ -42,7 +43,16 @@ export function parseNaturalReminderTime(
   assertInstant(options.now);
   const formatter = createFormatter(options.timezone);
   let at: number;
-  if (/^\d{4}-/u.test(text)) {
+  const localDate = LOCAL_DATE.exec(text);
+  if (localDate) {
+    // A wall-clock date without an offset (`2026-12-21 09:00`, as the Console shows it; an ISO `T` form still needs an offset) is read in
+    // the configured timezone.
+    const [year, month, day, hour, minute, second] = localDate.slice(1).map(part => Number(part ?? 0)) as [number, number, number, number, number, number];
+    const calendar = new Date(0);
+    calendar.setUTCFullYear(year, month, 0);
+    if (month < 1 || month > 12 || day < 1 || day > calendar.getUTCDate() || hour > 23 || minute > 59 || second > 59) fail('timeAbsolute');
+    at = localInstant({ year, month, day, hour, minute, second }, formatter);
+  } else if (/^\d{4}-/u.test(text)) {
     try { at = parseReminderInstant(text); }
     catch { fail('timeAbsolute'); }
   } else {
@@ -74,6 +84,13 @@ export function parseNaturalReminderTime(
     if (locale === 'en' && error instanceof ReminderTimeInputError && error.code) throw new ReminderTimeInputError(t(locale, error.code), error.code);
     throw error;
   }
+}
+
+/** Wall-clock `YYYY-MM-DD HH:mm` in `timezone`; {@link parseNaturalReminderTime} reads it back. */
+export function formatReminderLocalTime(at: number, timezone: string): string {
+  assertInstant(at);
+  const local = partsAt(at, createFormatter(timezone));
+  return `${String(local.year).padStart(4, '0')}-${pad(local.month)}-${pad(local.day)} ${pad(local.hour)}:${pad(local.minute)}${local.second ? `:${pad(local.second)}` : ''}`;
 }
 
 /** Always show the resolved date, configured zone and its actual offset. */
