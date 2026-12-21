@@ -195,6 +195,7 @@ zhin ai account test <account id>
 | `ollama` | None or API key | OpenAI Chat |
 | `openai-compatible` | API key | OpenAI Chat, Images |
 | `codex-subscription` | OAuth | Codex Responses |
+| `codex-app-server` | None (the CLI signs in itself) | Official Codex CLI app-server |
 | `claude-subscription` (experimental) | OAuth | Claude subscription Messages |
 | `opencode-go` / `opencode-zen` | Each product's API key | Decided by the protocol explicitly chosen in the service catalog |
 | `antigravity` (experimental) | OAuth | Antigravity generateContent |
@@ -202,6 +203,49 @@ zhin ai account test <account id>
 Claude subscription and Antigravity: experimental · no vendor support · may violate the vendor's terms · used at your own risk. Codex: OpenAI has not explicitly authorized third-party clients.
 
 **Direct Antigravity onboarding may currently stop at "finish preparation".** After a successful login, zhin still needs a Google Cloud project for the account: it reads the project the account already has and, when there is none, asks the upstream to onboard one. For some Antigravity accounts the upstream refuses this step with the reason code `UNSUPPORTED_CLIENT` (step `onboard-operation`). The Console account status and the attention inbox then show "Model account … is signed in but its preparation failed" with the step, reason code and upstream HTTP status; the `/login/prepare` error body carries `details` (`step`, `reason`, `upstreamStatus`) and a `nextStep` (`set-project-id`). What works is setting your own Google Cloud project ID (`projectId`, a string such as `my-project-123`) on the model service, saving, and finishing the preparation again, or using another way in. zhin does not make up a random project name for you. The reason of a failed preparation is written to `.zhin/runtime-failures.json`, so it is still shown after an instance restart, marked as recorded before the restart, until the next successful preparation.
+
+### Codex CLI (app-server) {#codex-app-server}
+
+The `codex-app-server` driver runs the official Codex CLI as `codex app-server` (stdio JSON-RPC). The CLI owns login and tokens (`~/.codex`); zhin never reads, copies or refreshes tokens and never calls chatgpt.com directly.
+
+1. The owner runs `codex login` (ChatGPT sign-in) once on the machine that hosts zhin; `codex login status` must report logged in.
+2. Add the service below with auth method `none`.
+
+```yaml
+# ai.plan.yml
+version: 1
+services:
+  codex:
+    driver: codex-app-server
+    options:
+      command: codex          # or an absolute path, e.g. /opt/homebrew/bin/codex
+      maxConcurrency: 2
+    models:
+      gpt-5.6-sol:            # an id returned by codex model/list
+        id: gpt-5.6-sol
+        kinds: [language]
+        protocol: codex-app-server
+        input: [text, image]
+        streaming: true
+accounts:
+  owner:
+    service: codex
+    auth:
+      method: none
+profiles:
+  daily:
+    account: owner
+    model: gpt-5.6-sol
+purposes:
+  chat:
+    profile: daily
+```
+
+How it works: zhin lazily starts one long-lived `codex app-server` child (restarted with backoff) and maps each zhin session to one Codex thread. Threads run read-only, `approvalPolicy: never`, no network, in an empty temp directory; every approval request is declined and shell/plugin/browser features are disabled, so Codex's own shell/file/network tools are unavailable.
+
+**Tool calls**: zhin's tools are passed to Codex as dynamic tools (`dynamicTools` on `thread/start`, an experimental app-server API; zhin declares `experimentalApi` itself). When the model calls a tool, the provider returns it to zhin's agent loop as `toolCalls`; zhin executes it, so role permits, high-risk confirmation and tracing apply as usual, and the next request carries the result back into the same, still-open Codex turn. The turn is held open for at most `toolResultTimeoutMs` (default 10 min, including user confirmation) and is then abandoned with the call refused. If the tool set changes, the conversation moves on, or the process restarts, a new thread is started with the earlier tool activity rendered into its context. Calls without a session key get no tools. Set `tools: false` for Q&A only. When not logged in the error tells you to run `codex login`; usage limits map to the quota error so purpose fallbacks still work.
+
+Compliance: official CLI plus the owner's own ChatGPT account, personal use only. Under OpenAI's "Sign in with ChatGPT" terms, requests must come from the user's own runtime; do not share one subscription across multiple users, rotate accounts, or pool them.
 
 ## Calling from a plugin
 
