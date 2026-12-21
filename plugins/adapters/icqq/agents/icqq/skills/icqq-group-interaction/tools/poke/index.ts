@@ -12,6 +12,6 @@ export default defineAgentTool<{ user_id: number }>({
   requiresApproval: 'never',
   async execute({ user_id }, context) {
     await context.$client.sendGroupPoke(currentGroup(context), user_id);
-    return { success: true, message: t(context.locale, 'poked', { p0: user_id }) };
+    return { success: true, message: t(context.locale)('poked', { p0: user_id }) };
   },
 });

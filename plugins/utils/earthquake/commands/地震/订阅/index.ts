@@ -35,18 +35,18 @@ export default defineCommand({
         createdBy: target.senderId,
         createdAt: new Date().toISOString(),
       });
-      const regionText = parsed.regions.length > 0 ? formatList(locale, parsed.regions) : t(locale, 'global');
+      const regionText = parsed.regions.length > 0 ? formatList(locale, parsed.regions) : t(locale)('global');
       const lines = [
-        t(locale, created ? 'subscribed' : 'updated', { magnitude: minMagnitude.toFixed(1), regions: regionText }),
+        t(locale)(created ? 'subscribed' : 'updated', { magnitude: minMagnitude.toFixed(1), regions: regionText }),
       ];
       if (!service.canPush) {
-        lines.push(t(locale, 'noPush'));
+        lines.push(t(locale)('noPush'));
       }
       const command = formatCommand('地震 退订');
-      if (command !== undefined) lines.push(t(locale, 'unsubscribeHint', { command }));
+      if (command !== undefined) lines.push(t(locale)('unsubscribeHint', { command }));
       return lines.join('\n');
     } catch (error) {
-      if (error instanceof SubscriptionLimitError) return t(locale, 'limit', { limit: error.limit });
+      if (error instanceof SubscriptionLimitError) return t(locale)('limit', { limit: error.limit });
       throw error;
     }
   },

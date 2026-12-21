@@ -80,10 +80,10 @@ it('passes an explicit display locale while keeping task identifiers and revisio
   expect(f.provider.create).toHaveBeenCalledExactlyOnceWith({ requestId, expectedRevision: 'r1', target, parameters, locale: 'en' });
   const useCases = await request('/use-cases?locale=en');
   expect((await useCases.json()).data.find((item: { id: string }) => item.id === 'reminder').title).toBe('Create a scheduled reminder');
-  for (const path of ['/providers?locale=de', '/providers?locale=en&locale=zh-CN', '/use-cases?locale=de']) {
+  for (const path of ['/providers?locale=not_a_locale!', '/providers?locale=en&locale=zh-CN', '/use-cases?locale=not_a_locale!']) {
     expect((await request(path)).status).toBe(400);
   }
-  expect((await request('/create', create({ locale: 'de' }))).status).toBe(400);
+  expect((await request('/create', create({ locale: 'not_a_locale!' }))).status).toBe(400);
 });
 
 it('distinguishes an unloaded provider from an unavailable runtime and provides static use cases without a runtime', async () => {

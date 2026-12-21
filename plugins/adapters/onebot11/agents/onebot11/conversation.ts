@@ -11,7 +11,7 @@ export type Onebot11ToolContext = ToolExecutionContext<unknown, 'onebot11'>;
 export function currentGroup(context: Onebot11ToolContext): number {
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'onebot11' ? origin.conversation : undefined;
-  if (!conversation || conversation.kind !== 'group') throw new Error(t(context.locale, 'groupRequired'));
+  if (!conversation || conversation.kind !== 'group') throw new Error(t(context.locale)('groupRequired'));
   context.signal?.throwIfAborted();
   return Number(conversation.id);
 }

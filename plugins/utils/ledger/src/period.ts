@@ -10,7 +10,7 @@ export type LedgerPeriod = 'today' | 'week' | 'month' | 'all';
 
 const DAY_MS = 86_400_000;
 
-export function periodLabel(period: LedgerPeriod, locale?: Locale): string { return t(locale, `period.${period}`); }
+export function periodLabel(period: LedgerPeriod, locale?: Locale): string { return t(locale)(`period.${period}`); }
 
 /** Maps a user-typed period word to a period; undefined when the word is not recognised. */
 export function parsePeriodWord(word: string | undefined, fallback: LedgerPeriod, locale?: Locale): LedgerPeriod | undefined {
@@ -91,5 +91,5 @@ export function describePeriodRange(nowMs: number, period: LedgerPeriod, timeZon
     const start = weekStartKey(today);
     return `${start} ~ ${weekEndKey(start)}`;
   }
-  return t(locale, 'allRecords');
+  return t(locale)('allRecords');
 }

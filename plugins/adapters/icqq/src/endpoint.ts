@@ -560,8 +560,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     this.cancelReconnect();
     this.#logger.info(formatCompact({ op: 'icqq_relogin', endpoint: this.endpointName, manual }));
     // A requested relogin is a new attempt; an automatic retry continues the current timeline.
-    if (manual) this.#login.begin(t(this.#options.locale, 'loginReconnecting'));
-    else this.#login.connect(t(this.#options.locale, 'loginReconnecting'));
+    if (manual) this.#login.begin(t(this.#options.locale)('loginReconnecting'));
+    else this.#login.connect(t(this.#options.locale)('loginReconnecting'));
     try {
       await this.login(this.#options.config.password);
     } catch (error) {
@@ -591,7 +591,7 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     if (this.#reloginAttempts >= ICQQ_RELOGIN_ATTEMPTS) {
       // Exhausted: the attempt ends and waits for the person.
       if (!this.#login.awaitingPerson) {
-        const message = t(this.#options.locale, 'loginRetryExhausted', { attempts: ICQQ_RELOGIN_ATTEMPTS });
+        const message = t(this.#options.locale)('loginRetryExhausted', { attempts: ICQQ_RELOGIN_ATTEMPTS });
         this.#login.fail(this.#lastAutoFailure, message, 'relogin');
         this.#recordOpsEvent('relogin.exhausted', 'warn', sanitizeIcqqLoginMessage(message) || '自动重连次数已达上限，等待人工处理', {
           attempt: this.#reloginAttempts,
@@ -603,8 +603,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     const attempt = this.#reloginAttempts++;
     const delayMs = Math.min(300_000, 5_000 * (2 ** Math.min(attempt, 5)));
     const locale = this.#options.locale;
-    const scheduledMessage = t(locale, 'loginRetryScheduled', {
-      reason: t(locale, reason === 'kickoff' ? 'loginReasonKickoff' : reason === 'login_network' ? 'loginReasonNetwork' : 'loginReasonFailed'),
+    const scheduledMessage = t(locale)('loginRetryScheduled', {
+      reason: t(locale)(reason === 'kickoff' ? 'loginReasonKickoff' : reason === 'login_network' ? 'loginReasonNetwork' : 'loginReasonFailed'),
       seconds: Math.round(delayMs / 1000),
       attempt: attempt + 1,
     });

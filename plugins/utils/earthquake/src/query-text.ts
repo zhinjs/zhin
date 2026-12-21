@@ -25,15 +25,15 @@ export async function renderRecentEarthquakes(service: EarthquakeService, option
   try {
     const result = await service.queryRecent({ limit, minMagnitude, regions, hours });
     const scope = region ? `「${region}」` : '';
-    const header = t(locale, 'header', { hours, scope, magnitude: minMagnitude.toFixed(1) });
+    const header = t(locale)('header', { hours, scope, magnitude: minMagnitude.toFixed(1) });
     const warning = formatSourceWarnings(result.outcomes, locale);
-    const staleNote = result.stale ? t(locale, 'stale') : undefined;
+    const staleNote = result.stale ? t(locale)('stale') : undefined;
     if (result.events.length === 0) {
-      return [t(locale, 'empty', { header }), staleNote, warning].filter(Boolean).join('\n');
+      return [t(locale)('empty', { header }), staleNote, warning].filter(Boolean).join('\n');
     }
     return formatEventList({
       locale,
-      title: t(locale, 'list', { header, count: result.total }),
+      title: t(locale)('list', { header, count: result.total }),
       events: result.events,
       timezone: config.timezone,
       hiddenCount: result.total - result.events.length,
@@ -41,7 +41,7 @@ export async function renderRecentEarthquakes(service: EarthquakeService, option
     });
   } catch (error) {
     if (error instanceof EarthquakeUnavailableError) {
-      return [t(locale, 'unavailable'), formatSourceWarnings(error.outcomes, locale)].filter(Boolean).join('\n');
+      return [t(locale)('unavailable'), formatSourceWarnings(error.outcomes, locale)].filter(Boolean).join('\n');
     }
     throw error;
   }

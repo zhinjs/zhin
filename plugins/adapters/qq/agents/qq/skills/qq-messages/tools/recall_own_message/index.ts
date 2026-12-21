@@ -11,7 +11,7 @@ export default defineAgentTool({
   inputSchema: z.object({ message_id: z.string().min(1).describe('机器人在当前会话中发送的消息 ID（发送回执），或消息头里的 m<n> 别名') }),
   async execute({ message_id }, context) {
     const target = resolveMessageTarget(context, message_id);
-    if (!target.ownOutbound) return { success: false, message: t(context.locale, 'ownMessageRequired') };
+    if (!target.ownOutbound) return { success: false, message: t(context.locale)('ownMessageRequired') };
     return recallTarget(context, target);
   },
 });

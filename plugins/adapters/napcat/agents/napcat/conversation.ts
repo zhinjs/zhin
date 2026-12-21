@@ -12,7 +12,7 @@ export type NapcatToolContext = ToolExecutionContext<unknown, 'napcat'>;
 export function currentGroup(context: NapcatToolContext): number {
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'napcat' ? origin.conversation : undefined;
-  if (!conversation || conversation.kind !== 'group') throw new Error(t(context.locale, 'groupRequired'));
+  if (!conversation || conversation.kind !== 'group') throw new Error(t(context.locale)('groupRequired'));
   context.signal?.throwIfAborted();
   return Number(conversation.id);
 }
@@ -22,7 +22,7 @@ export async function requireMessageInGroup(context: NapcatToolContext, groupId:
   const message = await context.$client.callApi('get_msg', { message_id: messageId }) as { group_id?: unknown; message_type?: unknown } | undefined;
   context.signal?.throwIfAborted();
   if (message?.message_type !== 'group' || Number(message.group_id) !== groupId) {
-    throw new Error(t(context.locale, 'messageOutsideGroup'));
+    throw new Error(t(context.locale)('messageOutsideGroup'));
   }
 }
 
@@ -32,7 +32,7 @@ export function currentTarget(context: NapcatToolContext): { readonly type: 'gro
   const conversation = origin?.kind === 'im' && origin.platform === 'napcat' ? origin.conversation : undefined;
   const id = Number(conversation?.id);
   if (!conversation || (conversation.kind !== 'group' && conversation.kind !== 'private') || !Number.isSafeInteger(id) || id <= 0) {
-    throw new Error(t(context.locale, 'conversationRequired'));
+    throw new Error(t(context.locale)('conversationRequired'));
   }
   context.signal?.throwIfAborted();
   return { type: conversation.kind, id };
@@ -41,7 +41,7 @@ export function currentTarget(context: NapcatToolContext): { readonly type: 'gro
 /** The current private peer; model input cannot select another friend's history or chat. */
 export function currentPrivatePeer(context: NapcatToolContext): number {
   const target = currentTarget(context);
-  if (target.type !== 'private') throw new Error(t(context.locale, 'privateRequired'));
+  if (target.type !== 'private') throw new Error(t(context.locale)('privateRequired'));
   return target.id;
 }
 
@@ -54,7 +54,7 @@ export async function requireMessageInConversation(context: NapcatToolContext, m
   context.signal?.throwIfAborted();
   const peers = [message?.user_id, message?.target_id, message?.sender?.user_id].map(Number);
   if (message?.message_type !== 'private' || !peers.includes(target.id)) {
-    throw new Error(t(context.locale, 'messageOutsideConversation'));
+    throw new Error(t(context.locale)('messageOutsideConversation'));
   }
 }
 
@@ -65,7 +65,7 @@ export async function requireMessageInConversation(context: NapcatToolContext, m
 export async function sendToCurrentConversation(context: NapcatToolContext, content: SendContent) {
   currentTarget(context);
   const conversation = context.origin.kind === 'im' ? context.origin.conversation : undefined;
-  if (!conversation) throw new Error(t(context.locale, 'conversationRequired'));
+  if (!conversation) throw new Error(t(context.locale)('conversationRequired'));
   // Built from model input: Core admits only remote / inline media and platform tokens (ADR 0056 §2).
   const receipt = await context.use(outboundMessageToken).send({
     requester: context.owner.id,

@@ -16,7 +16,7 @@ import { definePage } from '@zhin.js/console/plugin';
 import {
   pluginRpc,
   resolveSyncPluginId,
-  useLocale,
+  useCurrentLocale,
   usePluginData,
 } from '@zhin.js/client';
 import {
@@ -135,7 +135,7 @@ export default function CalendarWorkbench({
   initialEvents,
   locale: localeOverride,
 }: CalendarWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale = localeOverride ?? detectedLocale;
   const isZh = locale === 'zh-CN';
   const { toast } = useToast();

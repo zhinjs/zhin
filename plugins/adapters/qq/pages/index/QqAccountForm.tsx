@@ -12,7 +12,7 @@ import {
   SelectField,
   Switch,
 } from '@zhin.js/ui';
-import { SecretInput, useLocale } from '@zhin.js/client';
+import { SecretInput, useCurrentLocale } from '@zhin.js/client';
 import { IconCheck, IconCopy } from './icons.js';
 import { QQ_WORKBENCH_MESSAGES } from './messages.js';
 import {
@@ -95,7 +95,7 @@ export function QqAccountForm({
   replaceLabel,
   idPrefix,
 }: QqAccountFormProps) {
-  const { locale } = useLocale();
+  const locale = useCurrentLocale();
   const msg = QQ_WORKBENCH_MESSAGES[locale];
   const [copiedUrl, setCopiedUrl] = useState(false);
 

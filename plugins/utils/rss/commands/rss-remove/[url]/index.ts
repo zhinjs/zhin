@@ -15,10 +15,10 @@ export default defineCommand<RssConfig>({
   async execute({ params, input, use, locale }) {
     const runtime = use(rssRuntimeToken);
     const Subs = getRssSubs(runtime.db);
-    if (!Subs) return t(locale, 'databaseUnavailable');
+    if (!Subs) return t(locale)('databaseUnavailable');
 
     const url = String(params.url ?? '').trim();
-    if (!url) return t(locale, 'removeUrl');
+    if (!url) return t(locale)('removeUrl');
 
     const channel = extractChannelInfo(input);
     if (!channel) return channelSourceError(input, locale);
@@ -28,7 +28,7 @@ export default defineCommand<RssConfig>({
         ...subscriptionScope(channel),
       });
 
-      if (rows.length === 0) return t(locale, 'notFound');
+      if (rows.length === 0) return t(locale)('notFound');
 
       const row = rows[0]!;
       // 表结构没有 id 列，删除必须按业务键匹配（与上面的 select 条件一致）。
@@ -36,7 +36,7 @@ export default defineCommand<RssConfig>({
         url,
         ...subscriptionScope(channel),
       });
-      return feedText(t(locale, 'removed', { feed: String(row.feed_title || url) }));
+      return feedText(t(locale)('removed', { feed: String(row.feed_title || url) }));
     };
     return runtime.migrationScopes ? runtime.migrationScopes.run({ scope: subscriptionMigrationScope({ target: channel.target,
       adapterName: channel.adapterName, endpointKey: channel.endpointKey, channelType: channel.channelType, channelId: channel.channelId }), run }) : run();

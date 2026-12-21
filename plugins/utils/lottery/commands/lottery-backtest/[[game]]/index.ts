@@ -34,6 +34,6 @@ export default defineCommand<LotteryConfig>({
     const text = formatBacktestSection(summaries, locale);
     if (text) return text;
     const command = formatCommand('lottery');
-    return command ? t(locale, 'syncCommand', { command }) : t(locale, 'syncRequired');
+    return command ? t(locale)('syncCommand', { command }) : t(locale)('syncRequired');
   },
 });

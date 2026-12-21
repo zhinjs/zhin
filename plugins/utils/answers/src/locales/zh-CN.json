@@ -1,0 +1,16 @@
+{
+  "messages": {
+    "conversation": "这个指令需要在真实会话里使用。",
+    "disabled": "当前未启用科目一小测（enableDrivingQuiz: false）。",
+    "fun": "😴 好无聊？请听题！",
+    "driving": "🚗 科目一小测，请听题！",
+    "answer": "直接回复 {letters} 作答，{seconds} 秒内有效。",
+    "correct": "✅ 答对了！",
+    "incorrect": "❌ 答错了，正确答案是 {answer}",
+    "drivingFooter": "\n（原创题面，依据公开法规整理，仅供娱乐参考，以现行规定为准）",
+    "bookTitle": "📖 答案之书",
+    "bookUsage": "用法：{command} <问题>\n例如：{command} 今天要不要出去走走",
+    "bookIntro": "心里默念问题后发送，书会翻开一页给你答案。",
+    "bookReply": "📖 你问：{question}\n✨ 答案之书：{answer}"
+  }
+}

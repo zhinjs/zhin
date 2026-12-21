@@ -29,7 +29,7 @@ export async function searchMusic(
   const s: MusicSource = source ?? 'qq';
   const service = runtime.services[s];
   if (!service) {
-    return { success: false, keyword, source: s, error: t(locale, 'unsupported', { source: s }) };
+    return { success: false, keyword, source: s, error: t(locale)('unsupported', { source: s }) };
   }
   let results: MusicInfo[];
   try {
@@ -49,7 +49,7 @@ export async function searchMusic(
 export async function shareMusicDetail(runtime: MusicRuntime, id: string, source: MusicSource, locale: Locale = 'zh-CN') {
   const service = runtime.services[source];
   if (!service) {
-    return { success: false as const, error: t(locale, 'unsupported', { source }) };
+    return { success: false as const, error: t(locale)('unsupported', { source }) };
   }
   try {
     const detail = await service.getDetail(id);
@@ -64,14 +64,14 @@ export async function shareMusicDetail(runtime: MusicRuntime, id: string, source
 
 export function formatSearchResults(results: readonly MusicInfo[], source: MusicSource, locale: Locale = 'zh-CN'): string {
   const sourceName = displayName(source, locale) ?? source;
-  if (results.length === 0) return t(locale, 'noResults', { source: sourceName });
+  if (results.length === 0) return t(locale)('noResults', { source: sourceName });
   const lines = results.map((m, i) => {
     const parts = [m.title];
     if (m.artist) parts.push(m.artist);
     const duration = m.duration ? ` [${formatDuration(m.duration)}]` : '';
     return `${i + 1}. ${parts.join(' - ')}${duration}`;
   });
-  return t(locale, 'results', { source: sourceName, lines: lines.join('\n') });
+  return t(locale)('results', { source: sourceName, lines: lines.join('\n') });
 }
 
 export function buildMusicShareSegment(detail: MusicDetail) {

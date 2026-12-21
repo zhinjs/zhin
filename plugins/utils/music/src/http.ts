@@ -90,8 +90,8 @@ export async function musicRequest<T>(
 export function describeMusicError(error: unknown, locale: Locale = 'zh-CN'): string {
   if (isMusicRequestError(error)) {
     return error.kind === 'timeout'
-      ? t(locale, 'requestTimeout', { host: error.host, seconds: Math.round(error.timeoutMs / 1000) })
-      : t(locale, 'requestFailed', { host: error.host });
+      ? t(locale)('requestTimeout', { host: error.host, seconds: Math.round(error.timeoutMs / 1000) })
+      : t(locale)('requestFailed', { host: error.host });
   }
   return error instanceof Error ? error.message : String(error);
 }

@@ -12,7 +12,7 @@ import {
   Input,
   SelectField,
 } from '@zhin.js/ui';
-import { useLocale, type ConsoleLocale } from '@zhin.js/client';
+import { useCurrentLocale, type ConsoleLocale } from '@zhin.js/client';
 import {
   IconCheck,
   IconCopy,
@@ -64,7 +64,7 @@ export function MilkyAccountForm({
   onCancel,
   onSubmit,
 }: MilkyAccountFormProps) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale = localeOverride ?? detectedLocale;
   const msg = MILKY_WORKBENCH_MESSAGES[locale];
 

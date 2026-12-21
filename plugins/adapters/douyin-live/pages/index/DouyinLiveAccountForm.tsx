@@ -12,7 +12,7 @@ import {
   Switch,
   Textarea,
 } from '@zhin.js/ui';
-import { useLocale } from '@zhin.js/client';
+import { useCurrentLocale } from '@zhin.js/client';
 import { DOUYIN_LIVE_WORKBENCH_MESSAGES } from './messages.js';
 import { EMPTY_DOUYIN_LIVE_DEFAULTS, extractDouyinWebRid } from './rpc.js';
 import type {
@@ -79,7 +79,7 @@ export function DouyinLiveAccountForm({
   idPrefix,
   localeOverride,
 }: DouyinLiveAccountFormProps) {
-  const { locale: clientLocale } = useLocale();
+  const clientLocale = useCurrentLocale();
   const locale = localeOverride ?? (clientLocale === 'en' ? 'en' : 'zh-CN');
   const msg = DOUYIN_LIVE_WORKBENCH_MESSAGES[locale];
 

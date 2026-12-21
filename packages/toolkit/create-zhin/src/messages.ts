@@ -97,14 +97,16 @@ const CREATE_MESSAGES = {
       '  -h, --help                      Show this help message',
     ].join('\n'),
   },
-} as const satisfies Record<string, Record<Locale, string>>;
+} as const satisfies Record<string, Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>>;
 
 export type CreateMessageKey = keyof typeof CREATE_MESSAGES;
 
 /** Localize a create-zhin string; unknown keys fall back to the shared wizard catalog. */
 export function createText(locale: Locale | undefined, key: CreateMessageKey | string, values: readonly unknown[] = []): string {
   if (!Object.hasOwn(CREATE_MESSAGES, key)) return wizardText(locale, key, values);
-  const template = CREATE_MESSAGES[key as CreateMessageKey][resolveLocale(locale)];
+  const entry = CREATE_MESSAGES[key as CreateMessageKey] as Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>;
+  const resolved = resolveLocale(locale);
+  const template = entry[resolved] ?? (resolved.startsWith('zh') ? entry['zh-CN'] : entry.en);
   return template.replace(/\{v(\d+)\}/gu, (match, index: string) => {
     const value = values[Number(index)];
     return value === undefined ? match : String(value);

@@ -1,0 +1,38 @@
+{
+  "board-view": {
+    "text1": "Reply 1–9 to place a piece (1 = top left, 9 = bottom right)",
+    "text2": "🔄 Play again"
+  },
+  "game-flow": {
+    "text1": "This game no longer exists.",
+    "text2": "Finish the current game before restarting.",
+    "text3": "You are not a player in this game.",
+    "text4": "This game does not exist or has ended.",
+    "text5": "Make your move in the channel where this game started.",
+    "text6": "It is not your turn ({p0} to play).",
+    "text7": "That cell is unavailable.",
+    "text8": "Draw.",
+    "text9": "This channel already has an active game.",
+    "text10": "{p0} · You play first (✕)",
+    "text11": "\n\nGame started! Choose an empty cell or reply with a number 1–9.",
+    "text12": "{p0} · First player: {p1}"
+  },
+  "player-label": {
+    "bot": "Bot",
+    "turn": "Move {count} · {player} to play",
+    "win": "🎉 {player} wins!"
+  },
+  "ttt-command": {
+    "text1": "Playing: {p0}",
+    "text2": "Queue: {p0} players",
+    "text3": "You are already playing a game.",
+    "text4": "Match found! {p0} vs {p1}",
+    "text5": "Joined the queue (position {p0}). The game starts when two players join.",
+    "text6": "You left the queue.",
+    "text7": "You are not in the queue.",
+    "text8": "You have no active game.",
+    "text9": "You conceded. The game has ended.",
+    "text10": "There is no active game in this channel.",
+    "text11": "Spectating game {p0}. The board updates in this channel after every move."
+  }
+}

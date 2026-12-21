@@ -11,7 +11,7 @@ import {
   SelectField,
   WorkbenchDrawer,
 } from '@zhin.js/ui';
-import { SecretInput, useLocale } from '@zhin.js/client';
+import { SecretInput, useCurrentLocale } from '@zhin.js/client';
 import { WEIXIN_WORKBENCH_MESSAGES } from './messages.js';
 import type {
   WeixinAccountFormValues,
@@ -74,7 +74,7 @@ export function WeixinAccountForm({
   tokenConfigured,
   idPrefix,
 }: WeixinAccountFormProps) {
-  const { locale } = useLocale();
+  const locale = useCurrentLocale();
   const msg = WEIXIN_WORKBENCH_MESSAGES[locale];
   const formId = useId();
 

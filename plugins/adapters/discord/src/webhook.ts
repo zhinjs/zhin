@@ -2,7 +2,7 @@ import { endpointSpec, type Endpoint } from 'zhin.js/adapter';
 /**
  * Discord interactions HTTP: signature → parse → admit.
  */
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 import { readTextBody, type HttpHost, type HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
@@ -12,11 +12,11 @@ import {
   type DiscordButtonInbound,
   type ResolvedDiscordInteractionsConfig,
 } from './protocol.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const logger = getLogger('discord');
-const messages = createMessages({
-  processing: { 'zh-CN': '处理命令: {command}', en: 'Processing command: {command}' },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.webhook, en: localeEn.webhook });
 
 const INTERACTION_TYPE_PING = 1;
 const INTERACTION_TYPE_APPLICATION_COMMAND = 2;
@@ -100,7 +100,7 @@ export async function handleDiscordInteractionRequest(
         return writeJson(200, {
           type: INTERACTION_RESPONSE_CHANNEL_MESSAGE_WITH_SOURCE,
           data: {
-            content: messages(locale, 'processing', { command: commandName }),
+            content: messages(locale)('processing', { command: commandName }),
             flags: INTERACTION_FLAG_EPHEMERAL,
           },
         });

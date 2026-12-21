@@ -4,7 +4,7 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -152,7 +152,7 @@ export function DingtalkWorkbench({
   initialTab = 'runtime',
   localeOverride,
 }: DingtalkWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale = localeOverride ?? detectedLocale;
   const msg = DINGTALK_WORKBENCH_MESSAGES[locale];
   const guideFieldId = useId();

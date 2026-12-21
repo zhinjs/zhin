@@ -34,7 +34,7 @@ function renderStats(stats: Record<string, string> | undefined, color: string): 
  */
 export function renderPoster(meta: LinkMeta, locale?: Locale): string {
   const theme = { ...THEMES[meta.platform], ...(meta.platform === 'douyin' || meta.platform === 'xiaohongshu'
-    ? { name: t(locale, meta.platform) } : {}) }
+    ? { name: t(locale)(meta.platform) } : {}) }
 
   // ── 封面区域 ──
   const coverHtml = meta.cover

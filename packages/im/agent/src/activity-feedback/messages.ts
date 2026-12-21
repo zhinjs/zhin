@@ -1,10 +1,5 @@
-import { createMessages } from '@zhin.js/kernel';
+import { createTranslator } from '@zhin.js/kernel';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
-export const activityMessages = createMessages({
-  queued: { 'zh-CN': '⏳', en: '⏳' },
-  active: { 'zh-CN': '正在处理中...', en: 'Working...' },
-  thinking: { 'zh-CN': '思考中...', en: 'Thinking...' },
-  schedule_start: { 'zh-CN': '⏰ 定时任务执行中...', en: '⏰ Scheduled task running...' },
-  schedule_finish: { 'zh-CN': '✅ 定时任务完成', en: '✅ Scheduled task completed' },
-  schedule_error: { 'zh-CN': '❌ 定时任务失败', en: '❌ Scheduled task failed' },
-});
+export const activityMessages = createTranslator({ "zh-CN": localeZhCN["activity-feedback"].messages, en: localeEn["activity-feedback"].messages });

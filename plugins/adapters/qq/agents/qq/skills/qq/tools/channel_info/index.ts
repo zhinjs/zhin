@@ -17,7 +17,7 @@ export default defineAgentTool<{ channel_id?: string }>({
     const info = await context.$client.channelService.getInfo(channel_id || current.channelId);
     // Platform permits vouch for the current guild only: never describe another guild's channel.
     if (String((info as { guild_id?: unknown } | undefined)?.guild_id ?? '') !== current.guildId) {
-      throw new Error(t(context.locale, 'channelRequired'));
+      throw new Error(t(context.locale)('channelRequired'));
     }
     return info;
   },

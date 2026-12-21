@@ -12,7 +12,7 @@ export default defineCommand<RssConfig>({
   preferredAliasI18n: { 'zh-CN': 'rss list', en: 'rss list' },
   async execute({ config, input, use, locale, formatCommand }) {
     const Subs = getRssSubs(use(rssRuntimeToken).db);
-    if (!Subs) return t(locale, 'databaseUnavailable');
+    if (!Subs) return t(locale)('databaseUnavailable');
 
     const channel = extractChannelInfo(input);
     if (!channel) return channelSourceError(input, locale);
@@ -23,14 +23,14 @@ export default defineCommand<RssConfig>({
 
     if (rows.length === 0) {
       const command = formatCommand('rss-add');
-      return [t(locale, 'empty'), command ? t(locale, 'addHint', { command }) : undefined].filter(Boolean).join('\n');
+      return [t(locale)('empty'), command ? t(locale)('addHint', { command }) : undefined].filter(Boolean).join('\n');
     }
 
     const lines = rows.map((r, i) => {
-      const title = String(r.feed_title || t(locale, 'unknownTitle'));
+      const title = String(r.feed_title || t(locale)('unknownTitle'));
       return `${i + 1}. ${title}\n   ${String(r.url ?? '')}`;
     });
 
-    return feedText(t(locale, 'list', { count: rows.length, max: cfg.maxPerGroup, items: lines.join('\n') }));
+    return feedText(t(locale)('list', { count: rows.length, max: cfg.maxPerGroup, items: lines.join('\n') }));
   },
 });

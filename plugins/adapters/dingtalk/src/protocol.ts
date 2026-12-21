@@ -307,7 +307,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
         // The link card has no music or app fields: a song reads 「🎵 title - artist」 with its cover, app config is left out.
         const artist = typeof data.artist === 'string' ? data.artist.trim() : '';
         const music = Boolean(artist || (typeof data.audio === 'string' && data.audio) || (typeof data.platform === 'string' && data.platform));
-        const title = `${music ? '🎵 ' : ''}${String(data.title ?? t(locale, 'link'))}${artist ? ` - ${artist}` : ''}`;
+        const title = `${music ? '🎵 ' : ''}${String(data.title ?? t(locale)('link'))}${artist ? ` - ${artist}` : ''}`;
         const description = String(data.description ?? data.content ?? '');
         media = { msgtype: 'link', link: { title, text: description, messageUrl: url.toString(), ...(typeof data.image === 'string' ? { picUrl: data.image } : {}) } };
         break;
@@ -320,7 +320,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
           let url: URL;
           try { url = new URL(ref.value); } catch { throw new EndpointDeliveryError('invalid_payload', 'DingTalk image requires an HTTP(S) URL', 'not_sent'); }
           if (!['https:', 'http:'].includes(url.protocol)) throw new EndpointDeliveryError('invalid_payload', 'DingTalk image requires an HTTP(S) URL', 'not_sent');
-          markdownTitle ??= t(locale, 'message');
+          markdownTitle ??= t(locale)('message');
           textParts.push(`\n![](${ref.value.replace(/[()\s]/g, character => encodeURIComponent(character))})\n`);
           break;
         }
@@ -331,7 +331,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
       case 'file':
         throw new EndpointDeliveryError('unsupported_operation', 'DingTalk audio/video/file delivery is not implemented', 'not_sent');
       case 'markdown':
-        markdownTitle ??= String(data.title || t(locale, 'message'));
+        markdownTitle ??= String(data.title || t(locale)('message'));
         textParts.push(String(data.content ?? data.text ?? ''));
         break;
       case 'link':
@@ -339,7 +339,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
           media = {
             msgtype: 'link',
             link: {
-              title: String(data.title || t(locale, 'link')),
+              title: String(data.title || t(locale)('link')),
               text: String(data.text ?? data.content ?? ''),
               messageUrl: typeof data.url === 'string' ? data.url : undefined,
               picUrl: typeof data.picUrl === 'string' ? data.picUrl : undefined,

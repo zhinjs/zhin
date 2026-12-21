@@ -15,7 +15,7 @@ export default defineCommand<RssConfig>({
   async execute({ params, input, use, locale }) {
     const runtime = use(rssRuntimeToken);
     const Subs = getRssSubs(runtime.db);
-    if (!Subs) return t(locale, 'databaseUnavailable');
+    if (!Subs) return t(locale)('databaseUnavailable');
 
     const channel = extractChannelInfo(input);
     if (!channel) return channelSourceError(input, locale);
@@ -27,13 +27,13 @@ export default defineCommand<RssConfig>({
         url: targetUrl,
         ...subscriptionScope(channel),
       });
-      if (rows.length === 0) return t(locale, 'notSubscribed');
+      if (rows.length === 0) return t(locale)('notSubscribed');
       urls = [targetUrl];
     } else {
       const rows = await Subs.select().where({
         ...subscriptionScope(channel),
       });
-      if (rows.length === 0) return t(locale, 'noSubscriptions');
+      if (rows.length === 0) return t(locale)('noSubscriptions');
       urls = [...new Set(rows.map((r) => String(r.url ?? '')).filter(Boolean))];
     }
 

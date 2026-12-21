@@ -128,7 +128,7 @@ try {
     await assert.rejects(kit.patchConfig([{op:'set',path:['alpha','keywordReply'],value:'bad'}]));
     await incoming('hi');assert.equal(kit.deliveries.at(-1).payload,'hello');
     const source=join(temporary,'plugins/group-suite/commands/keyword-list/index.ts');
-    await put(source,(await readFile(source,'utf8')).replace("return echo.content(t(context.locale, 'keywordList',", "return echo.content('热更新词库\\n' + t(context.locale, 'keywordList',"));
+    await put(source,(await readFile(source,'utf8')).replace("return echo.content(t(context.locale)('keywordList',", "return echo.content('热更新词库\\n' + t(context.locale)('keywordList',"));
     assert.equal((await kit.reloadSource(source)).status,'reloaded');
     await incoming('alpha keyword-list');assert.match(deliveredText(kit.deliveries.at(-1).payload),/热更新词库/);
     await incoming('hi');assert.equal(kit.deliveries.at(-1).payload,'hello');

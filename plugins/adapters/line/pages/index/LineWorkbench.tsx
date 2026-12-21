@@ -17,13 +17,12 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
   type AdapterConsoleStatus,
   type AdapterWorkbenchAlert,
-  type PluginUiText,
 } from '@zhin.js/client';
 import {
   Alert,
@@ -82,6 +81,7 @@ import {
   type LineDriftReport,
   type LineProbeFeedback,
   type RuntimeEndpointMetadata,
+  type WorkbenchI18n,
 } from './workbench.js';
 
 const LINE_DEVELOPERS_CONSOLE_URL = 'https://developers.line.biz/console/';
@@ -116,7 +116,7 @@ function accountConsoleStatus(account: LineAccountView): ConsoleStatus {
   return 'neutral';
 }
 
-function accountStatusLabel(account: LineAccountView, i18n: PluginUiText): string {
+function accountStatusLabel(account: LineAccountView, i18n: WorkbenchI18n): string {
   const { t } = i18n;
   if (account.online) return t('在线');
   if (account.phase === 'starting') return t('连接中');
@@ -145,10 +145,10 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 }
 
 export function LineWorkbench(props: LineWorkbenchProps = {}) {
-  const detectedI18n = useLocale(LINE_DICTIONARY);
+  const detectedLocale = useCurrentLocale();
   const i18n = useMemo(
-    () => (props.localeOverride ? createLineTranslator(props.localeOverride) : detectedI18n),
-    [detectedI18n, props.localeOverride],
+    () => createLineTranslator(props.localeOverride ?? detectedLocale),
+    [detectedLocale, props.localeOverride],
   );
   const { t } = i18n;
 
@@ -655,8 +655,8 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
 
   const statusSummary = accounts.length > 0
     ? stats.failed > 0
-      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
-      : t('{0} / {1} 在线', stats.online, accounts.length)
+      ? t('{0} 在线 · {1} 异常', { 0: stats.online, 1: stats.failed })
+      : t('{0} / {1} 在线', { 0: stats.online, 1: accounts.length })
     : t('未接入频道');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
@@ -910,7 +910,7 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
                       </p>
                       <p className="text-sm text-foreground">
                         {drift.entries.length > 0
-                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', drift.entries.length)
+                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', { 0: drift.entries.length })
                           : t('当前运行时目录与配置文件保持一致。')}
                       </p>
                     </ContentStack>
@@ -1077,7 +1077,7 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
             selected={selectedAccount?.id === account.id}
             enabled={account.running}
             toggleDisabled={isBusy}
-            toggleLabel={t('启停账号 {0}', account.id)}
+            toggleLabel={t('启停账号 {0}', { 0: account.id })}
             onToggleEnabled={
               canWrite && account.instanceId
                 ? (checked) => void handleToggleStart(account, checked)

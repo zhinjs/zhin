@@ -26,7 +26,7 @@ const MAX_PROGRESS_CHARS = 160;
 const EXTENSION_MIN_INTERVAL_MS = 15_000;
 
 export function fallbackProgressText(steps: number, locale?: Locale): string {
-  return turnReplyMessages(locale, 'progress', { steps });
+  return turnReplyMessages(locale)('progress', { steps });
 }
 
 /** Returns natural-language progress text, or undefined if it looks like raw tool output. */

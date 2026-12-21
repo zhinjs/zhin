@@ -26,11 +26,11 @@ export default defineAgentTool<{ group_id?: string; period?: Period }>({
       ? weekStartStr()
       : period === 'month' ? monthStartStr() : todayStr();
     const stats = await queryStats(groupId, fromDate, runtime);
-    if (stats.size === 0) return t(context.locale, 'periodStatsEmpty', { period });
+    if (stats.size === 0) return t(context.locale)('periodStatsEmpty', { period });
     const ranked = [...stats.values()].sort((left, right) => right.count - left.count);
     const total = ranked.reduce((sum, item) => sum + item.count, 0);
     const lines = ranked.slice(0, 10)
-      .map((item, index) => t(context.locale, 'statsRow', { prefix: `${index + 1}.`, name: item.name, count: item.count }));
-    return t(context.locale, 'statsOverview', { period, total, users: stats.size, lines: lines.join('\n') });
+      .map((item, index) => t(context.locale)('statsRow', { prefix: `${index + 1}.`, name: item.name, count: item.count }));
+    return t(context.locale)('statsOverview', { period, total, users: stats.size, lines: lines.join('\n') });
   },
 });

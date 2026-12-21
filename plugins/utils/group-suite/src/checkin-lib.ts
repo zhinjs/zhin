@@ -73,19 +73,19 @@ export async function doCheckin(
   runtime: GroupSuiteRuntime,
 ): Promise<string> {
   const M = getCheckinModel(runtime.db);
-  if (!M) return t(input.locale, 'checkinRetry');
+  if (!M) return t(input.locale)('checkinRetry');
 
   const { id: userId, name: userName } = resolveSender(input);
-  if (!userId) return t(input.locale, 'senderMissing');
+  if (!userId) return t(input.locale)('senderMissing');
 
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
   return serializedCheckin(runtime.checkinChains, `${userId}:${ctxType}:${ctxId}`, async () => {
     const user = await getOrCreateUser(M, userId, userName, ctxType, ctxId);
-    if (!user) return t(input.locale, 'checkinFailed');
+    if (!user) return t(input.locale)('checkinFailed');
 
     const today = todayStr();
     if (user.last_checkin === today) {
-      return t(input.locale, 'alreadyChecked', { points: String(user.points), days: String(user.streak) });
+      return t(input.locale)('alreadyChecked', { points: String(user.points), days: String(user.streak) });
     }
 
     const isConsecutive = user.last_checkin === yesterdayStr();
@@ -109,9 +109,9 @@ export async function doCheckin(
       context_id: ctxId,
     });
 
-    const lines = [t(input.locale, 'checkinDone'), t(input.locale, 'basePoints', { points: base })];
-    if (bonus > 0) lines.push(t(input.locale, 'bonusPoints', { points: bonus, days: newStreak }));
-    lines.push(t(input.locale, 'earnedPoints', { points: earned }), t(input.locale, 'currentPoints', { points: newPoints }));
+    const lines = [t(input.locale)('checkinDone'), t(input.locale)('basePoints', { points: base })];
+    if (bonus > 0) lines.push(t(input.locale)('bonusPoints', { points: bonus, days: newStreak }));
+    lines.push(t(input.locale)('earnedPoints', { points: earned }), t(input.locale)('currentPoints', { points: newPoints }));
     return lines.join('\n');
   });
 }
@@ -122,7 +122,7 @@ export async function myPoints(
   commandHead?: string,
 ): Promise<SendContent> {
   const M = getCheckinModel(runtime.db);
-  if (!M) return t(input.locale, 'checkinDb');
+  if (!M) return t(input.locale)('checkinDb');
   const { id: userId } = resolveSender(input);
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
   const rows = (await M.select().where({
@@ -130,17 +130,17 @@ export async function myPoints(
     context_type: ctxType,
     context_id: ctxId,
   })) as Record<string, unknown>[];
-  if (rows.length === 0) return commandHead ? t(input.locale, 'checkinHint', { command: commandHead }) : t(input.locale, 'checkinHintNoHead');
+  if (rows.length === 0) return commandHead ? t(input.locale)('checkinHint', { command: commandHead }) : t(input.locale)('checkinHintNoHead');
   const u = rows[0];
   const checkedToday = u.last_checkin === todayStr();
   // The stored nickname is member data: quoted as written, never expanded as template text (#1250).
   return echoReply(mark => [
-    t(input.locale, 'pointsTitle', { name: mark(u.user_name || t(input.locale, 'user')) }),
-    t(input.locale, 'points', { points: String(u.points) }),
-    t(input.locale, 'checkinTotal', { days: String(u.total_checkins) }),
-    t(input.locale, 'checkinStreak', { days: String(u.streak) }),
-    t(input.locale, 'checkinMax', { days: String(u.max_streak) }),
-    checkedToday ? t(input.locale, 'checked') : t(input.locale, 'unchecked'),
+    t(input.locale)('pointsTitle', { name: mark(u.user_name || t(input.locale)('user')) }),
+    t(input.locale)('points', { points: String(u.points) }),
+    t(input.locale)('checkinTotal', { days: String(u.total_checkins) }),
+    t(input.locale)('checkinStreak', { days: String(u.streak) }),
+    t(input.locale)('checkinMax', { days: String(u.max_streak) }),
+    checkedToday ? t(input.locale)('checked') : t(input.locale)('unchecked'),
   ].join('\n'));
 }
 
@@ -150,24 +150,24 @@ export async function pointsRank(
   runtime: GroupSuiteRuntime,
 ): Promise<SendContent> {
   const M = getCheckinModel(runtime.db);
-  if (!M) return t(input.locale, 'checkinDb');
+  if (!M) return t(input.locale)('checkinDb');
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
   const all = (await M.select().where(
     { context_type: ctxType, context_id: ctxId },
   )) as Record<string, unknown>[];
-  if (all.length === 0) return t(input.locale, 'checkinEmpty');
+  if (all.length === 0) return t(input.locale)('checkinEmpty');
   const sorted = all.sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
   const top = sorted.slice(0, cfg.rankSize);
   const medals = ['🥇', '🥈', '🥉'];
   const echo = createEcho();
   const lines = top.map((u, i) => {
     const prefix = i < 3 ? medals[i] : `${i + 1}.`;
-    return t(input.locale, 'pointsRow', { prefix, name: echo.mark(u.user_name || u.user_id), points: String(u.points), days: String(u.total_checkins) });
+    return t(input.locale)('pointsRow', { prefix, name: echo.mark(u.user_name || u.user_id), points: String(u.points), days: String(u.total_checkins) });
   });
-  const title = ctxType === 'group' ? t(input.locale, 'groupPoints')
-    : ctxType === 'channel' ? t(input.locale, 'channelPoints') : t(input.locale, 'privatePoints');
+  const title = ctxType === 'group' ? t(input.locale)('groupPoints')
+    : ctxType === 'channel' ? t(input.locale)('channelPoints') : t(input.locale)('privatePoints');
   const { id: userId } = resolveSender(input);
   const myRank = sorted.findIndex((u) => u.user_id === userId);
-  const footer = myRank >= 0 ? t(input.locale, 'myRankFooter', { rank: myRank + 1 }) : '';
+  const footer = myRank >= 0 ? t(input.locale)('myRankFooter', { rank: myRank + 1 }) : '';
   return echo.content(`${title}\n${lines.join('\n')}${footer}`);
 }

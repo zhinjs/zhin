@@ -3,7 +3,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -136,7 +136,7 @@ export function LarkWorkbench({
   initialTab = 'runtime',
   localeOverride,
 }: LarkWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale: 'zh-CN' | 'en' = localeOverride ?? (detectedLocale === 'en' ? 'en' : 'zh-CN');
   const msg = LARK_WORKBENCH_MESSAGES[locale];
   const translator = useMemo(() => createLarkDictionaryTranslator(locale), [locale]);

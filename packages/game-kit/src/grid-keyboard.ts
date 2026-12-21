@@ -160,14 +160,14 @@ export function buildGridKeyboard<T>(options: GridKeyboardOptions<T>): SendConte
 
   const actionable = (!terminal && cells.some(cell => !cell.disabled))
     || (postChoices ?? []).some(choice => !choice.disabled);
-  if (replyHint && actionable) textLines.push(gameMessages(options.locale, 'replyOrdinalOrLabel'));
+  if (replyHint && actionable) textLines.push(gameMessages(options.locale)('replyOrdinalOrLabel'));
 
   const parts = [
     segment.text(textLines.join('\n')),
     segment.keyboard(buttonRows, {
       fallback: fallbackHint || Object.keys(fallback).length > 0
         ? {
-            hint: fallbackHint ?? gameMessages(options.locale, 'chooseNumber'),
+            hint: fallbackHint ?? gameMessages(options.locale)('chooseNumber'),
             map: fallback,
           }
         : undefined,

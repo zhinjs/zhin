@@ -1,5 +1,6 @@
 import type React from 'react';
-import type { PluginUiText } from '../ui/locale.js';
+import type { ConsoleLocale } from '@zhin.js/console';
+import type { IntlTranslator } from '../ui/intl.js';
 
 /** 评论草稿的线上视图（各适配器 `console.ts` 返回；字段名在两家适配器间一致）。 */
 export interface ReviewDraftBase {
@@ -34,8 +35,8 @@ export interface ReviewStatus<E extends ReviewEndpointBase = ReviewEndpointBase>
 
 /** 传给 `renderLoginExtras` / `renderResources` 的页面能力。 */
 export interface ReviewContext {
-  readonly t: PluginUiText['t'];
-  readonly locale: PluginUiText['locale'];
+  readonly t: IntlTranslator;
+  readonly locale: ConsoleLocale;
   /** 资源名词（随语言），如“视频” / “文章”。 */
   readonly noun: string;
   /** 正在执行的登录类动作（RPC 方法名）；没有则为 undefined。 */
@@ -65,9 +66,9 @@ export interface CommentReviewSpec<E extends ReviewEndpointBase<D>, D extends Re
   /** 登录账号：用于显示 `名称 · uid 编号`。 */
   readonly account: (endpoint: E) => { readonly id?: string; readonly name?: string };
   /** 草稿所属资源的显示名（如 `av123`、`文章 456`）。 */
-  readonly draftResource: (draft: D, t: PluginUiText['t']) => string;
+  readonly draftResource: (draft: D, t: IntlTranslator) => string;
   /** 登录状态下方的说明（未登录 / 失效 / Cookie 来源…），返回 undefined 则不显示。 */
-  readonly loginHint?: (endpoint: E, t: PluginUiText['t']) => string | undefined;
+  readonly loginHint?: (endpoint: E, t: IntlTranslator) => string | undefined;
   /** 登录区的额外操作，如 Bilibili 的扫码登录。 */
   readonly renderLoginExtras?: (endpoint: E, context: ReviewContext) => React.ReactNode;
   /** 管理的资源列表（视频 / 文章…）；用 {@link ReviewResourceList} 排版。 */

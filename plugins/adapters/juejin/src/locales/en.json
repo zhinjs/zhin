@@ -1,0 +1,43 @@
+{
+  "login-text": {
+    "none": "The Juejin adapter has not started.",
+    "ok": "[{id}] Signed in: {name} (cookie from config or environment)",
+    "expired": "[{id}] Login expired; update JUEJIN_COOKIE and restart.",
+    "anonymous": "[{id}] Not signed in (public comments are read-only; sending is unavailable).",
+    "drafts": "{count} drafts awaiting review",
+    "circuit": "Circuit open ({code}); polling and sending are stopped"
+  },
+  "review": {
+    "sending": " (sending)",
+    "interrupted": " (last send outcome is unknown and may have been posted; check Juejin first)",
+    "noticeDraft": "A new Juejin comment reply is waiting for your approval:",
+    "noticeReview": "Review it on the Console \"Juejin comment review\" page, or: {command}",
+    "noticeReviewConsole": "Review it on the Console \"Juejin comment review\" page",
+    "noticeExpired": "Your Juejin login has expired (cookie from config or environment), so replies cannot be posted. Update the cookie and restart.",
+    "original": "  Original comment by {author}: {text}",
+    "reply": "  Proposed reply: {text}",
+    "empty": "No Juejin comment drafts are awaiting review.",
+    "more": "(Showing the latest {shown} of {total} drafts)",
+    "list": "{count} drafts awaiting review:",
+    "sendHint": "Send: {command}",
+    "editHint": "Edit: {command}",
+    "dropHint": "Discard: {command}",
+    "content": "<new content>",
+    "editUsage": "Usage: {command} <id> {content}",
+    "editRequired": "Provide new draft text. The edit command invocation is unavailable in this environment.",
+    "missing": "Draft {id} was not found.",
+    "edited": "Updated; not sent yet:",
+    "approveHint": "After reviewing, approve with: {command}",
+    "dropped": "Draft {id} discarded without sending.",
+    "sent": "Posted to Juejin: {url}",
+    "failed": "Draft {id} operation failed: {error}",
+    "busy": "Draft {id} is being sent. Please wait.",
+    "disabled": "Outbound is not allowed (sendMode is off, or the article is no longer whitelisted).",
+    "circuit": "Juejin risk controls stopped this endpoint. Draft {id} is retained and was not sent. Check the account on the website, resolve the issue, then restart the plugin.",
+    "cookie": "Not signed in to Juejin or the login expired, so the draft was kept unsent. Update JUEJIN_COOKIE and restart.",
+    "limited": "Sending too quickly. Try again after {seconds} seconds; draft {id} is retained.",
+    "invalid": "Invalid draft: replies must be nonempty and at most {limit} characters.",
+    "unknown": "Juejin did not confirm the result; draft {id} may already be posted. Check the article comments before resending or discarding.",
+    "platform": "Juejin returned an error; draft {id} is retained: {error}"
+  }
+}

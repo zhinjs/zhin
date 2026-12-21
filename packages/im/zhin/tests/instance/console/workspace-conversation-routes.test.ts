@@ -225,9 +225,9 @@ describe.skipIf(!sqliteAvailable)('Console workspace directory', () => {
     expect((await (await other.commands({ type: 'group', id: 'room' })).json()).data.quick).toEqual(['/菜单']);
   });
 
-  it('answers an unsupported ?locale= on quick commands with 400 invalid_locale and keeps zh-CN without one (#1250 batch 77)', async () => {
+  it('answers an invalid ?locale= on quick commands with 400 invalid_locale and keeps zh-CN without one (#1250 batch 77)', async () => {
     const f = await fixture({ commands: { prefix: '/', names: ['ping'] } });
-    for (const locale of ['en-US', 'fr', '']) {
+    for (const locale of ['not_a_locale!', '123', '']) {
       const response = await f.commands({ type: 'group', id: 'room', locale });
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ success: false, code: 'invalid_locale', error: 'locale 只能是 zh-CN 或 en（locale must be zh-CN or en）' });

@@ -9,7 +9,7 @@ export default defineAgentTool({
   inputSchema: z.object({}),
   async execute(_input, context) {
     const Subs = getRssSubs(context.use(rssRuntimeToken).db);
-    if (!Subs) return t(context.locale, 'databaseUnavailable');
+    if (!Subs) return t(context.locale)('databaseUnavailable');
 
     const all = (await Subs.select()) as Array<{
       channel_type: string;
@@ -17,7 +17,7 @@ export default defineAgentTool({
       feed_title?: string;
       url: string;
     }>;
-    if (all.length === 0) return t(context.locale, 'allEmpty');
+    if (all.length === 0) return t(context.locale)('allEmpty');
 
     const grouped = new Map<string, typeof all>();
     for (const sub of all) {
@@ -34,6 +34,6 @@ export default defineAgentTool({
         lines.push(`  - ${s.feed_title || s.url}`);
       }
     }
-    return t(context.locale, 'allList', { count: all.length, items: lines.join('\n') });
+    return t(context.locale)('allList', { count: all.length, items: lines.join('\n') });
   },
 });

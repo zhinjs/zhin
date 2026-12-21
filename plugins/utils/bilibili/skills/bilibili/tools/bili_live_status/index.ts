@@ -24,14 +24,14 @@ export default defineAgentTool({
         return formatRoom(info, live?.uname ?? '', live?.liveTime ?? 0, Date.now(), context.locale);
       }
       const upUid = uid ? parseUid(uid) : undefined;
-      if (!upUid) return t(context.locale, 'toolInput');
+      if (!upUid) return t(context.locale)('toolInput');
       const live = (await client.getLiveStatus([upUid])).get(upUid);
-      if (!live) return t(context.locale, 'noRoom', { uid: upUid });
-      return [`${live.uname || upUid}：${liveStatusText(live.liveStatus, context.locale)}`, live.title && t(context.locale, 'title', { title: live.title }), live.url]
+      if (!live) return t(context.locale)('noRoom', { uid: upUid });
+      return [`${live.uname || upUid}：${liveStatusText(live.liveStatus, context.locale)}`, live.title && t(context.locale)('title', { title: live.title }), live.url]
         .filter(Boolean)
         .join('\n');
     } catch (error) {
-      return t(context.locale, 'failed', { error: (error as Error).message });
+      return t(context.locale)('failed', { error: (error as Error).message });
     }
   },
 });

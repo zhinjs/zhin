@@ -3,7 +3,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -133,7 +133,7 @@ export function WecomWorkbench({
   initialTab = 'runtime',
   localeOverride,
 }: WecomWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale: 'zh-CN' | 'en' = localeOverride ?? (detectedLocale === 'en' ? 'en' : 'zh-CN');
   const msg = WECOM_WORKBENCH_MESSAGES[locale];
   const translator = useMemo(() => createWecomDictionaryTranslator(locale), [locale]);

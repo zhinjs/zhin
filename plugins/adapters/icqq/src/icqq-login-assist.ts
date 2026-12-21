@@ -128,7 +128,7 @@ export class IcqqLoginDriver {
   }
 
   /** Start a new attempt (supersedes the previous flow of this Endpoint instance). */
-  begin(title: string | null = t(this.#o.locale, 'loginConnecting')): LoginFlow | undefined {
+  begin(title: string | null = t(this.#o.locale)('loginConnecting')): LoginFlow | undefined {
     this.invalidate();
     if (this.#o.signal?.aborted) return undefined;
     try {
@@ -211,7 +211,7 @@ export class IcqqLoginDriver {
       const message = error instanceof Error ? error.message : String(error);
       this.#o.logger.warn(formatCompact({ op: 'login_assist_failed', endpoint: this.#o.endpointKey, type: kind, error: message }));
       const mapped = mapIcqqLoginError({ message }, this.#o.locale);
-      this.#flow?.fail(mapped.code, t(this.#o.locale, 'loginSdkCallFailed', { error: sanitizeIcqqLoginMessage(message) }), mapped.next);
+      this.#flow?.fail(mapped.code, t(this.#o.locale)('loginSdkCallFailed', { error: sanitizeIcqqLoginMessage(message) }), mapped.next);
     }).finally(() => {
       if (token === this.#token) this.#running = false;
     });
@@ -255,7 +255,7 @@ export class IcqqLoginDriver {
     const last = this.#last;
     const flow = this.flow;
     if (!flow || last?.kind !== 'qrcode' || flow.snapshot().activeTaskId) return;
-    const text = sanitizeIcqqLoginMessage(message) || t(this.#o.locale, 'qrExpired');
+    const text = sanitizeIcqqLoginMessage(message) || t(this.#o.locale)('qrExpired');
     if (code === ICQQ_QR_RESULT.timeout || code === ICQQ_QR_RESULT.canceled) {
       this.invalidate();
       flow.outcome({ result: 'expired', code: 'challenge_expired', message: text, next: 'refresh_challenge' });
@@ -273,7 +273,7 @@ export class IcqqLoginDriver {
   async refresh(): Promise<boolean> {
     const client = this.#o.client;
     if (this.#last?.kind !== 'qrcode' || !this.flow || typeof client.fetchQrcode !== 'function') return false;
-    this.#flow!.step('info', t(this.#o.locale, 'qrRefreshing'));
+    this.#flow!.step('info', t(this.#o.locale)('qrRefreshing'));
     await client.fetchQrcode();
     return true;
   }
@@ -344,20 +344,20 @@ export class IcqqLoginDriver {
       const flow = this.#current(token);
       if (!flow) return;
       if (retcode === ICQQ_QR_RESULT.waitingForScan || retcode === ICQQ_QR_RESULT.waitingForConfirm || retcode < 0) {
-        const message = retcode === ICQQ_QR_RESULT.waitingForScan ? t(this.#o.locale, 'qrNotScanned')
-          : retcode === ICQQ_QR_RESULT.waitingForConfirm ? t(this.#o.locale, 'qrScanned')
-            : t(this.#o.locale, 'loginErrorNetwork');
+        const message = retcode === ICQQ_QR_RESULT.waitingForScan ? t(this.#o.locale)('qrNotScanned')
+          : retcode === ICQQ_QR_RESULT.waitingForConfirm ? t(this.#o.locale)('qrScanned')
+            : t(this.#o.locale)('loginErrorNetwork');
         flow.outcome({ result: 'rejected', ...(retcode < 0 ? { code: 'network' as const } : {}), message, next: 'retry_input' });
         return this.#driveQr(event, token);
       }
       if (retcode !== ICQQ_QR_RESULT.ok) {
-        flow.outcome({ result: 'expired', code: 'challenge_expired', message: t(this.#o.locale, 'qrExpired'), next: 'refresh_challenge' });
+        flow.outcome({ result: 'expired', code: 'challenge_expired', message: t(this.#o.locale)('qrExpired'), next: 'refresh_challenge' });
         await this.#newQr();
         return;
       }
     }
     if (!this.#current(token)) return;
-    this.#flow!.verifying(t(this.#o.locale, 'loginVerifying'));
+    this.#flow!.verifying(t(this.#o.locale)('loginVerifying'));
     if (canQuery) await client.qrcodeLogin!();
     else await client.login();
   }
@@ -399,18 +399,18 @@ export class IcqqLoginDriver {
       }
       if (retcode === ICQQ_QR_RESULT.waitingForConfirm && !announced) {
         announced = true;
-        flow.step('info', t(this.#o.locale, 'qrScanned'));
+        flow.step('info', t(this.#o.locale)('qrScanned'));
       }
       if (retcode === ICQQ_QR_RESULT.timeout || retcode === ICQQ_QR_RESULT.canceled) {
         if (this.#qrAutoRefreshes < ICQQ_QR_AUTO_REFRESH_LIMIT) {
           this.#qrAutoRefreshes += 1;
-          flow.step('info', t(this.#o.locale, 'qrExpiredRefreshing'));
+          flow.step('info', t(this.#o.locale)('qrExpiredRefreshing'));
           void this.#newQr().catch((error: unknown) => {
             this.#o.logger.warn(formatCompact({ op: 'login_assist_qr_refresh_failed', endpoint: this.#o.endpointKey, error: error instanceof Error ? error.message : String(error) }));
           });
           return;
         }
-        flow.outcome({ result: 'expired', code: 'challenge_expired', message: t(this.#o.locale, 'qrExpired'), next: 'refresh_challenge' });
+        flow.outcome({ result: 'expired', code: 'challenge_expired', message: t(this.#o.locale)('qrExpired'), next: 'refresh_challenge' });
         flow.end('expired');
         return;
       }
@@ -437,11 +437,11 @@ export class IcqqLoginDriver {
       if (!ticket || (nt && !randstr)) {
         flow.outcome({
           result: 'rejected', code: 'code_invalid', next: 'retry_input',
-          message: t(this.#o.locale, ticket ? 'sliderRandstrMissing' : 'loginErrorCodeInvalid'),
+          message: t(this.#o.locale)(ticket ? 'sliderRandstrMissing' : 'loginErrorCodeInvalid'),
         });
         continue;
       }
-      flow.verifying(t(this.#o.locale, 'loginVerifyingSlider'));
+      flow.verifying(t(this.#o.locale)('loginVerifyingSlider'));
       await this.#o.client.submitSlider(icqqSliderSubmission({ ticket, randstr }, nt));
       return;
     }
@@ -461,7 +461,7 @@ export class IcqqLoginDriver {
         this.#last = { kind: 'sms', event };
         return this.#driveSms(event, token);
       }
-      this.#flow!.verifying(t(this.#o.locale, 'loginVerifyingDevice'));
+      this.#flow!.verifying(t(this.#o.locale)('loginVerifyingDevice'));
       await this.#o.client.login();
       return;
     }
@@ -473,10 +473,10 @@ export class IcqqLoginDriver {
       const answer = await this.#ask(token, smsDescriptor({ phone }, this.#o.locale));
       if (!answer) return;
       if (answer.actionId === 'resend') {
-        if (await this.#sendSms(token)) this.#current(token)?.step('info', t(this.#o.locale, 'smsResent'));
+        if (await this.#sendSms(token)) this.#current(token)?.step('info', t(this.#o.locale)('smsResent'));
         continue;
       }
-      this.#flow!.verifying(t(this.#o.locale, 'loginVerifyingSms'));
+      this.#flow!.verifying(t(this.#o.locale)('loginVerifyingSms'));
       await this.#o.client.submitSmsCode((answer.values.input ?? '').trim());
       return;
     }
@@ -488,7 +488,7 @@ export class IcqqLoginDriver {
     if (this.#smsSentAt > 0 && waitMs > 0) {
       this.#flow?.outcome({
         result: 'rejected', code: 'rate_limited', next: 'wait', retryAfterMs: waitMs,
-        message: t(this.#o.locale, 'loginErrorRateLimited'),
+        message: t(this.#o.locale)('loginErrorRateLimited'),
       });
       return false;
     }
@@ -502,7 +502,7 @@ export class IcqqLoginDriver {
       const code = classifyIcqqSmsFailure(error);
       this.#current(token)?.outcome({
         result: 'rejected', code, next: code === 'rate_limited' ? 'wait' : 'retry_input',
-        message: t(this.#o.locale, 'smsSendFailed', { error: sanitizeIcqqLoginMessage(message) || t(this.#o.locale, 'loginErrorUnknown') }),
+        message: t(this.#o.locale)('smsSendFailed', { error: sanitizeIcqqLoginMessage(message) || t(this.#o.locale)('loginErrorUnknown') }),
       });
       return false;
     }
@@ -514,7 +514,7 @@ export class IcqqLoginDriver {
     const url = typeof event.url === 'string' && event.url ? event.url : undefined;
     const answer = await this.#ask(token, authDescriptor({ url, device: event.device }, this.#o.locale));
     if (!answer) return;
-    this.#flow!.verifying(t(this.#o.locale, 'loginVerifyingAuth'));
+    this.#flow!.verifying(t(this.#o.locale)('loginVerifyingAuth'));
     await this.#o.client.login();
   }
 }

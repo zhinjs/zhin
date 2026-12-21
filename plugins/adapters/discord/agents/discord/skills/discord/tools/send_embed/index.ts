@@ -24,11 +24,11 @@ export default defineAgentTool<{ title?: string; description?: string; color?: n
       try {
         embedData.fields = JSON.parse(fields);
       } catch {
-        return { success: false, message: t(context.locale, 'invalidFields') };
+        return { success: false, message: t(context.locale)('invalidFields') };
       }
     }
     // `discord:embed` is the Discord adapter's namespaced outbound segment (rendered by formatOutboundBody).
     const result = await sendToCurrentConversation(context, { type: 'discord:embed', data: embedData });
-    return { ...result, message: t(context.locale, result.success ? 'embedSent' : 'operationFailed') };
+    return { ...result, message: t(context.locale)(result.success ? 'embedSent' : 'operationFailed') };
   },
 });

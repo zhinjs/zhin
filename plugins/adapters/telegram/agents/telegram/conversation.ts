@@ -14,7 +14,7 @@ export function currentChat(context: TelegramToolContext, options: { readonly al
   const conversation = origin?.kind === 'im' && origin.platform === 'telegram' ? origin.conversation : undefined;
   const id = Number(conversation?.id);
   if (!conversation || (conversation.kind === 'private' && !options.allowPrivate) || !Number.isSafeInteger(id) || id === 0) {
-    throw new Error(t(context.locale, options.allowPrivate ? 'conversationRequired' : 'chatRequired'));
+    throw new Error(t(context.locale)(options.allowPrivate ? 'conversationRequired' : 'chatRequired'));
   }
   context.signal?.throwIfAborted();
   return id;
@@ -27,7 +27,7 @@ export function currentChat(context: TelegramToolContext, options: { readonly al
 export async function sendToCurrentChat(context: TelegramToolContext, content: SendContent) {
   currentChat(context, { allowPrivate: true });
   const conversation = context.origin.kind === 'im' ? context.origin.conversation : undefined;
-  if (!conversation) throw new Error(t(context.locale, 'conversationRequired'));
+  if (!conversation) throw new Error(t(context.locale)('conversationRequired'));
   // Built from model input: Core admits only remote / inline media and platform tokens (ADR 0056 §2).
   const receipt = await context.use(outboundMessageToken).send({
     requester: context.owner.id,

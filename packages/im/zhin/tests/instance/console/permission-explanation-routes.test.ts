@@ -201,6 +201,6 @@ it('localizes authority explanations without changing identity or invoking check
   const stale = await f.request('/explain?locale=en', { generation: 1, commandId: f.commandId('admin') });
   expect(stale.status).toBe(409); expect((await stale.json()).error).toContain('generation changed');
   expect((await f.request('?locale=en&locale=zh-CN')).status).toBe(400);
-  expect((await f.request('/explain?locale=de', { generation: 0, commandId: f.commandId('admin') })).status).toBe(400);
+  expect((await f.request('/explain?locale=not_a_locale!', { generation: 0, commandId: f.commandId('admin') })).status).toBe(400);
   expectNoExecution(f);
 });

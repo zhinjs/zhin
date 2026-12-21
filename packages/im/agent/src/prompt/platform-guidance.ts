@@ -50,7 +50,7 @@ interface Words {
   unit: { s: string; min: string; h: string; d: string };
 }
 
-const WORDS: Record<Locale, Words> = {
+const WORDS: Readonly<Partial<Record<Locale, Words>> & { readonly en: Words; readonly 'zh-CN': Words }> = {
   en: {
     title: '# Platform',
     adapterNotes: '## Adapter notes',
@@ -116,7 +116,8 @@ function range(value: { min?: number; max?: number } | undefined, w: Words): str
 }
 
 function words(locale: Locale | undefined): Words {
-  return WORDS[resolveLocale(locale)];
+  const resolved = resolveLocale(locale);
+  return WORDS[resolved] ?? (resolved.startsWith('zh') ? WORDS['zh-CN'] : WORDS.en);
 }
 
 /** Behaviour-relevant lines only, in a fixed order. */

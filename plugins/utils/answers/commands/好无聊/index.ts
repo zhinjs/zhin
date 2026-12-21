@@ -12,7 +12,7 @@ export default defineCommand<AnswersConfig>({
   execute(context) {
     const { input, use, locale } = context;
     const key = quizKey(input);
-    if (!key) return messages(locale, 'conversation');
+    if (!key) return messages(locale)('conversation');
     const settings = answersSettingsFor(context);
     const question = use(quizServiceToken).ask({ key: key, kind: 'fun', bank: FUN_QUESTIONS, timeoutSeconds: settings.quizTimeoutSeconds, now: Date.now(), locale: locale });
     return formatQuestion('fun', question, settings.quizTimeoutSeconds, locale);

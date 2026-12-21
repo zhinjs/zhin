@@ -1,5 +1,5 @@
 import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 /**
  * WeCom (企业微信) protocol helpers — no legacy Adapter/Endpoint / segment-mapper.
  * Canonicalization is owned by gateway/core before endpoint.send.
@@ -7,6 +7,8 @@ import { createMessages, type Locale } from 'zhin.js/i18n';
 
 import { createHash, createDecipheriv, timingSafeEqual } from 'node:crypto';
 import type { ConversationRef } from '@zhin.js/im-contract';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /** One endpoint config after AdapterIndex expands `plugins.<instanceKey>.endpoints`. */
 export interface WecomEndpointConfig extends EndpointProfileConfiguration {
@@ -277,7 +279,7 @@ export function wecomInboundConversation(endpointKey: string, msg: WecomMessage)
 /**
  * Wire-encode an already-rendered outbound payload into WeCom message/send body parts.
  */
-const outboundMessages = createMessages({ link: { 'zh-CN': '链接', en: 'Link' } });
+const outboundMessages = createTranslator({ "zh-CN": localeZhCN.protocol, en: localeEn.protocol });
 
 export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSendBody {
   if (typeof payload === 'string') {
@@ -331,7 +333,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSend
           mediaType = 'news';
           mediaData = {
             articles: [{
-              title: data.title || outboundMessages(locale, 'link'),
+              title: data.title || outboundMessages(locale)('link'),
               description: data.text || data.content || '',
               url: data.url,
               picurl: data.picUrl,

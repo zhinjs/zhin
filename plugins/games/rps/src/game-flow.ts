@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale } from 'zhin.js/i18n';
 import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import type { RpsSessionRow } from './models.js';
 import {
@@ -10,6 +10,8 @@ import {
 } from './engine.js';
 import type { SessionService } from './session-service.js';
 import { buildRpsView } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /**
  * Plugin Runtime: render the board as text. Interactive in-place board editing
@@ -34,9 +36,9 @@ export async function startGame(
     const locale = resolveLocale(active ? active.locale : message.locale);
     if (active) {
       if (active.player_id === message.sender.id) {
-        return messages(locale, 'text1');
+        return messages(locale)('text1');
       }
-      return messages(locale, 'text2', { p0: active.player_name });
+      return messages(locale)('text2', { p0: active.player_name });
     }
     const session = await services.createSession(message);
     return renderView(session, message);
@@ -52,11 +54,11 @@ export async function handleChoice(
   return services.runInScope({ scope: channelKey(message), run: async () => {
     const session = await services.getById(sessionId);
     const locale = resolveLocale(session ? session.locale : message.locale);
-    if (!session) return messages(locale, 'text3');
+    if (!session) return messages(locale)('text3');
     if (session.status !== 'active' && choiceId !== 'restart') {
-      return messages(locale, 'text4');
+      return messages(locale)('text4');
     }
-    if (session.player_id !== message.sender.id) return messages(locale, 'text5');
+    if (session.player_id !== message.sender.id) return messages(locale)('text5');
 
     if (choiceId === 'restart') {
       if (session.status === 'active') {
@@ -70,7 +72,7 @@ export async function handleChoice(
     }
 
     const player = choiceId as RpsMove;
-    if (!['rock', 'paper', 'scissors'].includes(player)) return messages(locale, 'text6');
+    if (!['rock', 'paper', 'scissors'].includes(player)) return messages(locale)('text6');
 
     const bot = randomBotMove();
     const result = resolveRound(player, bot);
@@ -105,19 +107,11 @@ export async function continueGame(
       message.sender.id,
     );
     const locale = resolveLocale(session ? session.locale : message.locale);
-    if (!session) return messages(locale, 'text7');
+    if (!session) return messages(locale)('text7');
     return renderView(session, message);
   } });
 }
 
 export { RPS_PREFIX };
 
-const messages = createMessages({
-  text1: { 'zh-CN': "你已有进行中的猜拳，请使用当前对局的操作入口。", en: "You already have an active game. Continue using its controls." },
-  text2: { 'zh-CN': "本频道 {p0} 正在猜拳对决中。", en: "{p0} is playing rock, paper, scissors in this channel." },
-  text3: { 'zh-CN': "对局不存在。", en: "This game no longer exists." },
-  text4: { 'zh-CN': "对局已结束，请点击再来一局。", en: "This game has ended. Choose Play again." },
-  text5: { 'zh-CN': "这是别人的对局。", en: "This game belongs to another player." },
-  text6: { 'zh-CN': "无效出拳。", en: "Invalid move." },
-  text7: { 'zh-CN': "你没有进行中的猜拳，请使用当前对局的操作入口。", en: "You have no active rock, paper, scissors game." },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

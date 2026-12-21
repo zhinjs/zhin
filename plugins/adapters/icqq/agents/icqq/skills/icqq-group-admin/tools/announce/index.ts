@@ -16,6 +16,6 @@ export default defineAgentTool<{ content: string }>({
   permissions: ['platform:admin', 'bot:admin'],
   async execute({ content }, context) {
     await context.$client.sendGroupNotice(currentGroup(context), content);
-    return { success: true, message: t(context.locale, 'announcementSent') };
+    return { success: true, message: t(context.locale)('announcementSent') };
   },
 });

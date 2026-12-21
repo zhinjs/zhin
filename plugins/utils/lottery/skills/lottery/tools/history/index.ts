@@ -11,7 +11,7 @@ export default defineAgentTool<{ game: string; count?: number }>({
   async execute({ game, count }, context) {
     const runtime = context.use(lotteryRuntimeToken);
     const gid = parseGameId(game);
-    if (!gid) return t(context.locale, 'invalidGame');
+    if (!gid) return t(context.locale)('invalidGame');
     const lim = Math.min(30, count || 10);
     return JSON.stringify(await loadDraws(runtime.db, gid, lim));
   },

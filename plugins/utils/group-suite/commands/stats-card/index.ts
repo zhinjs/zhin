@@ -19,7 +19,7 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
     const runtime = resolveGroupSuiteRuntime(context);
     await flushStatsBuffer(runtime);
     const stats = await queryStats(resolveGroupId(context.input), todayStr(), runtime);
-    const data = buildStatsRankReportData(stats, t(context.locale, 'statsTodayGroup'),
+    const data = buildStatsRankReportData(stats, t(context.locale)('statsTodayGroup'),
       groupSuiteConfigFor(context, context.input).rankSize, resolveSender(context.input).id);
     return segment.html({ html: await buildStatsRankHtml(data, context.locale), width: 540,
       backgroundColor: STATS_REPORT_CANVAS, fileName: 'group-stats.png' });

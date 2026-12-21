@@ -124,7 +124,7 @@ export class BilibiliWatcher {
     const now = this.#now;
     return [...this.#backoff.entries()]
       .filter(([, entry]) => entry.until > now)
-      .map(([key, entry]) => messages(locale, 'backoff', {key, minutes: Math.ceil((entry.until - now) / 60_000), reason: entry.reason}));
+      .map(([key, entry]) => messages(locale)('backoff', {key, minutes: Math.ceil((entry.until - now) / 60_000), reason: entry.reason}));
   }
 
   async #push(rows: readonly BiliRow[], content: (locale: Locale) => string): Promise<number> {

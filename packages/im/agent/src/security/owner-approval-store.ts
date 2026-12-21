@@ -55,11 +55,11 @@ export class OwnerApprovalStore {
     locale?: Locale,
   ): { ok: true; id: string } | { ok: false; error: string } {
     const trimmed = pattern.trim();
-    if (!trimmed) return { ok: false, error: t(locale, 'emptyPattern') };
+    if (!trimmed) return { ok: false, error: t(locale)('emptyPattern') };
     try {
       new RegExp(trimmed);
     } catch (error) {
-      return { ok: false, error: t(locale, 'invalidPattern', { error: error instanceof Error ? error.message : String(error) }) };
+      return { ok: false, error: t(locale)('invalidPattern', { error: error instanceof Error ? error.message : String(error) }) };
     }
     const document = this.#read();
     const key = addressKey(address);
@@ -85,14 +85,14 @@ export class OwnerApprovalStore {
     locale?: Locale,
   ): { ok: true } | { ok: false; error: string } {
     const id = ruleId.trim();
-    if (!id) return { ok: false, error: t(locale, 'emptyId') };
+    if (!id) return { ok: false, error: t(locale)('emptyId') };
     const document = this.#read();
     const key = addressKey(address);
     const entry = document.endpoints[key];
-    if (!entry?.bashRules.length) return { ok: false, error: t(locale, 'noRules') };
+    if (!entry?.bashRules.length) return { ok: false, error: t(locale)('noRules') };
     const next = entry.bashRules.filter((rule) => rule.id !== id && !rule.id.startsWith(id));
     if (next.length === entry.bashRules.length) {
-      return { ok: false, error: t(locale, 'missingId', { id }) };
+      return { ok: false, error: t(locale)('missingId', { id }) };
     }
     this.#write({
       version: STORE_VERSION,

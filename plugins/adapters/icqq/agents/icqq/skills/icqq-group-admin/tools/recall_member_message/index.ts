@@ -27,7 +27,7 @@ export default defineAgentTool({
     ]);
     if (!(self.role === 'owner' && (target.role === 'admin' || target.role === 'member'))
       && !(self.role === 'admin' && target.role === 'member')) {
-      return { success: false, message: t(context.locale, 'recallForbidden') };
+      return { success: false, message: t(context.locale)('recallForbidden') };
     }
     return recallMessage(context, message_id);
   },

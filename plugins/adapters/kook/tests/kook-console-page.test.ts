@@ -339,7 +339,7 @@ describe('KOOK custom TSX console workbench', () => {
     expect(combined).toContain('JSON.parse');
     expect(combined).toContain('handleUnauthorized');
     expect(combined).toContain('resolvePluginId');
-    expect(combined).toContain('useLocale');
+    expect(combined).toContain('useCurrentLocale');
     expect(combined).toContain('/scope/kook/');
     expect(combined).toContain('WorkbenchDrawer');
     expect(combined).toContain('AdapterWorkbenchShell');

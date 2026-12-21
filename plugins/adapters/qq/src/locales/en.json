@@ -1,0 +1,48 @@
+{
+  "agents": {
+    "qq": {
+      "messages": {
+        "operationFailed": "Operation failed",
+        "roleAdded": "Role added to the member",
+        "createFailed": "Creation failed",
+        "namedRoleCreated": "Role \"{p0}\" created",
+        "roleRemoved": "Role removed from the member",
+        "conversationRequired": "This operation requires the current QQ official bot conversation",
+        "groupRequired": "This operation requires the current QQ group",
+        "channelRequired": "This operation requires the current QQ guild channel",
+        "messageOutsideConversation": "The message ID does not belong to this conversation; do not guess message IDs",
+        "ownMessageRequired": "This tool can only recall messages the bot sent (the ID from its send receipt)",
+        "botNotManager": "The bot is not an owner or admin of this group, so the platform does not allow this",
+        "targetNotMember": "The target must be an ordinary member of this group (owners, admins and bots cannot be targeted)",
+        "messageRecalled": "The platform confirmed the message was recalled",
+        "recallUnconfirmed": "Recall was not confirmed (QQ only allows recalling messages younger than 2 minutes); do not retry automatically",
+        "memberKicked": "Removed member {p0} from this group",
+        "blacklistFailed": "The member was removed, but adding them to the blacklist failed",
+        "muted": "Muted {user} for {seconds} seconds",
+        "unmuted": "Unmuted {user}",
+        "joinApproved": "Approved the join request from {user}",
+        "joinDeclined": "Declined the join request from {user}"
+      }
+    }
+  },
+  "i18n": {
+    "bindTaskFailed": "Could not create the binding task: {error}",
+    "kindPrompt": "Reply public or private to save the account, then start it explicitly.",
+    "cancelHint": "Send {command} to cancel.",
+    "bindingBusy": "⚠️ A QR binding is in progress; cancel it before starting another",
+    "kindBusy": "⚠️ Endpoint “{id}” is waiting for public/private selection",
+    "endpointSaved": "✅ Saved account “{id}” with botKind={kind}.\nintents: {intents}.\nThe account is inactive; start it explicitly.",
+    "existingFlow": "A QQ binding or public/private selection is already in progress; cancel it before trying again",
+    "scanLink": "Open this link in mobile QQ to scan and bind the bot:\n{url}",
+    "qrExpired": "The QR code expired. Refreshing; scan the new link…",
+    "noInteractiveKind": "\n(This source cannot answer public/private selection. Edit the configuration manually for a private bot.)",
+    "scanned": "✅ QR binding succeeded for endpoint “{id}”.\n{prompt}",
+    "writeFailed": "Binding succeeded but configuration could not be saved: {error}",
+    "bindingFailed": "❌ QQ binding failed: {error}",
+    "cancelled": "The active QQ binding was cancelled",
+    "pendingCancelled": "Binding for endpoint “{name}” cancelled; no files were written",
+    "noFlow": "No QQ binding is in progress",
+    "kindUnrecognized": "Unrecognized answer “{raw}”. {prompt}",
+    "configFailed": "Could not save configuration: {error}"
+  }
+}

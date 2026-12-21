@@ -66,7 +66,8 @@ describe('reply language set with /language', () => {
     expect(userSetReplyLocale({ locale: 'en', metadata: userSet('en') })).toBe('en');
     expect(userSetReplyLocale({ locale: 'zh-CN', metadata: userSet('en') })).toBeUndefined();
     expect(userSetReplyLocale({ locale: 'en', metadata: { [USER_REPLY_LOCALE_METADATA_KEY]: true } })).toBeUndefined();
-    expect(userSetReplyLocale({ locale: 'fr', metadata: { [USER_REPLY_LOCALE_METADATA_KEY]: 'fr' } })).toBeUndefined();
+    expect(userSetReplyLocale({ locale: 'ja', metadata: { [USER_REPLY_LOCALE_METADATA_KEY]: 'ja' } })).toBe('ja');
+    expect(userSetReplyLocale({ locale: 'not a locale!', metadata: { [USER_REPLY_LOCALE_METADATA_KEY]: 'not a locale!' } })).toBeUndefined();
     expect(formatReplyLanguageLine(undefined, true)).toBeUndefined();
   });
 

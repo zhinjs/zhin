@@ -107,21 +107,21 @@ function signedPct(delta: number): string {
 export function formatBacktestLine(s: BacktestSummary, locale?: Locale): string {
   const w = formatWeights(s.finalWeights);
   return [
-    t(locale, 'backtestAdaptive', { game: s.gameId, rate: pct(s.adaptiveAvgHitRate) }),
-    t(locale, 'backtestFixed', { rate: pct(s.fixedAvgHitRate) }),
-    t(locale, 'backtestRandom', { rate: pct(s.randomAvgHitRate) }),
-    t(locale, 'backtestDelta', { delta: signedPct(s.adaptiveVsRandom), count: s.periods, warmup: s.warmupPeriods }),
-    t(locale, 'finalWeights', { weights: w }),
+    t(locale)('backtestAdaptive', { game: s.gameId, rate: pct(s.adaptiveAvgHitRate) }),
+    t(locale)('backtestFixed', { rate: pct(s.fixedAvgHitRate) }),
+    t(locale)('backtestRandom', { rate: pct(s.randomAvgHitRate) }),
+    t(locale)('backtestDelta', { delta: signedPct(s.adaptiveVsRandom), count: s.periods, warmup: s.warmupPeriods }),
+    t(locale)('finalWeights', { weights: w }),
   ].join(' / ');
 }
 
 export function formatBacktestSection(summaries: BacktestSummary[], locale?: Locale): string {
   if (!summaries.length) return '';
   const lines = [
-    t(locale, 'backtestTitle'),
+    t(locale)('backtestTitle'),
     ...summaries.map(summary => formatBacktestLine(summary, locale)),
-    t(locale, 'backtestNote'),
-    t(locale, 'backtestFallback'),
+    t(locale)('backtestNote'),
+    t(locale)('backtestFallback'),
   ];
   return lines.join('\n');
 }

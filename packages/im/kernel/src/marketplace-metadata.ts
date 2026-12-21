@@ -32,7 +32,7 @@ export const PLUGIN_CATEGORIES = Object.freeze([
 export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number];
 
 /** Display labels of {@link PLUGIN_CATEGORIES}. */
-export const PLUGIN_CATEGORY_LABELS: Readonly<Record<PluginCategory, Readonly<Record<Locale, string>>>> = Object.freeze({
+export const PLUGIN_CATEGORY_LABELS: Readonly<Record<PluginCategory, Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>>> = Object.freeze({
   adapter: Object.freeze({ 'zh-CN': '平台适配器', en: 'Adapters' }),
   ai: Object.freeze({ 'zh-CN': 'AI 能力', en: 'AI' }),
   admin: Object.freeze({ 'zh-CN': '运维管理', en: 'Administration' }),

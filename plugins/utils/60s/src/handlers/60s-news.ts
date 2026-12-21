@@ -4,7 +4,7 @@ import type { SixtySClient } from '../client.js';
 
 export default async function (client: SixtySClient, locale?: Locale) {
   const data = await client.fetch('/60s', undefined, locale);
-  const lines = [t(locale, 'news', { date: String(data.date || '') }), ''];
+  const lines = [t(locale)('news', { date: String(data.date || '') }), ''];
   if (data.news && Array.isArray(data.news)) {
     lines.push(...data.news.map((n: string, i: number) => `${i + 1}. ${n}`));
   }

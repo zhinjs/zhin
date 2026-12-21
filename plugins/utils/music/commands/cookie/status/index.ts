@@ -9,15 +9,15 @@ export default defineCommand({
   permit: ['owner'],
   async execute({ use, locale }) {
     const allCreds = await use(musicRuntimeToken).credentials.list();
-    const lines: string[] = [t(locale, 'credentials')];
+    const lines: string[] = [t(locale)('credentials')];
     for (const source of ['qq', 'netease', 'kuwo', 'kugou'] as MusicSource[]) {
       const name = sourceName(source, locale);
       const creds = allCreds.filter((c) => c.source === source);
       if (creds.length === 0) {
-        lines.push(`${name}: ${t(locale, 'unset')}`);
+        lines.push(`${name}: ${t(locale)('unset')}`);
       } else {
         const keys = creds.map((c) => c.key).join(', ');
-        lines.push(`${name}: ${t(locale, 'count', { keys, count: creds.length })}`);
+        lines.push(`${name}: ${t(locale)('count', { keys, count: creds.length })}`);
       }
     }
     return lines.join('\n');

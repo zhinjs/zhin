@@ -11,7 +11,7 @@ export async function runDataSync(
   locale?: Locale,
 ): Promise<{ text: string; newSummary: string; inserted: NormalizedDraw[] }> {
   const db = getDb();
-  if (!db) return { text: t(locale, 'dbNotReady'), newSummary: '', inserted: [] };
+  if (!db) return { text: t(locale)('dbNotReady'), newSummary: '', inserted: [] };
   const ids = gameId ? [gameId] : enabledGames();
   const parts: string[] = [];
   const newParts: string[] = [];
@@ -29,7 +29,7 @@ export async function runDataSync(
     }
   }
   return {
-    text: t(locale, 'syncResult', { result: parts.join(', ') }),
+    text: t(locale)('syncResult', { result: parts.join(', ') }),
     newSummary: newParts.join('; '),
     inserted,
   };

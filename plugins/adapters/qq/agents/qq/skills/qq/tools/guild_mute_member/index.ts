@@ -23,7 +23,7 @@ export default defineAgentTool({
     const ok = seconds === 0
       ? await members.unmuteGuildMember(guildId, user_id)
       : await members.muteGuildMember(guildId, user_id, seconds);
-    if (ok === false) return { success: false, message: t(context.locale, 'operationFailed') };
-    return { success: true, message: seconds === 0 ? t(context.locale, 'unmuted', { user: user_id }) : t(context.locale, 'muted', { user: user_id, seconds }) };
+    if (ok === false) return { success: false, message: t(context.locale)('operationFailed') };
+    return { success: true, message: seconds === 0 ? t(context.locale)('unmuted', { user: user_id }) : t(context.locale)('muted', { user: user_id, seconds }) };
   },
 });

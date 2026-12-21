@@ -210,33 +210,33 @@ function parseNodeResult(raw: unknown): PingNodeResult {
 }
 
 export function formatPingReport(report: PingReport, locale: Locale = 'zh-CN'): string {
-  const lines = [messages(locale, 'pingHeader', { host: report.host })];
+  const lines = [messages(locale)('pingHeader', { host: report.host })];
   for (const { node, result } of report.nodes) {
     const place = [node.countryCode, node.city || node.country].filter(Boolean).join(' ') || node.id;
     lines.push(`${place}：${describeNodeResult(result, locale)}`);
   }
   if (report.permanentLink) {
-    lines.push(messages(locale, 'detail', { link: report.permanentLink }));
+    lines.push(messages(locale)('detail', { link: report.permanentLink }));
   }
   return lines.join('\n');
 }
 
 function describeNodeResult(result: PingNodeResult, locale: Locale): string {
   if (result.state === 'pending') {
-    return messages(locale, 'pending');
+    return messages(locale)('pending');
   }
   if (result.state === 'unresolved') {
-    return messages(locale, 'unresolved');
+    return messages(locale)('unresolved');
   }
   const loss = Math.round(((result.sent - result.received) / result.sent) * 100);
   const via = result.address ? ` → ${result.address}` : '';
   if (result.averageMs === undefined) {
-    return messages(locale, 'allTimeout', { loss, via });
+    return messages(locale)('allTimeout', { loss, via });
   }
   const average = result.averageMs.toFixed(1);
   const min = (result.minMs ?? result.averageMs).toFixed(1);
   const max = (result.maxMs ?? result.averageMs).toFixed(1);
-  return messages(locale, 'pingStats', { average, min, max, loss, via });
+  return messages(locale)('pingStats', { average, min, max, loss, via });
 }
 
 function malformed(): NettoolsError {

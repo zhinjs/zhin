@@ -18,22 +18,22 @@ export default defineCommand({
     const timezone = service.config.timezone;
     const lines: string[] = [];
     if (subscription) {
-      const regionText = subscription.regions.length > 0 ? formatList(locale, subscription.regions) : t(locale, 'global');
-      lines.push(t(locale, 'subscription', { magnitude: subscription.minMagnitude.toFixed(1), regions: regionText }));
+      const regionText = subscription.regions.length > 0 ? formatList(locale, subscription.regions) : t(locale)('global');
+      lines.push(t(locale)('subscription', { magnitude: subscription.minMagnitude.toFixed(1), regions: regionText }));
     } else {
-      lines.push(t(locale, 'emptyStatus'));
+      lines.push(t(locale)('emptyStatus'));
       const command = formatCommand('地震 订阅');
-      if (command !== undefined) lines.push(t(locale, 'example', { command: `${command} 5 ${locale === 'en' ? 'China' : '中国'}` }));
+      if (command !== undefined) lines.push(t(locale)('example', { command: `${command} 5 ${locale === 'en' ? 'China' : '中国'}` }));
     }
-    lines.push(t(locale, 'dataSources'));
+    lines.push(t(locale)('dataSources'));
     for (const health of service.health()) {
-      let status = t(locale, 'healthy');
+      let status = t(locale)('healthy');
       if (health.coolingDownUntil > 0) {
-        status = t(locale, 'coolUntil', { time: formatEventTime(health.coolingDownUntil, timezone) });
+        status = t(locale)('coolUntil', { time: formatEventTime(health.coolingDownUntil, timezone) });
       } else if (health.consecutiveFailures > 0) {
-        status = t(locale, 'failures', { count: health.consecutiveFailures });
+        status = t(locale)('failures', { count: health.consecutiveFailures });
       } else if (health.lastSuccessAt === undefined) {
-        status = t(locale, 'notRequested');
+        status = t(locale)('notRequested');
       }
       const reason = health.lastError ? `（${health.lastError}）` : '';
       lines.push(`- ${sourceLabel(health.id)}：${status}${reason}`);

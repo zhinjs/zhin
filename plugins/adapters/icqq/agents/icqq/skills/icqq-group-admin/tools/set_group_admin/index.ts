@@ -18,11 +18,11 @@ export default defineAgentTool<{ user_id: number; enabled: boolean; reason: stri
   async execute({ user_id, enabled }, context) {
     const group_id = currentGroup(context);
     const client = context.$client;
-    if (user_id === client.uin) return { success: false, message: t(context.locale, 'adminForbidden') };
+    if (user_id === client.uin) return { success: false, message: t(context.locale)('adminForbidden') };
     const [self, member] = await Promise.all([freshMember(client, group_id, client.uin), freshMember(client, group_id, user_id)]);
-    if (self?.role !== 'owner') return { success: false, message: t(context.locale, 'adminForbidden') };
-    if (!member) return { success: false, message: t(context.locale, 'memberMissing') };
-    if (member.role !== (enabled ? 'member' : 'admin')) return { success: false, message: t(context.locale, 'adminTargetInvalid') };
+    if (self?.role !== 'owner') return { success: false, message: t(context.locale)('adminForbidden') };
+    if (!member) return { success: false, message: t(context.locale)('memberMissing') };
+    if (member.role !== (enabled ? 'member' : 'admin')) return { success: false, message: t(context.locale)('adminTargetInvalid') };
     context.signal.throwIfAborted();
     let confirmed = false;
     try {
@@ -30,7 +30,7 @@ export default defineAgentTool<{ user_id: number; enabled: boolean; reason: stri
     } catch {
       confirmed = false;
     }
-    if (!confirmed) return { success: false, message: t(context.locale, 'adminUnconfirmed') };
-    return { success: true, message: t(context.locale, enabled ? 'adminSet' : 'adminUnset', { p0: user_id }) };
+    if (!confirmed) return { success: false, message: t(context.locale)('adminUnconfirmed') };
+    return { success: true, message: t(context.locale)(enabled ? 'adminSet' : 'adminUnset', { p0: user_id }) };
   },
 });

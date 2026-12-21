@@ -17,7 +17,7 @@ export default defineCommand({
       const caller = ledgerCaller(input, locale);
       const actions: Readonly<Record<string, DailyReportAction>> = resolveLocale(locale) === 'en' ? { on: 'on', off: 'off', status: 'status' } : { 开启: 'on', 关闭: 'off', 状态: 'status' };
       const action = params.action === undefined ? 'status' : actions[params.action];
-      if (!action) return t(locale, 'actionInput');
+      if (!action) return t(locale)('actionInput');
       return use(ledgerServiceToken).dailyReport(caller, action, formatCommand('ledger-report'));
     });
   },

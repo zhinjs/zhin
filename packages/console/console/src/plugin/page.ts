@@ -14,7 +14,7 @@ export type ConsolePageSection = (typeof CONSOLE_PAGE_SECTIONS)[number];
  * the sections above; `tests/contracts/locale-types.test.ts` keeps it equal to `ConsoleLocale` of
  * `@zhin.js/console` and `Locale` of `@zhin.js/kernel`.
  */
-export type ConsoleLocale = 'zh-CN' | 'en';
+export type ConsoleLocale = 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko' | (string & {});
 
 export function isConsolePageSection(value: unknown): value is ConsolePageSection {
   return typeof value === 'string' && (CONSOLE_PAGE_SECTIONS as readonly string[]).includes(value);
@@ -37,7 +37,7 @@ export type PageKeywords =
   | readonly string[]
   | Readonly<Partial<Record<ConsoleLocale, readonly string[]>>>;
 
-const PAGE_KEYWORD_LOCALES: readonly ConsoleLocale[] = ['zh-CN', 'en'];
+const PAGE_KEYWORD_LOCALES: readonly string[] = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko'];
 const MAX_PAGE_KEYWORDS = 32;
 const MAX_PAGE_KEYWORD_LENGTH = 64;
 

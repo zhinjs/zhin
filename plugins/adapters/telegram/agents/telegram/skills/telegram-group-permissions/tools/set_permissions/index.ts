@@ -27,6 +27,6 @@ export default defineAgentTool<{ can_send_messages?: boolean; can_send_photos?: 
       if (typeof v === 'boolean') permissions[k] = v;
     }
     const success = await endpoint.setChatPermissionsAll(currentChat(context), permissions);
-    return { success, message: success ? t(context.locale, 'permissionsUpdated') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('permissionsUpdated') : t(context.locale)('operationFailed') };
   },
 });

@@ -31,7 +31,7 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
         if (!/^https?:\/\//.test(url)) throw unsupported();
         elements.push({ tag: 'div', text: { tag: 'plain_text', content: String(data.title ?? url) } });
         if (data.description) elements.push({ tag: 'div', text: { tag: 'plain_text', content: String(data.description) } });
-        elements.push({ tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: t(locale, 'openLink') }, url }] }); break;
+        elements.push({ tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: t(locale)('openLink') }, url }] }); break;
       }
       case 'keyboard': {
         const rows = data.rows as Array<Array<{ id?: string; label?: string; payload?: string; url?: string }>> | undefined;

@@ -8,13 +8,13 @@ export function parseRelativeDelayMs(value: string, locale?: Locale): number {
   if (/^\d+$/.test(text)) {
     const seconds = Number(text);
     if (!Number.isSafeInteger(seconds) || seconds < 1) {
-      throw new ReminderInputError(t(locale, 'durationInvalid'));
+      throw new ReminderInputError(t(locale)('durationInvalid'));
     }
     return seconds * 1000;
   }
   const match = /^(\d+)\s*(s|m|h|d|秒|分|分钟|小时|天)$/u.exec(text);
   if (!match) {
-    throw new ReminderInputError(t(locale, 'durationFormat'));
+    throw new ReminderInputError(t(locale)('durationFormat'));
   }
   const amount = Number(match[1]);
   const unit = match[2]!;

@@ -115,22 +115,22 @@ function signedPct(delta: number): string {
 export function formatTrainLine(r: TrainWeightsResult, locale?: Locale): string {
   const init = formatWeights(r.initialWeights);
   const fin = formatWeights(r.finalWeights);
-  const fallback = r.holdoutFallbackApplied ? t(locale, 'trainFallback') : '';
+  const fallback = r.holdoutFallbackApplied ? t(locale)('trainFallback') : '';
   return [
-    t(locale, 'trainGame', { game: r.gameId, steps: r.trainSteps, first: r.firstScoredIssue, last: r.lastScoredIssue, fallback }),
-    t(locale, 'trainHit', { adaptive: pct(r.adaptiveAvgHitRate), fixed: pct(r.fixedAvgHitRate), random: pct(r.randomAvgHitRate) }),
-    t(locale, 'trainDelta', { delta: signedPct(r.adaptiveVsRandom) }),
-    t(locale, 'trainWeights', { initial: init, final: fin }),
+    t(locale)('trainGame', { game: r.gameId, steps: r.trainSteps, first: r.firstScoredIssue, last: r.lastScoredIssue, fallback }),
+    t(locale)('trainHit', { adaptive: pct(r.adaptiveAvgHitRate), fixed: pct(r.fixedAvgHitRate), random: pct(r.randomAvgHitRate) }),
+    t(locale)('trainDelta', { delta: signedPct(r.adaptiveVsRandom) }),
+    t(locale)('trainWeights', { initial: init, final: fin }),
   ].join('\n  ');
 }
 
 export function formatTrainReport(results: TrainWeightsResult[], locale?: Locale): string {
-  if (!results.length) return t(locale, 'trainEmpty');
+  if (!results.length) return t(locale)('trainEmpty');
   const lines = [
-    t(locale, 'trainTitle'),
+    t(locale)('trainTitle'),
     ...results.map(result => formatTrainLine(result, locale)),
     '',
-    t(locale, 'trainNote'),
+    t(locale)('trainNote'),
   ];
   return lines.join('\n');
 }

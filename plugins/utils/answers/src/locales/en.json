@@ -1,0 +1,16 @@
+{
+  "messages": {
+    "conversation": "Use this command in a chat conversation.",
+    "disabled": "The driving theory quiz is disabled (enableDrivingQuiz: false).",
+    "fun": "😴 Time for a trivia question! (Chinese question bank)",
+    "driving": "🚗 Chinese driving theory quiz (Chinese question bank)",
+    "answer": "Reply with {letters} within {seconds} seconds.",
+    "correct": "✅ Correct!",
+    "incorrect": "❌ Incorrect. The answer is {answer}",
+    "drivingFooter": "\n(Original questions based on public Chinese traffic regulations; for entertainment and reference. Current regulations take precedence.)",
+    "bookTitle": "📖 Book of Answers (Chinese answer collection)",
+    "bookUsage": "Usage: {command} <question>\nExample: {command} Should I go for a walk today?",
+    "bookIntro": "Think of your question and send it. The book will reveal an answer in Chinese.",
+    "bookReply": "📖 Your question: {question}\n✨ Book of Answers (Chinese): {answer}"
+  }
+}

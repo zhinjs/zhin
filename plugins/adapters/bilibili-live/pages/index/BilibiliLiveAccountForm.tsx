@@ -12,7 +12,7 @@ import {
   Switch,
   Textarea,
 } from '@zhin.js/ui';
-import { SecretInput, useLocale } from '@zhin.js/client';
+import { SecretInput, useCurrentLocale } from '@zhin.js/client';
 import { CookieIcon, WandIcon } from './icons.js';
 import { BILIBILI_LIVE_WORKBENCH_MESSAGES } from './messages.js';
 import {
@@ -82,7 +82,7 @@ export function BilibiliLiveAccountForm({
   idPrefix,
   localeOverride,
 }: BilibiliLiveAccountFormProps) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale = localeOverride ?? detectedLocale;
   const msg = BILIBILI_LIVE_WORKBENCH_MESSAGES[locale];
 

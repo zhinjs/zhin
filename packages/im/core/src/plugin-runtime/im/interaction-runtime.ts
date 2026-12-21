@@ -278,14 +278,14 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       // An ended prompt asked of another sender is not this sender's either: the same silence in a
       // group (the asked sender still hears it expired).
       if (this.#askedOfAnother(message, payload, effectiveSnapshot) || this.#endedForAnother(message, payload)) {
-        await refuseInteraction(message, t(message.locale, 'expired'), 'interaction_not_own');
+        await refuseInteraction(message, t(message.locale)('expired'), 'interaction_not_own');
         return true;
       }
-      await message.$reply(t(message.locale, 'expired'));
+      await message.$reply(t(message.locale)('expired'));
       return true;
     }
     if (this.#router.isExpiredFallback(message, effectiveSnapshot, { ignoreTtlExpiredBareGroupNumbers: true })) {
-      await message.$reply(t(message.locale, 'expired'));
+      await message.$reply(t(message.locale)('expired'));
       return true;
     }
     return this.#router.dispatch(message, admission, effectiveSnapshot);
@@ -485,7 +485,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
   create(source: UserInteractionSource, subjectId?: string, operation?: InteractionOperationScope): UserInteraction {
     const defaultTimeout = 3 * 60 * 1000;
     const locale = resolveLocale(source.locale ?? (operation ? projectLocale(operation.snapshot) : undefined));
-    const defaultTimeoutText = t(locale, 'timeout');
+    const defaultTimeoutText = t(locale)('timeout');
     const withSource = async <T>(execute: (source?: CapturedEndpointOperation) => Promise<T>): Promise<T> => {
       const retained = operation?.retain?.();
       try { return await execute(retained); }
@@ -513,7 +513,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       let invalidAnswers = 0;
       let reminders = 0;
       let lastReminderAt = Number.NEGATIVE_INFINITY;
-      const reminderText = t(locale, request.type === 'select' || request.type === 'multiselect' ? 'waitingSelect'
+      const reminderText = t(locale)(request.type === 'select' || request.type === 'multiselect' ? 'waitingSelect'
         : request.type === 'text' ? 'waitingText' : request.type === 'confirm' ? 'confirmation' : 'waitingAnswer');
       // A cancel word is an answer too: it ends the prompt (`interaction_answered`, not consumed).
       const classify = (raw: string, action: boolean) => parseUserInteractionAnswer(request, raw, locale, action).ok
@@ -586,10 +586,10 @@ export class RuntimeInteractionCoordinator<Admission = never> {
               return request.default as UserInteractionValue<Request>;
             }
             if (error instanceof UserInteractionTimeoutError) {
-              await reply(renderUserInteraction({ title: t(locale, 'ended'), description: error.message }, undefined, locale));
+              await reply(renderUserInteraction({ title: t(locale)('ended'), description: error.message }, undefined, locale));
             }
             // An interrupted prompt is announced by the inbound runtime before the new message runs.
-            if (error instanceof UserInteractionCancelledError && error.reason === 'cancelled') await reply(t(locale, 'cancelled'));
+            if (error instanceof UserInteractionCancelledError && error.reason === 'cancelled') await reply(t(locale)('cancelled'));
             // Timeout and cancellation are expected ends: the inbound runtime records them as
             // `interaction_timeout` / `interaction_cancelled`, never as `internal_error` (#1250),
             // naming the plugin that asked.

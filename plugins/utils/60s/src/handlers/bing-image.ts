@@ -5,7 +5,7 @@ import type { SixtySClient } from '../client.js';
 
 export default async function (client: SixtySClient, locale?: Locale) {
   const data = await client.fetch('/bing', undefined, locale);
-  const lines = [t(locale, 'bing'), ''];
+  const lines = [t(locale)('bing'), ''];
   if (data.title) lines.push(`📌 ${data.title}`);
   if (data.headline) lines.push(`💡 ${data.headline}`);
   if (data.copyright) lines.push(`📝 ${data.copyright}`);

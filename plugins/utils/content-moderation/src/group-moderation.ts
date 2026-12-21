@@ -240,9 +240,9 @@ export class GroupModerator {
         return;
       }
       const count = stage.count + 1;
-      const rule = moderationMessages(input.locale, review.category);
-      const action = moderationMessages(input.locale, count === 2 ? 'warning' : 'reminder');
-      await input.reply(moderationMessages(input.locale, 'notice', { action, rule }), input.sender);
+      const rule = moderationMessages(input.locale)(review.category);
+      const action = moderationMessages(input.locale)(count === 2 ? 'warning' : 'reminder');
+      await input.reply(moderationMessages(input.locale)('notice', { action, rule }), input.sender);
       const notifiedAt = Date.now();
       // Commit the delivered stage and release together, before optional recall.
       await state.update<MemberState>(memberKey, (value) => value?.lease === token

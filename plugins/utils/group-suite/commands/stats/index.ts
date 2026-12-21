@@ -10,7 +10,7 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
   description: '查看今日消息统计', descriptionI18n: { en: "View today's message statistics" },
   execute({ config, input, owner, use, has, locale }) {
     const groupId = resolveGroupId({ ...input, locale });
-    const title = groupId ? t(locale, 'statsTodayGroup') : t(locale, 'statsTodayAll');
+    const title = groupId ? t(locale)('statsTodayGroup') : t(locale)('statsTodayAll');
     return statsRankText(
       { ...input, locale },
       groupSuiteConfigFor({ config, has, use }, input),

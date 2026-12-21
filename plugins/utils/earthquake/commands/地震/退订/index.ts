@@ -14,6 +14,6 @@ export default defineCommand({
     if (!target) return conversationError(input, locale);
     if (!canManageConversation({ adapter, scene, sender })) return describeConversationManagerDenial(locale);
     const removed = await service.store.remove(subscriptionKey(target));
-    return t(locale, removed ? 'removed' : 'notSubscribed');
+    return t(locale)(removed ? 'removed' : 'notSubscribed');
   },
 });

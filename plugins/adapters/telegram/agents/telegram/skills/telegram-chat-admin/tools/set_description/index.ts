@@ -15,6 +15,6 @@ export default defineAgentTool<{ description: string }>({
   async execute({ description }, context) {
     const endpoint = context.$client;
     const success = await endpoint.setChatDescription(currentChat(context), description);
-    return { success, message: success ? t(context.locale, 'descriptionUpdated') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('descriptionUpdated') : t(context.locale)('operationFailed') };
   },
 });

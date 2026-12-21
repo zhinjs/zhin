@@ -9,7 +9,7 @@ export type IcqqToolContext = ToolExecutionContext<unknown, 'icqq'>;
 export function currentConversation(context: IcqqToolContext) {
   const { origin } = context;
   if (origin.kind !== 'im' || origin.platform !== 'icqq' || !origin.conversation) {
-    throw new Error(t(context.locale, 'conversationRequired'));
+    throw new Error(t(context.locale)('conversationRequired'));
   }
   context.signal.throwIfAborted();
   return origin.conversation;
@@ -17,15 +17,15 @@ export function currentConversation(context: IcqqToolContext) {
 
 export function currentGroup(context: IcqqToolContext) {
   const conversation = currentConversation(context);
-  if (conversation.kind !== 'group') throw new Error(t(context.locale, 'groupRequired'));
+  if (conversation.kind !== 'group') throw new Error(t(context.locale)('groupRequired'));
   return Number(conversation.id);
 }
 
 /** getMsg returns the last history item, which is not necessarily the requested message. */
 export async function resolveMessage(context: IcqqToolContext, id: string): Promise<GroupMessage | PrivateMessage> {
   const conversation = currentConversation(context);
-  const invalid = () => new Error(t(context.locale, 'messageOutsideConversation'));
-  if (conversation.kind === 'channel') throw new Error(t(context.locale, 'channelOperationUnsupported'));
+  const invalid = () => new Error(t(context.locale)('messageOutsideConversation'));
+  if (conversation.kind === 'channel') throw new Error(t(context.locale)('channelOperationUnsupported'));
   // Check the encoded destination before requesting any history from the platform.
   try {
     const address = id.length > 24 ? parseGroupMessageId(id) : parseDmMessageId(id);
@@ -64,5 +64,5 @@ export async function sendToConversation(context: IcqqToolContext, content: Send
 export async function recallMessage(context: IcqqToolContext, id: string) {
   context.signal.throwIfAborted();
   const success = await context.$client.deleteMsg(id);
-  return { success, message: t(context.locale, success ? 'messageRecalled' : 'recallUnconfirmed') };
+  return { success, message: t(context.locale)(success ? 'messageRecalled' : 'recallUnconfirmed') };
 }

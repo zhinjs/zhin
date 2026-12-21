@@ -53,7 +53,9 @@ import {
   type ConsoleScopeTarget,
 } from '@zhin.js/console';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
-import { createMessages, formatList, resolveLocale, type Locale } from '@zhin.js/kernel';
+import { createTranslator, formatList, resolveLocale, type Locale } from '@zhin.js/kernel';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
 // ---------------------------------------------------------------- sources
 
@@ -578,184 +580,7 @@ export class AttentionObservations {
 
 // ---------------------------------------------------------------- text
 
-const messages = createMessages({
-  'login.title': { 'zh-CN': '{account} 等待登录', en: '{account} is waiting to sign in' },
-  'login.detail': { 'zh-CN': '需要完成{step}才能上线，超时后登录会被取消。', en: 'Complete the {step} step to bring it online; the sign-in is cancelled if it times out.' },
-  'login.action': { 'zh-CN': '去处理登录', en: 'Open sign-in' },
-  'login.step.qrcode': { 'zh-CN': '扫码', en: 'QR code' },
-  'login.step.sms': { 'zh-CN': '短信验证', en: 'SMS code' },
-  'login.step.slider': { 'zh-CN': '滑块验证', en: 'slider' },
-  'login.step.device': { 'zh-CN': '设备验证', en: 'device verification' },
-  'login.step.auth': { 'zh-CN': '授权', en: 'authorization' },
-  'login.step.other': { 'zh-CN': '登录步骤', en: 'sign-in' },
-  'endpoint.title': { 'zh-CN': '{account} 离线', en: '{account} is offline' },
-  'endpoint.detail': { 'zh-CN': '连接状态：{state}。检查凭据、网络和适配器日志，或在「接入」里测试连接。', en: 'Connection: {state}. Check credentials, network and adapter logs, or test the connection under Connection.' },
-  // #1250 (`console-offline-no-reason`): no transport state is not "offline".
-  'endpoint.unreported.title': { 'zh-CN': '{account} 未上报连接状态', en: '{account} reports no connection state' },
-  'endpoint.unreported.detail': {
-    'zh-CN': '账号已启动，但适配器没有上报连接状态，所以无法判断它是否在线。常见原因：适配器按 Webhook 或轮询收消息、不维护长连接；适配器版本较旧，还不支持上报连接状态；或账号刚启动、尚未完成首次连接。检查方法：在「接入」里测试连接，或给机器人发一条消息，看运行日志里有没有这条消息的 receive / inbound_outcome 记录。',
-    en: 'The account is started, but its adapter reports no connection state, so whether it is online cannot be told. Common causes: the adapter receives through webhooks or polling and keeps no connection; an older adapter version does not report connection state yet; or the account has just started and not connected yet. To check: test the connection under Connection, or message the bot and look for its receive / inbound_outcome lines in the run log.',
-  },
-  'endpoint.retry': { 'zh-CN': '已自动重试 {count} 次，下次重试：{at}。', en: 'Retried {count} times automatically; next retry: {at}.' },
-  'endpoint.retryNow': { 'zh-CN': '已自动重试 {count} 次。', en: 'Retried {count} times automatically.' },
-  'endpoint.failedAt': { 'zh-CN': '失败时间：{at}。', en: 'Failed at {at}.' },
-  'endpoint.state.idle': { 'zh-CN': '未启动', en: 'not started' },
-  'endpoint.state.connecting': { 'zh-CN': '连接中', en: 'connecting' },
-  'endpoint.state.open': { 'zh-CN': '已连接', en: 'connected' },
-  'endpoint.state.reconnecting': { 'zh-CN': '重连中', en: 'reconnecting' },
-  'endpoint.state.closed': { 'zh-CN': '已断开', en: 'disconnected' },
-  'endpoint.state.stopped': { 'zh-CN': '已停止', en: 'stopped' },
-  'endpoint.state.unknown': { 'zh-CN': '未知', en: 'unknown' },
-  'endpoint.action': { 'zh-CN': '查看接入', en: 'Open connection' },
-  'endpoint.reason': { 'zh-CN': '最近一次启动失败（{category}）：{message}', en: 'Last start failed ({category}): {message}' },
-  'drift.title': { 'zh-CN': '{adapter} 的配置文件账号与已保存账号不一致', en: 'Accounts of {adapter} in the configuration file differ from the saved ones' },
-  'drift.configOnly': { 'zh-CN': '仅在配置文件（未运行）：{ids}', en: 'Only in the configuration file (not running): {ids}' },
-  // Not "removed from the file": an account saved by an older version may never have been in it (#1250).
-  'drift.savedOnly': { 'zh-CN': '仅存在于已保存账号中（配置文件里没有，仍按已保存账号运行；若是有意删除，请在账号页删除该账号，或写回配置文件）：{ids}', en: 'Only in the saved accounts (not in the configuration file; they still run as saved — if you removed them on purpose, delete them on the accounts page, or write them back to the configuration file): {ids}' },
-  'drift.changed': { 'zh-CN': '配置不同：{ids}', en: 'Configured differently: {ids}' },
-  'drift.detail': { 'zh-CN': '{parts}。配置文件里的 endpoints 只在首次启动时导入；之后以已保存账号为准。请在账号页「从配置导入」或「写回配置文件」。', en: '{parts}. The endpoints list is only imported on first start; the saved accounts win afterwards. Import from the configuration or write back on the accounts page.' },
-  'drift.action': { 'zh-CN': '处理账号差异', en: 'Review accounts' },
-  'plugin.error.title': { 'zh-CN': '插件 {plugin} 运行异常', en: 'Plugin {plugin} has a problem' },
-  'plugin.inspect.title': { 'zh-CN': '无法读取插件 {plugin} 的状态', en: 'Cannot read the state of plugin {plugin}' },
-  'plugin.inspect.all.title': { 'zh-CN': '{count} 个插件的状态都无法读取', en: 'Cannot read the state of {count} plugins' },
-  'plugin.inspect.detail': { 'zh-CN': '原因：{reason}', en: 'Reason: {reason}' },
-  'plugin.inspect.hint': { 'zh-CN': '运行 `{command}` 后刷新。', en: 'Run `{command}`, then refresh.' },
-  'plugin.dependencies.title': { 'zh-CN': '插件依赖未满足', en: 'Plugin dependencies are not met' },
-  'plugin.dependencies.action': { 'zh-CN': '查看插件', en: 'Open plugins' },
-  'plugin.config.title': { 'zh-CN': '插件 {plugin} 的配置需要修正', en: 'Configuration of plugin {plugin} needs fixing' },
-  'plugin.missingEnv': { 'zh-CN': '未设置的环境变量：{names}', en: 'Unset environment variables: {names}' },
-  'plugin.action': { 'zh-CN': '查看插件', en: 'Open plugin' },
-  'command.title.command': { 'zh-CN': '插件 {plugin} 的命令「{command}」与插件 {other} 重名，没有注册', en: 'Command "{command}" of plugin {plugin} clashes with plugin {other} and was not registered' },
-  'command.title.alias': { 'zh-CN': '插件 {plugin} 的命令「{command}」的别名「{entry}」已被占用，已跳过该别名', en: 'Alias "{entry}" of command "{command}" (plugin {plugin}) is taken and was skipped' },
-  'command.title.shortcut': { 'zh-CN': '插件 {plugin} 的命令「{command}」的快捷方式「{entry}」已被占用，已跳过', en: 'Shortcut "{entry}" of command "{command}" (plugin {plugin}) is taken and was skipped' },
-  'command.holder.command': { 'zh-CN': '插件 {plugin} 的命令「{command}」', en: 'command "{command}" of plugin {plugin}' },
-  'command.holder.alias': { 'zh-CN': '插件 {plugin} 的命令「{command}」的别名「{entry}」', en: 'alias "{entry}" of command "{command}" (plugin {plugin})' },
-  'command.holder.shortcut': { 'zh-CN': '插件 {plugin} 的命令「{command}」的快捷方式「{entry}」', en: 'shortcut "{entry}" of command "{command}" (plugin {plugin})' },
-  'command.detail.command': { 'zh-CN': '「{route}」已由{holder}使用，先注册的保留，{plugin} 的这条命令（连同它的别名）没有注册。', en: '"{route}" is already used by {holder}; the earlier registration keeps it, so this command of {plugin} (and its aliases) is not registered.' },
-  'command.detail.entry': { 'zh-CN': '「{route}」已由{holder}使用，只跳过了这个{what}，命令本身照常可用。', en: '"{route}" is already used by {holder}; only this {what} was skipped, the command itself still works.' },
-  'command.what.alias': { 'zh-CN': '别名', en: 'alias' },
-  'command.what.shortcut': { 'zh-CN': '快捷方式', en: 'shortcut' },
-  'command.advice': { 'zh-CN': '建议让其中一个插件改名（或给 {plugin} 配置 commandNamespace），或在配置里禁用其中一条：{plugin} 的 disabledCommands: [{path}]，或 {other} 的 disabledCommands: [{otherPath}]；也可以停用其中一个插件。', en: 'Rename one of them (or give {plugin} a commandNamespace), or disable one in the configuration: disabledCommands: [{path}] on {plugin}, or disabledCommands: [{otherPath}] on {other}; or disable one of the plugins.' },
-  'command.takenByLater': { 'zh-CN': '注意：「{entry}」原来由 {plugin} 处理，现在改由后加载的 {other} 的命令处理，用户熟悉的指令已经换了处理方。', en: 'Note: "{entry}" used to run {plugin}; it now runs a command of {other}, which loads later, so users get a different command for text they know.' },
-  'command.rootPlugin': { 'zh-CN': '项目根插件', en: 'the project root plugin' },
-  'config.invalid.title': { 'zh-CN': '配置文件无法读取', en: 'The configuration file cannot be read' },
-  'config.invalid.detail': { 'zh-CN': '{where}：{kind}。修正文件后重新读取。', en: '{where}: {kind}. Fix the file and reload.' },
-  'config.invalid.file': { 'zh-CN': '配置文件', en: 'Configuration file' },
-  'config.invalid.at': { 'zh-CN': '{file}（第 {line} 行，第 {column} 列）', en: '{file} (line {line}, column {column})' },
-  'config.invalid.line': { 'zh-CN': '{file}（第 {line} 行）', en: '{file} (line {line})' },
-  'config.invalid.kind.syntax': { 'zh-CN': '{format} 语法错误', en: '{format} syntax error' },
-  'config.invalid.kind.root': { 'zh-CN': '根节点必须是对象', en: 'the document root must be an object' },
-  'config.invalid.kind.io': { 'zh-CN': '无法读取（{code}）', en: 'cannot be read ({code})' },
-  'config.invalid.kind.other': { 'zh-CN': '无法读取或解析', en: 'cannot be read or parsed' },
-  'config.apply.title': { 'zh-CN': '最近一次配置改动没有生效', en: 'The last configuration change did not take effect' },
-  'config.apply.detail': { 'zh-CN': '应用结果：{status}。打开配置文件核对后重新应用。', en: 'Result: {status}. Review the configuration and apply it again.' },
-  'config.apply.failed': { 'zh-CN': '失败', en: 'failed' },
-  'config.apply.blocked': { 'zh-CN': '被阻止', en: 'blocked' },
-  'config.apply.unconfirmed': { 'zh-CN': '未确认', en: 'unconfirmed' },
-  'config.apply.invalid': { 'zh-CN': '无效', en: 'invalid' },
-  'config.secrets.title': { 'zh-CN': '配置文件中有 {count} 个明文密钥', en: 'Secrets stored as plain text in the configuration: {count}' },
-  'config.secrets.detail': { 'zh-CN': '{paths}。运行 zhin doctor --fix 把它们移到 .env 并改为 ${…} 引用。', en: '{paths}. Run zhin doctor --fix to move them to .env as ${…} references.' },
-  'config.action': { 'zh-CN': '打开配置文件', en: 'Open configuration' },
-  'approval.title': { 'zh-CN': '工具 {tool} 等待审批', en: 'Tool {tool} is waiting for approval' },
-  'approval.detail': { 'zh-CN': '来自{session}；超时无人处理会被拒绝。', en: 'Requested in {session}; it is denied if nobody decides in time.' },
-  'approval.session.named': { 'zh-CN': '会话「{name}」', en: 'the conversation “{name}”' },
-  'approval.session.group': { 'zh-CN': '{account} 的群 {scene}', en: 'group {scene} on {account}' },
-  'approval.session.channel': { 'zh-CN': '{account} 的频道 {scene}', en: 'channel {scene} on {account}' },
-  'approval.session.private': { 'zh-CN': '{account} 的私聊 {scene}', en: 'a private chat ({scene}) on {account}' },
-  'approval.session.other': { 'zh-CN': '一个会话', en: 'a conversation' },
-  'approval.action': { 'zh-CN': '去审批', en: 'Review' },
-  'mcp.title': { 'zh-CN': 'MCP 服务 {server} 连接失败', en: 'MCP server {server} failed to connect' },
-  'mcp.detail': { 'zh-CN': 'Agent 暂时无法调用它提供的工具。', en: 'The Agent cannot use its tools for now.' },
-  'mcp.reason': { 'zh-CN': '最近一次连接失败（{category}）：{message}', en: 'Last connect failed ({category}): {message}' },
-  'mcp.unbound.title': { 'zh-CN': 'MCP 服务 {server} 已连接但没有 Agent 能用', en: 'MCP server {server} is connected, but no Agent can use it' },
-  'mcp.unbound.detail': {
-    'zh-CN': 'ai.mcpServers 只负责连接，没有任何 Agent 绑定它，所以它的工具不会出现在任何回合里。在 ai.agents.<name>.mcpServers 里绑定，例如 ai.agents.zhin.mcpServers: [{server}]（zhin 处理 IM 消息）。',
-    en: 'ai.mcpServers only connects; no Agent binds this server, so its tools never reach a turn. Bind it in ai.agents.<name>.mcpServers, e.g. ai.agents.zhin.mcpServers: [{server}] (zhin handles IM messages).',
-  },
-  'mcp.unbound.action': { 'zh-CN': '打开配置文件', en: 'Open configuration' },
-  'restored': { 'zh-CN': '（重启前记录）', en: ' (recorded before the restart)' },
-  'inference.title.reauthorize': { 'zh-CN': '模型账号 {account} 需要重新登录', en: 'Model account {account} must sign in again' },
-  'inference.title.disconnected': { 'zh-CN': '模型账号 {account} 已断开', en: 'Model account {account} is disconnected' },
-  'inference.title.uncertain': { 'zh-CN': '模型账号 {account} 的登录结果未知', en: 'The sign-in result of model account {account} is unknown' },
-  'inference.title.preparation-failed': { 'zh-CN': '模型账号 {account} 已登录，但准备未完成', en: 'Model account {account} is signed in but its preparation failed' },
-  'inference.detail.reauthorize': { 'zh-CN': '服务「{service}」的凭据已失效，使用它的用途暂时无法调用模型。请在模型服务里重新登录。', en: 'The credential for "{service}" is no longer valid; purposes using it cannot call the model. Sign in again under model services.' },
-  'inference.detail.disconnected': { 'zh-CN': '服务「{service}」的账号已断开连接。请在模型服务里重新登录。', en: 'The account for "{service}" was disconnected. Sign in again under model services.' },
-  'inference.detail.uncertain': { 'zh-CN': '服务「{service}」最近一次登录没有得到明确结果{failure}。请在模型服务里重新读取状态或重新登录。', en: 'The last sign-in for "{service}" ended without a clear result{failure}. Reload its state or sign in again under model services.' },
-  'inference.detail.preparation': { 'zh-CN': '服务「{service}」准备失败：{facts}。{hint}', en: 'Preparation for "{service}" failed: {facts}. {hint}' },
-  'inference.hint.project': { 'zh-CN': '在该模型服务的配置中填写 Google Cloud 项目 ID（projectId），保存后点「完成准备」。', en: 'Set the Google Cloud project ID (projectId) of this model service, save, then finish the preparation.' },
-  'inference.hint.unsupportedClient': { 'zh-CN': '上游拒绝了这个客户端的自动开通（UNSUPPORTED_CLIENT）：Antigravity 直连目前可能卡在这一步。可在该模型服务的配置中填写自己的 Google Cloud 项目 ID（projectId）后重试，或改用其他接入方式。', en: 'The upstream refused automatic onboarding for this client (UNSUPPORTED_CLIENT): direct Antigravity onboarding may currently stop here. Set your own Google Cloud project ID (projectId) on the model service and retry, or use another way in.' },
-  'inference.hint.validation': { 'zh-CN': '该账号需要先在浏览器里完成 Google 的账号验证，之后再点「完成准备」。', en: 'Verify the account with Google in a browser first, then finish the preparation.' },
-  'inference.hint.retry': { 'zh-CN': '这通常是暂时的，稍后在模型服务里点「完成准备」重试。', en: 'This is usually temporary; retry the preparation later.' },
-  'inference.hint.other': { 'zh-CN': '在模型服务里查看账号后点「完成准备」重试。', en: 'Review the account under model services and retry the preparation.' },
-  'inference.action': { 'zh-CN': '查看模型服务', en: 'Open model services' },
-  'ineffective.title': { 'zh-CN': '配置 {path} 没有生效', en: 'Setting {path} has no effect' },
-  'ineffective.detail.binding-name': { 'zh-CN': '这个键属于同名的 Agent 绑定，子 Agent {agents} 不会用它，仍用聊天模型。请改用子 Agent 的完整名称（插件名__Agent 名）作为键。', en: 'This key belongs to the Agent binding of that name; sub-agent {agents} does not use it and runs on the chat model. Key it by the qualified name (plugin__agent) instead.' },
-  'ineffective.detail.ambiguous': { 'zh-CN': '有多个子 Agent 叫这个名字（{agents}），无法确定指哪一个，它们都仍用聊天模型。请改用完整名称（插件名__Agent 名）作为键。', en: 'Several sub-agents share this name ({agents}), so none uses it and they run on the chat model. Key it by the qualified name (plugin__agent) instead.' },
-  'ineffective.detail.no-target': { 'zh-CN': '没有 Agent 绑定或子 Agent 叫这个名字，这个模型选择不会被使用。请改为子 Agent 的完整名称（插件名__Agent 名），或删除它。', en: 'No Agent binding or sub-agent has this name, so this model choice is never used. Use a sub-agent qualified name (plugin__agent) or remove it.' },
-  'ineffective.action': { 'zh-CN': '打开模型用途', en: 'Open model purposes' },
-  'mcp.action': { 'zh-CN': '查看 MCP', en: 'Open MCP' },
-  'speech.title.tts': { 'zh-CN': '语音合成（{provider}）不可用', en: 'Speech synthesis ({provider}) is unavailable' },
-  'speech.title.stt': { 'zh-CN': '语音识别（{provider}）不可用', en: 'Speech recognition ({provider}) is unavailable' },
-  'speech.detail.not-found': { 'zh-CN': '找不到命令「{command}」（{path}），voice_tts 无法合成语音。请在 Bot 运行环境安装 edge-tts（pip install edge-tts），并把 {path} 改为可执行文件的绝对路径：launchd / systemd 等托管环境的 PATH 通常不含 ~/.local/bin。也可以改用 openai / azure / custom TTS。', en: 'Command "{command}" ({path}) was not found, so voice_tts cannot synthesize speech. Install edge-tts (pip install edge-tts) where the bot runs and set {path} to the absolute path of the executable: under launchd / systemd the PATH usually lacks ~/.local/bin. Or switch to the openai / azure / custom TTS provider.' },
-  'speech.detail.not-executable': { 'zh-CN': '命令「{command}」（{path}）存在但不能直接执行（没有执行权限；Windows 上 .cmd / .bat 不能直接运行，需指向 .exe），voice_tts 无法合成语音。请给它加上执行权限，或把 {path} 改为可执行文件的绝对路径。', en: 'Command "{command}" ({path}) exists but cannot be started directly (no execute permission; on Windows a .cmd / .bat cannot be started, point to the .exe), so voice_tts cannot synthesize speech. Make it executable or point {path} to the executable.' },
-  'speech.detail.has-arguments': { 'zh-CN': '{path} 填的是「{command}」：这里只能填可执行文件路径，不支持带参数（例如 `uvx edge-tts`），voice_tts 无法合成语音。请填 edge-tts 可执行文件的绝对路径（pip install edge-tts 后用 command -v edge-tts 查看）。', en: '{path} is set to "{command}": it takes the path of an executable only, without arguments (e.g. not `uvx edge-tts`), so voice_tts cannot synthesize speech. Set it to the absolute path of the edge-tts executable (see command -v edge-tts after pip install edge-tts).' },
-  'speech.detail.timeout': { 'zh-CN': '启动时检查命令「{command}」（{path}）超时，无法确认 voice_tts 能否合成语音。请确认它已安装且 {path} 是可执行文件的绝对路径。', en: 'Checking command "{command}" ({path}) at startup timed out, so voice_tts may not work. Make sure it is installed and {path} is the absolute path of the executable.' },
-  'speech.action': { 'zh-CN': '打开配置文件', en: 'Open configuration' },
-  'logs.title': { 'zh-CN': '最近 {hours} 小时日志里有 {count} 条错误', en: 'Errors in the logs (last {hours} h): {count}' },
-  'logs.detail': { 'zh-CN': '只统计最近 {hours} 小时的错误；更早的错误不再提醒，仍可在错误日志里查看。', en: 'Counts errors from the last {hours} hours only; older errors no longer raise this item and stay in the error log.' },
-  'logs.action': { 'zh-CN': '打开错误日志', en: 'Open error logs' },
-  'schedule.title': { 'zh-CN': '定时任务「{job}」不会再运行', en: 'Scheduled task "{job}" will not run' },
-  'schedule.detail.invalid_schedule': { 'zh-CN': '它已启用，但调度规则无效，算不出下次运行时间。修改规则或暂停它。', en: 'It is enabled, but its schedule is invalid and has no next run. Fix the schedule or pause it.' },
-  'schedule.detail.no_next_run': { 'zh-CN': '它已启用，但按当前规则没有下一次运行时间。修改规则或暂停它。', en: 'It is enabled, but its schedule has no next run. Change the schedule or pause it.' },
-  'schedule.detail.expired': { 'zh-CN': '它已启用，但单次执行时间已过且没有运行。重新设置时间或删除它。', en: 'It is enabled, but its one-time run is in the past and never ran. Set a new time or delete it.' },
-  'schedule.action': { 'zh-CN': '查看定时任务', en: 'Open scheduled tasks' },
-  'roles.noOwner.title': { 'zh-CN': '还没有聊天主人（全局 owner）', en: 'There is no chat owner (global owner) yet' },
-  'roles.noOwner.detail': {
-    'zh-CN': '危险工具、改配置与重启等宿主能力只对全局 owner 开放。先「把聊天身份绑定到我」（私聊机器人发送「绑定 <码>」，不需要命令前缀），再在「聊天角色」中把自己设为全局 owner；平台群主不会自动成为 zhin 角色。',
-    en: 'Host-wide abilities (dangerous tools, configuration, restart) need a global owner. Bind your chat identity first (send 「bind <code>」 to the bot in a private chat; no command prefix needed), then grant yourself global owner under Chat roles; platform group owners never become zhin roles automatically.',
-  },
-  'roles.noOwner.claim': {
-    'zh-CN': '也可以在私聊中直接向机器人发送「认领 <码>」（不需要命令前缀），认领码见 zhin status（一次性，重启轮换；日志只记哈希前缀）。',
-    en: 'Or send 「claim <code>」 to the bot in a private chat (no command prefix needed); zhin status shows the code (one-time, rotates on restart; logs carry only a hash prefix).',
-  },
-  'roles.noOwner.sandbox': {
-    'zh-CN': '危险工具、改配置与重启等宿主能力只对全局 owner 开放。当前只装了模拟适配器（Sandbox），认领与绑定在这里都不被接受：在 Sandbox 打开「以我的聊天身份发言」并发一条消息（会为你的 Console 账号建立 console-<用户 id> 身份），再到「聊天角色」把全局 owner 授予这个身份。',
-    en: 'Host-wide abilities (dangerous tools, configuration, restart) need a global owner. Only simulation adapters (the Sandbox) are loaded, where claims and bind codes are refused: turn on "Speak as my chat identity" in the Sandbox and send a message (it creates the identity console-<user id> for your Console account), then grant that identity global owner under Chat roles.',
-  },
-  'roles.action': { 'zh-CN': '打开聊天角色', en: 'Open chat roles' },
-  'roles.imported.title': { 'zh-CN': '已从配置导入 {count} 条聊天角色', en: '{count} chat role grants were imported from the configuration' },
-  'roles.imported.detail': { 'zh-CN': '{entries}。核对后可在「聊天角色」中撤销，并确认已读。', en: '{entries}. Review them, revoke any under Chat roles, then mark this as read.' },
-  'roles.imported.promote': {
-    'zh-CN': '账号层 owner 不等于宿主主人；还没有全局 owner 时，可在「聊天角色」中把其中一位提升为全局 owner。',
-    en: 'An account-level owner is not the host owner; with no global owner yet, you may promote one of them to global owner under Chat roles.',
-  },
-  'roles.imported.personalLine': {
-    'zh-CN': 'ai.personalPrincipals：{user} 已链接 {count} 个聊天身份：{identities}（只链接，不授予角色）',
-    en: 'ai.personalPrincipals: {user} is linked to {count} chat identities: {identities} (linked only, no role)',
-  },
-  'roles.imported.promoteMe': {
-    'zh-CN': '其中链接到你的 Console 账号的人还没有角色，而这里还没有全局 owner：是否同时把这个人设为全局 owner？请在「我的聊天身份」中确认。',
-    en: 'The person linked to your Console account holds no role and there is no global owner yet: make that person the global owner as well? Confirm under My chat identity.',
-  },
-  'roles.imported.promoteMeAction': { 'zh-CN': '设为全局 owner…', en: 'Make global owner…' },
-  'roles.pending.title': { 'zh-CN': '配置中有 {count} 条人员名单或身份链接等待确认', en: '{count} people-list or identity-link entries from the configuration wait for review' },
-  'roles.pending.personalLine': {
-    'zh-CN': '{user} 将链接 {count} 个聊天身份：{identities}',
-    en: '{user} would be linked to {count} chat identities: {identities}',
-  },
-  'roles.link.user': { 'zh-CN': 'Console 用户 #{id}', en: 'Console user #{id}' },
-  'roles.link.viewer': { 'zh-CN': '你（{name}）', en: 'you ({name})' },
-  'roles.link.viewerUnnamed': { 'zh-CN': '你', en: 'you' },
-  'roles.link.identity': { 'zh-CN': '{account}（{id}）', en: '{account} ({id})' },
-  'roles.pending.personalDetail': {
-    'zh-CN': 'ai.personalPrincipals 中新的或已修改的链接：{entries}。链接不授予角色，但会让该 Console 账号以这个人发言（Sandbox），因此不会自动生效；逐条「导入」或「忽略」。',
-    en: 'New or changed ai.personalPrincipals links: {entries}. A link grants no role but lets that Console account speak as the person (Sandbox), so it never applies by itself; import or ignore each.',
-  },
-  'roles.pending.detail': {
-    'zh-CN': '{entries}。它们没有被自动授予（改配置的人不一定是主人），已从配置文件移除；逐条「导入」或「忽略」。',
-    en: '{entries}. They were not granted automatically (whoever edits the file is not necessarily an owner) and were removed from the file; import or ignore each.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance.console.attention, en: localeEn.instance.console.attention });
 
 const LOGIN_STEPS = new Set(['qrcode', 'sms', 'slider', 'device', 'auth']);
 const TRANSPORT_STATES = new Set(['idle', 'connecting', 'open', 'reconnecting', 'closed', 'stopped']);
@@ -925,7 +750,7 @@ function loginAccount(task: AttentionLoginTask, rows: readonly AttentionEndpoint
 /** Gathers, filters and sorts the attention items the caller may view. */
 export async function collectAttention(sources: AttentionSources, options: CollectAttentionOptions): Promise<ConsoleAttentionList> {
   const locale = resolveLocale(options.locale);
-  const t = (key: Parameters<typeof messages>[1], values?: Record<string, string | number>) => messages(locale, key, values);
+  const t = (key: Parameters<ReturnType<typeof messages>>[0], values?: Record<string, string | number>) => messages(locale)(key, values);
   const now = options.now ?? Date.now;
   const at = now();
   const observations = options.observations ?? new AttentionObservations();
@@ -1300,7 +1125,7 @@ export async function collectAttention(sources: AttentionSources, options: Colle
       return {
         kind: 'schedule.unschedulable', severity: 'warning', subject: { scheduleJobId: job.jobId }, state: { reason },
         title: t('schedule.title', { job: job.label || job.jobId }),
-        detail: t(`schedule.detail.${reason}` as Parameters<typeof messages>[1]),
+        detail: t(`schedule.detail.${reason}` as Parameters<ReturnType<typeof messages>>[0]),
         action: { label: t('schedule.action'), path: ATTENTION_PATHS.schedules }, since: job.since,
       };
     }));

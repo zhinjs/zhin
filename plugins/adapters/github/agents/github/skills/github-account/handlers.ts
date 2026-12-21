@@ -32,22 +32,22 @@ export async function executeGithubBind(_args: Record<string, never>, client: Gi
   const log = depsLogger();
   const msg = commMessage ?? getCurrentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
-  if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale, 'missingUser');
+  if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale)('missingUser');
 
   const clientId = client.clientId;
-  if (!clientId) return t(locale, 'missingClientId');
+  if (!clientId) return t(locale)('missingClientId');
 
   const model = oauthModel(client);
-  if (!model) return t(locale, 'dbNotReady');
+  if (!model) return t(locale)('dbNotReady');
 
   const [existing] = await model.select().where({ platform: msg.clientAdapter, platform_uid: msg.sender.id });
   if (existing) {
-    return t(locale, 'alreadyBound', { login: existing.github_login });
+    return t(locale)('alreadyBound', { login: existing.github_login });
   }
 
   // One device flow per user: a second request would race the first one's insert.
   const flowKey = `${msg.clientAdapter}\u0000${msg.sender.id}`;
-  if (pendingBinds.has(flowKey)) return t(locale, 'bindInProgress');
+  if (pendingBinds.has(flowKey)) return t(locale)('bindInProgress');
   pendingBinds.add(flowKey);
 
   const platform = msg.clientAdapter;
@@ -65,12 +65,12 @@ export async function executeGithubBind(_args: Record<string, never>, client: Gi
     const codeResp = await GhClient.deviceFlowRequestCode(clientId, host);
 
     const replyMsg = [
-      t(locale, 'openDeviceLink'),
+      t(locale)('openDeviceLink'),
       `   ${codeResp.verification_uri}`,
       '',
-      t(locale, 'deviceCode', { code: codeResp.user_code }),
+      t(locale)('deviceCode', { code: codeResp.user_code }),
       '',
-      t(locale, 'waiting', { minutes: Math.floor(codeResp.expires_in / 60) }),
+      t(locale)('waiting', { minutes: Math.floor(codeResp.expires_in / 60) }),
     ].join('\n');
 
     void (async () => {
@@ -88,10 +88,10 @@ export async function executeGithubBind(_args: Record<string, never>, client: Gi
         if (result.status !== 'authorized') {
           log.warn(formatCompact({ op: 'device_flow', ok: false, status: result.status, platform, sender: senderId }));
           await reply(result.status === 'error'
-            ? t(locale, 'bindFailed', { error: result.error })
+            ? t(locale)('bindFailed', { error: result.error })
             : result.status === 'expired'
-              ? t(locale, 'bindExpired')
-              : t(locale, 'bindDenied'));
+              ? t(locale)('bindExpired')
+              : t(locale)('bindDenied'));
           return;
         }
 
@@ -99,7 +99,7 @@ export async function executeGithubBind(_args: Record<string, never>, client: Gi
         const authResult = await userGh.verifyAuth();
         if (!authResult.ok || !authResult.user) {
           log.warn(formatCompact({ op: 'device_flow', ok: false, status: 'verify_failed', platform, sender: senderId }));
-          await reply(t(locale, 'bindVerifyFailed'));
+          await reply(t(locale)('bindVerifyFailed'));
           return;
         }
         const login = authResult.user;
@@ -113,11 +113,11 @@ export async function executeGithubBind(_args: Record<string, never>, client: Gi
           created_at: Date.now(),
         });
         log.debug(formatCompact({ op: 'bind', platform, sender: senderId, login }));
-        await reply(t(locale, 'bound', { login }));
+        await reply(t(locale)('bound', { login }));
       } catch (err) {
         log.error('GitHub Device Flow 错误:', err);
         if (!client.lifecycleSignal?.aborted) {
-          await reply(t(locale, 'bindFailed', { error: err instanceof Error ? err.message : String(err) }));
+          await reply(t(locale)('bindFailed', { error: err instanceof Error ? err.message : String(err) }));
         }
       } finally {
         pendingBinds.delete(flowKey);
@@ -127,52 +127,52 @@ export async function executeGithubBind(_args: Record<string, never>, client: Gi
     return replyMsg;
   } catch (e: unknown) {
     pendingBinds.delete(flowKey);
-    return t(locale, 'flowFailed', { error: e instanceof Error ? e.message : String(e) });
+    return t(locale)('flowFailed', { error: e instanceof Error ? e.message : String(e) });
   }
 }
 
 export async function executeGithubUnbind(_args: Record<string, never>, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
   const msg = commMessage ?? getCurrentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
-  if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale, 'missingUser');
+  if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale)('missingUser');
 
   const model = oauthModel(client);
-  if (!model) return t(locale, 'dbNotReady');
+  if (!model) return t(locale)('dbNotReady');
 
   const [existing] = await model.select().where({ platform: msg.clientAdapter, platform_uid: msg.sender.id });
-  if (!existing) return t(locale, 'notBound');
+  if (!existing) return t(locale)('notBound');
 
   await model.delete().where({ id: existing.id });
-  return t(locale, 'unbound', { login: existing.github_login });
+  return t(locale)('unbound', { login: existing.github_login });
 }
 
 export async function executeGithubWhoami(_args: Record<string, never>, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
   const msg = commMessage ?? getCurrentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
-  if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale, 'missingUser');
+  if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale)('missingUser');
 
   const model = oauthModel(client);
-  if (!model) return t(locale, 'dbNotReady');
+  if (!model) return t(locale)('dbNotReady');
 
   const [existing] = await model.select().where({ platform: msg.clientAdapter, platform_uid: msg.sender.id });
-  if (!existing) return t(locale, 'bindHint');
+  if (!existing) return t(locale)('bindHint');
 
   const userGh = new GhClient({ host: client.host, token: existing.access_token });
   const auth = await userGh.verifyAuth();
   if (auth.ok) {
-    return t(locale, 'account', { login: auth.user, date: formatDateTime(new Date(existing.created_at), locale) });
+    return t(locale)('account', { login: auth.user, date: formatDateTime(new Date(existing.created_at), locale) });
   }
-  return t(locale, 'expired', { login: existing.github_login });
+  return t(locale)('expired', { login: existing.github_login });
 }
 
 export async function executeGithubInstall(client: GithubEndpoint, locale?: Locale) {
   const slug = client.appSlug;
-  if (!slug) return t(locale, 'missingApp');
+  if (!slug) return t(locale)('missingApp');
   const host = client.host || 'github.com';
   const installations = client.installations;
-  let msg = t(locale, 'install', { url: `https://${host}/apps/${slug}/installations/new` });
+  let msg = t(locale)('install', { url: `https://${host}/apps/${slug}/installations/new` });
   if (installations.length) {
-    msg += t(locale, 'installed', { count: installations.length });
+    msg += t(locale)('installed', { count: installations.length });
     for (const inst of installations) {
       msg += `\n  • ${inst.account.login} (${inst.account.type})`;
     }

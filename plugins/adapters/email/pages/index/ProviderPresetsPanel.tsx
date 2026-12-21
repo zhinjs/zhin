@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, Mail, Plus, ShieldCheck } from 'lucide-react';
-import type { PluginUiText } from '@zhin.js/client';
+import type { WorkbenchI18n } from './workbench.js';
 import {
   Alert,
   AlertDescription,
@@ -24,7 +24,7 @@ import {
 export interface ProviderPresetsPanelProps {
   readonly canAdd: boolean;
   readonly onApplyPreset: (preset: EmailProviderPreset) => void;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function ProviderPresetsPanel({

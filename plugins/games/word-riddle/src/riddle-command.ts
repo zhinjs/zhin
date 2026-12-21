@@ -1,30 +1,26 @@
 import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 import { continueGame, endRound, startGame } from './game-flow.js';
 import { cachedRiddleCount, type RiddleType } from './riddle-provider.js';
 
 import { typeLabel } from './engine.js';
 import type { SessionService } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 
-const messages = createMessages({
-  counts: { 'zh-CN': '字谜 {chars} 题 · 成语 {idioms} 题', en: '{chars} character riddles · {idioms} idiom riddles' },
-  char: { 'zh-CN': '{command} — 字谜模式', en: '{command} — Chinese character riddles' },
-  idiom: { 'zh-CN': '{command} — 猜成语模式', en: '{command} — Chinese idiom riddles' },
-  instructions: { 'zh-CN': '进行中直接回复答案；连击加分，失误会清零连击。回复「提示」看首字或候选字（-3 分，每局 3 次），「结束」公布答案并结算本局。', en: 'Reply with the answer during play. Streaks earn bonus points; mistakes reset the streak. Reply hint for the first character or candidates (-3 points, 3 per round), or end to reveal the answer and see your round score.' },
-  active: { 'zh-CN': '进行中：{mode} · 得分 {score} · 连击 {streak}', en: 'Playing: {mode} · Score {score} · Streak {streak}' },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["riddle-command"], en: localeEn["riddle-command"] });
 
 export function getRiddleHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   const locale = message.locale ?? 'zh-CN';
   const command = message.formatCommand?.('riddle');
   const counts = cachedRiddleCount();
   return [formatGameHelp({ presentation: message, title: { 'zh-CN': '🧩 猜谜（字谜 + 猜成语）', en: '🧩 Chinese Character and Idiom Riddles' }, commandPath: 'riddle', actions: ['start', 'continue', 'quit'] }),
-    messages(locale, 'counts', { chars: counts.char.toLocaleString(locale), idioms: counts.idiom.toLocaleString(locale) }),
+    messages(locale)('counts', { chars: counts.char.toLocaleString(locale), idioms: counts.idiom.toLocaleString(locale) }),
     // 子命令与命令名同一种语言（plugins/games/README.md「命令命名约定」）。
-    ...(command ? [messages(locale, 'char', { command: command + (/\p{Script=Han}/u.test(command) ? ' 字谜' : ' char') }),
-      messages(locale, 'idiom', { command: command + (/\p{Script=Han}/u.test(command) ? ' 成语' : ' idiom') })] : []),
-    messages(locale, 'instructions'),
+    ...(command ? [messages(locale)('char', { command: command + (/\p{Script=Han}/u.test(command) ? ' 字谜' : ' char') }),
+      messages(locale)('idiom', { command: command + (/\p{Script=Han}/u.test(command) ? ' 成语' : ' idiom') })] : []),
+    messages(locale)('instructions'),
   ].join('\n');
 }
 export const RIDDLE_HELP = getRiddleHelp();
@@ -49,7 +45,7 @@ export async function runRiddleCommand(
       const active = await services.getActiveByChannel(ch);
       const lines = [getRiddleHelp(message), ''];
       if (active) {
-        lines.push(messages(active.locale ?? undefined, 'active', { mode: typeLabel(active.mode as RiddleType, active.locale ?? undefined), score: active.score, streak: active.streak }));
+        lines.push(messages(active.locale ?? undefined)('active', { mode: typeLabel(active.mode as RiddleType, active.locale ?? undefined), score: active.score, streak: active.streak }));
       } else {
         lines.push(gameCommandFeedback(message, 'noGame'), gameCommandHint(message, 'riddle'));
       }

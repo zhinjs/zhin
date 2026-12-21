@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Check, Copy, Link2, Radio } from 'lucide-react';
-import type { PluginUiText } from '@zhin.js/client';
+import type { WorkbenchI18n } from './workbench.js';
 import {
   Alert,
   AlertDescription,
@@ -30,7 +30,7 @@ export interface OnboardingGuidePanelProps {
   readonly accounts: readonly TelegramAccountView[];
   readonly selectedWebhookDomain?: string;
   readonly selectedWebhookPath?: string;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function OnboardingGuidePanel({

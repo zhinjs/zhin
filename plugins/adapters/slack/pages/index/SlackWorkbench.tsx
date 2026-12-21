@@ -17,13 +17,12 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
   type AdapterConsoleStatus,
   type AdapterWorkbenchAlert,
-  type PluginUiText,
 } from '@zhin.js/client';
 import {
   Alert,
@@ -82,6 +81,7 @@ import {
   type SlackAccountView,
   type SlackDriftReport,
   type SlackProbeFeedback,
+  type WorkbenchI18n,
 } from './workbench.js';
 
 const SLACK_API_APPS_URL = 'https://api.slack.com/apps';
@@ -115,7 +115,7 @@ function accountConsoleStatus(account: SlackAccountView): ConsoleStatus {
   return 'neutral';
 }
 
-function accountStatusLabel(account: SlackAccountView, i18n: PluginUiText): string {
+function accountStatusLabel(account: SlackAccountView, i18n: WorkbenchI18n): string {
   const { t } = i18n;
   if (account.online) return t('在线');
   if (account.phase === 'starting') return t('连接中');
@@ -151,10 +151,10 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 }
 
 export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
-  const detectedI18n = useLocale(SLACK_DICTIONARY);
+  const detectedLocale = useCurrentLocale();
   const i18n = useMemo(
-    () => (props.localeOverride ? createSlackTranslator(props.localeOverride) : detectedI18n),
-    [detectedI18n, props.localeOverride],
+    () => createSlackTranslator(props.localeOverride ?? detectedLocale),
+    [detectedLocale, props.localeOverride],
   );
   const { t } = i18n;
 
@@ -704,8 +704,8 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
 
   const statusSummary = accounts.length > 0
     ? stats.failed > 0
-      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
-      : t('{0} / {1} 在线', stats.online, accounts.length)
+      ? t('{0} 在线 · {1} 异常', { 0: stats.online, 1: stats.failed })
+      : t('{0} / {1} 在线', { 0: stats.online, 1: accounts.length })
     : t('未接入应用');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
@@ -961,7 +961,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
                       </p>
                       <p className="text-sm text-foreground">
                         {drift.entries.length > 0
-                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', drift.entries.length)
+                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', { 0: drift.entries.length })
                           : t('当前运行时目录与配置文件保持一致。')}
                       </p>
                     </ContentStack>
@@ -1132,7 +1132,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
             selected={selectedAccount?.id === account.id}
             enabled={account.running}
             toggleDisabled={isBusy}
-            toggleLabel={t('启停实例 {0}', account.id)}
+            toggleLabel={t('启停实例 {0}', { 0: account.id })}
             onToggleEnabled={
               canWrite && account.instanceId
                 ? (checked) => void handleToggleStart(account, checked)

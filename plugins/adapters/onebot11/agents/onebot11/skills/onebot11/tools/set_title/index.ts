@@ -22,6 +22,6 @@ export default defineAgentTool<{ user_id: number; title: string }>({
       duration: -1,
     });
     const success = response.status === 'ok';
-    return { success, message: success ? t(context.locale, 'titleChanged', { p0: user_id, p1: title }) : t(context.locale, 'setFailed') };
+    return { success, message: success ? t(context.locale)('titleChanged', { p0: user_id, p1: title }) : t(context.locale)('setFailed') };
   },
 });

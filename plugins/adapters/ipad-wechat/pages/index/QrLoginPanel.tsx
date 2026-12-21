@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { PluginUiText } from '@zhin.js/client';
+import type { WorkbenchI18n } from './workbench.js';
 import {
   Alert,
   AlertDescription,
@@ -56,7 +56,7 @@ export interface QrLoginPanelProps {
   readonly onTestConnection: (account: IpadWechatAccountView) => void | Promise<void>;
   readonly onEdit: (account: IpadWechatAccountView) => void;
   readonly onOpenAdd: () => void;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function QrLoginPanel({
@@ -309,7 +309,7 @@ export function QrLoginPanel({
         }
         countdown={
           selectedAccount.startAttempt > 0
-            ? t('重试次数 {0}', selectedAccount.startAttempt)
+            ? t('重试次数 {0}', { 0: selectedAccount.startAttempt })
             : t('准备就绪 · 等待启动或重连')
         }
         actions={

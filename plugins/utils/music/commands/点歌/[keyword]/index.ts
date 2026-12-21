@@ -28,7 +28,7 @@ export default defineCommand<MusicConfig, string, Message>({
     const rawKeyword = String(params.keyword ?? '').trim();
     if (!rawKeyword) {
       const sources = (['qq', 'netease', 'kuwo', 'kugou'] as const).map(source => sourceName(source, locale)).join('/');
-      return [t(locale, 'keyword'), usage(locale, formatCommand('点歌') === undefined ? undefined : `${formatCommand('点歌')} <song>`), t(locale, 'sources', { sources })].filter(Boolean).join('\n');
+      return [t(locale)('keyword'), usage(locale, formatCommand('点歌') === undefined ? undefined : `${formatCommand('点歌')} <song>`), t(locale)('sources', { sources })].filter(Boolean).join('\n');
     }
 
     let source: MusicSource = (config as MusicConfig | undefined)?.defaultSource ?? 'qq';
@@ -53,16 +53,16 @@ export default defineCommand<MusicConfig, string, Message>({
     if (sourceFromKeyword) {
       source = sourceFromKeyword;
       keyword = keyword.slice(keyword.indexOf(' ') + 1).trim();
-      if (!keyword) return t(locale, 'keyword');
+      if (!keyword) return t(locale)('keyword');
     }
 
     const pageSize = (config as MusicConfig | undefined)?.pageSize ?? 5;
     const result = await searchMusic(use(musicRuntimeToken), keyword, source, pageSize, locale);
     if (!result.success) {
-      return t(locale, 'searchFailed', { source: sourceName(source, locale), error: result.error });
+      return t(locale)('searchFailed', { source: sourceName(source, locale), error: result.error });
     }
     if (result.total === 0) {
-      return t(locale, 'noMatch', { source: sourceName(source, locale), keyword });
+      return t(locale)('noMatch', { source: sourceName(source, locale), keyword });
     }
 
     const ids = input ? resolveMessageIds(input) : null;

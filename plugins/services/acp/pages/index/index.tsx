@@ -17,7 +17,9 @@ import { definePage } from '@zhin.js/console/plugin';
 import {
   pluginRpc,
   resolveSyncPluginId,
-  useLocale,
+  KIT_MESSAGES,
+  useTranslations,
+  type IntlTranslator,
   usePluginData,
 } from '@zhin.js/client';
 import {
@@ -62,7 +64,8 @@ import type {
   AcpConsoleSessionItem,
   AcpConsoleSnapshot,
 } from '../../src/console.js';
-import { ACP_PAGE_EN } from './messages.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 import { acpWorkbenchStyles } from './styles.js';
 
 export const meta = definePage({
@@ -82,17 +85,21 @@ type PresetFilter = 'all' | 'ready' | 'missing';
 
 function formatRelativeTime(
   timestamp: number,
-  t: (zh: string, ...values: readonly (string | number)[]) => string,
+  t: IntlTranslator,
 ): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (diffSec < 60) return t('{0} 秒前', diffSec);
+  if (diffSec < 60) return t('{0} 秒前', { 0: diffSec });
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return t('{0} 分钟前', diffMin);
-  return t('{0} 小时前', Math.floor(diffMin / 60));
+  if (diffMin < 60) return t('{0} 分钟前', { 0: diffMin });
+  return t('{0} 小时前', { 0: Math.floor(diffMin / 60) });
 }
 
 export default function AcpWorkbenchPage() {
-  const { t } = useLocale(ACP_PAGE_EN);
+  const catalog = useMemo(() => ({
+    'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN },
+    en: { ...KIT_MESSAGES.en, ...localeEn },
+  }), []);
+  const t = useTranslations(undefined, catalog);
   const { toast } = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
   const resolvedId = resolveSyncPluginId();
@@ -125,7 +132,7 @@ export default function AcpWorkbenchPage() {
   const copyText = useCallback(async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast(t('已复制{0}', label));
+      toast(t('已复制{0}', { 0: label }));
     } catch {
       toast(t('复制失败，请手动选中复制'));
     }
@@ -145,7 +152,7 @@ export default function AcpWorkbenchPage() {
     setBusyAction(`cancel:${session.sessionId}`);
     try {
       await pluginRpc(pluginId, 'cancel-session', { sessionId: session.sessionId });
-      toast(t('已中断 {0} 当前回合', session.ref));
+      toast(t('已中断 {0} 当前回合', { 0: session.ref }));
       await refresh();
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : String(caught));
@@ -157,7 +164,7 @@ export default function AcpWorkbenchPage() {
   const handleCloseSession = useCallback(async (session: AcpConsoleSessionItem) => {
     const ok = await confirm({
       title: t('确认关闭会话'),
-      description: t('确定关闭会话 {0}（{1}）并终止其子进程？', session.ref, session.agentDisplayName),
+      description: t('确定关闭会话 {0}（{1}）并终止其子进程？', { 0: session.ref, 1: session.agentDisplayName }),
       confirmLabel: t('关闭'),
       variant: 'destructive',
     });
@@ -166,7 +173,7 @@ export default function AcpWorkbenchPage() {
     setBusyAction(`close:${session.sessionId}`);
     try {
       await pluginRpc(pluginId, 'close-session', { sessionId: session.sessionId });
-      toast(t('已关闭会话 {0}', session.ref));
+      toast(t('已关闭会话 {0}', { 0: session.ref }));
       await refresh();
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : String(caught));
@@ -179,7 +186,7 @@ export default function AcpWorkbenchPage() {
     const count = data?.activeSessionCount ?? 0;
     const ok = await confirm({
       title: t('确认关闭全部会话'),
-      description: t('确定终止全部 {0} 个活跃的 ACP 编程协作者会话及子进程？', count),
+      description: t('确定终止全部 {0} 个活跃的 ACP 编程协作者会话及子进程？', { 0: count }),
       confirmLabel: t('全部关闭'),
       variant: 'destructive',
     });
@@ -188,7 +195,7 @@ export default function AcpWorkbenchPage() {
     setBusyAction('closeAll');
     try {
       const res = await pluginRpc<{ closedCount?: number }>(pluginId, 'close-all', {});
-      toast(t('已关闭 {0} 个活跃会话', res?.closedCount ?? count));
+      toast(t('已关闭 {0} 个活跃会话', { 0: res?.closedCount ?? count }));
       await refresh();
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : String(caught));
@@ -202,7 +209,7 @@ export default function AcpWorkbenchPage() {
     try {
       const res = await pluginRpc<{ reaped?: number }>(pluginId, 'reap-idle', {});
       const reaped = res?.reaped ?? 0;
-      toast(reaped > 0 ? t('已回收 {0} 个空闲会话', reaped) : t('没有需要回收的空闲会话'));
+      toast(reaped > 0 ? t('已回收 {0} 个空闲会话', { 0: reaped }) : t('没有需要回收的空闲会话'));
       await refresh();
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : String(caught));
@@ -228,7 +235,7 @@ export default function AcpWorkbenchPage() {
       });
       setDispatchResult(res);
       setDispatchSessionRef(res.ref);
-      toast(t('协作者 {0} 已完成回合', res.agentDisplayName));
+      toast(t('协作者 {0} 已完成回合', { 0: res.agentDisplayName }));
       await refresh();
     } catch (caught) {
       setDispatchError(caught instanceof Error ? caught.message : String(caught));
@@ -339,7 +346,7 @@ export default function AcpWorkbenchPage() {
           icon={Terminal}
           label={t('已配置协作者')}
           value={configuredAgentCount}
-          sub={data.defaultAgent ? t('默认：{0}', data.defaultAgent) : undefined}
+          sub={data.defaultAgent ? t('默认：{0}', { 0: data.defaultAgent }) : undefined}
         />
         <StatCard
           icon={Play}
@@ -365,11 +372,11 @@ export default function AcpWorkbenchPage() {
         <TabsList>
           <TabsTrigger value="workbench">
             <Terminal />
-            {t('工作台（{0} 活跃）', activeSessionCount)}
+            {t('工作台（{0} 活跃）', { 0: activeSessionCount })}
           </TabsTrigger>
           <TabsTrigger value="presets">
             <Wrench />
-            {t('主流预设与 CLI 引导（{0}/{1} 就绪）', readyPresetCount, presets.length)}
+            {t('主流预设与 CLI 引导（{0}/{1} 就绪）', { 0: readyPresetCount, 1: presets.length })}
           </TabsTrigger>
         </TabsList>
 
@@ -484,7 +491,7 @@ export default function AcpWorkbenchPage() {
               <CardHeader>
                 <CardTitle>{t('已配置协作者')}</CardTitle>
                 <CardDescription>
-                  {t('允许的工作区根目录：{0}', allowedRootsText)}
+                  {t('允许的工作区根目录：{0}', { 0: allowedRootsText })}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -572,7 +579,7 @@ export default function AcpWorkbenchPage() {
                   variant={presetFilter === 'all' ? 'primary' : 'outline'}
                   onClick={() => setPresetFilter('all')}
                 >
-                  {t('全部 ({0})', presets.length)}
+                  {t('全部 ({0})', { 0: presets.length })}
                 </Button>
                 <Button
                   type="button"
@@ -580,7 +587,7 @@ export default function AcpWorkbenchPage() {
                   variant={presetFilter === 'ready' ? 'primary' : 'outline'}
                   onClick={() => setPresetFilter('ready')}
                 >
-                  {t('本机已就绪 ({0})', readyPresetCount)}
+                  {t('本机已就绪 ({0})', { 0: readyPresetCount })}
                 </Button>
                 <Button
                   type="button"
@@ -588,7 +595,7 @@ export default function AcpWorkbenchPage() {
                   variant={presetFilter === 'missing' ? 'primary' : 'outline'}
                   onClick={() => setPresetFilter('missing')}
                 >
-                  {t('待安装 ({0})', Math.max(0, presets.length - readyPresetCount))}
+                  {t('待安装 ({0})', { 0: Math.max(0, presets.length - readyPresetCount) })}
                 </Button>
               </div>
               <span className="zhin-acp-muted">
@@ -729,7 +736,7 @@ export default function AcpWorkbenchPage() {
         onOpenChange={(open) => {
           if (!dispatchRunning) setDispatchOpen(open);
         }}
-        title={dispatchSessionRef ? t('向 {0} 续聊追问', dispatchSessionRef) : t('向 ACP 协作者派发任务')}
+        title={dispatchSessionRef ? t('向 {0} 续聊追问', { 0: dispatchSessionRef }) : t('向 ACP 协作者派发任务')}
         description={t('直接向本机 ACP 协作者发送一条测试或工程任务，输出自动脱敏。')}
         footer={(
           <>

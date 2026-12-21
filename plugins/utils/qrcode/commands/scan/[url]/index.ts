@@ -12,25 +12,25 @@ export default defineCommand({
   params: { url: { type: 'string' } },
   async execute({ params, locale }) {
     const imageUrl = String(params.url).trim();
-    if (!isScannableImageUrl(imageUrl)) return t(locale, 'invalidUrl');
+    if (!isScannableImageUrl(imageUrl)) return t(locale)('invalidUrl');
     const apiUrl = `${QR_API_BASE}/read-qr-code/?fileurl=${encodeURIComponent(imageUrl)}`;
     try {
       const response = await fetch(apiUrl, { signal: AbortSignal.timeout(SCAN_TIMEOUT_MS) });
       if (!response.ok) {
         await response.body?.cancel();
-        return t(locale, 'requestFailed');
+        return t(locale)('requestFailed');
       }
       const data = (await response.json()) as Array<{
         symbol: Array<{ data: string | null; error: string | null }>;
       }>;
       const symbol = data?.[0]?.symbol?.[0];
       if (!symbol || symbol.error || !symbol.data) {
-        return t(locale, 'notFound', { detail: symbol?.error ? `: ${symbol.error}` : '' });
+        return t(locale)('notFound', { detail: symbol?.error ? `: ${symbol.error}` : '' });
       }
-      return t(locale, 'result', { text: symbol.data });
+      return t(locale)('result', { text: symbol.data });
     } catch (e) {
       console.warn(`[qrcode] scan failed: ${e instanceof Error ? e.message : String(e)}`);
-      return t(locale, 'failed');
+      return t(locale)('failed');
     }
   },
 });

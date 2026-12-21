@@ -12,9 +12,9 @@ export default defineAgentTool({
   inputSchema: z.object({}),
   async execute(_input, context) {
     const Subs = getBiliSubs(context.use(bilibiliRuntimeToken).db);
-    if (!Subs) return t(context.locale, 'db');
+    if (!Subs) return t(context.locale)('db');
     const rows = await Subs.select();
-    if (rows.length === 0) return t(context.locale, 'allEmpty');
+    if (rows.length === 0) return t(context.locale)('allEmpty');
     const grouped = new Map<string, string[]>();
     for (const row of rows) {
       const key = `${String(row.channel_type)}:${String(row.channel_id)}`;
@@ -27,6 +27,6 @@ export default defineAgentTool({
       lines.push(`[${channel}]`);
       for (const sub of subs) lines.push(`  - ${sub}`);
     }
-    return t(context.locale, 'overview', { count: rows.length, items: lines.join('\n') });
+    return t(context.locale)('overview', { count: rows.length, items: lines.join('\n') });
   },
 });

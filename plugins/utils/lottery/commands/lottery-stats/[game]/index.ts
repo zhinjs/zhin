@@ -19,13 +19,13 @@ export default defineCommand<LotteryConfig>({
   params: { game: { type: 'string' } },
   async execute({ params, config, use, locale, formatCommand }) {
     const gid = parseGameId(String(params.game ?? ''));
-    if (!gid) return t(locale, 'gameRequired');
+    if (!gid) return t(locale)('gameRequired');
     const { db } = use(lotteryRuntimeToken);
     const cfg = resolveLotteryConfig(config);
     const draws = await loadDraws(db, gid, cfg.historyLimit);
     if (!draws.length) {
       const command = formatCommand('lottery');
-      return command ? t(locale, 'syncCommand', { command }) : t(locale, 'syncRequired');
+      return command ? t(locale)('syncCommand', { command }) : t(locale)('syncRequired');
     }
     const kl8 = lotteryKl8(cfg);
     const pick = recommendGame(gid, draws, {
@@ -36,6 +36,6 @@ export default defineCommand<LotteryConfig>({
       accuracy: await loadAccuracySnapshot(db, gid),
       kl8: gid === 'kl8' ? kl8 : undefined,
     });
-    return [formatPickLine(pick), formatPickStats(pick), t(locale, 'sample', { count: draws.length })].join('\n');
+    return [formatPickLine(pick), formatPickStats(pick), t(locale)('sample', { count: draws.length })].join('\n');
   },
 });

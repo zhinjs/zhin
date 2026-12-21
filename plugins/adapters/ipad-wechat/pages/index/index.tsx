@@ -4,7 +4,7 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
-  useLocale,
+  useCurrentLocale,
   type AdapterWorkbenchAlert,
 } from '@zhin.js/client';
 import {
@@ -69,6 +69,7 @@ import {
   type IpadWechatAccountView,
   type IpadWechatDriftInfo,
   type IpadWechatRuntimeStatus,
+  createIpadWechatTranslator,
 } from './workbench.js';
 
 export const meta = definePage({
@@ -95,7 +96,8 @@ export interface IpadWechatWorkbenchProps {
 }
 
 export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps = {}) {
-  const i18n = useLocale(IPAD_WECHAT_DICTIONARY);
+  const detectedLocale = useCurrentLocale();
+  const i18n = useMemo(() => createIpadWechatTranslator(detectedLocale), [detectedLocale]);
   const { t } = i18n;
 
   const hasInitialSnapshot =
@@ -712,7 +714,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
   const attentionCount = pendingCount + failedCount;
   const statusSummary = accounts.length > 0
     ? attentionCount > 0
-      ? t('{0} 在线 · {1} 待扫码', onlineCount, pendingCount > 0 ? pendingCount : failedCount)
+      ? t('{0} 在线 · {1} 待扫码', { 0: onlineCount, 1: pendingCount > 0 ? pendingCount : failedCount })
       : `${onlineCount} / ${accounts.length} ${t('已连接在线')}`
     : t('等待接入微信号');
 
@@ -733,8 +735,8 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
       : pendingCount > 0
         ? {
             tone: 'warning',
-            message: t('有待扫码或验证 ({0})', pendingCount),
-            actionLabel: t('查看待扫码 ({0})', pendingCount),
+            message: t('有待扫码或验证 ({0})', { 0: pendingCount }),
+            actionLabel: t('查看待扫码 ({0})', { 0: pendingCount }),
             onAction: handleJumpToPending,
           }
         : needsMigration
@@ -815,8 +817,8 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
           <>
             {!drift.inSync && drift.entries.length > 0 ? (
               <Disclosure
-                summary={t('检测到配置文件与持久化目录存在 {0} 项差异', drift.entries.length)}
-                description={drift.configPath ? t('配置路径：{0}', drift.configPath) : undefined}
+                summary={t('检测到配置文件与持久化目录存在 {0} 项差异', { 0: drift.entries.length })}
+                description={drift.configPath ? t('配置路径：{0}', { 0: drift.configPath }) : undefined}
                 badge={<Badge variant="warning">{drift.entries.length}</Badge>}
               >
                 <ContentStack gap="tight">
@@ -829,7 +831,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
                             ? t('仅在配置文件中存在')
                             : item.kind === 'missing_in_config'
                               ? t('仅在运行目录中存在')
-                              : t('字段差异：{0}', item.fields?.join(', ') ?? '')}
+                              : t('字段差异：{0}', { 0: item.fields?.join(', ') ?? '' })}
                         </Badge>
                       </div>
                       <div className="zhin-ipad-row-actions">
@@ -870,7 +872,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
                         aria-busy={driftBusyKey === 'writeback:all' || undefined}
                         onClick={() => void handleWriteback(writebackCandidateIds)}
                       >
-                        {t('全部写回配置文件 ({0})', writebackCandidateIds.length)}
+                        {t('全部写回配置文件 ({0})', { 0: writebackCandidateIds.length })}
                       </Button>
                     </div>
                   ) : null}

@@ -1,5 +1,6 @@
+import type { WorkbenchI18n } from './workbench.js';
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import type { AdapterConsoleFieldView, PluginUiText } from '@zhin.js/client';
+import type { AdapterConsoleFieldView } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -39,7 +40,7 @@ export interface AccountEditorDialogProps {
   readonly status: IpadWechatRuntimeStatus;
   readonly onClose: () => void;
   readonly onSubmit: (payload: AccountEditorSubmitPayload) => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 const BASIC_KEYS = new Set(['dataDir', 'commandPrefix']);
@@ -382,7 +383,7 @@ export interface DeleteAccountDialogProps {
   readonly target: IpadWechatAccountView | null;
   readonly onClose: () => void;
   readonly onConfirm: (account: IpadWechatAccountView) => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function DeleteAccountDialog({
@@ -398,7 +399,7 @@ export function DeleteAccountDialog({
       onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}
       variant="destructive"
       title={t('确认删除账号')}
-      description={target ? t('确定删除账号「{0}」？已保存的登录目录不会自动删磁盘，但实例会从运行时移除。', target.id) : ''}
+      description={target ? t('确定删除账号「{0}」？已保存的登录目录不会自动删磁盘，但实例会从运行时移除。', { 0: target.id }) : ''}
       confirmLabel={t('删除')}
       cancelLabel={t('取消')}
       onConfirm={async () => {
@@ -412,7 +413,7 @@ export interface MigrationDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly onConfirm: () => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function MigrationConfirmDialog({

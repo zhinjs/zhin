@@ -1,8 +1,10 @@
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 import { buildChoiceKeyboard } from '@zhin.js/game-kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { DiceSessionRow } from './models.js';
 import { DICE_PREFIX, diceEmoji, WIN_TARGET } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function buildDiceView(
   session: DiceSessionRow,
@@ -11,37 +13,37 @@ export function buildDiceView(
 ): SendContent {
   const terminal = session.status !== 'active';
   const lines = [
-    messages(session.locale ?? undefined, 'text1'),
+    messages(session.locale ?? undefined)('text1'),
     '',
-    messages(session.locale ?? undefined, 'text2', { p0: session.player_wins, p1: session.bot_wins }),
+    messages(session.locale ?? undefined)('text2', { p0: session.player_wins, p1: session.bot_wins }),
   ];
 
   if (lastRound) {
     lines.push('');
-    lines.push(messages(session.locale ?? undefined, 'text3', { p0: diceEmoji(lastRound.player), p1: lastRound.player, p2: diceEmoji(lastRound.bot), p3: lastRound.bot }));
+    lines.push(messages(session.locale ?? undefined)('text3', { p0: diceEmoji(lastRound.player), p1: lastRound.player, p2: diceEmoji(lastRound.bot), p3: lastRound.bot }));
     lines.push(
       lastRound.result === 0
-        ? messages(session.locale ?? undefined, 'text4')
+        ? messages(session.locale ?? undefined)('text4')
         : lastRound.result === 1
-          ? messages(session.locale ?? undefined, 'text5')
-          : messages(session.locale ?? undefined, 'text6'),
+          ? messages(session.locale ?? undefined)('text5')
+          : messages(session.locale ?? undefined)('text6'),
     );
   }
 
   if (terminal) {
     lines.push('');
-    if (session.status === 'won') lines.push(messages(session.locale ?? undefined, 'text7'));
-    else if (session.status === 'lost') lines.push(messages(session.locale ?? undefined, 'text8'));
-    else lines.push(messages(session.locale ?? undefined, 'text9'));
+    if (session.status === 'won') lines.push(messages(session.locale ?? undefined)('text7'));
+    else if (session.status === 'lost') lines.push(messages(session.locale ?? undefined)('text8'));
+    else lines.push(messages(session.locale ?? undefined)('text9'));
   } else {
-    lines.push('', lastRound ? messages(session.locale ?? undefined, 'text10') : messages(session.locale ?? undefined, 'text11'));
+    lines.push('', lastRound ? messages(session.locale ?? undefined)('text10') : messages(session.locale ?? undefined)('text11'));
   }
 
   const choices = terminal
-    ? [{ id: 'restart', label: messages(session.locale ?? undefined, 'text12'), style: 'primary' as const, keepEnabledWhenTerminal: true }]
+    ? [{ id: 'restart', label: messages(session.locale ?? undefined)('text12'), style: 'primary' as const, keepEnabledWhenTerminal: true }]
     : [
-        { id: 'roll', label: messages(session.locale ?? undefined, 'text13'), style: 'primary' as const },
-        { id: 'quit', label: messages(session.locale ?? undefined, 'text14'), style: 'danger' as const },
+        { id: 'roll', label: messages(session.locale ?? undefined)('text13'), style: 'primary' as const },
+        { id: 'quit', label: messages(session.locale ?? undefined)('text14'), style: 'danger' as const },
       ];
 
   return buildChoiceKeyboard({
@@ -56,19 +58,4 @@ export function buildDiceView(
   });
 }
 
-const messages = createMessages({
-  text1: { 'zh-CN': "🎲 **骰子对决**", en: "🎲 **Dice Duel**" },
-  text2: { 'zh-CN': "比分 · 你 **{p0}** : **{p1}** 机器人（三局两胜）", en: "Score · You **{p0}** : **{p1}** Bot (best of three)" },
-  text3: { 'zh-CN': "你 {p0}({p1})  vs  机器人 {p2}({p3})", en: "You {p0}({p1}) vs Bot {p2}({p3})" },
-  text4: { 'zh-CN': "🤝 平局，再来！", en: "🤝 Draw — roll again!" },
-  text5: { 'zh-CN': "🎉 你赢本局！", en: "🎉 You won this round!" },
-  text6: { 'zh-CN': "😅 机器人赢本局。", en: "😅 The bot won this round." },
-  text7: { 'zh-CN': "🏆 **你赢得比赛！**", en: "🏆 **You won the match!**" },
-  text8: { 'zh-CN': "💀 **机器人赢得比赛。**", en: "💀 **The bot won the match.**" },
-  text9: { 'zh-CN': "🏳️ **本局已放弃。**", en: "🏳️ **You quit this match.**" },
-  text10: { 'zh-CN': "点击继续掷骰：", en: "Roll again:" },
-  text11: { 'zh-CN': "点击掷骰开始！", en: "Roll the dice to start!" },
-  text12: { 'zh-CN': "🔄 再来一局", en: "🔄 Play again" },
-  text13: { 'zh-CN': "🎲 掷骰", en: "🎲 Roll" },
-  text14: { 'zh-CN': "🏳️ 放弃", en: "🏳️ Quit" },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

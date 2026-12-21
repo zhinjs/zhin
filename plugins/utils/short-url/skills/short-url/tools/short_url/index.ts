@@ -8,11 +8,11 @@ export default defineAgentTool<{ url: string }>({
   inputSchema: z.object({ url: z.string().min(1) }),
   keywords: ['短链', '缩短', 'shorten', 'short url'],
   async execute({ url }, context) {
-    if (!isValidUrl(url)) return t(context.locale, 'toolInvalid');
+    if (!isValidUrl(url)) return t(context.locale)('toolInvalid');
     try {
       return await shortenUrl(url, context.locale);
     } catch (e: unknown) {
-      return t(context.locale, 'shortFailed', { detail: e instanceof Error ? e.message : String(e) });
+      return t(context.locale)('shortFailed', { detail: e instanceof Error ? e.message : String(e) });
     }
   },
 });

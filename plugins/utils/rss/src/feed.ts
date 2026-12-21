@@ -126,8 +126,8 @@ export async function fetchFeed(
 }
 
 export function formatFeedPreview(title: string, items: FeedItem[], locale: Locale = 'zh-CN'): string {
-  if (items.length === 0) return t(locale, 'previewEmpty', { title });
-  const lines = [t(locale, 'previewTitle', { title, count: items.length })];
+  if (items.length === 0) return t(locale)('previewEmpty', { title });
+  const lines = [t(locale)('previewTitle', { title, count: items.length })];
   for (const item of items.slice(0, 5)) {
     lines.push('');
     lines.push(`${item.title}`);
@@ -138,6 +138,6 @@ export function formatFeedPreview(title: string, items: FeedItem[], locale: Loca
     }
     if (item.link) lines.push(`  ${item.link}`);
   }
-  if (items.length > 5) lines.push(t(locale, 'more', { count: items.length - 5 }));
+  if (items.length > 5) lines.push(t(locale)('more', { count: items.length - 5 }));
   return lines.join('\n');
 }

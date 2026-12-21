@@ -1,6 +1,7 @@
+import type { WorkbenchI18n } from './workbench.js';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { AlertCircle, Check, Copy, KeyRound } from 'lucide-react';
-import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus, type PluginUiText } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -56,7 +57,7 @@ export interface AccountEditorDialogProps {
   readonly status: AdapterConsoleStatus;
   readonly onClose: () => void;
   readonly onSubmit: (payload: AccountEditorSubmitPayload) => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 const MUTABLE_FIELDS = new Set([
@@ -92,7 +93,7 @@ export interface BuildTelegramSubmitInput {
   readonly touchedCommandPrefix: boolean;
   readonly autoStart: boolean;
   readonly fieldMap: ReadonlyMap<string, AdapterConsoleFieldView>;
-  readonly t: PluginUiText['t'];
+  readonly t: WorkbenchI18n['t'];
 }
 
 export type BuildTelegramSubmitResult =
@@ -658,7 +659,7 @@ export interface DeleteAccountDialogProps {
   readonly target: TelegramAccountView | null;
   readonly onClose: () => void;
   readonly onConfirm: (account: TelegramAccountView) => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function DeleteAccountDialog({
@@ -674,7 +675,7 @@ export function DeleteAccountDialog({
       onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}
       variant="destructive"
       title={t('确认删除账号')}
-      description={target ? t('确定删除 Telegram 机器人「{0}」？运行时会停止该实例并从配置清单移除。', target.id) : ''}
+      description={target ? t('确定删除 Telegram 机器人「{0}」？运行时会停止该实例并从配置清单移除。', { 0: target.id }) : ''}
       confirmLabel={t('删除')}
       cancelLabel={t('取消')}
       onConfirm={async () => {
@@ -688,7 +689,7 @@ export interface MigrationDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly onConfirm: () => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function MigrationConfirmDialog({
@@ -714,7 +715,7 @@ export function MigrationConfirmDialog({
 export interface ConnectionTestDialogProps {
   readonly state: { readonly accountId: string; readonly result: ConnectionTestResult } | null;
   readonly onClose: () => void;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function ConnectionTestDialog({

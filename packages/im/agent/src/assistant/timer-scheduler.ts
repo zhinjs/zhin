@@ -8,7 +8,7 @@
  * execution history is observed, not a new store.
  */
 import {
-  createMessages,
+  createTranslator,
   resolveLocale,
   ScheduleEngine,
   getNextRun,
@@ -51,12 +51,11 @@ import {
   validateWebhookUrl,
   type DirectToolInvoker,
 } from './deterministic-action.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 const logger = getLogger('timer-scheduler');
-const messages = createMessages({
-  failed: { 'zh-CN': '[任务失败] {label}: {error}', en: '[Task failed] {label}: {error}' },
-  degraded: { 'zh-CN': '[任务未完成] {label}: {error}', en: '[Task not completed] {label}: {error}' },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.assistant["timer-scheduler"], en: localeEn.assistant["timer-scheduler"] });
 
 export type ScheduleDispose = () => void;
 
@@ -606,7 +605,7 @@ export class TimerScheduler {
       }
     } else if ((!result.success || (degraded && !alreadyExplained)) && notifyFailures) {
       if (deliverable) {
-        const msg = messages(job.locale, degraded ? 'degraded' : 'failed', { label: job.label || jobId, error: result.error || 'unknown error' });
+        const msg = messages(job.locale)(degraded ? 'degraded' : 'failed', { label: job.label || jobId, error: result.error || 'unknown error' });
         await this.#deliverFailureNotice(job, notify, msg, ranAt);
       }
     }

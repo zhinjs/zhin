@@ -15,9 +15,9 @@ export default defineAgentTool<{ user_id: number }>({
     const group_id = currentGroup(context);
     const client = context.$client;
     const groupInfo= client.pickGroup(group_id);
-    if(!groupInfo) return { success: false, message: t(context.locale, 'groupMissing') };
-    if (await freshMember(client, group_id, user_id)) return { success: false, message: t(context.locale, 'memberExists') };
+    if(!groupInfo) return { success: false, message: t(context.locale)('groupMissing') };
+    if (await freshMember(client, group_id, user_id)) return { success: false, message: t(context.locale)('memberExists') };
     await client.inviteFriend(group_id, user_id);
-    return { success: true, message: t(context.locale, 'inviteAttempted', { p0: user_id, p1: group_id }) };
+    return { success: true, message: t(context.locale)('inviteAttempted', { p0: user_id, p1: group_id }) };
   },
 });

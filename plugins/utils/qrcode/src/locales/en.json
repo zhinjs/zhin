@@ -1,0 +1,9 @@
+{
+  "i18n": {
+    "invalidUrl": "Provide a valid HTTP or HTTPS image URL.",
+    "requestFailed": "The QR code service request failed.",
+    "notFound": "Could not read a QR code{detail}",
+    "result": "QR code content: {text}",
+    "failed": "Could not read the QR code. Check the image URL."
+  }
+}

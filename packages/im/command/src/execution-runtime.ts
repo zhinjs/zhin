@@ -177,7 +177,7 @@ export class CommandExecutionBudget {
         if (!operation.active || operation.progressStopped || operation.signal.aborted || !operation.reply) return;
         // Observe failure once. Never retry uncertain delivery and never expose the exception.
         let send: Promise<void>;
-        try { send = Promise.resolve(operation.reply(owner, commandMessages(operation.locale, 'progress'))).then(() => {}, () => {}); }
+        try { send = Promise.resolve(operation.reply(owner, commandMessages(operation.locale)('progress'))).then(() => {}, () => {}); }
         catch { send = Promise.resolve(); }
         operation.feedback.push(send);
       }, policy.progressAfterMs);

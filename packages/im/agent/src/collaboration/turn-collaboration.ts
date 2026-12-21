@@ -27,7 +27,7 @@ import type {
 import { AsyncResource } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { getLogger } from '@zhin.js/logger';
-import { createMessages, type Locale } from '@zhin.js/kernel';
+import { createTranslator, type Locale } from '@zhin.js/kernel';
 import type { AgentCore } from '../core/agent-core.js';
 import type { InteractiveRun } from '../core/interactive-run.js';
 import type { ZhinAgentPrivate } from '../internal/agent-host.js';
@@ -47,6 +47,8 @@ import type { ActorModelSelection, ActorModelSource, ActorTurnOutcome, Collabora
 import { getAgentTurnConfiguration } from '../turn/agent-turn-context.js';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import type { ModelDelegationAuthority } from '../model-runtime/types.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 export { DEFAULT_ENGAGEMENT_BUDGET } from './host-mailbox.js';
 
@@ -692,35 +694,9 @@ const SUPPLEMENT_LEAD = /^\s*(?:补充|更正|update\b|addendum\b|correction\b)/
 
 /**
  * #1250 第 81 批: what a request's background collaboration tells the human when it stops, fails or
- * adds to an answer, in the turn's display language (one catalog, `createMessages`).
+ * adds to an answer, in the turn's display language (one catalog, `createTranslator`).
  */
-const collaborationMessages = createMessages({
-  supplement: { 'zh-CN': '补充：{text}', en: 'Update: {text}' },
-  supplementFailed: { 'zh-CN': '补充：后台任务没有完成。', en: 'Update: the background task did not finish.' },
-  moreFailuresOne: { 'zh-CN': '另有 {count} 项后台任务没有完成。', en: '{count} more background task did not finish.' },
-  moreFailures: { 'zh-CN': '另有 {count} 项后台任务没有完成。', en: '{count} more background tasks did not finish.' },
-  collaborationStopped: {
-    'zh-CN': '后台任务已停止：这次请求的协作次数到了上限。',
-    en: 'The background task stopped: it reached the collaboration limit for this request.',
-  },
-  aggregation_failed: {
-    'zh-CN': '后台任务失败：汇总结果时出错了，请稍后再试。',
-    en: 'A background task failed while putting its result together. Please try again.',
-  },
-  budget_exhausted: {
-    'zh-CN': '后台任务的预算用完了，没能得出结果，请稍后再试。',
-    en: 'A background task ran out of its budget before it produced a result. Please try again.',
-  },
-  empty_result: { 'zh-CN': '后台任务结束了，但没有得出结果。', en: 'A background task finished without a result.' },
-  delivery_failed: {
-    'zh-CN': '后台任务完成了，但结果没能发出来，请稍后再试。',
-    en: 'A background task finished, but its result could not be delivered. Please try again.',
-  },
-  budgetStopped: {
-    'zh-CN': '（后台任务的预算用完了，以上是目前得到的结果。）',
-    en: '(The task ran out of its budget; this is as far as it got.)',
-  },
-});
+const collaborationMessages = createTranslator({ "zh-CN": localeZhCN.collaboration["turn-collaboration"], en: localeEn.collaboration["turn-collaboration"] });
 
 /**
  * The entry turn's outcome after an answered request, as the supplement the human may see; `undefined`
@@ -735,7 +711,7 @@ export function asSupplement(result: ActorTurnOutcome, locale: Locale | undefine
   if (!reply.trim() || isNoReply(reply)) return undefined;
   const text = stripNoReplyMarker(reply);
   if (!text) return undefined;
-  return Object.freeze({ ...result, reply: SUPPLEMENT_LEAD.test(text) ? text : collaborationMessages(locale, 'supplement', { text }) });
+  return Object.freeze({ ...result, reply: SUPPLEMENT_LEAD.test(text) ? text : collaborationMessages(locale)('supplement', { text }) });
 }
 
 /** What a supplement turn (a result after the answer) sends: {@link planSupplement}. */
@@ -762,29 +738,29 @@ export function planSupplement(
 
 /** Fixed line when the entry model declined to tell a failure that arrived after the answer. */
 export function supplementFailureLine(locale: Locale | undefined): string {
-  return collaborationMessages(locale, 'supplementFailed');
+  return collaborationMessages(locale)('supplementFailed');
 }
 
 /** One line for further failures of a request whose first failure was already told. */
 function moreFailuresLine(count: number, locale: Locale | undefined): string {
-  return collaborationMessages(locale, count === 1 ? 'moreFailuresOne' : 'moreFailures', { count });
+  return collaborationMessages(locale)(count === 1 ? 'moreFailuresOne' : 'moreFailures', { count });
 }
 
 /** One line closing a request whose background collaboration the guard stopped. */
 function collaborationStoppedLine(locale: Locale | undefined): string {
-  return collaborationMessages(locale, 'collaborationStopped');
+  return collaborationMessages(locale)('collaborationStopped');
 }
 
 /** Why the human is told a background task did not reach them. */
 type BackgroundFailure = 'aggregation_failed' | 'delivery_failed' | 'budget_exhausted' | 'empty_result';
 
 function backgroundFailureNotice(reason: BackgroundFailure, locale: Locale | undefined): string {
-  return collaborationMessages(locale, reason);
+  return collaborationMessages(locale)(reason);
 }
 
 /** Short line after a partial answer whose turn ran out of budget. */
 function budgetStoppedLine(locale: Locale | undefined): string {
-  return collaborationMessages(locale, 'budgetStopped');
+  return collaborationMessages(locale)('budgetStopped');
 }
 
 /**

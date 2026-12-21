@@ -246,14 +246,14 @@ export async function teachAdd(
   runtime: GroupSuiteRuntime,
 ): Promise<SendContent> {
   const QA = getTeachModel(runtime.db);
-  if (!QA) return t(input.locale, 'teachRetry');
-  if (regex && !cfg.teachAllowRegex) return t(input.locale, 'regexDisabled');
+  if (!QA) return t(input.locale)('teachRetry');
+  if (regex && !cfg.teachAllowRegex) return t(input.locale)('regexDisabled');
 
   const parsed = parseTeachPair(payload.trim());
   if (!parsed) {
     return regex
-      ? t(input.locale, 'regexUsage')
-      : t(input.locale, 'teachUsage');
+      ? t(input.locale)('regexUsage')
+      : t(input.locale)('teachUsage');
   }
   const { question, answer } = parsed;
 
@@ -262,9 +262,9 @@ export async function teachAdd(
       new RegExp(question, 'i');
     } catch (e) {
       // The engine's message quotes the pattern: user text, so it is not a template.
-      return echoReply(mark => t(input.locale, 'invalidRegex', { error: mark((e as Error).message) }));
+      return echoReply(mark => t(input.locale)('invalidRegex', { error: mark((e as Error).message) }));
     }
-    if (!isSafeRegex(question)) return t(input.locale, 'unsafeRegex');
+    if (!isSafeRegex(question)) return t(input.locale)('unsafeRegex');
   }
 
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
@@ -293,7 +293,7 @@ export async function teachAdd(
       forgetTeachRules(runtime);
     }
     // The stored answer is a template for the auto-reply, but quoted here it is shown as written.
-    return echoReply(mark => t(input.locale, 'teachUpdated', { question: mark(question), answer: mark(answer) }));
+    return echoReply(mark => t(input.locale)('teachUpdated', { question: mark(question), answer: mark(answer) }));
   }
 
   if (ctxType === 'group') {
@@ -302,7 +302,7 @@ export async function teachAdd(
       context_id: ctxId,
     })) as Record<string, unknown>[];
     if (existing.length >= cfg.teachMaxPerGroup) {
-      return t(input.locale, 'teachLimit', { limit: cfg.teachMaxPerGroup });
+      return t(input.locale)('teachLimit', { limit: cfg.teachMaxPerGroup });
     }
   }
 
@@ -324,8 +324,7 @@ export async function teachAdd(
     forgetTeachRules(runtime);
   }
 
-  return echoReply(mark => t(input.locale, regex ? 'regexLearned' : 'teachLearned',
-    { question: mark(question), answer: mark(answer) }));
+  return echoReply(mark => t(input.locale)(regex ? 'regexLearned' : 'teachLearned', { question: mark(question), answer: mark(answer) }));
 }
 
 export async function teachList(
@@ -335,26 +334,26 @@ export async function teachList(
   runtime: GroupSuiteRuntime,
 ): Promise<SendContent> {
   const QA = getTeachModel(runtime.db);
-  if (!QA) return t(input.locale, 'teachDb');
+  if (!QA) return t(input.locale)('teachDb');
   const safePage = Math.max(1, page);
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
   const allItems = (await QA.select().where(
     { context_type: ctxType, context_id: ctxId },
   )) as Record<string, unknown>[];
-  const hint = t(input.locale, 'teachOtherSystem');
-  if (allItems.length === 0) return `${t(input.locale, 'teachEmpty')}\n${hint}`;
+  const hint = t(input.locale)('teachOtherSystem');
+  if (allItems.length === 0) return `${t(input.locale)('teachEmpty')}\n${hint}`;
   const totalPages = Math.ceil(allItems.length / cfg.teachPageSize);
   const pageNum = Math.min(safePage, totalPages);
   const start = (pageNum - 1) * cfg.teachPageSize;
   const pageItems = allItems.slice(start, start + cfg.teachPageSize);
   const echo = createEcho();
   const lines = pageItems.map((item, i) => {
-    const prefix = item.is_regex ? t(input.locale, 'regex') : t(input.locale, 'exact');
+    const prefix = item.is_regex ? t(input.locale)('regex') : t(input.locale)('exact');
     const q = item.is_regex ? `/${echo.mark(item.question)}/` : echo.mark(item.question);
     return `${start + i + 1}. ${prefix} ${q} → ${echo.mark(item.answer)}`;
   });
-  const header = t(input.locale, 'teachTitle');
-  return echo.content(`${t(input.locale, 'teachPage', { header, lines: lines.join('\n'), page: pageNum, pages: totalPages, count: allItems.length })}\n${hint}`);
+  const header = t(input.locale)('teachTitle');
+  return echo.content(`${t(input.locale)('teachPage', { header, lines: lines.join('\n'), page: pageNum, pages: totalPages, count: allItems.length })}\n${hint}`);
 }
 
 export async function teachForget(
@@ -363,16 +362,16 @@ export async function teachForget(
   runtime: GroupSuiteRuntime,
 ): Promise<SendContent> {
   const QA = getTeachModel(runtime.db);
-  if (!QA) return t(input.locale, 'teachDb');
+  if (!QA) return t(input.locale)('teachDb');
   const question = questionRaw.trim();
-  if (!question) return t(input.locale, 'questionRequired');
+  if (!question) return t(input.locale)('questionRequired');
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
   const items = (await QA.select().where({
     question,
     context_type: ctxType,
     context_id: ctxId,
   })) as Record<string, unknown>[];
-  if (items.length === 0) return echoReply(mark => t(input.locale, 'questionMissing', { question: mark(question) }));
+  if (items.length === 0) return echoReply(mark => t(input.locale)('questionMissing', { question: mark(question) }));
   try {
     await QA.delete().where(
       qaWhereKey(items[0] as {
@@ -385,7 +384,7 @@ export async function teachForget(
   } finally {
     forgetTeachRules(runtime);
   }
-  return echoReply(mark => t(input.locale, 'questionRemoved', { question: mark(question) }));
+  return echoReply(mark => t(input.locale)('questionRemoved', { question: mark(question) }));
 }
 
 /**

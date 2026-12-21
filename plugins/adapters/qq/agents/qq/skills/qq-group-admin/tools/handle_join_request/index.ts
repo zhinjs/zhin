@@ -20,13 +20,13 @@ export default defineAgentTool({
   }),
   async execute({ user_id, join_request_id, approve, reason, blacklist }, context) {
     const group = currentGroup(context);
-    if (!await requireGroupManager(context, group)) return { success: false, message: t(context.locale, 'botNotManager') };
+    if (!await requireGroupManager(context, group)) return { success: false, message: t(context.locale)('botNotManager') };
     await context.$client.groupService.approveJoinRequest(group, user_id, {
       op: approve ? 'approve' : 'decline',
       ...(join_request_id ? { join_request_id } : {}),
       ...(!approve && reason ? { reject_reason: reason } : {}),
       ...(!approve && blacklist ? { add_to_member_blacklist: true } : {}),
     });
-    return { success: true, message: t(context.locale, approve ? 'joinApproved' : 'joinDeclined', { user: user_id }) };
+    return { success: true, message: t(context.locale)(approve ? 'joinApproved' : 'joinDeclined', { user: user_id }) };
   },
 });

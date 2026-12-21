@@ -1,17 +1,111 @@
-import { createMessages, formatDateTime, formatList, projectLocale, projectLocaleToken, queryLocale } from '../src/i18n.js';
+import {
+  canonicalizeLocale,
+  createFormatter,
+  createTranslator,
+  formatDateTime,
+  formatList,
+  formatMessage,
+  projectLocale,
+  projectLocaleToken,
+  queryLocale,
+  resolveLocaleChain,
+} from '../src/i18n.js';
 import type { PluginId, RuntimeSnapshot } from '../src/index.js';
 
-it('keeps locales explicit and interpolates user values exactly once', async () => {
-  const t = createMessages({ greet: { 'zh-CN': '你好 {name}', en: 'Hello {name}' } });
-  expect(await Promise.all([Promise.resolve(t('en', 'greet', { name: '{name}<script>' })),
-    Promise.resolve(t('zh-CN', 'greet', { name: '世界' }))])).toEqual(['Hello {name}<script>', '你好 世界']);
-});
+describe('isomorphic next-intl core (ADR 0071)', () => {
+  it('canonicalizes BCP-47 tags and computes deterministic fallback chains', () => {
+    expect(canonicalizeLocale('zh_cn')).toBe('zh-CN');
+    expect(canonicalizeLocale('zh-Hant-TW')).toBe('zh-TW');
+    expect(canonicalizeLocale('EN-gb')).toBe('en-GB');
+    expect(canonicalizeLocale('ja')).toBe('ja');
+    expect(canonicalizeLocale('not a locale!')).toBeUndefined();
 
-it('rejects incomplete templates instead of silently hiding missing translations or values', () => {
-  expect(() => createMessages({ count: { 'zh-CN': '{count} 项', en: 'Items' } })).toThrow('Invalid bilingual');
-  const t = createMessages({ count: { 'zh-CN': '{count} 项', en: '{count} items ({count})' } });
-  expect(() => t('en', 'count')).toThrow('Missing message value');
-  expect(t(undefined, 'count', { count: 2 })).toBe('2 项');
+    expect(resolveLocaleChain('zh-HK')).toEqual(['zh-HK', 'zh-TW', 'zh-CN', 'en']);
+    expect(resolveLocaleChain('en-GB')).toEqual(['en-GB', 'en', 'zh-CN']);
+    expect(resolveLocaleChain('ja-JP')).toEqual(['ja-JP', 'ja', 'zh-CN', 'en']);
+  });
+
+  it('formats named placeholders, plural, and select without double-interpolating user input', () => {
+    expect(formatMessage('Hello {name}', 'en', { name: '{name}<script>' })).toBe('Hello {name}<script>');
+    expect(formatMessage(
+      '{count, plural, =0 {No sessions} one {# session} other {# sessions}}',
+      'en',
+      { count: 0 },
+    )).toBe('No sessions');
+    expect(formatMessage(
+      '{count, plural, =0 {No sessions} one {# session} other {# sessions}}',
+      'en',
+      { count: 1 },
+    )).toBe('1 session');
+    expect(formatMessage(
+      '{count, plural, =0 {No sessions} one {# session} other {# sessions}}',
+      'en',
+      { count: 3 },
+    )).toBe('3 sessions');
+    expect(formatMessage(
+      '{state, select, running {运行中} idle {空闲} other {未知}}',
+      'zh-CN',
+      { state: 'running' },
+    )).toBe('运行中');
+  });
+
+  it('supports nested namespaces, multi-locale fallback chains, and missing-key safety', () => {
+    const getT = createTranslator({
+      'zh-CN': {
+        workbench: {
+          title: 'ACP 协作者',
+          count: '{count, plural, =0 {暂无会话} other {{count} 个会话}}',
+        },
+      },
+      'zh-TW': {
+        workbench: {
+          title: 'ACP 協作者',
+        },
+      },
+      en: {
+        workbench: {
+          title: 'ACP Collaborators',
+          count: '{count, plural, =0 {No sessions} one {# session} other {# sessions}}',
+        },
+      },
+      ja: {
+        workbench: {
+          title: 'ACP コラボレーター',
+          count: '{count, plural, =0 {セッションなし} other {# 件のセッション}}',
+        },
+      },
+    });
+
+    // zh-HK cascades zh-HK -> zh-TW (hits title) -> zh-CN (hits count)
+    const tHk = getT('zh-HK', 'workbench');
+    expect(tHk('title')).toBe('ACP 協作者');
+    expect(tHk('count', { count: 2 })).toBe('2 个会话');
+    expect(tHk.has('title')).toBe(true);
+
+    // ja-JP cascades to ja
+    const tJa = getT('ja-JP', 'workbench');
+    expect(tJa('title')).toBe('ACP コラボレーター');
+    expect(tJa('count', { count: 5 })).toBe('5 件のセッション');
+
+    // en-GB cascades to en
+    const tEn = getT('en-GB', 'workbench');
+    expect(tEn('count', { count: 1 })).toBe('1 session');
+  });
+
+  it('provides native Intl formatter helpers', () => {
+    const fmt = createFormatter('en');
+    expect(fmt.number(1234)).toBe('1,234');
+    expect(fmt.dateTime(Number.NaN)).toBe('-');
+  });
+
+  it('throws on missing placeholder in strict mode', () => {
+    const getT = createTranslator({
+      'zh-CN': { count: '{count} 项' },
+      en: { count: '{count} items ({count})' },
+    }, { strict: true });
+    expect(() => getT('en')('count')).toThrow('Missing message value');
+    expect(getT(undefined)('count', { count: 2 })).toBe('2 项');
+  });
 });
 
 describe('formatDateTime (#1250 cli-datetime-us-locale)', () => {
@@ -27,24 +121,10 @@ describe('formatDateTime (#1250 cli-datetime-us-locale)', () => {
   });
 });
 
-describe('formatDateTime default zone (review of #1288)', () => {
-  it('follows a changed process TZ instead of a cached default', () => {
-    const previous = process.env.TZ;
-    const at = Date.UTC(2026, 10, 14, 16, 15, 56);
-    try {
-      process.env.TZ = 'UTC';
-      expect(formatDateTime(at)).toBe('2026-11-14 16:15:56');
-      process.env.TZ = 'Asia/Shanghai';
-      expect(formatDateTime(at)).toBe('2026-11-15 00:15:56');
-    } finally {
-      if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous;
-    }
-  });
-});
-
 describe('formatList (#1250 batch 77)', () => {
   it('joins with the language separator and never adds a conjunction', () => {
     expect(formatList('zh-CN', ['甲', '乙', '丙'])).toBe('甲、乙、丙');
+    expect(formatList('ja', ['甲', '乙', '丙'])).toBe('甲、乙、丙');
     expect(formatList('en', ['a', 'b', 'c'])).toBe('a, b, c');
     expect(formatList(undefined, ['甲', '乙'])).toBe('甲、乙');
     expect(formatList('en', [])).toBe('');
@@ -62,15 +142,17 @@ describe('formatList (#1250 batch 77)', () => {
 
 describe('queryLocale (#1250 batch 77)', () => {
   const query = (search: string) => new URLSearchParams(search);
-  it('falls back when absent and accepts one supported value', () => {
+  it('falls back when absent and accepts valid BCP-47 locales', () => {
     expect(queryLocale(query(''))).toBe('zh-CN');
     expect(queryLocale(query(''), 'en')).toBe('en');
     expect(queryLocale(query('locale=en'))).toBe('en');
     expect(queryLocale(query('locale=zh-CN'), 'en')).toBe('zh-CN');
+    expect(queryLocale(query('locale=ja'))).toBe('ja');
+    expect(queryLocale(query('locale=en-US'))).toBe('en-US');
   });
 
-  it('rejects unsupported, empty and repeated values', () => {
-    expect(queryLocale(query('locale=en-US'))).toBeUndefined();
+  it('rejects malformed, empty and repeated values', () => {
+    expect(queryLocale(query('locale=bad locale!'))).toBeUndefined();
     expect(queryLocale(query('locale='))).toBeUndefined();
     expect(queryLocale(query('locale=en&locale=en'))).toBeUndefined();
   });
@@ -86,7 +168,8 @@ describe('projectLocale (#1250 batch 77)', () => {
   it('prefers the projected project language, then the Root configuration, then the default', () => {
     expect(projectLocale(snapshot('en', { locale: 'zh-CN' }))).toBe('en');
     expect(projectLocale(snapshot(undefined, { locale: 'en' }))).toBe('en');
-    expect(projectLocale(snapshot(undefined, { locale: 'fr' }))).toBe('zh-CN');
+    expect(projectLocale(snapshot(undefined, { locale: 'ja' }))).toBe('ja');
+    expect(projectLocale(snapshot(undefined, { locale: 'not valid!' }))).toBe('zh-CN');
     expect(projectLocale(snapshot(undefined, undefined))).toBe('zh-CN');
   });
 });

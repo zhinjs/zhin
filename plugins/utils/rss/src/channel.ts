@@ -31,7 +31,7 @@ function hasUnsupportedAddress(input: unknown): boolean {
 
 /** Explain rejection without silently flattening a thread/container address. */
 export function channelSourceError(input: unknown, locale: Locale = 'zh-CN'): string {
-  return t(locale, hasUnsupportedAddress(input) ? 'unsupportedAddress' : 'channelRequired');
+  return t(locale)(hasUnsupportedAddress(input) ? 'unsupportedAddress' : 'channelRequired');
 }
 
 /** No IM source means no destination; callers must not invent a global subscription. */
