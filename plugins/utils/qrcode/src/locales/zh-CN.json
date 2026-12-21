@@ -1,0 +1,9 @@
+{
+  "i18n": {
+    "invalidUrl": "请提供有效的 HTTP/HTTPS 图片链接",
+    "requestFailed": "二维码识别服务请求失败",
+    "notFound": "未能识别二维码内容{detail}",
+    "result": "识别结果：{text}",
+    "failed": "二维码识别失败，请检查图片链接是否有效"
+  }
+}

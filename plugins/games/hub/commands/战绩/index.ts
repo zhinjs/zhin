@@ -8,6 +8,8 @@ import {
   type UserGameStats,
 } from '@zhin.js/game-kit';
 import { gameHubScopeStore } from '../../src/scope-tracker.js';
+import localeZhCN from '../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../src/locales/en.json' with { type: 'json' };
 
 function formatStats(index: GameIndex, stats: UserGameStats[], locale: Locale, menu?: string): string {
   if (!stats.length) return messages(locale)('empty') + (menu ? messages(locale)('menu', { command: menu }) : '');
@@ -37,19 +39,4 @@ export default defineCommand({
   },
 });
 
-const messages = createTranslator({
-  "zh-CN": {
-    empty: '暂无战绩记录。',
-    menu: '发送 `{command}` 查看游戏。',
-    title: '📊 **你的战绩**',
-    draws: ' {count} 平',
-    record: '• {title}：{wins} 胜 {losses} 负{draws}（{games} 局，得分 {score}）',
-  },
-  en: {
-    empty: 'No game statistics yet.',
-    menu: ' Send `{command}` to browse games.',
-    title: '📊 **Your statistics**',
-    draws: ' {count} draws',
-    record: '• {title}: {wins} wins, {losses} losses{draws} ({games} games, score {score})',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.commands["战绩"], en: localeEn.commands["战绩"] });

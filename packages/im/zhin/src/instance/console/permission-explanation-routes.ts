@@ -4,37 +4,10 @@ import { extractBearerToken, HttpBodyError, isExplicitConsolePrincipal, jsonResp
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import { createTranslator, queryLocale, resolveLocale, type Locale, normalizeDeliveryTarget, type CapabilityId, type DeliveryTarget, type RuntimeSnapshot, type SnapshotLease, type SnapshotReader } from '@zhin.js/kernel';
 import { noStore } from './no-store.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
-const messages = createTranslator({
-  "zh-CN": {
-    generation: "运行代已变化，请刷新命令列表后重新模拟",
-    commandMissing: "当前运行代中不存在此命令",
-    auth: "请以 Console 账号或 API 令牌登录后读取权限解释",
-    runtime: "命令运行时尚未就绪",
-    index: "命令索引尚未就绪",
-    declaration: "命令声明过大或无效，暂时无法解释",
-    endpointIndex: "Endpoint 索引尚未就绪",
-    endpointMissing: "当前运行代中不存在此 Endpoint",
-    invalid: "解释参数无效，请提供完整的命令与会话标识",
-    large: "解释结果过大，请缩小查询范围",
-    body: "请求体无效或过大",
-    unavailable: "权限解释暂时不可用",
-  },
-  en: {
-    generation: "The generation changed. Refresh the command list before simulating again.",
-    commandMissing: "This command does not exist in the current generation.",
-    auth: "Sign in with a Console account or API token to read permission explanations.",
-    runtime: "The command runtime is not ready.",
-    index: "The command index is not ready.",
-    declaration: "The command declaration is too large or invalid to explain.",
-    endpointIndex: "The Endpoint index is not ready.",
-    endpointMissing: "This Endpoint does not exist in the current generation.",
-    invalid: "Invalid explanation input. Provide complete command and conversation identifiers.",
-    large: "The explanation is too large. Narrow the query.",
-    body: "The request body is invalid or too large.",
-    unavailable: "Permission explanations are temporarily unavailable.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance.console["permission-explanation-routes"], en: localeEn.instance.console["permission-explanation-routes"] });
 
 const BODY_LIMIT = 32 * 1024;
 const OUTPUT_LIMIT = 1024 * 1024;

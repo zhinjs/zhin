@@ -10,6 +10,8 @@ import {
 import { createTranslator, formatList, type Locale } from '@zhin.js/kernel';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import type { ReplyFallback } from '../event/turn-event.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 export interface ToolCallRecord {
   tool: string;
@@ -45,46 +47,7 @@ const MAX_SUMMARY_CHARS = 3000;
  * entry word (`isClearCommand` in `plugin-runtime/ingress/content.ts`), recognized without the account's
  * command prefix, so it stays literal in both languages.
  */
-const fallbackMessages = createTranslator({
-  "zh-CN": {
-    explorationOnly: '这一轮只做了资料查阅，还没有整理出结论。回复「继续」我会接着处理，或者把需求说得更具体一些再试。',
-    noUsableResult: '未能从工具结果中提取有效信息，请换一种说法或缩小问题范围后重试。',
-    causeNoTools: '本轮没有可用的工具，模型也没有给出回复',
-    causeDenied: '需要的工具被拒绝，没有运行',
-    causeDeniedTool: '需要的工具 {tools} 被拒绝，没有运行',
-    causeDeniedTools: '需要的工具 {tools} 被拒绝，没有运行',
-    causeEmpty: '模型未返回可见内容（可能为推理型模型空回复或上下文过长）',
-    scheduleNamed: '「{label}」（{id}）',
-    scheduleNextNoTools: '请检查任务的执行计划和可用工具，或先用 schedule_preview 预演',
-    scheduleNextDenied: '无人值守时需要审批的工具会被拒绝，请检查审批设置或任务的工具',
-    scheduleNextEmpty: '可以换用其他模型后手动运行一次',
-    scheduleTrace: '排查：zhin trace {turnId}',
-    scheduleTraceBare: '排查：zhin trace',
-    schedule: '定时任务 {name} 没有完成：{cause}。{next}。{trace}',
-    replyNoTools: '{cause}，所以没能完成这个请求。可以换一种说法再试。',
-    replyDenied: '{cause}，所以没能完成这个请求。需要有权限的人批准后再试。',
-    replyEmpty: '{cause}。可发送 /clear 清空本会话上下文后重试，或换用非推理模型。',
-  },
-  en: {
-    explorationOnly: 'This round only looked things up and has no conclusion yet. Reply "continue" and I will carry on, or try again with a more specific request.',
-    noUsableResult: 'No useful information could be taken from the tool results. Rephrase or narrow the question and try again.',
-    causeNoTools: 'No tools were available this round and the model gave no reply',
-    causeDenied: 'The required tool was denied and did not run',
-    causeDeniedTool: 'The required tool {tools} was denied and did not run',
-    causeDeniedTools: 'The required tools {tools} were denied and did not run',
-    causeEmpty: 'The model returned no visible content (a reasoning model may have replied empty, or the context is too long)',
-    scheduleNamed: '"{label}" ({id})',
-    scheduleNextNoTools: 'Check the job\'s plan and available tools, or rehearse it first with schedule_preview',
-    scheduleNextDenied: 'Tools that need approval are denied while nobody is watching; check the approval settings or the job\'s tools',
-    scheduleNextEmpty: 'Switch to another model and run it once by hand',
-    scheduleTrace: 'Investigate: zhin trace {turnId}',
-    scheduleTraceBare: 'Investigate: zhin trace',
-    schedule: 'Scheduled job {name} did not finish: {cause}. {next}. {trace}',
-    replyNoTools: '{cause}, so the request could not be completed. Try phrasing it another way.',
-    replyDenied: '{cause}, so the request could not be completed. Try again after someone with permission approves it.',
-    replyEmpty: '{cause}. Send /clear to clear this conversation\'s context and try again, or switch to a non-reasoning model.',
-  },
-});
+const fallbackMessages = createTranslator({ "zh-CN": localeZhCN.core["tool-calls-user-format"], en: localeEn.core["tool-calls-user-format"] });
 
 function asString(result: unknown): string {
   if (result == null) return '';

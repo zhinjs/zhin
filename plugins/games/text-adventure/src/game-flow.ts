@@ -13,6 +13,8 @@ import {
   visibleChoices,
 } from './story.js';
 import type { GameServices } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export interface AdventureSceneView {
   readonly services: GameServices;
@@ -192,39 +194,4 @@ export function sessionSummary(session: AdvSessionRow): string {
   return lines.join('\n');
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    invalidScene: '场景数据异常，请结束当前冒险后重新开始。',
-    active: '你已有进行中的冒险。',
-    activeHint: '发送「{command} 继续」继续，或「{command} 退出」放弃。',
-    channelBusy: '本频道已有玩家 {player} 的冒险进行中。',
-    ended: '冒险不存在或已结束。',
-    otherPlayer: '这是别人的冒险。',
-    restart: '本局已结束，请点击「再玩一次」开始新冒险。',
-    unavailable: '该选项不可用。',
-    noGame: '你没有进行中的冒险。',
-    none: '无',
-    activeStatus: '进行中',
-    completedStatus: '已完成',
-    abortedStatus: '已放弃',
-    summary: '冒险 {id}\n玩家：{player}\n场景：{scene}\n生命：{hp}\n物品：{items}\n步数：{steps}\n状态：{status}',
-    ending: '结局：{ending}',
-  },
-  en: {
-    invalidScene: 'The scene is unavailable. End this adventure and start again.',
-    active: 'You already have an active adventure.',
-    activeHint: 'Send “{command} continue” to continue or “{command} quit” to leave.',
-    channelBusy: '{player} already has an adventure in progress in this channel.',
-    ended: 'This adventure does not exist or has ended.',
-    otherPlayer: 'This adventure belongs to another player.',
-    restart: 'This adventure has ended. Select “Play again” to start a new one.',
-    unavailable: 'That choice is not available.',
-    noGame: 'You have no active adventure.',
-    none: 'None',
-    activeStatus: 'Active',
-    completedStatus: 'Completed',
-    abortedStatus: 'Abandoned',
-    summary: 'Adventure {id}\nPlayer: {player}\nScene: {scene}\nHealth: {hp}\nItems: {items}\nSteps: {steps}\nStatus: {status}',
-    ending: 'Ending: {ending}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

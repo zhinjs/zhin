@@ -1,50 +1,5 @@
 import { createTranslator } from '@zhin.js/kernel';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-export const endpointCommandMessages = createTranslator({
-  "zh-CN": {
-    forbidden: '仅聊天角色 owner 可执行 {adapter} endpoint 管理命令',
-    running: '【运行中的 {adapter} endpoints】',
-    runtimeConfigured: '【{adapter} 持久账号配置】',
-    migrationRequired: '请管理员先在 Console 核对账号清单并确认一次迁移；当前尚未写入。',
-    runtimeAdded: '账号「{id}」配置已保存，尚未启动；可在 Console 手动启动，无需重启进程。',
-    runtimeRemoved: '账号「{id}」删除配置已保存，正在取消并关闭目标连接；请在 Console 查看执行状态。',
-    runtimeFailed: '账号操作未能完成，请检查输入或查看 Console。',
-    runtimeUnknown: '账号提交结果未知，请刷新 Console 核实状态，勿重复提交。',
-    runtimeConflict: '账号配置已变化，请刷新 Console 后再操作。',
-    runtimeNotFound: '账号「{id}」不存在。',
-    credential: '敏感字段',
-    none: '  （无）',
-    fieldList: '\n字段：{fields}',
-    required: '必填',
-    addUsage: '用法：{command} <id> <key=value...>{fields}',
-    noCommand: '当前没有可确认的聊天命令入口，请在目标会话查看指令菜单。',
-    missingFields: '缺少必填字段：{fields}。{usage}',
-    removeUsage: '用法：{command} <id>',
-    listDescription: '列出 {adapter} 运行状态与持久账号配置',
-    addDescription: '保存 {adapter} 账号配置，之后手动启动',
-    removeDescription: '移除 {key} 账号配置并关闭目标连接',
-  },
-  en: {
-    forbidden: 'Only the chat role owner may manage {adapter} endpoints',
-    running: '[Running {adapter} endpoints]',
-    runtimeConfigured: '[Persistent {adapter} accounts]',
-    migrationRequired: 'An administrator must review and confirm the one-time account migration in Console. Nothing was written.',
-    runtimeAdded: 'Account “{id}” was saved without starting. Start it manually in Console; no process restart is needed.',
-    runtimeRemoved: 'Removal of “{id}” was saved. Its connection is being cancelled and closed; check execution status in Console.',
-    runtimeFailed: 'The account operation failed. Check the input or Console.',
-    runtimeUnknown: 'The account commit outcome is unknown. Refresh Console to verify its state; do not resubmit.',
-    runtimeConflict: 'Account configuration changed. Refresh Console before another action.',
-    runtimeNotFound: 'Account “{id}” does not exist.',
-    credential: 'sensitive field',
-    none: '  (none)',
-    fieldList: '\nFields: {fields}',
-    required: 'required',
-    addUsage: 'Usage: {command} <id> <key=value...>{fields}',
-    noCommand: 'No chat command entry can be confirmed in this context. View the command menu in the target conversation.',
-    missingFields: 'Missing required fields: {fields}. {usage}',
-    removeUsage: 'Usage: {command} <id>',
-    listDescription: 'List {adapter} account configuration and runtime status',
-    addDescription: 'Save a {adapter} account without starting it',
-    removeDescription: 'Remove a {key} account and close its connection',
-  },
-});
+export const endpointCommandMessages = createTranslator({ "zh-CN": localeZhCN["endpoint-command-messages"], en: localeEn["endpoint-command-messages"] });

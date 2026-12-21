@@ -45,6 +45,8 @@ import {
   FeatureChatRefusal, featureChatActorFailureText, featureChatTokens, resolveFeatureChatActor,
   type FeatureChatActor, type FeatureChatActorFailure,
 } from './feature-self-service.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 export const CHAT_BIND_CODE_TTL_MS = 10 * 60_000;
 export const CHAT_BIND_MAX_FAILURES = 5;
@@ -237,38 +239,7 @@ export class ChatIdentityBindCodes {
   }
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    description: '私聊发送 Console 给出的绑定码，把你的聊天身份绑定到 Console 账号',
-    usage: '用法：{command} <绑定码>（在 Console「把聊天身份绑定到我」获取，只接受私聊）',
-    commandWord: '绑定',
-    notPrivate: '绑定只接受私聊。若刚才发送的是有效绑定码，它已作废，请在 Console 重新获取并私聊机器人发送。',
-    simulated: '这个适配器上不接受绑定（模拟适配器的发言者 id 可由客户端自选）。',
-    invalid: '绑定码不正确或已过期。',
-    locked: '错误次数过多，请 10 分钟后再试。',
-    unpersisted: '未保存：聊天身份需要关系型项目数据库（sqlite / mysql / pg）。',
-    bound: '已绑定：你的聊天身份（{identity}）已关联到 Console 账号 {account}。如果这不是你本人的 Console 账号，请立即联系主人在 Console「聊天成员」页解除。',
-    unchanged: '这个聊天身份已经绑定到 Console 账号 {account}。',
-    ownedElsewhere: '未绑定：这个聊天身份已属于另一个人（已关联其他 Console 账号或其他身份）。请联系主人在 Console「聊天成员」页处理。',
-    needsAdmin: '未绑定：这个码来自 Console 账号 {account}，绑定会把聊天角色带给该账号或带到另一个身份上，需要持有全局 iam.manage 的 Console 用户生成绑定码，或由主人在 Console 链接 / 归并。若你不认识这个账号，请忽略并告知主人。',
-    failed: '绑定失败：{error}',
-  },
-  en: {
-    description: 'Bind your chat identity to a Console account with the code the Console shows (private chat)',
-    usage: 'Usage: {command} <code> (get it from the Console, "Bind my chat identity"; private chat only)',
-    commandWord: 'bind',
-    notPrivate: 'Binding is accepted in private chats only. If that was a valid code it has been revoked; get a new one in the Console and send it privately.',
-    simulated: 'Binding is not accepted on this adapter (a simulation lets clients choose the sender id).',
-    invalid: 'The code is wrong or has expired.',
-    locked: 'Too many wrong codes; try again in 10 minutes.',
-    unpersisted: 'Not saved: chat identities need a relational project database (sqlite / mysql / pg).',
-    bound: 'Bound: your chat identity ({identity}) is now linked to the Console account {account}. If that is not your own Console account, ask the owner to unlink it in the Console right away.',
-    unchanged: 'This chat identity is already bound to the Console account {account}.',
-    ownedElsewhere: 'Not bound: this chat identity already belongs to another person. Ask the owner to resolve it in the Console.',
-    needsAdmin: 'Not bound: the code comes from the Console account {account}; binding would hand chat roles to that account or carry them to another identity. A Console user with global iam.manage must create the code, or the owner links / merges in the Console. If you do not know that account, ignore it and tell the owner.',
-    failed: 'Binding failed: {error}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance["chat-identity-bind"], en: localeEn.instance["chat-identity-bind"] });
 
 /** `「Alice」（Console 用户 ab12…）`: names the account so the identity's holder can recognise it. */
 function consoleAccountText(account: ChatBindRedemption['consoleAccount'], locale: Locale): string {

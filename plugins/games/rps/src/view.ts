@@ -3,6 +3,8 @@ import { buildChoiceKeyboard } from '@zhin.js/game-kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { RpsSessionRow } from './models.js';
 import { moveLabel, RPS_PREFIX, WIN_TARGET, type RpsMove } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function buildRpsView(
   session: RpsSessionRow,
@@ -63,35 +65,4 @@ export function buildRpsView(
   });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "✊✋✌️ **猜拳对决**",
-    text2: "比分 · 你 **{p0}** : **{p1}** 机器人（先 {p2} 胜）",
-    text3: "你出 {p0}，机器人出 {p1}",
-    text4: "🤝 平局！",
-    text5: "🎉 你赢了这一局！",
-    text6: "😅 机器人赢了这一局。",
-    text7: "🏆 **你赢得比赛！**",
-    text8: "💀 **机器人赢得比赛。**",
-    text9: "🏳️ **本局已放弃。**",
-    text10: "出拳吧！",
-    text11: "继续出拳：",
-    text12: "🔄 再来一局",
-    text13: "🏳️ 放弃",
-  },
-  en: {
-    text1: "✊✋✌️ **Rock Paper Scissors**",
-    text2: "Score · You **{p0}** : **{p1}** Bot (first to {p2} wins)",
-    text3: "You played {p0}; the bot played {p1}",
-    text4: "🤝 Draw!",
-    text5: "🎉 You won this round!",
-    text6: "😅 The bot won this round.",
-    text7: "🏆 **You won the match!**",
-    text8: "💀 **The bot won the match.**",
-    text9: "🏳️ **You quit this match.**",
-    text10: "Choose your move!",
-    text11: "Choose your next move:",
-    text12: "🔄 Play again",
-    text13: "🏳️ Quit",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

@@ -4,6 +4,8 @@ import type { SendContent } from '@zhin.js/core/runtime';
 import { BJ_PREFIX, formatHand, handValue, isBlackjack, TARGET } from './engine.js';
 import type { BjSessionRow } from './models.js';
 import { parseCards } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function buildBjView(
   session: BjSessionRow,
@@ -72,35 +74,4 @@ export function playerBust(session: BjSessionRow): boolean {
   return handValue(parseCards(session.player_cards_json)) > TARGET;
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "🃏 **21 点**",
-    text2: "你的牌：{p0}",
-    text3: "庄家：{p0}",
-    text4: "🎉 **你赢了！**",
-    text5: "💀 **你输了**",
-    text6: "🤝 **平局**",
-    text7: "🏳️ **本局已放弃。**",
-    text8: "点击「再来一局」开始新局。",
-    text9: "目标：尽量接近 {p0} 且不超过。",
-    text10: "🔄 再来一局",
-    text11: "➕ 要牌",
-    text12: "✋ 停牌",
-    text13: "🏳️ 放弃",
-  },
-  en: {
-    text1: "🃏 **Blackjack**",
-    text2: "Your hand: {p0}",
-    text3: "Dealer: {p0}",
-    text4: "🎉 **You won!**",
-    text5: "💀 **You lost**",
-    text6: "🤝 **Draw**",
-    text7: "🏳️ **You quit this game.**",
-    text8: "Choose “Play again” to start a new game.",
-    text9: "Get as close to {p0} as possible without going over.",
-    text10: "🔄 Play again",
-    text11: "➕ Hit",
-    text12: "✋ Stand",
-    text13: "🏳️ Quit",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

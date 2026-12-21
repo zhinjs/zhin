@@ -1,0 +1,5 @@
+{
+  "i18n": {
+    "status": "Repeater status\nMonitored groups: {groups}\nTrigger threshold: {threshold} users\nCooldown: {cooldown}s\nMaximum message length: {length}\nTotal repetitions: {repeats}"
+  }
+}

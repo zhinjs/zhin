@@ -51,18 +51,11 @@ import {
   validateWebhookUrl,
   type DirectToolInvoker,
 } from './deterministic-action.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 const logger = getLogger('timer-scheduler');
-const messages = createTranslator({
-  "zh-CN": {
-    failed: '[任务失败] {label}: {error}',
-    degraded: '[任务未完成] {label}: {error}',
-  },
-  en: {
-    failed: '[Task failed] {label}: {error}',
-    degraded: '[Task not completed] {label}: {error}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.assistant["timer-scheduler"], en: localeEn.assistant["timer-scheduler"] });
 
 export type ScheduleDispose = () => void;
 

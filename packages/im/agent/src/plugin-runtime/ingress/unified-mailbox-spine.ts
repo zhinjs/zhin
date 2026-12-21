@@ -106,21 +106,12 @@ import {
 import { SceneEventIngress } from './scene-event-ingress.js';
 import { SceneFactRefresher } from './scene-fact-refresher.js';
 import { SessionEventDispatcher } from './session-event-dispatch.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
 const logger = getLogger('agent');
 
-export const ingressMessages = createTranslator({
-  "zh-CN": {
-    stopped: '好的，已停止当前回复。',
-    queue_full: '前面还有几条消息在处理，请稍后再发。',
-    expired: '这条消息排队太久，已跳过，需要的话请重新发送。',
-  },
-  en: {
-    stopped: 'OK, stopped the current reply.',
-    queue_full: 'Other messages are still being processed. Please try again shortly.',
-    expired: 'This message waited too long and was skipped. Please send it again if needed.',
-  },
-});
+export const ingressMessages = createTranslator({ "zh-CN": localeZhCN["plugin-runtime"].ingress["unified-mailbox-spine"], en: localeEn["plugin-runtime"].ingress["unified-mailbox-spine"] });
 
 const DEFAULT_TRIGGER_TIMEOUT_MS = 60_000;
 const DEFAULT_AI_TRIGGER_PREFIXES = ['#', 'AI:', 'ai:'];

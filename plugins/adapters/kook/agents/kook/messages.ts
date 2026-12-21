@@ -1,38 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
+import localeZhCN from '../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../src/locales/en.json' with { type: 'json' };
 
-export const messages = createTranslator({
-  "zh-CN": {
-    guildRequired: "此操作仅支持当前 KOOK 服务器频道",
-    roleMissing: "当前服务器没有角色 {p0}",
-    roleAboveRequester: "角色 {p0} 不低于你的最高角色，不能由你管理",
-    memberAboveRequester: "用户 {p0} 的角色不低于你的最高角色，不能由你管理",
-    unknownAction: "未知操作: {p0}",
-    operationFailed: "操作失败",
-    unblacklisted: "已将 {p0} 从黑名单移除",
-    blacklisted: "已将 {p0} 加入黑名单",
-    roleCreated: "已创建角色 \"{p0}\"",
-    roleDeleteFailed: "删除角色失败",
-    roleDeleted: "已删除角色 {p0}",
-    roleGrantFailed: "授予角色失败",
-    roleGranted: "已授予用户 {p0} 角色 {p1}",
-    roleRevokeFailed: "撤销角色失败",
-    roleRevoked: "已撤销用户 {p0} 的角色 {p1}",
-  },
-  en: {
-    guildRequired: "This operation requires the current KOOK server channel",
-    roleMissing: "Role {p0} does not exist in this server",
-    roleAboveRequester: "Role {p0} is not below your highest role, so you cannot manage it",
-    memberAboveRequester: "User {p0} does not rank below your highest role, so you cannot manage them",
-    unknownAction: "Unknown action: {p0}",
-    operationFailed: "Operation failed",
-    unblacklisted: "Removed {p0} from the blacklist",
-    blacklisted: "Added {p0} to the blacklist",
-    roleCreated: "Role \"{p0}\" created",
-    roleDeleteFailed: "Could not delete the role",
-    roleDeleted: "Role {p0} deleted",
-    roleGrantFailed: "Could not grant the role",
-    roleGranted: "Granted role {p1} to user {p0}",
-    roleRevokeFailed: "Could not revoke the role",
-    roleRevoked: "Revoked role {p1} from user {p0}",
-  },
-});
+export const messages = createTranslator({ "zh-CN": localeZhCN.agents.kook.messages, en: localeEn.agents.kook.messages });

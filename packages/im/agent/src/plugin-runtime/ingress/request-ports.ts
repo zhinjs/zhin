@@ -23,35 +23,10 @@ import type {
 } from '../../turn/turn-ingress.js';
 import { createTranslator, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { capabilityLocalName, type RuntimeSenderRoles } from './request-capabilities.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
-export const approvalMessages = createTranslator({
-  "zh-CN": {
-    title: '操作确认',
-    humanTip: '仅确认本次操作。',
-    selfTip: '仅确认本次操作，只有发起这次请求的人可以回答；回复「确认」或「取消」，超时视为拒绝。',
-    tip: '长期授权仅限当前 Host 和会话。',
-    reject: '拒绝',
-    rejectAlways: '拒绝本次及后续同类操作',
-    once: '允许一次',
-    session: '允许此会话',
-    sessionLabel: '允许此会话（所有人）',
-    always: '始终允许',
-    alwaysLabel: '始终允许（本会话、仅此人）',
-  },
-  en: {
-    title: 'Confirm operation',
-    humanTip: 'Confirmation applies to this operation only.',
-    selfTip: 'Applies to this operation only. Only the person who made this request can answer: reply "yes" or "no"; no answer counts as a rejection.',
-    tip: 'Remembered decisions apply only to this Host and conversation.',
-    reject: 'Reject',
-    rejectAlways: 'Reject this and future matching operations',
-    once: 'Allow once',
-    session: 'Allow for this conversation',
-    sessionLabel: 'Allow in this conversation (everyone)',
-    always: 'Always allow',
-    alwaysLabel: 'Always allow (this conversation and sender)',
-  },
-});
+export const approvalMessages = createTranslator({ "zh-CN": localeZhCN["plugin-runtime"].ingress["request-ports"], en: localeEn["plugin-runtime"].ingress["request-ports"] });
 const approvalText = approvalMessages;
 
 export interface SandboxTurnPolicyInput {

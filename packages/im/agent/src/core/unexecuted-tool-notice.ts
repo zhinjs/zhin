@@ -17,6 +17,8 @@
  */
 import { createTranslator, formatList, type Locale } from '@zhin.js/kernel';
 import { inlineToolName, type ToolCallRecord } from './tool-calls-user-format.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Tools whose failure is internal plumbing, never an operation the user asked for. */
 const INTERNAL_TOOLS: ReadonlySet<string> = new Set(['load_skill', 'discover', 'load_tool', 'prepare_reply']);
@@ -81,42 +83,7 @@ const ACTION_KIND_PATTERNS: ReadonlyArray<readonly [UnexecutedActionKind, RegExp
  * join the parts differently (one bracket with `；` in zh-CN, one bracket per part in en), so the
  * sentence shapes `only` / `both` are entries too, not code branches.
  */
-const noticeMessages = createTranslator({
-  "zh-CN": {
-    reminder: '提醒',
-    memory: '记忆',
-    config: '配置',
-    command: '命令',
-    file: '文件',
-    voice: '语音',
-    message: '消息发送',
-    kindsNone: '部分',
-    kindsExact: '{labels}',
-    kindsSeveral: '{labels}等',
-    kindsMore: '{labels}等',
-    notRun: '{kinds}操作未执行',
-    reported: '{kinds}操作报告失败，是否已部分生效不确定',
-    only: '（{part}）',
-    both: '（{notRun}；{reported}）',
-  },
-  en: {
-    reminder: 'reminders',
-    memory: 'memory',
-    config: 'configuration',
-    command: 'commands',
-    file: 'files',
-    voice: 'voice',
-    message: 'messages',
-    kindsNone: 'some actions',
-    kindsExact: '{labels}',
-    kindsSeveral: '{labels}',
-    kindsMore: '{labels} and other actions',
-    notRun: '(Not done: {kinds}.)',
-    reported: '(Reported as failed, may be partly done: {kinds}.)',
-    only: '{part}',
-    both: '{notRun} {reported}',
-  },
-});
+const noticeMessages = createTranslator({ "zh-CN": localeZhCN.core["unexecuted-tool-notice"], en: localeEn.core["unexecuted-tool-notice"] });
 
 /**
  * The deterministic notice for unexecuted side-effect calls (#1250 owner review): always added when there

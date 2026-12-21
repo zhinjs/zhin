@@ -3,6 +3,8 @@ import { createTranslator } from 'zhin.js/i18n';
 import { continueGame, handleChoice, startGame } from './game-flow.js';
 import { parseMove } from './engine.js';
 import type { SessionService } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function getRpsHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   return formatGameHelp({ presentation: message, title: { 'zh-CN': "✊✋✌️ 猜拳对决（三局两胜）", en: "✊✋✌️ Rock Paper Scissors (best of three)" }, commandPath: 'rps', actions: ['start', 'continue', 'quit'], footer: { 'zh-CN': "点击按钮或回复选项数字出拳。", en: "Choose a button or reply with its option number." } });
@@ -55,11 +57,4 @@ export async function runRpsCommand(
   } });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "进行中：{p0} · {p1}:{p2}",
-  },
-  en: {
-    text1: "Playing: {p0} · {p1}:{p2}",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["rps-command"], en: localeEn["rps-command"] });

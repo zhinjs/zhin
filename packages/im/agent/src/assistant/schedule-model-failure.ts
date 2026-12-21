@@ -6,34 +6,13 @@
  */
 import { createTranslator, type Locale } from '@zhin.js/kernel';
 import type { ScheduleModelFailure } from '../schedule-domain/model-failure.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Delays of the automatic retries after a transient model failure: about 5, then 10 minutes. */
 export const SCHEDULE_MODEL_RETRY_DELAYS_MS: readonly number[] = Object.freeze([5 * 60_000, 10 * 60_000]);
 
-const messages = createTranslator({
-  "zh-CN": {
-    service: '模型服务（{name}）',
-    serviceUnnamed: '模型服务',
-    network: '暂时连不上',
-    server: '暂时不可用',
-    timeout: '响应超时',
-    other: '调用失败（{kind}）',
-    willRetry: '『{label}』这次没生成：{service}{problem}，{minutes} 分钟后会自动重试。',
-    gaveUp: '『{label}』这次没生成：{service}{problem}，已自动重试 {retries} 次，不再重试。排查：zhin trace {turn}',
-    noRetry: '『{label}』这次没生成：{service}{problem}，不会自动重试。排查：zhin trace {turn}',
-  },
-  en: {
-    service: 'the model service ({name})',
-    serviceUnnamed: 'the model service',
-    network: 'is temporarily unreachable',
-    server: 'is temporarily unavailable',
-    timeout: 'timed out',
-    other: 'failed ({kind})',
-    willRetry: '"{label}" was not generated this time: {service} {problem}; it will retry automatically in {minutes} minutes.',
-    gaveUp: '"{label}" was not generated this time: {service} {problem}; retried automatically {retries} time(s), no further retries. To investigate: zhin trace {turn}',
-    noRetry: '"{label}" was not generated this time: {service} {problem}; it will not be retried automatically. To investigate: zhin trace {turn}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.assistant["schedule-model-failure"], en: localeEn.assistant["schedule-model-failure"] });
 
 function problem(locale: Locale | undefined, kind: string): string {
   if (kind === 'network' || kind === 'server') return messages(locale)(kind);

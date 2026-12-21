@@ -17,6 +17,8 @@ import {
   type SessionService,
 } from './session-service.js';
 import { buildRiddleView, MAX_WRONG } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /**
  * Plugin Runtime: render the board as text. Interactive in-place board editing
@@ -221,57 +223,4 @@ const HINT_PENALTY = 3;
 /** Hints per round, whatever the score (#1250): keeps hints scarce when there are no points to pay. */
 export const HINTS_PER_ROUND = 3;
 
-const messages = createTranslator({
-  "zh-CN": {
-    hintFirst: "第 1 个字是「{p0}」",
-    hintChoices: "答案是这几个字之一：{p0}",
-    hintsLeft: "本局还可提示 {p0}/{p1} 次",
-    hintsExhausted: "本局的 {p0} 次提示已经用完，直接作答或回复「跳过」。",
-    hintPenalty: "（使用提示 -{p0} 分）",
-    quitAnswer: "本题答案：**{p0}**",
-    quitSummary: "本局成绩：已答 {p0}/{p1} 题 · 得分 **{p2}** · 最佳连击 {p3}",
-    text1: "你已有进行中的猜谜（{p0}），请使用当前对局的操作入口继续。",
-    text2: "本频道 {p0} 正在猜谜。",
-    text3: "你没有进行中的猜谜。",
-    text4: "本题答案应为 {p0} 个字（这条不算失误）。",
-    text5: "✅ 正确！答案：**{p0}**{p1}",
-    text6: "+{p0} 分",
-    text7: "❌ 本题答案：**{p0}**",
-    text8: "失误过多，自动下一题。",
-    text9: "❌ 不对，再想想！",
-    text10: "会话不存在。",
-    text11: "这是别人的猜谜。",
-    text12: "本轮已结束。",
-    text13: "题目丢失。",
-    text15: "💡 提示：{p0}",
-    text17: "⏭️ 跳过，答案：**{p0}**",
-    text18: "已结束猜谜。",
-    text19: "未知操作。",
-  },
-  en: {
-    hintFirst: "The first character is 「{p0}」",
-    hintChoices: "The answer is one of: {p0}",
-    hintsLeft: "Hints left this round: {p0}/{p1}",
-    hintsExhausted: "All {p0} hints of this round are used. Answer, or reply 跳过 (skip).",
-    hintPenalty: "(Hint used: -{p0} points)",
-    quitAnswer: "Answer to this riddle: **{p0}**",
-    quitSummary: "This round: {p0}/{p1} answered · Score **{p2}** · Best streak {p3}",
-    text1: "You already have an active riddle game ({p0}). Continue using its controls.",
-    text2: "{p0} is solving riddles in this channel.",
-    text3: "You have no active riddle game.",
-    text4: "The answer has {p0} characters (this does not count as a mistake).",
-    text5: "✅ Correct! Answer: **{p0}**{p1}",
-    text6: "+{p0} points",
-    text7: "❌ Answer: **{p0}**",
-    text8: "Too many mistakes. Moving to the next riddle.",
-    text9: "❌ Not quite. Try again!",
-    text10: "This game no longer exists.",
-    text11: "This riddle game belongs to another player.",
-    text12: "This round has ended.",
-    text13: "The riddle is unavailable.",
-    text15: "💡 Hint: {p0}",
-    text17: "⏭️ Skipped. Answer: **{p0}**",
-    text18: "The riddle game has ended.",
-    text19: "Unknown action.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

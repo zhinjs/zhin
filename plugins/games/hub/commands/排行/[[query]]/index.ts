@@ -8,6 +8,8 @@ import {
   type GameIndex,
 } from '@zhin.js/game-kit';
 import { gameHubScopeStore } from '../../../src/scope-tracker.js';
+import localeZhCN from '../../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../../src/locales/en.json' with { type: 'json' };
 
 function formatLeaderboard(index: GameIndex, gameId: string, entries: LeaderboardEntry[], locale: Locale, menu?: string): string {
   const g = index.get(gameId);
@@ -58,21 +60,4 @@ export default defineCommand({
   },
 });
 
-const messages = createTranslator({
-  "zh-CN": {
-    empty: '{title} 在本群暂无排行。',
-    menu: '发送 `{command}` 查看游戏。',
-    entry: '{rank}. {name} — {wins} 胜 / {games} 局（得分 {score}）',
-    title: '🏆 **{title} 本群排行**',
-    noGames: '暂无已注册游戏。',
-    missing: '未找到游戏「{query}」。可选：{names}',
-  },
-  en: {
-    empty: 'No {title} leaderboard in this group yet.',
-    menu: ' Send `{command}` to browse games.',
-    entry: '{rank}. {name} — {wins} wins / {games} games (score {score})',
-    title: '🏆 **{title} group leaderboard**',
-    noGames: 'No games are registered.',
-    missing: 'Game “{query}” was not found. Available: {names}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.commands["排行"].__query__, en: localeEn.commands["排行"].__query__ });

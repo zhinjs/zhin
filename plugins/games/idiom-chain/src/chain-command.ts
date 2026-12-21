@@ -4,26 +4,11 @@ import { continueGame, startGame } from './game-flow.js';
 import { cachedIdiomCount, modeLabel, promptLine, type MatchMode } from './idiom-provider.js';
 
 import type { SessionService } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 
-const messages = createTranslator({
-  "zh-CN": {
-    dictionary: '开源词库 {count} 条 · 机器人先出第一句',
-    pinyin: '{command} — 同音接龙',
-    char: '{command} — 严格同字接龙',
-    instructions: '进行中直接回复四字成语。按钮：提示 · 跳过 · 认输（失误 3 次判负）。',
-    active: '进行中：{player} · {mode} · 局分 {playerScore}:{botScore} · 连击 {streak}',
-    quit: '已放弃成语接龙。',
-  },
-  en: {
-    dictionary: 'Dictionary: {count} entries · The bot plays first',
-    pinyin: '{command} — Match the pronunciation',
-    char: '{command} — Match the character',
-    instructions: 'Reply with four-character Chinese idioms. Options: Hint · Skip · Concede. Three mistakes lose the game.',
-    active: 'Playing: {player} · {mode} · Score {playerScore}:{botScore} · Streak {streak}',
-    quit: 'You quit the idiom chain.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["chain-command"], en: localeEn["chain-command"] });
 
 /**
  * The action word shown to players: Chinese `同音` / `同字` in a Chinese conversation, English

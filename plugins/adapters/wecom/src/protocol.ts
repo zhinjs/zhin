@@ -7,6 +7,8 @@ import { createTranslator, type Locale } from 'zhin.js/i18n';
 
 import { createHash, createDecipheriv, timingSafeEqual } from 'node:crypto';
 import type { ConversationRef } from '@zhin.js/im-contract';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /** One endpoint config after AdapterIndex expands `plugins.<instanceKey>.endpoints`. */
 export interface WecomEndpointConfig extends EndpointProfileConfiguration {
@@ -277,14 +279,7 @@ export function wecomInboundConversation(endpointKey: string, msg: WecomMessage)
 /**
  * Wire-encode an already-rendered outbound payload into WeCom message/send body parts.
  */
-const outboundMessages = createTranslator({
-  "zh-CN": {
-    link: '链接',
-  },
-  en: {
-    link: 'Link',
-  },
-});
+const outboundMessages = createTranslator({ "zh-CN": localeZhCN.protocol, en: localeEn.protocol });
 
 export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSendBody {
   if (typeof payload === 'string') {

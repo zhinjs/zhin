@@ -31,6 +31,8 @@ import { isMediaRef } from './segment-contract/validate.js';
 import type { MediaRef, Segment } from './segment-contract/types.js';
 import { toCanonicalSegments } from './generic-segment-mapper.js';
 import { htmlToPlainText } from './html-to-text.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Same ceiling as the Agent's attachment limit (25 MiB of decoded bytes). */
 export const DEFAULT_UNTRUSTED_INLINE_MEDIA_BYTES = 26_214_400;
@@ -202,26 +204,7 @@ function isRemoteSourceString(value: string): boolean {
  * #1250 第 81 批: the visible text that replaces refused outbound media, one catalog for both refusal
  * points (the source check here and the URL fetch in `outbound-media-fetch.ts`).
  */
-const mediaRefusalMessages = createTranslator({
-  "zh-CN": {
-    image: '图片',
-    audio: '语音',
-    video: '视频',
-    file: '文件',
-    attachment: '附件',
-    sourceRefused: '[{label}未发送：媒体来源不被允许]',
-    addressRefused: '[{label}未发送：媒体地址不被允许]',
-  },
-  en: {
-    image: 'image',
-    audio: 'audio',
-    video: 'video',
-    file: 'file',
-    attachment: 'attachment',
-    sourceRefused: '[{label} not sent: media source not allowed]',
-    addressRefused: '[{label} not sent: media address not allowed]',
-  },
-});
+const mediaRefusalMessages = createTranslator({ "zh-CN": localeZhCN.built["outbound-media-trust"], en: localeEn.built["outbound-media-trust"] });
 
 const MEDIA_LABELS: Readonly<Record<string, 'image' | 'audio' | 'video' | 'file'>> = Object.freeze({
   image: 'image', audio: 'audio', record: 'audio', video: 'video', file: 'file',

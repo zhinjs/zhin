@@ -16,6 +16,8 @@ import {
 import type { ChainSessionRow } from './models.js';
 import { parseUsed, type SessionService } from './session-service.js';
 import { buildChainView, MAX_WRONG } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 function sessionMode(session: ChainSessionRow): MatchMode {
   return session.match_mode === 'char' ? 'char' : 'pinyin';
@@ -267,47 +269,4 @@ export async function handleChoice(
 
 export { CHAIN_PREFIX };
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "🎉 机器人接不上，你赢本局！",
-    text2: "🤖 机器人：{p0}",
-    text3: "你已有进行中的接龙，请使用当前对局的操作入口继续。",
-    text4: "本频道 {p0} 正在成语接龙。",
-    text5: "🎬 {p0}开局！我先出：**{p1}**",
-    text6: "你没有进行中的接龙。",
-    text7: "接龙请输入**四字成语**（这条不算失误）。",
-    text8: "失误过多，本局结束。",
-    text9: "✅ 你：{p0}",
-    text10: "对局不存在。",
-    text11: "这是别人的接龙。",
-    text12: "🎬 新一局！我先出：**{p0}**",
-    text13: "本局已结束，请点击再来一局。",
-    text14: "💡 词库中暂无可用提示，你赢了！",
-    text15: "💡 提示：可试 **{p0}**",
-    text16: "（使用提示会清零连击）",
-    text17: "⏭️ 你选择跳过，机器人得一分。",
-    text18: "🏳️ 你认输了。",
-    text19: "未知操作。",
-  },
-  en: {
-    text1: "🎉 The bot has no next idiom. You win!",
-    text2: "🤖 Bot: {p0}",
-    text3: "You already have an active idiom chain. Continue using its controls.",
-    text4: "{p0} is playing an idiom chain in this channel.",
-    text5: "🎬 Starting {p0}! My first idiom: **{p1}**",
-    text6: "You have no active idiom chain.",
-    text7: "Enter a **four-character Chinese idiom** (this does not count as a mistake).",
-    text8: "Too many mistakes. This game has ended.",
-    text9: "✅ You: {p0}",
-    text10: "This game no longer exists.",
-    text11: "This idiom chain belongs to another player.",
-    text12: "🎬 New game! My first idiom: **{p0}**",
-    text13: "This game has ended. Choose Play again.",
-    text14: "💡 No next idiom is available in the dictionary. You win!",
-    text15: "💡 Hint: try **{p0}**",
-    text16: "(Using a hint resets your streak)",
-    text17: "⏭️ You skipped. The bot gets a point.",
-    text18: "🏳️ You conceded.",
-    text19: "Unknown action.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

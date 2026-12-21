@@ -5,24 +5,11 @@ import { cachedRiddleCount, type RiddleType } from './riddle-provider.js';
 
 import { typeLabel } from './engine.js';
 import type { SessionService } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 
-const messages = createTranslator({
-  "zh-CN": {
-    counts: '字谜 {chars} 题 · 成语 {idioms} 题',
-    char: '{command} — 字谜模式',
-    idiom: '{command} — 猜成语模式',
-    instructions: '进行中直接回复答案；连击加分，失误会清零连击。回复「提示」看首字或候选字（-3 分，每局 3 次），「结束」公布答案并结算本局。',
-    active: '进行中：{mode} · 得分 {score} · 连击 {streak}',
-  },
-  en: {
-    counts: '{chars} character riddles · {idioms} idiom riddles',
-    char: '{command} — Chinese character riddles',
-    idiom: '{command} — Chinese idiom riddles',
-    instructions: 'Reply with the answer during play. Streaks earn bonus points; mistakes reset the streak. Reply hint for the first character or candidates (-3 points, 3 per round), or end to reveal the answer and see your round score.',
-    active: 'Playing: {mode} · Score {score} · Streak {streak}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["riddle-command"], en: localeEn["riddle-command"] });
 
 export function getRiddleHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   const locale = message.locale ?? 'zh-CN';

@@ -1,0 +1,22 @@
+{
+  "agents": {
+    "telegram": {
+      "messages": {
+        "conversationRequired": "此操作仅支持当前 Telegram 会话",
+        "chatRequired": "此操作仅支持当前 Telegram 群组或频道",
+        "inviteLink": "邀请链接: {p0}",
+        "memberCount": "群组共有 {p0} 名成员",
+        "operationFailed": "操作失败",
+        "pinDone": "消息已置顶",
+        "descriptionUpdated": "群描述已更新",
+        "messageUnpinned": "已取消置顶",
+        "permissionsUpdated": "群权限已更新",
+        "reactionAdded": "已添加反应 {p0}",
+        "pollSent": "投票已发送",
+        "pollOptionCount": "至少需要 2 个选项",
+        "invalidPollOptions": "options 格式错误，应为 JSON 数组",
+        "stickerSent": "贴纸已发送"
+      }
+    }
+  }
+}

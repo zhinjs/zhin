@@ -1,15 +1,10 @@
 import { defineCommand } from 'zhin.js/command';
 import { gameFeatureId, type GameIndex } from '@zhin.js/game-kit';
 import { createTranslator } from 'zhin.js/i18n';
+import localeZhCN from '../../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../../src/locales/en.json' with { type: 'json' };
 
-const messages = createTranslator({
-  "zh-CN": {
-    start: '发送 `{command}` 开始 {title}',
-  },
-  en: {
-    start: 'Send `{command}` to start {title}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.commands.games.__action__, en: localeEn.commands.games.__action__ });
 
 export default defineCommand({
   description: '游戏大厅：列出已加载的游戏',

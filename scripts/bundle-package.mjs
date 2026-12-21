@@ -237,6 +237,11 @@ async function main() {
   fs.rmSync(path.join(packageDir, BUNDLE_OUT_DIR), { recursive: true, force: true });
   const result = await esbuild.build(bundleOptions(packageDir, allEntries));
 
+  const srcLocalesDir = path.join(packageDir, 'src', 'locales');
+  if (fs.existsSync(srcLocalesDir)) {
+    fs.cpSync(srcLocalesDir, path.join(packageDir, BUNDLE_OUT_DIR, 'locales'), { recursive: true });
+  }
+
   for (const { from, to } of copies) {
     fs.cpSync(path.join(packageDir, from), path.join(packageDir, to), { recursive: true });
   }

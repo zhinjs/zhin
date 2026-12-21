@@ -8,6 +8,8 @@ import type { WebClient } from '@slack/web-api';
 import { markdownToMrkdwn, mrkdwnToPlainFallback, splitMrkdwnText } from './markdown-to-mrkdwn.js';
 import { formatOutboundWire, keyboardToBlockKitBlocks, type SlackBlock } from './protocol.js';
 import { createTranslator, type Locale } from 'zhin.js/i18n';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export interface SlackOutboundResult {
   ts: string;
@@ -96,14 +98,7 @@ export async function editSlackContent(
   await createEndpointOperation({ signal }).run(() => client.chat.update(updateOpts));
 }
 
-const outboundMessages = createTranslator({
-  "zh-CN": {
-    truncated: '[内容过长，已截断]',
-  },
-  en: {
-    truncated: '[Content too long, truncated]',
-  },
-});
+const outboundMessages = createTranslator({ "zh-CN": localeZhCN["slack-outbound"], en: localeEn["slack-outbound"] });
 
 /**
  * The blocks of one edited message (#1250 b113): all of them when they fit; otherwise the text is cut,

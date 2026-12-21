@@ -1,0 +1,56 @@
+{
+  "chain-command": {
+    "dictionary": "Dictionary: {count} entries · The bot plays first",
+    "pinyin": "{command} — Match the pronunciation",
+    "char": "{command} — Match the character",
+    "instructions": "Reply with four-character Chinese idioms. Options: Hint · Skip · Concede. Three mistakes lose the game.",
+    "active": "Playing: {player} · {mode} · Score {playerScore}:{botScore} · Streak {streak}",
+    "quit": "You quit the idiom chain."
+  },
+  "game-flow": {
+    "text1": "🎉 The bot has no next idiom. You win!",
+    "text2": "🤖 Bot: {p0}",
+    "text3": "You already have an active idiom chain. Continue using its controls.",
+    "text4": "{p0} is playing an idiom chain in this channel.",
+    "text5": "🎬 Starting {p0}! My first idiom: **{p1}**",
+    "text6": "You have no active idiom chain.",
+    "text7": "Enter a **four-character Chinese idiom** (this does not count as a mistake).",
+    "text8": "Too many mistakes. This game has ended.",
+    "text9": "✅ You: {p0}",
+    "text10": "This game no longer exists.",
+    "text11": "This idiom chain belongs to another player.",
+    "text12": "🎬 New game! My first idiom: **{p0}**",
+    "text13": "This game has ended. Choose Play again.",
+    "text14": "💡 No next idiom is available in the dictionary. You win!",
+    "text15": "💡 Hint: try **{p0}**",
+    "text16": "(Using a hint resets your streak)",
+    "text17": "⏭️ You skipped. The bot gets a point.",
+    "text18": "🏳️ You conceded.",
+    "text19": "Unknown action."
+  },
+  "idiom-provider": {
+    "text1": "Matching character",
+    "text2": "Matching pronunciation",
+    "text3": "Enter a **four-character Chinese idiom** without spaces or punctuation.",
+    "text4": "This idiom is not in the dictionary. Try a common four-character idiom.",
+    "text5": "This idiom has already been used in this game.",
+    "text6": "The idiom must start with **{p0}**, the last character of the previous idiom.",
+    "text7": "The first character must have the **same pronunciation** ({p0}) as “{p1}”, or be the character “{p2}”.",
+    "text8": "Enter a four-character idiom starting with **{p0}**",
+    "text9": "Enter a four-character idiom whose first character sounds like **{p0}** (last character: “{p1}”)"
+  },
+  "view": {
+    "text1": "📜 **Chinese Idiom Chain** · {p0}",
+    "text2": "Dictionary **{p0}** entries · Score {p1}:{p2} · Streak **{p3}** (best {p4})",
+    "text3": "Last idiom: **{p0}**",
+    "text4": "⚠️ Mistakes: {p0}/{p1}",
+    "text5": "🏆 **You won!** The bot has no next idiom.",
+    "text6": "💀 **The bot won.** Choose “Play again” to start again.",
+    "text7": "Reply with a four-character Chinese idiom, or choose an option:",
+    "text8": "🔄 Play again",
+    "text9": "💡 Hint",
+    "text10": "⏭️ Skip",
+    "text11": "🏳️ Concede",
+    "text12": "Reply with an idiom to continue the chain"
+  }
+}

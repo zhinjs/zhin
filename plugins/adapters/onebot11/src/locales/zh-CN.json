@@ -1,0 +1,11 @@
+{
+  "agents": {
+    "onebot11": {
+      "messages": {
+        "groupRequired": "此操作仅支持当前 QQ 群",
+        "setFailed": "设置失败",
+        "titleChanged": "已将 {p0} 的头衔设为 \"{p1}\""
+      }
+    }
+  }
+}

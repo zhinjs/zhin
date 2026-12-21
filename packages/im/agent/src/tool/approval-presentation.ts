@@ -1,5 +1,7 @@
 import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { codeDisplayName } from '../security/high-risk-explain.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Keep internal qualified names out of the question when a tool describes its action. */
 export function approvalActionLabel(toolName: string, description?: string): string {
@@ -25,16 +27,7 @@ export interface ApprovalActionTool {
 /** #1250 b100: longest upstream description shown on the first line, in code points (before `…`). */
 export const MAX_UPSTREAM_ACTION_CHARS = 200;
 
-const actionMessages = createTranslator({
-  "zh-CN": {
-    upstream: '上游描述（MCP 服务 {server} 提供，未经核实）：{text}',
-    mcpCall: '调用 MCP 服务 {server} 的工具 {tool}',
-  },
-  en: {
-    upstream: 'Upstream description (from MCP server {server}, unverified): {text}',
-    mcpCall: 'Calling tool {tool} of MCP server {server}',
-  },
-});
+const actionMessages = createTranslator({ "zh-CN": localeZhCN.tool["approval-presentation"], en: localeEn.tool["approval-presentation"] });
 
 /** Line terminators a code span must not contain (most Markdown renderers end a code span at a line). */
 const LITERAL_LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/gu;

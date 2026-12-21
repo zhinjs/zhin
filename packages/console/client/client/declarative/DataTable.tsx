@@ -18,7 +18,7 @@ import {
   TableRow,
 } from '@zhin.js/ui';
 import { useTranslations, type IntlTranslator } from '../ui/intl.js';
-import { buildKitLocaleCatalog } from '../ui/kit-messages.js';
+import { mergeKitLocaleMessages } from '../ui/kit-messages.js';
 import { ActionButton, EmptyBlock, ToneBadge } from '../renderer/kit.js';
 import {
   pickText,
@@ -298,7 +298,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
   exportable = true,
   exportFilename = 'table-data',
 }: DataTableProps<TRow>) {
-  const catalog = useMemo(() => buildKitLocaleCatalog(dictionary), [dictionary]);
+  const catalog = useMemo(() => mergeKitLocaleMessages(dictionary), [dictionary]);
   const t = useTranslations(undefined, catalog);
   const locale = t.locale;
   const [query, setQuery] = useState('');

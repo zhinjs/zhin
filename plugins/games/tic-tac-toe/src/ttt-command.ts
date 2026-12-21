@@ -3,6 +3,8 @@ import { formatGameHelp, gameCommandHint, gameCommandFeedback, channelKey, type 
 import { formatPlayerWithMark, formatRosterLine } from './player-label.js';
 import { startBotGame, startPvpGame } from './game-flow.js';
 import type { SessionServices } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function getTttHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   return formatGameHelp({ presentation: message, title: { 'zh-CN': '井字棋', en: 'Tic-Tac-Toe' }, commandPath: 'ttt', actions: ['bot', 'join', 'leave', 'forfeit', 'spectate'], footer: { 'zh-CN': '群聊排队满 2 人自动开局；私聊可选择人机对战。', en: 'The group queue starts a match when two players join. In private chats, play against the bot.' } });
@@ -76,31 +78,4 @@ export async function runTttCommand(
   } });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "进行中：{p0}",
-    text2: "排队：{p0} 人",
-    text3: "你已在进行中的对局里。",
-    text4: "匹配成功！{p0} vs {p1}",
-    text5: "已加入排队（第 {p0} 位），凑满 2 人自动开局。",
-    text6: "已离开排队。",
-    text7: "你不在排队中。",
-    text8: "你没有进行中的对局。",
-    text9: "你已认输，对局结束。",
-    text10: "当前频道没有进行中的对局。",
-    text11: "已订阅观战（局 {p0}）。每步会在频道更新棋盘。",
-  },
-  en: {
-    text1: "Playing: {p0}",
-    text2: "Queue: {p0} players",
-    text3: "You are already playing a game.",
-    text4: "Match found! {p0} vs {p1}",
-    text5: "Joined the queue (position {p0}). The game starts when two players join.",
-    text6: "You left the queue.",
-    text7: "You are not in the queue.",
-    text8: "You have no active game.",
-    text9: "You conceded. The game has ended.",
-    text10: "There is no active game in this channel.",
-    text11: "Spectating game {p0}. The board updates in this channel after every move.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["ttt-command"], en: localeEn["ttt-command"] });

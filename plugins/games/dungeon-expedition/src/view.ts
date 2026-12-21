@@ -6,6 +6,8 @@ import {
 } from '@zhin.js/game-kit';
 import { activePlayer, type DungeonState } from './engine.js';
 import type { DungeonSessionRow } from './models.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export const DUNGEON_PREFIX = 'dungeon';
 
@@ -161,79 +163,4 @@ function phaseLabel(state: Readonly<DungeonState>, locale?: Locale): string {
   return messages(locale)('text30');
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    confirmEnd: "确定要结束本次远征吗？",
-    confirmEndYes: "确认结束",
-    confirmEndNo: "继续远征",
-    summary: "本局结算：到达第 {floor} 层 · 清理 {rooms} 个房间 · 队伍金币 {gold}",
-    joinHint: "其他人回复「加入队伍」入队；全员准备后由队长开始远征。",
-    text1: "再来一局",
-    text2: "加入队伍",
-    text3: "准备/取消",
-    text4: "开始远征",
-    text5: "解散队伍",
-    text6: "攻击",
-    text7: "防御",
-    text8: "药水",
-    text9: "结束远征",
-    text10: "探索下一房间",
-    text11: "使用药水",
-    text12: "地牢远征 · 第 {p0}/{p1} 层 · 房间 {p2}/{p3}",
-    text13: "状态：{p0}",
-    text14: " <- 当前回合",
-    text15: " [已准备]",
-    text16: " [未准备]",
-    text17: " · 药水 {p0} · 金币 {p1}{p2}",
-    text18: "守层者",
-    text19: "敌人",
-    text20: "HP {p0}/{p1} · 攻击 {p2}",
-    text21: "最近事件：",
-    text22: "远征胜利，地牢已被征服。",
-    text23: "本次远征由队长结束。",
-    text24: "远征失败，队伍全员倒下。",
-    text25: "等待队员",
-    text26: "探索中",
-    text27: "战斗中",
-    text28: "胜利",
-    text29: "已结束",
-    text30: "失败",
-  },
-  en: {
-    confirmEnd: "End this expedition?",
-    confirmEndYes: "End it",
-    confirmEndNo: "Keep going",
-    summary: "Round summary: reached floor {floor} · {rooms} rooms cleared · party gold {gold}",
-    joinHint: "Others reply 加入队伍 (Join party) to join; the leader starts once everyone is ready.",
-    text1: "Play again",
-    text2: "Join party",
-    text3: "Ready / Not ready",
-    text4: "Start expedition",
-    text5: "Disband party",
-    text6: "Attack",
-    text7: "Defend",
-    text8: "Potion",
-    text9: "End expedition",
-    text10: "Explore next room",
-    text11: "Use potion",
-    text12: "Dungeon Expedition · Floor {p0}/{p1} · Room {p2}/{p3}",
-    text13: "Status: {p0}",
-    text14: " <- Current turn",
-    text15: " [Ready]",
-    text16: " [Not ready]",
-    text17: " · Potions {p0} · Gold {p1}{p2}",
-    text18: "Floor guardian",
-    text19: "Enemy",
-    text20: "HP {p0}/{p1} · Attack {p2}",
-    text21: "Recent events:",
-    text22: "Expedition victory! The dungeon is conquered.",
-    text23: "The leader ended this expedition.",
-    text24: "Expedition failed. The entire party fell.",
-    text25: "Waiting for players",
-    text26: "Exploring",
-    text27: "In combat",
-    text28: "Victory",
-    text29: "Ended",
-    text30: "Defeat",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

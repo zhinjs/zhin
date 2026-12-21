@@ -50,6 +50,8 @@ import {
   FeatureChatRefusal, featureChatActorFailureText, featureChatTokens, resolveFeatureChatActor,
   type FeatureChatActor, type FeatureChatActorFailure,
 } from './feature-self-service.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Read by `zhin status` (`basic/cli`, which cannot import this module: keep the path in sync). */
 export const CHAT_OWNER_CLAIM_FILE = join('.zhin', 'chat-owner-claim.json');
@@ -361,34 +363,7 @@ export class ChatOwnerClaim {
   }
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    description: '尚无聊天主人时，私聊发送认领码成为全局 owner',
-    usage: '用法：在私聊中直接发送「认领 <认领码>」（不需要命令前缀；码见 zhin status）。码不对时回复「认领码不正确」并计入错误次数（同一发送者 10 分钟内最多 2 次，之后暂时锁定）。',
-    inactive: '当前不接受认领：本机器人已有主人，或认领未开启。请联系主人在 Console「聊天角色」页授予角色。',
-    notPrivate: '认领只接受私聊：请在私聊中直接向机器人发送「认领 <码>」。若刚才发送的是有效认领码，它已作废，新码见 zhin status。',
-    simulated: '这个适配器上不接受认领（模拟适配器的发言者 id 可由客户端自选）。请在真实平台私聊机器人；只用 Sandbox 时，在 Sandbox 打开「以我的聊天身份发言」，再到 Console「聊天角色」把全局 owner 授予你的 console-<用户 id> 身份。',
-    invalid: '认领码不正确或已失效。',
-    revoked: '这条消息含有认领码，但不只是一个认领码（多了别的文字），码已作废。新码见 zhin status，请在私聊中只发送「认领 <码>」。',
-    locked: '错误次数过多，请 10 分钟后再试。',
-    unpersisted: '未保存：聊天角色需要关系型项目数据库（sqlite / mysql / pg）。',
-    claimed: '认领成功：你（{identity}）现在是本机器人的全局 owner，认领码已失效。',
-    failed: '认领失败：{error}',
-  },
-  en: {
-    description: 'Become the global chat owner with the claim code (private chat, only while there is none)',
-    usage: 'Usage: send 「claim <code>」 to the bot in a private chat (no command prefix needed; zhin status shows the code). A wrong code is answered as wrong and counts as a failed attempt (2 per sender in 10 minutes, then locked for a while).',
-    inactive: 'Claims are closed: this bot already has an owner, or claims are not open. Ask the owner to grant you a role in the Console (Chat roles).',
-    notPrivate: 'Claims are accepted in private chats only: send 「claim <code>」 to the bot privately. If that was a valid code it has been revoked; zhin status shows the new one.',
-    simulated: 'Claims are not accepted on this adapter (a simulation lets clients choose the sender id). Message the bot privately on a real platform; with only the Sandbox, turn on "Speak as my chat identity" there, then grant your console-<user id> identity global owner under Chat roles in the Console.',
-    invalid: 'The claim code is wrong or no longer valid.',
-    revoked: 'That message carried the claim code along with other text, so the code was revoked. zhin status shows the new one; send only 「claim <code>」 privately.',
-    locked: 'Too many wrong codes; try again in 10 minutes.',
-    unpersisted: 'Not saved: chat roles need a relational project database (sqlite / mysql / pg).',
-    claimed: 'Claimed: you ({identity}) are now the global owner of this bot; the code no longer works.',
-    failed: 'Claim failed: {error}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance["chat-owner-claim"], en: localeEn.instance["chat-owner-claim"] });
 
 /**
  * How to claim, for replies and hints: in a private chat, without the command prefix. A message of the

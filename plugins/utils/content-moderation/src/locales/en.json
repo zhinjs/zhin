@@ -1,0 +1,10 @@
+{
+  "messages": {
+    "blocked": "This message contains inappropriate content and was blocked.",
+    "advertising": "Do not post unsolicited advertising or promotional invitations",
+    "abuse": "Do not direct personal attacks at others",
+    "warning": "Warning",
+    "reminder": "Reminder",
+    "notice": "{action}. {rule}."
+  }
+}

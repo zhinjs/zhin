@@ -15,7 +15,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  buildKitLocaleCatalog,
+  KIT_MESSAGES,
   useTranslations,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -54,7 +54,8 @@ import {
   type KeyValueItem,
 } from '@zhin.js/ui';
 import { DiscordAccountForm, type DiscordEditorState } from './DiscordAccountForm.js';
-import { DISCORD_MESSAGES } from './messages.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 import {
   buildDiscordInviteUrl,
   buildInteractionsPreviewUrl,
@@ -254,7 +255,10 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
   } = props;
   const hasInitialSnapshot = initialStatus !== undefined || initialEndpoints !== undefined;
 
-  const catalog = useMemo(() => buildKitLocaleCatalog(DISCORD_MESSAGES), []);
+  const catalog = useMemo(() => ({
+    'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN },
+    en: { ...KIT_MESSAGES.en, ...localeEn },
+  }), []);
   const t = useTranslations(undefined, catalog);
   const locale: ConsoleLocale = t.locale;
 

@@ -7,6 +7,8 @@
  */
 import { providerFailureKind, type FinishFailureKind, type ProviderErrorKind } from '@zhin.js/ai';
 import { createTranslator, type Locale } from '@zhin.js/kernel';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 export type ChatFailureKind =
   | ProviderErrorKind
@@ -18,68 +20,7 @@ export type ChatFailureKind =
   /** Any other turn error; `detail` carries its message for the owner. */
   | 'turn_error';
 
-const messages = createTranslator({
-  "zh-CN": {
-    transient1: '刚卡了一下，你再说一遍？',
-    transient2: '脑子短路了一下，再问我一次',
-    transient3: '刚走神了，你再说一次',
-    tired1: '今天先歇会儿，晚点再找我',
-    tired2: '有点累了，晚点再聊',
-    confused: '这段聊太长了我有点乱，换个说法？',
-    refuse: '这个我不接',
-    rate_limit: '模型限流',
-    timeout: '模型超时',
-    no_response: '模型服务无响应',
-    server: '模型服务不可用',
-    network: '连不上模型服务',
-    empty_response: '模型回了空',
-    malformed_tool_call: '工具调用格式坏了',
-    provider_error: '模型中途出错',
-    length: '输出超长',
-    bad_request: '模型拒绝了请求',
-    unknown: '模型调用失败',
-    format: '回复格式没对上',
-    turn_timeout: '处理超时',
-    quota_exhausted: '模型额度用完了',
-    billing: '模型账户欠费',
-    auth: '模型 API 密钥有问题',
-    non_json_response: '服务返回的不是 JSON（可能少了 /v1）',
-    invalid_response: '模型回的格式不对',
-    context_overflow: '上下文超长',
-    safety_block: '内容被模型拦截',
-    withCause: '{line}（{cause}）',
-  },
-  en: {
-    transient1: 'I got stuck for a moment. Could you try again?',
-    transient2: 'I lost my train of thought. Could you ask again?',
-    transient3: 'I missed that. Could you say it again?',
-    tired1: 'I need a break. Please try again later.',
-    tired2: 'I cannot continue right now. Let us try again later.',
-    confused: 'This conversation has grown too long. Could you rephrase that?',
-    refuse: 'I cannot help with that.',
-    rate_limit: 'Model rate limit',
-    timeout: 'Model timeout',
-    no_response: 'Model service not responding',
-    server: 'Model service unavailable',
-    network: 'Cannot reach the model service',
-    empty_response: 'Empty model response',
-    malformed_tool_call: 'Malformed tool call',
-    provider_error: 'Model stream failed',
-    length: 'Output limit reached',
-    bad_request: 'Model rejected the request',
-    unknown: 'Model request failed',
-    format: 'Invalid reply format',
-    turn_timeout: 'Turn timeout',
-    quota_exhausted: 'Model quota exhausted',
-    billing: 'Model account billing issue',
-    auth: 'Model API credentials rejected',
-    non_json_response: 'The model service did not return JSON (is /v1 missing from its address?)',
-    invalid_response: 'Unusable model answer',
-    context_overflow: 'Context limit exceeded',
-    safety_block: 'Blocked by model safety policy',
-    withCause: '{line} ({cause})',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.outbound["chat-failure"], en: localeEn.outbound["chat-failure"] });
 type MessageKey = Parameters<ReturnType<typeof messages>>[0];
 const TRANSIENT_LINES = ['transient1', 'transient2', 'transient3'] as const;
 const TIRED_LINES = ['tired1', 'tired2'] as const;

@@ -3,6 +3,8 @@ import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import { evaluateGuess, hintText, MAX, MIN } from './engine.js';
 import type { SessionService } from './session-service.js';
 import { buildGuessView } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export async function startGame(
   services: SessionService,
@@ -104,25 +106,4 @@ export async function handleGuessChoice(
   } });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "你已有进行中的一局，请继续猜数字。",
-    text2: "请输入 {p0} ~ {p1} 之间的整数。",
-    text3: "你用了 **{p0}** 次。",
-    text4: "这局已经不存在了，请重新开始。",
-    text5: "请回到开局的频道操作。",
-    text6: "这是别人的猜数字对局。",
-    text7: "你放弃了本局。",
-    text8: "请直接回复一个范围内的整数。",
-  },
-  en: {
-    text1: "You already have an active game. Keep guessing.",
-    text2: "Enter an integer between {p0} and {p1}.",
-    text3: "You used **{p0}** guesses.",
-    text4: "This game no longer exists. Please start again.",
-    text5: "Return to the channel where this game started.",
-    text6: "This game belongs to another player.",
-    text7: "You quit this game.",
-    text8: "Reply with an integer in the range.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

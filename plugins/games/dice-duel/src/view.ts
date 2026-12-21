@@ -3,6 +3,8 @@ import { buildChoiceKeyboard } from '@zhin.js/game-kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { DiceSessionRow } from './models.js';
 import { DICE_PREFIX, diceEmoji, WIN_TARGET } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function buildDiceView(
   session: DiceSessionRow,
@@ -56,37 +58,4 @@ export function buildDiceView(
   });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "🎲 **骰子对决**",
-    text2: "比分 · 你 **{p0}** : **{p1}** 机器人（三局两胜）",
-    text3: "你 {p0}({p1})  vs  机器人 {p2}({p3})",
-    text4: "🤝 平局，再来！",
-    text5: "🎉 你赢本局！",
-    text6: "😅 机器人赢本局。",
-    text7: "🏆 **你赢得比赛！**",
-    text8: "💀 **机器人赢得比赛。**",
-    text9: "🏳️ **本局已放弃。**",
-    text10: "点击继续掷骰：",
-    text11: "点击掷骰开始！",
-    text12: "🔄 再来一局",
-    text13: "🎲 掷骰",
-    text14: "🏳️ 放弃",
-  },
-  en: {
-    text1: "🎲 **Dice Duel**",
-    text2: "Score · You **{p0}** : **{p1}** Bot (best of three)",
-    text3: "You {p0}({p1}) vs Bot {p2}({p3})",
-    text4: "🤝 Draw — roll again!",
-    text5: "🎉 You won this round!",
-    text6: "😅 The bot won this round.",
-    text7: "🏆 **You won the match!**",
-    text8: "💀 **The bot won the match.**",
-    text9: "🏳️ **You quit this match.**",
-    text10: "Roll again:",
-    text11: "Roll the dice to start!",
-    text12: "🔄 Play again",
-    text13: "🎲 Roll",
-    text14: "🏳️ Quit",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

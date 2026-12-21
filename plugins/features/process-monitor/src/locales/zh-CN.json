@@ -1,0 +1,20 @@
+{
+  "i18n": {
+    "days": "{days}天{hours}小时",
+    "hours": "{hours}小时{minutes}分钟",
+    "minutes": "{minutes}分钟",
+    "seconds": "{seconds}秒",
+    "title": "📊 进程监控状态",
+    "pid": "🚀 当前 PID: {pid}",
+    "uptime": "⏱️  运行时长: {duration}",
+    "memory": "💾 内存使用: {memory} MB",
+    "restarts": "🔄 总重启: {count} 次",
+    "crashes": "💥 崩溃: {count} 次",
+    "totalUptime": "📈 累计运行: {duration}",
+    "host": "🖥️  主机: {host}",
+    "since": "📅 以上累计自 {date} 起{estimated}",
+    "sinceEstimated": "（按状态文件创建时间估算）",
+    "last24h": "🕒 近 24 小时: 崩溃 {crashes} 次，重启 {restarts} 次",
+    "platform": "💻 平台: {platform}"
+  }
+}

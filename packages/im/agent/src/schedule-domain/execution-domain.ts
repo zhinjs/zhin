@@ -27,6 +27,8 @@ import type { ToolOperationEvidencePort } from '../tool/tool-operation-evidence.
 import type { ScheduleObservationOwner } from './execution-history.js';
 import { ScheduleExecutionHistory } from './execution-history-store.js';
 import { ScheduleHistoryReporter } from './history-observer.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 export interface ScheduleExecutionResult {
   success: boolean;
@@ -169,18 +171,7 @@ function resolveBudget(config: Required<ZhinAgentConfig>, job: ScheduleJob): Sch
   };
 }
 
-const terminationMessages = createTranslator({
-  "zh-CN": {
-    token_limit: '[任务因 token 预算耗尽被终止]',
-    tool_limit: '[任务因工具调用预算耗尽被终止]',
-    timeout: '[任务因执行超时被终止]',
-  },
-  en: {
-    token_limit: '[Task stopped: token budget used up]',
-    tool_limit: '[Task stopped: tool call budget used up]',
-    timeout: '[Task stopped: it ran out of time]',
-  },
-});
+const terminationMessages = createTranslator({ "zh-CN": localeZhCN["schedule-domain"]["execution-domain"], en: localeEn["schedule-domain"]["execution-domain"] });
 
 /** The note appended to a cut-short scheduled reply, in the job's language (#1250). */
 function terminationNote(reason: NonNullable<ScheduleAuditRecord['budgetTerminated']>, locale: Locale): string {

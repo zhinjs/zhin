@@ -1,40 +1,5 @@
 import { createTranslator } from '@zhin.js/kernel';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
-export const ownerApprovalMessages = createTranslator({
-  "zh-CN": {
-    empty: 'bash 永久放行: 否\n自定义正则放行: 无',
-    status: 'bash 永久放行: {enabled}\n自定义正则放行 ({count}):',
-    yes: '是',
-    no: '否',
-    always: '✅ 已对 bash 永久放行 Owner 硬确认（本 Bot）。后续 bash 需确认时将不再弹窗。',
-    removed: '✅ 已删除该放行规则。',
-    added: '✅ 已添加规则 id={id}… ，匹配子命令时将不再要求 Owner 确认（仍受危险命令黑名单等约束）。',
-    notAlways: '⚠️ 当前未对 bash 设置永久放行。',
-    revoked: '✅ 已撤销 bash 永久放行（正则规则仍保留，可用 {command} list 查看）。',
-    unknown: '⚠️ 无法解析指令。',
-    usage: '用法（bash / icqq）：\n  {command} always bash     — 永久跳过 bash 的 Owner 硬确认\n  {command} rule <正则>   — 为敏感 icqq 命令增加放行规则（匹配整段子命令）\n  {command} list           — 列出永久放行与规则 id\n  {command} revoke rule <id> — 删除一条规则（id 可用 list 前 8 位）\n  {command} revoke         — 撤销 bash 永久放行（不删规则）',
-    emptyPattern: '正则不能为空。',
-    invalidPattern: '无效正则: {error}',
-    emptyId: '请提供规则 id。',
-    noRules: '当前无自定义规则。',
-    missingId: '未找到 id 前缀或全名为「{id}」的规则。',
-  },
-  en: {
-    empty: 'Permanent bash approval: no\nCustom regex approvals: none',
-    status: 'Permanent bash approval: {enabled}\nCustom regex approvals ({count}):',
-    yes: 'yes',
-    no: 'no',
-    always: '✅ Permanently approved bash for this Bot. Future bash requests will skip Owner confirmation.',
-    removed: '✅ Removed the approval rule.',
-    added: '✅ Added rule id={id}… Matching subcommands will skip Owner confirmation; dangerous-command restrictions still apply.',
-    notAlways: '⚠️ bash does not have permanent approval.',
-    revoked: '✅ Revoked permanent bash approval. Regex rules remain; view them with {command} list.',
-    unknown: '⚠️ Could not parse the command.',
-    usage: 'Usage (bash / icqq):\n  {command} always bash     — permanently skip Owner confirmation for bash\n  {command} rule <regex>    — approve matching sensitive icqq subcommands\n  {command} list            — list permanent approval and rule IDs\n  {command} revoke rule <id> — remove a rule (the first 8 ID characters are accepted)\n  {command} revoke          — revoke permanent bash approval, keeping regex rules',
-    emptyPattern: 'The regular expression cannot be empty.',
-    invalidPattern: 'Invalid regular expression: {error}',
-    emptyId: 'Provide a rule ID.',
-    noRules: 'There are no custom rules.',
-    missingId: 'No rule matches the ID or prefix "{id}".',
-  },
-});
+export const ownerApprovalMessages = createTranslator({ "zh-CN": localeZhCN.security["owner-approval-messages"], en: localeEn.security["owner-approval-messages"] });

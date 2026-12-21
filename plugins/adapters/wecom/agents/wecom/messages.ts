@@ -1,12 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
+import localeZhCN from '../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../src/locales/en.json' with { type: 'json' };
 
-export const messages = createTranslator({
-  "zh-CN": {
-    sendFailed: "发送失败",
-    messageSent: "消息已发送",
-  },
-  en: {
-    sendFailed: "Delivery failed",
-    messageSent: "Message sent",
-  },
-});
+export const messages = createTranslator({ "zh-CN": localeZhCN.agents.wecom.messages, en: localeEn.agents.wecom.messages });

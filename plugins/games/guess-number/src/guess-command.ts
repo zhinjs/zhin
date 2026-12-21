@@ -3,6 +3,8 @@ import { createTranslator } from 'zhin.js/i18n';
 import { startGame } from './game-flow.js';
 import type { SessionService } from './session-service.js';
 import { buildGuessView } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function getGuessHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   return formatGameHelp({ presentation: message, title: { 'zh-CN': "猜数字（1~100，7 次机会）", en: "Guess the Number (1–100, seven guesses)" }, commandPath: 'guess', actions: ['start', 'quit'], footer: { 'zh-CN': "进行中直接回复范围内的整数。", en: "During a game, reply with an integer in the range." } });
@@ -44,11 +46,4 @@ export async function runGuessCommand(
   } });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "已放弃本局。",
-  },
-  en: {
-    text1: "You quit this game.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["guess-command"], en: localeEn["guess-command"] });

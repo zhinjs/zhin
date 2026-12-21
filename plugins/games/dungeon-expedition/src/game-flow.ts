@@ -21,6 +21,8 @@ import {
   hasPendingAbort,
   parseDungeonSessionToken,
 } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export async function startDungeon(
   service: SessionService,
@@ -162,29 +164,4 @@ function actionFromChoice(
   return null;
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    confirmExpired: "这次结束确认已失效（之后队伍有了新动作或已选择继续）。要结束请重新点「结束」。",
-    leaderOnlyEnd: "只有队长可以结束整支远征。",
-    text1: "当前频道没有进行中的地牢远征。",
-    text2: "无效的地牢操作。",
-    text3: "远征不存在，或不属于当前频道。",
-    text4: "当前远征尚未结束。",
-    text5: "只有原队长可以重新创建远征。",
-    text6: "未知的地牢操作。",
-    text7: "远征状态已变化，请重新打开当前界面。",
-    text8: "操作来自旧回合，已为你刷新最新状态。",
-  },
-  en: {
-    confirmExpired: "That end confirmation has lapsed (the party has acted or chose to keep going). Choose End again to end the expedition.",
-    leaderOnlyEnd: "Only the leader may end the expedition.",
-    text1: "There is no active dungeon expedition in this channel.",
-    text2: "Invalid dungeon action.",
-    text3: "The expedition does not exist or belongs to another channel.",
-    text4: "The current expedition has not ended.",
-    text5: "Only the original leader may restart the expedition.",
-    text6: "Unknown dungeon action.",
-    text7: "The expedition state changed. Reopen its current view.",
-    text8: "This action was from an earlier turn. The latest state is shown below.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

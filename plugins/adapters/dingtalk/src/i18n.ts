@@ -1,14 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-export const messages = createTranslator({
-  "zh-CN": {
-    openLink: '打开链接',
-    link: '链接',
-    message: '消息',
-  },
-  en: {
-    openLink: 'Open link',
-    link: 'Link',
-    message: 'Message',
-  },
-});
+export const messages = createTranslator({ "zh-CN": localeZhCN.i18n, en: localeEn.i18n });

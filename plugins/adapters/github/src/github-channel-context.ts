@@ -5,6 +5,8 @@ import type { Message } from 'zhin.js';
 import { createTranslator, type Locale } from 'zhin.js/i18n';
 import { buildChannelId, parseChannelId, type ParsedChannel } from './types.js';
 import type { GhClient } from './gh-client.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export interface GitHubChannelContext extends ParsedChannel {
   channelId: string;
@@ -47,11 +49,4 @@ export function formatChannelContext(ctx: GitHubChannelContext): string {
   return buildChannelId(ctx.repo, ctx.type, ctx.number);
 }
 
-const t = createTranslator({
-  "zh-CN": {
-    missingHead: '无法读取 PR #{number} 的 head 分支',
-  },
-  en: {
-    missingHead: 'Cannot read the head branch of PR #{number}',
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN["github-channel-context"], en: localeEn["github-channel-context"] });

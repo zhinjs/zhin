@@ -1,0 +1,22 @@
+{
+  "agents": {
+    "telegram": {
+      "messages": {
+        "conversationRequired": "This operation requires the current Telegram chat",
+        "chatRequired": "This operation requires the current Telegram group or channel",
+        "inviteLink": "Invite link: {p0}",
+        "memberCount": "The group has {p0} members",
+        "operationFailed": "Operation failed",
+        "pinDone": "Message pinned",
+        "descriptionUpdated": "Group description updated",
+        "messageUnpinned": "Message unpinned",
+        "permissionsUpdated": "Group permissions updated",
+        "reactionAdded": "Reaction added: {p0}",
+        "pollSent": "Poll sent",
+        "pollOptionCount": "At least two options are required",
+        "invalidPollOptions": "options must be a JSON array",
+        "stickerSent": "Sticker sent"
+      }
+    }
+  }
+}

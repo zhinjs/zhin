@@ -11,6 +11,8 @@ import type { BjSessionRow } from './models.js';
 import { parseCards, parseDeck, type SessionService } from './session-service.js';
 
 import { buildBjView, naturalOutcome, playerBust } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /**
  * Plugin Runtime: render the board as text. Interactive in-place board editing
@@ -146,25 +148,4 @@ export async function handleChoice(
 
 export { BJ_PREFIX, handValue, TARGET };
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "你已有进行中的 21 点，请使用当前对局的操作入口。",
-    text2: "本频道 {p0} 正在玩 21 点。",
-    text3: "你没有进行中的 21 点，请使用当前对局的操作入口。",
-    text4: "对局不存在。",
-    text5: "这是别人的对局。",
-    text6: "对局已结束，请点击再来一局。",
-    text7: "牌堆已空。",
-    text8: "无效操作。",
-  },
-  en: {
-    text1: "You already have an active blackjack game. Continue using its controls.",
-    text2: "{p0} is playing blackjack in this channel.",
-    text3: "You have no active blackjack game.",
-    text4: "This game no longer exists.",
-    text5: "This game belongs to another player.",
-    text6: "This game has ended. Choose Play again.",
-    text7: "The deck is empty.",
-    text8: "Invalid action.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

@@ -17,6 +17,8 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { Message, MessageSenderRef, SendContent } from './contracts.js';
 import { silencesCommandDenial } from './interaction-refusal.js';
 import { resolveOutboundInteractivePolicy, resolveOutboundMarkdownPolicy, resolveOutboundSupportedSegments } from './outbound-segments.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
 interface CommandFeedbackIdentity {
   readonly command?: string;
@@ -62,22 +64,7 @@ function feedbackFrom(result: CommandDispatchResult): CommandFeedback | undefine
   return undefined;
 }
 
-const feedbackMessages = createTranslator({
-  "zh-CN": {
-    cooldown: '此指令仍在冷却，请稍后再试。',
-    wait: '此指令仍在冷却，约 {seconds} 秒后再试。',
-    busy: '你的上一条同类指令仍在处理中，请等待执行完成，避免重复触发。',
-    capacity: '当前繁忙，本次指令未被接纳，请稍后再试。',
-    identity: '当前缺少可信身份或有效执行上下文，本次指令未被接纳。请管理员检查适配器及当前运行状态。',
-  },
-  en: {
-    cooldown: 'This command is on cooldown. Try again later.',
-    wait: 'This command is on cooldown. Try again in about {seconds} seconds.',
-    busy: 'Your previous command is still running. Wait for it to finish before trying again.',
-    capacity: 'The service is busy. This command was not accepted; try again later.',
-    identity: 'This command was not accepted because a trusted identity or valid execution context is missing. Ask an administrator to check the adapter and runtime.',
-  },
-});
+const feedbackMessages = createTranslator({ "zh-CN": localeZhCN["plugin-runtime"].im["command-feedback"].feedbackMessages, en: localeEn["plugin-runtime"].im["command-feedback"].feedbackMessages });
 
 function defaultFeedback(feedback: CommandFeedback, locale: Locale, standing?: string, bindCommand?: string, simulationOnly = false): string {
   if (feedback.status === 'invalid') {
@@ -195,18 +182,7 @@ export async function presentCommandMenu(
   }
 }
 
-const menuMessages = createTranslator({
-  "zh-CN": {
-    page: '**指令菜单** · 第 {page}/{pages} 页',
-    previous: '上一页',
-    next: '下一页',
-  },
-  en: {
-    page: '**Command menu** · Page {page}/{pages}',
-    previous: 'Previous',
-    next: 'Next',
-  },
-});
+const menuMessages = createTranslator({ "zh-CN": localeZhCN["plugin-runtime"].im["command-feedback"].menuMessages, en: localeEn["plugin-runtime"].im["command-feedback"].menuMessages });
 
 /** Rendering dependencies for one menu response; callbacks retain the same generation. */
 export interface CommandMenuReplyContext {

@@ -121,6 +121,8 @@ export function createHookEnv() {
     const req = (name: string): unknown => {
       if (name === 'react') return { ...nodeRequire('react'), ...hooks };
       if (name.startsWith('.')) {
+        const rawTarget = resolve(dirname(file), name);
+        if (name.endsWith('.json') && existsSync(rawTarget)) return JSON.parse(readFileSync(rawTarget, 'utf8'));
         const base = resolve(dirname(file), name.replace(/\.js$/u, ''));
         for (const ext of ['.ts', '.tsx']) if (existsSync(base + ext)) return load(base + ext);
         throw new Error(`cannot resolve ${name} from ${file}`);

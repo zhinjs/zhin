@@ -3,6 +3,8 @@ import type { Message } from 'zhin.js';
 import { getCurrentCommMessage } from '@zhin.js/agent/security';
 import type { GithubEndpoint } from '../../../../src/endpoint.js';
 import type { EventType } from '../../../../src/types.js';
+import localeZhCN from '../../../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../../../src/locales/en.json' with { type: 'json' };
 
 function subscriptionsModel(client: GithubEndpoint) {
   const db = client.database as {
@@ -123,37 +125,4 @@ export async function executeGithubSubscriptions(_args: Record<string, never>, c
     }).join('\n\n');
 }
 
-const t = createTranslator({
-  "zh-CN": {
-    starred: "⭐ 已 Star {repo}",
-    unstarred: "💔 已取消 Star {repo}",
-    notStarred: "☆ 尚未 Star {repo}",
-    unknownAction: "❌ 未知操作: {action}",
-    missingChannel: "❌ 无法获取当前聊天通道信息",
-    databaseNotReady: "❌ 数据库未就绪",
-    invalidEvents: "❌ 无效的事件类型，可选: {events}",
-    updated: "✅ 已更新订阅 {repo}\n📡 事件: {events}",
-    subscribed: "✅ 已订阅 {repo}\n📡 事件: {events}\n📌 通知将推送到当前通道",
-    notSubscribed: "📭 当前通道未订阅 {repo}",
-    unsubscribed: "✅ 已取消订阅 {repo}",
-    empty: "📭 当前通道没有任何 GitHub 订阅",
-    list: "📋 当前通道订阅 ({count}):\n\n",
-    noEvents: "(无事件)",
-  },
-  en: {
-    starred: "⭐ Starred: {repo}",
-    unstarred: "💔 Unstarred: {repo}",
-    notStarred: "☆ Not starred: {repo}",
-    unknownAction: "❌ Unknown action: {action}",
-    missingChannel: "❌ Current chat channel is unavailable",
-    databaseNotReady: "❌ Database is not ready",
-    invalidEvents: "❌ Invalid event types. Available: {events}",
-    updated: "✅ Subscription updated: {repo}\n📡 Events: {events}",
-    subscribed: "✅ Subscribed to {repo}\n📡 Events: {events}\n📌 Notifications will be sent to this channel",
-    notSubscribed: "📭 This channel is not subscribed to {repo}",
-    unsubscribed: "✅ Unsubscribed from {repo}",
-    empty: "📭 This channel has no GitHub subscriptions",
-    list: "📋 Channel subscriptions ({count}):\n\n",
-    noEvents: "(no events)",
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN.agents.github.skills["github-subscriptions"].handlers, en: localeEn.agents.github.skills["github-subscriptions"].handlers });

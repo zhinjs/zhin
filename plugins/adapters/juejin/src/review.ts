@@ -4,76 +4,11 @@ import type { JuejinReplyDraft } from './drafts.js';
 import { JuejinReviewError, type JuejinNotice } from './endpoint.js';
 import type { JuejinEndpointDirectory, JuejinEndpointView } from './endpoint-directory.js';
 import { JUEJIN_COMMENT_MAX_LENGTH, articleUrl } from './protocol.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const LIST_LIMIT = 10;
-const t = createTranslator({
-  "zh-CN": {
-    sending: '（发送中）',
-    interrupted: '（上次发送结果未知，可能已经发出，请先到掘金确认）',
-    noticeDraft: '掘金有一条新评论回复等你审批：',
-    noticeReview: '去 Console「掘金评论审批」页处理，或：{command}',
-    noticeReviewConsole: '去 Console「掘金评论审批」页处理',
-    noticeExpired: '掘金登录已失效（Cookie 来自配置 / 环境变量），暂时无法发送评论。请更新 Cookie 后重启。',
-    original: '  原评论 {author}：{text}',
-    reply: '  拟回复：{text}',
-    empty: '没有待审的掘金评论草稿',
-    more: '（只显示最新 {shown} 条，共 {total} 条）',
-    list: '待审草稿 {count} 条：',
-    sendHint: '发送：{command}',
-    editHint: '改写：{command}',
-    dropHint: '丢弃：{command}',
-    content: '<新内容>',
-    editUsage: '用法：{command} <id> {content}',
-    editRequired: '请提供草稿的新内容。当前环境无法确定改写指令的调用方式。',
-    missing: '找不到草稿 {id}',
-    edited: '已改写，还没发出：',
-    approveHint: '确认无误后：{command}',
-    dropped: '已丢弃草稿 {id}（未发送）',
-    sent: '已发到掘金：{url}',
-    failed: '草稿 {id} 操作失败：{error}',
-    busy: '草稿 {id} 正在发送，请稍等',
-    disabled: '当前不允许出站（sendMode 为 off，或文章已不在白名单）',
-    circuit: '掘金风控熔断，草稿 {id} 已保留未发。请到网页端确认账号状态，处理后重启插件。',
-    cookie: '掘金未登录或登录已失效，无法发送（草稿已保留）。请更新 JUEJIN_COOKIE 后重启。',
-    limited: '发得太快了，请 {seconds} 秒后再发（草稿 {id} 已保留）',
-    invalid: '草稿内容不合法：回复不能为空，且不能超过 {limit} 个字符。',
-    unknown: '掘金没有确认结果，草稿 {id} 可能已经发出。请先到文章评论区确认，再决定重发或丢弃。',
-    platform: '掘金返回错误，草稿 {id} 已保留：{error}',
-  },
-  en: {
-    sending: ' (sending)',
-    interrupted: ' (last send outcome is unknown and may have been posted; check Juejin first)',
-    noticeDraft: 'A new Juejin comment reply is waiting for your approval:',
-    noticeReview: 'Review it on the Console "Juejin comment review" page, or: {command}',
-    noticeReviewConsole: 'Review it on the Console "Juejin comment review" page',
-    noticeExpired: 'Your Juejin login has expired (cookie from config or environment), so replies cannot be posted. Update the cookie and restart.',
-    original: '  Original comment by {author}: {text}',
-    reply: '  Proposed reply: {text}',
-    empty: 'No Juejin comment drafts are awaiting review.',
-    more: '(Showing the latest {shown} of {total} drafts)',
-    list: '{count} drafts awaiting review:',
-    sendHint: 'Send: {command}',
-    editHint: 'Edit: {command}',
-    dropHint: 'Discard: {command}',
-    content: '<new content>',
-    editUsage: 'Usage: {command} <id> {content}',
-    editRequired: 'Provide new draft text. The edit command invocation is unavailable in this environment.',
-    missing: 'Draft {id} was not found.',
-    edited: 'Updated; not sent yet:',
-    approveHint: 'After reviewing, approve with: {command}',
-    dropped: 'Draft {id} discarded without sending.',
-    sent: 'Posted to Juejin: {url}',
-    failed: 'Draft {id} operation failed: {error}',
-    busy: 'Draft {id} is being sent. Please wait.',
-    disabled: 'Outbound is not allowed (sendMode is off, or the article is no longer whitelisted).',
-    circuit: 'Juejin risk controls stopped this endpoint. Draft {id} is retained and was not sent. Check the account on the website, resolve the issue, then restart the plugin.',
-    cookie: 'Not signed in to Juejin or the login expired, so the draft was kept unsent. Update JUEJIN_COOKIE and restart.',
-    limited: 'Sending too quickly. Try again after {seconds} seconds; draft {id} is retained.',
-    invalid: 'Invalid draft: replies must be nonempty and at most {limit} characters.',
-    unknown: 'Juejin did not confirm the result; draft {id} may already be posted. Check the article comments before resending or discarding.',
-    platform: 'Juejin returned an error; draft {id} is retained: {error}',
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN.review, en: localeEn.review });
 
 export interface DraftPresentation {
   readonly locale?: Locale;

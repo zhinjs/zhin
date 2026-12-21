@@ -25,6 +25,8 @@ import {
   senderDisplayName,
 } from './player-label.js';
 import type { SessionServices, TttPlayerRef } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export { BOT_ID };
 
@@ -238,33 +240,4 @@ export async function startPvpGame(
   } });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "对局不存在。",
-    text2: "对局尚未结束，无法重开。",
-    text3: "你不是本局玩家。",
-    text4: "对局不存在或已结束。",
-    text5: "请在开局频道落子。",
-    text6: "还没轮到你（当前轮到 {p0}）。",
-    text7: "该位置不可落子。",
-    text8: "平局。",
-    text9: "当前频道已有进行中的对局。",
-    text10: "{p0} · 你先手 (✕)",
-    text11: "\n\n开局成功！点击空格或回复数字 1–9 落子。",
-    text12: "{p0} · 先手：{p1}",
-  },
-  en: {
-    text1: "This game no longer exists.",
-    text2: "Finish the current game before restarting.",
-    text3: "You are not a player in this game.",
-    text4: "This game does not exist or has ended.",
-    text5: "Make your move in the channel where this game started.",
-    text6: "It is not your turn ({p0} to play).",
-    text7: "That cell is unavailable.",
-    text8: "Draw.",
-    text9: "This channel already has an active game.",
-    text10: "{p0} · You play first (✕)",
-    text11: "\n\nGame started! Choose an empty cell or reply with a number 1–9.",
-    text12: "{p0} · First player: {p1}",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

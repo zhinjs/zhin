@@ -1,4 +1,6 @@
 import { createTranslator, resolveLocale, type Locale } from '@zhin.js/kernel';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** The parts of an Ajv `ErrorObject` a configuration message needs. */
 export interface SchemaIssue {
@@ -7,48 +9,7 @@ export interface SchemaIssue {
   readonly message?: string;
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    type: '{field}类型应为 {type}',
-    maximum: '{field}不能大于 {limit}',
-    minimum: '{field}不能小于 {limit}',
-    exclusiveMaximum: '{field}必须小于 {limit}',
-    exclusiveMinimum: '{field}必须大于 {limit}',
-    minLength: '{field}长度不能少于 {limit} 个字符',
-    maxLength: '{field}长度不能超过 {limit} 个字符',
-    enum: '{field}必须是以下值之一：{values}',
-    const: '{field}必须等于 {value}',
-    pattern: '{field}格式不符合 {pattern}',
-    environmentReference: '{field}只接受数值或 {reference} 形式的环境变量引用',
-    required: '缺少必填字段 {property}',
-    additionalProperties: '不支持的字段 {property}',
-    format: '{field}应为有效的 {format}',
-    minItems: '{field}至少需要 {limit} 项',
-    maxItems: '{field}最多只能有 {limit} 项',
-    fallback: '{field}不满足 {keyword} 约束（{detail}）',
-    field: '字段 {path} ',
-  },
-  en: {
-    type: '{field}must be of type {type}',
-    maximum: '{field}must be at most {limit}',
-    minimum: '{field}must be at least {limit}',
-    exclusiveMaximum: '{field}must be less than {limit}',
-    exclusiveMinimum: '{field}must be greater than {limit}',
-    minLength: '{field}must be at least {limit} characters long',
-    maxLength: '{field}must be at most {limit} characters long',
-    enum: '{field}must be one of: {values}',
-    const: '{field}must equal {value}',
-    pattern: '{field}must match the pattern {pattern}',
-    environmentReference: '{field}accepts only a number or a {reference} environment reference',
-    required: 'missing required field {property}',
-    additionalProperties: 'unknown field {property}',
-    format: '{field}must be a valid {format}',
-    minItems: '{field}must have at least {limit} items',
-    maxItems: '{field}must have at most {limit} items',
-    fallback: '{field}does not satisfy {keyword} ({detail})',
-    field: 'Field {path} ',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.config["validation-messages"], en: localeEn.config["validation-messages"] });
 
 /** Schema `pattern` of a value that may be a string only as one whole `${VAR}` reference. */
 export const ENVIRONMENT_REFERENCE_SCHEMA_PATTERN = '^\\$\\{[A-Za-z_][A-Za-z0-9_]*(?::[-=][^}]*)?\\}$';

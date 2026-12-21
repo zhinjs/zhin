@@ -3,6 +3,8 @@ import { buildChoiceKeyboard } from '@zhin.js/game-kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { ChainSessionRow } from './models.js';
 import { CHAIN_PREFIX, getGloss, idiomCount, modeLabel, promptLine } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const MAX_WRONG = 3;
 
@@ -69,33 +71,4 @@ export function buildChainView(
 
 export { MAX_WRONG };
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "📜 **成语接龙** · {p0}",
-    text2: "词库 **{p0}** 条 · 局分 {p1}:{p2} · 连击 **{p3}**（最佳 {p4}）",
-    text3: "上一句：**{p0}**",
-    text4: "⚠️ 失误 {p0}/{p1}",
-    text5: "🏆 **你赢了本局！** 机器人接不上啦。",
-    text6: "💀 **机器人获胜。** 点击「再来一局」重新开始。",
-    text7: "直接回复四字成语，或点下方按钮：",
-    text8: "🔄 再来一局",
-    text9: "💡 提示",
-    text10: "⏭️ 跳过",
-    text11: "🏳️ 认输",
-    text12: "直接回复成语接龙",
-  },
-  en: {
-    text1: "📜 **Chinese Idiom Chain** · {p0}",
-    text2: "Dictionary **{p0}** entries · Score {p1}:{p2} · Streak **{p3}** (best {p4})",
-    text3: "Last idiom: **{p0}**",
-    text4: "⚠️ Mistakes: {p0}/{p1}",
-    text5: "🏆 **You won!** The bot has no next idiom.",
-    text6: "💀 **The bot won.** Choose “Play again” to start again.",
-    text7: "Reply with a four-character Chinese idiom, or choose an option:",
-    text8: "🔄 Play again",
-    text9: "💡 Hint",
-    text10: "⏭️ Skip",
-    text11: "🏳️ Concede",
-    text12: "Reply with an idiom to continue the chain",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

@@ -4,6 +4,8 @@ import type { DiceSessionRow } from './models.js';
 import { compareRolls, DICE_PREFIX, rollD6, WIN_TARGET } from './engine.js';
 import type { SessionService } from './session-service.js';
 import { buildDiceView } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /**
  * Plugin Runtime: render the board as text. Interactive in-place board editing
@@ -110,23 +112,4 @@ export async function handleChoice(
 
 export { DICE_PREFIX };
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "你已有进行中的骰子对决，请使用当前对局的操作入口。",
-    text2: "本频道 {p0} 正在掷骰对决中。",
-    text3: "你没有进行中的骰子对决，请使用当前对局的操作入口。",
-    text4: "对局不存在。",
-    text5: "这是别人的对局。",
-    text6: "对局已结束，请点击再来一局。",
-    text7: "无效操作。",
-  },
-  en: {
-    text1: "You already have an active dice duel. Continue using its controls.",
-    text2: "{p0} is playing a dice duel in this channel.",
-    text3: "You have no active dice duel.",
-    text4: "This game no longer exists.",
-    text5: "This game belongs to another player.",
-    text6: "This game has ended. Choose Play again.",
-    text7: "Invalid action.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

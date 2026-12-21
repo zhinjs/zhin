@@ -1,110 +1,22 @@
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 import type { IntlLocaleMessagesMap } from './intl.js';
 
-const KIT_EN: Readonly<Record<string, string>> = {
-  '保存': 'Save',
-  '加载中…': 'Loading…',
-  '重试': 'Retry',
-  '重试中…': 'Retrying…',
-  '关闭': 'Dismiss',
-  '取消': 'Cancel',
-  '技术详情': 'Technical details',
-  '加载失败': 'Failed to load',
-  '暂无数据': 'Nothing here yet',
-  '处理中…': 'Working…',
-  '数据可能已过期，上次成功 {0}': 'Data may be out of date. Last updated {0}.',
-  '数据可能已过期': 'Data may be out of date.',
-  '最近一次刷新失败：{0}': 'The latest refresh failed: {0}',
-  '确认：{0}': 'Confirm: {0}',
-  '刷新': 'Refresh',
-  '操作': 'Actions',
-  '统计': 'Statistics',
-  '复制': 'Copy',
-  '不能为空': 'is required',
-  '已完成': 'Completed',
-  '操作失败': 'Action failed',
-  '没有操作权限': 'Permission denied',
-  '点击暂停自动轮询': 'Click to pause polling',
-  '点击恢复自动轮询': 'Click to resume polling',
-  '已复制': 'Copied',
-  '清空': 'Clear',
-  '展开': 'Expand',
-  '收起': 'Collapse',
-  '搜索…': 'Search…',
-  '请选择…': 'Select…',
-  '上一页': 'Prev',
-  '下一页': 'Next',
-  '共 {0} 条': '{0} items',
-  '仅显示前 {0} 条，共 {1} 条': 'Showing the first {0} of {1}',
-  '更多': 'More',
-  '更多操作': 'More actions',
-  '升序排列': 'Sort ascending',
-  '降序排列': 'Sort descending',
-  '点击排序': 'Click to sort',
-  '是': 'Yes',
-  '否': 'No',
-  '移除 {0}': 'Remove {0}',
-  '已选 {0} 项': '{0} selected',
-  '清空选择': 'Clear selection',
-  '全选当前页': 'Select current page',
-  '取消全选': 'Deselect all',
-  '选择行': 'Select row',
-  '展开详情': 'Expand details',
-  '收起详情': 'Collapse details',
-  '批量操作': 'Batch actions',
-  '已选择': 'Selected',
-  '清除': 'Clear',
-  '搜索群名、昵称、ID 或账号': 'Search by group, nickname, ID or account',
-  '搜索会话': 'Search conversations',
-  '无法读取账号与最近会话（需要「查看账号」权限 endpoint.view），可手动填写。': 'Accounts and recent conversations are unavailable (needs the “view accounts” permission, endpoint.view); enter the conversation manually.',
-  '无法读取最近会话，仅列出账号；可手动填写会话 ID。': 'Recent conversations are unavailable; only accounts are listed. Enter the conversation ID manually.',
-  '最近会话': 'Recent conversations',
-  '没有匹配的最近会话': 'No matching recent conversation',
-  '暂无最近会话': 'No recent conversations yet',
-  '手动填写（高级）': 'Enter manually (advanced)',
-  '收起手动填写': 'Hide manual entry',
-  '机器人账号': 'Bot account',
-  '选择机器人账号': 'Choose a bot account',
-  '未列出机器人账号（读取账号列表需要「查看账号」权限 endpoint.view），请手动填写适配器与账号 ID。': 'No bot account is listed (listing accounts needs the “view accounts” permission, endpoint.view); enter the adapter and account ID manually.',
-  '适配器': 'Adapter',
-  '适配器名称': 'Adapter name',
-  '账号 ID': 'Account ID',
-  '账号的规范 endpoint ID': 'Canonical endpoint ID of the account',
-  '会话类型': 'Conversation type',
-  '会话 ID': 'Conversation ID',
-  '群号 / 用户 ID / 频道 ID': 'Group / user / channel ID',
-  '使用该会话': 'Use this conversation',
-  '未启用': 'Disabled',
-  '查看 JSON': 'View JSON',
-  '执行结果预览': 'Result preview',
-  '复制图片数据': 'Copy data URL',
-  '请输入{0}…': 'Enter {0}…',
-  '共 {0} / {1} 条': '{0} / {1} items',
-  '第 {0} / {1} 页（共 {2} 条）': 'Page {0} of {1} ({2} items)',
-  '无匹配记录': 'No matching rows',
-  '清除过滤': 'Clear filter',
-  '导出 CSV': 'Export CSV',
-  '导出 JSON': 'Export JSON',
-};
-
-const KIT_ZH_CN: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.keys(KIT_EN).map((key) => [key, key]),
-);
-
-/** Built-in Console client component messages (zh-CN + en, extensible to any BCP-47 locale). */
+/** Built-in Console client component messages loaded from `client/locales/<locale>.json`. */
 export const KIT_MESSAGES: IntlLocaleMessagesMap = Object.freeze({
-  'zh-CN': Object.freeze(KIT_ZH_CN),
-  en: Object.freeze(KIT_EN),
+  'zh-CN': Object.freeze(localeZhCN.kit),
+  en: Object.freeze(localeEn.kit),
 });
 
-/** Merge a flat `{ [zhText]: enText }` dictionary on top of `KIT_MESSAGES` into a per-locale catalog. */
-export function buildKitLocaleCatalog(
-  enDictionary?: Readonly<Record<string, string>>,
+/** Merge a flat page dictionary on top of `KIT_MESSAGES` when declarative specs supply custom overrides. */
+export function mergeKitLocaleMessages(
+  overrides?: Readonly<Record<string, string>>,
 ): IntlLocaleMessagesMap {
-  if (!enDictionary) return KIT_MESSAGES;
+  if (!overrides) return KIT_MESSAGES;
   const zhExtra: Record<string, string> = {};
-  for (const key of Object.keys(enDictionary)) zhExtra[key] = key;
+  for (const key of Object.keys(overrides)) zhExtra[key] = key;
   return {
-    'zh-CN': { ...KIT_ZH_CN, ...zhExtra },
-    en: { ...KIT_EN, ...enDictionary },
+    'zh-CN': { ...localeZhCN.kit, ...zhExtra },
+    en: { ...localeEn.kit, ...overrides },
   };
 }

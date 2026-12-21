@@ -30,7 +30,9 @@ import {
   parseIntentBitsText,
   type ConsoleLocale,
 } from './discordApi.js';
-import { pickI18nText } from './messages.js';
+function pickI18nText(locale: ConsoleLocale, zh: string, en: string): string {
+  return locale.startsWith('zh') ? zh : en;
+}
 
 export interface DiscordEditorState {
   readonly mode: 'add' | 'edit';

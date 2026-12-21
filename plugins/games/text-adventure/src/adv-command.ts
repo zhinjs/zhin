@@ -7,26 +7,11 @@ import {
 } from './game-flow.js';
 import { formatAchievements, formatMapProgress, formatProgressCompact } from './profile-format.js';
 import type { GameServices } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 
-const messages = createTranslator({
-  "zh-CN": {
-    map: '全图探索进度',
-    achievements: '成就列表',
-    choices: '推进方式：点击选项按钮，或回复数字（1、2…）',
-    channel: '— 当前频道 —',
-    noGame: '你没有进行中的冒险。',
-    quit: '你已放弃冒险。',
-  },
-  en: {
-    map: 'Exploration map',
-    achievements: 'Achievements',
-    choices: 'Choose an option button, or reply with its number (1, 2, …).',
-    channel: '— Current channel —',
-    noGame: 'You have no active adventure.',
-    quit: 'You have abandoned the adventure.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["adv-command"], en: localeEn["adv-command"] });
 
 export function getAdvHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'>): string {
   const locale = resolveLocale(message.locale);

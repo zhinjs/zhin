@@ -56,7 +56,7 @@ import { CommentReviewSession } from '../review-console/CommentReviewPage.js';
 import { ConversationDirectoryContext, useConversationDirectory } from '../ui/conversation-directory.js';
 import { ConversationPicker } from '../ui/conversation-picker.js';
 import { useTranslations, type IntlTranslator } from '../ui/intl.js';
-import { buildKitLocaleCatalog } from '../ui/kit-messages.js';
+import { mergeKitLocaleMessages } from '../ui/kit-messages.js';
 import { resolveSyncPluginId } from '../ui/plugin-id.js';
 import { usePluginRpc } from '../ui/rpc.js';
 import {
@@ -426,7 +426,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
 }) {
 
   const spec = useMemo(() => coerceDeclarativeSpec(rawSpec), [rawSpec]);
-  const catalog = useMemo(() => buildKitLocaleCatalog(spec.dictionary), [spec.dictionary]);
+  const catalog = useMemo(() => mergeKitLocaleMessages(spec.dictionary), [spec.dictionary]);
   const t = useTranslations(undefined, catalog);
   const locale = t.locale;
   const rawPluginId = resolveSyncPluginId(pageProps?.pluginId ?? pageProps?.owner ?? spec.pluginId);

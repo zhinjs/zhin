@@ -12,7 +12,7 @@ import {
 } from '@zhin.js/ui';
 import type { ConsoleLocale } from '@zhin.js/console';
 import { useTranslations, type IntlTranslator } from '../ui/intl.js';
-import { buildKitLocaleCatalog } from '../ui/kit-messages.js';
+import { mergeKitLocaleMessages } from '../ui/kit-messages.js';
 import { resolvePluginId } from '../ui/plugin-id.js';
 import { usePluginRpc } from '../ui/rpc.js';
 import { ActionButton, EmptyBlock, ErrorBlock, LoadingBlock, NoticeBlock, RendererPage, ToneBadge } from '../renderer/kit.js';
@@ -389,7 +389,7 @@ export function EndpointSection({ endpoint, showTitle, session }: { endpoint: Re
 
 export function CommentReviewSession({ spec }: { spec: AnySpec }) {
   const dictionary = useMemo(() => ({ ...reviewMessages, ...spec.dictionary }), [spec]);
-  const catalog = useMemo(() => buildKitLocaleCatalog(dictionary), [dictionary]);
+  const catalog = useMemo(() => mergeKitLocaleMessages(dictionary), [dictionary]);
   const t = useTranslations(undefined, catalog);
   const locale = t.locale;
   const [pluginId, setPluginId] = useState<string | undefined>();

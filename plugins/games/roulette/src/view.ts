@@ -3,56 +3,11 @@ import type { GamePlayer } from '@zhin.js/game-kit';
 import type { RouletteConfig } from './config.js';
 import { MIN_ROULETTE_PLAYERS, currentPlayer, loserOf, remainingChambers, survivorsOf,
   type RoulettePlayer, type RouletteState } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 type Presentation = Pick<GamePlayer, 'locale' | 'formatCommand'>;
-const messages = createTranslator({
-  "zh-CN": {
-    title: '🔫 俄罗斯轮盘',
-    lobby: '{title} · 等待玩家（{count}/{max}）',
-    players: '玩家：{players}',
-    host: '房主',
-    joinStart: '发送「{join}」上桌；{host} 发送「{start}」开局（至少 {min} 人）。',
-    lobbyExpiry: '{seconds} 秒内没有开始会自动解散。',
-    started: '{title} · 开局！{chambers} 个弹巢里装了 1 发子弹，已转好弹巢。',
-    order: '开枪顺序：',
-    turn: '👉 轮到 {name}：{instruction}{seconds} 秒内不开枪判负。（剩余 {chambers} 个弹巢）',
-    fire: '发送「{command}」，',
-    click: '咔哒……{name} 的这一枪是空膛。',
-    survived: '🏆 幸存：{names}（各 +1 胜）',
-    leaderboard: '可在游戏大厅查看本群排行。',
-    expired: '{title} 长时间没有开始，已自动解散。',
-    empty: '{title} 所有人都离开了，已解散。',
-    aborted: '{title} 已取消，本局不计分。',
-    status: '{title} · 进行中，已开 {pulls} 枪',
-    timeout: '⌛ {name} 超时没有开枪，判负！',
-    forfeit: '🏳️ {name} 中途离场，判负！',
-    shot: '💥 砰！{name} 中弹出局（第 {pulls} 枪）。',
-    none: '无',
-  },
-  en: {
-    title: '🔫 Russian Roulette',
-    lobby: '{title} · Waiting for players ({count}/{max})',
-    players: 'Players: {players}',
-    host: 'Host',
-    joinStart: 'Send “{join}” to join. {host}: send “{start}” to start (at least {min} players).',
-    lobbyExpiry: 'The lobby closes if the game does not start within {seconds} seconds.',
-    started: '{title} · Started! One bullet in {chambers} chambers. The cylinder has been spun.',
-    order: 'Turn order:',
-    turn: '👉 {name} to play: {instruction}pull the trigger within {seconds} seconds or lose. ({chambers} chambers remaining)',
-    fire: 'send “{command}”; ',
-    click: 'Click… {name} found an empty chamber.',
-    survived: '🏆 Survivors: {names} (+1 win each)',
-    leaderboard: 'The group leaderboard is available in the game lobby.',
-    expired: '{title}: the lobby expired before the game started.',
-    empty: '{title}: everyone left; the lobby is closed.',
-    aborted: '{title}: cancelled. No scores were recorded.',
-    status: '{title} · In progress, {pulls} trigger pulls',
-    timeout: '⌛ {name} ran out of time and loses!',
-    forfeit: '🏳️ {name} left the game and forfeits!',
-    shot: '💥 Bang! {name} is out (trigger pull {pulls}).',
-    none: 'None',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });
 export const ROULETTE_TITLE = messages('zh-CN')('title');
 
 /** 子命令与命令名同一种语言（plugins/games/README.md「命令命名约定」）。 */

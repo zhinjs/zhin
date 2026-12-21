@@ -12,6 +12,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { namespaceAuthoringName, slotNameFromDir, slotNameFromFile } from '../authoring/bridge.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** `project`: the project root; `local`: `plugins/**`; `installed`: `node_modules` packages with a zhin manifest. */
 export type AgentSurfaceSource = 'project' | 'local' | 'installed';
@@ -281,52 +283,7 @@ export async function buildAgentSurfaceInfoReport(
   return { cwd, workspaceAgents, plugins, totals, bySource };
 }
 
-const t = createTranslator({
-  "zh-CN": {
-    title: 'Agent 能力（项目目录：{cwd}）',
-    totals: '合计：{plugins} 个来源包、{tools} 个工具、{skills} 个技能、{workspaceAgents} 个工作区 Agent',
-    bySource: '  {source}：{plugins} 个包、{tools} 个工具、{skills} 个技能',
-    scope: '只统计项目文件中的约定目录；框架内置工具与 MCP 工具不在其中（运行时实际可用的工具数见 zhin trace）。',
-    "source.project": '项目根目录',
-    "source.local": '本地插件（plugins/）',
-    "source.installed": '已安装的插件（node_modules）',
-    workspaceAgents: '工作区 Agent（agents/）：',
-    "agent.complete": '完整',
-    "agent.incomplete": '缺少核心文件',
-    "agent.none": '不是 Agent（没有 agent.json）',
-    tools: '  工具：{list}',
-    skills: '  技能：{list}',
-    hooks: '  Hook：{list}',
-    promptSections: '  Prompt 段：{list}',
-    subagents: '  子 Agent：{list}',
-    main: '  主 Agent：AGENTS.md',
-    evals: '  评测：{list}',
-    empty: '  （没有能力）',
-    none: '在项目根目录、plugins/、node_modules 与 agents/ 中没有找到 Agent 能力。',
-  },
-  en: {
-    title: 'Agent capabilities (project: {cwd})',
-    totals: 'Totals: {plugins} package(s), {tools} tool(s), {skills} skill(s), {workspaceAgents} workspace agent(s)',
-    bySource: '  {source}: {plugins} package(s), {tools} tool(s), {skills} skill(s)',
-    scope: 'Counts the convention directories in project files only; framework built-in and MCP tools are not included (zhin trace shows the tools available at run time).',
-    "source.project": 'Project root',
-    "source.local": 'Local plugins (plugins/)',
-    "source.installed": 'Installed plugins (node_modules)',
-    workspaceAgents: 'Workspace agents (agents/):',
-    "agent.complete": 'complete',
-    "agent.incomplete": 'incomplete',
-    "agent.none": 'not an agent',
-    tools: '  tools: {list}',
-    skills: '  skills: {list}',
-    hooks: '  hooks: {list}',
-    promptSections: '  prompt sections: {list}',
-    subagents: '  subagents: {list}',
-    main: '  main: AGENTS.md',
-    evals: '  evals: {list}',
-    empty: '  (no capabilities)',
-    none: 'No Agent capabilities found in the project root, plugins/, node_modules or agents/.',
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN.discovery["agent-surface-info"], en: localeEn.discovery["agent-surface-info"] });
 
 /** Human-readable report in the CLI's display language (`zh-CN` by default). */
 export function formatAgentSurfaceInfoReport(report: AgentSurfaceInfoReport, locale?: Locale): string {

@@ -9,29 +9,10 @@ import {
 } from '@zhin.js/kernel';
 import type { ConsolePluginTask, ConsolePluginTaskProvider } from '@zhin.js/console';
 import { noStore } from './no-store.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
-const taskMessages = createTranslator({
-  "zh-CN": {
-    auth: "请以 Console 账号或 API 令牌登录后管理管理员任务",
-    body: "请求正文无效或超过 64 KiB 上限",
-    invalid_input: "任务参数无效，请核对字段与目标",
-    conflict: "运行代或任务版本已变化，请刷新后核对；不要盲目重试",
-    not_found: "任务服务或目标不存在",
-    unsupported: "目标或操作不支持此任务",
-    unavailable: "任务服务未就绪或返回了无效数据",
-    internal_error: "任务操作失败，请核对任务与请求回执后再决定是否重试",
-  },
-  en: {
-    auth: "Sign in with a Console account or API token to manage administrator tasks.",
-    body: "The request body is invalid or exceeds 64 KiB.",
-    invalid_input: "Invalid task parameters. Check the fields and destination.",
-    conflict: "The generation or task revision changed. Refresh and reconcile before retrying.",
-    not_found: "The task service or destination does not exist.",
-    unsupported: "This task is not supported for the destination or operation.",
-    unavailable: "The task service is not ready or returned invalid data.",
-    internal_error: "The task operation failed. Check the task and request receipt before deciding whether to retry.",
-  },
-});
+const taskMessages = createTranslator({ "zh-CN": localeZhCN.instance.console["plugin-task-routes"], en: localeEn.instance.console["plugin-task-routes"] });
 
 const BODY_LIMIT = 64 * 1024;
 const OUTPUT_LIMIT = 2 * 1024 * 1024;

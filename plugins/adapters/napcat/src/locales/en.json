@@ -1,0 +1,19 @@
+{
+  "agents": {
+    "napcat": {
+      "messages": {
+        "messageOutsideGroup": "The message is not in the current group",
+        "conversationRequired": "This operation requires the current QQ group or private chat",
+        "privateRequired": "This operation requires the current private chat",
+        "messageOutsideConversation": "The message is not in the current conversation",
+        "hostMediaRefused": "{p0} must be an http(s) URL, base64:// data or a platform file token, not a local path",
+        "forwardTooDeep": "The merged forward is nested too deeply",
+        "groupRequired": "This operation requires the current QQ group",
+        "likesSent": "Sent {p1} likes to {p0}",
+        "memberTitleSet": "Title for {p0} set to \"{p1}\"",
+        "pokeTargetRequired": "Name the group member to poke",
+        "userPoked": "Poked {p0}"
+      }
+    }
+  }
+}

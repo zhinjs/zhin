@@ -1,0 +1,20 @@
+{
+  "agents": {
+    "dingtalk": {
+      "messages": {
+        "createFailed": "Creation failed",
+        "chatCreated": "Group chat created: {p0}",
+        "sendFailed": "Delivery failed",
+        "workNoticeSent": "Work notification sent",
+        "addFailed": "Could not add members",
+        "membersAdded": "Members added",
+        "chatUpdated": "Group chat settings updated"
+      }
+    }
+  },
+  "i18n": {
+    "openLink": "Open link",
+    "link": "Link",
+    "message": "Message"
+  }
+}

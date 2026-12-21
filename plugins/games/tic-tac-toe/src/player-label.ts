@@ -2,6 +2,8 @@ import { createTranslator, type Locale } from 'zhin.js/i18n';
 import type { MessageSender } from '@zhin.js/core';
 import type { TttSessionRow } from './models.js';
 import { X, O, type Cell, cellLabel } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export const BOT_ID = '__ttt_bot__';
 
@@ -49,15 +51,4 @@ export function formatWinStatus(session: TttSessionRow, winner: Cell, boardAscii
   return `${formatWinHeadline(session, winner)}\n${boardAscii}`;
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    bot: '机器人',
-    turn: '第 {count} 手 · 轮到 {player}',
-    win: '🎉 {player} 获胜！',
-  },
-  en: {
-    bot: 'Bot',
-    turn: 'Move {count} · {player} to play',
-    win: '🎉 {player} wins!',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["player-label"], en: localeEn["player-label"] });

@@ -6,6 +6,8 @@ import { createTranslator, type Locale } from 'zhin.js/i18n';
  */
 import { createRequire } from 'node:module';
 import { secureRandomItem } from '@zhin.js/game-kit';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
 
@@ -226,27 +228,4 @@ export function promptLine(prevIdiom: string, mode: MatchMode, locale?: Locale):
   return messages(locale)('text9', { p0: py, p1: tail });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "同字接龙",
-    text2: "同音接龙",
-    text3: "请输入**四字成语**（不要空格或标点）。",
-    text4: "开源词库中未收录该成语，请换一个常见四字成语。",
-    text5: "这个成语本局已经用过了。",
-    text6: "必须以「**{p0}**」开头（上一句尾字）。",
-    text7: "首字需**同音**（{p0}），如「{p1}」音；也可同字「{p2}」开头。",
-    text8: "请接「**{p0}**」字开头的四字成语",
-    text9: "请接**同音**「{p0}」（尾字「{p1}」）开头的四字成语",
-  },
-  en: {
-    text1: "Matching character",
-    text2: "Matching pronunciation",
-    text3: "Enter a **four-character Chinese idiom** without spaces or punctuation.",
-    text4: "This idiom is not in the dictionary. Try a common four-character idiom.",
-    text5: "This idiom has already been used in this game.",
-    text6: "The idiom must start with **{p0}**, the last character of the previous idiom.",
-    text7: "The first character must have the **same pronunciation** ({p0}) as “{p1}”, or be the character “{p2}”.",
-    text8: "Enter a four-character idiom starting with **{p0}**",
-    text9: "Enter a four-character idiom whose first character sounds like **{p0}** (last character: “{p1}”)",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["idiom-provider"], en: localeEn["idiom-provider"] });

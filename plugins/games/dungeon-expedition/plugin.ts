@@ -10,6 +10,8 @@ import {
   type DungeonDatabase,
   type SessionService,
 } from './src/session-service.js';
+import localeZhCN from './src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from './src/locales/en.json' with { type: 'json' };
 
 export default defineGamePlugin<SessionService>({
   name: 'dungeon-expedition',
@@ -43,11 +45,4 @@ export default defineGamePlugin<SessionService>({
   },
 });
 
-const messages = createTranslator({
-  "zh-CN": {
-    timeout: '地牢远征因 30 分钟无人操作，已自动结束。',
-  },
-  en: {
-    timeout: 'Dungeon Expedition ended after 30 minutes of inactivity.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.plugin, en: localeEn.plugin });

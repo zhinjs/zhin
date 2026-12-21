@@ -12,16 +12,11 @@ import {
   type DiscordButtonInbound,
   type ResolvedDiscordInteractionsConfig,
 } from './protocol.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const logger = getLogger('discord');
-const messages = createTranslator({
-  "zh-CN": {
-    processing: '处理命令: {command}',
-  },
-  en: {
-    processing: 'Processing command: {command}',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.webhook, en: localeEn.webhook });
 
 const INTERACTION_TYPE_PING = 1;
 const INTERACTION_TYPE_APPLICATION_COMMAND = 2;

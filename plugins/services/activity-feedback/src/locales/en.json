@@ -1,0 +1,9 @@
+{
+  "messages": {
+    "iteration": "Working [{iteration}/{maxIterations}]...",
+    "toolCall": "Calling tool: {tool}…",
+    "toolDone": "Tool {tool} completed; continuing…",
+    "toolIncomplete": "Tool {tool} did not complete; continuing…",
+    "thinking": "Thinking..."
+  }
+}

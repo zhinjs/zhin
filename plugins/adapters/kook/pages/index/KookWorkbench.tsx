@@ -17,7 +17,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  buildKitLocaleCatalog,
+  KIT_MESSAGES,
   createTranslator,
   useCurrentLocale,
   type AdapterAccountCardState,
@@ -56,7 +56,8 @@ import {
   type KeyValueItem,
 } from '@zhin.js/ui';
 import { KookAccountForm, type KookEditorState } from './KookAccountForm.js';
-import { KOOK_MESSAGES } from './messages.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 import {
   buildWebhookPreviewUrl,
   callKookConsoleRpc,
@@ -238,7 +239,10 @@ export default function KookWorkbench({
 }: KookWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
   const locale: ConsoleLocale = localeOverride ?? detectedLocale;
-  const t = useMemo(() => createTranslator(buildKitLocaleCatalog(KOOK_MESSAGES))(locale), [locale]);
+  const t = useMemo(() => createTranslator({
+    'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN },
+    en: { ...KIT_MESSAGES.en, ...localeEn },
+  })(locale), [locale]);
 
   const hasInitialSnapshot = initialStatus !== undefined
     || initialEndpoints !== undefined

@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createTranslator, type Locale } from 'zhin.js/i18n';
 import { redactGithubSecrets, type GhClient, type GitHubBotIdentity } from './gh-client.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const REPO_FULL_NAME_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const GIT_REF_ILLEGAL_CHARS = new Set('~^:?*[\\`;');
@@ -256,29 +258,4 @@ export class WorkspaceManager {
     return t(locale)('pushed', { branch });
   }
 }
-const t = createTranslator({
-  "zh-CN": {
-    invalidRepo: '非法的仓库全名: {value}',
-    invalidRef: '非法的 git ref: {value}',
-    missingGit: 'git 未安装',
-    appRequired: 'GitHub App 认证未配置，无法托管工作区',
-    repoTokenUnavailable: '无法获取 {repo} 的 Installation Token',
-    missingIdentity: '无法解析 GitHub App Bot 身份',
-    missingWorkspace: '工作区不存在: {path}，请先准备工作区',
-    missingToken: 'Installation Token 不可用',
-    noChanges: '没有可提交的变更',
-    pushed: '已 push 到 origin/{branch}',
-  },
-  en: {
-    invalidRepo: 'Invalid repository name: {value}',
-    invalidRef: 'Invalid git ref: {value}',
-    missingGit: 'git is not installed',
-    appRequired: 'GitHub App authentication is not configured; the workspace is unavailable',
-    repoTokenUnavailable: 'Cannot obtain an Installation Token for {repo}',
-    missingIdentity: 'Cannot resolve the GitHub App bot identity',
-    missingWorkspace: 'Workspace does not exist: {path}. Prepare the workspace first',
-    missingToken: 'Installation Token is unavailable',
-    noChanges: 'No changes to commit',
-    pushed: 'Pushed to origin/{branch}',
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN["workspace-manager"], en: localeEn["workspace-manager"] });

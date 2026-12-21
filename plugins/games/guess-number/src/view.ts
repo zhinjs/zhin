@@ -2,6 +2,8 @@ import { createTranslator } from 'zhin.js/i18n';
 import { buildChoiceKeyboard } from '@zhin.js/game-kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { GuessSessionRow } from './models.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export const GUESS_PREFIX = 'guess';
 
@@ -55,29 +57,4 @@ export function buildGuessView(
   });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "🔢 **猜数字**",
-    text2: "答案：**{p0}** · 共猜 {p1} 次",
-    text3: "范围：**{p0} ~ {p1}**",
-    text4: "🎉 **猜对了！**",
-    text5: "💀 **机会用完了。**",
-    text6: "🏳️ 本局已结束。",
-    text7: "机会：**{p0}** 次 · 已猜 {p1} 次",
-    text8: "直接回复范围内的整数。",
-    text9: "🔄 再来一局",
-    text10: "🏳️ 放弃",
-  },
-  en: {
-    text1: "🔢 **Guess the Number**",
-    text2: "Answer: **{p0}** · {p1} guesses",
-    text3: "Range: **{p0} ~ {p1}**",
-    text4: "🎉 **Correct!**",
-    text5: "💀 **No guesses left.**",
-    text6: "🏳️ This game has ended.",
-    text7: "Guesses remaining: **{p0}** · Used: {p1}",
-    text8: "Reply with an integer in the range.",
-    text9: "🔄 Play again",
-    text10: "🏳️ Quit",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

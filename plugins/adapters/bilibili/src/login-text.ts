@@ -2,43 +2,10 @@
 import { formatDateTime } from 'zhin.js';
 import { createTranslator, type Locale } from 'zhin.js/i18n';
 import type { BilibiliEndpointDirectory, BilibiliEndpointView } from './endpoint-directory.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-const t = createTranslator({
-  "zh-CN": {
-    none: 'B 站适配器还没有启动',
-    pick: '有多个账号：{ids}。请在命令后写上账号名',
-    missing: '找不到账号 {id}',
-    ok: '[{id}] 已登录：{name}（{source}）',
-    expired: '[{id}] 登录已失效，请重新扫码',
-    anonymous: '[{id}] 未登录（只读轮询公开评论，无法发送）',
-    sourceConfig: 'Cookie 来自配置 / 环境变量',
-    sourceQr: '扫码登录',
-    expires: '，{date} 过期',
-    drafts: '待审草稿 {count} 条',
-    privateOnly: '登录二维码只能在私聊里发，避免别人看到。请私聊机器人再试，或用 Console「评论审批」页',
-    configOk: '[{id}] 已用配置里的 Cookie 登录，无需扫码。要改用扫码，请先去掉 sessdata / biliJct 配置',
-    scan: '用 B 站 App 扫码登录（约 3 分钟内有效，登录后凭据只存在本机数据目录）：',
-    failed: '获取二维码失败：{error}',
-    after: '扫码后发 {command} 查看结果',
-  },
-  en: {
-    none: 'The Bilibili adapter has not started.',
-    pick: 'Several accounts are configured: {ids}. Add the account name to the command.',
-    missing: 'Account {id} was not found.',
-    ok: '[{id}] Signed in: {name} ({source})',
-    expired: '[{id}] Login expired; scan the QR code again.',
-    anonymous: '[{id}] Not signed in (public comments are read-only; sending is unavailable).',
-    sourceConfig: 'cookie from config or environment',
-    sourceQr: 'QR login',
-    expires: ', expires {date}',
-    drafts: '{count} drafts awaiting review',
-    privateOnly: 'The login QR code is only sent in private chats so others cannot see it. Message the bot privately or use the Console "Comment review" page.',
-    configOk: '[{id}] Already signed in with the configured cookie. Remove sessdata / biliJct from the config to use QR login instead.',
-    scan: 'Scan with the Bilibili app to sign in (valid for about 3 minutes; credentials stay in the local data directory):',
-    failed: 'Could not get a QR code: {error}',
-    after: 'After scanning, send {command} to check the result.',
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN["login-text"], en: localeEn["login-text"] });
 
 export function pickLoginEndpoint(registry: BilibiliEndpointDirectory, id: string | undefined, locale?: Locale): BilibiliEndpointView | string {
   if (id) return registry.get(id) ?? t(locale)('missing', { id });

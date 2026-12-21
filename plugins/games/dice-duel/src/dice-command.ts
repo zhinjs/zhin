@@ -2,6 +2,8 @@ import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type 
 import { createTranslator } from 'zhin.js/i18n';
 import { continueGame, handleChoice, startGame } from './game-flow.js';
 import type { SessionService } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function getDiceHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   return formatGameHelp({ presentation: message, title: { 'zh-CN': "🎲 骰子对决（三局两胜）", en: "🎲 Dice Duel (best of three)" }, commandPath: 'dice', actions: ['start', 'continue', 'quit'], footer: { 'zh-CN': "点击按钮或回复选项数字掷骰。", en: "Choose a button or reply with its option number." } });
@@ -42,11 +44,4 @@ export async function runDiceCommand(
   } });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "进行中：{p0} · {p1}:{p2}",
-  },
-  en: {
-    text1: "Playing: {p0} · {p1}:{p2}",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["dice-command"], en: localeEn["dice-command"] });

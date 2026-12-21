@@ -30,6 +30,8 @@ import { join } from 'node:path';
 import { SandboxMediaStore } from './media-store.js';
 import { mountSandboxMediaRoutes, sandboxMediaActor } from './media-routes.js';
 import { SANDBOX_MEDIA_PUBLIC_PREFIX, isSandboxMediaPath } from './media-url.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /** Most group conversations `listGroups` remembers per endpoint. */
 const SANDBOX_GROUP_LIST_LIMIT = 200;
@@ -295,30 +297,7 @@ export function createSandboxReadinessGate(probe: ShellIsolationProbe): Readonly
   });
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    readOnly: '当前连接是只读演示权限，不能运行 Agent 任务。',
-    connected: '已连接 Sandbox「{target}」',
-    protocol: '与 Node Host 控制台沙盒协议一致（{path}）',
-    profile: '会话已启用持久化运行配置。',
-    invalidFrame: '会话订阅或消息格式无效。',
-    receiveFailed: '机器人没能处理这条输入：{error}',
-    undelivered: '这条输入没有送到机器人（实例可能正在重启或切换），请稍后重发；详情见实例日志。',
-    asMeTimeout: '建立 Sandbox 身份超时（{seconds} 秒）',
-    mediaRejected: '消息里的文件不属于这个会话、已过期、签名无效，或指向本机路径，没有发送。',
-  },
-  en: {
-    readOnly: 'This connection is a read-only demo and cannot run Agent tasks.',
-    connected: 'Connected to Sandbox “{target}”',
-    protocol: 'Using the Node Host Console sandbox protocol ({path})',
-    profile: 'The conversation uses a persistent runtime profile.',
-    invalidFrame: 'The conversation subscription or message format is invalid.',
-    receiveFailed: 'The bot could not process this input: {error}',
-    undelivered: 'This input did not reach the bot (the instance may be restarting or switching); send it again shortly. The instance log has the details.',
-    asMeTimeout: 'Creating the Sandbox identity timed out ({seconds} s)',
-    mediaRejected: 'A file in this message belongs to another conversation, has expired, has an invalid signature or names a path on the host; the message was not sent.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.endpoint, en: localeEn.endpoint });
 
 /** How often expired uploads are swept (also once at start). */
 const MEDIA_SWEEP_INTERVAL_MS = 3_600_000;

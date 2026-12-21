@@ -1,0 +1,26 @@
+{
+  "agents": {
+    "discord": {
+      "messages": {
+        "guildChannelRequired": "此操作仅支持当前 Discord 服务器频道",
+        "conversationRequired": "此操作仅支持当前 Discord 会话",
+        "roleMissing": "当前服务器没有身份组 {p0}",
+        "roleAboveRequester": "身份组 {p0} 不低于你的最高身份组，不能由你管理",
+        "reactionAdded": "已添加反应 {p0}",
+        "notTextChannel": "Channel {p0} 不是文本频道",
+        "embedSent": "Embed 已发送",
+        "invalidFields": "fields 格式错误，应为 JSON 数组",
+        "operationFailed": "操作失败",
+        "memberRoleAdded": "已给用户 {p0} 添加角色",
+        "threadCreated": "帖子 \"{p0}\" 已创建",
+        "threadsUnsupported": "Channel {p0} 不支持创建帖子",
+        "forumCreated": "论坛帖 \"{p0}\" 已创建",
+        "notForumChannel": "Channel {p0} 不是论坛频道（请在论坛的帖子里发起）",
+        "memberRoleRemoved": "已移除用户 {p0} 的角色"
+      }
+    }
+  },
+  "webhook": {
+    "processing": "处理命令: {command}"
+  }
+}

@@ -1,36 +1,9 @@
 import { createTranslator, type Locale } from '@zhin.js/kernel';
 import type { GamePlayer } from './command-message.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-const messages = createTranslator({
-  "zh-CN": {
-    help: '帮助',
-    start: '开始新局',
-    continue: '继续当前对局',
-    quit: '结束当前对局（不计胜负）',
-    forfeit: '认输并结束对局',
-    bot: '人机对战',
-    join: '加入排队',
-    leave: '离开排队',
-    spectate: '观战',
-    unknown: '未知子命令：{action}',
-    noGame: '你没有进行中的对局。',
-    startHint: '发送「{command}」开始。',
-  },
-  en: {
-    help: 'Help',
-    start: 'Start a game',
-    continue: 'Continue the current game',
-    quit: 'End the current game (no result recorded)',
-    forfeit: 'Concede and end the game',
-    bot: 'Play against the bot',
-    join: 'Join the queue',
-    leave: 'Leave the queue',
-    spectate: 'Spectate',
-    unknown: 'Unknown subcommand: {action}',
-    noGame: 'You have no active game.',
-    startHint: 'Send “{command}” to start.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-command-help"], en: localeEn["game-command-help"] });
 
 /**
  * 游戏子命令的命名约定（#1250 game-command-names-mixed-language，见 plugins/games/README.md）：

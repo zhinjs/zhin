@@ -1,36 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
+import localeZhCN from '../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../src/locales/en.json' with { type: 'json' };
 
-export const messages = createTranslator({
-  "zh-CN": {
-    conversationRequired: "此操作仅支持当前 Telegram 会话",
-    chatRequired: "此操作仅支持当前 Telegram 群组或频道",
-    inviteLink: "邀请链接: {p0}",
-    memberCount: "群组共有 {p0} 名成员",
-    operationFailed: "操作失败",
-    pinDone: "消息已置顶",
-    descriptionUpdated: "群描述已更新",
-    messageUnpinned: "已取消置顶",
-    permissionsUpdated: "群权限已更新",
-    reactionAdded: "已添加反应 {p0}",
-    pollSent: "投票已发送",
-    pollOptionCount: "至少需要 2 个选项",
-    invalidPollOptions: "options 格式错误，应为 JSON 数组",
-    stickerSent: "贴纸已发送",
-  },
-  en: {
-    conversationRequired: "This operation requires the current Telegram chat",
-    chatRequired: "This operation requires the current Telegram group or channel",
-    inviteLink: "Invite link: {p0}",
-    memberCount: "The group has {p0} members",
-    operationFailed: "Operation failed",
-    pinDone: "Message pinned",
-    descriptionUpdated: "Group description updated",
-    messageUnpinned: "Message unpinned",
-    permissionsUpdated: "Group permissions updated",
-    reactionAdded: "Reaction added: {p0}",
-    pollSent: "Poll sent",
-    pollOptionCount: "At least two options are required",
-    invalidPollOptions: "options must be a JSON array",
-    stickerSent: "Sticker sent",
-  },
-});
+export const messages = createTranslator({ "zh-CN": localeZhCN.agents.telegram.messages, en: localeEn.agents.telegram.messages });

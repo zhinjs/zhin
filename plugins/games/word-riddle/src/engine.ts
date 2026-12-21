@@ -4,6 +4,8 @@ import {
   type RiddleEntry,
   type RiddleType,
 } from './riddle-provider.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export type { RiddleType };
 
@@ -30,13 +32,4 @@ export function typeLabel(type: RiddleType, locale?: Locale): string {
 
 export { getRiddleById };
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "字谜",
-    text2: "猜成语",
-  },
-  en: {
-    text1: "Chinese Character Riddles",
-    text2: "Chinese Idiom Riddles",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.engine, en: localeEn.engine });

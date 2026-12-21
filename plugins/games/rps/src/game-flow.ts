@@ -10,6 +10,8 @@ import {
 } from './engine.js';
 import type { SessionService } from './session-service.js';
 import { buildRpsView } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /**
  * Plugin Runtime: render the board as text. Interactive in-place board editing
@@ -112,23 +114,4 @@ export async function continueGame(
 
 export { RPS_PREFIX };
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "你已有进行中的猜拳，请使用当前对局的操作入口。",
-    text2: "本频道 {p0} 正在猜拳对决中。",
-    text3: "对局不存在。",
-    text4: "对局已结束，请点击再来一局。",
-    text5: "这是别人的对局。",
-    text6: "无效出拳。",
-    text7: "你没有进行中的猜拳，请使用当前对局的操作入口。",
-  },
-  en: {
-    text1: "You already have an active game. Continue using its controls.",
-    text2: "{p0} is playing rock, paper, scissors in this channel.",
-    text3: "This game no longer exists.",
-    text4: "This game has ended. Choose Play again.",
-    text5: "This game belongs to another player.",
-    text6: "Invalid move.",
-    text7: "You have no active rock, paper, scissors game.",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

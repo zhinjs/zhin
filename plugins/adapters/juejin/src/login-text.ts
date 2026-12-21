@@ -1,25 +1,10 @@
 /** `juejin-login status` 命令的文案；Cookie 只来自配置 / 环境变量，这里不处理登录。 */
 import { createTranslator, type Locale } from 'zhin.js/i18n';
 import type { JuejinEndpointDirectory, JuejinEndpointView } from './endpoint-directory.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-const t = createTranslator({
-  "zh-CN": {
-    none: '掘金适配器还没有启动',
-    ok: '[{id}] 已登录：{name}（Cookie 来自配置 / 环境变量）',
-    expired: '[{id}] 登录已失效，请更新 JUEJIN_COOKIE 后重启',
-    anonymous: '[{id}] 未登录（只读轮询公开评论，无法发送）',
-    drafts: '待审草稿 {count} 条',
-    circuit: '已熔断（{code}），轮询与发送已停止',
-  },
-  en: {
-    none: 'The Juejin adapter has not started.',
-    ok: '[{id}] Signed in: {name} (cookie from config or environment)',
-    expired: '[{id}] Login expired; update JUEJIN_COOKIE and restart.',
-    anonymous: '[{id}] Not signed in (public comments are read-only; sending is unavailable).',
-    drafts: '{count} drafts awaiting review',
-    circuit: 'Circuit open ({code}); polling and sending are stopped',
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN["login-text"], en: localeEn["login-text"] });
 
 export function loginStatusLine(endpoint: JuejinEndpointView, locale?: Locale): string {
   const id = endpoint.localId;

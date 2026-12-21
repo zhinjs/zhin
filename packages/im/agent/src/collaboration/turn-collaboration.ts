@@ -47,6 +47,8 @@ import type { ActorModelSelection, ActorModelSource, ActorTurnOutcome, Collabora
 import { getAgentTurnConfiguration } from '../turn/agent-turn-context.js';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import type { ModelDelegationAuthority } from '../model-runtime/types.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 export { DEFAULT_ENGAGEMENT_BUDGET } from './host-mailbox.js';
 
@@ -694,32 +696,7 @@ const SUPPLEMENT_LEAD = /^\s*(?:补充|更正|update\b|addendum\b|correction\b)/
  * #1250 第 81 批: what a request's background collaboration tells the human when it stops, fails or
  * adds to an answer, in the turn's display language (one catalog, `createTranslator`).
  */
-const collaborationMessages = createTranslator({
-  "zh-CN": {
-    supplement: '补充：{text}',
-    supplementFailed: '补充：后台任务没有完成。',
-    moreFailuresOne: '另有 {count} 项后台任务没有完成。',
-    moreFailures: '另有 {count} 项后台任务没有完成。',
-    collaborationStopped: '后台任务已停止：这次请求的协作次数到了上限。',
-    aggregation_failed: '后台任务失败：汇总结果时出错了，请稍后再试。',
-    budget_exhausted: '后台任务的预算用完了，没能得出结果，请稍后再试。',
-    empty_result: '后台任务结束了，但没有得出结果。',
-    delivery_failed: '后台任务完成了，但结果没能发出来，请稍后再试。',
-    budgetStopped: '（后台任务的预算用完了，以上是目前得到的结果。）',
-  },
-  en: {
-    supplement: 'Update: {text}',
-    supplementFailed: 'Update: the background task did not finish.',
-    moreFailuresOne: '{count} more background task did not finish.',
-    moreFailures: '{count} more background tasks did not finish.',
-    collaborationStopped: 'The background task stopped: it reached the collaboration limit for this request.',
-    aggregation_failed: 'A background task failed while putting its result together. Please try again.',
-    budget_exhausted: 'A background task ran out of its budget before it produced a result. Please try again.',
-    empty_result: 'A background task finished without a result.',
-    delivery_failed: 'A background task finished, but its result could not be delivered. Please try again.',
-    budgetStopped: '(The task ran out of its budget; this is as far as it got.)',
-  },
-});
+const collaborationMessages = createTranslator({ "zh-CN": localeZhCN.collaboration["turn-collaboration"], en: localeEn.collaboration["turn-collaboration"] });
 
 /**
  * The entry turn's outcome after an answered request, as the supplement the human may see; `undefined`

@@ -4,6 +4,8 @@ import type { SendContent } from '@zhin.js/core/runtime';
 import { getRiddleById, RIDDLE_PREFIX, typeLabel } from './engine.js';
 import type { RiddleSessionRow } from './models.js';
 import { currentRiddleId, parseQueue } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const MAX_WRONG = 3;
 
@@ -64,35 +66,4 @@ export function buildRiddleView(
 
 export { MAX_WRONG };
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "进度 {p0}/{p1} · 得分 **{p2}** · 连击 **{p3}**（最佳 {p4}）",
-    text2: "🎊 **本轮题目已全部完成！**",
-    text3: "最终得分：**{p0}**",
-    text4: "⚠️ 本题失误 {p0}/{p1}",
-    text5: "请回复一个汉字。",
-    text6: "请回复四字成语。",
-    text7: "题目加载失败，请重新开始。",
-    text8: "🔤 再来字谜",
-    text9: "📜 再来成语",
-    text10: "💡 提示",
-    text11: "⏭️ 跳过",
-    text12: "🏳️ 结束",
-    text13: "直接回复答案；也可以回复「提示」「跳过」「结束」或对应序号",
-  },
-  en: {
-    text1: "Progress {p0}/{p1} · Score **{p2}** · Streak **{p3}** (best {p4})",
-    text2: "🎊 **All riddles completed!**",
-    text3: "Final score: **{p0}**",
-    text4: "⚠️ Mistakes on this riddle: {p0}/{p1}",
-    text5: "Reply with one Chinese character.",
-    text6: "Reply with a four-character Chinese idiom.",
-    text7: "The riddle could not be loaded. Please start again.",
-    text8: "🔤 More character riddles",
-    text9: "📜 More idiom riddles",
-    text10: "💡 Hint",
-    text11: "⏭️ Skip",
-    text12: "🏳️ End",
-    text13: "Reply with your answer, or reply 提示 (hint), 跳过 (skip), 结束 (end) or the option number",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.view, en: localeEn.view });

@@ -7,37 +7,10 @@ import {
 } from './game-flow.js';
 import type { SessionService } from './session-service.js';
 import { dungeonSessionToken } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
-const messages = createTranslator({
-  "zh-CN": {
-    title: '地牢远征 · 1-4 人确定性回合冒险',
-    start: '创建远征队',
-    join: '加入当前频道的队伍',
-    ready: '切换准备状态',
-    go: '队长开始远征',
-    explore: '探索下一房间',
-    attack: '攻击',
-    defend: '防御',
-    potion: '使用药水',
-    status: '刷新当前界面',
-    abort: '队长结束远征',
-    empty: '当前频道没有远征队。',
-  },
-  en: {
-    title: 'Dungeon Expedition · Turn-based adventure for 1–4 players',
-    start: 'Create a party',
-    join: 'Join this channel’s party',
-    ready: 'Toggle readiness',
-    go: 'Leader starts the expedition',
-    explore: 'Explore the next room',
-    attack: 'Attack',
-    defend: 'Defend',
-    potion: 'Use a potion',
-    status: 'View current status',
-    abort: 'Leader ends the expedition',
-    empty: 'This channel has no expedition party.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["dungeon-command"], en: localeEn["dungeon-command"] });
 export function getDungeonHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   const command = message.formatCommand?.('dungeon');
   const actions = ['start', 'join', 'ready', 'go', 'explore', 'attack', 'defend', 'potion', 'status', 'abort'] as const;

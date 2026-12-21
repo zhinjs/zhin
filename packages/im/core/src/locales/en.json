@@ -1,0 +1,81 @@
+{
+  "built": {
+    "interaction-messages": {
+      "fallback": "You can also reply with the corresponding answer.",
+      "minLength": "Enter at least {count} characters",
+      "maxLength": "Enter no more than {count} characters",
+      "pattern": "The input format is invalid",
+      "number": "Enter a valid number",
+      "integer": "Enter an integer",
+      "min": "Enter a number greater than or equal to {count}",
+      "max": "Enter a number less than or equal to {count}",
+      "confirmOrCancel": "Choose confirm or cancel",
+      "select": "Choose a valid option",
+      "invalidSelection": "The selection contains an invalid option",
+      "minSelections": "Select at least {count} items",
+      "maxSelections": "Select no more than {count} items",
+      "minItems": "Enter at least {count} items",
+      "maxItems": "Enter no more than {count} items",
+      "invalidNumbers": "The list contains an invalid number",
+      "invalidBooleans": "Boolean lists accept only true/false or yes/no",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "confirmation": "Choose confirm or cancel.",
+      "selection": "Reply with an option number or name, or reply \"cancel\" to exit.",
+      "multiple": "Reply with option numbers or names, separated by \"{separator}\", or reply \"cancel\" to exit.",
+      "list": "Separate items with \"{separator}\", or reply \"cancel\" to exit.",
+      "numberInstruction": "Reply with a number, or reply \"cancel\" to exit.",
+      "waitingSelect": "Still waiting for your choice: reply with an option number, or reply \"cancel\" to exit.",
+      "waitingAnswer": "Still waiting for your answer: reply as asked, or reply \"cancel\" to exit.",
+      "waitingText": "Still waiting for your answer: reply as asked, or reply \"cancel\" or send an image or file to exit.",
+      "exited": "Left the previous question.",
+      "cancelled": "Cancelled.",
+      "ended": "Interaction ended",
+      "denied": "You cannot use this button. {reason}",
+      "expired": "This interaction has expired or is unavailable. Start a new one.",
+      "timeout": "Input timed out"
+    },
+    "outbound-media-trust": {
+      "image": "image",
+      "audio": "audio",
+      "video": "video",
+      "file": "file",
+      "attachment": "attachment",
+      "sourceRefused": "[{label} not sent: media source not allowed]",
+      "addressRefused": "[{label} not sent: media address not allowed]"
+    }
+  },
+  "plugin-runtime": {
+    "im": {
+      "command-feedback": {
+        "feedbackMessages": {
+          "cooldown": "This command is on cooldown. Try again later.",
+          "wait": "This command is on cooldown. Try again in about {seconds} seconds.",
+          "busy": "Your previous command is still running. Wait for it to finish before trying again.",
+          "capacity": "The service is busy. This command was not accepted; try again later.",
+          "identity": "This command was not accepted because a trusted identity or valid execution context is missing. Ask an administrator to check the adapter and runtime."
+        },
+        "menuMessages": {
+          "page": "**Command menu** · Page {page}/{pages}",
+          "previous": "Previous",
+          "next": "Next"
+        }
+      },
+      "host": {
+        "locale-host-installer": {
+          "usage": "Usage: {chinese} or {english}",
+          "unavailable": "Personal language settings require SQLite, MySQL, or PostgreSQL storage. The project language is still in use.",
+          "identity": "Set your language from a chat with a sender identity.",
+          "commandUnavailable": "The language command is unavailable in this command environment.",
+          "saved": "Your language is now English. New operations use it; ongoing interactions keep their original language.",
+          "failed": "The language setting could not be confirmed. Please try setting it again later."
+        }
+      }
+    }
+  },
+  "tests": {
+    "public-events_test-d": {
+      "greeting": "Hello {name}"
+    }
+  }
+}

@@ -72,6 +72,8 @@ import { ToolApprovalQueueClosedError, type ToolApprovalOrigin, type ToolApprova
 import type { OpsCooldownView } from '../security/ops-cooldown.js';
 import { ON_BEHALF_OF_ARG, resolveOnBehalfOf } from '../turn/merged-principal.js';
 import { logToolErrorResult, toolErrorResultMessage } from './tool-error-result.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** `TurnToolOutcome.denied.policy` for a merged-turn call that failed its `onBehalfOf` re-check. */
 export const MERGE_ON_BEHALF_POLICY = 'merge-on-behalf';
@@ -628,22 +630,7 @@ function hardGateLocation(turn: TurnIngress): ToolHardGateLocation {
 }
 
 /** #1250 high-risk-rules-explain: field labels of the approval question, in the turn's display language. */
-const approvalQuestionMessages = createTranslator({
-  "zh-CN": {
-    command: '命令：{value}',
-    cwd: '工作目录：{value}',
-    path: '目标文件：{value}',
-    args: '本次参数：{value}',
-    risk: '风险：{value}',
-  },
-  en: {
-    command: 'Command: {value}',
-    cwd: 'Working directory: {value}',
-    path: 'Target file: {value}',
-    args: 'Arguments: {value}',
-    risk: 'Risk: {value}',
-  },
-});
+const approvalQuestionMessages = createTranslator({ "zh-CN": localeZhCN.tool["turn-tool-runtime"], en: localeEn.tool["turn-tool-runtime"] });
 
 function formatApprovalQuestion(
   toolName: string,

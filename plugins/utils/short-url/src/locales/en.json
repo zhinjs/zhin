@@ -1,0 +1,13 @@
+{
+  "i18n": {
+    "toolInvalid": "Invalid URL; use http:// or https://",
+    "invalid": "Provide a valid HTTP or HTTPS URL.",
+    "shortened": "Short URL: {url}",
+    "expanded": "Original URL: {url}",
+    "shortFailed": "Could not shorten the URL: {detail}",
+    "expandFailed": "Could not expand the URL: {detail}",
+    "serviceError": "is.gd returned HTTP {status}",
+    "noResult": "The shortening service did not return a URL.",
+    "expandError": "Could not expand the URL (HTTP {status})"
+  }
+}

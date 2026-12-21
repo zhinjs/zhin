@@ -7,69 +7,10 @@ import type { RootResourceInstaller } from '@zhin.js/runtime';
 import { ConfigChatAccessError, ConfigChatRequestRejectedError, parseConfigurationPath, formatConfigurationPath, type ConsoleConfigurationStore } from './console/module.js';
 import type { ConfigurationChatAuthorizer } from '@zhin.js/core/runtime';
 import { unauthorizedCommandReply } from './unauthorized-command-reply.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
-const messages = createTranslator({
-  "zh-CN": {
-    description: '管理可在聊天中安全访问的项目配置',
-    fieldsDescription: '列出聊天可管理的配置字段与类型（不含值）',
-    getDescription: '读取一个聊天可管理的配置字段',
-    setDescription: '修改一个聊天可管理的配置字段',
-    unsetDescription: '删除一个可选的聊天可管理配置字段',
-    sensitive: '敏感配置不能通过聊天读写，请使用本机 CLI。',
-    permission: '主人、信任名单与审批等权限配置不能通过聊天读写，请使用本机 CLI。',
-    scope: '该配置不在聊天可管理范围内，请使用本机 CLI。',
-    leaf: '聊天只能读写单个字段（标量或标量数组），不能整体覆盖或删除对象。',
-    required: '必填字段不能通过聊天删除。',
-    unknown: '无法证明该配置可安全用于聊天，请使用本机 CLI。',
-    missing: '配置路径不存在。',
-    path: '配置路径格式不正确。',
-    value: '配置值与字段类型不符，期望：',
-    noFields: '没有可在聊天中管理的配置字段。',
-    unavailable: '当前环境无法确定配置指令的调用方式。',
-    unconfirmed: '配置操作结果未确认，请勿重复发送，先只读核对当前值；不会自动重试。',
-    rejected: '配置操作在保存前失败，本次未保存。',
-    conflict: '配置已被其他操作修改，本次未保存，请重新读取。',
-    invalid: '配置校验失败，本次未保存。',
-    saved: '配置已保存。',
-    pending: '部分配置待重启或等待依赖，保存不代表全部生效。',
-    active: '此文件版本与当前运行配置一致。',
-    failed: '存在配置应用失败，请检查运行状态。',
-    superseded: '该次申请已被较新修订替代，请重新读取。',
-    invalidApplication: '已保存，但配置应用校验失败。',
-    noEvidence: '当前文件版本尚未确认生效。',
-    read: '已读取安全配置。',
-  },
-  en: {
-    description: 'Manage project configuration that is safe to access in chat',
-    fieldsDescription: 'List chat-manageable configuration fields and types (no values)',
-    getDescription: 'Read one chat-manageable configuration field',
-    setDescription: 'Change one chat-manageable configuration field',
-    unsetDescription: 'Remove one optional chat-manageable configuration field',
-    sensitive: 'Sensitive configuration cannot be read or changed in chat. Use the local CLI.',
-    permission: 'Owner, trust and approval settings cannot be read or changed in chat. Use the local CLI.',
-    scope: 'This configuration is outside the chat-manageable scope. Use the local CLI.',
-    leaf: 'Chat can only read or change a single field (a scalar or scalar array), never a whole object.',
-    required: 'A required field cannot be removed in chat.',
-    unknown: 'This configuration is not proven safe for chat. Use the local CLI.',
-    missing: 'The configuration path does not exist.',
-    path: 'The configuration path is invalid.',
-    value: 'The value does not match the field type. Expected: ',
-    noFields: 'No configuration fields can be managed in chat.',
-    unavailable: 'The configuration command invocation is unavailable in this environment.',
-    unconfirmed: 'The configuration outcome is unconfirmed. Do not resend; check the current value read-only first. No automatic retry is made.',
-    rejected: 'The configuration request failed before saving. This change was not saved.',
-    conflict: 'Another operation changed the configuration. This change was not saved; read it again.',
-    invalid: 'Configuration validation failed. This change was not saved.',
-    saved: 'Configuration saved.',
-    pending: 'Some configuration requires a restart or dependencies. Saving does not mean everything is active.',
-    active: 'This file revision matches the active configuration.',
-    failed: 'Some configuration failed to apply. Check runtime status.',
-    superseded: 'A newer revision superseded this request. Read the current state again.',
-    invalidApplication: 'Saved, but configuration application validation failed.',
-    noEvidence: 'The current file revision has not been confirmed active.',
-    read: 'Safe configuration read.',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance["configuration-host-installer"], en: localeEn.instance["configuration-host-installer"] });
 
 type Store = Pick<ConsoleConfigurationStore, 'readChat' | 'patchChat'>;
 type Saved = ConsoleConfigApplicationStatus & { readonly revision: string };

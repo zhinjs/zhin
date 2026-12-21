@@ -1,0 +1,5 @@
+{
+  "i18n": {
+    "status": "复读机状态\n监控群数: {groups}\n触发阈值: {threshold} 人\n冷却时间: {cooldown}s\n消息长度上限: {length}\n累计复读: {repeats} 次"
+  }
+}

@@ -20,6 +20,8 @@ import {
   describeRoundStart,
   describeStatus,
 } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /** Everything one action needs, resolved from the current runtime generation. */
 export interface RouletteFlow {
@@ -317,45 +319,4 @@ function conversationOfActor(actor: RouletteActor): PenaltyConversation {
   };
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    noGame: '本群没有进行中的轮盘。',
-    text1: "轮盘需要多人参与，请在群聊里玩。",
-    text2: "只有开局的人、群主、群管理员或机器人管理员可以取消本局。",
-    text3: "对局状态刚刚变了，请再发一次。",
-    text4: "本群已经有一局轮盘了。\n{p0}",
-    text5: "{p0} 离开了。\n{p1}",
-    text6: "（本群开启了禁言惩罚，但当前平台无法禁言，本局只计分。）",
-    text7: "🔇 {p0} 被禁言 {p1} 秒。",
-    text8: "（禁言没有成功，可能是机器人没有群管理权限；本局只计分。）",
-    text9: "禁言惩罚只能在群聊里设置。",
-    text10: "只有本会话 zhin 角色 trusted 及以上（owner / admin / trusted）的用户可以修改禁言惩罚。",
-    text11: "已关闭禁言惩罚，本群轮盘只计分。",
-    text12: "当前平台不支持禁言，禁言惩罚没有开启；本群轮盘只计分。",
-    text13: "已开启禁言惩罚：每局输家会被禁言 {p0} 秒（需要机器人有群管理权限）。",
-    text14: "当前平台支持禁言。",
-    text15: "当前平台不支持禁言，只能计分。",
-    text16: "本群禁言惩罚：关闭。{p0}",
-    text17: "本群禁言惩罚：开启，输家禁言 {p0} 秒。{p1}",
-  },
-  en: {
-    noGame: 'This group has no active roulette game.',
-    text1: "Roulette needs multiple players. Please play in a group chat.",
-    text2: "Only the host, group owner, group admin or bot administrator may cancel this game.",
-    text3: "The game state just changed. Please try again.",
-    text4: "This group already has a roulette game.\n{p0}",
-    text5: "{p0} left.\n{p1}",
-    text6: "(Mute penalties are enabled, but this platform cannot mute players. Only scores were recorded.)",
-    text7: "🔇 {p0} was muted for {p1} seconds.",
-    text8: "(Muting failed, possibly because the bot lacks group management permission. Only scores were recorded.)",
-    text9: "Mute penalties can only be configured in a group chat.",
-    text10: "Only users with the zhin role trusted or higher (owner / admin / trusted) in this conversation may change mute penalties.",
-    text11: "Mute penalties are disabled. This group now records scores only.",
-    text12: "This platform does not support muting. Mute penalties remain disabled; only scores are recorded.",
-    text13: "Mute penalties enabled: each loser is muted for {p0} seconds (the bot needs group management permission).",
-    text14: "This platform supports muting.",
-    text15: "This platform does not support muting; only scores are recorded.",
-    text16: "Group mute penalty: off. {p0}",
-    text17: "Group mute penalty: on, the loser is muted for {p0} seconds. {p1}",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

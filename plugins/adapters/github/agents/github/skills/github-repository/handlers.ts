@@ -10,6 +10,8 @@ import {
   resolveWorkspaceBranch,
 } from '../../../../src/github-channel-context.js';
 import type { GithubEndpoint } from '../../../../src/endpoint.js';
+import localeZhCN from '../../../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../../../src/locales/en.json' with { type: 'json' };
 
 function requireBotGh(client: GithubEndpoint, locale?: Locale) {
   const gh = client;
@@ -121,29 +123,4 @@ export async function executeGithubCreatePr(
   return t(locale)('prCreated', { number: r.data.number, url: r.data.html_url });
 }
 
-const t = createTranslator({
-  "zh-CN": {
-    appRequired: "需要 GitHub App 认证（app_id + private_key），Bot 写操作不可用",
-    contextRequired: "无 IM 上下文，请在 Issue/PR 评论线程内调用",
-    channelRequiredForRepo: "请从 GitHub Issue/PR 频道调用，或提供完整 channel（当前仅 repo={repo}）",
-    channelRequired: "无法解析 GitHub 频道（需要 Issue/PR 评论上下文）",
-    workspaceReady: "✅ 工作区就绪",
-    branch: "🌿 分支 `{branch}`（base: `{base}`）",
-    fileFailed: "❌ 更新文件失败: {error}",
-    fileUpdated: "✅ 已更新 `{path}` @ `{branch}`",
-    prFailed: "❌ 创建 PR 失败: {error}",
-    prCreated: "✅ PR #{number} 已创建\n🔗 {url}",
-  },
-  en: {
-    appRequired: "GitHub App authentication (app_id + private_key) is required for bot writes",
-    contextRequired: "No IM context. Use this tool from an Issue/PR comment thread",
-    channelRequiredForRepo: "Use a GitHub Issue/PR channel or provide a full channel (only repo={repo} is available)",
-    channelRequired: "Cannot resolve the GitHub channel (Issue/PR comment context is required)",
-    workspaceReady: "✅ Workspace ready",
-    branch: "🌿 Branch `{branch}` (base: `{base}`)",
-    fileFailed: "❌ Failed to update the file: {error}",
-    fileUpdated: "✅ Updated `{path}` @ `{branch}`",
-    prFailed: "❌ Failed to create the PR: {error}",
-    prCreated: "✅ PR #{number} created\n🔗 {url}",
-  },
-});
+const t = createTranslator({ "zh-CN": localeZhCN.agents.github.skills["github-repository"].handlers, en: localeEn.agents.github.skills["github-repository"].handlers });

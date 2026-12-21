@@ -17,6 +17,8 @@ import {
   X,
   O,
 } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 /** 游戏前缀（用于 payload） */
 export const TTT_PREFIX = 'ttt';
@@ -102,13 +104,4 @@ export function markName(mark: Cell): string {
   return mark === X ? '✕' : '○';
 }
 
-const messages = createTranslator({
-  "zh-CN": {
-    text1: "回复 1–9 在对应位置落子（左上为 1，右下为 9）",
-    text2: "🔄 再来一局",
-  },
-  en: {
-    text1: "Reply 1–9 to place a piece (1 = top left, 9 = bottom right)",
-    text2: "🔄 Play again",
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["board-view"], en: localeEn["board-view"] });
