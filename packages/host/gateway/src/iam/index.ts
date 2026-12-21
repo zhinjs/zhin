@@ -34,7 +34,21 @@ export {
   type SetupStatus,
 } from './setup-service.js';
 export { personalPrincipalKeyHints, personalPrincipalKeysOf } from './personal-principal-keys.js';
-export { defineConsoleIamTables, IAM_TABLE_DEFINITIONS, IAM_TABLES, type IamTableHost } from './tables.js';
+export { defineConsoleIamTables, IAM_TABLE_DEFINITIONS, IAM_TABLES, LOGIN_TICKET_TABLE, type IamTableHost } from './tables.js';
+export {
+  LOGIN_TICKET_CLOCK_SKEW,
+  LOGIN_TICKET_DEFAULT_MAX_AGE,
+  LOGIN_TICKET_MAX_MAX_AGE,
+  LoginTicketConfigError,
+  LoginTicketError,
+  parseLoginTicketConfig,
+  verifyLoginTicket,
+  type LoginTicketAlgorithm,
+  type LoginTicketConfig,
+  type LoginTicketIssuerConfig,
+  type LoginTicketRejection,
+  type VerifiedLoginTicket,
+} from './login-tickets.js';
 export {
   importLegacyIamTables,
   ensureGatewayStoreMarker,

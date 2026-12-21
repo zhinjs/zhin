@@ -507,6 +507,99 @@
               "x-descriptionZh": "独立源上的验证码辅助页；默认 https://zhin.js.org/login-assist/tcaptcha.html。"
             }
           }
+        },
+        "loginTickets": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Trusted login tickets: short-lived signed tickets (JWT) from systems you trust sign in to an existing Console account. Read at gateway start.",
+          "x-descriptionZh": "受信任的登录票据：由你信任的系统签发的短时签名票据（JWT），可登录到已有的 Console 账号。网关启动时读取。",
+        "x-zhin-config": {
+          "security": true
+        },
+          "properties": {
+            "issuers": {
+              "type": "array",
+              "description": "Accepted issuers; one entry per signing key.",
+              "x-descriptionZh": "接受的签发方；每个签名密钥一条。",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "issuer",
+                  "audience"
+                ],
+                "description": "One trusted issuer and its key; set exactly one of secret, publicKey, publicKeyFile.",
+                "x-descriptionZh": "一个受信任的签发方及其密钥；secret、publicKey、publicKeyFile 三选一。",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                    "description": "Short id shown in the audit log.",
+                    "x-descriptionZh": "审计日志里显示的短 id。"
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Expected iss claim.",
+                    "x-descriptionZh": "票据 iss 必须等于它。"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Expected aud claim (identifies this deployment).",
+                    "x-descriptionZh": "票据 aud 必须等于或包含它（标识本部署）。"
+                  },
+                  "keyId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Required kid header, for key rotation.",
+                    "x-descriptionZh": "要求票据头的 kid 等于它，用于密钥轮换。"
+                  },
+                  "secret": {
+                    "type": "string",
+                    "description": "HS256 shared secret (at least 32 bytes); use ${VAR}.",
+                    "x-descriptionZh": "HS256 共享密钥（至少 32 字节）；请用 ${VAR} 引用。",
+                    "writeOnly": true,
+                    "x-zhin-secret": true,
+                    "x-zhin-config": {
+                      "secret": true,
+                      "security": true
+                    }
+                  },
+                  "publicKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "PEM public key (Ed25519 → EdDSA, P-256 → ES256, RSA ≥ 2048 → RS256).",
+                    "x-descriptionZh": "PEM 公钥（Ed25519 → EdDSA，P-256 → ES256，RSA ≥ 2048 位 → RS256）。"
+                  },
+                  "publicKeyFile": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "PEM public key file (relative to the project root, ~ allowed).",
+                    "x-descriptionZh": "PEM 公钥文件（相对项目根，可用 ~）。"
+                  },
+                  "subjects": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+                    },
+                    "description": "sub → Console username; when omitted, sub is the username.",
+                    "x-descriptionZh": "sub → Console 用户名；省略时 sub 就是用户名。"
+                  },
+                  "maxAge": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600,
+                    "default": 300,
+                    "description": "Longest accepted ticket lifetime (exp - iat), seconds.",
+                    "x-descriptionZh": "可接受的最长票据有效期（exp - iat），秒。"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },

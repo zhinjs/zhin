@@ -56,6 +56,17 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `console.terminal.ssh[].insecureAcceptAnyHostKey` | boolean | no | — | Accept any host key without verification (unsafe, open to man-in-the-middle); only instead of hostFingerprint. The Console marks the target unsafe. |
 | `console.loginAssist` | object | no | — | Login assistance shown in the Console (ADR 0058). |
 | `console.loginAssist.captchaHelperUrl` | string | no | — | Hosted captcha helper page on its own origin; defaults to https://zhin.js.org/login-assist/tcaptcha.html. |
+| `console.loginTickets` | object | no | — | Trusted login tickets: short-lived signed tickets (JWT) from systems you trust sign in to an existing Console account. Read at gateway start. |
+| `console.loginTickets.issuers` | array&lt;object&gt; | no | — | Accepted issuers; one entry per signing key. |
+| `console.loginTickets.issuers[].name` | string | yes | — | Short id shown in the audit log. |
+| `console.loginTickets.issuers[].issuer` | string | yes | — | Expected iss claim. |
+| `console.loginTickets.issuers[].audience` | string | yes | — | Expected aud claim (identifies this deployment). |
+| `console.loginTickets.issuers[].keyId` | string | no | — | Required kid header, for key rotation. |
+| `console.loginTickets.issuers[].secret` | string | no | — | HS256 shared secret (at least 32 bytes); use ${VAR}. |
+| `console.loginTickets.issuers[].publicKey` | string | no | — | PEM public key (Ed25519 → EdDSA, P-256 → ES256, RSA ≥ 2048 → RS256). |
+| `console.loginTickets.issuers[].publicKeyFile` | string | no | — | PEM public key file (relative to the project root, ~ allowed). |
+| `console.loginTickets.issuers[].subjects` | object | no | — | sub → Console username; when omitted, sub is the username. |
+| `console.loginTickets.issuers[].maxAge` | integer | no | `300` | Longest accepted ticket lifetime (exp - iat), seconds. |
 | `gateway` | object | no | — | Management gateway (zhin start): instance supervision and dependency transactions. |
 | `gateway.readyTimeout` | integer | no | `60` | Seconds the instance has to report ready after a start, a restart or a dependency transaction before the start counts as failed (the transaction then rolls back). Read again before every start, restart and transaction; no gateway restart needed. |
 | `gateway.memoryAlert` | integer | no | — | Instance RSS in MB above which the gateway warns: after three consecutive 30-second samples above it, the gateway log gets an instance_memory_alert line and `zhin status` / gateway.instance.status show the alert; it clears below 90 % of the value. Only a warning: the instance is not restarted. Unset: no alert (the trend is still kept). Read again before every start and restart. |
