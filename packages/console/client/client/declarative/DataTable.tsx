@@ -54,6 +54,10 @@ export interface DataTableRowAction<TRow = Record<string, unknown>> {
   readonly confirm?: DeclarativeI18nText;
   readonly confirmLabel?: DeclarativeI18nText;
   readonly disabled?: boolean | ((row: TRow, index: number) => boolean);
+  /** Runs without any confirmation, even for `danger` (the action opens its own dialog). */
+  readonly noConfirm?: boolean;
+  /** Leaves the button out for this row. */
+  readonly hidden?: (row: TRow, index: number) => boolean;
   /** Shows the action as running for this row. */
   readonly busy?: boolean | ((row: TRow, index: number) => boolean);
   readonly onExecute: (row: TRow, index: number) => unknown;
@@ -341,6 +345,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
     return column.render ? column.render(value, row, index) : renderSmartValue(value, column.key, `dt-r${index}-${column.key}`, copy, t, column);
   };
   const rowActionButtons = (row: TRow, index: number) => (rowActions ?? []).map((action, actionIndex) => {
+    if (action.hidden?.(row, index)) return null;
     const text = pickText(action.label, locale, t);
     return (
       <ActionButton
@@ -350,6 +355,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
         variant={action.variant}
         fallbackVariant="ghost"
         locale={locale}
+        noConfirm={action.noConfirm}
         confirm={actionText(action.confirm, locale, t)}
         confirmLabel={actionText(action.confirmLabel, locale, t)}
         disabled={typeof action.disabled === 'function' ? action.disabled(row, index) : Boolean(action.disabled)}

@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
   CodeText,
+  ConfirmDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -25,6 +26,11 @@ import {
   Section,
   ContentStack,
   Disclosure,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   FormField,
   Input,
   KeyValueList,
@@ -67,6 +73,7 @@ import {
   ToneBadge,
   buttonVariantFor,
   isDangerVariant,
+  resolveConfirmMessage,
 } from '../renderer/kit.js';
 import { DataTable, rowKeyOf, type DataTableColumn } from './DataTable.js';
 import {
@@ -368,6 +375,45 @@ function extractActionResultPreview(resObj: Record<string, unknown> | undefined)
   return { imgUrl, copyableText, structuredData };
 }
 
+/** A form field's starting value from a row: objects (a `DeliveryTarget`) as JSON. */
+export function rowFieldValue(row: Readonly<Record<string, unknown>>, field: DeclarativeActionFieldSpec): string {
+  const raw = resolveDataPath(row, field.key);
+  if (raw === undefined || raw === null || raw === '') return field.defaultValue ?? '';
+  if (typeof raw === 'object') return JSON.stringify(raw);
+  return String(raw);
+}
+
+/**
+ * Splits the header actions (no inline form) into buttons and the 「更多」 menu. `overflow` decides
+ * when set; otherwise up to two actions stay buttons, and past that only `primary` ones (or the
+ * first, when none is).
+ */
+export function splitHeaderActions<TAction extends { readonly variant?: string; readonly overflow?: boolean }>(
+  actions: readonly TAction[],
+): { readonly buttons: readonly TAction[]; readonly menu: readonly TAction[] } {
+  const auto = actions.filter((a) => a.overflow === undefined);
+  const crowded = actions.filter((a) => a.overflow !== true).length > 2;
+  const anyPrimary = auto.some((a) => a.variant === 'primary');
+  const buttons: TAction[] = [];
+  const menu: TAction[] = [];
+  for (const action of actions) {
+    const inMenu = action.overflow === true
+      || (action.overflow === undefined && crowded
+        && !(action.variant === 'primary' || (!anyPrimary && action === auto[0])));
+    (inMenu ? menu : buttons).push(action);
+  }
+  return { buttons, menu };
+}
+
+interface RowFormState<TData> {
+  readonly secKey: string;
+  readonly action: DeclarativeRowActionSpec<Record<string, unknown>, TData>;
+  readonly row: Record<string, unknown>;
+  readonly rowKey: string;
+  readonly values: Readonly<Record<string, string>>;
+  readonly error?: string;
+}
+
 function useDeclarativePageContent<TData = Record<string, unknown>>({
   spec: rawSpec,
   pageProps,
@@ -416,6 +462,8 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
   const [inlineResults, setInlineResults] = useState<Readonly<Record<string, InlineActionResult>>>({});
   const [sectionSelections, setSectionSelections] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [activeTab, setActiveTab] = useState<string>('');
+  const [rowForm, setRowForm] = useState<RowFormState<TData> | undefined>();
+  const [pendingConfirm, setPendingConfirm] = useState<DeclarativeActionSpec<TData> | undefined>();
   const copy = useCopyState();
 
   const isModalAction = useCallback(
@@ -576,24 +624,56 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
     rowAction: DeclarativeRowActionSpec<Record<string, unknown>, TData>,
     row: Record<string, unknown>,
     rk: string,
-  ) => {
+    values?: Readonly<Record<string, string>>,
+  ): Promise<boolean> => {
     setBusyAction(`row:${secKey}:${rowAction.name}:${rk}`);
     try {
+      const formValues = values ?? {};
       if (rowAction.onExecute) {
-        await rowAction.onExecute(row, rk, ctx);
+        await rowAction.onExecute(row, rk, ctx, formValues);
       } else if (pluginId) {
-        const payload = rowAction.params ? rowAction.params(row, rk, resource.data) : { [rowAction.idParamKey ?? 'id']: rk };
+        const payload = rowAction.params
+          ? rowAction.params(row, rk, resource.data, formValues)
+          : { [rowAction.idParamKey ?? 'id']: rk, ...formValues };
         await call(rowAction.name, payload);
       }
       notify('success', rowAction.successMessage
         ? pickText(rowAction.successMessage, locale, t)
         : `${pickText(rowAction.label, locale, t)} ${t('已完成')}`);
       await resource.refresh();
+      return true;
     } catch (err) {
-      notify('danger', formatError(err, t));
+      if (values) setRowForm((prev) => (prev ? { ...prev, error: formatError(err, t) } : prev));
+      else notify('danger', formatError(err, t));
+      return false;
     } finally {
       setBusyAction('');
     }
+  };
+
+  const openRowForm = (
+    secKey: string,
+    rowAction: DeclarativeRowActionSpec<Record<string, unknown>, TData>,
+    row: Record<string, unknown>,
+    rk: string,
+  ) => {
+    const values: Record<string, string> = {};
+    for (const field of rowAction.fields ?? []) values[field.key] = rowFieldValue(row, field);
+    setRowForm({ secKey, action: rowAction, row, rowKey: rk, values });
+  };
+
+  const submitRowForm = async () => {
+    if (!rowForm) return;
+    for (const field of rowForm.action.fields ?? []) {
+      if (field.required && !(rowForm.values[field.key] ?? '').trim()) {
+        const message = `${pickText(field.label, locale, t)} ${t('不能为空')}`;
+        setRowForm((prev) => (prev ? { ...prev, error: message } : prev));
+        return;
+      }
+    }
+    setRowForm((prev) => (prev ? { ...prev, error: undefined } : prev));
+    const done = await runRowAction(rowForm.secKey, rowForm.action, rowForm.row, rowForm.rowKey, rowForm.values);
+    if (done) setRowForm(undefined);
   };
 
   const dismissPreview = (name: string) => setActionResults((prev) => {
@@ -651,6 +731,9 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
     : [];
   const headerActions = spec.actions?.filter((a) => !a.fields || a.fields.length === 0) ?? [];
   const modalActions = spec.actions?.filter((a) => isModalAction(a)) ?? [];
+  // Header order follows the spec; each action is a dialog trigger (with a form) or a direct button.
+  const headerItems = spec.actions?.filter((a) => isModalAction(a) || !a.fields || a.fields.length === 0) ?? [];
+  const { buttons: headerButtons, menu: headerMenu } = splitHeaderActions(headerItems);
   const formActions = spec.actions?.filter((a) => a.fields && a.fields.length > 0 && !isModalAction(a)) ?? [];
   const activeModalAction = modalActions.find((a) => a.name === openModalAction);
 
@@ -693,6 +776,51 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
     );
   };
 
+  const selectMenuAction = (action: DeclarativeActionSpec<TData>) => {
+    if (isModalAction(action)) {
+      openActionModal(action);
+      return;
+    }
+    const message = resolveConfirmMessage({
+      variant: action.variant,
+      confirm: action.confirm ? pickText(action.confirm, locale, t) : undefined,
+      label: pickText(action.label, locale, t),
+    }, locale);
+    if (message) setPendingConfirm(action);
+    else void runAction(action);
+  };
+
+  const renderHeaderMenu = (items: readonly DeclarativeActionSpec<TData>[]) => {
+    const normal = items.filter((a) => !isDangerVariant(a.variant));
+    const danger = items.filter((a) => isDangerVariant(a.variant));
+    const item = (action: DeclarativeActionSpec<TData>) => (
+      <DropdownMenuItem
+        key={action.name}
+        data-menu-action={action.name}
+        {...(isDangerVariant(action.variant) ? { variant: 'danger' as const } : {})}
+        disabled={(typeof action.disabled === 'function' ? action.disabled(data) : Boolean(action.disabled)) || busyAction === action.name}
+        onSelect={() => selectMenuAction(action)}
+      >
+        {action.icon}
+        {pickText(action.label, locale, t)}
+      </DropdownMenuItem>
+    );
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" size="sm" data-header-more="" aria-label={t('更多操作')}>
+            {t('更多')}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {normal.map(item)}
+          {normal.length > 0 && danger.length > 0 ? <DropdownMenuSeparator /> : null}
+          {danger.map(item)}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
   const chromeActions = badges.length > 0 || modalActions.length > 0 || headerActions.length > 0 ? (
     <ContentStack direction="row" gap="tight" align="center">
       {badges.map((b, idx) => {
@@ -704,15 +832,22 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
             : pickText(b.label, locale, t);
         return <ToneBadge key={b.key ?? idx} tone={tone}>{label}</ToneBadge>;
       })}
-      {modalActions.map((action) => renderModalTriggerButton(action))}
-      {headerActions.map((action) => renderActionButton(action, 'outline'))}
+      {headerButtons.map((action) => (isModalAction(action) ? renderModalTriggerButton(action) : renderActionButton(action, 'outline')))}
+      {headerMenu.length > 0 ? renderHeaderMenu(headerMenu) : null}
     </ContentStack>
   ) : undefined;
 
-  const renderField = (action: DeclarativeActionSpec<TData>, field: DeclarativeActionFieldSpec, multiField: boolean, disabled: boolean) => {
-    const value = actionInputs[action.name]?.[field.key] ?? field.defaultValue ?? '';
-    const setValue = (next: string) =>
-      setActionInputs((prev) => ({ ...prev, [action.name]: { ...(prev[action.name] ?? {}), [field.key]: next } }));
+  const renderField = (
+    action: Pick<DeclarativeActionSpec<TData>, 'name' | 'confirm' | 'variant'>,
+    field: DeclarativeActionFieldSpec,
+    multiField: boolean,
+    disabled: boolean,
+    /** A row edit form keeps its own values; page actions keep theirs in `actionInputs`. */
+    bind?: { readonly value: string; readonly setValue: (next: string) => void; readonly submit: () => void },
+  ) => {
+    const value = bind ? bind.value : actionInputs[action.name]?.[field.key] ?? field.defaultValue ?? '';
+    const setValue = bind?.setValue ?? ((next: string) =>
+      setActionInputs((prev) => ({ ...prev, [action.name]: { ...(prev[action.name] ?? {}), [field.key]: next } })));
     const label = pickText(field.label, locale, t);
     const hint = field.hint ? pickText(field.hint, locale, t) : undefined;
     const full = !multiField || field.type === 'textarea' || field.type === 'radio' || field.type === 'checkbox-group' || field.type === 'conversation';
@@ -725,7 +860,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
       disabled: opt.disabled || disabled,
     }));
     const placeholder = field.placeholder ?? t('请输入{0}…', label);
-    const id = `zhin-field-${action.name}-${field.key}`;
+    const id = `zhin-field-${bind ? 'row-' : ''}${action.name}-${field.key}`;
     if (field.type === 'switch') {
       return (
         <FormField key={field.key} label={label} full={full}>
@@ -764,7 +899,8 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !disabled && !action.confirm && !isDangerVariant(action.variant)) {
               e.preventDefault();
-              void runAction(action);
+              if (bind) bind.submit();
+              else void runAction(action as DeclarativeActionSpec<TData>);
             }
           }}
         />
@@ -851,7 +987,23 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
     );
 
     const renderRows = (list: readonly Record<string, unknown>[]) => {
-      if (list.length === 0) return <EmptyBlock title={section.emptyText ? pickText(section.emptyText, locale, t) : t('暂无数据')} />;
+      if (list.length === 0) {
+        // An inline-form action would run without its form; only dialog and form-less actions are offered.
+        const emptyAction = section.emptyAction
+          ? spec.actions?.find((a) => a.name === section.emptyAction && (isModalAction(a) || !a.fields || a.fields.length === 0))
+          : undefined;
+        return (
+          <EmptyBlock
+            title={section.emptyText ? pickText(section.emptyText, locale, t) : t('暂无数据')}
+            description={section.emptyDescription ? pickText(section.emptyDescription, locale, t) : undefined}
+            action={emptyAction ? (
+              <div data-empty-action={emptyAction.name}>
+                {isModalAction(emptyAction) ? renderModalTriggerButton(emptyAction) : renderActionButton(emptyAction, 'soft')}
+              </div>
+            ) : undefined}
+          />
+        );
+      }
       if (section.layout === 'timeline') {
         return (
           <div className={GLASS_PANEL_CLASS}>
@@ -908,9 +1060,14 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
                 variant: ra.variant,
                 confirm: ra.confirm,
                 confirmLabel: ra.confirmLabel,
+                // An edit form confirms nothing up front (not even a danger one): the dialog is the confirmation.
+                ...(ra.fields && ra.fields.length > 0 ? { confirm: undefined, noConfirm: true } : {}),
                 disabled: typeof ra.disabled === 'function' ? ((row) => (ra.disabled as (row: Record<string, unknown>) => boolean)(row)) : ra.disabled,
+                ...(ra.hidden ? { hidden: ra.hidden } : {}),
                 busy: (row, index) => busyAction === `row:${secKey}:${ra.name}:${keyOf(row, index)}`,
-                onExecute: (row, index) => runRowAction(secKey, ra, row, keyOf(row, index)),
+                onExecute: (row, index) => (ra.fields && ra.fields.length > 0
+                  ? openRowForm(secKey, ra, row, keyOf(row, index))
+                  : runRowAction(secKey, ra, row, keyOf(row, index))),
               }))}
               renderExpandedRow={(() => {
                 const renderExpanded = section.renderExpandedRow;
@@ -954,12 +1111,17 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
       );
     };
 
+    const total = section.totalKey ? Number(resolveDataPath(sectionData, section.totalKey)) : NaN;
+    const truncatedHint = rows && Number.isFinite(total) && total > rows.length ? (
+      <p className="console-form-field-hint" data-truncated-hint="">{t('仅显示前 {0} 条，共 {1} 条', rows.length, total)}</p>
+    ) : null;
     const body = (
       <>
         {section.render ? section.render(sectionData, ctx) : null}
         {section.layout === 'json' ? <JsonValue value={rows ?? entryList ?? sectionData} t={t} /> : null}
         {entryList && section.layout !== 'json' ? renderEntries(entryList) : null}
         {rows && section.layout !== 'json' ? renderRows(rows) : null}
+        {truncatedHint}
       </>
     );
     const title = section.title ? pickText(section.title, locale, t) : undefined;
@@ -1137,6 +1299,70 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
     );
   })() : null;
 
+  const rowFormDialog = rowForm ? (() => {
+    const { action } = rowForm;
+    const isBusy = busyAction === `row:${rowForm.secKey}:${action.name}:${rowForm.rowKey}`;
+    const fields = action.fields ?? [];
+    const hasConversation = fields.some((f) => f.type === 'conversation');
+    const label = pickText(action.label, locale, t);
+    return (
+      <Dialog open onOpenChange={(open) => { if (!open && !isBusy) setRowForm(undefined); }}>
+        <DialogContent
+          data-row-action-dialog={action.name}
+          style={{ maxWidth: hasConversation ? 'min(42rem, calc(100vw - 2rem))' : 'min(32rem, calc(100vw - 2rem))' }}
+        >
+          <DialogHeader>
+            <DialogTitle>{label}</DialogTitle>
+            {action.description ? <DialogDescription>{pickText(action.description, locale, t)}</DialogDescription> : null}
+          </DialogHeader>
+          {rowForm.error ? (
+            <NoticeBlock tone="danger" onDismiss={() => setRowForm((prev) => (prev ? { ...prev, error: undefined } : prev))} dismissLabel={t('关闭')}>
+              {rowForm.error}
+            </NoticeBlock>
+          ) : null}
+          <ContentStack>
+            {fields.map((field) => renderField(action, field, false, isBusy, {
+              value: rowForm.values[field.key] ?? '',
+              setValue: (next) => setRowForm((prev) => (prev ? { ...prev, values: { ...prev.values, [field.key]: next } } : prev)),
+              submit: () => { void submitRowForm(); },
+            }))}
+          </ContentStack>
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" disabled={isBusy} onClick={() => setRowForm(undefined)}>
+              {t('取消')}
+            </Button>
+            <ActionButton
+              label={label}
+              icon={action.icon}
+              variant={action.variant}
+              fallbackVariant="primary"
+              locale={locale}
+              confirm={action.confirm ? pickText(action.confirm, locale, t) : undefined}
+              confirmLabel={action.confirmLabel ? pickText(action.confirmLabel, locale, t) : undefined}
+              busy={isBusy}
+              onRun={submitRowForm}
+            />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  })() : null;
+
+  const menuConfirmDialog = pendingConfirm ? (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => { if (!open) setPendingConfirm(undefined); }}
+      title={resolveConfirmMessage({
+        variant: pendingConfirm.variant,
+        confirm: pendingConfirm.confirm ? pickText(pendingConfirm.confirm, locale, t) : undefined,
+        label: pickText(pendingConfirm.label, locale, t),
+      }, locale) ?? ''}
+      variant={isDangerVariant(pendingConfirm.variant) ? 'destructive' : 'default'}
+      confirmLabel={pendingConfirm.confirmLabel ? pickText(pendingConfirm.confirmLabel, locale, t) : pickText(pendingConfirm.label, locale, t)}
+      onConfirm={async () => { await runAction(pendingConfirm); }}
+    />
+  ) : null;
+
   const pageContent = (
     <>
       {notice ? <NoticeBlock tone={notice.tone} onDismiss={() => setNotice(undefined)} dismissLabel={t('关闭')}>{notice.message}</NoticeBlock> : null}
@@ -1210,6 +1436,8 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
       {ready && spec.render ? spec.render(data, ctx) : null}
       {spec.footnote ? <p className="console-form-field-hint">{pickText(spec.footnote, locale, t)}</p> : null}
       {modalDialog}
+      {rowFormDialog}
+      {menuConfirmDialog}
     </>
   );
 

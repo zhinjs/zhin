@@ -25,6 +25,43 @@ description: "给插件加一个 Console 页面：pages/ 约定、页面元数�
 
 启动 Bot 后，打开 Console 就能在导航里看到这个页面。
 
+### 管理型页面：编辑、暂停、空状态 {#manage-records}
+
+订阅、提醒、规则这类页面不只要「列出来、新建、删除」，还要能改、能停，空着的时候告诉人下一步做什么。蓝图直接支持：
+
+```ts
+sections: [{
+  id: 'subscriptions',
+  items: 'subscriptions',
+  rowKey: 'id',
+  totalKey: 'subscriptionCount',     // status 只返回前 N 条时，显示「仅显示前 N 条，共 M 条」
+  emptyText: { zh: '还没有订阅', en: 'No subscriptions yet' },
+  emptyDescription: { zh: '也可以在聊天里发送 rss add <地址>', en: 'Or send rss add <url> in a chat' },
+  emptyAction: 'add-subscription',   // 空状态里放这个页面动作的按钮
+  rowActions: [
+    {
+      name: 'update-subscription',
+      label: { zh: '编辑', en: 'Edit' },
+      // 有 fields 的行动作打开编辑对话框，字段按 key 从这一行预填（对象按 JSON，例如推送会话）
+      fields: [
+        { key: 'feedTitle', label: { zh: '名称', en: 'Title' }, required: true },
+        { key: 'conversation', label: { zh: '推送到会话', en: 'Deliver to' }, type: 'conversation' },
+      ],
+      // 不写 params 时提交 { id: <行键>, ...表单值 }
+    },
+    { name: 'pause', label: { zh: '暂停', en: 'Pause' }, hidden: (row) => row.paused === true },
+    { name: 'resume', label: { zh: '恢复', en: 'Resume' }, hidden: (row) => row.paused !== true },
+  ],
+  columns: [/* … */],
+}],
+stats: [
+  // 配置值用人话：{ $cron } 把「0 */5 * * * *」读成「每 5 分钟」，认不出的形状原样显示
+  { key: 'poll', label: { zh: '轮询', en: 'Polling' }, value: { $cron: 'pollCron' } },
+],
+```
+
+页头按钮超过两个时，只有 `variant: 'primary'` 的动作（都不是时取第一个）留在页头，其余收进「更多」菜单，危险动作排在菜单底部并照常确认。用 `overflow: true` / `false` 可以手动指定。
+
 ### 多端自动投影（Web Console / IM Card / CLI TUI）
 
 `@zhin.js/console/plugin` 内置了零依赖的多端投影器，允许命令或 CLI 直接复用页面的 Blueprint 与 `status` 数据：
