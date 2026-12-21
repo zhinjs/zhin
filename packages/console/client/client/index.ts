@@ -132,6 +132,8 @@ export {
   type UsePluginDataOptions,
 } from './ui/rpc.js';
 export { formatClock } from './ui/intl.js';
+// Deprecated 中文原文为键的页面文案 API，保留给第三方插件页面（新代码用 useTranslations）。
+export { useLocale, detectLocale, translate, type PluginUiText } from './ui/locale.js';
 export { KIT_MESSAGES } from './ui/kit-messages.js';
 export {
   DEFAULT_INTL_LOCALE,

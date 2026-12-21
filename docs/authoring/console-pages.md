@@ -599,17 +599,22 @@ Console 有一套信息密度、排版、间距和响应式的规则（[ADR 0063
 - **手写 `.tsx` 页面**的默认导出只渲染内容，组件来自 `@zhin.js/ui`（在 `package.json` 里声明为 `peerDependencies`，Console 提供单例）。需要页头操作或刷新控件时调用 `usePageChrome`，由外壳摆放；返回 `false` 表示外层没有外壳，可以自己画：
 
 ```tsx
-import { useLocale, usePluginRpc } from '@zhin.js/client';
+import { usePluginRpc, useTranslations } from '@zhin.js/client';
 import { Button, Section, usePageChrome } from '@zhin.js/ui';
 
+const MESSAGES = {
+  'zh-CN': { fetchNow: '立即抓取', feeds: '订阅' },
+  en: { fetchNow: 'Fetch now', feeds: 'Feeds' },
+};
+
 export default function Feeds() {
-  const { t } = useLocale();
+  const t = useTranslations(undefined, MESSAGES);
   const status = usePluginRpc<{ feeds: string[] }>('root/rss', 'status');
   usePageChrome({
-    actions: <Button size="sm" variant="outline" onClick={() => void status.refresh()}>{t('立即抓取')}</Button>,
+    actions: <Button size="sm" variant="outline" onClick={() => void status.refresh()}>{t('fetchNow')}</Button>,
     refresh: { onRefresh: status.refresh, updatedAt: status.lastSuccessAt ?? null, refreshing: status.refreshing },
   });
-  return <Section title={t('订阅')}>…</Section>;
+  return <Section title={t('feeds')}>…</Section>;
 }
 ```
 
@@ -694,7 +699,7 @@ export default function Feeds() {
 | 原导出（`@zhin.js/client/ui`） | 去向 |
 | --- | --- |
 | `usePluginRpc`、`usePluginData`、`useRpcResource` 及其类型 | `@zhin.js/client` 根入口 |
-| `useLocale`、`detectLocale`、`translate`、`formatClock` 及其类型 | `@zhin.js/client` 根入口 |
+| `useLocale`、`detectLocale`、`translate`、`formatClock` 及其类型 | `@zhin.js/client` 根入口（`useLocale`、`detectLocale`、`translate` 已弃用，新代码用 `useTranslations` / `useCurrentLocale`，ADR 0071） |
 | `resolvePluginId`、`resolveSyncPluginId`、`resolveAdapterConsolePluginId` | `@zhin.js/client` 根入口 |
 | `DeclarativePageView`、`createDeclarativePage`、`DataTable` 及声明式类型 | `@zhin.js/client` 根入口（`DataTable` 改为基于新表格组件；列的 `fixed` 与 `responsiveStack` 不再起作用，窄容器里自动变卡片） |
 | `ConversationPicker`、`ConversationLabel`、`useConversationDirectory` 等会话选择工具 | `@zhin.js/client` 根入口 |
