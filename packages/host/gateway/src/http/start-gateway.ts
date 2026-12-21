@@ -4,14 +4,18 @@
  */
 import { isLoopbackHost, resolveHttpConfig, type ResolvedHttpConfig, type TokenRegistry } from '@zhin.js/http';
 import type { InstanceTransport } from '@zhin.js/http/bridge';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { createConfigDocument } from '@zhin.js/runtime/config';
+import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/kernel';
 import { findConfigFile } from '../project/config-file.js';
 import { personalPrincipalKeyHints, personalPrincipalKeysOf } from '../iam/personal-principal-keys.js';
 import { projectIdentity } from '../project/identity.js';
 import { loadRuntimeEnvironmentLayers } from '../project/environment.js';
 import { InstanceSupervisor, type InstanceSupervisorOptions } from '../supervisor/instance-supervisor.js';
+import { GatewayAlertMonitor } from '../supervisor/alerts/monitor.js';
+import { parseGatewayAlertSettings, type GatewayAlertSettings } from '../supervisor/alerts/settings.js';
+import type { AlertFetch } from '../supervisor/alerts/channels.js';
 import { GatewayPackageService } from '../packages/service.js';
 import { GatewayVersionChecker } from '../packages/version-check.js';
 import { gatewayVersion } from './gateway-version.js';
@@ -81,6 +85,11 @@ export interface StartGatewayOptions {
    * {@link loadGatewaySettings} on the project root; `false` reads nothing.
    */
   readonly settings?: false | (() => Promise<GatewaySettings>);
+  /**
+   * `gateway.alerts` crash / offline notifications. Default on (they still need a configured
+   * channel); `false` turns the watch off (`--once`). `fetch` replaces the webhook client (tests).
+   */
+  readonly alerts?: false | { readonly fetch?: AlertFetch; readonly refreshIntervalMs?: number };
 }
 
 export interface RunningGateway {
@@ -92,6 +101,10 @@ export interface RunningGateway {
   readonly console: GatewayConsole | undefined;
   /** The gateway RPC (`gateway.packages.*`, `gateway.instance.*`), shared with the local socket. */
   readonly rpc: GatewayRpcDispatcher;
+  /** `gateway.alerts` watch; undefined with `alerts: false`. */
+  readonly alerts: GatewayAlertMonitor | undefined;
+  /** Re-reads the `gateway` block (alerts included) now; `zhin alert test` calls it first. */
+  refreshSettings(): Promise<void>;
   /**
    * True while the gateway owns the instance's lifecycle: a dependency transaction runs, or the
    * Console stopped the instance (a run must not end because of it).
@@ -124,6 +137,8 @@ export interface GatewaySettings {
   readonly readyTimeoutMs?: number;
   /** `gateway.memoryAlert` (MB of instance RSS) in bytes; undefined: no memory alert. */
   readonly memoryAlertBytes?: number;
+  /** `gateway.alerts`; undefined: no notifications. */
+  readonly alerts?: GatewayAlertSettings;
 }
 
 const MEMORY_ALERT_MIN_MB = 64;
@@ -135,26 +150,43 @@ const MEMORY_ALERT_MAX_MB = 1_048_576;
  * caller keeps the values it has instead of treating every setting as removed; the gateway's
  * refresh catches it, so it never keeps the gateway down.
  */
-export async function loadGatewaySettings(projectRoot: string): Promise<GatewaySettings> {
+/** Warnings last logged per project: a periodic re-read repeats them only when they change. */
+const reportedSettingsWarnings = new Map<string, string>();
+
+export async function loadGatewaySettings(projectRoot: string, environment = 'development'): Promise<GatewaySettings> {
   const file = findConfigFile(projectRoot);
   if (!file) return {};
   const block: unknown = (await createConfigDocument(join(projectRoot, file)).read()).document.gateway;
   if (block === undefined || block === null || typeof block !== 'object' || Array.isArray(block)) return {};
-  const { readyTimeout, memoryAlert } = block as Record<string, unknown>;
-  const settings: { readyTimeoutMs?: number; memoryAlertBytes?: number } = {};
+  const { readyTimeout, memoryAlert, alerts } = block as Record<string, unknown>;
+  const settings: { readyTimeoutMs?: number; memoryAlertBytes?: number; alerts?: GatewayAlertSettings } = {};
+  const warnings: { key: string; hint: string }[] = [];
+  const warn = (key: string, hint: string): void => { warnings.push({ key, hint }); };
   if (readyTimeout !== undefined) {
     if (typeof readyTimeout === 'number' && Number.isInteger(readyTimeout) && readyTimeout >= 1 && readyTimeout <= 3600) {
       settings.readyTimeoutMs = readyTimeout * 1000;
     } else {
-      logger.warn(formatCompact({ op: 'gateway_config_invalid', key: 'gateway.readyTimeout', hint: 'integer seconds 1-3600; using 60' }));
+      warn('gateway.readyTimeout', 'integer seconds 1-3600; using 60');
     }
   }
   if (memoryAlert !== undefined) {
     if (typeof memoryAlert === 'number' && Number.isInteger(memoryAlert) && memoryAlert >= MEMORY_ALERT_MIN_MB && memoryAlert <= MEMORY_ALERT_MAX_MB) {
       settings.memoryAlertBytes = memoryAlert * 1024 * 1024;
     } else {
-      logger.warn(formatCompact({ op: 'gateway_config_invalid', key: 'gateway.memoryAlert', hint: `integer MB ${MEMORY_ALERT_MIN_MB}-${MEMORY_ALERT_MAX_MB}; alert off` }));
+      warn('gateway.memoryAlert', `integer MB ${MEMORY_ALERT_MIN_MB}-${MEMORY_ALERT_MAX_MB}; alert off`);
     }
+  }
+  if (alerts !== undefined && alerts !== null) {
+    // Webhook keys usually come from `.env` (`${ALERT_WEBHOOK}`), as `http.*` placeholders do.
+    const layers = await loadRuntimeEnvironmentLayers(projectRoot, environment);
+    const expanded = expandEnvironmentValue(alerts, createEnvironmentLookup(layers.environments?.[environment], process.env));
+    const parsed = parseGatewayAlertSettings(expanded, warn);
+    if (parsed) settings.alerts = parsed;
+  }
+  const reported = warnings.map(({ key, hint }) => `${key}\0${hint}`).join('\n');
+  if (reported !== (reportedSettingsWarnings.get(projectRoot) ?? '')) {
+    for (const { key, hint } of warnings) logger.warn(formatCompact({ op: 'gateway_config_invalid', key, hint }));
+    reportedSettingsWarnings.set(projectRoot, reported);
   }
   return Object.freeze(settings);
 }
@@ -168,7 +200,14 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
   // `tokenRegistry` is read lazily: the server creates the default one.
   let registry: TokenRegistry | undefined = options.tokenRegistry;
   // gateway.readyTimeout is re-read before each start and transaction (ADR 0054 §4).
-  const readSettings = options.settings === false ? undefined : options.settings ?? (() => loadGatewaySettings(options.projectRoot));
+  const readSettings = options.settings === false ? undefined : options.settings ?? (() => loadGatewaySettings(options.projectRoot, options.environment));
+  const alerts = options.alerts === false
+    ? undefined
+    : new GatewayAlertMonitor({
+      supervisor,
+      projectName: basename(options.projectRoot),
+      ...(options.alerts?.fetch ? { fetch: options.alerts.fetch } : {}),
+    });
   let configuredReadyTimeoutMs: number | undefined;
   // Refreshes can overlap (backoff, restart-request, start): only the latest read is applied.
   let refreshSeq = 0;
@@ -187,7 +226,16 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     configuredReadyTimeoutMs = settings.readyTimeoutMs;
     supervisor.setReadyTimeout(configuredReadyTimeoutMs);
     supervisor.setMemoryAlert(settings.memoryAlertBytes);
+    alerts?.setSettings(settings.alerts);
   };
+  // gateway.alerts edited while the instance keeps running (no restart) still take effect.
+  const alertRefreshTimer = alerts && readSettings
+    ? setInterval(() => {
+      // Through refreshSettings: its sequence keeps a slow read from undoing a newer one.
+      void refreshSettings();
+    }, (options.alerts ? options.alerts.refreshIntervalMs : undefined) ?? 60_000)
+    : undefined;
+  alertRefreshTimer?.unref?.();
   // Automatic restarts wait in `backoff` (crash) or for the old process to stop (`restart-request`,
   // e.g. after a config change): refresh meanwhile.
   supervisor.on('state', (status: { readonly state: string }) => { if (status.state === 'backoff') void refreshSettings(); });
@@ -275,6 +323,8 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     if (options.startInstance !== false) await refreshSettings();
     await server.listen();
   } catch (error) {
+    clearInterval(alertRefreshTimer);
+    alerts?.dispose();
     disposeEvents();
     disposePluginSwitch();
     await gatewayConsole?.close().catch(() => undefined);
@@ -300,12 +350,16 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     packages,
     console: gatewayConsole,
     rpc,
+    alerts,
+    refreshSettings,
     ownsInstanceLifecycle: () => consoleStopped || packages?.activeTransaction !== undefined,
     instanceStarted,
     close(): Promise<void> {
       closeResult ??= (async () => {
         try {
+          clearInterval(alertRefreshTimer);
           await supervisor.stop({ reason: 'gateway-stop' }).catch(() => undefined);
+          alerts?.dispose();
           await transport.dispose?.();
         } finally {
           disposeEvents();

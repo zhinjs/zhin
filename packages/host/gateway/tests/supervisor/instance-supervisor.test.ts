@@ -103,6 +103,23 @@ describe('InstanceSupervisor', () => {
     await expect(silent.applyPlugin({ instanceKey: 'game', enabled: true, revision: 'r' }, 100)).resolves.toMatchObject({ outcome: 'failed', message: expect.stringContaining('100 ms') });
   });
 
+  it('relays account state reports and sends alerts through an instance that announced alert.send', async () => {
+    const endpoints = [{ id: 'icqq\u0000main', adapter: 'icqq', name: 'main', online: false, phase: 'retrying', error: 'auth: expired' }];
+    const supervisor = supervise({ FAKE_ALERT_SEND: 'sent', FAKE_ENDPOINTS: JSON.stringify(endpoints) });
+    const reported = new Promise((resolve) => { supervisor.once('endpoints', resolve); });
+    await supervisor.start();
+    expect(await reported).toEqual(endpoints);
+    await expect(supervisor.sendAlert({ adapter: 'icqq', endpoint: 'ops', kind: 'private', to: '1', text: 'hi' })).resolves.toEqual({ outcome: 'sent' });
+    await waitFor(() => supervisor.logs.tail().some((line) => line.line === 'alert.send icqq/ops private:1') || undefined);
+    const failing = supervise({ FAKE_ALERT_SEND: 'failed' });
+    await failing.start();
+    await expect(failing.sendAlert({ adapter: 'icqq', endpoint: 'x', kind: 'group', to: '2', text: 'hi' })).resolves.toEqual({ outcome: 'failed', message: 'endpoint not found' });
+    // An instance without the feature (or not running) is never sent the message.
+    const older = supervise();
+    await older.start();
+    await expect(older.sendAlert({ adapter: 'icqq', endpoint: 'x', kind: 'group', to: '2', text: 'hi' })).resolves.toEqual({ outcome: 'unsupported' });
+  });
+
   it('fails a pending plugins.apply when the instance exits before answering (#1250)', async () => {
     const supervisor = supervise({ FAKE_PLUGIN_APPLY: 'exit' });
     await supervisor.start();

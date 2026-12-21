@@ -143,6 +143,14 @@ Windows limitations (unchanged in this release):
 - `zhin service stop` uses `schtasks /End`, which **terminates** the process: the gateway cannot stop the instance gracefully.
 - NSSM installs a Windows service; `zhin service start|stop|restart` only control the scheduled task, so manage the NSSM service with `nssm start|stop|restart <name>`.
 
+### alert: crash and offline alerts {#alert}
+
+```bash
+zhin alert test
+```
+
+Sends a test notification to every `gateway.alerts` channel and lists each result; exits 1 when a channel failed and 3 when the gateway is not running. Setup: [Production · Crash and offline alerts](../operations/production.md#alerts).
+
 ### db: restricted account of the Console SQL editor {#db}
 
 ```bash

@@ -53,7 +53,19 @@ export const LOCAL_GATEWAY_RPC = Object.freeze({
    * Console token (ADR 0054 §6). Answered like the HTTP route ({@link LocalGatewayHttpResponse}).
    */
   HTTP_REQUEST: 'gateway.http.request',
+  /**
+   * `zhin alert test`: re-reads `gateway.alerts` and sends a test notification to every channel
+   * ({@link LocalGatewayAlertTestResult}).
+   */
+  ALERT_TEST: 'gateway.alerts.test',
 } as const);
+
+/** Answer of {@link LOCAL_GATEWAY_RPC.ALERT_TEST}; channel labels never contain URLs or secrets. */
+export interface LocalGatewayAlertTestResult {
+  /** `gateway.alerts` has at least one usable channel. */
+  readonly configured: boolean;
+  readonly results: readonly { readonly channel: string; readonly ok: boolean; readonly error?: string }[];
+}
 
 export type LocalGatewayHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

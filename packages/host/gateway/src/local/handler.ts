@@ -3,13 +3,15 @@ import { GATEWAY_RPC } from '@zhin.js/console';
 import type { GatewayRpcDispatcher } from '../packages/rpc.js';
 import type { GatewayPackageService } from '../packages/service.js';
 import type { LocalRequestHandler, LocalRequestResult } from './local-socket.js';
-import { LOCAL_GATEWAY_RPC, MAX_LOCAL_HTTP_BODY_BYTES, type LocalGatewayHttpResponse, type LocalGatewayInfoResult } from './protocol.js';
+import { LOCAL_GATEWAY_RPC, MAX_LOCAL_HTTP_BODY_BYTES, type LocalGatewayAlertTestResult, type LocalGatewayHttpResponse, type LocalGatewayInfoResult } from './protocol.js';
 
 export interface LocalRpcHandlerOptions {
   readonly dispatch: GatewayRpcDispatcher;
   /** Progress of package transactions is streamed to the requesting connection. */
   readonly packages?: GatewayPackageService;
   readonly info: () => LocalGatewayInfoResult;
+  /** `gateway.alerts.test`: re-reads `gateway.alerts` and sends a test notification to every channel. */
+  readonly alertTest?: () => Promise<LocalGatewayAlertTestResult>;
   /** Called after the `gateway.shutdown` answer was queued. */
   readonly shutdown: () => void;
   /** Socket-only `gateway.console.*` (Console setup and user rescue); absent without Console. */
@@ -78,6 +80,10 @@ const STREAMED: ReadonlySet<string> = new Set([GATEWAY_RPC.INSTALL, GATEWAY_RPC.
 export function createLocalRpcHandler(options: LocalRpcHandlerOptions): LocalRequestHandler {
   return async (request, emit) => {
     if (request.type === LOCAL_GATEWAY_RPC.INFO) return { ok: true, data: options.info() };
+    if (request.type === LOCAL_GATEWAY_RPC.ALERT_TEST) {
+      if (!options.alertTest) return { ok: false, error: { code: 'unavailable', message: '这个网关没有开启告警（--once 运行）', status: 503 } };
+      return { ok: true, data: await options.alertTest() };
+    }
     if (request.type === LOCAL_GATEWAY_RPC.SHUTDOWN) {
       setImmediate(options.shutdown);
       return { ok: true, data: { stopping: true } };
