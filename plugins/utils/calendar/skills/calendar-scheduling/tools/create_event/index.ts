@@ -26,7 +26,7 @@ export default defineAgentTool({
   ) {
     return runCalendarTool(async () => {
       const runtime = context.use(calendarRuntimeToken);
-      if (!runtime.provider) return t(context.locale, 'disabled');
+      if (!runtime.provider) return t(context.locale)('disabled');
       const timezone = runtime.config.timezone;
       const event = await runtime.provider.createEvent(
         {
@@ -39,7 +39,7 @@ export default defineAgentTool({
         },
         context.signal
       );
-      return t(context.locale, 'eventCreated', { id: event.id, title: event.title || t(context.locale, 'untitled'), start: event.start, end: event.end, timezone });
+      return t(context.locale)('eventCreated', { id: event.id, title: event.title || t(context.locale)('untitled'), start: event.start, end: event.end, timezone });
     }, context.locale);
   },
 });

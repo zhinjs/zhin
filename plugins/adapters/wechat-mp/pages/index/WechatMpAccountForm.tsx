@@ -12,7 +12,7 @@ import {
   SelectField,
   Switch,
 } from '@zhin.js/ui';
-import { SecretInput, useLocale } from '@zhin.js/client';
+import { SecretInput, useCurrentLocale } from '@zhin.js/client';
 import { CheckIcon, CopyIcon, KeyRoundIcon, SparklesIcon, WebhookIcon } from './icons.js';
 import { WECHAT_MP_WORKBENCH_MESSAGES } from './messages.js';
 import {
@@ -95,7 +95,7 @@ export function WechatMpAccountForm({
   idPrefix,
   localeOverride,
 }: WechatMpAccountFormProps) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale = localeOverride ?? detectedLocale;
   const msg = WECHAT_MP_WORKBENCH_MESSAGES[locale];
   const [copiedField, setCopiedField] = useState<'url' | 'token' | 'aes' | null>(null);

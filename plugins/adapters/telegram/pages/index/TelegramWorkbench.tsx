@@ -14,7 +14,7 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -78,6 +78,7 @@ import {
   type RuntimeEndpointMetadata,
   type TelegramAccountView,
   type TelegramDriftInfo,
+  createTelegramTranslator,
 } from './workbench.js';
 
 export interface TelegramWorkbenchProps {
@@ -119,7 +120,8 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
   } = props;
   const hasInitialSnapshot = initialStatus !== undefined || initialEndpoints !== undefined;
 
-  const i18n = useLocale(TELEGRAM_DICTIONARY);
+  const detectedLocale = useCurrentLocale();
+  const i18n = useMemo(() => createTelegramTranslator(detectedLocale), [detectedLocale]);
   const { t } = i18n;
 
   const [pluginId, setPluginId] = useState<string>(props.pluginId || TELEGRAM_ADAPTER_KEY);
@@ -433,7 +435,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
         confirmMigration: needsMigration,
       });
       if (!mountedRef.current) return;
-      setActionNotice(t('已导入配置文件账号「{0}」。', id));
+      setActionNotice(t('已导入配置文件账号「{0}」。', { 0: id }));
       await fetchAll(false);
     } catch (error) {
       setActionError(errorText(error, i18n));
@@ -544,8 +546,8 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
 
   const statusSummary = accounts.length > 0
     ? failedCount > 0
-      ? t('{0} 在线 · {1} 异常', onlineCount, failedCount)
-      : t('{0} / {1} 在线', onlineCount, accounts.length)
+      ? t('{0} 在线 · {1} 异常', { 0: onlineCount, 1: failedCount })
+      : t('{0} / {1} 在线', { 0: onlineCount, 1: accounts.length })
     : t('未接入机器人');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
@@ -754,7 +756,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
                               </span>
                               {selectedTestOutcome.latencyMs !== undefined ? (
                                 <Badge variant="outline">
-                                  <span className="tabular-nums">{t('延迟 {0} ms', selectedTestOutcome.latencyMs)}</span>
+                                  <span className="tabular-nums">{t('延迟 {0} ms', { 0: selectedTestOutcome.latencyMs })}</span>
                                 </Badge>
                               ) : null}
                               {selectedTestOutcome.message ? <span>{selectedTestOutcome.message}</span> : null}
@@ -845,7 +847,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
                   <CardTitle>{t('配置文件漂移与写回同步')}</CardTitle>
                   <CardDescription>
                     {driftImportTargets.length > 0
-                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入或写回配置文件。', driftImportTargets.length)
+                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入或写回配置文件。', { 0: driftImportTargets.length })
                       : t('当前运行时账号与 zhin.config.yml 保持一致，也可把持久化账号写回配置文件。')}
                   </CardDescription>
                 </CardHeader>
@@ -1014,7 +1016,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
             selected={selectedAccount?.id === acc.id}
             enabled={acc.running}
             toggleDisabled={isBusy}
-            toggleLabel={t('启用或停用实例 {0}', acc.id)}
+            toggleLabel={t('启用或停用实例 {0}', { 0: acc.id })}
             onToggleEnabled={canWrite ? (next) => void handleToggleStart(acc, next) : undefined}
             menuItems={menuItems}
             metrics={metrics}

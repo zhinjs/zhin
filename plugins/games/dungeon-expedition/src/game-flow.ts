@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale } from 'zhin.js/i18n';
 import {
   GameSessionConflictError,
   SessionRevisionConflictError,
@@ -21,6 +21,8 @@ import {
   hasPendingAbort,
   parseDungeonSessionToken,
 } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export async function startDungeon(
   service: SessionService,
@@ -46,7 +48,7 @@ export async function continueDungeon(
   return service.runInScope({ scope: channelKey(message), run: async () => {
     const locale = resolveLocale(message.locale);
     const session = await service.getActiveByChannel(channelKey(message));
-    if (!session) return messages(locale, 'text1');
+    if (!session) return messages(locale)('text1');
     return buildDungeonView(session, stateFromSession(session), message.target.kind);
   } });
 }
@@ -60,10 +62,10 @@ export async function handleDungeonChoice(
   return service.runInScope({ scope: channelKey(message), run: async () => {
     let locale = resolveLocale(message.locale);
     const token = parseDungeonSessionToken(sessionToken);
-    if (!token) return messages(locale, 'text2');
+    if (!token) return messages(locale)('text2');
     const session = await service.getById(token.sessionId);
     if (!session || session.channel_key !== channelKey(message)) {
-      return messages(locale, 'text3');
+      return messages(locale)('text3');
     }
     locale = resolveLocale(session.locale);
     const state = stateFromSession(session);
@@ -83,7 +85,7 @@ export async function handleDungeonChoice(
     // revision and the confirmation card carries that revision, so only that card (or the
     // leader's text reply while it is the latest state) can end the expedition.
     if (choiceId === 'abort' && session.status === 'active') {
-      if (state.ownerId !== message.sender.id) return messages(locale, 'leaderOnlyEnd');
+      if (state.ownerId !== message.sender.id) return messages(locale)('leaderOnlyEnd');
       try {
         const requested = await service.setPendingAbort(session.id, token.revision, message.sender.id, true);
         return buildDungeonAbortConfirm(requested, stateFromSession(requested), message.target.kind);
@@ -93,16 +95,16 @@ export async function handleDungeonChoice(
       }
     }
     if (choiceId === 'abort_confirm' && session.status === 'active') {
-      if (state.ownerId !== message.sender.id) return messages(locale, 'leaderOnlyEnd');
-      if (token.revision !== session.revision || !hasPendingAbort(session, state)) return messages(locale, 'confirmExpired');
+      if (state.ownerId !== message.sender.id) return messages(locale)('leaderOnlyEnd');
+      if (token.revision !== session.revision || !hasPendingAbort(session, state)) return messages(locale)('confirmExpired');
     }
     if (choiceId === 'restart') {
-      if (session.status === 'active') return messages(locale, 'text4');
-      if (session.owner_id !== message.sender.id) return messages(locale, 'text5');
+      if (session.status === 'active') return messages(locale)('text4');
+      if (session.owner_id !== message.sender.id) return messages(locale)('text5');
       return startDungeon(service, message);
     }
     const action = actionFromChoice(choiceId, message);
-    if (!action) return messages(locale, 'text6');
+    if (!action) return messages(locale)('text6');
     try {
       const result = await service.performAction({
         sessionId: session.id,
@@ -129,9 +131,9 @@ export async function handleDungeonChoice(
 /** The latest view after a stale button, prefixed with the "state changed" notice. */
 async function staleView(service: SessionService, sessionId: string, locale: ReturnType<typeof resolveLocale>, message: GamePlayer): Promise<GameReply> {
   const latest = await service.getById(sessionId);
-  if (!latest) return messages(locale, 'text7');
+  if (!latest) return messages(locale)('text7');
   const view = buildDungeonView(latest, stateFromSession(latest), message.target.kind);
-  return Array.isArray(view) ? [messages(locale, 'text8'), ...view] : [messages(locale, 'text8'), view];
+  return Array.isArray(view) ? [messages(locale)('text8'), ...view] : [messages(locale)('text8'), view];
 }
 
 export function commandActionId(
@@ -162,15 +164,4 @@ function actionFromChoice(
   return null;
 }
 
-const messages = createMessages({
-  confirmExpired: { 'zh-CN': "这次结束确认已失效（之后队伍有了新动作或已选择继续）。要结束请重新点「结束」。", en: "That end confirmation has lapsed (the party has acted or chose to keep going). Choose End again to end the expedition." },
-  leaderOnlyEnd: { 'zh-CN': "只有队长可以结束整支远征。", en: "Only the leader may end the expedition." },
-  text1: { 'zh-CN': "当前频道没有进行中的地牢远征。", en: "There is no active dungeon expedition in this channel." },
-  text2: { 'zh-CN': "无效的地牢操作。", en: "Invalid dungeon action." },
-  text3: { 'zh-CN': "远征不存在，或不属于当前频道。", en: "The expedition does not exist or belongs to another channel." },
-  text4: { 'zh-CN': "当前远征尚未结束。", en: "The current expedition has not ended." },
-  text5: { 'zh-CN': "只有原队长可以重新创建远征。", en: "Only the original leader may restart the expedition." },
-  text6: { 'zh-CN': "未知的地牢操作。", en: "Unknown dungeon action." },
-  text7: { 'zh-CN': "远征状态已变化，请重新打开当前界面。", en: "The expedition state changed. Reopen its current view." },
-  text8: { 'zh-CN': "操作来自旧回合，已为你刷新最新状态。", en: "This action was from an earlier turn. The latest state is shown below." },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

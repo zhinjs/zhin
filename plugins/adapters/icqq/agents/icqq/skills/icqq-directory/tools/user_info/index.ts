@@ -10,6 +10,6 @@ export default defineAgentTool<{ user_id: number }>({
   requiresApproval: 'never',
   async execute({ user_id }, context) {
     const profile = await context.$client.getProfile(user_id);
-    return { success: true, message: t(context.locale, 'userInfo', { p0: user_id, p1: JSON.stringify(profile,null,2) }) };
+    return { success: true, message: t(context.locale)('userInfo', { p0: user_id, p1: JSON.stringify(profile,null,2) }) };
   },
 });

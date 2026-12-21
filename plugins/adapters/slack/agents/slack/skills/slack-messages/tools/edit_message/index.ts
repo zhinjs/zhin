@@ -21,6 +21,6 @@ export default defineAgentTool<{
     await editSlackContent(client, { channel, ts: message_ts, content: [
       { type: 'text', data: { text } },
     ] });
-    return { success: true, message: t(context.locale, 'messageEdited') };
+    return { success: true, message: t(context.locale)('messageEdited') };
   },
 });

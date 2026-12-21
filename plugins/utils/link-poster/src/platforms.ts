@@ -136,9 +136,9 @@ async function parseBilibili(url: string, locale?: Locale): Promise<LinkMeta | n
     cover: await imageToDataUri(d.pic),
     url: `https://www.bilibili.com/video/${bvMatch[0]}`,
     stats: {
-      [t(locale, 'views')]: formatNumber(d.stat?.view, locale),
-      [t(locale, 'danmaku')]: formatNumber(d.stat?.danmaku, locale),
-      [t(locale, 'likes')]: formatNumber(d.stat?.like, locale),
+      [t(locale)('views')]: formatNumber(d.stat?.view, locale),
+      [t(locale)('danmaku')]: formatNumber(d.stat?.danmaku, locale),
+      [t(locale)('likes')]: formatNumber(d.stat?.like, locale),
     },
   }
 }
@@ -172,8 +172,8 @@ async function parseGithub(url: string, locale?: Locale): Promise<LinkMeta | nul
       authorAvatar: await imageToDataUri(d.user?.avatar_url),
       url,
       stats: {
-        [t(locale, 'status')]: d.state === 'open' ? '🟢 Open' : '🟣 Closed',
-        [t(locale, 'comments')]: String(d.comments ?? 0),
+        [t(locale)('status')]: d.state === 'open' ? '🟢 Open' : '🟣 Closed',
+        [t(locale)('comments')]: String(d.comments ?? 0),
       },
     }
   }
@@ -193,7 +193,7 @@ async function parseGithub(url: string, locale?: Locale): Promise<LinkMeta | nul
     stats: {
       'Star': formatNumber(d.stargazers_count, locale),
       'Fork': formatNumber(d.forks_count, locale),
-      [t(locale, 'language')]: d.language || '-',
+      [t(locale)('language')]: d.language || '-',
     },
   }
 }
@@ -220,7 +220,7 @@ async function parseDouyin(url: string, locale?: Locale): Promise<LinkMeta | nul
       description: extractMeta(html, 'og:description'),
       cover: await imageToDataUri(extractMeta(html, 'og:image')),
       url: res.url || url,
-      author: extractMeta(html, 'og:site_name') || t(locale, 'douyin'),
+      author: extractMeta(html, 'og:site_name') || t(locale)('douyin'),
     }
   } catch {
     return null
@@ -249,7 +249,7 @@ async function parseXiaohongshu(url: string, locale?: Locale): Promise<LinkMeta 
       description: extractMeta(html, 'og:description'),
       cover: await imageToDataUri(extractMeta(html, 'og:image')),
       url: res.url || url,
-      author: extractMeta(html, 'author') || extractMeta(html, 'og:site_name') || t(locale, 'xiaohongshu'),
+      author: extractMeta(html, 'author') || extractMeta(html, 'og:site_name') || t(locale)('xiaohongshu'),
     }
   } catch {
     return null

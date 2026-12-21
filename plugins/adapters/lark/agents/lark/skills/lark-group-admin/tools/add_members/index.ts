@@ -15,6 +15,6 @@ export default defineAgentTool<{ user_ids: string }>({
   async execute({ user_ids }, context) {
     const endpoint = context.$client;
     const success = await endpoint.addChatMembers(currentChat(context), user_ids.split(','));
-    return { success, message: success ? t(context.locale, 'membersAdded') : t(context.locale, 'addFailed') };
+    return { success, message: success ? t(context.locale)('membersAdded') : t(context.locale)('addFailed') };
   },
 });

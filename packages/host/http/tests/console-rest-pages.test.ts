@@ -479,9 +479,9 @@ describe('console-rest-pages marketplace', () => {
     expect(information.total).toBe(1);
   });
 
-  it('GET /pub/marketplace/search 对不支持或重复的 locale 返回 400 invalid_locale，缺省时 200（#1250 第 77 批）', async () => {
+  it('GET /pub/marketplace/search 对非法或重复的 locale 返回 400 invalid_locale，缺省时 200（#1250 第 77 批）', async () => {
     const base = await startHost(baseCtx(), marketplaceOptions);
-    for (const query of ['locale=en-US', 'locale=fr', 'locale=', 'locale=en&locale=zh-CN']) {
+    for (const query of ['locale=not_a_locale!', 'locale=123', 'locale=', 'locale=en&locale=zh-CN']) {
       const response = await fetch(`${base}/pub/marketplace/search?q=rss&${query}`);
       expect(response.status).toBe(400);
       // The same bilingual body as every instance Console route (`invalidLocaleResponse`).

@@ -11,7 +11,7 @@ export type LarkToolContext = ToolExecutionContext<unknown, 'lark'>;
 export function currentChat(context: LarkToolContext): string {
   const { origin } = context;
   const conversation = origin?.kind === 'im' && origin.platform === 'lark' ? origin.conversation : undefined;
-  if (!conversation || conversation.kind !== 'group') throw new Error(t(context.locale, 'groupRequired'));
+  if (!conversation || conversation.kind !== 'group') throw new Error(t(context.locale)('groupRequired'));
   context.signal?.throwIfAborted();
   return conversation.id;
 }

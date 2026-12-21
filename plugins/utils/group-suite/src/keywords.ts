@@ -36,7 +36,7 @@ export function keywords(input: ConversationInput | undefined, context: KeywordC
   }
   const hostState = (() => {
     try { return context.use(databaseHostToken).state; }
-    catch (cause) { throw new KeywordStorageRequirementError(t(context.locale ?? input?.locale, 'keywordStorage'), { cause }); }
+    catch (cause) { throw new KeywordStorageRequirementError(t(context.locale ?? input?.locale)('keywordStorage'), { cause }); }
   })();
   const canonical = createDeliveryTarget({ conversation: target });
   const state = hostState.forConversation(canonical);
@@ -93,13 +93,13 @@ export function keywordsForCommand(input: ConversationInput | undefined, context
 }
 
 function assertLimit(store: Map<string, string>, locale?: import('zhin.js/i18n').Locale): void {
-  if (store.size > 200) throw new Error(t(locale, 'keywordLimit'));
+  if (store.size > 200) throw new Error(t(locale)('keywordLimit'));
   if (new TextEncoder().encode(JSON.stringify([...store.entries()])).byteLength >= MAX_KEYWORD_BYTES) {
-    throw new Error(t(locale, 'keywordSize'));
+    throw new Error(t(locale)('keywordSize'));
   }
   for (const [keyword, reply] of store) {
     if (!keyword || keyword.length > 200 || !reply || reply.length > 2000) {
-      throw new Error(t(locale, 'keywordLength'));
+      throw new Error(t(locale)('keywordLength'));
     }
   }
 }

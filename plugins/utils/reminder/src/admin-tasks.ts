@@ -162,7 +162,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
       // ADR 0050 / 0055: switched off for the target account / conversation, so nothing is sent.
       state = task.intervalMs === null ? 'failed' : 'scheduled'; detail = taskDetail('featureDisabled');
     } else try {
-      const id = await this.outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale), 'notification', { text: task.text })), { locale: resolveLocale(task.locale) });
+      const id = await this.outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale))('notification', { text: task.text })), { locale: resolveLocale(task.locale) });
       if (id) { state = task.intervalMs === null ? 'succeeded' : 'scheduled'; detail = taskDetail('delivered'); }
     } catch (error) {
       if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }
@@ -193,7 +193,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
     return { revision: book.revision, receipts: book.receipts.map(item => ({ requestId: item.id, taskId: item.taskId, operation: item.operation })), tasks: book.tasks.map(task => ({
       id: task.id, ownership: 'administrator', title: taskTitle(task.text), target: task.target, state: task.state, createdAt: task.createdAt,
       ...(task.state === 'scheduled' || task.state === 'paused' ? { nextRunAt: task.nextRunAt } : {}), ...(task.lastRunAt === null ? {} : { lastRunAt: task.lastRunAt }),
-      timezone: this.config.timezone, detail: adminText(locale, 'stateNote', { detail: formatTaskDetail(task, locale) }),
+      timezone: this.config.timezone, detail: adminText(locale)('stateNote', { detail: formatTaskDetail(task, locale) }),
       parameters: { text: task.text, at: new Date(task.nextRunAt).toISOString(), ...(task.intervalMs === null ? {} : { intervalSeconds: task.intervalMs / 1000 }) },
       actions: task.state === 'scheduled' ? ['pause', 'cancel'] : task.state === 'paused' ? ['update', 'resume', 'cancel'] : task.state === 'unknown' ? ['cancel'] : [],
     })) };

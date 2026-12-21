@@ -1,0 +1,11 @@
+{
+  "agents": {
+    "onebot11": {
+      "messages": {
+        "groupRequired": "This operation requires the current QQ group",
+        "setFailed": "Update failed",
+        "titleChanged": "Title for {p0} set to \"{p1}\""
+      }
+    }
+  }
+}

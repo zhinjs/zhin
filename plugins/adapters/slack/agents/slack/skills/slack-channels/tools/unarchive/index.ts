@@ -17,6 +17,6 @@ export default defineAgentTool<{
     const client = context.$client;
     await client.conversations.unarchive({ channel: channel_id });
     const success = true;
-    return { success, message: success ? t(context.locale, 'channelRestored') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('channelRestored') : t(context.locale)('operationFailed') };
   },
 });

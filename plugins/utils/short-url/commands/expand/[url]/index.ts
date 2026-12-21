@@ -9,12 +9,12 @@ export default defineCommand({
   params: { url: { type: 'string' } },
   async execute({ params, locale }) {
     const url = String(params.url ?? '');
-    if (!isValidUrl(url)) return t(locale, 'invalid');
+    if (!isValidUrl(url)) return t(locale)('invalid');
     try {
       const original = await expandUrl(url, locale);
-      return t(locale, 'expanded', { url: original });
+      return t(locale)('expanded', { url: original });
     } catch (e: unknown) {
-      return t(locale, 'expandFailed', { detail: e instanceof Error ? e.message : String(e) });
+      return t(locale)('expandFailed', { detail: e instanceof Error ? e.message : String(e) });
     }
   },
 });

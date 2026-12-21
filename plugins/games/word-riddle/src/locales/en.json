@@ -1,0 +1,54 @@
+{
+  "engine": {
+    "text1": "Chinese Character Riddles",
+    "text2": "Chinese Idiom Riddles"
+  },
+  "game-flow": {
+    "hintFirst": "The first character is 「{p0}」",
+    "hintChoices": "The answer is one of: {p0}",
+    "hintsLeft": "Hints left this round: {p0}/{p1}",
+    "hintsExhausted": "All {p0} hints of this round are used. Answer, or reply 跳过 (skip).",
+    "hintPenalty": "(Hint used: -{p0} points)",
+    "quitAnswer": "Answer to this riddle: **{p0}**",
+    "quitSummary": "This round: {p0}/{p1} answered · Score **{p2}** · Best streak {p3}",
+    "text1": "You already have an active riddle game ({p0}). Continue using its controls.",
+    "text2": "{p0} is solving riddles in this channel.",
+    "text3": "You have no active riddle game.",
+    "text4": "The answer has {p0} characters (this does not count as a mistake).",
+    "text5": "✅ Correct! Answer: **{p0}**{p1}",
+    "text6": "+{p0} points",
+    "text7": "❌ Answer: **{p0}**",
+    "text8": "Too many mistakes. Moving to the next riddle.",
+    "text9": "❌ Not quite. Try again!",
+    "text10": "This game no longer exists.",
+    "text11": "This riddle game belongs to another player.",
+    "text12": "This round has ended.",
+    "text13": "The riddle is unavailable.",
+    "text15": "💡 Hint: {p0}",
+    "text17": "⏭️ Skipped. Answer: **{p0}**",
+    "text18": "The riddle game has ended.",
+    "text19": "Unknown action."
+  },
+  "riddle-command": {
+    "counts": "{chars} character riddles · {idioms} idiom riddles",
+    "char": "{command} — Chinese character riddles",
+    "idiom": "{command} — Chinese idiom riddles",
+    "instructions": "Reply with the answer during play. Streaks earn bonus points; mistakes reset the streak. Reply hint for the first character or candidates (-3 points, 3 per round), or end to reveal the answer and see your round score.",
+    "active": "Playing: {mode} · Score {score} · Streak {streak}"
+  },
+  "view": {
+    "text1": "Progress {p0}/{p1} · Score **{p2}** · Streak **{p3}** (best {p4})",
+    "text2": "🎊 **All riddles completed!**",
+    "text3": "Final score: **{p0}**",
+    "text4": "⚠️ Mistakes on this riddle: {p0}/{p1}",
+    "text5": "Reply with one Chinese character.",
+    "text6": "Reply with a four-character Chinese idiom.",
+    "text7": "The riddle could not be loaded. Please start again.",
+    "text8": "🔤 More character riddles",
+    "text9": "📜 More idiom riddles",
+    "text10": "💡 Hint",
+    "text11": "⏭️ Skip",
+    "text12": "🏳️ End",
+    "text13": "Reply with your answer, or reply 提示 (hint), 跳过 (skip), 结束 (end) or the option number"
+  }
+}

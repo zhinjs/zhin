@@ -15,7 +15,7 @@ export default defineCommand({
     const key = String(args[0] ?? '').trim();
 
     if (!VALID_SOURCES.has(source)) {
-      return t(locale, 'unsupported', { source });
+      return t(locale)('unsupported', { source });
     }
     if (!key) {
       const command = formatCommand('cookie get');
@@ -24,7 +24,7 @@ export default defineCommand({
 
     const label = sourceName(source as MusicSource, locale);
     const value = await use(musicRuntimeToken).credentials.get(source as MusicSource, key);
-    if (!value) return t(locale, 'credentialUnset', { source: label, key });
+    if (!value) return t(locale)('credentialUnset', { source: label, key });
 
     const masked = value.length > 10
       ? `${value.slice(0, 4)}****${value.slice(-4)}`

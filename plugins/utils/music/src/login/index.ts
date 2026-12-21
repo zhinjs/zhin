@@ -90,7 +90,7 @@ export class QrLoginRuntime {
     try {
       const result = await this.#providers[source].createQr(locale);
       if (session.aborted || this.#active.get(key) !== session) {
-        throw new Error(t(locale, 'loginAborted'));
+        throw new Error(t(locale)('loginAborted'));
       }
       session.pollData = result.pollData;
       return { imageSegment: result.imageSegment };
@@ -105,7 +105,7 @@ export class QrLoginRuntime {
     onStatus: (result: QrPollResult) => Promise<void>,
   ): Promise<QrPollResult> {
     const session = this.#active.get(key);
-    if (!session) return { status: 'error', message: t('zh-CN', 'noLogin') };
+    if (!session) return { status: 'error', message: t('zh-CN')('noLogin') };
 
     const provider = this.#providers[session.source];
     let lastStatus = '';
@@ -113,7 +113,7 @@ export class QrLoginRuntime {
       for (let i = 0; i < MAX_POLLS; i++) {
         if (session.aborted) {
           if (this.#active.get(key) === session) this.#active.delete(key);
-          return { status: 'error', message: t(session.locale, 'loginAborted') };
+          return { status: 'error', message: t(session.locale)('loginAborted') };
         }
 
         const result = await provider.pollQr(session.pollData, session.locale);
@@ -136,12 +136,12 @@ export class QrLoginRuntime {
       if (this.#active.get(key) === session) this.#active.delete(key);
       return {
         status: 'error',
-        message: t(session.locale, 'pollError', { error: describeMusicError(error, session.locale) }),
+        message: t(session.locale)('pollError', { error: describeMusicError(error, session.locale) }),
       };
     }
 
     if (this.#active.get(key) === session) this.#active.delete(key);
-    return { status: 'expired', message: t(session.locale, 'timeout') };
+    return { status: 'expired', message: t(session.locale)('timeout') };
   }
 
   pruneExpired(): void {

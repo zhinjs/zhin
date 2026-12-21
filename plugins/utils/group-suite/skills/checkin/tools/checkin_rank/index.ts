@@ -17,16 +17,16 @@ export default defineAgentTool<{ limit?: number; group_id?: string }>({
   scopes: ['group'],
   async execute({ limit, group_id: requestedGroupId }, context) {
     const model = getCheckinModel(context.use(groupSuiteRuntimeToken).db);
-    if (!model) return t(context.locale, 'checkinDb');
+    if (!model) return t(context.locale)('checkinDb');
     const groupId = conversationKey(toolGroupConversation(context, requestedGroupId));
     const rows = await model.select().where({ context_type: 'group', context_id: groupId });
     const count = Math.min(Math.max(Number(limit) || 10, 1), 50);
     const ranked = [...rows]
       .sort((left, right) => Number(right.points ?? 0) - Number(left.points ?? 0))
       .slice(0, count);
-    if (ranked.length === 0) return t(context.locale, 'rankEmpty');
+    if (ranked.length === 0) return t(context.locale)('rankEmpty');
     return ranked.map((user, index) =>
-      t(context.locale, 'pointsToolRow', { rank: index + 1, name: String(user.user_name ?? user.user_id), points: Number(user.points ?? 0), days: Number(user.streak ?? 0) }),
+      t(context.locale)('pointsToolRow', { rank: index + 1, name: String(user.user_name ?? user.user_id), points: Number(user.points ?? 0), days: Number(user.streak ?? 0) }),
     ).join('\n');
   },
 });

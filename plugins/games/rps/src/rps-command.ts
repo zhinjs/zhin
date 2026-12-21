@@ -1,8 +1,10 @@
 import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 import { continueGame, handleChoice, startGame } from './game-flow.js';
 import { parseMove } from './engine.js';
 import type { SessionService } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function getRpsHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   return formatGameHelp({ presentation: message, title: { 'zh-CN': "✊✋✌️ 猜拳对决（三局两胜）", en: "✊✋✌️ Rock Paper Scissors (best of three)" }, commandPath: 'rps', actions: ['start', 'continue', 'quit'], footer: { 'zh-CN': "点击按钮或回复选项数字出拳。", en: "Choose a button or reply with its option number." } });
@@ -23,7 +25,7 @@ export async function runRpsCommand(
       const active = await services.getActiveByChannel(ch);
       const lines = [getRpsHelp(message), ''];
       if (active) {
-        lines.push(messages(active.locale ?? undefined, 'text1', { p0: active.player_name, p1: active.player_wins, p2: active.bot_wins }));
+        lines.push(messages(active.locale ?? undefined)('text1', { p0: active.player_name, p1: active.player_wins, p2: active.bot_wins }));
       } else {
         lines.push(gameCommandFeedback(message, 'noGame'), gameCommandHint(message, 'rps'));
       }
@@ -55,6 +57,4 @@ export async function runRpsCommand(
   } });
 }
 
-const messages = createMessages({
-  text1: { 'zh-CN': "进行中：{p0} · {p1}:{p2}", en: "Playing: {p0} · {p1}:{p2}" },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["rps-command"], en: localeEn["rps-command"] });

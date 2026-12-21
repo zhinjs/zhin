@@ -1,0 +1,24 @@
+{
+  "config": {
+    "validation-messages": {
+      "type": "{field}类型应为 {type}",
+      "maximum": "{field}不能大于 {limit}",
+      "minimum": "{field}不能小于 {limit}",
+      "exclusiveMaximum": "{field}必须小于 {limit}",
+      "exclusiveMinimum": "{field}必须大于 {limit}",
+      "minLength": "{field}长度不能少于 {limit} 个字符",
+      "maxLength": "{field}长度不能超过 {limit} 个字符",
+      "enum": "{field}必须是以下值之一：{values}",
+      "const": "{field}必须等于 {value}",
+      "pattern": "{field}格式不符合 {pattern}",
+      "environmentReference": "{field}只接受数值或 {reference} 形式的环境变量引用",
+      "required": "缺少必填字段 {property}",
+      "additionalProperties": "不支持的字段 {property}",
+      "format": "{field}应为有效的 {format}",
+      "minItems": "{field}至少需要 {limit} 项",
+      "maxItems": "{field}最多只能有 {limit} 项",
+      "fallback": "{field}不满足 {keyword} 约束（{detail}）",
+      "field": "字段 {path} "
+    }
+  }
+}

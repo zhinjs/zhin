@@ -46,7 +46,7 @@ import {
   type AdapterWorkbenchAlert,
 } from '@zhin.js/client';
 import { AccountDialog, type AccountDialogEditorState } from './AccountDialog.js';
-import { pickText, useLocale } from './i18n.js';
+import { pickText, useCurrentLocale } from './i18n.js';
 import {
   ActivityIcon,
   BellRingIcon,
@@ -254,7 +254,7 @@ export default function GithubWorkbench({
   initialWorkbench,
   initialDrift,
 }: GithubWorkbenchPageProps) {
-  const { locale } = useLocale();
+  const locale = useCurrentLocale();
   const [pluginId, setPluginId] = useState<string>('github');
   const [pluginIdReady, setPluginIdReady] = useState(false);
 

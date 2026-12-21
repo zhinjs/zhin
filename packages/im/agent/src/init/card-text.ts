@@ -45,7 +45,7 @@ const SENTINEL = /\uE000(\d+)\uE001/u;
 
 /**
  * Formats one catalog entry: framework text stays a template-capable string, every {@link CardLiteral}
- * value becomes its own literal piece. `format` is a `createMessages` translator bound to a locale.
+ * value becomes its own literal piece. `format` is a `createTranslator` translator bound to a locale.
  */
 export function cardLine(format: (values: Readonly<Record<string, string | number>>) => string, values: CardValues = {}): CardLine {
   const literals: string[] = [];

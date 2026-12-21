@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale } from 'zhin.js/i18n';
 import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import {
   CHAIN_PREFIX,
@@ -16,6 +16,8 @@ import {
 import type { ChainSessionRow } from './models.js';
 import { parseUsed, type SessionService } from './session-service.js';
 import { buildChainView, MAX_WRONG } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 function sessionMode(session: ChainSessionRow): MatchMode {
   return session.match_mode === 'char' ? 'char' : 'pinyin';
@@ -47,7 +49,7 @@ async function botTurn(
       player_score: session.player_score + 1,
     });
     const updated = (await services.getById(session.id))!;
-    return { session: updated, lines: [messages(locale, 'text1')], playerWon: true };
+    return { session: updated, lines: [messages(locale)('text1')], playerWon: true };
   }
 
   used.add(bot.text);
@@ -61,7 +63,7 @@ async function botTurn(
   });
   const updated = (await services.getById(session.id))!;
   const lines = [
-    messages(locale, 'text2', { p0: bot.text }) + (gloss ? `（${gloss}）` : ''),
+    messages(locale)('text2', { p0: bot.text }) + (gloss ? `（${gloss}）` : ''),
     promptLine(bot.text, mode, locale),
   ];
   return { session: updated, lines, playerWon: false };
@@ -78,9 +80,9 @@ export async function startGame(
     const locale = resolveLocale(active ? active.locale : message.locale);
     if (active) {
       if (active.player_id === message.sender.id) {
-        return messages(locale, 'text3');
+        return messages(locale)('text3');
       }
-      return messages(locale, 'text4', { p0: active.player_name });
+      return messages(locale)('text4', { p0: active.player_name });
     }
 
     const used = new Set<string>();
@@ -95,7 +97,7 @@ export async function startGame(
 
     const gloss = starter.gloss ?? getGloss(starter.text);
     return sendOrEditView(services, message, session, [
-      messages(locale, 'text5', { p0: modeLabel(matchMode, locale), p1: starter.text }) + (gloss ? `（${gloss}）` : ''),
+      messages(locale)('text5', { p0: modeLabel(matchMode, locale), p1: starter.text }) + (gloss ? `（${gloss}）` : ''),
       promptLine(starter.text, matchMode, locale),
     ]);
   } });
@@ -111,7 +113,7 @@ export async function continueGame(
       message.sender.id,
     );
     const locale = resolveLocale(session ? session.locale : message.locale);
-    if (!session) return messages(locale, 'text6');
+    if (!session) return messages(locale)('text6');
     return sendOrEditView(services, message, session);
   } });
 }
@@ -132,7 +134,7 @@ export async function processIdiomText(
     const idiom = normalizeInput(raw);
     // 格式不合规（非四字）只提示、不扣失误：避免闲聊（「好的」「谢谢」）被累计判负
     if (!/^[\u4e00-\u9fff]{4}$/.test(idiom)) {
-      return messages(locale, 'text7');
+      return messages(locale)('text7');
     }
     const check = validatePlayerIdiom(idiom, session.last_idiom, mode, used, locale);
     if (!check.ok) {
@@ -147,7 +149,7 @@ export async function processIdiomText(
         const updated = (await services.getById(session.id))!;
         return (await sendOrEditView(services, message, updated, [
           check.reason!,
-          messages(locale, 'text8'),
+          messages(locale)('text8'),
         ])) ?? null;
       }
       await services.updateSession(session.id, { wrong_count: wrong, streak: 0 });
@@ -171,7 +173,7 @@ export async function processIdiomText(
     });
 
     const current = (await services.getById(session.id))!;
-    const userLine = messages(locale, 'text9', { p0: idiom }) + (gloss ? `（${gloss}）` : '');
+    const userLine = messages(locale)('text9', { p0: idiom }) + (gloss ? `（${gloss}）` : '');
 
     const botResult = await botTurn(services, current, used);
     return (await sendOrEditView(services, message, botResult.session, [
@@ -190,8 +192,8 @@ export async function handleChoice(
   return services.runInScope({ scope: channelKey(message), run: async () => {
     const session = await services.getById(sessionId);
     const locale = resolveLocale(session ? session.locale : message.locale);
-    if (!session) return messages(locale, 'text10');
-    if (session.player_id !== message.sender.id) return messages(locale, 'text11');
+    if (!session) return messages(locale)('text10');
+    if (session.player_id !== message.sender.id) return messages(locale)('text11');
 
     const mode = sessionMode(session);
 
@@ -213,13 +215,13 @@ export async function handleChoice(
       const updated = (await services.getById(session.id))!;
       const gloss = starter.gloss ?? getGloss(starter.text);
       return (await sendOrEditView(services, message, updated, [
-        messages(locale, 'text12', { p0: starter.text }) + (gloss ? `（${gloss}）` : ''),
+        messages(locale)('text12', { p0: starter.text }) + (gloss ? `（${gloss}）` : ''),
         promptLine(starter.text, mode, locale),
       ])) ?? null;
     }
 
     if (session.status !== 'active') {
-      return messages(locale, 'text13');
+      return messages(locale)('text13');
     }
 
     const used = parseUsed(session.used_idioms);
@@ -231,15 +233,15 @@ export async function handleChoice(
         await services.updateSession(session.id, { status: 'won', player_score: session.player_score + 1 });
         const updated = (await services.getById(session.id))!;
         return (await sendOrEditView(services, message, updated, [
-          messages(locale, 'text14'),
+          messages(locale)('text14'),
         ])) ?? null;
       }
       const gloss = getGloss(hint);
       await services.updateSession(session.id, { hints_used: session.hints_used + 1, streak: 0 });
       const updated = (await services.getById(session.id))!;
       return (await sendOrEditView(services, message, updated, [
-        messages(locale, 'text15', { p0: hint }) + (gloss ? `（${gloss}）` : ''),
-        messages(locale, 'text16'),
+        messages(locale)('text15', { p0: hint }) + (gloss ? `（${gloss}）` : ''),
+        messages(locale)('text16'),
       ])) ?? null;
     }
 
@@ -251,40 +253,20 @@ export async function handleChoice(
       });
       const updated = (await services.getById(session.id))!;
       return (await sendOrEditView(services, message, updated, [
-        messages(locale, 'text17'),
+        messages(locale)('text17'),
       ])) ?? null;
     }
 
     if (choiceId === 'quit') {
       await services.updateSession(session.id, { status: 'lost', bot_score: session.bot_score + 1 });
       const updated = (await services.getById(session.id))!;
-      return (await sendOrEditView(services, message, updated, [messages(locale, 'text18')])) ?? null;
+      return (await sendOrEditView(services, message, updated, [messages(locale)('text18')])) ?? null;
     }
 
-    return messages(locale, 'text19');
+    return messages(locale)('text19');
   } });
 }
 
 export { CHAIN_PREFIX };
 
-const messages = createMessages({
-  text1: { 'zh-CN': "🎉 机器人接不上，你赢本局！", en: "🎉 The bot has no next idiom. You win!" },
-  text2: { 'zh-CN': "🤖 机器人：{p0}", en: "🤖 Bot: {p0}" },
-  text3: { 'zh-CN': "你已有进行中的接龙，请使用当前对局的操作入口继续。", en: "You already have an active idiom chain. Continue using its controls." },
-  text4: { 'zh-CN': "本频道 {p0} 正在成语接龙。", en: "{p0} is playing an idiom chain in this channel." },
-  text5: { 'zh-CN': "🎬 {p0}开局！我先出：**{p1}**", en: "🎬 Starting {p0}! My first idiom: **{p1}**" },
-  text6: { 'zh-CN': "你没有进行中的接龙。", en: "You have no active idiom chain." },
-  text7: { 'zh-CN': "接龙请输入**四字成语**（这条不算失误）。", en: "Enter a **four-character Chinese idiom** (this does not count as a mistake)." },
-  text8: { 'zh-CN': "失误过多，本局结束。", en: "Too many mistakes. This game has ended." },
-  text9: { 'zh-CN': "✅ 你：{p0}", en: "✅ You: {p0}" },
-  text10: { 'zh-CN': "对局不存在。", en: "This game no longer exists." },
-  text11: { 'zh-CN': "这是别人的接龙。", en: "This idiom chain belongs to another player." },
-  text12: { 'zh-CN': "🎬 新一局！我先出：**{p0}**", en: "🎬 New game! My first idiom: **{p0}**" },
-  text13: { 'zh-CN': "本局已结束，请点击再来一局。", en: "This game has ended. Choose Play again." },
-  text14: { 'zh-CN': "💡 词库中暂无可用提示，你赢了！", en: "💡 No next idiom is available in the dictionary. You win!" },
-  text15: { 'zh-CN': "💡 提示：可试 **{p0}**", en: "💡 Hint: try **{p0}**" },
-  text16: { 'zh-CN': "（使用提示会清零连击）", en: "(Using a hint resets your streak)" },
-  text17: { 'zh-CN': "⏭️ 你选择跳过，机器人得一分。", en: "⏭️ You skipped. The bot gets a point." },
-  text18: { 'zh-CN': "🏳️ 你认输了。", en: "🏳️ You conceded." },
-  text19: { 'zh-CN': "未知操作。", en: "Unknown action." },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["game-flow"], en: localeEn["game-flow"] });

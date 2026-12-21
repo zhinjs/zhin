@@ -684,7 +684,7 @@ export class InboundRuntime {
       owner: resolution.owner, notified: resolution.notify === true }));
     if (resolution.notify) {
       try {
-        await message.$replyFrom(snapshot.root, interactionMessages(message.locale, 'exited'));
+        await message.$replyFrom(snapshot.root, interactionMessages(message.locale)('exited'));
       } catch (error) {
         // The notice is a courtesy: the new message is processed whether or not it was delivered.
         logger.warn(formatCompact({ op: 'interaction_exit_notice_failed', error: logSafeError(error) }));

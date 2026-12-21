@@ -37,23 +37,23 @@ export function explainCommandPermissions(
   const defaultedRoles = options.rolesKnown === true && !!subject.sender && subject.sender.chatRole === undefined;
   const actualAdapter = operationClientAdapter(options.source);
   const adapter: PermissionConditionExplanation = !command.adapter
-    ? { outcome: 'not_evaluated', reason: commandMessages(locale, 'noAdapter') }
-    : !actualAdapter ? { outcome: 'unknown', reason: commandMessages(locale, 'missingEndpoint') }
-      : { outcome: commandAdapterMatches(command, options.source) ? 'match' : 'mismatch', reason: commandMessages(locale, 'adapterComparison') };
+    ? { outcome: 'not_evaluated', reason: commandMessages(locale)('noAdapter') }
+    : !actualAdapter ? { outcome: 'unknown', reason: commandMessages(locale)('missingEndpoint') }
+      : { outcome: commandAdapterMatches(command, options.source) ? 'match' : 'mismatch', reason: commandMessages(locale)('adapterComparison') };
   const rules = explainPermitRules(command.permit ?? [], subject, { rolesKnown: options.rolesKnown, locale });
   const conditions = [...(command.adapter ? [adapter] : []), ...rules];
   let summary: PermissionConditionExplanation;
-  if (conditions.some(item => item.outcome === 'mismatch')) summary = { outcome: 'mismatch', reason: commandMessages(locale, 'conditionMismatch') };
+  if (conditions.some(item => item.outcome === 'mismatch')) summary = { outcome: 'mismatch', reason: commandMessages(locale)('conditionMismatch') };
   else if ((rules.length > 0 && options.permissionHost !== 'present') || conditions.some(item => item.outcome === 'unknown')) {
     summary = { outcome: 'unknown', reason: rules.length > 0 && options.permissionHost !== 'present'
-      ? commandMessages(locale, 'missingPermissionHost') : commandMessages(locale, 'missingEvidence') };
-  } else if (rules.length === 0) summary = { outcome: 'not_evaluated', reason: commandMessages(locale, 'noPermit') };
-  else if (conditions.some(item => item.outcome === 'not_evaluated')) summary = { outcome: 'not_evaluated', reason: commandMessages(locale, 'uncheckedConditions') };
-  else summary = { outcome: 'match', reason: commandMessages(locale, 'conditionsMatch') };
+      ? commandMessages(locale)('missingPermissionHost') : commandMessages(locale)('missingEvidence') };
+  } else if (rules.length === 0) summary = { outcome: 'not_evaluated', reason: commandMessages(locale)('noPermit') };
+  else if (conditions.some(item => item.outcome === 'not_evaluated')) summary = { outcome: 'not_evaluated', reason: commandMessages(locale)('uncheckedConditions') };
+  else summary = { outcome: 'match', reason: commandMessages(locale)('conditionsMatch') };
   return Object.freeze({ permissionHost: options.permissionHost, adapter: Object.freeze(adapter), rules, summary: Object.freeze(summary),
-    unconstrained: Object.freeze([commandMessages(locale, 'unconstrained')]),
-    assumptions: Object.freeze([commandMessages(locale, 'simulatedIdentity'), commandMessages(locale, 'unevaluatedCode'),
+    unconstrained: Object.freeze([commandMessages(locale)('unconstrained')]),
+    assumptions: Object.freeze([commandMessages(locale)('simulatedIdentity'), commandMessages(locale)('unevaluatedCode'),
       ...(defaultedRoles
-        ? [commandMessages(locale, 'defaultedRole')] : [])]),
+        ? [commandMessages(locale)('defaultedRole')] : [])]),
   });
 }

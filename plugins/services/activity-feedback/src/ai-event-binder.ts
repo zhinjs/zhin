@@ -42,7 +42,7 @@ export function createActivityFeedbackAIEventHandlers(
       if (typeof payload.iterations === 'number' && payload.iterations > 1) {
         const progress = payload.iterationProgress;
         const text = payload.content?.trim() || (progress
-          ? t(locale(payload), 'iteration', { iteration: progress.current, maxIterations: progress.total })
+          ? t(locale(payload))('iteration', { iteration: progress.current, maxIterations: progress.total })
           : undefined);
         if (text) await orchestrator.updatePhaseText(payload, 'active', text);
       }
@@ -79,14 +79,14 @@ export function createActivityFeedbackAIEventHandlers(
 
     onToolCall: async (payload) => {
       if (!isActivityFeedbackEnabled(payload, 'active') || !payload.toolName?.trim()) return;
-      const text = t(locale(payload), 'toolCall', { tool: payload.toolName.trim() });
+      const text = t(locale(payload))('toolCall', { tool: payload.toolName.trim() });
       await orchestrator.updatePhaseText(payload, 'thinking', text);
       await orchestrator.updatePhaseText(payload, 'active', text);
     },
 
     onToolResult: async (payload) => {
       if (!isActivityFeedbackEnabled(payload, 'active') || !payload.toolName?.trim()) return;
-      const text = t(locale(payload), payload.status === 'error' || payload.error ? 'toolIncomplete' : 'toolDone', { tool: payload.toolName.trim() });
+      const text = t(locale(payload))(payload.status === 'error' || payload.error ? 'toolIncomplete' : 'toolDone', { tool: payload.toolName.trim() });
       await orchestrator.updatePhaseText(payload, 'thinking', text);
       await orchestrator.updatePhaseText(payload, 'active', text);
     },

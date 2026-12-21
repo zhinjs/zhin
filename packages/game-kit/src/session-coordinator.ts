@@ -25,13 +25,13 @@ export class GameSessionConflictError extends UserFacingError {
     readonly sessionId: string,
     readonly userId: string,
   ) {
-    super(gameMessages('zh-CN', 'conflict', { active: activeGameId, requested: requestedGameId }));
+    super(gameMessages('zh-CN')('conflict', { active: activeGameId, requested: requestedGameId }));
     this.name = 'GameSessionConflictError';
   }
 
   /** Format at the reply boundary; session admission has no current-user locale. */
   override format(locale?: Locale): string {
-    return gameMessages(locale, 'conflict', { active: this.activeGameId, requested: this.requestedGameId });
+    return gameMessages(locale)('conflict', { active: this.activeGameId, requested: this.requestedGameId });
   }
 }
 

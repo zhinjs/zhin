@@ -1,4 +1,4 @@
-import { createMessages, resolveLocale } from 'zhin.js/i18n';
+import { createTranslator, resolveLocale } from 'zhin.js/i18n';
 import { formatGameHelp, gameCommandHint, gameCommandFeedback, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import {
   continueAdventure,
@@ -7,16 +7,11 @@ import {
 } from './game-flow.js';
 import { formatAchievements, formatMapProgress, formatProgressCompact } from './profile-format.js';
 import type { GameServices } from './session-service.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 
-const messages = createMessages({
-  map: { 'zh-CN': '全图探索进度', en: 'Exploration map' },
-  achievements: { 'zh-CN': '成就列表', en: 'Achievements' },
-  choices: { 'zh-CN': '推进方式：点击选项按钮，或回复数字（1、2…）', en: 'Choose an option button, or reply with its number (1, 2, …).' },
-  channel: { 'zh-CN': '— 当前频道 —', en: '— Current channel —' },
-  noGame: { 'zh-CN': '你没有进行中的冒险。', en: 'You have no active adventure.' },
-  quit: { 'zh-CN': '你已放弃冒险。', en: 'You have abandoned the adventure.' },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["adv-command"], en: localeEn["adv-command"] });
 
 export function getAdvHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'>): string {
   const locale = resolveLocale(message.locale);
@@ -25,10 +20,10 @@ export function getAdvHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'>
   if (command !== undefined) {
     // 子命令与命令名同一种语言（plugins/games/README.md「命令命名约定」）。
     const zh = /\p{Script=Han}/u.test(command);
-    lines.push(`${command} ${zh ? '地图' : 'map'} — ${messages(locale, 'map')}`);
-    lines.push(`${command} ${zh ? '成就' : 'achievements'} — ${messages(locale, 'achievements')}`);
+    lines.push(`${command} ${zh ? '地图' : 'map'} — ${messages(locale)('map')}`);
+    lines.push(`${command} ${zh ? '成就' : 'achievements'} — ${messages(locale)('achievements')}`);
   }
-  lines.push('', messages(locale, 'choices'));
+  lines.push('', messages(locale)('choices'));
   return lines.join('\n');
 }
 export const ADV_HELP = getAdvHelp({});
@@ -49,10 +44,10 @@ export async function runAdvCommand(
       const profile = await services.profiles.getOrCreate(userId, userName);
       const lines = [getAdvHelp(message), '', formatProgressCompact(profile), ''];
       if (active) {
-        lines.push(messages(locale, 'channel'));
+        lines.push(messages(locale)('channel'));
         lines.push(sessionSummary(active));
       } else {
-        lines.push(messages(locale, 'noGame') + gameCommandHint(message, 'adv'));
+        lines.push(messages(locale)('noGame') + gameCommandHint(message, 'adv'));
       }
       return lines.join('\n');
     }
@@ -77,9 +72,9 @@ export async function runAdvCommand(
 
     if (action === 'quit') {
       const row = await services.sessions.getActiveForUser(ch, userId);
-      if (!row) return messages(locale, 'noGame');
+      if (!row) return messages(locale)('noGame');
       await services.sessions.updateSession(row.id, { status: 'aborted' });
-      return messages(resolveLocale(row.locale), 'quit');
+      return messages(resolveLocale(row.locale))('quit');
     }
 
     return `${gameCommandFeedback(message, 'unknown', action)}\n\n${getAdvHelp(message)}`;

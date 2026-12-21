@@ -21,7 +21,7 @@ export default defineAgentTool({
     return runCalendarTool(async () => {
       const runtime = context.use(calendarRuntimeToken);
       if (!runtime.provider)
-        return t(context.locale, 'disabled');
+        return t(context.locale)('disabled');
       const timezone = runtime.config.timezone;
       const events = await runtime.provider.listEvents(
         parseDateTimeInZone(from, timezone),
@@ -29,11 +29,11 @@ export default defineAgentTool({
         context.signal
       );
       if (events.length === 0)
-        return t(context.locale, 'noEvents', { provider: runtime.provider.name, from, to });
+        return t(context.locale)('noEvents', { provider: runtime.provider.name, from, to });
       return events
         .map(
           (event) =>
-            `• ${event.start} → ${event.end}  ${event.title || t(context.locale, 'untitled')}${
+            `• ${event.start} → ${event.end}  ${event.title || t(context.locale)('untitled')}${
               event.location ? ` @ ${event.location}` : ""
             }  [${event.id}]`
         )

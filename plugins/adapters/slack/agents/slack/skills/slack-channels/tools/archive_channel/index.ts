@@ -15,6 +15,6 @@ export default defineAgentTool<Record<string, never>>({
     const client = context.$client;
     await client.conversations.archive({ channel });
     const success = true;
-    return { success, message: success ? t(context.locale, 'channelArchived') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('channelArchived') : t(context.locale)('operationFailed') };
   },
 });

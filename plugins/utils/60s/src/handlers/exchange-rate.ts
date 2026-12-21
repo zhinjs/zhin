@@ -12,10 +12,10 @@ export default async function (client: SixtySClient, args: { from?: string; to?:
     Object.keys(params).length ? params : undefined,
     locale,
   );
-  const lines = [t(locale, 'exchange'), ''];
+  const lines = [t(locale)('exchange'), ''];
   const base = data.base_code || args.from || 'CNY';
-  lines.push(t(locale, 'base', { value: String(base) }));
-  if (data.updated) lines.push(t(locale, 'updated', { value: String(data.updated) }));
+  lines.push(t(locale)('base', { value: String(base) }));
+  if (data.updated) lines.push(t(locale)('updated', { value: String(data.updated) }));
   lines.push('');
   const rates = asArray(data.rates);
   const targetCurrencies = args.to

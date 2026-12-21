@@ -13,6 +13,6 @@ export default defineAgentTool<{ message_id: string; reaction: string }>({
   tags: ['telegram'],
   async execute({ message_id, reaction }, context) {
     const success = await context.$client.setMessageReaction(currentChat(context, { allowPrivate: true }), Number(message_id), reaction);
-    return { success, message: success ? t(context.locale, 'reactionAdded', { p0: reaction }) : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('reactionAdded', { p0: reaction }) : t(context.locale)('operationFailed') };
   },
 });

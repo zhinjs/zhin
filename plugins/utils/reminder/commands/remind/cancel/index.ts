@@ -13,7 +13,7 @@ export default defineCommand({
       const actor = reminderActor(input, locale);
       const resolved = resolveReminderRef(await service.list(actor), params.id, locale);
       if (resolved.kind === 'error') return resolved.message;
-      return await service.cancel(actor, resolved.task.id) ? t(locale, 'cancelled') : t(locale, 'notFound');
+      return await service.cancel(actor, resolved.task.id) ? t(locale)('cancelled') : t(locale)('notFound');
     });
   },
 });

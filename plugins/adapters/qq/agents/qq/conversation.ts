@@ -11,7 +11,7 @@ export type QqToolContext = ToolExecutionContext<unknown, 'qq'>;
 export function currentConversation(context: QqToolContext) {
   const { origin } = context;
   if (origin.kind !== 'im' || origin.platform !== 'qq' || !origin.conversation) {
-    throw new Error(t(context.locale, 'conversationRequired'));
+    throw new Error(t(context.locale)('conversationRequired'));
   }
   context.signal.throwIfAborted();
   return origin.conversation;
@@ -20,7 +20,7 @@ export function currentConversation(context: QqToolContext) {
 /** Current QQ group_openid. */
 export function currentGroup(context: QqToolContext): string {
   const conversation = currentConversation(context);
-  if (conversation.kind !== 'group') throw new Error(t(context.locale, 'groupRequired'));
+  if (conversation.kind !== 'group') throw new Error(t(context.locale)('groupRequired'));
   return conversation.id;
 }
 
@@ -28,7 +28,7 @@ export function currentGroup(context: QqToolContext): string {
 export function currentGuildChannel(context: QqToolContext): { guildId: string; channelId: string } {
   const conversation = currentConversation(context);
   const guildId = conversation.parent?.kind === 'channel' ? conversation.parent.id : '';
-  if (conversation.kind !== 'channel' || !guildId) throw new Error(t(context.locale, 'channelRequired'));
+  if (conversation.kind !== 'channel' || !guildId) throw new Error(t(context.locale)('channelRequired'));
   return { guildId, channelId: conversation.id };
 }
 
@@ -48,12 +48,12 @@ export function resolveMessageTarget(context: QqToolContext, id: string): QqMess
   const conversation = currentConversation(context);
   const kind = qqOutboundKind(conversation);
   const value = id.trim();
-  if (!value) throw new Error(t(context.locale, 'messageOutsideConversation'));
+  if (!value) throw new Error(t(context.locale)('messageOutsideConversation'));
   let compound: ReturnType<typeof parseCompoundMessageId> | undefined;
   try { compound = parseCompoundMessageId(value); } catch { compound = undefined; }
   if (compound) {
     if (compound.kind !== kind || compound.channelId !== conversation.id || !compound.qqMsgId) {
-      throw new Error(t(context.locale, 'messageOutsideConversation'));
+      throw new Error(t(context.locale)('messageOutsideConversation'));
     }
     return { kind, targetId: conversation.id, messageId: compound.qqMsgId, ownOutbound: true };
   }
@@ -67,15 +67,15 @@ export async function recallTarget(context: QqToolContext, target: QqMessageTarg
     private: client.recallPrivateMessage, group: client.recallGroupMessage,
     channel: client.recallGuildMessage, direct: client.recallDirectMessage,
   }[target.kind];
-  if (!recall) return { success: false, message: t(context.locale, 'recallUnconfirmed') };
+  if (!recall) return { success: false, message: t(context.locale)('recallUnconfirmed') };
   try {
     const result = await recall.call(client, target.targetId, target.messageId);
     const success = result !== false;
-    return { success, message: t(context.locale, success ? 'messageRecalled' : 'recallUnconfirmed') };
+    return { success, message: t(context.locale)(success ? 'messageRecalled' : 'recallUnconfirmed') };
   } catch (error) {
     return {
       success: false,
-      message: t(context.locale, 'recallUnconfirmed'),
+      message: t(context.locale)('recallUnconfirmed'),
       error: error instanceof Error ? error.message : String(error),
     };
   }

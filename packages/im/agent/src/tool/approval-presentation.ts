@@ -1,5 +1,7 @@
-import { createMessages, type Locale } from '@zhin.js/kernel';
+import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { codeDisplayName } from '../security/high-risk-explain.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Keep internal qualified names out of the question when a tool describes its action. */
 export function approvalActionLabel(toolName: string, description?: string): string {
@@ -25,16 +27,7 @@ export interface ApprovalActionTool {
 /** #1250 b100: longest upstream description shown on the first line, in code points (before `…`). */
 export const MAX_UPSTREAM_ACTION_CHARS = 200;
 
-const actionMessages = createMessages({
-  upstream: {
-    'zh-CN': '上游描述（MCP 服务 {server} 提供，未经核实）：{text}',
-    en: 'Upstream description (from MCP server {server}, unverified): {text}',
-  },
-  mcpCall: {
-    'zh-CN': '调用 MCP 服务 {server} 的工具 {tool}',
-    en: 'Calling tool {tool} of MCP server {server}',
-  },
-});
+const actionMessages = createTranslator({ "zh-CN": localeZhCN.tool["approval-presentation"], en: localeEn.tool["approval-presentation"] });
 
 /** Line terminators a code span must not contain (most Markdown renderers end a code span at a line). */
 const LITERAL_LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/gu;
@@ -128,9 +121,9 @@ export function describeApprovalAction(tool: ApprovalActionTool, locale?: Locale
     const prefix = `${server}__`;
     const upstreamName = tool.name.startsWith(prefix) && tool.name.length > prefix.length
       ? tool.name.slice(prefix.length) : tool.name;
-    return actionMessages(locale, 'mcpCall', { server: codeDisplayName(server), tool: codeDisplayName(upstreamName) });
+    return actionMessages(locale)('mcpCall', { server: codeDisplayName(server), tool: codeDisplayName(upstreamName) });
   }
-  return actionMessages(locale, 'upstream', {
+  return actionMessages(locale)('upstream', {
     server: codeDisplayName(server),
     // #1250 b102: shown literally (one inline code span), never as Markdown.
     text: markdownLiteral(truncate(first, MAX_UPSTREAM_ACTION_CHARS)),

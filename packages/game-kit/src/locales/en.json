@@ -1,0 +1,28 @@
+{
+  "game-command-help": {
+    "help": "Help",
+    "start": "Start a game",
+    "continue": "Continue the current game",
+    "quit": "End the current game (no result recorded)",
+    "forfeit": "Concede and end the game",
+    "bot": "Play against the bot",
+    "join": "Join the queue",
+    "leave": "Leave the queue",
+    "spectate": "Spectate",
+    "unknown": "Unknown subcommand: {action}",
+    "noGame": "You have no active game.",
+    "startHint": "Send “{command}” to start."
+  },
+  "messages": {
+    "chooseNumber": "Reply with a number to choose",
+    "replyOrdinalOrLabel": "You can also reply with the number or the button text",
+    "replyLabel": "You can also reply with the button text",
+    "lobby": "🎮 Game lobby",
+    "noGames": "No game plugins are loaded.",
+    "installGame": "Install and enable a game package such as `@zhin.js/plugin-guess-number`, then try again.",
+    "loaded": "Loaded:",
+    "startHint": "Send a listed command to start; follow the game instructions to reply during play.",
+    "conflict": "You already have an active “{active}” game in this channel. Finish it before starting “{requested}”.",
+    "stale": "{icon} The {title} game ended due to inactivity."
+  }
+}

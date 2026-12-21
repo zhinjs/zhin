@@ -75,13 +75,13 @@ export class GameIndex {
   formatHelp(locale: Locale = 'zh-CN', formatter?: GameCommandFormatter): string {
     if (this.#games.length === 0) {
       return [
-        gameMessages(locale, 'lobby'),
+        gameMessages(locale)('lobby'),
         '',
-        gameMessages(locale, 'noGames'),
-        gameMessages(locale, 'installGame'),
+        gameMessages(locale)('noGames'),
+        gameMessages(locale)('installGame'),
       ].join('\n');
     }
-    const lines = [gameMessages(locale, 'lobby'), '', gameMessages(locale, 'loaded')];
+    const lines = [gameMessages(locale)('lobby'), '', gameMessages(locale)('loaded')];
     for (const game of this.#games) {
       const quickStart = game.quickStartI18n?.[locale] ?? game.quickStart;
       const start = quickStart ? ` ${quickStart}` : '';
@@ -89,7 +89,7 @@ export class GameIndex {
       lines.push(`${game.icon} **${game.titleI18n?.[locale] ?? game.title}**${command ? ` — \`${command}${start}\`` : ''}`);
       lines.push(`   ${game.descriptionI18n?.[locale] ?? game.description}`);
     }
-    if (formatter) lines.push('', gameMessages(locale, 'startHint'));
+    if (formatter) lines.push('', gameMessages(locale)('startHint'));
     return lines.join('\n');
   }
 

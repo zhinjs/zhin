@@ -4,8 +4,10 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import { redactGithubSecrets, type GhClient, type GitHubBotIdentity } from './gh-client.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 const REPO_FULL_NAME_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const GIT_REF_ILLEGAL_CHARS = new Set('~^:?*[\\`;');
@@ -30,7 +32,7 @@ export function assertRepoFullName(repo: string, locale?: Locale): string {
     !REPO_FULL_NAME_RE.test(repo) ||
     repo.split('/').some((seg) => seg === '' || seg.startsWith('-') || /^\.+$/.test(seg))
   ) {
-    throw new TypeError(t(locale, 'invalidRepo', { value: JSON.stringify(repo) }));
+    throw new TypeError(t(locale)('invalidRepo', { value: JSON.stringify(repo) }));
   }
   return repo;
 }
@@ -40,7 +42,7 @@ export function assertRepoFullName(repo: string, locale?: Locale): string {
  */
 export function assertGitRefName(ref: string, locale?: Locale): string {
   if (typeof ref !== 'string' || ref.length === 0) {
-    throw new TypeError(t(locale, 'invalidRef', { value: JSON.stringify(ref) }));
+    throw new TypeError(t(locale)('invalidRef', { value: JSON.stringify(ref) }));
   }
   if (
     ref.startsWith('-') ||
@@ -49,7 +51,7 @@ export function assertGitRefName(ref: string, locale?: Locale): string {
     ref.endsWith('/') ||
     ref.endsWith('.')
   ) {
-    throw new TypeError(t(locale, 'invalidRef', { value: JSON.stringify(ref) }));
+    throw new TypeError(t(locale)('invalidRef', { value: JSON.stringify(ref) }));
   }
   return ref;
 }
@@ -161,7 +163,7 @@ export class WorkspaceManager {
       proc.stdout.on('data', (d: Buffer) => { stdoutChunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)); });
       proc.stderr.on('data', (d: Buffer) => { stderrChunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)); });
       proc.on('error', (err: NodeJS.ErrnoException) => {
-        if (err.code === 'ENOENT') reject(new Error(t(locale, 'missingGit')));
+        if (err.code === 'ENOENT') reject(new Error(t(locale)('missingGit')));
         else reject(new Error(this.redactError(err.message, secrets)));
       });
       proc.on('close', (code) => {
@@ -185,16 +187,16 @@ export class WorkspaceManager {
   async ensureRepo(repo: string, locale?: Locale): Promise<string> {
     repo = assertRepoFullName(repo, locale);
     if (!this.gh.isAppAuth) {
-      throw new Error(t(locale, 'appRequired'));
+      throw new Error(t(locale)('appRequired'));
     }
     const token = await this.gh.ensureInstallationTokenForRepo(repo);
-    if (!token) throw new Error(t(locale, 'repoTokenUnavailable', { repo }));
+    if (!token) throw new Error(t(locale)('repoTokenUnavailable', { repo }));
 
     const repoPath = this.getRepoPath(repo, locale);
     fs.mkdirSync(path.dirname(repoPath), { recursive: true });
 
     const identity = await this.gh.getBotIdentity();
-    if (!identity) throw new Error(t(locale, 'missingIdentity'));
+    if (!identity) throw new Error(t(locale)('missingIdentity'));
 
     const cloneUrl = this.gh.buildCloneUrl(repo, token);
     const tokenSecrets = [token, encodeURIComponent(token)];
@@ -239,32 +241,21 @@ export class WorkspaceManager {
     branch = assertGitRefName(branch, locale);
     const repoPath = this.getRepoPath(repo, locale);
     if (!fs.existsSync(repoPath)) {
-      throw new Error(t(locale, 'missingWorkspace', { path: repoPath }));
+      throw new Error(t(locale)('missingWorkspace', { path: repoPath }));
     }
 
     const token = await this.gh.ensureInstallationTokenForRepo(repo);
-    if (!token) throw new Error(t(locale, 'missingToken'));
+    if (!token) throw new Error(t(locale)('missingToken'));
     const tokenSecrets = [token, encodeURIComponent(token)];
     await this.runGit(repoPath, ['remote', 'set-url', 'origin', this.gh.buildCloneUrl(repo, token)], undefined, locale, tokenSecrets);
 
     const status = await this.runGit(repoPath, ['status', '--porcelain'], undefined, locale);
-    if (!status.trim()) return t(locale, 'noChanges');
+    if (!status.trim()) return t(locale)('noChanges');
 
     await this.runGit(repoPath, ['add', '-A'], undefined, locale);
     await this.runGit(repoPath, ['commit', '-m', message], undefined, locale);
     await this.runGit(repoPath, ['push', '-u', 'origin', branch], undefined, locale, tokenSecrets);
-    return t(locale, 'pushed', { branch });
+    return t(locale)('pushed', { branch });
   }
 }
-const t = createMessages({
-  invalidRepo: { 'zh-CN': '非法的仓库全名: {value}', en: 'Invalid repository name: {value}' },
-  invalidRef: { 'zh-CN': '非法的 git ref: {value}', en: 'Invalid git ref: {value}' },
-  missingGit: { 'zh-CN': 'git 未安装', en: 'git is not installed' },
-  appRequired: { 'zh-CN': 'GitHub App 认证未配置，无法托管工作区', en: 'GitHub App authentication is not configured; the workspace is unavailable' },
-  repoTokenUnavailable: { 'zh-CN': '无法获取 {repo} 的 Installation Token', en: 'Cannot obtain an Installation Token for {repo}' },
-  missingIdentity: { 'zh-CN': '无法解析 GitHub App Bot 身份', en: 'Cannot resolve the GitHub App bot identity' },
-  missingWorkspace: { 'zh-CN': '工作区不存在: {path}，请先准备工作区', en: 'Workspace does not exist: {path}. Prepare the workspace first' },
-  missingToken: { 'zh-CN': 'Installation Token 不可用', en: 'Installation Token is unavailable' },
-  noChanges: { 'zh-CN': '没有可提交的变更', en: 'No changes to commit' },
-  pushed: { 'zh-CN': '已 push 到 origin/{branch}', en: 'Pushed to origin/{branch}' },
-});
+const t = createTranslator({ "zh-CN": localeZhCN["workspace-manager"], en: localeEn["workspace-manager"] });

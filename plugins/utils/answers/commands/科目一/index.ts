@@ -12,9 +12,9 @@ export default defineCommand<AnswersConfig>({
   execute(context) {
     const { input, use, locale } = context;
     const settings = answersSettingsFor(context);
-    if (!settings.enableDrivingQuiz) return messages(locale, 'disabled');
+    if (!settings.enableDrivingQuiz) return messages(locale)('disabled');
     const key = quizKey(input);
-    if (!key) return messages(locale, 'conversation');
+    if (!key) return messages(locale)('conversation');
     const question = use(quizServiceToken).ask({ key: key, kind: 'driving', bank: DRIVING_QUESTIONS, timeoutSeconds: settings.quizTimeoutSeconds, now: Date.now(), locale: locale });
     return formatQuestion('driving', question, settings.quizTimeoutSeconds, locale);
   },

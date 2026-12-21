@@ -1,0 +1,48 @@
+{
+  "agents": {
+    "qq": {
+      "messages": {
+        "operationFailed": "操作失败",
+        "roleAdded": "已给成员添加角色",
+        "createFailed": "创建失败",
+        "namedRoleCreated": "角色 \"{p0}\" 创建成功",
+        "roleRemoved": "已移除成员的角色",
+        "conversationRequired": "此操作需要当前 QQ 官方机器人会话",
+        "groupRequired": "此操作仅支持当前 QQ 群",
+        "channelRequired": "此操作仅支持当前 QQ 频道子频道",
+        "messageOutsideConversation": "该消息 ID 不属于当前会话，请勿猜测消息 ID",
+        "ownMessageRequired": "该工具只能撤回机器人自己发送的消息（发送回执里的消息 ID）",
+        "botNotManager": "机器人当前不是本群群主或管理员，平台不允许此操作",
+        "targetNotMember": "目标必须是本群的普通成员（官方不允许处置群主、管理员或机器人）",
+        "messageRecalled": "平台已确认撤回消息",
+        "recallUnconfirmed": "平台未确认撤回成功（官方只允许撤回 2 分钟内的消息），请勿自动重试",
+        "memberKicked": "已将成员 {p0} 移出本群",
+        "blacklistFailed": "成员已移出，但加入黑名单失败",
+        "muted": "已禁言 {user} {seconds} 秒",
+        "unmuted": "已解除 {user} 的禁言",
+        "joinApproved": "已通过 {user} 的入群申请",
+        "joinDeclined": "已拒绝 {user} 的入群申请"
+      }
+    }
+  },
+  "i18n": {
+    "bindTaskFailed": "获取绑定任务失败: {error}",
+    "kindPrompt": "请回复 public（公域）或 private（私域），确认后保存账号；需手动启动。",
+    "cancelHint": "也可发 {command} 取消。",
+    "bindingBusy": "⚠️ 有进行中的扫码绑定，请先取消当前绑定流程",
+    "kindBusy": "⚠️ endpoint「{id}」等待公域/私域选择，请回复 public/private",
+    "endpointSaved": "✅ 已按 botKind={kind} 保存账号「{id}」。\nintents: {intents}。\n尚未启动，请显式启动此账号。",
+    "existingFlow": "已有进行中的 QQ 机器人绑定或待确认的公域/私域选择，请先取消后再试",
+    "scanLink": "请用手机 QQ 打开以下链接完成扫码绑定（二维码图片出站暂未支持，故发送链接）：\n{url}",
+    "qrExpired": "二维码已过期，正在刷新，请扫描新链接…",
+    "noInteractiveKind": "\n（当前会话无法交互选择公/私域；私域请手动改配置。）",
+    "scanned": "✅ 扫码成功！endpoint「{id}」。\n{prompt}",
+    "writeFailed": "绑定成功但写入配置失败：{error}",
+    "bindingFailed": "❌ QQ 绑定失败：{error}",
+    "cancelled": "已取消进行中的 QQ 绑定流程",
+    "pendingCancelled": "已取消 endpoint「{name}」的绑定（尚未写入任何文件）",
+    "noFlow": "当前没有进行中的 QQ 绑定流程",
+    "kindUnrecognized": "未识别「{raw}」。{prompt}",
+    "configFailed": "写入配置失败：{error}"
+  }
+}

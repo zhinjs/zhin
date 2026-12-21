@@ -1,0 +1,28 @@
+{
+  "agents": {
+    "lark": {
+      "messages": {
+        "groupRequired": "此操作仅支持当前飞书群",
+        "fileUploadFailed": "文件上传失败，未返回文件标识",
+        "createFailed": "创建失败",
+        "chatCreated": "群聊创建成功: {p0}",
+        "fileUploaded": "文件已上传，file_key: {p0}",
+        "addFailed": "添加失败",
+        "membersAdded": "成员添加成功",
+        "dissolveFailed": "解散失败",
+        "chatDissolved": "群聊已解散",
+        "removeFailed": "移除失败",
+        "managersRemoved": "管理员移除成功",
+        "setFailed": "设置失败",
+        "managersSet": "管理员设置成功",
+        "updateFailed": "更新失败",
+        "chatInfoUpdated": "群信息更新成功"
+      }
+    }
+  },
+  "i18n": {
+    "openLink": "打开链接",
+    "link": "链接",
+    "message": "消息"
+  }
+}

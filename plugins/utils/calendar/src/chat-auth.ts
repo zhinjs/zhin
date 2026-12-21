@@ -143,9 +143,9 @@ export class CalendarAuthService<Target> {
     requester: CredentialOwner<Target>,
     locale: Locale = resolveLocale(requester.locale)
   ): Promise<string> {
-    const displayName = t(locale, provider);
+    const displayName = t(locale)(provider);
     if (!this.#credentials) {
-      return t(locale, 'needsDatabase');
+      return t(locale)('needsDatabase');
     }
     const client = this.#clientCredentials(provider);
     if (!client) {
@@ -153,7 +153,7 @@ export class CalendarAuthService<Target> {
     }
     const redirectUri = this.#resolveRedirectUri();
     if (!redirectUri) {
-      return t(locale, 'needsHttp');
+      return t(locale)('needsHttp');
     }
 
     const pkce = createPkcePair();
@@ -176,11 +176,11 @@ export class CalendarAuthService<Target> {
 
     const validMinutes = Math.round(OAUTH_SESSION_TTL_MS / 60_000);
     return [
-      t(locale, 'openLink', { provider: displayName, minutes: validMinutes }),
+      t(locale)('openLink', { provider: displayName, minutes: validMinutes }),
       authorizeUrl,
       "",
-      t(locale, 'callback', { url: redirectUri }),
-      t(locale, 'callbackHelp'),
+      t(locale)('callback', { url: redirectUri }),
+      t(locale)('callbackHelp'),
     ].join("\n");
   }
 
@@ -192,23 +192,23 @@ export class CalendarAuthService<Target> {
       return {
         statusCode: 400,
         message:
-          t(this.#locale, 'invalidLink'),
+          t(this.#locale)('invalidLink'),
       };
     }
 
     const locale = resolveLocale(session.requester.locale);
     const provider = session.provider;
-    const displayName = t(locale, provider);
+    const displayName = t(locale)(provider);
     const oauthError = searchParams.get("error");
     if (oauthError) {
       const description = searchParams.get("error_description") ?? "";
       const detail = `${oauthError} ${description}`.trim();
       await this.#notifySafely(
         session.requester.target,
-        t(locale, 'failed', { provider: displayName, detail }),
+        t(locale)('failed', { provider: displayName, detail }),
         locale
       );
-      return { statusCode: 400, message: t(locale, 'callbackFailed', { detail }) };
+      return { statusCode: 400, message: t(locale)('callbackFailed', { detail }) };
     }
 
     const code = searchParams.get("code") ?? "";
@@ -216,7 +216,7 @@ export class CalendarAuthService<Target> {
     if (!code || !client || !this.#credentials) {
       return {
         statusCode: 400,
-        message: t(locale, 'codeMissing'),
+        message: t(locale)('codeMissing'),
       };
     }
 
@@ -241,27 +241,27 @@ export class CalendarAuthService<Target> {
       const reason = error instanceof CalendarError ? error.format(locale) : error instanceof Error ? error.message : String(error);
       await this.#notifySafely(
         session.requester.target,
-        t(locale, 'failed', { provider: displayName, detail: reason }),
+        t(locale)('failed', { provider: displayName, detail: reason }),
         locale
       );
-      return { statusCode: 502, message: t(locale, 'callbackFailed', { detail: reason }) };
+      return { statusCode: 502, message: t(locale)('callbackFailed', { detail: reason }) };
     }
 
     const providerHint =
       this.#config.provider === provider
         ? ""
-        : t(locale, 'otherProvider', { current: this.#config.provider, provider });
+        : t(locale)('otherProvider', { current: this.#config.provider, provider });
     await this.#notifySafely(
       session.requester.target,
-      t(locale, 'authorized', { provider: displayName, hint: providerHint }),
+      t(locale)('authorized', { provider: displayName, hint: providerHint }),
       locale
     );
-    return { statusCode: 200, message: t(locale, 'callbackSuccess') };
+    return { statusCode: 200, message: t(locale)('callbackSuccess') };
   }
 
   /** Handles `calendar status`. */
   async describeStatus(locale?: Locale, authCommand?: string): Promise<string> {
-    const lines = [t(locale, 'currentProvider', { provider: this.#config.provider })];
+    const lines = [t(locale)('currentProvider', { provider: this.#config.provider })];
     for (const provider of OAUTH_PROVIDERS) {
       lines.push(await this.#describeProvider(provider, locale, authCommand));
     }
@@ -270,13 +270,13 @@ export class CalendarAuthService<Target> {
 
   /** Handles `calendar logout <provider>`: removes the stored token. */
   async logout(provider: OAuthProviderKind, locale?: Locale): Promise<string> {
-    const displayName = t(locale, provider);
+    const displayName = t(locale)(provider);
     if (!this.#credentials) {
-      return t(locale, 'noDatabase');
+      return t(locale)('noDatabase');
     }
     await this.#credentials.delete(provider);
     this.#managers[provider]?.clearTokens();
-    return t(locale, 'loggedOut', { provider: displayName });
+    return t(locale)('loggedOut', { provider: displayName });
   }
 
   /** Called by the token manager once when the refresh token is rejected. */
@@ -290,26 +290,26 @@ export class CalendarAuthService<Target> {
       return;
     }
     const locale = resolveLocale(owner.locale);
-    await this.#notifySafely(owner.target, t(locale, 'lost', { provider: t(locale, provider) }), locale);
+    await this.#notifySafely(owner.target, t(locale)('lost', { provider: t(locale)(provider) }), locale);
   }
 
   async #describeProvider(provider: OAuthProviderKind, locale?: Locale, authCommand?: string): Promise<string> {
-    const displayName = t(locale, provider);
+    const displayName = t(locale)(provider);
     if (!this.#clientCredentials(provider)) {
-      return t(locale, 'clientMissing', { provider: displayName });
+      return t(locale)('clientMissing', { provider: displayName });
     }
     const credential = await this.#credentials?.get(provider);
     const manager = this.#managers[provider];
     if (manager?.authorizationLost) {
-      return [t(locale, 'lost', { provider: displayName }), authCommand ? t(locale, 'commandHint', { command: authCommandFor(provider, authCommand)! }) : ''].filter(Boolean).join(' ');
+      return [t(locale)('lost', { provider: displayName }), authCommand ? t(locale)('commandHint', { command: authCommandFor(provider, authCommand)! }) : ''].filter(Boolean).join(' ');
     }
     if (credential) {
-      return t(locale, 'databaseStatus', { provider: displayName, at: credential.authorized_at });
+      return t(locale)('databaseStatus', { provider: displayName, at: credential.authorized_at });
     }
     if (manager?.hasRefreshToken) {
-      return t(locale, 'envStatus', { provider: displayName });
+      return t(locale)('envStatus', { provider: displayName });
     }
-    return [t(locale, 'notAuthorized', { provider: displayName }), authCommand ? t(locale, 'commandHint', { command: authCommandFor(provider, authCommand)! }) : ''].filter(Boolean).join(' ');
+    return [t(locale)('notAuthorized', { provider: displayName }), authCommand ? t(locale)('commandHint', { command: authCommandFor(provider, authCommand)! }) : ''].filter(Boolean).join(' ');
   }
 
   #clientCredentials(
@@ -338,9 +338,9 @@ export class CalendarAuthService<Target> {
 
   #missingClientMessage(provider: OAuthProviderKind, locale?: Locale): string {
     if (provider === "google") {
-      return t(locale, 'googleClient');
+      return t(locale)('googleClient');
     }
-    return t(locale, 'microsoftClient');
+    return t(locale)('microsoftClient');
   }
 
   async #notifySafely(target: Target, text: string, locale: Locale): Promise<void> {

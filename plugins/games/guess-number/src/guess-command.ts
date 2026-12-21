@@ -1,8 +1,10 @@
 import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 import { startGame } from './game-flow.js';
 import type { SessionService } from './session-service.js';
 import { buildGuessView } from './view.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export function getGuessHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   return formatGameHelp({ presentation: message, title: { 'zh-CN': "猜数字（1~100，7 次机会）", en: "Guess the Number (1–100, seven guesses)" }, commandPath: 'guess', actions: ['start', 'quit'], footer: { 'zh-CN': "进行中直接回复范围内的整数。", en: "During a game, reply with an integer in the range." } });
@@ -37,13 +39,11 @@ export async function runGuessCommand(
       if (!row) return gameCommandFeedback(message, 'noGame');
       await services.updateSession(row.id, { status: 'aborted' });
       const updated = (await services.getById(row.id))!;
-      return buildGuessView(updated, [messages(row.locale ?? undefined, 'text1')], message.target.kind);
+      return buildGuessView(updated, [messages(row.locale ?? undefined)('text1')], message.target.kind);
     }
 
     return gameCommandFeedback(message, 'unknown', action) + '\n\n' + getGuessHelp(message);
   } });
 }
 
-const messages = createMessages({
-  text1: { 'zh-CN': "已放弃本局。", en: "You quit this game." },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN["guess-command"], en: localeEn["guess-command"] });

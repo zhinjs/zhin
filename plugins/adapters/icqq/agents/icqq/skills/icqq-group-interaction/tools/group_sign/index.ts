@@ -12,8 +12,8 @@ export default defineAgentTool<Record<string, never>>({
     const group_id = currentGroup(context);
     const client = context.$client;
     const groupInfo= client.pickGroup(group_id);
-    if(!groupInfo) return { success: false, message: t(context.locale, 'groupMissing') };
+    if(!groupInfo) return { success: false, message: t(context.locale)('groupMissing') };
     await client.sendGroupSign(group_id);
-    return { success: true, message: t(context.locale, 'checkedIn') };
+    return { success: true, message: t(context.locale)('checkedIn') };
   },
 });

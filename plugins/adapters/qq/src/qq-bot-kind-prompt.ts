@@ -27,5 +27,5 @@ export function parseQqBotKindAnswer(raw: unknown, locale?: Locale): QqBotKind |
 }
 
 export function qqBotKindPrompt(locale?: Locale, cancelCommand?: string): string {
-  return t(locale, 'kindPrompt') + (cancelCommand ? '\n' + t(locale, 'cancelHint', { command: cancelCommand }) : '');
+  return t(locale)('kindPrompt') + (cancelCommand ? '\n' + t(locale)('cancelHint', { command: cancelCommand }) : '');
 }

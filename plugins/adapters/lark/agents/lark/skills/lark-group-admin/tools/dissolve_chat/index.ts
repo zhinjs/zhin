@@ -12,7 +12,7 @@ export default defineAgentTool<Record<string, never>>({
   async execute(_args, context) {
     const endpoint = context.$client;
     const success = await endpoint.dissolveChat(currentChat(context));
-    return { success, message: success ? t(context.locale, 'chatDissolved') : t(context.locale, 'dissolveFailed') };
+    return { success, message: success ? t(context.locale)('chatDissolved') : t(context.locale)('dissolveFailed') };
   },
 });
 

@@ -17,17 +17,17 @@ export default defineAgentTool({
     reason: z.string().min(1).describe('本次退群原因，供主人逐次确认'),
   }),
   async execute({ group_id }, context) {
-    if (currentGroup(context) !== group_id) return { success: false, message: t(context.locale, 'leaveForbidden') };
+    if (currentGroup(context) !== group_id) return { success: false, message: t(context.locale)('leaveForbidden') };
     const client = context.$client;
     const [group, self] = await Promise.all([
       client.getGroupInfo(group_id, true),
       client.getGroupMemberInfo(group_id, client.uin, true),
     ]);
     if (group.owner_id === client.uin || (self.role !== 'admin' && self.role !== 'member')) {
-      return { success: false, message: t(context.locale, 'leaveForbidden') };
+      return { success: false, message: t(context.locale)('leaveForbidden') };
     }
     context.signal.throwIfAborted();
     const success = await client.setGroupLeave(group_id);
-    return { success, message: t(context.locale, success ? 'groupLeft' : 'leaveUnconfirmed') };
+    return { success, message: t(context.locale)(success ? 'groupLeft' : 'leaveUnconfirmed') };
   },
 });

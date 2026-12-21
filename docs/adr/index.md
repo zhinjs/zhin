@@ -2,7 +2,7 @@
 
 本目录收录 Zhin.js 的架构决策记录（Architecture Decision Records, ADR）。每份 ADR 记录一项关键架构边界、背景动机、演进取舍与代码落盘位置。
 
-## 现存 ADR 列表（0034–0068）
+## 现存 ADR 列表（0034–0071）
 
 ### 服务插件与平台适配器契约
 
@@ -12,6 +12,7 @@
 | [ADR 0035](./0035-comment-reply-adapter-contract.md) | 评论型平台适配器契约（Bilibili 先行） | Accepted（Experimental 实现） | `plugins/adapters/bilibili/`、`plugins/adapters/github/` |
 | [ADR 0044](./0044-adapter-capability-profile.md) | 适配器能力画像——规范在 zhin，能力由适配器注入，功能按能力组合 | Implemented | `@zhin.js/im-contract`、`@zhin.js/adapter`、`@zhin.js/core` |
 | [ADR 0064](./0064-sandbox-capability-parity.md) | Sandbox 全能力渲染与「按平台预览」——Sandbox 是能力上界，降级只在 core 投影里发生并产出逐段报告，预览读真实适配器画像（按会话类型解析）；新增 `select` 语义段，`interactive` 声明扩展为对象，流式进入画像（D1–D11 按推荐）；2026-11-17 增补入站能力对齐（D12–D17：本地文件由 Sandbox 托管并签发限时地址、托管地址按签发者视为本机可信来源、引用经 `reply` 段提升 `replyTo`、平台事件经 control 帧上报） | Accepted（P0、I0 已实施） | `@zhin.js/core`（`plugin-runtime/im/outbound-segments.ts`、`outbound-renderer.ts`、`built/segment-contract/`、`built/user-interaction.ts`）、`@zhin.js/adapter`（`capability-profile.ts`）、`plugins/adapters/sandbox`、`plugins/adapters/github`、`plugins/adapters/qq` |
+| [ADR 0070](./0070-acp-coding-agent-service.md) | ACP 编程代理接入服务插件（`@zhin.js/acp`）——零外部依赖自研 stdio NDJSON-RPC 2.0 客户端，以独立可选服务插件形态接入 IDE/CLI 编程代理；严格 `owner@global` + `allowedRoots` 路径守卫 + 环境变量最小化 + `session/request_permission` 桥接 IM 交互确认，零污染核心与 `@zhin.js/a2a` | 已实现（P1–P2） | `plugins/services/acp/`（`@zhin.js/acp`） |
 
 ### 受控落地、群运营与自我演进
 
@@ -63,6 +64,7 @@
 | [ADR 0062](./0062-one-path-per-task.md) | 每件事只留一条路——重复入口清单（25 项）与收敛建议：数据库为事实来源、文件只做种子，新用户操作只在 Console 与聊天，每页只教一条路（Q0–Q25 全部按推荐定稿） | Accepted | `@zhin.js/cli`、`create-zhin-app`、`zhin.js/instance`、`@zhin.js/agent`、`@zhin.js/gateway`、`@zhin.js/console-protocol`、官方插件、Console 前端（`zhinjs/console`）、`docs/` |
 | [ADR 0063](./0063-console-plugin-ui-unification.md) | Console 与插件页面 UI 统一——Console 组件抽成 `@zhin.js/console-ui`（放在 zhinjs/zhin），插件页必须用统一页面外壳，插件页挂成插件详情页签并进入命令面板，`zk-` 弃用后在 minor 中删除（P4 已删除 `@zhin.js/client/ui`、`zk-`、旧令牌别名与蓝图 `mark`）（D1–D10、D12–D14 按推荐，D11 所有者已定）；增补 D15–D22（zhinjs/console#111 设计规则：三层令牌由 `@zhin.js/console-ui` 统一生成，对 Console 强制并由 stylelint、ESLint、生成的 Tailwind 主题和 Playwright 审计约束，对第三方插件页面推荐使用组件库、只设一组很小的硬性底线，`zhin plugin check` 只提示；本仓库的官方插件完整遵守全部规则，自 P2 起 D8 第 1–3 条、第 4–6 条和 Playwright 全项审计在 CI 中为错误） | Accepted（P1–P4 已实施） | `@zhin.js/console-ui`（新）、`@zhin.js/client`（声明式页面 / 适配器页 / 评论审批页渲染器）、`@zhin.js/pagemanager`、`@zhin.js/page`、`@zhin.js/cli`（`plugin check`）、Console 前端（`zhinjs/console`） |
 | [ADR 0069](./0069-endpoint-config-single-source.md) | 适配器账号与环境变量的单一真相源——账号入库即自动备份并清理 `zhin.config.yml` 的 `endpoints`，环境变量统一归 `.env`，退役「写回配置文件」占位 `${VAR}` 与持续 drift 告警（P1 止血 PR 已开，P2–P3 待实施） | 提议 | `@zhin.js/adapter`（`endpoint-config-drift.ts`）、`zhin.js/instance`（`runtime-endpoints/`、`console/attention-sources.ts`）、`basic/cli`、`zhinjs/console` |
+| [ADR 0071](./0071-isomorphic-i18n-next-intl.md) | 零外部依赖同构多语言体系（参考 `next-intl` 范式）——放开 BCP-47 `Locale` 与确定性回退链、按语言拆分 `locales/<lang>.json` 嵌套命名空间、轻量 ICU `plural`/`select` + 原生 `Intl`、前后端统一 `createTranslator` / `useTranslations`，一次性扫全仓替换旧 `createMessages` / `useLocale` | 提议 | `@zhin.js/kernel`（`src/i18n.ts`）、`@zhin.js/console`（`src/locale.ts`）、`@zhin.js/client`（`client/ui/locale.ts`） |
 
 ---
 

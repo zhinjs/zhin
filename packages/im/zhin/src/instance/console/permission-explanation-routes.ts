@@ -2,31 +2,20 @@ import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
 import { commandFeatureId, explainCommandPermissions, isCommandIndex, type CommandDescriptor } from '@zhin.js/command';
 import { extractBearerToken, HttpBodyError, isExplicitConsolePrincipal, jsonResponse, readJsonBody, type HttpHost, type RouteContext } from '@zhin.js/http';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
-import { createMessages, queryLocale, resolveLocale, type Locale, normalizeDeliveryTarget, type CapabilityId, type DeliveryTarget, type RuntimeSnapshot, type SnapshotLease, type SnapshotReader } from '@zhin.js/kernel';
+import { createTranslator, queryLocale, resolveLocale, type Locale, normalizeDeliveryTarget, type CapabilityId, type DeliveryTarget, type RuntimeSnapshot, type SnapshotLease, type SnapshotReader } from '@zhin.js/kernel';
 import { noStore } from './no-store.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
-const messages = createMessages({
-  generation: { 'zh-CN': "运行代已变化，请刷新命令列表后重新模拟", en: "The generation changed. Refresh the command list before simulating again." },
-  commandMissing: { 'zh-CN': "当前运行代中不存在此命令", en: "This command does not exist in the current generation." },
-  auth: { 'zh-CN': "请以 Console 账号或 API 令牌登录后读取权限解释", en: "Sign in with a Console account or API token to read permission explanations." },
-  runtime: { 'zh-CN': "命令运行时尚未就绪", en: "The command runtime is not ready." },
-  index: { 'zh-CN': "命令索引尚未就绪", en: "The command index is not ready." },
-  declaration: { 'zh-CN': "命令声明过大或无效，暂时无法解释", en: "The command declaration is too large or invalid to explain." },
-  endpointIndex: { 'zh-CN': "Endpoint 索引尚未就绪", en: "The Endpoint index is not ready." },
-  endpointMissing: { 'zh-CN': "当前运行代中不存在此 Endpoint", en: "This Endpoint does not exist in the current generation." },
-  invalid: { 'zh-CN': "解释参数无效，请提供完整的命令与会话标识", en: "Invalid explanation input. Provide complete command and conversation identifiers." },
-  large: { 'zh-CN': "解释结果过大，请缩小查询范围", en: "The explanation is too large. Narrow the query." },
-  body: { 'zh-CN': "请求体无效或过大", en: "The request body is invalid or too large." },
-  unavailable: { 'zh-CN': "权限解释暂时不可用", en: "Permission explanations are temporarily unavailable." },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance.console["permission-explanation-routes"], en: localeEn.instance.console["permission-explanation-routes"] });
 
 const BODY_LIMIT = 32 * 1024;
 const OUTPUT_LIMIT = 1024 * 1024;
 
 class ExplanationError extends Error {
   readonly status: number;
-  readonly key: Parameters<typeof messages>[1];
-  constructor(status: number, key: Parameters<typeof messages>[1]) { super(key); this.status = status; this.key = key; }
+  readonly key: Parameters<ReturnType<typeof messages>>[0];
+  constructor(status: number, key: Parameters<ReturnType<typeof messages>>[0]) { super(key); this.status = status; this.key = key; }
 }
 
 /** Describes command conditions without executing a command, checker, default factory or Endpoint operation. */
@@ -96,7 +85,7 @@ function authorize(request: Request, context: RouteContext, http: HttpHost, loca
   const explicit = isExplicitConsolePrincipal(context.principal)
     || http.tokenRegistry.resolve(extractBearerToken(request.headers.get('authorization') ?? undefined, null)) === 'full';
   if (explicit) return undefined;
-  return jsonResponse(401, { success: false, error: messages(locale, 'auth') });
+  return jsonResponse(401, { success: false, error: messages(locale)('auth') });
 }
 function acquire(snapshots?: SnapshotReader): SnapshotLease {
   if (!snapshots) throw new ExplanationError(503, 'runtime');
@@ -192,9 +181,9 @@ function send(data: unknown): Response {
   return jsonResponse(200, { success: true, data });
 }
 function failure(error: unknown, locale: Locale): Response {
-  if (error instanceof ExplanationError) return jsonResponse(error.status, { success: false, error: messages(locale, error.key) });
-  else if (error instanceof HttpBodyError) return jsonResponse(error.statusCode, { success: false, error: messages(locale, 'body') });
-  else return jsonResponse(500, { success: false, error: messages(locale, 'unavailable') });
+  if (error instanceof ExplanationError) return jsonResponse(error.status, { success: false, error: messages(locale)(error.key) });
+  else if (error instanceof HttpBodyError) return jsonResponse(error.statusCode, { success: false, error: messages(locale)('body') });
+  else return jsonResponse(500, { success: false, error: messages(locale)('unavailable') });
 }
 
 function validateLocale(url: URL): void {

@@ -192,7 +192,7 @@ export class MessageTypingIndicator implements TypingIndicator {
     try {
       this.messageId = await this.sendMessage(
         this.options,
-        this.config.message || activityMessages(this.options.locale, 'active'),
+        this.config.message || activityMessages(this.options.locale)('active'),
       );
       if (!this.messageId) {
         this.active = false;

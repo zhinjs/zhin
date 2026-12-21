@@ -34,7 +34,7 @@ export default defineMiddleware<Message>({
     // #1250 第 74 批：取消词中英文都认，不分会话语言（`取消` / `cancel` / `退出` / `算了` …）。
     if (isCancelWord(raw)) {
       runtime.sessions.delete(key);
-      await context.input.$reply(t(locale, 'cancelSelection'));
+      await context.input.$reply(t(locale)('cancelSelection'));
       return;
     }
 
@@ -61,7 +61,7 @@ export default defineMiddleware<Message>({
     );
     if (!detailResult.success) {
       await context.input.$reply(
-        t(locale, 'detailFailed', { source: sourceName, title: selected.title, error: detailResult.error }),
+        t(locale)('detailFailed', { source: sourceName, title: selected.title, error: detailResult.error }),
       );
       return;
     }

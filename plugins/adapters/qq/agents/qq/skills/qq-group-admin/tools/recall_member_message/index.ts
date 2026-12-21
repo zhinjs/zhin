@@ -18,7 +18,7 @@ export default defineAgentTool({
     const target = resolveMessageTarget(context, message_id);
     // 自己的消息不依赖管理员身份。群里再实时核验机器人角色；目标角色（只能撤回普通成员）由平台执行。
     if (!target.ownOutbound && conversation.kind === 'group' && !await requireGroupManager(context, conversation.id)) {
-      return { success: false, message: t(context.locale, 'botNotManager') };
+      return { success: false, message: t(context.locale)('botNotManager') };
     }
     return recallTarget(context, target);
   },

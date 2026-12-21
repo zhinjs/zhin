@@ -30,7 +30,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -144,7 +144,7 @@ export function DouyinLiveWorkbench({
   pluginIdOverride,
   localeOverride,
 }: DouyinLiveWorkbenchProps) {
-  const { locale: clientLocale } = useLocale();
+  const clientLocale = useCurrentLocale();
   const locale = localeOverride ?? (clientLocale === 'en' ? 'en' : 'zh-CN');
   const msg = DOUYIN_LIVE_WORKBENCH_MESSAGES[locale];
 

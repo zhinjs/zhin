@@ -24,16 +24,16 @@ export function resolveReminderRef(tasks: readonly ReminderTask[], input: string
   const number = /^#?(\d{1,4})$/.exec(ref);
   if (number && (ref.startsWith('#') || ref.length < MIN_REMINDER_ID_PREFIX)) {
     const task = tasks[Number(number[1]) - 1];
-    return task ? { kind: 'found', task } : { kind: 'error', message: t(locale, 'refIndexOutOfRange', { index: number[1]!, count: tasks.length }) };
+    return task ? { kind: 'found', task } : { kind: 'error', message: t(locale)('refIndexOutOfRange', { index: number[1]!, count: tasks.length }) };
   }
   const exact = tasks.find(task => task.id === ref);
   if (exact) return { kind: 'found', task: exact };
-  if (ref.length < MIN_REMINDER_ID_PREFIX) return { kind: 'error', message: t(locale, 'refTooShort', { min: MIN_REMINDER_ID_PREFIX }) };
+  if (ref.length < MIN_REMINDER_ID_PREFIX) return { kind: 'error', message: t(locale)('refTooShort', { min: MIN_REMINDER_ID_PREFIX }) };
   const matches = tasks.map((task, index) => ({ task, index })).filter(({ task }) => task.id.startsWith(ref));
   if (matches.length === 1) return { kind: 'found', task: matches[0]!.task };
-  if (matches.length === 0) return { kind: 'error', message: t(locale, 'notFound') };
+  if (matches.length === 0) return { kind: 'error', message: t(locale)('notFound') };
   const candidates = matches.map(({ task, index }) => `#${index + 1} ${task.id} ${task.text.slice(0, 30)}`).join('\n');
-  return { kind: 'error', message: t(locale, 'refAmbiguous', { candidates }) };
+  return { kind: 'error', message: t(locale)('refAmbiguous', { candidates }) };
 }
 
 /** The account a reminder belongs to, as the user knows it: the Endpoint instance name, never internal IDs. */

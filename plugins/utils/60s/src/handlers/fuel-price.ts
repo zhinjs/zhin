@@ -8,11 +8,11 @@ export default async function (client: SixtySClient, args: { province?: string }
     ? { province: args.province }
     : undefined;
   const data = await client.fetch('/fuel-price', params, locale);
-  const lines = [t(locale, 'fuel'), ''];
+  const lines = [t(locale)('fuel'), ''];
   if (data.region) lines.push(`📍 ${data.region}`);
   if (data.items && Array.isArray(data.items)) {
     data.items.forEach((item: Record<string, unknown>) => {
-      lines.push(`${item.name}: ${item.price_desc || t(locale, 'fuelPrice', { price: String(item.price) })}`);
+      lines.push(`${item.name}: ${item.price_desc || t(locale)('fuelPrice', { price: String(item.price) })}`);
     });
   }
   if (data.trend) {

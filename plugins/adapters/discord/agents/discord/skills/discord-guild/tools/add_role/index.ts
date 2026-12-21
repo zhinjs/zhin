@@ -24,6 +24,6 @@ export default defineAgentTool<{ user_id: string; role_id: string }>({
       roles: { add(id: string): Promise<unknown> };
     };
     await member.roles.add(role_id);
-    return { success: true, message: t(context.locale, 'memberRoleAdded', { p0: user_id }) };
+    return { success: true, message: t(context.locale)('memberRoleAdded', { p0: user_id }) };
   },
 });

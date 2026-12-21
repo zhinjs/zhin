@@ -3,7 +3,7 @@ import { reminderMessages as t } from './i18n.js';
 import { MAX_DELAY_SECONDS, parseReminderInstant } from './timing.js';
 
 export class ReminderTimeInputError extends Error {
-  constructor(message: string, readonly code?: Parameters<typeof t>[1]) {
+  constructor(message: string, readonly code?: Parameters<ReturnType<typeof t>>[0]) {
     super(message);
     this.name = 'ReminderTimeInputError';
   }
@@ -81,7 +81,7 @@ export function parseNaturalReminderTime(
   }
   return { at, timezone: options.timezone, expression: text };
   } catch (error) {
-    if (locale === 'en' && error instanceof ReminderTimeInputError && error.code) throw new ReminderTimeInputError(t(locale, error.code), error.code);
+    if (locale === 'en' && error instanceof ReminderTimeInputError && error.code) throw new ReminderTimeInputError(t(locale)(error.code), error.code);
     throw error;
   }
 }
@@ -104,7 +104,7 @@ export function formatReminderTime(at: number, timezone: string): string {
   return `${String(local.year).padStart(4, '0')}-${pad(local.month)}-${pad(local.day)} ${pad(local.hour)}:${pad(local.minute)}:${pad(local.second)} UTC${offsetText} (${timezone})`;
 }
 
-function fail(code: Parameters<typeof t>[1]): never { throw new ReminderTimeInputError(t('zh-CN', code), code); }
+function fail(code: Parameters<ReturnType<typeof t>>[0]): never { throw new ReminderTimeInputError(t('zh-CN')(code), code); }
 function pad(value: number): string { return String(value).padStart(2, '0'); }
 function assertInstant(value: number): void {
   if (!Number.isSafeInteger(value) || !Number.isFinite(new Date(value).getTime())) fail('timeInstant');

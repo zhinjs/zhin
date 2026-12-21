@@ -7,8 +7,16 @@ import {
 } from 'typedoc';
 
 const expectedSurface = new Map([
-  ['zhin.js/i18n', ['createMessages', 'DEFAULT_LOCALE', 'SUPPORTED_LOCALES', 'isLocale', 'resolveLocale',
-    'formatList', 'FormatListOptions', 'projectLocaleToken', 'Locale', 'MessageCatalog', 'MessageValues']],
+  ['zhin.js/i18n', [
+    'BUILTIN_LOCALES', 'BuiltInLocale', 'CreateTranslatorOptions', 'DEFAULT_LOCALE',
+    'FormatDateTimeOptions', 'FormatListOptions', 'FormatMessageOptions', 'IntlFormatter',
+    'Locale', 'LocaleMessagesMap', 'MessageCatalog', 'MessageTree', 'MessageValue',
+    'MessageValues', 'NamespaceKeyOf', 'NestedKeyOf', 'SUPPORTED_LOCALES', 'SubtreeAt',
+    'Translator', 'UserLocalePreferences', 'canonicalizeLocale', 'createFormatter',
+    'createTranslator', 'formatDateTime', 'formatList', 'formatMessage', 'isLocale',
+    'lookupMessage', 'projectLocale', 'projectLocaleToken', 'queryLocale', 'resolveLocale',
+    'resolveLocaleChain', 'userLocalePreferencesToken',
+  ]],
   ['@zhin.js/http', [
     'AuthenticatedTokenPrincipal', 'HttpHost', 'HttpHostAddress', 'WsConnection',
     'WsHandle', 'AuthScope', 'HttpHandler', 'ListedRoute', 'OpenApiParameter',

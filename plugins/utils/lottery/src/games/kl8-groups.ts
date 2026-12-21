@@ -89,7 +89,7 @@ export function recommendKl8Groups(
     groups.push({
       index: i + 1,
       strategy,
-      label: t(options.locale, `strategy.${strategy}`),
+      label: t(options.locale)(`strategy.${strategy}`),
       numbers: main,
       weights,
     });

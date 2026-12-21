@@ -15,6 +15,6 @@ export default defineAgentTool<{ message_id: string }>({
   async execute({ message_id }, context) {
     const endpoint = context.$client;
     const success = await endpoint.pinMessage(currentChat(context), Number(message_id));
-    return { success, message: success ? t(context.locale, 'pinDone') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('pinDone') : t(context.locale)('operationFailed') };
   },
 });

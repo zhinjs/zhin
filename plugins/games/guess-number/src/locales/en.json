@@ -1,0 +1,31 @@
+{
+  "engine": {
+    "text1": "📈 **Too low!** Range {p0} ~ {p1}",
+    "text2": "📉 **Too high!** Range {p0} ~ {p1}"
+  },
+  "game-flow": {
+    "text1": "You already have an active game. Keep guessing.",
+    "text2": "Enter an integer between {p0} and {p1}.",
+    "text3": "You used **{p0}** guesses.",
+    "text4": "This game no longer exists. Please start again.",
+    "text5": "Return to the channel where this game started.",
+    "text6": "This game belongs to another player.",
+    "text7": "You quit this game.",
+    "text8": "Reply with an integer in the range."
+  },
+  "guess-command": {
+    "text1": "You quit this game."
+  },
+  "view": {
+    "text1": "🔢 **Guess the Number**",
+    "text2": "Answer: **{p0}** · {p1} guesses",
+    "text3": "Range: **{p0} ~ {p1}**",
+    "text4": "🎉 **Correct!**",
+    "text5": "💀 **No guesses left.**",
+    "text6": "🏳️ This game has ended.",
+    "text7": "Guesses remaining: **{p0}** · Used: {p1}",
+    "text8": "Reply with an integer in the range.",
+    "text9": "🔄 Play again",
+    "text10": "🏳️ Quit"
+  }
+}

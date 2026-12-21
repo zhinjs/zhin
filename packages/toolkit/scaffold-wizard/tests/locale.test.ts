@@ -23,7 +23,8 @@ it('selects an explicit project language without changing unattended defaults or
 it('does not confuse a locale argument with the project name and rejects malformed or duplicate selections', () => {
   expect(readProjectLocaleArgument(['--locale', 'en', 'my-bot', '-y'])).toEqual({ locale: 'en', remaining: ['my-bot', '-y'] });
   expect(readProjectLocaleArgument(['my-bot', '--locale=zh-CN'])).toEqual({ locale: 'zh-CN', remaining: ['my-bot'] });
-  for (const args of [['--locale'], ['--locale', '-y'], ['--locale=de'], ['--locale=en', '--locale=zh-CN']]) {
+  expect(readProjectLocaleArgument(['my-bot', '--locale=ja'])).toEqual({ locale: 'ja', remaining: ['my-bot'] });
+  for (const args of [['--locale'], ['--locale', '-y'], ['--locale=not_a_locale!'], ['--locale=en', '--locale=zh-CN']]) {
     expect(() => readProjectLocaleArgument(args)).toThrow();
   }
 });

@@ -1,0 +1,20 @@
+{
+  "agents": {
+    "dingtalk": {
+      "messages": {
+        "createFailed": "创建失败",
+        "chatCreated": "群聊创建成功: {p0}",
+        "sendFailed": "发送失败",
+        "workNoticeSent": "工作通知已发送",
+        "addFailed": "添加失败",
+        "membersAdded": "成员添加成功",
+        "chatUpdated": "群聊设置已更新"
+      }
+    }
+  },
+  "i18n": {
+    "openLink": "打开链接",
+    "link": "链接",
+    "message": "消息"
+  }
+}

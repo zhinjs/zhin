@@ -24,6 +24,6 @@ export default defineAgentTool<{ message_id: string; action: 'add' | 'remove' }>
     } else {
       await client.removeEssenceMessage(message_id);
     }
-    return { success: true, message: action === 'add' ? t(context.locale, 'essenceAdded') : t(context.locale, 'essenceRemoved') };
+    return { success: true, message: action === 'add' ? t(context.locale)('essenceAdded') : t(context.locale)('essenceRemoved') };
   },
 });

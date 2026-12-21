@@ -81,27 +81,27 @@ export function buildStatsRankReportData(
 
 /** Nicknames are member data: quoted as written, never expanded as outbound template text (#1250). */
 export function formatRankText(data: StatsRankReportData, locale?: Locale): SendContent {
-  if (data.empty) return t(locale, 'statsEmpty', { title: data.title });
+  if (data.empty) return t(locale)('statsEmpty', { title: data.title });
   const medals = ["🥇", "🥈", "🥉"];
   const echo = createEcho();
   const lines = data.entries.map((entry) => {
     const prefix = entry.rank <= 3 ? medals[entry.rank - 1] : `${entry.rank}.`;
-    return t(locale, 'statsRow', { prefix, name: echo.mark(entry.name), count: entry.count });
+    return t(locale)('statsRow', { prefix, name: echo.mark(entry.name), count: entry.count });
   });
-  let footer = t(locale, 'statsFooter', { people: data.participantCount, messages: data.totalMessages });
+  let footer = t(locale)('statsFooter', { people: data.participantCount, messages: data.totalMessages });
   if (data.myRank != null && data.myCount != null) {
-    footer += t(locale, 'statsMyFooter', { rank: data.myRank, count: data.myCount });
+    footer += t(locale)('statsMyFooter', { rank: data.myRank, count: data.myCount });
   }
   return echo.content(`${data.title}\n${lines.join("\n")}${footer}`);
 }
 
 export function formatMyStatsText(data: MyStatsReportData, locale?: Locale): SendContent {
   return echoReply(mark => [
-    t(locale, 'myStatsTitle', { name: mark(data.userName), scope: data.scope }),
-    t(locale, 'todayMessages', { count: data.todayCount }),
-    t(locale, 'weekMessages', { count: data.weekCount }),
-    t(locale, 'monthMessages', { count: data.monthCount }),
-    t(locale, 'totalMessages', { count: data.totalCount }),
-    t(locale, 'activeDays', { count: data.activeDays }),
+    t(locale)('myStatsTitle', { name: mark(data.userName), scope: data.scope }),
+    t(locale)('todayMessages', { count: data.todayCount }),
+    t(locale)('weekMessages', { count: data.weekCount }),
+    t(locale)('monthMessages', { count: data.monthCount }),
+    t(locale)('totalMessages', { count: data.totalCount }),
+    t(locale)('activeDays', { count: data.activeDays }),
   ].join("\n"));
 }

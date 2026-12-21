@@ -20,7 +20,8 @@ import {
 } from '@zhin.js/ui';
 import { ConversationLabel } from '../ui/conversation-picker.js';
 import { resolveMediaSrc } from '../mediaSrc.js';
-import { useLocale, type PluginUiText } from '../ui/locale.js';
+import { useTranslations, type IntlTranslator } from '../ui/intl.js';
+import { KIT_MESSAGES } from '../ui/kit-messages.js';
 import { ToneBadge } from '../renderer/kit.js';
 import { CODE_KEY_PATTERN, classifySemanticStatus, type BadgeTone, type DeclarativeColumnType } from './model.js';
 
@@ -45,7 +46,7 @@ export function CopyValueButton({ copyKey, text, copy, t, label }: {
   readonly copyKey: string;
   readonly text: string;
   readonly copy: CopyState;
-  readonly t: PluginUiText['t'];
+  readonly t: IntlTranslator;
   readonly label?: string;
 }) {
   return (
@@ -56,7 +57,7 @@ export function CopyValueButton({ copyKey, text, copy, t, label }: {
 }
 
 /** Raw JSON behind a collapsed disclosure (D18 第 6 条: JSON is not shown by default). */
-export function JsonValue({ value, t }: { readonly value: unknown; readonly t: PluginUiText['t'] }) {
+export function JsonValue({ value, t }: { readonly value: unknown; readonly t: IntlTranslator }) {
   return (
     <Disclosure summary={t('查看 JSON')}>
       <JsonBlock value={value} />
@@ -178,9 +179,10 @@ export function ImagePreviewValue({
   readonly alt: string;
   readonly copyKey?: string;
   readonly copy?: CopyState;
-  readonly t?: PluginUiText['t'];
+  readonly t?: IntlTranslator;
 }) {
-  const { locale, t: localT } = useLocale();
+  const localT = useTranslations(undefined, KIT_MESSAGES);
+  const locale = localT.locale;
   const t = parentT ?? localT;
   const [open, setOpen] = useState(false);
   const label = (zh: string, en: string) => {
@@ -254,7 +256,7 @@ export function renderSmartValue(
   fieldKey: string | undefined,
   copyKey: string,
   copy: CopyState,
-  t: PluginUiText['t'],
+  t: IntlTranslator,
   spec?: SmartValueOptions,
 ): React.ReactNode {
   if (raw === null || raw === undefined || raw === '') return EMPTY;

@@ -1,0 +1,13 @@
+{
+  "agents": {
+    "wecom": {
+      "messages": {
+        "sendFailed": "Delivery failed",
+        "messageSent": "Message sent"
+      }
+    }
+  },
+  "protocol": {
+    "link": "Link"
+  }
+}

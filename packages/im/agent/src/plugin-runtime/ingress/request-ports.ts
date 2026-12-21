@@ -21,25 +21,12 @@ import type {
   TurnRequest,
   TurnRequestPorts,
 } from '../../turn/turn-ingress.js';
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
+import { createTranslator, resolveLocale, type Locale } from '@zhin.js/kernel';
 import { capabilityLocalName, type RuntimeSenderRoles } from './request-capabilities.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
-export const approvalMessages = createMessages({
-  title: { 'zh-CN': '操作确认', en: 'Confirm operation' },
-  humanTip: { 'zh-CN': '仅确认本次操作。', en: 'Confirmation applies to this operation only.' },
-  selfTip: {
-    'zh-CN': '仅确认本次操作，只有发起这次请求的人可以回答；回复「确认」或「取消」，超时视为拒绝。',
-    en: 'Applies to this operation only. Only the person who made this request can answer: reply "yes" or "no"; no answer counts as a rejection.',
-  },
-  tip: { 'zh-CN': '长期授权仅限当前 Host 和会话。', en: 'Remembered decisions apply only to this Host and conversation.' },
-  reject: { 'zh-CN': '拒绝', en: 'Reject' },
-  rejectAlways: { 'zh-CN': '拒绝本次及后续同类操作', en: 'Reject this and future matching operations' },
-  once: { 'zh-CN': '允许一次', en: 'Allow once' },
-  session: { 'zh-CN': '允许此会话', en: 'Allow for this conversation' },
-  sessionLabel: { 'zh-CN': '允许此会话（所有人）', en: 'Allow in this conversation (everyone)' },
-  always: { 'zh-CN': '始终允许', en: 'Always allow' },
-  alwaysLabel: { 'zh-CN': '始终允许（本会话、仅此人）', en: 'Always allow (this conversation and sender)' },
-});
+export const approvalMessages = createTranslator({ "zh-CN": localeZhCN["plugin-runtime"].ingress["request-ports"], en: localeEn["plugin-runtime"].ingress["request-ports"] });
 const approvalText = approvalMessages;
 
 export interface SandboxTurnPolicyInput {
@@ -378,19 +365,19 @@ export function createRuntimeApprovalPort(options: {
           type: 'select',
           // Presentation marker only: lets a surface (Sandbox Console) label this as an approval.
           purpose: 'approval',
-          title: approvalText(locale, 'title'),
+          title: approvalText(locale)('title'),
           description: approvalCardMarkdown(input.question),
-          tip: approvalText(locale, input.humanOnly ? 'humanTip' : 'tip'),
+          tip: approvalText(locale)(input.humanOnly ? 'humanTip' : 'tip'),
           options: [
-            { label: approvalText(locale, input.humanOnly ? 'reject' : 'rejectAlways'), value: 'reject', aliases: REJECT_ALIASES },
-            { label: approvalText(locale, 'once'), value: 'approve-once', aliases: APPROVE_ALIASES },
+            { label: approvalText(locale)(input.humanOnly ? 'reject' : 'rejectAlways'), value: 'reject', aliases: REJECT_ALIASES },
+            { label: approvalText(locale)('once'), value: 'approve-once', aliases: APPROVE_ALIASES },
             ...(sharedConversation && !input.humanOnly ? [
-              { label: approvalText(locale, 'sessionLabel'), value: 'approve-session', aliases: [approvalText(locale, 'session')] },
+              { label: approvalText(locale)('sessionLabel'), value: 'approve-session', aliases: [approvalText(locale)('session')] },
             ] : []),
             ...(!input.humanOnly ? [{
-              label: approvalText(locale, 'alwaysLabel'),
+              label: approvalText(locale)('alwaysLabel'),
               value: 'approve-always',
-              aliases: [approvalText(locale, 'always')],
+              aliases: [approvalText(locale)('always')],
             }] : []),
           ],
           ...(input.timeoutMs !== undefined ? { timeout: input.timeoutMs } : {}),
@@ -456,12 +443,12 @@ async function askOnce(interaction: UserInteraction, input: ApprovalRequestInput
     const selected = await interaction.ask({
       type: 'select',
       purpose: 'approval',
-      title: approvalText(locale, 'title'),
+      title: approvalText(locale)('title'),
       description: approvalCardMarkdown(input.question),
-      tip: approvalText(locale, 'selfTip'),
+      tip: approvalText(locale)('selfTip'),
       options: [
-        { label: approvalText(locale, 'reject'), value: 'reject', aliases: REJECT_ALIASES },
-        { label: approvalText(locale, 'once'), value: 'approve-once', aliases: APPROVE_ALIASES },
+        { label: approvalText(locale)('reject'), value: 'reject', aliases: REJECT_ALIASES },
+        { label: approvalText(locale)('once'), value: 'approve-once', aliases: APPROVE_ALIASES },
       ],
       ...(input.timeoutMs !== undefined ? { timeout: input.timeoutMs } : {}),
       signal: input.signal,

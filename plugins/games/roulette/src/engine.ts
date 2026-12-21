@@ -1,4 +1,4 @@
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 /**
  * Pure Russian roulette rules. No I/O, no clock and no randomness: callers pass
  * the bullet position in, so every transition is deterministic and testable.
@@ -55,11 +55,11 @@ export interface TriggerResult {
 /** A rule violation the player should read, e.g. firing out of turn. */
 export class RouletteRuleError extends Error {
   constructor(readonly code: RouletteRuleCode, readonly parameters: Readonly<Record<string, string | number>> = {}) {
-    super(ruleMessages('zh-CN', code, parameters));
+    super(ruleMessages('zh-CN')(code, parameters));
     this.name = 'RouletteRuleError';
   }
 
-  format(locale?: Locale): string { return ruleMessages(locale, this.code, this.parameters); }
+  format(locale?: Locale): string { return ruleMessages(locale)(this.code, this.parameters); }
 }
 
 export function createLobby(host: RoulettePlayer, rules: RouletteTableRules): RouletteState {
@@ -242,4 +242,7 @@ const ruleCatalog = {
   ended: { 'zh-CN': "对局已经结束。", en: "The game has ended." },
 } as const;
 type RouletteRuleCode = keyof typeof ruleCatalog;
-const ruleMessages = createMessages(ruleCatalog);
+const ruleMessages = createTranslator({
+  'zh-CN': Object.fromEntries(Object.entries(ruleCatalog).map(([k, v]) => [k, v['zh-CN']])) as Record<RouletteRuleCode, string>,
+  en: Object.fromEntries(Object.entries(ruleCatalog).map(([k, v]) => [k, v.en])) as Record<RouletteRuleCode, string>,
+});

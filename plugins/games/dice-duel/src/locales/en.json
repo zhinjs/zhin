@@ -1,0 +1,30 @@
+{
+  "dice-command": {
+    "text1": "Playing: {p0} · {p1}:{p2}"
+  },
+  "game-flow": {
+    "text1": "You already have an active dice duel. Continue using its controls.",
+    "text2": "{p0} is playing a dice duel in this channel.",
+    "text3": "You have no active dice duel.",
+    "text4": "This game no longer exists.",
+    "text5": "This game belongs to another player.",
+    "text6": "This game has ended. Choose Play again.",
+    "text7": "Invalid action."
+  },
+  "view": {
+    "text1": "🎲 **Dice Duel**",
+    "text2": "Score · You **{p0}** : **{p1}** Bot (best of three)",
+    "text3": "You {p0}({p1}) vs Bot {p2}({p3})",
+    "text4": "🤝 Draw — roll again!",
+    "text5": "🎉 You won this round!",
+    "text6": "😅 The bot won this round.",
+    "text7": "🏆 **You won the match!**",
+    "text8": "💀 **The bot won the match.**",
+    "text9": "🏳️ **You quit this match.**",
+    "text10": "Roll again:",
+    "text11": "Roll the dice to start!",
+    "text12": "🔄 Play again",
+    "text13": "🎲 Roll",
+    "text14": "🏳️ Quit"
+  }
+}

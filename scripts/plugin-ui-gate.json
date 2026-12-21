@@ -33,6 +33,7 @@
     "plugins/adapters/weixin-ilink",
     "plugins/features/process-monitor",
     "plugins/games/hub",
+    "plugins/services/acp",
     "plugins/utils/bilibili",
     "plugins/utils/calendar",
     "plugins/utils/content-moderation",

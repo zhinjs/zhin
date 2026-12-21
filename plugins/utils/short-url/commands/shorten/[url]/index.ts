@@ -11,12 +11,12 @@ export default defineCommand({
   params: { url: { type: 'string' } },
   async execute({ params, locale }) {
     const url = String(params.url ?? '');
-    if (!isValidUrl(url)) return t(locale, 'invalid');
+    if (!isValidUrl(url)) return t(locale)('invalid');
     try {
       const short = await shortenUrl(url, locale);
-      return t(locale, 'shortened', { url: short });
+      return t(locale)('shortened', { url: short });
     } catch (e: unknown) {
-      return t(locale, 'shortFailed', { detail: e instanceof Error ? e.message : String(e) });
+      return t(locale)('shortFailed', { detail: e instanceof Error ? e.message : String(e) });
     }
   },
 });

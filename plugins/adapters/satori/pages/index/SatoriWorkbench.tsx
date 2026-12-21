@@ -29,7 +29,7 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -149,7 +149,7 @@ export function SatoriWorkbench({
   initialSelectedKey,
   initialStageTab,
 }: SatoriWorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale();
+  const detectedLocale = useCurrentLocale();
   const locale: ConsoleLocale = localeOverride ?? initialLocale ?? detectedLocale;
   const msg = SATORI_WORKBENCH_MESSAGES[locale];
 

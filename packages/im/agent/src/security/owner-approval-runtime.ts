@@ -79,10 +79,10 @@ export class OwnerApprovalRuntime {
     const entry = this.#store.entry(address);
     const rules = entry?.bashRules ?? [];
     if (!entry || (!entry.bashAlways && rules.length === 0)) {
-      return t(locale, 'empty');
+      return t(locale)('empty');
     }
     return [
-      t(locale, 'status', { enabled: t(locale, entry.bashAlways ? 'yes' : 'no'), count: rules.length }),
+      t(locale)('status', { enabled: t(locale)(entry.bashAlways ? 'yes' : 'no'), count: rules.length }),
       ...rules.map((rule) => `  • [${rule.id.slice(0, 8)}] ${rule.pattern}`),
     ].join('\n');
   }
@@ -101,32 +101,32 @@ export class OwnerApprovalRuntime {
 
     if (/^approve\s+always\s+bash\s*$/iu.test(text)) {
       this.setBashAlways(address, true);
-      return t(locale, 'always');
+      return t(locale)('always');
     }
 
     const revokeRule = text.match(/^approve\s+revoke\s+rule\s+(\S+)\s*$/iu);
     if (revokeRule) {
       const result = this.removeBashRule(address, revokeRule[1]!, locale);
-      return result.ok ? t(locale, 'removed') : `⚠️ ${result.error}`;
+      return result.ok ? t(locale)('removed') : `⚠️ ${result.error}`;
     }
 
     const ruleArgument = matchApproveRuleArgument(text);
     if (ruleArgument !== null) {
       const result = this.addBashRule(address, ruleArgument.trim(), locale);
       return result.ok
-        ? t(locale, 'added', { id: result.id.slice(0, 8) })
+        ? t(locale)('added', { id: result.id.slice(0, 8) })
         : `⚠️ ${result.error}`;
     }
 
     if (/^approve\s+list\s*$/iu.test(text)) return this.format(address, locale);
 
     if (/^approve\s+revoke\s*$/iu.test(text)) {
-      if (!this.has(address, OWNER_APPROVE_ALWAYS_TOOL)) return t(locale, 'notAlways');
+      if (!this.has(address, OWNER_APPROVE_ALWAYS_TOOL)) return t(locale)('notAlways');
       this.setBashAlways(address, false);
-      return t(locale, 'revoked', { command });
+      return t(locale)('revoked', { command });
     }
 
-    return `${t(locale, 'unknown')}\n${t(locale, 'usage', { command })}`;
+    return `${t(locale)('unknown')}\n${t(locale)('usage', { command })}`;
   }
 }
 

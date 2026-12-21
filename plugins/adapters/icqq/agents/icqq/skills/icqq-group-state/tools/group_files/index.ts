@@ -11,7 +11,7 @@ export default defineAgentTool<Record<string, never>>({
   permissions: ['trusted'],
   async execute(_input, context) {
     const files = await context.$client.acquireGfs(currentGroup(context)).ls('/');
-    if (!files.length) return { files: [], message: t(context.locale, 'filesEmpty') };
+    if (!files.length) return { files: [], message: t(context.locale)('filesEmpty') };
     return {
       files: files.slice(0, 30).map((f) => 'size' in f
         ? { name: f.name, is_dir: false, size: f.size, uploader: f.user_id, upload_time: f.create_time }

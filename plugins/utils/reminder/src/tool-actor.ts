@@ -20,7 +20,7 @@ export function toolDeliveryTarget(context: ToolActorContext): DeliveryTarget {
   const origin = context.origin;
   if (origin.kind !== "im") {
     throw new ReminderInputError(
-      t(context.locale, 'toolOrigin')
+      t(context.locale)('toolOrigin')
     );
   }
   const index = context.project<AdapterIndex>(adapterFeatureId);
@@ -33,13 +33,13 @@ export function toolDeliveryTarget(context: ToolActorContext): DeliveryTarget {
         index.clientAdapter(endpoint.id) === origin.platform
     );
   if (matches.length !== 1) {
-    throw new ReminderInputError(t(context.locale, 'toolEndpoint'));
+    throw new ReminderInputError(t(context.locale)('toolEndpoint'));
   }
   if (origin.conversation) {
     const canonical = createDeliveryTarget({ conversation: origin.conversation });
     if (canonical.endpoint.id !== String(matches[0]!.id) || canonical.endpoint.adapter !== origin.platform
       || canonical.kind !== origin.scope || canonical.id !== origin.sceneId || canonical.threadId !== origin.threadId) {
-      throw new ReminderInputError(t(context.locale, 'toolEndpoint'));
+      throw new ReminderInputError(t(context.locale)('toolEndpoint'));
     }
     return canonical;
   }
@@ -58,6 +58,6 @@ export function reminderActorFromTool(
   context: ToolActorContext
 ): ReminderActor {
   const senderId = context.principal.subjectId?.trim();
-  if (!senderId) throw new ReminderInputError(t(context.locale, 'toolSender'));
+  if (!senderId) throw new ReminderInputError(t(context.locale)('toolSender'));
   return { senderId, target: toolDeliveryTarget(context), locale: resolveLocale(context.locale) };
 }

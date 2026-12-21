@@ -10,7 +10,7 @@ export default defineCommand({
     return replyReminderCommand(async () => {
       const service = use(reminderServiceToken);
       const tasks = await service.list(reminderActor(input, locale));
-      return tasks.length ? numberedReminderList(tasks, task => service.describe(task, locale)) : t(locale, 'empty');
+      return tasks.length ? numberedReminderList(tasks, task => service.describe(task, locale)) : t(locale)('empty');
     });
   },
 });

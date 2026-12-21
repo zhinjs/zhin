@@ -34,7 +34,7 @@ import {
   foldChatOwnerClaimText,
   matchChatOwnerClaimText,
   registerChatOwnerClaimCode,
-  createMessages,
+  createTranslator,
   type Locale,
   type SnapshotReader,
 } from '@zhin.js/kernel';
@@ -50,6 +50,8 @@ import {
   FeatureChatRefusal, featureChatActorFailureText, featureChatTokens, resolveFeatureChatActor,
   type FeatureChatActor, type FeatureChatActorFailure,
 } from './feature-self-service.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Read by `zhin status` (`basic/cli`, which cannot import this module: keep the path in sync). */
 export const CHAT_OWNER_CLAIM_FILE = join('.zhin', 'chat-owner-claim.json');
@@ -361,22 +363,7 @@ export class ChatOwnerClaim {
   }
 }
 
-const messages = createMessages({
-  description: { 'zh-CN': '尚无聊天主人时，私聊发送认领码成为全局 owner', en: 'Become the global chat owner with the claim code (private chat, only while there is none)' },
-  usage: { 'zh-CN': '用法：在私聊中直接发送「认领 <认领码>」（不需要命令前缀；码见 zhin status）。码不对时回复「认领码不正确」并计入错误次数（同一发送者 10 分钟内最多 2 次，之后暂时锁定）。', en: 'Usage: send 「claim <code>」 to the bot in a private chat (no command prefix needed; zhin status shows the code). A wrong code is answered as wrong and counts as a failed attempt (2 per sender in 10 minutes, then locked for a while).' },
-  inactive: { 'zh-CN': '当前不接受认领：本机器人已有主人，或认领未开启。请联系主人在 Console「聊天角色」页授予角色。', en: 'Claims are closed: this bot already has an owner, or claims are not open. Ask the owner to grant you a role in the Console (Chat roles).' },
-  notPrivate: { 'zh-CN': '认领只接受私聊：请在私聊中直接向机器人发送「认领 <码>」。若刚才发送的是有效认领码，它已作废，新码见 zhin status。', en: 'Claims are accepted in private chats only: send 「claim <code>」 to the bot privately. If that was a valid code it has been revoked; zhin status shows the new one.' },
-  simulated: {
-    'zh-CN': '这个适配器上不接受认领（模拟适配器的发言者 id 可由客户端自选）。请在真实平台私聊机器人；只用 Sandbox 时，在 Sandbox 打开「以我的聊天身份发言」，再到 Console「聊天角色」把全局 owner 授予你的 console-<用户 id> 身份。',
-    en: 'Claims are not accepted on this adapter (a simulation lets clients choose the sender id). Message the bot privately on a real platform; with only the Sandbox, turn on "Speak as my chat identity" there, then grant your console-<user id> identity global owner under Chat roles in the Console.',
-  },
-  invalid: { 'zh-CN': '认领码不正确或已失效。', en: 'The claim code is wrong or no longer valid.' },
-  revoked: { 'zh-CN': '这条消息含有认领码，但不只是一个认领码（多了别的文字），码已作废。新码见 zhin status，请在私聊中只发送「认领 <码>」。', en: 'That message carried the claim code along with other text, so the code was revoked. zhin status shows the new one; send only 「claim <code>」 privately.' },
-  locked: { 'zh-CN': '错误次数过多，请 10 分钟后再试。', en: 'Too many wrong codes; try again in 10 minutes.' },
-  unpersisted: { 'zh-CN': '未保存：聊天角色需要关系型项目数据库（sqlite / mysql / pg）。', en: 'Not saved: chat roles need a relational project database (sqlite / mysql / pg).' },
-  claimed: { 'zh-CN': '认领成功：你（{identity}）现在是本机器人的全局 owner，认领码已失效。', en: 'Claimed: you ({identity}) are now the global owner of this bot; the code no longer works.' },
-  failed: { 'zh-CN': '认领失败：{error}', en: 'Claim failed: {error}' },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.instance["chat-owner-claim"], en: localeEn.instance["chat-owner-claim"] });
 
 /**
  * How to claim, for replies and hints: in a private chat, without the command prefix. A message of the
@@ -384,7 +371,7 @@ const messages = createMessages({
  * ({@link CHAT_OWNER_CLAIM_MAX_SENDER_FAILURES} per sender per window), exactly like the command.
  */
 export function formatOwnerClaimUsage(locale: Locale): string {
-  return messages(locale, 'usage');
+  return messages(locale)('usage');
 }
 
 /** Runs one `认领` / `claim` invocation and returns the reply text (normal send chain). */
@@ -393,30 +380,30 @@ export async function executeOwnerClaim(
   claim: ChatOwnerClaim,
 ): Promise<string> {
   const { locale, actor } = input;
-  if (!claim.active) return messages(locale, 'inactive');
+  if (!claim.active) return messages(locale)('inactive');
   if (!actor || typeof actor !== 'object') return ownerClaimActorFailureText(actor ?? 'no-conversation', locale);
   if (!input.code) return formatOwnerClaimUsage(locale);
   let outcome: ChatOwnerClaimOutcome;
   try {
     outcome = await claim.attempt({ code: input.code, identity: actor.identity, kind: actor.kind, adapterKind: input.adapterKind });
   } catch (error) {
-    return messages(locale, 'failed', { error: (error as Error).message });
+    return messages(locale)('failed', { error: (error as Error).message });
   }
   switch (outcome) {
-    case 'claimed': return messages(locale, 'claimed', { identity: `${actor.identity.adapter}:${actor.identity.userId}` });
-    case 'not-private': return messages(locale, 'notPrivate');
-    case 'simulated': return messages(locale, 'simulated');
-    case 'invalid': return messages(locale, 'invalid');
-    case 'revoked': return messages(locale, 'revoked');
-    case 'locked': return messages(locale, 'locked');
-    case 'unpersisted': return messages(locale, 'unpersisted');
-    default: return messages(locale, 'inactive');
+    case 'claimed': return messages(locale)('claimed', { identity: `${actor.identity.adapter}:${actor.identity.userId}` });
+    case 'not-private': return messages(locale)('notPrivate');
+    case 'simulated': return messages(locale)('simulated');
+    case 'invalid': return messages(locale)('invalid');
+    case 'revoked': return messages(locale)('revoked');
+    case 'locked': return messages(locale)('locked');
+    case 'unpersisted': return messages(locale)('unpersisted');
+    default: return messages(locale)('inactive');
   }
 }
 
 /** Why a claim cannot name its sender: a simulated sender gets the claim's own wording (#1250). */
 function ownerClaimActorFailureText(reason: FeatureChatActorFailure, locale: Locale): string {
-  return reason === 'simulated-sender' ? messages(locale, 'simulated') : featureChatActorFailureText(reason, locale);
+  return reason === 'simulated-sender' ? messages(locale)('simulated') : featureChatActorFailureText(reason, locale);
 }
 
 /** Root command `claim` (alias `认领`); installed whenever commands are, replies by itself when closed. */
@@ -424,7 +411,7 @@ export function installChatOwnerClaim(options: Readonly<{ claim: ChatOwnerClaim;
   return context => {
     if (!context.hasFeature?.(commandFeatureId)) return;
     context.addFeature(commandFeatureId, 'claim', defineCommand({
-      description: messages('zh-CN', 'description'), descriptionI18n: { en: messages('en', 'description') },
+      description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
       alias: ['认领'], options: {},
       execute: (command: CommandContext) => {
         const lease = options.snapshots.acquire();

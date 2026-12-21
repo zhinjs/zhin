@@ -2,24 +2,17 @@ import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
 import { HttpBodyError, extractBearerToken, isExplicitConsolePrincipal, jsonResponse, readJsonBody, type HttpHost, type RouteContext } from '@zhin.js/http';
 import {
   GenerationAdmissionGate, generationAdmissionSource, normalizeDeliveryTarget,
-  PluginTaskError, pluginTaskProviderToken, createMessages, isLocale, queryLocale, resolveLocale, type Locale,
+  PluginTaskError, pluginTaskProviderToken, createTranslator, isLocale, queryLocale, resolveLocale, type Locale,
   type CapabilityId, type DeliveryTarget, type JsonValue, type PluginId,
   type PluginTask, type PluginTaskAction, type PluginTaskMutationReceipt, type PluginTaskProvider, type PluginTaskSnapshot,
   type RuntimeSnapshot, type SnapshotLease, type SnapshotReader,
 } from '@zhin.js/kernel';
 import type { ConsolePluginTask, ConsolePluginTaskProvider } from '@zhin.js/console';
 import { noStore } from './no-store.js';
+import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../locales/en.json' with { type: 'json' };
 
-const taskMessages = createMessages({
-  auth: { 'zh-CN': "请以 Console 账号或 API 令牌登录后管理管理员任务", en: "Sign in with a Console account or API token to manage administrator tasks." },
-  body: { 'zh-CN': "请求正文无效或超过 64 KiB 上限", en: "The request body is invalid or exceeds 64 KiB." },
-  invalid_input: { 'zh-CN': "任务参数无效，请核对字段与目标", en: "Invalid task parameters. Check the fields and destination." },
-  conflict: { 'zh-CN': "运行代或任务版本已变化，请刷新后核对；不要盲目重试", en: "The generation or task revision changed. Refresh and reconcile before retrying." },
-  not_found: { 'zh-CN': "任务服务或目标不存在", en: "The task service or destination does not exist." },
-  unsupported: { 'zh-CN': "目标或操作不支持此任务", en: "This task is not supported for the destination or operation." },
-  unavailable: { 'zh-CN': "任务服务未就绪或返回了无效数据", en: "The task service is not ready or returned invalid data." },
-  internal_error: { 'zh-CN': "任务操作失败，请核对任务与请求回执后再决定是否重试", en: "The task operation failed. Check the task and request receipt before deciding whether to retry." },
-});
+const taskMessages = createTranslator({ "zh-CN": localeZhCN.instance.console["plugin-task-routes"], en: localeEn.instance.console["plugin-task-routes"] });
 
 const BODY_LIMIT = 64 * 1024;
 const OUTPUT_LIMIT = 2 * 1024 * 1024;
@@ -113,7 +106,7 @@ function authorize(request: Request, context: RouteContext, http: HttpHost, loca
   const token = extractBearerToken(request.headers.get('authorization') ?? undefined, null);
   const explicit = isExplicitConsolePrincipal(context.principal) || http.tokenRegistry.resolve(token) === 'full';
   if (explicit) return undefined;
-  return jsonResponse(401, { success: false, code: 'forbidden', error: taskMessages(locale, 'auth') });
+  return jsonResponse(401, { success: false, code: 'forbidden', error: taskMessages(locale)('auth') });
 }
 function acquire(snapshots?: SnapshotReader): SnapshotLease {
   if (!snapshots) throw new PluginTaskError('unavailable', 'runtime');
@@ -268,10 +261,10 @@ function send(data: unknown): Response {
 }
 function failure(error: unknown, locale: Locale): Response {
   if (error instanceof HttpBodyError) {
-    return jsonResponse(error.statusCode, { success: false, code: 'invalid_input', error: taskMessages(locale, 'body') });
+    return jsonResponse(error.statusCode, { success: false, code: 'invalid_input', error: taskMessages(locale)('body') });
   }
   const code = error instanceof PluginTaskError ? error.code : 'internal_error';
   const statuses = { invalid_input: 400, conflict: 409, not_found: 404, unsupported: 400, unavailable: 503, internal_error: 500 };
   return jsonResponse(statuses[code], { success: false, code,
-    error: error instanceof ProviderTaskError && error.message ? error.message : taskMessages(locale, code) });
+    error: error instanceof ProviderTaskError && error.message ? error.message : taskMessages(locale)(code) });
 }

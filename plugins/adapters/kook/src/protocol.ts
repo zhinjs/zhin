@@ -288,7 +288,7 @@ export function formatOutboundKmarkdown(payload: unknown, locale?: Locale): stri
         }
         case 'image': {
           const url = resolveOutboundMediaUrl(item);
-          return url ? `![${String(data.alt || t(locale, 'image'))}](${url})` : '';
+          return url ? `![${String(data.alt || t(locale)('image'))}](${url})` : '';
         }
         case 'face':
           return `(emj)${String(data.name || 'emoji')}(emj)[${String(data.id ?? '')}]`;
@@ -296,15 +296,15 @@ export function formatOutboundKmarkdown(payload: unknown, locale?: Locale): stri
           return `[${String(data.text || data.url || '')}](${String(data.url || '')})`;
         case 'video': {
           const url = resolveOutboundMediaUrl(item);
-          return url ? `[${t(locale, 'video')}](${url})` : '';
+          return url ? `[${t(locale)('video')}](${url})` : '';
         }
         case 'audio': {
           const url = resolveOutboundMediaUrl(item);
-          return url ? `[${t(locale, 'audio')}](${url})` : '';
+          return url ? `[${t(locale)('audio')}](${url})` : '';
         }
         case 'file': {
           const url = resolveOutboundMediaUrl(item);
-          return url ? `[${t(locale, 'file', { name: String(data.name || t(locale, 'unnamed')) })}](${url})` : '';
+          return url ? `[${t(locale)('file', { name: String(data.name || t(locale)('unnamed')) })}](${url})` : '';
         }
         case 'bold':
           return `**${String(data.text ?? '')}**`;

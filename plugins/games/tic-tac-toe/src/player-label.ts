@@ -1,7 +1,9 @@
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import type { MessageSender } from '@zhin.js/core';
 import type { TttSessionRow } from './models.js';
 import { X, O, type Cell, cellLabel } from './engine.js';
+import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
+import localeEn from './locales/en.json' with { type: 'json' };
 
 export const BOT_ID = '__ttt_bot__';
 
@@ -11,7 +13,7 @@ export function senderDisplayName(sender: Pick<MessageSender, 'id' | 'name'>): s
 }
 
 export function playerDisplayName(playerId: string, storedName?: string, locale?: Locale): string {
-  if (playerId === BOT_ID) return messages(locale, 'bot');
+  if (playerId === BOT_ID) return messages(locale)('bot');
   const name = storedName?.trim();
   return name || playerId;
 }
@@ -37,16 +39,16 @@ export function playerRefForMark(session: TttSessionRow, mark: Cell): { id: stri
 export function formatTurnStatus(session: TttSessionRow, moveCount: number): string {
   const mark = session.turn === 1 ? X : O;
   const { id, name } = playerRefForMark(session, mark);
-  return messages(session.locale ?? undefined, 'turn', { count: moveCount, player: formatPlayerWithMark(id, name, cellLabel(mark) as '✕' | '○', session.locale ?? undefined) });
+  return messages(session.locale ?? undefined)('turn', { count: moveCount, player: formatPlayerWithMark(id, name, cellLabel(mark) as '✕' | '○', session.locale ?? undefined) });
 }
 
 export function formatWinHeadline(session: TttSessionRow, winner: Cell): string {
   const { id, name } = playerRefForMark(session, winner);
-  return messages(session.locale ?? undefined, 'win', { player: formatPlayerWithMark(id, name, cellLabel(winner) as '✕' | '○', session.locale ?? undefined) });
+  return messages(session.locale ?? undefined)('win', { player: formatPlayerWithMark(id, name, cellLabel(winner) as '✕' | '○', session.locale ?? undefined) });
 }
 
 export function formatWinStatus(session: TttSessionRow, winner: Cell, boardAscii: string): string {
   return `${formatWinHeadline(session, winner)}\n${boardAscii}`;
 }
 
-const messages = createMessages({ bot: { 'zh-CN': '机器人', en: 'Bot' }, turn: { 'zh-CN': '第 {count} 手 · 轮到 {player}', en: 'Move {count} · {player} to play' }, win: { 'zh-CN': '🎉 {player} 获胜！', en: '🎉 {player} wins!' } });
+const messages = createTranslator({ "zh-CN": localeZhCN["player-label"], en: localeEn["player-label"] });

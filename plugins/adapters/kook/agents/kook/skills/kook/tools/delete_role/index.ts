@@ -15,6 +15,6 @@ export default defineAgentTool<{ role_id: string }>({
   async execute({ role_id }, context) {
     const client = context.$client;
     const success = await client.pickGuild(currentGuild(context)).deleteRole(role_id);
-    return { success, message: success ? t(context.locale, 'roleDeleted', { p0: role_id }) : t(context.locale, 'roleDeleteFailed') };
+    return { success, message: success ? t(context.locale)('roleDeleted', { p0: role_id }) : t(context.locale)('roleDeleteFailed') };
   },
 });

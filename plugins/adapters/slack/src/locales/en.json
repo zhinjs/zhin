@@ -1,0 +1,24 @@
+{
+  "agents": {
+    "slack": {
+      "messages": {
+        "channelRequired": "This operation requires the current Slack channel",
+        "operationFailed": "Operation failed",
+        "channelArchived": "Channel archived",
+        "channelInvited": "Users invited to the channel",
+        "purposeUpdated": "Channel purpose updated",
+        "topicUpdated": "Channel topic updated",
+        "channelRestored": "Channel restored",
+        "slackReactionAdded": "Reaction added: :{p0}:",
+        "messageEdited": "Message edited",
+        "messagePinned": "Message pinned",
+        "slackReactionRemoved": "Reaction removed: :{p0}:",
+        "messageUnpinned": "Message unpinned",
+        "slackUserMissing": "Slack user does not exist: {p0}"
+      }
+    }
+  },
+  "slack-outbound": {
+    "truncated": "[Content too long, truncated]"
+  }
+}

@@ -1,6 +1,7 @@
+import type { WorkbenchI18n } from './workbench.js';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { AlertCircle, CopyCheck } from 'lucide-react';
-import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus, type PluginUiText } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -53,7 +54,7 @@ export interface EmailAccountFormProps {
   readonly onSubmit: (payload: AccountEditorSubmitPayload) => Promise<void>;
   readonly onCancel?: () => void;
   readonly initialError?: string | null;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export interface AccountEditorDrawerProps {
@@ -61,7 +62,7 @@ export interface AccountEditorDrawerProps {
   readonly status: AdapterConsoleStatus;
   readonly onClose: () => void;
   readonly onSubmit: (payload: AccountEditorSubmitPayload) => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 const EMAIL_IDENTITY_FIELDS = [
@@ -845,7 +846,7 @@ export interface DeleteAccountDialogProps {
   readonly target: EmailAccountView | null;
   readonly onClose: () => void;
   readonly onConfirm: (account: EmailAccountView) => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function DeleteAccountDialog({
@@ -861,7 +862,7 @@ export function DeleteAccountDialog({
       onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}
       variant="destructive"
       title={t('确认删除账号')}
-      description={target ? t('确定删除邮箱账号「{0}」？运行时会停止 IMAP 轮询并从配置清单移除。', target.id) : ''}
+      description={target ? t('确定删除邮箱账号「{0}」？运行时会停止 IMAP 轮询并从配置清单移除。', { 0: target.id }) : ''}
       confirmLabel={t('删除')}
       cancelLabel={t('取消')}
       onConfirm={async () => {
@@ -875,7 +876,7 @@ export interface MigrationDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly onConfirm: () => Promise<void>;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function MigrationConfirmDialog({

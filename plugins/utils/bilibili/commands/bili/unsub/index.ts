@@ -13,9 +13,9 @@ export default defineCommand<BilibiliConfig>({
   async execute({ locale, formatCommand, params, input, use, adapter, scene, sender }) {
     const runtime = use(bilibiliRuntimeToken);
     const Subs = getBiliSubs(runtime.db);
-    if (!Subs) return messages(locale, 'db');
+    if (!Subs) return messages(locale)('db');
     const uid = parseUid(String(params.uid ?? ''));
-    if (!uid) return messages(locale, 'uid') + commandHint(locale, formatCommand('bili unsub'), '<uid>');
+    if (!uid) return messages(locale)('uid') + commandHint(locale, formatCommand('bili unsub'), '<uid>');
     const channel = extractChannelInfo(input);
     if (!channel) return channelSourceError(input, locale);
     const run = async () => {
@@ -23,7 +23,7 @@ export default defineCommand<BilibiliConfig>({
 
       const scope = subscriptionScope(channel);
       const existing = await Subs.select().where({ uid, ...scope });
-      if (existing.length === 0) return messages(locale, 'notSubscribed');
+      if (existing.length === 0) return messages(locale)('notSubscribed');
       await Subs.delete().where({ uid, ...scope });
 
       // Drop the watcher cursor and backoff once nobody watches this UP any more.
@@ -32,7 +32,7 @@ export default defineCommand<BilibiliConfig>({
         await getBiliState(runtime.db)?.delete().where({ uid });
         runtime.watcher.forget(uid);
       }
-      return messages(locale, 'removed', { name: String(existing[0]!.uname || uid) });
+      return messages(locale)('removed', { name: String(existing[0]!.uname || uid) });
     };
     return runtime.migrationScopes ? runtime.migrationScopes.run({ scope: subscriptionMigrationScope({ target: channel.target,
       adapterName: channel.adapterName, endpointKey: channel.endpointKey, channelType: channel.channelType, channelId: channel.channelId }), run }) : run();

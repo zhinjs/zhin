@@ -260,7 +260,7 @@ export class RepeaterEngine {
   }
 
   statusLines(config: RepeaterConfig, locale?: Locale): string {
-    return t(locale, 'status', { groups: this.activeGroups, threshold: config.threshold,
+    return t(locale)('status', { groups: this.activeGroups, threshold: config.threshold,
       cooldown: config.cooldown / 1000, length: config.maxLength, repeats: this.#totalRepeats });
   }
 

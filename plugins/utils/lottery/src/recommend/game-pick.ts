@@ -47,7 +47,7 @@ export function recommendGame(
 ): GamePick {
   const locale = resolveLocale(options.locale);
   const meta = getGameMeta(gameId);
-  const name = locale === 'en' ? t(locale, `game.${gameId}`) : meta.name;
+  const name = locale === 'en' ? t(locale)(`game.${gameId}`) : meta.name;
   const tieSeed = `${options.tieSeed}:${gameId}`;
   const weights = options.weights ?? { freq: 0.4, omit: 0.35, trend: 0.25 };
 
@@ -64,7 +64,7 @@ export function recommendGame(
         return {
           gameId,
           locale,
-          label: t(locale, 'pickLabel', { name, count: pick.length }),
+          label: t(locale)('pickLabel', { name, count: pick.length }),
           numbers: { main: pick },
           weights,
           stats: buildSnapshot(
@@ -72,7 +72,7 @@ export function recommendGame(
             draws,
             hot,
             cold,
-            t(locale, 'basicDetail', { sum: pro.sum, span: pro.span }),
+            t(locale)('basicDetail', { sum: pro.sum, span: pro.span }),
             pro,
             options.accuracy,
             weights,
@@ -95,7 +95,7 @@ export function recommendGame(
       return {
         gameId,
           locale,
-        label: t(locale, 'pickGroupsLabel', { name, count: kl8.pickCount, groups: multi.groups.length }),
+        label: t(locale)('pickGroupsLabel', { name, count: kl8.pickCount, groups: multi.groups.length }),
         numbers: { main: primary },
         weights,
         kl8Groups: multi.groups,
@@ -104,7 +104,7 @@ export function recommendGame(
           draws,
           hot,
           cold,
-          t(locale, 'multiDetail', { strategies: strategyNote, sum: pro.sum, span: pro.span }),
+          t(locale)('multiDetail', { strategies: strategyNote, sum: pro.sum, span: pro.span }),
           pro,
           options.accuracy,
           weights,
@@ -130,7 +130,7 @@ export function recommendGame(
           draws,
           redScores.slice(0, 5).map((s) => s.value),
           redScores.slice(-5).map((s) => s.value),
-          t(locale, 'redDetail', { oddEven: pro.oddEven, bigSmall: pro.bigSmall, blue: blue.map(pad2).join(' ') }),
+          t(locale)('redDetail', { oddEven: pro.oddEven, bigSmall: pro.bigSmall, blue: blue.map(pad2).join(' ') }),
           pro,
           options.accuracy,
           weights,
@@ -156,7 +156,7 @@ export function recommendGame(
           draws,
           frontScores.slice(0, 5).map((s) => s.value),
           frontScores.slice(-5).map((s) => s.value),
-          t(locale, 'frontDetail', { oddEven: pro.oddEven, zones: pro.zones ?? '' }).trim(),
+          t(locale)('frontDetail', { oddEven: pro.oddEven, zones: pro.zones ?? '' }).trim(),
           pro,
           options.accuracy,
           weights,
@@ -179,7 +179,7 @@ export function recommendGame(
           draws,
           digits,
           [],
-          t(locale, 'digitDetail', { positions: pro.digitPos ?? '', sum: pro.sum }),
+          t(locale)('digitDetail', { positions: pro.digitPos ?? '', sum: pro.sum }),
           pro,
           options.accuracy,
           weights,
@@ -201,7 +201,7 @@ export function recommendGame(
           draws,
           digits,
           [],
-          t(locale, 'digitDetail', { positions: pro.digitPos ?? '', sum: pro.sum }),
+          t(locale)('digitDetail', { positions: pro.digitPos ?? '', sum: pro.sum }),
           pro,
           options.accuracy,
           weights,
@@ -220,20 +220,20 @@ export function formatPickLine(pick: GamePick, locale: Locale = resolveLocale(pi
       if (pick.kl8Groups?.length) {
         const header = `■ ${pick.label}`;
         const rows = pick.kl8Groups.map(
-          (g) => t(locale, 'groupLine', { index: g.index, label: g.label, numbers: g.numbers.map(pad2).join(' ') }),
+          (g) => t(locale)('groupLine', { index: g.index, label: g.label, numbers: g.numbers.map(pad2).join(' ') }),
         );
         return [header, ...rows].join('\n');
       }
-      return t(locale, 'pickLine', { label: pick.label, numbers: (n.main ?? []).map(pad2).join(' ') });
+      return t(locale)('pickLine', { label: pick.label, numbers: (n.main ?? []).map(pad2).join(' ') });
     }
     case 'ssq':
-      return t(locale, 'redLine', { label: pick.label, red: (n.red ?? []).map(pad2).join(' '), blue: (n.blue ?? []).map(pad2).join(' ') });
+      return t(locale)('redLine', { label: pick.label, red: (n.red ?? []).map(pad2).join(' '), blue: (n.blue ?? []).map(pad2).join(' ') });
     case 'dlt':
-      return t(locale, 'frontLine', { label: pick.label, front: (n.front ?? []).map(pad2).join(' '), back: (n.back ?? []).map(pad2).join(' ') });
+      return t(locale)('frontLine', { label: pick.label, front: (n.front ?? []).map(pad2).join(' '), back: (n.back ?? []).map(pad2).join(' ') });
     case 'fc3d':
     case 'pl3':
     case 'pl5':
-      return t(locale, 'pickLine', { label: pick.label, numbers: (n.digits ?? []).join(' ') });
+      return t(locale)('pickLine', { label: pick.label, numbers: (n.digits ?? []).join(' ') });
     default:
       return `■ ${pick.label}`;
   }
@@ -241,8 +241,8 @@ export function formatPickLine(pick: GamePick, locale: Locale = resolveLocale(pi
 
 export function formatPickStats(pick: GamePick, locale: Locale = resolveLocale(pick.locale)): string {
   const parts: string[] = [];
-  const hot = pick.stats.hot.length ? t(locale, 'hot', { numbers: pick.stats.hot.join(',') }) : '';
-  const cold = pick.stats.cold.length ? t(locale, 'cold', { numbers: pick.stats.cold.join(',') }) : '';
+  const hot = pick.stats.hot.length ? t(locale)('hot', { numbers: pick.stats.hot.join(',') }) : '';
+  const cold = pick.stats.cold.length ? t(locale)('cold', { numbers: pick.stats.cold.join(',') }) : '';
   if (hot) parts.push(hot);
   if (cold) parts.push(cold);
   if (pick.stats.pro) {
@@ -253,7 +253,7 @@ export function formatPickStats(pick: GamePick, locale: Locale = resolveLocale(p
   }
   if (pick.stats.accuracy) {
     const a = pick.stats.accuracy;
-    parts.push(t(locale, 'accuracy', { rate: (a.avgHitRate * 100).toFixed(1), count: a.evalCount, recent: a.recent5 }));
+    parts.push(t(locale)('accuracy', { rate: (a.avgHitRate * 100).toFixed(1), count: a.evalCount, recent: a.recent5 }));
   }
   parts.push(pick.stats.detail);
   return `  ${parts.filter(Boolean).join('\n  ')}`;

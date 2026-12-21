@@ -1,0 +1,28 @@
+{
+  "agents": {
+    "lark": {
+      "messages": {
+        "groupRequired": "This operation requires the current Lark group",
+        "fileUploadFailed": "File upload failed; no file key was returned.",
+        "createFailed": "Creation failed",
+        "chatCreated": "Group chat created: {p0}",
+        "fileUploaded": "File uploaded, file_key: {p0}",
+        "addFailed": "Could not add members",
+        "membersAdded": "Members added",
+        "dissolveFailed": "Could not dissolve the group chat",
+        "chatDissolved": "Group chat dissolved",
+        "removeFailed": "Removal failed",
+        "managersRemoved": "Administrators removed",
+        "setFailed": "Update failed",
+        "managersSet": "Administrators set",
+        "updateFailed": "Update failed",
+        "chatInfoUpdated": "Group information updated"
+      }
+    }
+  },
+  "i18n": {
+    "openLink": "Open link",
+    "link": "Link",
+    "message": "Message"
+  }
+}

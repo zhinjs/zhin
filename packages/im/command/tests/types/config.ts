@@ -1,6 +1,6 @@
 /** #857: a typed plugin config in convention command files without losing params inference. */
 import { expectTypeOf } from 'vitest';
-import type { PluginSetupContext } from '@zhin.js/kernel';
+import type { Locale, PluginSetupContext } from '@zhin.js/kernel';
 import { defineCommand, type CommandParameterValue } from '../../src/index.js';
 
 interface Config { readonly prefix: string; readonly limit: number }
@@ -10,7 +10,7 @@ const curried = defineCommand.withConfig<Config>()({
   params: { count: { type: 'integer', min: 1 }, name: { type: 'string', optional: true } },
   options: { loud: { type: 'boolean' } },
   execute({ params, options, config, locale, formatCommand }) {
-    expectTypeOf(locale).toEqualTypeOf<'zh-CN' | 'en'>();
+    expectTypeOf(locale).toEqualTypeOf<Locale>();
     expectTypeOf(formatCommand('hello')).toEqualTypeOf<string | undefined>();
     expectTypeOf(config).toEqualTypeOf<Readonly<Config>>();
     expectTypeOf(params.count).toEqualTypeOf<number>();

@@ -11,7 +11,7 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
   preferredAliasI18n: { 'zh-CN': 'stats rank', en: 'stats rank' },
   execute({ config, input, owner, use, has, locale }) {
     const groupId = resolveGroupId({ ...input, locale });
-    const title = groupId ? t(locale, 'statsMonthGroup') : t(locale, 'statsMonthAll');
+    const title = groupId ? t(locale)('statsMonthGroup') : t(locale)('statsMonthAll');
     return statsRankText(
       { ...input, locale },
       groupSuiteConfigFor({ config, has, use }, input),

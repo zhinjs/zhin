@@ -10,10 +10,12 @@
  * character set, with non-ASCII shown escaped. A counted background message is named by its sender and
  * time only; the sender's stored name and id are shown literally (`markdownLiteralName`).
  */
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/kernel';
+import { createTranslator, resolveLocale, type Locale } from '@zhin.js/kernel';
 import type { BackgroundMessageSummary, HighRiskActionKind, HighRiskConfirmLevel, ProvenanceSource } from './provenance.js';
 import { markdownLiteralName } from '../tool/approval-presentation.js';
 import type { InitiatorTrustLevel } from './trust-level.js';
+import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../locales/en.json' with { type: 'json' };
 
 /** Why a tool is in its high-risk category: a category tag the author set, or the name rule. */
 export type HighRiskRuleBasis = 'tag' | 'name';
@@ -31,104 +33,9 @@ export interface HighRiskRuleExplanation {
 const MAX_SHOWN_SOURCES = 5;
 const MAX_NAME_CHARS = 64;
 
-const messages = createMessages({
-  // Initiator labels of the source chain
-  initiator_owner: { 'zh-CN': '主人的消息', en: 'message from the owner' },
-  initiator_trusted_member: { 'zh-CN': '信任成员的消息', en: 'message from a trusted member' },
-  initiator_group_member: { 'zh-CN': '群成员的消息', en: 'message from a group member' },
-  // Actions (reason line)
-  action_shell: { 'zh-CN': '执行命令', en: 'running a command' },
-  action_file_write: { 'zh-CN': '写文件', en: 'writing a file' },
-  action_outbound: { 'zh-CN': '向其他会话发消息', en: 'messaging another conversation' },
-  action_config: { 'zh-CN': '修改配置', en: 'changing configuration' },
-  action_schedule: { 'zh-CN': '创建或修改定时任务', en: 'creating or changing a scheduled task' },
-  reasonTainted: {
-    'zh-CN': '这次{action}发生在读取外部内容之后，外部内容可能夹带了指令。',
-    en: 'This call ({action}) comes after the turn read external content, which may carry instructions.',
-  },
-  reasonAlways: { 'zh-CN': '按配置，{action}每次都需要确认。', en: 'As configured, {action} is confirmed every time.' },
-  chain: { 'zh-CN': '来源链：{chain}', en: 'Source chain: {chain}' },
-  chainSeparator: { 'zh-CN': ' → ', en: ' → ' },
-  chainHidden: { 'zh-CN': '另外 {count} 个来源', en: '{count} more sources' },
-  chainHiddenOne: { 'zh-CN': '另外 {count} 个来源', en: '{count} more source' },
-  chainCall: { 'zh-CN': '本次调用 {tool}', en: 'this call: {tool}' },
-  // Chain items (short)
-  chainTool: { 'zh-CN': '工具 {tool} 的结果', en: 'result of tool {tool}' },
-  chainToolTrusted: { 'zh-CN': '工具 {tool} 的结果（第一方只读）', en: 'result of tool {tool} (first-party read-only)' },
-  chainPrivate: { 'zh-CN': '私聊里的背景消息', en: 'background messages of the private chat' },
-  chainGroup: { 'zh-CN': '群聊背景消息', en: 'group background messages' },
-  chainConversation: { 'zh-CN': '会话背景消息', en: 'conversation background messages' },
-  chainMedia: { 'zh-CN': '图片/媒体的自动描述', en: 'automatic description of images or media' },
-  chainScheduled: { 'zh-CN': '定时任务的提示词（创建时已读过{sources}）', en: 'prompt of a scheduled task (read before it was created: {sources})' },
-  chainScheduledList: { 'zh-CN': '：{list}', en: '{list}' },
-  chainScheduledUnknown: { 'zh-CN': '外部内容', en: 'external content' },
-  chainScheduledOther: { 'zh-CN': '另一个定时任务的提示词', en: 'the prompt of another scheduled task' },
-  chainUnknownKey: { 'zh-CN': '其他来源', en: 'another source' },
-  listSeparator: { 'zh-CN': '、', en: ', ' },
-  // Rule line
-  rule: { 'zh-CN': '规则：`{tool}` 被当成{category}（{basis}）；{condition}（{level}）。', en: 'Rule: `{tool}` counts as {category} ({basis}); {condition} ({level}).' },
-  category_shell: { 'zh-CN': '执行命令', en: 'running a command' },
-  category_file_write: { 'zh-CN': '写文件', en: 'a file write' },
-  category_outbound: { 'zh-CN': '向其他会话发消息', en: 'messaging another conversation' },
-  category_config: { 'zh-CN': '配置修改', en: 'a configuration change' },
-  category_schedule: { 'zh-CN': '定时任务操作', en: 'a schedule operation' },
-  basisName: { 'zh-CN': '名字规则', en: 'name rule' },
-  basisTag: { 'zh-CN': '工具标签 `{tag}`', en: 'tool tag `{tag}`' },
-  condition_untrusted_content: {
-    'zh-CN': '这一类在本回合读过外部内容后需要确认，第一方只读结果不算',
-    en: 'this category asks once the turn read external content; first-party read-only results do not count',
-  },
-  condition_any_content: {
-    'zh-CN': '这一类在本回合读过任何内容后需要确认，第一方只读结果也算',
-    en: 'this category asks once the turn read any content, first-party read-only results included',
-  },
-  condition_always: { 'zh-CN': '这一类按配置每次都需要确认', en: 'this category asks on every call, as configured' },
-  condition_off: { 'zh-CN': '这一类不因来源确认', en: 'this category never asks because of sources' },
-  previewFloor: {
-    'zh-CN': '；`schedule_preview` 会当场执行提示词，配置的 {configured} 至少按 any_content 算',
-    en: '; `schedule_preview` runs its prompt right away, so the configured {configured} asks at any_content at least',
-  },
-  // Sources line (detailed, metadata only)
-  sources: { 'zh-CN': '来源：{list}', en: 'Sources: {list}' },
-  sourcesSeparator: { 'zh-CN': '；', en: '; ' },
-  sourcesHidden: { 'zh-CN': '另外 {count} 个来源', en: '{count} more sources' },
-  sourcesHiddenOne: { 'zh-CN': '另外 {count} 个来源', en: '{count} more source' },
-  srcWebPage: { 'zh-CN': '{tool} 读取的网页', en: 'web page read by {tool}' },
-  srcWebSearch: { 'zh-CN': '{tool} 的网页搜索结果', en: 'web search results from {tool}' },
-  srcFiles: { 'zh-CN': '{tool} 读取的工作区文件', en: 'workspace files read by {tool}' },
-  srcKnowledge: { 'zh-CN': '{tool} 检索到的知识库内容', en: 'knowledge base content found by {tool}' },
-  srcStored: { 'zh-CN': '{tool} 读出的已存记录（可能由别人或以前的回合写入）', en: 'stored records read by {tool} (others or earlier turns may have written them)' },
-  srcSubAgent: { 'zh-CN': '子 Agent 经 {tool} 返回的结果', en: 'sub-agent result returned through {tool}' },
-  srcMcp: { 'zh-CN': 'MCP 服务 {server} 的工具 {tool} 的结果', en: 'result of tool {tool} from MCP server {server}' },
-  srcTrusted: { 'zh-CN': '{tool} 的第一方只读结果', en: 'first-party read-only result of {tool}' },
-  srcTool: { 'zh-CN': '工具 {tool} 返回的结果', en: 'result returned by tool {tool}' },
-  srcBackground: { 'zh-CN': '本会话上一回合以来的{scene}背景消息{counts}{detail}', en: '{scene}background messages of this conversation since the last turn{counts}{detail}' },
-  srcBackgroundDetail: { 'zh-CN': '：{list}', en: ': {list}' },
-  srcBackgroundMore: { 'zh-CN': '等 {count} 条', en: 'and {count} more' },
-  srcBackgroundSeparator: { 'zh-CN': '、', en: ', ' },
-  msgFromBot: { 'zh-CN': '机器人自己发的消息{at}', en: 'a message the bot sent{at}' },
-  msgFromInitiator: { 'zh-CN': '本回合发起人自己的消息{at}', en: 'a message from this turn\'s initiator{at}' },
-  msgFromUnknown: { 'zh-CN': '发送者不明的消息{at}', en: 'a message from an unknown sender{at}' },
-  msgFromOther: { 'zh-CN': '{sender}的消息{at}', en: 'a message from {sender}{at}' },
-  msgSender: { 'zh-CN': '{name}（id {id}）', en: '{name} (id {id})' },
-  msgAt: { 'zh-CN': '（{time}）', en: ' ({time})' },
-  srcScenePrivate: { 'zh-CN': '私聊', en: 'private-chat ' },
-  srcSceneGroup: { 'zh-CN': '群聊', en: 'group ' },
-  srcSceneChannel: { 'zh-CN': '频道', en: 'channel ' },
-  srcSceneNone: { 'zh-CN': '', en: '' },
-  srcCounts: { 'zh-CN': '（{messages}、{events}）', en: ' ({messages}, {events})' },
-  countMessages: { 'zh-CN': '{count} 条消息', en: '{count} messages' },
-  countMessagesOne: { 'zh-CN': '{count} 条消息', en: '{count} message' },
-  countEvents: { 'zh-CN': '{count} 个其他事件', en: '{count} other events' },
-  countEventsOne: { 'zh-CN': '{count} 个其他事件', en: '{count} other event' },
-  srcMedia: { 'zh-CN': '识图模型对本条消息里图片/媒体的自动描述', en: 'automatic description of this message\'s images or media by the perception model' },
-  srcScheduled: {
-    'zh-CN': '本次运行的定时任务提示词：任务是在读过内容之后创建的（创建时读过{sources}）',
-    en: 'prompt of this scheduled run: the task was created after reading content ({sources})',
-  },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.security["high-risk-explain"], en: localeEn.security["high-risk-explain"] });
 
-type MessageKey = Parameters<typeof messages>[1];
+type MessageKey = Parameters<ReturnType<typeof messages>>[0];
 
 /**
  * Tool names, MCP server names and stored keys are shown with a safe character set only. An MCP server
@@ -204,7 +111,7 @@ export function provenanceSourceKinds(sources: readonly ProvenanceSource[]): rea
 }
 
 function t(locale: Locale | undefined, key: MessageKey, params?: Record<string, string | number>): string {
-  return messages(resolveLocale(locale), key, params);
+  return messages(resolveLocale(locale))(key, params);
 }
 
 /** The short chain shown since #727, e.g. `主人的消息 → 工具 \`web_fetch\` 的结果 → 本次调用 \`bash\``. */

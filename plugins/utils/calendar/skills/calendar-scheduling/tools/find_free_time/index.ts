@@ -24,7 +24,7 @@ export default defineAgentTool({
   async execute({ from, to, duration_minutes }, context) {
     return runCalendarTool(async () => {
       const runtime = context.use(calendarRuntimeToken);
-      if (!runtime.provider) return t(context.locale, 'disabled');
+      if (!runtime.provider) return t(context.locale)('disabled');
       const timezone = runtime.config.timezone;
       const fromDate = parseDateTimeInZone(from, timezone);
       const toDate = parseDateTimeInZone(to, timezone);
@@ -43,7 +43,7 @@ export default defineAgentTool({
         events,
       });
       if (slots.length === 0) {
-        return t(context.locale, 'noFreeTime', { start: runtime.config.work_day_start, end: runtime.config.work_day_end, timezone });
+        return t(context.locale)('noFreeTime', { start: runtime.config.work_day_start, end: runtime.config.work_day_end, timezone });
       }
       return slots.map((slot) => `• ${slot.start} → ${slot.end}`).join("\n");
     }, context.locale);

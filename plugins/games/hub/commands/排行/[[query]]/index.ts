@@ -1,4 +1,4 @@
-import { createMessages, formatList, type Locale } from 'zhin.js/i18n';
+import { createTranslator, formatList, type Locale } from 'zhin.js/i18n';
 import { defineCommand } from 'zhin.js/command';
 import {
   channelKey,
@@ -8,17 +8,19 @@ import {
   type GameIndex,
 } from '@zhin.js/game-kit';
 import { gameHubScopeStore } from '../../../src/scope-tracker.js';
+import localeZhCN from '../../../src/locales/zh-CN.json' with { type: 'json' };
+import localeEn from '../../../src/locales/en.json' with { type: 'json' };
 
 function formatLeaderboard(index: GameIndex, gameId: string, entries: LeaderboardEntry[], locale: Locale, menu?: string): string {
   const g = index.get(gameId);
   const title = g ? `${g.icon} ${g.titleI18n?.[locale] ?? g.title}` : gameId;
   if (!entries.length) {
-    return messages(locale, 'empty', { title }) + (menu ? messages(locale, 'menu', { command: menu }) : '');
+    return messages(locale)('empty', { title }) + (menu ? messages(locale)('menu', { command: menu }) : '');
   }
   const lines = entries.map((e, i) =>
-    messages(locale, 'entry', { rank: i + 1, name: e.userName, wins: e.wins, games: e.games, score: e.totalScore }),
+    messages(locale)('entry', { rank: i + 1, name: e.userName, wins: e.wins, games: e.games, score: e.totalScore }),
   );
-  return [messages(locale, 'title', { title }), '', ...lines].join('\n');
+  return [messages(locale)('title', { title }), '', ...lines].join('\n');
 }
 
 export default defineCommand({
@@ -30,9 +32,9 @@ export default defineCommand({
     const index = project<GameIndex>(gameFeatureId);
     const query = String(params.query ?? '').trim();
     const games = index.list();
-    if (!games.length) return messages(locale, 'noGames');
+    if (!games.length) return messages(locale)('noGames');
     const firstGame = games[0];
-    if (!firstGame) return messages(locale, 'noGames');
+    if (!firstGame) return messages(locale)('noGames');
     let gameId = firstGame.id;
     if (query) {
       const hit = games.find(
@@ -42,7 +44,7 @@ export default defineCommand({
       );
       if (!hit) {
         const names = formatList(locale, games.map((g) => g.titleI18n?.[locale] ?? g.title));
-        return messages(locale, 'missing', { query, names });
+        return messages(locale)('missing', { query, names });
       }
       gameId = hit.id;
     }
@@ -58,11 +60,4 @@ export default defineCommand({
   },
 });
 
-const messages = createMessages({
-  empty: { 'zh-CN': '{title} 在本群暂无排行。', en: 'No {title} leaderboard in this group yet.' },
-  menu: { 'zh-CN': '发送 `{command}` 查看游戏。', en: ' Send `{command}` to browse games.' },
-  entry: { 'zh-CN': '{rank}. {name} — {wins} 胜 / {games} 局（得分 {score}）', en: '{rank}. {name} — {wins} wins / {games} games (score {score})' },
-  title: { 'zh-CN': '🏆 **{title} 本群排行**', en: '🏆 **{title} group leaderboard**' },
-  noGames: { 'zh-CN': '暂无已注册游戏。', en: 'No games are registered.' },
-  missing: { 'zh-CN': '未找到游戏「{query}」。可选：{names}', en: 'Game “{query}” was not found. Available: {names}' },
-});
+const messages = createTranslator({ "zh-CN": localeZhCN.commands["排行"].__query__, en: localeEn.commands["排行"].__query__ });

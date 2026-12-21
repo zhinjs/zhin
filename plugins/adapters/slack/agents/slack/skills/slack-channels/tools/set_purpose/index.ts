@@ -19,6 +19,6 @@ export default defineAgentTool<{
     const client = context.$client;
     await client.conversations.setPurpose({ channel: channel_id, purpose });
     const success = true;
-    return { success, message: success ? t(context.locale, 'purposeUpdated') : t(context.locale, 'operationFailed') };
+    return { success, message: success ? t(context.locale)('purposeUpdated') : t(context.locale)('operationFailed') };
   },
 });

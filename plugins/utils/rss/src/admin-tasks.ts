@@ -259,9 +259,9 @@ export class AdministratorRssTasks implements PluginTaskProvider {
       tasks: book.tasks.map(task => ({ id: task.id, ownership: 'administrator', title: `RSS · ${task.url}`.slice(0, 200), target: task.target,
         state: task.state, createdAt: task.createdAt, ...(task.lastRunAt === null ? {} : { lastRunAt: task.lastRunAt }), parameters: { url: task.url,
           ...(task.quiet ? { quietTimezone: task.quiet.timezone, quietStart: task.quiet.start, quietEnd: task.quiet.end } : {}) },
-        detail: formatList(locale, [formatTaskDetail(task, locale), task.quiet ? adminText(locale, 'quietDescription', task.quiet) : '',
-          task.pending ? adminText(locale, task.state === 'scheduled' ? 'pendingDescription' : 'summaryDescription', { count: task.pending.countCapped ? adminText(locale, 'countCapped', { count: task.pending.count }) : task.pending.count }) : '',
-          adminText(locale, 'pollDescription', { cron: this.#config.pollCron }), task.lastCheckAt === null ? '' : adminText(locale, 'checkedDescription', { at: new Date(task.lastCheckAt).toISOString() }), adminText(locale, 'stateNote')].filter(Boolean), { separator: 'semicolon' }),
+        detail: formatList(locale, [formatTaskDetail(task, locale), task.quiet ? adminText(locale)('quietDescription', task.quiet) : '',
+          task.pending ? adminText(locale)(task.state === 'scheduled' ? 'pendingDescription' : 'summaryDescription', { count: task.pending.countCapped ? adminText(locale)('countCapped', { count: task.pending.count }) : task.pending.count }) : '',
+          adminText(locale)('pollDescription', { cron: this.#config.pollCron }), task.lastCheckAt === null ? '' : adminText(locale)('checkedDescription', { at: new Date(task.lastCheckAt).toISOString() }), adminText(locale)('stateNote')].filter(Boolean), { separator: 'semicolon' }),
         actions: task.state === 'scheduled' ? ['pause', 'cancel'] : task.state === 'paused' ? ['update', 'resume', 'cancel'] : task.state === 'unknown' ? ['cancel'] : [],
       })) };
   }
@@ -395,9 +395,9 @@ function shortLink(value: string): string {
   } catch { return ''; }
 }
 function formatSummary(url: string, pending: PendingSummary, maxItems: number, locale: Locale = 'zh-CN'): string {
-  const lines = [t(locale, 'summaryHeading', { minimum: pending.countCapped ? t(locale, 'atLeast') : '', count: pending.count }), t(locale, 'source', { url })];
+  const lines = [t(locale)('summaryHeading', { minimum: pending.countCapped ? t(locale)('atLeast') : '', count: pending.count }), t(locale)('source', { url })];
   const shown = pending.items.slice(0, Math.min(MAX_PENDING_ITEMS, maxItems));
-  for (const item of shown) lines.push('', item.title || t(locale, 'untitled'), ...(item.link ? [item.link] : []));
-  if (pending.count > shown.length || pending.countCapped) lines.push('', t(locale, 'summaryMore', { count: shown.length }));
+  for (const item of shown) lines.push('', item.title || t(locale)('untitled'), ...(item.link ? [item.link] : []));
+  if (pending.count > shown.length || pending.countCapped) lines.push('', t(locale)('summaryMore', { count: shown.length }));
   return lines.join('\n');
 }
