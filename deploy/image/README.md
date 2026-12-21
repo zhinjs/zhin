@@ -66,6 +66,15 @@ See [production guide › health details](../../docs/en/operations/production.md
 and [crash and offline alerts](../../docs/en/operations/production.md#alerts) (`gateway.alerts`,
 pushed by the gateway itself).
 
+## Docker Swarm
+
+[`swarm-stack.yml`](swarm-stack.yml) runs one deployment as a stack: one replica pinned by a node
+label to the node that holds its volume, the owner password as a Swarm secret
+(`ZHIN_OWNER_PASSWORD_FILE`), `stop-first` updates so two processes never share the project.
+Small nodes work: the default project with no accounts idles at about 235 MB RSS (gateway ~95 MB +
+instance ~140 MB, measured on 1.11.19; each account and the AI add more). Cap it with the memory
+limit and add swap on 512 MB machines.
+
 ## Kubernetes and clusters
 
 A Zhin deployment is stateful (project, database, bot login state), so it always runs as **one**

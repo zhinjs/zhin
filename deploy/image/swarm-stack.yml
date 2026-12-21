@@ -1,0 +1,48 @@
+# One Zhin deployment as a Docker Swarm stack with the official image (deploy/image/README.md).
+#
+#   printf '%s' 'at least 10 characters' | docker secret create zhin-demo-owner -
+#   docker stack deploy -c swarm-stack.yml zhin-demo
+#
+# A deployment is stateful (project, database, bot login state in /app), so it runs one replica
+# pinned to the node that holds its local volume; back the volume up (see the production guide).
+# Run one stack per bot or customer.
+services:
+  zhin:
+    image: ghcr.io/zhinjs/zhin:1.11
+    environment:
+      ZHIN_OWNER_PASSWORD_FILE: /run/secrets/owner-password
+    secrets:
+      - source: zhin-demo-owner
+        target: owner-password
+        uid: '1000'
+        mode: 0400
+    volumes:
+      - project:/app
+    ports:
+      - target: 8068
+        published: 8068
+        mode: host
+    read_only: true
+    tmpfs:
+      - /tmp
+    stop_grace_period: 45s
+    deploy:
+      replicas: 1
+      # Never two tasks on the same project: stop the old one before starting the new one.
+      update_config:
+        order: stop-first
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.labels.zhin.demo == true
+      resources:
+        limits:
+          memory: 768M
+
+volumes:
+  project:
+
+secrets:
+  zhin-demo-owner:
+    external: true
