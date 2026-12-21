@@ -120,12 +120,12 @@ function subscribeLocale(onChange: () => void): () => void {
 
 /** @deprecated 用 `createTranslator`。以中文原文为键翻译，`{0}` `{1}` 为位置占位符；缺失翻译时回退原文。 */
 export function translate(
-  locale: LegacyLocale,
+  locale: string,
   dictionary: Readonly<Record<string, string>> | undefined,
   zh: string,
   ...values: readonly (string | number)[]
 ): string {
-  const template = locale === 'en' ? (dictionary?.[zh] ?? KIT_EN[zh] ?? zh) : zh;
+  const template = !locale.toLowerCase().startsWith('zh') ? (dictionary?.[zh] ?? KIT_EN[zh] ?? zh) : zh;
   return template.replace(/\{(\d+)\}/g, (match, index) => {
     const value = values[Number(index)];
     return value === undefined ? match : String(value);

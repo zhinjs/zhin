@@ -200,4 +200,4 @@ MIT License
 
 ## 中英文与命令指引
 
-从 `zhin.js/i18n` 导入 `createMessages` 和 `Locale`，使用命令上下文或 Message 的 `locale` 生成文案。命令指引使用 `context.formatCommand()` 或 `message.formatCommand()`，让当前命令索引处理前缀、挂载路径和实际别名；环境未知时返回 `undefined`。项目语言、个人语言、后台通知与 Schema 标签见[语言与本地化](../../../docs/configuration/localization.md)。
+从 `zhin.js/i18n` 导入 `createTranslator` 和 `Locale`（旧的 `createMessages` 已弃用），使用命令上下文或 Message 的 `locale` 生成文案。命令指引使用 `context.formatCommand()` 或 `message.formatCommand()`，让当前命令索引处理前缀、挂载路径和实际别名；环境未知时返回 `undefined`。项目语言、个人语言、后台通知与 Schema 标签见[语言与本地化](../../../docs/configuration/localization.md)。

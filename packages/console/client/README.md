@@ -114,20 +114,25 @@ const { migration } = useAdapterAccounts();
 插件页面的组件来自 [`@zhin.js/ui`](../ui/README.md)（Console 自己用的同一套组件、令牌与编译好的 `styles.css`），页头由 Console 的**页面外壳**负责（[ADR 0063](../../../docs/adr/0063-console-plugin-ui-unification.md) 决策 2）：标题、说明、页头操作和刷新控件由外壳摆放，页面只渲染内容区块。本包提供数据、语言和插件 ID 工具：
 
 ```tsx
-import { usePluginRpc, useLocale } from '@zhin.js/client';
+import { usePluginRpc, useTranslations } from '@zhin.js/client';
 import { Button, ErrorAlert, Section, Skeleton, usePageChrome } from '@zhin.js/ui';
 
+const MESSAGES = {
+  'zh-CN': { resync: '重新同步', loadFailed: '读取状态失败，请稍后重试。', accounts: '账号' },
+  en: { resync: 'Resync', loadFailed: 'Could not load the status. Try again later.', accounts: 'Accounts' },
+};
+
 export default function Page() {
-  const { t } = useLocale();
+  const t = useTranslations(undefined, MESSAGES);
   const status = usePluginRpc<{ items: string[] }>('root/my-plugin', 'status');
   // 页头操作与刷新交给外壳；返回 false 表示外层没有外壳（旧版 Console），可以自己画。
   usePageChrome({
-    actions: <Button size="sm" onClick={() => void status.refresh()}>{t('重新同步')}</Button>,
+    actions: <Button size="sm" onClick={() => void status.refresh()}>{t('resync')}</Button>,
     refresh: { onRefresh: status.refresh, updatedAt: status.lastSuccessAt ?? null, refreshing: status.refreshing },
   });
   if (status.state === 'loading') return <Skeleton className="h-4 w-full" />;
-  if (status.state === 'error') return <ErrorAlert error={t('读取状态失败，请稍后重试。')} technicalDetail={status.error?.message} onRetry={() => void status.refresh()} />;
-  return <Section title={t('账号')}>…</Section>;
+  if (status.state === 'error') return <ErrorAlert error={t('loadFailed')} technicalDetail={status.error?.message} onRetry={() => void status.refresh()} />;
+  return <Section title={t('accounts')}>…</Section>;
 }
 ```
 
@@ -135,7 +140,9 @@ export default function Page() {
 |------|------|
 | `usePluginRpc(pluginId, method, params?, { pollMs?, pauseWhenHidden? })` | 返回 `state`（`loading` / `empty` / `ready` / `error` / `stale`）、`data`、`error`、`lastSuccessAt`、`refreshing`、`refresh()`、`mutate()`；失败时保留上次成功数据，并丢弃过期响应 |
 | `usePluginData` / `useRpcResource(key, load, options)` | 同一套四态读取的其他形态，可用于 `consoleRpc` 等读取 |
-| `useLocale(dictionary?)` / `detectLocale` / `translate` / `formatClock` | 以中文原文为键的页面文案与语言 |
+| `useTranslations(namespace?, messages?)` / `useCurrentLocale` / `useFormatter` / `IntlProvider` | 按语言分目录的页面文案（ADR 0071） |
+| `useLocale(dictionary?)` / `detectLocale` / `translate` | 已弃用：以中文原文为键的旧写法，新代码用 `useTranslations` |
+| `formatClock` | `HH:mm`（本地时区） |
 | `resolvePluginId` / `resolveSyncPluginId` / `resolveAdapterConsolePluginId` | 解析页面所属 PluginId |
 | `DeclarativePageView` / `createDeclarativePage` | 声明式页面渲染器 |
 | `DataTable` | 基于 `@zhin.js/ui` 表格的数据表：搜索、排序、分页、多选与批量操作、行操作、可展开行；容器窄于 40rem 时每行变成一张卡片 |

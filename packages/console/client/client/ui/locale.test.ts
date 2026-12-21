@@ -6,5 +6,7 @@ describe('translate (deprecated Chinese-keyed page text)', () => {
     expect(translate('en', { '你好 {0}': 'Hello {0}' }, '你好 {0}', 'A')).toBe('Hello A');
     expect(translate('en', undefined, '保存')).toBe('Save');
     expect(translate('en', undefined, '没有翻译')).toBe('没有翻译');
+    expect(translate('en-US', undefined, '保存')).toBe('Save');
+    expect(translate('zh-TW', undefined, '保存')).toBe('保存');
   });
 });
