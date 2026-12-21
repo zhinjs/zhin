@@ -23,6 +23,8 @@ export type LedgerConsoleSubscriber = {
   readonly ownerKey: string;
   readonly reportLocale: string;
   readonly lastReportDate: string;
+  /** Private conversation the report goes to (shown by name in the Console). */
+  readonly conversation: DeliveryTarget | null;
 };
 
 export type LedgerConsoleSnapshot = {
@@ -247,6 +249,14 @@ export class LedgerService {
     return sent;
   }
 
+  /** Console: stop one subscriber's daily report (the user can turn it on again in chat). */
+  async stopDailyReport(ownerKey: string): Promise<boolean> {
+    const user = await this.#store.getUser(ownerKey);
+    if (!user?.reportEnabled) return false;
+    await this.#store.setReport(ownerKey, false, undefined, user.lastReportDate);
+    return true;
+  }
+
   async getConsoleSnapshot(): Promise<LedgerConsoleSnapshot> {
     const subscribers = await this.#store.listReportSubscribers();
     return {
@@ -258,6 +268,7 @@ export class LedgerService {
         ownerKey: subscriber.ownerKey,
         reportLocale: resolveLocale(subscriber.reportLocale),
         lastReportDate: subscriber.lastReportDate,
+        conversation: subscriber.reportTarget ?? null,
       })),
     };
   }
