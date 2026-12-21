@@ -14,7 +14,7 @@
  * copy in the CI runner's node_modules and fails loudly when the code it expects
  * is gone (e.g. after a changesets upgrade), so the fix can't silently lapse.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +40,9 @@ export function patchInstalledChangesets(rootDir) {
     const file = join(distDir, name);
     const next = patchChangesetsSource(readFileSync(file, 'utf8'), file);
     if (next !== null) {
+      // pnpm hard-links node_modules files to its store; unlink first so the
+      // edit doesn't leak into the store (and the cached store) as well.
+      unlinkSync(file);
       writeFileSync(file, next);
       patched.push(file);
     }

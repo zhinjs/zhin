@@ -10,10 +10,11 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// pnpm 11 publishes natively (no npm CLI): its `--json` error only carries a
-// `code` such as `E500`, which `changeset publish` prints as
-// `an error occurred while publishing <pkg>: E500 undefined`. Match that form
-// alongside the npm CLI's `npm error code E500`.
+// pnpm 11 publishes natively (no npm CLI): its `--json` error carries `code` and
+// `message` but no `summary`, so `changeset publish` prints
+// `an error occurred while publishing <pkg>: E500 <message>` (with
+// scripts/ci/patch-changesets-for-pnpm11.mjs; `E500 undefined` without it).
+// Match that form alongside the npm CLI's `npm error code E500`.
 const TRANSIENT_PATTERNS = [
   /TLOG_CREATE_ENTRY_ERROR/i,
   /unexpected result from transparency log/i,
