@@ -838,6 +838,69 @@ describe('dispatchExtendedConsoleRpc', () => {
       });
     });
 
+    it('keeps stored secrets when schedule:update sends redacted webhook headers back unchanged', async () => {
+      const rows = [
+        {
+          id: 'wh-edit',
+          schedule: { cron: '0 0 12 * * *' },
+          action: {
+            kind: 'webhook',
+            url: 'https://example.com/hook',
+            method: 'POST',
+            headers: { Authorization: 'Bearer secret-jwt', 'x-api-key': 'key-1', 'X-Source': 'zhin' },
+          },
+          notify: { channel: 'silent' },
+        },
+        { id: 'tpl', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'template', template: 'hi' }, notify: { channel: 'silent' } },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        updateJob: vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, ...patch })),
+      };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine as never });
+      const listed = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as {
+        data: { persistent: Array<{ webhook?: { url: string; method?: string; headers?: Record<string, string> } }> };
+      };
+      const shown = listed.data.persistent[0]!.webhook!;
+      expect(shown.headers).toEqual({ Authorization: '***', 'x-api-key': '***', 'X-Source': 'zhin' });
+
+      // The edit form sends every header back; only the URL and a benign header changed.
+      await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { ...shown, url: 'https://example.com/v2', headers: { ...shown.headers, 'X-Source': 'console', 'X-API-KEY': '***' } },
+      }, ctx);
+      // `X-API-KEY` differs from the stored `x-api-key` only in case: it keeps the stored value too.
+      expect(engine.updateJob).toHaveBeenLastCalledWith('wh-edit', {
+        webhook: {
+          url: 'https://example.com/v2',
+          method: 'POST',
+          headers: { Authorization: 'Bearer secret-jwt', 'x-api-key': 'key-1', 'X-Source': 'console', 'X-API-KEY': 'key-1' },
+        },
+      });
+
+      // A new secret value replaces the stored one; a benign header may literally be `***`.
+      await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { url: 'https://example.com/hook', headers: { Authorization: 'Bearer new', 'X-Source': '***' } },
+      }, ctx);
+      expect(engine.updateJob).toHaveBeenLastCalledWith('wh-edit', {
+        webhook: { url: 'https://example.com/hook', headers: { Authorization: 'Bearer new', 'X-Source': '***' } },
+      });
+
+      // A placeholder with nothing stored to keep is refused instead of saving `***` as the secret.
+      engine.updateJob.mockClear();
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { url: 'https://example.com/hook', headers: { 'X-Webhook-Secret': '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('X-Webhook-Secret') });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'tpl',
+        actionKind: 'webhook',
+        webhook: { url: 'https://example.com/hook', headers: { Authorization: '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('Authorization') });
+      expect(engine.updateJob).not.toHaveBeenCalled();
+    });
+
     it('normalizes canonical, Console, flat and string IM delivery targets and rejects incomplete ones', () => {
       const canonical = {
         channel: 'im',
