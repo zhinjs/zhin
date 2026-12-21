@@ -57,6 +57,9 @@ export function findUnapprovedMinorReleases({ releases, approvedMinors }) {
  *   - `version` is lower than the current package.json version (a later release already
  *     went out, so this approval can never be used again);
  *   - neither (a) nor (b): an orphan approval that a future minor could silently reuse.
+ * The two published cases are marked `spent: true`: they can never authorize anything again
+ * (a planned minor must equal the approved, already released version, which is impossible), so
+ * callers report them as leftovers to clean up instead of failing every later PR on them.
  * Note: `version === current` with no tag and only a planned patch is still case (b): the
  * minor version commit is merged but unpublished, and a follow-up patch was added on top.
  *
@@ -68,16 +71,19 @@ export function findStaleApprovals({ approvedMinors, plannedMinors, currentVersi
   for (const [name, { version }] of approvedMinors) {
     const current = currentVersions.get(name);
     let problem;
+    let spent = false;
     if (current === undefined) {
       problem = 'is not a publishable workspace package';
     } else if (existingTags.has(`${name}@${version}`)) {
       problem = `is already published (tag ${name}@${version} exists)`;
+      spent = true;
     } else if (compareReleaseVersions(version, current) === -1) {
       problem = `is lower than the current version ${current}`;
+      spent = true;
     } else if (!plannedMinors.has(name) && version !== current) {
       problem = `is not used: the release plan has no minor for ${name} and its current version is ${current}`;
     }
-    if (problem) stale.push({ package: name, version, problem });
+    if (problem) stale.push(spent ? { package: name, version, problem, spent } : { package: name, version, problem });
   }
   return stale.sort((left, right) => left.package.localeCompare(right.package));
 }

@@ -369,7 +369,9 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       expect(result.output).toContain('{ "package": "@test/demo", "type": "minor", "version": "1.2.0", "reason": "所有者已批准（');
     });
 
-    it('rejects an approval whose version is already published (tag exists)', () => {
+    it('only warns about an approval whose version is already published (tag exists)', () => {
+      // A published approval cannot authorize a new minor, so it must not fail every PR merged
+      // after the release (it did: zhinjs/zhin, kernel@1.8.0, 2026-12-21).
       const repo = fixture();
       approve(repo, demoMinor);
       declareDemoMinor(repo);
@@ -377,9 +379,9 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       repo.bump({ version: '1.2.0' });
       repo.git('tag', '@test/demo@1.2.0');
       const result = repo.check();
-      expect(result.status).toBe(1);
+      expect(result.status).toBe(0);
+      expect(result.output).toContain('Published entries left in .changeset/version-policy.json');
       expect(result.output).toContain('@test/demo@1.2.0 is already published (tag @test/demo@1.2.0 exists)');
-      expect(result.output).toContain('Once publishing has tagged it, delete the entry');
     });
 
     it('rejects a stale approval even when a new minor would reuse it', () => {
@@ -396,14 +398,15 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       expect(result.output).toContain('@test/demo (minor: 1.2.0 -> 1.3.0; unapproved minor, approval is for 1.2.0)');
     });
 
-    it('rejects an approval lower than the current version', () => {
+    it('only warns about an approval lower than the current version', () => {
       const repo = fixture();
       approve(repo, demoMinor);
       repo.write('packages/demo/package.json', JSON.stringify({ name: '@test/demo', version: '1.3.0' }));
       repo.commit();
       const result = repo.check();
-      expect(result.status).toBe(1);
+      expect(result.output).toContain('Published entries left in .changeset/version-policy.json');
       expect(result.output).toContain('@test/demo@1.2.0 is lower than the current version 1.3.0');
+      expect(result.output).not.toContain('Stale entries in .changeset/version-policy.json');
     });
 
     it('rejects an orphan approval for a package the plan does not bump as a minor', () => {
