@@ -135,7 +135,7 @@ export const reminderMessages = createMessages({
   },
   "whenHelp": {
     "zh-CN": "按 {timezone} 解析，例如“10分钟后”或“明天上午九点”；也可使用带 offset 的 ISO 时间。",
-    "en": "Parsed in {timezone}. Use \"in 10 minutes\", \"tomorrow at 09:00\", or an ISO timestamp with an explicit offset."
+    "en": "Parsed in {timezone}. Use \"in 10 minutes\", \"tomorrow at 09:00\", \"2027-01-01 09:00\", or an ISO timestamp with an explicit offset."
   },
   "askBody": {
     "zh-CN": "提醒你做什么？",
@@ -214,8 +214,8 @@ export const reminderMessages = createMessages({
     "en": "Enter the reminder time on one line"
   },
   "timeAbsolute": {
-    "zh-CN": "绝对时间无效，请使用带 Z 或 ±hh:mm 的 ISO 时间，例如 2026-10-20T09:00:00+08:00",
-    "en": "Use a valid ISO timestamp with Z or an explicit ±hh:mm offset, such as 2027-01-01T09:00:00+08:00"
+    "zh-CN": "绝对时间无效，请写成 2026-10-20 09:00（按配置的时区），或带 Z / ±hh:mm 的 ISO 时间，例如 2026-10-20T09:00:00+08:00",
+    "en": "Write 2027-01-01 09:00 (in the configured timezone), or a valid ISO timestamp with Z or an explicit ±hh:mm offset, such as 2027-01-01T09:00:00+08:00"
   },
   "timeRange": {
     "zh-CN": "提醒时间不能超过当前时间的 365 天后",
@@ -278,8 +278,8 @@ export const reminderMessages = createMessages({
     "en": "Use a complete Chinese integer or Arabic numerals"
   },
   "timeGrammar": {
-    "zh-CN": "暂不支持这种时间表达，请使用“十分钟后”“明天九点半”或带时区 offset 的 ISO 时间；不支持每天、每周等日历周期",
-    "en": "This time expression is not supported. Use \"in 10 minutes\", \"tomorrow at 09:00\", or an ISO timestamp with an explicit offset. Calendar recurrence is not supported."
+    "zh-CN": "暂不支持这种时间表达，请使用“十分钟后”“明天九点半”“2026-10-20 09:00”或带时区 offset 的 ISO 时间；不支持每天、每周等日历周期",
+    "en": "This time expression is not supported. Use \"in 10 minutes\", \"tomorrow at 09:00\", \"2027-01-01 09:00\", or an ISO timestamp with an explicit offset. Calendar recurrence is not supported."
   },
   "toolOrigin": {
     "zh-CN": "提醒工具只能在聊天会话中使用（不能用于 http/schedule 等来源）",

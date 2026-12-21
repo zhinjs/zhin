@@ -211,7 +211,8 @@ describe('@zhin.js/plugin-bilibili setup', () => {
     await (plugin as unknown as { setup: (ctx: unknown) => Promise<void> }).setup({
       signal: new AbortController().signal,
       config: { get: () => ({}) },
-      resources: { has: () => false, use: () => undefined, provide: (_t: unknown, value: BilibiliRuntime) => { provided = value; } },
+      // The setup result's `consoleRpc` is provided through the same `resources.provide`; keep the runtime.
+      resources: { has: () => false, use: () => undefined, provide: (_t: unknown, value: BilibiliRuntime) => { if ('persistent' in value) provided = value; } },
       lifecycle: { add: () => undefined },
     });
     expect(provided?.persistent).toBe(false);

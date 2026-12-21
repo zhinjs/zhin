@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_DELAY_SECONDS } from '../src/timing.js';
-import { ReminderTimeInputError, formatReminderTime, parseNaturalReminderTime } from '../src/natural-time.js';
+import { ReminderTimeInputError, formatReminderLocalTime, formatReminderTime, parseNaturalReminderTime } from '../src/natural-time.js';
 
 const now = Date.parse('2026-10-19T00:00:00Z');
 const parse = (expression: string, timezone = 'Asia/Shanghai', base = now) => parseNaturalReminderTime(expression, { now: base, timezone });
@@ -25,6 +25,16 @@ describe('finite natural reminder time grammar', () => {
     ['明天下午十二点', '2026-10-20T04:00:00Z'], ['明天00:00', '2026-10-19T16:00:00Z'],
   ])('resolves %s in the configured timezone', (expression, expected) => {
     expect(parse(expression).at).toBe(Date.parse(expected));
+  });
+
+  it('reads a wall-clock date without an offset in the configured timezone and formats it back', () => {
+    expect(parse('2026-10-20 09:30').at).toBe(Date.parse('2026-10-20T01:30:00Z'));
+    expect(parse('2026-10-20 9:30:15', 'America/New_York').at).toBe(Date.parse('2026-10-20T13:30:15Z'));
+    expect(formatReminderLocalTime(Date.parse('2026-10-20T01:30:00Z'), 'Asia/Shanghai')).toBe('2026-10-20 09:30');
+    expect(formatReminderLocalTime(Date.parse('2026-10-20T13:30:15Z'), 'America/New_York')).toBe('2026-10-20 09:30:15');
+    for (const bad of ['2026-02-30 10:00', '2026-10-20 24:00', '2026-13-01 10:00']) {
+      expect(() => parse(bad)).toThrow(ReminderTimeInputError);
+    }
   });
 
   it('preserves explicit offset authority while displaying the configured timezone', () => {
