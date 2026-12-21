@@ -158,7 +158,7 @@ A ticket is a compact JWT (JWS); any JWT library can sign it:
 
 ### Use {#login-tickets-use}
 
-- Browser: the issuer sends the user to `https://<Console address>/#ticket=<ticket>`. The Console takes the fragment, removes it from the address bar at once and signs in with it (a fragment is never sent to the server and does not stay in the history).
+- Browser: the issuer sends the user to `https://<Console address>/#ticket=<ticket>`; the ticket goes to the origin serving that Console page. When the Console and the gateway are on different origins, use `#apiBaseUrl=<gateway address>&ticket=<ticket>` (an address that is not a saved connection is confirmed first). The Console takes the fragment, removes it from the address bar at once and signs in with it (a fragment is never sent to the server and does not stay in the history).
 - API: `POST {base}/auth/ticket` with `{ "ticket": "<ticket>" }`; on success it answers `{ token, expiresAt, user }` like `/auth/login`.
 - Every refusal answers 401 with the same message; the reason (bad signature, expired, wrong audience, replayed, unknown or disabled account, not configured, …) goes only to the audit log's `detail.reason`. Failures are rate-limited per IP like password logins.
 

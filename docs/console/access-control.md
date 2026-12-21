@@ -158,7 +158,7 @@ console:
 
 ### 使用 {#login-tickets-use}
 
-- 浏览器：签发方把用户带到 `https://<Console 地址>/#ticket=<票据>`。Console 读出片段后立即从地址栏移除，再用它登录（片段不会发给服务器，也不会进浏览历史）。
+- 浏览器：签发方把用户带到 `https://<Console 地址>/#ticket=<票据>`；票据发往这个 Console 页面所在的源，Console 与网关不同源时加上 `#apiBaseUrl=<网关地址>&ticket=<票据>`（不在已保存连接里的地址会先确认）。Console 读出片段后立即从地址栏移除，再用它登录（片段不会发给服务器，也不会进浏览历史）。
 - 接口：`POST {base}/auth/ticket`，请求体 `{ "ticket": "<票据>" }`，成功时返回与 `/auth/login` 相同的 `{ token, expiresAt, user }`。
 - 失败一律返回 401「登录票据无效或已过期」，具体原因（签名错、过期、受众不符、重放、账号不存在或已禁用、未配置等）只写进审计日志的 `detail.reason`。失败次数和密码登录一样按 IP 限流。
 
