@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ACP 编程协作者配置",
+  "description": "通过 Agent Client Protocol (ACP) 接入本机 IDE/CLI 编程协作者（ADR 0070）。",
+  "type": "object",
+  "additionalProperties": false,
+  "x-zhin-config": {
+    "levels": ["global", "adapter", "endpoint", "conversation"]
+  },
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "title": "启用 ACP 协作者",
+      "description": "关闭后不再允许启动新的 ACP 编程代理会话。"
+    },
+    "defaultAgent": {
+      "type": "string",
+      "title": "默认协作者 ID",
+      "description": "acp <任务> 或 acp__send 未指定代理时默认使用的 agents 键名；仅配置 1 个代理时自动默认。"
+    },
+    "allowedRoots": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "title": "允许的工作目录白名单",
+      "description": "必填绝对路径且不可包含系统根目录（/ 或盘符根）。所有 ACP 会话的 cwd 经 realpath 解析后必须落在此列表之内。"
+    },
+    "maxSessions": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32,
+      "default": 4,
+      "title": "最大并发会话数",
+      "description": "同时存活的 ACP 子进程会话上限。"
+    },
+    "idleTimeoutMs": {
+      "type": "integer",
+      "minimum": 10000,
+      "maximum": 86400000,
+      "default": 1800000,
+      "title": "空闲回收超时（毫秒）",
+      "description": "空闲会话超过该时长未活动时自动关闭并回收子进程。"
+    },
+    "promptTimeoutMs": {
+      "type": "integer",
+      "minimum": 5000,
+      "maximum": 3600000,
+      "default": 600000,
+      "title": "单回合超时（毫秒）",
+      "description": "单次 session/prompt 的最长等待时间。"
+    },
+    "permissionTimeoutMs": {
+      "type": "integer",
+      "minimum": 5000,
+      "maximum": 900000,
+      "default": 120000,
+      "title": "权限确认超时（毫秒）",
+      "description": "ACP 发起 session/request_permission 后等待主人在 IM 确认的最长时间，超时自动拒绝。"
+    },
+    "progressThrottleMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000,
+      "default": 3000,
+      "title": "进度推送节流间隔（毫秒）",
+      "description": "工具调用进度回推到 IM 的最小间隔，设为 0 关闭节流。"
+    },
+    "agents": {
+      "type": "object",
+      "title": "已注册的 ACP 协作者",
+      "description": "键名为短别名（如 claude、codex、cursor、antigravity、deepseek、grok），可填 preset 一键套用预设并按需覆盖字段。",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": ["claude", "codex", "cursor", "antigravity", "deepseek", "grok", "opencode", "gemini"],
+            "title": "内置预设",
+            "description": "选择主流 IDE/CLI 编程代理预设，自动填充 command、args 与 displayName。"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "展示名称"
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "title": "启动命令",
+            "description": "支持 ACP stdio 协议的可执行命令；使用 preset 时可省略。"
+          },
+          "args": {
+            "type": "array",
+            "items": { "type": "string" },
+            "title": "命令参数"
+          },
+          "defaultCwd": {
+            "type": "string",
+            "title": "默认工作目录",
+            "description": "必须位于 allowedRoots 之内。"
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "title": "显式透传的环境变量",
+            "description": "支持 ${VAR} 引用。子进程仅继承安全基础变量与此处显式声明的变量。"
+          }
+        }
+      }
+    }
+  }
+}

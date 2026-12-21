@@ -1,0 +1,147 @@
+{
+  "name": "@zhin.js/acp",
+  "version": "0.1.0",
+  "description": "Connect local IDE/CLI coding agents (Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, Grok, OpenCode, Gemini CLI) to Zhin.js via ACP as collaborators.",
+  "keywords": [
+    "zhin.js",
+    "acp",
+    "agent-client-protocol",
+    "coding-agent",
+    "collaborator"
+  ],
+  "author": {
+    "name": "lc-cn",
+    "url": "https://github.com/zhinjs/zhin"
+  },
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "commands",
+    "lib",
+    "pages",
+    "plugin.js",
+    "schema.json",
+    "src",
+    "tools"
+  ],
+  "scripts": {
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
+    "clean": "rimraf lib",
+    "test": "vitest run --root ../../.. plugins/services/acp/tests",
+    "prepublishOnly": "pnpm run build",
+    "prepack": "pnpm run build && node ../../../scripts/build-plugin-runtime-entries.mjs",
+    "postpack": "node ../../../scripts/build-plugin-runtime-entries.mjs --clean"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhinjs/zhin.git",
+    "directory": "plugins/services/acp"
+  },
+  "dependencies": {
+    "@zhin.js/client": "workspace:*",
+    "@zhin.js/console": "workspace:*",
+    "@zhin.js/logger": "workspace:*",
+    "@zhin.js/page": "workspace:*",
+    "@zhin.js/tool": "workspace:*",
+    "lucide-react": "^0.525.0"
+  },
+  "peerDependencies": {
+    "@zhin.js/command": "workspace:^",
+    "@zhin.js/page": "workspace:^",
+    "@zhin.js/tool": "workspace:^",
+    "@zhin.js/ui": "workspace:^",
+    "react": "^19.0.0",
+    "zhin.js": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@zhin.js/command": {
+      "optional": true
+    },
+    "@zhin.js/page": {
+      "optional": true
+    },
+    "@zhin.js/tool": {
+      "optional": true
+    },
+    "@zhin.js/ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "zhin.js": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@zhin.js/command": "workspace:*",
+    "@zhin.js/testing": "workspace:*",
+    "@zhin.js/ui": "workspace:*",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10",
+    "zhin.js": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "import": "./lib/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "zhin": {
+    "protocol": 1,
+    "type": "plugin",
+    "entry": "./plugin.js",
+    "engine": "^1.0.0",
+    "runtime": "trusted",
+    "features": [
+      {
+        "package": "@zhin.js/command",
+        "api": "^1.0.0"
+      },
+      {
+        "package": "@zhin.js/tool",
+        "api": "^1.0.0"
+      },
+      {
+        "package": "@zhin.js/page",
+        "api": "^1.0.0"
+      }
+    ],
+    "plugins": [],
+    "metadata": {
+      "displayName": "ACP Collaborators",
+      "displayNameI18n": {
+        "zh-CN": "ACP 编程协作者",
+        "en": "ACP Collaborators"
+      },
+      "descriptionI18n": {
+        "zh-CN": "通过 Agent Client Protocol (ACP) 接入本机 Claude Code、Codex、Cursor、Antigravity、DeepSeek Harness、Grok 等编程协作者。",
+        "en": "Connect local Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, Grok, and other ACP coding collaborators."
+      },
+      "category": "service"
+    }
+  }
+}
