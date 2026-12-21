@@ -288,6 +288,70 @@ export function findUnsafeShellSyntax(command: string): string | undefined {
 }
 
 /**
+ * Find a parameter expansion that can run code or change state even though no `$(`, backtick or
+ * process substitution appears literally. Outside single quotes only `$NAME`, `${NAME}` and
+ * `${#NAME}` are accepted; any other `${...}` form is refused because bash evaluates parts of it:
+ *  - `${x:=...}` assigns, `${x@P}` runs prompt expansion (command substitution) on the value,
+ *    `${!x}` expands indirectly (an array subscript in the value is evaluated),
+ *    `${x:$y}` / `${a[i]}` evaluate arithmetic, which runs `$(...)` hidden in a variable;
+ *  - `$'...'` (ANSI-C quoting) builds `$(`, `[` and paths from escapes such as `\x24`;
+ *  - `$"..."` (locale translation) and `$[...]` (old arithmetic).
+ * Returns the reason, or undefined when the command has none of these.
+ */
+export function findEvaluatedExpansion(command: string): string | undefined {
+  let quote: 'single' | 'double' | null = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i]!;
+    if (ch === '\\' && quote !== 'single') {
+      i++;
+      continue;
+    }
+    if (quote === 'single') {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === null && ch === "'") {
+      quote = 'single';
+      continue;
+    }
+    if (ch === '"') {
+      quote = quote === 'double' ? null : 'double';
+      continue;
+    }
+    if (ch !== '$') continue;
+    const next = command[i + 1];
+    // Inside double quotes `$'` and `$"` are a literal `$` (the latter closes the string).
+    if (quote === null && (next === "'" || next === '"')) {
+      return '命令含 $\'...\' 或 $"..." 引用，可拼出任意命令或路径，无法判定是否只读。';
+    }
+    if (next === '[') return '命令含 $[...] 算术求值，可执行任意命令。';
+    if (next === '{') {
+      const simple = /^\$\{#?[A-Za-z_][A-Za-z0-9_]*\}/u.exec(command.slice(i));
+      if (!simple) return '命令含 ${...} 扩展（赋值、间接引用、子串、下标或变换），可执行任意命令。';
+      i += simple[0].length - 1;
+    }
+  }
+  return undefined;
+}
+
+/** Device paths bash opens itself in a redirection (or that are harmless to read). */
+const SAFE_INPUT_DEVICES: ReadonlySet<string> = new Set(['/dev/null', '/dev/stdin', '/dev/zero']);
+
+/**
+ * Check an input redirection source: bash opens `/dev/tcp/host/port` and `/dev/udp/...` itself as
+ * sockets, matching the path after quote removal (`<"/dev/"tcp/...`). Any `/dev/` source other than
+ * a few plain devices, and any source that still contains an expansion, is refused.
+ */
+export function findUnsafeInputRedirect(rawSource: string): string | undefined {
+  if (rawSource.includes('$')) return '输入重定向的来源含变量展开，无法判定会打开什么。';
+  const source = unquoteToken(rawSource);
+  if (/\/dev\//u.test(source) && !SAFE_INPUT_DEVICES.has(source)) {
+    return `输入重定向打开设备路径 ${source}（/dev/tcp、/dev/udp 会建立网络连接）。`;
+  }
+  return undefined;
+}
+
+/**
  * 从命令字符串中提取实际的可执行程序名。
  * 先剥离环境变量前缀和 safe wrapper，再对首 token 去引号/转义，
  * 防止 `"rm"`、`'rm'`、`r\m` 这类引号变体绕过黑名单精确匹配。
@@ -342,6 +406,8 @@ export interface ShellSegmentScan {
   rawWords: string[];
   /** Targets of unquoted output redirections; fd duplications are reported as `&N`. */
   outputRedirects: string[];
+  /** Raw (still quoted) targets of unquoted input redirections (`<`, `<&`); here-docs and here-strings excluded. */
+  inputRedirects: string[];
   /** Unquoted `&` that is not part of a redirection. */
   hasBackground: boolean;
   /** Unquoted `<(` or `>(`. */
@@ -356,7 +422,7 @@ export interface ShellSegmentScan {
  */
 export function scanShellSegment(segment: string): ShellSegmentScan {
   const scan: ShellSegmentScan = {
-    words: [], rawWords: [], outputRedirects: [],
+    words: [], rawWords: [], outputRedirects: [], inputRedirects: [],
     hasBackground: false, hasProcessSubstitution: false, balanced: true,
   };
   let i = 0;
@@ -412,10 +478,13 @@ export function scanShellSegment(segment: string): ShellSegmentScan {
     }
     if (ch === '<') {
       if (segment[i + 1] === '(') { scan.hasProcessSubstitution = true; i += 2; continue; }
+      const start = i;
       while (segment[i] === '<') i++;
+      const hereDoc = i - start > 1;
       if (segment[i] === '&') i++;
       skipSpace();
-      readWord(); // input source / here-string body: not a command word
+      const source = readWord(); // input source / here-string body: not a command word
+      if (!hereDoc && source !== undefined) scan.inputRedirects.push(source);
       continue;
     }
     if (ch === '&') {
