@@ -247,14 +247,18 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
 
     expect(snapshot).toEqual({
       gameCount: 1,
+      playerCount: 2,
+      topPlayer: { userName: 'Alice', gameName: '猜数字', totalScore: 15 },
       games: [
         {
           id: 'guess',
           name: '猜数字',
+          icon: '🔢',
           aliases: 'guess',
           minPlayers: 1,
           maxPlayers: 1,
           description: '1~100 七步猜中神秘数',
+          startCommand: 'guess 开始',
         },
       ],
       leaderboardCount: 2,
@@ -393,6 +397,26 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
     expect(bp.actions?.map(a => a.name)).toEqual(['query-stats', 'query-leaderboard']);
     expect(bp.actions?.every(a => a.modal)).toBe(true);
     expect(bp.sections?.map(s => s.id)).toEqual(['games', 'leaderboard', 'userStats']);
+
+    type Render = (value: unknown, row: Record<string, unknown>, ctx: { locale: string }) => unknown;
+    const full = (pageComponent as unknown as {
+      spec: {
+        stats: readonly { key: string; value: unknown }[];
+        sections: readonly { id: string; emptyAction?: string; columns: readonly { key: string; render?: Render }[] }[];
+      };
+    }).spec;
+    const gameColumns = full.sections[0]!.columns;
+    const players = gameColumns.find(c => c.key === 'minPlayers')!.render!;
+    expect(players(1, { minPlayers: 1, maxPlayers: 1 }, { locale: 'zh-CN' })).toBe('1 人');
+    expect(players(2, { minPlayers: 2, maxPlayers: 4 }, { locale: 'en' })).toBe('2–4');
+    const name = gameColumns.find(c => c.key === 'name')!.render!;
+    expect(name('猜数字', { name: '猜数字', icon: '🔢' }, { locale: 'zh-CN' })).toBe('🔢 猜数字');
+    const record = full.sections[2]!.columns.find(c => c.key === 'wins')!.render!;
+    expect(record(3, { wins: 3, losses: 1, draws: 0 }, { locale: 'zh-CN' })).toBe('3 / 1 / 0');
+    expect(full.sections.map(s => s.emptyAction)).toEqual([undefined, 'query-leaderboard', 'query-stats']);
+    const top = full.stats.find(s => s.key === 'topPlayer')!.value as (data: unknown, ctx: { locale: string }) => unknown;
+    expect(top({ topPlayer: null }, { locale: 'zh-CN' })).toBe('还没有人上榜');
+    expect(top({ topPlayer: { userName: 'Alice', gameName: '猜数字', totalScore: 15 } }, { locale: 'zh-CN' })).toBe('Alice');
   });
 });
 

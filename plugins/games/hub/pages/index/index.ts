@@ -24,18 +24,34 @@ export default createDeclarativePage<GameHubConsoleStatus>({
   stats: [
     {
       key: 'gameCount',
-      label: { zh: '已注册游戏数', en: 'Registered Games' },
+      label: { zh: '可玩的游戏', en: 'Games' },
       value: 'gameCount',
+      hint: {
+        zh: '在群里发 games 看开局方法',
+        en: 'Send games in a chat to see how to start one',
+      },
     },
     {
-      key: 'leaderboardCount',
-      label: { zh: '排行榜上榜数', en: 'Leaderboard Entries' },
-      value: 'leaderboardCount',
+      key: 'playerCount',
+      label: { zh: '有战绩的玩家', en: 'Players with records' },
+      value: 'playerCount',
+      hint: {
+        zh: '按控制台见过的会话和玩家统计',
+        en: 'Counted from the chats and players seen so far',
+      },
     },
     {
-      key: 'userStatsCount',
-      label: { zh: '玩家战绩条数', en: 'Player Stat Rows' },
-      value: 'userStatsCount',
+      key: 'topPlayer',
+      label: { zh: '榜首', en: 'Top player' },
+      value: (data, ctx) => {
+        const top = data.topPlayer;
+        if (!top) return ctx.locale === 'en' ? 'Nobody yet' : '还没有人上榜';
+        return top.userName;
+      },
+      hint: {
+        $format: { zh: '{0} · {1} 分', en: '{0} · {1} pts' },
+        args: ['topPlayer.gameName', 'topPlayer.totalScore'],
+      },
     },
   ],
   actions: [
@@ -118,36 +134,45 @@ export default createDeclarativePage<GameHubConsoleStatus>({
       title: { zh: '已加载游戏', en: 'Registered Games' },
       layout: 'table',
       rowKey: 'id',
-      emptyText: { zh: '暂无已注册的游戏插件', en: 'No game plugins registered' },
+      emptyText: { zh: '还没有装小游戏', en: 'No games installed yet' },
+      emptyDescription: {
+        zh: '在「插件市场」装一个小游戏插件（比如猜数字），装好后会出现在这里',
+        en: 'Install a game plugin (for example Guess the Number) from the plugin market and it shows up here',
+      },
       items: 'games',
+      renderExpandedRow: (row, _index, ctx) => {
+        const en = ctx.locale === 'en';
+        const lines = [`${en ? 'Game ID' : '游戏 ID'}: ${row.id}`];
+        if (row.aliases) lines.push(`${en ? 'Aliases' : '别名'}: ${row.aliases}`);
+        return lines.join('\n');
+      },
       columns: [
         {
           key: 'name',
-          label: { zh: '游戏名称', en: 'Name' },
+          label: { zh: '游戏', en: 'Game' },
           sortable: true,
-        },
-        {
-          key: 'aliases',
-          label: { zh: '别名', en: 'Aliases' },
-          type: 'tags',
+          render: (_value, row) => (row.icon ? `${row.icon} ${row.name}` : row.name),
         },
         {
           key: 'minPlayers',
-          label: { zh: '最少人数', en: 'Min Players' },
-          type: 'number',
-          align: 'right',
+          label: { zh: '人数', en: 'Players' },
           sortable: true,
+          render: (_value, row, ctx) => {
+            const range = row.minPlayers === row.maxPlayers
+              ? `${row.minPlayers}`
+              : `${row.minPlayers}–${row.maxPlayers}`;
+            return ctx.locale === 'en' ? range : `${range} 人`;
+          },
         },
         {
-          key: 'maxPlayers',
-          label: { zh: '最多人数', en: 'Max Players' },
-          type: 'number',
-          align: 'right',
-          sortable: true,
+          key: 'startCommand',
+          label: { zh: '开局指令', en: 'Start command' },
+          type: 'code',
+          copyable: true,
         },
         {
           key: 'description',
-          label: { zh: '简介', en: 'Description' },
+          label: { zh: '玩法', en: 'How to play' },
         },
       ] satisfies readonly DeclarativeColumnSpec<GameHubConsoleGameRow, GameHubConsoleStatus>[],
     },
@@ -161,13 +186,18 @@ export default createDeclarativePage<GameHubConsoleStatus>({
         zh: '汇总已记录会话与玩家的全频道积分榜；如需查看指定群聊排行，请点击上方「查询会话排行」',
         en: 'Aggregated leaderboard across observed conversations and players; use “Query Leaderboard” above to inspect a specific conversation',
       },
-      emptyText: { zh: '暂无排行榜记录，可在群内游玩后刷新或通过上方「查询会话排行」按会话查看', en: 'No leaderboard entries yet; play in a conversation or use “Query Leaderboard” above' },
+      emptyText: { zh: '还没有人上榜', en: 'Nobody on the board yet' },
+      emptyDescription: {
+        zh: '在群里玩一局小游戏后刷新；只想看某个群，点「查询会话排行」',
+        en: 'Play a game in a chat, then refresh. To see one chat only, use “Query Leaderboard”',
+      },
+      emptyAction: 'query-leaderboard',
       items: 'leaderboard',
+      renderExpandedRow: (row, _index, ctx) => `${ctx.locale === 'en' ? 'Player ID' : '玩家 ID'}: ${row.userId}`,
       columns: [
         { key: 'rank', label: { zh: '排名', en: 'Rank' }, type: 'number', align: 'right', sortable: true },
         { key: 'gameName', label: { zh: '游戏', en: 'Game' }, sortable: true },
         { key: 'userName', label: { zh: '玩家', en: 'Player' }, sortable: true },
-        { key: 'userId', label: { zh: '玩家 ID', en: 'Player ID' }, type: 'code', copyable: true },
         { key: 'wins', label: { zh: '胜场', en: 'Wins' }, type: 'number', align: 'right', sortable: true },
         { key: 'games', label: { zh: '对局数', en: 'Games' }, type: 'number', align: 'right', sortable: true },
         { key: 'winRate', label: { zh: '胜率', en: 'Win Rate' }, type: 'progress', sortable: true },
@@ -184,15 +214,23 @@ export default createDeclarativePage<GameHubConsoleStatus>({
         zh: '汇总上榜玩家各游戏战绩，或通过「查询玩家战绩」按玩家 ID 检索',
         en: 'Aggregated player stats across games; use “Query Player Stats” to look up any player ID',
       },
-      emptyText: { zh: '暂无玩家战绩数据，可通过上方「查询玩家战绩」输入玩家 ID 查询', en: 'No player stats loaded yet; use “Query Player Stats” above' },
+      emptyText: { zh: '还没有玩家战绩', en: 'No player stats yet' },
+      emptyDescription: {
+        zh: '有人玩过后会列在这里；也可以点「查询玩家战绩」按玩家 ID 查',
+        en: 'Players show up here once they play. You can also look one up with “Query Player Stats”',
+      },
+      emptyAction: 'query-stats',
       items: 'userStats',
+      renderExpandedRow: (row, _index, ctx) => `${ctx.locale === 'en' ? 'Player ID' : '玩家 ID'}: ${row.userId}`,
       columns: [
         { key: 'userName', label: { zh: '玩家', en: 'Player' }, sortable: true },
-        { key: 'userId', label: { zh: '玩家 ID', en: 'Player ID' }, type: 'code', copyable: true },
         { key: 'gameName', label: { zh: '游戏', en: 'Game' }, sortable: true },
-        { key: 'wins', label: { zh: '胜', en: 'W' }, type: 'number', align: 'right', sortable: true },
-        { key: 'losses', label: { zh: '负', en: 'L' }, type: 'number', align: 'right', sortable: true },
-        { key: 'draws', label: { zh: '平', en: 'D' }, type: 'number', align: 'right', sortable: true },
+        {
+          key: 'wins',
+          label: { zh: '胜 / 负 / 平', en: 'W / L / D' },
+          sortable: true,
+          render: (_value, row) => `${row.wins} / ${row.losses} / ${row.draws}`,
+        },
         { key: 'games', label: { zh: '总场次', en: 'Games' }, type: 'number', align: 'right', sortable: true },
         { key: 'winRate', label: { zh: '胜率', en: 'Win Rate' }, type: 'progress', sortable: true },
         { key: 'totalScore', label: { zh: '积分', en: 'Score' }, type: 'number', align: 'right', sortable: true },
