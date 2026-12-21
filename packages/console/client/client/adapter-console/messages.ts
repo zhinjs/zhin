@@ -1,5 +1,6 @@
 import type { ConsoleLocale } from '@zhin.js/console';
-import { detectLocale, translate } from '../ui/locale.js';
+import { createTranslator, detectDocumentLocale, resolveLocaleChain } from '../ui/intl.js';
+import { buildKitLocaleCatalog } from '../ui/kit-messages.js';
 
 /** Adapter Console 页面文案；键是中文原文，英文只做界面翻译（通用组件文案在 ui/locale.ts）。 */
 
@@ -167,15 +168,20 @@ const EN: Record<string, string> = {
   '平台接入指南': 'Platform onboarding guide',
 };
 
+const adapterConsoleTranslator = createTranslator(buildKitLocaleCatalog(EN));
+
 export function adapterConsoleText(
   locale: ConsoleLocale,
   zh: string,
   ...values: (string | number)[]
 ): string {
-  return translate(locale, EN, zh, ...values);
+  if (values.length === 0) return adapterConsoleTranslator(locale)(zh);
+  const map: Record<string, string | number> = {};
+  for (let i = 0; i < values.length; i++) map[String(i)] = values[i]!;
+  return adapterConsoleTranslator(locale)(zh, map);
 }
 
-export const adapterConsoleLocale = detectLocale;
+export const adapterConsoleLocale = detectDocumentLocale;
 
 /** 按语言挑选服务端返回的 i18n 文案；缺失时保留原文。 */
 export function pickI18n(
@@ -183,7 +189,10 @@ export function pickI18n(
   original: string | undefined,
   i18n: Readonly<Record<string, string>> | undefined,
 ): string | undefined {
-  if (!original) return original;
-  if (locale === 'en' && i18n?.en) return i18n.en;
+  if (!original || !i18n) return original;
+  for (const tag of resolveLocaleChain(locale)) {
+    const hit = i18n[tag];
+    if (hit) return hit;
+  }
   return original;
 }

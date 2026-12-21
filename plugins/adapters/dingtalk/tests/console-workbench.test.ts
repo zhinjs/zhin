@@ -249,7 +249,7 @@ describe('dingtalk console workbench backend & contracts', () => {
     expect(combined).toContain('res.text()');
     expect(combined).toContain('JSON.parse');
     expect(combined).toContain('handleUnauthorized');
-    expect(combined).toContain('useLocale');
+    expect(combined).toContain('useCurrentLocale');
     expect(combined).toContain('resolveDingtalkPluginId');
     expect(combined).toContain('/scope/');
     expect(combined).toContain('AdapterWorkbenchShell');

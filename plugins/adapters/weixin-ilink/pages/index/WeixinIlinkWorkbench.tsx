@@ -42,7 +42,7 @@ import {
   AdapterWorkbenchShell,
   PluginRpcError,
   resolvePluginId,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -173,7 +173,7 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 }
 
 export function WeixinIlinkWorkbench() {
-  const { locale } = useLocale();
+  const locale = useCurrentLocale();
   const msg = WEIXIN_WORKBENCH_MESSAGES[locale];
 
   const [pluginId, setPluginId] = useState<string>('weixin-ilink');

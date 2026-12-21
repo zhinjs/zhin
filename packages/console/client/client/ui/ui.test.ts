@@ -119,21 +119,17 @@ describe('usePluginRpc', () => {
 });
 
 describe('locale and plugin id helpers', () => {
-  it('translates by Chinese source text with positional values and falls back to the source', () => {
+  it('detects BCP-47 document/browser locale and formats clock', () => {
     const env = createHookEnv();
-    const locale = env.load(file('./locale.ts'));
-    expect(locale.translate('en', { 你好: 'Hello {0}' }, '你好', 'Ann')).toBe('Hello Ann');
-    expect(locale.translate('en', undefined, '重试')).toBe('Retry');
-    expect(locale.translate('en', undefined, '没有翻译')).toBe('没有翻译');
-    expect(locale.translate('zh-CN', { 你好: 'Hello {0}' }, '你好 {0}', 'Ann')).toBe('你好 Ann');
-    vi.stubGlobal('navigator', { languages: ['en-US'] }); expect(locale.detectLocale()).toBe('en');
-    vi.stubGlobal('navigator', { languages: ['zh-TW', 'en'] }); expect(locale.detectLocale()).toBe('zh-CN');
+    const intl = env.load(file('./intl.tsx'));
+    vi.stubGlobal('navigator', { languages: ['en-US'] }); expect(intl.detectDocumentLocale()).toBe('en-US');
+    vi.stubGlobal('navigator', { languages: ['zh-TW', 'en'] }); expect(intl.detectDocumentLocale()).toBe('zh-TW');
     // The Console's chosen language (<html lang>) wins over the browser's languages.
-    vi.stubGlobal('document', { documentElement: { lang: 'zh-CN' } }); vi.stubGlobal('navigator', { languages: ['en-US'] }); expect(locale.detectLocale()).toBe('zh-CN');
-    vi.stubGlobal('document', { documentElement: { lang: 'en' } }); vi.stubGlobal('navigator', { languages: ['zh-CN'] }); expect(locale.detectLocale()).toBe('en');
-    vi.stubGlobal('document', { documentElement: { lang: '' } }); vi.stubGlobal('navigator', { languages: ['zh-CN'] }); expect(locale.detectLocale()).toBe('zh-CN');
+    vi.stubGlobal('document', { documentElement: { lang: 'zh-CN' } }); vi.stubGlobal('navigator', { languages: ['en-US'] }); expect(intl.detectDocumentLocale()).toBe('zh-CN');
+    vi.stubGlobal('document', { documentElement: { lang: 'en' } }); vi.stubGlobal('navigator', { languages: ['zh-CN'] }); expect(intl.detectDocumentLocale()).toBe('en');
+    vi.stubGlobal('document', { documentElement: { lang: '' } }); vi.stubGlobal('navigator', { languages: ['zh-CN'] }); expect(intl.detectDocumentLocale()).toBe('zh-CN');
     vi.unstubAllGlobals();
-    expect(locale.formatClock(new Date(2026, 0, 2, 3, 4).getTime())).toBe('03:04');
+    expect(intl.formatClock(new Date(2026, 0, 2, 3, 4).getTime())).toBe('03:04');
   });
 
   it('resolvePluginId prefers the current route, never guesses among several, and supports a fallback', async () => {

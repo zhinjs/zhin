@@ -692,7 +692,7 @@ const SUPPLEMENT_LEAD = /^\s*(?:补充|更正|update\b|addendum\b|correction\b)/
 
 /**
  * #1250 第 81 批: what a request's background collaboration tells the human when it stops, fails or
- * adds to an answer, in the turn's display language (one catalog, `createMessages`).
+ * adds to an answer, in the turn's display language (one catalog, `createTranslator`).
  */
 const collaborationMessages = createTranslator({
   "zh-CN": {

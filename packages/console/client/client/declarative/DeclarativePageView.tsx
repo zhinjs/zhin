@@ -55,7 +55,8 @@ import { resolveMediaSrc } from '../mediaSrc.js';
 import { CommentReviewSession } from '../review-console/CommentReviewPage.js';
 import { ConversationDirectoryContext, useConversationDirectory } from '../ui/conversation-directory.js';
 import { ConversationPicker } from '../ui/conversation-picker.js';
-import { useLocale, type PluginUiText } from '../ui/locale.js';
+import { useTranslations, type IntlTranslator } from '../ui/intl.js';
+import { buildKitLocaleCatalog } from '../ui/kit-messages.js';
 import { resolveSyncPluginId } from '../ui/plugin-id.js';
 import { usePluginRpc } from '../ui/rpc.js';
 import {
@@ -157,7 +158,7 @@ function ActionInlineResult({ name, spec, result, fallbackTone = 'neutral', mess
   readonly fallbackTone?: BadgeTone;
   readonly message?: string;
   readonly locale: ConsoleLocale;
-  readonly t: PluginUiText['t'];
+  readonly t: IntlTranslator;
   readonly onDismiss: () => void;
 }) {
   const tone = spec.tone === undefined ? fallbackTone : resolveBadgeTone(spec.tone, result, locale, t);
@@ -425,7 +426,9 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
 }) {
 
   const spec = useMemo(() => coerceDeclarativeSpec(rawSpec), [rawSpec]);
-  const { locale, t } = useLocale(spec.dictionary);
+  const catalog = useMemo(() => buildKitLocaleCatalog(spec.dictionary), [spec.dictionary]);
+  const t = useTranslations(undefined, catalog);
+  const locale = t.locale;
   const rawPluginId = resolveSyncPluginId(pageProps?.pluginId ?? pageProps?.owner ?? spec.pluginId);
   const pluginId = rawPluginId === 'unknown' ? undefined : rawPluginId;
   const statusMethod = spec.statusMethod ?? 'status';
@@ -859,7 +862,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
       badge: opt.badge,
       disabled: opt.disabled || disabled,
     }));
-    const placeholder = field.placeholder ?? t('请输入{0}…', label);
+    const placeholder = field.placeholder ?? t('请输入{0}…', { 0: label });
     const id = `zhin-field-${bind ? 'row-' : ''}${action.name}-${field.key}`;
     if (field.type === 'switch') {
       return (
@@ -1113,7 +1116,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
 
     const total = section.totalKey ? Number(resolveDataPath(sectionData, section.totalKey)) : NaN;
     const truncatedHint = rows && Number.isFinite(total) && total > rows.length ? (
-      <p className="console-form-field-hint" data-truncated-hint="">{t('仅显示前 {0} 条，共 {1} 条', rows.length, total)}</p>
+      <p className="console-form-field-hint" data-truncated-hint="">{t('仅显示前 {0} 条，共 {1} 条', { 0: rows.length, 1: total })}</p>
     ) : null;
     const body = (
       <>
@@ -1134,7 +1137,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
           summary={title ?? secKey}
           description={sectionDescription}
           defaultOpen={!section.defaultCollapsed}
-          badge={rows ? <ToneBadge tone="neutral">{t('共 {0} 条', rows.length)}</ToneBadge> : undefined}
+          badge={rows ? <ToneBadge tone="neutral">{t('共 {0} 条', { 0: rows.length })}</ToneBadge> : undefined}
         >
           {body}
         </Disclosure>
@@ -1373,8 +1376,8 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
       ) : null}
       {resource.state === 'stale' ? (
         <NoticeBlock tone="warning">
-          {resource.lastSuccessAt !== undefined ? t('数据可能已过期，上次成功 {0}', new Date(resource.lastSuccessAt).toLocaleTimeString()) : t('数据可能已过期')}
-          {resource.error?.message ? ` ${t('最近一次刷新失败：{0}', resource.error.message)}` : ''}
+          {resource.lastSuccessAt !== undefined ? t('数据可能已过期，上次成功 {0}', { 0: new Date(resource.lastSuccessAt).toLocaleTimeString() }) : t('数据可能已过期')}
+          {resource.error?.message ? ` ${t('最近一次刷新失败：{0}', { 0: resource.error.message })}` : ''}
         </NoticeBlock>
       ) : null}
       {resource.state === 'empty' ? (

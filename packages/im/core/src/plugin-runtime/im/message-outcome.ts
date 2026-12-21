@@ -148,7 +148,7 @@ export function defaultOutcomeReply(outcome: MessageOutcome): MessageOutcomeRepl
   return REPLY[TIER[outcome]] ?? (NO_REPLY.has(outcome) ? 'no' : 'yes');
 }
 
-type Bilingual = Readonly<Record<Locale, string>>;
+type Bilingual = Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>;
 
 /** Human-readable templates per code (ADR 0061 §1): `sender` for the person who sent it, `admin` for administrators. @public */
 export interface MessageOutcomeTemplate {
@@ -235,7 +235,7 @@ const REASON_TEMPLATES: Readonly<Partial<Record<MessageOutcome, Readonly<Record<
 
 /**
  * #1250 第 81 批: the templates rendered through the repository's one bilingual catalog
- * (`createMessages`), which checks at load that both languages use the same placeholders. Keys are
+ * (`createTranslator`), which checks at load that both languages use the same placeholders. Keys are
  * `<outcome>.<audience>` and `<outcome>:<reason>.<audience>`.
  */
 const outcomeTemplatePairs = checkOutcomePlaceholders([
@@ -259,6 +259,7 @@ function checkOutcomePlaceholders<T extends readonly (readonly [string, MessageO
   for (const [key, template] of entries) {
     for (const [audience, texts] of Object.entries(template)) {
       for (const [locale, text] of Object.entries(texts as Bilingual)) {
+        if (typeof text !== 'string') continue;
         for (const [, name] of text.matchAll(/\{(\w+)\}/gu)) {
           if (!known.has(name!)) throw new Error(`Message outcome template ${key}.${audience} (${locale}) uses unknown placeholder {${name}}`);
         }

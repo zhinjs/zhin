@@ -405,7 +405,7 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(combined).toContain('res.text()');
     expect(combined).toContain('JSON.parse');
     expect(combined).toContain('handleUnauthorized');
-    expect(combined).toContain('useLocale');
+    expect(combined).toContain('useCurrentLocale');
     expect(combined).toContain('resolvePluginId');
     expect(combined).toContain('/scope/');
     expect(combined).not.toContain('Math.random');

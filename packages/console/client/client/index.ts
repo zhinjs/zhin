@@ -131,7 +131,8 @@ export {
   type UsePluginRpcOptions,
   type UsePluginDataOptions,
 } from './ui/rpc.js';
-export { useLocale, detectLocale, translate, formatClock, type PluginUiText } from './ui/locale.js';
+export { formatClock } from './ui/intl.js';
+export { buildKitLocaleCatalog, KIT_MESSAGES } from './ui/kit-messages.js';
 export {
   DEFAULT_INTL_LOCALE,
   INTL_BUILTIN_LOCALES,

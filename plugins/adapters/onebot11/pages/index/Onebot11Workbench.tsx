@@ -21,7 +21,7 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   translate,
-  useLocale,
+  useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -143,7 +143,7 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 }
 
 export default function Onebot11Workbench(props: Onebot11WorkbenchProps = {}) {
-  const { locale: detectedLocale } = useLocale(ONEBOT11_WORKBENCH_DICTIONARY);
+  const detectedLocale = useCurrentLocale();
   const locale = props.localeOverride ?? detectedLocale;
   const t = useCallback(
     (zh: string, ...values: readonly (string | number)[]) => translate(locale, ONEBOT11_WORKBENCH_DICTIONARY, zh, ...values),

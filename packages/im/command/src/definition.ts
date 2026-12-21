@@ -720,6 +720,7 @@ function validatePreferredAliases(definition: Pick<CommandDefinition, 'alias' | 
   const normalize = (value: string) => value.trim().split(/\s+/u).filter(Boolean).join(' ');
   const aliases = new Set(definition.alias?.map(normalize));
   for (const [locale, alias] of Object.entries(preferred)) {
+    if (alias === undefined) continue;
     if (!aliases.has(normalize(alias))) {
       throw new TypeError(`Command preferredAliasI18n.${locale} must reference a declared alias`);
     }

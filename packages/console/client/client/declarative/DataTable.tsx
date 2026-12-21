@@ -17,7 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from '@zhin.js/ui';
-import { useLocale, type PluginUiText } from '../ui/locale.js';
+import { useTranslations, type IntlTranslator } from '../ui/intl.js';
+import { buildKitLocaleCatalog } from '../ui/kit-messages.js';
 import { ActionButton, EmptyBlock, ToneBadge } from '../renderer/kit.js';
 import {
   pickText,
@@ -274,7 +275,7 @@ function useCopy(): CopyState {
   return useMemo(() => ({ copiedKey, onCopy }), [copiedKey, onCopy]);
 }
 
-function actionText(text: DeclarativeI18nText | undefined, locale: ConsoleLocale, t: PluginUiText['t']): string | undefined {
+function actionText(text: DeclarativeI18nText | undefined, locale: ConsoleLocale, t: IntlTranslator): string | undefined {
   return text === undefined ? undefined : pickText(text, locale, t);
 }
 
@@ -297,7 +298,9 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
   exportable = true,
   exportFilename = 'table-data',
 }: DataTableProps<TRow>) {
-  const { locale, t } = useLocale(dictionary);
+  const catalog = useMemo(() => buildKitLocaleCatalog(dictionary), [dictionary]);
+  const t = useTranslations(undefined, catalog);
+  const locale = t.locale;
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortState>();
@@ -482,7 +485,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
               />
             ) : null}
             <span className="console-form-field-hint" data-row-count="">
-              {view.query ? t('共 {0} / {1} 条', view.total, rows.length) : t('共 {0} 条', rows.length)}
+              {view.query ? t('共 {0} / {1} 条', { 0: view.total, 1: rows.length }) : t('共 {0} 条', { 0: rows.length })}
             </span>
           </ContentStack>
           {actions || canExport ? (
@@ -507,7 +510,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
         <div role="region" aria-label={t('批量操作')} data-batch-bar="">
           <ContentStack direction="row" gap="tight" align="center" justify="between">
             <ContentStack direction="row" gap="tight" align="center">
-              <ToneBadge tone="primary">{t('已选 {0} 项', selected.length)}</ToneBadge>
+              <ToneBadge tone="primary">{t('已选 {0} 项', { 0: selected.length })}</ToneBadge>
               <Button type="button" variant="ghost" size="sm" onClick={() => updateSelection([])}>{t('清空选择')}</Button>
             </ContentStack>
             <ContentStack direction="row" gap="tight" align="center">
@@ -547,7 +550,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
 
       {view.totalPages > 1 ? (
         <ContentStack direction="row" gap="tight" justify="between" align="center" data-pagination="">
-          <span className="console-form-field-hint">{t('第 {0} / {1} 页（共 {2} 条）', view.page, view.totalPages, view.total)}</span>
+          <span className="console-form-field-hint">{t('第 {0} / {1} 页（共 {2} 条）', { 0: view.page, 1: view.totalPages, 2: view.total })}</span>
           <ContentStack direction="row" gap="tight">
             <Button type="button" variant="outline" size="sm" disabled={view.page <= 1} onClick={() => setPage(Math.max(1, view.page - 1))}>{t('上一页')}</Button>
             <Button type="button" variant="outline" size="sm" disabled={view.page >= view.totalPages} onClick={() => setPage(Math.min(view.totalPages, view.page + 1))}>{t('下一页')}</Button>

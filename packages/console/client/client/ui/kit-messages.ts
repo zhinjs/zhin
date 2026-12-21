@@ -1,8 +1,5 @@
-import type { ConsoleLocale } from '@zhin.js/console';
-import { useMemo, useSyncExternalStore } from 'react';
+import type { IntlLocaleMessagesMap } from './intl.js';
 
-
-/** 内置组件文案；键是中文原文，英文只做界面翻译。 */
 const KIT_EN: Readonly<Record<string, string>> = {
   '保存': 'Save',
   '加载中…': 'Loading…',
@@ -54,7 +51,6 @@ const KIT_EN: Readonly<Record<string, string>> = {
   '展开详情': 'Expand details',
   '收起详情': 'Collapse details',
   '批量操作': 'Batch actions',
-  // Conversation picker / label (#1250)
   '已选择': 'Selected',
   '清除': 'Clear',
   '搜索群名、昵称、ID 或账号': 'Search by group, nickname, ID or account',
@@ -78,7 +74,6 @@ const KIT_EN: Readonly<Record<string, string>> = {
   '群号 / 用户 ID / 频道 ID': 'Group / user / channel ID',
   '使用该会话': 'Use this conversation',
   '未启用': 'Disabled',
-  // Declarative renderer on @zhin.js/ui (ADR 0063 P2)
   '查看 JSON': 'View JSON',
   '执行结果预览': 'Result preview',
   '复制图片数据': 'Copy data URL',
@@ -91,60 +86,25 @@ const KIT_EN: Readonly<Record<string, string>> = {
   '导出 JSON': 'Export JSON',
 };
 
-/**
- * 跟随 Console：Console 把用户选的界面语言写在 `<html lang>` 上，优先读它；
- * 没有时才看 `navigator.languages`；无 DOM 时默认中文。
- */
-export function detectLocale(): ConsoleLocale {
-  const lang = typeof document !== 'undefined' ? document.documentElement.lang : '';
-  if (lang) return lang.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
-  if (typeof navigator === 'undefined') return 'zh-CN';
-  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-  return languages.some((language) => language?.toLowerCase().startsWith('zh')) ? 'zh-CN' : 'en';
-}
+const KIT_ZH_CN: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(KIT_EN).map((key) => [key, key]),
+);
 
-/** 在 Console 里切换语言时 `<html lang>` 会变，页面随之重新渲染。 */
-function subscribeLocale(onChange: () => void): () => void {
-  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => {};
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-  return () => observer.disconnect();
-}
+/** Built-in Console client component messages (zh-CN + en, extensible to any BCP-47 locale). */
+export const KIT_MESSAGES: IntlLocaleMessagesMap = Object.freeze({
+  'zh-CN': Object.freeze(KIT_ZH_CN),
+  en: Object.freeze(KIT_EN),
+});
 
-/** 以中文原文为键翻译，`{0}` `{1}` 为位置占位符；缺失翻译时回退原文。 */
-export function translate(
-  locale: ConsoleLocale,
-  dictionary: Readonly<Record<string, string>> | undefined,
-  zh: string,
-  ...values: readonly (string | number)[]
-): string {
-  const template = locale === 'en' ? (dictionary?.[zh] ?? KIT_EN[zh] ?? zh) : zh;
-  return template.replace(/\{(\d+)\}/g, (match, index) => {
-    const value = values[Number(index)];
-    return value === undefined ? match : String(value);
-  });
-}
-
-export interface PluginUiText {
-  readonly locale: ConsoleLocale;
-  readonly t: (zh: string, ...values: readonly (string | number)[]) => string;
-}
-
-/**
- * 页面语言与翻译函数。`dictionary` 是页面自己的 `中文 → English` 表（内置组件文案已自带）。
- * 取代各页面重复的 `detectLocale` + `text` 辅助函数。
- */
-export function useLocale(dictionary?: Readonly<Record<string, string>>): PluginUiText {
-  const locale = useSyncExternalStore(subscribeLocale, detectLocale, () => 'zh-CN' as ConsoleLocale);
-  return useMemo(() => ({
-    locale,
-    t: (zh: string, ...values: readonly (string | number)[]) => translate(locale, dictionary, zh, ...values),
-  }), [locale, dictionary]);
-}
-
-/** `HH:mm`（本地时区）。 */
-export function formatClock(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/** Merge a flat `{ [zhText]: enText }` dictionary on top of `KIT_MESSAGES` into a per-locale catalog. */
+export function buildKitLocaleCatalog(
+  enDictionary?: Readonly<Record<string, string>>,
+): IntlLocaleMessagesMap {
+  if (!enDictionary) return KIT_MESSAGES;
+  const zhExtra: Record<string, string> = {};
+  for (const key of Object.keys(enDictionary)) zhExtra[key] = key;
+  return {
+    'zh-CN': { ...KIT_ZH_CN, ...zhExtra },
+    en: { ...KIT_EN, ...enDictionary },
+  };
 }

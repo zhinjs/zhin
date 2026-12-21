@@ -390,19 +390,19 @@ export function createRuntimeApprovalPort(options: {
           type: 'select',
           // Presentation marker only: lets a surface (Sandbox Console) label this as an approval.
           purpose: 'approval',
-          title: approvalText(locale, 'title'),
+          title: approvalText(locale)('title'),
           description: approvalCardMarkdown(input.question),
-          tip: approvalText(locale, input.humanOnly ? 'humanTip' : 'tip'),
+          tip: approvalText(locale)(input.humanOnly ? 'humanTip' : 'tip'),
           options: [
-            { label: approvalText(locale, input.humanOnly ? 'reject' : 'rejectAlways'), value: 'reject', aliases: REJECT_ALIASES },
-            { label: approvalText(locale, 'once'), value: 'approve-once', aliases: APPROVE_ALIASES },
+            { label: approvalText(locale)(input.humanOnly ? 'reject' : 'rejectAlways'), value: 'reject', aliases: REJECT_ALIASES },
+            { label: approvalText(locale)('once'), value: 'approve-once', aliases: APPROVE_ALIASES },
             ...(sharedConversation && !input.humanOnly ? [
-              { label: approvalText(locale, 'sessionLabel'), value: 'approve-session', aliases: [approvalText(locale, 'session')] },
+              { label: approvalText(locale)('sessionLabel'), value: 'approve-session', aliases: [approvalText(locale)('session')] },
             ] : []),
             ...(!input.humanOnly ? [{
-              label: approvalText(locale, 'alwaysLabel'),
+              label: approvalText(locale)('alwaysLabel'),
               value: 'approve-always',
-              aliases: [approvalText(locale, 'always')],
+              aliases: [approvalText(locale)('always')],
             }] : []),
           ],
           ...(input.timeoutMs !== undefined ? { timeout: input.timeoutMs } : {}),
@@ -468,12 +468,12 @@ async function askOnce(interaction: UserInteraction, input: ApprovalRequestInput
     const selected = await interaction.ask({
       type: 'select',
       purpose: 'approval',
-      title: approvalText(locale, 'title'),
+      title: approvalText(locale)('title'),
       description: approvalCardMarkdown(input.question),
-      tip: approvalText(locale, 'selfTip'),
+      tip: approvalText(locale)('selfTip'),
       options: [
-        { label: approvalText(locale, 'reject'), value: 'reject', aliases: REJECT_ALIASES },
-        { label: approvalText(locale, 'once'), value: 'approve-once', aliases: APPROVE_ALIASES },
+        { label: approvalText(locale)('reject'), value: 'reject', aliases: REJECT_ALIASES },
+        { label: approvalText(locale)('once'), value: 'approve-once', aliases: APPROVE_ALIASES },
       ],
       ...(input.timeoutMs !== undefined ? { timeout: input.timeoutMs } : {}),
       signal: input.signal,

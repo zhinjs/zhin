@@ -169,7 +169,8 @@ const SCRIPT_TEXT = {
  * same text becomes a one-line bookmarklet.
  */
 export function icqqAuthHelperScript(locale?: Locale): string {
-  const text = SCRIPT_TEXT[resolveLocale(locale)];
+  const resolved = resolveLocale(locale);
+  const text = resolved.startsWith('zh') ? SCRIPT_TEXT['zh-CN'] : SCRIPT_TEXT.en;
   const s = (value: string) => JSON.stringify(value);
   return [
     '(function () {',

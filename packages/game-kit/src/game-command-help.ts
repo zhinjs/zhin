@@ -67,24 +67,26 @@ export function gameCommandHint(message: Pick<GamePlayer, 'locale' | 'formatComm
 export interface GameHelpRequest {
   /** Locale and command formatter of the actual presenting operation. */
   readonly presentation: Pick<GamePlayer, 'locale' | 'formatCommand'>;
-  readonly title: Readonly<Record<Locale, string>>;
+  readonly title: Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>;
   readonly commandPath: string;
   /** `quit` 只结束对局、不计胜负；`forfeit` 是判负的退出（对手记一胜），帮助写「认输并结束对局」。 */
   readonly actions: readonly ('start' | 'continue' | 'quit' | 'forfeit' | 'bot' | 'join' | 'leave' | 'spectate')[];
-  readonly footer?: Readonly<Record<Locale, string>>;
+  readonly footer?: Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>;
 }
 
 /** Only render invocations confirmed by the current operation's CommandIndex. */
 export function formatGameHelp(input: GameHelpRequest): string {
   const { presentation: message, title, commandPath: path, actions, footer } = input;
   const locale = message.locale ?? 'zh-CN';
-  const lines = [title[locale]];
+  const pick = (entry: Readonly<Partial<Record<Locale, string>> & { readonly 'zh-CN': string; readonly en: string }>): string =>
+    entry[locale] ?? (locale.startsWith('zh') ? entry['zh-CN'] : entry.en);
+  const lines = [pick(title)];
   const command = message.formatCommand?.(path);
   if (command !== undefined) {
     lines.push(`${command} --help — ${messages(locale)('help')}`);
     for (const action of actions) lines.push(`${command} ${gameActionName(command, action)} — ${messages(locale)(action)}`);
   }
-  if (footer) lines.push('', footer[locale]);
+  if (footer) lines.push('', pick(footer));
   return lines.join('\n');
 }
 

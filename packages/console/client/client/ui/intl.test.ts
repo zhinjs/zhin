@@ -35,12 +35,12 @@ describe('@zhin.js/client next-intl style i18n (ADR 0071)', () => {
       },
     });
 
-    const tEn = getT('en-GB')('acp');
+    const tEn = getT('en-GB', 'acp');
     expect(tEn('title')).toBe('ACP Collaborators');
     expect(tEn('sessions', { count: 1 })).toBe('1 session');
     expect(tEn('sessions', { count: 4 })).toBe('4 sessions');
 
-    const tJa = getT('ja')('acp');
+    const tJa = getT('ja', 'acp');
     expect(tJa('title')).toBe('ACP コラボレーター');
     expect(tJa('sessions', { count: 2 })).toBe('2 件のセッション');
   });

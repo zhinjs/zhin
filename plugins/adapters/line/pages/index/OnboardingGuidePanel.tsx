@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Check, Copy, Link2 } from 'lucide-react';
-import type { PluginUiText } from '@zhin.js/client';
+import type { WorkbenchI18n } from './workbench.js';
 import {
   Badge,
   Button,
@@ -23,7 +23,7 @@ import {
 
 export interface OnboardingGuidePanelProps {
   readonly selectedWebhookPath?: string;
-  readonly i18n: PluginUiText;
+  readonly i18n: WorkbenchI18n;
 }
 
 export function OnboardingGuidePanel({

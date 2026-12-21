@@ -357,19 +357,20 @@ try {
   await run('pnpm', ['install', '--no-frozen-lockfile'], project);
   console.log('Checking published localization exports with a NodeNext consumer…');
   await writeFile(path.join(project, 'i18n-consumer.mts'), `
-import { createMessages, type Locale } from 'zhin.js/i18n';
+import { createTranslator, type Locale } from 'zhin.js/i18n';
 import type { Message } from 'zhin.js';
 import { defineCommand } from 'zhin.js/command';
-const t = createMessages({ greeting: { 'zh-CN': '你好 {name}', en: 'Hello {name}' } });
+const t = createTranslator({
+  'zh-CN': { greeting: '你好 {name}' },
+  en: { greeting: 'Hello {name}' },
+});
 const check = (message: Message): Locale => message.locale;
 defineCommand({ execute(context) {
   const command: string | undefined = context.formatCommand('hello');
-  return t(context.locale, 'greeting', { name: command ?? 'Ada' });
+  return t(context.locale)('greeting', { name: command ?? 'Ada' });
 } });
-// @ts-expect-error Missing translations must fail at the public type boundary.
-createMessages({ incomplete: { en: 'Hello' } });
 // @ts-expect-error Unknown catalog keys must not typecheck.
-t('en', 'missing');
+t('en')('missing');
 void check;
 `);
   await writeFile(path.join(project, 'i18n-consumer.tsconfig.json'), JSON.stringify({
@@ -378,9 +379,9 @@ void check;
   }));
   await run('pnpm', ['exec', 'tsc', '-p', 'i18n-consumer.tsconfig.json'], project);
   await run(process.execPath, ['--input-type=module', '-e', `
-import { createMessages } from 'zhin.js/i18n';
-const text = createMessages({ done: { 'zh-CN': '完成', en: 'Done' } });
-if (text('en', 'done') !== 'Done' || text('zh-CN', 'done') !== '完成') throw new Error('Published locale exports failed');
+import { createTranslator } from 'zhin.js/i18n';
+const text = createTranslator({ 'zh-CN': { done: '完成' }, en: { done: 'Done' } });
+if (text('en')('done') !== 'Done' || text('zh-CN')('done') !== '完成') throw new Error('Published locale exports failed');
 `], project);
   if (platform === 'sandbox') {
     console.log('Checking migration preview, workspace links, preserved files and dependency reinstall…');

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { allNodes, createHookEnv, isComponent, textOf } from '../../tests/hook-harness.js';
 
 const file = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
-const zh = (key: string, ...values: (string | number)[]) => key.replace(/\{(\d+)\}/g, (_m, index: string) => String(values[Number(index)]));
+const zh = Object.assign(
+  (key: string, values?: Readonly<Record<string, unknown>>) => key.replace(/\{(\w+)\}/g, (match, name: string) => (values && Object.hasOwn(values, name) ? String(values[name]) : match)),
+  { locale: 'zh-CN' as const, has: () => true, raw: (key: string) => key },
+);
 
 type Draft = { id: string; url: string; message: string; status: 'pending' | 'sending'; interrupted: boolean; createdAt: number; author?: string; original?: string; video: string };
 const draft = (extra: Partial<Draft> = {}): Draft => ({ id: 'd1', url: 'https://x.test/c', message: '你好', status: 'pending', interrupted: false, createdAt: Date.now(), author: '小明', original: '原评论内容', video: 'av1', ...extra });

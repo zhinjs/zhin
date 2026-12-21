@@ -7,10 +7,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  CONSOLE_BUILTIN_LOCALES,
-  type ConsoleBuiltInLocale,
-  type ConsoleLocale,
+import type {
+  ConsoleBuiltInLocale,
+  ConsoleLocale,
 } from '@zhin.js/console';
 
 export type IntlMessageValue = string | number | boolean | Date;
@@ -24,15 +23,17 @@ export type IntlLocaleMessagesMap = Readonly<Record<string, IntlMessageTree>>;
 export type IntlLocaleLoader = () => Promise<IntlMessageTree | { readonly default: IntlMessageTree }>;
 export type IntlLocaleLoaderMap = Readonly<Record<string, IntlLocaleLoader>>;
 
-export type IntlNestedKeyOf<T> = T extends IntlMessageTree
-  ? {
-      [K in keyof T & string]: T[K] extends string
-        ? K
-        : T[K] extends IntlMessageTree
-          ? `${K}.${IntlNestedKeyOf<T[K]>}`
-          : never;
-    }[keyof T & string]
-  : string;
+export type IntlNestedKeyOf<T> = string extends keyof T
+  ? string
+  : T extends IntlMessageTree
+    ? {
+        [K in keyof T & string]: T[K] extends string
+          ? K
+          : T[K] extends IntlMessageTree
+            ? `${K}.${IntlNestedKeyOf<T[K]>}`
+            : never;
+      }[keyof T & string]
+    : string;
 
 export type IntlNamespaceKeyOf<T> = T extends IntlMessageTree
   ? {
@@ -68,7 +69,13 @@ export interface IntlFormatter {
 }
 
 export const DEFAULT_INTL_LOCALE: ConsoleBuiltInLocale = 'zh-CN';
-export const INTL_BUILTIN_LOCALES = CONSOLE_BUILTIN_LOCALES;
+export const INTL_BUILTIN_LOCALES: readonly ConsoleBuiltInLocale[] = Object.freeze([
+  'zh-CN',
+  'zh-TW',
+  'en',
+  'ja',
+  'ko',
+] as const);
 
 const BCP47_TAG_RE = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/u;
 const TRADITIONAL_CHINESE_REGIONS = new Set(['TW', 'HK', 'MO']);
@@ -120,7 +127,9 @@ export function resolveLocaleChain(
   return Object.freeze(chain);
 }
 
-function getNestedValue(tree: IntlMessageTree | undefined, segments: readonly string[]): string | undefined {
+function getNestedValue(tree: IntlMessageTree | undefined, fullKey: string, segments: readonly string[]): string | undefined {
+  if (!tree) return undefined;
+  if (Object.hasOwn(tree, fullKey) && typeof tree[fullKey] === 'string') return tree[fullKey];
   let cursor: string | IntlMessageTree | undefined = tree;
   for (const segment of segments) {
     if (!cursor || typeof cursor !== 'object' || !Object.hasOwn(cursor, segment)) return undefined;
@@ -300,7 +309,7 @@ export function createTranslator<const TPrimary extends IntlMessageTree>(
       const segments = fullKey.split('.').filter(Boolean);
       for (const loc of chain) {
         const tree = Object.hasOwn(messagesByLocale, loc) ? messagesByLocale[loc] : undefined;
-        const hit = getNestedValue(tree, segments);
+        const hit = getNestedValue(tree, fullKey, segments);
         if (hit !== undefined) return { template: hit, matchedLocale: loc };
       }
       return undefined;
@@ -309,7 +318,7 @@ export function createTranslator<const TPrimary extends IntlMessageTree>(
     const fn = ((key: string, values?: IntlMessageValues): string => {
       const fullKey = `${prefix}${key}`;
       const hit = lookup(fullKey);
-      return hit ? formatMessage(hit.template, hit.matchedLocale, values) : fullKey;
+      return hit ? formatMessage(hit.template, hit.matchedLocale, values) : formatMessage(fullKey, resolved, values);
     }) as IntlTranslator<string>;
 
     Object.defineProperties(fn, {
@@ -349,7 +358,8 @@ export function createFormatter(locale?: ConsoleLocale): IntlFormatter {
   });
 }
 
-function detectDocumentLocale(): ConsoleLocale {
+/** Detect the active Console BCP-47 locale from `<html lang>` or browser preferences. */
+export function detectDocumentLocale(): ConsoleLocale {
   const htmlLang = typeof document !== 'undefined' ? document.documentElement.lang : '';
   const fromHtml = canonicalizeLocale(htmlLang);
   if (fromHtml) return fromHtml;
@@ -487,6 +497,13 @@ export function useTranslations<const TPrimary extends IntlMessageTree = IntlMes
       ...loadedMap,
     };
     const factory = createTranslator(merged, effectiveFallback);
-    return (namespace ? factory(locale)(namespace as never) : factory(locale)) as IntlTranslator<IntlNestedKeyOf<TPrimary>>;
+    return (namespace ? factory(locale, namespace as never) : factory(locale)) as IntlTranslator<IntlNestedKeyOf<TPrimary>>;
   }, [ctx.messages, effectiveFallback, loadedMap, locale, namespace, source]);
+}
+
+/** `HH:mm` in local timezone. */
+export function formatClock(timestamp: number): string {
+  const date = new Date(timestamp);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

@@ -129,8 +129,7 @@ export function inlineToolName(name: string): string {
  * of `/clear` (the job's own session is not the chat the owner would reset).
  */
 export function formatReplyFallback(fallback: ReplyFallback, context: ReplyFallbackContext = {}): string {
-  const t = (key: Parameters<ReturnType<typeof fallbackMessages>>[0], values?: Parameters<typeof fallbackMessages>[2]) =>
-    fallbackMessages(context.locale)(key, values);
+  const t = fallbackMessages(context.locale);
   const tools = fallback.tools?.length ? formatList(context.locale, fallback.tools.map(inlineToolName)) : '';
   const cause = fallback.cause === 'no_tools'
     ? t('causeNoTools')

@@ -24,15 +24,17 @@ export interface MessageTree {
 export type LocaleMessagesMap = Readonly<Record<string, MessageTree>>;
 
 /** Dot-separated leaf key paths of a nested message tree. */
-export type NestedKeyOf<T> = T extends MessageTree
-  ? {
-      [K in keyof T & string]: T[K] extends string
-        ? K
-        : T[K] extends MessageTree
-          ? `${K}.${NestedKeyOf<T[K]>}`
-          : never;
-    }[keyof T & string]
-  : string;
+export type NestedKeyOf<T> = string extends keyof T
+  ? string
+  : T extends MessageTree
+    ? {
+        [K in keyof T & string]: T[K] extends string
+          ? K
+          : T[K] extends MessageTree
+            ? `${K}.${NestedKeyOf<T[K]>}`
+            : never;
+      }[keyof T & string]
+    : string;
 
 /** Dot-separated namespace paths pointing to nested subtrees. */
 export type NamespaceKeyOf<T> = T extends MessageTree
@@ -124,7 +126,9 @@ export function resolveLocaleChain(
   return Object.freeze(chain);
 }
 
-function getNestedValue(tree: MessageTree | undefined, pathSegments: readonly string[]): string | undefined {
+function getNestedValue(tree: MessageTree | undefined, fullKey: string, pathSegments: readonly string[]): string | undefined {
+  if (!tree) return undefined;
+  if (Object.hasOwn(tree, fullKey) && typeof tree[fullKey] === 'string') return tree[fullKey];
   let cursor: string | MessageTree | undefined = tree;
   for (const segment of pathSegments) {
     if (!cursor || typeof cursor !== 'object' || !Object.hasOwn(cursor, segment)) {
@@ -145,7 +149,7 @@ export function lookupMessage(
 
   for (const loc of localeChain) {
     const tree = Object.hasOwn(messagesByLocale, loc) ? messagesByLocale[loc] : undefined;
-    const hit = getNestedValue(tree, segments);
+    const hit = getNestedValue(tree, fullKey, segments);
     if (hit !== undefined) {
       return { template: hit, matchedLocale: loc };
     }

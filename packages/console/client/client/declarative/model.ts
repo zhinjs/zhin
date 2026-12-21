@@ -6,7 +6,7 @@ import type { RefreshControlProps } from '@zhin.js/ui';
 import type { ConsoleLocale } from '@zhin.js/console';
 import type React from 'react';
 import { PluginRpcError } from '../console-utils/remoteApi.js';
-import type { PluginUiText } from '../ui/locale.js';
+import { resolveLocaleChain, type IntlTranslator } from '../ui/intl.js';
 import type { RpcResource } from '../ui/rpc.js';
 import type { RendererTone } from '../renderer/kit.js';
 
@@ -125,7 +125,7 @@ export function evaluateDeclarativeExpr(
   exprOrKey: unknown,
   data: unknown,
   locale: ConsoleLocale,
-  t: PluginUiText['t'],
+  t: IntlTranslator,
 ): React.ReactNode {
   if (exprOrKey === null || exprOrKey === undefined) return '-';
   if (typeof exprOrKey === 'string') {
@@ -453,7 +453,7 @@ export interface DeclarativeSectionSpec<TData = Record<string, unknown>, TRow = 
 export interface DeclarativePageContext<TData = Record<string, unknown>> {
   readonly pluginId: string;
   readonly locale: ConsoleLocale;
-  readonly t: PluginUiText['t'];
+  readonly t: IntlTranslator;
   readonly resource: RpcResource<TData>;
   readonly call: <TResult = unknown>(method: string, params?: Readonly<Record<string, unknown>>) => Promise<TResult>;
   readonly refresh: () => Promise<boolean>;
@@ -507,14 +507,18 @@ export function formatTimeHMS(timestamp: number): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-export function pickText(text: DeclarativeI18nText | undefined, locale: ConsoleLocale, t: PluginUiText['t']): string {
+export function pickText(text: DeclarativeI18nText | undefined, locale: ConsoleLocale, t: IntlTranslator): string {
   if (!text) return '';
   if (typeof text === 'string') return t(text);
-  if (locale === 'en' && text.en) return text.en;
-  return text['zh-CN'] ?? text.zh;
+  const record = text as Readonly<Record<string, string | undefined>>;
+  for (const tag of resolveLocaleChain(locale)) {
+    const hit = record[tag] ?? (tag === 'zh-CN' ? record.zh : undefined);
+    if (hit) return hit;
+  }
+  return text['zh-CN'] ?? text.zh ?? text.en ?? '';
 }
 
-export function formatError(error: unknown, t: PluginUiText['t']): string {
+export function formatError(error: unknown, t: IntlTranslator): string {
   if (error instanceof PluginRpcError && error.code === 'forbidden') return t('没有操作权限');
   return error instanceof Error && error.message ? error.message : t('操作失败');
 }
@@ -522,7 +526,11 @@ export function formatError(error: unknown, t: PluginUiText['t']): string {
 export function resolveBlueprintText(text: DeclarativeI18nText | undefined, locale: ConsoleLocale = 'en'): string {
   if (!text) return '';
   if (typeof text === 'string') return text;
-  if (locale === 'en') return text.en ?? text['zh-CN'] ?? text.zh ?? '';
+  const record = text as Readonly<Record<string, string | undefined>>;
+  for (const tag of resolveLocaleChain(locale)) {
+    const hit = record[tag] ?? (tag === 'zh-CN' ? record.zh : undefined);
+    if (hit) return hit;
+  }
   return text['zh-CN'] ?? text.zh ?? text.en ?? '';
 }
 
@@ -874,7 +882,7 @@ export function resolveBadgeTone<TData>(
   toneSpec: BadgeTone | DeclarativeValueExpr | ((data: TData) => BadgeTone) | undefined,
   data: TData | undefined,
   locale: ConsoleLocale,
-  t: PluginUiText['t'],
+  t: IntlTranslator,
 ): BadgeTone {
   if (!toneSpec) return 'neutral';
   if (typeof toneSpec === 'function') {
@@ -892,7 +900,7 @@ export function isEntryMuted(
   spec: boolean | DeclarativeValueExpr | undefined,
   data: unknown,
   locale: ConsoleLocale,
-  t: PluginUiText['t'],
+  t: IntlTranslator,
 ): boolean {
   if (spec === undefined || spec === false) return false;
   if (spec === true) return true;

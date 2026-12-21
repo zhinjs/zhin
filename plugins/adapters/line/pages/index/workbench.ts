@@ -6,14 +6,15 @@ import {
   handleUnauthorized,
   resolvePluginId,
   resolveSyncPluginId,
-  translate,
-  type AdapterConsoleConfiguredEndpoint,
+    type AdapterConsoleConfiguredEndpoint,
   type AdapterConsoleConnectionTest,
   type AdapterConsoleFieldView,
   type AdapterConsoleStatus,
   type ConsoleEndpointSummary,
   type ConsoleLocale,
-  type PluginUiText,
+  buildKitLocaleCatalog,
+  createTranslator,
+  type IntlTranslator,
 } from '@zhin.js/client';
 import type { ConsoleEndpointPhase } from '@zhin.js/console';
 import type { LineEndpointConfig } from '../../src/protocol.js';
@@ -269,12 +270,16 @@ export interface RuntimeEndpointMetadata extends BaseRuntimeEndpoint {
   readonly startFailure?: Readonly<{ readonly code?: string; readonly message?: string; readonly at?: number }>;
 }
 
-export function createLineTranslator(locale: ConsoleLocale): PluginUiText {
-  return {
-    locale,
-    t: (zh: string, ...values: readonly unknown[]) =>
-      translate(locale, LINE_DICTIONARY, zh, ...(values as readonly (string | number)[])),
-  };
+export interface WorkbenchI18n {
+  readonly locale: ConsoleLocale;
+  readonly t: IntlTranslator;
+}
+
+const translatorFactory = createTranslator(buildKitLocaleCatalog(LINE_DICTIONARY));
+
+export function createLineTranslator(locale: ConsoleLocale): WorkbenchI18n {
+  const t = translatorFactory(locale);
+  return { locale: t.locale, t };
 }
 
 function nextRequestId(): string {
@@ -674,7 +679,7 @@ export function navigateTo(href: string): void {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-export function errorText(error: unknown, i18n: PluginUiText): string {
+export function errorText(error: unknown, i18n: WorkbenchI18n): string {
   if (error instanceof PluginRpcError) return error.message;
   if (error instanceof Error && error.message) return error.message;
   return i18n.t('操作失败，请重试');

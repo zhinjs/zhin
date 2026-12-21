@@ -433,7 +433,7 @@ export class CommandIndex {
         namespace,
         // A preferred alias that was skipped (taken by another command) is not displayed.
         preferredSegments: Object.freeze(Object.fromEntries(Object.entries(slot.definition.preferredAliasI18n ?? {})
-          .filter(([, entry]) => routedAliases.has(splitCommand(entry).join(' ')))
+          .filter((pair): pair is [string, string] => typeof pair[1] === 'string' && routedAliases.has(splitCommand(pair[1]).join(' ')))
           .map(([locale, entry]) =>
             [locale, Object.freeze([...namespace, ...aliasRuntimeSegments(entry, primarySegments.slice(namespace.length))])]))),
         parameter,

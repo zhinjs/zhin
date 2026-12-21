@@ -10,7 +10,9 @@ import {
   MediaPreview,
   Textarea,
 } from '@zhin.js/ui';
-import { useLocale, type PluginUiText } from '../ui/locale.js';
+import type { ConsoleLocale } from '@zhin.js/console';
+import { useTranslations, type IntlTranslator } from '../ui/intl.js';
+import { buildKitLocaleCatalog } from '../ui/kit-messages.js';
 import { resolvePluginId } from '../ui/plugin-id.js';
 import { usePluginRpc } from '../ui/rpc.js';
 import { ActionButton, EmptyBlock, ErrorBlock, LoadingBlock, NoticeBlock, RendererPage, ToneBadge } from '../renderer/kit.js';
@@ -29,24 +31,24 @@ type Busy = '' | 'send' | 'save' | 'drop';
 /** 页面会话：把一次渲染里的 spec、文案与 RPC 能力传给子组件。 */
 interface Session {
   readonly spec: AnySpec;
-  readonly t: PluginUiText['t'];
-  readonly locale: PluginUiText['locale'];
+  readonly t: IntlTranslator;
+  readonly locale: ConsoleLocale;
   readonly call: <T>(method: string, data?: Record<string, unknown>) => Promise<T>;
   readonly refresh: () => void;
   readonly notify: (notice: PageNotice) => void;
 }
 
-function failureText(error: unknown, t: PluginUiText['t']): string {
+function failureText(error: unknown, t: IntlTranslator): string {
   if (error instanceof PluginRpcError && error.code === 'forbidden') return t('没有操作权限');
   return error instanceof Error && error.message ? error.message : t('操作失败');
 }
 
-function ago(at: number, t: PluginUiText['t']): string {
+function ago(at: number, t: IntlTranslator): string {
   const minutes = Math.floor((Date.now() - at) / 60_000);
   if (minutes < 1) return t('刚刚');
-  if (minutes < 60) return t('{0} 分钟前', minutes);
+  if (minutes < 60) return t('{0} 分钟前', { 0: minutes });
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? t('{0} 小时前', hours) : t('{0} 天前', Math.floor(hours / 24));
+  return hours < 24 ? t('{0} 小时前', { 0: hours }) : t('{0} 天前', { 0: Math.floor(hours / 24) });
 }
 
 const GLASS_CARD_CLASS = 'console-glass-card rounded-[20px] overflow-hidden';
@@ -139,7 +141,7 @@ export function DraftCard({ draft, endpoint, session }: { draft: ReviewDraftBase
           {draft.interrupted && (
             <NoticeBlock tone="warning">
               <strong>{t('结果未确认')}</strong>{' '}
-              {t('上次发送时程序中断或结果未知，这条可能已经发出。请先到{0}确认，避免重复回复。', platform)}
+              {t('上次发送时程序中断或结果未知，这条可能已经发出。请先到{0}确认，避免重复回复。', { 0: platform })}
             </NoticeBlock>
           )}
           {draft.original !== undefined && (
@@ -153,7 +155,7 @@ export function DraftCard({ draft, endpoint, session }: { draft: ReviewDraftBase
             </FormField>
           )}
           {editing ? (
-            <FormField label={t('拟回复')} hint={t('{0} / {1} 字', length, COMMENT_LIMIT)} error={over > 0 ? t('超出 {0} 字', over) : undefined} htmlFor={`review-reply-${draft.id}`}>
+            <FormField label={t('拟回复')} hint={t('{0} / {1} 字', { 0: length, 1: COMMENT_LIMIT })} error={over > 0 ? t('超出 {0} 字', { 0: over }) : undefined} htmlFor={`review-reply-${draft.id}`}>
               <Textarea id={`review-reply-${draft.id}`} value={value} rows={4} aria-invalid={over > 0 || undefined} onChange={event => setValue(event.target.value)} />
             </FormField>
           ) : (
@@ -234,7 +236,7 @@ function DeclarativeLoginExtras({
           <ContentStack gap="tight">
             <strong>{t(qr.state === 'scanned' ? '已扫码，请在手机上确认登录' : '用 B 站 App 扫一扫')}</strong>
             {qr.expiresAt && (
-              <span className="console-form-field-hint" aria-live="polite">{t('剩余 {0} 秒', Math.max(0, Math.ceil((qr.expiresAt - now) / 1000)))}</span>
+              <span className="console-form-field-hint" aria-live="polite">{t('剩余 {0} 秒', { 0: Math.max(0, Math.ceil((qr.expiresAt - now) / 1000)) })}</span>
             )}
             <span className="console-form-field-hint">{t('登录凭据只保存在运行机器人的这台机器上，不会写进配置文件。')}</span>
             <ContentStack direction="row" gap="tight">
@@ -296,7 +298,7 @@ function DeclarativeResources({
       ? t('还没有配置视频。要管理哪些视频请在配置的 videos 里填写 BV 号。')
       : resourcesKey === 'articles'
         ? t('还没有配置文章。要管理哪些文章请在配置的 articles 里填写文章 id 或链接。')
-        : t('还没有配置{0}。', noun);
+        : t('还没有配置{0}。', { 0: noun });
   const extraResources = Array.isArray(endpoint.resources)
     ? (endpoint.resources as Array<{ kind: 'dynamic' | 'article'; ref: string; url: string; error?: string }>)
     : [];
@@ -304,10 +306,10 @@ function DeclarativeResources({
   return (
     <>
       <ReviewResourceList
-        title={t('管理的{0}', noun)}
+        title={t('管理的{0}', { 0: noun })}
         items={items}
         empty={emptyText}
-        footnote={t('{0}列表来自配置，要增删请改配置文件。', noun)}
+        footnote={t('{0}列表来自配置，要增删请改配置文件。', { 0: noun })}
       />
       {extraResources.length > 0 && (
         <ReviewResourceList
@@ -355,7 +357,7 @@ export function EndpointSection({ endpoint, showTitle, session }: { endpoint: Re
     </Section>
   );
   return (
-    <Section title={showTitle ? t('账号 {0}', endpoint.id) : undefined} data-review-endpoint={endpoint.id}>
+    <Section title={showTitle ? t('账号 {0}', { 0: endpoint.id }) : undefined} data-review-endpoint={endpoint.id}>
       <div className={GLASS_PANEL_CLASS}>
         <ContentStack gap="tight">
           <ContentStack direction="row" gap="tight" align="center">
@@ -375,7 +377,7 @@ export function EndpointSection({ endpoint, showTitle, session }: { endpoint: Re
             : <DeclarativeLoginExtras endpoint={endpoint as ReviewEndpointBase & Record<string, any>} context={context} loginMode={spec.loginMode} />}
         </ContentStack>
       </div>
-      {endpoint.circuit && <NoticeBlock tone="danger">{t('触发了{0}风控或账号异常（错误码 {1}），已暂停轮询和发送。请到网页端确认账号状态，处理后重启。', platform, endpoint.circuit.code)}</NoticeBlock>}
+      {endpoint.circuit && <NoticeBlock tone="danger">{t('触发了{0}风控或账号异常（错误码 {1}），已暂停轮询和发送。请到网页端确认账号状态，处理后重启。', { 0: platform, 1: endpoint.circuit.code })}</NoticeBlock>}
       {endpoint.sendMode === 'off' && <p className="console-form-field-hint">{t('出站已关闭（sendMode: off），草稿无法发送。')}</p>}
       {drafts}
       {spec.renderResources
@@ -387,7 +389,9 @@ export function EndpointSection({ endpoint, showTitle, session }: { endpoint: Re
 
 export function CommentReviewSession({ spec }: { spec: AnySpec }) {
   const dictionary = useMemo(() => ({ ...reviewMessages, ...spec.dictionary }), [spec]);
-  const { t, locale } = useLocale(dictionary);
+  const catalog = useMemo(() => buildKitLocaleCatalog(dictionary), [dictionary]);
+  const t = useTranslations(undefined, catalog);
+  const locale = t.locale;
   const [pluginId, setPluginId] = useState<string | undefined>();
   const [notice, setNotice] = useState<PageNotice | undefined>();
   const [fast, setFast] = useState(false);
@@ -422,8 +426,8 @@ export function CommentReviewSession({ spec }: { spec: AnySpec }) {
   const endpoints = resource.data?.endpoints ?? [];
   return (
     <RendererPage
-      title={t('{0}评论审批', platform)}
-      description={t('AI 写好的{0}评论回复先停在这里，你点「发送」才会真的发出去。', platform)}
+      title={t('{0}评论审批', { 0: platform })}
+      description={t('AI 写好的{0}评论回复先停在这里，你点「发送」才会真的发出去。', { 0: platform })}
       refresh={{ onRefresh: refresh, updatedAt: resource.lastSuccessAt ?? null, intervalMs, onIntervalChange: setIntervalMs, refreshing: resource.refreshing }}
       chromeDeps={[]}
       data-zhin-plugin-id={pluginId}
@@ -439,9 +443,9 @@ export function CommentReviewSession({ spec }: { spec: AnySpec }) {
         <ErrorBlock message={`${t('无法读取评论审批状态')}：${failureText(resource.error, t)}`} details={resource.error?.message} onRetry={() => { void refresh(); }} />
       )}
       {resource.state === 'stale' && (
-        <NoticeBlock tone="warning">{resource.error?.message ? t('最近一次刷新失败：{0}', resource.error.message) : t('数据可能已过期')}</NoticeBlock>
+        <NoticeBlock tone="warning">{resource.error?.message ? t('最近一次刷新失败：{0}', { 0: resource.error.message }) : t('数据可能已过期')}</NoticeBlock>
       )}
-      {resource.state === 'empty' && <EmptyBlock title={t('{0}适配器还没有启动。请先在配置里添加 {1} 插件和至少一个账号。', platform, spec.adapter)} />}
+      {resource.state === 'empty' && <EmptyBlock title={t('{0}适配器还没有启动。请先在配置里添加 {1} 插件和至少一个账号。', { 0: platform, 1: spec.adapter })} />}
       {endpoints.map(endpoint => <EndpointSection key={endpoint.id} endpoint={endpoint} showTitle={endpoints.length > 1} session={session} />)}
     </RendererPage>
   );

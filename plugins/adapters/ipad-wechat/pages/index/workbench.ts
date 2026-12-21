@@ -13,7 +13,9 @@ import {
   type AdapterConsoleStatus,
   type ConsoleEndpointSummary,
   type ConsoleLocale,
-  type PluginUiText,
+  buildKitLocaleCatalog,
+  createTranslator,
+  type IntlTranslator,
 } from '@zhin.js/client';
 import type {
   ConsoleEndpointPhase,
@@ -22,6 +24,19 @@ import type {
 } from '@zhin.js/console';
 import type { ConsoleStatus, WorkbenchStatusTone } from '@zhin.js/ui';
 import type { IpadWechatDeviceAccountSummary } from '../../src/console.js';
+
+export interface WorkbenchI18n {
+  readonly locale: ConsoleLocale;
+  readonly t: IntlTranslator;
+}
+
+let translatorFactory: ReturnType<typeof createTranslator> | undefined;
+
+export function createIpadWechatTranslator(locale: ConsoleLocale): WorkbenchI18n {
+  translatorFactory ??= createTranslator(buildKitLocaleCatalog(IPAD_WECHAT_DICTIONARY));
+  const t = translatorFactory(locale);
+  return { locale: t.locale, t };
+}
 
 export const IPAD_WECHAT_ADAPTER_KEY = 'ipad-wechat';
 export const DEFAULT_QR_TIMEOUT_MS = 600_000;
@@ -662,7 +677,7 @@ export function sortAccountsForRail(
 
 export function accountStatusMeta(
   account: IpadWechatAccountView,
-  i18n: PluginUiText,
+  i18n: WorkbenchI18n,
 ): {
   readonly kind: ConsoleStatus;
   readonly railTone: WorkbenchStatusTone;
@@ -711,7 +726,7 @@ export function navigateTo(href: string): void {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-export function errorText(error: unknown, i18n: PluginUiText): string {
+export function errorText(error: unknown, i18n: WorkbenchI18n): string {
   if (error instanceof PluginRpcError) return error.message;
   if (error instanceof Error && error.message) return error.message;
   return i18n.t('操作失败，请重试');
