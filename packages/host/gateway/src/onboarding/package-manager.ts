@@ -79,11 +79,13 @@ export function translatePackageManagerArgs(manager: PackageManagerName, args: r
  * of a manager without that flag runs without `CI` (and with yarn's immutable installs off), so a
  * CI environment does not refuse the lockfile change it exists to make.
  *
- * Under `NODE_ENV=production` (the production container template) pnpm 9/10 and npm leave out
+ * Under `NODE_ENV=production` (the production container template) pnpm 9 and npm leave out
  * devDependencies and prune the ones already installed on every `add` / `remove` / `update`, so
  * installing one plugin from the Console would delete e.g. `typescript`, which the instance needs
- * to compile Console pages. Dependency changes keep devDependencies unless the environment
- * already says otherwise (`npm_config_production` / `npm_config_include` / `npm_config_omit`).
+ * to compile Console pages. Dependency changes keep devDependencies unless the
+ * environment already says otherwise (`npm_config_production` / `npm_config_include` / `npm_config_omit`);
+ * a `production` / `omit` set only in `.npmrc` is overridden. Yarn classic is left alone: yarn berry
+ * rejects unknown `YARN_*` settings, so `YARN_PRODUCTION` cannot be set blindly.
  */
 export function packageManagerEnv(manager: PackageManagerName, args: readonly string[], env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   let next = env;

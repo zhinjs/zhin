@@ -100,7 +100,7 @@ describe('package-manager command resolution', () => {
 
   it('keeps devDependencies when NODE_ENV=production (production container template)', () => {
     const env = { NODE_ENV: 'production', PATH: '/bin' };
-    // pnpm 9/10 and npm otherwise prune devDependencies (e.g. typescript) on every add/remove.
+    // pnpm 9 and npm otherwise prune devDependencies (e.g. typescript) on every add/remove.
     expect(packageManagerEnv('pnpm', ['add', 'zhin.js-plugin-x'], env)).toEqual({ ...env, npm_config_production: 'false' });
     expect(packageManagerEnv('pnpm', ['remove', 'zhin.js-plugin-x'], env)).toEqual({ ...env, npm_config_production: 'false' });
     expect(packageManagerEnv('npm', ['add', 'zhin.js-plugin-x'], env)).toEqual({ ...env, npm_config_include: 'dev' });

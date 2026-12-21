@@ -1069,9 +1069,9 @@ export async function diagnoseTypeScript(
     return { name: 'TypeScript', status: 'warn', message: `package.json 声明了 typescript ${declared}，但 node_modules 中没有安装${global ? `（PATH 上的全局 tsc 是 ${global}，不代表项目版本）` : ''}`, fix: 'pnpm install' };
   }
   if (global) {
-    return { name: 'TypeScript', status: 'info', message: `项目未安装 typescript；PATH 上的全局 tsc 是 ${global}，不代表项目使用的版本（需要时 pnpm add -D typescript）` };
+    return { name: 'TypeScript', status: 'info', message: `项目未安装 typescript；PATH 上的全局 tsc 是 ${global}，不代表项目使用的版本（需要时 pnpm add typescript）` };
   }
-  return { name: 'TypeScript', status: 'warn', message: '未安装', fix: 'pnpm add -D typescript' };
+  return { name: 'TypeScript', status: 'warn', message: '未安装', fix: 'pnpm add typescript' };
 }
 
 /** Doctor results for a running instance: each attention item and each unreadable source is a warning. */

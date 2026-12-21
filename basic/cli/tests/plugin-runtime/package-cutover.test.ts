@@ -238,6 +238,19 @@ describe('package cutover', () => {
     await expect(new PackageCutover().plan(root)).resolves.toMatchObject({ changed: false });
   });
 
+  it('does not duplicate typescript into devDependencies when it is a runtime dependency (create-zhin-app)', async () => {
+    const root = await fixture({
+      dependencies: { existing: '^1.0.0', 'zhin.js': '^1.1.0', typescript: '^6.0.0' },
+      devDependencies: { '@types/node': '^25.0.0' },
+    });
+    const candidate = JSON.parse((await new PackageCutover().plan(root)).candidatePackage) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(candidate.dependencies.typescript).toBe('^6.0.0');
+    expect(candidate.devDependencies).toEqual({ '@types/node': '^25.0.0' });
+  });
+
   it('keeps declared stack versions, reuses the CLI dist-tag for the gateway and dedupes devDependencies', async () => {
     const tagged = await fixture({
       devDependencies: { '@zhin.js/cli': 'next', 'zhin.js': '^1.1.0' },
