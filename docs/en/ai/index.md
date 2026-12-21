@@ -142,18 +142,22 @@ ai:
       url: https://api.getfloo.com/mcp
       headers:
         Authorization: Bearer ${FLOO_KEY}
+    - name: healthvietnam
+      transport: streamable-http
+      url: https://healthvietnam.com/mcp
     - name: filesystem
       transport: stdio
       command: npx
       args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp/zhin-mcp-test"]
   agents:
     zhin:
-      mcpServers: [github, floo, filesystem]  # step 2: bind to zhin, which handles IM messages
+      mcpServers: [github, floo, healthvietnam, filesystem]  # step 2: bind to zhin, which handles IM messages
     researcher:
       mcpServers: [github]              # turns that name researcher (schedules, A2A) use its own binding
 ```
 
 - The `floo` entry above is Floo's remote MCP server: Floo lets agents build and run production web apps (hosting, Postgres, sign-in, scheduled jobs and file storage, all managed through MCP). Put your Floo API key in the `FLOO_KEY` environment variable, and once bound the bot can use Floo's tools to create apps, deploy them and read their logs. See the [Floo MCP docs](https://getfloo.com/docs/guides/mcp).
+- The `healthvietnam` entry above connects without credentials to [Health Vietnam](https://github.com/healthvietnam/healthvietnam.com), an open-knowledge public health MCP server (CC-BY-4.0) exposing 12 read-only tools for 37 clinical and WHO Asia-Pacific calculators, medical guides, and a 15-language directory over Streamable HTTP (for educational reference only; do not send personal health information).
 - Once connected, the server's tools join the tool pool under names prefixed with the server name, but a turn only gets the tools of the servers listed in the `mcpServers` of the Agent it runs as. IM messages (including turns routed to a plugin sub-agent) always use `ai.agents.zhin.mcpServers`; another Agent's binding applies only to turns that name that Agent (schedules, A2A and other protocol entries). With `ai.agents.zhin: {}` and no `mcpServers`, chat cannot use a single MCP tool.
 - A server that is connected but bound to no Agent is marked "connected, but no Agent can use it" in `zhin status`, and listed by `zhin doctor` and the Console attention inbox (`mcp.unbound`); the Agent's ready log reads `ready | zhin | mcp: - | 未绑定: github(待连接)` — the `mcp:` part lists only the servers that Agent is bound to.
 - **If any server fails to connect, the new config doesn't take effect** and the old version keeps serving.
