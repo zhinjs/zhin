@@ -124,6 +124,7 @@ export class EarthquakeService {
   readonly #rateLimitedCounts = new Map<string, number>();
   #polling = false;
   #stopped = false;
+  #lastPoll?: PollReport & { readonly at: number };
 
   constructor(options: EarthquakeServiceOptions) {
     this.config = options.config;
@@ -141,6 +142,11 @@ export class EarthquakeService {
 
   get canPush(): boolean {
     return this.#push !== undefined;
+  }
+
+  /** The last poll that ran (skipped ticks are not recorded); undefined before the first one. */
+  get lastPoll(): (PollReport & { readonly at: number }) | undefined {
+    return this.#lastPoll;
   }
 
   health(): readonly FeedSourceHealth[] {
@@ -205,15 +211,18 @@ export class EarthquakeService {
     if (this.#stopped) return emptyReport('skipped', []);
     if (this.#polling) return emptyReport('skipped', []);
     this.#polling = true;
+    let report: PollReport;
     try {
-      return await this.#pollOnce();
+      report = await this.#pollOnce();
     } catch (error) {
       const message = errorMessage(error);
       this.#logger?.warn(`[earthquake] poll failed: ${message}`);
-      return emptyReport('failed', [], message);
+      report = emptyReport('failed', [], message);
     } finally {
       this.#polling = false;
     }
+    this.#lastPoll = { ...report, at: this.#now() };
+    return report;
   }
 
   async #pollOnce(): Promise<PollReport> {

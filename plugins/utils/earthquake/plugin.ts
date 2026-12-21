@@ -8,6 +8,7 @@ import {
   outboundHostToken,
   scheduleHostToken,
 } from 'zhin.js';
+import { createEarthquakeConsoleRpc } from './src/console.js';
 import {
   assertEarthquakeTimezone,
   resolveEarthquakeConfig,
@@ -23,6 +24,7 @@ import { createMemoryState, SubscriptionStore, subscriptionKey, type KeyValueSta
  * - Agent tool: `recent_earthquakes` (skill `earthquake`).
  * - DB: subscriptions persist in `databaseHostToken.state` when available; else in memory.
  * - Outbound + Schedule: when both hosts exist, a cron job polls and pushes alerts.
+ * - Console page `pages/index`: subscriptions, data source health and a recent-quake lookup.
  */
 export default definePlugin<EarthquakeConfig>({
   name: 'earthquake',
@@ -96,6 +98,7 @@ export default definePlugin<EarthquakeConfig>({
       context.lifecycle.add(dispose);
     }
 
-    return dataMigration ? { dataMigration } : undefined;
+    const consoleRpc = createEarthquakeConsoleRpc(service);
+    return dataMigration ? { dataMigration, consoleRpc } : { consoleRpc };
   },
 });
