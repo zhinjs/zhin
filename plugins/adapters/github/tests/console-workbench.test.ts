@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
 import {
   databaseHostToken,
   PluginConsoleRpcError,
@@ -57,7 +57,7 @@ import { SubscriptionDialog } from '../pages/index/SubscriptionDialog.js';
 
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(import.meta.url);
-const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/ui/package.json'));
 const { renderToStaticMarkup } = consoleUiRequire('react-dom/server') as {
   renderToStaticMarkup: (element: React.ReactElement) => string;
 };

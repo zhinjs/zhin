@@ -25,7 +25,7 @@ import {
   type RouteContext,
   type TokenRegistry,
 } from '@zhin.js/http';
-import { CONSOLE_DENIAL_REASONS, IAM_RPC, ONBOARDING_RPC, type ConsoleDenialReason, type ConsolePluginPermissionInfo } from '@zhin.js/console-protocol';
+import { CONSOLE_DENIAL_REASONS, IAM_RPC, ONBOARDING_RPC, type ConsoleDenialReason, type ConsolePluginPermissionInfo } from '@zhin.js/console';
 import { withDependencyTransactionLock } from '@zhin.js/http';
 import type { BridgeRouteTable } from '@zhin.js/http/bridge';
 import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/kernel';
@@ -37,6 +37,7 @@ import { loadExpandedProjectConfig, resolveProjectDatabaseConfig, type ProjectDa
 import { openGatewayStore, type GatewayStore, type OpenGatewayStoreOptions } from '../database/gateway-store.js';
 import { projectEnvironment } from '../iam/install.js';
 import { createLocalConsoleAdmin, type LocalConsoleAdmin } from '../iam/local-admin.js';
+import { LoginTicketConfigError, parseLoginTicketConfig, type LoginTicketConfig } from '../iam/login-tickets.js';
 import { registerConsoleAuthRoutes } from '../iam/routes.js';
 import { dispatchIamRpc, isIamRpc, type IamRpcReply } from '../iam/rpc.js';
 import { ensureGatewayStoreMarker, importLegacyIamTables, inspectLegacyIamImport, isTransientLegacyImportError, LegacyImportError, readLegacyImportRecord } from '../iam/legacy-import.js';
@@ -83,6 +84,8 @@ export interface GatewayConsoleOptions {
   readonly store?: OpenGatewayStoreOptions;
   /** Overrides the project `console.terminal` block. */
   readonly terminal?: unknown;
+  /** Overrides the project `console.loginTickets` block (expanded). */
+  readonly loginTickets?: unknown;
   readonly onboarding?: OnboardingService;
   /** Retry interval while gateway.db or the import of the old tables fails. Default 10 s. */
   readonly retryMs?: number;
@@ -103,6 +106,7 @@ export interface GatewayConsole {
   /**
    * Writes the store marker into the project database if it is missing (after the first owner was
    * created and after the instance first reported ready: a first-run project file exists by then).
+   * {@link GatewayConsole.close} waits for a write in flight; after close it does nothing.
    */
   ensureStoreMarker(): Promise<void>;
   /** Socket-only `gateway.console.*` (`zhin console init` / `zhin console user` beside the gateway). */
@@ -148,6 +152,8 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
   let closed = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let opening: Promise<void> | undefined;
+  /** Store-marker checks in flight (fire-and-forget callers): `close()` waits for them. */
+  const markerChecks = new Set<Promise<void>>();
   const iam = (): ConsoleIamService | undefined => connection.service;
 
   const disposers: Array<() => void> = [];
@@ -162,8 +168,10 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
   const stopInstanceAudit = options.instance?.onAudit?.((entry) => { iam()?.audit(entry); });
   if (stopInstanceAudit) disposers.push(stopInstanceAudit);
 
+  const loginTickets = readLoginTickets(options.loginTickets !== undefined ? options.loginTickets : readConsoleBlock(settings, 'loginTickets'), projectRoot);
+
   const terminal = installHostConsoleTerminal(server, {
-    config: options.terminal !== undefined ? options.terminal : readTerminalBlock(settings),
+    config: options.terminal !== undefined ? options.terminal : readConsoleBlock(settings, 'terminal'),
     projectRoot,
     base: server.apiBase,
     iam,
@@ -259,8 +267,19 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
     logger.info(formatCompact({ op: 'gateway_store_open', file: store.filename }));
   }
 
-  /** Writes the project database's store marker if missing; a foreign marker closes the Console. */
-  async function ensureStoreMarker(): Promise<void> {
+  /**
+   * Writes the project database's store marker if missing; a foreign marker closes the Console.
+   * Tracked, so `close()` does not return while the check still opens the project database (its
+   * SQLite file would be written after the gateway stopped).
+   */
+  function ensureStoreMarker(): Promise<void> {
+    if (closed) return Promise.resolve();
+    const check = checkStoreMarker().finally(() => { markerChecks.delete(check); });
+    markerChecks.add(check);
+    return check;
+  }
+
+  async function checkStoreMarker(): Promise<void> {
     const store = connection.database;
     if (!store || pending !== undefined) return;
     try {
@@ -377,6 +396,7 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
     onboarding: () => onboarding.status(),
     // The instance restarts on the new project database; the accounts stay in gateway.db (ADR 0059).
     requestRestart: () => { restartInstance(); },
+    loginTickets: () => loginTickets,
   }));
   // `/auth/*` belongs to the gateway alone: nothing under it is forwarded to the instance.
   disposers.push(server.route('ALL', `${server.apiBase}/auth/*`, () => jsonResponse(404, { success: false, code: 'not_found', error: 'Not found' }), { summary: 'Unknown /auth route', tags: ['auth'] }));
@@ -404,6 +424,7 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
         for (const dispose of disposers.splice(0).reverse()) {
           try { dispose(); } catch { /* keep closing */ }
         }
+        await Promise.allSettled([...markerChecks]);
         await opening?.catch(() => undefined);
         await disconnect();
       })();
@@ -412,10 +433,23 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
   });
 }
 
-/** `console.terminal` of the expanded root config. */
-function readTerminalBlock(document: Readonly<Record<string, unknown>>): unknown {
+/** `console.<key>` of the expanded root config. */
+function readConsoleBlock(document: Readonly<Record<string, unknown>>, key: string): unknown {
   const block = document.console;
-  return block && typeof block === 'object' && !Array.isArray(block) ? (block as Record<string, unknown>).terminal : undefined;
+  return block && typeof block === 'object' && !Array.isArray(block) ? (block as Record<string, unknown>)[key] : undefined;
+}
+
+/** Parsed `console.loginTickets`; an invalid block is logged and refuses every ticket. */
+function readLoginTickets(raw: unknown, projectRoot: string): LoginTicketConfig | undefined {
+  try {
+    const config = parseLoginTicketConfig(raw, { projectRoot });
+    if (config) logger.info(formatCompact({ op: 'gateway_login_tickets', issuers: config.issuers.map(entry => entry.name).join(',') }));
+    return config;
+  } catch (error) {
+    if (!(error instanceof LoginTicketConfigError)) throw error;
+    logger.warn(formatCompact({ op: 'gateway_login_tickets_invalid', error: error.message }));
+    return undefined;
+  }
 }
 
 export interface GatewayAccountRpcOptions {

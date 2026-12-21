@@ -100,7 +100,7 @@ describe('adapter Console pages', () => {
       const source = pageSource(directory);
       expect(source, `${directory} should have pages/index/index.ts(x)`).toBeTypeOf('string');
       expect(source).toContain('definePage');
-      expect(source).toContain('@zhin.js/console-contract');
+      expect(source).toContain('@zhin.js/console/plugin');
       expect(manifest.zhin?.features?.some((feature) => feature.package === '@zhin.js/page')).toBe(true);
       expect(manifest.dependencies?.['@zhin.js/page']).toBeTypeOf('string');
       expect(manifest.files).toContain('pages');
@@ -134,7 +134,7 @@ describe('adapter Console pages', () => {
       ).toBe(false);
       const source = fs.readFileSync(tsxPath, 'utf8');
       expect(source, directory).toContain('definePage');
-      expect(source, directory).toContain('@zhin.js/console-contract');
+      expect(source, directory).toContain('@zhin.js/console/plugin');
       expect(source, directory).toMatch(/export\s+default\s+function\b/u);
       expect(source, directory).toMatch(new RegExp(`requiredPermissions:\\s*\\[\\s*['"]${directory}:read['"]\\s*\\]`, 'u'));
     }

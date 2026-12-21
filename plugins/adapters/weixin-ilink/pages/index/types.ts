@@ -12,7 +12,7 @@ import type {
   ConsoleLoginChallenge,
   ConsoleLoginFlow,
   ConsoleLoginStep,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import type { WeixinIlinkHealthSnapshot } from '../../src/client.js';
 import type { IlinkConsoleQrPhase } from '../../src/console-qr.js';
 import type { WeixinIlinkSdkLogLevel } from '../../src/ilink-logger.js';

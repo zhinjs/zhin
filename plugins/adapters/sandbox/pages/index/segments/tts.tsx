@@ -1,7 +1,7 @@
 import type { ConsoleLocale } from '@zhin.js/client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Volume2, Square } from 'lucide-react';
-import { Button } from '@zhin.js/console-ui';
+import { Button } from '@zhin.js/ui';
 import { sandboxText } from '../messages.js';
 import { stringField, type SandboxSegmentRenderer } from './context.js';
 

@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { LarkWorkbench } from './LarkWorkbench.js';
 import type { LarkWorkbenchProps } from './workbench-model.js';
 

@@ -56,6 +56,17 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `console.terminal.ssh[].insecureAcceptAnyHostKey` | boolean | no | — | Accept any host key without verification (unsafe, open to man-in-the-middle); only instead of hostFingerprint. The Console marks the target unsafe. |
 | `console.loginAssist` | object | no | — | Login assistance shown in the Console (ADR 0058). |
 | `console.loginAssist.captchaHelperUrl` | string | no | — | Hosted captcha helper page on its own origin; defaults to https://zhin.js.org/login-assist/tcaptcha.html. |
+| `console.loginTickets` | object | no | — | Trusted login tickets: short-lived signed tickets (JWT) from systems you trust sign in to an existing Console account. Read at gateway start. |
+| `console.loginTickets.issuers` | array&lt;object&gt; | no | — | Accepted issuers; one entry per signing key. |
+| `console.loginTickets.issuers[].name` | string | yes | — | Short id shown in the audit log. |
+| `console.loginTickets.issuers[].issuer` | string | yes | — | Expected iss claim. |
+| `console.loginTickets.issuers[].audience` | string | yes | — | Expected aud claim (identifies this deployment). |
+| `console.loginTickets.issuers[].keyId` | string | no | — | Required kid header, for key rotation. |
+| `console.loginTickets.issuers[].secret` | string | no | — | HS256 shared secret (at least 32 bytes); use ${VAR}. |
+| `console.loginTickets.issuers[].publicKey` | string | no | — | PEM public key (Ed25519 → EdDSA, P-256 → ES256, RSA ≥ 2048 → RS256). |
+| `console.loginTickets.issuers[].publicKeyFile` | string | no | — | PEM public key file (relative to the project root, ~ allowed). |
+| `console.loginTickets.issuers[].subjects` | object | no | — | sub → Console username; when omitted, sub is the username. |
+| `console.loginTickets.issuers[].maxAge` | integer | no | `300` | Longest accepted ticket lifetime (exp - iat), seconds. |
 | `gateway` | object | no | — | Management gateway (zhin start): instance supervision and dependency transactions. |
 | `gateway.readyTimeout` | integer | no | `60` | Seconds the instance has to report ready after a start, a restart or a dependency transaction before the start counts as failed (the transaction then rolls back). Read again before every start, restart and transaction; no gateway restart needed. |
 | `gateway.memoryAlert` | integer | no | — | Instance RSS in MB above which the gateway warns: after three consecutive 30-second samples above it, the gateway log gets an instance_memory_alert line and `zhin status` / gateway.instance.status show the alert; it clears below 90 % of the value. Only a warning: the instance is not restarted. Unset: no alert (the trend is still kept). Read again before every start and restart. |
@@ -1859,6 +1870,30 @@ _This Schema declares no fields._
 [`plugins/games/word-riddle/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/games/word-riddle/schema.json)
 
 _This Schema declares no fields._
+
+### acp
+
+[`plugins/services/acp/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/services/acp/schema.json)
+
+> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; every field can be overridden per adapter / account; conversation fields: switch only
+
+| Path | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `acp.enabled` | boolean | no | `true` | 关闭后不再允许启动新的 ACP 编程代理会话。 |
+| `acp.defaultAgent` | string | no | — | acp &lt;任务&gt; 或 acp__send 未指定代理时默认使用的 agents 键名；仅配置 1 个代理时自动默认。 |
+| `acp.allowedRoots` | array&lt;string&gt; | no | `[]` | 必填绝对路径且不可包含系统根目录（/ 或盘符根）。所有 ACP 会话的 cwd 经 realpath 解析后必须落在此列表之内。 |
+| `acp.maxSessions` | integer | no | `4` | 同时存活的 ACP 子进程会话上限。 |
+| `acp.idleTimeoutMs` | integer | no | `1800000` | 空闲会话超过该时长未活动时自动关闭并回收子进程。 |
+| `acp.promptTimeoutMs` | integer | no | `600000` | 单次 session/prompt 的最长等待时间。 |
+| `acp.permissionTimeoutMs` | integer | no | `120000` | ACP 发起 session/request_permission 后等待主人在 IM 确认的最长时间，超时自动拒绝。 |
+| `acp.progressThrottleMs` | integer | no | `3000` | 工具调用进度回推到 IM 的最小间隔，设为 0 关闭节流。 |
+| `acp.agents` | object | no | — | 键名为短别名（如 claude、codex、cursor、antigravity、deepseek、grok），可填 preset 一键套用预设并按需覆盖字段。 |
+| `acp.agents.<key>.preset` | string: `"claude"`, `"codex"`, `"cursor"`, `"antigravity"`, `"deepseek"`, `"grok"`, `"opencode"`, `"gemini"` | no | — | 选择主流 IDE/CLI 编程代理预设，自动填充 command、args 与 displayName。 |
+| `acp.agents.<key>.displayName` | string | no | — | — |
+| `acp.agents.<key>.command` | string | no | — | 支持 ACP stdio 协议的可执行命令；使用 preset 时可省略。 |
+| `acp.agents.<key>.args` | array&lt;string&gt; | no | — | — |
+| `acp.agents.<key>.defaultCwd` | string | no | — | 必须位于 allowedRoots 之内。 |
+| `acp.agents.<key>.env` | object | no | — | 支持 ${VAR} 引用。子进程仅继承安全基础变量与此处显式声明的变量。 |
 
 ### activity-feedback
 

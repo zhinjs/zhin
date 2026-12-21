@@ -8,7 +8,7 @@ import { createConfigDocument } from '@zhin.js/runtime';
 import { createConsoleEventHub } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
 import { withTestUsers } from '../utils/console-users.js';
-import type { ConsoleConfigApplication } from '@zhin.js/console-protocol';
+import type { ConsoleConfigApplication } from '@zhin.js/console';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { registerConsoleRpcRoute } from '../../../src/instance/console/rpc-route.js';
 import { ConsoleConfigurationStore } from '../../../../../host/gateway/src/config/configuration.js';

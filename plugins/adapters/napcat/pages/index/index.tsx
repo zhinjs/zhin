@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import NapcatWorkbench from './NapcatWorkbench.js';
 import type { NapcatWorkbenchProps } from './types.js';
 

@@ -1,4 +1,4 @@
-import { definePage, createDeclarativePage, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
+import { definePage, createDeclarativePage, type DeclarativeColumnSpec } from '@zhin.js/console/plugin';
 import type {
   GroupSuiteCheckinLeaderboardRow,
   GroupSuiteConsoleStatus,
@@ -24,13 +24,14 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
   stats: [
     {
       key: 'checkinCount',
-      label: { zh: '签到记录数', en: 'Check-in Records' },
+      label: { zh: '签到成员', en: 'Members checked in' },
       value: 'checkinCount',
+      hint: { zh: '每个群分别计算', en: 'Counted per group' },
     },
     {
       // Same scopes as `teach-list` and `keyword-list`, shown separately and summed.
       key: 'qaCount',
-      label: { zh: '问答 + 关键词', en: 'Q&A + keywords' },
+      label: { zh: '问答与关键词', en: 'Q&A and keywords' },
       value: 'qaCount',
       hint: {
         $format: { zh: '问答 {0} 条 · 关键词 {1} 条', en: '{0} Q&A · {1} keywords' },
@@ -38,12 +39,12 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
       },
     },
     {
-      key: 'dailyStatsCount',
-      label: { zh: '群活跃记录', en: 'Activity Records' },
-      value: 'dailyStatsCount',
+      key: 'totalMessages',
+      label: { zh: '统计到的发言', en: 'Messages counted' },
+      value: 'totalMessages',
       hint: {
-        $format: { zh: '累计发言 {0} 条', en: '{0} messages' },
-        args: ['totalMessages'],
+        $format: { zh: '{0} 条按成员、按天的记录', en: '{0} per-member daily records' },
+        args: ['dailyStatsCount'],
       },
     },
   ],
@@ -101,8 +102,10 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
       tab: { zh: '签到排行', en: 'Check-in Ranking' },
       title: { zh: '签到排行榜', en: 'Check-in Leaderboard' },
       layout: 'table',
-      emptyText: { zh: '暂无签到记录', en: 'No check-in records yet' },
+      emptyText: { zh: '还没有人签到', en: 'Nobody has checked in yet' },
+      emptyDescription: { zh: '群成员在群里发送「签到」即可。', en: 'Members send "checkin do" in the group.' },
       items: 'topCheckins',
+      totalKey: 'checkinCount',
       columns: [
         { key: 'user', label: { zh: '用户', en: 'User' } },
         { key: 'userId', label: { zh: '用户 ID', en: 'User ID' }, type: 'code', copyable: true },
@@ -120,12 +123,34 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
       layout: 'table',
       rowKey: 'id',
       description: {
-        zh: '展示群问答与关键词回复规则，最多列出 50 条',
-        en: 'Group Q&A and keyword reply rules (up to 50 rows)',
+        zh: '在群里用 teach、keyword-add 命令添加的规则也在这里；问答要整句一致，关键词只要消息里包含',
+        en: 'Rules added in groups with teach / keyword-add are here too; Q&A needs the whole message to match, a keyword only needs to appear',
       },
-      emptyText: { zh: '暂无问答或关键词', en: 'No Q&A or keyword replies yet' },
+      emptyText: { zh: '还没有问答或关键词', en: 'No Q&A or keyword replies yet' },
+      emptyDescription: {
+        zh: '问答：有人发出和问题完全一样的话时回答；关键词：消息里出现这个词就回复。',
+        en: 'Q&A answers a question when someone asks it; a keyword reply fires when the word appears.',
+      },
+      emptyAction: 'add-rule',
       items: 'keywords',
+      totalKey: 'qaCount',
       rowActions: [
+        {
+          name: 'update-rule',
+          label: { zh: '改回复', en: 'Edit reply' },
+          variant: 'ghost',
+          fields: [
+            { key: 'reply', label: { zh: '回复内容', en: 'Reply' }, type: 'textarea', rows: 3, required: true },
+          ],
+          params: (row, _rowKey, _data, values) => ({
+            kind: row.kind,
+            groupId: row.groupId,
+            keyword: row.keyword,
+            regex: row.id.endsWith('::regex'),
+            reply: values.reply,
+          }),
+          successMessage: { zh: '回复已更新', en: 'Reply updated' },
+        },
         {
           name: 'remove-rule',
           label: { zh: '删除', en: 'Delete' },
@@ -160,8 +185,9 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
       title: { zh: '群消息活跃统计', en: 'Group Message Activity' },
       layout: 'table',
       rowKey: 'id',
-      emptyText: { zh: '暂无群活跃统计记录', en: 'No group activity stats yet' },
+      emptyText: { zh: '还没有发言统计', en: 'No activity counted yet' },
       items: 'dailyStats',
+      totalKey: 'dailyStatsCount',
       columns: [
         { key: 'user', label: { zh: '成员', en: 'Member' }, sortable: true },
         { key: 'userId', label: { zh: '用户 ID', en: 'User ID' }, type: 'code', copyable: true },

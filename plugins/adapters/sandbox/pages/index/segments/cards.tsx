@@ -1,6 +1,6 @@
 import React from 'react';
 import { CodeBlock, MarkdownContent, isSafeMarkdownHref, pickMediaRawUrl, resolveMediaSrc } from '@zhin.js/client';
-import { Button } from '@zhin.js/console-ui';
+import { Button } from '@zhin.js/ui';
 import { Check, ExternalLink, Link as LinkIcon } from 'lucide-react';
 import { sandboxText } from '../messages.js';
 import { recordItems, stringField, type SandboxSegmentRenderer } from './context.js';

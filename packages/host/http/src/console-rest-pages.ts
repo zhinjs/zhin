@@ -18,7 +18,7 @@ import {
   MarketplaceRegistry,
   isValidNpmPackageName,
 } from './marketplace-registry.js';
-import type { ConsoleMcpConnectTestResult, ConsoleMessageEventData } from '@zhin.js/console-protocol';
+import type { ConsoleMcpConnectTestResult, ConsoleMessageEventData } from '@zhin.js/console';
 import {
   compareReleaseVersions,
   informativeKeywords,

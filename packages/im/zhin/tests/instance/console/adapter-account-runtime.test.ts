@@ -10,7 +10,7 @@ import { SnapshotStore, childPluginId, createToken, createCapabilitySlot, plugin
 import { dispatchPluginConsoleRpcRequest } from '../../../src/instance/console/plugin-console-rpc.js';
 import { collectPluginPermissionCatalog } from '../../../src/instance/console/plugin-permission-catalog.js';
 import { CONSOLE_BUILTIN_ROLES, pluginPermissionLevelResolver, resolveConsoleRpcPermission,
-  type ConsoleBindingScope, type ConsoleGrant } from '@zhin.js/console-protocol';
+  type ConsoleBindingScope, type ConsoleGrant } from '@zhin.js/console';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';

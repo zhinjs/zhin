@@ -1,12 +1,12 @@
 /**
- * Built-in UI copy of `@zhin.js/console-ui` (ADR 0063 决策 1 第 5 条).
+ * Built-in UI copy of `@zhin.js/ui` (ADR 0063 决策 1 第 5 条).
  * Keys are stable ids; values use `{0}`, `{1}` … placeholders.
  * The zh-CN / en strings are the ones the Console used before the components moved here.
  */
 export const CONSOLE_UI_LOCALES = Object.freeze(['zh-CN', 'en'] as const);
 
 /**
- * Declared here, not re-exported from `@zhin.js/console-protocol`: this component library has no
+ * Declared here, not re-exported from `@zhin.js/console`: this component library has no
  * `@zhin.js/*` dependency (ADR 0063). `tests/contracts/locale-types.test.ts` keeps it equal to
  * `ConsoleLocale` and to `Locale` of `@zhin.js/kernel`.
  */

@@ -65,6 +65,19 @@ describe('Host configuration field coverage', () => {
     expect(parsePluginConfigSchema(hostSchema, { console: { loginAssist: { other: true } } }).errors).not.toEqual([]);
   });
 
+  it('declares console.loginTickets with the same keys as the ticket parser', () => {
+    expect(field(['console', 'loginTickets'])).toMatchObject({ 'x-zhin-config': { security: true } });
+    expect(field(['console', 'loginTickets', 'issuers']).items).toMatchObject({ required: ['name', 'issuer', 'audience'] });
+    check({ console: { loginTickets: { issuers: [
+      { name: 'portal', issuer: 'https://portal.example', audience: 'deploy-1', secret: '${LOGIN_TICKET_SECRET}', maxAge: 300 },
+      { name: 'portal-next', issuer: 'https://portal.example', audience: 'deploy-1', keyId: 'k2', publicKeyFile: './keys/portal.pem',
+        subjects: { 'user-42': 'alice' } },
+    ] } } });
+    expect(parsePluginConfigSchema(hostSchema, { console: { loginTickets: { issuers: [{ name: 'p', issuer: 'i', audience: 'a', other: 1 }] } } }).errors).not.toEqual([]);
+    expect(parsePluginConfigSchema(hostSchema, { console: { loginTickets: { issuers: [{ name: 'p', issuer: 'i' }] } } }).errors).not.toEqual([]);
+    expect(parsePluginConfigSchema(hostSchema, { console: { loginTickets: { issuers: [{ name: 'p', issuer: 'i', audience: 'a', maxAge: 7200 }] } } }).errors).not.toEqual([]);
+  });
+
   it('declares console.terminal with the same rules as the terminal parser (ADR 0051)', () => {
     expect(field(['console', 'terminal'])).toMatchObject({ 'x-zhin-config': { security: true } });
     const terminal = {

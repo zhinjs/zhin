@@ -1,4 +1,4 @@
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import type { AdapterConsoleFieldOptionView, AdapterConsoleFieldView } from './types.js';
 
 export interface PlatformConnectionMode {

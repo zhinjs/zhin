@@ -13,7 +13,7 @@ import {
   type ConsoleEnvLine,
   type ConsoleEnvRevealResult,
   type ConsoleEnvVariable,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { parseEnvironmentReference } from '@zhin.js/kernel';
 import { readDotenvFile, updateDotenvFile, writeDotenvFile } from '@zhin.js/runtime/config';
 

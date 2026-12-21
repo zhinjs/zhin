@@ -2,7 +2,7 @@
 
 本目录收录 Zhin.js 的架构决策记录（Architecture Decision Records, ADR）。每份 ADR 记录一项关键架构边界、背景动机、演进取舍与代码落盘位置。
 
-## 现存 ADR 列表（0034–0068）
+## 现存 ADR 列表（0034–0070）
 
 ### 服务插件与平台适配器契约
 
@@ -12,6 +12,7 @@
 | [ADR 0035](./0035-comment-reply-adapter-contract.md) | 评论型平台适配器契约（Bilibili 先行） | Accepted（Experimental 实现） | `plugins/adapters/bilibili/`、`plugins/adapters/github/` |
 | [ADR 0044](./0044-adapter-capability-profile.md) | 适配器能力画像——规范在 zhin，能力由适配器注入，功能按能力组合 | Implemented | `@zhin.js/im-contract`、`@zhin.js/adapter`、`@zhin.js/core` |
 | [ADR 0064](./0064-sandbox-capability-parity.md) | Sandbox 全能力渲染与「按平台预览」——Sandbox 是能力上界，降级只在 core 投影里发生并产出逐段报告，预览读真实适配器画像（按会话类型解析）；新增 `select` 语义段，`interactive` 声明扩展为对象，流式进入画像（D1–D11 按推荐）；2026-11-17 增补入站能力对齐（D12–D17：本地文件由 Sandbox 托管并签发限时地址、托管地址按签发者视为本机可信来源、引用经 `reply` 段提升 `replyTo`、平台事件经 control 帧上报） | Accepted（P0、I0 已实施） | `@zhin.js/core`（`plugin-runtime/im/outbound-segments.ts`、`outbound-renderer.ts`、`built/segment-contract/`、`built/user-interaction.ts`）、`@zhin.js/adapter`（`capability-profile.ts`）、`plugins/adapters/sandbox`、`plugins/adapters/github`、`plugins/adapters/qq` |
+| [ADR 0070](./0070-acp-coding-agent-service.md) | ACP 编程代理接入服务插件（`@zhin.js/acp`）——零外部依赖自研 stdio NDJSON-RPC 2.0 客户端，以独立可选服务插件形态接入 IDE/CLI 编程代理；严格 `owner@global` + `allowedRoots` 路径守卫 + 环境变量最小化 + `session/request_permission` 桥接 IM 交互确认，零污染核心与 `@zhin.js/a2a` | 已实现（P1–P2） | `plugins/services/acp/`（`@zhin.js/acp`） |
 
 ### 受控落地、群运营与自我演进
 

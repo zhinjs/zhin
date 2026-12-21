@@ -12,7 +12,7 @@ const out = join(here, '.out');
 
 export async function buildDemo() {
   if (!existsSync(join(packageRoot, 'dist/styles.css'))) {
-    throw new Error('dist/styles.css is missing: run `pnpm --filter @zhin.js/console-ui build` first.');
+    throw new Error('dist/styles.css is missing: run `pnpm --filter @zhin.js/ui build` first.');
   }
   mkdirSync(join(out, 'visual'), { recursive: true });
   await build({

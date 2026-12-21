@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   HOST_CONFIG_PATCH_PATHS, type ConsoleConfigApplication, type ConsoleConfigApplicationStatus, type ConsoleConfigApplyResult, type ConsoleConfigPatchRequest, type ConsoleConfigPatchResult, type ConsoleConfigProjectPatchResult, type ConsoleConfigProjectRead, type ConsoleConfigProjectReadRequest, type ConsoleConfigSource,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import type { PluginConfigValidation } from '@zhin.js/http';
 import {
   applyConfigPatches,
@@ -676,12 +676,12 @@ export class ConsoleConfigurationStore {
   }
 
   /** Masked view for the Console (`env:get`); never a value. */
-  readEnvironmentView(filename: string): Promise<import('@zhin.js/console-protocol').ConsoleEnvFileView> {
+  readEnvironmentView(filename: string): Promise<import('@zhin.js/console').ConsoleEnvFileView> {
     return readEnvFileView(this.#projectRoot, filename);
   }
 
   /** One variable as written (`env:reveal`); the caller authorizes and audits. */
-  revealEnvironmentVariable(filename: string, key: string): Promise<import('@zhin.js/console-protocol').ConsoleEnvRevealResult> {
+  revealEnvironmentVariable(filename: string, key: string): Promise<import('@zhin.js/console').ConsoleEnvRevealResult> {
     return revealEnvVariable(this.#projectRoot, filename, key);
   }
 

@@ -1,5 +1,5 @@
 import type { Locale } from '@zhin.js/kernel';
-import type { ConsoleAdapterPageBlueprint, ConsolePageBlueprint } from '@zhin.js/console-contract';
+import type { ConsoleAdapterPageBlueprint, ConsolePageBlueprint } from '@zhin.js/console/plugin';
 
 export interface ConsoleIndexPage {
   readonly id?: string;

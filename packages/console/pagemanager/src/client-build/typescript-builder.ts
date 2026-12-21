@@ -29,7 +29,7 @@ import {
   type ClientModuleArtifact,
   type ConsoleAdapterPageBlueprint,
   type ConsolePageBlueprint,
-} from '@zhin.js/console-contract';
+} from '@zhin.js/console/plugin';
 import { type ClientModuleRequest, rootPluginId, type Locale } from '@zhin.js/kernel';
 import { readClientMetadata } from './metadata-worker.js';
 import {
@@ -76,7 +76,7 @@ const CONSOLE_CONTRACT_STUB = [
   '}',
   'export function isDeclarativeValueExpr(value) {',
   '  if (!value || typeof value !== "object" || Array.isArray(value)) return false;',
-  '  return typeof value.$path === "string" || typeof value.$count === "string" || (value.$sum !== null && typeof value.$sum === "object") || (value.$format !== undefined && Array.isArray(value.$args ?? value.args)) || (value.$map !== null && typeof value.$map === "object") || (value.$join !== null && typeof value.$join === "object") || Array.isArray(value.$coalesce) || typeof value.$i18n === "string";',
+  '  return typeof value.$path === "string" || typeof value.$count === "string" || (value.$sum !== null && typeof value.$sum === "object") || (value.$format !== undefined && Array.isArray(value.$args ?? value.args)) || (value.$map !== null && typeof value.$map === "object") || (value.$join !== null && typeof value.$join === "object") || Array.isArray(value.$coalesce) || typeof value.$i18n === "string" || typeof value.$cron === "string";',
   '}',
   'export function pickLocalizedDataValue(value, locale) {',
   '  if (!value || typeof value !== "object" || Array.isArray(value)) return value;',
@@ -107,6 +107,36 @@ const CONSOLE_CONTRACT_STUB = [
   '  if (exprOrKey.$join && typeof exprOrKey.$join === "object") { const l = exprOrKey.$join.path ? resolveDataPath(data, exprOrKey.$join.path) : undefined; if (!Array.isArray(l) || l.length === 0) return exprOrKey.$join.empty !== undefined ? resolveDeclarativeText(exprOrKey.$join.empty, locale) : "—"; return l.map((it) => String(it ?? "")).join(exprOrKey.$join.sep ?? ", "); }',
   '  if (Array.isArray(exprOrKey.$coalesce)) { for (const c of exprOrKey.$coalesce) { const v = resolveDataPath(data, c); if (v != null && v !== "") return v; } return exprOrKey.fallback; }',
   '  if (typeof exprOrKey.$i18n === "string") { const v = pickLocalizedDataValue(resolveDataPath(data, exprOrKey.$i18n), locale); return (v != null && v !== "") ? v : exprOrKey.fallback; }',
+  '  if (typeof exprOrKey.$cron === "string") { const raw = resolveDataPath(data, exprOrKey.$cron); if (raw == null || raw === "") return undefined; return describeCron(raw, locale) ?? String(raw); }',
+  '  return undefined;',
+  '}',
+  // Same reading as `describeCron` in @zhin.js/console/plugin (kept in step by a test).
+  'export function describeCron(expression, locale) {',
+  '  const parts = String(expression ?? "").trim().split(/\\s+/u);',
+  '  if (parts.length !== 5 && parts.length !== 6) return undefined;',
+  '  const [sec, min, hour, dom, mon, dow] = parts.length === 6 ? parts : ["0", ...parts];',
+  '  const en = locale === "en";',
+  '  const step = (f) => /^\\*\\/([1-9]\\d*)$/u.exec(f)?.[1];',
+  '  const fixed = (f, max) => (/^\\d+$/u.test(f) && Number(f) <= max ? Number(f) : undefined);',
+  '  const clock = (h, m) => String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");',
+  '  if (dom !== "*" || mon !== "*") return undefined;',
+  '  const s = fixed(sec, 59), m = fixed(min, 59), h = fixed(hour, 23);',
+  '  if (dow === "*") {',
+  '    if (step(sec) && min === "*" && hour === "*") return en ? "Every " + step(sec) + " seconds" : "每 " + step(sec) + " 秒";',
+  '    if (sec === "*" && min === "*" && hour === "*") return en ? "Every second" : "每秒";',
+  '    if (s === undefined) return undefined;',
+  '    if (min === "*" && hour === "*") return en ? "Every minute" : "每分钟";',
+  '    if (step(min) && hour === "*") return en ? "Every " + step(min) + " minutes" : "每 " + step(min) + " 分钟";',
+  '    if (m !== undefined && hour === "*") return en ? "Hourly at minute " + m : "每小时第 " + m + " 分";',
+  '    if (m === 0 && step(hour)) return en ? "Every " + step(hour) + " hours" : "每 " + step(hour) + " 小时";',
+  '    if (m !== undefined && h !== undefined) return en ? "Daily at " + clock(h, m) : "每天 " + clock(h, m);',
+  '    return undefined;',
+  '  }',
+  '  const day = fixed(dow, 7);',
+  '  if (day !== undefined && s !== undefined && m !== undefined && h !== undefined) {',
+  '    const names = en ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] : ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];',
+  '    return en ? "Every " + names[day % 7] + " at " + clock(h, m) : "每" + names[day % 7] + " " + clock(h, m);',
+  '  }',
   '  return undefined;',
   '}',
   'export function isConsoleBlueprint(value) {',
@@ -405,11 +435,11 @@ async function tryExtractPureBlueprint(
       evaluatedCache.set(resolved, exportsObj);
       const localRequire = (specifier: string): unknown => {
         if (
-          specifier === '@zhin.js/console-contract' ||
+          specifier === '@zhin.js/console/plugin' ||
           specifier === '@zhin.js/page' ||
           specifier === 'zhin.js/page'
         ) {
-          importMap[specifier] = '@zhin.js/console-contract';
+          importMap[specifier] = '@zhin.js/console/plugin';
           return PURE_CONSOLE_CONTRACT_EXPORTS;
         }
         const target = resolveBlueprintRelativeImport(resolved, specifier);
@@ -495,7 +525,7 @@ function synthesizePureBlueprintModule(
     `const __zhin_modules__ = {\n${moduleEntries.join(',\n')}\n};`,
     'const __zhin_cache__ = {};',
     'function __zhin_require__(id) {',
-    '  if (id === "@zhin.js/console-contract" || id === "@zhin.js/page" || id === "zhin.js/page") {',
+    '  if (id === "@zhin.js/console/plugin" || id === "@zhin.js/page" || id === "zhin.js/page") {',
     '    return __zhin_contract__;',
     '  }',
     '  if (__zhin_cache__[id]) return __zhin_cache__[id];',
@@ -943,7 +973,7 @@ function consoleContractStubPlugin(): EsbuildPlugin {
   return {
     name: 'zhin-console-contract-stub',
     setup(build) {
-      build.onResolve({ filter: /^(?:@zhin\.js\/console-contract|@zhin\.js\/page|zhin\.js\/page)$/ }, () => ({
+      build.onResolve({ filter: /^(?:@zhin\.js\/console\/plugin|@zhin\.js\/page|zhin\.js\/page)$/ }, () => ({
         path: 'zhin-console-contract-stub',
         namespace: 'zhin-virtual',
       }));
@@ -956,7 +986,7 @@ function consoleContractStubPlugin(): EsbuildPlugin {
 }
 
 /**
- * `@zhin.js/console-ui` is a Console singleton: its subpath `cn` is folded into the root import
+ * `@zhin.js/ui` is a Console singleton: its subpath `cn` is folded into the root import
  * (rewritten to the Host proxy), and its stylesheets become empty modules because the Console
  * already loads them.
  */
@@ -964,7 +994,7 @@ function consoleUiSubpathPlugin(): EsbuildPlugin {
   return {
     name: 'zhin-console-ui-subpaths',
     setup(build) {
-      build.onResolve({ filter: /^@zhin\.js\/console-ui\/.+/ }, (args) => {
+      build.onResolve({ filter: /^@zhin\.js\/ui\/.+/ }, (args) => {
         if (/\.css$/u.test(args.path)) return { path: args.path, namespace: 'zhin-console-ui-css' };
         if (args.path === `${CONSOLE_UI_MODULE}/cn`) return { path: CONSOLE_UI_MODULE, external: true };
         return undefined;

@@ -10,7 +10,7 @@ const VIEW = file('./DeclarativePageView.tsx');
 const TABLE = file('./DataTable.tsx');
 const VALUES = file('./values.tsx');
 const KIT = file('../renderer/kit.tsx');
-const UI_ENTRY = resolve(dirname(createRequire(import.meta.url).resolve('@zhin.js/console-ui/package.json')), 'client/index.ts');
+const UI_ENTRY = resolve(dirname(createRequire(import.meta.url).resolve('@zhin.js/ui/package.json')), 'client/index.ts');
 
 function stubHost(handler: (type: string, data: unknown) => { code?: number; data?: unknown; error?: string }) {
   const calls: { type: string; data: unknown }[] = [];
@@ -603,5 +603,205 @@ describe('DeclarativePageView upgrades (Fresh Airy, shell dedup, modal forms, im
     // javascript: must be ignored completely.
     values.triggerImageDownload('javascript:alert(1)', 'bad.png');
     expect(createdLinks).toHaveLength(2);
+  });
+});
+
+describe('plugin page management upgrades (row edit forms, 「更多」 menu, empty actions, cron text)', () => {
+  const MODEL = file('./model.ts');
+
+  it('reads common cron shapes in plain words and leaves unknown ones raw', () => {
+    const { describeCron, evaluateDeclarativeExpr } = createHookEnv().load(MODEL);
+    expect(describeCron('0 */5 * * * *', 'zh-CN')).toBe('每 5 分钟');
+    expect(describeCron('*/5 * * * *', 'en')).toBe('Every 5 minutes');
+    expect(describeCron('0 30 8 * * *', 'zh-CN')).toBe('每天 08:30');
+    expect(describeCron('0 0 9 * * 1', 'en')).toBe('Every Monday at 09:00');
+    expect(describeCron('0 15 * * * *', 'zh-CN')).toBe('每小时第 15 分');
+    // A step of hours at minute 30 is not 「每 2 小时」 on the hour: left raw.
+    expect(describeCron('0 30 */2 * * *', 'zh-CN')).toBeUndefined();
+    expect(describeCron('0 0 1 1 * *', 'zh-CN')).toBeUndefined();
+    expect(describeCron('nonsense', 'zh-CN')).toBeUndefined();
+    const t = (zh: string) => zh;
+    expect(evaluateDeclarativeExpr({ $cron: 'pollCron' }, { pollCron: '0 */5 * * * *' }, 'zh-CN', t)).toBe('每 5 分钟');
+    expect(evaluateDeclarativeExpr({ $cron: 'pollCron' }, { pollCron: '0 0 1 1 * *' }, 'zh-CN', t)).toBe('0 0 1 1 * *');
+    expect(evaluateDeclarativeExpr({ $cron: 'pollCron' }, {}, 'zh-CN', t)).toBe('-');
+  });
+
+  it('keeps up to two header actions as buttons and moves the rest (but primary) into 「更多」', () => {
+    const { splitHeaderActions } = createHookEnv().load(VIEW);
+    const names = (r: { buttons: { name: string }[]; menu: { name: string }[] }) => ({ buttons: r.buttons.map(a => a.name), menu: r.menu.map(a => a.name) });
+    expect(names(splitHeaderActions([{ name: 'a' }, { name: 'b' }]))).toEqual({ buttons: ['a', 'b'], menu: [] });
+    expect(names(splitHeaderActions([{ name: 'add', variant: 'primary' }, { name: 'poll' }, { name: 'remove', variant: 'danger' }])))
+      .toEqual({ buttons: ['add'], menu: ['poll', 'remove'] });
+    expect(names(splitHeaderActions([{ name: 'a' }, { name: 'b' }, { name: 'c' }]))).toEqual({ buttons: ['a'], menu: ['b', 'c'] });
+    expect(names(splitHeaderActions([{ name: 'a', overflow: true }, { name: 'b', variant: 'primary' }, { name: 'c', overflow: false }, { name: 'd' }])))
+      .toEqual({ buttons: ['b', 'c'], menu: ['a', 'd'] });
+  });
+
+  it('renders the overflow menu, confirms a dangerous menu action and runs it', async () => {
+    const view = await mountPage({
+      title: 'RSS',
+      actions: [
+        { name: 'add', label: '添加订阅', variant: 'primary', modal: true, fields: [{ key: 'url', label: 'URL' }] },
+        { name: 'poll', label: '立即轮询' },
+        { name: 'clean', label: '清理缓存', variant: 'danger' },
+      ],
+    });
+    const actions = allNodes(view.page().actions);
+    expect(actions.some(node => node.props?.['data-modal-trigger'] === 'add')).toBe(true);
+    const items = actions.filter(node => isComponent(node, 'DropdownMenuItem'));
+    expect(items.map(node => node.props?.['data-menu-action'])).toEqual(['poll', 'clean']);
+    expect(items[1]!.props?.variant).toBe('danger');
+    // A safe menu action runs at once.
+    (items[0]!.props!.onSelect as () => void)();
+    await view.env.settle();
+    expect(view.calls.some(call => call.type === 'plugin.root/demo.poll')).toBe(true);
+    // A dangerous one asks first.
+    (items[1]!.props!.onSelect as () => void)();
+    view.env.rerender();
+    const dialog = view.find('ConfirmDialog')!;
+    expect(dialog.props).toMatchObject({ title: '确认清理缓存？', variant: 'destructive', open: true });
+    expect(view.calls.some(call => call.type === 'plugin.root/demo.clean')).toBe(false);
+    await (dialog.props!.onConfirm as () => Promise<void>)();
+    await view.env.settle();
+    expect(view.calls.some(call => call.type === 'plugin.root/demo.clean')).toBe(true);
+    view.env.unmount();
+  });
+
+  it('opens a row edit form prefilled from the row and sends the row id with the edited values', async () => {
+    const target = { endpoint: { adapter: 'qq', id: 'bot' }, kind: 'group', id: '42' };
+    const view = await mountPage({
+      title: 'RSS',
+      sections: [{
+        id: 'subs', items: 'rows', rowKey: 'id', columns: [{ key: 'feedTitle', label: '标题' }],
+        rowActions: [
+          {
+            name: 'update', label: '编辑', fields: [
+              { key: 'feedTitle', label: '标题', required: true },
+              { key: 'conversation', label: '推送会话', type: 'conversation' },
+            ],
+          },
+          { name: 'pause', label: '暂停', hidden: (row: Record<string, unknown>) => row.paused === true },
+        ],
+      }],
+    }, { rows: [{ id: 's1', feedTitle: 'Zhin 博客', conversation: target, paused: true }] });
+    const table = view.find('DataTable')!;
+    const rowActions = table.props!.rowActions as { key: string; hidden?: (row: unknown, i: number) => boolean; confirm?: unknown; onExecute: (row: unknown, i: number) => unknown }[];
+    const row = (table.props!.rows as unknown[])[0];
+    expect(rowActions.find(a => a.key === 'pause')!.hidden!(row, 0)).toBe(true);
+    // The table leaves a hidden action out.
+    const tableEnv = renderChild(TABLE, 'DataTable', table.props);
+    expect(allNodes(tableEnv.tree()).filter(node => isComponent(node, 'ActionButton')).map(node => node.props?.label)).toEqual(['编辑']);
+
+    rowActions.find(a => a.key === 'update')!.onExecute(row, 0);
+    view.env.rerender();
+    const dialog = () => view.find('DialogContent', node => node.props?.['data-row-action-dialog'] === 'update');
+    expect(dialog()).toBeDefined();
+    const input = allNodes(dialog()!).find(node => isComponent(node, 'Input'))!;
+    expect(input.props?.value).toBe('Zhin 博客');
+    const picker = allNodes(dialog()!).find(node => isComponent(node, 'ConversationPicker'))!;
+    expect(JSON.parse(String(picker.props?.value))).toEqual(target);
+
+    // Clearing a required field keeps the dialog open with the error.
+    (input.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: ' ' } });
+    view.env.rerender();
+    const submitButton = allNodes(dialog()!).find(node => isComponent(node, 'ActionButton'))!;
+    expect(submitButton.props?.label).toBe('保存');
+    expect(submitButton.props?.variant).toBe('primary');
+    const submit = () => allNodes(dialog()!).find(node => isComponent(node, 'ActionButton'))!.props!.onRun as () => Promise<void>;
+    await submit()();
+    await view.env.settle();
+    expect(textOf(dialog()!)).toContain('不能为空');
+    expect(view.calls.some(call => call.type === 'plugin.root/demo.update')).toBe(false);
+
+    (allNodes(dialog()!).find(node => isComponent(node, 'Input'))!.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: '新标题' } });
+    view.env.rerender();
+    await submit()();
+    await view.env.settle();
+    expect(view.calls.find(call => call.type === 'plugin.root/demo.update')?.data).toEqual({
+      id: 's1', feedTitle: '新标题', conversation: JSON.stringify(target),
+    });
+    expect(dialog()).toBeUndefined();
+    view.env.unmount();
+  });
+
+  it('offers a page action in an empty section and says when the list is cut short', async () => {
+    const spec = {
+      title: 'RSS',
+      actions: [{ name: 'add', label: '添加订阅', variant: 'primary', modal: true, fields: [{ key: 'url', label: 'URL' }] }],
+      sections: [{
+        id: 'subs', items: 'rows', totalKey: 'total', columns: [{ key: 'url', label: 'URL' }],
+        emptyText: '还没有订阅', emptyDescription: '也可以在聊天里发送 rss add', emptyAction: 'add',
+      }],
+    };
+    const empty = await mountPage(spec, { rows: [], total: 0 });
+    const block = empty.find('EmptyBlock')!;
+    expect(block.props).toMatchObject({ title: '还没有订阅', description: '也可以在聊天里发送 rss add' });
+    expect(allNodes(block.props!.action).some(node => node.props?.['data-modal-trigger'] === 'add')).toBe(true);
+    expect(empty.nodes().some(node => node.props?.['data-truncated-hint'] !== undefined)).toBe(false);
+    empty.env.unmount();
+
+    const cut = await mountPage(spec, { rows: [{ id: '1', url: 'https://a' }, { id: '2', url: 'https://b' }], total: 120 });
+    const hint = cut.nodes().find(node => node.props?.['data-truncated-hint'] !== undefined)!;
+    expect(textOf(hint)).toBe('仅显示前 2 条，共 120 条');
+    cut.env.unmount();
+  });
+
+  it('hands form values to onExecute, never pre-confirms a danger edit form, and skips inline-form empty actions', async () => {
+    const seen: unknown[] = [];
+    const view = await mountPage({
+      title: 'RSS',
+      actions: [{ name: 'inline', label: '内联表单', fields: [{ key: 'url', label: 'URL' }] }],
+      sections: [
+        {
+          id: 'subs', items: 'rows', rowKey: 'id', columns: [{ key: 'title', label: '标题' }],
+          rowActions: [{
+            name: 'retarget', label: '改投递', variant: 'danger', fields: [{ key: 'title', label: '标题' }],
+            onExecute: (_row: unknown, rk: string, _ctx: unknown, values: unknown) => { seen.push({ rk, values }); },
+          }],
+        },
+        { id: 'empty', items: 'none', columns: [{ key: 'x', label: 'X' }], emptyAction: 'inline' },
+      ],
+    }, { rows: [{ id: 's1', title: '旧' }], none: [] });
+    expect(view.find('EmptyBlock')!.props?.action).toBeUndefined();
+    const table = view.find('DataTable')!;
+    const tableEnv = renderChild(TABLE, 'DataTable', table.props);
+    const button = allNodes(tableEnv.tree()).find(node => isComponent(node, 'ActionButton'))!;
+    expect(button.props?.noConfirm).toBe(true);
+    expect(allNodes(renderChild(KIT, 'ActionButton', { ...button.props, locale: 'zh-CN' }).tree()).some(node => isComponent(node, 'ConfirmDialog'))).toBe(false);
+    (table.props!.rowActions as { onExecute: (row: unknown, i: number) => unknown }[])[0]!.onExecute((table.props!.rows as unknown[])[0], 0);
+    view.env.rerender();
+    const dialog = view.find('DialogContent', node => node.props?.['data-row-action-dialog'] === 'retarget')!;
+    (allNodes(dialog).find(node => isComponent(node, 'Input'))!.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: '新' } });
+    view.env.rerender();
+    const submit = allNodes(view.find('DialogContent')!).find(node => isComponent(node, 'ActionButton'))!;
+    await (submit.props!.onRun as () => Promise<void>)();
+    await view.env.settle();
+    expect(seen).toEqual([{ rk: 's1', values: { title: '新' } }]);
+    view.env.unmount();
+  });
+
+  it('shows column labels for raw values while a badge keeps the raw value\'s tone, and keeps line breaks of text details', () => {
+    stubHost(() => ({ data: {} }));
+    const table = renderChild(TABLE, 'DataTable', {
+      rows: [{ id: '1', health: 'failed' }],
+      columns: [{ key: 'health', label: '状态', type: 'badge', toneMap: { failed: 'danger' }, labels: { failed: { zh: '抓取失败', en: 'Fetch failed' } } }],
+      renderExpandedRow: () => '第一行\n第二行',
+    });
+    const badge = allNodes(table.tree()).find(node => isComponent(node, 'ToneBadge'))!;
+    expect(badge.props).toMatchObject({ tone: 'danger' });
+    expect(textOf(badge)).toBe('抓取失败');
+    const toggle = allNodes(table.tree()).find(node => node.props?.['aria-expanded'] !== undefined)!;
+    (toggle.props!.onClick as () => void)();
+    table.rerender();
+    const detail = allNodes(table.tree()).find(node => node.type === 'div' && (node.props?.style as { whiteSpace?: string } | undefined)?.whiteSpace === 'pre-line');
+    expect(textOf(detail!)).toBe('第一行\n第二行');
+  });
+
+  it('prefills objects as JSON, keeps scalars and falls back to the default value', () => {
+    const { rowFieldValue } = createHookEnv().load(VIEW);
+    expect(rowFieldValue({ a: { x: 1 } }, { key: 'a', label: 'A' })).toBe('{"x":1}');
+    expect(rowFieldValue({ a: 3 }, { key: 'a', label: 'A' })).toBe('3');
+    expect(rowFieldValue({ a: false }, { key: 'a', label: 'A' })).toBe('false');
+    expect(rowFieldValue({}, { key: 'a', label: 'A', defaultValue: 'd' })).toBe('d');
   });
 });

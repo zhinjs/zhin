@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
 import { extractPageMetadata } from '../../../../packages/console/pagemanager/src/client-build/static-metadata.js';
 import LarkWorkbenchPage, { meta as larkPageMeta } from '../pages/index/index.js';
 import { LARK_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
@@ -98,7 +98,7 @@ describe('lark custom workbench contract & static gates', () => {
     expect(files.length).toBeGreaterThanOrEqual(6);
 
     const pkgRequire = createRequire(path.resolve(import.meta.dirname, '../package.json'));
-    const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+    const tailwindClassesPath = pkgRequire.resolve('@zhin.js/ui/tailwind-classes');
     const { classifyClassList } = (await import(tailwindClassesPath)) as {
       classifyClassList: (value: string) => { token: string; finding: { rule: string; message: string } }[];
     };
@@ -388,7 +388,7 @@ function extractTextAndButtonAudit(html: string): {
 
 describe('lark workbench SSR, region switcher, drift normalizers, and endpointKey RPC contract', () => {
   const pkgRequire = createRequire(import.meta.url);
-  const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+  const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/ui/package.json'));
   const { renderToString } = consoleUiRequire('react-dom/server') as {
     renderToString: (element: React.ReactElement) => string;
   };

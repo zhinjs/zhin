@@ -9,7 +9,7 @@ import { createReadStream } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { isHashedSessionKey, parseConversationSessionKey } from '@zhin.js/console-protocol';
+import { isHashedSessionKey, parseConversationSessionKey } from '@zhin.js/console';
 import { formatDateTime } from '@zhin.js/kernel';
 import { PromptCacheProbe, type PromptCacheHint } from './prompt-cache.js';
 
@@ -508,7 +508,7 @@ export function sessionLabelOf(trace: any): string | undefined {
 
 /**
  * Address of a usage session: `platform` / `scope` / `sceneId` from the four-segment conversation
- * session key (`@zhin.js/console-protocol` owns the parser); hashed identities carry none, and any
+ * session key (`@zhin.js/console` owns the parser); hashed identities carry none, and any
  * other key only names its first segment as the platform.
  */
 export function sessionAddressOf(key: string): { platform?: string; scope?: string; sceneId?: string } {

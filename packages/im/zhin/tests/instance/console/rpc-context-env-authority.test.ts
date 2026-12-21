@@ -1,4 +1,4 @@
-import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
+import { CONSOLE_PERMISSIONS } from '@zhin.js/console';
 import { ConsoleRpcRequestScope, environmentWriteAllowed } from '../../../src/instance/console/rpc-context.js';
 import type { ConsoleRpcComposition } from '../../../src/instance/console/rpc-composition.js';
 

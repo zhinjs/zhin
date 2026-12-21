@@ -44,25 +44,25 @@ export interface ConfigWriteAuthority {
 }
 
 export interface ConsoleRpcConfigurationPort {
-  readSource(): Promise<import('@zhin.js/console-protocol').ConsoleConfigSource>;
+  readSource(): Promise<import('@zhin.js/console').ConsoleConfigSource>;
   readDocument(): Promise<Record<string, unknown>>;
   /** Literal secret paths of the stored configuration (ADR 0057); never values. */
   readLiteralSecrets?(): Promise<readonly { readonly path: readonly string[] }[]>;
-  apply?(expectedRevision: string): Promise<import('@zhin.js/console-protocol').ConsoleConfigApplyResult>;
+  apply?(expectedRevision: string): Promise<import('@zhin.js/console').ConsoleConfigApplyResult>;
   replaceSource(
     source: string,
     expectedRevision: string,
-  ): Promise<{ readonly revision: string; readonly restartRequired: boolean } & import('@zhin.js/console-protocol').ConsoleConfigApplicationStatus>;
-  setKey(pluginName: string, data: unknown, options?: ConfigWriteAuthority): Promise<{ restartRequired: boolean } & import('@zhin.js/console-protocol').ConsoleConfigApplicationStatus>;
-  patch(request: import('@zhin.js/console-protocol').ConsoleConfigPatchRequest, options?: ConfigWriteAuthority): Promise<import('@zhin.js/console-protocol').ConsoleConfigPatchResult>;
-  readProject?(request: import('@zhin.js/console-protocol').ConsoleConfigProjectReadRequest): Promise<import('@zhin.js/console-protocol').ConsoleConfigProjectRead>;
-  patchProject?(request: Omit<import('@zhin.js/console-protocol').ConsoleConfigPatchRequest, 'instanceKey'>, options?: ConfigWriteAuthority): Promise<import('@zhin.js/console-protocol').ConsoleConfigProjectPatchResult>;
-  removeKey(pluginName: string): Promise<{ restartRequired: boolean } & import('@zhin.js/console-protocol').ConsoleConfigApplicationStatus>;
+  ): Promise<{ readonly revision: string; readonly restartRequired: boolean } & import('@zhin.js/console').ConsoleConfigApplicationStatus>;
+  setKey(pluginName: string, data: unknown, options?: ConfigWriteAuthority): Promise<{ restartRequired: boolean } & import('@zhin.js/console').ConsoleConfigApplicationStatus>;
+  patch(request: import('@zhin.js/console').ConsoleConfigPatchRequest, options?: ConfigWriteAuthority): Promise<import('@zhin.js/console').ConsoleConfigPatchResult>;
+  readProject?(request: import('@zhin.js/console').ConsoleConfigProjectReadRequest): Promise<import('@zhin.js/console').ConsoleConfigProjectRead>;
+  patchProject?(request: Omit<import('@zhin.js/console').ConsoleConfigPatchRequest, 'instanceKey'>, options?: ConfigWriteAuthority): Promise<import('@zhin.js/console').ConsoleConfigProjectPatchResult>;
+  removeKey(pluginName: string): Promise<{ restartRequired: boolean } & import('@zhin.js/console').ConsoleConfigApplicationStatus>;
   readEnvironmentFile(filename: string): Promise<string>;
   writeEnvironmentFile(filename: string, content: string): Promise<void>;
   /** Masked `env:get` view (issue #1250); without it `env:get` answers "not configured". */
-  readEnvironmentView?(filename: string): Promise<import('@zhin.js/console-protocol').ConsoleEnvFileView>;
-  revealEnvironmentVariable?(filename: string, key: string): Promise<import('@zhin.js/console-protocol').ConsoleEnvRevealResult>;
+  readEnvironmentView?(filename: string): Promise<import('@zhin.js/console').ConsoleEnvFileView>;
+  revealEnvironmentVariable?(filename: string, key: string): Promise<import('@zhin.js/console').ConsoleEnvRevealResult>;
   updateEnvironmentVariables?(filename: string, changes: unknown): Promise<{ readonly changed: readonly string[] }>;
   replaceEnvironmentFile?(filename: string, content: string): Promise<void>;
   readSchema(pluginName?: string): Promise<unknown>;

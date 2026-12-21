@@ -537,6 +537,101 @@ export function createGroupSuiteConsoleRpc(
           };
         },
       },
+      'update-rule': {
+        page: GROUP_SUITE_CONSOLE_PAGE,
+        requiredPermissions: [GROUP_SUITE_WRITE_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          // Changes the reply of an existing rule in place; finds the rule the way `remove-rule` does.
+          const runtime = resolveRuntime(call, defaultRuntime);
+          if (!runtime) {
+            throw new PluginConsoleRpcError('unavailable', '群管运行时尚未就绪');
+          }
+          const kind = input.kind === 'teach' ? 'teach' : 'keyword';
+          const groupId = typeof input.groupId === 'string' ? input.groupId.trim() : '';
+          const keyword = typeof input.keyword === 'string' ? input.keyword.trim() : '';
+          const reply = typeof input.reply === 'string' ? input.reply.trim() : '';
+          if (!keyword || !groupId) {
+            throw new PluginConsoleRpcError('invalid_input', '请提供要修改的规则');
+          }
+          if (!reply) {
+            throw new PluginConsoleRpcError('invalid_input', '请输入回复内容');
+          }
+
+          let updated = false;
+          if (kind === 'teach') {
+            const QA = getTeachModel(runtime.db);
+            if (!QA) {
+              throw new PluginConsoleRpcError('unavailable', '问答数据表尚未初始化');
+            }
+            // A regex rule and a plain rule may share the question text; edit only the row picked.
+            // Stored as 1/0 or true/false depending on the writer, so match on the stored value.
+            const isRegex = input.regex === true || input.regex === 'true';
+            const base = groupId === 'global'
+              ? { question: keyword, context_type: 'global' }
+              : { question: keyword, context_id: groupId };
+            const matched = ((await QA.select().where(base)) as GroupSuiteRow[]).filter(row => Boolean(row.is_regex) === isRegex);
+            if (matched.length > 0) {
+              try {
+                for (const stored of new Set(matched.map(row => row.is_regex))) {
+                  await QA.update({ answer: reply, updated_at: ts() }).where({ ...base, is_regex: stored });
+                }
+              } finally {
+                forgetTeachRules(runtime);
+              }
+              updated = true;
+            }
+          } else {
+            const target = parseConversationKeyTarget(groupId);
+            const cfg = resolveConsoleConfig(call, options, target);
+            const keywordState = resolveKeywordState();
+            if (!cfg.ephemeralKeywords && keywordState && target) {
+              try {
+                const dictionary = keywords(
+                  { conversation: target },
+                  {
+                    config: cfg,
+                    use: ((token: unknown) => {
+                      if (token === databaseHostToken) return { state: keywordState };
+                      throw new Error(`Unexpected token: ${String(token)}`);
+                    }) as never,
+                  },
+                );
+                // Write only when the rule exists; the updater may run again on a retry, so the
+                // outcome is taken from its last run.
+                if ((await dictionary.read()).some(([key]) => key === keyword)) {
+                  let hit = false;
+                  await dictionary.update((store) => {
+                    hit = store.has(keyword);
+                    if (hit) store.set(keyword, reply);
+                  });
+                  if (hit) updated = true;
+                }
+              } catch (error) {
+                if (error instanceof PluginConsoleRpcError) throw error;
+                throw new PluginConsoleRpcError('invalid_input', error instanceof Error ? error.message : String(error));
+              }
+            }
+            const ephemeral = runtime.keywords.get(groupId);
+            if (ephemeral?.has(keyword)) {
+              ephemeral.set(keyword, reply);
+              updated = true;
+            }
+            const legacyModel = runtime.db?.models?.get?.('group_keywords');
+            if (legacyModel) {
+              const where = { group_id: groupId, keyword };
+              const rows = (await legacyModel.select().where(where)) as GroupSuiteRow[];
+              if (rows.length > 0) {
+                await legacyModel.update({ reply }).where(where);
+                updated = true;
+              }
+            }
+          }
+          if (!updated) {
+            throw new PluginConsoleRpcError('not_found', `未找到规则：${keyword}，请刷新`);
+          }
+          return { ok: true, kind, keyword };
+        },
+      },
       'remove-rule': {
         page: GROUP_SUITE_CONSOLE_PAGE,
         requiredPermissions: [GROUP_SUITE_WRITE_PERMISSION],
@@ -625,7 +720,9 @@ export function createGroupSuiteConsoleRpc(
       ? 'add-rule'
       : key === 'removeRule'
         ? 'remove-rule'
-        : key;
+        : key === 'updateRule'
+          ? 'update-rule'
+          : key;
   methods.get = (key: string) => origGet(normalizeKey(key));
   methods.has = (key: string) => origHas(normalizeKey(key));
   return rpc;

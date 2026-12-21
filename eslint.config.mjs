@@ -302,7 +302,7 @@ export default tseslint.config(
       'no-useless-escape': 'off',
     },
   },
-  // ADR 0063 D20: @zhin.js/console-ui stays on the Console scale (no arbitrary or off-scale
+  // ADR 0063 D20: @zhin.js/ui stays on the Console scale (no arbitrary or off-scale
   // Tailwind classes, no native controls outside the primitives that wrap them).
   {
     files: ['packages/console/ui/**/*.{ts,tsx}'],

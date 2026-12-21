@@ -179,7 +179,7 @@ describe('audit gate (pnpm check:plugin-ui-audit)', () => {
     const root = fixtureRepo(gate);
     const logs: string[] = [];
     const env = { GITHUB_STEP_SUMMARY: path.join(root, 'summary.md') };
-    // @zhin.js/console-ui/audit exists since P1b; stand in a missing default module.
+    // @zhin.js/ui/audit exists since P1b; stand in a missing default module.
     const defaultAuditModule = '@zhin.js/missing-ui-audit';
     expect(await runPluginUiAudit({ argv: [], env, root, defaultAuditModule, log: (line) => logs.push(line), error: (line) => logs.push(line) })).toBe(0);
     expect(logs.join('\n')).toMatch(/skipped/u);

@@ -4,7 +4,7 @@ import {
   pluginPermissionLevelResolver,
   type ConsolePluginPermissionInfo,
   type ConsolePluginPermissionLevelResolver,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { timingSafeEqualString } from './timing-safe-equal.js';
 import { isLoopbackAddress } from './protocol-auth.js';
 import {

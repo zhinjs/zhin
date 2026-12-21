@@ -6,7 +6,7 @@ import WebSocket from 'ws';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createHttpHost } from '@zhin.js/http/node';
 import type { ConsoleUserPrincipal } from '@zhin.js/http';
-import { CONSOLE_BUILTIN_ROLES, resolveConsoleHttpPermission, type ConsoleBuiltinRoleName } from '../../../../packages/console/protocol/src/index.js';
+import { CONSOLE_BUILTIN_ROLES, resolveConsoleHttpPermission, type ConsoleBuiltinRoleName } from '../../../../packages/console/console/src/index.js';
 import type { EndpointEvent } from 'zhin.js/adapter';
 import { createEndpointHarness, createTestEndpointEventGateway } from '../../test-utils/endpoint.js';
 import { SandboxWsEndpoint } from '../src/endpoint.js';

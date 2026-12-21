@@ -104,18 +104,19 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
       + '（instanceof YamlConfigDocumentError 的判断改成 instanceof ConfigFileDocumentError；ConfigDocumentParseError 的构造参数多了 format），然后删除 @zhin.js/config-yaml 依赖',
   },
   {
-    // 90d9efd682: plugins/services/console became @zhin.js/host-api, deleted in 3e925d0e9d.
-    name: '@zhin.js/console',
-    status: 'removed',
-    imports: [],
-    action: '已删除（先改名为 @zhin.js/host-api，后者也已删除）：zhin start 自动装配 Console 与 HTTP Host；删除 @zhin.js/console 依赖及其插件配置',
-  },
-  {
     // 940ae2007a: the Console UI left the monorepo; only the Host API stayed.
     name: '@zhin.js/console-app',
     status: 'removed',
     imports: [],
     action: '已删除（Console 前端已移出本仓库）：zhin start 自动装配 Console；删除 @zhin.js/console-app 依赖',
+  },
+  {
+    // The package regrouping (2026-12): the plugin Page / Layout contract became @zhin.js/console/plugin.
+    name: '@zhin.js/console-contract',
+    status: 'merged',
+    replacement: '@zhin.js/console',
+    imports: [{ from: '@zhin.js/console-contract', to: '@zhin.js/console/plugin', symbols: [] }],
+    action: '已并入 @zhin.js/console：把 import 从 @zhin.js/console-contract 改成 @zhin.js/console/plugin，依赖改成 @zhin.js/console，然后删除 @zhin.js/console-contract 依赖',
   },
   {
     // 90d9efd682: packages/console-core → packages/console/pagemanager; its browser half
@@ -127,12 +128,42 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已改名为 @zhin.js/pagemanager（浏览器端的 loadConsoleEntries、apiFetch 等已移到 @zhin.js/client）：改用 @zhin.js/pagemanager 后删除 @zhin.js/console-core 依赖',
   },
   {
-    // 90d9efd682: packages/console-types/src moved into packages/console/contract.
+    // The package regrouping (2026-12): the Console wire contract is the @zhin.js/console main entry.
+    name: '@zhin.js/console-protocol',
+    status: 'merged',
+    replacement: '@zhin.js/console',
+    imports: [{ from: '@zhin.js/console-protocol', to: '@zhin.js/console', symbols: [] }],
+    action: '已并入 @zhin.js/console（主入口，导出不变）：把 import 从 @zhin.js/console-protocol 改成 @zhin.js/console，然后删除 @zhin.js/console-protocol 依赖',
+  },
+  {
+    // 90d9efd682: packages/console-types/src moved into packages/console/contract, which the
+    // package regrouping (2026-12) made the /entries subpath of @zhin.js/console.
     name: '@zhin.js/console-types',
     status: 'merged',
-    replacement: '@zhin.js/contract',
+    replacement: '@zhin.js/console',
     imports: [],
-    action: '已并入 @zhin.js/contract：改从 @zhin.js/contract 导入（导出名以它的当前版本为准），然后删除 @zhin.js/console-types 依赖',
+    action: '已并入 @zhin.js/console：改从 @zhin.js/console/entries 导入（导出名以它的当前版本为准），然后删除 @zhin.js/console-types 依赖',
+  },
+  {
+    // The package regrouping (2026-12): the browser component library is published as @zhin.js/ui.
+    name: '@zhin.js/console-ui',
+    status: 'renamed',
+    replacement: '@zhin.js/ui',
+    imports: [{
+      from: '@zhin.js/console-ui',
+      to: '@zhin.js/ui',
+      symbols: [],
+      subpaths: ['cn', 'styles.css', 'tokens.css', 'exports.json', 'theme.css', 'custom-media.css', 'scale.json', 'tokens', 'scale', 'stylelint', 'stylelint-plugin', 'eslint', 'tailwind-classes', 'audit', 'package.json'],
+    }],
+    action: '已改名为 @zhin.js/ui（API 与子路径不变）：把 import 从 @zhin.js/console-ui 改成 @zhin.js/ui（peerDependencies 一起改），然后删除 @zhin.js/console-ui 依赖',
+  },
+  {
+    // The package regrouping (2026-12): the browser entry registration types became @zhin.js/console/entries.
+    name: '@zhin.js/contract',
+    status: 'merged',
+    replacement: '@zhin.js/console',
+    imports: [{ from: '@zhin.js/contract', to: '@zhin.js/console/entries', symbols: [] }],
+    action: '已并入 @zhin.js/console：把 import 从 @zhin.js/contract 改成 @zhin.js/console/entries（SIDE_EVENT_* 等协议常量改从 @zhin.js/console 导入），依赖改成 @zhin.js/console，然后删除 @zhin.js/contract 依赖',
   },
   { name: '@zhin.js/dependency', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/dependency') },
   { name: '@zhin.js/devteam', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/devteam') },

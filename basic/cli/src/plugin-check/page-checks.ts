@@ -22,7 +22,7 @@ export interface PageUiRule {
   readonly title: string;
   /** Why the pattern is a problem. */
   readonly meaning: string;
-  /** How to align it with `@zhin.js/console-ui`. */
+  /** How to align it with `@zhin.js/ui`. */
   readonly fix: string;
 }
 
@@ -32,14 +32,14 @@ export const PAGE_UI_RULES: readonly PageUiRule[] = Object.freeze([
     key: 'native-select',
     title: '原生 <select>',
     meaning: '原生下拉的弹出层、触控尺寸和深浅色与 Console 不一致，窄屏下也不会变成底部抽屉',
-    fix: '换成 @zhin.js/console-ui 的 Select（选项多、需要搜索时用 SearchableSelect）',
+    fix: '换成 @zhin.js/ui 的 Select（选项多、需要搜索时用 SearchableSelect）',
   },
   {
     id: 2,
     key: 'custom-page-header',
     title: '自定义页头',
     meaning: '页头（标题、说明、操作）由 Console 的页面外壳渲染，页面自己再写一个会重复或与外壳不一致',
-    fix: '标题写在 definePage({ title })，页头操作交给 @zhin.js/console-ui 的 usePageChrome()；页内小节从 <h2> 起，或用 Card 的标题',
+    fix: '标题写在 definePage({ title })，页头操作交给 @zhin.js/ui 的 usePageChrome()；页内小节从 <h2> 起，或用 Card 的标题',
   },
   {
     id: 3,
@@ -53,7 +53,7 @@ export const PAGE_UI_RULES: readonly PageUiRule[] = Object.freeze([
     key: 'raw-style-value',
     title: '原始样式数值',
     meaning: '字号、字重、圆角、阴影、内外边距、间隔写了字面值，不跟随 Console 的尺度，换设备或 Console 调整令牌时会和周围不一致',
-    fix: '改用 @zhin.js/console-ui 的组件，或改用第二层语义令牌 var(--console-…)（见 @zhin.js/console-ui 的 tokens.css）',
+    fix: '改用 @zhin.js/ui 的组件，或改用第二层语义令牌 var(--console-…)（见 @zhin.js/ui 的 tokens.css）',
   },
   {
     id: 5,
@@ -67,7 +67,7 @@ export const PAGE_UI_RULES: readonly PageUiRule[] = Object.freeze([
     key: 'native-control',
     title: '非组件库的基础控件',
     meaning: '原生控件没有 Console 的触控尺寸、焦点环、深浅色和窄容器下的布局切换，需要插件自己保证硬性底线',
-    fix: '换成 @zhin.js/console-ui 的 Button、Input、Textarea、Table、Dialog',
+    fix: '换成 @zhin.js/ui 的 Button、Input、Textarea、Table、Dialog',
   },
 ] satisfies PageUiRule[]);
 
@@ -236,7 +236,7 @@ const SPACING_CLASS = new RegExp(`^${VARIANTS}-?${SPACING_UTILITY}-(\\d+(?:\\.\\
 const DEFAULT_SHADOW_CLASS = new RegExp(`^${VARIANTS}shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|inner))?!?$`, 'u');
 const WIDTH_ARBITRARY_CLASS = new RegExp(`^${VARIANTS}(?:max-)?w-\\[([^\\]]+)\\]!?$`, 'u');
 const WIDTH_NAMED_CLASS = new RegExp(`^${VARIANTS}max-w-(?:[2-7]xl|prose|screen-[a-z0-9]+)!?$`, 'u');
-// The 4px grid of @zhin.js/console-ui (ADR 0063 D36): 5 (20px) and 10 (40px) joined in 1.3.
+// The 4px grid of @zhin.js/ui (ADR 0063 D36): 5 (20px) and 10 (40px) joined in 1.3.
 const SPACING_KEYS = new Set(['0', '1', '2', '3', '4', '5', '6', '8', '10', '12', '16']);
 
 /** The rule a single class name breaks, if any. */

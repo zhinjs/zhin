@@ -239,8 +239,7 @@ recorded in `approvedNonPatchReleases` of `.changeset/version-policy.json`:
   `docs/contributing/publishing.md`).
 - Prereleases are not supported: `.changeset/pre.json` or a prerelease version in the plan fails
   with an explicit error.
-- **Delete the entry after publishing.** The check fails on these four kinds of stale approval and
-  asks for their removal:
+- **Delete the entry after publishing.** These four kinds of approval are stale:
   1. the package is not a publishable workspace package (misspelled, deleted, or now private);
   2. the version is already published (tag `<name>@<version>` exists);
   3. it is lower than the current `package.json` version (a later release already went out);
@@ -248,10 +247,10 @@ recorded in `approvedNonPatchReleases` of `.changeset/version-policy.json`:
      (an orphan).
 
   Two states are valid: the plan is about to bump to that version, or a version PR has already set
-  `package.json` to it and the tag does not exist yet. An old approval therefore never lets a new
-  minor through without the owner's consent. Once publishing has tagged the version, a leftover
-  entry fails every later PR: delete it after the release, usually in the commit that syncs `main`
-  back into the feature branch.
+  `package.json` to it and the tag does not exist yet. Kinds 1 and 4 fail the check: an orphan
+  approval could silently authorize a later minor. Kinds 2 and 3 only warn: a released version can
+  never be the target of a new minor, so an old approval still never lets a new minor through
+  without the owner's consent. Delete them after the release; they no longer fail later PRs.
 Release coverage deliberately ignores only tests and Changesets-generated `CHANGELOG.md` files.
 Package-local build, type-check, and tooling configuration can change emitted code or declarations,
 so those configuration changes also require a patch changeset.

@@ -1,9 +1,9 @@
 /**
- * `DataTable` on the `@zhin.js/console-ui` table (ADR 0063 P2): search, sorting, paging, selection
+ * `DataTable` on the `@zhin.js/ui` table (ADR 0063 P2): search, sorting, paging, selection
  * with batch actions, row actions and expandable rows. In a container narrower than `sm` the
  * console-ui `Table` turns its rows into cards by itself (D18 第 6 条) instead of scrolling sideways.
  */
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Button,
@@ -16,7 +16,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { useLocale, type PluginUiText } from '../ui/locale.js';
 import { ActionButton, EmptyBlock, ToneBadge } from '../renderer/kit.js';
 import {
@@ -54,6 +54,10 @@ export interface DataTableRowAction<TRow = Record<string, unknown>> {
   readonly confirm?: DeclarativeI18nText;
   readonly confirmLabel?: DeclarativeI18nText;
   readonly disabled?: boolean | ((row: TRow, index: number) => boolean);
+  /** Runs without any confirmation, even for `danger` (the action opens its own dialog). */
+  readonly noConfirm?: boolean;
+  /** Leaves the button out for this row. */
+  readonly hidden?: (row: TRow, index: number) => boolean;
   /** Shows the action as running for this row. */
   readonly busy?: boolean | ((row: TRow, index: number) => boolean);
   readonly onExecute: (row: TRow, index: number) => unknown;
@@ -75,6 +79,8 @@ export interface DataTableColumn<TRow = Record<string, unknown>> {
   readonly copyable?: boolean;
   readonly width?: string | number;
   readonly toneMap?: Readonly<Record<string, BadgeTone>>;
+  /** Display text per raw value (e.g. `pending` → 「待检查」); a badge keeps the raw value's tone. */
+  readonly labels?: Readonly<Record<string, DeclarativeI18nText>>;
   readonly render?: (value: unknown, row: TRow, index: number) => React.ReactNode;
 }
 
@@ -338,9 +344,14 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
   const label = (column: DataTableColumn<TRow>) => pickText(column.label, locale, t);
   const cell = (column: DataTableColumn<TRow>, row: TRow, index: number) => {
     const value = resolveDataPath(row, column.key);
-    return column.render ? column.render(value, row, index) : renderSmartValue(value, column.key, `dt-r${index}-${column.key}`, copy, t, column);
+    if (column.render) return column.render(value, row, index);
+    const labels = column.labels
+      ? Object.fromEntries(Object.entries(column.labels).map(([raw, text]) => [raw, pickText(text, locale, t)]))
+      : undefined;
+    return renderSmartValue(value, column.key, `dt-r${index}-${column.key}`, copy, t, { ...column, labels });
   };
   const rowActionButtons = (row: TRow, index: number) => (rowActions ?? []).map((action, actionIndex) => {
+    if (action.hidden?.(row, index)) return null;
     const text = pickText(action.label, locale, t);
     return (
       <ActionButton
@@ -350,6 +361,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
         variant={action.variant}
         fallbackVariant="ghost"
         locale={locale}
+        noConfirm={action.noConfirm}
         confirm={actionText(action.confirm, locale, t)}
         confirmLabel={actionText(action.confirmLabel, locale, t)}
         disabled={typeof action.disabled === 'function' ? action.disabled(row, index) : Boolean(action.disabled)}
@@ -362,7 +374,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
     <Button
       type="button"
       variant="ghost"
-      size="sm"
+      size="icon"
       aria-expanded={expandedSet.has(key)}
       aria-label={expandedSet.has(key) ? t('收起详情') : t('展开详情')}
       onClick={() => toggleExpanded(key)}
@@ -435,13 +447,17 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
                 ))}
                 {hasRowActions ? (
                   <TableCell numeric>
-                    <ContentStack direction="row" gap="tight" justify="end">{rowActionButtons(row, absolute)}</ContentStack>
+                    <ContentStack direction="row" gap="tight" justify="end" wrap={false}>{rowActionButtons(row, absolute)}</ContentStack>
                   </TableCell>
                 ) : null}
               </TableRow>
               {renderExpandedRow && expandedSet.has(key) ? (
                 <TableRow data-expanded-row="">
-                  <TableCell colSpan={columnSpan}>{renderExpandedRow(row, absolute)}</TableCell>
+                  <TableCell colSpan={columnSpan}>{(() => {
+                    const detail = renderExpandedRow(row, absolute);
+                    // Plain-text details (a blueprint cannot build elements) keep their line breaks.
+                    return typeof detail === 'string' ? <div style={{ whiteSpace: 'pre-line' }}>{detail}</div> : detail;
+                  })()}</TableCell>
                 </TableRow>
               ) : null}
             </React.Fragment>

@@ -124,7 +124,7 @@ export async function createWorkspace(projectPath: string, projectName: string, 
   // owned by the optional Console Host, so the IM project itself adds no
   // browser compiler or UI runtime dependency.
   const consoleFeatureDeps = {
-    '@zhin.js/console-contract': ZHIN_STACK_VERSIONS['@zhin.js/console-contract'],
+    '@zhin.js/console': ZHIN_STACK_VERSIONS['@zhin.js/console'],
     '@zhin.js/layout': ZHIN_STACK_VERSIONS['@zhin.js/layout'],
     '@zhin.js/page': ZHIN_STACK_VERSIONS['@zhin.js/page'],
   };
@@ -148,10 +148,12 @@ export async function createWorkspace(projectPath: string, projectName: string, 
       ...aiDeps,
       ...cardDeps,
       ...consoleFeatureDeps,
+      // Runtime, not tooling: the instance compiles pages/ (Console Page/Layout metadata) with it.
+      // As a devDependency it is pruned under NODE_ENV=production and the instance cannot start.
+      'typescript': '^6.0.0',
     }),
     devDependencies: withScaffoldVersionRanges({
       '@types/node': '^25.0.0',
-      'typescript': '^6.0.0',
       ...(extras.pm2 ? { 'pm2': '^6.0.0' } : {}),
     }),
     engines: {
@@ -343,14 +345,14 @@ wizardText(locale, "templates.environmentExample", [databaseEnvExample]));
   await fs.outputFile(path.join(projectPath, 'pages', 'index', 'index.tsx'),
     wizardText(locale, "templates.homePage", [projectName]));
   await fs.outputFile(path.join(projectPath, 'pages', 'nav', 'index.tsx'),
-`import type { NavSlotProps } from '@zhin.js/console-contract';
+`import type { NavSlotProps } from '@zhin.js/console/plugin';
 
 export default function ProjectNavigation({ current }: NavSlotProps) {
   return current ? \`Current page: \${current}\` : '${projectName}';
 }
 `);
   await fs.outputFile(path.join(projectPath, 'pages', 'footer', 'index.tsx'),
-`import type { FooterSlotProps } from '@zhin.js/console-contract';
+`import type { FooterSlotProps } from '@zhin.js/console/plugin';
 
 export default function ProjectFooter({ owner }: FooterSlotProps) {
   return \`Plugin: \${owner}\`;

@@ -1,9 +1,10 @@
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import { useMemo, useSyncExternalStore } from 'react';
 
 
 /** 内置组件文案；键是中文原文，英文只做界面翻译。 */
 const KIT_EN: Readonly<Record<string, string>> = {
+  '保存': 'Save',
   '加载中…': 'Loading…',
   '重试': 'Retry',
   '重试中…': 'Retrying…',
@@ -36,6 +37,9 @@ const KIT_EN: Readonly<Record<string, string>> = {
   '上一页': 'Prev',
   '下一页': 'Next',
   '共 {0} 条': '{0} items',
+  '仅显示前 {0} 条，共 {1} 条': 'Showing the first {0} of {1}',
+  '更多': 'More',
+  '更多操作': 'More actions',
   '升序排列': 'Sort ascending',
   '降序排列': 'Sort descending',
   '点击排序': 'Click to sort',
@@ -74,7 +78,7 @@ const KIT_EN: Readonly<Record<string, string>> = {
   '群号 / 用户 ID / 频道 ID': 'Group / user / channel ID',
   '使用该会话': 'Use this conversation',
   '未启用': 'Disabled',
-  // Declarative renderer on @zhin.js/console-ui (ADR 0063 P2)
+  // Declarative renderer on @zhin.js/ui (ADR 0063 P2)
   '查看 JSON': 'View JSON',
   '执行结果预览': 'Result preview',
   '复制图片数据': 'Copy data URL',

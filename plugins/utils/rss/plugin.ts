@@ -23,7 +23,7 @@ import {
   RSS_SUBS_TABLE,
 } from './src/db-store.js';
 import { cleanOldSeen, pollAllFeeds } from './src/poll.js';
-import { rssRuntimeStore, type RssOutboundPush } from './src/runtime.js';
+import { createRssHealthBook, rssRuntimeStore, type RssOutboundPush } from './src/runtime.js';
 
 function defineRssTables(db: { define: (name: string, schema: Record<string, unknown>, options?: { addColumns: readonly string[] }) => void }): void {
   db.define(RSS_SUBS_TABLE, {
@@ -110,6 +110,7 @@ export default definePlugin<RssConfig>({
       locale: resolveLocale(projectLocale),
       config: Object.freeze({ ...config }),
       outbound: outboundPush,
+      health: createRssHealthBook(),
     }));
 
     // Keep optional in-memory/chat-only installations working. Administrator tasks
@@ -156,7 +157,7 @@ export default definePlugin<RssConfig>({
     }
 
     return {
-      consoleRpc: createRssConsoleRpc(runtime),
+      consoleRpc: createRssConsoleRpc(runtime, { administrator }),
       ...(dataMigration ? { dataMigration } : {}),
       ...(administrator ? { tasks: administrator } : {}),
     };

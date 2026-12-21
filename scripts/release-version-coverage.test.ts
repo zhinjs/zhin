@@ -18,12 +18,12 @@ describe('release version coverage', () => {
     expect(findUncoveredPackageChanges({
       packages: [
         {
-          name: '@zhin.js/console-contract',
+          name: '@zhin.js/console',
           version: '1.1.0',
-          directory: 'packages/console/plugin-contract',
+          directory: 'packages/console/console',
           changedFiles: [
-            'packages/console/plugin-contract/src/page.ts',
-            'packages/console/plugin-contract/tests/contract.test.ts',
+            'packages/console/console/src/plugin/page.ts',
+            'packages/console/console/tests/plugin/contract.test.ts',
           ],
         },
         {
@@ -36,9 +36,9 @@ describe('release version coverage', () => {
       plannedPackages: new Set(),
     })).toEqual([
       {
-        name: '@zhin.js/console-contract',
+        name: '@zhin.js/console',
         version: '1.1.0',
-        changedFiles: ['packages/console/plugin-contract/src/page.ts'],
+        changedFiles: ['packages/console/console/src/plugin/page.ts'],
       },
     ]);
   });
@@ -211,17 +211,17 @@ describe('approved minor releases', () => {
       expect(stale({ current: '1.14.0' })).toEqual([]);
     });
 
-    it('rejects an approval whose version is already tagged', () => {
+    it('marks an approval whose version is already tagged as spent', () => {
       expect(stale({ current: '1.14.0', tags: ['@zhin.js/core@1.14.0'] })).toEqual([{
-        package: '@zhin.js/core', version: '1.14.0', problem: 'is already published (tag @zhin.js/core@1.14.0 exists)',
+        package: '@zhin.js/core', version: '1.14.0', problem: 'is already published (tag @zhin.js/core@1.14.0 exists)', spent: true,
       }]);
       expect(stale({ plannedMinors: new Map([['@zhin.js/core', '1.14.0']]), tags: ['@zhin.js/core@1.14.0'] }))
         .toHaveLength(1);
     });
 
-    it('rejects an approval lower than the current version', () => {
+    it('marks an approval lower than the current version as spent', () => {
       expect(stale({ current: '1.14.1' })).toEqual([{
-        package: '@zhin.js/core', version: '1.14.0', problem: 'is lower than the current version 1.14.1',
+        package: '@zhin.js/core', version: '1.14.0', problem: 'is lower than the current version 1.14.1', spent: true,
       }]);
       expect(stale({ current: '1.15.0', plannedMinors: new Map([['@zhin.js/core', '1.16.0']]) })).toHaveLength(1);
     });

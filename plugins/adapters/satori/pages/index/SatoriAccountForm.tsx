@@ -11,7 +11,7 @@ import {
   Grid,
   Input,
   SelectField,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { useLocale, type ConsoleLocale } from '@zhin.js/client';
 import {
   IconCheck,

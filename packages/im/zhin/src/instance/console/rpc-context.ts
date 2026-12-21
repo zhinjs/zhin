@@ -17,7 +17,7 @@ import {
   type RuntimeResolvedForwardEntry,
 } from '@zhin.js/http';
 import type { ConversationRef, ConversationReference, ForwardEntry } from '@zhin.js/im-contract';
-import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
+import { CONSOLE_PERMISSIONS } from '@zhin.js/console';
 import {
   acquireGenerationAgentConsole,
   type AgentConsolePort,

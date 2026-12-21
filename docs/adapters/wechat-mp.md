@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/wechat-mp/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/wechat-mp/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=63b689ac06bd0960 -->
+<!-- sync-adapter-docs:sha256=e839891af9940893 -->
 
 # @zhin.js/adapter-wechat-mp
 

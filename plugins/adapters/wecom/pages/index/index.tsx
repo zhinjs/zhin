@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { WecomWorkbench } from './WecomWorkbench.js';
 import type { WecomWorkbenchProps } from './workbench-model.js';
 

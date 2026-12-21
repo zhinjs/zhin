@@ -5,8 +5,8 @@ Zhin **Remote Console 栈**（与 `packages/im`、`packages/host` 并列）。Ho
 ## 分层
 
 ```
-@zhin.js/console-protocol   wire 协议（RPC 名、事件信封、SSE 帧）
-@zhin.js/console-contract   零依赖 Page/Layout 契约（definePage、definePageBlueprint、route）
+@zhin.js/console   wire 协议（RPC 名、事件信封、SSE 帧）
+@zhin.js/console/plugin   零依赖 Page/Layout 契约（definePage、definePageBlueprint、route）
         ↓
 @zhin.js/page / @zhin.js/layout   约定式 Feature provider（发现 pages/<name>/index.ts|tsx）
         ↓
@@ -14,23 +14,21 @@ Zhin **Remote Console 栈**（与 `packages/im`、`packages/host` 并列）。Ho
         ↓
 @zhin.js/client             浏览器 SDK：拉 entries、注册路由/工具、REST + SSE transport
         ↑ cn()
-@zhin.js/console-ui         浏览器组件库与令牌（不依赖 @zhin.js/client）
+@zhin.js/ui         浏览器组件库与令牌（不依赖 @zhin.js/client）
         ↓
 zhin-console（独立仓库）    壳层 UI、登录、内置页；依赖 @zhin.js/client 连接 Host
 ```
 
-`@zhin.js/contract` 是 `@zhin.js/client` 与 zhin-console 共用的浏览器侧类型与常量（`PluginRegisterHostApi`、`ConsoleClientEntry` 等）。
+`@zhin.js/console/entries` 是 `@zhin.js/client` 与 zhin-console 共用的浏览器侧类型与常量（`PluginRegisterHostApi`、`ConsoleClientEntry` 等）。
 
 | 目录 | npm 包 | 职责 |
 |------|--------|------|
-| [protocol](./protocol/) | `@zhin.js/console-protocol` | Console RPC / 事件 wire 协议 |
-| [contract](./contract/) | `@zhin.js/contract` | 浏览器侧共享类型与常量（`PluginRegisterHostApi`、`ConsoleClientEntry`） |
-| [plugin-contract](./plugin-contract/) | `@zhin.js/console-contract` | 零依赖 Page/Layout、route 与 Navigation 契约 |
+| [console](./console/) | `@zhin.js/console` | Console 契约：主入口是 RPC / 事件 wire 协议与权限表，`/plugin` 是零依赖的 Page/Layout、route 与 Navigation 契约，`/entries` 是浏览器侧共享类型与常量（`PluginRegisterHostApi`、`ConsoleClientEntry`） |
 | [page](./page/) | `@zhin.js/page` | `pages/*/index.ts|tsx` 约定式 Feature provider |
 | [layout](./layout/) | `@zhin.js/layout` | `pages/nav/index.tsx` / `pages/footer/index.tsx` Layout Feature provider |
 | [pagemanager](./pagemanager/) | `@zhin.js/pagemanager` | 服务端 `ConsoleRuntime`、页面外壳（`renderPageShell` / `renderConsoleIndex`）与客户端构建 |
 | [client](./client/) | `@zhin.js/client` | Remote Console 客户端 SDK（无 UI） |
-| [ui](./ui/) | `@zhin.js/console-ui` | Console 与插件页面共用的组件库、页面外壳与设计令牌，带编译好的 `styles.css`（ADR 0063，只给浏览器用） |
+| [ui](./ui/) | `@zhin.js/ui` | Console 与插件页面共用的组件库、页面外壳与设计令牌，带编译好的 `styles.css`（ADR 0063，只给浏览器用） |
 
 Console Host（PageManager 与管理面 REST）由 `@zhin.js/cli` 作为 composition root 基于 `@zhin.js/http` + `@zhin.js/pagemanager` 自动装配，无需安装任何 Host 插件。
 
@@ -48,7 +46,7 @@ Console Host（PageManager 与管理面 REST）由 `@zhin.js/cli` 作为 composi
 
 ```ts
 // pages/status/index.ts
-import { definePage, definePageBlueprint } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';
 
 export const meta = definePage({ title: 'Status', icon: 'Activity', order: 20 });
 

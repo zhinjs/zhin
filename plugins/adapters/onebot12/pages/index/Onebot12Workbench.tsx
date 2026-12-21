@@ -52,7 +52,7 @@ import {
   TabsList,
   TabsTrigger,
   type KeyValueItem,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { Onebot12AccountDialog } from './AccountDialog.js';
 import { ONEBOT12_WORKBENCH_DICTIONARY } from './i18n.js';
 import {
@@ -86,7 +86,7 @@ import type {
   RuntimeEndpointView,
   WorkbenchNotice,
 } from './types.js';
-import type { ConsoleEndpointSummary } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary } from '@zhin.js/console';
 
 function normalizeMode(raw: unknown): Onebot12ConnectionMode {
   if (raw === 'wss' || raw === 'webhook') return raw;

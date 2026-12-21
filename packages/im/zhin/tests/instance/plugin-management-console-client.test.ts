@@ -7,7 +7,7 @@ import { createConfigDocument, RootRuntime, type ModuleRuntime } from '@zhin.js/
 import { definePlugin, pluginVerificationToken } from '@zhin.js/kernel';
 import { createConsoleEventHub, type PluginManagementState, type PluginVerificationPlan, type PluginVerificationResult } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
-import { PLUGIN_RPC } from '@zhin.js/console-protocol';
+import { PLUGIN_RPC } from '@zhin.js/console';
 import { registerConsoleRpcRoute } from '../../src/instance/console/rpc-route.js';
 import { ConsoleConfigurationStore } from '../../../../host/gateway/src/config/configuration.js';
 import { createPluginLifecycleStore, resolvePluginLifecycleFile } from '@zhin.js/runtime';

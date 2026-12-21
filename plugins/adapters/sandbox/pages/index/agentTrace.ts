@@ -1,4 +1,4 @@
-import { formatConversationSessionKey } from '@zhin.js/console-protocol';
+import { formatConversationSessionKey } from '@zhin.js/console';
 import type { ConsoleLocale } from '@zhin.js/client';
 import { sandboxText } from './messages.js';
 import { resolveSandboxApiUrl, sandboxApiFetch } from './sandboxTransport.js';

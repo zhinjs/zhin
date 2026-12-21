@@ -24,9 +24,9 @@ import type {
 } from '@zhin.js/http';
 import { ConsoleConfigurationStore } from '../config/configuration.js';
 import { explainConfigFields } from './config-explanation.js';
-import type { ConsoleConfigExplanation, GatewayPluginConfigurationNeed } from '@zhin.js/console-protocol';
+import type { ConsoleConfigExplanation, GatewayPluginConfigurationNeed } from '@zhin.js/console';
 import type { PluginManagementActivity } from './activity.js';
-import { resolveCommand } from '../onboarding/package-manager.js';
+import { packageManagerEnv, resolveCommand } from '../onboarding/package-manager.js';
 import { dependenciesInPlace, parseIgnoredBuilds } from '../onboarding/ignored-builds.js';
 import { packageNotFoundFailure } from '../onboarding/package-not-found.js';
 import { officialPluginCandidates, undeclaredPluginMessage } from './plugin-candidates.js';
@@ -889,9 +889,10 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (this.#options.installDependencies) await this.#options.installDependencies(invocation, this.#root);
       else {
         // No shell: on Windows `pnpm.cmd` is resolved and run through `cmd.exe /d /s /c` with quoted arguments.
-        const resolved = resolveCommand('pnpm', invocation);
+        const env = packageManagerEnv('pnpm', invocation, process.env);
+        const resolved = resolveCommand('pnpm', invocation, { env });
         try {
-          await execute(resolved.command, [...resolved.args], { cwd: this.#root, maxBuffer: 10 * 1024 * 1024, windowsHide: true,
+          await execute(resolved.command, [...resolved.args], { cwd: this.#root, env, maxBuffer: 10 * 1024 * 1024, windowsHide: true,
             ...(resolved.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) });
         } catch (error) {
           // pnpm 11: builds the project did not allow are skipped and pnpm exits 1 after a complete install (#1250).

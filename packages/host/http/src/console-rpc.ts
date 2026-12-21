@@ -11,7 +11,7 @@ import {
   type ConsoleConfigSource,
   type ConsoleConfigExplanation,
   type ConsoleEndpointSummary,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { authorizeConsoleRpc, principalAllows, type ConsolePrincipal } from './access-control.js';
 import { isRuntimeConsoleRpcType } from './console-rpc-types.js';
 import { dispatchExtendedConsoleRpc, type ConsoleRpcExtendedCtx } from './console-rpc-extended/index.js';
@@ -199,12 +199,12 @@ export type RuntimeConsoleRpcContext = {
   replaceConfigSource?(
     source: string,
     expectedRevision: string,
-  ): Promise<{ readonly revision: string; readonly restartRequired: boolean } & import('@zhin.js/console-protocol').ConsoleConfigApplicationStatus>;
+  ): Promise<{ readonly revision: string; readonly restartRequired: boolean } & import('@zhin.js/console').ConsoleConfigApplicationStatus>;
   /**
    * Full-scope write: set `document[pluginName] = data` and persist.
    * Returns whether a process restart is required.
    */
-  setConfigKey?(pluginName: string, data: unknown): Promise<{ restartRequired: boolean } & import('@zhin.js/console-protocol').ConsoleConfigApplicationStatus>;
+  setConfigKey?(pluginName: string, data: unknown): Promise<{ restartRequired: boolean } & import('@zhin.js/console').ConsoleConfigApplicationStatus>;
   /**
    * Full-scope, path-allowlisted and revision-checked write (`config:patch`).
    * Scope and schema checks belong to the implementation; scope violations throw.
@@ -213,8 +213,8 @@ export type RuntimeConsoleRpcContext = {
   /** Full-scope, revision-checked project administration, distinct from page allowlists. */
   patchProjectConfig?(request: Omit<ConsoleConfigPatchRequest, 'instanceKey'>): Promise<ConsoleConfigProjectPatchResult>;
   /** Full-scope project read (`config:get-project`); masked unless `reveal`. */
-  readProjectConfig?(request: import('@zhin.js/console-protocol').ConsoleConfigProjectReadRequest): Promise<import('@zhin.js/console-protocol').ConsoleConfigProjectRead>;
-  applyConfig?(expectedRevision: string): Promise<import('@zhin.js/console-protocol').ConsoleConfigApplyResult>;
+  readProjectConfig?(request: import('@zhin.js/console').ConsoleConfigProjectReadRequest): Promise<import('@zhin.js/console').ConsoleConfigProjectRead>;
+  applyConfig?(expectedRevision: string): Promise<import('@zhin.js/console').ConsoleConfigApplyResult>;
   /** Read-only install planning shared by Console Web and CLI surfaces. */
   pluginManagement?: PluginManagementPort;
   validatePluginConfig?(pluginName: string, data: unknown): Promise<PluginConfigValidation>;
@@ -248,9 +248,9 @@ export type RuntimeConsoleRpcContext = {
   /** @deprecated Not used any more: `env:save` writes through {@link updateEnvVariables} / {@link replaceEnvFile}. */
   writeEnvFile?(filename: string, content: string): Promise<void>;
   /** `env:get`: masked view (key names, masks, lengths; comments and blank lines in place). */
-  readEnvFileView?(filename: string): Promise<import('@zhin.js/console-protocol').ConsoleEnvFileView>;
+  readEnvFileView?(filename: string): Promise<import('@zhin.js/console').ConsoleEnvFileView>;
   /** `env:reveal`: one variable as written. The route requires `ops.env.write` + `ops.env.read` and audits. */
-  revealEnvVariable?(filename: string, key: string): Promise<import('@zhin.js/console-protocol').ConsoleEnvRevealResult>;
+  revealEnvVariable?(filename: string, key: string): Promise<import('@zhin.js/console').ConsoleEnvRevealResult>;
   /** `env:save { changes }`: validates and writes only the named keys (mask placeholders refused). */
   updateEnvVariables?(filename: string, changes: unknown): Promise<{ readonly changed: readonly string[] }>;
   /** `env:save { content, mode: 'replace' }`: whole file; refused when it holds mask placeholders. */
@@ -327,9 +327,9 @@ export type RuntimeEndpointResolveForwardResult = {
   readonly entries: readonly RuntimeResolvedForwardEntry[];
 };
 
-export type RuntimeEndpointProxyMediaInput = import('@zhin.js/console-protocol').ConsoleProxyMediaRequest;
+export type RuntimeEndpointProxyMediaInput = import('@zhin.js/console').ConsoleProxyMediaRequest;
 
-export type RuntimeEndpointProxyMediaResult = import('@zhin.js/console-protocol').ConsoleProxyMediaResult;
+export type RuntimeEndpointProxyMediaResult = import('@zhin.js/console').ConsoleProxyMediaResult;
 
 export function pickRpcReply(
   message: RuntimeConsoleRpcMessage,

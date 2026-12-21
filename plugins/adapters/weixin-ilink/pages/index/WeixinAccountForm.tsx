@@ -10,7 +10,7 @@ import {
   Input,
   SelectField,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { SecretInput, useLocale } from '@zhin.js/client';
 import { WEIXIN_WORKBENCH_MESSAGES } from './messages.js';
 import type {

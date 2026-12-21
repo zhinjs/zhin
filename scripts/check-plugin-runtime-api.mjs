@@ -21,7 +21,7 @@ const migratedRoots = [
   ['mcp-feature', 'packages/im/mcp-feature/src'],
   ['prompt-section', 'packages/im/prompt-section/src'],
   ['agent/runtime', 'packages/im/agent/src/plugin-runtime'],
-  ['console-contract', 'packages/console/plugin-contract/src'],
+  ['console/plugin', 'packages/console/console/src/plugin'],
   ['page', 'packages/console/page/src'],
   ['layout', 'packages/console/layout/src'],
   ['pagemanager/plugin-runtime', 'packages/console/pagemanager/src/plugin-runtime'],

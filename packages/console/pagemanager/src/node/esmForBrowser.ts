@@ -8,12 +8,13 @@ import * as os from "node:os";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { CONSOLE_SHARED_MODULES_KEY } from "@zhin.js/contract";
+import { CONSOLE_SHARED_MODULES_KEY } from "@zhin.js/console/entries";
 import {
   CONSOLE_SHARED_MODULE_ISSUE_EVENT,
   CONSOLE_SHARED_MODULE_ISSUES_KEY,
   CONSOLE_SHARED_MODULE_VERSIONS_KEY,
   CONSOLE_UI_MODULE,
+  LEGACY_SHARED_MODULE_IDS,
   SHARED_MODULE_VERSION_CHECK_SOURCE,
   VERSIONED_SHARED_MODULES,
   compilePeerRange,
@@ -387,6 +388,13 @@ function localFallbackFunction(canonical: string, resolveDir: string): Promise<s
   return pending;
 }
 
+/** The id the Console registered `canonical` under: its current id, else a legacy one (LEGACY_SHARED_MODULE_IDS). */
+function hostIdExpression(canonical: string): string {
+  const current = JSON.stringify(canonical);
+  const legacy = LEGACY_SHARED_MODULE_IDS[canonical];
+  return legacy ? `_shared.has(${current}) || !_shared.has(${JSON.stringify(legacy)}) ? ${current} : ${JSON.stringify(legacy)}` : current;
+}
+
 export function buildHostProxyModule(
   canonical: string,
   namedExports: string[],
@@ -400,7 +408,8 @@ export function buildHostProxyModule(
     ...(localFallbackFn ? [localFallbackFn] : []),
     `const _sharedKey = ${JSON.stringify(CONSOLE_SHARED_MODULES_KEY)};`,
     `const _shared = globalThis[_sharedKey] ?? (globalThis[_sharedKey] = new Map());`,
-    `let _m = _shared.get(${JSON.stringify(canonical)});`,
+    `const _hostId = ${hostIdExpression(canonical)};`,
+    `let _m = _shared.get(_hostId);`,
     ...(versioned ? [`const _fromHost = Boolean(_m);`] : []),
     `if (!_m && typeof _loadLocalFallback === "function") {`,
     `  _m = _loadLocalFallback();`,
@@ -431,7 +440,7 @@ function versionedProxyBody(canonical: string, namedExports: readonly string[], 
     `const _consumer = ${JSON.stringify(consumer)};`,
     `const _peer = ${peer ? JSON.stringify(peer) : "null"};`,
     `const _versions = globalThis[${JSON.stringify(CONSOLE_SHARED_MODULE_VERSIONS_KEY)}];`,
-    `const _hostVersion = _fromHost ? (_versions instanceof Map ? _versions.get(_module) : _versions?.[_module]) : undefined;`,
+    `const _hostVersion = _fromHost ? (_versions instanceof Map ? _versions.get(_hostId) : _versions?.[_hostId]) : undefined;`,
     `function _report(issue) {`,
     `  const record = { module: _module, consumer: _consumer, ...(_hostVersion ? { hostVersion: String(_hostVersion) } : {}), ...(_peer ? { range: _peer.range } : {}), ...issue };`,
     `  (issue.kind === "major" ? console.error : console.warn)("[zhin-console] " + record.message);`,

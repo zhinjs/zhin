@@ -1,5 +1,5 @@
-import { isConsolePageSection, type ConsoleLocale } from '@zhin.js/console-protocol';
-import { DEFAULT_CONSOLE_BASE_PATH, type ConsoleClientEntry, type ConsoleEntriesResponse, type ConsolePluginRegister, type PluginRegisterHostApi } from '@zhin.js/contract';
+import { isConsolePageSection, type ConsoleLocale } from '@zhin.js/console';
+import { DEFAULT_CONSOLE_BASE_PATH, type ConsoleClientEntry, type ConsoleEntriesResponse, type ConsolePluginRegister, type PluginRegisterHostApi } from '@zhin.js/console/entries';
 import type * as React from 'react';
 import { AdapterConsolePage } from '../adapter-console/AdapterConsolePage.js';
 import { getToken } from '../console-utils/remoteApi.js';

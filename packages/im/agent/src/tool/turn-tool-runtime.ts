@@ -37,6 +37,7 @@ import {
   highRiskConfirmLevel,
   resolveInjectionGuard,
   runWithTurnProvenance,
+  shellCommandEffect,
   stricterConfirmLevel,
   type InjectionGuardConfig,
   type InjectionGuardSettings,
@@ -244,8 +245,13 @@ export class TurnToolRuntime {
       return this.#deny(name, toolUseId, TOOL_HARD_GATE_POLICY, hardGate.reason, causedBy);
     }
     // ADR 0067 D2: each category asks at its own level; only `any_content` counts trusted first-party output.
-    const provenanceGate = highRisk !== undefined
-      && this.provenance.requiresConfirmation(highRiskConfirmLevel(name, highRisk, this.#guard.confirmHighRisk));
+    // A shell command with no write or exec side effect (`echo`, `true`, `cat`, `grep`) cannot carry out
+    // what injected text asked for, like `read_file` / `grep`: it asks only in an `always` category.
+    const confirmLevel = highRisk === undefined ? undefined : highRiskConfirmLevel(name, highRisk, this.#guard.confirmHighRisk);
+    const sideEffectFreeShell = highRisk === 'shell' && confirmLevel !== 'always'
+      && shellCommandEffect(name, effectiveInput) !== undefined;
+    const provenanceGate = highRisk !== undefined && confirmLevel !== undefined && !sideEffectFreeShell
+      && this.provenance.requiresConfirmation(confirmLevel);
     const denial: ApprovalDenialContext = { toolName: name, ...(highRisk ? { action: highRisk } : {}) };
     // #1250 high-risk-rules-explain: which rule and which sources, for the card and the audit row only.
     const rule: HighRiskRuleExplanation | undefined = highRisk === undefined ? undefined : Object.freeze({
@@ -516,7 +522,8 @@ export class TurnToolRuntime {
 
   /** Records where the result came from, and which parts are another session's memory. */
   #observeOutput(tool: ToolCapability, input: Readonly<Record<string, unknown>>, output: unknown, reportedError = false): void {
-    const source = classifyToolOutput(tool, this.#guard);
+    // An inert shell command (`echo noop`, `true`) only prints the model's own text: not a source.
+    const source = shellCommandEffect(tool.name, input) === 'inert' ? 'none' : classifyToolOutput(tool, this.#guard);
     // #1250 b98: a reported failure of a tool tagged `untrusted_failure` counts though its results do not.
     if (source !== 'none' || (reportedError && classifyToolFailure(tool, this.#guard) === 'external')) {
       // #1250 F8: a reported failure (`{ error }`, MCP `isError`) may quote upstream text, as a thrown error does.

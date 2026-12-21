@@ -11,7 +11,7 @@ import {
   SelectField,
   Switch,
   Textarea,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { useLocale } from '@zhin.js/client';
 import { DOUYIN_LIVE_WORKBENCH_MESSAGES } from './messages.js';
 import { EMPTY_DOUYIN_LIVE_DEFAULTS, extractDouyinWebRid } from './rpc.js';

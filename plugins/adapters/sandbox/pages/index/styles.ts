@@ -4,7 +4,7 @@
  * nothing here relies on Tailwind utilities or on the shared adapter-console stylesheet being injected first.
  * Rules: no hex literals, no gradients, no text below 12px, tap targets of at least 44px under 768px.
  * Sizes are Console tokens (ADR 0063 P2): font sizes / weights, spacing, radii and elevation read
- * `var(--console-…)` from @zhin.js/console-ui, breakpoints are the Console ones (40 / 48 / 64 / 90rem).
+ * `var(--console-…)` from @zhin.js/ui, breakpoints are the Console ones (40 / 48 / 64 / 90rem).
  * The code-block syntax palette below keeps its own colors (a code theme, not UI chrome).
  */
 export const sandboxStyles = `
@@ -559,7 +559,7 @@ export const sandboxStyles = `
 @keyframes sandbox-breathe { 0%, 100% { opacity: .5; transform: scale(.92); } 50% { opacity: 1; transform: scale(1); } }
 @keyframes sandbox-pulse { from { opacity: .25; transform: translateY(1px); } to { opacity: 1; transform: translateY(-1px); } }
 
-/* ---------- @zhin.js/console-ui components inside the workbench (ADR 0063 D13 step 2) ----------
+/* ---------- @zhin.js/ui components inside the workbench (ADR 0063 D13 step 2) ----------
  * Buttons, inputs, selects, switches, tabs, menus and dialogs come from the component library; the element
  * rules above skip them (:where(:not(.console-control, [data-state]))), so they keep the Console look.
  * Only layout lives here. */

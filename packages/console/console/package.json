@@ -1,0 +1,74 @@
+{
+  "name": "@zhin.js/console",
+  "version": "3.0.5",
+  "description": "Zhin Console contracts: RPC names, payloads and permission map (root), plugin Page / Layout / navigation contract (/plugin), browser entry registration types (/entries)",
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./lib/index.js"
+    },
+    "./plugin": {
+      "types": "./lib/plugin/index.d.ts",
+      "development": "./src/plugin/index.ts",
+      "import": "./lib/plugin/index.js"
+    },
+    "./entries": {
+      "types": "./lib/entries/index.d.ts",
+      "development": "./src/entries/index.ts",
+      "import": "./lib/entries/index.js"
+    }
+  },
+  "files": [
+    "lib"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rimraf lib",
+    "test": "vitest run --root ../../.. packages/console/console/tests"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "import": "./lib/index.js"
+      },
+      "./plugin": {
+        "types": "./lib/plugin/index.d.ts",
+        "import": "./lib/plugin/index.js"
+      },
+      "./entries": {
+        "types": "./lib/entries/index.d.ts",
+        "import": "./lib/entries/index.js"
+      }
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhinjs/zhin.git",
+    "directory": "packages/console/console"
+  },
+  "private": false
+}

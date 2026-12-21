@@ -12,7 +12,7 @@ Cloning this repo for the first time, the 20-odd top-level directories can feel 
 | --- | --- |
 | `basic/` | Foundation layer: `cli`, `database`, `logger`, `schedule`, `schema` (logging, database, config validation, CLI) |
 | `packages/im/` | IM core layer: `adapter`, `agent`, `ai`, `command`, `component`, `core`, `handler`, `im-contract`, `kernel` (plugin model, Feature providers and shared primitives), `mcp-feature`, `middleware`, `runtime` (including `config-file` and `isolate`), `skill`, `tool`, `zhin`, etc. |
-| `packages/console/` | Remote Console support packages (`client`, `contract`, `layout`, `page`, `pagemanager`, `plugin-contract`, `protocol`). The Host only provides the API; the UI lives in a separate repo [zhin-console](https://github.com/zhinjs/console) (console.zhin.dev) |
+| `packages/console/` | Remote Console support packages (`client`, `console`, `layout`, `page`, `pagemanager`, `ui`). The Host only provides the API; the UI lives in a separate repo [zhin-console](https://github.com/zhinjs/console) (console.zhin.dev) |
 | `packages/host/` | Host runtime: `http` (`@zhin.js/http`), `mcp` (MCP Server), `a2a` (A2A Server), `gateway` (`@zhin.js/gateway`, management gateway, ADR 0054) |
 | `packages/toolkit/` | `create-zhin` (`pnpm create zhin-app`), `scaffold-wizard` (config wizard), `components` (pure JSX visuals), `satori`, `html-renderer`, `speech` |
 | `packages/game-kit/` | Game development kit (used by `plugins/games/`) |
@@ -76,7 +76,7 @@ The two processes talk over a Node IPC control channel whose protocol (route tab
 | Setup and onboarding | `packages/host/gateway/src/onboarding/`, `iam/` (setup service) |
 | Terminal | `packages/host/gateway/src/terminal/` |
 | The gateway's own database connection | `packages/host/gateway/src/database/` |
-| Permission maps | `packages/console/protocol/src/permissions.ts` |
+| Permission maps | `packages/console/console/src/permissions.ts` |
 | Instance-side Console RPC and routes | `packages/im/zhin/src/instance/console/` |
 | CLI commands | `basic/cli/src/commands/` |
 

@@ -1,11 +1,11 @@
 # @zhin.js/pagemanager
 
-Remote Console **Node 侧运行时与页面外壳**：`ConsoleRuntime`（snapshot-coherent 页面/布局目录）、`renderPageShell` / `renderConsoleIndex`（独立页面 HTML 外壳与页面索引）以及按需静态客户端构建器 `TypeScriptClientBuilder`。页面与布局契约在零依赖的 `@zhin.js/console-contract`，wire 协议在 `@zhin.js/console-protocol`，浏览器 SDK 在 `@zhin.js/client`。
+Remote Console **Node 侧运行时与页面外壳**：`ConsoleRuntime`（snapshot-coherent 页面/布局目录）、`renderPageShell` / `renderConsoleIndex`（独立页面 HTML 外壳与页面索引）以及按需静态客户端构建器 `TypeScriptClientBuilder`。页面与布局契约在零依赖的 `@zhin.js/console/plugin`，wire 协议在 `@zhin.js/console`，浏览器 SDK 在 `@zhin.js/client`。
 
 ## 分层
 
 ```
-@zhin.js/console-protocol  →  @zhin.js/pagemanager  →  @zhin.js/client  →  zhin-console（独立仓库）
+@zhin.js/console  →  @zhin.js/pagemanager  →  @zhin.js/client  →  zhin-console（独立仓库）
 ```
 
 领域术语与关系图见 **[CONTEXT.md](./CONTEXT.md)**。
@@ -38,7 +38,7 @@ pnpm add @zhin.js/pagemanager
 
 该子路径不引入 React、Router 或客户端编译器。Page 与 Layout 的约定式发现分别由
 `@zhin.js/page`、`@zhin.js/layout` 提供，wire types 来自零依赖
-`@zhin.js/console-contract`。
+`@zhin.js/console/plugin`。
 
 ## Client Build
 
@@ -64,6 +64,6 @@ pnpm --filter @zhin.js/pagemanager build
 ## 相关文档
 
 - [Console 页面与布局](../../../docs/authoring/console-pages.md)
-- [@zhin.js/console-protocol](../protocol/README.md)
+- [@zhin.js/console](../console/README.md)
 - [@zhin.js/client](../client/README.md)
 - [@zhin.js/http（Console/HTTP Host 传输）](../../host/http/README.md)

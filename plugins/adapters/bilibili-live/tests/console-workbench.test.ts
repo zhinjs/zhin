@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
 import {
   SnapshotStore,
   childPluginId,
@@ -55,11 +55,11 @@ import {
 
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(path.resolve(__dirname, '../package.json'));
-const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/ui/package.json'));
 const { renderToString } = consoleUiRequire('react-dom/server') as {
   renderToString: (element: React.ReactElement) => string;
 };
-const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/ui/tailwind-classes');
 
 function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
   return renderToString(

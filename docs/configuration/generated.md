@@ -56,6 +56,17 @@ outline: [2, 3]
 | `console.terminal.ssh[].insecureAcceptAnyHostKey` | boolean | 否 | — | 不校验主机密钥、接受任意密钥（不安全，可被中间人攻击）；仅在不填 hostFingerprint 时使用，Console 会把该目标标为不安全。 |
 | `console.loginAssist` | object | 否 | — | Console 中的登录辅助（ADR 0058）。 |
 | `console.loginAssist.captchaHelperUrl` | string | 否 | — | 独立源上的验证码辅助页；默认 https://zhin.js.org/login-assist/tcaptcha.html。 |
+| `console.loginTickets` | object | 否 | — | 受信任的登录票据：由你信任的系统签发的短时签名票据（JWT），可登录到已有的 Console 账号。网关启动时读取。 |
+| `console.loginTickets.issuers` | array&lt;object&gt; | 否 | — | 接受的签发方；每个签名密钥一条。 |
+| `console.loginTickets.issuers[].name` | string | 是 | — | 审计日志里显示的短 id。 |
+| `console.loginTickets.issuers[].issuer` | string | 是 | — | 票据 iss 必须等于它。 |
+| `console.loginTickets.issuers[].audience` | string | 是 | — | 票据 aud 必须等于或包含它（标识本部署）。 |
+| `console.loginTickets.issuers[].keyId` | string | 否 | — | 要求票据头的 kid 等于它，用于密钥轮换。 |
+| `console.loginTickets.issuers[].secret` | string | 否 | — | HS256 共享密钥（至少 32 字节）；请用 ${VAR} 引用。 |
+| `console.loginTickets.issuers[].publicKey` | string | 否 | — | PEM 公钥（Ed25519 → EdDSA，P-256 → ES256，RSA ≥ 2048 位 → RS256）。 |
+| `console.loginTickets.issuers[].publicKeyFile` | string | 否 | — | PEM 公钥文件（相对项目根，可用 ~）。 |
+| `console.loginTickets.issuers[].subjects` | object | 否 | — | sub → Console 用户名；省略时 sub 就是用户名。 |
+| `console.loginTickets.issuers[].maxAge` | integer | 否 | `300` | 可接受的最长票据有效期（exp - iat），秒。 |
 | `gateway` | object | 否 | — | 管理网关（zhin start）：实例监管与依赖事务。 |
 | `gateway.readyTimeout` | integer | 否 | `60` | 实例启动、重启或依赖事务后报告就绪的最长秒数；超时视为启动失败（依赖事务随之回滚）。每次启动、重启与事务前重新读取，修改后无需重启网关。 |
 | `gateway.memoryAlert` | integer | 否 | — | 实例常驻内存（RSS）的告警阈值，单位 MB：连续 3 次（每 30 秒采样一次）超过它时，网关日志记一条 instance_memory_alert，`zhin status` 和 gateway.instance.status 显示告警；降到阈值的 90% 以下后解除。只告警，不会重启实例。不设则不告警（仍记录趋势）。每次启动、重启前重新读取。 |
@@ -1859,6 +1870,30 @@ _该 Schema 没有声明字段。_
 [`plugins/games/word-riddle/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/games/word-riddle/schema.json)
 
 _该 Schema 没有声明字段。_
+
+### acp
+
+[`plugins/services/acp/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/services/acp/schema.json)
+
+> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；全部字段可在适配器 / 账号层覆盖；会话层字段: 仅开关
+
+| 路径 | 类型 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `acp.enabled` | boolean | 否 | `true` | 关闭后不再允许启动新的 ACP 编程代理会话。 |
+| `acp.defaultAgent` | string | 否 | — | acp &lt;任务&gt; 或 acp__send 未指定代理时默认使用的 agents 键名；仅配置 1 个代理时自动默认。 |
+| `acp.allowedRoots` | array&lt;string&gt; | 否 | `[]` | 必填绝对路径且不可包含系统根目录（/ 或盘符根）。所有 ACP 会话的 cwd 经 realpath 解析后必须落在此列表之内。 |
+| `acp.maxSessions` | integer | 否 | `4` | 同时存活的 ACP 子进程会话上限。 |
+| `acp.idleTimeoutMs` | integer | 否 | `1800000` | 空闲会话超过该时长未活动时自动关闭并回收子进程。 |
+| `acp.promptTimeoutMs` | integer | 否 | `600000` | 单次 session/prompt 的最长等待时间。 |
+| `acp.permissionTimeoutMs` | integer | 否 | `120000` | ACP 发起 session/request_permission 后等待主人在 IM 确认的最长时间，超时自动拒绝。 |
+| `acp.progressThrottleMs` | integer | 否 | `3000` | 工具调用进度回推到 IM 的最小间隔，设为 0 关闭节流。 |
+| `acp.agents` | object | 否 | — | 键名为短别名（如 claude、codex、cursor、antigravity、deepseek、grok），可填 preset 一键套用预设并按需覆盖字段。 |
+| `acp.agents.<key>.preset` | string: `"claude"`, `"codex"`, `"cursor"`, `"antigravity"`, `"deepseek"`, `"grok"`, `"opencode"`, `"gemini"` | 否 | — | 选择主流 IDE/CLI 编程代理预设，自动填充 command、args 与 displayName。 |
+| `acp.agents.<key>.displayName` | string | 否 | — | — |
+| `acp.agents.<key>.command` | string | 否 | — | 支持 ACP stdio 协议的可执行命令；使用 preset 时可省略。 |
+| `acp.agents.<key>.args` | array&lt;string&gt; | 否 | — | — |
+| `acp.agents.<key>.defaultCwd` | string | 否 | — | 必须位于 allowedRoots 之内。 |
+| `acp.agents.<key>.env` | object | 否 | — | 支持 ${VAR} 引用。子进程仅继承安全基础变量与此处显式声明的变量。 |
 
 ### activity-feedback
 

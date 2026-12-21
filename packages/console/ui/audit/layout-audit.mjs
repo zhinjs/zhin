@@ -1,5 +1,5 @@
 /**
- * Playwright layout audit of ADR 0063 D20 第 3 条 (`@zhin.js/console-ui/audit`).
+ * Playwright layout audit of ADR 0063 D20 第 3 条 (`@zhin.js/ui/audit`).
  *
  * Reads the computed style of every element at 375 / 768 / 1280 / 1920 px in the light and dark
  * theme and checks:
@@ -23,7 +23,7 @@
  *   shell-overlap   page content does not use position: fixed or a z-index above the shell (D19)
  *
  * Gate or report: {@link auditPage} only collects violations; the caller decides. The
- * `@zhin.js/console-ui` gallery is a gate (visual/audit.spec.ts); Console and plugin pages run the
+ * `@zhin.js/ui` gallery is a gate (visual/audit.spec.ts); Console and plugin pages run the
  * same function and only report (see audit/cli.mjs) until they join the gate (D20, D21).
  *
  * Exemptions (D19: only with a reason, reviewed): an element (and its subtree) with

@@ -82,6 +82,9 @@ describe('reminder Console RPC and declarative page', () => {
       activeCount: 1,
       totalCount: 2,
       completedCount: 1,
+      attentionCount: 0,
+      nextFireAt: new Date(start + 120_000).toISOString(),
+      adminReminders: [],
       reminders: [
         {
           id: task2.id,
@@ -90,6 +93,8 @@ describe('reminder Console RPC and declarative page', () => {
           intervalMs: 60_000,
           status: 'pending',
           conversation: actor.target,
+          when: '2026-10-21 18:02',
+          repeat: 'custom',
         },
         {
           id: task1.id,
@@ -99,6 +104,8 @@ describe('reminder Console RPC and declarative page', () => {
           status: 'cancelled',
           conversation: actor.target,
           detail: '用户取消；已经开始的投递无法撤销',
+          when: '2026-10-21 18:01',
+          repeat: 'none',
         },
       ],
     });
@@ -135,6 +142,54 @@ describe('reminder Console RPC and declarative page', () => {
     expect(afterCancel.activeCount).toBe(1);
     expect(afterCancel.reminders.find(r => r.id === createdRes.id)?.status).toBe('cancelled');
 
+    service.stop();
+    vi.restoreAllMocks();
+  });
+
+  it('creates with a natural time and repeat, and edits a pending reminder from the Console', async () => {
+    const start = Date.UTC(2026, 9, 21, 10, 0, 0); // 18:00 in Asia/Shanghai
+    vi.spyOn(Date, 'now').mockReturnValue(start);
+    const service = new ReminderService(
+      createMemoryStateStore(),
+      { send: vi.fn().mockResolvedValue(null), sendTarget: vi.fn().mockResolvedValue('msg-1') },
+      { timezone: 'Asia/Shanghai', maxTasks: 20, adminMaxTasks: 20, maxTasksPerSender: 8, batchSize: 5, missedGraceSeconds: 15 },
+      'zh-CN',
+    );
+    const rpc = createReminderConsoleRpc(service);
+    const call: PluginConsoleRpcCall = { signal: new AbortController().signal };
+    const run = (name: string, input: Record<string, unknown>) => rpc.methods.get(name)!.handler(input, call) as Promise<Record<string, unknown>>;
+    const target = JSON.stringify({ endpoint: { adapter: 'sandbox', id: 'bot' }, kind: 'group', id: 'g1' });
+
+    const { id } = await run('create', { content: '站会', when: '明天 9 点半', repeat: 'daily', conversation: target }) as { id: string };
+    let [row] = (await service.getConsoleSnapshot()).reminders;
+    expect(row).toMatchObject({ id, when: '2026-10-22 09:30', intervalMs: 86_400_000, repeat: 'daily' });
+    // The same wall-clock form the page shows is accepted back, in the configured timezone.
+    await run('create', { content: '周报', when: '2026-10-23 17:00', conversation: target });
+    expect((await service.getConsoleSnapshot()).reminders.map(item => item.when)).toEqual(['2026-10-22 09:30', '2026-10-23 17:00']);
+    await expect(run('create', { content: 'x', when: '下辈子', conversation: target })).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(run('create', { content: 'x', when: '10 分钟后', repeat: 'yearly', conversation: target })).rejects.toMatchObject({ code: 'invalid_input' });
+
+    await run('update', { id, text: '晨会', when: '2026-10-22 10:00', repeat: 'weekly' });
+    [row] = (await service.getConsoleSnapshot()).reminders;
+    expect(row).toMatchObject({ id, text: '晨会', when: '2026-10-22 10:00', repeat: 'weekly' });
+    // `custom` keeps an interval set in chat that the form cannot show.
+    await service.updateById(id, { text: '晨会', at: start + 3_600_000, intervalMs: 90 * 60_000 });
+    await run('update', { id, text: '晨会', when: '2026-10-22 10:00', repeat: 'custom' });
+    expect((await service.getConsoleSnapshot()).reminders.find(item => item.id === id)).toMatchObject({ intervalMs: 90 * 60_000, repeat: 'custom' });
+    await expect(run('update', { id, text: '晨会', when: '2020-01-01 10:00' })).rejects.toMatchObject({ code: 'invalid_input' });
+
+    // Sending the row's own time back keeps the exact instant, even seconds before it fires.
+    const exact = start + 90_500;
+    await service.updateById(id, { text: '晨会', at: exact, intervalMs: null });
+    const shown = (await service.getConsoleSnapshot()).reminders.find(item => item.id === id)!.when;
+    vi.mocked(Date.now).mockReturnValue(start + 90_000);
+    await run('update', { id, text: '早会', when: shown, repeat: 'none' });
+    expect((await service.getConsoleSnapshot()).reminders.find(item => item.id === id)).toMatchObject({ text: '早会', nextFireAt: new Date(exact).toISOString() });
+    // English input reports the English grammar's reason.
+    await expect(run('update', { id, text: '早会', when: 'tomorrow at 25:00' })).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/^[^\u4e00-\u9fff]+$/u) });
+
+    await run('cancel', { id });
+    await expect(run('update', { id, text: '晨会', when: '2026-10-22 10:00' })).rejects.toMatchObject({ code: 'conflict' });
     service.stop();
     vi.restoreAllMocks();
   });
@@ -185,8 +240,8 @@ describe('reminder Console RPC and declarative page', () => {
     const bp = (ReminderPage as unknown as { spec: { actions: readonly { name: string; modal?: boolean; fields?: readonly { key: string; type?: string }[] }[]; sections: readonly { rowActions?: readonly { name: string }[] }[] } }).spec;
     const createAction = bp.actions.find(a => a.name === 'create')!;
     expect(createAction.modal).toBe(true);
-    expect(createAction.fields?.map(f => f.key)).toEqual(['content', 'minutes', 'conversation']);
+    expect(createAction.fields?.map(f => f.key)).toEqual(['content', 'when', 'repeat', 'conversation']);
     expect(createAction.fields?.find(f => f.key === 'conversation')?.type).toBe('conversation');
-    expect(bp.sections[0]?.rowActions?.map(a => a.name)).toEqual(['cancel', 'delete']);
+    expect(bp.sections[0]?.rowActions?.map(a => a.name)).toEqual(['update', 'cancel', 'delete']);
   });
 });

@@ -7,9 +7,11 @@ import {
   type PluginConsoleRpc,
   type PluginConsoleRpcCall,
   type PluginConsoleRpcInput,
+  type PluginConsoleRpcJson,
 } from 'zhin.js';
 import { reminderServiceToken } from './runtime.js';
-import type { ReminderService } from './service.js';
+import { ReminderInputError, type ReminderService } from './service.js';
+import { ReminderTimeInputError, parseNaturalReminderTime } from './natural-time.js';
 
 function resolveService(
   provided: ReminderService | undefined,
@@ -38,6 +40,55 @@ function parseConsoleConversation(raw: unknown): DeliveryTarget {
   }
 }
 
+/** Repeat choices of the Console form (`none` = one-off). */
+export const REMINDER_REPEAT_MS: Readonly<Record<string, number | null>> = {
+  none: null,
+  hourly: 3_600_000,
+  daily: 86_400_000,
+  weekly: 7 * 86_400_000,
+};
+
+function parseRepeat(raw: unknown): number | null;
+function parseRepeat(raw: unknown, keepCustom: true): number | null | undefined;
+function parseRepeat(raw: unknown, keepCustom = false): number | null | undefined {
+  if (raw === undefined || raw === null || raw === '') return keepCustom ? undefined : null;
+  const key = String(raw);
+  // `custom` is an interval set in chat that the form cannot show: an edit keeps it.
+  if (keepCustom && key === 'custom') return undefined;
+  if (!Object.prototype.hasOwnProperty.call(REMINDER_REPEAT_MS, key)) {
+    throw new PluginConsoleRpcError('invalid_input', '重复方式无效');
+  }
+  return REMINDER_REPEAT_MS[key]!;
+}
+
+/** `10 分钟后` / `明天 9 点` / `2026-12-21 09:00` / `in 10 minutes`, read in the configured timezone. */
+function parseWhen(raw: string, timezone: string): number {
+  const now = Date.now();
+  // English input (`in 10 minutes`, `tomorrow at 09:00`) reports the English grammar's reason.
+  const order = /^[a-z]/iu.test(raw) ? ['en', 'zh-CN'] as const : ['zh-CN', 'en'] as const;
+  try {
+    return parseNaturalReminderTime(raw, { now, timezone, locale: order[0] }).at;
+  } catch (error) {
+    try {
+      return parseNaturalReminderTime(raw, { now, timezone, locale: order[1] }).at;
+    } catch {
+      throw new PluginConsoleRpcError('invalid_input', error instanceof Error ? error.message : '时间格式无效');
+    }
+  }
+}
+
+/** Service input errors become form errors instead of internal failures. */
+async function asInputError<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof ReminderInputError || error instanceof ReminderTimeInputError) {
+      throw new PluginConsoleRpcError('invalid_input', error.message);
+    }
+    throw error;
+  }
+}
+
 export function createReminderConsoleRpc(service?: ReminderService): PluginConsoleRpc {
   const rpc = definePluginConsoleRpc({
     // Day-to-day edits belong to operators; `:write` would otherwise infer `manage` (ADR 0049).
@@ -46,7 +97,26 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
       page: 'index',
       requiredPermissions: ['reminder:read'],
       async handler(_input, call) {
-        return resolveService(service, call).getConsoleSnapshot();
+        const svc = resolveService(service, call);
+        const snapshot = await svc.getConsoleSnapshot();
+        // Administrator reminders live in the Console task center; the page lists them read-only.
+        let adminReminders: Record<string, unknown>[] = [];
+        try {
+          const admin = await svc.administratorTasks.read();
+          adminReminders = admin.tasks.map(task => ({
+            id: task.id,
+            title: task.title,
+            conversation: task.target,
+            state: task.state,
+            nextFireAt: task.nextRunAt ? new Date(task.nextRunAt).toISOString() : '',
+            detail: task.detail ?? '',
+          }));
+        } catch (error) {
+          // The personal list still loads; the task center reports the administrator side itself.
+          console.warn(`[reminder] administrator reminders unavailable: ${error instanceof Error ? error.message : String(error)}`);
+          adminReminders = [];
+        }
+        return { ...snapshot, adminReminders } as unknown as PluginConsoleRpcJson;
       },
     },
     actions: {
@@ -64,12 +134,16 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
           if (!content) {
             throw new PluginConsoleRpcError('invalid_input', '请输入提醒内容');
           }
+          const when = typeof input.when === 'string' ? input.when.trim() : '';
+          const intervalMs = parseRepeat(input.repeat);
+          // `minutes` is the older form field, kept for existing callers.
           const rawMinutes =
             input.minutes !== undefined && input.minutes !== null && input.minutes !== ''
               ? Number(input.minutes)
               : 10;
           const minutes =
             Number.isFinite(rawMinutes) && rawMinutes > 0 ? Math.round(rawMinutes) : 10;
+          const at = when ? parseWhen(when, svc.timezone) : Date.now() + minutes * 60_000;
           let target: DeliveryTarget;
           let senderId: string;
           if (input.conversation !== undefined && input.conversation !== '') {
@@ -94,17 +168,33 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
             });
             senderId = targetId;
           }
-          const task = await svc.add(
-            { senderId, target },
-            content,
-            Date.now() + minutes * 60_000,
-            null,
-          );
+          const task = await asInputError(() => svc.add({ senderId, target }, content, at, intervalMs));
           return {
             ok: true,
             id: task.id,
-            message: `已创建提醒：${content}（${minutes} 分钟后触发）`,
+            message: `已创建提醒：${content}`,
           };
+        },
+      },
+      update: {
+        page: 'index',
+        requiredPermissions: ['reminder:write'],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall) {
+          const svc = resolveService(service, call);
+          const id = typeof input.id === 'string' ? input.id.trim() : '';
+          if (!id) throw new PluginConsoleRpcError('invalid_input', '请提供提醒 ID');
+          const text = typeof input.text === 'string' ? input.text.trim() : '';
+          if (!text) throw new PluginConsoleRpcError('invalid_input', '请输入提醒内容');
+          const when = typeof input.when === 'string' ? input.when.trim() : '';
+          if (!when) throw new PluginConsoleRpcError('invalid_input', '请填写触发时间');
+          const current = (await svc.getConsoleSnapshot()).reminders.find(item => item.id === id);
+          // The form sends the row's own time back unchanged: keep the exact instant (an imminent
+          // or DST-ambiguous wall-clock time would not parse back), so editing only the text works.
+          const at = current && when === current.when ? undefined : parseWhen(when, svc.timezone);
+          const intervalMs = parseRepeat(input.repeat, true);
+          const updated = await asInputError(() => svc.updateById(id, { text, at, intervalMs }));
+          if (!updated) throw new PluginConsoleRpcError('conflict', '这条提醒已经触发、取消或不存在，请刷新');
+          return { ok: true, id, message: `已更新提醒：${text}` };
         },
       },
       cancel: {

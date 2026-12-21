@@ -12,6 +12,7 @@
 | 钉钉 / 飞书 / 企业微信 | 对应 `@zhin.js/adapter-*` | 企业协作平台 |
 | 微信公众号 / 微信 iLink / 微信 iPad | 对应 `@zhin.js/adapter-*` | 微信生态连接 |
 | LINE / Email / GitHub | 对应 `@zhin.js/adapter-*` | 其他消息与事件源 |
+| Bilibili 评论 / Bilibili 直播弹幕 / 抖音直播弹幕 / 掘金评论 | `@zhin.js/adapter-bilibili` / `@zhin.js/adapter-bilibili-live` / `@zhin.js/adapter-douyin-live` / `@zhin.js/adapter-juejin` | 内容平台评论与直播弹幕 |
 
 ## 档位含义
 

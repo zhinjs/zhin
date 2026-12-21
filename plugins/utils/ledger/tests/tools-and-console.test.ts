@@ -196,6 +196,7 @@ describe('ledger AI tools, Console RPC, and declarative page', () => {
           ownerKey: JSON.stringify(['sandbox', 'bot', 'alice']),
           reportLocale: 'zh-CN',
           lastReportDate: '2026-10-21',
+          conversation: { endpoint: { adapter: 'sandbox', id: 'bot' }, kind: 'private', id: 'alice' },
         },
       ],
     });
@@ -218,6 +219,15 @@ describe('ledger AI tools, Console RPC, and declarative page', () => {
     const actionResult = await runtimeRpc.methods.get('runDailyReports')!.handler({}, runtimeCall);
     expect(actionResult).toEqual({ sent: 1 });
 
+    // An operator can stop one person's report; the person can turn it on again in chat.
+    const stop = runtimeRpc.methods.get('stopReport')!;
+    expect(stop.requiredPermissions).toEqual(['ledger:write']);
+    const ownerKey = JSON.stringify(['sandbox', 'bot', 'alice']);
+    await expect(stop.handler({ ownerKey }, runtimeCall)).resolves.toMatchObject({ ok: true });
+    expect(await statusMethod!.handler({}, call)).toMatchObject({ subscriberCount: 0, subscribers: [] });
+    await expect(stop.handler({ ownerKey }, runtimeCall)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(stop.handler({}, runtimeCall)).rejects.toMatchObject({ code: 'invalid_input' });
+
     await fake.dispose();
   });
 
@@ -230,5 +240,8 @@ describe('ledger AI tools, Console RPC, and declarative page', () => {
       requiredPermissions: ['ledger:read'],
     });
     expect(typeof LedgerPage).toBe('function');
+    // The stop row action sends the row's ownerKey to the `stop-report` RPC.
+    const spec = (LedgerPage as unknown as { spec: { sections: readonly { rowKey?: string; rowActions?: readonly { name: string; idParamKey?: string }[] }[] } }).spec;
+    expect(spec.sections[0]).toMatchObject({ rowKey: 'ownerKey', rowActions: [{ name: 'stop-report', idParamKey: 'ownerKey' }] });
   });
 });

@@ -14,7 +14,7 @@ import {
   SelectField,
   Switch,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   DEFAULT_CHECK_INTERVAL_MS,
   DEFAULT_DOWNLOAD_PATH,

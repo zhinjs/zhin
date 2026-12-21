@@ -1,5 +1,5 @@
 /**
- * Smart cell / entry values of the declarative renderer, on `@zhin.js/console-ui` (ADR 0063 P2).
+ * Smart cell / entry values of the declarative renderer, on `@zhin.js/ui` (ADR 0063 P2).
  * Normal states render as muted badges (D15); raw JSON stays collapsed (D18 第 6 条).
  */
 import React, { useState } from 'react';
@@ -17,7 +17,7 @@ import {
   JsonBlock,
   MediaPreview,
   ProgressMeter,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { ConversationLabel } from '../ui/conversation-picker.js';
 import { resolveMediaSrc } from '../mediaSrc.js';
 import { useLocale, type PluginUiText } from '../ui/locale.js';
@@ -29,6 +29,8 @@ export interface SmartValueOptions {
   readonly kind?: DeclarativeColumnType;
   readonly copyable?: boolean;
   readonly toneMap?: Readonly<Record<string, BadgeTone>>;
+  /** Display text per raw value, already in the viewer's language; the tone still follows the raw value. */
+  readonly labels?: Readonly<Record<string, string>>;
 }
 
 export interface CopyState {
@@ -268,7 +270,10 @@ export function renderSmartValue(
   }
   if (type === 'badge') {
     const text = String(raw);
-    return <ToneBadge tone={spec?.toneMap?.[text] ?? classifySemanticStatus(text) ?? 'neutral'}>{text}</ToneBadge>;
+    return <ToneBadge tone={spec?.toneMap?.[text] ?? classifySemanticStatus(text) ?? 'neutral'}>{(spec?.labels && Object.prototype.hasOwnProperty.call(spec.labels, text) ? spec.labels[text] : undefined) ?? text}</ToneBadge>;
+  }
+  if (typeof raw === 'string' && spec?.labels && Object.prototype.hasOwnProperty.call(spec.labels, raw)) {
+    return spec.labels[raw];
   }
   if (type === 'datetime') {
     const date = typeof raw === 'number' || typeof raw === 'string' ? new Date(raw) : null;

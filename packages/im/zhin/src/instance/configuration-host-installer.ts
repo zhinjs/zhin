@@ -1,6 +1,6 @@
 import { adapterFeatureId, isAdapterIndex, isSimulationOnlyAdapterIndex, type AdapterIndex } from '@zhin.js/adapter';
 import { commandFeatureId, defineCommand, type CommandContext, type CommandParams } from '@zhin.js/command';
-import type { ConsoleConfigApplicationStatus } from '@zhin.js/console-protocol';
+import type { ConsoleConfigApplicationStatus } from '@zhin.js/console';
 import { readOperationSession, createMessages, type Locale } from '@zhin.js/kernel';
 import { describeGlobalOwnerRequired } from '@zhin.js/permission';
 import type { RootResourceInstaller } from '@zhin.js/runtime';

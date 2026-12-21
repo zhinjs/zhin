@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/discord/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/discord/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=d7d3d87b97dde031 -->
+<!-- sync-adapter-docs:sha256=55c7c08f6a3b6fd8 -->
 
 # @zhin.js/adapter-discord
 

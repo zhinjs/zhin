@@ -1,5 +1,5 @@
 /*
- * @zhin.js/console-ui — content blocks (ADR 0063 P2): the blocks plugin pages and the declarative
+ * @zhin.js/ui — content blocks (ADR 0063 P2): the blocks plugin pages and the declarative
  * renderers of @zhin.js/client place inside the page shell, next to the P1b layout components
  * (Section, Grid, StatGrid, Table, Card). Semantic tokens only; layout follows the block's own
  * `.console-cq` container, never the viewport (D18).

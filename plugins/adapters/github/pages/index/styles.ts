@@ -1,6 +1,6 @@
 /**
  * Fresh Airy Cyan-Teal theme layer for the GitHub Developer Integration & Subscription Workbench.
- * Uses only `@zhin.js/console-ui` semantic tokens (ADR 0063) for automatic light/dark harmony and
+ * Uses only `@zhin.js/ui` semantic tokens (ADR 0063) for automatic light/dark harmony and
  * audit compliance (zero hardcoded hex, zero raw px, zero Card border overrides).
  */
 export const githubWorkbenchStyles = `

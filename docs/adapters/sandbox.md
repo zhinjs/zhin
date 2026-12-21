@@ -8,7 +8,7 @@ tier: Stable
 本页由 [`plugins/adapters/sandbox/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/sandbox/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=90567c1b61f4727b -->
+<!-- sync-adapter-docs:sha256=e3f76aa47f7617bf -->
 
 # @zhin.js/adapter-sandbox
 
@@ -42,7 +42,7 @@ Sandbox 不需要外部账号。只需用 `zhin start` 启动项目（管理网�
 - `@zhin.js/http` — Root 提供的 `httpHostToken`（WebSocket `/sandbox` + Console HTTP）
 - `@zhin.js/core` — `endpointSpec.events` 入站、`outboundMessageToken` 出站
 - `@zhin.js/page` + `pages/index/index.tsx` — ADR 0046 约定页（`definePage`；路由 `/sandbox`）
-- `@zhin.js/console-ui`（peerDependency，由 Console 提供单例）— 页面的按钮、输入框、下拉框、开关、页签、菜单和确认对话框（ADR 0063）
+- `@zhin.js/ui`（peerDependency，由 Console 提供单例）— 页面的按钮、输入框、下拉框、开关、页签、菜单和确认对话框（ADR 0063）
 
 `zhin start` 拉起的实例装载 `@zhin.js/http`、`ConsoleRuntime` 与
 `ClientBuildModuleRuntime`（HTTP 由管理网关监听并转发）。打开 `http://<host>:<port>/console` 可浏览页面；Sandbox 页

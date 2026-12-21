@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { RUNTIME_FAILURES_FILE } from '@zhin.js/console-protocol';
+import { RUNTIME_FAILURES_FILE } from '@zhin.js/console';
 import { pruneInferenceFailures } from '@zhin.js/agent/runtime';
 import {
   MAX_RUNTIME_FAILURES,

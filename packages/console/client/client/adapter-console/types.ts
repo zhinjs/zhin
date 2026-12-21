@@ -1,5 +1,5 @@
 /** Wire shapes for `plugin.<pluginId>.status` and the shared adapter page. */
-import type { ConsoleEndpointSummary } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary } from '@zhin.js/console';
 
 export interface AdapterConsoleFieldOptionView {
   readonly value: string;

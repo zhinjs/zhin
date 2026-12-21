@@ -10,7 +10,7 @@ import {
   type InstanceRequestContext,
   type InstanceWsOpenInfo,
 } from '@zhin.js/http/bridge';
-import type { ConsolePluginPermissionInfo, GatewayPackageEvent } from '@zhin.js/console-protocol';
+import type { ConsolePluginPermissionInfo, GatewayPackageEvent } from '@zhin.js/console';
 import { startGateway, type GatewayInstanceTransport, type RunningGateway } from '../../src/http/start-gateway.js';
 import { GatewayHttpServer } from '../../src/http/gateway-http-server.js';
 import { registerGatewayEventRoutes } from '../../src/http/gateway-events.js';
@@ -171,6 +171,25 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     const created = await context.call('POST', '/auth/setup', { username: 'owner', password: PASSWORD });
     expect(created.status).toBe(201);
     expect((await context.rpc('iam.users.list', {})).status).toBe(401);
+  });
+
+  it('waits for the store-marker write that follows setup before close() returns', async () => {
+    // The first owner triggers a fire-and-forget store-marker check that opens the project database
+    // (`.zhin/data.sqlite`). It used to outlive `close()`, so removing the project right after the
+    // close raced the SQLite write (ENOTEMPTY on `.zhin`).
+    const context = await gatewayOnly();
+    const opened = vi.spyOn(ProjectDatabase.prototype, 'start');
+    const stopped = vi.spyOn(ProjectDatabase.prototype, 'stop');
+    try {
+      expect((await context.call('POST', '/auth/setup', { username: 'owner', password: PASSWORD })).status).toBe(201);
+      await context.gateway.close();
+      // The marker check opened the project database and closed it again before close() returned.
+      expect(opened.mock.calls.length).toBeGreaterThan(0);
+      expect(Math.max(...stopped.mock.invocationCallOrder)).toBeGreaterThan(Math.max(...opened.mock.invocationCallOrder));
+    } finally {
+      opened.mockRestore();
+      stopped.mockRestore();
+    }
   });
 
   it('keeps every IAM write to signed-in sessions: API tokens only read IAM (#1250)', async () => {

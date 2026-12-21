@@ -1,5 +1,5 @@
 /**
- * Mount module for the plugin page layout audit of `@zhin.js/console-ui/audit`
+ * Mount module for the plugin page layout audit of `@zhin.js/ui/audit`
  * (`ZHIN_UI_AUDIT_MOUNT_MODULE=packages/console/client/audit/mount-plugin-page.tsx`).
  *
  * Renders a plugin page module the way the Console does, with fixture data instead of a Host

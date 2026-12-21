@@ -1,4 +1,4 @@
-import { CONFIG_PATCH_LIMITS } from '@zhin.js/console-protocol';
+import { CONFIG_PATCH_LIMITS } from '@zhin.js/console';
 
 const forbidden = Object.freeze(['__proto__', 'constructor', 'prototype']);
 const simpleSegment = /^[A-Za-z0-9_-]+$/u;

@@ -56,8 +56,7 @@
     "@zhin.js/adapter-onebot-events": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/client": "workspace:*",
-    "@zhin.js/console-contract": "workspace:*",
-    "@zhin.js/console-protocol": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
@@ -77,9 +76,9 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/ws": "^8.18.1",
-    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/http": "workspace:*",
     "@zhin.js/pagemanager": "workspace:*",
+    "@zhin.js/ui": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "typescript": "^6.0.3",
@@ -89,8 +88,8 @@
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/command": "workspace:^",
-    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
+    "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zhin.js": "workspace:^"
@@ -99,7 +98,7 @@
     "@zhin.js/command": {
       "optional": true
     },
-    "@zhin.js/console-ui": {
+    "@zhin.js/ui": {
       "optional": true
     },
     "react": {

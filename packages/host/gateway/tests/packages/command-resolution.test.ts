@@ -98,6 +98,23 @@ describe('package-manager command resolution', () => {
     expect(packageManagerEnv('yarn', ['install', '--no-frozen-lockfile'], env)).toEqual({ PATH: '/bin', YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' });
   });
 
+  it('keeps devDependencies when NODE_ENV=production (production container template)', () => {
+    const env = { NODE_ENV: 'production', PATH: '/bin' };
+    // pnpm 9 and npm otherwise prune devDependencies (e.g. typescript) on every add/remove.
+    expect(packageManagerEnv('pnpm', ['add', 'zhin.js-plugin-x'], env)).toEqual({ ...env, npm_config_production: 'false' });
+    expect(packageManagerEnv('pnpm', ['remove', 'zhin.js-plugin-x'], env)).toEqual({ ...env, npm_config_production: 'false' });
+    expect(packageManagerEnv('npm', ['add', 'zhin.js-plugin-x'], env)).toEqual({ ...env, npm_config_include: 'dev' });
+    expect(packageManagerEnv('npm', ['install', '--no-frozen-lockfile'], { ...env, CI: '1' })).toEqual({ ...env, npm_config_include: 'dev' });
+    expect(packageManagerEnv('yarn', ['add', 'x'], env)).toBe(env);
+    // An explicit choice of the operator wins.
+    const explicit = { ...env, NPM_CONFIG_PRODUCTION: 'true' };
+    expect(packageManagerEnv('pnpm', ['add', 'x'], explicit)).toBe(explicit);
+    const omit = { ...env, npm_config_omit: 'dev' };
+    expect(packageManagerEnv('npm', ['add', 'x'], omit)).toBe(omit);
+    const development = { NODE_ENV: 'development' };
+    expect(packageManagerEnv('pnpm', ['add', 'x'], development)).toBe(development);
+  });
+
   it('passes --no-frozen-lockfile to pnpm and drops CI for npm when spawning', async () => {
     const invocations: { command: string; args: string[]; env: Record<string, unknown> }[] = [];
     const fakeSpawn = ((command: string, args: string[], options: { env: Record<string, unknown> }) => {

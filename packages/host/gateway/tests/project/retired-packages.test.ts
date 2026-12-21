@@ -43,7 +43,7 @@ function workspaceManifests(): Map<string, { dir: string; manifest: Record<strin
  */
 const FORMER_REGISTRY_PACKAGES = [
   '@zhin.js/adapter-process', '@zhin.js/ai-provider', '@zhin.js/config-file', '@zhin.js/config-yaml',
-  '@zhin.js/console', '@zhin.js/console-app', '@zhin.js/console-core', '@zhin.js/console-types',
+  '@zhin.js/console-app', '@zhin.js/console-core', '@zhin.js/console-types',
   '@zhin.js/dependency', '@zhin.js/devteam', '@zhin.js/game-shared', '@zhin.js/hmr', '@zhin.js/host-api',
   '@zhin.js/host-router', '@zhin.js/http-host', '@zhin.js/interaction', '@zhin.js/isolate',
   '@zhin.js/plugin-github-notify', '@zhin.js/plugin-html-renderer', '@zhin.js/plugin-test-kit',
@@ -188,6 +188,26 @@ describe('retired @zhin.js packages (#1250 retired-package-not-flagged)', () => 
       [3, '@zhin.js/host-http/node', '@zhin.js/http/node'],
     ]);
     expect(findRetiredZhinPackage('@zhin.js/http')).toBeUndefined();
+  });
+
+  it('maps the Console contracts into @zhin.js/console and the UI library to @zhin.js/ui', () => {
+    const source = [
+      "import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';",
+      "import { definePage } from '@zhin.js/console-contract';",
+      "import type { ConsolePluginRegister } from '@zhin.js/contract';",
+      "import { Button } from '@zhin.js/console-ui';",
+      "import '@zhin.js/console-ui/styles.css';",
+      "import { CONSOLE_PERMISSIONS as P } from '@zhin.js/console';",
+    ].join('\n');
+    expect(findRetiredImports(source).map(use => [use.line, use.specifier, use.replacement])).toEqual([
+      [1, '@zhin.js/console-protocol', '@zhin.js/console'],
+      [2, '@zhin.js/console-contract', '@zhin.js/console/plugin'],
+      [3, '@zhin.js/contract', '@zhin.js/console/entries'],
+      [4, '@zhin.js/console-ui', '@zhin.js/ui'],
+      [5, '@zhin.js/console-ui/styles.css', '@zhin.js/ui/styles.css'],
+    ]);
+    expect(findRetiredZhinPackage('@zhin.js/console')).toBeUndefined();
+    expect(findRetiredZhinPackage('@zhin.js/ui')).toBeUndefined();
   });
 
   it('ignores specifiers in line and block comments and inside other strings', () => {

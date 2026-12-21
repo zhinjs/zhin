@@ -30,6 +30,17 @@ export function createLedgerConsoleRpc(service?: LedgerService): PluginConsoleRp
       },
     },
     actions: {
+      'stop-report': {
+        page: 'index',
+        requiredPermissions: ['ledger:write'],
+        async handler(input, call) {
+          const ownerKey = typeof input.ownerKey === 'string' ? input.ownerKey : '';
+          if (!ownerKey) throw new PluginConsoleRpcError('invalid_input', '请提供用户');
+          const stopped = await resolveService(service, call).stopDailyReport(ownerKey);
+          if (!stopped) throw new PluginConsoleRpcError('not_found', '这位用户已经没有订阅日报，请刷新');
+          return { ok: true };
+        },
+      },
       'run-daily-reports': {
         page: 'index',
         requiredPermissions: ['ledger:write'],
@@ -43,7 +54,8 @@ export function createLedgerConsoleRpc(service?: LedgerService): PluginConsoleRp
   const methods = rpc.methods as Map<string, ReturnType<PluginConsoleRpc['methods']['get']>>;
   const originalGet = methods.get.bind(methods);
   const originalHas = methods.has.bind(methods);
-  methods.get = (key: string) => originalGet(key === 'runDailyReports' ? 'run-daily-reports' : key);
-  methods.has = (key: string) => originalHas(key === 'runDailyReports' ? 'run-daily-reports' : key);
+  const normalizeKey = (key: string) => key === 'runDailyReports' ? 'run-daily-reports' : key === 'stopReport' ? 'stop-report' : key;
+  methods.get = (key: string) => originalGet(normalizeKey(key));
+  methods.has = (key: string) => originalHas(normalizeKey(key));
   return rpc;
 }

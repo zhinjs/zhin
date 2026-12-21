@@ -22,7 +22,7 @@ describe('Client build adapter', () => {
     const root = await temp();
     const source = join(root, 'pages/status.tsx');
     await writeSource(source, [
-      "import { definePage } from '@zhin.js/console-contract';",
+      "import { definePage } from '@zhin.js/console/plugin';",
       "export const meta = definePage({ title: 'Status', titleI18n: { en: 'Status page', 'zh-CN': '状态页' }, order: 10, requiredRoles: ['admin'] });",
       'export default function Status() { return <main>Status</main>; }',
     ].join('\n'));
@@ -47,8 +47,8 @@ describe('Client build adapter', () => {
     expect(chunk).toContain('/esm/');
     expect(chunk).toMatch(/from\s+"\/esm\/react(?:%7E|~)jsx-runtime\.mjs/);
     expect(chunk).not.toMatch(/from\s+["']react\/jsx-runtime["']/);
-    // `@zhin.js/console-contract` is stubbed/inlined — never left as a bare import.
-    expect(chunk).not.toMatch(/from\s+["']@zhin\.js\/console-contract["']/);
+    // `@zhin.js/console/plugin` is stubbed/inlined — never left as a bare import.
+    expect(chunk).not.toMatch(/from\s+["']@zhin\.js\/console\/plugin["']/);
     // Remote Console loadConsoleEntries requires `register(api)`.
     expect(chunk).toMatch(/export\s+(?:async\s+)?function\s+register\b|export\s*\{\s*[^}]*\bregister\b/);
     expect(chunk).toContain('addRoute');
@@ -113,11 +113,11 @@ describe('Client build adapter', () => {
     });
   });
 
-  it('compiles createDeclarativePage and createAdapterConsolePage from @zhin.js/console-contract without @zhin.js/client in node_modules', async () => {
+  it('compiles createDeclarativePage and createAdapterConsolePage from @zhin.js/console/plugin without @zhin.js/client in node_modules', async () => {
     const root = await temp();
     const declSource = join(root, 'pages/declarative.ts');
     await writeSource(declSource, [
-      "import { definePage, createDeclarativePage } from '@zhin.js/console-contract';",
+      "import { definePage, createDeclarativePage } from '@zhin.js/console/plugin';",
       "export const meta = definePage({ title: 'Declarative Service', group: 'services' });",
       'export default createDeclarativePage({',
       "  title: { zh: '服务', en: 'Declarative Service' },",
@@ -133,7 +133,7 @@ describe('Client build adapter', () => {
 
     const adapterSource = join(root, 'pages/adapter.ts');
     await writeSource(adapterSource, [
-      "import { definePage, createAdapterConsolePage } from '@zhin.js/console-contract';",
+      "import { definePage, createAdapterConsolePage } from '@zhin.js/console/plugin';",
       "export const meta = definePage({ title: 'Demo Adapter', group: 'adapters' });",
       "export default createAdapterConsolePage('demo');",
     ].join('\n'));
@@ -157,7 +157,7 @@ describe('Client build adapter', () => {
     });
     const declChunk = await readFile(join(root, 'dist/client', declArtifact.module.split('/').at(-1)!), 'utf8');
     expect(declChunk).toContain('unbundled synthesized module');
-    expect(declChunk).not.toMatch(/from\s+["']@zhin\.js\/(?:console-contract|client|page)["']/);
+    expect(declChunk).not.toMatch(/from\s+["']@zhin\.js\/(?:console\/plugin|client|page)["']/);
     expect(declChunk).toContain('createDeclarativePage');
 
     const declMod = await import(`data:text/javascript;base64,${Buffer.from(declChunk).toString('base64')}`);
@@ -187,7 +187,7 @@ describe('Client build adapter', () => {
     });
     const adapterChunk = await readFile(join(root, 'dist/client', adapterArtifact.module.split('/').at(-1)!), 'utf8');
     expect(adapterChunk).toContain('unbundled synthesized module');
-    expect(adapterChunk).not.toMatch(/from\s+["']@zhin\.js\/(?:console-contract|client|page)["']/);
+    expect(adapterChunk).not.toMatch(/from\s+["']@zhin\.js\/(?:console\/plugin|client|page)["']/);
     expect(adapterChunk).toContain('createAdapterConsolePage');
 
     const adapterMod = await import(`data:text/javascript;base64,${Buffer.from(adapterChunk).toString('base64')}`);
@@ -207,7 +207,7 @@ describe('Client build adapter', () => {
     // Prebuilt static client asset (`<name>.bundle.js`) mounts without invoking esbuild
     const heavySource = join(root, 'pages/sandbox/index.tsx');
     await writeSource(heavySource, [
-      "import { definePage } from '@zhin.js/console-contract';",
+      "import { definePage } from '@zhin.js/console/plugin';",
       "export const meta = definePage({ title: 'Sandbox' });",
       'export default function Sandbox() { return <main>Sandbox</main>; }',
     ].join('\n'));
@@ -228,7 +228,7 @@ describe('Client build adapter', () => {
     const root = await temp();
     const source = join(root, 'pages/status.tsx');
     await writeSource(source, [
-      "import { definePage } from '@zhin.js/console-contract';",
+      "import { definePage } from '@zhin.js/console/plugin';",
       'const title = process.env.TITLE;',
       'export const meta = definePage({ title });',
       'export default function Status() { return null; }',
@@ -369,7 +369,7 @@ describe('Client build adapter', () => {
     const root = await temp();
     const source = join(root, 'pages/status.tsx');
     await writeSource(source, [
-      "import { definePage } from '@zhin.js/console-contract';",
+      "import { definePage } from '@zhin.js/console/plugin';",
       "export const meta = definePage({ title: 'Status' });",
       'export default function Status() { return null; }',
     ].join('\n'));

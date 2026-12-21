@@ -35,7 +35,7 @@ import {
   type QrStageStatus,
   type TimelineItem,
   type WorkbenchStatusTone,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   AdapterAccountCard,
   AdapterEmptyGuide,

@@ -86,6 +86,10 @@ plugins:
 
 获取音乐的歌词文本。
 
+## 🖥️ Console 页面
+
+Console 侧栏的「点歌登录」页（查看要 `music:read`，改动要 `music:write`，默认属于管理级）：列出 QQ 音乐和网易云音乐是否已登录、登录时间，可以粘贴 Cookie 或退出登录。Cookie 本身不会在页面上显示。扫码登录仍然在私聊里发 `login qq` / `login netease`。
+
 ## 📱 平台适配
 
 ### ICQQ 适配器

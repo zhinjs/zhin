@@ -7,6 +7,7 @@ import {
   scheduleHostToken,
 } from 'zhin.js';
 import { BiliClient } from './src/api.js';
+import { createBilibiliConsoleRpc } from './src/console.js';
 import { resolveBilibiliConfig, type BilibiliConfig } from './src/config.js';
 import { BilibiliWatcher } from './src/poll.js';
 import { bilibiliRuntimeStore, type BiliOutboundPush } from './src/runtime.js';
@@ -18,6 +19,7 @@ import { createInMemoryBiliDb, defineBiliTables, type BiliDb } from './src/store
  * - DB: `databaseHostToken` when configured, otherwise in-memory.
  * - Outbound: `outboundHostToken` pushes live starts / new dynamics.
  * - Schedule: `scheduleHostToken` drives the conservative watcher.
+ * - Console page `pages/index`: subscriptions with live state, add / change / remove, watcher health.
  */
 export default definePlugin<BilibiliConfig>({
   name: 'bilibili',
@@ -52,7 +54,7 @@ export default definePlugin<BilibiliConfig>({
 
     const client = new BiliClient({ timeout: config.timeout, cookie: config.cookie });
     const watcher = new BilibiliWatcher({ db, config, client, outbound: push, signal: context.signal });
-    bilibiliRuntimeStore.provide(context, Object.freeze({
+    const runtime = Object.freeze({
       db,
       migrationScopes,
       config,
@@ -60,7 +62,8 @@ export default definePlugin<BilibiliConfig>({
       outbound: push,
       watcher,
       persistent: database !== undefined,
-    }));
+    });
+    bilibiliRuntimeStore.provide(context, runtime);
 
     if (context.resources.has(scheduleHostToken) && (config.live || config.dynamic)) {
       const dispose = context.resources.use(scheduleHostToken).register({
@@ -76,6 +79,7 @@ export default definePlugin<BilibiliConfig>({
       context.lifecycle.add(dispose);
     }
 
-    return dataMigration ? { dataMigration } : undefined;
+    const consoleRpc = createBilibiliConsoleRpc(runtime);
+    return dataMigration ? { dataMigration, consoleRpc } : { consoleRpc };
   },
 });

@@ -5,7 +5,7 @@ import {
   type ConsoleRpcExtendedCtx,
 } from '../src/console-rpc-extended/index.js';
 import { authorizeConsoleRpc } from '../src/access-control.js';
-import { isConsoleEndpointCapabilityUnsupported } from '@zhin.js/console-protocol';
+import { isConsoleEndpointCapabilityUnsupported } from '@zhin.js/console';
 import { VIEWER } from './fixtures/principals.js';
 
 function makeCtx(overrides: Partial<ConsoleRpcExtendedCtx> = {}): ConsoleRpcExtendedCtx {
@@ -836,6 +836,85 @@ describe('dispatchExtendedConsoleRpc', () => {
         'Content-Type': 'application/json',
         'X-Source': 'zhin',
       });
+    });
+
+    it('keeps stored secrets when schedule:update sends redacted webhook headers back unchanged', async () => {
+      const rows = [
+        {
+          id: 'wh-edit',
+          schedule: { cron: '0 0 12 * * *' },
+          action: {
+            kind: 'webhook',
+            url: 'https://example.com/hook',
+            method: 'POST',
+            headers: { Authorization: 'Bearer secret-jwt', 'x-api-key': 'key-1', 'X-Source': 'zhin' },
+          },
+          notify: { channel: 'silent' },
+        },
+        { id: 'tpl', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'template', template: 'hi' }, notify: { channel: 'silent' } },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        updateJob: vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, ...patch })),
+      };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine as never });
+      const listed = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as {
+        data: { persistent: Array<{ webhook?: { url: string; method?: string; headers?: Record<string, string> } }> };
+      };
+      const shown = listed.data.persistent[0]!.webhook!;
+      expect(shown.headers).toEqual({ Authorization: '***', 'x-api-key': '***', 'X-Source': 'zhin' });
+
+      // The edit form sends every header back; only the URL and a benign header changed.
+      await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { ...shown, url: 'https://example.com/v2', headers: { ...shown.headers, 'X-Source': 'console', 'X-API-KEY': '***' } },
+      }, ctx);
+      // `X-API-KEY` differs from the stored `x-api-key` only in case: it keeps the stored value too.
+      expect(engine.updateJob).toHaveBeenLastCalledWith('wh-edit', {
+        webhook: {
+          url: 'https://example.com/v2',
+          method: 'POST',
+          headers: { Authorization: 'Bearer secret-jwt', 'x-api-key': 'key-1', 'X-Source': 'console', 'X-API-KEY': 'key-1' },
+        },
+      });
+
+      // A new secret value replaces the stored one; a benign header may literally be `***`.
+      await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { url: 'https://example.com/hook', headers: { Authorization: 'Bearer new', 'X-Source': '***' } },
+      }, ctx);
+      expect(engine.updateJob).toHaveBeenLastCalledWith('wh-edit', {
+        webhook: { url: 'https://example.com/hook', headers: { Authorization: 'Bearer new', 'X-Source': '***' } },
+      });
+
+      // A placeholder with nothing stored to keep is refused instead of saving `***` as the secret.
+      engine.updateJob.mockClear();
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { url: 'https://example.com/hook', headers: { 'X-Webhook-Secret': '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('X-Webhook-Secret') });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'tpl',
+        actionKind: 'webhook',
+        webhook: { url: 'https://example.com/hook', headers: { Authorization: '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('Authorization') });
+      // Moving the URL to another origin does not carry the stored secret along.
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'wh-edit',
+        webhook: { url: 'https://attacker.example/hook', headers: { Authorization: '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('别的站点') });
+      expect(engine.updateJob).not.toHaveBeenCalled();
+    });
+
+    it('refuses a redacted placeholder as a sensitive header value in schedule:add', async () => {
+      const engine = { listJobs: vi.fn().mockResolvedValue([]), addJob: vi.fn(async (job: unknown) => job) };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine as never });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        actionKind: 'webhook',
+        webhook: { url: 'https://example.com/hook', headers: { 'X-Api-Key': '***' } },
+      }, ctx)).toMatchObject({ error: expect.stringContaining('X-Api-Key') });
+      expect(engine.addJob).not.toHaveBeenCalled();
     });
 
     it('normalizes canonical, Console, flat and string IM delivery targets and rejects incomplete ones', () => {
