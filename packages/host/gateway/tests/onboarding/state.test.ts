@@ -46,9 +46,17 @@ describe('auto-detection for existing projects', () => {
   it('detects database, adapters and AI from the config', () => {
     expect([...detectConfiguredSteps({})]).toEqual([]);
     expect([...detectConfiguredSteps({
-      database: { dialect: 'sqlite' }, plugins: { sandbox: '@zhin.js/adapter-sandbox', rss: '@zhin.js/plugin-rss' }, ai: { enabled: true },
+      database: { dialect: 'sqlite' }, plugins: { telegram: '@zhin.js/adapter-telegram', rss: '@zhin.js/plugin-rss' }, ai: { enabled: true },
     })].sort()).toEqual(['adapters', 'ai', 'database']);
     expect([...detectConfiguredSteps({ ai: { enabled: false }, plugins: { rss: '@zhin.js/plugin-rss' }, database: 'sqlite' })]).toEqual([]);
+  });
+
+  it('does not count the simulated Sandbox adapter as a configured chat channel', () => {
+    // `create-zhin-app bot -y --adapter sandbox` writes exactly this plugins map.
+    expect([...detectConfiguredSteps({ plugins: { sandbox: '@zhin.js/adapter-sandbox' } })]).toEqual([]);
+    expect([...detectConfiguredSteps({
+      plugins: { sandbox: '@zhin.js/adapter-sandbox', qq: '@zhin.js/adapter-qq' },
+    })]).toEqual(['adapters']);
   });
 
   it('marks configured steps done on first read; owner follows IAM; skipped is never overridden', async () => {

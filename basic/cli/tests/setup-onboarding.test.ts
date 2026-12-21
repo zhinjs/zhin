@@ -59,7 +59,7 @@ async function load(calls: string[][], fail?: string) {
 const readState = () => JSON.parse(fs.readFileSync(path.join(tmp, '.zhin/onboarding.json'), 'utf8'));
 
 describe('zhin setup (non-interactive)', () => {
-  it('-y --adapter sandbox --skip-ai writes config, marks steps and asks nothing', async () => {
+  it('-y --adapter sandbox --skip-ai writes config, marks steps and asks nothing (Sandbox leaves adapters pending)', async () => {
     const calls: string[][] = [];
     const { setupCommand } = await load(calls);
     const inquirer = (await import('inquirer')).default;
@@ -68,9 +68,15 @@ describe('zhin setup (non-interactive)', () => {
     expect(prompt).not.toHaveBeenCalled();
     const config = yaml.parse(fs.readFileSync(path.join(tmp, 'zhin.config.yml'), 'utf8'));
     expect(config.plugins.sandbox).toBe('@zhin.js/adapter-sandbox');
-    expect(readState().steps).toEqual({ database: 'pending', owner: 'pending', ai: 'skipped', adapters: 'done' });
+    expect(readState().steps).toEqual({ database: 'pending', owner: 'pending', ai: 'skipped', adapters: 'pending' });
     expect(calls).toEqual([]);
     expect(fs.existsSync(path.join(tmp, 'SOUL.md'))).toBe(false);
+  });
+
+  it('-y --adapter sandbox --adapter kook marks adapters done once a real chat channel is configured', async () => {
+    const { setupCommand } = await load([]);
+    await setupCommand.parseAsync(['node', 'zhin', '-y', '--adapter', 'sandbox', '--adapter', 'kook', '--skip-ai']);
+    expect(readState().steps).toMatchObject({ adapters: 'done' });
   });
 
   it('--enable-ai --skip-adapters --install installs allowlisted AI packages through the service', async () => {

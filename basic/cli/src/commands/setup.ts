@@ -32,11 +32,16 @@ import {
   finalizeWizardOptions,
   formatAIDependencyHint,
   RECOMMENDED_AI_DEFAULTS,
+  ADAPTERS,
   validateProjectLocale,
   type InitOptions,
 } from '@zhin.js/scaffold-wizard';
 
 import { botInstructionsFile } from '../utils/bot-bootstrap.js';
+
+const SIMULATED_ADAPTER_PACKAGES: ReadonlySet<string> = new Set(
+  ADAPTERS.filter(adapter => adapter.simulated).map(adapter => adapter.package),
+);
 
 function collectValues(value: string, previous: string[] = []): string[] {
   return previous.includes(value) ? previous : [...previous, value];
@@ -190,7 +195,12 @@ export const setupCommand = new Command('setup')
       } else if (options.adapters || all) {
         wizardOptions.adapters = await configureAdapters(locale);
       }
-      if (wizardOptions.adapters) outcomes.adapters = wizardOptions.adapters.instances.length ? 'done' : 'skipped';
+      if (wizardOptions.adapters) {
+        const { instances } = wizardOptions.adapters;
+        // A simulated adapter (the Sandbox) is not a real chat channel: it leaves the step pending.
+        if (!instances.length) outcomes.adapters = 'skipped';
+        else if (instances.some(instance => !SIMULATED_ADAPTER_PACKAGES.has(instance.package))) outcomes.adapters = 'done';
+      }
       else if (options.skipAdapters) outcomes.adapters = 'skipped';
 
       if (options.enableAi) {

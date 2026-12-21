@@ -53,6 +53,8 @@ export interface AdapterDefinition {
   /** 文档：zhin.js.org/adapters/<slug>；索引见 ADAPTERS_DOCS_URL */
   docUrl?: string;
   requiresDatabase?: boolean;
+  /** 本地模拟渠道（如 Sandbox）：不连接真实聊天平台，onboarding 的「连上聊天渠道」不把它算作已完成 */
+  simulated?: boolean;
   configure?: (ctx: import('./adapter-configurers.js').EndpointConfigureContext) => Promise<Record<string, unknown>>;
   fields: AdapterField[];
 }
@@ -88,6 +90,7 @@ export const ADAPTERS: AdapterDefinition[] = [
     needsHttp: true,
     description: '终端 + Remote Console 沙盒页，本地开发首选',
     setupHint: '无需额外凭据；pnpm dev（zhin start --foreground）后可在 Console 沙盒页直接对话。',
+    simulated: true,
     fields: [],
   },
   {

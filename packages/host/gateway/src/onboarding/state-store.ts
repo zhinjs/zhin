@@ -74,7 +74,10 @@ export class OnboardingStateStore {
   }
 }
 
-const ADAPTER_PACKAGES: ReadonlySet<string> = new Set(ADAPTERS.map(adapter => adapter.package));
+/** Real chat channels only: a simulated adapter (the Sandbox) does not complete the `adapters` step. */
+const ADAPTER_PACKAGES: ReadonlySet<string> = new Set(
+  ADAPTERS.filter(adapter => !adapter.simulated).map(adapter => adapter.package),
+);
 
 /** Steps an existing project has already configured (ADR 0053 §4 upgrade rule). */
 export function detectConfiguredSteps(config: Readonly<Record<string, unknown>>): ReadonlySet<OnboardingStep> {
