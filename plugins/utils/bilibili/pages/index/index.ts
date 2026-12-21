@@ -7,7 +7,7 @@ export const meta = definePage({
   icon: 'Tv',
   order: 47,
   requiredPermissions: ['bilibili:read'],
-  keywords: { 'zh-CN': ['b站', '哔哩哔哩', '开播', '动态', 'UP主'], en: ['bilibili', 'live', 'dynamics', 'creator'] },
+  keywords: { 'zh-CN': ['b站', '哔哩哔哩', '开播', '动态', 'UP主'], en: ['live stream', 'dynamics', 'creator', 'uploader'] },
 });
 
 const KIND_OPTIONS = [
