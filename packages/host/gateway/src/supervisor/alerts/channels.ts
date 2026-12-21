@@ -4,7 +4,7 @@
  * `type: bot` channels sent by the running instance through one of its accounts.
  */
 import { createHmac } from 'node:crypto';
-import type { AlertSendPayload } from '@zhin.js/host-http/bridge';
+import type { AlertSendPayload } from '@zhin.js/http/bridge';
 import type { InstanceAlertSendResult } from '../instance-supervisor.js';
 import type { GatewayAlertBotChannel, GatewayAlertChannel, GatewayAlertEvent, GatewayAlertWebhookChannel } from './settings.js';
 
