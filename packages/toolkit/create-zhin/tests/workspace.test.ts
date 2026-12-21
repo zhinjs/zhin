@@ -7,7 +7,7 @@ import { BASE_SKILL_NAMES, DEV_SKILL_NAMES, createWorkspace } from '../src/works
 import { CREATE_BOT_SCRIPTS } from '../src/scripts'
 import type { InitOptions } from '../src/types'
 import { scaffoldDependencyRange } from '@zhin.js/scaffold-wizard'
-import { definePage } from '../../../console/plugin-contract/src/index.js'
+import { definePage } from '../../../console/console/src/plugin/index.js'
 import { extractPageMetadata } from '../../../console/pagemanager/src/client-build/index.js'
 import {
   definePlugin,
@@ -137,7 +137,7 @@ describe('createWorkspace', () => {
     expect(JSON.stringify({ ...pkg.dependencies, ...pkg.devDependencies })).not.toContain('"latest"')
     expect(pkg.dependencies['@zhin.js/adapter-sandbox']).toBe(scaffoldDependencyRange('@zhin.js/adapter-sandbox'))
     expect(pkg.dependencies['@zhin.js/components']).toBe(scaffoldDependencyRange('@zhin.js/components'))
-    expect(pkg.dependencies['@zhin.js/console-contract']).toBe(scaffoldDependencyRange('@zhin.js/console-contract'))
+    expect(pkg.dependencies['@zhin.js/console']).toBe(scaffoldDependencyRange('@zhin.js/console'))
     expect(pkg.dependencies['@zhin.js/page']).toBe(scaffoldDependencyRange('@zhin.js/page'))
     expect(pkg.dependencies['@zhin.js/layout']).toBe(scaffoldDependencyRange('@zhin.js/layout'))
     expect(pkg.dependencies['@zhin.js/skill']).toBe(scaffoldDependencyRange('@zhin.js/skill'))
@@ -195,7 +195,7 @@ describe('createWorkspace', () => {
     expect(cardCommand).toContain("{ label: 'Uptime', value: `${Math.round(process.uptime())}s` }")
     expect(statusCard).toContain("from 'zhin.js/component'")
     expect(statusCard).toContain("from '@zhin.js/components'")
-    expect(page).toContain("from '@zhin.js/console-contract'")
+    expect(page).toContain("from '@zhin.js/console/plugin'")
     expect(page).toContain('definePage(')
     expect(page).toContain('ConsolePageBlueprint')
     expect(page).toContain("kind: 'zhin.console.page-blueprint'")

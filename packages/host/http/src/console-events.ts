@@ -6,7 +6,7 @@ import type {
   ConsoleEventHistoryQuery,
   ConsoleEventPayloadMap,
   KnownConsoleEventType,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { createToken } from '@zhin.js/kernel';
 
 /**

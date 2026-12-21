@@ -1,9 +1,9 @@
 /**
- * Shared stylelint config of ADR 0063 D20 (`@zhin.js/console-ui/stylelint`), for
- * @zhin.js/console-ui itself and for zhinjs/console:
+ * Shared stylelint config of ADR 0063 D20 (`@zhin.js/ui/stylelint`), for
+ * @zhin.js/ui itself and for zhinjs/console:
  *
  *   // stylelint.config.mjs
- *   import { createConsoleStylelintConfig } from '@zhin.js/console-ui/stylelint';
+ *   import { createConsoleStylelintConfig } from '@zhin.js/ui/stylelint';
  *   export default createConsoleStylelintConfig({
  *     shellFiles: ['console-ui/src/shell\\.css$', 'console-ui/src/layouts/'],  // may use @media
  *   });

@@ -6,7 +6,7 @@ import {
 import { VIEWER, userPrincipal } from './fixtures/principals.js';
 import { authorizeConsoleHttp } from '../src/access-control.js';
 import { PLUGIN_SWITCH_REQUIRES_GATEWAY } from '../src/console-plugin-rpc.js';
-import { CONSOLE_SEND_FAILURE_MESSAGES, endpointTransportLabel, isConsoleSendFailure } from '@zhin.js/console-protocol';
+import { CONSOLE_SEND_FAILURE_MESSAGES, endpointTransportLabel, isConsoleSendFailure } from '@zhin.js/console';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, type ConsoleUserPrincipal, type HttpHost } from '@zhin.js/http';
 import type { BridgeRouteTable, InstanceRequestContext, InstanceTransport, InstanceWsOpenInfo } from '@zhin.js/http/bridge';
-import type { GatewayPackageTransactionResult } from '@zhin.js/console-protocol';
+import type { GatewayPackageTransactionResult } from '@zhin.js/console';
 import { GatewayHttpServer } from '../../src/http/gateway-http-server.js';
 import { createGatewayPluginSwitchRpc, isGatewayPluginSwitch, type GatewayPluginSwitchPackages } from '../../src/http/plugin-switch-rpc.js';
 import { GatewayError } from '../../src/packages/errors.js';

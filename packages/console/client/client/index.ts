@@ -40,7 +40,7 @@ export {
   type KnownConsoleEventEnvelope,
   type ParsedConsoleSseFrame,
   type ConsoleLocale,
-} from "@zhin.js/console-protocol";
+} from "@zhin.js/console";
 
 export {
   fetchConsoleEventHistory,
@@ -133,7 +133,7 @@ export {
 } from './ui/rpc.js';
 export { useLocale, detectLocale, translate, formatClock, type PluginUiText } from './ui/locale.js';
 
-// Declarative page renderer on @zhin.js/console-ui (ADR 0063 P2).
+// Declarative page renderer on @zhin.js/ui (ADR 0063 P2).
 export {
   DECLARATIVE_PAGE_CAPABILITIES,
   createDeclarativePage,

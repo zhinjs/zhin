@@ -1,7 +1,7 @@
 /**
  * Transport-independent dispatcher for the gateway's own RPC (`gateway.packages.*`,
  * `gateway.instance.*`, ADR 0054 §4 / §5). The HTTP server maps envelopes onto it; the permission
- * map in `@zhin.js/console-protocol` is checked here, then each service applies its own rules.
+ * map in `@zhin.js/console` is checked here, then each service applies its own rules.
  */
 import {
   GATEWAY_RPC,
@@ -13,7 +13,7 @@ import {
   type GatewayRpcResponse,
   type GatewayRpcType,
   type ConsoleProcessSample,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { OnboardingError } from '../onboarding/errors.js';
 import type { InstanceStatus, InstanceStopOptions } from '../supervisor/instance-supervisor.js';
 import type { InstanceLogLine } from '../supervisor/instance-logs.js';

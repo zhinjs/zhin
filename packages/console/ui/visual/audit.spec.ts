@@ -1,5 +1,5 @@
 /**
- * Layout audit gate of the @zhin.js/console-ui gallery (ADR 0063 D20 第 3 条, D21 P1b): every
+ * Layout audit gate of the @zhin.js/ui gallery (ADR 0063 D20 第 3 条, D21 P1b): every
  * check at 375 / 768 / 1280 / 1920 px in both themes, including open overlays at phone width.
  * Must pass; Console and plugin pages run the same audit in report mode (audit/cli.mjs).
  */

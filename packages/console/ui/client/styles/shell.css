@@ -1,5 +1,5 @@
 /*
- * @zhin.js/console-ui — viewport-level rules (the only file besides the generated tokens that may
+ * @zhin.js/ui — viewport-level rules (the only file besides the generated tokens that may
  * use @media, ADR 0063 D18 / D20): overlays are portaled to <body>, outside every container, so
  * whether they open as a bottom drawer depends on the viewport.
  *

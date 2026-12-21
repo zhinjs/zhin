@@ -1,6 +1,6 @@
 import type { ImRuntime } from '@zhin.js/core/runtime';
 import { readJsonBody, type HttpHost, jsonResponse } from '@zhin.js/http';
-import { CONSOLE_SEND_FAILURE_MESSAGES } from '@zhin.js/console-protocol';
+import { CONSOLE_SEND_FAILURE_MESSAGES } from '@zhin.js/console';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { expectedErrorResponse, internalErrorResponse } from './internal-error.js';
 import { consoleSendFailure } from './send-failure.js';

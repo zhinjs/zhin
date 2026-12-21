@@ -11,7 +11,7 @@ import {
   type AdapterConsoleFieldView,
   type AdapterConsoleStatus,
 } from '@zhin.js/client';
-import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console';
 import type { KookEndpointConfig, LogLevel as KookSdkLogLevel } from '../../src/protocol.js';
 
 export type AdapterConsoleRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;

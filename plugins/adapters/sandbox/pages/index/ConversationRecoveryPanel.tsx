@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MarkdownContent, type MessageSegment, type ConsoleLocale } from '@zhin.js/client';
-import { Button } from '@zhin.js/console-ui';
+import { Button } from '@zhin.js/ui';
 import { sandboxText } from './messages.js';
 import { captureSandboxRequestContext, type SandboxRequestContext } from './sandboxTransport.js';
 import { prependResultPage, readConversationResults, readPendingInteractions, resultDeliveryStatus,

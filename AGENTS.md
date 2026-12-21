@@ -58,7 +58,7 @@ kernel ────────────────────────�
 | IM 组装 | `@zhin.js/core`（含 `handler`、`actor` 与 `@zhin.js/core/runtime`） | 组合 Adapter、Command、Component、Middleware、多 Bot 同场 Venue、入站脊柱（`inbound-spine`）与 Database/Outbound/Inbox Host |
 | Agent Harness | `@zhin.js/harness` | Actor 邮局（Mail / Mailbox / Engagement）、权限单调衰减、预算守恒、GuardKernel 与 Engagement Journal（ADR 0048） |
 | Agent | `@zhin.js/agent`（含 `@zhin.js/agent/runtime`） | 统一信箱入站脊柱（`unified-mailbox-spine`）、ZhinAgent、多模型编排、安全沙箱、MCP 与 Agent/Inference Host |
-| Console | `@zhin.js/console-protocol`、`@zhin.js/console-contract`、`@zhin.js/page`、`@zhin.js/pagemanager`、`@zhin.js/client`、`@zhin.js/console-ui` | RPC/事件协议常量、Server-Driven Blueprints（`definePageBlueprint`）、Web / IM Card / CLI TUI 多端投影与 Console 外壳（`renderPageShell` / `renderConsoleIndex`） |
+| Console | `@zhin.js/console`、`@zhin.js/console/plugin`、`@zhin.js/page`、`@zhin.js/pagemanager`、`@zhin.js/client`、`@zhin.js/ui` | RPC/事件协议常量、Server-Driven Blueprints（`definePageBlueprint`）、Web / IM Card / CLI TUI 多端投影与 Console 外壳（`renderPageShell` / `renderConsoleIndex`） |
 | 门面与运行时 | `zhin.js`（含 `zhin.js/instance` 实例装配根）、`@zhin.js/runtime`（含 `config-file` / `isolate` 子路径）、`@zhin.js/gateway`、`@zhin.js/cli` | 公共入口、generation 编排、Root Host 与进程生命周期；HTTP/Protocol/Speech/HTML-Renderer Host 由 `zhin.js/instance` 装配；CLI 管理项目并按项目解析实例入口 |
 
 `pnpm check:architecture` 强制依赖方向。`packages/im/zhin/src/instance/`（`zhin.js/instance`，ADR 0054 §0）是唯一
@@ -130,7 +130,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 ## 安全注意事项
 
 - 密钥走环境变量并在 `zhin.config.yml` 中以 `${VAR}` 引用（如 `apiKey: ${AI_API_KEY}`），不要硬编码。
-- Console 访问控制（ADR 0049）：用户、角色、会话、API 令牌与审计在项目数据库里；`http.token` 只是初始化令牌（创建第一个所有者之前有效），`http.tokens` 已删除；自动化用 `ZHIN_CONSOLE_TOKEN` 里的 API 令牌。每条 `/api` 路由、每个 Console RPC 与需要 Host 鉴权的 WebSocket 都必须登记在 `@zhin.js/console-protocol` 的权限表里，未登记的对所有账号一律拒绝（所有者也不例外）。适配器 Webhook / 反向 WS 用 `ws(path, { auth: 'protocol' })` 与自己的凭据鉴权（`verifyProtocolAccessToken`）。
+- Console 访问控制（ADR 0049）：用户、角色、会话、API 令牌与审计在项目数据库里；`http.token` 只是初始化令牌（创建第一个所有者之前有效），`http.tokens` 已删除；自动化用 `ZHIN_CONSOLE_TOKEN` 里的 API 令牌。每条 `/api` 路由、每个 Console RPC 与需要 Host 鉴权的 WebSocket 都必须登记在 `@zhin.js/console` 的权限表里，未登记的对所有账号一律拒绝（所有者也不例外）。适配器 Webhook / 反向 WS 用 `ws(path, { auth: 'protocol' })` 与自己的凭据鉴权（`verifyProtocolAccessToken`）。
 - Agent 执行安全：builtin 工具默认 `execSecurity: allowlist`、`execApprovalMode: ask`；工具安全检查统一走 `packages/im/agent/src/security/policy-facade.ts` 的 `runToolPolicies`，新增策略只在声明式策略表注册，builtin 工具不再手写策略链。
 - 新增依赖时注意根 `package.json` 的 `pnpm.overrides` 中已有的安全抬升条目（undici / hono / tar / js-yaml / nodemailer 等）。
 
@@ -154,7 +154,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - packages/im/core/src/plugin-runtime/im/inbound-spine.ts（IM 入站准入、去重、分发与渐进回复脊柱）
 - packages/im/core/src/plugin-runtime/im/inbound-runtime.ts（入站编排、交互协调器与会话事实运行时）
 - packages/im/agent/src/plugin-runtime/ingress/unified-mailbox-spine.ts（统一单会话串行信箱、回合执行与主动唤醒脊柱）
-- packages/console/plugin-contract/src/page.ts（`definePage`、`definePageBlueprint`、`projectBlueprintToImCard`、`projectBlueprintToCliPanel`）
+- packages/console/console/src/plugin/page.ts（`definePage`、`definePageBlueprint`、`projectBlueprintToImCard`、`projectBlueprintToCliPanel`）
 - packages/console/pagemanager/src/shell/page-renderer.ts（`renderPageShell` / `renderConsoleIndex` 外壳与 Blueprint 挂载）
 - packages/im/runtime/src/host/（Root Host、进程生命周期、readiness、start options）；HTTP / Protocol / Speech / HTML-Renderer Host 安装器在 packages/host/http/src/host-installer.ts 与 packages/im/zhin/src/instance/*-host-installer.ts
 - packages/im/agent/src/plugin-runtime/（`agent-runtime.ts`、`full-agent-turn-engine.ts`：Agent 运行时与回合引擎）

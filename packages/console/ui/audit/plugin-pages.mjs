@@ -1,10 +1,10 @@
 /**
  * Audit of plugin Console pages (`auditPluginPages`, ADR 0063 D20 第 3 条): bundles each page with
  * a mount entry (audit/mount-page.jsx), opens it in Chromium with the published
- * `@zhin.js/console-ui/styles.css`, and runs the layout audit at every width × theme.
+ * `@zhin.js/ui/styles.css`, and runs the layout audit at every width × theme.
  *
  * Node side only. Needs `esbuild` and `@playwright/test` (or `playwright`), resolved from the
- * repository first; both are optional peers of @zhin.js/console-ui, never runtime dependencies of
+ * repository first; both are optional peers of @zhin.js/ui, never runtime dependencies of
  * the browser package. A preinstalled Chromium can be selected with PLAYWRIGHT_CHROMIUM_EXECUTABLE.
  *
  * Pages the audit cannot mount on its own (declarative blueprints / adapter pages, rendered by the
@@ -39,7 +39,7 @@ async function importFrom(roots, ids) {
       return { ...(module.default && typeof module.default === 'object' ? module.default : {}), ...module };
     }
   }
-  throw new Error(`@zhin.js/console-ui/audit needs one of ${ids.join(', ')} (optional peer dependency)`);
+  throw new Error(`@zhin.js/ui/audit needs one of ${ids.join(', ')} (optional peer dependency)`);
 }
 
 function resolveDir(id) {
@@ -62,7 +62,7 @@ function resolveDir(id) {
 export async function auditPluginPages(request) {
   const { repoRoot, widths = AUDIT_WIDTHS, themes = AUDIT_THEMES, plugins } = request;
   const styles = join(packageRoot, 'dist/styles.css');
-  if (!existsSync(styles)) throw new Error('@zhin.js/console-ui/audit: dist/styles.css is missing; build @zhin.js/console-ui first');
+  if (!existsSync(styles)) throw new Error('@zhin.js/ui/audit: dist/styles.css is missing; build @zhin.js/ui first');
   const roots = [repoRoot, packageRoot];
   const esbuild = await importFrom(roots, ['esbuild']);
   const { chromium } = await importFrom(roots, ['@playwright/test', 'playwright', 'playwright-core']);
@@ -111,7 +111,7 @@ async function auditOne({ esbuild, browser, work, origin, plugin, pageSpec, widt
       loader: { '.css': 'css', '.svg': 'dataurl', '.png': 'dataurl' },
       define: { 'process.env.NODE_ENV': '"production"' },
       nodePaths: [join(plugin.directory, 'node_modules'), join(repoRoot, 'node_modules'), join(packageRoot, 'node_modules')],
-      // One React and one @zhin.js/console-ui, as in the Console (shared singletons).
+      // One React and one @zhin.js/ui, as in the Console (shared singletons).
       alias: {
         react: resolveDir('react'),
         'react-dom': resolveDir('react-dom'),

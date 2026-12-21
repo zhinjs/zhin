@@ -28,7 +28,7 @@ import {
   type KeyValueItem,
   type StatusTone,
   type WorkbenchStatusTone,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   AdapterAccountCard,
   AdapterEmptyGuide,

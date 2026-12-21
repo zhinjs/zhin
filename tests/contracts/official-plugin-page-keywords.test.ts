@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { pageKeywordsFor, type PageMetadata } from '../../packages/console/plugin-contract/src/page.js';
+import { pageKeywordsFor, type PageMetadata } from '../../packages/console/console/src/plugin/page.js';
 import { listOfficialPluginsWithPages } from '../../scripts/lib/plugin-ui-gate.mjs';
 import { listPluginPages } from '../../scripts/check-plugin-ui-audit.mjs';
 

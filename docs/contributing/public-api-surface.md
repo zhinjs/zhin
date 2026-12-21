@@ -21,7 +21,7 @@
 | API | 稳定性 | 作者 import | 实现包 | 一句话 |
 |-----|--------|-------------|--------|--------|
 | `definePlugin` / `definePluginCapabilityGraph` | `stable` | `zhin.js` | `@zhin.js/kernel` | 约定式插件入口与显式能力图声明，`plugin.ts` 默认导出 |
-| `definePage` / `definePageBlueprint` / `defineAdapterPage` / `defineCommentReviewPage` | `experimental` | `@zhin.js/console-contract` | `@zhin.js/console-protocol` | Console 页面元数据与纯 `.ts` Server-Driven Blueprints（支持 Web / IM Card / CLI TUI 多端投影） |
+| `definePage` / `definePageBlueprint` / `defineAdapterPage` / `defineCommentReviewPage` | `experimental` | `@zhin.js/console/plugin` | `@zhin.js/console` | Console 页面元数据与纯 `.ts` Server-Driven Blueprints（支持 Web / IM Card / CLI TUI 多端投影） |
 | `defineCommand` | `stable` | `zhin.js/command` | `@zhin.js/command` | 命令模块（`commands/*/index.ts` 默认导出） |
 | `defineAdapter` | `stable` | `zhin.js/adapter` | `@zhin.js/adapter` | 适配器模块（`adapters/*/index.ts` 默认导出），`create(context)` 默认返回 `{ client, connect, activate?, send }`，复杂协议可返回 Endpoint 子类 |
 | `defineComponent` | `stable` | `zhin.js/component` | `@zhin.js/component` | Satori/SSR 组件（`components/*/index.ts(x)` 默认导出） |

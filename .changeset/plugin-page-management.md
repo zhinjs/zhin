@@ -1,6 +1,6 @@
 ---
 "@zhin.js/client": patch
-"@zhin.js/console-contract": patch
+"@zhin.js/console": patch
 "@zhin.js/pagemanager": patch
 ---
 

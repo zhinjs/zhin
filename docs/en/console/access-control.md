@@ -93,7 +93,7 @@ Built-in roles cannot be changed or deleted, but can be copied:
 | `mcp.access` / `a2a.access` | Bearer access to the MCP Server and A2A Server |
 | `plugin.perms.read` / `plugin.perms.operate` / `plugin.perms.manage` | Every plugin permission of that level |
 
-Every Console RPC, every `{base}` HTTP route and every Host-authenticated WebSocket is listed in the permission maps of `@zhin.js/console-protocol` (`CONSOLE_RPC_PERMISSIONS`, `CONSOLE_HTTP_PERMISSIONS`, `CONSOLE_WS_PERMISSIONS`); anything unlisted is denied to every signed-in principal.
+Every Console RPC, every `{base}` HTTP route and every Host-authenticated WebSocket is listed in the permission maps of `@zhin.js/console` (`CONSOLE_RPC_PERMISSIONS`, `CONSOLE_HTTP_PERMISSIONS`, `CONSOLE_WS_PERMISSIONS`); anything unlisted is denied to every signed-in principal.
 
 ### Plugin permissions {#plugin-permissions}
 

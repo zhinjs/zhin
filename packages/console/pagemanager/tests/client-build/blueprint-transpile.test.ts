@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ts from 'typescript';
-import * as consoleContract from '@zhin.js/console-contract';
+import * as consoleContract from '@zhin.js/console/plugin';
 import {
   resolveBlueprintRelativeImport,
   transpileBlueprintGraph,
@@ -57,7 +57,7 @@ const PURE_BLUEPRINT_CALL_RE =
   /\b(?:definePageBlueprint|createDeclarativePage|defineAdapterPage|createAdapterConsolePage|defineCommentReviewPage|createCommentReviewPage)\s*\(/u;
 const FORBIDDEN_BROWSER_IMPORT_RE =
   /from\s+['"](?:react|react-dom|@zhin\.js\/client)(?:\/[^'"]*)?['"]/u;
-const CONTRACT_SPECIFIERS = new Set(['@zhin.js/console-contract', '@zhin.js/page', 'zhin.js/page']);
+const CONTRACT_SPECIFIERS = new Set(['@zhin.js/console/plugin', '@zhin.js/page', 'zhin.js/page']);
 
 const temporary: string[] = [];
 afterEach(async () => {
@@ -172,8 +172,8 @@ describe('pure Blueprint transpilation (esbuild vs ts.transpileModule)', () => {
     temporary.push(root);
     const files: Record<string, string> = {
       'pages/index/index.ts': [
-        "import { definePage, definePageBlueprint } from '@zhin.js/console-contract';",
-        "import type { ConsolePageBlueprint } from '@zhin.js/console-contract';",
+        "import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';",
+        "import type { ConsolePageBlueprint } from '@zhin.js/console/plugin';",
         "import { sections, Kind } from './sections.js';",
         "import * as labels from './labels';",
         "import columnsDefault from './columns/index.js';",
@@ -377,7 +377,7 @@ describe('pure Blueprint transpilation (esbuild vs ts.transpileModule)', () => {
     const root = await tempRoot();
     await writeTree(root, {
       'pages/cycle/index.ts': [
-        "import { definePage, definePageBlueprint } from '@zhin.js/console-contract';",
+        "import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';",
         "import { sections } from './sections.js';",
         "export const meta = definePage({ title: 'Cycle' });",
         "export default definePageBlueprint({ title: 'Cycle', sections } as never);",

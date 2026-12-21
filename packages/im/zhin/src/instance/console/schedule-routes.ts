@@ -3,7 +3,7 @@ import { readJsonBody, principalAllows, type ConsolePrincipal, type HttpHost, js
 import type { SnapshotReader } from '@zhin.js/kernel';
 import { parseCron } from '@zhin.js/schedule';
 import { agentConsoleDisabledReason, withGenerationAgentConsole } from './agent-console.js';
-import { consoleFeatureDisabled, type ConsoleApiErrorCode, type ConsoleFeatureDisabledReason } from '@zhin.js/console-protocol';
+import { consoleFeatureDisabled, type ConsoleApiErrorCode, type ConsoleFeatureDisabledReason } from '@zhin.js/console';
 import { expectedErrorResponse, internalErrorResponse } from './internal-error.js';
 import { describeScheduleTarget, parseScheduleTargetSpec, type ScheduleEndpointLookup } from './schedule-target.js';
 

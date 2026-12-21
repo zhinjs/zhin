@@ -1,4 +1,4 @@
-/** stylelint for @zhin.js/console-ui's own styles (ADR 0063 D20): `pnpm --filter @zhin.js/console-ui lint:css`. */
+/** stylelint for @zhin.js/ui's own styles (ADR 0063 D20): `pnpm --filter @zhin.js/ui lint:css`. */
 import { createConsoleStylelintConfig } from './lint/stylelint-config.mjs';
 
 export default createConsoleStylelintConfig({

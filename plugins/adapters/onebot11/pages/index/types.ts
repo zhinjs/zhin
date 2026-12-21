@@ -1,4 +1,4 @@
-import type { ConsoleEndpointSummary } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary } from '@zhin.js/console';
 
 export type Onebot11ConnectionMode = 'ws' | 'wss';
 

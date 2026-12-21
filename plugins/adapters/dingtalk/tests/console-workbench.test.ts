@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
 import DingtalkWorkbenchPage, { meta as dingtalkPageMeta } from '../pages/index/index.js';
 import { DingtalkAccountForm, validateDingtalkForm } from '../pages/index/DingtalkAccountForm.js';
 import { DINGTALK_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
@@ -205,7 +205,7 @@ describe('dingtalk console workbench backend & contracts', () => {
     expect(files.length).toBeGreaterThanOrEqual(6);
 
     const pkgRequire = createRequire(path.resolve(import.meta.dirname, '../package.json'));
-    const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+    const tailwindClassesPath = pkgRequire.resolve('@zhin.js/ui/tailwind-classes');
     const { classifyClassList } = (await import(tailwindClassesPath)) as {
       classifyClassList: (value: string) => { token: string; finding: { rule: string; message: string } }[];
     };
@@ -329,7 +329,7 @@ function extractTextAndButtonAudit(html: string): {
 
 describe('dingtalk workbench SSR, normalizers & RPC client', () => {
   const pkgRequire = createRequire(import.meta.url);
-  const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+  const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/ui/package.json'));
   const { renderToString } = consoleUiRequire('react-dom/server') as {
     renderToString: (element: React.ReactElement) => string;
   };

@@ -7,7 +7,7 @@
 import { lstat, mkdir, chmod, rm, stat } from 'node:fs/promises';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { dirname } from 'node:path';
-import type { GatewayPackageEvent } from '@zhin.js/console-protocol';
+import type { GatewayPackageEvent } from '@zhin.js/console';
 import { isNamedPipe } from './paths.js';
 import {
   handshakeProof,

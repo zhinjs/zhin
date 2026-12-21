@@ -1,4 +1,4 @@
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import { useMemo, useSyncExternalStore } from 'react';
 
 
@@ -77,7 +77,7 @@ const KIT_EN: Readonly<Record<string, string>> = {
   '群号 / 用户 ID / 频道 ID': 'Group / user / channel ID',
   '使用该会话': 'Use this conversation',
   '未启用': 'Disabled',
-  // Declarative renderer on @zhin.js/console-ui (ADR 0063 P2)
+  // Declarative renderer on @zhin.js/ui (ADR 0063 P2)
   '查看 JSON': 'View JSON',
   '执行结果预览': 'Result preview',
   '复制图片数据': 'Copy data URL',

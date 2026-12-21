@@ -15,7 +15,7 @@ import {
   type ConsoleLocale,
   type PluginUiText,
 } from '@zhin.js/client';
-import type { ConsoleEndpointPhase } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointPhase } from '@zhin.js/console';
 import type { EmailEndpointConfig } from '../../src/protocol.js';
 import type { EmailSdkLogLevel } from '../../src/sdk-logger.js';
 

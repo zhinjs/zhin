@@ -65,13 +65,13 @@ With more than two header actions, only `variant: 'primary'` ones (or the first,
 
 ### Multi-surface projection (Web Console / IM Card / CLI TUI)
 
-`@zhin.js/console-contract` includes zero-dependency projectors so commands or CLI tools can reuse your page Blueprint and `status` payload directly:
+`@zhin.js/console/plugin` includes zero-dependency projectors so commands or CLI tools can reuse your page Blueprint and `status` payload directly:
 
 ```ts
 import {
   projectBlueprintToImCard,
   projectBlueprintToCliPanel,
-} from '@zhin.js/console-contract';
+} from '@zhin.js/console/plugin';
 import blueprint, { meta } from '../pages/index/index.js';
 
 // 1. Project into cross-platform IM card segments (Segment[], with interactive action buttons)
@@ -117,7 +117,7 @@ Address = plugin path + page name:
 | `pages/reports/index.tsx` | your bot (root) | `/p-reports` |
 | `pages/index/index.tsx` | your bot (root) | `/` |
 
-`index` maps to the plugin path itself; other pages map to `p-<name>`. Two pages resolving to the same address fail at startup. Implementation: `pageRoute` in `packages/console/plugin-contract/src/page.ts`.
+`index` maps to the plugin path itself; other pages map to `p-<name>`. Two pages resolving to the same address fail at startup. Implementation: `pageRoute` in `packages/console/console/src/plugin/page.ts`.
 
 ## Custom navigation and footer
 
@@ -530,9 +530,9 @@ The Console follows one set of rules for information density, typography, spacin
 - your page looks like part of the same product when it sits next to the Console's own pages;
 - the type scale, spacing, narrow-screen layout changes (tables turning into cards, for example), touch target sizes, focus styles and light/dark mode all come with the components, and your page follows when the Console adjusts its styles later.
 
-The unified component library is `@zhin.js/console-ui` (with a precompiled `styles.css`; see [its README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)). The renderers of declarative, adapter and comment review pages use it (ADR 0063 P2); hand-written pages follow "[Page shell and components](#page-shell)" below. `@zhin.js/client/ui` was removed in ADR 0063 P4, see "[Upgrading from @zhin.js/client/ui](#upgrade-client-ui)".
+The unified component library is `@zhin.js/ui` (with a precompiled `styles.css`; see [its README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)). The renderers of declarative, adapter and comment review pages use it (ADR 0063 P2); hand-written pages follow "[Page shell and components](#page-shell)" below. `@zhin.js/client/ui` was removed in ADR 0063 P4, see "[Upgrading from @zhin.js/client/ui](#upgrade-client-ui)".
 
-Its `tokens/tokens.mjs` is the single source of the scale (ADR 0063 P1b; from 1.3.0 with the "soft cards" values, D34–D41): spacing `space-1`…`space-8` plus `space-4-5` (20px) and `space-6-5` (40px) are the Tailwind keys `1`, `2`, `3`, `4`, `5`, `6`, `8`, `10`, `12`, `16` (`space-5` is `p-6`); eight font sizes `xs` 12 / `sm` 13 / `md` 14 / `lg` 15 / `xl` 17 / `2xl` 22 / `title` 26 / `display` 32 (the old names `label` / `body` / `section` are aliases of `sm` / `md` / `xl`); weights `regular` / `medium` / `strong`; radii `r-0`…`r-7` / `full` (web cards 28, phone cards 24, inputs 14, every button a pill); shadows `e-1`…`e-3` (shadow-sm / md / lg); content width is `reading` (60rem, settings and forms) or `data` (80rem = 1280px, lists and tables, the default). Hand-written pages that use Tailwind can import the generated `@zhin.js/console-ui/theme.css`, so off-scale keys simply do not exist; `@zhin.js/console-ui/audit` is the same layout audit and can be run against your own pages.
+Its `tokens/tokens.mjs` is the single source of the scale (ADR 0063 P1b; from 1.3.0 with the "soft cards" values, D34–D41): spacing `space-1`…`space-8` plus `space-4-5` (20px) and `space-6-5` (40px) are the Tailwind keys `1`, `2`, `3`, `4`, `5`, `6`, `8`, `10`, `12`, `16` (`space-5` is `p-6`); eight font sizes `xs` 12 / `sm` 13 / `md` 14 / `lg` 15 / `xl` 17 / `2xl` 22 / `title` 26 / `display` 32 (the old names `label` / `body` / `section` are aliases of `sm` / `md` / `xl`); weights `regular` / `medium` / `strong`; radii `r-0`…`r-7` / `full` (web cards 28, phone cards 24, inputs 14, every button a pill); shadows `e-1`…`e-3` (shadow-sm / md / lg); content width is `reading` (60rem, settings and forms) or `data` (80rem = 1280px, lists and tables, the default). Hand-written pages that use Tailwind can import the generated `@zhin.js/ui/theme.css`, so off-scale keys simply do not exist; `@zhin.js/ui/audit` is the same layout audit and can be run against your own pages.
 
 Use colors by role (ADR 0063 D34, "soft cards"): the primary color is black or white only (`primary`: the one solid primary button per screen, `Button variant="primary"`, selection, switches); surfaces and text are warm greys (`bg` → `surface` → `sunken` → `raised`; text is only `ink` / `muted` / `faint`); color is for content only, and light (`tint-1`…`5` fills with `accent-1`…`5` icon colors — icon colors draw shapes, never text); states use `ok` / `warn` / `danger` (each with a `-bg`) and `progress` for work in progress; no blue or purple. The brand color `brand` is only for the brand mark. The names the Console and plugins already use (`--background`, `--primary`, `--muted-foreground`, `--border`, `--destructive`, …) map onto the new colors: a plugin page that reads only these names and hard-codes no colors needs no code changes, but the new colors show in the Console only once the Console removes its own overrides of these variables (ADR 0063 item 37). Dangerous actions on a page use `variant="danger-text"` or `destructive-outline`; the solid red `destructive-solid` (alias `danger`) appears only in confirmation dialogs. Motion uses only `--console-motion-fast` / `-base` / `-slow` / `-exit` and `--console-ease-out` / `-fast` / `-exit`. The full rules and the component list are in "[Soft cards: components and usage](#soft-cards)" below.
 
@@ -556,7 +556,7 @@ Use colors by role (ADR 0063 D34, "soft cards"): the primary color is black or w
 
 | Rule | What it checks | Use instead |
 | --- | --- | --- |
-| 1 | Native `<select>` (JSX or `createElement('select')`) | `Select` from `@zhin.js/console-ui` (`SearchableSelect` when it needs search) |
+| 1 | Native `<select>` (JSX or `createElement('select')`) | `Select` from `@zhin.js/ui` (`SearchableSelect` when it needs search) |
 | 2 | Custom page header: `<h1>`, or `PageHeader` / `PluginPage` imported from `@zhin.js/client/ui` (removed; importing it fails the build) | Put the title in `definePage({ title })` and header actions in `usePageChrome()`; start sections at `<h2>` |
 | 3 | Fixed content width: `width` / `max-width` of at least 640px or 40rem (styles, CSS, `max-w-[…]` / `w-[…]`, `max-w-2xl` and up, `max-w-prose`, `max-w-screen-*`), or setting `--console-content-max` yourself | Remove it and leave it to the shell; use `definePage({ fullWidth: true })` for full width |
 | 4 | Raw style values: literal font size, font weight, radius, shadow, padding, margin or gap in a `style` attribute, a style object whose name ends in `style` / `styles`, a CSS string or a stylesheet (`0`, keywords such as `auto` / `none`, and `var(--console-…)` are fine) | Components, or `var(--console-…)` semantic tokens |
@@ -577,7 +577,7 @@ Use `// zhin-ui-ignore 4: …` in scripts and `/* zhin-ui-ignore 4: … */` in s
 **The gate for official plugins.** The official plugins in this repository treat these checks as errors in CI:
 
 - The gate list is [`scripts/plugin-ui-gate.json`](https://github.com/zhinjs/zhin/blob/main/scripts/plugin-ui-gate.json): violations of plugins in `gated` fail, plugins in `pending` are only reported and state the condition for joining; every official plugin with `pages/` must be in one of them. All official plugins are now in `gated` and `pending` is empty (ADR 0063 P2 acceptance); a new official plugin with pages joins `gated` directly.
-- `pnpm check:plugin` runs rules 1–6 (in the PR contracts stage) and `pnpm check:plugin-ui-audit` runs the full Playwright audit (in full validation; the audit tool is `@zhin.js/console-ui/audit` and needs `@zhin.js/console-ui` built; declarative blueprints, adapter pages and comment review pages are rendered by the `@zhin.js/client` renderer mount module `packages/console/client/audit/mount-plugin-page.tsx`, replaceable with `--mount-module` or `ZHIN_UI_AUDIT_MOUNT_MODULE`; a gated page that fails to mount fails the gate). Both use the same list and list violations and every waiver by plugin and check in the run summary.
+- `pnpm check:plugin` runs rules 1–6 (in the PR contracts stage) and `pnpm check:plugin-ui-audit` runs the full Playwright audit (in full validation; the audit tool is `@zhin.js/ui/audit` and needs `@zhin.js/ui` built; declarative blueprints, adapter pages and comment review pages are rendered by the `@zhin.js/client` renderer mount module `packages/console/client/audit/mount-plugin-page.tsx`, replaceable with `--mount-module` or `ZHIN_UI_AUDIT_MOUNT_MODULE`; a gated page that fails to mount fails the gate). Both use the same list and list violations and every waiver by plugin and check in the run summary.
 - The list cannot switch a check off for a plugin or a file; waivers are only the inline comments above, reviewed with the PR.
 
 ## Page shell and components {#page-shell}
@@ -591,11 +591,11 @@ Plugin pages do not draw their own header or container. **The Console renders th
 | Under the plugin detail page: plugin name, description and status (the page `title` becomes the tab label) | Confirmation of dangerous actions (built into the components) |
 
 - **Declarative pages** (`definePageBlueprint`, `defineAdapterPage`, `defineCommentReviewPage`) get the shell automatically: the renderer hands the blueprint's `title`, `description`, form-less `actions`, status badges and refresh setting to the shell and renders only content blocks. The `mark` field (letter tile) of blueprints and comment review specs was removed in ADR 0063 P4; setting it is a type error, so delete it. Actions with `variant: 'danger'` render as outline buttons with a confirmation dialog, and get the default text `Confirm <action>?` when they have no `confirm`, with no change to the plugin. Without a shell around it (an older Console) the renderer draws the header at the top of its content.
-- **Hand-written `.tsx` pages** render only content from their default export, with components from `@zhin.js/console-ui` (declare it in `peerDependencies`; the Console provides one shared copy). For header actions or the refresh control call `usePageChrome` and let the shell place them; it returns `false` when no shell listens, and the page may then draw them itself:
+- **Hand-written `.tsx` pages** render only content from their default export, with components from `@zhin.js/ui` (declare it in `peerDependencies`; the Console provides one shared copy). For header actions or the refresh control call `usePageChrome` and let the shell place them; it returns `false` when no shell listens, and the page may then draw them itself:
 
 ```tsx
 import { useLocale, usePluginRpc } from '@zhin.js/client';
-import { Button, Section, usePageChrome } from '@zhin.js/console-ui';
+import { Button, Section, usePageChrome } from '@zhin.js/ui';
 
 export default function Feeds() {
   const { t } = useLocale();
@@ -608,7 +608,7 @@ export default function Feeds() {
 }
 ```
 
-A page that writes its own `<h1>`, `PageHeader` or `PluginPage` breaks the rule (`zhin plugin check` reports it). The full component list is in the [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md); its layout components and content blocks switch layout by the width of **their own container** (container queries, not the viewport):
+A page that writes its own `<h1>`, `PageHeader` or `PluginPage` breaks the rule (`zhin plugin check` reports it). The full component list is in the [`@zhin.js/ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md); its layout components and content blocks switch layout by the width of **their own container** (container queries, not the viewport):
 
 - **Page and sections**: `PageShell` `width` tells reading / form pages (`reading`, 60rem) from data pages (`data`, 80rem = 1280px, the default) and full-width pages (`full`, i.e. `definePage({ fullWidth: true })`); sections use `Section` (an `<h2>` title, one description, section actions), card grids `Grid` (`auto-fit`, `min` is the narrowest column), statistics `StatGrid` + `StatCard` (two per row in a narrow container; `StatCard` takes a unit, a badge and a footer such as a progress meter), list + detail `ListDetail` (side by side from 90rem, otherwise the detail opens in a side sheet).
 - **Tables and export**: below 40rem of its own width, `Table` turns every row into a card with each cell labelled by its column; `priority="secondary"` columns are omitted from cards so nothing scrolls sideways. `DataTable` from `@zhin.js/client` includes one-click **CSV** (UTF-8 BOM, RFC 4180) and **JSON** (2-space indented) export enabled by default, configurable via `exportable` and `exportFilename`, and exports the pure helpers `formatTableCsv` and `formatTableJson` for custom reuse.
@@ -621,11 +621,11 @@ A page that writes its own `<h1>`, `PageHeader` or `PluginPage` breaks the rule 
 - **Fonts** (D33): the library only defines the font stacks (Inter / JetBrains Mono first, then system fonts); the Console loads the fonts, so plugin pages do not bring their own.
 - **Content blocks** (P2): `ContentStack`, `FormField`, `KeyValueList` (one column in a narrow container), `ProgressMeter`, `Sparkline`, `Timeline`, `Disclosure` (raw IDs and JSON collapsed by default), `CodeText`, `JsonBlock`, `MediaPreview`, `RecordCard` (`Card` + `KeyValueList`) and `LoadingBlock`. They complement the components above without repeating them: sections, grids, stat cards and table cards are the P1b components.
 
-The rules live in the components, and tokens and breakpoints are defined once in `tokens/tokens.mjs`; `@zhin.js/console-ui`'s own styles are held to them by the shared stylelint / ESLint rules (`@zhin.js/console-ui/stylelint`, `@zhin.js/console-ui/eslint`), which plugins can enable for their own styles too.
+The rules live in the components, and tokens and breakpoints are defined once in `tokens/tokens.mjs`; `@zhin.js/ui`'s own styles are held to them by the shared stylelint / ESLint rules (`@zhin.js/ui/stylelint`, `@zhin.js/ui/eslint`), which plugins can enable for their own styles too.
 
 ### Soft cards: components and usage {#soft-cards}
 
-From 1.3.0 `@zhin.js/console-ui` draws the "soft cards" design ([ADR 0063](../../adr/0063-console-plugin-ui-unification.md) D34–D41): large radii, borderless white cards, pill buttons, a black / white primary color and light, colorful content. The component APIs are unchanged and existing pages need no code changes; but the Console's own `theme-tokens.css` / `design-system.css` load after the library and override the palette and size variables of the same names, so **the Console and plugin pages take the new look only once the Console removes those overrides (ADR 0063 item 37)**. New pages combine the components below.
+From 1.3.0 `@zhin.js/ui` draws the "soft cards" design ([ADR 0063](../../adr/0063-console-plugin-ui-unification.md) D34–D41): large radii, borderless white cards, pill buttons, a black / white primary color and light, colorful content. The component APIs are unchanged and existing pages need no code changes; but the Console's own `theme-tokens.css` / `design-system.css` load after the library and override the palette and size variables of the same names, so **the Console and plugin pages take the new look only once the Console removes those overrides (ADR 0063 item 37)**. New pages combine the components below.
 
 **Components**
 
@@ -693,9 +693,9 @@ No "please", no exclamation marks; one name per thing across the plugin.
 | `resolvePluginId`, `resolveSyncPluginId`, `resolveAdapterConsolePluginId` | `@zhin.js/client` root entry |
 | `DeclarativePageView`, `createDeclarativePage`, `DataTable` and the declarative types | `@zhin.js/client` root entry (`DataTable` now uses the new table component; column `fixed` and `responsiveStack` no longer apply, a narrow container shows cards instead) |
 | Conversation helpers such as `ConversationPicker`, `ConversationLabel`, `useConversationDirectory` | `@zhin.js/client` root entry |
-| `zk-` components such as `Button`, `Badge`, `Select`, `Modal`, `Card`, `Tabs`, `Input` | The same or matching components of `@zhin.js/console-ui`; the [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md) lists the property differences (for example `Button variant="danger"` → `variant="destructive-outline"` plus `ConfirmDialog`, `Select` → `SelectField`, `Modal` → `Dialog`) |
+| `zk-` components such as `Button`, `Badge`, `Select`, `Modal`, `Card`, `Tabs`, `Input` | The same or matching components of `@zhin.js/ui`; the [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md) lists the property differences (for example `Button variant="danger"` → `variant="destructive-outline"` plus `ConfirmDialog`, `Select` → `SelectField`, `Modal` → `Dialog`) |
 | `PluginPage`, `PageHeader` | None: the page shell owns the header; hand-written pages use `usePageChrome` |
-| `pluginUiStyles` | None: the styles come from `@zhin.js/console-ui/styles.css`, which the Console loads |
+| `pluginUiStyles` | None: the styles come from `@zhin.js/ui/styles.css`, which the Console loads |
 
 ### Other interfaces removed in ADR 0063 P4 {#p4-removals}
 
@@ -703,21 +703,21 @@ These were deprecated in P1b / P2 and, after a deprecation period of at least on
 
 | Removed | Change |
 | --- | --- |
-| `adapterConsoleStyles`, `conversationPickerStyles` of `@zhin.js/client` (empty strings during the deprecation period) | Delete the imports and the `<style>` elements that inject them; the styles come from `@zhin.js/console-ui/styles.css` |
-| `zk-` class names (`zk-root`, `zk-page`, `zk-card`, `zk-account-editor-host`, …) and `--zk-*` variables | Use `@zhin.js/console-ui` components and `--console-*` tokens; find the adapter page's account editor by `[data-adapter-account-editor]` |
+| `adapterConsoleStyles`, `conversationPickerStyles` of `@zhin.js/client` (empty strings during the deprecation period) | Delete the imports and the `<style>` elements that inject them; the styles come from `@zhin.js/ui/styles.css` |
+| `zk-` class names (`zk-root`, `zk-page`, `zk-card`, `zk-account-editor-host`, …) and `--zk-*` variables | Use `@zhin.js/ui` components and `--console-*` tokens; find the adapter page's account editor by `[data-adapter-account-editor]` |
 | `mark` of blueprints (`definePageBlueprint` / `DeclarativePageSpec`) and comment review specs (`defineCommentReviewPage`) | Delete it; the shell renders the header and there is no letter tile |
-| `Button variant="default"` of `@zhin.js/console-ui` | `variant="soft"`, or no `variant` (`soft` is the default) |
-| Old token aliases of `@zhin.js/console-ui`: `--console-radius-sm/md/lg/xl/2xl`, `--console-shadow-*`, `--console-space-page-x/-y`, `--console-space-section/-stack/-card(-sm)`, `--console-control-height-sm/-lg`, `--console-border-width`, `--console-focus-width`, `--console-duration-fast/-page`, `--console-text-caption/-code/-body-sm/-section-sm/-title-compact`, `--radius` | Use the new names, listed in the "令牌" (tokens) section of the [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md); the stylelint rule `console/no-deprecated-tokens` (`@zhin.js/console-ui/stylelint`) points at each old name in a stylesheet and names its successor |
+| `Button variant="default"` of `@zhin.js/ui` | `variant="soft"`, or no `variant` (`soft` is the default) |
+| Old token aliases of `@zhin.js/ui`: `--console-radius-sm/md/lg/xl/2xl`, `--console-shadow-*`, `--console-space-page-x/-y`, `--console-space-section/-stack/-card(-sm)`, `--console-control-height-sm/-lg`, `--console-border-width`, `--console-focus-width`, `--console-duration-fast/-page`, `--console-text-caption/-code/-body-sm/-section-sm/-title-compact`, `--radius` | Use the new names, listed in the "令牌" (tokens) section of the [`@zhin.js/ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md); the stylelint rule `console/no-deprecated-tokens` (`@zhin.js/ui/stylelint`) points at each old name in a stylesheet and names its successor |
 
-Third-party plugins that are already built bundle the `@zhin.js/client` they use, so removing `@zhin.js/client/ui`, the `zk-` components and `mark` does not break them; they keep their old look until their authors upgrade the dependencies and rebuild, which is when the table above applies. `@zhin.js/console-ui` is different: it is a shared singleton provided by the Console, so once the Console moves to 1.2 a button still written as `variant="default"` loses the soft look (it falls back to the button's base style), and stylesheets that read an old token name such as `var(--console-radius-md)` no longer get it from the component library and may get no value (unless they give a fallback). Move to the new names now. Rule 2 of `zhin plugin check` still points out `PageHeader` / `PluginPage` imported from `@zhin.js/client/ui`.
+Third-party plugins that are already built bundle the `@zhin.js/client` they use, so removing `@zhin.js/client/ui`, the `zk-` components and `mark` does not break them; they keep their old look until their authors upgrade the dependencies and rebuild, which is when the table above applies. `@zhin.js/ui` is different: it is a shared singleton provided by the Console, so once the Console moves to 1.2 a button still written as `variant="default"` loses the soft look (it falls back to the button's base style), and stylesheets that read an old token name such as `var(--console-radius-md)` no longer get it from the component library and may get no value (unless they give a fallback). Move to the new names now. Rule 2 of `zhin plugin check` still points out `PageHeader` / `PluginPage` imported from `@zhin.js/client/ui`.
 
 ## Adapter Console pages
 
-Every built-in platform adapter (`plugins/adapters/*`) ships a pure `.ts` `pages/index/index.ts` that declares a zero-bundle Blueprint using `defineAdapterPage(adapterKey)` from `@zhin.js/console-contract` (no `@zhin.js/client` or React dependency required); the server side uses `createAdapterConsoleRpc(spec)` from `@zhin.js/adapter`:
+Every built-in platform adapter (`plugins/adapters/*`) ships a pure `.ts` `pages/index/index.ts` that declares a zero-bundle Blueprint using `defineAdapterPage(adapterKey)` from `@zhin.js/console/plugin` (no `@zhin.js/client` or React dependency required); the server side uses `createAdapterConsoleRpc(spec)` from `@zhin.js/adapter`:
 
 ```ts
 // pages/index/index.ts
-import { defineAdapterPage, definePage } from '@zhin.js/console-contract';
+import { defineAdapterPage, definePage } from '@zhin.js/console/plugin';
 
 export const meta = definePage({
   title: 'Telegram',
@@ -745,7 +745,7 @@ Keep `createAdapterConsoleRpc` specs limited to public field metadata. Fields ma
 
 ## Comment review pages
 
-Reply-drafting adapters that go "AI drafts → human approves → send" (Bilibili, Juejin) also use pure `.ts` Blueprints: `pages/index/index.ts` calls `defineCommentReviewPage(spec)` from `@zhin.js/console-contract` and gets the account section, login status, draft cards (edit / send / discard draft) and consistent error and stale-data notices. The `spec` only describes what differs per platform: platform name and zh/en copy, the resource noun, field mappers for the account and draft resource, plus optional QR login and polling settings. The server provides `plugin.<pluginId>.status` / `edit` / `send` / `drop`, still implemented per adapter in its own `src/console.ts`. See the [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md) for the full field list.
+Reply-drafting adapters that go "AI drafts → human approves → send" (Bilibili, Juejin) also use pure `.ts` Blueprints: `pages/index/index.ts` calls `defineCommentReviewPage(spec)` from `@zhin.js/console/plugin` and gets the account section, login status, draft cards (edit / send / discard draft) and consistent error and stale-data notices. The `spec` only describes what differs per platform: platform name and zh/en copy, the resource noun, field mappers for the account and draft resource, plus optional QR login and polling settings. The server provides `plugin.<pluginId>.status` / `edit` / `send` / `drop`, still implemented per adapter in its own `src/console.ts`. See the [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md) for the full field list.
 
 ## Saving settings from a page (config:patch)
 
@@ -771,7 +771,7 @@ if (result.status === 'invalid') showErrors(result.errors);
 | Call | Writable scope |
 | --- | --- |
 | With `instanceKey` | The instance's own block `[instanceKey, ...]`, plus Host sub-paths declared in the plugin `schema.json` root under `x-zhin-config.patchPaths` |
-| Without `instanceKey` | `HOST_CONFIG_PATCH_PATHS` (exported by `@zhin.js/console-protocol`; currently `ai.trigger.ambient`) |
+| Without `instanceKey` | `HOST_CONFIG_PATCH_PATHS` (exported by `@zhin.js/console`; currently `ai.trigger.ambient`) |
 
 Declaring cross-scope ownership in a plugin (the TypeSafe decision provider, for example):
 

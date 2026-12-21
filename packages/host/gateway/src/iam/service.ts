@@ -15,7 +15,7 @@ import {
   type ConsolePluginPermissionInfo,
   type ConsolePluginPermissionLevelResolver,
   type ConsoleRolePluginPermission,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import type {
   ConsoleAccessProvider,
   ConsoleAuditEntry,

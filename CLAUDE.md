@@ -76,7 +76,7 @@ packages/im/zhin            # Main entry — IM core; agent via optional peer + 
 packages/host/gateway       # Management gateway (ADR 0054): IAM, terminal, project files; no zhin.js / IM layers
 basic/cli                   # `zhin` CLI: depends on the gateway, never on IM layers
 
-packages/console/{contract,protocol,plugin-contract,page,layout,pagemanager,client,ui}  # 控制台栈（平行，不经 IM 发送链）；ui = @zhin.js/console-ui（浏览器组件库，ADR 0063）
+packages/console/{console,page,layout,pagemanager,client,ui}  # 控制台栈（平行，不经 IM 发送链）；console = @zhin.js/console（契约，/plugin、/entries 子路径）；ui = @zhin.js/ui（浏览器组件库，ADR 0063）
 packages/toolkit/{create-zhin,components,tailwind,html-renderer}         # 脚手架与渲染库
 ```
 
@@ -102,7 +102,7 @@ packages/toolkit/{create-zhin,components,tailwind,html-renderer}         # 脚�
 ### Console access control (ADR 0049)
 
 - Users, roles, sessions, API tokens and the audit log live in the gateway's own SQLite store `.zhin/gateway.db` (ADR 0059; `packages/host/gateway/src/iam/`, `database/gateway-store.ts`), not in the project database and not in config; a supervised instance never opens it (its SQLite connection refuses `ATTACH`), and PostgreSQL / MySQL raw Console SQL runs only on a restricted account (`database.console`, `zhin db console-role`). `http.token` is only a **bootstrap token**: valid until the first owner exists (Console wizard or `zhin console init`), refused everywhere afterwards. `http.tokens` is removed (startup fails). Automation uses user-issued API tokens via `ZHIN_CONSOLE_TOKEN`.
-- Every `/api` route and every Console RPC must be listed in the permission map of `@zhin.js/console-protocol` (`CONSOLE_HTTP_PERMISSIONS`, `CONSOLE_RPC_PERMISSIONS`, `CONSOLE_WS_PERMISSIONS`); unlisted ones are denied to every signed-in principal (owners included). Register a permission whenever you add a route, RPC or host-authenticated socket.
+- Every `/api` route and every Console RPC must be listed in the permission map of `@zhin.js/console` (`CONSOLE_HTTP_PERMISSIONS`, `CONSOLE_RPC_PERMISSIONS`, `CONSOLE_WS_PERMISSIONS`); unlisted ones are denied to every signed-in principal (owners included). Register a permission whenever you add a route, RPC or host-authenticated socket.
 - Plugin routes outside the Console (Webhooks, adapter reverse WebSockets) authenticate themselves: `http.ws(path, { auth: 'protocol' })` plus the plugin's own credential (`verifyProtocolAccessToken`).
 
 ### Plugin system (Plugin Runtime — current)

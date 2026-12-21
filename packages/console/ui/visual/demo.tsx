@@ -1,5 +1,5 @@
 /**
- * Component gallery of @zhin.js/console-ui: the visual regression cases (visual/console-ui.spec.ts)
+ * Component gallery of @zhin.js/ui: the visual regression cases (visual/console-ui.spec.ts)
  * and the layout audit gate (visual/audit.spec.ts, ADR 0063 D20). Built only from package
  * components and package CSS — no inline sizes — so it is also the reference for pages.
  */
@@ -244,7 +244,7 @@ function Gallery() {
         <PageShell width={width}>
           <PageHeader
             title="组件示例"
-            description="@zhin.js/console-ui 的按钮、输入框、下拉框、表格、对话框与页面外壳。"
+            description="@zhin.js/ui 的按钮、输入框、下拉框、表格、对话框与页面外壳。"
             actions={<PageChromeActions store={chrome} />}
             menuActions={headerActions}
             moreActions={[{ label: '清空记录', tone: 'destructive', onSelect: () => setConfirmOpen(true) }]}

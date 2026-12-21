@@ -3,7 +3,7 @@
  * the generator (which writes it as scale.json), the stylelint plugin, the ESLint plugin,
  * `zhin plugin check` and the Playwright layout audit, so they can never disagree.
  *
- * Published as `@zhin.js/console-ui/scale` (this module) and `@zhin.js/console-ui/scale.json`.
+ * Published as `@zhin.js/ui/scale` (this module) and `@zhin.js/ui/scale.json`.
  */
 import * as tokens from './tokens.mjs';
 
@@ -130,7 +130,7 @@ export function buildScale() {
   const radiusSemantic = semanticNames.filter((name) => tokens.semantic[name].kind === 'radius');
   const elevationSemantic = semanticNames.filter((name) => tokens.semantic[name].kind === 'elevation');
   return {
-    $comment: 'Generated from @zhin.js/console-ui tokens/tokens.mjs by tokens/generate.mjs (ADR 0063 D17). Do not edit.',
+    $comment: 'Generated from @zhin.js/ui tokens/tokens.mjs by tokens/generate.mjs (ADR 0063 D17). Do not edit.',
     breakpoints: tokens.breakpoints,
     text: Object.fromEntries(Object.entries(tokens.text).map(([name, { size }]) => [name, size])),
     textAliases: tokens.textAliases,

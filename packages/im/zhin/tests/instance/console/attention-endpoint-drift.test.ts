@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grantsAllow, type ConsoleGrant, type ConsoleScopeTarget } from '@zhin.js/console-protocol';
+import { grantsAllow, type ConsoleGrant, type ConsoleScopeTarget } from '@zhin.js/console';
 import { collectAttention, type AttentionSources } from '../../../src/instance/console/attention.js';
 
 const NOW = Date.parse('2026-11-14T08:00:00.000Z');

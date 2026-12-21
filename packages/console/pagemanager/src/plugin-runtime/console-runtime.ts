@@ -1,5 +1,5 @@
 import { createToken, type SnapshotReader } from '@zhin.js/kernel';
-import type { AccessSnapshot } from '@zhin.js/console-contract';
+import type { AccessSnapshot } from '@zhin.js/console/plugin';
 import { ConsoleCatalog } from './console-catalog.js';
 
 export const consoleRuntimeToken = createToken<ConsoleRuntime>('zhin.console.runtime');

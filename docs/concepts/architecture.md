@@ -103,7 +103,7 @@ Core 从实际入站实例捕获单次操作 Session，提供 Adapter、Endpoint
 | Agent Harness | `@zhin.js/harness` | 多 Agent 协作微内核：Actor 串行信箱（Mailbox）、权限收窄（Authority）、守恒预算账本（BudgetLedger）、确定性准入（GuardKernel）、共享黑板（Blackboard）与唯一事件账本（`engagement_events` Journal） |
 | IM 层 | `@zhin.js/core`（含 handler、actor 与 `@zhin.js/core/runtime` IM Host 安装器） | Plugin、消息入站脊柱（`inbound-spine`）、出站链路、命令分发、多 Bot 协作场所（Venue）及 Database/Outbound/Inbox Host 实现 |
 | Agent | `@zhin.js/agent`（含 `@zhin.js/agent/runtime` Agent/Inference Host 运行时） | 统一信箱入站脊柱（`unified-mailbox-spine`）、多模型编排、协作工具、工具安全策略、MCP client |
-| Console | `@zhin.js/console-protocol`（含 contract / review-kit）、`@zhin.js/pagemanager`、`@zhin.js/client` | Server-Driven Blueprints（`definePageBlueprint`）、多端投影（Web / IM Card / CLI TUI）、Console 外壳渲染（`renderConsoleShell`）与浏览器 SDK |
+| Console | `@zhin.js/console`（含 contract / review-kit）、`@zhin.js/pagemanager`、`@zhin.js/client` | Server-Driven Blueprints（`definePageBlueprint`）、多端投影（Web / IM Card / CLI TUI）、Console 外壳渲染（`renderConsoleShell`）与浏览器 SDK |
 | 门面 | `zhin.js` | 再导出 core 创作面；`zhin.js/agent`、`zhin.js/ai` 子路径按需暴露 |
 | 运行时 | `@zhin.js/runtime`（含 `/config-file`、`/isolate` 子路径） | `RootRuntime`：扫描项目图、组合配置、执行 generation 事务、HMR 及通用 Host 生命周期 |
 | 装配 | `zhin.js/instance` | 实例装配根（ADR 0054 §0）：把各域 Host 装配成进程，并持有 HTTP/Protocol（MCP、A2A）/Speech/HTML-Renderer/Schedule 等通用 Host 安装器（`packages/im/zhin/src/instance/*-host-installer.ts`）与运行时侧 Console 后端 |
@@ -120,7 +120,7 @@ Core 从实际入站实例捕获单次操作 Session，提供 Adapter、Endpoint
 | --- | --- | --- |
 | `create-zhin-app` | 建项目：只问语言、项目名、初始化令牌（ADR 0053） | 只依赖 `@zhin.js/scaffold-wizard` |
 | `@zhin.js/cli`（`zhin` 命令） | 管理项目：`start / stop / restart / status / logs`、`install / uninstall / update`、`console init / user`、`setup`、插件开发工具 | 依赖 `@zhin.js/gateway`，**不依赖 `zhin.js` 与 IM 层** |
-| `@zhin.js/gateway` | 管理网关进程：HTTP 服务器、认证与权限、初始化与引导、实例监管、依赖事务、终端、日志、本地控制套接字 | 依赖 `@zhin.js/http`、`database`、`console-protocol`、`runtime`（仅配置与项目文件工具）、`scaffold-wizard`；**不依赖 `zhin.js` 与 IM 层，不加载插件** |
+| `@zhin.js/gateway` | 管理网关进程：HTTP 服务器、认证与权限、初始化与引导、实例监管、依赖事务、终端、日志、本地控制套接字 | 依赖 `@zhin.js/http`、`database`、`@zhin.js/console`、`runtime`（仅配置与项目文件工具）、`scaffold-wizard`；**不依赖 `zhin.js` 与 IM 层，不加载插件** |
 | `zhin.js` | Zhin 实例：IM Runtime、插件、适配器、Agent；实例装配根 `zhin.js/instance` | 现有 IM 层；HTTP 只通过 `BridgedHttpHost`（`@zhin.js/http/bridge`） |
 
 新项目依赖 `zhin.js`、`@zhin.js/gateway` 与 `@zhin.js/cli`。`pnpm check:architecture` 强制 CLI 与网关不导入 IM 层。

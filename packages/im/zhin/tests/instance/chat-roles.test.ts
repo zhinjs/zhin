@@ -7,7 +7,7 @@ import { authorizeConsoleRpc, principalAllows, type ConsolePrincipal } from '@zh
 import {
   ChatRoleService, ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService,
 } from '../../src/instance/chat-roles.js';
-import { CHAT_ROLES_RPC, featureScopeTarget } from '@zhin.js/console-protocol';
+import { CHAT_ROLES_RPC, featureScopeTarget } from '@zhin.js/console';
 import { defineChatPrincipalTables } from '../../src/instance/chat-principals.js';
 import { chatRoleView, dispatchChatRolesConsoleRpc } from '../../src/instance/console/chat-roles-rpc.js';
 import { sqliteAvailable } from './sqlite-availability.js';

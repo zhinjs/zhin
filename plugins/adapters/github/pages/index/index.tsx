@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import GithubWorkbench, { type GithubWorkbenchPageProps } from './GithubWorkbench.js';
 
 export const meta = definePage({

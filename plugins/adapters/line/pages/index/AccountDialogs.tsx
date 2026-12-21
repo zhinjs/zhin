@@ -14,7 +14,7 @@ import {
   Input,
   Switch,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   DEFAULT_API_BASE_URL,
   DEFAULT_WEBHOOK_PATH,

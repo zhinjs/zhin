@@ -20,7 +20,7 @@
  *
  * This module must not import `node:http` / `ws`: the instance loads it.
  */
-import type { ConsolePluginPermissionInfo } from '@zhin.js/console-protocol';
+import type { ConsolePluginPermissionInfo } from '@zhin.js/console';
 import type { ConsoleAuditEntry, ConsolePrincipal } from '../access-control.js';
 import type { HttpHostAddress } from '../host-options.js';
 import type { RouteMeta } from '../openapi.js';

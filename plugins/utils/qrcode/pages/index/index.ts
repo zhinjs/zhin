@@ -1,4 +1,4 @@
-import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console/plugin';
 import type { QrCodeConsoleStatus, QrCodeHistoryItem } from '../../plugin.js';
 import { QR_DEFAULT_SIZE, QR_HISTORY_LIMIT, QR_MAX_SIZE, QR_MIN_SIZE } from '../../src/constants.js';
 

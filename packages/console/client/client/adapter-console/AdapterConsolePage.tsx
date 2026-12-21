@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console';
 import { useOptionalConsoleClient } from '../console-client-context.js';
 import { consoleRpc, getApiBase, getToken, pluginRpc, PluginRpcError } from '../console-utils/remoteApi.js';
 import {
@@ -30,7 +30,7 @@ import {
   KeyValueList,
   MediaPreview,
   RecordCard,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   ActionButton,
   ChoiceSelect,

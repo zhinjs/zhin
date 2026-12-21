@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClientModuleRequest } from '@zhin.js/kernel';
-import { CONSOLE_SHARED_MODULES_KEY } from '@zhin.js/contract';
+import { CONSOLE_SHARED_MODULES_KEY } from '@zhin.js/console/entries';
 import { TypeScriptClientBuilder } from '../../src/client-build/index.js';
 import {
   ALLOWED_ESM_CANONICAL,
@@ -13,6 +13,7 @@ import {
   CONSOLE_SHARED_MODULE_ISSUES_KEY,
   CONSOLE_SHARED_MODULE_VERSIONS_KEY,
   CONSOLE_UI_MODULE,
+  LEGACY_SHARED_MODULE_IDS,
   buildHostProxyModule,
   classifySharedModuleVersion,
   compilePeerRange,
@@ -92,7 +93,7 @@ describe('peer range compilation and the browser-side version check', () => {
   });
 });
 
-describe('versioned proxy module for @zhin.js/console-ui', () => {
+describe('versioned proxy module for @zhin.js/ui', () => {
   it('serves the Console copy when the range is met and reports missing exports by name', async () => {
     const Button = () => 'button';
     registerHost('0.1.2', { Button });
@@ -103,7 +104,7 @@ describe('versioned proxy module for @zhin.js/console-ui', () => {
     try {
       const mod = await evaluate(proxy('^0.1.0', ['Button', 'RefreshControl']));
       expect(mod.Button).toBe(Button);
-      expect(() => (mod.RefreshControl as () => unknown)()).toThrow('@zhin.js/console-ui@0.1.2 does not export "RefreshControl" (needed by @zhin.js/plugin-rss, built for ^0.1.0)');
+      expect(() => (mod.RefreshControl as () => unknown)()).toThrow('@zhin.js/ui@0.1.2 does not export "RefreshControl" (needed by @zhin.js/plugin-rss, built for ^0.1.0)');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('is missing exports RefreshControl needed by @zhin.js/plugin-rss'));
       expect(globals[CONSOLE_SHARED_MODULE_ISSUES_KEY]).toEqual([
         expect.objectContaining({ kind: 'export', module: CONSOLE_UI_MODULE, missingExports: ['RefreshControl'], hostVersion: '0.1.2', range: '^0.1.0', consumer: '@zhin.js/plugin-rss' }),
@@ -114,11 +115,20 @@ describe('versioned proxy module for @zhin.js/console-ui', () => {
     }
   });
 
+  it('finds the module under its old id on a Console released before the rename', async () => {
+    const Button = () => 'button';
+    globals[CONSOLE_SHARED_MODULES_KEY] = new Map([[LEGACY_SHARED_MODULE_IDS[CONSOLE_UI_MODULE]!, { Button }]]);
+    globals[CONSOLE_SHARED_MODULE_VERSIONS_KEY] = new Map([[LEGACY_SHARED_MODULE_IDS[CONSOLE_UI_MODULE]!, '1.3.1']]);
+    const mod = await evaluate(proxy('^1.3.0', ['Button']));
+    expect(mod.Button).toBe(Button);
+    expect(globals[CONSOLE_SHARED_MODULE_ISSUES_KEY]).toBeUndefined();
+  });
+
   it('refuses an incompatible major version with a clear error', async () => {
     registerHost('1.0.0', { Button: () => null });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await expect(evaluate(proxy('^0.1.0', ['Button']))).rejects.toThrow(
-      '@zhin.js/plugin-rss needs @zhin.js/console-ui ^0.1.0, but the Console provides 1.0.0 (incompatible major version)',
+      '@zhin.js/plugin-rss needs @zhin.js/ui ^0.1.0, but the Console provides 1.0.0 (incompatible major version)',
     );
     expect(globals[CONSOLE_SHARED_MODULE_ISSUES_KEY]).toEqual([expect.objectContaining({ kind: 'major' })]);
   });
@@ -164,7 +174,7 @@ describe('versioned proxy module for @zhin.js/console-ui', () => {
 });
 
 describe('page bundles and /esm URLs', () => {
-  it('shares @zhin.js/console-ui like React (never bundled into a plugin)', () => {
+  it('shares @zhin.js/ui like React (never bundled into a plugin)', () => {
     expect(ALLOWED_ESM_CANONICAL.has(CONSOLE_UI_MODULE)).toBe(true);
   });
 
@@ -177,17 +187,17 @@ describe('page bundles and /esm URLs', () => {
       imports: ['Button', 'Card'],
     });
     expect(sharedModuleRequestFromSearchParams(new URLSearchParams('v=1'))).toBeUndefined();
-    const rewritten = rewriteBareImportsForBrowser('import { Button } from "@zhin.js/console-ui";', '/', '', {
+    const rewritten = rewriteBareImportsForBrowser('import { Button } from "@zhin.js/ui";', '/', '', {
       sharedModules: { [CONSOLE_UI_MODULE]: { range: '^0.1.0', imports: ['Button'] } },
     });
-    expect(rewritten).toMatch(/from "\/esm\/%40zhin\.js~console-ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&imports=Button"/u);
+    expect(rewritten).toMatch(/from "\/esm\/%40zhin\.js~ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&imports=Button"/u);
   });
 
   it('reads the named imports of a bundle', () => {
     const code = [
-      'import { Button, Card as C } from "@zhin.js/console-ui";',
-      'import UI, { Table } from "@zhin.js/console-ui";',
-      'export { Badge } from "@zhin.js/console-ui";',
+      'import { Button, Card as C } from "@zhin.js/ui";',
+      'import UI, { Table } from "@zhin.js/ui";',
+      'export { Badge } from "@zhin.js/ui";',
       'import { useState } from "react";',
     ].join('\n');
     expect(importedNames(code, CONSOLE_UI_MODULE)).toEqual(['Badge', 'Button', 'Card', 'Table']);
@@ -205,8 +215,8 @@ describe('page bundles and /esm URLs', () => {
     const root = await temp();
     const pluginDir = join(root, 'plugins/rss');
     await mkdir(join(pluginDir, 'pages/feeds'), { recursive: true });
-    await mkdir(join(root, 'node_modules/@zhin.js/console-ui'), { recursive: true });
-    await writeFile(join(root, 'node_modules/@zhin.js/console-ui/package.json'), JSON.stringify({ name: CONSOLE_UI_MODULE, version: '0.1.4' }));
+    await mkdir(join(root, 'node_modules/@zhin.js/ui'), { recursive: true });
+    await writeFile(join(root, 'node_modules/@zhin.js/ui/package.json'), JSON.stringify({ name: CONSOLE_UI_MODULE, version: '0.1.4' }));
     const page = join(pluginDir, 'pages/feeds/index.tsx');
     await writeFile(join(pluginDir, 'package.json'), JSON.stringify({ name: '@zhin.js/plugin-rss', peerDependencies: { [CONSOLE_UI_MODULE]: 'workspace:^' } }));
     expect(peerRangeForPage(page, CONSOLE_UI_MODULE, root)).toEqual({ range: '^0.1.4', consumer: '@zhin.js/plugin-rss' });
@@ -216,17 +226,17 @@ describe('page bundles and /esm URLs', () => {
     expect(peerRangeForPage(page, CONSOLE_UI_MODULE, root)).toEqual({ consumer: '@zhin.js/plugin-rss' });
   });
 
-  it('builds a .tsx page that imports @zhin.js/console-ui into a Host-proxied import carrying the peer range', async () => {
+  it('builds a .tsx page that imports @zhin.js/ui into a Host-proxied import carrying the peer range', async () => {
     const root = await temp();
     const pluginDir = join(root, 'plugins/rss');
     const source = join(pluginDir, 'pages/feeds/index.tsx');
     await mkdir(dirname(source), { recursive: true });
     await writeFile(join(pluginDir, 'package.json'), JSON.stringify({ name: '@zhin.js/plugin-rss', peerDependencies: { [CONSOLE_UI_MODULE]: '^0.1.0' } }));
     await writeFile(source, [
-      "import { definePage } from '@zhin.js/console-contract';",
-      "import { Button, cn } from '@zhin.js/console-ui';",
-      "import { cn as cn2 } from '@zhin.js/console-ui/cn';",
-      "import '@zhin.js/console-ui/styles.css';",
+      "import { definePage } from '@zhin.js/console/plugin';",
+      "import { Button, cn } from '@zhin.js/ui';",
+      "import { cn as cn2 } from '@zhin.js/ui/cn';",
+      "import '@zhin.js/ui/styles.css';",
       "export const meta = definePage({ title: 'Feeds', keywords: { 'zh-CN': ['订阅'], en: ['rss'] } });",
       'export default function Feeds() { return <Button className={cn("a", cn2("b"))}>Feeds</Button>; }',
     ].join('\n'));
@@ -235,25 +245,26 @@ describe('page bundles and /esm URLs', () => {
     const artifact = await builder.load<{ module: string; metadata: unknown }>(source, request);
     expect(artifact.metadata).toMatchObject({ keywords: { 'zh-CN': ['订阅'], en: ['rss'] } });
     const chunk = await readFile(join(root, 'dist', artifact.module.split('/').at(-1)!), 'utf8');
-    expect(chunk).not.toMatch(/from\s*["']@zhin\.js\/console-ui/u);
-    expect(chunk).toMatch(/from "\/esm\/%40zhin\.js~console-ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&consumer=%40zhin\.js%2Fplugin-rss&imports=Button%2Ccn"/u);
+    expect(chunk).not.toMatch(/from\s*["']@zhin\.js\/(?:ui|console-ui)/u);
+    expect(chunk).toMatch(/from "\/esm\/%40zhin\.js~ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&consumer=%40zhin\.js%2Fplugin-rss&imports=Button%2Ccn"/u);
     expect(chunk).not.toContain('styles.css');
 
     // The register wrapper puts keywords into the route meta the Console reads.
     const runnable = chunk
       .replace(/(["'])\/esm\/react(?:%7E|~)jsx-runtime\.mjs(?:\?[^"']*)?\1/gu, JSON.stringify('data:text/javascript,export const jsx=()=>null;export const jsxs=jsx;'))
-      .replace(/(["'])\/esm\/%40zhin\.js~console-ui\.mjs(?:\?[^"']*)?\1/gu, JSON.stringify('data:text/javascript,export const Button=()=>null;export const cn=(...a)=>a.join(" ");'));
+      .replace(/(["'])\/esm\/%40zhin\.js~ui\.mjs(?:\?[^"']*)?\1/gu, JSON.stringify('data:text/javascript,export const Button=()=>null;export const cn=(...a)=>a.join(" ");'));
     const browserModule = await import(`data:text/javascript;base64,${Buffer.from(runnable).toString('base64')}`);
     const routes: { meta?: Record<string, unknown> }[] = [];
     browserModule.register({ React: { createElement: (...args: unknown[]) => args }, addRoute: (route: { meta?: Record<string, unknown> }) => routes.push(route), addTool: () => 'feeds' });
     expect(routes[0]?.meta).toMatchObject({ keywords: { 'zh-CN': ['订阅'], en: ['rss'] } });
   });
 
-  it('uses the same global keys as @zhin.js/console-ui', () => {
+  it('uses the same global keys as @zhin.js/ui', () => {
     const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../ui/client/shared-module.ts'), 'utf8');
     expect(source).toContain(`CONSOLE_SHARED_MODULE_VERSIONS_KEY = '${CONSOLE_SHARED_MODULE_VERSIONS_KEY}'`);
     expect(source).toContain(`CONSOLE_SHARED_MODULE_ISSUES_KEY = '${CONSOLE_SHARED_MODULE_ISSUES_KEY}'`);
     expect(source).toContain(`CONSOLE_SHARED_MODULE_ISSUE_EVENT = '${CONSOLE_SHARED_MODULE_ISSUE_EVENT}'`);
     expect(source).toContain(`CONSOLE_UI_MODULE_ID = '${CONSOLE_UI_MODULE}'`);
+    expect(source).toContain(`LEGACY_CONSOLE_UI_MODULE_ID = '${LEGACY_SHARED_MODULE_IDS[CONSOLE_UI_MODULE]}'`);
   });
 });

@@ -36,7 +36,7 @@
     "test": "vitest run --root ../../.. packages/host/http/tests"
   },
   "dependencies": {
-    "@zhin.js/console-protocol": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/schedule": "workspace:*",
     "@zhin.js/kernel": "workspace:*",

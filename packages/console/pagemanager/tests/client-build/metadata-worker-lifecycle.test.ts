@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 const pageSource = (title: string): string => [
-  "import { definePage } from '@zhin.js/console-contract';",
+  "import { definePage } from '@zhin.js/console/plugin';",
   `export const meta = definePage({ title: '${title}' });`,
   'export default 1;',
 ].join('\n');

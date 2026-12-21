@@ -231,7 +231,7 @@ function normalizeMethod(
   });
 }
 
-// Same shape as `CONSOLE_PLUGIN_PERMISSION_PATTERN` in @zhin.js/console-protocol (this package has no deps).
+// Same shape as `CONSOLE_PLUGIN_PERMISSION_PATTERN` in @zhin.js/console (this package has no deps).
 const permissionIdPattern = /^[a-z][a-z0-9_-]{0,63}:[a-z][a-z0-9_.-]{0,63}$/u;
 const permissionLevels: ReadonlySet<string> = new Set(['read', 'operate', 'manage']);
 

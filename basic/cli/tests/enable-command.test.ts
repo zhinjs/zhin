@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GatewayPackageTransactionResult } from '@zhin.js/console-protocol';
+import type { GatewayPackageTransactionResult } from '@zhin.js/console';
 import { gatewaySocketPath, LocalControlServer } from '@zhin.js/gateway/local';
 import { runPluginEnablement, type PluginEnablementLog } from '../src/commands/enable.js';
 import { renderTransactionResult, type Output } from '../src/utils/gateway.js';

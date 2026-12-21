@@ -1,7 +1,7 @@
 /**
  * Console navigation sections (ADR 0052); a Page declares which one its entry belongs to.
  * Kept dependency-free here; `tests/contracts/console-page-sections.test.ts` keeps it equal
- * to the wire vocabulary in `@zhin.js/console-protocol`.
+ * to the wire vocabulary in `@zhin.js/console`.
  */
 export const CONSOLE_PAGE_SECTIONS = Object.freeze([
   'overview', 'conversations', 'features', 'plugins', 'ops', 'access',
@@ -12,7 +12,7 @@ export type ConsolePageSection = (typeof CONSOLE_PAGE_SECTIONS)[number];
 /**
  * Display language of Page `titleI18n` / `keywords` and declarative UI. Kept dependency-free like
  * the sections above; `tests/contracts/locale-types.test.ts` keeps it equal to `ConsoleLocale` of
- * `@zhin.js/console-protocol` and `Locale` of `@zhin.js/kernel`.
+ * `@zhin.js/console` and `Locale` of `@zhin.js/kernel`.
  */
 export type ConsoleLocale = 'zh-CN' | 'en';
 

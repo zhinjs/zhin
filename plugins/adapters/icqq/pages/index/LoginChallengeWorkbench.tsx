@@ -10,7 +10,7 @@ import {
   Input,
   QrStageCard,
   type QrStageStatus,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   IconCopy,
   IconExternalLink,

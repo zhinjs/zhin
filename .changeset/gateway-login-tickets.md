@@ -1,6 +1,6 @@
 ---
 '@zhin.js/gateway': patch
-'@zhin.js/console-protocol': patch
+'@zhin.js/console': patch
 '@zhin.js/runtime': patch
 '@zhin.js/agent': patch
 ---

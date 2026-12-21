@@ -1,4 +1,4 @@
-import type { GatewayRpcErrorCode, GatewayRpcErrorDetails } from '@zhin.js/console-protocol';
+import type { GatewayRpcErrorCode, GatewayRpcErrorDetails } from '@zhin.js/console';
 
 const STATUS: Readonly<Record<GatewayRpcErrorCode, number>> = {
   invalid_input: 400,

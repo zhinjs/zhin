@@ -7,7 +7,7 @@ import {
   ConsoleUiI18nProvider,
   PageChromeProvider,
   createPageChromeStore,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import WeixinIlinkPage, { meta as weixinIlinkPageMeta } from '../pages/index/index.js';
 import { WEIXIN_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 describe('weixin-ilink console workbench UI', () => {
-  it('uses @zhin.js/console-ui primitives without native HTML controls or missing .js relative imports', () => {
+  it('uses @zhin.js/ui primitives without native HTML controls or missing .js relative imports', () => {
     const pageDir = path.resolve(import.meta.dirname, '../pages/index');
     const files = fs.readdirSync(pageDir).filter((file) => /\.(?:ts|tsx)$/u.test(file));
     expect(files).toContain('index.tsx');

@@ -1,4 +1,4 @@
-import type { ConsoleEventDelivery } from '@zhin.js/console-protocol';
+import type { ConsoleEventDelivery } from '@zhin.js/console';
 
 export interface BaseMessage {
   type: string;

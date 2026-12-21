@@ -49,7 +49,7 @@ import { findConfigFile } from '@zhin.js/gateway/project';
 
 ## 依赖边界
 
-依赖 `@zhin.js/http`、`@zhin.js/database`、`@zhin.js/console-protocol`、`@zhin.js/runtime`（仅配置与项目文件工具）、
+依赖 `@zhin.js/http`、`@zhin.js/database`、`@zhin.js/console`、`@zhin.js/runtime`（仅配置与项目文件工具）、
 `@zhin.js/kernel`（契约）与 `@zhin.js/scaffold-wizard`。需要 IM 类型时在本包内定义窄接口，不导入 IM 包。
 终端后端 `node-pty` / `ssh2` 是可选依赖，首次使用时才加载。
 

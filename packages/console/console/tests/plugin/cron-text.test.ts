@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeCron, evaluateDeclarativeValue, isDeclarativeValueExpr } from '../src/index.js';
+import { describeCron, evaluateDeclarativeValue, isDeclarativeValueExpr } from '../../src/plugin/index.js';
 
 describe('$cron value expression', () => {
   it('reads common cron shapes in plain words', () => {

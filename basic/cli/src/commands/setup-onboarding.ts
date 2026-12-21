@@ -4,7 +4,7 @@
  * install is a gateway dependency transaction (`gateway.packages.install` over the local socket:
  * stop instance, install, start, roll back on failure) instead of touching `node_modules` under it.
  */
-import type { GatewayPackageTransactionResult } from '@zhin.js/console-protocol';
+import type { GatewayPackageTransactionResult } from '@zhin.js/console';
 import { OnboardingService, type InstallEvent, type InstallReport, type OnboardingStepStatus } from '@zhin.js/gateway/onboarding';
 import { configurationHints, describeGatewayError, probeGateway, runPackageOperationViaGateway, type GatewayTarget } from '../utils/gateway.js';
 

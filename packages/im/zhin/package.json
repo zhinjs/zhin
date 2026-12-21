@@ -113,7 +113,7 @@
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/command": "workspace:*",
     "@zhin.js/component": "workspace:*",
-    "@zhin.js/console-protocol": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/database": "workspace:*",
     "@zhin.js/harness": "workspace:*",

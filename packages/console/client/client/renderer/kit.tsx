@@ -1,14 +1,14 @@
 /**
  * Shared building blocks of the three declarative renderers (`DeclarativePageView`,
- * `AdapterConsolePage`, `CommentReviewPage`), on top of `@zhin.js/console-ui` (ADR 0063 P2).
+ * `AdapterConsolePage`, `CommentReviewPage`), on top of `@zhin.js/ui` (ADR 0063 P2).
  *
  * - The page header (title, description, actions, refresh) goes to the shell through
  *   `usePageChrome`; without a shell (an older Console) the renderer draws it inside the content.
  * - Dangerous actions are outline buttons with a confirmation dialog; solid red is only on the
  *   dialog's confirm button (决策 5).
- * - No `zk-` classes and no injected styles: everything comes from `@zhin.js/console-ui/styles.css`.
+ * - No `zk-` classes and no injected styles: everything comes from `@zhin.js/ui/styles.css`.
  */
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import React, { useId, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -31,7 +31,7 @@ import {
   type BadgeProps,
   type ButtonProps,
   type RefreshControlProps,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 
 /** Tones of the declarative contract (`DeclarativeBadgeTone`). */
 export type RendererTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
@@ -290,7 +290,7 @@ export function NoticeBlock({ tone = 'info', children, onDismiss, dismissLabel, 
 }
 
 /** Loading placeholder; the console-ui block (skeleton lines sized by tokens, no utility classes). */
-export { LoadingBlock } from '@zhin.js/console-ui';
+export { LoadingBlock } from '@zhin.js/ui';
 
 export function ErrorBlock({ message, details, onRetry }: { readonly message: string; readonly details?: string; readonly onRetry?: () => void }) {
   return <ErrorAlert error={message} onRetry={onRetry} {...(details && details !== message ? { technicalDetail: details } : {})} />;

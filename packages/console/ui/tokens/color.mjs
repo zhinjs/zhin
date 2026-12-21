@@ -1,5 +1,5 @@
 /**
- * Color math for the color-role checks of @zhin.js/console-ui (ADR 0063 「色板角色与信号色」,
+ * Color math for the color-role checks of @zhin.js/ui (ADR 0063 「色板角色与信号色」,
  * zhinjs/console#125): HSL triplets as written in the tokens → sRGB → WCAG 2 contrast and
  * CIELAB / CIEDE2000. Used by tests/contrast.test.ts; no dependencies.
  */

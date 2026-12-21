@@ -3,7 +3,7 @@ import {
   CONSOLE_INTERNAL_ERROR_MESSAGE,
   type ConsoleApiErrorBody,
   type ConsoleApiErrorCode,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { createErrorId, formatCompact, getLogger } from '@zhin.js/logger';
 
 const logger = getLogger('console');

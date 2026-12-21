@@ -17,13 +17,20 @@ import * as path from "node:path";
  * - named exports the page imports but the host module lacks → reported by name, and each one
  *   throws when used instead of being a silent `undefined`.
  *
- * The constants below must stay equal to the ones exported by `@zhin.js/console-ui`
+ * The constants below must stay equal to the ones exported by `@zhin.js/ui`
  * (`client/shared-module.ts`); `tests/client-build/shared-modules.test.ts` checks that.
  */
 export const CONSOLE_SHARED_MODULE_VERSIONS_KEY = "__ZHIN_CONSOLE_SHARED_MODULE_VERSIONS__";
 export const CONSOLE_SHARED_MODULE_ISSUES_KEY = "__ZHIN_CONSOLE_SHARED_MODULE_ISSUES__";
 export const CONSOLE_SHARED_MODULE_ISSUE_EVENT = "zhin:console-shared-module-issue";
-export const CONSOLE_UI_MODULE = "@zhin.js/console-ui";
+export const CONSOLE_UI_MODULE = "@zhin.js/ui";
+
+/**
+ * Ids a Console released before a shared module was renamed registers it under. The remote Console
+ * (console.zhin.dev) updates independently of projects, so a proxy looks the old id up when the
+ * current one is missing; `@zhin.js/ui` registers itself under both.
+ */
+export const LEGACY_SHARED_MODULE_IDS: Readonly<Record<string, string>> = { [CONSOLE_UI_MODULE]: "@zhin.js/console-ui" };
 
 /** Shared modules whose versions the Console registers and whose peer ranges are checked. */
 export const VERSIONED_SHARED_MODULES: ReadonlySet<string> = new Set([CONSOLE_UI_MODULE]);
@@ -315,7 +322,7 @@ export function peerRangeForPage(
   return { ...(range ? { range } : {}), ...(consumer ? { consumer } : {}) };
 }
 
-/** Runtime named exports of `@zhin.js/console-ui` as listed in its published `exports.json`. */
+/** Runtime named exports of `@zhin.js/ui` as listed in its published `exports.json`. */
 export function publishedExportNames(moduleId: string, resolveDir: string): string[] {
   if (moduleId !== CONSOLE_UI_MODULE) return [];
   try {

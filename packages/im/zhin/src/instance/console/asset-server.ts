@@ -18,7 +18,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 /**
  * Serve Host-proxied React/router ESM modules (legacy `consoleApiRouter` `/esm/:enc.mjs` parity).
  * Path: `/esm/<encodeURIComponent(canonical).replace(/%2F/g,'~')>.mjs`; for versioned shared modules
- * (`@zhin.js/console-ui`) the query carries the page's peer range, package and named imports
+ * (`@zhin.js/ui`) the query carries the page's peer range, package and named imports
  * (ADR 0063 D3), which the generated proxy checks against the Console's registered version.
  */
 export async function serveCanonicalEsm(

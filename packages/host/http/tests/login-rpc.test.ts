@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CONSOLE_RPC_PERMISSIONS, LOGIN_RPC, resolveConsoleRpcPermission } from '@zhin.js/console-protocol';
+import { CONSOLE_RPC_PERMISSIONS, LOGIN_RPC, resolveConsoleRpcPermission } from '@zhin.js/console';
 import {
   dispatchExtendedConsoleRpc, loginAuditDetail, LOGIN_SUBMIT_WAIT_MS,
   type ConsoleEndpointLoginAccess, type ConsoleRpcExtendedCtx,

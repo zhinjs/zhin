@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SelfChangeApplier, SelfChangeStore, createHostProtectedPaths, configPatchImpact, type DecisionEventInput } from '@zhin.js/agent';
 import { createConfigDocument, ConfigurationSupersededError, ConfigValidationError, HOST_CONFIG_KEYS } from '@zhin.js/runtime';
-import type { ConsoleConfigApplication } from '@zhin.js/console-protocol';
+import type { ConsoleConfigApplication } from '@zhin.js/console';
 import { ConsoleConfigurationStore } from '../../../../../host/gateway/src/config/configuration.js';
 import { HostSelfChangeApply } from '../../../src/instance/self-change-apply.js';
 

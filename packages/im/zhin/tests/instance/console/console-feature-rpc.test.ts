@@ -3,7 +3,7 @@ import {
   applyConfigPatches, childPluginId, createCapabilitySlot, featureId, rootPluginId,
   type PluginId, type RuntimeConfigDocument, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
+import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console';
 import { PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/http';
 import {
   createFeatureRpcContext, dispatchFeatureConsoleRpc, type FeatureRpcContext,

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { parseCommandDefinition } from 'zhin.js/command';
 import { parseAgentToolDefinition } from '@zhin.js/tool';
-import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
 import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
 import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import plugin from '../plugin.ts';

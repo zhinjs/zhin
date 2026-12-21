@@ -93,7 +93,7 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 | `mcp.access` / `a2a.access` | MCP Server、A2A Server 的 Bearer 访问 |
 | `plugin.perms.read` / `plugin.perms.operate` / `plugin.perms.manage` | 按级别授予全部插件权限 |
 
-每个 Console RPC、每条 `{base}` HTTP 路由、每个由 Host 鉴权的 WebSocket 都登记在 `@zhin.js/console-protocol` 的权限表（`CONSOLE_RPC_PERMISSIONS`、`CONSOLE_HTTP_PERMISSIONS`、`CONSOLE_WS_PERMISSIONS`）里；没登记的对所有已登录主体一律拒绝。
+每个 Console RPC、每条 `{base}` HTTP 路由、每个由 Host 鉴权的 WebSocket 都登记在 `@zhin.js/console` 的权限表（`CONSOLE_RPC_PERMISSIONS`、`CONSOLE_HTTP_PERMISSIONS`、`CONSOLE_WS_PERMISSIONS`）里；没登记的对所有已登录主体一律拒绝。
 
 ### 插件权限 {#plugin-permissions}
 

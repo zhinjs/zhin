@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import {
   pluginRpc,
   resolveSyncPluginId,
@@ -65,7 +65,7 @@ import {
   useToast,
   type KeyValueItem,
   type TimelineItem,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import type {
   ProcessMonitorConsoleSnapshot,
   ProcessMonitorNotifyTestResult,

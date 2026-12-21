@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { MilkyWorkbench } from './MilkyWorkbench.js';
 import type { MilkyWorkbenchProps } from './types.js';
 

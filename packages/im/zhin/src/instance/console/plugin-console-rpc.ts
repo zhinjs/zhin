@@ -10,7 +10,7 @@ import {
   type ConsolePluginPermissionLevelResolver,
   type ConsoleRpcPermissionRule,
   type ConsoleScopeTarget,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { ConsoleCatalog } from '@zhin.js/pagemanager/plugin-runtime';
 import {
   GenerationAdmissionGate,

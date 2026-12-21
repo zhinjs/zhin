@@ -1,4 +1,4 @@
-import { CONSOLE_BUILTIN_ROLES } from '../../../packages/console/protocol/src/index.ts';
+import { CONSOLE_BUILTIN_ROLES } from '../../../packages/console/console/src/index.ts';
 
 /**
  * Console access control (ADR 0049) for smoke Hosts: marks the Host initialised and maps bearer

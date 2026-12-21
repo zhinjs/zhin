@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createPageChromeStore, PageChromeProvider } from '@zhin.js/console-ui';
+import { createPageChromeStore, PageChromeProvider } from '@zhin.js/ui';
 import { extractPageMetadata } from '@zhin.js/pagemanager/client-build';
 import SandboxPage from '../pages/index/index.js';
 import { workspaceStyles } from '../pages/index/workspaceStyles.js';
@@ -32,7 +32,7 @@ function splitSelectors(list: string): string[] {
 /** Every `<button>` of the server-rendered page with its class list. */
 const buttons = (html: string) => [...html.matchAll(/<button\b([^>]*)>/gu)].map((match) => match[1]!);
 
-describe('Sandbox page on @zhin.js/console-ui (ADR 0063 D13 step 2)', () => {
+describe('Sandbox page on @zhin.js/ui (ADR 0063 D13 step 2)', () => {
   it('fills the content area and leaves the header to the Console shell', async () => {
     const source = await readFile(new URL('index.tsx', pagesDir), 'utf8');
     expect(extractPageMetadata(source, new URL('index.tsx', pagesDir).pathname)).toMatchObject({ fullWidth: true });
@@ -96,7 +96,7 @@ describe('Sandbox page on @zhin.js/console-ui (ADR 0063 D13 step 2)', () => {
 
   it('declares the component library as a peer dependency', async () => {
     const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-    expect(manifest.peerDependencies['@zhin.js/console-ui']).toBe('workspace:^');
-    expect(manifest.devDependencies['@zhin.js/console-ui']).toBe('workspace:*');
+    expect(manifest.peerDependencies['@zhin.js/ui']).toBe('workspace:^');
+    expect(manifest.devDependencies['@zhin.js/ui']).toBe('workspace:*');
   });
 });

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATEWAY_RPC } from '@zhin.js/console-protocol';
+import { GATEWAY_RPC } from '@zhin.js/console';
 import { createGatewayRpcDispatcher, type GatewayRpcInstance } from '../../src/packages/index.js';
 import { InstanceLogCollector, type InstanceLogLine } from '../../src/supervisor/instance-logs.js';
 import { testUser } from '../utils/console-users.js';

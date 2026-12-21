@@ -13,10 +13,13 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/ai-provider` | 并入 `@zhin.js/ai` | `@zhin.js/ai/provider` | 改写 import 后删除依赖 |
 | `@zhin.js/config-file` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime`（或 `@zhin.js/runtime/config-file`）：`YamlConfigDocument`、`JsonConfigDocument`、`createConfigDocument` | 改写 import 后删除依赖 |
 | `@zhin.js/config-yaml` | 停更，并入 `@zhin.js/runtime` | `import { YamlConfigDocument } from '@zhin.js/runtime'`；`YamlConfigDocumentError` 改名为 `ConfigFileDocumentError`，`ConfigDocumentParseError`、`ConfigDocumentConflictError` 改为继承 `ConfigFileDocumentError`（`ConfigDocumentParseError` 的构造参数多了 `format`） | 改写 import 与 `instanceof` 判断后删除依赖 |
-| `@zhin.js/console` | 已删除（先改名为 `@zhin.js/host-api`，后者也已删除） | 无：`zhin start` 自动装配 Console 与 HTTP Host | 删除依赖及其插件配置 |
 | `@zhin.js/console-app` | 已删除（Console 前端已移出本仓库） | 无：`zhin start` 自动装配 Console | 删除依赖 |
+| `@zhin.js/console-contract` | 并入 `@zhin.js/console` | `@zhin.js/console/plugin` | 改写 import，依赖改成 `@zhin.js/console` |
 | `@zhin.js/console-core` | 改名为 `@zhin.js/pagemanager` | `@zhin.js/pagemanager`；浏览器端的 `loadConsoleEntries`、`apiFetch` 等在 `@zhin.js/client` | 改依赖后删除旧依赖 |
-| `@zhin.js/console-types` | 并入 `@zhin.js/contract` | `@zhin.js/contract`（导出名以它的当前版本为准） | 改写 import 后删除依赖 |
+| `@zhin.js/console-protocol` | 并入 `@zhin.js/console`（主入口） | `@zhin.js/console`，导出不变 | 改写 import 后删除依赖 |
+| `@zhin.js/console-types` | 并入 `@zhin.js/console` | `@zhin.js/console/entries`（导出名以它的当前版本为准） | 改写 import 后删除依赖 |
+| `@zhin.js/console-ui` | 改名为 `@zhin.js/ui` | `@zhin.js/ui`，子路径（`/cn`、`/styles.css` 等）照旧；插件的 `peerDependencies` 一起改 | 改写 import 后删除依赖 |
+| `@zhin.js/contract` | 并入 `@zhin.js/console` | `@zhin.js/console/entries`；`SIDE_EVENT_*`、`INBOX_RPC`、`ENDPOINT_RPC` 改从 `@zhin.js/console` 导入 | 改写 import，依赖改成 `@zhin.js/console` |
 | `@zhin.js/dependency` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/devteam` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/feature-kit` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`（`declare module` 也改成它） | 改写 import 后删除依赖 |
@@ -42,6 +45,10 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/workroom` | 已删除 | 无：多 Bot 共享的群或频道改在 `ai.venues` 声明，协作范围写在 `agents/<name>/agent.json` 的 `collaboration` | 删除依赖 |
 
 「无直接替代」表示仓库历史里找不到接手它的包：这些条目只提示删除依赖，不推荐替代路径。
+
+插件页面（`pages/**/*.tsx`）的源码要先改成从 `@zhin.js/ui`、`@zhin.js/console/plugin` 导入，才能用新版 `@zhin.js/pagemanager` 构建；远程 Console（console.zhin.dev）在两个模块名下都登记了组件库，新旧页面都能加载。
+
+`@zhin.js/console` 的 3.0.x 及更早版本是早期的 Console 服务插件，已经删除；从 3.1.0 起这个包名发布的是 Console 契约（原 `@zhin.js/console-protocol`、`@zhin.js/console-contract`、`@zhin.js/contract`）。项目配置里如果还把 `@zhin.js/console` 当插件加载，删掉那一项即可。
 
 `@zhin.js/http` 的 1.0.x 版本是早期的 HTTP 服务插件，已经删除；从 1.9.0 起这个包名发布的是 HTTP Host（原 `@zhin.js/host-http`）。项目配置里如果还把 `@zhin.js/http` 当插件加载，删掉那一项即可。
 

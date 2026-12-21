@@ -125,7 +125,7 @@ npm create zhin-app my-bot --yes
 **默认配置（交互与 `-y` 相同，见 `src/stable-yes-defaults.ts`，由 `tests/stable-yes.test.ts`、`tests/onboarding-flow.test.ts` 断言）：**
 - 配置格式: YAML (`zhin.config.yml`)
 - 包管理器: pnpm（自动安装）
-- 依赖: `zhin.js`、`@zhin.js/skill`、`@zhin.js/components` 与 Console 页面 Feature（`@zhin.js/console-contract`、`@zhin.js/page`、`@zhin.js/layout`）；`@zhin.js/cli` 为 devDependency
+- 依赖: `zhin.js`、`@zhin.js/skill`、`@zhin.js/components` 与 Console 页面 Feature（`@zhin.js/console/plugin`、`@zhin.js/page`、`@zhin.js/layout`）；`@zhin.js/cli` 为 devDependency
 - 数据库: 不写 `database:`，Runtime 使用默认 SQLite（`.zhin/data.sqlite`），可在 Console 引导里更换
 - 初始化令牌: 随机生成，写入 `.env` 的 `HTTP_TOKEN`
 - 适配器: 无（`plugins: {}`），在 Console 引导或 `zhin setup --adapters` 中添加

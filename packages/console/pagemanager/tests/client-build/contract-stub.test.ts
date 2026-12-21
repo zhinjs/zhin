@@ -1,11 +1,11 @@
 /**
- * The browser bundle replaces `@zhin.js/console-contract` with `CONSOLE_CONTRACT_STUB`; the stub's
+ * The browser bundle replaces `@zhin.js/console/plugin` with `CONSOLE_CONTRACT_STUB`; the stub's
  * value expressions must read data the same way the real package does.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import * as contract from '@zhin.js/console-contract';
+import * as contract from '@zhin.js/console/plugin';
 
 async function loadStub(): Promise<Record<string, (...args: unknown[]) => unknown>> {
   const source = readFileSync(fileURLToPath(new URL('../../src/client-build/typescript-builder.ts', import.meta.url)), 'utf8');

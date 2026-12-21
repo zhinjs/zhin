@@ -18,7 +18,7 @@ import {
   type ConsolePluginPermissionLevelResolver,
   type ConsoleRpcPermissionRule,
   type ConsoleScopeTarget,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { hasForwardingHeaders } from './trust-proxy.js';
 
 /**

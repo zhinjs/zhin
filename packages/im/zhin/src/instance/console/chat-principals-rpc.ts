@@ -22,7 +22,7 @@ import {
   CHAT_PRINCIPALS_RPC, isConsoleChatPrincipalsRpcType,
   type ConsoleChatIdentity, type ConsoleChatPrincipal, type ConsoleChatPrincipalsRpcType, type ConsoleChatRoleEntry,
   type ConsoleFeatureLevel,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import {
   chatRoleEntryPrincipalId, chatScopeAdapter, chatScopeCovers, implicitChatPrincipalId, isChatIdentity, normalizeChatRoleScope,
   type ChatIdentity, type ChatRoleEntry,

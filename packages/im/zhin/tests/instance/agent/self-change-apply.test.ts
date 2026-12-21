@@ -10,7 +10,7 @@ import {
   type SelfChangeOrigin,
   type SelfChangeRecord,
 } from '@zhin.js/agent';
-import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
+import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console';
 import {
   HostSelfChangeApply,
   createSelfChangeConfigPort,

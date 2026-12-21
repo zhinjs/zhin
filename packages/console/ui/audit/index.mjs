@@ -1,5 +1,5 @@
 /**
- * `@zhin.js/console-ui/audit` — the Playwright layout audit of ADR 0063 D20 (Node side).
+ * `@zhin.js/ui/audit` — the Playwright layout audit of ADR 0063 D20 (Node side).
  *
  *   auditPage(page, options)         audit the page a Playwright `Page` shows now
  *   runLayoutAudit(page, options)    the same over 375 / 768 / 1280 / 1920 × light / dark
