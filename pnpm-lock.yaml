@@ -4313,6 +4313,12 @@ importers:
 
   plugins/utils/bilibili:
     dependencies:
+      '@zhin.js/console':
+        specifier: workspace:*
+        version: link:../../../packages/console/console
+      '@zhin.js/page':
+        specifier: workspace:*
+        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4479,6 +4485,12 @@ importers:
 
   plugins/utils/earthquake:
     dependencies:
+      '@zhin.js/console':
+        specifier: workspace:*
+        version: link:../../../packages/console/console
+      '@zhin.js/page':
+        specifier: workspace:*
+        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4673,6 +4685,9 @@ importers:
       '@zhin.js/component':
         specifier: workspace:^
         version: link:../../../packages/im/component
+      '@zhin.js/console':
+        specifier: workspace:*
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -4682,6 +4697,9 @@ importers:
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/page':
+        specifier: workspace:*
+        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill

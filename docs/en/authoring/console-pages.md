@@ -53,7 +53,13 @@ sections: [{
     { name: 'pause', label: { zh: '暂停', en: 'Pause' }, hidden: (row) => row.paused === true },
     { name: 'resume', label: { zh: '恢复', en: 'Resume' }, hidden: (row) => row.paused !== true },
   ],
-  columns: [/* … */],
+  columns: [
+    // labels turn raw status values into words, toneMap picks the colour; unlisted values stay raw
+    { key: 'health', type: 'badge', toneMap: { ok: 'success', failed: 'danger' },
+      labels: { ok: { zh: '正常', en: 'OK' }, failed: { zh: '抓取失败', en: 'Fetch failed' } } },
+  ],
+  // An expanded row that returns a string keeps its line breaks
+  renderExpandedRow: (row) => `Feed: ${row.url}\nLast error: ${row.lastError || 'none'}`,
 }],
 stats: [
   // Read configuration in plain words: { $cron } turns "0 */5 * * * *" into "Every 5 minutes"; unknown shapes stay raw
@@ -61,7 +67,7 @@ stats: [
 ],
 ```
 
-With more than two header actions, only `variant: 'primary'` ones (or the first, when none is) stay in the header; the rest go to a "More" menu, dangerous ones last and still confirmed. Set `overflow: true` / `false` to choose yourself.
+With more than two header actions, only `variant: 'primary'` ones (or the first, when none is) stay in the header; the rest go to a "More" menu, dangerous ones last and still confirmed. Set `overflow: true` / `false` to choose yourself. The edit dialog of a row action always submits with "Save", and the actions column does not wrap.
 
 ### Multi-surface projection (Web Console / IM Card / CLI TUI)
 

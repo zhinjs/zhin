@@ -29,6 +29,7 @@
     "commands",
     "middlewares",
     "components",
+    "pages",
     "src",
     "lib",
     "skills",
@@ -44,10 +45,12 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
-    "@zhin.js/tool": "workspace:*",
-    "@zhin.js/skill": "workspace:*"
+    "@zhin.js/page": "workspace:*",
+    "@zhin.js/skill": "workspace:*",
+    "@zhin.js/tool": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
@@ -58,6 +61,7 @@
     "@zhin.js/command": "workspace:^",
     "@zhin.js/component": "workspace:^",
     "@zhin.js/middleware": "workspace:^",
+    "@zhin.js/page": "workspace:^",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -115,6 +119,10 @@
       },
       {
         "package": "@zhin.js/skill",
+        "api": "^1.0.0"
+      },
+      {
+        "package": "@zhin.js/page",
         "api": "^1.0.0"
       }
     ],

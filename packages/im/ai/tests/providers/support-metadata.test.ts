@@ -21,6 +21,7 @@ it('declares display classification without changing registered products or auth
     ['opencode-go', '1', ['api-key']],
     ['opencode-zen', '1', ['api-key']],
     ['antigravity', '1', ['oauth']],
+    ['codex-app-server', '1', ['none']],
   ]);
   const experimental = builtinAiProviders.filter(
     (driver) => driver.support?.status === 'experimental'

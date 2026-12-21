@@ -52,7 +52,13 @@ sections: [{
     { name: 'pause', label: { zh: '暂停', en: 'Pause' }, hidden: (row) => row.paused === true },
     { name: 'resume', label: { zh: '恢复', en: 'Resume' }, hidden: (row) => row.paused !== true },
   ],
-  columns: [/* … */],
+  columns: [
+    // labels 把原始状态值翻成人话，toneMap 决定颜色；没列出的值原样显示
+    { key: 'health', type: 'badge', toneMap: { ok: 'success', failed: 'danger' },
+      labels: { ok: { zh: '正常', en: 'OK' }, failed: { zh: '抓取失败', en: 'Fetch failed' } } },
+  ],
+  // 展开行返回字符串时按换行分段显示
+  renderExpandedRow: (row) => `订阅地址：${row.url}\n最近错误：${row.lastError || '无'}`,
 }],
 stats: [
   // 配置值用人话：{ $cron } 把「0 */5 * * * *」读成「每 5 分钟」，认不出的形状原样显示
@@ -60,7 +66,7 @@ stats: [
 ],
 ```
 
-页头按钮超过两个时，只有 `variant: 'primary'` 的动作（都不是时取第一个）留在页头，其余收进「更多」菜单，危险动作排在菜单底部并照常确认。用 `overflow: true` / `false` 可以手动指定。
+页头按钮超过两个时，只有 `variant: 'primary'` 的动作（都不是时取第一个）留在页头，其余收进「更多」菜单，危险动作排在菜单底部并照常确认。用 `overflow: true` / `false` 可以手动指定。行动作的编辑对话框提交按钮统一显示「保存」，操作列的按钮不换行。
 
 ### 多端自动投影（Web Console / IM Card / CLI TUI）
 

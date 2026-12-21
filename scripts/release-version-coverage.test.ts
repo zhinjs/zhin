@@ -211,17 +211,17 @@ describe('approved minor releases', () => {
       expect(stale({ current: '1.14.0' })).toEqual([]);
     });
 
-    it('rejects an approval whose version is already tagged', () => {
+    it('marks an approval whose version is already tagged as spent', () => {
       expect(stale({ current: '1.14.0', tags: ['@zhin.js/core@1.14.0'] })).toEqual([{
-        package: '@zhin.js/core', version: '1.14.0', problem: 'is already published (tag @zhin.js/core@1.14.0 exists)',
+        package: '@zhin.js/core', version: '1.14.0', problem: 'is already published (tag @zhin.js/core@1.14.0 exists)', spent: true,
       }]);
       expect(stale({ plannedMinors: new Map([['@zhin.js/core', '1.14.0']]), tags: ['@zhin.js/core@1.14.0'] }))
         .toHaveLength(1);
     });
 
-    it('rejects an approval lower than the current version', () => {
+    it('marks an approval lower than the current version as spent', () => {
       expect(stale({ current: '1.14.1' })).toEqual([{
-        package: '@zhin.js/core', version: '1.14.0', problem: 'is lower than the current version 1.14.1',
+        package: '@zhin.js/core', version: '1.14.0', problem: 'is lower than the current version 1.14.1', spent: true,
       }]);
       expect(stale({ current: '1.15.0', plannedMinors: new Map([['@zhin.js/core', '1.16.0']]) })).toHaveLength(1);
     });

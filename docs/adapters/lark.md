@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/lark/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/lark/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=315799ba4659bbff -->
+<!-- sync-adapter-docs:sha256=e9432fb17a755c4f -->
 
 # @zhin.js/adapter-lark
 

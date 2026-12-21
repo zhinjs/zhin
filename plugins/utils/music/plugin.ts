@@ -8,6 +8,7 @@ import {
 } from './src/credential-store.js';
 import { createMusicServices } from './src/sources/index.js';
 import { musicRuntimeStore } from './src/runtime.js';
+import { createMusicConsoleRpc } from './src/console.js';
 
 function defineCredentialTable(
   db: { define: (name: string, schema: Record<string, unknown>) => void },
@@ -40,10 +41,14 @@ export default definePlugin({
       runtime.sessions.pruneExpired();
       runtime.logins.pruneExpired();
     }, 60_000);
-    return () => {
-      clearInterval(timer);
-      runtime.sessions.dispose();
-      runtime.logins.dispose();
+    return {
+      // Console page `pages/index`: sign-in state per platform, paste a cookie, sign out.
+      consoleRpc: createMusicConsoleRpc(credentials),
+      dispose: () => {
+        clearInterval(timer);
+        runtime.sessions.dispose();
+        runtime.logins.dispose();
+      },
     };
   },
 });

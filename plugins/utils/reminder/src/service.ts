@@ -7,6 +7,7 @@ import type { ReminderConfig } from './config.js';
 import { reminderText } from './literal.js';
 import { AdministratorReminderTasks } from './admin-tasks.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime } from './timing.js';
+import { formatReminderLocalTime } from './natural-time.js';
 export { MAX_DELAY_SECONDS, parseReminderInstant } from './timing.js';
 
 export const REMINDER_STATE_KEY = 'reminders/v1';
@@ -35,6 +36,10 @@ export type ReminderConsoleItem = {
   readonly status: 'pending' | 'unknown' | 'completed' | 'failed' | 'cancelled';
   readonly conversation: DeliveryTarget;
   readonly detail?: string;
+  /** `nextFireAt` as wall-clock `YYYY-MM-DD HH:mm` in the configured timezone (edit form value). */
+  readonly when: string;
+  /** Repeat choice of the Console form: `none` / `hourly` / `daily` / `weekly`, or `custom` (set in chat). */
+  readonly repeat: string;
 };
 export type ReminderConsoleSnapshot = {
   readonly timezone: string;
@@ -42,6 +47,10 @@ export type ReminderConsoleSnapshot = {
   readonly activeCount: number;
   readonly totalCount: number;
   readonly completedCount: number;
+  /** Reminders whose delivery failed or is unconfirmed. */
+  readonly attentionCount: number;
+  /** Earliest pending fire time (ISO), or empty. */
+  readonly nextFireAt: string;
   readonly reminders: readonly ReminderConsoleItem[];
 };
 
@@ -51,6 +60,11 @@ export type ReminderConsoleSnapshot = {
  */
 export type ReminderDeliveryGate = (target: DeliveryTarget) => boolean;
 const alwaysEnabled: ReminderDeliveryGate = () => true;
+
+function repeatChoice(intervalMs: number | null): string {
+  if (intervalMs === null) return 'none';
+  return ({ 3_600_000: 'hourly', 86_400_000: 'daily', 604_800_000: 'weekly' } as Record<number, string>)[intervalMs] ?? 'custom';
+}
 
 /** Generation-owned worker; saved state contains plain identities, never live objects. */
 export class ReminderService {
@@ -71,6 +85,9 @@ export class ReminderService {
     this.#enabledFor = enabledFor;
     this.administratorTasks = new AdministratorReminderTasks(state, outbound, config, projectLocale, enabledFor);
   }
+
+  /** Timezone the Console reads and shows wall-clock times in. */
+  get timezone(): string { return this.#config.timezone; }
 
   stop(): void { this.#stopped = true; this.administratorTasks.stop(); }
 
@@ -207,15 +224,20 @@ export class ReminderService {
         status: task.status === 'delivered' ? 'completed' : task.status,
         conversation: task.target,
         ...(detail ? { detail } : {}),
+        when: formatReminderLocalTime(task.nextRunAt, this.#config.timezone),
+        repeat: repeatChoice(task.intervalMs),
       };
     });
     const activeCount = sorted.filter(item => isActiveStatus(item.status)).length;
+    const nextPending = sorted.find(item => item.status === 'pending');
     return {
       timezone: this.#config.timezone,
       maxPerUser: this.#config.maxTasksPerSender,
       activeCount,
       totalCount: reminders.length,
       completedCount: reminders.length - activeCount,
+      attentionCount: sorted.filter(item => item.status === 'unknown' || item.status === 'failed').length,
+      nextFireAt: nextPending ? new Date(nextPending.nextRunAt).toISOString() : '',
       reminders,
     };
   }
@@ -235,6 +257,34 @@ export class ReminderService {
       return { version: 1, tasks };
     });
     return cancelled;
+  }
+
+  /**
+   * Console edit of a pending reminder: text, next fire time and repeat interval. Returns false when
+   * the reminder no longer exists or is not pending (already fired, cancelled or unconfirmed);
+   * `at` / `intervalMs: undefined` keep the current time / repeat.
+   */
+  async updateById(id: string, patch: Readonly<{ text: string; at: number | undefined; intervalMs: number | null | undefined }>, locale?: Locale): Promise<boolean> {
+    this.#assertLive(locale);
+    const now = Date.now();
+    if (!patch.text.trim() || patch.text.length > 500) throw new ReminderInputError(t(locale, 'contentInvalid'));
+    if (patch.at !== undefined && (!Number.isSafeInteger(patch.at) || patch.at <= now || patch.at - now > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale, 'futureRequired'));
+    if (patch.intervalMs !== null && patch.intervalMs !== undefined && (!Number.isSafeInteger(patch.intervalMs) || patch.intervalMs < 60_000 || patch.intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale, 'intervalInvalid'));
+    let updated = false;
+    await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => {
+      if (!current || !Array.isArray(current.tasks)) return current;
+      const tasks = current.tasks.map(task => {
+        if (task.id !== id || task.status !== 'pending') return task;
+        updated = true;
+        // `intervalMs: undefined` keeps the current repeat (a custom interval the form cannot show).
+        // A new time or text replaces the story of the old run (skipped, feature disabled, …).
+        const { detailKey: _detailKey, failureCode: _failureCode, ...rest } = task;
+        return { ...rest, detail: '', text: patch.text, nextRunAt: patch.at ?? task.nextRunAt,
+          intervalMs: patch.intervalMs === undefined ? task.intervalMs : patch.intervalMs };
+      });
+      return { version: 1, tasks };
+    });
+    return updated;
   }
 
   async deleteById(id: string): Promise<boolean> {

@@ -124,6 +124,16 @@ export class SubscriptionStore {
     })));
   }
 
+  /** Changes filters of an existing subscription; false when it is gone (never re-creates it). */
+  async updateExisting(key: string, patch: Pick<EarthquakeSubscription, 'minMagnitude' | 'regions'>): Promise<boolean> {
+    return this.#run(key, () => this.#serialize(() => this.#mutate(all => {
+      const index = all.findIndex(existing => subscriptionKey(existing) === key);
+      if (index === -1) return { subscriptions: all, result: false };
+      all[index] = { ...all[index]!, minMagnitude: patch.minMagnitude, regions: [...patch.regions] };
+      return { subscriptions: all, result: true };
+    })));
+  }
+
   async remove(key: string): Promise<boolean> {
     return this.#run(key, () => this.#serialize(() => this.#mutate(all => {
       const subscriptions = all.filter(subscription => subscriptionKey(subscription) !== key);

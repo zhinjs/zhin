@@ -45,7 +45,7 @@ if (mode === 'build') {
   const checks = ['type-check', 'check:api-docs', 'check:architecture', 'check:dependency-policy', 'check:release-plan', 'check:harness-paths',
     'check:no-removed-plugin-api', 'check:api-surface', 'check:plugin-runtime-api', 'check:feature-peers', 'check:doc-links',
     'check:runtime-config-boundaries', 'check:plugin-runtime-migration-readiness', 'check:publishing-manifest',
-    'check:console-ui-styles', 'check:plugin'];
+    'check:console-ui-styles', 'check:plugin', 'check:adapter-docs'];
   const { spawn } = await import('node:child_process');
   const queue = [...checks];
   const runCheck = command => new Promise((resolve, reject) => {

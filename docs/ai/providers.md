@@ -200,6 +200,7 @@ zhin ai account test <账号 id>
 | `ollama` | 免认证或 API Key | OpenAI Chat |
 | `openai-compatible` | API Key | OpenAI Chat、Images |
 | `codex-subscription` | OAuth | Codex Responses |
+| `codex-app-server` | 免认证（CLI 自行登录） | 官方 Codex CLI app-server |
 | `claude-subscription`（实验） | OAuth | Claude 订阅 Messages |
 | `opencode-go` / `opencode-zen` | 各产品 API Key | 由服务目录中明确选择的协议决定 |
 | `antigravity`（实验） | OAuth | Antigravity generateContent |
@@ -207,6 +208,49 @@ zhin ai account test <账号 id>
 Claude 订阅与 Antigravity：实验 · 不受官方支持 · 可能违反供应商条款 · 风险由使用者自行承担。Codex：未经 OpenAI 对第三方客户端的明确授权。
 
 **Antigravity 直连目前可能卡在「完成准备」。** 登录成功后，zhin 还要为账号取得一个 Google Cloud 项目：先读取账号已有的项目，没有时再请求上游自动开通（onboarding）。对部分 Antigravity 账号，上游会直接拒绝这一步，原因码是 `UNSUPPORTED_CLIENT`（步骤 `onboard-operation`）。这时 Console 的账号状态和「需要你处理」会显示「模型账号 … 已登录，但准备未完成」，并给出步骤、原因码和上游 HTTP 状态；`/login/prepare` 的错误体带 `details`（`step`、`reason`、`upstreamStatus`）和 `nextStep`（`set-project-id`）。可行的做法是在该模型服务的配置里填写自己的 Google Cloud 项目 ID（`projectId`，字符串形式如 `my-project-123`），保存后再点「完成准备」；或改用其他接入方式。zhin 不会替你生成随机项目名。准备失败的原因会写入 `.zhin/runtime-failures.json`，实例重启后仍可看到，标为「重启前记录」，直到下一次准备成功。
+
+### Codex CLI（app-server）{#codex-app-server}
+
+`codex-app-server` 驱动官方 Codex CLI 的 `codex app-server`（stdio JSON-RPC）。登录和令牌完全由 CLI 自己管理（`~/.codex`），zhin 不读取、不复制、不刷新令牌，也不直接请求 chatgpt.com。
+
+1. 在运行 zhin 的机器上由机主本人执行一次 `codex login`（选择 ChatGPT 登录），`codex login status` 显示已登录即可。
+2. 在 `ai.plan.yml` 加入下面的服务，认证方式选 `none`。
+
+```yaml
+# ai.plan.yml
+version: 1
+services:
+  codex:
+    driver: codex-app-server
+    options:
+      command: codex          # 可改为绝对路径，例如 /opt/homebrew/bin/codex
+      maxConcurrency: 2
+    models:
+      gpt-5.6-sol:            # 用 codex 自己的 model/list 返回的 id
+        id: gpt-5.6-sol
+        kinds: [language]
+        protocol: codex-app-server
+        input: [text, image]
+        streaming: true
+accounts:
+  owner:
+    service: codex
+    auth:
+      method: none
+profiles:
+  daily:
+    account: owner
+    model: gpt-5.6-sol
+purposes:
+  chat:
+    profile: daily
+```
+
+运行方式：zhin 启动一个常驻的 `codex app-server` 子进程（按需启动，退出后带退避重启），每个 zhin 会话对应一个 Codex 线程。线程以只读沙箱、`approvalPolicy: never`、无网络、空临时目录运行，所有审批请求一律拒绝，并关闭 shell、插件、浏览器等功能，Codex 自带的 shell／文件／联网工具都不可用。
+
+**工具调用**：zhin 的工具会作为 Codex「动态工具」（`dynamicTools`，app-server 的实验接口，zhin 会自动声明 `experimentalApi`）在 `thread/start` 时传入。模型要调用工具时，provider 把调用作为 `toolCalls` 返回给 zhin 的 Agent 循环，由 zhin 自己执行——角色授权、高危确认和 trace 都照常生效——然后在下一次请求里带着工具结果把同一个 Codex turn 接着跑完。等待工具结果期间 Codex turn 保持打开，超过 `toolResultTimeoutMs`（默认 10 分钟，含用户确认时间）会放弃并拒绝该调用。工具集合变化、对话被打断或进程重启时，会新开线程并把已有的工具调用记录渲染进上下文。没有会话 key 的调用不传工具。设 `tools: false` 可回到纯问答。未登录时报错提示执行 `codex login`；用量上限映射为配额错误，用途回退会照常生效。
+
+合规说明：这是官方 CLI + 机主自己的 ChatGPT 账号，仅限个人使用。按 OpenAI「Sign in with ChatGPT」条款，请求必须来自用户自己的运行环境，不要把同一个订阅分享给多人，也不要做账号轮换或池化。
 
 ## 插件调用
 

@@ -32,10 +32,13 @@ export const GAME_HUB_READ_PERMISSION = 'game-hub:read';
 export interface GameHubConsoleGameRow {
   readonly id: string;
   readonly name: string;
+  readonly icon: string;
   readonly aliases: string;
   readonly minPlayers: number;
   readonly maxPlayers: number;
   readonly description: string;
+  /** Start command as the `games` command writes it, without the conversation's command prefix. */
+  readonly startCommand: string;
 }
 
 export interface GameHubConsoleLeaderboardRow {
@@ -65,8 +68,18 @@ export interface GameHubConsoleUserStatRow {
   readonly totalScore: number;
 }
 
+export interface GameHubConsoleTopPlayer {
+  readonly userName: string;
+  readonly gameName: string;
+  readonly totalScore: number;
+}
+
 export interface GameHubConsoleStatus {
   readonly gameCount: number;
+  /** Distinct players on the leaderboard or in the player stats shown. */
+  readonly playerCount: number;
+  /** First leaderboard row, or null when nobody has played yet. */
+  readonly topPlayer: GameHubConsoleTopPlayer | null;
   readonly games: readonly GameHubConsoleGameRow[];
   readonly leaderboardCount: number;
   readonly leaderboard: readonly GameHubConsoleLeaderboardRow[];
@@ -392,7 +405,7 @@ async function collectUserStats(
       } catch {
         stats = [];
       }
-      return stats.map((s) => {
+      return stats.filter((s) => s.games > 0).map((s) => {
         const game = index.get(s.gameId);
         return {
           id: `${player.userId}:${s.gameId}`,
@@ -430,10 +443,12 @@ export function createGameHubConsoleRpc(
           return {
             id: entry.id,
             name: entry.name,
+            icon: entry.icon ?? '',
             aliases: entry.aliases.join(', '),
             minPlayers: entry.minPlayers,
             maxPlayers: entry.maxPlayers,
             description: entry.description,
+            startCommand: entry.startCommand,
           };
         });
         const chKey = parseChannelKeyFilter(input);
@@ -459,9 +474,18 @@ export function createGameHubConsoleRpc(
               ).values(),
             ).slice(0, 10);
         const userStats = await collectUserStats(index, players, chKey || undefined);
+        const playerCount = new Set([
+          ...leaderboard.map((row) => row.userId),
+          ...userStats.map((row) => row.userId),
+        ]).size;
+        const top = leaderboard[0];
 
         return {
           gameCount: games.length,
+          playerCount,
+          topPlayer: top
+            ? { userName: top.userName, gameName: top.gameName, totalScore: top.totalScore }
+            : null,
           games: games as unknown as PluginConsoleRpcJson,
           leaderboardCount: leaderboard.length,
           leaderboard: leaderboard as unknown as PluginConsoleRpcJson,
