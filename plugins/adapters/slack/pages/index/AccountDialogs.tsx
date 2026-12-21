@@ -16,7 +16,7 @@ import {
   SelectField,
   Switch,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   DEFAULT_WEBHOOK_PATH,
   buildWebhookUrl,

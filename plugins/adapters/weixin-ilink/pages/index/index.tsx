@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { WeixinIlinkWorkbench } from './WeixinIlinkWorkbench.js';
 
 export const meta = definePage({

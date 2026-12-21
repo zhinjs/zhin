@@ -6,7 +6,7 @@ import type {
   ConsoleLoginFlow,
   ConsoleLoginStep,
   ConsoleLoginTask,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import type {
   IcqqAssetAccount,
   IcqqAssetGroup,

@@ -9,7 +9,7 @@ import {
   FormField,
   MediaPreview,
   Textarea,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { useLocale, type PluginUiText } from '../ui/locale.js';
 import { resolvePluginId } from '../ui/plugin-id.js';
 import { usePluginRpc } from '../ui/rpc.js';

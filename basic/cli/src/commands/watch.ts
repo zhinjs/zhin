@@ -3,7 +3,7 @@
  */
 import { Command } from 'commander';
 import { ALLOW_UNVERIFIED_HOST_OPTION_DESCRIPTION, HOST_OPTION_DESCRIPTION, hostGet, listHostEndpoints, requireHostHttpConfig } from '../utils/host-http.js';
-import { GATEWAY_INSTANCE_RPC, isConsoleFeatureDisabled } from '@zhin.js/console-protocol';
+import { GATEWAY_INSTANCE_RPC, isConsoleFeatureDisabled } from '@zhin.js/console';
 import { withGateway } from '../utils/gateway.js';
 import {
   instanceSampleFromStatus,

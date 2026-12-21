@@ -5,7 +5,7 @@
  */
 import { createHttpHost } from '@zhin.js/http/node';
 import { LOCAL_SOCKET_CREDENTIAL_ID, LOCAL_SOCKET_USER_ID, type ConsoleUserPrincipal } from '@zhin.js/http';
-import { CONSOLE_PERMISSION_LIST } from '@zhin.js/console-protocol';
+import { CONSOLE_PERMISSION_LIST } from '@zhin.js/console';
 import { MemoryPersonalSessionRepository, PersonalSessionService } from '@zhin.js/agent/personal-session';
 import {
   InferenceManagementService,

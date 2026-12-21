@@ -7,7 +7,7 @@
  * in the instance log (over the gateway, or from `.zhin/logs/instance.log`).
  */
 import { existsSync } from 'node:fs';
-import { CONSOLE_ERROR_ID_PATTERN, GATEWAY_RPC, type GatewayInstanceLogs } from '@zhin.js/console-protocol';
+import { CONSOLE_ERROR_ID_PATTERN, GATEWAY_RPC, type GatewayInstanceLogs } from '@zhin.js/console';
 import { defaultInstanceLogFile } from '@zhin.js/gateway/supervisor';
 import { isCliDebug } from './cli-flags.js';
 import { probeGateway, readFileTail, withGateway } from './gateway.js';

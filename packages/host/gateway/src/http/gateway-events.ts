@@ -15,8 +15,8 @@
  *
  * `GET {base}/gateway/packages/progress` serves the progress frames alone.
  */
-import type { ConsoleEventHistoryPage, GatewayPackageEvent } from '@zhin.js/console-protocol';
-import { GATEWAY_PACKAGES_PROGRESS, GATEWAY_PACKAGES_PROGRESS_PATH } from '@zhin.js/console-protocol';
+import type { ConsoleEventHistoryPage, GatewayPackageEvent } from '@zhin.js/console';
+import { GATEWAY_PACKAGES_PROGRESS, GATEWAY_PACKAGES_PROGRESS_PATH } from '@zhin.js/console';
 import { jsonResponse, type RouteContext } from '@zhin.js/http';
 import type { GatewayHttpServer } from './gateway-http-server.js';
 

@@ -1,4 +1,4 @@
-import { CONSOLE_AUTH_ROUTES } from '@zhin.js/console-protocol';
+import { CONSOLE_AUTH_ROUTES } from '@zhin.js/console';
 import {
   HttpBodyError,
   globalPermissions,
@@ -11,7 +11,7 @@ import {
   type HttpHost,
   type TokenRegistry,
 } from '@zhin.js/http';
-import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
+import { CONSOLE_PERMISSIONS } from '@zhin.js/console';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
 import { auditApiTokenIamWriteRefusal, IamError, refuseApiTokenIamWrite, type ConsoleIamService } from './service.js';
 import type { ConsoleSetupService } from './setup-service.js';

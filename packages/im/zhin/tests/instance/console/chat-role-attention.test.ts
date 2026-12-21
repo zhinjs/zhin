@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyConfigPatches, type ConfigDocumentPort, type ConfigPatch } from '@zhin.js/kernel';
-import { attentionRevision, grantsAllow, type ConsoleGrant, type ConsoleScopeTarget } from '@zhin.js/console-protocol';
+import { attentionRevision, grantsAllow, type ConsoleGrant, type ConsoleScopeTarget } from '@zhin.js/console';
 import { collectAttention, ATTENTION_PATHS, type AttentionChatRoles } from '../../../src/instance/console/attention.js';
 import { dispatchChatRoleImportsConsoleRpc } from '../../../src/instance/console/chat-role-imports-rpc.js';
 import { ChatRoleService, ChatRoleStore, type InstanceChatRoleService } from '../../../src/instance/chat-roles.js';

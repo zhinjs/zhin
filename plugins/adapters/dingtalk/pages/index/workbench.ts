@@ -12,7 +12,7 @@ import {
   type AdapterConsoleStatus,
   type ConsoleEndpointSummary,
 } from '@zhin.js/client';
-import type { ConsoleEndpointPhase } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointPhase } from '@zhin.js/console';
 import type {
   DingtalkAccountView,
   DingtalkConnectionMode,

@@ -27,7 +27,7 @@ import {
   ALLOW_UNVERIFIED_HOST_OPTION_DESCRIPTION, HostConfigInvalidError, HostTargetError, loadHostHttpConfig, normalizeHostUrl, verifyHostProject,
 } from '../utils/host-http.js';
 import { findConfigFile } from '@zhin.js/gateway/project';
-import { PLUGIN_RPC } from '@zhin.js/console-protocol';
+import { PLUGIN_RPC } from '@zhin.js/console';
 
 const packagesCommand = new Command('packages')
   .description('已安装的包与插件状态，以及 zhin-package 技能包（ADR 0010）；安装 / 卸载 / 搜索插件用 zhin install / uninstall / search / info');

@@ -18,7 +18,7 @@ import {
   StatusBadge,
   type KeyValueItem,
   type QrStageStatus,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   IconCheckCircle,
   IconCopy,

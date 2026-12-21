@@ -1,5 +1,5 @@
 /**
- * ESLint plugin of @zhin.js/console-ui (`@zhin.js/console-ui/eslint`, ADR 0063 D20 第 1 条).
+ * ESLint plugin of @zhin.js/ui (`@zhin.js/ui/eslint`, ADR 0063 D20 第 1 条).
  *
  * Rules:
  *   console-ui/no-arbitrary-values   Tailwind arbitrary values of scale utilities (`p-[…]`, `rounded-[…]`,
@@ -12,7 +12,7 @@
  * `cva`, `cx`, `twMerge`, `classNames` and `tv`.
  *
  * Flat config:
- *   import consoleUi from '@zhin.js/console-ui/eslint';
+ *   import consoleUi from '@zhin.js/ui/eslint';
  *   export default [consoleUi.configs.recommended];             // all three as errors
  *   // or pick: { plugins: { 'console-ui': consoleUi }, rules: { 'console-ui/no-off-scale-classes': 'error' } }
  */
@@ -85,10 +85,10 @@ function classRule(kind, description) {
 const noNativeControls = {
   meta: {
     type: 'problem',
-    docs: { description: 'Use the @zhin.js/console-ui controls instead of native elements (ADR 0063 D19 / D20 第 6 条)' },
+    docs: { description: 'Use the @zhin.js/ui controls instead of native elements (ADR 0063 D19 / D20 第 6 条)' },
     schema: [{ type: 'object', properties: { allow: { type: 'array', items: { enum: NATIVE_CONTROLS } } }, additionalProperties: false }],
     messages: {
-      native: 'Native <{{element}}>: use {{replacement}} from @zhin.js/console-ui (touch size, focus ring, themes, narrow layouts). Exempt only with an inline disable comment that names the reason.',
+      native: 'Native <{{element}}>: use {{replacement}} from @zhin.js/ui (touch size, focus ring, themes, narrow layouts). Exempt only with an inline disable comment that names the reason.',
     },
   },
   create(context) {
@@ -105,7 +105,7 @@ const noNativeControls = {
 };
 
 const plugin = {
-  meta: { name: '@zhin.js/console-ui/eslint' },
+  meta: { name: '@zhin.js/ui/eslint' },
   rules: {
     'no-arbitrary-values': classRule('arbitrary', 'Disallow Tailwind arbitrary values of scale utilities (ADR 0063 D20)'),
     'no-off-scale-classes': classRule('off-scale', 'Disallow Tailwind classes off the Console scale (ADR 0063 D17)'),
@@ -115,7 +115,7 @@ const plugin = {
 };
 
 plugin.configs.recommended = {
-  name: '@zhin.js/console-ui/recommended',
+  name: '@zhin.js/ui/recommended',
   plugins: { 'console-ui': plugin },
   rules: {
     'console-ui/no-arbitrary-values': 'error',

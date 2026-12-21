@@ -101,8 +101,8 @@
       "@zhin.js/runtime/isolate": [
         "./packages/im/runtime/src/isolate/index.ts"
       ],
-      "@zhin.js/contract": [
-        "./packages/console/contract/src/index.ts"
+      "@zhin.js/console/entries": [
+        "./packages/console/console/src/entries/index.ts"
       ],
       "@zhin.js/layout": [
         "./packages/console/layout/src/index.ts"
@@ -110,8 +110,8 @@
       "@zhin.js/page": [
         "./packages/console/page/src/index.ts"
       ],
-      "@zhin.js/console-contract": [
-        "./packages/console/plugin-contract/src/index.ts"
+      "@zhin.js/console/plugin": [
+        "./packages/console/console/src/plugin/index.ts"
       ],
       "@zhin.js/a2a": [
         "./packages/host/a2a/src/index.ts"
@@ -167,8 +167,8 @@
       "@zhin.js/command/internal/execution": [
         "./packages/im/command/src/execution-runtime.ts"
       ],
-      "@zhin.js/console-protocol": [
-        "./packages/console/protocol/src/index.ts"
+      "@zhin.js/console": [
+        "./packages/console/console/src/index.ts"
       ],
       "@zhin.js/core/feature/command": [
         "./packages/im/core/src/feature/command.ts"

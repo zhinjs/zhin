@@ -4,7 +4,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 export type { ClassValue } from 'clsx';
 
 /**
- * Theme keys of `@zhin.js/console-ui/theme.css` (see `tokens/tokens.mjs`, mirrored in
+ * Theme keys of `@zhin.js/ui/theme.css` (see `tokens/tokens.mjs`, mirrored in
  * `generated/scale.json` → `tailwind`). tailwind-merge only knows Tailwind's default scale,
  * so without these it reads `text-label` / `text-body` as a text *colour* and drops a
  * variant's `text-*` colour (or the size) when both are present. `tests/cn.test.ts` keeps

@@ -1,4 +1,4 @@
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 
 export const DISCORD_MESSAGES: Readonly<Record<string, string>> = {
   'Discord 机器人': 'Discord Bots',

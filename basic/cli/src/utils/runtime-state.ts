@@ -16,7 +16,7 @@ import path from 'node:path';
 import {
   ATTENTION_RPC, ENDPOINT_RPC,
   type ConsoleAttentionItem, type ConsoleAttentionList, type ConsoleEndpointSummary, type ConsoleMcpServerRow,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { hostGet, hostPost, loadHostHttpConfig, type HostFetchResult, type HostHttpConfig } from './host-http.js';
 
 /** Deadline of each runtime read (connect + answer). */
@@ -262,7 +262,7 @@ export function renderRuntimeState(state: RuntimeState): string[] {
  * Failure journal path relative to the project root. Written only by the instance's
  * `RuntimeFailureJournal` (zhin.js `src/instance/console/runtime-failures.ts`, #1270 batch 14),
  * atomically (temp file + rename) and removed when no failure is left. Same value as
- * `RUNTIME_FAILURES_FILE` of `@zhin.js/console-protocol` from that batch on.
+ * `RUNTIME_FAILURES_FILE` of `@zhin.js/console` from that batch on.
  */
 export const RUNTIME_FAILURES_FILE = '.zhin/runtime-failures.json';
 

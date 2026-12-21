@@ -3,7 +3,7 @@ import {
   normalizeConsolePluginPermissionDeclaration,
   type ConsolePluginPermissionDeclaration,
   type ConsolePluginPermissionInfo,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { ConsoleCatalog } from '@zhin.js/pagemanager/plugin-runtime';
 import type { PluginConsoleRpc, PluginId, RuntimeSnapshot, SnapshotLease, SnapshotReader } from '@zhin.js/kernel';
 import { ownProvider, type HostConsoleRpcFactory } from './plugin-console-rpc.js';

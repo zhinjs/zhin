@@ -18,7 +18,7 @@ description: "给插件加一个 Console 页面：pages/ 约定、页面元数�
 
 ```ts
 // pages/index/index.ts
-import { definePage, definePageBlueprint } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';
 
 export const meta = definePage({
   title: '我的插件',
@@ -70,13 +70,13 @@ export default definePageBlueprint({
 
 ### 多端自动投影（Web Console / IM Card / CLI TUI）
 
-`@zhin.js/console-contract` 内置了零依赖的多端投影器，允许命令或 CLI 直接复用页面的 Blueprint 与 `status` 数据：
+`@zhin.js/console/plugin` 内置了零依赖的多端投影器，允许命令或 CLI 直接复用页面的 Blueprint 与 `status` 数据：
 
 ```ts
 import {
   projectBlueprintToImCard,
   projectBlueprintToCliPanel,
-} from '@zhin.js/console-contract';
+} from '@zhin.js/console/plugin';
 import blueprint, { meta } from '../pages/index/index.js';
 
 // 1. 投影为跨平台 IM 卡片消息段（Segment[]，自动附带 action 交互按钮）
@@ -122,7 +122,7 @@ Console 根据独立的界面语言选择 `titleI18n`，只改变导航和面包
 | `pages/reports/index.tsx` | 你的 Bot（root） | `/p-reports` |
 | `pages/index/index.tsx` | 你的 Bot（root） | `/` |
 
-`index` 对应插件路径本身，其他页面对应 `p-<name>`。两个页面算出同一个地址时，启动会报错。规则实现见 `packages/console/plugin-contract/src/page.ts` 的 `pageRoute`。
+`index` 对应插件路径本身，其他页面对应 `p-<name>`。两个页面算出同一个地址时，启动会报错。规则实现见 `packages/console/console/src/plugin/page.ts` 的 `pageRoute`。
 
 ## 自定义导航和页脚
 
@@ -535,9 +535,9 @@ Console 有一套信息密度、排版、间距和响应式的规则（[ADR 0063
 - 和 Console 自带页面放在一起时看起来是同一个产品；
 - 类型尺度、间距、窄屏下的布局切换（例如表格变卡片）、触控尺寸、焦点样式和深浅色都由组件处理，Console 以后调整样式时页面也会跟着变。
 
-统一的组件库是 `@zhin.js/console-ui`（带编译好的 `styles.css`，见[它的 README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)）。声明式页面、适配器页和评论审批页的渲染器已经改用它（ADR 0063 P2），手写页面的写法见下面「[页面外壳与组件](#page-shell)」；`@zhin.js/client/ui` 已在 ADR 0063 P4 删除，见「[从 @zhin.js/client/ui 升级](#upgrade-client-ui)」。
+统一的组件库是 `@zhin.js/ui`（带编译好的 `styles.css`，见[它的 README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)）。声明式页面、适配器页和评论审批页的渲染器已经改用它（ADR 0063 P2），手写页面的写法见下面「[页面外壳与组件](#page-shell)」；`@zhin.js/client/ui` 已在 ADR 0063 P4 删除，见「[从 @zhin.js/client/ui 升级](#upgrade-client-ui)」。
 
-尺度的唯一来源是它的 `tokens/tokens.mjs`（ADR 0063 P1b，1.3.0 起按「柔光卡片」规范取值，D34–D41）：间距 `space-1`…`space-8` 加 `space-4-5`（20px）、`space-6-5`（40px），对应 Tailwind 键 `1`、`2`、`3`、`4`、`5`、`6`、`8`、`10`、`12`、`16`（`space-5` 是 `p-6`）；字号 8 档 `xs` 12 / `sm` 13 / `md` 14 / `lg` 15 / `xl` 17 / `2xl` 22 / `title` 26 / `display` 32（旧名 `label` / `body` / `section` 是 `sm` / `md` / `xl` 的别名）；字重 `regular` / `medium` / `strong`；圆角 `r-0`…`r-7` / `full`（网页卡片 28、手机卡片 24、输入框 14，按钮全是胶囊）；阴影 `e-1`…`e-3`（shadow-sm / md / lg）；内容宽度分 `reading`（60rem，设置、表单）和 `data`（80rem 即 1280px，列表、表格，默认）。用 Tailwind 的手写页面可以引入它生成的 `@zhin.js/console-ui/theme.css`，尺度外的键就不存在；`@zhin.js/console-ui/audit` 是同一套布局审计，可以对自己的页面跑一遍。
+尺度的唯一来源是它的 `tokens/tokens.mjs`（ADR 0063 P1b，1.3.0 起按「柔光卡片」规范取值，D34–D41）：间距 `space-1`…`space-8` 加 `space-4-5`（20px）、`space-6-5`（40px），对应 Tailwind 键 `1`、`2`、`3`、`4`、`5`、`6`、`8`、`10`、`12`、`16`（`space-5` 是 `p-6`）；字号 8 档 `xs` 12 / `sm` 13 / `md` 14 / `lg` 15 / `xl` 17 / `2xl` 22 / `title` 26 / `display` 32（旧名 `label` / `body` / `section` 是 `sm` / `md` / `xl` 的别名）；字重 `regular` / `medium` / `strong`；圆角 `r-0`…`r-7` / `full`（网页卡片 28、手机卡片 24、输入框 14，按钮全是胶囊）；阴影 `e-1`…`e-3`（shadow-sm / md / lg）；内容宽度分 `reading`（60rem，设置、表单）和 `data`（80rem 即 1280px，列表、表格，默认）。用 Tailwind 的手写页面可以引入它生成的 `@zhin.js/ui/theme.css`，尺度外的键就不存在；`@zhin.js/ui/audit` 是同一套布局审计，可以对自己的页面跑一遍。
 
 颜色按角色使用（ADR 0063 D34，「柔光卡片」）：主色只有黑和白（`primary`，每屏唯一的实心主按钮 `Button variant="primary"`、选中、开关）；底色与文字是暖灰（`bg` → `surface` → `sunken` → `raised`，字只有 `ink` / `muted` / `faint`）；彩色只给内容、而且要浅（`tint-1`…`5` 浅彩底 + `accent-1`…`5` 图标色，图标色只画图形不写字）；状态用 `ok` / `warn` / `danger`（各有 `-bg`）和进行中的 `progress`；不用蓝紫色。品牌色 `brand` 只用于品牌标。Console 和插件已经在用的 `--background`、`--primary`、`--muted-foreground`、`--border`、`--destructive` 等名字都映射到了新颜色；插件页面只读这些名字、不写死颜色时不用改代码，但要等 Console 删掉自己对这些变量的覆盖（ADR 0063 第 37 条）才会在 Console 里显示新颜色。页面上的危险操作用 `variant="danger-text"` 或 `destructive-outline`，实心红 `destructive-solid`（别名 `danger`）只出现在确认对话框里。动效只用 `--console-motion-fast` / `-base` / `-slow` / `-exit` 与 `--console-ease-out` / `-fast` / `-exit`。规则全文和组件清单见下文「[柔光卡片：组件与写法](#soft-cards)」。
 
@@ -561,7 +561,7 @@ Console 有一套信息密度、排版、间距和响应式的规则（[ADR 0063
 
 | 条 | 检查什么 | 改成 |
 | --- | --- | --- |
-| 1 | 原生 `<select>`（JSX 或 `createElement('select')`） | `@zhin.js/console-ui` 的 `Select`（需要搜索时用 `SearchableSelect`） |
+| 1 | 原生 `<select>`（JSX 或 `createElement('select')`） | `@zhin.js/ui` 的 `Select`（需要搜索时用 `SearchableSelect`） |
 | 2 | 自定义页头：`<h1>`，或从 `@zhin.js/client/ui`（已删除，导入会直接构建失败）引入 `PageHeader` / `PluginPage` | 标题写在 `definePage({ title })`，页头操作用 `usePageChrome()`；页内小节从 `<h2>` 起 |
 | 3 | 固定内容宽度：`width` / `max-width` 不小于 640px 或 40rem（样式、CSS、`max-w-[…]` / `w-[…]`、`max-w-2xl` 及以上、`max-w-prose`、`max-w-screen-*`），或自己设置 `--console-content-max` | 删掉，交给外壳；需要占满宽度时用 `definePage({ fullWidth: true })` |
 | 4 | 原始样式数值：`style` 属性、名字以 `style` / `styles` 结尾的样式对象、CSS 字符串和样式文件里，字号、字重、圆角、阴影、内外边距、间隔写了字面值（`0`、`auto` / `none` 等关键字和 `var(--console-…)` 除外） | 组件，或 `var(--console-…)` 语义令牌 |
@@ -582,7 +582,7 @@ Console 有一套信息密度、排版、间距和响应式的规则（[ADR 0063
 **官方插件的门禁。** 本仓库的官方插件在 CI 中把这些检查当作错误：
 
 - 门禁名单是 [`scripts/plugin-ui-gate.json`](https://github.com/zhinjs/zhin/blob/main/scripts/plugin-ui-gate.json)：`gated` 中的插件违规即失败，`pending` 中的只出报告，并写明加入门禁的条件；有 `pages/` 的官方插件必须在其中之一。目前全部官方插件都在 `gated` 中，`pending` 为空（ADR 0063 P2 验收）；新增带页面的官方插件应直接进入 `gated`。
-- `pnpm check:plugin` 跑第 1–6 条（PR 的 contracts 阶段），`pnpm check:plugin-ui-audit` 跑 Playwright 全项审计（full-validation；审计工具是 `@zhin.js/console-ui/audit`，需要先构建 `@zhin.js/console-ui`；声明式蓝图、适配器页和评论审批页由 `@zhin.js/client` 的渲染器挂载模块 `packages/console/client/audit/mount-plugin-page.tsx` 渲染，可用 `--mount-module` 或 `ZHIN_UI_AUDIT_MOUNT_MODULE` 换掉；门禁中的页面没有挂载成功也算失败）；两者共用这份名单，在运行摘要中按插件和检查项列出违规与全部豁免。
+- `pnpm check:plugin` 跑第 1–6 条（PR 的 contracts 阶段），`pnpm check:plugin-ui-audit` 跑 Playwright 全项审计（full-validation；审计工具是 `@zhin.js/ui/audit`，需要先构建 `@zhin.js/ui`；声明式蓝图、适配器页和评论审批页由 `@zhin.js/client` 的渲染器挂载模块 `packages/console/client/audit/mount-plugin-page.tsx` 渲染，可用 `--mount-module` 或 `ZHIN_UI_AUDIT_MOUNT_MODULE` 换掉；门禁中的页面没有挂载成功也算失败）；两者共用这份名单，在运行摘要中按插件和检查项列出违规与全部豁免。
 - 名单不能按插件或文件关闭检查，豁免只能是上面的行内注释，随 PR 评审。
 
 ## 页面外壳与组件 {#page-shell}
@@ -596,11 +596,11 @@ Console 有一套信息密度、排版、间距和响应式的规则（[ADR 0063
 | 挂在插件详情下时：插件名、说明和状态（页面的 `title` 变成页签名） | 危险操作的确认（组件自带） |
 
 - **声明式页面**（`definePageBlueprint`、`defineAdapterPage`、`defineCommentReviewPage`）自动获得外壳：渲染器把蓝图的 `title`、`description`、无表单的 `actions`、状态徽标和刷新设置交给外壳，自己只渲染内容区块。蓝图和评论审批 spec 的 `mark` 字段（首字母方块）已在 ADR 0063 P4 删除，写了会报类型错误，删掉即可。`variant: 'danger'` 的动作渲染为描边按钮并弹出确认对话框，没写 `confirm` 时自动补「确认<动作名>？」，不用改插件。外层没有外壳（旧版 Console）时，渲染器在内容区顶部自己画页头。
-- **手写 `.tsx` 页面**的默认导出只渲染内容，组件来自 `@zhin.js/console-ui`（在 `package.json` 里声明为 `peerDependencies`，Console 提供单例）。需要页头操作或刷新控件时调用 `usePageChrome`，由外壳摆放；返回 `false` 表示外层没有外壳，可以自己画：
+- **手写 `.tsx` 页面**的默认导出只渲染内容，组件来自 `@zhin.js/ui`（在 `package.json` 里声明为 `peerDependencies`，Console 提供单例）。需要页头操作或刷新控件时调用 `usePageChrome`，由外壳摆放；返回 `false` 表示外层没有外壳，可以自己画：
 
 ```tsx
 import { useLocale, usePluginRpc } from '@zhin.js/client';
-import { Button, Section, usePageChrome } from '@zhin.js/console-ui';
+import { Button, Section, usePageChrome } from '@zhin.js/ui';
 
 export default function Feeds() {
   const { t } = useLocale();
@@ -613,7 +613,7 @@ export default function Feeds() {
 }
 ```
 
-页面里自己写 `<h1>`、`PageHeader` 或 `PluginPage` 属于违规（`zhin plugin check` 会提示）。组件的完整清单见 [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)，布局组件与内容区块都按**所在容器**的宽度切换布局（容器查询，不看视口）：
+页面里自己写 `<h1>`、`PageHeader` 或 `PluginPage` 属于违规（`zhin plugin check` 会提示）。组件的完整清单见 [`@zhin.js/ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)，布局组件与内容区块都按**所在容器**的宽度切换布局（容器查询，不看视口）：
 
 - **页面与分区**：`PageShell` 的 `width` 区分阅读 / 表单页（`reading`，60rem）、数据页（`data`，80rem 即 1280px，默认）与占满（`full`，即 `definePage({ fullWidth: true })`）；页内分区用 `Section`（`<h2>` 标题、一句说明、分区操作），卡片网格用 `Grid`（`auto-fit`，`min` 指定最窄列宽），统计卡片用 `StatGrid` + `StatCard`（窄容器里两列；`StatCard` 支持单位、徽标、底部进度），列表 + 详情用 `ListDetail`（90rem 以上并排，以下详情在侧边抽屉里）。
 - **表格与导出**：`Table` 在自身宽度小于 40rem 时把每行变成一张卡片，单元格自动带列名；`priority="secondary"` 的列在卡片里隐藏，不出现横向滚动。`@zhin.js/client` 的 `DataTable` 默认内置一键导出 **CSV**（带 UTF-8 BOM、符合 RFC 4180）与 **JSON**（2 空格缩进），可通过 `exportable` 控制开关、`exportFilename` 指定文件名，并导出纯函数 `formatTableCsv` 与 `formatTableJson` 供自定义场景复用。
@@ -626,7 +626,7 @@ export default function Feeds() {
 - **字体**（D33）：组件库只定义字体栈（Inter / JetBrains Mono 优先，回退系统字体），字体由 Console 加载，插件页面不要自己引入字体。
 - **内容区块**（P2）：`ContentStack`、`FormField`、`KeyValueList`（窄容器里一列）、`ProgressMeter`、`Sparkline`、`Timeline`、`Disclosure`（原始 ID、JSON 默认收起）、`CodeText`、`JsonBlock`、`MediaPreview`、`RecordCard`（`Card` + `KeyValueList`）、`LoadingBlock`。它们只补充上面的组件，不重复：分区、网格、统计卡片和表格卡片直接用 P1b 的组件。
 
-这些规则写在组件里，令牌与断点只在 `tokens/tokens.mjs` 定义一次；`@zhin.js/console-ui` 自己的样式由共享的 stylelint / ESLint 规则（`@zhin.js/console-ui/stylelint`、`@zhin.js/console-ui/eslint`）把关，插件也可以在自己的样式上启用。
+这些规则写在组件里，令牌与断点只在 `tokens/tokens.mjs` 定义一次；`@zhin.js/ui` 自己的样式由共享的 stylelint / ESLint 规则（`@zhin.js/ui/stylelint`、`@zhin.js/ui/eslint`）把关，插件也可以在自己的样式上启用。
 
 ### 柔光卡片：组件与写法 {#soft-cards}
 
@@ -698,9 +698,9 @@ export default function Feeds() {
 | `resolvePluginId`、`resolveSyncPluginId`、`resolveAdapterConsolePluginId` | `@zhin.js/client` 根入口 |
 | `DeclarativePageView`、`createDeclarativePage`、`DataTable` 及声明式类型 | `@zhin.js/client` 根入口（`DataTable` 改为基于新表格组件；列的 `fixed` 与 `responsiveStack` 不再起作用，窄容器里自动变卡片） |
 | `ConversationPicker`、`ConversationLabel`、`useConversationDirectory` 等会话选择工具 | `@zhin.js/client` 根入口 |
-| `Button`、`Badge`、`Select`、`Modal`、`Card`、`Tabs`、`Input` 等 `zk-` 组件 | `@zhin.js/console-ui` 的同名或对应组件，属性差异见 [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md) 的对照表（例如 `Button variant="danger"` → `variant="destructive-outline"` 加 `ConfirmDialog`，`Select` → `SelectField`，`Modal` → `Dialog`） |
+| `Button`、`Badge`、`Select`、`Modal`、`Card`、`Tabs`、`Input` 等 `zk-` 组件 | `@zhin.js/ui` 的同名或对应组件，属性差异见 [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md) 的对照表（例如 `Button variant="danger"` → `variant="destructive-outline"` 加 `ConfirmDialog`，`Select` → `SelectField`，`Modal` → `Dialog`） |
 | `PluginPage`、`PageHeader` | 无对应组件：由页面外壳负责，手写页面改用 `usePageChrome` |
-| `pluginUiStyles` | 无：样式由 Console 加载的 `@zhin.js/console-ui/styles.css` 提供 |
+| `pluginUiStyles` | 无：样式由 Console 加载的 `@zhin.js/ui/styles.css` 提供 |
 
 ### ADR 0063 P4 删除的其他接口 {#p4-removals}
 
@@ -708,21 +708,21 @@ export default function Feeds() {
 
 | 已删除 | 改法 |
 | --- | --- |
-| `@zhin.js/client` 的 `adapterConsoleStyles`、`conversationPickerStyles`（弃用期内为空字符串） | 删掉导入和注入它们的 `<style>`；样式来自 `@zhin.js/console-ui/styles.css` |
-| `zk-` 类名（`zk-root`、`zk-page`、`zk-card`、`zk-account-editor-host` 等）和 `--zk-*` 变量 | 改用 `@zhin.js/console-ui` 的组件和 `--console-*` 令牌；要定位适配器页的账号编辑器，用 `[data-adapter-account-editor]` |
+| `@zhin.js/client` 的 `adapterConsoleStyles`、`conversationPickerStyles`（弃用期内为空字符串） | 删掉导入和注入它们的 `<style>`；样式来自 `@zhin.js/ui/styles.css` |
+| `zk-` 类名（`zk-root`、`zk-page`、`zk-card`、`zk-account-editor-host` 等）和 `--zk-*` 变量 | 改用 `@zhin.js/ui` 的组件和 `--console-*` 令牌；要定位适配器页的账号编辑器，用 `[data-adapter-account-editor]` |
 | 蓝图（`definePageBlueprint` / `DeclarativePageSpec`）与评论审批 spec（`defineCommentReviewPage`）的 `mark` | 删掉；页头由外壳渲染，没有首字母方块 |
-| `@zhin.js/console-ui` 的 `Button variant="default"` | `variant="soft"`，或不写 `variant`（默认就是 `soft`） |
-| `@zhin.js/console-ui` 的旧令牌别名：`--console-radius-sm/md/lg/xl/2xl`、`--console-shadow-*`、`--console-space-page-x/-y`、`--console-space-section/-stack/-card(-sm)`、`--console-control-height-sm/-lg`、`--console-border-width`、`--console-focus-width`、`--console-duration-fast/-page`、`--console-text-caption/-code/-body-sm/-section-sm/-title-compact`、`--radius` | 换成新名，对照表见 [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md) 的「令牌」一节；stylelint 规则 `console/no-deprecated-tokens`（`@zhin.js/console-ui/stylelint`）会在样式里指出旧名并给出新名 |
+| `@zhin.js/ui` 的 `Button variant="default"` | `variant="soft"`，或不写 `variant`（默认就是 `soft`） |
+| `@zhin.js/ui` 的旧令牌别名：`--console-radius-sm/md/lg/xl/2xl`、`--console-shadow-*`、`--console-space-page-x/-y`、`--console-space-section/-stack/-card(-sm)`、`--console-control-height-sm/-lg`、`--console-border-width`、`--console-focus-width`、`--console-duration-fast/-page`、`--console-text-caption/-code/-body-sm/-section-sm/-title-compact`、`--radius` | 换成新名，对照表见 [`@zhin.js/ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md) 的「令牌」一节；stylelint 规则 `console/no-deprecated-tokens`（`@zhin.js/ui/stylelint`）会在样式里指出旧名并给出新名 |
 
-已经构建好的第三方插件把自己用到的 `@zhin.js/client` 打进了包里，`@zhin.js/client/ui`、`zk-` 组件和 `mark` 的删除不会让它们失效，只是保持旧外观；升级依赖、重新构建时才需要按上表修改。`@zhin.js/console-ui` 不同：它是 Console 提供的共享单例，Console 升级到 1.2 之后，页面里还写着 `variant="default"` 的按钮会失去「浅色调」样式（退回按钮的基础样式），样式里读的旧令牌名（如 `var(--console-radius-md)`）不再由组件库定义，可能取不到值（除非写了回退值）。请在弃用期内或尽快改成新名。`zhin plugin check` 的第 2 条仍会指出从 `@zhin.js/client/ui` 引入 `PageHeader` / `PluginPage` 的写法。
+已经构建好的第三方插件把自己用到的 `@zhin.js/client` 打进了包里，`@zhin.js/client/ui`、`zk-` 组件和 `mark` 的删除不会让它们失效，只是保持旧外观；升级依赖、重新构建时才需要按上表修改。`@zhin.js/ui` 不同：它是 Console 提供的共享单例，Console 升级到 1.2 之后，页面里还写着 `variant="default"` 的按钮会失去「浅色调」样式（退回按钮的基础样式），样式里读的旧令牌名（如 `var(--console-radius-md)`）不再由组件库定义，可能取不到值（除非写了回退值）。请在弃用期内或尽快改成新名。`zhin plugin check` 的第 2 条仍会指出从 `@zhin.js/client/ui` 引入 `PageHeader` / `PluginPage` 的写法。
 
 ## 适配器 Console 页面
 
-内置平台适配器（`plugins/adapters/*`）各自带一个纯 `.ts` 的 `pages/index/index.ts`，统一用 `@zhin.js/console-contract` 的 `defineAdapterPage(adapterKey)` 声明零编译蓝图（无需依赖 `@zhin.js/client` 或 React），服务端用 `@zhin.js/adapter` 的 `createAdapterConsoleRpc(spec)` 提供数据：
+内置平台适配器（`plugins/adapters/*`）各自带一个纯 `.ts` 的 `pages/index/index.ts`，统一用 `@zhin.js/console/plugin` 的 `defineAdapterPage(adapterKey)` 声明零编译蓝图（无需依赖 `@zhin.js/client` 或 React），服务端用 `@zhin.js/adapter` 的 `createAdapterConsoleRpc(spec)` 提供数据：
 
 ```ts
 // pages/index/index.ts
-import { defineAdapterPage, definePage } from '@zhin.js/console-contract';
+import { defineAdapterPage, definePage } from '@zhin.js/console/plugin';
 
 export const meta = definePage({
   title: 'Telegram',
@@ -750,7 +750,7 @@ export default defineAdapterPage('telegram');
 
 ## 评论审批页
 
-「AI 起草 → 人工审批 → 发送」的评论回复适配器（Bilibili、掘金）同样使用纯 `.ts` 蓝图：`pages/index/index.ts` 用 `@zhin.js/console-contract` 的 `defineCommentReviewPage(spec)` 即可得到账号区、登录状态、草稿卡片（修改 / 发送 / 丢弃草稿）和统一的错误、过期数据提示。`spec` 只描述平台差异：平台名与中英文案、资源名词、账号 / 草稿资源的字段映射，以及可选的登录二维码 / 轮询配置。服务端按 `plugin.<pluginId>.status` / `edit` / `send` / `drop` 提供数据，各适配器仍在自己的 `src/console.ts` 里实现。完整字段见 [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md)。
+「AI 起草 → 人工审批 → 发送」的评论回复适配器（Bilibili、掘金）同样使用纯 `.ts` 蓝图：`pages/index/index.ts` 用 `@zhin.js/console/plugin` 的 `defineCommentReviewPage(spec)` 即可得到账号区、登录状态、草稿卡片（修改 / 发送 / 丢弃草稿）和统一的错误、过期数据提示。`spec` 只描述平台差异：平台名与中英文案、资源名词、账号 / 草稿资源的字段映射，以及可选的登录二维码 / 轮询配置。服务端按 `plugin.<pluginId>.status` / `edit` / `send` / `drop` 提供数据，各适配器仍在自己的 `src/console.ts` 里实现。完整字段见 [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md)。
 
 ## 在页面里保存设置 (config:patch)
 
@@ -776,7 +776,7 @@ if (result.status === 'invalid') showErrors(result.errors);
 | 调用方式 | 可写范围 |
 | --- | --- |
 | 带 `instanceKey` | 该插件实例自己的配置块 `[instanceKey, ...]`，加上插件 `schema.json` 根部 `x-zhin-config.patchPaths` 声明的 Host 子路径 |
-| 省略 `instanceKey` | `HOST_CONFIG_PATCH_PATHS`（`@zhin.js/console-protocol` 导出，目前是 `ai.trigger.ambient`） |
+| 省略 `instanceKey` | `HOST_CONFIG_PATCH_PATHS`（`@zhin.js/console` 导出，目前是 `ai.trigger.ambient`） |
 
 插件声明跨作用域归属的写法（以 TypeSafe 决策服务为例）：
 

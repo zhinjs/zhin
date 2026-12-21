@@ -1,9 +1,9 @@
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import * as React from "react";
 import type {
   PluginAddRouteInput,
   PluginAddToolInput,
-} from '@zhin.js/contract';
+} from '@zhin.js/console/entries';
 
 export type AddRouteInput = PluginAddRouteInput;
 export type AddToolInput = PluginAddToolInput;
@@ -22,8 +22,8 @@ export type ConsoleRouteRecord = {
     order?: number;
     group?: string;
     fullWidth?: boolean;
-    section?: import('@zhin.js/contract').ConsolePageSection;
-    keywords?: NonNullable<import('@zhin.js/contract').PluginAddRouteInput['meta']>['keywords'];
+    section?: import('@zhin.js/console').ConsolePageSection;
+    keywords?: NonNullable<import('@zhin.js/console/entries').PluginAddRouteInput['meta']>['keywords'];
   };
 };
 

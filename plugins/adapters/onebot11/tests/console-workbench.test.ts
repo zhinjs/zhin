@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/ui';
 import { rootPluginId, type PluginConsoleRpcCall } from 'zhin.js';
 import type { AdapterConsoleResources } from 'zhin.js/adapter';
 import definition from '../adapters/onebot11/index.js';
@@ -28,7 +28,7 @@ const testsDir = typeof __dirname === 'string'
   : path.resolve(process.cwd(), 'plugins/adapters/onebot11/tests');
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(path.resolve(testsDir, '../package.json'));
-const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/ui/tailwind-classes');
 
 function findDuplicateLeafTexts(html: string): string[] {
   const textChunks: string[] = [];

@@ -836,7 +836,7 @@ describe('ICQQ bespoke Console page contract & helpers', () => {
     expect(store.get('zhin_api_token')).toBe('newer-token');
   });
 
-  it('uses @zhin.js/console-ui primitives without native HTML controls or missing .js relative imports', () => {
+  it('uses @zhin.js/ui primitives without native HTML controls or missing .js relative imports', () => {
     const pageDir = path.resolve(import.meta.dirname, '../pages/index');
     const files = fs.readdirSync(pageDir).filter((f) => /\.(?:ts|tsx)$/u.test(f));
     expect(files).toContain('index.tsx');
@@ -853,7 +853,7 @@ describe('ICQQ bespoke Console page contract & helpers', () => {
     expect(loginWorkbenchSource).toContain('useMemo');
 
     const typesSource = fs.readFileSync(path.join(pageDir, 'types.ts'), 'utf8');
-    expect(typesSource).toContain("from '@zhin.js/console-protocol'");
+    expect(typesSource).toContain("from '@zhin.js/console'");
     expect(typesSource).toContain("from '../../src/ops-types.js'");
 
     const iconsSource = fs.readFileSync(path.join(pageDir, 'icons.tsx'), 'utf8');

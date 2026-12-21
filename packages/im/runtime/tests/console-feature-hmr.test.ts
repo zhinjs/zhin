@@ -126,7 +126,7 @@ describe('Console Feature slot HMR', () => {
     });
 
     await writeFile(pageSource, [
-      "import { definePage } from '@zhin.js/console-contract';",
+      "import { definePage } from '@zhin.js/console/plugin';",
       "const title = 'dynamic';",
       'export const meta = definePage({ title });',
       'export default function Status() { return null; }',
@@ -148,7 +148,7 @@ describe('Console Feature slot HMR', () => {
 
 function pageModule(title: string): string {
   return [
-    "import { definePage } from '@zhin.js/console-contract';",
+    "import { definePage } from '@zhin.js/console/plugin';",
     `export const meta = definePage({ title: '${title}' });`,
     'export default function Status() { return null; }',
     '',

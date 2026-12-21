@@ -24,7 +24,7 @@ import {
   WorkbenchDrawer,
   type ConsoleStatus,
   type KeyValueItem,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   AdapterAccountCard,
   AdapterEmptyGuide,

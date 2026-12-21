@@ -13,10 +13,13 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/ai-provider` | merged into `@zhin.js/ai` | `@zhin.js/ai/provider` | rewrite imports, remove the dependency |
 | `@zhin.js/config-file` | merged into `@zhin.js/runtime` | `@zhin.js/runtime` (or `@zhin.js/runtime/config-file`): `YamlConfigDocument`, `JsonConfigDocument`, `createConfigDocument` | rewrite imports, remove the dependency |
 | `@zhin.js/config-yaml` | retired, merged into `@zhin.js/runtime` | `import { YamlConfigDocument } from '@zhin.js/runtime'`; `YamlConfigDocumentError` is renamed `ConfigFileDocumentError`, and `ConfigDocumentParseError` and `ConfigDocumentConflictError` now extend `ConfigFileDocumentError` (`ConfigDocumentParseError` takes an extra `format` argument) | rewrite imports and `instanceof` checks, remove the dependency |
-| `@zhin.js/console` | removed (renamed `@zhin.js/host-api` first, which is removed too) | none: `zhin start` assembles the Console and HTTP Host | remove the dependency and its plugin configuration |
 | `@zhin.js/console-app` | removed (the Console front end left this repository) | none: `zhin start` assembles the Console | remove the dependency |
+| `@zhin.js/console-contract` | merged into `@zhin.js/console` | `@zhin.js/console/plugin` | rewrite imports, depend on `@zhin.js/console` instead |
 | `@zhin.js/console-core` | renamed `@zhin.js/pagemanager` | `@zhin.js/pagemanager`; the browser half (`loadConsoleEntries`, `apiFetch`, …) is in `@zhin.js/client` | switch the dependency, remove the old one |
-| `@zhin.js/console-types` | merged into `@zhin.js/contract` | `@zhin.js/contract` (check the names against its current exports) | rewrite imports, remove the dependency |
+| `@zhin.js/console-protocol` | merged into `@zhin.js/console` (main entry) | `@zhin.js/console`, same exports | rewrite imports, remove the dependency |
+| `@zhin.js/console-types` | merged into `@zhin.js/console` | `@zhin.js/console/entries` (check the names against its current exports) | rewrite imports, remove the dependency |
+| `@zhin.js/console-ui` | renamed `@zhin.js/ui` | `@zhin.js/ui`; the subpaths (`/cn`, `/styles.css`, …) stay; change the plugin's `peerDependencies` too | rewrite imports, remove the dependency |
+| `@zhin.js/contract` | merged into `@zhin.js/console` | `@zhin.js/console/entries`; import `SIDE_EVENT_*`, `INBOX_RPC` and `ENDPOINT_RPC` from `@zhin.js/console` | rewrite imports, depend on `@zhin.js/console` instead |
 | `@zhin.js/dependency` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/devteam` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/feature-kit` | merged into `@zhin.js/kernel` | `@zhin.js/kernel` (also for `declare module`) | rewrite imports, remove the dependency |
@@ -42,6 +45,8 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/workroom` | removed | none: declare groups or channels shared by several bots in `ai.venues`, and the collaboration scope in `collaboration` of `agents/<name>/agent.json` | remove the dependency |
 
 "No direct replacement" means the repository history names no package that took over: those entries only tell you to remove the dependency and suggest no replacement path.
+
+`@zhin.js/console` 3.0.x and earlier was an early Console service plugin and is removed; from 3.1.0 on the name publishes the Console contracts (formerly `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract`). If the project configuration still loads `@zhin.js/console` as a plugin, drop that entry.
 
 `@zhin.js/http` 1.0.x was an early HTTP service plugin and is removed; from 1.9.0 on the name publishes the HTTP Host (formerly `@zhin.js/host-http`). If the project configuration still loads `@zhin.js/http` as a plugin, drop that entry.
 

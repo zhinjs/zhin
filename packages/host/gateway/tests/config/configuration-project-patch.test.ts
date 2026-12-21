@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { HOST_CONFIG_PATCH_PATHS, type ConsoleConfigApplication } from '@zhin.js/console-protocol';
+import { HOST_CONFIG_PATCH_PATHS, type ConsoleConfigApplication } from '@zhin.js/console';
 import { createConfigDocument, ConfigValidationError } from '@zhin.js/runtime';
 import { ConsoleConfigurationStore } from '../../src/config/configuration.js';
 import { maskConfigValue, maskedAnyValue, REDACTED_CONFIG_VALUE } from '../../src/config/configuration-redaction.js';

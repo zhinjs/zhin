@@ -7,7 +7,7 @@ import type {
   SelfChangeHealthInput,
   SelfChangeRecord,
 } from '@zhin.js/agent';
-import type { ConsoleConfigApplicationStatus, ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
+import type { ConsoleConfigApplicationStatus, ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console';
 import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS } from '@zhin.js/runtime';
 import { ConfigCommitRefusedError, ConfigPatchScopeError } from './console/module.js';
 

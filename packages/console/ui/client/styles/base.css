@@ -1,5 +1,5 @@
 /*
- * @zhin.js/console-ui — document base the components rely on. Values come from the tokens only
+ * @zhin.js/ui — document base the components rely on. Values come from the tokens only
  * (ADR 0063 D16): type scale, at most three weights, the focus ring.
  */
 @layer base {

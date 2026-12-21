@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   CONFIG_RPC, type ConsoleConfigPatchOperation, type ConsoleConfigProjectPatchResult, type ConsoleConfigProjectRead,
   type ConsoleConfigSource,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { configCheckCommand } from './config-check.js';
 import { ALLOW_UNVERIFIED_HOST_OPTION_DESCRIPTION, gatewayNotRunningMessage, HostConfigInvalidError, HostTargetError, loadHostHttpConfig, normalizeHostUrl, verifyHostProject } from '../utils/host-http.js';
 import { findConfigFile } from '@zhin.js/gateway/project';

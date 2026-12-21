@@ -1,5 +1,5 @@
 /*
- * @zhin.js/console-ui — soft-card components (ADR 0063 D39–D41): the selection controls, tiles,
+ * @zhin.js/ui — soft-card components (ADR 0063 D39–D41): the selection controls, tiles,
  * chips, segments, steppers, banners, toasts, hero cards, list rows, web and phone navigation,
  * the aurora and the action bar. Semantic tokens only (stylelint); layout follows the component's
  * container. Animations live in shell.css (reduced motion).

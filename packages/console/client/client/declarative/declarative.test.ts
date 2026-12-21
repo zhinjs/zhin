@@ -10,7 +10,7 @@ const VIEW = file('./DeclarativePageView.tsx');
 const TABLE = file('./DataTable.tsx');
 const VALUES = file('./values.tsx');
 const KIT = file('../renderer/kit.tsx');
-const UI_ENTRY = resolve(dirname(createRequire(import.meta.url).resolve('@zhin.js/console-ui/package.json')), 'client/index.ts');
+const UI_ENTRY = resolve(dirname(createRequire(import.meta.url).resolve('@zhin.js/ui/package.json')), 'client/index.ts');
 
 function stubHost(handler: (type: string, data: unknown) => { code?: number; data?: unknown; error?: string }) {
   const calls: { type: string; data: unknown }[] = [];

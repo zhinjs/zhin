@@ -7,7 +7,7 @@
  * Nothing here imports `node:http` or `ws`; the gateway converts its Node server objects to
  * `Request` / `WsConnection` itself.
  */
-import type { ConsolePluginPermissionInfo } from '@zhin.js/console-protocol';
+import type { ConsolePluginPermissionInfo } from '@zhin.js/console';
 import type { ConsoleAuditEntry, ConsolePrincipal } from '../access-control.js';
 import type { WsConnection } from '../http-host.js';
 import type { HttpHostAddress } from '../host-options.js';

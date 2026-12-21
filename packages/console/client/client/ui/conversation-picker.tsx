@@ -6,14 +6,14 @@
  * manual entry kept as an advanced option. `ConversationLabel` shows a stored conversation key by
  * its display name. Both read the page's shared directory ({@link useSharedConversationDirectory}).
  */
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import React, { useMemo, useState } from 'react';
 import {
   Button,
   Grid,
   ContentStack,
   Input,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { ChoiceSelect, NoticeBlock, ToneBadge } from '../renderer/kit.js';
 import { useLocale } from './locale.js';
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENDPOINT_MANAGEMENT_CAPABILITIES } from '../../packages/console/protocol/src/index.js';
+import { ENDPOINT_MANAGEMENT_CAPABILITIES } from '../../packages/console/console/src/index.js';
 import { endpointManagementCapabilityIds } from '../../packages/im/adapter/src/index.js';
 import { ADAPTER_META } from '../../scripts/adapter-meta.mjs';
 

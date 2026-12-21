@@ -1,4 +1,4 @@
-import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console/plugin';
 import type { ShortUrlConsoleStatus, ShortUrlRecord } from '../../plugin.js';
 
 export const meta = definePage({

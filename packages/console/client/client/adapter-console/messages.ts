@@ -1,4 +1,4 @@
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import { detectLocale, translate } from '../ui/locale.js';
 
 /** Adapter Console 页面文案；键是中文原文，英文只做界面翻译（通用组件文案在 ui/locale.ts）。 */

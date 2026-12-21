@@ -45,7 +45,7 @@
     "postpack": "node ../../../scripts/build-plugin-runtime-entries.mjs --clean"
   },
   "dependencies": {
-    "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",

@@ -14,7 +14,7 @@ import {
   type ConsoleLocale,
   type PluginUiText,
 } from '@zhin.js/client';
-import type { ConsoleEndpointPhase } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointPhase } from '@zhin.js/console';
 import type { TelegramEndpointConfig } from '../../src/protocol.js';
 
 export const TELEGRAM_ADAPTER_KEY = 'telegram';

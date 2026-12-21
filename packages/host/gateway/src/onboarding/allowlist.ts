@@ -1,5 +1,5 @@
 import type { ConsolePrincipal } from '@zhin.js/http';
-import { CONSOLE_PERMISSIONS, grantsAllow } from '@zhin.js/console-protocol';
+import { CONSOLE_PERMISSIONS, grantsAllow } from '@zhin.js/console';
 import {
   ADAPTERS,
   AI_STACK_VERSIONS,

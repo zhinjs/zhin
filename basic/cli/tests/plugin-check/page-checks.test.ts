@@ -54,7 +54,7 @@ describe('page UI rules 1–6', () => {
     expect(rulesOf("import { PluginPage as Shell } from '@zhin.js/client/ui';")).toEqual([2]);
     expect(rulesOf("import * as UI from '@zhin.js/client/ui'; export default () => <UI.PageHeader title=\"x\" />;")).toEqual([2]);
     expect(rulesOf("import type { PageHeader } from '@zhin.js/client/ui';")).toEqual([]);
-    expect(rulesOf("import { PageHeader } from '@zhin.js/console-ui';")).toEqual([]);
+    expect(rulesOf("import { PageHeader } from '@zhin.js/ui';")).toEqual([]);
     expect(rulesOf('export default () => <h2>小节</h2>;')).toEqual([]);
   });
 

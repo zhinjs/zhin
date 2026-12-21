@@ -27,7 +27,7 @@ const CLIENT_EXTERNAL = [
   "react/jsx-dev-runtime",
   "react-dom/client",
   "@zhin.js/client",
-  "@zhin.js/contract",
+  "@zhin.js/console/entries",
   "@zhin.js/pagemanager",
   "react-router-dom",
   "react-router",

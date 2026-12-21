@@ -19,7 +19,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { IconMessage, IconShield, IconUsers } from './icons.js';
 import { navigateSpa } from './rpc.js';
 import type { IcqqAssetAccount, IcqqAssetGroup } from './types.js';

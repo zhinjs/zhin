@@ -15,7 +15,7 @@ import {
   type ConsoleLocale,
   type PluginUiText,
 } from '@zhin.js/client';
-import type { ConsoleEndpointPhase } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointPhase } from '@zhin.js/console';
 import type { LineEndpointConfig } from '../../src/protocol.js';
 
 export const LINE_ADAPTER_KEY = 'line';

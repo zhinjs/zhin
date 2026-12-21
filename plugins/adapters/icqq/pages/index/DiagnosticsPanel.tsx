@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
   Timeline,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { IconActivity, IconRefresh, IconShield, IconZap } from './icons.js';
 import { formatDurationMs, formatTimestamp } from './rpc.js';
 import type { IcqqOpsAccount, IcqqOpsEvent, QsignProbeItem } from './types.js';

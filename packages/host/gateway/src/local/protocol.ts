@@ -5,7 +5,7 @@
  * type (answered with principal `'local'`) or one of the local-only {@link LOCAL_GATEWAY_RPC}.
  */
 import { createHmac } from 'node:crypto';
-import type { GatewayInstanceStatus, GatewayPackageEvent, GatewayRpcErrorCode, GatewayRpcErrorDetails } from '@zhin.js/console-protocol';
+import type { GatewayInstanceStatus, GatewayPackageEvent, GatewayRpcErrorCode, GatewayRpcErrorDetails } from '@zhin.js/console';
 
 /** Socket-only RPC: not reachable over HTTP. */
 export const LOCAL_GATEWAY_RPC = Object.freeze({

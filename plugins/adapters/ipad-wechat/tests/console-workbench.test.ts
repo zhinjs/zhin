@@ -10,7 +10,7 @@ import {
   ConsoleUiI18nProvider,
   PageChromeProvider,
   createPageChromeStore,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import { AccountList } from '../pages/index/AccountList.js';
 import { QrLoginPanel } from '../pages/index/QrLoginPanel.js';
@@ -432,7 +432,7 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(qrEnMatch![1]).not.toBe(guideEnMatch![1]);
   });
 
-  it('uses @zhin.js/console-ui workbench primitives, clean .js imports, and passes static UI rules 1-6', () => {
+  it('uses @zhin.js/ui workbench primitives, clean .js imports, and passes static UI rules 1-6', () => {
     const pagesDir = path.resolve(import.meta.dirname, '../pages/index');
     const files = readdirSync(pagesDir).filter((file) => /\.(?:ts|tsx)$/u.test(file));
     expect(files).toContain('index.tsx');

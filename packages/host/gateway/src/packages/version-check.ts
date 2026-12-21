@@ -8,7 +8,7 @@
  */
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
-import type { GatewayInstalledPackage, GatewayVersionPackage, GatewayVersionReport } from '@zhin.js/console-protocol';
+import type { GatewayInstalledPackage, GatewayVersionPackage, GatewayVersionReport } from '@zhin.js/console';
 
 /** The `semver` functions the check uses (the package ships no types). */
 interface SemverModule {

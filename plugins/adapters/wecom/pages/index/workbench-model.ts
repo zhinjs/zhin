@@ -5,7 +5,7 @@ import type {
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
 } from '@zhin.js/client';
-import type { ConsoleEndpointPhase } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointPhase } from '@zhin.js/console';
 import type { WecomEndpointConfig } from '../../src/protocol.js';
 
 export const WECOM_ADAPTER_KEY = 'wecom';

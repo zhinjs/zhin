@@ -4,7 +4,7 @@ import { isMiddlewareIndex, middlewareFeatureId } from '@zhin.js/middleware';
 import { isPromptSectionIndex, promptSectionFeatureId } from '@zhin.js/prompt-section';
 import { normalizeDeliveryTarget, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { component, OutboundRenderer } from '@zhin.js/core/runtime';
-import type { ConsoleIntrospectionOwner } from '@zhin.js/console-protocol';
+import type { ConsoleIntrospectionOwner } from '@zhin.js/console';
 import { displayConsolePath } from './display-path.js';
 
 /**

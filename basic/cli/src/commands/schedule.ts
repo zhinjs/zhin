@@ -4,7 +4,7 @@
  */
 import { formatDateTime } from '@zhin.js/kernel';
 import { Command } from 'commander';
-import { isConsoleFeatureDisabled } from '@zhin.js/console-protocol';
+import { isConsoleFeatureDisabled } from '@zhin.js/console';
 import { logger } from '../utils/logger.js';
 import { output } from '../utils/output.js';
 import { reportHostFailure } from '../utils/host-error.js';

@@ -29,7 +29,7 @@ import {
   type ClientModuleArtifact,
   type ConsoleAdapterPageBlueprint,
   type ConsolePageBlueprint,
-} from '@zhin.js/console-contract';
+} from '@zhin.js/console/plugin';
 import { type ClientModuleRequest, rootPluginId, type Locale } from '@zhin.js/kernel';
 import { readClientMetadata } from './metadata-worker.js';
 import {
@@ -405,11 +405,11 @@ async function tryExtractPureBlueprint(
       evaluatedCache.set(resolved, exportsObj);
       const localRequire = (specifier: string): unknown => {
         if (
-          specifier === '@zhin.js/console-contract' ||
+          specifier === '@zhin.js/console/plugin' ||
           specifier === '@zhin.js/page' ||
           specifier === 'zhin.js/page'
         ) {
-          importMap[specifier] = '@zhin.js/console-contract';
+          importMap[specifier] = '@zhin.js/console/plugin';
           return PURE_CONSOLE_CONTRACT_EXPORTS;
         }
         const target = resolveBlueprintRelativeImport(resolved, specifier);
@@ -495,7 +495,7 @@ function synthesizePureBlueprintModule(
     `const __zhin_modules__ = {\n${moduleEntries.join(',\n')}\n};`,
     'const __zhin_cache__ = {};',
     'function __zhin_require__(id) {',
-    '  if (id === "@zhin.js/console-contract" || id === "@zhin.js/page" || id === "zhin.js/page") {',
+    '  if (id === "@zhin.js/console/plugin" || id === "@zhin.js/page" || id === "zhin.js/page") {',
     '    return __zhin_contract__;',
     '  }',
     '  if (__zhin_cache__[id]) return __zhin_cache__[id];',
@@ -943,7 +943,7 @@ function consoleContractStubPlugin(): EsbuildPlugin {
   return {
     name: 'zhin-console-contract-stub',
     setup(build) {
-      build.onResolve({ filter: /^(?:@zhin\.js\/console-contract|@zhin\.js\/page|zhin\.js\/page)$/ }, () => ({
+      build.onResolve({ filter: /^(?:@zhin\.js\/console\/plugin|@zhin\.js\/page|zhin\.js\/page)$/ }, () => ({
         path: 'zhin-console-contract-stub',
         namespace: 'zhin-virtual',
       }));
@@ -956,7 +956,7 @@ function consoleContractStubPlugin(): EsbuildPlugin {
 }
 
 /**
- * `@zhin.js/console-ui` is a Console singleton: its subpath `cn` is folded into the root import
+ * `@zhin.js/ui` is a Console singleton: its subpath `cn` is folded into the root import
  * (rewritten to the Host proxy), and its stylesheets become empty modules because the Console
  * already loads them.
  */
@@ -964,7 +964,7 @@ function consoleUiSubpathPlugin(): EsbuildPlugin {
   return {
     name: 'zhin-console-ui-subpaths',
     setup(build) {
-      build.onResolve({ filter: /^@zhin\.js\/console-ui\/.+/ }, (args) => {
+      build.onResolve({ filter: /^@zhin\.js\/ui\/.+/ }, (args) => {
         if (/\.css$/u.test(args.path)) return { path: args.path, namespace: 'zhin-console-ui-css' };
         if (args.path === `${CONSOLE_UI_MODULE}/cn`) return { path: CONSOLE_UI_MODULE, external: true };
         return undefined;

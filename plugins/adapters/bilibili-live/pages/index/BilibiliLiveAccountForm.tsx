@@ -11,7 +11,7 @@ import {
   SelectField,
   Switch,
   Textarea,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { SecretInput, useLocale } from '@zhin.js/client';
 import { CookieIcon, WandIcon } from './icons.js';
 import { BILIBILI_LIVE_WORKBENCH_MESSAGES } from './messages.js';

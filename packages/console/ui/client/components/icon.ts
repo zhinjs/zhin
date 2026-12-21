@@ -1,5 +1,5 @@
 /**
- * Icon rules of @zhin.js/console-ui (ADR 0063 D30, zhinjs/console#125): lucide icons only, one
+ * Icon rules of @zhin.js/ui (ADR 0063 D30, zhinjs/console#125): lucide icons only, one
  * stroke width everywhere, 16px inside controls and 18px in navigation. Icons sit directly on the
  * surface; lists, ⌘K and toolbars never put them in a tinted square.
  */

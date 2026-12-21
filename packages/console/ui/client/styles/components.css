@@ -1,8 +1,8 @@
 /*
- * @zhin.js/console-ui — component styles (the `console-*` classes the components use).
+ * @zhin.js/ui — component styles (the `console-*` classes the components use).
  * ADR 0063 D15–D18: values are semantic (tier-2) tokens only; layout follows the width of the
  * component's container (`@container console`), never the viewport. Checked by stylelint
- * (`pnpm --filter @zhin.js/console-ui lint:css`). Look: soft cards (D34–D41) — borderless cards,
+ * (`pnpm --filter @zhin.js/ui lint:css`). Look: soft cards (D34–D41) — borderless cards,
  * pill buttons, black / white primary, light category colours. New components: soft.css.
  */
 @layer components {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
@@ -29,8 +29,8 @@ import {
   TabsList,
   TabsTrigger,
   usePageChrome,
-} from '@zhin.js/console-ui';
-import type { ConsoleLoginFlow } from '@zhin.js/console-protocol';
+} from '@zhin.js/ui';
+import type { ConsoleLoginFlow } from '@zhin.js/console';
 import { AccountList } from './AccountList.js';
 import {
   AccountEditorDialog,

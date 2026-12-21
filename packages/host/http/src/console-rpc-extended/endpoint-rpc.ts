@@ -1,5 +1,5 @@
 import type { ConsoleRpcExtendedCtx, EndpointManagementPort, ExtendedRpcResult } from './contracts.js';
-import type { EndpointManagementCapability } from '@zhin.js/console-protocol';
+import type { EndpointManagementCapability } from '@zhin.js/console';
 import { boolField, numField, strField, withLiveEndpoint } from './rpc-values.js';
 
 export async function listFriends(

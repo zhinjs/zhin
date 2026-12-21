@@ -1,4 +1,4 @@
-# @zhin.js/console-ui
+# @zhin.js/ui
 
 Zhin Console 与插件页面共用的组件库（[ADR 0063](../../../docs/adr/0063-console-plugin-ui-unification.md)）：基于 Radix 的 React 组件、页面外壳、刷新控件，以及一份设计令牌。样式随包发布、已经编译好，使用方不需要 Tailwind。
 
@@ -11,18 +11,18 @@ Zhin Console 与插件页面共用的组件库（[ADR 0063](../../../docs/adr/00
 ## 引入
 
 ```ts
-import '@zhin.js/console-ui/styles.css'; // 令牌 + 组件样式（含 Tailwind preflight），只需引入一次
-import { Button, PageShell, PageHeader, RefreshControl } from '@zhin.js/console-ui';
+import '@zhin.js/ui/styles.css'; // 令牌 + 组件样式（含 Tailwind preflight），只需引入一次
+import { Button, PageShell, PageHeader, RefreshControl } from '@zhin.js/ui';
 ```
 
-- `@zhin.js/console-ui/styles.css`：完整样式，自带 preflight、主题、组件用到的 Tailwind 工具类、令牌和 `console-*` 组件类。和自己的 Tailwind 一起用时，先引入它，再引入自己的样式，同一层（`@layer base` 等）里后者优先。
-- `@zhin.js/console-ui/tokens.css`：只有令牌（颜色与三层尺寸令牌）。深色由祖先上的 `.dark` 或 `data-theme="dark"` 切换，`.light` / `data-theme="light"` 固定浅色，**什么都不写就是浅色**；跟随系统要显式启用：`<html data-theme="system">`（D38）。`data-palette` 不再改变颜色。
-- `@zhin.js/console-ui/theme.css`：生成的 Tailwind 4 主题，只暴露尺度内的键（见下文「令牌」）。自己用 Tailwind 的使用方（Console）在 `@import "tailwindcss"` 之后引入它。
-- `@zhin.js/console-ui/custom-media.css`：外壳用的 `@custom-media --console-sm` 等（需要 postcss-custom-media）。
-- `@zhin.js/console-ui/scale.json`、`@zhin.js/console-ui/scale`：允许值清单（JSON / ESM），供 lint、`zhin plugin check` 与审计使用。
-- `@zhin.js/console-ui/cn`：只有 `cn()`（`@zhin.js/client` 由此再导出 `cn`）。
+- `@zhin.js/ui/styles.css`：完整样式，自带 preflight、主题、组件用到的 Tailwind 工具类、令牌和 `console-*` 组件类。和自己的 Tailwind 一起用时，先引入它，再引入自己的样式，同一层（`@layer base` 等）里后者优先。
+- `@zhin.js/ui/tokens.css`：只有令牌（颜色与三层尺寸令牌）。深色由祖先上的 `.dark` 或 `data-theme="dark"` 切换，`.light` / `data-theme="light"` 固定浅色，**什么都不写就是浅色**；跟随系统要显式启用：`<html data-theme="system">`（D38）。`data-palette` 不再改变颜色。
+- `@zhin.js/ui/theme.css`：生成的 Tailwind 4 主题，只暴露尺度内的键（见下文「令牌」）。自己用 Tailwind 的使用方（Console）在 `@import "tailwindcss"` 之后引入它。
+- `@zhin.js/ui/custom-media.css`：外壳用的 `@custom-media --console-sm` 等（需要 postcss-custom-media）。
+- `@zhin.js/ui/scale.json`、`@zhin.js/ui/scale`：允许值清单（JSON / ESM），供 lint、`zhin plugin check` 与审计使用。
+- `@zhin.js/ui/cn`：只有 `cn()`（`@zhin.js/client` 由此再导出 `cn`）。
 
-插件的手写 `.tsx` 页面把本包声明为 `peerDependencies`（例如 `"@zhin.js/console-ui": "^1.0.0"`）：`@zhin.js/pagemanager` 不会把它打进插件，页面拿到的是 Console 已加载的那份组件和 CSS；版本不兼容时会明确报错，见下文「共享模块版本」。
+插件的手写 `.tsx` 页面把本包声明为 `peerDependencies`（例如 `"@zhin.js/ui": "^1.0.0"`）：`@zhin.js/pagemanager` 不会把它打进插件，页面拿到的是 Console 已加载的那份组件和 CSS；版本不兼容时会明确报错，见下文「共享模块版本」。
 
 ## 导出
 
@@ -61,7 +61,7 @@ import { Button, PageShell, PageHeader, RefreshControl } from '@zhin.js/console-
 ## 柔光卡片（ADR 0063 D34–D41）
 
 ```tsx
-import { Banner, Button, HeroCard, ListCaption, ListGroup, ListRow, Segmented, StatusDot, Stepper, Tile, Toaster, useToast } from '@zhin.js/console-ui';
+import { Banner, Button, HeroCard, ListCaption, ListGroup, ListRow, Segmented, StatusDot, Stepper, Tile, Toaster, useToast } from '@zhin.js/ui';
 
 <HeroCard title="运行中" description="下次 19:00"><Button variant="white" size="sm">重启</Button></HeroCard>
 <Banner tone="warn" action={<Button variant="white" size="sm">去登录</Button>}>QQ 主号待登录</Banner>
@@ -81,7 +81,7 @@ import { Banner, Button, HeroCard, ListCaption, ListGroup, ListRow, Segmented, S
 ## 空状态、ghost 控件、日期选择与代码标识（ADR 0063 D28–D31）
 
 ```tsx
-import { DateTimeField, EmptyState, InlineCode, SelectField } from '@zhin.js/console-ui';
+import { DateTimeField, EmptyState, InlineCode, SelectField } from '@zhin.js/ui';
 
 <EmptyState illustration="tasks" action={{ label: '新建定时任务', variant: 'primary', onSelect: create }} />
 <EmptyState illustration="table" compact />            // 「在左侧选择一个数据表」
@@ -158,22 +158,22 @@ Tailwind 主题（`theme.css`）：`p-*` / `m-*` / `gap-*` / `space-*` 只有 `0
 
 ```js
 // stylelint.config.mjs —— 只允许令牌与尺度内取值；@media 只在外壳文件
-import { createConsoleStylelintConfig } from '@zhin.js/console-ui/stylelint';
+import { createConsoleStylelintConfig } from '@zhin.js/ui/stylelint';
 export default createConsoleStylelintConfig({ shellFiles: ['src/shell\\.css$'] });
 
 // eslint.config.mjs —— 禁任意值类、尺度外类名、原生 <button>/<input>/<select>/<textarea>/<table>/<dialog>
-import consoleUi from '@zhin.js/console-ui/eslint';
+import consoleUi from '@zhin.js/ui/eslint';
 export default [{ files: ['**/*.tsx'], ...consoleUi.configs.recommended }];
 ```
 
-- `console/scale-values`、`console/no-unknown-tokens`、`console/no-deprecated-tokens`、`console/media-queries`、`console/motion-tokens`（stylelint 插件 `@zhin.js/console-ui/stylelint-plugin`；`motion-tokens` 禁止 `transition` / `animation` 写死时长或缓动，迁移期间可用 `createConsoleStylelintConfig({ motionTokens: 'warning' })` 降级）；
-- `console-ui/no-arbitrary-values`、`console-ui/no-off-scale-classes`、`console-ui/no-native-controls`（ESLint）；判定逻辑在 `@zhin.js/console-ui/tailwind-classes` 的 `classifyClass()`，`zhin plugin check` 可直接复用。
+- `console/scale-values`、`console/no-unknown-tokens`、`console/no-deprecated-tokens`、`console/media-queries`、`console/motion-tokens`（stylelint 插件 `@zhin.js/ui/stylelint-plugin`；`motion-tokens` 禁止 `transition` / `animation` 写死时长或缓动，迁移期间可用 `createConsoleStylelintConfig({ motionTokens: 'warning' })` 降级）；
+- `console-ui/no-arbitrary-values`、`console-ui/no-off-scale-classes`、`console-ui/no-native-controls`（ESLint）；判定逻辑在 `@zhin.js/ui/tailwind-classes` 的 `classifyClass()`，`zhin plugin check` 可直接复用。
 
-本包自己：`pnpm --filter @zhin.js/console-ui lint:css`（stylelint + 生成物核对，根命令 `pnpm check:console-ui-styles`）；ESLint 规则在根 `eslint.config.mjs` 中对 `packages/console/ui/**` 生效（`components/ui/**` 的基础组件本身包装原生元素，不查 `no-native-controls`）。
+本包自己：`pnpm --filter @zhin.js/ui lint:css`（stylelint + 生成物核对，根命令 `pnpm check:console-ui-styles`）；ESLint 规则在根 `eslint.config.mjs` 中对 `packages/console/ui/**` 生效（`components/ui/**` 的基础组件本身包装原生元素，不查 `no-native-controls`）。
 
 ## 布局审计（ADR 0063 D20 第 3 条）
 
-`@zhin.js/console-ui/audit`（Node 侧，需要可选 peer `@playwright/test` 与 `esbuild`）：
+`@zhin.js/ui/audit`（Node 侧，需要可选 peer `@playwright/test` 与 `esbuild`）：
 
 - `auditPage(page, options)`：对 Playwright 当前页面逐个元素读取计算样式，返回 `{ violations, exemptions }`；
 - `runLayoutAudit(page, { open })`：在 375 / 768 / 1280 / 1920 × 亮 / 暗下运行；
@@ -182,14 +182,14 @@ export default [{ files: ['**/*.tsx'], ...consoleUi.configs.recommended }];
 
 检查项 id：`type-scale`、`spacing`、`radius`、`border`、`shadow`（柔光卡片的复合阴影只能用在各自的组件上，见 `AUDIT_RING_SLOTS`）、`consistency`（按 `data-slot` 分组，同一宽度只有一种圆角 / 边框 / 阴影；只有本包的 `button`、`badge`、`icon-button`、`tile`、`hero` 再按已知变体细分，见 `AUDIT_VARIANT_SLOTS`；「选中」只认 `aria-current` 不为 `"false"` 等真正选中的状态）、`overflow`、`touch-target`、`edge-card`、`static-card`、`bottom-drawer`、`content-width`、`duplicate-text`、`focus-visible`、`contrast`、`shell-overlap`，以及 `auditPluginPages` 的 `mount`（页面构建或渲染失败）。豁免：在元素上写 `data-zhin-ui-ignore="<检查项>[,<检查项>…]: <理由>"`，对该元素及子元素生效，结果的 `exemptions` 列出每一条。
 
-本包的组件示例页是门禁：`pnpm --filter @zhin.js/console-ui test:audit`（根命令 `pnpm check:console-ui-audit`，在 Full validation 中运行），四个宽度 × 两种主题全项通过，并在 375px 打开下拉、「更多」菜单和对话框检查底部抽屉；Console 和插件页面先只出报告。
+本包的组件示例页是门禁：`pnpm --filter @zhin.js/ui test:audit`（根命令 `pnpm check:console-ui-audit`，在 Full validation 中运行），四个宽度 × 两种主题全项通过，并在 375px 打开下拉、「更多」菜单和对话框检查底部抽屉；Console 和插件页面先只出报告。
 
 ## 语言
 
 组件不读任何宿主的 i18n。没有 Provider 时使用 zh-CN 默认文案；宿主注入当前语言和可选的覆盖文案：
 
 ```tsx
-import { ConsoleUiI18nProvider } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider } from '@zhin.js/ui';
 
 <ConsoleUiI18nProvider locale={locale} messages={{ 'error.retry': '再试一次' }}>
   {children}
@@ -205,7 +205,7 @@ import { ConsoleUiI18nProvider } from '@zhin.js/console-ui';
 手写页面不画自己的页头，而是把操作交给外壳：
 
 ```tsx
-import { Button, usePageChrome } from '@zhin.js/console-ui';
+import { Button, usePageChrome } from '@zhin.js/ui';
 
 export default function Feeds() {
   const hosted = usePageChrome({
@@ -228,7 +228,7 @@ export default function Feeds() {
 Console 入口在加载插件入口前登记本包：
 
 ```ts
-import * as ConsoleUi from '@zhin.js/console-ui';
+import * as ConsoleUi from '@zhin.js/ui';
 ConsoleUi.registerConsoleUiSharedModule(ConsoleUi, sharedModules); // sharedModules: globalThis.__ZHIN_CONSOLE_SHARED_MODULES__
 ```
 
@@ -237,11 +237,11 @@ ConsoleUi.registerConsoleUiSharedModule(ConsoleUi, sharedModules); // sharedModu
 ## 开发
 
 ```bash
-pnpm --filter @zhin.js/console-ui build          # 生成令牌 + tsc + Tailwind 编译 dist/styles.css、tokens.css、theme.css、scale.json、exports.json
+pnpm --filter @zhin.js/ui build          # 生成令牌 + tsc + Tailwind 编译 dist/styles.css、tokens.css、theme.css、scale.json、exports.json
 pnpm vitest run packages/console/ui              # 单元测试（含令牌、lint 规则、颜色对比度与图表色 ΔE）
-pnpm --filter @zhin.js/console-ui lint:css       # stylelint + 生成物核对
-pnpm --filter @zhin.js/console-ui test:visual    # Playwright 视觉回归（亮 / 暗，1280 与 375，先 build）
-pnpm --filter @zhin.js/console-ui test:audit     # 布局审计门禁（先 build）
+pnpm --filter @zhin.js/ui lint:css       # stylelint + 生成物核对
+pnpm --filter @zhin.js/ui test:visual    # Playwright 视觉回归（亮 / 暗，1280 与 375，先 build）
+pnpm --filter @zhin.js/ui test:audit     # 布局审计门禁（先 build）
 ```
 
 视觉回归打开 `visual/demo.tsx` 的组件示例页（引入 `dist/styles.css`，示例页自己的布局类用 `dist/theme.css` 编译），对页面外壳、按钮、输入框、下拉框、表格和对话框截图比对，并在 375px 检查「更多」菜单、表格变卡片和底部抽屉。基线依赖本机字体；本机已装其它版本的 Chromium 时，用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指过去。改了外观要用 `--update-snapshots` 更新基线并逐张评审。

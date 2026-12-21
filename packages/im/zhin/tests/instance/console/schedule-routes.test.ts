@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ScheduleJobStore, TimerScheduler, createNotificationRouter } from '@zhin.js/agent';
-import type { ConsolePermission } from '@zhin.js/console-protocol';
+import type { ConsolePermission } from '@zhin.js/console';
 import type { ConsoleUserPrincipal } from '@zhin.js/http';
 import { testUser, withTestUsers } from '../utils/console-users.js';
 import { createHttpHost } from '@zhin.js/http/node';

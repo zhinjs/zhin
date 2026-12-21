@@ -28,7 +28,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@zhin.js/console-protocol": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/gateway": "workspace:*",
     "@zhin.js/http": "workspace:*",
     "@zhin.js/kernel": "workspace:*",

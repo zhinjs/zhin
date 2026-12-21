@@ -51,7 +51,7 @@ import {
   WorkbenchDrawer,
   type ConsoleStatus,
   type KeyValueItem,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { DiscordAccountForm, type DiscordEditorState } from './DiscordAccountForm.js';
 import { DISCORD_MESSAGES } from './messages.js';
 import {

@@ -90,7 +90,7 @@ The HTTP Host (`@zhin.js/http`) authenticates every request with a Bearer creden
 - Client requests include `Authorization: Bearer <token>` (a session token, an API token, or `http.token` before setup); the server resolves it with `TokenRegistry` (`packages/host/http/src/token-registry.ts`), with `extractBearerToken` parsing the header.
 - Token comparison uses `timingSafeEqualString` (constant-time comparison) -- do not hand-write `===` comparisons.
 - Access control lives in the database (ADR 0049): `http.token` is only a bootstrap token (valid until the first owner exists); users sign in for a session token and automation uses user-issued API tokens. `TokenRegistry.authenticate` resolves a credential to a principal (`ConsolePrincipal`).
-- Every `/api` route and every Console RPC must be listed in the permission map of `@zhin.js/console-protocol` (`CONSOLE_HTTP_PERMISSIONS` / `CONSOLE_RPC_PERMISSIONS`); unlisted ones are denied to every account, owners included. Register the permission whenever you add a route or RPC.
+- Every `/api` route and every Console RPC must be listed in the permission map of `@zhin.js/console` (`CONSOLE_HTTP_PERMISSIONS` / `CONSOLE_RPC_PERMISSIONS`); unlisted ones are denied to every account, owners included. Register the permission whenever you add a route or RPC.
 - Plugin Webhooks and reverse WebSockets don't use Console accounts: mount them with `ws(path, { auth: 'protocol' })` and authenticate with the plugin's own credential (for example `verifyProtocolAccessToken`).
 
 ## Testing Conventions

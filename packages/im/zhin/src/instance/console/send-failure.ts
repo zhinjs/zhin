@@ -2,7 +2,7 @@ import {
   classifyConsoleSendFailure,
   type ConsoleSendFailure,
   type ConsoleSendFailureStatus,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 
 const SEND_FAILURE_STATUSES: ReadonlySet<string> = new Set(['failed', 'rejected', 'unsupported', 'suppressed']);
 const DISPOSITIONS: ReadonlySet<string> = new Set(['not_sent', 'rejected', 'unknown']);

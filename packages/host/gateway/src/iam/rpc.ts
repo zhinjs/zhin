@@ -1,4 +1,4 @@
-import { IAM_RPC, toConsoleIamPluginPermissions } from '@zhin.js/console-protocol';
+import { IAM_RPC, toConsoleIamPluginPermissions } from '@zhin.js/console';
 import type { ConsolePrincipal } from '@zhin.js/http';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
 import { IAM_SESSION_REQUIRED_REASON, IamError, refuseApiTokenIamWrite, type BindingInput, type ConsoleIamService } from './service.js';

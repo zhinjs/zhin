@@ -1,5 +1,5 @@
 /**
- * Stylelint plugin of @zhin.js/console-ui (`@zhin.js/console-ui/stylelint-plugin`, ADR 0063 D20 第 1 条).
+ * Stylelint plugin of @zhin.js/ui (`@zhin.js/ui/stylelint-plugin`, ADR 0063 D20 第 1 条).
  *
  * Rules (allowed values come from tokens/scale.mjs, the same derivation as the generated files):
  *   console/scale-values          font-size, font-weight, border-radius, box-shadow, border-width,

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { classifyClass } from '@zhin.js/console-ui/tailwind-classes';
+import { classifyClass } from '@zhin.js/ui/tailwind-classes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rootPluginId } from 'zhin.js';
 import { OwnedAdapterDirectory } from 'zhin.js/adapter';
@@ -47,7 +47,7 @@ async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
       contents: `
         import React from 'react';
         import { renderToStaticMarkup } from 'react-dom/server';
-        import { PageChromeProvider } from '@zhin.js/console-ui';
+        import { PageChromeProvider } from '@zhin.js/ui';
         import Page from ${JSON.stringify(pageEntry)};
         import { KookAccountForm } from ${JSON.stringify(formEntry)};
 

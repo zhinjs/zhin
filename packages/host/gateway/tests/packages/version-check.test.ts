@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GATEWAY_RPC, GATEWAY_RPC_PERMISSIONS, type GatewayInstalledPackage } from '@zhin.js/console-protocol';
+import { GATEWAY_RPC, GATEWAY_RPC_PERMISSIONS, type GatewayInstalledPackage } from '@zhin.js/console';
 import {
   classifyPackageVersion,
   createGatewayRpcDispatcher,
@@ -21,7 +21,7 @@ const installed = (name: string, range: string, version: string | null, kind?: G
 const REGISTRY: Readonly<Record<string, RegistryPackageInfo>> = {
   'zhin.js': { latest: '2.0.0', versions: ['1.5.0', '1.6.0', '1.7.2', '2.0.0'] },
   '@zhin.js/gateway': { latest: '1.7.0', versions: ['1.6.1', '1.7.0'] },
-  '@zhin.js/console-ui': { latest: '1.2.0', versions: ['1.2.0'] },
+  '@zhin.js/ui': { latest: '1.2.0', versions: ['1.2.0'] },
   '@zhin.js/adapter-sandbox': { latest: '1.0.3', versions: ['1.0.0', '1.0.3'] },
 };
 
@@ -37,7 +37,7 @@ function fakeFetcher(registry: Readonly<Record<string, RegistryPackageInfo | nul
 
 const INVENTORY = [
   installed('zhin.js', '^1.6.0', '1.6.0'),
-  installed('@zhin.js/console-ui', '^1.2.0', '1.2.0', 'library'),
+  installed('@zhin.js/ui', '^1.2.0', '1.2.0', 'library'),
   installed('@zhin.js/adapter-sandbox', '^1.0.0', '1.0.0', 'plugin'),
   installed('@zhin.js/tool', '^1.0.0', '1.0.0', 'feature'),
   installed('zod', '^4.0.0', '4.1.0', 'library'),
@@ -83,12 +83,12 @@ describe('gateway version check (zhinjs/console#64)', () => {
     const checker = new GatewayVersionChecker({ projectRoot: '/project', inventory: async () => INVENTORY, gatewayVersion: () => '1.6.1', fetcher, now: () => now });
     const report = await checker.check();
     expect(report).toMatchObject({ gateway: '1.6.1', checkedAt: 1_000, registryReachable: true });
-    expect(report.packages.map(row => row.name)).toEqual(['zhin.js', '@zhin.js/gateway', '@zhin.js/console-ui', '@zhin.js/adapter-sandbox']);
+    expect(report.packages.map(row => row.name)).toEqual(['zhin.js', '@zhin.js/gateway', '@zhin.js/ui', '@zhin.js/adapter-sandbox']);
     expect(report.incomplete).toBe(false);
     expect(report.truncated).toBe(false);
     expect(report.packages.find(row => row.name === '@zhin.js/gateway')).toMatchObject({ range: null, installed: '1.6.1', latest: '1.7.0', needsMigrate: true });
     expect(report.packages.find(row => row.name === '@zhin.js/adapter-sandbox')).toMatchObject({ latestInRange: true, updateAvailable: true, needsMigrate: false });
-    expect(calls.sort()).toEqual(['@zhin.js/adapter-sandbox', '@zhin.js/console-ui', '@zhin.js/gateway', 'zhin.js']);
+    expect(calls.sort()).toEqual(['@zhin.js/adapter-sandbox', '@zhin.js/ui', '@zhin.js/gateway', 'zhin.js']);
 
     now += 5 * 60 * 60 * 1000;
     expect((await checker.check()).checkedAt).toBe(1_000);
@@ -150,7 +150,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
     const report = await checker.check();
     expect(report.registryReachable).toBe(true);
     expect(report.packages.find(row => row.name === 'zhin.js')!.latest).toBeNull();
-    expect(report.packages.find(row => row.name === '@zhin.js/console-ui')!.latest).toBe('1.2.0');
+    expect(report.packages.find(row => row.name === '@zhin.js/ui')!.latest).toBe('1.2.0');
   });
 
   it('keeps zhin.js when a name sort would drop it past the package cap', async () => {
@@ -160,13 +160,13 @@ describe('gateway version check (zhinjs/console#64)', () => {
     const { fetcher } = fakeFetcher();
     const checker = new GatewayVersionChecker({
       projectRoot: '/project',
-      inventory: async () => [...plugins, installed('zhin.js', '^1.6.0', '1.6.0'), installed('@zhin.js/console-ui', '^1.2.0', '1.2.0', 'library')],
+      inventory: async () => [...plugins, installed('zhin.js', '^1.6.0', '1.6.0'), installed('@zhin.js/ui', '^1.2.0', '1.2.0', 'library')],
       fetcher,
     });
     const report = await checker.check();
     expect(report.truncated).toBe(true);
     expect(report.packages.map(row => row.name)).toContain('zhin.js');
-    expect(report.packages.map(row => row.name)).toContain('@zhin.js/console-ui');
+    expect(report.packages.map(row => row.name)).toContain('@zhin.js/ui');
     expect(report.packages.some(row => row.name === '@zhin.js/adapter-69')).toBe(false);
     expect(report.packages).toHaveLength(64);
   });
@@ -195,7 +195,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
     expect(calls).toEqual(['zhin.js']);
     expect(report.registryReachable).toBe(true);
     expect(report.packages.find(row => row.name === 'zhin.js')!.latest).toBe('2.0.0');
-    expect(report.packages.find(row => row.name === '@zhin.js/console-ui')!.latest).toBeNull();
+    expect(report.packages.find(row => row.name === '@zhin.js/ui')!.latest).toBeNull();
     expect(report.truncated).toBe(false);
     expect(report.incomplete).toBe(true);
   });
@@ -220,7 +220,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
     });
     const report = await checker.check();
     // Probe at 0 (5 s), gateway at 4 s (4 s left), console-ui at 7 s (1 s left); adapter-sandbox never starts.
-    expect(timeouts).toEqual({ 'zhin.js': 5_000, '@zhin.js/gateway': 4_000, '@zhin.js/console-ui': 1_000 });
+    expect(timeouts).toEqual({ 'zhin.js': 5_000, '@zhin.js/gateway': 4_000, '@zhin.js/ui': 1_000 });
     expect(report.registryReachable).toBe(true);
     expect(report.incomplete).toBe(true);
     expect(report.packages.find(row => row.name === '@zhin.js/adapter-sandbox')!.latest).toBeNull();
@@ -246,7 +246,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
     const checker = new GatewayVersionChecker({
       projectRoot: '/project',
       inventory: async () => [
-        installed('@zhin.js/console-ui', '^1.2.0', '1.2.0', 'library'),
+        installed('@zhin.js/ui', '^1.2.0', '1.2.0', 'library'),
         installed('@zhin.js/adapter-sandbox', '^1.0.0', '1.0.0', 'plugin'),
         installed('@zhin.js/console-client', '^1.4.0', '1.4.0', 'library'),
         installed('zhin.js', '^1.6.0', '1.6.0'),
@@ -256,7 +256,7 @@ describe('gateway version check (zhinjs/console#64)', () => {
     });
     const report = await checker.check();
     expect(report.packages.map(row => row.name)).toEqual([
-      'zhin.js', '@zhin.js/gateway', '@zhin.js/console-client', '@zhin.js/console-ui', '@zhin.js/adapter-sandbox',
+      'zhin.js', '@zhin.js/gateway', '@zhin.js/console-client', '@zhin.js/ui', '@zhin.js/adapter-sandbox',
     ]);
   });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import DiscordWorkbench, { type DiscordWorkbenchProps } from './DiscordWorkbench.js';
 
 export const meta = definePage({

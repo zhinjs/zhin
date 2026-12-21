@@ -35,7 +35,7 @@ import {
   TabsList,
   TabsTrigger,
   usePageChrome,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   AdapterAccountCard,
   AdapterEmptyGuide,

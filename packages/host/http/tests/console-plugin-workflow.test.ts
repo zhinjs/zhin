@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { dispatchPluginConsoleRpc } from '../src/console-plugin-rpc.js';
-import { PLUGIN_RPC } from '@zhin.js/console-protocol';
+import { PLUGIN_RPC } from '@zhin.js/console';
 import { dispatchRuntimeConsoleRpc, pickRpcReply, type RuntimeConsoleRpcContext, type PluginManagementPort, type PluginManagementState } from '../src/console-rpc.js';
 import { VIEWER } from './fixtures/principals.js';
 

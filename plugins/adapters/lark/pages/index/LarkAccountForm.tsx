@@ -12,7 +12,7 @@ import {
   Segmented,
   SelectField,
   Switch,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { SecretInput } from '@zhin.js/client';
 import type { LarkSdkLogLevel } from '../../src/sdk-logger.js';
 import { IconCheck, IconCopy, IconKey } from './icons.js';

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GatewayInstanceLogs, GatewayInstanceStatus } from '@zhin.js/console-protocol';
+import type { GatewayInstanceLogs, GatewayInstanceStatus } from '@zhin.js/console';
 import { parseStartOptions } from '@zhin.js/runtime';
 import { runGateway, type RunningGatewayProcess } from '../../src/http/run-gateway.js';
 import { LocalGatewayClient } from '../../src/local/client.js';

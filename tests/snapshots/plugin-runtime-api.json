@@ -204,7 +204,7 @@
     "export * from './provider.js';",
     "export{default}from './provider.js';"
   ],
-  "console-contract": [
+  "console/plugin": [
     "export * from './layout.js';",
     "export * from './navigation.js';",
     "export * from './page.js';",

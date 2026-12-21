@@ -38,7 +38,7 @@ async function captureAsync(run: () => Promise<unknown>): Promise<unknown> {
 describe('off-thread client metadata', () => {
   it('returns the same Page metadata as the in-process parser, from a worker', async () => {
     const source = [
-      "import { definePage } from '@zhin.js/console-contract';",
+      "import { definePage } from '@zhin.js/console/plugin';",
       "export const meta = definePage({ title: 'Status', order: -2, keywords: { en: ['a', 'b'] }, hideInNav: false, icon: null });",
       'export default function Status() { return <main />; }',
     ].join('\n');
@@ -53,7 +53,7 @@ describe('off-thread client metadata', () => {
 
   it('reports parse errors as the same ClientSourceError', async () => {
     const cases: [kind: 'page' | 'layout', source: string][] = [
-      ['page', "import { definePage } from '@zhin.js/console-contract';\nexport const meta = definePage({ title: getTitle() });\nexport default 1;"],
+      ['page', "import { definePage } from '@zhin.js/console/plugin';\nexport const meta = definePage({ title: getTitle() });\nexport default 1;"],
       ['page', "export const meta = definePage({});\nexport default 1;"],
       ['layout', 'export const notDefault = 1;'],
     ];
@@ -75,7 +75,7 @@ describe('off-thread client metadata', () => {
 
   it('serves concurrent requests and stops the worker on demand', async () => {
     const sources = Array.from({ length: 8 }, (_, index) => [
-      "import { definePage } from '@zhin.js/console-contract';",
+      "import { definePage } from '@zhin.js/console/plugin';",
       `export const meta = definePage({ title: 'Page ${index}', order: ${index} });`,
       'export default 1;',
     ].join('\n'));
