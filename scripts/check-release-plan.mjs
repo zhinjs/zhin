@@ -324,8 +324,9 @@ if (versionPolicy.defaultReleaseType !== 'patch') {
  * per package. `version` is the one approved target (`X.Y.0`): the release plan may bump
  * `package` as a minor only to exactly that version, and a version commit may carry it before
  * its tag exists. A major is never allowed, approved or not. Delete an entry once its version
- * is published — stale or unused entries fail this check (see `findStaleApprovals`), so an old
- * approval can never authorize a new minor.
+ * is published (a published entry only warns: at most it could re-target that released version,
+ * which the registry collision check rejects); entries for unknown packages and unused entries
+ * fail this check (see `findStaleApprovals`), so an old approval can never authorize a new minor.
  */
 function readApprovedMinors(policy) {
   const approvals = policy.approvedNonPatchReleases ?? [];
@@ -492,11 +493,19 @@ try {
     currentVersions,
     existingTags,
   });
-  if (staleApprovals.length > 0) {
+  // A published approval can no longer authorize anything (see findStaleApprovals), so it is a
+  // leftover to clean up, not a reason to fail every PR merged after the release.
+  const spentApprovals = staleApprovals.filter((stale) => stale.spent);
+  if (spentApprovals.length > 0) {
+    console.warn('Published entries left in .changeset/version-policy.json approvedNonPatchReleases (delete them when convenient):');
+    for (const stale of spentApprovals) console.warn(`- ${stale.package}@${stale.version} ${stale.problem}`);
+  }
+  const blockingApprovals = staleApprovals.filter((stale) => !stale.spent);
+  if (blockingApprovals.length > 0) {
     console.error('Stale entries in .changeset/version-policy.json approvedNonPatchReleases (delete them):');
-    for (const stale of staleApprovals) console.error(`- ${stale.package}@${stale.version} ${stale.problem}`);
-    console.error('An approval only covers one unpublished version. Once publishing has tagged it, delete the entry '
-      + '(usually in the same commit that syncs main back into the feature branch); a new minor needs a new approval.');
+    for (const stale of blockingApprovals) console.error(`- ${stale.package}@${stale.version} ${stale.problem}`);
+    console.error('An approval only covers one unpublished version: a new minor needs a new approval, '
+      + 'and an approval nothing is about to use could silently authorize one.');
     process.exit(1);
   }
 
