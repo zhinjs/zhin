@@ -78,10 +78,8 @@ function profileSchema({ model }: Readonly<{ service: ProviderService<CodexAppSe
   return { ...schema, parse(input: unknown) { try { return schema.parse(input); } catch { throw new ProviderProtocolError('unsupported-parameter'); } } };
 }
 
-/** Test seam: replaces process spawning and timing. Never configured by users. */
+/** Test seam: replaces process spawning and timing. Never configured by users; passed explicitly, never held as module state. */
 export interface CodexAppServerTestHooks { readonly spawn?: SpawnFunction; readonly baseBackoffMs?: number; readonly requestTimeoutMs?: number }
-let testHooks: CodexAppServerTestHooks | undefined;
-export function setCodexAppServerTestHooks(hooks: CodexAppServerTestHooks | undefined): void { testHooks = hooks; }
 
 const NO_TOOLS_NOTE = 'You are used as a plain chat model. No tools, shell, files or network are available; answer in text only.';
 const LOGIN_MESSAGE = 'Codex CLI is not logged in. The owner must run `codex login` (ChatGPT account) on the machine running zhin.';
@@ -210,11 +208,11 @@ const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'j
 
 export function createCodexAppServerExecution(
   input: ProviderCreateExecutionOptions<CodexAppServerServiceOptions, CodexParameters>,
+  hooks?: CodexAppServerTestHooks,
 ): ProviderExecution {
   const service = input.binding.service.options;
   const model = input.binding.model;
   const parameters = input.binding.profile.parameters;
-  const hooks = testHooks;
   const args = [
     ...(service.args ?? []), '-c', `model_provider=${JSON.stringify(service.modelProvider)}`,
     ...service.disabledFeatures.flatMap(feature => ['--disable', feature]),
@@ -628,8 +626,7 @@ export function createCodexAppServerExecution(
 }
 
 /** Catalog from the CLI's own `model/list`; a short-lived app-server process, no credentials handled here. */
-async function discoverCodexModels(service: ProviderService<CodexAppServerServiceOptions>, signal: AbortSignal) {
-  const hooks = testHooks;
+async function discoverCodexModels(service: ProviderService<CodexAppServerServiceOptions>, signal: AbortSignal, hooks?: CodexAppServerTestHooks) {
   const options = service.options;
   const client = new CodexAppServerClient({
     command: options.command, clientInfo: { name: 'zhin', title: 'zhin', version },
@@ -648,24 +645,29 @@ async function discoverCodexModels(service: ProviderService<CodexAppServerServic
   } catch (error) { throw mapClientError(error); } finally { client.dispose(); }
 }
 
-export const codexAppServerProvider = defineProvider({
-  id: 'codex-app-server', label: 'Codex CLI (app-server)', contractVersion: '1',
-  support: { status: 'standard', notice: CODEX_APP_SERVER_NOTICE },
-  identity: service => ({ product: 'codex-app-server', command: service.options.command, modelProvider: service.options.modelProvider }),
-  modelContracts: modelContracts(protocols),
-  describeModel: ({ profile }) => ({
-    promptFamily: 'openai', midConversationSystem: 'none',
-    executionPolicy: { ...(profile.parameters.maxRetries !== undefined ? { maxRetries: profile.parameters.maxRetries } : {}),
-      ...(profile.parameters.requestTimeoutMs !== undefined ? { requestTimeoutMs: profile.parameters.requestTimeoutMs } : {}) },
-    nativeDeferredTools: false,
-  }),
-  serviceSchema, profileSchema,
-  authentication: { methods: ['none'] },
-  targets: () => ({ authentication: [], inference: [] }),
-  models: service => declaredModels(service, protocols),
-  discover: ({ service, signal }) => discoverCodexModels(service, signal),
-  createExecution: input => createCodexAppServerExecution(input),
-});
+/** The provider; `hooks` is the test seam (spawning and timing), left out everywhere else. */
+export function createCodexAppServerProvider(hooks?: CodexAppServerTestHooks) {
+  return defineProvider({
+    id: 'codex-app-server', label: 'Codex CLI (app-server)', contractVersion: '1',
+    support: { status: 'standard', notice: CODEX_APP_SERVER_NOTICE },
+    identity: service => ({ product: 'codex-app-server', command: service.options.command, modelProvider: service.options.modelProvider }),
+    modelContracts: modelContracts(protocols),
+    describeModel: ({ profile }) => ({
+      promptFamily: 'openai', midConversationSystem: 'none',
+      executionPolicy: { ...(profile.parameters.maxRetries !== undefined ? { maxRetries: profile.parameters.maxRetries } : {}),
+        ...(profile.parameters.requestTimeoutMs !== undefined ? { requestTimeoutMs: profile.parameters.requestTimeoutMs } : {}) },
+      nativeDeferredTools: false,
+    }),
+    serviceSchema, profileSchema,
+    authentication: { methods: ['none'] },
+    targets: () => ({ authentication: [], inference: [] }),
+    models: service => declaredModels(service, protocols),
+    discover: ({ service, signal }) => discoverCodexModels(service, signal, hooks),
+    createExecution: input => createCodexAppServerExecution(input, hooks),
+  });
+}
+
+export const codexAppServerProvider = createCodexAppServerProvider();
 
 declare module '@zhin.js/ai/provider' {
   interface AIProviderRegistry { 'codex-app-server': typeof codexAppServerProvider }
