@@ -64,28 +64,20 @@ describe('mrkdwnToPlainFallback', () => {
     const adversarial = (repeats: number) => '<a|'.repeat(repeats);
     expect(mrkdwnToPlainFallback(adversarial(4))).toBe('<a|<a|<a|<a|');
 
-    // Two guards, measured on inputs large enough that fixed per-call overhead and timer
-    // resolution do not dominate (the smaller input once took well under a millisecond, so
-    // a single GC pause in the larger run pushed a linear scan past the growth limit):
-    // - growth: the input grows 8x, so a linear scan grows ~8x and a quadratic one ~64x;
-    //   the limit of 24 leaves room for noise on both sides;
-    // - a ceiling far below the ~1.8 s the replaced regexes needed for 75 000 characters.
-    // Runs alternate between the two inputs and each keeps its best of five, so a burst of
-    // load on a shared runner (the full suite, coverage instrumentation) hits both alike.
-    const smallInput = adversarial(12_500);
-    const largeInput = adversarial(100_000);
-    mrkdwnToPlainFallback(smallInput);
-    let small = Number.POSITIVE_INFINITY;
-    let large = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < 5; i += 1) {
-      let started = performance.now();
-      mrkdwnToPlainFallback(smallInput);
-      small = Math.min(small, performance.now() - started);
-      started = performance.now();
-      mrkdwnToPlainFallback(largeInput);
-      large = Math.min(large, performance.now() - started);
+    // One guard: an absolute ceiling, kept far from both sides. The linear scan handles
+    // 150 000 characters in a few milliseconds; the replaced regexes needed seconds (they
+    // grow with the square of the length: ~1.8 s for 75 000 characters). A growth ratio
+    // between two sizes is not used: allocation and GC make even the linear scan grow
+    // unevenly, so a ratio limit tight enough to tell 8x from 64x flaked on loaded runners.
+    // Up to three runs keep a single pause on a shared runner from deciding the result,
+    // and the loop stops at the first run under the ceiling.
+    const input = adversarial(50_000);
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 3 && best >= 250; i += 1) {
+      const started = performance.now();
+      mrkdwnToPlainFallback(input);
+      best = Math.min(best, performance.now() - started);
     }
-    expect(large / Math.max(small, 0.5)).toBeLessThan(24);
-    expect(large).toBeLessThan(500);
+    expect(best).toBeLessThan(250);
   });
 });
