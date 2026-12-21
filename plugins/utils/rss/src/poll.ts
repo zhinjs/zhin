@@ -8,6 +8,12 @@ import { fetchFeed, type FeedItem } from './feed.js';
 import { getRssSeen, getRssSubs } from './db-store.js';
 import type { RssRuntime } from './runtime.js';
 
+/** Error text for the Console: never the credentials of a feed URL. */
+export function healthErrorText(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.replace(/(\/\/)[^/\s@]+@/gu, '$1').slice(0, 300);
+}
+
 /** Seen rows are kept this long after the item was last present in its feed. */
 export const SEEN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 /** Seen rows of items still in the feed are re-stamped at most this often. */
@@ -103,8 +109,10 @@ async function pushToSubscribers(input: RssFeedPushRequest): Promise<number> {
         content: formatNewItems(feedTitle, items, runtime.config.maxItems, resolveLocale(sub.locale)),
       });
       pushed += 1;
+      if (sub.id != null) runtime.health?.deliveries.set(String(sub.id), { at: Date.now() });
     } catch (error) {
       console.warn('[rss] subscription delivery failed:', error instanceof Error ? error.message : String(error));
+      if (sub.id != null) runtime.health?.deliveries.set(String(sub.id), { at: Date.now(), error: healthErrorText(error) });
     }
   }
   return pushed;
@@ -132,6 +140,11 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
   for (const url of options.urls) {
     try {
       const { title, items } = await fetchFeed(url, runtime.config);
+      const newest = items[0];
+      runtime.health?.feeds.set(url, {
+        checkedAt: Date.now(),
+        ...(newest ? { latest: { title: newest.title, link: newest.link } } : {}),
+      });
       const seenRows = await Seen.select().where({ feed_url: url });
       const seenAt = new Map(seenRows.map((r) => [String(r.item_guid ?? ''), String(r.seen_at ?? '')]));
       const seenGuids = new Set(seenAt.keys());
@@ -159,6 +172,12 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
       pushed += await pushToSubscribers({ runtime, feed: { url, title: title || url, items: newItems } });
     } catch (e) {
       parts.push(t(locale, 'checkFailed', { url, error: (e as Error).message }));
+      const previous = runtime.health?.feeds.get(url);
+      runtime.health?.feeds.set(url, {
+        checkedAt: Date.now(),
+        error: healthErrorText(e),
+        ...(previous?.latest ? { latest: previous.latest } : {}),
+      });
     }
   }
 

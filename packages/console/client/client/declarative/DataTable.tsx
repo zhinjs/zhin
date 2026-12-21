@@ -79,6 +79,8 @@ export interface DataTableColumn<TRow = Record<string, unknown>> {
   readonly copyable?: boolean;
   readonly width?: string | number;
   readonly toneMap?: Readonly<Record<string, BadgeTone>>;
+  /** Display text per raw value (e.g. `pending` → 「待检查」); a badge keeps the raw value's tone. */
+  readonly labels?: Readonly<Record<string, DeclarativeI18nText>>;
   readonly render?: (value: unknown, row: TRow, index: number) => React.ReactNode;
 }
 
@@ -342,7 +344,11 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
   const label = (column: DataTableColumn<TRow>) => pickText(column.label, locale, t);
   const cell = (column: DataTableColumn<TRow>, row: TRow, index: number) => {
     const value = resolveDataPath(row, column.key);
-    return column.render ? column.render(value, row, index) : renderSmartValue(value, column.key, `dt-r${index}-${column.key}`, copy, t, column);
+    if (column.render) return column.render(value, row, index);
+    const labels = column.labels
+      ? Object.fromEntries(Object.entries(column.labels).map(([raw, text]) => [raw, pickText(text, locale, t)]))
+      : undefined;
+    return renderSmartValue(value, column.key, `dt-r${index}-${column.key}`, copy, t, { ...column, labels });
   };
   const rowActionButtons = (row: TRow, index: number) => (rowActions ?? []).map((action, actionIndex) => {
     if (action.hidden?.(row, index)) return null;
@@ -441,13 +447,17 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
                 ))}
                 {hasRowActions ? (
                   <TableCell numeric>
-                    <ContentStack direction="row" gap="tight" justify="end">{rowActionButtons(row, absolute)}</ContentStack>
+                    <ContentStack direction="row" gap="tight" justify="end" wrap={false}>{rowActionButtons(row, absolute)}</ContentStack>
                   </TableCell>
                 ) : null}
               </TableRow>
               {renderExpandedRow && expandedSet.has(key) ? (
                 <TableRow data-expanded-row="">
-                  <TableCell colSpan={columnSpan}>{renderExpandedRow(row, absolute)}</TableCell>
+                  <TableCell colSpan={columnSpan}>{(() => {
+                    const detail = renderExpandedRow(row, absolute);
+                    // Plain-text details (a blueprint cannot build elements) keep their line breaks.
+                    return typeof detail === 'string' ? <div style={{ whiteSpace: 'pre-line' }}>{detail}</div> : detail;
+                  })()}</TableCell>
                 </TableRow>
               ) : null}
             </React.Fragment>

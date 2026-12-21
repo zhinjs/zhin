@@ -16,12 +16,38 @@ export type RssOutboundPush = (input: {
   readonly locale?: Locale;
 }) => Promise<void>;
 
+/** Outcome of the latest fetch of one feed URL, kept in memory since the instance started. */
+export interface RssFeedHealth {
+  readonly checkedAt: number;
+  /** Set when the latest fetch failed. */
+  readonly error?: string;
+  /** Newest item of the latest successful fetch. */
+  readonly latest?: { readonly title: string; readonly link: string };
+}
+
+/** Outcome of the latest delivery to one subscription (by row id). */
+export interface RssDeliveryHealth {
+  readonly at: number;
+  readonly error?: string;
+}
+
+export interface RssHealthBook {
+  readonly feeds: Map<string, RssFeedHealth>;
+  readonly deliveries: Map<string, RssDeliveryHealth>;
+}
+
+export function createRssHealthBook(): RssHealthBook {
+  return { feeds: new Map(), deliveries: new Map() };
+}
+
 export interface RssRuntime {
   readonly migrationScopes?: TargetMigrationScopes;
   readonly locale?: Locale;
   readonly db: RssMemoryDb;
   readonly config: Readonly<RssConfig>;
   readonly outbound: RssOutboundPush | null;
+  /** Fetch and delivery outcomes for the Console page; absent in bare test runtimes. */
+  readonly health?: RssHealthBook;
 }
 
 export const rssRuntimeStore = definePluginStore<RssRuntime>(

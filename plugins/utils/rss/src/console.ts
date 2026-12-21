@@ -11,8 +11,40 @@ import { createDeliveryTarget, type DeliveryTarget } from 'zhin.js/plugin-runtim
 import { subscriptionScope, type ChannelInfo } from './channel.js';
 import { getRssSubs, listAllSubscriptions } from './db-store.js';
 import { subscriptionMigrationScope } from './target-migration.js';
-import { cleanOldSeen, pollAllFeeds } from './poll.js';
+import { checkSubscriptions, cleanOldSeen, healthErrorText, markItemsSeen, pollAllFeeds } from './poll.js';
 import { rssRuntimeToken, type RssRuntime } from './runtime.js';
+import { fetchFeed } from './feed.js';
+import type { PluginTaskProvider } from 'zhin.js/plugin-runtime';
+
+/** Rows the status RPC returns; `subscriptionCount` is the full count. */
+export const RSS_CONSOLE_ROW_LIMIT = 100;
+
+export interface RssConsoleRpcOptions {
+  /** Administrator subscriptions (managed in the task center), listed read-only on the page. */
+  readonly administrator?: Pick<PluginTaskProvider, 'read'>;
+  /** Feed loader used to check a URL before subscribing; tests replace it. */
+  readonly loadFeed?: typeof fetchFeed;
+}
+
+/** One subscription's health: the latest fetch of its feed, then the latest delivery to it. */
+function subscriptionHealth(runtime: RssRuntime, id: string, url: string) {
+  const feed = runtime.health?.feeds.get(url);
+  const delivery = runtime.health?.deliveries.get(id);
+  const health = feed?.error ? 'failed' : delivery?.error ? 'undelivered' : feed ? 'ok' : 'pending';
+  return {
+    health,
+    lastCheckAt: feed ? new Date(feed.checkedAt).toISOString() : '',
+    latestTitle: feed?.latest?.title ?? '',
+    latestLink: feed?.latest?.link ?? '',
+    lastError: feed?.error ?? delivery?.error ?? '',
+  };
+}
+
+function rowId(input: PluginConsoleRpcInput): string {
+  const id = typeof input.id === 'string' || typeof input.id === 'number' ? String(input.id).trim() : '';
+  if (!id) throw new PluginConsoleRpcError('invalid_input', '请指定要操作的订阅');
+  return id;
+}
 
 type RssRuntimeLookup = {
   readonly use?: (token: typeof rssRuntimeToken) => RssRuntime | undefined;
@@ -65,7 +97,8 @@ function resolveRssRuntime(call: PluginConsoleRpcCall, fallback?: RssRuntime): R
   return runtime;
 }
 
-export function createRssConsoleRpc(defaultRuntime?: RssRuntime): PluginConsoleRpc {
+export function createRssConsoleRpc(defaultRuntime?: RssRuntime, options: RssConsoleRpcOptions = {}): PluginConsoleRpc {
+  const loadFeed = options.loadFeed ?? fetchFeed;
   const rpc = definePluginConsoleRpc({
     // Day-to-day edits belong to operators; `:write` would otherwise infer `manage` (ADR 0049).
     permissions: [{ id: 'rss:write', level: 'operate', description: '编辑订阅' }],
@@ -75,17 +108,37 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime): PluginConsoleR
       async handler(_input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
         const runtime = resolveRssRuntime(call, defaultRuntime);
         const allSubscriptions = await listAllSubscriptions(runtime.db);
+        const rows = allSubscriptions.map((sub) => ({
+          ...sub,
+          url: sanitizeFeedUrl(sub.url),
+          // Rows without an exact target (older Console rows) show their stored address as text.
+          conversation: sub.conversation ?? `${sub.channelType}:${sub.channelId}`,
+          ...subscriptionHealth(runtime, sub.id, sub.url),
+        }));
+        let adminSubscriptions: Record<string, unknown>[] = [];
+        if (options.administrator) {
+          try {
+            const snapshot = await options.administrator.read({ locale: runtime.locale });
+            adminSubscriptions = snapshot.tasks.map((task) => ({
+              id: task.id,
+              url: sanitizeFeedUrl(String(task.parameters.url ?? '')),
+              conversation: task.target,
+              state: task.state,
+              lastRunAt: task.lastRunAt ? new Date(task.lastRunAt).toISOString() : '',
+              detail: task.detail ?? '',
+            }));
+          } catch {
+            // A stopped or unavailable task pool leaves the list empty; the task center reports it.
+          }
+        }
         return {
           subscriptionCount: allSubscriptions.length,
+          failedCount: rows.filter((row) => row.health === 'failed' || row.health === 'undelivered').length,
           pollCron: runtime.config.pollCron,
           maxItemsPerPoll: runtime.config.maxItemsPerPoll ?? runtime.config.maxItems,
           fetchTimeoutMs: runtime.config.fetchTimeoutMs ?? runtime.config.timeout,
-          subscriptions: allSubscriptions.slice(0, 100).map((sub) => ({
-            ...sub,
-            url: sanitizeFeedUrl(sub.url),
-            // Rows without an exact target (older Console rows) show their stored address as text.
-            conversation: sub.conversation ?? `${sub.channelType}:${sub.channelId}`,
-          })),
+          subscriptions: rows.slice(0, RSS_CONSOLE_ROW_LIMIT),
+          adminSubscriptions,
         } as unknown as PluginConsoleRpcJson;
       },
     },
@@ -105,16 +158,23 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime): PluginConsoleR
           } catch {
             throw new PluginConsoleRpcError('invalid_input', '请提供有效的 HTTP/HTTPS RSS 订阅源 URL');
           }
-          const title =
-            typeof input.title === 'string' && input.title.trim()
-              ? input.title.trim()
-              : parsedUrl.hostname;
           const Subs = getRssSubs(runtime.db);
           if (!Subs) {
             throw new PluginConsoleRpcError('unavailable', 'RSS 订阅表尚未初始化');
           }
           if (input.conversation !== undefined && input.conversation !== '') {
             const target = consoleSubscriptionTarget(input.conversation);
+            // Read the feed first, like the chat command: a wrong address fails here instead of at
+            // the next poll, and today's items become the baseline instead of a flood of old posts.
+            let feed: Awaited<ReturnType<typeof fetchFeed>>;
+            try {
+              feed = await loadFeed(url, runtime.config);
+            } catch (error) {
+              throw new PluginConsoleRpcError('invalid_input', `无法读取这个订阅源：${healthErrorText(error)}。请确认它是 RSS / Atom 地址`);
+            }
+            const title = typeof input.title === 'string' && input.title.trim()
+              ? input.title.trim()
+              : feed.title.trim() || parsedUrl.hostname;
             const channel: ChannelInfo = {
               target,
               adapterName: target.endpoint.adapter,
@@ -129,6 +189,16 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime): PluginConsoleR
               if (existing.length > 0) {
                 throw new PluginConsoleRpcError('conflict', '该会话已订阅此 RSS 源');
               }
+              const inConversation = await Subs.select().where({ ...subscriptionScope(channel) });
+              if (inConversation.length >= runtime.config.maxPerGroup) {
+                throw new PluginConsoleRpcError('conflict', `这个会话已有 ${runtime.config.maxPerGroup} 个订阅，达到上限（maxPerGroup）`);
+              }
+              await markItemsSeen(runtime, url, feed.items);
+              const newest = feed.items[0];
+              runtime.health?.feeds.set(url, {
+                checkedAt: Date.now(),
+                ...(newest ? { latest: { title: newest.title, link: newest.link } } : {}),
+              });
               await Subs.insert({
                 url,
                 feed_title: title,
@@ -154,6 +224,7 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime): PluginConsoleR
                 })
               : run();
           }
+          const title = typeof input.title === 'string' && input.title.trim() ? input.title.trim() : parsedUrl.hostname;
           // Legacy manual fields (platform + target id, no account): kept for existing callers.
           const adapter =
             typeof input.adapter === 'string' && input.adapter.trim()
@@ -212,13 +283,91 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime): PluginConsoleR
           };
         },
       },
+      'update-subscription': {
+        page: 'index',
+        requiredPermissions: ['rss:write'],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const runtime = resolveRssRuntime(call, defaultRuntime);
+          const id = rowId(input);
+          const Subs = getRssSubs(runtime.db);
+          if (!Subs) throw new PluginConsoleRpcError('unavailable', 'RSS 订阅表尚未初始化');
+          const [row] = await Subs.select().where({ id });
+          if (!row) throw new PluginConsoleRpcError('not_found', '这条订阅已不存在，请刷新');
+          const url = String(row.url ?? '');
+          const title = typeof input.feedTitle === 'string' ? input.feedTitle.trim() : '';
+          if (!title) throw new PluginConsoleRpcError('invalid_input', '名称不能为空');
+          const patch: Record<string, unknown> = { feed_title: title };
+          let scope: Parameters<typeof subscriptionMigrationScope>[0] | undefined;
+          // An unchanged legacy address (`group:123`) or an empty picker keeps the destination.
+          const rawTarget = input.conversation;
+          const pickedTarget = typeof rawTarget === 'string' && rawTarget.trim().startsWith('{') ? rawTarget
+            : rawTarget && typeof rawTarget === 'object' ? rawTarget : undefined;
+          if (pickedTarget !== undefined) {
+            const target = consoleSubscriptionTarget(pickedTarget);
+            const channel: ChannelInfo = {
+              target,
+              adapterName: target.endpoint.adapter,
+              endpointKey: target.endpoint.id,
+              channelType: target.kind,
+              channelId: target.id,
+              senderId: 'console',
+              senderName: 'Console',
+            };
+            const nextScope = subscriptionScope(channel);
+            if (nextScope.target_json !== row.target_json) {
+              const clash = await Subs.select().where({ url, ...nextScope });
+              if (clash.some((other) => String(other.id) !== id)) {
+                throw new PluginConsoleRpcError('conflict', '目标会话已订阅此 RSS 源');
+              }
+              Object.assign(patch, nextScope);
+              scope = { target, adapterName: channel.adapterName, endpointKey: channel.endpointKey,
+                channelType: channel.channelType, channelId: channel.channelId };
+            }
+          }
+          const run = async () => { await Subs.update(patch).where({ id }); };
+          if (scope && runtime.migrationScopes) await runtime.migrationScopes.run({ scope: subscriptionMigrationScope(scope), run });
+          else await run();
+          runtime.health?.deliveries.delete(id);
+          return { ok: true, id, message: `已更新订阅：${title}` };
+        },
+      },
+      'check-subscription': {
+        page: 'index',
+        requiredPermissions: ['rss:write'],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const runtime = resolveRssRuntime(call, defaultRuntime);
+          const id = rowId(input);
+          const Subs = getRssSubs(runtime.db);
+          if (!Subs) throw new PluginConsoleRpcError('unavailable', 'RSS 订阅表尚未初始化');
+          const [row] = await Subs.select().where({ id });
+          if (!row) throw new PluginConsoleRpcError('not_found', '这条订阅已不存在，请刷新');
+          const url = String(row.url ?? '');
+          // New items go to every subscriber of this feed, as a scheduled poll would send them.
+          const result = await checkSubscriptions(runtime, { urls: [url], locale: runtime.locale });
+          const error = runtime.health?.feeds.get(url)?.error;
+          if (error) throw new PluginConsoleRpcError('unavailable', `抓取失败：${error}`);
+          return {
+            ok: true,
+            totalNew: result.totalNew,
+            pushed: result.pushed,
+            message: result.totalNew > 0 ? `发现 ${result.totalNew} 条新内容，已推送 ${result.pushed} 次` : '检查完成，没有新内容',
+          };
+        },
+      },
       'poll-now': {
         page: 'index',
         requiredPermissions: ['rss:write'],
         async handler(_input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
           const runtime = resolveRssRuntime(call, defaultRuntime);
-          await pollAllFeeds(runtime);
-          return { ok: true, polledAt: Date.now() };
+          const result = await pollAllFeeds(runtime);
+          const failed = [...(runtime.health?.feeds.values() ?? [])].filter((feed) => feed.error).length;
+          return {
+            ok: true,
+            polledAt: Date.now(),
+            totalNew: result.totalNew,
+            pushed: result.pushed,
+            message: `轮询完成：${result.totalNew} 条新内容，推送 ${result.pushed} 次${failed ? `，${failed} 个源抓取失败` : ''}`,
+          };
         },
       },
       'clean-seen': {
@@ -245,7 +394,11 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime): PluginConsoleR
           ? 'add-subscription'
           : key === 'removeSubscription'
             ? 'remove-subscription'
-            : key;
+            : key === 'updateSubscription'
+              ? 'update-subscription'
+              : key === 'checkSubscription'
+                ? 'check-subscription'
+                : key;
   methods.get = (key: string) => origGet(normalizeKey(key));
   methods.has = (key: string) => origHas(normalizeKey(key));
   return rpc;

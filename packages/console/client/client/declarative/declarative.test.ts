@@ -704,6 +704,9 @@ describe('plugin page management upgrades (row edit forms, 「更多」 menu, em
     // Clearing a required field keeps the dialog open with the error.
     (input.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: ' ' } });
     view.env.rerender();
+    const submitButton = allNodes(dialog()!).find(node => isComponent(node, 'ActionButton'))!;
+    expect(submitButton.props?.label).toBe('保存');
+    expect(submitButton.props?.variant).toBe('primary');
     const submit = () => allNodes(dialog()!).find(node => isComponent(node, 'ActionButton'))!.props!.onRun as () => Promise<void>;
     await submit()();
     await view.env.settle();
@@ -775,6 +778,23 @@ describe('plugin page management upgrades (row edit forms, 「更多」 menu, em
     await view.env.settle();
     expect(seen).toEqual([{ rk: 's1', values: { title: '新' } }]);
     view.env.unmount();
+  });
+
+  it('shows column labels for raw values while a badge keeps the raw value\'s tone, and keeps line breaks of text details', () => {
+    stubHost(() => ({ data: {} }));
+    const table = renderChild(TABLE, 'DataTable', {
+      rows: [{ id: '1', health: 'failed' }],
+      columns: [{ key: 'health', label: '状态', type: 'badge', toneMap: { failed: 'danger' }, labels: { failed: { zh: '抓取失败', en: 'Fetch failed' } } }],
+      renderExpandedRow: () => '第一行\n第二行',
+    });
+    const badge = allNodes(table.tree()).find(node => isComponent(node, 'ToneBadge'))!;
+    expect(badge.props).toMatchObject({ tone: 'danger' });
+    expect(textOf(badge)).toBe('抓取失败');
+    const toggle = allNodes(table.tree()).find(node => node.props?.['aria-expanded'] !== undefined)!;
+    (toggle.props!.onClick as () => void)();
+    table.rerender();
+    const detail = allNodes(table.tree()).find(node => node.type === 'div' && (node.props?.style as { whiteSpace?: string } | undefined)?.whiteSpace === 'pre-line');
+    expect(textOf(detail!)).toBe('第一行\n第二行');
   });
 
   it('prefills objects as JSON, keeps scalars and falls back to the default value', () => {

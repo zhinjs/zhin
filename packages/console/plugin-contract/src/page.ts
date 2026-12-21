@@ -704,6 +704,8 @@ export interface DeclarativeColumnSpec<
   readonly copyable?: boolean;
   readonly width?: string | number;
   readonly toneMap?: Readonly<Record<string, DeclarativeBadgeTone>>;
+  /** Display text per raw value (e.g. `pending` → 「待检查」); a badge keeps the raw value's tone. */
+  readonly labels?: Readonly<Record<string, DeclarativeI18nText>>;
   readonly render?: (
     value: unknown,
     row: TRow,

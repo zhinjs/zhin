@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 
 /** 内置组件文案；键是中文原文，英文只做界面翻译。 */
 const KIT_EN: Readonly<Record<string, string>> = {
+  '保存': 'Save',
   '加载中…': 'Loading…',
   '重试': 'Retry',
   '重试中…': 'Retrying…',
