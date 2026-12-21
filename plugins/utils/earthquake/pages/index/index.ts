@@ -79,7 +79,7 @@ export default definePageBlueprint<EarthquakeConsoleStatus>({
         const en = ctx.locale === 'en';
         if (!data.lastPollAt) return en ? 'Not yet' : '还没检查过';
         const time = new Date(data.lastPollAt).toLocaleString(en ? 'en' : 'zh-CN', {
-          month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: data.timezone || undefined,
+          month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
         });
         return data.lastPollStatus === 'failed' ? `${time} · ${en ? 'failed' : '失败'}` : time;
       },
