@@ -64,7 +64,7 @@ This does not store two language versions of every generated reply or add a mode
 Read `context.locale` in commands and Agent tools, or `message.locale` for inbound messages. Do not keep a mutable process-wide language, or let model tool arguments override the trusted locale.
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { createTranslator } from 'zhin.js/i18n';
 
 const messages = createTranslator({
@@ -72,13 +72,13 @@ const messages = createTranslator({
   en: { done: 'Done. View details: {command}', unavailable: 'Done.' },
 });
 
-export default defineCommand({
+export default command({
   description: '完成任务',
   descriptionI18n: { en: 'Complete the task' },
   execute(context) {
     const t = messages(context.locale);
-    const command = context.formatCommand('status');
-    return command === undefined ? t('unavailable') : t('done', { command });
+    const status = context.formatCommand('status');
+    return status === undefined ? t('unavailable') : t('done', { command: status });
   },
 });
 ```

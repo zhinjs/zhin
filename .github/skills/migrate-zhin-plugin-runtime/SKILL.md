@@ -22,7 +22,7 @@ zhin runtime migrate status        # 输出 JSON；state 为 ready 时退出码 
 | `blocked` | 有 `error` 或 `manual` 诊断，自动迁移无法证明语义等价 | 人工清掉诊断，见 [人工诊断处理](./references/manual-diagnostics.md) |
 | `extraction-required` | 还有能自动搬运的注册（`automatic > 0`） | `zhin runtime migrate extract --write` |
 | `cutover-required` | 能力已就位，但 `package.json#zhin` / `plugin.ts` 还没生成 | `zhin runtime migrate cutover --write` |
-| `dual-run` | 仍在从 `zhin.js` 导入经典 API（`usePlugin` / `MessageCommand` 等），或直接 import `@zhin.js/core` / `@zhin.js/kernel` | 改用门面约定 API（`definePlugin` / `defineCommand` 等），删掉旧入口 |
+| `dual-run` | 仍在从 `zhin.js` 导入经典 API（`usePlugin` / `MessageCommand` 等），或直接 import `@zhin.js/core` / `@zhin.js/kernel` | 改用门面约定 API（`definePlugin` / `command` 等），删掉旧入口 |
 | `compat` | 仍在 import `@zhin.js/next-compat` | 移除 compat 依赖 |
 | `ready` | 完成 | 跑构建与测试 |
 
@@ -79,10 +79,10 @@ export default definePlugin({
 
 ```ts
 // commands/profile/index.ts —— 目录路径即路由；参数写在目录名里
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { storeToken } from '../../plugin.js';
 
-export default defineCommand({
+export default command({
   description: 'Show current user profile',
   async execute(context) {
     const store = context.use(storeToken);   // 能力上下文直接 use，不 import 单例

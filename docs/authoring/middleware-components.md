@@ -18,10 +18,10 @@ description: "用中间件做关键词回复和消息过滤，用 JSX 写图文�
 
 ```ts
 // middlewares/keyword-reply/index.ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import type { Message } from 'zhin.js';
 
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   handle({ input }, next) {
     if (input.content === '状态') return '在线';
     return next();
@@ -48,7 +48,7 @@ export default defineMiddleware<Message>({
 ### 控制执行顺序
 
 ```ts
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   phase: 'before-dispatch', // 默认；或 'after-dispatch'
   order: 10,                // 默认 0，越小越先执行
   handle({ input }, next) { /* ... */ },
@@ -62,7 +62,7 @@ export default defineMiddleware<Message>({
 入站中间件可以声明 `permit`，规则与命令、Agent 工具相同、由同一个评估器判断（发送者的 zhin 角色、发送者的平台身份 `platform:*`、机器人自身的平台身份 `bot:*`，见[聊天角色](../concepts/chat-roles.md)）：
 
 ```ts
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   permit: ['group()', 'bot:admin'],   // 只在机器人是群管理员的群里处理
   async handle({ input }, next) { /* 撤回违规消息… */ await next(); },
 });
@@ -72,17 +72,17 @@ export default defineMiddleware<Message>({
 
 中间件的参数还包括 `config`（本插件配置）、`has(token)`、`use(token)`（取用插件服务）、`session`、`signal`、`onAfterDispatch`、`owner`、`generation`。声明 `adapter` 后，`$client` 会带上该平台 SDK 的类型。
 
-需要给 `config` 加上强类型时，使用 `defineMiddleware.withConfig<MyConfig>()`：
+需要给 `config` 加上强类型时，使用 `middleware.withConfig<MyConfig>()`：
 
 ```ts
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import { databaseHostToken } from 'zhin.js';
 
 interface MyConfig {
   triggerWord: string;
 }
 
-export default defineMiddleware.withConfig<MyConfig>()({
+export default middleware.withConfig<MyConfig>()({
   handle({ input, config, has, use }, next) {
     if (input.content === config.triggerWord) {
       const db = has(databaseHostToken) ? use(databaseHostToken) : undefined;
@@ -99,10 +99,10 @@ export default defineMiddleware.withConfig<MyConfig>()({
 
 ```tsx
 // middlewares/review/index.tsx
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import type { OutboundEnvelope } from 'zhin.js/core/runtime';
 
-export default defineMiddleware<OutboundEnvelope>({
+export default middleware<OutboundEnvelope>({
   target: 'outbound',
   async handle({ input }, next) {
     input.replace(<text>经过审核的内容</text>); // 改写内容
@@ -146,9 +146,9 @@ Core 就采用完整发送。不要为了开启流式直接给审核或有副作
 
 ```tsx
 // commands/hi/index.tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   execute: () => <>
     你好
     <image src="https://example.com/photo.png" />
@@ -173,7 +173,7 @@ export default defineCommand({
 - `onClick` 返回字符串、消息段或 JSX 时自动回复一次；返回 `null`、`undefined` 或布尔值不发送；数字 `0` 会回复 `0`。也可以在回调中调用 `message.$reply()`。
 - 回调只对原会话和当前版本有效：一小时后、插件热重载或进程重启后失效。
 - 要限制谁能点，给按钮加 `permit`（与命令同一套规则、同一个评估器，判断的是**点击者**）：`<button permit={['platform:admin']} onClick={…}>`。不满足时回调不执行，点击者收到原因（如「你不能使用这个按钮。需要你是本群群主或管理员。」）。也可以在回调里自行判断 `message.sender`。
-- 组件（`defineComponent`）本身是纯渲染，不接受 `permit`；可被聊天触发的入口是回调按钮，按上一条鉴权。
+- 组件（`component`）本身是纯渲染，不接受 `permit`；可被聊天触发的入口是回调按钮，按上一条鉴权。
 - 降级编号在运行期间递增，不会复用旧编号；多个会话交错时可能跳号，但各会话互不干扰。相邻的 `<button>` 会合并为一组编号。
 - 回调函数不会发送到平台；框架会绑定一个随机标识，支持原生按钮的平台通过 callback 回传。
 :::
@@ -192,10 +192,10 @@ Zhin 提供两种卡片写法，用途不同，也可以在同一条回复中搭
 
 ```tsx
 // commands/status/index.tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { Card, CardHeader, Badge } from '@zhin.js/components';
 
-export default defineCommand({
+export default command({
   execute: () => (
     <>
       {/* 1. 平台原生消息段 + 交互按钮 */}
@@ -275,7 +275,7 @@ const card = (
 
 ```tsx
 // components/status-card/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import type { JSXRenderable } from 'zhin.js/jsx';
 import { Card, CardHeader, KvTable } from '@zhin.js/components';
 
@@ -284,7 +284,7 @@ interface Props {
   rows: readonly { label: JSXRenderable; value: JSXRenderable }[];
 }
 
-export default defineComponent<Props>({
+export default component<Props>({
   render: ({ title, rows }) => <html><Card><CardHeader title={title} /><KvTable rows={rows} /></Card></html>,
 });
 ```
@@ -300,9 +300,9 @@ return component('status-card', { title: 'my-bot', rows: [{ label: 'RSS', value:
 
 ```tsx
 // components/music/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 
-export default defineComponent<{ title: string; url: string; audio?: string }>({
+export default component<{ title: string; url: string; audio?: string }>({
   render: (props) => <share {...props} />,
 });
 
@@ -316,18 +316,18 @@ export default defineComponent<{ title: string; url: string; audio?: string }>({
 
 ### 在组件里读取强类型配置与插件服务
 
-组件的 `render(props, context)` 第二个参数完整提供当前插件的 `config`、`has(token)` 和 `use(token)`。用 `defineComponent.withConfig<MyConfig>()` 可以固定配置类型，再声明组件的 Props 类型：
+组件的 `render(props, context)` 第二个参数完整提供当前插件的 `config`、`has(token)` 和 `use(token)`。用 `component.withConfig<MyConfig>()` 可以固定配置类型，再声明组件的 Props 类型：
 
 ```tsx
 // components/status-card/index.tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import { databaseHostToken } from 'zhin.js';
 
 interface MyConfig {
   brandTitle: string;
 }
 
-export default defineComponent.withConfig<MyConfig>()<{ title: string }>({
+export default component.withConfig<MyConfig>()<{ title: string }>({
   name: 'status-card',
   render(props, { config, has, use }) {
     const dbReady = has(databaseHostToken) && Boolean(use(databaseHostToken));
@@ -341,10 +341,10 @@ export default defineComponent.withConfig<MyConfig>()<{ title: string }>({
 `zhin preview` 在实例之外渲染组件，没有真实的插件服务。组件里的 `use(token)` 读的是 `previewServices` 里给的替身，`has(token)` 只对列出的 token 返回 `true`。没有替身的 token 会让预览报错：`预览环境没有提供 <token 描述>，可在组件的 previewServices 里给一个替身`。它和 `previewProps` 一样只用于预览，实例运行时始终使用真实服务，不要写入密钥。
 
 ```tsx
-import { defineComponent } from 'zhin.js/component';
+import { component } from 'zhin.js/component';
 import { weatherToken } from '../../src/tokens.js';
 
-export default defineComponent<{ city: string }>({
+export default component<{ city: string }>({
   previewProps: { city: '上海' },
   previewServices: [{ token: weatherToken, value: { today: async () => '晴 22°C' } }],
   async render({ city }, { use }) {
@@ -398,7 +398,7 @@ return segment.html({ html: await renderToHtml(node), width: 640, text: '服务�
 ## 深入
 
 ::: details 类型推导与 JSX 细节
-- `zhin.js/middleware` 的 `defineMiddleware` 默认为入站 `handle` 提供 `Message` 类型，出站提供 `OutboundEnvelope`，常见场景不需要手写类型断言。底层 `@zhin.js/middleware` 保持通用的 `unknown` 默认输入；非 IM 的 Host 调用不会凭空生成消息。Handler 的 `interaction` 可能缺失，使用前要检查。
+- `zhin.js/middleware` 的 `middleware` 默认为入站 `handle` 提供 `Message` 类型，出站提供 `OutboundEnvelope`，常见场景不需要手写类型断言。底层 `@zhin.js/middleware` 保持通用的 `unknown` 默认输入；非 IM 的 Host 调用不会凭空生成消息。Handler 的 `interaction` 可能缺失，使用前要检查。
 - 服务端约定入口支持 `commands/**/index.tsx`、`middlewares/<name>/index.tsx`、`components/<name>/index.tsx`；开发时由 CLI 转译 JSX，生产模式使用编译产物。浏览器端的 Console 页面走独立的构建流程。
 - HTML 内的文本默认转义，字符串 `'<b>内容</b>'` 始终是文本；只有 `rawHtml()` 或 `<Raw html={...} />` 会插入可信 HTML。
 - 普通函数组件 `Foo` 不需要注册，可以返回消息段、文本、JSX、数组、异步结果或 `null`（省略）。HTML 标签和 HTML 展示组件只能放在 `<html>` 内。

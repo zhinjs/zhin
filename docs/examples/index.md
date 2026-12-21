@@ -44,7 +44,7 @@ single-file-bot/
 └── zhin.config.yml     # sandbox commandPrefix: '/'
 ```
 
-用 `addCommand` 注册的命令和目录里发现的命令进同一个命令表，行为完全一样。功能变多后再拆成约定目录（见下面的 minimal-bot）。细节见该目录的 [README](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot)。
+`command('hello', ...)` 注册的命令和目录里发现的命令进同一个命令表，行为完全一样；拆到 `commands/hello/index.ts` 时写 `export default command(...)`，去掉名字即可。功能变多后再拆成约定目录（见下面的 minimal-bot）。细节见该目录的 [README](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot)。
 
 ## minimal-bot：约定目录的最小项目
 

@@ -31,9 +31,9 @@ layout: home
 **File-based command + Cross-platform JSX card** (`commands/poll/index.tsx`): renders native interactive buttons where supported, and automatically degrades to numbered text choices on plain-text platforms.
 
 ```tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Start a quick poll',
   params: { topic: { type: 'text', default: 'Ship v1.2 today?' } },
   execute: ({ params }) => (

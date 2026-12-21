@@ -28,10 +28,10 @@ applyTo: "plugins/**,examples/**"
 
 ```text
 adapters/<name>/index.ts              defineAdapter()      // import from zhin.js/adapter
-commands/**/index.ts                  defineCommand()      // directory path is the route
-components/<name>/index.ts            defineComponent()    // import from zhin.js/component
-middlewares/<name>/index.ts           defineMiddleware()   // import from zhin.js/middleware
-handlers/<name>/index.ts              defineHandler()      // explicit event supports dotted runtime names
+commands/**/index.ts                  command()      // directory path is the route
+components/<name>/index.ts            component()    // import from zhin.js/component
+middlewares/<name>/index.ts           middleware()   // import from zhin.js/middleware
+handlers/<name>/index.ts              handler()      // explicit event supports dotted runtime names
 tools/<name>/index.ts                 defineAgentTool()
 hooks/<name>/index.ts                 defineHook()         // import from zhin.js/agent
 skills/<name>/SKILL.md                Markdown Skill SSOT
@@ -42,14 +42,16 @@ agents/<name>/skills/<name>/SKILL.md  Agent-private Skill SSOT
 agents/<name>/skills/<name>/tools/<name>/index.ts
                                       Agent-Skill-private defineAgentTool()
 mcps/<name>/index.ts                  defineMcp()
-schedules/<name>/index.ts             defineSchedule()
+schedules/<name>/index.ts             schedule()
 pages/<name>/index.tsx                definePage()
 pages/{nav,footer}/index.tsx          layout overrides
 ```
 
-Each TypeScript capability default-exports exactly one definition. Single-file applications may
-register commands with `setup({ addCommand })`, as shown in `examples/single-file-bot`; use
-convention directories when splitting capabilities into files. Do not call the removed
+Each TypeScript capability default-exports exactly one definition. Single-file applications call
+`command('hello', fn, opts)` (and `handler`, `middleware`, `component`, `schedule`) at the top of
+`plugin.ts`, as shown in `examples/single-file-bot`; when splitting into files, the convention file
+default-exports the same call without the name (`export default command(fn, opts)`). Use
+`setup({ addCommand })` only for names computed at runtime. Do not call the removed
 `usePlugin()` or `getPlugin()` APIs. Migrate old code with
 `.github/skills/migrate-zhin-plugin-runtime`.
 
@@ -89,12 +91,12 @@ commands/gh/pr/[[title]]/index.ts  gh pr [title]
 
 Dynamic parameter directories use Next.js-style brackets: `[name]` required, `[[name]]` optional,
 `[...name]` catch-all, `[[...name]]` optional catch-all. Type and default value are declared
-in `defineCommand({ params })` — `params.<name>.type` is required, `default` is optional (a default
+in `command({ params })` — `params.<name>.type` is required, `default` is optional (a default
 requires the double-bracket file form). Catch-all parameters are `string[]` at runtime.
 
 Read parsed values from `context.params`, extra words from `context.args`, and the inbound Message
 from `context.input`. Do not duplicate route metadata inside the definition — but parameter type
-and default must live in `defineCommand({ params })`, not in the file name.
+and default must live in `command({ params })`, not in the file name.
 
 ## Config, Resources and lifecycle
 

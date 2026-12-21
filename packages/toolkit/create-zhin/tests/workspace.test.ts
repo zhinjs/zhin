@@ -392,7 +392,7 @@ it('generates English project guidance and examples while retaining config value
   });
   const ts=await import('typescript'); const module={exports:{} as any};
   const code=ts.transpileModule(hello,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  Function('require','module','exports',code)(()=>({defineCommand:(definition:unknown)=>definition}),module,module.exports);
+  Function('require','module','exports',code)(()=>({command:(definition:unknown)=>definition}),module,module.exports);
   const execute=module.exports.default.execute;
   expect(execute({formatCommand:()=> '!card'})).toContain('Try !card');
   expect(execute({formatCommand:()=>undefined})).not.toContain('card');

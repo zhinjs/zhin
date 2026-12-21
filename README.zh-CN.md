@@ -105,9 +105,9 @@ Zhin.js 是面向**聊天平台机器人**的 TypeScript 框架——社群运�
 
 ```tsx
 // commands/poll/index.tsx  →  /poll "今天发版吗？"
-import { defineCommand } from 'zhin.js/command'
+import { command } from 'zhin.js/command'
 
-export default defineCommand({
+export default command({
   description: '发起一键投票',
   params: {
     topic: { type: 'text', default: '今天发版吗？' },

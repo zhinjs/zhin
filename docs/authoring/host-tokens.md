@@ -132,10 +132,10 @@ http.ws('/my-plugin/ws', { auth: 'protocol' }).onConnection((connection) => {
 `aiCompletionToken` 和它的类型都从 `zhin.js` 主入口导入，插件不需要依赖 `@zhin.js/agent`。只有安装并配置了 AI（`@zhin.js/agent`）时运行时才提供这个资源，所以先判断再 `use()`：
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { aiCompletionToken, hasResource, isAiCompletionQuotaError, usageSubjectFromMessage } from 'zhin.js';
 
-export default defineCommand({
+export default command({
   execute: async (context) => {
     if (!hasResource(context, aiCompletionToken)) return '没有配置 AI，无法总结';
     const onBehalfOf = context.input ? usageSubjectFromMessage(context.input) : undefined;

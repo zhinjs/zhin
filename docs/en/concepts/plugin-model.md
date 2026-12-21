@@ -162,5 +162,5 @@ The `PluginSetupContext` received by the plugin entry `definePlugin({ setup(cont
 | `addFeature` | Generic entry for declaring Capabilities within setup; corresponding Feature packages extend this with `addCommand` / `addComponent` / `addMiddleware` / `addHandler` / `addAdapter` / `addAgent` / `addSkill` / `addTool` / `addMcp` |
 
 `setup` can return a `Dispose` synchronously or asynchronously, or attach cleanup functions directly to `lifecycle`.
-Registration in setup and discovery from convention directories feed into the same Feature projection; the former is suited for single-file Bots, while the latter is suited for
+Top-level calls such as `command('hello', ...)` in the entry module, registration in setup and discovery from convention directories feed into the same Feature projection; the first two suit single-file Bots (setup for names only known at runtime), while the latter suits
 scaled organization and file-level granular HMR.

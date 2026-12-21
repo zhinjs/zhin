@@ -21,3 +21,8 @@ channel.onShutdown(() => {
 });
 await host.listen();
 channel.ready({ generation: 1, routes: host.routeTable() });
+// Account report (`endpoints`), as a real instance sends it for gateway.alerts and /gateway/health.
+channel.send({ type: 'endpoints', payload: { endpoints: [
+  { id: 'fake\0bot1', adapter: 'fake', name: 'bot1', online: true, phase: 'online' },
+  { id: 'fake\0bot2', adapter: 'fake', name: 'bot2', online: false, phase: 'reconnecting' },
+] } });

@@ -6,3 +6,4 @@ export * from './supervisor/run-instance.js';
 export * from './supervisor/alerts/settings.js';
 export * from './supervisor/alerts/channels.js';
 export * from './supervisor/alerts/monitor.js';
+export * from './supervisor/health.js';

@@ -4,13 +4,13 @@
 
 | 旧写法 | 新 SSOT |
 |---|---|
-| `addCommand(new MessageCommand(...))` | `commands/**/*/index.ts` + `defineCommand()` |
-| `addMiddleware(fn)` | `middlewares/*/index.ts` + `defineMiddleware()` |
-| `plugin.on('message.*.receive')` / `plugin.on('message.receive')` | 有序链：`middlewares/*/index.ts` + `target: 'inbound'`；fire-and-forget：`handlers/message-receive/index.ts` + `defineHandler({ event: 'message.receive' })` |
+| `addCommand(new MessageCommand(...))` | `commands/**/*/index.ts` + `command()` |
+| `addMiddleware(fn)` | `middlewares/*/index.ts` + `middleware()` |
+| `plugin.on('message.*.receive')` / `plugin.on('message.receive')` | 有序链：`middlewares/*/index.ts` + `target: 'inbound'`；fire-and-forget：`handlers/message-receive/index.ts` + `handler({ event: 'message.receive' })` |
 | `plugin.on('before.sendMessage')` | `middlewares/*/index.ts` + `target: 'outbound'` |
-| `addComponent(fn)` | `components/*/index.ts(x)` + `defineComponent()` |
+| `addComponent(fn)` | `components/*/index.ts(x)` + `component()` |
 | `addTool()` / Tool registry | `tools/<name>/index.ts` + `defineAgentTool()` |
-| `addCron(new Cron(...))` | `schedules/<name>/index.ts` + `defineSchedule()`；需要动态注入时用 `plugin.ts` setup + `scheduleHostToken.register()` |
+| `addCron(new Cron(...))` | `schedules/<name>/index.ts` + `schedule()`；需要动态注入时用 `plugin.ts` setup + `scheduleHostToken.register()` |
 | Skill registry | `skills/<name>/SKILL.md`（由 `check:skill-authoring-boundaries` 校验） |
 | Agent registry | `agents/<name>/agent.json` + `system.md` / `boundaries.md` / `conventions.md` |
 | MCP registry | `mcps/*/index.ts` + MCP Feature definition |
@@ -70,10 +70,10 @@ export default definePlugin({
 
 ```ts
 // 新 commands/hit/index.ts：文件路径即路由（依赖 zhin.js 时从门面导入，勿再装 @zhin.js/command）
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { hitsToken } from '../../plugin.js';
 
-export default defineCommand({
+export default command({
   description: 'Count hits per user',
   async execute(context) {
     const hits = context.use(hitsToken);        // 能力上下文：直接 use，无 .resources
@@ -95,12 +95,12 @@ gh issue list
 
 gh pr <title:string=defaultTitle>
   -> commands/gh/pr/[[title]]/index.ts
-     （defineCommand({ params: { title: { type: 'string', default: 'defaultTitle' } } })）
+     （command({ params: { title: { type: 'string', default: 'defaultTitle' } } })）
 ```
 
 命令文件名用 Next.js 风格方括号声明参数形态（`[name]` 必需 / `[[name]]` 可选 /
 `[...name]` 捕获所有 / `[[...name]]` 可选捕获所有）；类型与默认值不再写在文件名里，
-统一在 `defineCommand({ params })` 中声明（`type` 必填，`default` 可选，有 `default`
+统一在 `command({ params })` 中声明（`type` 必填，`default` 可选，有 `default`
 时文件名必须用双方括号）。matcher 模式串 DSL（`<name:type>` / `[name:type=default]`）不变。
 
 新 action 接收 `CommandContext`：旧 `message` 对应 `context.input`，旧

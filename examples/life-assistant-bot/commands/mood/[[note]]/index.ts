@@ -1,6 +1,6 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'Record today mood',
   params: { note: { type: 'string', default: 'good' } },
   execute: ({ params }) => {

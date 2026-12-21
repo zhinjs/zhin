@@ -1,7 +1,7 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { component } from 'zhin.js/core/runtime';
 
-export default defineCommand({
+export default command({
   description: 'Render the L4 status card',
   execute: () => {
     const memory = process.memoryUsage();

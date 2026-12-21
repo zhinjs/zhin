@@ -1,8 +1,8 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { formatArithmeticResult } from '../../lib/safe-expr.js';
 
 /** Safe arithmetic (`+ - * / %` + parentheses). No eval. */
-export default defineCommand({
+export default command({
   description: '计算算术表达式（安全解析，非 eval）',
   execute: ({ args }) => {
     const expression = args.join(' ').trim();

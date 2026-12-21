@@ -1,13 +1,13 @@
 ---
 name: plugin-test
-description: "为 Zhin.js 插件编写和运行测试（Plugin Runtime）。Use when asked to write tests, add test coverage, or verify defineCommand / definePlugin behavior. 引导编写符合 Runtime 的 Vitest 测试。"
+description: "为 Zhin.js 插件编写和运行测试（Plugin Runtime）。Use when asked to write tests, add test coverage, or verify command / definePlugin behavior. 引导编写符合 Runtime 的 Vitest 测试。"
 keywords:
   - 测试
   - test
   - vitest
   - 测试用例
   - coverage
-  - defineCommand
+  - command
 tags:
   - development
   - testing
@@ -37,7 +37,7 @@ pnpm test:coverage
 
 | 层级 | 测什么 | 怎么测 |
 |------|--------|--------|
-| 命令逻辑 | `defineCommand` 的 `execute` | 直接调用 definition，传入 mock `params`/`args`/`input` |
+| 命令逻辑 | `command` 的 `execute` | 直接调用 definition，传入 mock `params`/`args`/`input` |
 | 工具逻辑 | `defineAgentTool` 的 `execute` | 同上，mock `inputSchema` 入参 |
 | 纯函数 / 服务 | 业务模块 | 普通单元测，不碰 Runtime |
 | 装配契约 | package `zhin` manifest、default export | 轻量：import default 是 PluginDefinition |

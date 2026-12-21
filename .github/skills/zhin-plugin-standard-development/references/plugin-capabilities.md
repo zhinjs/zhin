@@ -4,11 +4,11 @@
 
 | 能力 | 入口 | 用途 |
 |------|------|------|
-| 命令 | `commands/**/index.ts` + `defineCommand()` | 用户显式触发、参数解析、权限入口 |
-| 中间件 | `middlewares/<name>/index.ts` + `defineMiddleware()` | 有序入站处理或发送前改写 |
-| Handler | `handlers/<name>/index.ts` + `defineHandler({ event })` | fire-and-forget 事件观察 |
-| 组件 | `components/<name>/index.tsx` + `defineComponent()` | 可复用消息渲染 |
-| 定时任务 | `schedules/<name>/index.ts` + `defineSchedule()` | 静态周期任务；动态任务可在 `plugin.ts` 注入 Schedule Host |
+| 命令 | `commands/**/index.ts` + `command()` | 用户显式触发、参数解析、权限入口 |
+| 中间件 | `middlewares/<name>/index.ts` + `middleware()` | 有序入站处理或发送前改写 |
+| Handler | `handlers/<name>/index.ts` + `handler({ event })` | fire-and-forget 事件观察 |
+| 组件 | `components/<name>/index.tsx` + `component()` | 可复用消息渲染 |
+| 定时任务 | `schedules/<name>/index.ts` + `schedule()` | 静态周期任务；动态任务可在 `plugin.ts` 注入 Schedule Host |
 | Console 页面 | `pages/<name>/index.tsx` + `definePage()` | Console 页面；`nav`、`footer` 是布局槽 |
 | Adapter | `adapters/<name>/index.ts` + `defineAdapter()` | 平台连接、入站与出站协议 |
 | MCP | `mcps/<name>/index.ts` + `defineMcp()` | MCP 服务定义 |

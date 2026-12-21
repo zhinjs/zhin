@@ -22,6 +22,8 @@ command(
 );
 ```
 
+以后拆成目录时，把它挪到 `commands/hello/index.ts`，写成 `export default command(() => ..., { description: '打招呼' })`，只是去掉名字（见[单文件写法](../authoring/conventions.md#single-file)）。
+
 需要时再按需扩展：
 - **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）
 - **接入大模型** → `npx zhin setup --ai`（填一个 Key 即可聊 · [AI 总览](../ai/index.md)）
@@ -114,9 +116,9 @@ my-bot/
 
 ```ts
 // commands/roll/index.ts  →  /roll [sides]
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '掷一个指定面数的骰子',
   params: {
     sides: { type: 'integer', min: 2, max: 100, default: 6 },
@@ -131,9 +133,9 @@ export default defineCommand({
 
 ```tsx
 // commands/card/index.tsx  →  /card
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '发送一张带互动按钮的卡片',
   execute: () => (
     <card title="⚡ 今日状态打卡">

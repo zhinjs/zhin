@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import * as os from 'node:os';
 import { formatBytes } from '../../lib/bytes.js';
 
@@ -6,7 +6,7 @@ import { formatBytes } from '../../lib/bytes.js';
  * Runtime mem-profile — process/host facts (no require.cache; ESM Runtime).
  * Legacy `src/plugins/plugin-memory-profiler.ts` remains for `dev:legacy`.
  */
-export default defineCommand({
+export default command({
   description: '内存画像（进程 + 主机）',
   execute: () => {
     const mem = process.memoryUsage();

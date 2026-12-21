@@ -66,7 +66,7 @@ The actual code locations for each step:
 4. **Inbound middleware**. `MiddlewareIndex` sorts by `phase` (`before-dispatch` first, `after-dispatch` later) and `order`, wrapping each around the terminal action:
 
    ```ts
-   defineMiddleware({
+   middleware({
      phase: 'before-dispatch',   // Default
      target: 'inbound',          // Default; 'outbound' intercepts outbound
      order: 0,

@@ -75,7 +75,7 @@ flowchart LR
 4. **入站中间件**。`MiddlewareIndex` 按 `phase`（`before-dispatch` 先、`after-dispatch` 后）与 `order` 排序，逐个包住终端动作：
 
    ```ts
-   defineMiddleware({
+   middleware({
      phase: 'before-dispatch',   // 默认
      target: 'inbound',          // 默认；'outbound' 拦截出站
      order: 0,

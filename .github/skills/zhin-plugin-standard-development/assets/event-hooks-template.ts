@@ -10,10 +10,10 @@
 //   my-plugin/
 //     middlewares/
 //       audit/index.ts       ← 本文件
-import { defineMiddleware } from 'zhin.js/middleware';
+import { middleware } from 'zhin.js/middleware';
 import type { Message } from '@zhin.js/core/runtime';
 
-export default defineMiddleware<Message>({
+export default middleware<Message>({
   target: 'inbound',              // 'inbound' | 'outbound'
   phase: 'before-dispatch',       // 'before-dispatch' | 'after-dispatch'
   order: 0,                       // 越小越先执行
@@ -29,7 +29,7 @@ export default defineMiddleware<Message>({
 });
 
 // ── 发送前改写：middlewares/outbound-rewrite/index.ts ────────────────────────
-// export default defineMiddleware({
+// export default middleware({
 //   target: 'outbound',
 //   async handle(context, next) {
 //     // 改写出站内容；务必保持在发送链路内，不要绕过 OutboundRenderer 与出站中间件

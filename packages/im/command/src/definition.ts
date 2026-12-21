@@ -455,7 +455,7 @@ declare module '@zhin.js/kernel' {
  * 定义一个命令模块（`commands/` 约定目录下默认导出）。
  * @public 用户侧创作面，承诺 semver（见 docs/contributing/public-api-surface.md）。
  */
-type CommandAuthoringDefinition<
+export type CommandAuthoringDefinition<
   TConfig,
   TResult,
   TInput extends CommandMessage,
@@ -546,6 +546,17 @@ export function defineCommand<
   TConfig = unknown,
   const TResult = unknown,
   TInput extends CommandMessage = CommandMessage,
+  const P extends CommandParams = {},
+  const O extends CommandOptions = {},
+  const D extends CommandShorthandOptions<TConfig, TResult, TInput, P, O> = CommandShorthandOptions<TConfig, TResult, TInput, P, O>,
+>(
+  execute: (context: TypedCommandContext<TConfig, TInput, DeclaredCommandAdapter<D>, P, O>) => TResult | Promise<TResult>,
+  options: CommandShorthandOptions<TConfig, TResult, TInput, P, O> & D,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
+export function defineCommand<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
 >(
   pattern: string,
   execute: (context: CommandContext<TConfig, TInput, undefined>) => TResult | Promise<TResult>,
@@ -615,7 +626,15 @@ function normalizeDefineCommandArgs(
   third: unknown,
 ): Partial<CommandDefinition> {
   if (typeof first === 'function') {
-    return { execute: first as CommandDefinition['execute'] };
+    if (second === undefined) return { execute: first as CommandDefinition['execute'] };
+    if (!second || typeof second !== 'object' || Array.isArray(second)) {
+      throw new TypeError('Command options must be an object');
+    }
+    const opts = second as Partial<CommandDefinition>;
+    if (opts.execute !== undefined || (Object.hasOwn(opts, 'reply') && opts.reply !== undefined)) {
+      throw new TypeError('Command shorthand options must not declare execute or reply');
+    }
+    return { ...opts, execute: first as CommandDefinition['execute'] };
   }
   if (typeof first === 'string') {
     if (typeof second !== 'function') {
@@ -649,7 +668,7 @@ function normalizeDefineCommandArgs(
     };
   }
   if (!first || typeof first !== 'object' || Array.isArray(first)) {
-    throw new TypeError('Command definition must be an object, function, or (pattern, execute, options?)');
+    throw new TypeError('Command definition must be an object, (execute, options?), or (pattern, execute, options?)');
   }
   return first as Partial<CommandDefinition>;
 }

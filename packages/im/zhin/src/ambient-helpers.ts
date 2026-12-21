@@ -1,5 +1,10 @@
 /**
- * Zero-boilerplate top-level authoring helpers for single-file bots and plugins.
+ * Zero-boilerplate authoring helpers, the same call in a single file and in convention directories.
+ *
+ * `plugin.ts`: `command('hello', fn, opts)` registers the `hello` command.
+ * `commands/hello/index.ts`: `export default command(fn, opts)` — same call without the name,
+ * which comes from the directory. `handler`, `middleware`, `component` and `schedule` follow the
+ * same rule (name first in a single file, omitted in a convention file).
  *
  * When invoked inside a plugin module evaluated by Zhin's runtime loader,
  * named calls (`command('hello', fn)`, `schedule('morning', '0 0 9 * * *', fn)`, etc.)
@@ -13,6 +18,7 @@ import { recordAmbientCapability } from '@zhin.js/kernel';
 import {
   commandFeatureId,
   defineCommand,
+  type CommandAuthoringDefinition,
   type CommandContext,
   type CommandDefinition,
   type CommandMessage,
@@ -40,12 +46,18 @@ import {
   type MiddlewareTarget,
   type OutboundMiddlewareNext,
 } from '@zhin.js/core/feature/middleware';
-import { middlewareFeatureId } from '@zhin.js/middleware';
+import {
+  defineMiddleware as defineMiddlewarePackage,
+  middlewareFeatureId,
+  type MiddlewareAuthoringDefinition,
+  type MiddlewareDefinition as PackageMiddlewareDefinition,
+} from '@zhin.js/middleware';
 import {
   defineSchedule,
   parseScheduleDefinition,
   scheduleFeatureId,
   type ScheduleContext,
+  type ScheduleDefiner,
   type ScheduleDefinition,
   type ScheduleShorthandOptions,
 } from '@zhin.js/schedule-feature';
@@ -115,6 +127,29 @@ export function command<
 >(
   execute: (context: CommandContext<TConfig, TInput, undefined>) => TResult | Promise<TResult>,
 ): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, undefined, {}, {}>>;
+/** Convention-file form of `command(name, execute, options)`: the name comes from the directory. */
+export function command<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+  const P extends CommandParams = {},
+  const O extends CommandOptions = {},
+  const D extends CommandShorthandOptions<TConfig, TResult, TInput, P, O> = CommandShorthandOptions<TConfig, TResult, TInput, P, O>,
+>(
+  execute: (context: TypedCommandContext<TConfig, TInput, DeclaredCommandAdapter<D>, P, O>) => TResult | Promise<TResult>,
+  options: CommandShorthandOptions<TConfig, TResult, TInput, P, O> & D,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
+/** Convention-file form with full inference, same as `defineCommand({...})` (including `adapter`). */
+export function command<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+  const P extends CommandParams = {},
+  const O extends CommandOptions = {},
+  const D extends CommandAuthoringDefinition<TConfig, TResult, TInput, P, O> = CommandAuthoringDefinition<TConfig, TResult, TInput, P, O>,
+>(
+  definition: CommandAuthoringDefinition<TConfig, TResult, TInput, P, O> & D,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
 export function command<
   TConfig = unknown,
   const TResult = unknown,
@@ -142,7 +177,7 @@ export function command(
         if (!third || typeof third !== 'object' || Array.isArray(third)) {
           throw new TypeError('Command options must be an object');
         }
-        def = defineCommand({ ...(third as Record<string, unknown>), execute: second } as never);
+        def = defineCommand(second as never, third as never) as Readonly<CommandDefinition>;
       } else {
         def = defineCommand(second as never);
       }
@@ -154,7 +189,7 @@ export function command(
     recordAmbientCapability(String(commandFeatureId), first, def);
     return def;
   }
-  return defineCommand(first as never);
+  return defineCommand(first as never, second as never) as Readonly<CommandDefinition>;
 }
 
 // ── handler ──────────────────────────────────────────────────────────────
@@ -306,6 +341,7 @@ export function middleware<TInput = Message, TConfig = unknown>(
     context: FeatureMiddlewareContext<TInput, TConfig, undefined>,
     next: MiddlewareNext,
   ) => unknown,
+  options?: InboundMwOptions,
 ): Readonly<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
 export function middleware<TInput = Message, TConfig = unknown>(
   definition: Omit<Extract<FeatureMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>, '$feature' | 'phase' | 'order' | 'target'> & {
@@ -354,6 +390,9 @@ export function middleware(
       : defineMw(second);
     recordAmbientCapability(String(middlewareFeatureId), first, def);
     return def;
+  }
+  if (typeof first === 'function' && second !== undefined) {
+    return defineMw({ ...(second as Record<string, unknown>), handle: first });
   }
   return defineMw(first);
 }
@@ -442,3 +481,21 @@ export function schedule(
   }
   return defineSchedule(first as never);
 }
+
+// ── typed plugin config ──────────────────────────────────────────────────
+// `command.withConfig<Config>()({...})` fixes the plugin config type for a convention file,
+// same as the underlying definers; params / options / props stay inferred.
+command.withConfig = defineCommand.withConfig;
+handler.withConfig = defineCoreHandler.withConfig;
+/** `middleware.withConfig<Config>()`: inbound input defaults to `Message`, outbound to `OutboundEnvelope`. */
+export interface ImMiddlewareDefiner<TConfig> {
+  <TInput = OutboundEnvelope>(
+    definition: Extract<MiddlewareAuthoringDefinition<TInput, TConfig>, { readonly target: 'outbound' }>,
+  ): Readonly<Extract<PackageMiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
+  <TInput = Message>(
+    definition: Extract<MiddlewareAuthoringDefinition<TInput, TConfig>, { readonly target?: 'inbound' }>,
+  ): Readonly<Extract<PackageMiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
+}
+middleware.withConfig = defineMiddlewarePackage.withConfig as <TConfig = unknown>() => ImMiddlewareDefiner<TConfig>;
+component.withConfig = defineComponent.withConfig;
+schedule.withConfig = defineSchedule.withConfig as <TConfig = unknown>() => ScheduleDefiner<TConfig>;

@@ -1,4 +1,4 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import {
   ghApiMessage,
   parsePositiveInt,
@@ -6,7 +6,7 @@ import {
   resolveGhClient,
 } from '../../../lib/github-api.js';
 
-export default defineCommand({
+export default command({
   description: '关闭 Issue 或 PR',
   execute: async (context) => {
     const { args } = context;

@@ -105,9 +105,9 @@ Write interactive cards once in JSX (`commands/poll/index.tsx`). On platforms th
 
 ```tsx
 // commands/poll/index.tsx  →  /poll "Release v1.2 today?"
-import { defineCommand } from 'zhin.js/command'
+import { command } from 'zhin.js/command'
 
-export default defineCommand({
+export default command({
   description: 'Start a quick one-click poll',
   params: {
     topic: { type: 'text', default: 'Ship it today?' },

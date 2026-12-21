@@ -1,8 +1,8 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { fetchWttrWeather } from '../../../lib/wttr.js';
 
 /** Live weather (wttr.in); same source as the researcher's weather Skill Tool. */
-export default defineCommand({
+export default command({
   description: '查询城市实时天气（wttr.in）',
   params: { city: { type: 'string' } },
   execute: async ({ params, args }) => {

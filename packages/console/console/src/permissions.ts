@@ -656,6 +656,9 @@ export const CONSOLE_HTTP_PERMISSIONS: readonly ConsoleHttpPermissionRule[] = Ob
   httpRule('POST', '/console/terminal/tickets', P.OPS_TERMINAL),
   // ADR 0054 §4: gateway-side SSE of package transactions (also merged into `/events`).
   httpRule('GET', '/gateway/packages/progress', P.PLUGIN_MANAGE),
+  // Deployment health (process, accounts, memory), answered by the gateway even while the
+  // instance is down: same permission as the instance status it summarizes.
+  httpRule('GET', '/gateway/health', P.STATUS_VIEW),
 ]);
 
 /**

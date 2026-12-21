@@ -64,7 +64,7 @@ AI 生成正文的语言按以下顺序决定：
 从当前操作读取语言，不保存进程级的“当前语言”。命令上下文和入站 Message 提供 `locale`；Agent 工具从执行上下文读取，不能使用模型参数覆盖可信语言。
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { createTranslator } from 'zhin.js/i18n';
 
 const messages = createTranslator({
@@ -72,13 +72,13 @@ const messages = createTranslator({
   en: { done: 'Done. View details: {command}', unavailable: 'Done.' },
 });
 
-export default defineCommand({
+export default command({
   description: '完成任务',
   descriptionI18n: { en: 'Complete the task' },
   execute(context) {
     const t = messages(context.locale);
-    const command = context.formatCommand('status');
-    return command === undefined ? t('unavailable') : t('done', { command });
+    const status = context.formatCommand('status');
+    return status === undefined ? t('unavailable') : t('done', { command: status });
   },
 });
 ```

@@ -44,7 +44,7 @@ single-file-bot/
 └── zhin.config.yml     # sandbox commandPrefix: '/'
 ```
 
-Commands registered with `addCommand` go into the same command table as discovered ones and behave identically. When the bot grows, split it into convention directories (see minimal-bot below). Details are in that directory's [README](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot).
+Commands registered with `command('hello', ...)` go into the same command table as discovered ones and behave identically; when moving one to `commands/hello/index.ts`, write `export default command(...)` without the name. When the bot grows, split it into convention directories (see minimal-bot below). Details are in that directory's [README](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot).
 
 ## minimal-bot: the smallest convention-directory project
 

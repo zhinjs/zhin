@@ -21,7 +21,7 @@ description: "从零写一个可配置的 /ping 子插件，挂载到你的 Bot 
 :::
 
 ::: details 只想要最少的代码？
-一个文件也能注册命令：在 `plugin.ts` 的 `setup({ addCommand })` 里调用 `addCommand('ping', defineCommand({ ... }))` 即可，见示例 [single-file-bot](../examples/index.md#single-file-bot-一个-plugin-ts-就是机器人)（Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`）。本页演示的是功能变多后更推荐的"一个能力一个文件"写法。
+一个文件也能写命令：在 `plugin.ts` 里写 `command('ping', () => 'pong')` 即可，和 `commands/ping/index.ts` 里的 `export default command(() => 'pong')` 是同一个调用，只多了名字，见示例 [single-file-bot](../examples/index.md#single-file-bot-一个-plugin-ts-就是机器人)（Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`）。本页演示的是功能变多后更推荐的"一个能力一个文件"写法。
 :::
 
 ## 你要创建的文件
@@ -134,13 +134,13 @@ export default definePlugin<PingPongConfig>({
 ## 3. 命令：commands/ping/index.ts
 
 ```ts
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
 interface PingPongConfig {
   reply: string;
 }
 
-export default defineCommand.withConfig<PingPongConfig>()({
+export default command.withConfig<PingPongConfig>()({
   description: '回复配置的文案',
   execute({ config }) {
     return config.reply;
@@ -150,7 +150,7 @@ export default defineCommand.withConfig<PingPongConfig>()({
 
 **目录路径就是命令名**：`commands/ping/index.ts` 对应 `/ping`，`commands/admin/ban/index.ts` 对应 `/admin ban`。只有 `index.ts` 是命令入口，同目录下的其他文件可以作为辅助模块被引用。
 
-`execute` 收到的 `config` 与 `setup` 里读到的是同一份配置。`defineCommand.withConfig<PingPongConfig>()` 先固定配置类型，再在第二次调用里写命令，这样 `params` / `options` 的类型照样自动推断（见 [命令 · 给 config 加类型](../authoring/commands.md#typed-config)）。命令的参数、选项和权限写法见 [命令](../authoring/commands.md)。
+`execute` 收到的 `config` 与 `setup` 里读到的是同一份配置。`command.withConfig<PingPongConfig>()` 先固定配置类型，再在第二次调用里写命令，这样 `params` / `options` 的类型照样自动推断（见 [命令 · 给 config 加类型](../authoring/commands.md#typed-config)）。命令的参数、选项和权限写法见 [命令](../authoring/commands.md)。
 
 ## 4. 配置项：schema.json
 

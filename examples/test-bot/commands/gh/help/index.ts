@@ -1,6 +1,6 @@
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: 'GitHub 快捷指令帮助',
   execute: () => [
     'GitHub 指令列表：',

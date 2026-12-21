@@ -24,9 +24,9 @@ layout: home
 **文件即命令 + 跨平台 JSX 互动卡片**（`commands/poll/index.tsx`）：支持按钮的平台渲染原生按钮，纯文本平台自动降级为数字选项。
 
 ```tsx
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 
-export default defineCommand({
+export default command({
   description: '发起快速投票',
   params: { topic: { type: 'text', default: '今天发版吗？' } },
   execute: ({ params }) => (

@@ -1,14 +1,14 @@
 /** Copy to commands/acceptance/index.ts only in an authorized test project. */
 import { adapterFeatureId, type AdapterIndex } from 'zhin.js/adapter';
 import { outboundMessageToken } from 'zhin.js/core/runtime';
-import { defineCommand } from 'zhin.js/command';
+import { command } from 'zhin.js/command';
 import { appendFile, open, readFile, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
 // Fixed 128x128 opaque RGB PNG; the original RGBA fixture remains the default.
 const RGB_IMAGE_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAAyElEQVR42u3RQQ0AAAjEsJODRCQiCxnwaDIFa6pHh8UCAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAAwAUAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIwIcWbWwFRyxto9QAAAAASUVORK5CYII=';
 
-export default defineCommand({
+export default command({
   description: 'Opt-in platform acceptance reply probe',
   async execute(context) {
     const { input } = context;

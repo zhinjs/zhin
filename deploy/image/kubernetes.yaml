@@ -1,0 +1,128 @@
+# One Zhin deployment on Kubernetes with the official image (deploy/image/README.md).
+#
+# A Zhin instance is stateful (project, SQLite, sessions and login state of the bot accounts in
+# /app), so each deployment is a StatefulSet with ONE replica and its own volume. A cluster runs
+# many deployments: copy this per customer / bot (change the names), and let the scheduler spread
+# them over the nodes. With a replicated storage class (Longhorn, Ceph, cloud disks) a deployment
+# moves to another node when its node fails.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: zhin-demo
+type: Opaque
+stringData:
+  # Creates the owner `admin` on the first start; ignored once an owner exists.
+  owner-password: replace-with-at-least-10-characters
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: zhin-demo
+spec:
+  serviceName: zhin-demo
+  # Never more than one: two processes on the same project corrupt its state and log the bot
+  # accounts in twice.
+  replicas: 1
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zhin
+      app.kubernetes.io/instance: zhin-demo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: zhin
+        app.kubernetes.io/instance: zhin-demo
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: zhin
+          image: ghcr.io/zhinjs/zhin:1.11
+          env:
+            - name: ZHIN_OWNER_PASSWORD_FILE
+              value: /run/secrets/zhin/owner-password
+          ports:
+            - name: http
+              containerPort: 8068
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          # The gateway answers /pub/health even while the instance is down or restarting, and
+          # serves the Console then, so you can still reach it to fix the instance: use it for all
+          # probes. Watch the instance itself with GET /api/gateway/health (status.view token).
+          startupProbe:
+            httpGet:
+              path: /pub/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /pub/health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /pub/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: project
+              mountPath: /app
+            - name: owner
+              mountPath: /run/secrets/zhin
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: owner
+          secret:
+            secretName: zhin-demo
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: project
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zhin-demo
+spec:
+  selector:
+    app.kubernetes.io/name: zhin
+    app.kubernetes.io/instance: zhin-demo
+  ports:
+    - name: http
+      port: 8068
+      targetPort: http

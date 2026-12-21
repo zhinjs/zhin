@@ -41,7 +41,7 @@ src/
 `scheduleHostToken`，并将共享服务 `provide()` 为 owner Resource。每个订阅、路由或任务都把 disposer
 交给 `context.lifecycle.add()` 或从 `setup()` 返回。
 
-`commands/feed/index.ts` default-export `defineCommand()`，只负责参数和响应；通过执行上下文的
+`commands/feed/index.ts` default-export `command()`，只负责参数和响应；通过执行上下文的
 `context.use(feedServiceToken)` 调用共享服务。它不使用 `context.resources`，也不 import 模块级可变单例。
 
 事件、Hook、Schedule、Console 页面分别进入对应的命名目录。Console 页面默认导出 React 组件，并
