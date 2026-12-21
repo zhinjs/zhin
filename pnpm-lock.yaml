@@ -4313,6 +4313,12 @@ importers:
 
   plugins/utils/bilibili:
     dependencies:
+      '@zhin.js/console':
+        specifier: workspace:*
+        version: link:../../../packages/console/console
+      '@zhin.js/page':
+        specifier: workspace:*
+        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill

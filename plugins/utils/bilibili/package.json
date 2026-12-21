@@ -29,6 +29,7 @@
     "schema.json",
     "commands",
     "!commands/**/*.ts",
+    "pages",
     "skills",
     "!skills/**/*.ts",
     "README.md",
@@ -45,6 +46,8 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@zhin.js/console": "workspace:*",
+    "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "zod": "^4.6.7"
@@ -57,6 +60,7 @@
   },
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",
+    "@zhin.js/page": "workspace:^",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -100,6 +104,10 @@
       },
       {
         "package": "@zhin.js/skill",
+        "api": "^1.0.0"
+      },
+      {
+        "package": "@zhin.js/page",
         "api": "^1.0.0"
       }
     ],
