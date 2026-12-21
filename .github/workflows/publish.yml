@@ -165,8 +165,9 @@ jobs:
         uses: ./.github/actions/restore-pnpm-store
 
       # pnpm 11 uploads natively (see the switch below), but `changeset publish`
-      # still asks the npm CLI on PATH for registry info and 2FA state, and a
-      # maintainer's manual fallback publish uses it; keep it trusted-publishing capable.
+      # still asks the npm CLI on PATH for registry info (`npm info`; 2FA state is
+      # only queried on a TTY), and a maintainer's manual fallback publish uses it;
+      # keep it trusted-publishing capable.
       - name: ensure npm CLI supports trusted publishing
         run: |
           required=11.5.1
@@ -206,6 +207,9 @@ jobs:
       - name: refuse versions already taken on npm by another release line
         run: pnpm check:version-collisions
 
+      # The pack gates above (check:pack-imports, check:created-project) pack with
+      # pnpm 9; the tarballs uploaded below come from pnpm 11 and differ only in
+      # dependency key order.
       # pnpm 9.0.2 writes workspace dependency keys into packed package.json in an
       # unstable order (pnpm/pnpm#10167, zhinjs/zhin#1640), so the same source can
       # produce different tarballs. pnpm 11.29.1 keeps the source order
@@ -222,6 +226,12 @@ jobs:
           # verify-deps-before-run from the project .npmrc.
           echo "PNPM_CONFIG_PM_ON_FAIL=ignore" >> "$GITHUB_ENV"
           echo "PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false" >> "$GITHUB_ENV"
+
+      # pnpm 11's --json publish errors carry `message` but no `summary`, and
+      # changesets crashes on an E403 without one (already-published versions are
+      # no longer skipped and earlier `New tag:` lines are lost). Make it fall back.
+      - name: let changesets read pnpm 11 publish errors
+        run: node scripts/ci/patch-changesets-for-pnpm11.mjs
 
       - name: confirm pnpm 11 is the publishing pnpm
         run: |
