@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatTableCsv, formatTableJson } from '../client/declarative/DataTable.js';
-import { translate } from '../client/ui/locale.js';
+import { createTranslator } from '../client/ui/intl.js';
+import { KIT_MESSAGES } from '../client/ui/kit-messages.js';
 import { allNodes, isComponent, renderChild, textOf } from './hook-harness.js';
 
 const TABLE = fileURLToPath(new URL('../client/declarative/DataTable.tsx', import.meta.url));
@@ -259,9 +260,10 @@ describe('DataTable export UI & download behavior', () => {
   });
 
   it('provides English translations for export labels in built-in locale dictionary', () => {
-    expect(translate('en', undefined, '导出 CSV')).toBe('Export CSV');
-    expect(translate('en', undefined, '导出 JSON')).toBe('Export JSON');
-    expect(translate('zh-CN', undefined, '导出 CSV')).toBe('导出 CSV');
-    expect(translate('zh-CN', undefined, '导出 JSON')).toBe('导出 JSON');
+    const t = createTranslator(KIT_MESSAGES);
+    expect(t('en')('导出 CSV')).toBe('Export CSV');
+    expect(t('en')('导出 JSON')).toBe('Export JSON');
+    expect(t('zh-CN')('导出 CSV')).toBe('导出 CSV');
+    expect(t('zh-CN')('导出 JSON')).toBe('导出 JSON');
   });
 });
