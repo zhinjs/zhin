@@ -40,6 +40,7 @@ npx zhin --help        # 查看全部命令
 | 在插件里新增命令、中间件、工具等文件 | `npx zhin create command hello` |
 | 在已有 Bot 项目里加一个本地插件 | `npx zhin new my-plugin` |
 | 更新依赖（停实例 → 安装 → 启实例，失败回滚） | `npx zhin update` |
+| 替别人部署 QQ / 微信个人号，不交出私有包令牌 | `npx zhin vendor`（见 [vendor](#vendor)） |
 | 升级 Zhin | `npx zhin migrate --dry-run`，确认后去掉 `--dry-run` |
 | 安装为开机自启的系统服务 | `npx zhin service install` |
 
@@ -455,6 +456,29 @@ zhin doctor             # 3. 确认「Zhin 包单实例」等检查通过
 - overrides 的改动和其他文件一样在事务快照里：任一步失败都会连同 `package.json`、lockfile 一起回滚。`--dry-run` 也会单独列出「pnpm overrides」一组，显示每条锁会从哪个版本改到哪个版本、哪些需要手改。
 
 只更新其他依赖（如 `zhin update @types/node`）时不动 Zhin 包的锁。
+
+### vendor：私有依赖随项目交付 {#vendor}
+
+```bash
+zhin vendor [--scope <@scope> ...] [--platform <平台> ...] [--dry-run] [--no-install]
+zhin vendor --check [--scope <@scope> ...]
+```
+
+ICQQ（`@icqqjs/*`）和 iPad 微信（`@wchats/*`）的 SDK 在 GitHub Packages 私有分发，安装要私有源令牌。替别人部署时不想把自己的令牌放到对方服务器上，就在**有令牌的机器**上运行 `zhin vendor`：
+
+1. 找出私有源上的依赖：项目和用户 `.npmrc` 里指向非默认源的 scope（如 `@icqqjs:registry=https://npm.pkg.github.com`），也可以用 `--scope` 指定；上次打包过的 scope 一直按私有处理；在没配这个私有源的机器上再次运行会直接报错、不改任何文件（不会去公共源拉同名包），已打包的版本重新打包后内容变了也会停止；
+2. 用 `npm pack` 把它们连同私有的间接依赖打成 tarball 放进 `vendor/`。版本依次取已安装的、上次打包的，最后才按版本范围取最新，保证交付的是测试过的版本（要升级就先装上新版本再运行）；
+3. `@icqqjs/qqsign` 之类按平台拆分的原生包，pnpm 项目只打包客户机器平台的那一个（`--platform`，可重复，如 `linux-x64`、`linux-arm64`、`linux-x64-musl`、`darwin-arm64`；默认沿用上次，首次为 `linux-x64`），其他平台的在 overrides 里设为 `-` 去掉。ICQQ 一套约 3.4 MB。指定多个平台时会写 pnpm 的 `supportedArchitectures`，整个项目都会装这几个平台的原生包。npm / yarn / bun 项目打包全部平台；
+4. 把 `package.json` 里的这些依赖改成 `file:vendor/…`，并为每个打包的包写 overrides（pnpm：`package.json#pnpm.overrides`，项目已有 `pnpm-workspace.yaml` 或 `packageManager` 固定为 pnpm 11 时也写进 `pnpm-workspace.yaml`（pnpm 9 不认没有 `packages` 的该文件，所以只看本机 pnpm 版本不会新建它，只提示你写 `packageManager`）；npm：`overrides`；yarn / bun：`resolutions`），清单记在 `vendor/zhin-vendor.json`；
+5. 刷新锁文件（`--no-install` 跳过）。pnpm 只运行 `pnpm install --lockfile-only`：原生包是按目标平台打包的，在别的平台上完整安装会失败，所以打包机器不是目标平台时，不要再在这个项目里运行 `pnpm install`。
+
+交付时把 `vendor/`、`package.json`、锁文件（pnpm 还有 `pnpm-workspace.yaml`）一起提交或拷贝，客户机器 `pnpm install` 就能装上，**不需要任何令牌**。客户机器最好用和你同一大版本的 pnpm（在 `package.json` 写 `packageManager`）：pnpm 9 只读 `package.json` 的 overrides，pnpm 11 只读 `pnpm-workspace.yaml` 的。项目 `.npmrc` 里写死的令牌（不是 `${NPM_TOKEN}` 这种变量引用）会被列出来提醒你在交付前删掉。客户在 Console 里安装或重装 `vendor/zhin-vendor.json` 列出的包时，网关也从 tarball 安装，不连私有源。
+
+再次运行会删掉不再需要的 tarball，并列出改写了哪些文件；用 `--scope` 指定别的 scope 时，原来打包的依赖恢复成原来的版本范围。`--dry-run` 只列出会打包的包，不写文件。`--check` 不联网，检查私有 scope 的依赖是否都指向 `vendor/`、tarball 是否齐全、overrides 是否写全，不满足时退出码 1，适合放在交付脚本里；从没打包过的项目按 `.npmrc` 找私有 scope，有私有依赖就不通过。
+
+::: warning 交付的是 SDK 本身
+tarball 就是私有包的完整内容，拿到项目的人都能用。只把它交给你有权分发的对象，不要提交到公开仓库。
+:::
 
 ### search / info：发现插件
 

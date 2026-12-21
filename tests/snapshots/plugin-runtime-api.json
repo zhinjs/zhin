@@ -321,6 +321,7 @@
   "gateway/packages": [
     "export * from './authorization.js';",
     "export * from './errors.js';",
+    "export * from './private-vendor.js';",
     "export * from './rpc.js';",
     "export * from './service.js';",
     "export * from './snapshot.js';",

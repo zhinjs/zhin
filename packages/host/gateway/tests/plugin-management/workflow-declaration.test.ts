@@ -140,6 +140,28 @@ describe('declare: an installed plugin with its first configuration', () => {
   });
 });
 
+describe('vendored private packages (zhin vendor)', () => {
+  it('installs a package listed in vendor/zhin-vendor.json from its tarball instead of the registry', async () => {
+    await mkdir(join(root, 'vendor'), { recursive: true });
+    await writeFile(join(root, 'vendor', 'zhin-vendor.json'), JSON.stringify({
+      version: 1,
+      scopes: ['@icqqjs'],
+      packages: [{ name: '@icqqjs/icqq', version: '1.13.8', file: 'vendor/icqqjs-icqq-1.13.8.tgz', integrity: 'sha512-x', range: 'latest', direct: true }],
+    }));
+    const calls: (readonly string[])[] = [];
+    const run = new PluginManagementWorkflow(root, { installDependencies: async (args, projectRoot) => { calls.push(args); await packageManager(args, projectRoot); } });
+    await run.install('@icqqjs/icqq', undefined, undefined, { enable: false });
+    await run.install('lodash', undefined, undefined, { enable: false });
+    // A version the tarball does not match still asks the registry.
+    await run.install('@icqqjs/icqq@2.0.0', undefined, undefined, { enable: false });
+    expect(calls).toEqual([
+      ['add', '@icqqjs/icqq@file:vendor/icqqjs-icqq-1.13.8.tgz'],
+      ['add', 'lodash'],
+      ['add', '@icqqjs/icqq@2.0.0'],
+    ]);
+  });
+});
+
 describe('exact version pins follow the project (#1250)', () => {
   it('passes --save-exact to the package manager when every zhin dependency is exact', async () => {
     const project = await readProject();

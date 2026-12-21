@@ -122,6 +122,16 @@ printf '%s\n' "$OWNER_PASSWORD" | docker compose exec -T zhin ./node_modules/.bi
 
 镜像的 `CMD` 是 `pnpm start`，即前台运行的 `zhin start --foreground --mode production --no-watch`：容器主进程是管理网关，实例由网关监管重启。Compose 会将 `.env` 中的 Provider、Adapter 等密钥一并注入容器，并强制要求 `HTTP_TOKEN`。它默认以非 root、只读根文件系统运行，只开放 `data/`、`.zhin/` 与临时目录，并持久化两个命名卷。备份前仍需按数据库类型取得一致性快照。
 
+::: tip 用了 ICQQ / iPad 微信（私有包）
+模板里的 Dockerfile 只拷贝 `package.json` 和锁文件就安装依赖，构建机上没有私有源令牌时 `@icqqjs/*` / `@wchats/*` 装不上。先在有令牌的机器上运行 [`zhin vendor`](../cli/index.md#vendor) 把它们打包进 `vendor/`，再在 Dockerfile 的 `COPY … package.json pnpm-lock.yaml ./` 后面加一行：
+
+```dockerfile
+COPY --chown=node:node vendor ./vendor
+```
+
+镜像构建和客户服务器都不再需要令牌。
+:::
+
 ### systemd
 
 下载 <a href="/deploy/production/zhin@.service" download>zhin@.service</a>。模板把 Linux 用户名同时作为实例名，约定项目位于 `/srv/zhin/<user>`：
