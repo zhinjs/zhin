@@ -190,7 +190,7 @@ describe('page bundles and /esm URLs', () => {
     const rewritten = rewriteBareImportsForBrowser('import { Button } from "@zhin.js/ui";', '/', '', {
       sharedModules: { [CONSOLE_UI_MODULE]: { range: '^0.1.0', imports: ['Button'] } },
     });
-    expect(rewritten).toMatch(/from "\/esm\/%40zhin\.js~console-ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&imports=Button"/u);
+    expect(rewritten).toMatch(/from "\/esm\/%40zhin\.js~ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&imports=Button"/u);
   });
 
   it('reads the named imports of a bundle', () => {
@@ -246,13 +246,13 @@ describe('page bundles and /esm URLs', () => {
     expect(artifact.metadata).toMatchObject({ keywords: { 'zh-CN': ['订阅'], en: ['rss'] } });
     const chunk = await readFile(join(root, 'dist', artifact.module.split('/').at(-1)!), 'utf8');
     expect(chunk).not.toMatch(/from\s*["']@zhin\.js\/(?:ui|console-ui)/u);
-    expect(chunk).toMatch(/from "\/esm\/%40zhin\.js~console-ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&consumer=%40zhin\.js%2Fplugin-rss&imports=Button%2Ccn"/u);
+    expect(chunk).toMatch(/from "\/esm\/%40zhin\.js~ui\.mjs\?v=[a-z0-9]+&peer=%5E0\.1\.0&consumer=%40zhin\.js%2Fplugin-rss&imports=Button%2Ccn"/u);
     expect(chunk).not.toContain('styles.css');
 
     // The register wrapper puts keywords into the route meta the Console reads.
     const runnable = chunk
       .replace(/(["'])\/esm\/react(?:%7E|~)jsx-runtime\.mjs(?:\?[^"']*)?\1/gu, JSON.stringify('data:text/javascript,export const jsx=()=>null;export const jsxs=jsx;'))
-      .replace(/(["'])\/esm\/%40zhin\.js~console-ui\.mjs(?:\?[^"']*)?\1/gu, JSON.stringify('data:text/javascript,export const Button=()=>null;export const cn=(...a)=>a.join(" ");'));
+      .replace(/(["'])\/esm\/%40zhin\.js~ui\.mjs(?:\?[^"']*)?\1/gu, JSON.stringify('data:text/javascript,export const Button=()=>null;export const cn=(...a)=>a.join(" ");'));
     const browserModule = await import(`data:text/javascript;base64,${Buffer.from(runnable).toString('base64')}`);
     const routes: { meta?: Record<string, unknown> }[] = [];
     browserModule.register({ React: { createElement: (...args: unknown[]) => args }, addRoute: (route: { meta?: Record<string, unknown> }) => routes.push(route), addTool: () => 'feeds' });

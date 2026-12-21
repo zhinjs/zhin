@@ -46,6 +46,8 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 
 「无直接替代」表示仓库历史里找不到接手它的包：这些条目只提示删除依赖，不推荐替代路径。
 
+插件页面（`pages/**/*.tsx`）的源码要先改成从 `@zhin.js/ui`、`@zhin.js/console/plugin` 导入，才能用新版 `@zhin.js/pagemanager` 构建；远程 Console（console.zhin.dev）在两个模块名下都登记了组件库，新旧页面都能加载。
+
 `@zhin.js/console` 的 3.0.x 及更早版本是早期的 Console 服务插件，已经删除；从 3.1.0 起这个包名发布的是 Console 契约（原 `@zhin.js/console-protocol`、`@zhin.js/console-contract`、`@zhin.js/contract`）。项目配置里如果还把 `@zhin.js/console` 当插件加载，删掉那一项即可。
 
 `@zhin.js/http` 的 1.0.x 版本是早期的 HTTP 服务插件，已经删除；从 1.9.0 起这个包名发布的是 HTTP Host（原 `@zhin.js/host-http`）。项目配置里如果还把 `@zhin.js/http` 当插件加载，删掉那一项即可。

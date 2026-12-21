@@ -124,7 +124,7 @@ export async function createWorkspace(projectPath: string, projectName: string, 
   // owned by the optional Console Host, so the IM project itself adds no
   // browser compiler or UI runtime dependency.
   const consoleFeatureDeps = {
-    '@zhin.js/console/plugin': ZHIN_STACK_VERSIONS['@zhin.js/console/plugin'],
+    '@zhin.js/console': ZHIN_STACK_VERSIONS['@zhin.js/console'],
     '@zhin.js/layout': ZHIN_STACK_VERSIONS['@zhin.js/layout'],
     '@zhin.js/page': ZHIN_STACK_VERSIONS['@zhin.js/page'],
   };

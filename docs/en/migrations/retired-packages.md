@@ -46,6 +46,8 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 
 "No direct replacement" means the repository history names no package that took over: those entries only tell you to remove the dependency and suggest no replacement path.
 
+Plugin page sources (`pages/**/*.tsx`) must import from `@zhin.js/ui` and `@zhin.js/console/plugin` before the new `@zhin.js/pagemanager` can build them; the remote Console (console.zhin.dev) registers the component library under both module names, so old and new pages load.
+
 `@zhin.js/console` 3.0.x and earlier was an early Console service plugin and is removed; from 3.1.0 on the name publishes the Console contracts (formerly `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract`). If the project configuration still loads `@zhin.js/console` as a plugin, drop that entry.
 
 `@zhin.js/http` 1.0.x was an early HTTP service plugin and is removed; from 1.9.0 on the name publishes the HTTP Host (formerly `@zhin.js/host-http`). If the project configuration still loads `@zhin.js/http` as a plugin, drop that entry.

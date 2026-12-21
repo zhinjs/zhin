@@ -1,4 +1,4 @@
-# @zhin.js/console-protocol
+# @zhin.js/console
 
 ## 1.10.11
 
