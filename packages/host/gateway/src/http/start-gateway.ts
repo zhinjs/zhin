@@ -2,18 +2,20 @@
  * Gateway composition (ADR 0054 §1): the HTTP server and the instance supervisor, joined by a
  * pluggable instance transport (the bridge supplies the IPC one). CLI wiring lives elsewhere.
  */
-import { isLoopbackHost, resolveHttpConfig, type ResolvedHttpConfig, type TokenRegistry } from '@zhin.js/http';
+import { isLoopbackHost, jsonResponse, resolveHttpConfig, type ResolvedHttpConfig, type TokenRegistry } from '@zhin.js/http';
 import type { InstanceTransport } from '@zhin.js/http/bridge';
 import { basename, join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { createConfigDocument } from '@zhin.js/runtime/config';
 import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/kernel';
+import { GATEWAY_INSTANCE_HEALTH_PATH, type GatewayInstanceHealthReply } from '@zhin.js/console-protocol';
 import { findConfigFile } from '../project/config-file.js';
 import { personalPrincipalKeyHints, personalPrincipalKeysOf } from '../iam/personal-principal-keys.js';
 import { projectIdentity } from '../project/identity.js';
 import { loadRuntimeEnvironmentLayers } from '../project/environment.js';
 import { InstanceSupervisor, type InstanceSupervisorOptions } from '../supervisor/instance-supervisor.js';
 import { GatewayAlertMonitor } from '../supervisor/alerts/monitor.js';
+import { GatewayHealthView } from '../supervisor/health.js';
 import { parseGatewayAlertSettings, type GatewayAlertSettings } from '../supervisor/alerts/settings.js';
 import type { AlertFetch } from '../supervisor/alerts/channels.js';
 import { GatewayPackageService } from '../packages/service.js';
@@ -103,6 +105,8 @@ export interface RunningGateway {
   readonly rpc: GatewayRpcDispatcher;
   /** `gateway.alerts` watch; undefined with `alerts: false`. */
   readonly alerts: GatewayAlertMonitor | undefined;
+  /** Deployment health (`GET {base}/gateway/health`). */
+  readonly health: GatewayHealthView;
   /** Re-reads the `gateway` block (alerts included) now; `zhin alert test` calls it first. */
   refreshSettings(): Promise<void>;
   /**
@@ -280,6 +284,18 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     projectId: projectIdentity(options.projectRoot),
   });
   registry = server.tokenRegistry;
+  // Deployment health for monitoring / control planes: same offline grace as gateway.alerts.
+  const health = new GatewayHealthView({
+    supervisor,
+    ready: () => server.instanceReady,
+    offlineAfterMs: () => alerts?.settings?.offlineAfterMs,
+    gatewayVersion: gatewayVersion(),
+  });
+  const disposeHealthRoute = server.route('GET', `${server.apiBase}${GATEWAY_INSTANCE_HEALTH_PATH}`, () => {
+    const report = health.report();
+    const body: GatewayInstanceHealthReply = { success: report.status !== 'down', data: report };
+    return jsonResponse(report.status === 'down' ? 503 : 200, body, { 'cache-control': 'no-store' });
+  }, { summary: 'Deployment health: instance process, bot accounts, memory (ok / degraded / down)', tags: ['gateway'] });
   // The Console's global plugin switch is a gateway transaction (stop → write → start, rollback);
   // registered even without package management so it is never forwarded to the instance.
   const disposePluginSwitch = server.useConsoleRpc(createGatewayPluginSwitchRpc({ projectRoot: options.projectRoot, packages }));
@@ -325,6 +341,8 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
   } catch (error) {
     clearInterval(alertRefreshTimer);
     alerts?.dispose();
+    disposeHealthRoute();
+    health.dispose();
     disposeEvents();
     disposePluginSwitch();
     await gatewayConsole?.close().catch(() => undefined);
@@ -351,6 +369,7 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     console: gatewayConsole,
     rpc,
     alerts,
+    health,
     refreshSettings,
     ownsInstanceLifecycle: () => consoleStopped || packages?.activeTransaction !== undefined,
     instanceStarted,
@@ -362,6 +381,8 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
           alerts?.dispose();
           await transport.dispose?.();
         } finally {
+          disposeHealthRoute();
+          health.dispose();
           disposeEvents();
           disposePluginSwitch();
           await gatewayConsole?.close().catch(() => undefined);

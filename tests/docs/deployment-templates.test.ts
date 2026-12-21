@@ -13,7 +13,9 @@ describe('copy-ready production deployment templates', () => {
       expect(fs.existsSync(path.join(repoRoot, legacyFile)), legacyFile).toBe(false);
     }
     const dockerGuide = fs.readFileSync(path.join(repoRoot, 'DOCKER.md'), 'utf8');
-    expect(dockerGuide).toContain('does not currently publish an official container image');
+    // The official image is built from deploy/image (its own README); no root launcher.
+    expect(dockerGuide).toContain('ghcr.io/zhinjs/zhin');
+    expect(dockerGuide).toContain('deploy/image/README.md');
     expect(dockerGuide).toContain('docs/public/deploy/production/');
     expect(dockerGuide).not.toContain('docker run -it');
   });

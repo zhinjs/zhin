@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GatewayInstanceLogs, GatewayInstanceStatus } from '@zhin.js/console-protocol';
+import type { GatewayInstanceHealthReply, GatewayInstanceLogs, GatewayInstanceStatus } from '@zhin.js/console-protocol';
 import { parseStartOptions } from '@zhin.js/runtime';
 import { runGateway, type RunningGatewayProcess } from '../../src/http/run-gateway.js';
 import { LocalGatewayClient } from '../../src/local/client.js';
@@ -90,12 +90,38 @@ describe.runIf(process.platform !== 'win32')('runGateway (long-lived gateway)', 
     const status = await local.info();
     expect(status).toMatchObject({ gateway: { pid: process.pid, version: expect.any(String) }, instance: { state: 'running' } });
 
+    // Deployment health: process, accounts (the instance's report), no memory sample yet.
+    const health = await until(async () => {
+      const response = await fetch(`${origin}/api/gateway/health`);
+      const body = await response.json() as GatewayInstanceHealthReply;
+      return response.status === 200 && body.data.endpoints ? body : undefined;
+    });
+    expect(health).toMatchObject({
+      success: true,
+      data: {
+        status: 'ok',
+        instance: { state: 'running', ready: true, pid: expect.any(Number), generation: 1 },
+        endpoints: [
+          { adapter: 'fake', name: 'bot1', online: true, unhealthy: false },
+          // Offline, but inside the gateway.alerts grace (120 s by default).
+          { adapter: 'fake', name: 'bot2', online: false, phase: 'reconnecting', offlineSince: expect.any(String), unhealthy: false },
+        ],
+        offlineAfterMs: 120_000,
+      },
+    });
+
     // Stopping the instance over the socket does not end the gateway.
     expect(await local.request<GatewayInstanceStatus>('gateway.instance.stop')).toMatchObject({ state: 'stopped' });
     const stoppedHealth = await fetch(`${origin}/pub/health`);
     expect(stoppedHealth.status).toBe(200);
     // The project id lets the CLI tell this project's gateway from another one on the port (#1250).
     expect(await stoppedHealth.json()).toMatchObject({ project: { id: projectIdentity(root) } });
+    const down = await fetch(`${origin}/api/gateway/health`);
+    expect(down.status).toBe(503);
+    expect(await down.json()).toMatchObject({
+      success: false,
+      data: { status: 'down', problems: [{ code: 'instance_not_running', state: 'stopped' }], endpoints: null },
+    });
     expect(await local.request<GatewayInstanceStatus>('gateway.instance.start')).toMatchObject({ state: 'running' });
     expect(await local.request<GatewayInstanceStatus>('gateway.instance.restart')).toMatchObject({ state: 'running' });
 
