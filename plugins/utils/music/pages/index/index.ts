@@ -26,7 +26,7 @@ export default definePageBlueprint<MusicConsoleStatus>({
       key: 'signedInCount',
       label: { zh: '已登录的平台', en: 'Platforms signed in' },
       value: 'signedInCount',
-      hint: { zh: '共 2 个平台需要登录', en: '2 platforms use a sign-in' },
+      hint: { zh: 'QQ 音乐和网易云音乐用得到登录', en: 'QQ Music and NetEase use a sign-in' },
     },
   ],
   sections: [
@@ -36,8 +36,8 @@ export default definePageBlueprint<MusicConsoleStatus>({
       rowKey: 'source',
       title: { zh: '平台', en: 'Platforms' },
       description: {
-        zh: '最省事的登录方式：机器人主人私聊机器人发「login qq」或「login netease」扫码。这里可以直接粘贴 Cookie，或退出登录。Cookie 不会显示出来。',
-        en: 'Easiest: the bot owner sends "login qq" or "login netease" to the bot in private and scans the code. Here you can paste a cookie or sign out. Cookies are never shown.',
+        zh: '最省事的登录方式：机器人主人私聊机器人发 login 命令（如 login qq）扫码。这里可以直接粘贴 Cookie，或退出登录。Cookie 不会显示出来；用 cookie set 存的其他键要在聊天里用 cookie delete 删。',
+        en: 'Easiest: the bot owner sends the login command (such as login qq) to the bot in private and scans the code. Here you can paste a cookie or sign out. Cookies are never shown; other keys saved with cookie set are removed in chat with cookie delete.',
       },
       items: 'accounts',
       rowActions: [
@@ -51,7 +51,8 @@ export default definePageBlueprint<MusicConsoleStatus>({
             {
               key: 'cookie',
               label: { zh: 'Cookie', en: 'Cookie' },
-              type: 'textarea',
+              type: 'password',
+              secret: true,
               required: true,
               hint: { zh: '从浏览器登录网页版后复制；会替换原来的登录信息', en: 'Copy it after signing in on the web; it replaces the saved sign-in' },
             },
@@ -76,6 +77,11 @@ export default definePageBlueprint<MusicConsoleStatus>({
           type: 'badge',
           toneMap: { 'signed-in': 'success', 'signed-out': 'neutral' },
           labels: { 'signed-in': { zh: '已登录', en: 'Signed in' }, 'signed-out': { zh: '没登录', en: 'Signed out' } },
+        },
+        {
+          key: 'otherKeys',
+          label: { zh: '其他已存的键', en: 'Other saved keys' },
+          render: (value) => (typeof value === 'string' && value ? value : '—'),
         },
         {
           key: 'updatedAt',

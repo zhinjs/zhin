@@ -54,6 +54,8 @@ export async function buildMusicConsoleStatus(credentials: CredentialStore): Pro
 
 export function createMusicConsoleRpc(credentials: CredentialStore): PluginConsoleRpc {
   return definePluginConsoleRpc({
+    // Same reach as the owner-only `cookie` commands on the Console side: admins and owners, not operators.
+    permissions: [{ id: MUSIC_WRITE_PERMISSION, level: 'manage', description: '替换或删除音乐平台登录' }],
     status: {
       page: MUSIC_CONSOLE_PAGE,
       requiredPermissions: [MUSIC_READ_PERMISSION],
