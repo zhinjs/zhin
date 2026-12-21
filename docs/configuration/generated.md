@@ -1853,6 +1853,28 @@ _该 Schema 没有声明字段。_
 
 _该 Schema 没有声明字段。_
 
+### acp
+
+[`plugins/services/acp/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/services/acp/schema.json)
+
+| 路径 | 类型 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `acp.enabled` | boolean | 否 | `true` | 关闭后不再允许启动新的 ACP 编程代理会话。 |
+| `acp.defaultAgent` | string | 否 | — | acp &lt;任务&gt; 或 acp__send 未指定代理时默认使用的 agents 键名；仅配置 1 个代理时自动默认。 |
+| `acp.allowedRoots` | array&lt;string&gt; | 否 | `[]` | 必填绝对路径且不可包含系统根目录（/ 或盘符根）。所有 ACP 会话的 cwd 经 realpath 解析后必须落在此列表之内。 |
+| `acp.maxSessions` | integer | 否 | `4` | 同时存活的 ACP 子进程会话上限。 |
+| `acp.idleTimeoutMs` | integer | 否 | `1800000` | 空闲会话超过该时长未活动时自动关闭并回收子进程。 |
+| `acp.promptTimeoutMs` | integer | 否 | `600000` | 单次 session/prompt 的最长等待时间。 |
+| `acp.permissionTimeoutMs` | integer | 否 | `120000` | ACP 发起 session/request_permission 后等待主人在 IM 确认的最长时间，超时自动拒绝。 |
+| `acp.progressThrottleMs` | integer | 否 | `3000` | 工具调用进度回推到 IM 的最小间隔，设为 0 关闭节流。 |
+| `acp.agents` | object | 否 | — | 键名为短别名（如 claude、codex、cursor、antigravity、deepseek、grok），可填 preset 一键套用预设并按需覆盖字段。 |
+| `acp.agents.<key>.preset` | string: `"claude"`, `"codex"`, `"cursor"`, `"antigravity"`, `"deepseek"`, `"grok"`, `"opencode"`, `"gemini"` | 否 | — | 选择主流 IDE/CLI 编程代理预设，自动填充 command、args 与 displayName。 |
+| `acp.agents.<key>.displayName` | string | 否 | — | — |
+| `acp.agents.<key>.command` | string | 否 | — | 支持 ACP stdio 协议的可执行命令；使用 preset 时可省略。 |
+| `acp.agents.<key>.args` | array&lt;string&gt; | 否 | — | — |
+| `acp.agents.<key>.defaultCwd` | string | 否 | — | 必须位于 allowedRoots 之内。 |
+| `acp.agents.<key>.env` | object | 否 | — | 支持 ${VAR} 引用。子进程仅继承安全基础变量与此处显式声明的变量。 |
+
 ### activity-feedback
 
 [`plugins/services/activity-feedback/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/services/activity-feedback/schema.json)

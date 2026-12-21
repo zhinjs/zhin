@@ -132,7 +132,7 @@ export default function AcpWorkbenchPage() {
   }, [t, toast]);
 
   const openDispatchDrawer = useCallback((opts?: { agentId?: string; sessionRef?: string; cwd?: string }) => {
-    setDispatchAgentId(opts?.agentId ?? data?.defaultAgent ?? data?.agents[0]?.id ?? '');
+    setDispatchAgentId(opts?.agentId ?? data?.defaultAgent ?? data?.agents?.[0]?.id ?? '');
     setDispatchSessionRef(opts?.sessionRef ?? '');
     setDispatchCwd(opts?.cwd ?? '');
     setDispatchPrompt('');
@@ -295,7 +295,17 @@ export default function AcpWorkbenchPage() {
     return <EmptyState title={t('ACP 协作者服务未就绪')} />;
   }
 
-  const needsSetup = data.configuredAgentCount === 0 || data.allowedRoots.length === 0;
+  const allowedRoots = Array.isArray(data.allowedRoots) ? data.allowedRoots : [];
+  const presets = Array.isArray(data.presets) ? data.presets : [];
+  const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+  const agents = Array.isArray(data.agents) ? data.agents : [];
+  const enabled = data.enabled ?? true;
+  const configuredAgentCount = data.configuredAgentCount ?? agents.length;
+  const activeSessionCount = data.activeSessionCount ?? sessions.length;
+  const maxSessions = data.maxSessions ?? 0;
+  const readyPresetCount = data.readyPresetCount ?? presets.filter((p) => p.installed).length;
+  const allowedRootsText = data.allowedRootsText ?? (allowedRoots.join(', ') || t('未配置'));
+  const needsSetup = configuredAgentCount === 0 || allowedRoots.length === 0;
 
   return (
     <ContentStack gap="section">
@@ -308,7 +318,7 @@ export default function AcpWorkbenchPage() {
         </div>
       ) : null}
 
-      {!data.enabled ? (
+      {!enabled ? (
         <Banner tone="warn">{t('ACP 协作者服务已暂停（acp.enabled: false）')}</Banner>
       ) : needsSetup ? (
         <Banner
@@ -328,26 +338,26 @@ export default function AcpWorkbenchPage() {
         <StatCard
           icon={Terminal}
           label={t('已配置协作者')}
-          value={data.configuredAgentCount}
+          value={configuredAgentCount}
           sub={data.defaultAgent ? t('默认：{0}', data.defaultAgent) : undefined}
         />
         <StatCard
           icon={Play}
           label={t('活跃会话')}
-          value={`${data.activeSessionCount} / ${data.maxSessions}`}
+          value={`${activeSessionCount} / ${maxSessions}`}
           sub={t('并发子进程配额')}
         />
         <StatCard
           icon={CheckCircle2}
           label={t('本机已就绪 CLI')}
-          value={`${data.readyPresetCount} / ${data.presets.length}`}
+          value={`${readyPresetCount} / ${presets.length}`}
           sub={t('已从 PATH 检测到')}
         />
         <StatCard
           icon={FolderGit2}
           label={t('工作区白名单')}
-          value={data.allowedRoots.length}
-          sub={data.allowedRoots[0] ?? t('未配置')}
+          value={allowedRoots.length}
+          sub={allowedRoots[0] ?? t('未配置')}
         />
       </StatGrid>
 
@@ -355,11 +365,11 @@ export default function AcpWorkbenchPage() {
         <TabsList>
           <TabsTrigger value="workbench">
             <Terminal />
-            {t('工作台（{0} 活跃）', data.activeSessionCount)}
+            {t('工作台（{0} 活跃）', activeSessionCount)}
           </TabsTrigger>
           <TabsTrigger value="presets">
             <Wrench />
-            {t('主流预设与 CLI 引导（{0}/{1} 就绪）', data.readyPresetCount, data.presets.length)}
+            {t('主流预设与 CLI 引导（{0}/{1} 就绪）', readyPresetCount, presets.length)}
           </TabsTrigger>
         </TabsList>
 
@@ -374,7 +384,7 @@ export default function AcpWorkbenchPage() {
                       {t('可直接在控制台中断运行中的回合、关闭子进程，或打开抽屉续聊追问。')}
                     </CardDescription>
                   </div>
-                  {data.activeSessionCount > 0 ? (
+                  {activeSessionCount > 0 ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -388,11 +398,11 @@ export default function AcpWorkbenchPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                {data.sessions.length === 0 ? (
+                {sessions.length === 0 ? (
                   <EmptyState
                     title={t('当前没有运行中的编程协作者会话')}
                     description={t('在 IM 中发送 `acp <任务>`、让主聊天 AI 自动委派，或直接点击下方按钮在控制台测试派发。')}
-                    action={data.configuredAgentCount > 0 ? (
+                    action={configuredAgentCount > 0 ? (
                       <Button type="button" variant="primary" size="sm" onClick={() => openDispatchDrawer()}>
                         <Play />
                         {t('派发首条任务')}
@@ -405,7 +415,7 @@ export default function AcpWorkbenchPage() {
                   />
                 ) : (
                   <ListGroup>
-                    {data.sessions.map((session: AcpConsoleSessionItem) => (
+                    {sessions.map((session: AcpConsoleSessionItem) => (
                       <ListRow
                         key={session.sessionId}
                         title={(
@@ -474,19 +484,19 @@ export default function AcpWorkbenchPage() {
               <CardHeader>
                 <CardTitle>{t('已配置协作者')}</CardTitle>
                 <CardDescription>
-                  {t('允许的工作区根目录：{0}', data.allowedRootsText)}
+                  {t('允许的工作区根目录：{0}', allowedRootsText)}
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {data.agents.length === 0 ? (
+                {agents.length === 0 ? (
                   <EmptyState
                     title={t('尚未在配置中登记任何协作者')}
                     description={t('切换到「主流预设与 CLI 引导」复制配置片段到 zhin.config.yml 即可接入。')}
                   />
                 ) : (
                   <Grid min="22rem" label={t('已配置协作者')}>
-                    {data.agents.map((agent: AcpConsoleAgentItem) => {
-                      const matchedPreset = data.presets.find((p) => p.id === agent.presetId || p.id === agent.id);
+                    {agents.map((agent: AcpConsoleAgentItem) => {
+                      const matchedPreset = presets.find((p) => p.id === agent.presetId || p.id === agent.id);
                       return (
                         <Card key={agent.id}>
                           <CardHeader>
@@ -523,7 +533,7 @@ export default function AcpWorkbenchPage() {
                                 type="button"
                                 variant="secondary"
                                 size="sm"
-                                disabled={!agent.installed || !data.enabled}
+                                disabled={!agent.installed || !enabled}
                                 onClick={() => openDispatchDrawer({ agentId: agent.id, cwd: agent.defaultCwd })}
                               >
                                 <Play />
@@ -562,7 +572,7 @@ export default function AcpWorkbenchPage() {
                   variant={presetFilter === 'all' ? 'primary' : 'outline'}
                   onClick={() => setPresetFilter('all')}
                 >
-                  {t('全部 ({0})', data.presets.length)}
+                  {t('全部 ({0})', presets.length)}
                 </Button>
                 <Button
                   type="button"
@@ -570,7 +580,7 @@ export default function AcpWorkbenchPage() {
                   variant={presetFilter === 'ready' ? 'primary' : 'outline'}
                   onClick={() => setPresetFilter('ready')}
                 >
-                  {t('本机已就绪 ({0})', data.readyPresetCount)}
+                  {t('本机已就绪 ({0})', readyPresetCount)}
                 </Button>
                 <Button
                   type="button"
@@ -578,7 +588,7 @@ export default function AcpWorkbenchPage() {
                   variant={presetFilter === 'missing' ? 'primary' : 'outline'}
                   onClick={() => setPresetFilter('missing')}
                 >
-                  {t('待安装 ({0})', data.presets.length - data.readyPresetCount)}
+                  {t('待安装 ({0})', Math.max(0, presets.length - readyPresetCount))}
                 </Button>
               </div>
               <span className="zhin-acp-muted">
@@ -767,7 +777,7 @@ export default function AcpWorkbenchPage() {
                   id="acp-dispatch-cwd"
                   value={dispatchCwd}
                   onChange={(e) => setDispatchCwd(e.target.value)}
-                  placeholder={data.allowedRoots[0] || '/path/to/repo'}
+                  placeholder={allowedRoots[0] || '/path/to/repo'}
                 />
               </FormField>
             </>
