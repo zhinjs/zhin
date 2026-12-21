@@ -26,10 +26,9 @@ export interface WorkbenchI18n {
   readonly t: IntlTranslator;
 }
 
-let translatorFactory: ReturnType<typeof createTranslator> | undefined;
+const translatorFactory = createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } });
 
 export function createTelegramTranslator(locale: ConsoleLocale): WorkbenchI18n {
-  translatorFactory ??= createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } });
   const t = translatorFactory(locale);
   return { locale: t.locale, t };
 }

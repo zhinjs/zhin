@@ -4,7 +4,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { codexAppServerProvider, createCodexAppServerExecution, classifyTurnError, setCodexAppServerTestHooks } from '../../src/providers/codex-app-server.js';
+import { codexAppServerProvider, createCodexAppServerExecution, createCodexAppServerProvider, classifyTurnError, type CodexAppServerTestHooks } from '../../src/providers/codex-app-server.js';
 import { denyServerRequest } from '../../src/providers/codex-app-server-client.js';
 import { ProviderResponseError } from '../../src/llm/provider-error-facts.js';
 import { builtinAiProviders } from '../../src/providers/index.js';
@@ -13,18 +13,18 @@ const stub = join(dirname(fileURLToPath(import.meta.url)), 'fake-codex-app-serve
 let dir: string;
 let log: string;
 const disposers: Array<() => void | Promise<void>> = [];
+const hooks: CodexAppServerTestHooks = { baseBackoffMs: 5, requestTimeoutMs: 3000 };
+const provider = createCodexAppServerProvider(hooks);
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'zhin-codex-test-'));
   log = join(dir, 'log.jsonl');
   process.env.STUB_LOG = log;
   process.env.STUB_CRASH_MARKER = join(dir, 'crashed');
-  setCodexAppServerTestHooks({ baseBackoffMs: 5, requestTimeoutMs: 3000 });
 });
 afterEach(async () => {
   for (const dispose of disposers.splice(0)) await dispose();
   delete process.env.STUB_MODE; delete process.env.STUB_LOG; delete process.env.STUB_CRASH_MARKER;
-  setCodexAppServerTestHooks(undefined);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -45,7 +45,7 @@ function execution(options: Record<string, unknown> = {}, extra: { sessionKey?: 
     credentials: undefined as any, resources: undefined as any, fetch: globalThis.fetch,
     context: { rootId: 'r', ownerId: 'o', hostOwnerId: 'h', operationId: 'op', ...(sessionKey ? { sessionKey } : {}) },
     signal: new AbortController().signal,
-  });
+  }, hooks);
   disposers.push(() => created.dispose?.());
   return created;
 }
@@ -242,7 +242,7 @@ describe('codex-app-server provider', () => {
 
   it('lists models from the CLI model/list without hidden entries', async () => {
     const parsed = codexAppServerProvider.serviceSchema.parse({ command: process.execPath, args: [stub] });
-    const models = await codexAppServerProvider.discover!({ service: { options: parsed } as any, credentials: undefined as any, fetch: globalThis.fetch, signal: signal() });
+    const models = await provider.discover!({ service: { options: parsed } as any, credentials: undefined as any, fetch: globalThis.fetch, signal: signal() });
     expect(models).toEqual([{ id: 'gpt-fake', label: 'Fake' }]);
   });
 
