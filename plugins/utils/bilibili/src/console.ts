@@ -53,6 +53,8 @@ export interface BilibiliConsoleStatus {
   readonly lastSuccessAt: string;
   readonly lastErrorAt: string;
   readonly lastError: string;
+  /** `pending` (never checked), `error` (latest attempt after the last success failed) or `ok`. */
+  readonly checkHealth: string;
 }
 
 function str(value: unknown): string {
@@ -194,6 +196,9 @@ export async function buildBilibiliConsoleStatus(runtime: BilibiliRuntime): Prom
     lastSuccessAt: iso(watcher.lastSuccessAt),
     lastErrorAt: iso(watcher.lastError?.at),
     lastError: watcher.lastError?.message ?? '',
+    checkHealth: watcher.lastError && (watcher.lastSuccessAt === undefined || watcher.lastError.at >= watcher.lastSuccessAt)
+      ? 'error'
+      : watcher.lastSuccessAt === undefined ? 'pending' : 'ok',
   };
 }
 

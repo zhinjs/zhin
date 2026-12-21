@@ -30,7 +30,7 @@ describe('bilibili Console RPC', () => {
 
     await getBiliState(db)!.insert({ uid: '1', live_status: 1 });
     const status = await invoke('status');
-    expect(status).toMatchObject({ canPush: true, subscriptionCount: 1, upCount: 1, liveCount: 1, lastSuccessAt: '' });
+    expect(status).toMatchObject({ canPush: true, subscriptionCount: 1, upCount: 1, liveCount: 1, lastSuccessAt: '', checkHealth: 'pending' });
     const listed = (status.subscriptions as Record<string, unknown>[])[0]!;
     expect(listed).toMatchObject({ uid: '1', kinds: 'all', liveState: 'live', conversation: { id: 'g1' } });
 

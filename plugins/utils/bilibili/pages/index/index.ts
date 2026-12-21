@@ -82,7 +82,16 @@ export default definePageBlueprint<BilibiliConsoleStatus>({
           month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
         });
       },
-      hint: { $format: { zh: '最近出错：{0}', en: 'Latest error: {0}' }, args: ['lastError'] },
+      hint: {
+        $map: {
+          path: 'checkHealth',
+          cases: {
+            ok: { zh: '之后没有出过错', en: 'No errors since' },
+            error: { zh: '最近一次检查出错了，详情看运行日志', en: 'The latest check failed; see the logs' },
+            pending: { zh: '启动后还没检查过', en: 'Not checked since start' },
+          },
+        },
+      },
     },
   ],
   actions: [
