@@ -1,4 +1,4 @@
-import type { PluginRegisterHostApi } from '@zhin.js/contract';
+import type { PluginRegisterHostApi } from '@zhin.js/console/entries';
 import WorkroomRunsPage from './WorkroomRunsPage.js';
 
 /** Read-only Workroom Run/Task/Assignment projection. */

@@ -39,7 +39,7 @@ describe('page UI rules 1–6', () => {
     expect(PAGE_UI_RULES.map((rule) => rule.id)).toEqual([1, 2, 3, 4, 5, 6]);
     for (const rule of PAGE_UI_RULES) {
       expect(rule.meaning).not.toBe('');
-      expect(rule.fix).toMatch(/console-ui|definePage|主题|组件/u);
+      expect(rule.fix).toMatch(/@zhin\.js\/ui|definePage|主题|组件/u);
     }
   });
 
@@ -54,7 +54,7 @@ describe('page UI rules 1–6', () => {
     expect(rulesOf("import { PluginPage as Shell } from '@zhin.js/client/ui';")).toEqual([2]);
     expect(rulesOf("import * as UI from '@zhin.js/client/ui'; export default () => <UI.PageHeader title=\"x\" />;")).toEqual([2]);
     expect(rulesOf("import type { PageHeader } from '@zhin.js/client/ui';")).toEqual([]);
-    expect(rulesOf("import { PageHeader } from '@zhin.js/console-ui';")).toEqual([]);
+    expect(rulesOf("import { PageHeader } from '@zhin.js/ui';")).toEqual([]);
     expect(rulesOf('export default () => <h2>小节</h2>;')).toEqual([]);
   });
 

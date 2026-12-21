@@ -8,7 +8,7 @@
  * username is never accepted as a key — usernames are free again once a user is deleted, so a
  * username key could later point at somebody else; user ids are random and never reused.
  */
-import { hasGlobalOwnerGrant } from '@zhin.js/console-protocol';
+import { hasGlobalOwnerGrant } from '@zhin.js/console';
 import type { ConsoleUserView } from './service.js';
 
 const USER_KEY = /^user:(.{1,128})$/u;

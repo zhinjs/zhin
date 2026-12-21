@@ -54,7 +54,7 @@ import {
   TabsList,
   TabsTrigger,
   type KeyValueItem,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { NapcatAccountDialog } from './AccountDialog.js';
 import { NAPCAT_WORKBENCH_DICTIONARY } from './i18n.js';
 import {
@@ -88,7 +88,7 @@ import type {
   RuntimeEndpointView,
   WorkbenchNotice,
 } from './types.js';
-import type { ConsoleEndpointSummary } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary } from '@zhin.js/console';
 
 function normalizeMode(raw: unknown): NapcatConnectionMode {
   if (raw === 'wss' || raw === 'http') return raw;

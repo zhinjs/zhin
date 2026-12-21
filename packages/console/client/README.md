@@ -22,7 +22,7 @@ Peer：`react >= 18`（`createPluginRegisterHostApi` 需要 React 引用）。
 | `apiFetch` | 相对 Host API Base 的 `fetch`，自动附加 `Authorization: Bearer` |
 | `getApiBase` / `getToken` | 读取登录页写入 `localStorage` 的 API Base 与 Token |
 | `createRegistryStore` / `useRegistry` | 可选 registry store |
-| `ENDPOINT_RPC` / `INBOX_RPC` / `SIDE_EVENT_RPC` / `SIDE_EVENT_PUSH` | `@zhin.js/console-protocol` 的规范 RPC 与推送名称 |
+| `ENDPOINT_RPC` / `INBOX_RPC` / `SIDE_EVENT_RPC` / `SIDE_EVENT_PUSH` | `@zhin.js/console` 的规范 RPC 与推送名称 |
 | `parseConsoleInboxEvent` | 校验并分类 canonical message/request/notice 推送 |
 | `ConsoleEndpointSummary` / `EndpointManagementCapability` | Host 与 Remote Console 共享的 Endpoint wire 类型 |
 | `fetchConsoleEventHistory` | 按 `(runtimeId, eventId)` 拉取有界事件历史 |
@@ -30,11 +30,11 @@ Peer：`react >= 18`（`createPluginRegisterHostApi` 需要 React 引用）。
 | `ConsoleTransport.onConsoleEventRecoveryGap` | 观察不可续接游标并触发领域全量重同步 |
 | `ConsoleInboxNoticesQuery` / `ConsoleInboxNoticesResult` | 以 `unreadOnly` 从持久 Inbox 重建未读通知 |
 | `createAdapterConsolePage` / `AdapterConsolePage` | 平台适配器 Console 页的共享页面（连接、endpoint 增删、登录待办、适配器动作） |
-| `DeclarativePageView` / `createDeclarativePage` / `DataTable` | 声明式页面渲染器（基于 `@zhin.js/console-ui`，只渲染内容区块，页头交给页面外壳） |
+| `DeclarativePageView` / `createDeclarativePage` / `DataTable` | 声明式页面渲染器（基于 `@zhin.js/ui`，只渲染内容区块，页头交给页面外壳） |
 | `usePluginRpc` / `usePluginData` / `useRpcResource` / `useLocale` / `resolvePluginId` | 插件页的数据、语言与插件 ID 工具（见下文“插件页：组件与页面外壳”） |
 | `resolveAdapterConsolePluginId` | 从 `/console/api/pages` 解析当前适配器页所属的 PluginId |
 
-类型与 Entry 契约来自 `@zhin.js/contract`。
+类型与 Entry 契约来自 `@zhin.js/console/entries`。
 
 业务 UI 应使用 SDK 导出的协议常量和 Endpoint 类型，不要复制 RPC 字符串或 `EndpointInfo`。请求使用顶层 camelCase payload，Host 推送使用 `message.receive` / `request.receive` / `notice.receive` 和 canonical `adapter`、`endpointKey`、`channelId` 字段。
 
@@ -44,7 +44,7 @@ Peer：`react >= 18`（`createPluginRegisterHostApi` 需要 React 引用）。
 
 ```ts
 // plugins/adapters/telegram/pages/index/index.ts
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import { createAdapterConsolePage } from '@zhin.js/client';
 
 export const meta = definePage({
@@ -111,11 +111,11 @@ const { migration } = useAdapterAccounts();
 
 ## 插件页：组件与页面外壳
 
-插件页面的组件来自 [`@zhin.js/console-ui`](../ui/README.md)（Console 自己用的同一套组件、令牌与编译好的 `styles.css`），页头由 Console 的**页面外壳**负责（[ADR 0063](../../../docs/adr/0063-console-plugin-ui-unification.md) 决策 2）：标题、说明、页头操作和刷新控件由外壳摆放，页面只渲染内容区块。本包提供数据、语言和插件 ID 工具：
+插件页面的组件来自 [`@zhin.js/ui`](../ui/README.md)（Console 自己用的同一套组件、令牌与编译好的 `styles.css`），页头由 Console 的**页面外壳**负责（[ADR 0063](../../../docs/adr/0063-console-plugin-ui-unification.md) 决策 2）：标题、说明、页头操作和刷新控件由外壳摆放，页面只渲染内容区块。本包提供数据、语言和插件 ID 工具：
 
 ```tsx
 import { usePluginRpc, useLocale } from '@zhin.js/client';
-import { Button, ErrorAlert, Section, Skeleton, usePageChrome } from '@zhin.js/console-ui';
+import { Button, ErrorAlert, Section, Skeleton, usePageChrome } from '@zhin.js/ui';
 
 export default function Page() {
   const { t } = useLocale();
@@ -138,11 +138,11 @@ export default function Page() {
 | `useLocale(dictionary?)` / `detectLocale` / `translate` / `formatClock` | 以中文原文为键的页面文案与语言 |
 | `resolvePluginId` / `resolveSyncPluginId` / `resolveAdapterConsolePluginId` | 解析页面所属 PluginId |
 | `DeclarativePageView` / `createDeclarativePage` | 声明式页面渲染器 |
-| `DataTable` | 基于 `@zhin.js/console-ui` 表格的数据表：搜索、排序、分页、多选与批量操作、行操作、可展开行；容器窄于 40rem 时每行变成一张卡片 |
+| `DataTable` | 基于 `@zhin.js/ui` 表格的数据表：搜索、排序、分页、多选与批量操作、行操作、可展开行；容器窄于 40rem 时每行变成一张卡片 |
 
 ### 渲染器的行为（ADR 0063 P2）
 
-`DeclarativePageView`、`AdapterConsolePage`、`CommentReviewPage` 三个渲染器都改用 `@zhin.js/console-ui`，不再注入任何 `zk-` 样式：
+`DeclarativePageView`、`AdapterConsolePage`、`CommentReviewPage` 三个渲染器都改用 `@zhin.js/ui`，不再注入任何 `zk-` 样式：
 
 - **只渲染内容区块**：标题、说明、无表单的动作、状态徽标和 `RefreshControl`（更新于 hh:mm:ss、手动 / 5s / 15s / 30s 自动、刷新）通过 `usePageChrome` 交给外壳；外层没有 `PageChromeProvider`（旧版 Console）时，渲染器在内容区顶部自己画 `PageHeader`。`AdapterConsolePage embedded` 仍由宿主负责页头，不上报。
 - **没有首字母方块**：蓝图与评论审批 spec 的 `mark` 字段已在 ADR 0063 P4（1.4.0）删除。
@@ -160,8 +160,8 @@ export default function Page() {
 | `usePluginRpc`、`usePluginData`、`useRpcResource` 及其类型 | `@zhin.js/client` 根入口 |
 | `useLocale`、`detectLocale`、`translate`、`formatClock` 及其类型 | `@zhin.js/client` 根入口 |
 | `resolvePluginId`、`resolveSyncPluginId`、`resolveAdapterConsolePluginId` | `@zhin.js/client` 根入口 |
-| `DeclarativePageView`、`createDeclarativePage`、`DataTable` 及声明式类型 | `@zhin.js/client` 根入口（`DataTable` 改为基于 `@zhin.js/console-ui` 的表格；列的 `fixed` 与 `responsiveStack` 不再起作用：窄容器里自动变卡片） |
-| `Button` | `@zhin.js/console-ui` 的 `Button`：`primary` → `variant="soft"`（主操作）或 `variant="primary"`（每个视图唯一的实心按钮），`secondary` → `outline`，`danger` → `destructive-outline`（外加确认对话框）；没有 `busy` / `icon` 属性，把图标放进 children，忙碌时设 `disabled` 与 `aria-busy` |
+| `DeclarativePageView`、`createDeclarativePage`、`DataTable` 及声明式类型 | `@zhin.js/client` 根入口（`DataTable` 改为基于 `@zhin.js/ui` 的表格；列的 `fixed` 与 `responsiveStack` 不再起作用：窄容器里自动变卡片） |
+| `Button` | `@zhin.js/ui` 的 `Button`：`primary` → `variant="soft"`（主操作）或 `variant="primary"`（每个视图唯一的实心按钮），`secondary` → `outline`，`danger` → `destructive-outline`（外加确认对话框）；没有 `busy` / `icon` 属性，把图标放进 children，忙碌时设 `disabled` 与 `aria-busy` |
 | `Badge` | `Badge`：`tone` → `variant`（`danger` → `destructive`，`neutral` → `outline`，正常状态用 `secondary`） |
 | `Select` | `SelectField`（`options` / `value` / `onValueChange`，Radix 下拉）；长列表用 `SearchableSelectField` |
 | `Modal` / `Drawer` | `Dialog` / `Sheet` |
@@ -171,15 +171,15 @@ export default function Page() {
 | `Notice` / `ErrorState` / `EmptyState` / `LoadingState` | `Alert`、`ErrorAlert`、`EmptyState`、`LoadingBlock` |
 | `StatCard` / `StatGrid` / `ProgressBar` / `Sparkline` / `Timeline` / `DescriptionList` / `JsonView` | `StatCard` / `StatGrid`、`ProgressMeter`、`Sparkline`、`Timeline`、`KeyValueList`、`JsonBlock`（放进 `Disclosure`） |
 | `PluginPage`、`PageHeader` | 无对应组件：页头由页面外壳负责，手写页面用 `usePageChrome({ actions, refresh })` |
-| `pluginUiStyles`、`adapterConsoleStyles`、`conversationPickerStyles` | 无：删掉导入和注入它们的 `<style>`，样式由 Console 加载的 `@zhin.js/console-ui/styles.css` 提供 |
+| `pluginUiStyles`、`adapterConsoleStyles`、`conversationPickerStyles` | 无：删掉导入和注入它们的 `<style>`，样式由 Console 加载的 `@zhin.js/ui/styles.css` 提供 |
 
 ### 布局审计的挂载模块
 
-`audit/mount-plugin-page.tsx`（仓库内，不随包发布）导出 `mountPluginPage({ element, pageModule, pageName, theme, renderInShell })`，供 `@zhin.js/console-ui/audit` 的 `auditPluginPages` 渲染声明式蓝图页、适配器页和评论审批页：设 `ZHIN_UI_AUDIT_MOUNT_MODULE=packages/console/client/audit/mount-plugin-page.tsx`。它不连 Host：`audit/fixtures.ts` 替换 `window.fetch`，`plugin.<id>.status` 返回夹具数据（蓝图页按蓝图读取的 `dataKey` / 表达式路径 / 表格列类型生成样例，表格三行；适配器页一个在线账号；评论审批页一个账号一条待审草稿），`endpoint.list` / `login.list` / 其他 RPC 返回固定样例或 `{}`，其他 HTTP 接口（Agent Trace、Sandbox 历史、外部资源）返回 404，页面显示「不可用」状态。`pnpm check:plugin-ui-audit` 默认使用这个模块。
+`audit/mount-plugin-page.tsx`（仓库内，不随包发布）导出 `mountPluginPage({ element, pageModule, pageName, theme, renderInShell })`，供 `@zhin.js/ui/audit` 的 `auditPluginPages` 渲染声明式蓝图页、适配器页和评论审批页：设 `ZHIN_UI_AUDIT_MOUNT_MODULE=packages/console/client/audit/mount-plugin-page.tsx`。它不连 Host：`audit/fixtures.ts` 替换 `window.fetch`，`plugin.<id>.status` 返回夹具数据（蓝图页按蓝图读取的 `dataKey` / 表达式路径 / 表格列类型生成样例，表格三行；适配器页一个在线账号；评论审批页一个账号一条待审草稿），`endpoint.list` / `login.list` / 其他 RPC 返回固定样例或 `{}`，其他 HTTP 接口（Agent Trace、Sandbox 历史、外部资源）返回 404，页面显示「不可用」状态。`pnpm check:plugin-ui-audit` 默认使用这个模块。
 
 ## 评论审批页
 
-「AI 起草 → 人工审批 → 发送」类的评论回复适配器（Bilibili、掘金…）用 `createCommentReviewPage(spec)` 生成整页：账号区、登录状态、草稿卡片（修改 / 发送 / 丢弃草稿，丢弃走确认对话框）、可关闭的错误提示、刷新失败时的“数据可能已过期”，组件来自 `@zhin.js/console-ui`，页头交给页面外壳。页面会先解析 PluginId，再读 `plugin.<pluginId>.status` 并调用 `edit` / `send` / `drop` 与你声明的登录动作。
+「AI 起草 → 人工审批 → 发送」类的评论回复适配器（Bilibili、掘金…）用 `createCommentReviewPage(spec)` 生成整页：账号区、登录状态、草稿卡片（修改 / 发送 / 丢弃草稿，丢弃走确认对话框）、可关闭的错误提示、刷新失败时的“数据可能已过期”，组件来自 `@zhin.js/ui`，页头交给页面外壳。页面会先解析 PluginId，再读 `plugin.<pluginId>.status` 并调用 `edit` / `send` / `drop` 与你声明的登录动作。
 
 ```tsx
 import { createCommentReviewPage, ReviewResourceList } from '@zhin.js/client';
@@ -239,7 +239,7 @@ export function ConsoleRoot({ children }: { children: React.ReactNode }) {
 插件 `client/` 入口示例：
 
 ```tsx
-import type { PluginRegisterHostApi } from "@zhin.js/contract";
+import type { PluginRegisterHostApi } from "@zhin.js/console/entries";
 
 export async function register(hostApi: PluginRegisterHostApi) {
   hostApi.addRoute({

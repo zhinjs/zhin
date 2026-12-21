@@ -11,7 +11,7 @@ import {
   Input,
   Segmented,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { copyTextSafe, generateSecureToken, previewCallbackUrl } from './rpc.js';
 import type { Onebot11AccountFormValues, Onebot11ConnectionMode, Onebot11EditorState } from './types.js';
 

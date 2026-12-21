@@ -1,4 +1,4 @@
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 import Onebot11Workbench from './Onebot11Workbench.js';
 import type { Onebot11WorkbenchProps } from './types.js';
 

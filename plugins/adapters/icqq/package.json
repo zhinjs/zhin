@@ -42,7 +42,7 @@
     "@zhin.js/adapter-onebot-events": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/client": "workspace:*",
-    "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
@@ -58,9 +58,9 @@
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/agent": "workspace:^",
     "@zhin.js/command": "workspace:^",
-    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/prompt-section": "workspace:^",
+    "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
@@ -74,10 +74,10 @@
     "@zhin.js/command": {
       "optional": true
     },
-    "@zhin.js/console-ui": {
+    "@zhin.js/prompt-section": {
       "optional": true
     },
-    "@zhin.js/prompt-section": {
+    "@zhin.js/ui": {
       "optional": true
     },
     "react": {
@@ -91,8 +91,8 @@
     "@icqqjs/icqq": "^1.12.2",
     "@types/node": "^26.1.2",
     "@zhin.js/agent": "workspace:*",
-    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/prompt-section": "workspace:*",
+    "@zhin.js/ui": "workspace:*",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "zhin.js": "workspace:*"

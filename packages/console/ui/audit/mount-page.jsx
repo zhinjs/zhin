@@ -25,7 +25,7 @@ import {
   PageHeader,
   PageShell,
   createPageChromeStore
-} from "@zhin.js/console-ui";
+} from "@zhin.js/ui";
 function publish(state) {
   window.__zhinUiAudit = state;
 }

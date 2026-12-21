@@ -1,6 +1,6 @@
 /**
  * Tailwind class checks of ADR 0063 D17 / D20, shared by the ESLint plugin
- * (`@zhin.js/console-ui/eslint`) and `zhin plugin check` (`@zhin.js/console-ui/tailwind-classes`).
+ * (`@zhin.js/ui/eslint`) and `zhin plugin check` (`@zhin.js/ui/tailwind-classes`).
  *
  *   classifyClass('p-7')            → { rule: 'off-scale', … }   spacing key not in 0, px, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16
  *   classifyClass('p-[5px]')        → { rule: 'arbitrary', … }   arbitrary value of a scale utility

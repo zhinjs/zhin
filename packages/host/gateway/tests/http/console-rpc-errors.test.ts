@@ -1,5 +1,5 @@
 import type { RouteContext, TokenRegistry } from '@zhin.js/http';
-import { GATEWAY_RPC, type GatewayRpcResponse } from '@zhin.js/console-protocol';
+import { GATEWAY_RPC, type GatewayRpcResponse } from '@zhin.js/console';
 import { createGatewayConsoleRpc } from '../../src/http/console-rpc.js';
 import { testUser } from '../utils/console-users.js';
 

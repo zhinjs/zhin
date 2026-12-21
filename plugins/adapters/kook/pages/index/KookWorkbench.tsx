@@ -52,7 +52,7 @@ import {
   usePageChrome,
   type ConsoleStatus,
   type KeyValueItem,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { KookAccountForm, type KookEditorState } from './KookAccountForm.js';
 import { KOOK_MESSAGES } from './messages.js';
 import {

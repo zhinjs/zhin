@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { maskConsoleEnvValue, type ConsoleEnvFileView } from "@zhin.js/console-protocol";
+import { maskConsoleEnvValue, type ConsoleEnvFileView } from "@zhin.js/console";
 
 // useEnvFiles is driven as a plain function: just enough of React for one render, no effects.
 vi.mock("react", () => ({

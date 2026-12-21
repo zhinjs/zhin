@@ -96,7 +96,7 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:^
         version: link:packages/console/ui
       ajv:
@@ -144,9 +144,9 @@ importers:
 
   basic/cli:
     dependencies:
-      '@zhin.js/console-protocol':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../packages/console/protocol
+        version: link:../../packages/console/console
       '@zhin.js/gateway':
         specifier: workspace:*
         version: link:../../packages/host/gateway
@@ -356,9 +356,9 @@ importers:
       '@zhin.js/components':
         specifier: workspace:*
         version: link:../../packages/toolkit/components
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../packages/console/plugin-contract
+        version: link:../../packages/console/console
       '@zhin.js/gateway':
         specifier: workspace:*
         version: link:../../packages/host/gateway
@@ -872,15 +872,12 @@ importers:
 
   packages/console/client:
     dependencies:
-      '@zhin.js/console-protocol':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../protocol
-      '@zhin.js/console-ui':
+        version: link:../console
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../ui
-      '@zhin.js/contract':
-        specifier: workspace:*
-        version: link:../contract
     devDependencies:
       '@types/react':
         specifier: ^19.2.18
@@ -898,30 +895,27 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/console/contract:
+  packages/console/console:
     dependencies:
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../protocol
       react:
         specifier: '>=18'
         version: 19.2.8
     devDependencies:
+      '@types/node':
+        specifier: ^26.1.2
+        version: 26.1.2
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
-      rimraf:
-        specifier: ^6.1.4
-        version: 6.1.4
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
 
   packages/console/layout:
     dependencies:
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../plugin-contract
+        version: link:../console
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../../im/kernel
@@ -935,9 +929,9 @@ importers:
 
   packages/console/page:
     dependencies:
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../plugin-contract
+        version: link:../console
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../../im/kernel
@@ -951,12 +945,9 @@ importers:
 
   packages/console/pagemanager:
     dependencies:
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../plugin-contract
-      '@zhin.js/contract':
-        specifier: workspace:*
-        version: link:../contract
+        version: link:../console
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../../im/kernel
@@ -979,21 +970,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/console/plugin-contract:
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/console/protocol:
-    devDependencies:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1096,9 +1072,9 @@ importers:
 
   packages/host/gateway:
     dependencies:
-      '@zhin.js/console-protocol':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../console/protocol
+        version: link:../../console/console
       '@zhin.js/database':
         specifier: workspace:*
         version: link:../../../basic/database
@@ -1161,9 +1137,9 @@ importers:
 
   packages/host/http:
     dependencies:
-      '@zhin.js/console-protocol':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../console/protocol
+        version: link:../../console/console
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../../im/kernel
@@ -1740,9 +1716,9 @@ importers:
       '@zhin.js/component':
         specifier: workspace:*
         version: link:../component
-      '@zhin.js/console-protocol':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../console/protocol
+        version: link:../../console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../core
@@ -2022,9 +1998,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2065,9 +2041,9 @@ importers:
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2093,7 +2069,7 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -2129,12 +2105,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2181,7 +2154,7 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -2217,12 +2190,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2269,7 +2239,7 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       ajv:
@@ -2302,9 +2272,9 @@ importers:
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2333,7 +2303,7 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -2360,12 +2330,9 @@ importers:
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2412,12 +2379,12 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.4
         version: 19.2.4(@types/react@19.2.18)
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -2448,12 +2415,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-ui':
-        specifier: workspace:^
-        version: link:../../../packages/console/ui
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2478,6 +2442,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      '@zhin.js/ui':
+        specifier: workspace:^
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.0.0
         version: 19.2.8
@@ -2521,9 +2488,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2564,12 +2531,12 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../../packages/im/agent
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/prompt-section':
         specifier: workspace:*
         version: link:../../../packages/im/prompt-section
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2588,12 +2555,9 @@ importers:
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2625,7 +2589,7 @@ importers:
       '@wchats/ipad-sign':
         specifier: 0.0.1
         version: 0.0.1
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -2649,9 +2613,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2698,12 +2662,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2753,7 +2714,7 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -2789,12 +2750,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2841,7 +2799,7 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       ajv:
@@ -2880,12 +2838,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2926,12 +2881,12 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.4
         version: 19.2.4(@types/react@19.2.18)
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -2965,12 +2920,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3011,12 +2963,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3050,12 +3002,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3105,12 +3054,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3147,12 +3096,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3205,12 +3151,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3244,12 +3190,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3290,12 +3233,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3329,12 +3272,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3378,7 +3318,7 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -3405,12 +3345,9 @@ importers:
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3445,15 +3382,15 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../../packages/im/runtime
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3487,12 +3424,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3533,12 +3467,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3575,12 +3509,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3627,12 +3558,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3666,12 +3597,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3715,12 +3643,12 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.4
         version: 19.2.4(@types/react@19.2.18)
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       htmlparser2:
         specifier: 12.0.0
         version: 12.0.0
@@ -3751,9 +3679,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3788,7 +3716,7 @@ importers:
       '@types/xml2js':
         specifier: ^0.4.14
         version: 0.4.14
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -3821,12 +3749,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3867,7 +3792,7 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
-      '@zhin.js/console-ui':
+      '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
       react:
@@ -3897,12 +3822,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
-      '@zhin.js/console-protocol':
-        specifier: workspace:*
-        version: link:../../../packages/console/protocol
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3925,12 +3847,12 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3952,9 +3874,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page
@@ -3974,12 +3896,12 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -4101,9 +4023,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/game-kit':
         specifier: workspace:*
         version: link:../../../packages/game-kit
@@ -4419,9 +4341,9 @@ importers:
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
@@ -4447,12 +4369,12 @@ importers:
       '@zhin.js/command':
         specifier: workspace:*
         version: link:../../../packages/im/command
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -4499,9 +4421,9 @@ importers:
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -4533,12 +4455,12 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -4591,9 +4513,9 @@ importers:
       '@zhin.js/components':
         specifier: workspace:*
         version: link:../../../packages/toolkit/components
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -4634,9 +4556,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page
@@ -4696,9 +4618,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page
@@ -4721,12 +4643,12 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../../packages/im/agent
-      '@zhin.js/console-ui':
-        specifier: workspace:*
-        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
+      '@zhin.js/ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -4807,9 +4729,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -4841,9 +4763,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -4900,9 +4822,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/im-contract':
         specifier: workspace:*
         version: link:../../../packages/im/im-contract
@@ -4937,9 +4859,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
-      '@zhin.js/console-contract':
+      '@zhin.js/console':
         specifier: workspace:*
-        version: link:../../../packages/console/plugin-contract
+        version: link:../../../packages/console/console
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page

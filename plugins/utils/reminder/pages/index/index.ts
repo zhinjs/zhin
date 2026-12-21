@@ -1,4 +1,4 @@
-import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console/plugin';
 import type { ReminderConsoleItem, ReminderConsoleSnapshot } from '../../src/service.js';
 
 export const meta = definePage({

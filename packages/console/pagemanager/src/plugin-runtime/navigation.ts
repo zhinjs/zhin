@@ -1,4 +1,4 @@
-import type { NavNode, PageManifest } from '@zhin.js/console-contract';
+import type { NavNode, PageManifest } from '@zhin.js/console/plugin';
 import type { PluginId, PluginNodeSnapshot, RuntimeSnapshot } from '@zhin.js/kernel';
 
 export function buildNavigation(

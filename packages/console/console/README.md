@@ -1,8 +1,18 @@
-# @zhin.js/console-protocol
+# @zhin.js/console
+
+Zhin Console 的契约包，三个入口：
+
+| 入口 | 内容 |
+| --- | --- |
+| `@zhin.js/console` | 零依赖 wire contract：RPC 名称、payload 字段、Console 访问控制的权限目录与权限表 |
+| `@zhin.js/console/plugin` | 插件 Page / Layout manifest、路由与导航契约（`definePage` 等），零依赖 |
+| `@zhin.js/console/entries` | 浏览器入口注册 API 与 `GET /entries` 的类型和常量；`react` 是可选 peer，只有类型引用 `ReactNode` |
+
+## 主入口（wire contract）
 
 Zhin Console 的零依赖 wire contract：规范 RPC 名称、payload 字段，以及 Console 访问控制（[ADR 0049](../../../docs/adr/0049-console-rbac.md)）的权限目录与权限表。
 
-## 权限
+### 权限
 
 每个 Console RPC、每条 `{base}` 下的 HTTP 路由、每个由 Host 认证的 WebSocket 都必须在本包的权限表里登记；没登记的对所有已登录主体（包括所有者）一律拒绝。新增路由、RPC 或 Socket 时在这里加一行。
 
@@ -24,13 +34,13 @@ Zhin Console 的零依赖 wire contract：规范 RPC 名称、payload 字段，�
 
 完整的页面与权限说明见 [访问控制](../../../docs/console/access-control.md)。
 
-## Wire 约定
+### Wire 约定
 
 Host 只接受常量表声明的 canonical RPC 名称和顶层 camelCase payload。Inbox 响应也只暴露 camelCase DTO；数据库 snake_case 行只存在于 Host 内部。平台与运行时差异不应进入本包。
 
 Client transport 直接消费 canonical dot-named push；需要持久化 Inbox 时调用 `parseConsoleInboxEvent()` 校验事件形状。
 
-## Event stream
+### Event stream
 
 `ConsoleEventEnvelope` 是 SSE 与 `GET /api/events/history` 共用的权威事件形状，身份为 `(runtimeId, eventId)`。`parseConsoleSseFrame()` 按标准 SSE 规则保留 `event:` 和 `id:`，并读取 Zhin 的 `runtime:` / `timestamp:` 扩展字段。
 
@@ -60,3 +70,53 @@ instances/schemas return a bounded reason and no partial fields.
 当前仓库中 Reminder、Repeater 的对象/标量声明属于该范围；Calendar 的 provider union
 会触发 `complex-schema`，GroupSuite、RSS 未声明配置 Schema，返回 `schema-unavailable`。
 这些是当前声明的覆盖示例，不保证未来插件新增复杂字段后仍可解释。
+
+## 插件页面契约（`@zhin.js/console/plugin`）
+
+Console Plugin Runtime 的零依赖 wire contract。它定义 Page metadata、Page/Layout manifest、
+canonical route、Navigation node 与 Shell slot props，不依赖 AI、React、Router 或构建器。
+
+```tsx
+import { definePage } from '@zhin.js/console/plugin';
+
+export const meta = definePage({
+  title: 'Service status',
+  icon: 'Activity',
+  order: 10,
+  requiredPermissions: ['status:read'],
+});
+
+export default function StatusPage() {
+  return null;
+}
+```
+
+`definePage()` 只验证并冻结 metadata，不注册页面，也不能覆盖 route。
+`pageRoute(owner, root, localName)` 是路由的 SSOT：Root 页面为 `/p-<name>`，child 页面为
+`/<plugin-path>/p-<name>`。模块 URL 与 hash 来自可选 Client Build adapter。
+
+```bash
+pnpm --filter @zhin.js/console build
+pnpm --filter @zhin.js/console/plugin test
+```
+
+## 浏览器入口类型（`@zhin.js/console/entries`）
+
+Remote Console **浏览器侧共享类型与常量**，供 `@zhin.js/client`、`@zhin.js/pagemanager` 与 zhin-console 共用。除常量外无运行时逻辑。
+
+| 导出 | 说明 |
+|------|------|
+| `PluginRegisterHostApi`、`ConsolePluginRegister` | 入口模块 `register(api)` 收到的宿主 API：`React`、`addRoute`、`addTool`，以及可选的 `removeRoute` / `removeTool`（供入口重载时移除已消失入口的注册） |
+| `PluginAddRouteInput`、`PluginAddToolInput` | `addRoute` / `addTool` 的入参 |
+| `ConsoleClientEntry`、`ConsoleEntriesResponse`、`ConsoleEntry` | `GET /entries` 的返回形状 |
+| `DEFAULT_CONSOLE_BASE_PATH`、`CONSOLE_HOST_REACT_NAMESPACE_KEY`、`CONSOLE_SHARED_MODULES_KEY` | 路径与宿主共享模块的全局键 |
+
+页面元数据（`definePage`、`definePageBlueprint`）不在这个入口，请从 `@zhin.js/console/plugin`（或 `@zhin.js/page` / `zhin.js/page`）导入。
+
+`react` 是可选 peer：仅类型声明引用 `ReactNode`。
+
+领域术语与关系图见 **[../pagemanager/CONTEXT.md](../pagemanager/CONTEXT.md)**。
+
+```bash
+pnpm --filter @zhin.js/console build
+```

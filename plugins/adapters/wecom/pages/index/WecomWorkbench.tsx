@@ -39,7 +39,7 @@ import {
   WorkbenchDrawer,
   usePageChrome,
   type KeyValueItem,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   IconActivity,
   IconCheck,

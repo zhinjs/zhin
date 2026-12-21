@@ -24,7 +24,7 @@ import {
 import {
   Alert, AlertDescription, AlertTitle, Badge, Button, ConfirmDialog, Input, ListItemButton,
   SelectField, Switch, Tabs, TabsList, TabsTrigger, cn, usePageChrome,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import RichTextEditor, { type RichTextEditorRef } from './RichTextEditor.js';
 import { sandboxStyles } from './styles.js';
 import { workspaceStyles } from './workspaceStyles.js';

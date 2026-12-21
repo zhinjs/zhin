@@ -4,7 +4,7 @@ import {
   type ConsoleEngagementDetail,
   type ConsoleEngagementSummary,
   type ConsoleVenueDefinition,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { apiFetch, consoleRpc } from '../console-utils/remoteApi.js';
 
 export function useEngagements(limit = 50) {

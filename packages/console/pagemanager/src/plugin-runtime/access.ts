@@ -1,4 +1,4 @@
-import type { AccessSnapshot, PageManifest } from '@zhin.js/console-contract';
+import type { AccessSnapshot, PageManifest } from '@zhin.js/console/plugin';
 
 export interface AccessIndex {
   readonly permissions: ReadonlySet<string>;

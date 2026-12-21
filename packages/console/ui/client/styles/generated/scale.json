@@ -1,5 +1,5 @@
 {
-  "$comment": "Generated from @zhin.js/console-ui tokens/tokens.mjs by tokens/generate.mjs (ADR 0063 D17). Do not edit.",
+  "$comment": "Generated from @zhin.js/ui tokens/tokens.mjs by tokens/generate.mjs (ADR 0063 D17). Do not edit.",
   "breakpoints": {
     "sm": "40rem",
     "md": "48rem",

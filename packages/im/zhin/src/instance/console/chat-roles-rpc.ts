@@ -20,7 +20,7 @@
 import {
   CHAT_ROLES_RPC_PERMISSIONS, isConsoleChatRolesRpcType,
   type ConsoleChatRoleEntry, type ConsoleChatRolesRpcType, type ConsoleFeatureLevel,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import {
   ChatRoleStorageUnavailableError, chatScopeChain, chatRoleIncludes, isChatIdentity, isChatRole, normalizeChatRoleScope,
   simulatedIdentitySpeaks, type ChatRole, type ChatRoleEntry, type InstanceChatRoleService,

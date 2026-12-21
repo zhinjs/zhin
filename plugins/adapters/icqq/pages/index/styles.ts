@@ -1,6 +1,6 @@
 /**
  * ICQQ 扫码与登录挑战大舞台样式（Fresh Airy Cyan-Teal 柔光卡片标尺）。
- * 严格遵循 @zhin.js/console-ui tokens.css 标尺（仅使用 var(--console-*) 令牌，间距严格 4px 倍数，兼容 light / .dark）。
+ * 严格遵循 @zhin.js/ui tokens.css 标尺（仅使用 var(--console-*) 令牌，间距严格 4px 倍数，兼容 light / .dark）。
  */
 export const icqqWorkbenchStyles = `
 .zhin-icqq {

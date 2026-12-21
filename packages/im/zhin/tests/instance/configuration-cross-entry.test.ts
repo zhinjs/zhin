@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import adapterFeature, { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointSpec,
   type EndpointSendRequest } from '@zhin.js/adapter';
 import commandFeature from '@zhin.js/command';
-import type { ConsoleConfigApplyResult, ConsoleConfigPatchResult, ConsoleConfigSource } from '@zhin.js/console-protocol';
+import type { ConsoleConfigApplyResult, ConsoleConfigPatchResult, ConsoleConfigSource } from '@zhin.js/console';
 import { ImRuntime } from '@zhin.js/core/runtime';
 import { createConsoleEventHub } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';

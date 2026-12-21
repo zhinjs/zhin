@@ -73,7 +73,7 @@ try {
 - Bearer auth for `/api/*` (ADR 0049): `http.token` is a bootstrap token that only reaches
   `/auth/setup*` until the first owner exists; afterwards only Console user sessions and API tokens
   (supplied by a pluggable `ConsoleAccessProvider` on `tokenRegistry`) are accepted, and every
-  route / RPC is checked against the permission map in `@zhin.js/console-protocol`
+  route / RPC is checked against the permission map in `@zhin.js/console`
 - WebSocket upgrade auth (Authorization or `?token=`), checked per path permission
 - `readJsonBody()` / `readTextBody()` / `readBodyBytes()` (bounded, default 1 MiB, 413 after
   draining) and `jsonResponse()` helpers (no Koa)

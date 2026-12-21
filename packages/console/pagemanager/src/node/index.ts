@@ -16,6 +16,7 @@ export {
   CONSOLE_SHARED_MODULE_ISSUES_KEY,
   CONSOLE_SHARED_MODULE_VERSIONS_KEY,
   CONSOLE_UI_MODULE,
+  LEGACY_SHARED_MODULE_IDS,
   VERSIONED_SHARED_MODULES,
   classifySharedModuleVersion,
   compilePeerRange,
@@ -45,4 +46,4 @@ export {
   isConsoleBlueprint,
   projectBlueprintToCliPanel,
   projectBlueprintToImCard,
-} from "@zhin.js/console-contract";
+} from "@zhin.js/console/plugin";

@@ -15,7 +15,7 @@ import {
   resolveDeclarativeText,
   type ConsolePageBlueprint,
   type ConsoleTopologyResponse,
-} from '../src/index.js';
+} from '../../src/plugin/index.js';
 
 describe('Console contract', () => {
   it('normalizes author metadata without adding route authority', () => {

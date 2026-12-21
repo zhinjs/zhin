@@ -14,7 +14,7 @@ import { Command } from 'commander';
 import {
   CHAT_PRINCIPALS_RPC, CHAT_ROLES_BACKUP_DIRECTORY_SEGMENTS, CHAT_ROLES_EXPORT_FORMAT, CHAT_ROLES_EXPORT_VERSION, chatRolesBackupFileName,
   isConsoleChatRolesExport, type ConsoleChatRolesExport, type ConsoleChatRolesImportResult,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { logger } from '../utils/logger.js';
 import { output } from '../utils/output.js';
 import {

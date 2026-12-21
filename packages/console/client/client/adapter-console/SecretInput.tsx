@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Input, type InputProps } from '@zhin.js/console-ui';
+import { Input, type InputProps } from '@zhin.js/ui';
 import { cn } from '../console-utils/cn.js';
 
 export interface SecretInputProps extends Omit<InputProps, 'type'> {

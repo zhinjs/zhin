@@ -19,7 +19,7 @@ import {
   isConsoleChatRolesRpcType,
   isConsoleFeatureRpcType,
   type ConsoleCapabilities,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 
 const IAM_RPC_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
 const AGENT_COLLABORATION_TYPES: ReadonlySet<string> = new Set(Object.values(AGENT_COLLABORATION_RPC));

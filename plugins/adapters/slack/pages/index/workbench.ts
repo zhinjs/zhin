@@ -15,7 +15,7 @@ import {
   type ConsoleLocale,
   type PluginUiText,
 } from '@zhin.js/client';
-import type { ConsoleEndpointPhase } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointPhase } from '@zhin.js/console';
 import type { SlackEndpointConfig } from '../../src/protocol.js';
 import type { SlackSdkLogLevel } from '../../src/sdk-logger.js';
 

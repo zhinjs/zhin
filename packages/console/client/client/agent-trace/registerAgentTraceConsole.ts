@@ -1,4 +1,4 @@
-import type { PluginRegisterHostApi } from '@zhin.js/contract';
+import type { PluginRegisterHostApi } from '@zhin.js/console/entries';
 import TraceArchivePage from './TraceArchivePage.js';
 
 /** Read-only page over the persisted Agent turn traces (#728). */

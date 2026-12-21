@@ -2,12 +2,12 @@
 /**
  * Harness: Playwright 全项审计对官方插件页面的门禁（ADR 0063 D20 第 3 条、D19「本仓库的官方插件」）。
  *
- * 审计工具由 @zhin.js/console-ui 提供（ADR 0063 P1b）：本脚本加载其中的 `auditPluginPages()`，
+ * 审计工具由 @zhin.js/ui 提供（ADR 0063 P1b）：本脚本加载其中的 `auditPluginPages()`，
  * 交给它所有有 pages/ 的官方插件，再按 scripts/plugin-ui-gate.json 判定：gated 的插件违规即失败，
  * pending 的只出报告；运行摘要（$GITHUB_STEP_SUMMARY）按插件和检查项列出违规与豁免。
  *
  * 审计模块：--audit-module <路径或包名>，或环境变量 ZHIN_PLUGIN_UI_AUDIT_MODULE，
- * 默认 @zhin.js/console-ui/audit。默认模块尚未提供时只打印提示并以 0 退出；加 --require-audit
+ * 默认 @zhin.js/ui/audit。默认模块尚未提供时只打印提示并以 0 退出；加 --require-audit
  * 或显式指定模块时，加载不到即失败。
  *
  * 挂载模块：声明式蓝图、适配器页与评论审批页由 Console 渲染器渲染，审计需要渲染器的挂载模块
@@ -27,7 +27,7 @@ import {
 } from './lib/plugin-ui-gate.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const DEFAULT_AUDIT_MODULE = '@zhin.js/console-ui/audit';
+export const DEFAULT_AUDIT_MODULE = '@zhin.js/ui/audit';
 export const AUDIT_WIDTHS = Object.freeze([375, 768, 1280, 1920]);
 export const AUDIT_THEMES = Object.freeze(['light', 'dark']);
 /** Renderer mount module of @zhin.js/client (renders blueprints, adapter and comment review pages). */
@@ -101,7 +101,7 @@ export async function runPluginUiAudit({ argv = process.argv.slice(2), env = pro
   if (typeof auditModule?.auditPluginPages !== 'function') {
     const message = auditModule
       ? `${specifier} 没有导出 auditPluginPages()`
-      : `未找到审计模块 ${specifier}（ADR 0063 P1b 在 @zhin.js/console-ui 中提供）`;
+      : `未找到审计模块 ${specifier}（ADR 0063 P1b 在 @zhin.js/ui 中提供）`;
     if (requireAudit || auditModule) {
       error(`Plugin UI audit: FAILED — ${message}`);
       return 1;

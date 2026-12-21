@@ -2,7 +2,7 @@ import type { HttpHost } from './http-host.js';
 import { HttpBodyError, readJsonBody } from './json-body.js';
 import { jsonResponse } from './contract/index.js';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { CONSOLE_MCP_TEST_PATH } from '@zhin.js/console-protocol';
+import { CONSOLE_MCP_TEST_PATH } from '@zhin.js/console';
 import { auditActor, type ConsoleAuditEntry, type ConsolePrincipal } from './access-control.js';
 
 const logger = getLogger('console');

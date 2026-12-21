@@ -1,12 +1,12 @@
 /**
  * `DeclarativePageView` — the renderer of page blueprints (`definePageBlueprint()` /
- * `createDeclarativePage()`), on `@zhin.js/console-ui` (ADR 0063 P2).
+ * `createDeclarativePage()`), on `@zhin.js/ui` (ADR 0063 P2).
  *
  * It renders only content blocks. Title, description, the actions without a form, status badges
  * and the refresh control go to the page shell (`usePageChrome`); without a shell (an older
  * Console) the page draws that header itself.
  */
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
@@ -49,7 +49,7 @@ import {
   usePageChrome,
   type ContentTone,
   type RefreshControlProps,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { pluginRpc } from '../console-utils/remoteApi.js';
 import { resolveMediaSrc } from '../mediaSrc.js';
 import { CommentReviewSession } from '../review-console/CommentReviewPage.js';

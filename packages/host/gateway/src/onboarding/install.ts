@@ -1,4 +1,4 @@
-import type { GatewayPluginConfigurationNeed } from '@zhin.js/console-protocol';
+import type { GatewayPluginConfigurationNeed } from '@zhin.js/console';
 import type { AuthorizedPackage, InstallPackageKind } from './allowlist.js';
 import type { PackageManagerOutput } from './package-manager.js';
 

@@ -15,7 +15,7 @@ import {
   Grid,
   InlineCode,
   KeyValueList,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   EMAIL_PROVIDER_PRESETS,
   type EmailProviderPreset,

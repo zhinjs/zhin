@@ -12,7 +12,7 @@ title: 仓库结构
 | --- | --- |
 | `basic/` | 基础层：`cli`、`database`、`logger`、`schedule`、`schema`（日志、数据库、配置校验、命令行） |
 | `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im-contract`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
-| `packages/console/` | Remote Console 支撑包（`client`、`layout`、`page`、`pagemanager`、`protocol` 含 `contract`/`review-kit`，以及 Console 与插件页面共用的组件库 `ui`（`@zhin.js/console-ui`，ADR 0063））。Host 提供 Server-Driven Blueprints 与 API，UI 在独立仓库 [zhin-console](https://github.com/zhinjs/console)（console.zhin.dev） |
+| `packages/console/` | Remote Console 支撑包（`client`、`console`（契约：主入口 wire 协议，`/plugin`、`/entries` 子路径）、`layout`、`page`、`pagemanager`，以及 Console 与插件页面共用的组件库 `ui`（`@zhin.js/ui`，ADR 0063））。Host 提供 Server-Driven Blueprints 与 API，UI 在独立仓库 [zhin-console](https://github.com/zhinjs/console)（console.zhin.dev） |
 | `packages/host/` | Host 运行时：`http`（`@zhin.js/http`）、`mcp`（MCP Server）、`a2a`（A2A Server）、`gateway`（`@zhin.js/gateway`，管理网关，ADR 0054） |
 | `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`）、`scaffold-wizard`（配置向导）、`components`（纯 JSX 样式）、`tailwind`（静态工具类）、`html-renderer`（Shotium）、`speech` |
 | `packages/game-kit/` | 游戏开发套件（供 `plugins/games/` 使用） |
@@ -82,7 +82,7 @@ flowchart BT
 | 初始化与引导 | `packages/host/gateway/src/onboarding/`、`iam/`（初始化服务） |
 | 终端 | `packages/host/gateway/src/terminal/` |
 | 网关自己的数据库连接 | `packages/host/gateway/src/database/` |
-| 权限表 | `packages/console/protocol/src/permissions.ts` |
+| 权限表 | `packages/console/console/src/permissions.ts` |
 | 实例侧 Console RPC 与路由 | `packages/im/zhin/src/instance/console/` |
 | CLI 命令 | `basic/cli/src/commands/` |
 
@@ -106,7 +106,7 @@ CODEOWNERS 负责请求审查；是否要求审查通过由 GitHub 分支保护�
 | Plugin Runtime / RootRuntime | `packages/im/kernel/CONTEXT.md`、`packages/im/runtime/src/root-runtime.ts`、`packages/im/runtime/src/host/` | generation、snapshot、资源租约与切换；`runtime/src/host/` 是进程生命周期、就绪探针与发布日志等通用 Host 机制，HTTP/Protocol/Speech/HTML-Renderer Host 安装器在 `packages/im/zhin/src/instance/*-host-installer.ts` | 生命周期与热重载测试、`check:architecture` |
 | IM / Adapter | `packages/im/core/src/plugin-runtime/im/inbound-spine.ts`、`packages/im/adapter/src/adapter-index.ts` | Core 组合入站脊柱（`inbound-spine` / `inbound-runtime`）与出站链路；Database/Outbound/Inbox Host 位于 `@zhin.js/core/runtime` | 消息链路与端点测试、`check:harness-paths`、`check:adapter-endpoint-boundaries` |
 | Agent / Harness | `packages/im/agent/src/plugin-runtime/ingress/unified-mailbox-spine.ts`、`packages/im/harness/src/harness.ts`、`packages/im/agent/src/collaboration/` | 统一信箱入站脊柱（`unified-mailbox-spine`）与协作护栏分开；Agent/Inference Host 运行时位于 `@zhin.js/agent/runtime`，其安装器在 `packages/im/zhin/src/instance/agent/host-installer.ts` | 领域与持久化测试、`check:architecture` |
-| HTTP / Console | `packages/host/http/src/http-host.ts`、`packages/console/protocol/`、`packages/console/pagemanager/src/shell/page-renderer.ts` | Host 拥有监听与路由；wire 与 Blueprint 契约在 `protocol/`；Console 外壳与 Blueprint 渲染在 `pagemanager/` | Host/RPC 测试、`check:console-protocol-boundaries`、`check:console-contract` |
+| HTTP / Console | `packages/host/http/src/http-host.ts`、`packages/console/console/`、`packages/console/pagemanager/src/shell/page-renderer.ts` | Host 拥有监听与路由；wire 与 Blueprint 契约在 `console/`；Console 外壳与 Blueprint 渲染在 `pagemanager/` | Host/RPC 测试、`check:console-protocol-boundaries`、`check:console-contract` |
 | 实例装配根 | `packages/im/zhin/src/instance/start-command.ts` | `zhin.js/instance` 组合 IM、Agent 与 Console Host；运行时侧 Console 后端在 `instance/console/` | 装配与 Console 测试、`check:architecture` |
 | 管理网关 | `packages/host/gateway/src/` | Console 账号与权限（`iam/`）、终端（`terminal/`）、项目配置（`config/`、`project/`）、依赖事务（`plugin-management/`）、实例监管；不依赖 `zhin.js` 与 IM 层 | 网关测试、`check:architecture` |
 | CLI / 脚手架 | `basic/cli/src/commands/`、`packages/toolkit/scaffold-wizard/src/` | CLI 只管理项目、不依赖 IM 层，需要实例代码时按项目解析 `zhin.js/instance`；向导提供配置机制，用户配置文件不由模板覆盖 | CLI/向导测试、`check:created-project` |

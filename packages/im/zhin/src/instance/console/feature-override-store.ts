@@ -37,7 +37,7 @@
  */
 import { createHash } from 'node:crypto';
 import { assertInstanceTable } from '@zhin.js/database';
-import type { ConsoleFeatureOverrideOperator, ConsoleFeatureOverrideSource } from '@zhin.js/console-protocol';
+import type { ConsoleFeatureOverrideOperator, ConsoleFeatureOverrideSource } from '@zhin.js/console';
 import {
   featureKeyLevel,
   type DatabaseHost, type DatabaseHostModel, type FeatureConfigLevel, type FeatureConversationOverride, type FeatureConversationOverrideReader,

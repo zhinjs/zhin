@@ -47,7 +47,7 @@
   "license": "MIT",
   "dependencies": {
     "@zhin.js/client": "workspace:*",
-    "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
@@ -57,8 +57,8 @@
   "devDependencies": {
     "@types/react": "^19.2.18",
     "@zhin.js/agent": "workspace:*",
-    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/pagemanager": "workspace:*",
+    "@zhin.js/ui": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "typescript": "^6.0.3",
@@ -68,8 +68,8 @@
   "peerDependencies": {
     "@zhin.js/agent": "workspace:^",
     "@zhin.js/command": "workspace:^",
-    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/page": "workspace:^",
+    "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },

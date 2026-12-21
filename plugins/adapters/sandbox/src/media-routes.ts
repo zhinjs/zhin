@@ -2,7 +2,7 @@
  * Sandbox media HTTP routes (ADR 0064 D12.5 / D13.2, revised 2026-11-17; stage I1).
  *
  * Under the Console API base (authenticated and authorized by the Host against the permission map
- * of `@zhin.js/console-protocol`; behind the gateway, by the gateway first):
+ * of `@zhin.js/console`; behind the gateway, by the gateway first):
  * - `POST   /api/sandbox/media/<endpoint>?type=&id=`        upload (`endpoint.operate`)
  * - `GET    /api/sandbox/media/<endpoint>/<id>?type=&id=`   Console download (`endpoint.view`)
  * - `DELETE /api/sandbox/media/<endpoint>/<id>`             delete = revoke (`endpoint.operate`, uploader or global owner)

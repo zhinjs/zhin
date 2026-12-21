@@ -6,7 +6,7 @@ import {
   type EndpointConfigSource,
   type EndpointSecretResolver,
 } from '@zhin.js/adapter';
-import type { ConsoleConfigPatchOperation, ConsoleConfigProjectPatchResult } from '@zhin.js/console-protocol';
+import type { ConsoleConfigPatchOperation, ConsoleConfigProjectPatchResult } from '@zhin.js/console';
 import { environmentReferencesIn, readPluginConfigurationMap, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { getLogger } from '@zhin.js/logger';
 import { isSecretConfigKey, parsePluginConfigSchema, type JsonSchema } from '@zhin.js/runtime';

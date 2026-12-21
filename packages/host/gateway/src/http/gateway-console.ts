@@ -25,7 +25,7 @@ import {
   type RouteContext,
   type TokenRegistry,
 } from '@zhin.js/http';
-import { CONSOLE_DENIAL_REASONS, IAM_RPC, ONBOARDING_RPC, type ConsoleDenialReason, type ConsolePluginPermissionInfo } from '@zhin.js/console-protocol';
+import { CONSOLE_DENIAL_REASONS, IAM_RPC, ONBOARDING_RPC, type ConsoleDenialReason, type ConsolePluginPermissionInfo } from '@zhin.js/console';
 import { withDependencyTransactionLock } from '@zhin.js/http';
 import type { BridgeRouteTable } from '@zhin.js/http/bridge';
 import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/kernel';

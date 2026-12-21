@@ -22,7 +22,7 @@ export interface AdapterConsoleMutationResult {
   readonly operation?: AdapterConsoleRuntimeView['lastMutation'];
   readonly runtime: AdapterConsoleRuntimeView;
 }
-import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console';
 import type { DiscordActivity, DiscordEndpointConfig } from '../../src/protocol.js';
 import type { DiscordSdkLogLevel } from '../../src/sdk-logger.js';
 

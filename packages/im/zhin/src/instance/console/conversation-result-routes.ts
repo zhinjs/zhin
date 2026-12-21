@@ -4,7 +4,7 @@ import type { HttpHost } from '@zhin.js/http';
 import type { SnapshotReader } from '@zhin.js/kernel';
 import { parseBoundSandboxSession, SandboxWorkspaceBindingError, sandboxScopeForbiddenResponse, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 import { noStore } from './no-store.js';
-import { consoleFeatureDisabled } from '@zhin.js/console-protocol';
+import { consoleFeatureDisabled } from '@zhin.js/console';
 
 function isModuleNotFound(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;

@@ -13,7 +13,7 @@ import {
   SelectField,
   Switch,
   WorkbenchDrawer,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import {
   errorText,
   fieldText,

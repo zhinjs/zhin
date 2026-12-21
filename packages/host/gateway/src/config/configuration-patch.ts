@@ -1,4 +1,4 @@
-import { CONFIG_PATCH_LIMITS, HOST_CONFIG_PATCH_PATHS, type ConsoleConfigPatchOperation } from '@zhin.js/console-protocol';
+import { CONFIG_PATCH_LIMITS, HOST_CONFIG_PATCH_PATHS, type ConsoleConfigPatchOperation } from '@zhin.js/console';
 import type { ConfigPatch, RuntimeConfigDocument } from '@zhin.js/kernel';
 import { HOST_CONFIG_KEYS } from '@zhin.js/runtime/config';
 import { assertUnambiguousConfigKey } from './configuration-projection.js';

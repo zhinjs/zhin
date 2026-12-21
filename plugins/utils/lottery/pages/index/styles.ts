@@ -1,6 +1,6 @@
 /**
  * Lottery Workbench styles (Fresh Airy Cyan-Teal / Amber soft-card tokens).
- * Uses only `@zhin.js/console-ui` semantic tokens (`var(--console-*)`).
+ * Uses only `@zhin.js/ui` semantic tokens (`var(--console-*)`).
  */
 export const lotteryWorkbenchStyles = `
 .zhin-lot-wb {

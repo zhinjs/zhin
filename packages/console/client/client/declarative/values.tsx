@@ -1,5 +1,5 @@
 /**
- * Smart cell / entry values of the declarative renderer, on `@zhin.js/console-ui` (ADR 0063 P2).
+ * Smart cell / entry values of the declarative renderer, on `@zhin.js/ui` (ADR 0063 P2).
  * Normal states render as muted badges (D15); raw JSON stays collapsed (D18 第 6 条).
  */
 import React, { useState } from 'react';
@@ -17,7 +17,7 @@ import {
   JsonBlock,
   MediaPreview,
   ProgressMeter,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { ConversationLabel } from '../ui/conversation-picker.js';
 import { resolveMediaSrc } from '../mediaSrc.js';
 import { useLocale, type PluginUiText } from '../ui/locale.js';

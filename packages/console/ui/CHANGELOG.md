@@ -1,4 +1,4 @@
-# @zhin.js/console-ui
+# @zhin.js/ui
 
 ## 1.3.2
 

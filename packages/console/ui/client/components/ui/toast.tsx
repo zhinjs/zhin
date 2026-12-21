@@ -156,7 +156,7 @@ const NOOP: ToastApi = {
   toast: () => {
     if (!warnedOutsideToaster && !isProduction()) {
       warnedOutsideToaster = true
-      console.warn("[@zhin.js/console-ui] useToast().toast() was called outside a <Toaster>: nothing is shown. Wrap the app (or the page) in <Toaster> once.")
+      console.warn("[@zhin.js/ui] useToast().toast() was called outside a <Toaster>: nothing is shown. Wrap the app (or the page) in <Toaster> once.")
     }
     return -1
   },

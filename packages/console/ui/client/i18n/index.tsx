@@ -53,7 +53,7 @@ export interface ConsoleUiI18nProviderProps {
 }
 
 /**
- * Language and copy for every `@zhin.js/console-ui` component. Components never read the host's
+ * Language and copy for every `@zhin.js/ui` component. Components never read the host's
  * own i18n; without a provider they render the zh-CN defaults.
  */
 export function ConsoleUiI18nProvider({ locale, messages, children }: ConsoleUiI18nProviderProps) {

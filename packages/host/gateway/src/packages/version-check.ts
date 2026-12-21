@@ -8,7 +8,7 @@
  */
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
-import type { GatewayInstalledPackage, GatewayVersionPackage, GatewayVersionReport } from '@zhin.js/console-protocol';
+import type { GatewayInstalledPackage, GatewayVersionPackage, GatewayVersionReport } from '@zhin.js/console';
 
 /** The `semver` functions the check uses (the package ships no types). */
 interface SemverModule {
@@ -82,10 +82,12 @@ export const DEFAULT_VERSION_CHECK_TIMEOUT_MS = 5_000;
  */
 export const DEFAULT_VERSION_CHECK_DEADLINE_MS = 8_000;
 const GATEWAY_PACKAGE = '@zhin.js/gateway';
+/** The Console packages a project depends on: the contracts and the component library. */
+const CONSOLE_PACKAGES: ReadonlySet<string> = new Set(['@zhin.js/console', '@zhin.js/ui']);
 const MAX_PACKAGES = 64;
 
 function isCoreVersionPackage(name: string): boolean {
-  return name === 'zhin.js' || name === GATEWAY_PACKAGE || name.startsWith('@zhin.js/console-');
+  return name === 'zhin.js' || name === GATEWAY_PACKAGE || CONSOLE_PACKAGES.has(name);
 }
 
 interface CacheEntry {
@@ -96,7 +98,7 @@ interface CacheEntry {
 }
 
 /**
- * `zhin.js`, `@zhin.js/gateway` and `@zhin.js/console-*` stay in the report. Extra plugins past
+ * `zhin.js`, `@zhin.js/gateway` and the Console packages stay in the report. Extra plugins past
  * the lookup cap are dropped and the report is marked `truncated` (a name sort would otherwise
  * omit `zhin.js`, which sorts after every `@zhin.js/*`).
  */
@@ -117,10 +119,10 @@ function selectVersionPackages(packages: readonly GatewayInstalledPackage[]): { 
 
 /**
  * Which project dependencies the check covers: `zhin.js`, `@zhin.js/gateway`, the Console packages
- * (`@zhin.js/console-*`) and installed `@zhin.js/*` plugins (`package.json#zhin.type: "plugin"`).
+ * (`@zhin.js/console`, `@zhin.js/ui`) and installed `@zhin.js/*` plugins (`package.json#zhin.type: "plugin"`).
  */
 export function isVersionCheckedPackage(pkg: Pick<GatewayInstalledPackage, 'name' | 'kind'>): boolean {
-  if (pkg.name === 'zhin.js' || pkg.name === GATEWAY_PACKAGE || pkg.name.startsWith('@zhin.js/console-')) return true;
+  if (isCoreVersionPackage(pkg.name)) return true;
   return pkg.name.startsWith('@zhin.js/') && pkg.kind === 'plugin';
 }
 

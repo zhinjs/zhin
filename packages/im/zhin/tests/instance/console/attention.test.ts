@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionItemId, grantsAllow, type ConsoleGrant, type ConsoleScopeTarget } from '@zhin.js/console-protocol';
+import { attentionItemId, grantsAllow, type ConsoleGrant, type ConsoleScopeTarget } from '@zhin.js/console';
 import {
   ATTENTION_PATHS,
   AttentionObservations,

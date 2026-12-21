@@ -20,7 +20,7 @@ import {
   type ConsoleDenialReason,
   type GatewayRpcHttpErrorReply,
   type GatewayRpcResponse,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { isGatewayRpcType, type GatewayRpcDispatcher } from '../packages/rpc.js';
 import { gatewayPrincipalAllows } from '../packages/authorization.js';
 import { LOCAL_GATEWAY_RPC } from '../local/protocol.js';

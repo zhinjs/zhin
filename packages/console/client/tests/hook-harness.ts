@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
 
 const nodeRequire = createRequire(import.meta.url);
-const consoleUiEntry = resolve(dirname(nodeRequire.resolve('@zhin.js/console-ui/package.json')), 'client/index.ts');
+const consoleUiEntry = resolve(dirname(nodeRequire.resolve('@zhin.js/ui/package.json')), 'client/index.ts');
 
 export type ElementNode = { type?: string | { name?: string }; props?: Record<string, unknown> };
 
@@ -125,8 +125,8 @@ export function createHookEnv() {
         for (const ext of ['.ts', '.tsx']) if (existsSync(base + ext)) return load(base + ext);
         throw new Error(`cannot resolve ${name} from ${file}`);
       }
-      // @zhin.js/console-ui runs from source with the fake hooks too (usePageChrome, RefreshControl, …).
-      if (name === '@zhin.js/console-ui') return load(consoleUiEntry);
+      // @zhin.js/ui runs from source with the fake hooks too (usePageChrome, RefreshControl, …).
+      if (name === '@zhin.js/ui') return load(consoleUiEntry);
       return createRequire(file)(name);
     };
     fn(req, module, module.exports);

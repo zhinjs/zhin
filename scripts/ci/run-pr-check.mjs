@@ -28,7 +28,7 @@ if (mode === 'build') {
   pnpm(['eval:agent']);
 } else if (mode === 'plugin-ui-audit') {
   if (existsSync('pr-build.tgz')) run('tar', ['-xzf', 'pr-build.tgz']);
-  pnpm(['--filter', '@zhin.js/console-ui', 'build']);
+  pnpm(['--filter', '@zhin.js/ui', 'build']);
   execFileSync('pnpm', ['check:plugin-ui-audit', '--require-audit'], {
     stdio: 'inherit',
     env: {

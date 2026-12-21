@@ -6,7 +6,7 @@ import yaml from 'yaml';
 import { OnboardingService } from '@zhin.js/gateway/onboarding';
 import { PluginManagementWorkflow } from '@zhin.js/gateway/plugin-management';
 import { gatewaySocketPath, LOCAL_GATEWAY_RPC, LocalControlServer, type LocalGatewayRequest } from '@zhin.js/gateway/local';
-import type { GatewayPackageTransactionResult } from '@zhin.js/console-protocol';
+import type { GatewayPackageTransactionResult } from '@zhin.js/console';
 
 let tmp: string;
 let prevCwd: string;

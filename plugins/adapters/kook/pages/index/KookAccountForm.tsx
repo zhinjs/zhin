@@ -15,7 +15,7 @@ import {
   Input,
   Segmented,
   SelectField,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { SecretInput, type AdapterConsoleFieldView } from '@zhin.js/client';
 import {
   buildWebhookPreviewUrl,

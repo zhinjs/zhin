@@ -25,7 +25,7 @@ import {
 import type { AgentConsolePort } from './agent-console.js';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import { dispatchPluginConsoleRpcRequest } from './plugin-console-rpc.js';
-import { IAM_RPC } from '@zhin.js/console-protocol';
+import { IAM_RPC } from '@zhin.js/console';
 import type { IamRpcReply } from '@zhin.js/gateway/iam';
 import { createFeatureRpcContext, dispatchFeatureConsoleRpc } from './console-feature-rpc.js';
 
@@ -45,7 +45,7 @@ import {
   normalizePluginConsoleRpcType,
   type ConsoleDenialReason,
   type ConsoleFeatureOverrideOperator,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { instanceConsoleCapabilities, isInstanceConsoleRpcType } from './rpc-capabilities.js';
 import type { ConsoleIamService } from '@zhin.js/gateway/iam';
 import { internalErrorResponse } from './internal-error.js';

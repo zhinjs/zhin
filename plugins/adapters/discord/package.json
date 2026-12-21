@@ -42,8 +42,7 @@
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/client": "workspace:*",
-    "@zhin.js/console-contract": "workspace:*",
-    "@zhin.js/console-protocol": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/http": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
@@ -61,8 +60,8 @@
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/command": "workspace:^",
-    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
+    "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
@@ -70,7 +69,7 @@
     "@zhin.js/command": {
       "optional": true
     },
-    "@zhin.js/console-ui": {
+    "@zhin.js/ui": {
       "optional": true
     },
     "react": {
@@ -83,8 +82,8 @@
   "devDependencies": {
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
-    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/http": "workspace:*",
+    "@zhin.js/ui": "workspace:*",
     "ajv": "8.18.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

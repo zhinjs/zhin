@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import * as protocol from '../../packages/console/protocol/src/feature.js';
+import * as protocol from '../../packages/console/console/src/feature.js';
 import * as runtime from '../../packages/im/kernel/src/layered-config.js';
 
 /**
  * ADR 0055 §1 conversation keys `<alias>/<endpointId>/<kind>:<escaped id>` (#1250 b80).
- * `@zhin.js/kernel` (runtime resolution) and `@zhin.js/console-protocol` (Console wire,
+ * `@zhin.js/kernel` (runtime resolution) and `@zhin.js/console` (Console wire,
  * browsers) are both zero-dependency contracts, so neither can import the other: each keeps its own
  * copy and this contract locks the two to the same grammar, the same escaping and the same verdicts.
  */

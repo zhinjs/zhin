@@ -169,7 +169,7 @@ function assertConversationParts(adapter: string, endpointId: string, conversati
 }
 
 /**
- * `<alias>/<endpointId>/<kind>:<escaped id>` (ADR 0055 §1). `@zhin.js/console-protocol` keeps the
+ * `<alias>/<endpointId>/<kind>:<escaped id>` (ADR 0055 §1). `@zhin.js/console` keeps the
  * same grammar for the Console wire (console-protocol is zero-dependency and browser-safe, so neither imports the
  * other); `tests/contracts/feature-conversation-key.test.ts` locks the two together.
  */

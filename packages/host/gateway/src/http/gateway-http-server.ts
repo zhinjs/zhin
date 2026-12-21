@@ -60,7 +60,7 @@ import {
   type GatewayInstanceErrorCode,
   type GatewayInstanceErrorReply,
   type GatewayInstanceState,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { databaseBusyResponse, isDatabaseBusyError } from '../database/project-database.js';
 import { GATEWAY_RPC_PREFIX, type GatewayConsoleRpc, type GatewayRpcHandler } from './console-rpc.js';

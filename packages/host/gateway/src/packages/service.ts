@@ -24,8 +24,8 @@ import type {
   GatewayPluginEnablement,
   GatewayPluginRestartReason,
   GatewayTransactionOperation,
-} from '@zhin.js/console-protocol';
-import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
+import { CONSOLE_PERMISSIONS } from '@zhin.js/console';
 import { createInstallAllowlist, type InstallAllowlist, type MarketCatalogEntry } from '../onboarding/allowlist.js';
 import { InstallOutputRelay, streamEvents } from '../onboarding/install.js';
 import { createStreamingPackageManager, detectPackageManager, type PackageManagerOutput } from '../onboarding/package-manager.js';

@@ -6,7 +6,7 @@
  * build the Host's capability list. `console-rpc-types.test.ts` keeps it in step with the
  * dispatchers' `case` labels.
  */
-import { CONFIG_RPC, ENDPOINT_RPC, PLUGIN_RPC } from '@zhin.js/console-protocol';
+import { CONFIG_RPC, ENDPOINT_RPC, PLUGIN_RPC } from '@zhin.js/console';
 
 export const RUNTIME_CONSOLE_RPC_TYPES: ReadonlySet<string> = new Set<string>([
   // Shell

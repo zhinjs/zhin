@@ -1,9 +1,9 @@
 /**
- * `DataTable` on the `@zhin.js/console-ui` table (ADR 0063 P2): search, sorting, paging, selection
+ * `DataTable` on the `@zhin.js/ui` table (ADR 0063 P2): search, sorting, paging, selection
  * with batch actions, row actions and expandable rows. In a container narrower than `sm` the
  * console-ui `Table` turns its rows into cards by itself (D18 第 6 条) instead of scrolling sideways.
  */
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { ConsoleLocale } from '@zhin.js/console';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Button,
@@ -16,7 +16,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@zhin.js/console-ui';
+} from '@zhin.js/ui';
 import { useLocale, type PluginUiText } from '../ui/locale.js';
 import { ActionButton, EmptyBlock, ToneBadge } from '../renderer/kit.js';
 import {

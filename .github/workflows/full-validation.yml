@@ -704,13 +704,13 @@ jobs:
       - name: test docs journeys
         run: pnpm test:docs:e2e:run
 
-      # ADR 0063 D20: the @zhin.js/console-ui gallery must pass the layout audit (gate).
+      # ADR 0063 D20: the @zhin.js/ui gallery must pass the layout audit (gate).
       - name: audit the console-ui gallery layout
         run: pnpm check:console-ui-audit
 
       # ADR 0063 D20 第 3 条 / P2: every official plugin page (all gated) passes the same audit;
       # blueprints, adapter and comment review pages are mounted by the @zhin.js/client renderers.
       - name: audit official plugin pages
-        run: pnpm --filter @zhin.js/console-ui build && pnpm check:plugin-ui-audit --require-audit
+        run: pnpm --filter @zhin.js/ui build && pnpm check:plugin-ui-audit --require-audit
         env:
           ZHIN_UI_AUDIT_MOUNT_MODULE: packages/console/client/audit/mount-plugin-page.tsx

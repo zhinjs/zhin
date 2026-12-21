@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isSecretConfigSchema, parsePluginConfigSchema } from '@zhin.js/runtime/config';
-import type { ConsoleConfigExplanation, ConsoleConfigFieldEvidence } from '@zhin.js/console-protocol';
+import type { ConsoleConfigExplanation, ConsoleConfigFieldEvidence } from '@zhin.js/console';
 import { readStringLiteralOptions } from '../config/console-schema.js';
 
 type Projection = Pick<ConsoleConfigExplanation, 'projection' | 'reason' | 'fields'>;

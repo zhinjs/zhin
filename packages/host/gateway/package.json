@@ -87,7 +87,7 @@
     "test": "vitest run --root ../../.. packages/host/gateway/tests"
   },
   "dependencies": {
-    "@zhin.js/console-protocol": "workspace:*",
+    "@zhin.js/console": "workspace:*",
     "@zhin.js/database": "workspace:*",
     "@zhin.js/http": "workspace:*",
     "@zhin.js/kernel": "workspace:*",

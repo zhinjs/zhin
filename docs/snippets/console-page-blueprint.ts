@@ -1,5 +1,5 @@
 // pages/index/index.ts
-import { definePage, definePageBlueprint } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';
 
 /** Shape of the plugin's `status` Console RPC answer (see "Page data: plugin RPC"). */
 interface MyPluginStatus {

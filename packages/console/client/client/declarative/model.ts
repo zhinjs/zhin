@@ -2,8 +2,8 @@
  * Declarative page model (ADR 0063 P2): the spec types, the value expressions and the blueprint
  * normalization shared by `DeclarativePageView` and `DataTable`. No rendering here.
  */
-import type { RefreshControlProps } from '@zhin.js/console-ui';
-import type { ConsoleLocale } from '@zhin.js/console-protocol';
+import type { RefreshControlProps } from '@zhin.js/ui';
+import type { ConsoleLocale } from '@zhin.js/console';
 import type React from 'react';
 import { PluginRpcError } from '../console-utils/remoteApi.js';
 import type { PluginUiText } from '../ui/locale.js';

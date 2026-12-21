@@ -753,7 +753,7 @@ zhin ai trace <engagementId>         # 指定协作，可以只写 id 前缀
 ```tsx
 // pages/agent-trace/index.tsx
 import { TraceArchivePage } from '@zhin.js/client';
-import { definePage } from '@zhin.js/console-contract';
+import { definePage } from '@zhin.js/console/plugin';
 
 export const meta = definePage({ title: 'Agent Trace', icon: 'Activity', order: 31 });
 export default TraceArchivePage;

@@ -1,7 +1,7 @@
 import {
   normalizeClientModuleArtifact,
   type LayoutSlot,
-} from '@zhin.js/console-contract';
+} from '@zhin.js/console/plugin';
 import type { ValidationContext } from '@zhin.js/kernel';
 
 export interface LayoutDefinition {

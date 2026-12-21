@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { SnapshotReader } from '@zhin.js/kernel';
 import { agentConsoleDisabledReason, withGenerationAgentConsole } from './agent-console.js';
-import { consoleFeatureDisabled, type ConsoleFeatureDisabledReason } from '@zhin.js/console-protocol';
+import { consoleFeatureDisabled, type ConsoleFeatureDisabledReason } from '@zhin.js/console';
 import { parseBoundedInteger } from '@zhin.js/gateway/http';
 import { registerTraceArchiveRoutes } from './trace-archive-routes.js';
 import { readScheduleJobLabels } from './schedule-job-labels.js';

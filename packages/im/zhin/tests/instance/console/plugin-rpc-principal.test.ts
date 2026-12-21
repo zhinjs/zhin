@@ -5,7 +5,7 @@ import {
   resolveConsoleRpcPermission,
   type ConsoleBindingScope,
   type ConsoleGrant,
-} from '@zhin.js/console-protocol';
+} from '@zhin.js/console';
 import {
   SnapshotStore, childPluginId, definePluginConsoleRpc, pluginConsoleRpcToken, rootPluginId, type SnapshotState,
 } from '@zhin.js/kernel';
