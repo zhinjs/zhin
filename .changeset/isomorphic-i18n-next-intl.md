@@ -1,4 +1,5 @@
 ---
+"@zhin.js/acp": patch
 "@zhin.js/adapter": patch
 "@zhin.js/adapter-bilibili": patch
 "@zhin.js/adapter-bilibili-live": patch
