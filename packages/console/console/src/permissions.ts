@@ -162,6 +162,8 @@ export const ONBOARDING_RPC = Object.freeze({
 /** `/auth/*` REST paths relative to the HTTP API base (ADR 0049 §5). */
 export const CONSOLE_AUTH_ROUTES = Object.freeze({
   LOGIN: '/auth/login',
+  /** Exchanges a login ticket from a trusted issuer (`console.loginTickets`) for a session. */
+  TICKET: '/auth/ticket',
   LOGOUT: '/auth/logout',
   ME: '/auth/me',
   PASSWORD: '/auth/password',
@@ -575,6 +577,7 @@ export const CONSOLE_HTTP_PERMISSIONS: readonly ConsoleHttpPermissionRule[] = Ob
   // zhinjs/zhin#1250: which RPC types this Host answers (`CONSOLE_CAPABILITIES_PATH`).
   httpRule('GET', '/console/capabilities', 'authenticated'),
   httpRule('POST', '/auth/login', 'public'),
+  httpRule('POST', '/auth/ticket', 'public'),
   httpRule('GET', '/auth/setup', 'bootstrap'),
   httpRule('POST', '/auth/setup', 'bootstrap'),
   httpRule('GET', '/auth/setup/database', 'bootstrap'),

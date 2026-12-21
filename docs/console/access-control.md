@@ -17,6 +17,7 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 | --- | --- | --- |
 | 初始化令牌 | 配置里的 `http.token`（脚手架写入 `.env` 的 `HTTP_TOKEN`） | 只在还没有所有者时用于初始化向导（[引导](./onboarding.md)）；创建所有者后在所有接口上返回 401 |
 | 会话令牌 | 用户名 + 密码登录（`POST {base}/auth/login`） | 浏览器里的 Console。默认 12 小时滑动过期、最长 30 天 |
+| 登录票据 | 受信任的签发方签名的短时票据（`POST {base}/auth/ticket`，见[登录票据](#login-tickets)） | 换取一个普通会话令牌，之后同上 |
 | API 令牌 | 用户签发（见下文） | CI、监控、`zhin doctor --live`、MCP / A2A 客户端；命令行从 `ZHIN_CONSOLE_TOKEN` 读取 |
 
 既没有 `http.token` 也还没有所有者时，Host 处于**开放模式**，拥有全部权限，只接受回环地址、且不带 `X-Forwarded-For` / `Forwarded` 的请求（地址未知的请求不算本机）。`http.host` 是非回环地址（如容器里的 `0.0.0.0`）时网关拒绝以开放模式启动：先用 `zhin doctor --fix` 在 `.env` 生成 `HTTP_TOKEN` 并在配置里写 `http.token: ${HTTP_TOKEN}`，或先 `zhin console init` 创建所有者。同机反向代理若不加转发头，开放模式下所有经代理的请求都会被当作本机——放在反向代理后面时务必设置初始化令牌。
@@ -119,6 +120,48 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 - 命令行工具读 `ZHIN_CONSOLE_TOKEN`：`ZHIN_CONSOLE_TOKEN=<令牌> zhin doctor --live https://bot.example.com/api --json`。
 - MCP / A2A 客户端把令牌作为 `Authorization: Bearer` 发送；签发账号必须**全局**持有 `mcp.access` / `a2a.access`（只在某个作用域内持有不算）。也可以改用协议自己的 `mcp.token` / `a2a.token`，见[配置 · mcp / a2a](../configuration/index.md#mcp-a2a)。初始化令牌在首个所有者创建后失效，不能用于 MCP / A2A。
 
+## 登录票据 {#login-tickets}
+
+已经有自己登录系统的部署（单点登录门户、运维面板等）可以让网关信任它签发的**登录票据**：用户在那边点一下就进入 Console，不用再输一次密码。票据只是换取一个普通会话，登录到的仍是 `.zhin/gateway.db` 里已有的账号，能做什么由该账号的角色绑定决定；禁用或删除账号后票据也换不到会话。
+
+### 配置 {#login-tickets-config}
+
+```yaml
+console:
+  loginTickets:
+    issuers:
+      - name: portal                       # 审计里显示的短 id
+        issuer: https://sso.example.com    # 票据 iss 必须等于它
+        audience: bot-prod-1               # 票据 aud 必须等于或包含它，用来区分不同部署
+        publicKeyFile: ./keys/portal.pem   # 或 publicKey: ${LOGIN_TICKET_PUBLIC_KEY}，或 secret: ${LOGIN_TICKET_SECRET}
+        # subjects: { "user-42": alice }   # 可选：sub → Console 用户名；省略时 sub 就是用户名
+        # maxAge: 300                      # 可选：票据最长有效期（exp - iat），秒，默认 300，最多 3600
+```
+
+- 密钥三选一：`secret`（HS256 共享密钥，至少 32 字节，用 `${VAR}` 引用 `.env`），`publicKey` / `publicKeyFile`（PEM 公钥：Ed25519 → EdDSA，P-256 → ES256，RSA 2048 位以上 → RS256）。能用公钥就用公钥，网关上不保存能签票据的东西；误填私钥会被拒绝。
+- 算法由配置的密钥决定，票据头里的 `alg` 只用来匹配，`none` 和换算法一律拒绝。
+- 轮换密钥：同一 `issuer` 写两条，各带 `keyId`，票据头的 `kid` 选哪条。
+- 网关启动时读取这一段；改完运行 `zhin restart`。配置写错时网关照常启动，日志里有 `gateway_login_tickets_invalid`，所有票据都被拒绝。
+
+### 票据格式 {#login-tickets-format}
+
+票据是紧凑格式的 JWT（JWS），任何 JWT 库都能签：
+
+| 字段 | 要求 |
+| --- | --- |
+| `iss` | 等于配置的 `issuer` |
+| `aud` | 字符串或数组，等于或包含配置的 `audience` |
+| `sub` | 映射到 Console 用户名：不配 `subjects` 时必须原样等于用户名（小写，不做大小写或空白转换） |
+| `jti` | 每张票据唯一；同一张只能换一次，已用过的记在 `gateway.db` 里直到过期 |
+| `iat` / `exp` | 必填，`exp - iat` 不超过 `maxAge`；容许 60 秒时钟偏差 |
+| `nbf` | 可选 |
+
+### 使用 {#login-tickets-use}
+
+- 浏览器：签发方把用户带到 `https://<Console 地址>/#ticket=<票据>`；票据发往这个 Console 页面所在的源，Console 与网关不同源时加上 `#apiBaseUrl=<网关地址>&ticket=<票据>`（不在已保存连接里的地址会先确认）。Console 读出片段后立即从地址栏移除，再用它登录（片段不会发给服务器，也不会进浏览历史）。
+- 接口：`POST {base}/auth/ticket`，请求体 `{ "ticket": "<票据>" }`，成功时返回与 `/auth/login` 相同的 `{ token, expiresAt, user }`。
+- 失败一律返回 401「登录票据无效或已过期」，具体原因（签名错、过期、受众不符、重放、账号不存在或已禁用、未配置等）只写进审计日志的 `detail.reason`。失败次数和密码登录一样按 IP 限流。
+
 ## 审计日志 {#audit}
 
 `iam.audit.list`（`iam.view`）分页列出 `console_audit_log`，可按主体、动作、时间过滤。
@@ -126,6 +169,7 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 | 记录的事件 | 说明 |
 | --- | --- |
 | 登录成功 / 失败、登出、改密码 | 主体、IP |
+| 登录票据换取成功 / 失败（`auth.ticket`） | 账号、签发方 `issuer`、票据 `subject`；失败时另记 `reason` |
 | 全部 `iam.*` 写操作 | 用户、角色、绑定、令牌的变化 |
 | 映射为写权限的 RPC | 实例侧的写操作由实例上报，网关写入 |
 | 显示环境变量原文（`env:reveal`） | 文件、变量名、主体；不记录值 |

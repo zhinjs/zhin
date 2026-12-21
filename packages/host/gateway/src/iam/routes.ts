@@ -14,6 +14,7 @@ import {
 import { CONSOLE_PERMISSIONS } from '@zhin.js/console';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
 import { auditApiTokenIamWriteRefusal, IamError, refuseApiTokenIamWrite, type ConsoleIamService } from './service.js';
+import type { LoginTicketConfig } from './login-tickets.js';
 import type { ConsoleSetupService } from './setup-service.js';
 
 /** What `/auth/*` needs from a Host: the gateway's HTTP server or an in-process `HttpHost`. */
@@ -34,6 +35,8 @@ export interface RegisterConsoleAuthRoutesOptions {
    * holding `plugin.manage`.
    */
   readonly onboarding?: () => Promise<unknown>;
+  /** Trusted login ticket issuers (`console.loginTickets`); absent → `/auth/ticket` refuses every ticket. */
+  readonly loginTickets?: () => LoginTicketConfig | undefined;
 }
 
 type Handler = (input: Readonly<{
@@ -131,6 +134,11 @@ export function registerConsoleAuthRoutes(options: RegisterConsoleAuthRoutesOpti
       const result = await requireIam().login(input.username, input.password, meta);
       return ok(result);
     }, 'Console login'),
+    route('POST', CONSOLE_AUTH_ROUTES.TICKET, async ({ meta, body }) => {
+      const input = await body();
+      const result = await requireIam().exchangeLoginTicket(input.ticket, options.loginTickets?.(), meta);
+      return ok(result);
+    }, 'Console login with a login ticket'),
     route('POST', CONSOLE_AUTH_ROUTES.LOGOUT, async ({ principal }) => {
       await requireIam().logout(requireUser(principal));
       return ok({ loggedOut: true });

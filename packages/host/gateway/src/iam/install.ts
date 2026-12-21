@@ -5,6 +5,7 @@ import type { ProjectDatabaseConfig } from '../database/config.js';
 import { openGatewayStore, type GatewayStore } from '../database/gateway-store.js';
 import { normalizeBase } from '../http-response.js';
 import { importLegacyIamTables, LegacyImportError } from './legacy-import.js';
+import type { LoginTicketConfig } from './login-tickets.js';
 import { registerConsoleAuthRoutes } from './routes.js';
 import { ConsoleIamService, type IamDatabase } from './service.js';
 import { ConsoleSetupService, type SetupConfigPort } from './setup-service.js';
@@ -26,6 +27,8 @@ export interface InstallConsoleIamOptions {
   readonly requestRestart?: () => void;
   /** `${…}` lookup for setup validation (defaults to process env + project `.env`). */
   readonly environment?: () => Promise<Readonly<Record<string, string | undefined>>>;
+  /** Trusted login ticket issuers (`console.loginTickets`, parsed). */
+  readonly loginTickets?: () => LoginTicketConfig | undefined;
 }
 
 export interface ConsoleIamInstallation {
@@ -76,6 +79,7 @@ export function installConsoleIam(http: HttpHost, options: InstallConsoleIamOpti
     iam: () => service,
     setup,
     ...(options.requestRestart ? { requestRestart: options.requestRestart } : {}),
+    ...(options.loginTickets ? { loginTickets: options.loginTickets } : {}),
   }));
   let activation: Promise<void> | undefined;
   return Object.freeze({

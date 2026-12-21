@@ -94,6 +94,7 @@ export class PackageCutover {
     const devDependencies = withDevelopmentDependencies(
       stack?.devDependencies ?? value.devDependencies,
       !stack,
+      dependencies,
     );
     const candidate = createCandidatePackage(value, {
       mode,
@@ -308,10 +309,12 @@ function withRuntimeDependencies(
 function withDevelopmentDependencies(
   existing: Record<string, string> | undefined,
   includeCli: boolean,
+  runtime: Readonly<Record<string, string>>,
 ): Record<string, string> {
   const dependencies = { ...existing };
   if (includeCli) setRequiredDependency(dependencies, '@zhin.js/cli');
-  setRequiredDependency(dependencies, 'typescript');
+  // create-zhin-app puts typescript in dependencies (the instance compiles Console pages with it).
+  if (!hasDeclaredVersion(runtime.typescript)) setRequiredDependency(dependencies, 'typescript');
   return dependencies;
 }
 

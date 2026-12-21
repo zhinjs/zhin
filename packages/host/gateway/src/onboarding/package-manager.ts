@@ -78,13 +78,35 @@ export function translatePackageManagerArgs(manager: PackageManagerName, args: r
  * The environment of one package-manager run. An unfrozen install (`install --no-frozen-lockfile`)
  * of a manager without that flag runs without `CI` (and with yarn's immutable installs off), so a
  * CI environment does not refuse the lockfile change it exists to make.
+ *
+ * Under `NODE_ENV=production` (the production container template) pnpm 9 and npm leave out
+ * devDependencies and prune the ones already installed on every `add` / `remove` / `update`, so
+ * installing one plugin from the Console would delete e.g. `typescript`, which the instance needs
+ * to compile Console pages. Dependency changes keep devDependencies unless the
+ * environment already says otherwise (`npm_config_production` / `npm_config_include` / `npm_config_omit`);
+ * a `production` / `omit` set only in `.npmrc` is overridden. Yarn classic is left alone: yarn berry
+ * rejects unknown `YARN_*` settings, so `YARN_PRODUCTION` cannot be set blindly.
  */
 export function packageManagerEnv(manager: PackageManagerName, args: readonly string[], env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  if (manager === 'pnpm' || args[0] !== 'install' || !args.includes('--no-frozen-lockfile')) return env;
-  const next: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(env)) if (key.toUpperCase() !== 'CI') next[key] = value;
-  if (manager === 'yarn') next.YARN_ENABLE_IMMUTABLE_INSTALLS = 'false';
-  return next;
+  let next = env;
+  if (manager !== 'pnpm' && args[0] === 'install' && args.includes('--no-frozen-lockfile')) {
+    next = {};
+    for (const [key, value] of Object.entries(env)) if (key.toUpperCase() !== 'CI') next[key] = value;
+    if (manager === 'yarn') next.YARN_ENABLE_IMMUTABLE_INSTALLS = 'false';
+  }
+  return keepDevDependencies(manager, next);
+}
+
+function keepDevDependencies(manager: PackageManagerName, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (env.NODE_ENV !== 'production') return env;
+  const set = (name: string) => Object.keys(env).some(key => key.toLowerCase() === name);
+  if (manager === 'pnpm' && !set('npm_config_production') && !set('npm_config_prod') && !set('npm_config_dev')) {
+    return { ...env, npm_config_production: 'false' };
+  }
+  if (manager === 'npm' && !set('npm_config_include') && !set('npm_config_omit') && !set('npm_config_production')) {
+    return { ...env, npm_config_include: 'dev' };
+  }
+  return env;
 }
 
 /** How to spawn one command without `shell: true`. */

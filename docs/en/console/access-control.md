@@ -17,6 +17,7 @@ The roles here are **Console account** roles: they decide who can do what in the
 | --- | --- | --- |
 | Bootstrap token | `http.token` in the configuration (scaffolded into `HTTP_TOKEN` in `.env`) | Only the setup wizard before any owner exists ([Onboarding](./onboarding.md)); returns 401 everywhere once the owner exists |
 | Session token | Username + password sign-in (`POST {base}/auth/login`) | The Console in the browser. 12-hour sliding expiry by default, 30 days at most |
+| Login ticket | A short-lived ticket signed by a trusted issuer (`POST {base}/auth/ticket`, see [Login tickets](#login-tickets)) | Exchanged for an ordinary session token, then as above |
 | API token | Issued by a user (below) | CI, monitoring, `zhin doctor --live`, MCP / A2A clients; command-line tools read `ZHIN_CONSOLE_TOKEN` |
 
 With neither `http.token` nor an owner, the Host is **open**: it holds every permission and only accepts loopback peers without `X-Forwarded-For` / `Forwarded` (a request with an unknown peer address is not local). The gateway refuses to start open when `http.host` is not a loopback address (e.g. `0.0.0.0` in a container): first run `zhin doctor --fix` to generate `HTTP_TOKEN` in `.env` and set `http.token: ${HTTP_TOKEN}`, or create the owner with `zhin console init`. A same-host reverse proxy that adds no forwarding header makes every proxied request look local to an open Host, so always set a bootstrap token behind a reverse proxy.
@@ -119,6 +120,48 @@ On the API tokens page, click **Issue for a user**, pick the user and set a name
 - Command-line tools read `ZHIN_CONSOLE_TOKEN`: `ZHIN_CONSOLE_TOKEN=<token> zhin doctor --live https://bot.example.com/api --json`.
 - MCP / A2A clients send the token as `Authorization: Bearer`; the issuing account must hold `mcp.access` / `a2a.access` **globally** (a grant limited to one scope does not count). The protocols' own `mcp.token` / `a2a.token` work as well; see [Configuration · mcp / a2a](../configuration/index.md#mcp-a2a). The bootstrap token stops working once the first owner exists and cannot be used for MCP / A2A.
 
+## Login tickets {#login-tickets}
+
+A deployment that already has its own sign-in system (a single sign-on portal, an operations dashboard, …) can let the gateway trust the **login tickets** it issues: one click there opens the Console without a second password. A ticket only buys an ordinary session for an account that already exists in `.zhin/gateway.db`; what it can do comes from that account's role bindings, and a disabled or deleted account gets no session.
+
+### Configuration {#login-tickets-config}
+
+```yaml
+console:
+  loginTickets:
+    issuers:
+      - name: portal                       # short id shown in the audit log
+        issuer: https://sso.example.com    # the ticket's iss must equal it
+        audience: bot-prod-1               # the ticket's aud must equal or list it; tells deployments apart
+        publicKeyFile: ./keys/portal.pem   # or publicKey: ${LOGIN_TICKET_PUBLIC_KEY}, or secret: ${LOGIN_TICKET_SECRET}
+        # subjects: { "user-42": alice }   # optional: sub → Console username; when omitted, sub is the username
+        # maxAge: 300                      # optional: longest ticket lifetime (exp - iat), seconds; default 300, at most 3600
+```
+
+- One key source: `secret` (HS256 shared secret, at least 32 bytes, referenced from `.env` with `${VAR}`), or `publicKey` / `publicKeyFile` (PEM: Ed25519 → EdDSA, P-256 → ES256, RSA of 2048 bits or more → RS256). Prefer a public key: then the gateway holds nothing that can sign tickets; a private key pasted there is refused.
+- The configured key fixes the algorithm; the ticket's `alg` header is only matched against it, so `none` and algorithm swaps are refused.
+- Key rotation: two entries for the same `issuer`, each with a `keyId`; the ticket's `kid` header selects one.
+- The gateway reads this block at start; run `zhin restart` after changing it. An invalid block does not stop the gateway: it logs `gateway_login_tickets_invalid` and refuses every ticket.
+
+### Ticket format {#login-tickets-format}
+
+A ticket is a compact JWT (JWS); any JWT library can sign it:
+
+| Claim | Rule |
+| --- | --- |
+| `iss` | Equals the configured `issuer` |
+| `aud` | A string or an array that equals or contains the configured `audience` |
+| `sub` | Maps to a Console username: without `subjects` it must equal the username exactly (lowercase, no case folding or trimming) |
+| `jti` | Unique per ticket; each ticket is exchanged once, and used ones are kept in `gateway.db` until they expire |
+| `iat` / `exp` | Required; `exp - iat` at most `maxAge`; 60 seconds of clock skew are tolerated |
+| `nbf` | Optional |
+
+### Use {#login-tickets-use}
+
+- Browser: the issuer sends the user to `https://<Console address>/#ticket=<ticket>`; the ticket goes to the origin serving that Console page. When the Console and the gateway are on different origins, use `#apiBaseUrl=<gateway address>&ticket=<ticket>` (an address that is not a saved connection is confirmed first). The Console takes the fragment, removes it from the address bar at once and signs in with it (a fragment is never sent to the server and does not stay in the history).
+- API: `POST {base}/auth/ticket` with `{ "ticket": "<ticket>" }`; on success it answers `{ token, expiresAt, user }` like `/auth/login`.
+- Every refusal answers 401 with the same message; the reason (bad signature, expired, wrong audience, replayed, unknown or disabled account, not configured, …) goes only to the audit log's `detail.reason`. Failures are rate-limited per IP like password logins.
+
 ## Audit log {#audit}
 
 `iam.audit.list` (`iam.view`) pages through `console_audit_log`, filterable by principal, action and time.
@@ -126,6 +169,7 @@ On the API tokens page, click **Issue for a user**, pick the user and set a name
 | Recorded event | Details |
 | --- | --- |
 | Sign-in success / failure, sign-out, password change | Principal, IP |
+| Login ticket exchange success / failure (`auth.ticket`) | Account, `issuer`, ticket `subject`; the `reason` on failure |
 | Every `iam.*` write | Changes to users, roles, bindings, tokens |
 | RPCs mapped to a write permission | Writes on the instance are reported by the instance and written by the gateway |
 | Showing an environment variable as written (`env:reveal`) | File, variable name, principal; never the value |
