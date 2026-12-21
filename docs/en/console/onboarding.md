@@ -56,7 +56,7 @@ Progress is kept in `.zhin/onboarding.json` (not in the database, because the da
 | `GET {base}/auth/me` | Callers holding `plugin.manage` also receive `onboarding` |
 | RPC `onboarding.update` | `{ step: 'ai' \| 'adapters' \| 'finish', status: 'done' \| 'skipped' }`; needs `plugin.manage`, plus `agent.configure` for `ai` and `endpoint.manage` for `adapters` |
 
-After an existing project upgrades, steps already present in its configuration (database / adapters / AI) are marked done automatically; only the owner remains to be created.
+After an existing project upgrades, steps already present in its configuration (database / adapters / AI) are marked done automatically; only the owner remains to be created. The Sandbox is a local simulated channel and does not count as a connected chat channel: with only the Sandbox configured, the adapters step stays pending.
 
 ## CLI equivalents {#cli}
 

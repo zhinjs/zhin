@@ -11,60 +11,17 @@ description: "给插件加一个 Console 页面：pages/ 约定、页面元数�
 
 ## 写第一个页面（Pure Blueprint，推荐）
 
-绝大多数插件（记账、提醒、RSS、日历、群管、内容审核、平台适配器）需要的只是**统计卡片（`stat-cards`）+ 表格/列表（`table`）+ 过滤表单（`filter-form`）+ 操作按钮（`action-bar`）**。直接使用纯 TypeScript（`pages/<name>/index.ts`）声明 `definePageBlueprint`，由 Console UI 统一渲染：
+绝大多数插件（记账、提醒、RSS、日历、群管、内容审核、平台适配器）需要的只是**统计卡片（`stats`）+ 操作按钮（`actions`，可带表单字段）+ 表格/列表（`sections`）**。直接使用纯 TypeScript（`pages/<name>/index.ts`）声明 `definePageBlueprint`，由 Console UI 统一渲染：
 
 - **零 `.tsx`、零 `esbuild` 预打包、零 `lib/pages/*.bundle.js`、零 React 版本耦合**；
 - **多端自动投影**：同一份 Blueprint 不仅能在 Web Console 渲染，还能通过 `projectBlueprintToImCard` 自动投影为跨平台 IM 卡片消息（含交互按钮），或通过 `projectBlueprintToCliPanel` 投影为终端 CLI TUI 面板！
 
-```ts
-// pages/index/index.ts
-import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';
-
-export const meta = definePage({
-  title: '我的插件',
-  titleI18n: { en: 'My Plugin' },
-  icon: 'Box',
-  order: 10,
-});
-
-export default definePageBlueprint({
-  kind: 'custom',
-  subtitle: '插件运行概览与快捷操作',
-  statusQuery: 'status',
-  widgets: [
-    {
-      type: 'stat-cards',
-      title: '核心指标',
-      cards: [
-        { key: 'total', label: '总记录数', tone: 'accent' },
-        { key: 'active', label: '今日活跃', tone: 'success' },
-      ],
-    },
-    {
-      type: 'action-bar',
-      title: '快捷操作',
-      actions: [
-        { action: 'refresh-cache', label: '刷新缓存', variant: 'primary' },
-      ],
-    },
-    {
-      type: 'table',
-      title: '最近记录',
-      dataKey: 'items',
-      rowKey: 'id',
-      emptyText: '暂无记录',
-      columns: [
-        { key: 'id', label: 'ID' },
-        { key: 'title', label: '标题' },
-      ],
-    },
-  ],
-});
-```
+<<< ../snippets/console-page-blueprint.ts
 
 - **默认导出** `definePageBlueprint(...)`（纯数据蓝图）或重交互场景下的 React 组件。
 - **命名导出 `meta`** 声明标题、图标和排序。
 - 只有 `pages/<name>/index.ts`（或重交互插件的 `index.tsx`）是页面，同目录的其他文件可以作为辅助模块被引用。
+- 页面数据来自插件注册的 `status` RPC（返回上面的 `MyPluginStatus`），按钮的 `name` 对应同一处注册的动作（这里是 `refresh-cache`），写法见[页面数据：插件 RPC](#plugin-rpc)。完整可运行的例子见 `plugins/utils/qrcode/pages/index/index.ts`。
 
 启动 Bot 后，打开 Console 就能在导航里看到这个页面。
 

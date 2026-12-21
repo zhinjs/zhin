@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/ipad-wechat/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/ipad-wechat/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=c153df0be0e467f0 -->
+<!-- sync-adapter-docs:sha256=1bf2b6758c5b1406 -->
 
 # @zhin.js/adapter-ipad-wechat
 
@@ -43,6 +43,8 @@ pnpm add @zhin.js/adapter-ipad-wechat @wchats/ipad@0.0.1 @wchats/ipad-sign@0.0.1
 ```
 
 两个 SDK 包是可选 peer 依赖：没有安装时插件仍能加载，账号启动时报错并提示安装。两者版本必须成对。
+
+替别人部署时不想把令牌放到对方服务器上：在有令牌的机器上运行 `npx zhin vendor`，两个 SDK 会打成 tarball 放进项目 `vendor/`、依赖改成 `file:vendor/…`。把 `vendor/` 连同 `package.json`、锁文件一起交付，对方直接 `pnpm install` 即可（详见 [CLI 参考：vendor](https://zhin.js.org/cli/#vendor)）。SDK 只交给你有权分发的对象。
 
 ## 最小配置
 

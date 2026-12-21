@@ -11,60 +11,17 @@ Like commands, pages live in a **convention directory**, `pages/`, and are disco
 
 ## Your first page (Pure Blueprint, recommended)
 
-Most plugins (ledger, reminders, RSS, calendar, group moderation, content review, platform adapters) only need **stat cards (`stat-cards`) + tables/lists (`table`) + filter forms (`filter-form`) + action buttons (`action-bar`)**. Declare a pure TypeScript `definePageBlueprint` in `pages/<name>/index.ts` and let Console UI render it uniformly:
+Most plugins (ledger, reminders, RSS, calendar, group moderation, content review, platform adapters) only need **stat cards (`stats`) + action buttons (`actions`, optionally with form fields) + tables/lists (`sections`)**. Declare a pure TypeScript `definePageBlueprint` in `pages/<name>/index.ts` and let Console UI render it uniformly:
 
 - **Zero `.tsx`, zero `esbuild` pre-bundling, zero `lib/pages/*.bundle.js`, zero React version coupling**;
 - **Multi-surface projection**: the exact same Blueprint renders in Web Console, projects into cross-platform IM card messages (with interactive buttons) via `projectBlueprintToImCard`, and renders into terminal CLI TUI panels via `projectBlueprintToCliPanel`!
 
-```ts
-// pages/index/index.ts
-import { definePage, definePageBlueprint } from '@zhin.js/console/plugin';
-
-export const meta = definePage({
-  title: 'My Plugin',
-  titleI18n: { 'zh-CN': '我的插件' },
-  icon: 'Box',
-  order: 10,
-});
-
-export default definePageBlueprint({
-  kind: 'custom',
-  subtitle: 'Plugin runtime overview and quick actions',
-  statusQuery: 'status',
-  widgets: [
-    {
-      type: 'stat-cards',
-      title: 'Key Metrics',
-      cards: [
-        { key: 'total', label: 'Total Records', tone: 'accent' },
-        { key: 'active', label: 'Active Today', tone: 'success' },
-      ],
-    },
-    {
-      type: 'action-bar',
-      title: 'Quick Actions',
-      actions: [
-        { action: 'refresh-cache', label: 'Refresh Cache', variant: 'primary' },
-      ],
-    },
-    {
-      type: 'table',
-      title: 'Recent Items',
-      dataKey: 'items',
-      rowKey: 'id',
-      emptyText: 'No records yet',
-      columns: [
-        { key: 'id', label: 'ID' },
-        { key: 'title', label: 'Title' },
-      ],
-    },
-  ],
-});
-```
+<<< ../../snippets/console-page-blueprint.ts
 
 - The **default export** is a `definePageBlueprint(...)` descriptor (or a React component for heavy-interaction `.tsx` pages).
 - The **named export `meta`** declares title, icon and order.
 - Only `pages/<name>/index.ts` (or `index.tsx` for heavy-interaction plugins) is a page; other files in the folder can be imported as helpers.
+- The page reads its data from the plugin's `status` RPC (which returns `MyPluginStatus` above), and each button's `name` is an action registered in the same place (here `refresh-cache`); see [Page data: plugin RPC](#page-data-plugin-rpc). For a complete working example, see `plugins/utils/qrcode/pages/index/index.ts`.
 
 Start the bot, open Console, and the page appears in the navigation.
 
