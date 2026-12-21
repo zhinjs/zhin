@@ -14,6 +14,13 @@ import {
 const NOW = 1_800_000_000_000;
 const SECONDS = NOW / 1000;
 const SECRET = 'a-shared-secret-that-is-long-enough-1234';
+/** A 1024-bit RSA public key (fixed text: the parser must refuse it). */
+const WEAK_RSA_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC3a8Jo6Z4anbbKBu3rlkttXf5P
+eJB+Z3tPFEdgJ+ZUMBIpZ0il+5AhPiXDf5y7k51fUn0bI3ay35YGaMmv1k5A5sRZ
+/jmSepEbmLgAQMW4/dg+KmYGF3hby2886M5ORvxAqx6wRGeisRxgblFLFpZ3OoUe
+QUO+Y0xr2MbZXLu/YwIDAQAB
+-----END PUBLIC KEY-----`;
 const dirs: string[] = [];
 afterEach(async () => { await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });
 
@@ -82,7 +89,6 @@ describe('login ticket configuration', () => {
     const ed = generateKeyPairSync('ed25519');
     const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' });
     const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
-    const weak = generateKeyPairSync('rsa', { modulusLength: 1024 });
     const secp384 = generateKeyPairSync('ec', { namedCurve: 'P-384' });
     const dir = await mkdtemp(join(tmpdir(), 'zhin-ticket-key-'));
     dirs.push(dir);
@@ -94,7 +100,7 @@ describe('login ticket configuration', () => {
     expect(parse({ publicKey: pem(rsa.publicKey) })).toBe('RS256');
     // A PEM kept on one line in .env (`\n` escapes) still parses.
     expect(parse({ publicKey: pem(ed.publicKey).replace(/\n/gu, '\\n') })).toBe('EdDSA');
-    expect(() => parse({ publicKey: pem(weak.publicKey) })).toThrow(/2048/u);
+    expect(() => parse({ publicKey: WEAK_RSA_PUBLIC_KEY })).toThrow(/2048/u);
     expect(() => parse({ publicKey: pem(secp384.publicKey) })).toThrow(/P-256/u);
     expect(() => parse({ publicKeyFile: 'missing.pem' })).toThrow(LoginTicketConfigError);
     // A private key pasted by mistake is refused, not silently reduced to its public half.
