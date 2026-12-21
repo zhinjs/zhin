@@ -403,7 +403,9 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       approve(repo, demoMinor);
       repo.write('packages/demo/package.json', JSON.stringify({ name: '@test/demo', version: '1.3.0' }));
       repo.commit();
+      repo.git('tag', '@test/demo@1.3.0');
       const result = repo.check();
+      expect(result.status).toBe(0);
       expect(result.output).toContain('Published entries left in .changeset/version-policy.json');
       expect(result.output).toContain('@test/demo@1.2.0 is lower than the current version 1.3.0');
       expect(result.output).not.toContain('Stale entries in .changeset/version-policy.json');

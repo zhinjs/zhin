@@ -324,7 +324,8 @@ if (versionPolicy.defaultReleaseType !== 'patch') {
  * per package. `version` is the one approved target (`X.Y.0`): the release plan may bump
  * `package` as a minor only to exactly that version, and a version commit may carry it before
  * its tag exists. A major is never allowed, approved or not. Delete an entry once its version
- * is published (a published entry only warns: it can never match a new minor); unused entries
+ * is published (a published entry only warns: at most it could re-target that released version,
+ * which the registry collision check rejects); entries for unknown packages and unused entries
  * fail this check (see `findStaleApprovals`), so an old approval can never authorize a new minor.
  */
 function readApprovedMinors(policy) {
