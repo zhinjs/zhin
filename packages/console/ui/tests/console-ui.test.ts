@@ -279,6 +279,13 @@ describe('models moved from the Console', () => {
     expect(navigableValues(grouped)).toEqual(['', 'a']);
   });
 
+  it('searchable select is a modal popover so its list scrolls inside a Dialog', () => {
+    // A non-modal popover portaled out of a Dialog falls under the Dialog's scroll lock: wheel and
+    // trackpad scrolling of the list did nothing (Console 添加模型 → 账号).
+    const source = readFileSync(join(clientRoot, 'components/ui/searchable-select.tsx'), 'utf8');
+    expect(source).toMatch(/<Popover modal open=\{open\}/);
+  });
+
   it('confirm dialog requires the exact typed name', () => {
     expect(canSubmitConfirm({ loading: false, typed: ' users ', confirmText: 'users' })).toBe(true);
     expect(canSubmitConfirm({ loading: false, typed: 'Users', confirmText: 'users' })).toBe(false);
