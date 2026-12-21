@@ -284,6 +284,63 @@ describe('RSS Console management (edit, check, health, baseline)', () => {
     expect(status.subscriptions[0]).toMatchObject({ health: 'failed', lastError: 'HTTP 503', latestTitle: 'Brand new' });
   });
 
+  it('does not re-baseline a feed others follow, and refuses an unreadable or legacy destination change', async () => {
+    let listed = items;
+    const { db, runtime, run } = setup(async () => ({ title: 'Blog', items: listed }));
+    await run('addSubscription', { url: 'https://example.com/a', conversation });
+    // A post published after the last poll must still reach the first conversation.
+    listed = [{ title: 'Fresh', link: 'https://example.com/3', date: '', summary: '', guid: 'n3' }, ...items];
+    await run('addSubscription', { url: 'https://example.com/a', conversation: other });
+    expect((await getRssSeen(db)!.select()).map(row => row.item_guid).sort()).toEqual(['n1', 'n2']);
+
+    const [first] = await getRssSubs(db)!.select().where({ channel_id: 'g-1' });
+    await expect(run('updateSubscription', { id: String(first!.id), feedTitle: 'x', conversation: 'not a conversation' }))
+      .rejects.toMatchObject({ code: 'invalid_input' });
+
+    await getRssSubs(db)!.insert({ url: 'https://example.com/legacy', feed_title: 'Old', adapter_name: 'sandbox', endpoint_id: 'bot',
+      channel_type: 'group', channel_id: 'g-9', creator_id: 'x', creator_name: 'x', created_at: new Date().toISOString() });
+    const [legacy] = await getRssSubs(db)!.select().where({ channel_id: 'g-9' });
+    await expect(run('updateSubscription', { id: String(legacy!.id), feedTitle: 'x', conversation: JSON.stringify({ ...other, id: 'g-4' }) }))
+      .rejects.toMatchObject({ code: 'conflict' });
+    // Renaming in place still works.
+    await run('updateSubscription', { id: String(legacy!.id), feedTitle: 'Renamed', conversation: 'group:g-9' });
+    expect((await getRssSubs(db)!.select().where({ id: String(legacy!.id) }))[0]).toMatchObject({ feed_title: 'Renamed', channel_id: 'g-9' });
+
+    // Unsubscribing forgets the health of the row and of a feed nobody follows any more.
+    runtime.health!.deliveries.set(String(legacy!.id), { at: Date.now(), error: 'x' });
+    runtime.health!.feeds.set('https://example.com/legacy', { checkedAt: Date.now(), error: 'x' });
+    await run('removeSubscription', { id: String(legacy!.id) });
+    expect(runtime.health!.deliveries.has(String(legacy!.id))).toBe(false);
+    expect(runtime.health!.feeds.has('https://example.com/legacy')).toBe(false);
+    expect(runtime.health!.feeds.has('https://example.com/a')).toBe(true);
+  });
+
+  it('pushes new posts once when a check now races the scheduled poll', async () => {
+    const { db, runtime, run } = setup();
+    await run('addSubscription', { url: 'https://example.com/a', conversation });
+    const id = String((await getRssSubs(db)!.select())[0]!.id);
+    vi.spyOn(feeds, 'fetchFeed').mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 5));
+      return { title: 'Blog', items: [{ title: 'Brand new', link: 'https://example.com/3', date: '', summary: '', guid: 'n3' }, ...items] };
+    });
+    // A slow database: both checks would read the seen table before either marks the new post.
+    const seen = getRssSeen(db)!;
+    const select = seen.select.bind(seen);
+    seen.select = ((...args: Parameters<typeof select>) => {
+      const query = select(...args);
+      const where = query.where.bind(query);
+      return Object.assign(query, { where: async (...w: Parameters<typeof where>) => { const rows = await where(...w); await new Promise(resolve => setTimeout(resolve, 20)); return rows; } });
+    }) as typeof seen.select;
+    let sent = 0;
+    const counting = { ...runtime, outbound: async () => { sent += 1; } } as RssRuntime;
+    const rpc = createRssConsoleRpc(undefined, {});
+    await Promise.all([
+      rpc.methods.get('checkSubscription')!.handler({ id }, createCall(counting)),
+      rpc.methods.get('pollNow')!.handler({}, createCall(counting)),
+    ]);
+    expect(sent).toBe(1);
+  });
+
   it('lists administrator subscriptions read-only', async () => {
     const db = createInMemoryRssDb();
     const runtime: RssRuntime = { db, config: resolveRssConfig({}), outbound: null };

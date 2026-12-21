@@ -1332,7 +1332,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
               {t('取消')}
             </Button>
             <ActionButton
-              label={t('保存')}
+              label={action.submitLabel ? pickText(action.submitLabel, locale, t) : t('保存')}
               variant={action.variant === 'danger' ? 'danger' : 'primary'}
               fallbackVariant="primary"
               locale={locale}

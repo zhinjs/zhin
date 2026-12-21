@@ -388,6 +388,8 @@ export interface DeclarativeRowActionSpec<TRow = Record<string, unknown>, TData 
   readonly fields?: readonly DeclarativeActionFieldSpec[];
   /** Dialog description for an action with {@link fields}. */
   readonly description?: DeclarativeI18nText;
+  /** Submit button of the dialog of an action with {@link fields}; defaults to 「保存」 (Save). */
+  readonly submitLabel?: DeclarativeI18nText;
   readonly successMessage?: DeclarativeI18nText;
 }
 

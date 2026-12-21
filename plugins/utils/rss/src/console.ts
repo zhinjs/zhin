@@ -193,7 +193,10 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime, options: RssCon
               if (inConversation.length >= runtime.config.maxPerGroup) {
                 throw new PluginConsoleRpcError('conflict', `这个会话已有 ${runtime.config.maxPerGroup} 个订阅，达到上限（maxPerGroup）`);
               }
-              await markItemsSeen(runtime, url, feed.items);
+              // Baseline only a feed nobody follows yet: existing subscribers still wait for the items
+              // published since the last poll.
+              const followers = await Subs.select().where({ url });
+              if (followers.length === 0) await markItemsSeen(runtime, url, feed.items);
               const newest = feed.items[0];
               runtime.health?.feeds.set(url, {
                 checkedAt: Date.now(),
@@ -271,10 +274,17 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime, options: RssCon
           if (!Subs) {
             throw new PluginConsoleRpcError('unavailable', 'RSS 订阅表尚未初始化');
           }
+          const removed = url ? await Subs.select().where({ url }) : await Subs.select().where({ id });
           if (url) {
             await Subs.delete().where({ url });
           } else {
             await Subs.delete().where({ id });
+          }
+          // Forget health for the removed rows, and for feeds nobody follows any more.
+          for (const sub of removed) {
+            runtime.health?.deliveries.delete(String(sub.id));
+            const feedUrl = String(sub.url ?? '');
+            if (feedUrl && (await Subs.select().where({ url: feedUrl })).length === 0) runtime.health?.feeds.delete(feedUrl);
           }
           return {
             ok: true,
@@ -298,10 +308,13 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime, options: RssCon
           if (!title) throw new PluginConsoleRpcError('invalid_input', '名称不能为空');
           const patch: Record<string, unknown> = { feed_title: title };
           let scope: Parameters<typeof subscriptionMigrationScope>[0] | undefined;
-          // An unchanged legacy address (`group:123`) or an empty picker keeps the destination.
+          // An empty picker or the row's own legacy address (`group:123`, as the page shows it) keeps
+          // the destination; anything else must parse as a conversation.
           const rawTarget = input.conversation;
-          const pickedTarget = typeof rawTarget === 'string' && rawTarget.trim().startsWith('{') ? rawTarget
-            : rawTarget && typeof rawTarget === 'object' ? rawTarget : undefined;
+          const legacyAddress = `${String(row.channel_type ?? '')}:${String(row.channel_id ?? '')}`;
+          const keep = rawTarget === undefined || rawTarget === null
+            || (typeof rawTarget === 'string' && (rawTarget.trim() === '' || rawTarget.trim() === legacyAddress));
+          const pickedTarget = keep ? undefined : rawTarget;
           if (pickedTarget !== undefined) {
             const target = consoleSubscriptionTarget(pickedTarget);
             const channel: ChannelInfo = {
@@ -315,6 +328,10 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime, options: RssCon
             };
             const nextScope = subscriptionScope(channel);
             if (nextScope.target_json !== row.target_json) {
+              if (!row.target_json) {
+                // Legacy rows belong to a historical scope that is still awaiting the target migration.
+                throw new PluginConsoleRpcError('conflict', '这条旧版订阅还没完成数据迁移，暂时不能换会话；可以先退订再重新添加');
+              }
               const clash = await Subs.select().where({ url, ...nextScope });
               if (clash.some((other) => String(other.id) !== id)) {
                 throw new PluginConsoleRpcError('conflict', '目标会话已订阅此 RSS 源');
@@ -359,8 +376,9 @@ export function createRssConsoleRpc(defaultRuntime?: RssRuntime, options: RssCon
         requiredPermissions: ['rss:write'],
         async handler(_input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
           const runtime = resolveRssRuntime(call, defaultRuntime);
+          const startedAt = Date.now();
           const result = await pollAllFeeds(runtime);
-          const failed = [...(runtime.health?.feeds.values() ?? [])].filter((feed) => feed.error).length;
+          const failed = [...(runtime.health?.feeds.values() ?? [])].filter((feed) => feed.error && feed.checkedAt >= startedAt).length;
           return {
             ok: true,
             polledAt: Date.now(),

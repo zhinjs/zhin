@@ -270,7 +270,7 @@ export function renderSmartValue(
   }
   if (type === 'badge') {
     const text = String(raw);
-    return <ToneBadge tone={spec?.toneMap?.[text] ?? classifySemanticStatus(text) ?? 'neutral'}>{spec?.labels?.[text] ?? text}</ToneBadge>;
+    return <ToneBadge tone={spec?.toneMap?.[text] ?? classifySemanticStatus(text) ?? 'neutral'}>{(spec?.labels && Object.prototype.hasOwnProperty.call(spec.labels, text) ? spec.labels[text] : undefined) ?? text}</ToneBadge>;
   }
   if (typeof raw === 'string' && spec?.labels && Object.prototype.hasOwnProperty.call(spec.labels, raw)) {
     return spec.labels[raw];

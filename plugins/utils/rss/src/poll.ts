@@ -122,6 +122,24 @@ async function pushToSubscribers(input: RssFeedPushRequest): Promise<number> {
  * Check subscribed feeds for new items and mark them seen.
  * When OutboundHost is wired, pushes formatted text to each subscriber channel.
  */
+const feedLocks = new WeakMap<object, Map<string, Promise<void>>>();
+
+/** Runs `work` after every earlier check of the same feed (same database) has finished. */
+async function withFeedLock(runtime: RssRuntime, url: string, work: () => Promise<void>): Promise<void> {
+  const key = (runtime.db && typeof runtime.db === 'object' ? runtime.db : runtime) as object;
+  let locks = feedLocks.get(key);
+  if (!locks) feedLocks.set(key, locks = new Map());
+  const previous = locks.get(url) ?? Promise.resolve();
+  const current = previous.then(work);
+  const tail = current.catch(() => undefined);
+  locks.set(url, tail);
+  try {
+    await current;
+  } finally {
+    if (locks.get(url) === tail) locks.delete(url);
+  }
+}
+
 export async function checkSubscriptions(runtime: RssRuntime, options: {
   urls: readonly string[];
   locale?: Locale;
@@ -137,7 +155,9 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
   let totalNew = 0;
   let pushed = 0;
 
-  for (const url of options.urls) {
+  // One check per feed at a time: a Console "check now" racing the scheduled poll would otherwise
+  // read the seen table before either marks the new items and push them twice.
+  for (const url of options.urls) await withFeedLock(runtime, url, async () => {
     try {
       const { title, items } = await fetchFeed(url, runtime.config);
       const newest = items[0];
@@ -163,7 +183,7 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
         && !isStale(item, now - SEEN_RETENTION_MS));
       if (newItems.length === 0) {
         parts.push(t(locale, 'noNew', { title: title || url }));
-        continue;
+        return;
       }
       await markItemsSeen(runtime, url, newItems, seenGuids);
       totalNew += newItems.length;
@@ -179,7 +199,7 @@ export async function checkSubscriptions(runtime: RssRuntime, options: {
         ...(previous?.latest ? { latest: previous.latest } : {}),
       });
     }
-  }
+  });
 
   if (parts.length === 0) return { text: t(locale, 'nothingToCheck'), totalNew: 0, pushed: 0 };
   const pushNote = runtime.outbound
