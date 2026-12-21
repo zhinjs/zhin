@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/qq/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/qq/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=2d2f27c736225a86 -->
+<!-- sync-adapter-docs:sha256=269c43006acd2146 -->
 
 # @zhin.js/adapter-qq
 

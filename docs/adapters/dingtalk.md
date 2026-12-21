@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/dingtalk/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/dingtalk/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=8baaa6356352139e -->
+<!-- sync-adapter-docs:sha256=30f2f878a4cb79f1 -->
 
 # @zhin.js/adapter-dingtalk
 
