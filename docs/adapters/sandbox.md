@@ -8,7 +8,7 @@ tier: Stable
 本页由 [`plugins/adapters/sandbox/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/sandbox/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=90567c1b61f4727b -->
+<!-- sync-adapter-docs:sha256=e3f76aa47f7617bf -->
 
 # @zhin.js/adapter-sandbox
 
