@@ -374,7 +374,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
     <Button
       type="button"
       variant="ghost"
-      size="sm"
+      size="icon"
       aria-expanded={expandedSet.has(key)}
       aria-label={expandedSet.has(key) ? t('收起详情') : t('展开详情')}
       onClick={() => toggleExpanded(key)}

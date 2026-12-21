@@ -249,7 +249,17 @@ export default definePageBlueprint<RssConsoleStatus>({
           toneMap: { scheduled: 'success', paused: 'neutral', unknown: 'warning', failed: 'danger', cancelled: 'neutral' },
           labels: ADMIN_STATE_LABELS,
         },
-        { key: 'lastRunAt', label: { zh: '上次推送', en: 'Last Delivered' }, type: 'datetime', sortable: true },
+        {
+          key: 'lastRunAt',
+          label: { zh: '上次推送', en: 'Last Delivered' },
+          sortable: true,
+          // Short form: this read-only list only says roughly when the task last ran.
+          render: (value, _row, ctx) => {
+            const time = typeof value === 'string' && value ? new Date(value) : undefined;
+            if (!time || Number.isNaN(time.getTime())) return ctx.locale === 'en' ? 'Not yet' : '还没推送过';
+            return time.toLocaleString(ctx.locale === 'en' ? 'en' : 'zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+          },
+        },
       ],
     },
     {
