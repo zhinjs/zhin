@@ -912,12 +912,36 @@ const COMMAND_SIDE_EFFECTS: Readonly<Record<string, (args: readonly string[]) =>
   file: args => args.some(arg => /^-[A-Za-z]*C/.test(arg) || arg === '--compile'),
   rg: args => args.some(arg => arg.startsWith('--pre') || arg.startsWith('--hostname-bin')),
   ag: args => args.some(arg => arg.startsWith('--pager')),
-  ack: args => args.some(arg => arg.startsWith('--pager')),
   less: args => args.some(arg => /^-[A-Za-z]*[oO]/.test(arg) || /^--log-file/i.test(arg)),
-  // `printf -v NAME` assigns a variable: a subscript in NAME is evaluated and can run commands
+  // Older ack evaluates `--output` as Perl.
+  ack: args => args.some(arg => arg.startsWith('--pager') || arg.startsWith('--output')),
+  // `printf -v NAME` assigns a variable; an array subscript in NAME is evaluated and can run commands
   // (`printf -v 'a[$(id)]' x`), and `-v PATH` changes what later segments run.
   printf: args => args.some(arg => arg.startsWith('-v')),
+  // Follows the file forever: never finishes on its own.
+  tail: args => args.some(arg => /^-[A-Za-z]*[fF]/.test(arg) || arg.startsWith('--follow')),
 };
+
+/**
+ * Expansions whose subscript or arithmetic bash evaluates even when the command substitution in it is
+ * single-quoted (`echo ${a['$(id)']}`, `$[ ... ]`), so `findUnsafeShellSyntax` cannot see the command.
+ */
+function hasEvaluatedExpansion(segment: string): boolean {
+  if (segment.includes('$[')) return true;
+  // One pass (no regex backtracking on `${${${...`): a `[` before the `}` that closes a `${`.
+  // A later `${` before `close` shares the same `close` and the same check, so the search resumes after it.
+  let start = segment.indexOf('${');
+  while (start !== -1) {
+    const close = segment.indexOf('}', start + 2);
+    if (close === -1) return segment.includes('[', start + 2);
+    if (segment.slice(start + 2, close).includes('[')) return true;
+    start = segment.indexOf('${', close + 1);
+  }
+  return false;
+}
+
+/** bash opens `/dev/tcp/host/port` and `/dev/udp/...` as network sockets (and resolves the host name). */
+const NETWORK_DEVICE_PATH = /\/dev\/(?:tcp|udp)\//u;
 
 function isBenignRedirectTarget(target: string): boolean {
   return target === '/dev/null' || /^&(\d+|-)$/.test(target);
@@ -943,6 +967,8 @@ export function findBashWriteOrExecRisk(segment: string): string | undefined {
     const reason = findUnsafeInputRedirect(source);
     if (reason) return reason;
   }
+  if (hasEvaluatedExpansion(segment)) return '命令含带下标或算术求值的展开，可执行任意命令。';
+  if (NETWORK_DEVICE_PATH.test(segment)) return '命令访问 /dev/tcp 或 /dev/udp，会建立网络连接。';
   const writeTarget = scan.outputRedirects.find(target => !isBenignRedirectTarget(target));
   if (writeTarget !== undefined) return `命令含输出重定向（写入 ${writeTarget || '文件'}）。`;
 

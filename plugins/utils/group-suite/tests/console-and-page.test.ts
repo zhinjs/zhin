@@ -144,6 +144,25 @@ describe('@zhin.js/plugin-group-suite Console RPC & Declarative Page', () => {
     const addedTeach = afterTeachAdd.keywords.find(k => k.kind === 'teach' && k.keyword === '晚安')!;
     expect(addedTeach.id).toBe(`teach::${addedTeach.groupId}::晚安`);
 
+    // update-rule changes the reply in place, for Q&A and (ephemeral) keyword rules alike.
+    const updateRule = rpc.methods.get('updateRule')!;
+    expect(updateRule.requiredPermissions).toEqual([GROUP_SUITE_WRITE_PERMISSION]);
+    await updateRule.handler({ kind: 'teach', groupId: addedTeach.groupId, keyword: '晚安', reply: '晚安，明天见' }, runtimeCall);
+    await updateRule.handler({ kind: 'keyword', groupId: conversationKey(groupInput.conversation), keyword: '你好', reply: '你好呀' }, runtimeCall);
+    const afterUpdate = (await statusMethod!.handler({}, runtimeCall)) as unknown as GroupSuiteConsoleStatus;
+    expect(afterUpdate.keywords.find(k => k.keyword === '晚安')?.reply).toBe('晚安，明天见');
+    expect(afterUpdate.keywords.find(k => k.keyword === '你好')?.reply).toBe('你好呀');
+    expect(afterUpdate.qaCount).toBe(3);
+    // A regex rule sharing the question text with a plain rule is edited on its own.
+    await teachAdd(groupInput, { ...config, teachAllowRegex: true }, '晚安 正则晚安', true, runtime);
+    await updateRule.handler({ kind: 'teach', groupId: addedTeach.groupId, keyword: '晚安', regex: true, reply: '正则改过' }, runtimeCall);
+    const twoNights = ((await statusMethod!.handler({}, runtimeCall)) as unknown as GroupSuiteConsoleStatus).keywords.filter(k => k.keyword === '晚安');
+    expect(twoNights.map(k => [k.id.endsWith('::regex'), k.reply]).sort()).toEqual([[false, '晚安，明天见'], [true, '正则改过']]);
+    await expect(updateRule.handler({ kind: 'teach', groupId: addedTeach.groupId, keyword: '不存在', reply: 'x' }, runtimeCall))
+      .rejects.toMatchObject({ code: 'not_found' });
+    await expect(updateRule.handler({ kind: 'teach', groupId: addedTeach.groupId, keyword: '晚安', reply: ' ' }, runtimeCall))
+      .rejects.toMatchObject({ code: 'invalid_input' });
+
     // Empty groupId must be rejected by remove-rule.
     await expect(removeRule.handler({ kind: 'teach', groupId: '', keyword: '晚安' }, runtimeCall))
       .rejects.toMatchObject({ code: 'invalid_input' });

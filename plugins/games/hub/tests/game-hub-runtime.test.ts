@@ -247,14 +247,18 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
 
     expect(snapshot).toEqual({
       gameCount: 1,
+      playerCount: 2,
+      topPlayer: { userName: 'Alice', gameName: '猜数字', totalScore: 15 },
       games: [
         {
           id: 'guess',
           name: '猜数字',
+          icon: '🔢',
           aliases: 'guess',
           minPlayers: 1,
           maxPlayers: 1,
           description: '1~100 七步猜中神秘数',
+          startCommand: 'guess 开始',
         },
       ],
       leaderboardCount: 2,
@@ -393,6 +397,57 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
     expect(bp.actions?.map(a => a.name)).toEqual(['query-stats', 'query-leaderboard']);
     expect(bp.actions?.every(a => a.modal)).toBe(true);
     expect(bp.sections?.map(s => s.id)).toEqual(['games', 'leaderboard', 'userStats']);
+
+    type Render = (value: unknown, row: Record<string, unknown>, ctx: { locale: string }) => unknown;
+    const full = (pageComponent as unknown as {
+      spec: {
+        stats: readonly { key: string; value: unknown }[];
+        sections: readonly { id: string; emptyAction?: string; columns: readonly { key: string; render?: Render }[] }[];
+      };
+    }).spec;
+    const gameColumns = full.sections[0]!.columns;
+    const players = gameColumns.find(c => c.key === 'minPlayers')!.render!;
+    expect(players(1, { minPlayers: 1, maxPlayers: 1 }, { locale: 'zh-CN' })).toBe('1 人');
+    expect(players(2, { minPlayers: 2, maxPlayers: 4 }, { locale: 'en' })).toBe('2–4');
+    const name = gameColumns.find(c => c.key === 'name')!.render!;
+    expect(name('猜数字', { name: '猜数字', icon: '🔢' }, { locale: 'zh-CN' })).toBe('🔢 猜数字');
+    const record = full.sections[2]!.columns.find(c => c.key === 'wins')!.render!;
+    expect(record(3, { wins: 3, losses: 1, draws: 0 }, { locale: 'zh-CN' })).toBe('3 / 1 / 0');
+    expect(full.sections.map(s => s.emptyAction)).toEqual([undefined, 'query-leaderboard', 'query-stats']);
+    const top = full.stats.find(s => s.key === 'topPlayer')!.value as (data: unknown, ctx: { locale: string }) => unknown;
+    expect(top({ topPlayer: null }, { locale: 'zh-CN' })).toBe('还没有人上榜');
+    expect(top({ topPlayer: null }, { locale: 'en' })).toBe('Nobody yet');
+    expect(players(1, { minPlayers: 1, maxPlayers: 1 }, { locale: 'en' })).toBe('1');
+    expect(name('Guess', { name: 'Guess', icon: '' }, { locale: 'en' })).toBe('Guess');
+    expect(top({ topPlayer: { userName: 'Alice', gameName: '猜数字', totalScore: 15 } }, { locale: 'zh-CN' })).toBe('Alice');
+  });
+});
+
+describe('game hub console player counts', () => {
+  it('leaves out players with no games and counts the rest once', async () => {
+    const game = { id: 'guess', title: '猜数字', icon: '🔢', description: 'd', commandPath: 'guess', aliases: [] };
+    const stats: Record<string, { gameId: string; wins: number; losses: number; draws: number; games: number; totalScore: number }[]> = {
+      u1: [{ gameId: 'guess', wins: 2, losses: 1, draws: 0, games: 3, totalScore: 9 }],
+      ghost: [{ gameId: 'guess', wins: 0, losses: 0, draws: 0, games: 0, totalScore: 0 }],
+    };
+    const index = {
+      list: () => [game],
+      get: (id: string) => (id === 'guess' ? game : undefined),
+      getLeaderboard: async () => [],
+      getUserStats: async (userId: string) => stats[userId] ?? [],
+      formatCommand: () => undefined,
+    };
+    const rpc = createGameHubConsoleRpc(index as never, {
+      knownPlayers: () => [{ userId: 'u1', userName: 'Alice' }, { userId: 'ghost', userName: 'Ghost' }],
+    });
+    const call = { signal: new AbortController().signal, runtime: { owner: 'root/game-hub', generation: 1, operator: true } as never };
+    const snapshot = await rpc.methods.get('status')?.handler({}, call) as Record<string, unknown>;
+    expect(snapshot).toMatchObject({
+      playerCount: 1,
+      topPlayer: { userName: 'Alice', gameName: '猜数字', totalScore: 9 },
+      userStatsCount: 1,
+      userStats: [{ userId: 'u1' }],
+    });
   });
 });
 

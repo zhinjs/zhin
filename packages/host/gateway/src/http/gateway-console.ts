@@ -106,6 +106,7 @@ export interface GatewayConsole {
   /**
    * Writes the store marker into the project database if it is missing (after the first owner was
    * created and after the instance first reported ready: a first-run project file exists by then).
+   * {@link GatewayConsole.close} waits for a write in flight; after close it does nothing.
    */
   ensureStoreMarker(): Promise<void>;
   /** Socket-only `gateway.console.*` (`zhin console init` / `zhin console user` beside the gateway). */
@@ -151,6 +152,8 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
   let closed = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let opening: Promise<void> | undefined;
+  /** Store-marker checks in flight (fire-and-forget callers): `close()` waits for them. */
+  const markerChecks = new Set<Promise<void>>();
   const iam = (): ConsoleIamService | undefined => connection.service;
 
   const disposers: Array<() => void> = [];
@@ -264,8 +267,19 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
     logger.info(formatCompact({ op: 'gateway_store_open', file: store.filename }));
   }
 
-  /** Writes the project database's store marker if missing; a foreign marker closes the Console. */
-  async function ensureStoreMarker(): Promise<void> {
+  /**
+   * Writes the project database's store marker if missing; a foreign marker closes the Console.
+   * Tracked, so `close()` does not return while the check still opens the project database (its
+   * SQLite file would be written after the gateway stopped).
+   */
+  function ensureStoreMarker(): Promise<void> {
+    if (closed) return Promise.resolve();
+    const check = checkStoreMarker().finally(() => { markerChecks.delete(check); });
+    markerChecks.add(check);
+    return check;
+  }
+
+  async function checkStoreMarker(): Promise<void> {
     const store = connection.database;
     if (!store || pending !== undefined) return;
     try {
@@ -410,6 +424,7 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
         for (const dispose of disposers.splice(0).reverse()) {
           try { dispose(); } catch { /* keep closing */ }
         }
+        await Promise.allSettled([...markerChecks]);
         await opening?.catch(() => undefined);
         await disconnect();
       })();

@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/kook/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/kook/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=bc5d8ae11013faff -->
+<!-- sync-adapter-docs:sha256=4772f4623df4bce1 -->
 
 # @zhin.js/adapter-kook
 
