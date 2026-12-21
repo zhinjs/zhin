@@ -25,6 +25,44 @@ Most plugins (ledger, reminders, RSS, calendar, group moderation, content review
 
 Start the bot, open Console, and the page appears in the navigation.
 
+### Management pages: edit, pause, empty states {#manage-records}
+
+Pages for subscriptions, reminders or rules need more than list, create and delete: records must be editable and pausable, and an empty list should say what to do next. Blueprints support this directly:
+
+```ts
+sections: [{
+  id: 'subscriptions',
+  items: 'subscriptions',
+  rowKey: 'id',
+  totalKey: 'subscriptionCount',     // when status returns only the first N rows: "Showing the first N of M"
+  emptyText: { zh: '还没有订阅', en: 'No subscriptions yet' },
+  emptyDescription: { zh: '也可以在聊天里发送 rss add <地址>', en: 'Or send rss add <url> in a chat' },
+  emptyAction: 'add-subscription',   // a button for this page action in the empty state
+  rowActions: [
+    {
+      name: 'update-subscription',
+      label: { zh: '编辑', en: 'Edit' },
+      // A row action with fields opens an edit dialog; each field starts from the row's value under its key
+      // (objects as JSON, e.g. the delivery conversation)
+      fields: [
+        { key: 'feedTitle', label: { zh: '名称', en: 'Title' }, required: true },
+        { key: 'conversation', label: { zh: '推送到会话', en: 'Deliver to' }, type: 'conversation' },
+      ],
+      // Without params the payload is { id: <row key>, ...form values }
+    },
+    { name: 'pause', label: { zh: '暂停', en: 'Pause' }, hidden: (row) => row.paused === true },
+    { name: 'resume', label: { zh: '恢复', en: 'Resume' }, hidden: (row) => row.paused !== true },
+  ],
+  columns: [/* … */],
+}],
+stats: [
+  // Read configuration in plain words: { $cron } turns "0 */5 * * * *" into "Every 5 minutes"; unknown shapes stay raw
+  { key: 'poll', label: { zh: '轮询', en: 'Polling' }, value: { $cron: 'pollCron' } },
+],
+```
+
+With more than two header actions, only `variant: 'primary'` ones (or the first, when none is) stay in the header; the rest go to a "More" menu, dangerous ones last and still confirmed. Set `overflow: true` / `false` to choose yourself.
+
 ### Multi-surface projection (Web Console / IM Card / CLI TUI)
 
 `@zhin.js/console-contract` includes zero-dependency projectors so commands or CLI tools can reuse your page Blueprint and `status` payload directly:
