@@ -52,24 +52,19 @@ export default defineCommand('nickname', async ({ prompt }) => {
 ```
 
 ::: details Single-file style
-If you don't want folders, register the same definition in `plugin.ts`; the result is identical:
+If you don't want folders, put the same definition in `plugin.ts` as a named export instead of `export default`. **The export name is the command name**:
 
 ```ts
-import { definePlugin } from 'zhin.js';
-import { defineCommand } from 'zhin.js/command';
+// plugin.ts — same as `export default defineCommand(...)` in commands/hello/index.ts
+import { defineCommand } from 'zhin.js';
 
-export default definePlugin({
-  name: 'my-bot',
-  setup({ addCommand }) {
-    addCommand('hello', defineCommand({
-      description: 'Say hello',
-      execute: () => 'Hello from one file.',
-    }));
-  },
+export const hello = defineCommand({
+  description: 'Say hello',
+  execute: () => 'Hello from one file.',
 });
 ```
 
-Both styles share the same command table and conflict detection. As commands grow, move them into `commands/`; editing one then reloads only that file.
+Both styles share the same command table and conflict detection, and `plugin.ts` may still `export default definePlugin({...})`. As commands grow, move them into `commands/`; editing one then reloads only that file. See [Single-file style](./conventions.md#single-file).
 :::
 
 ## Fixed replies and pattern triggers

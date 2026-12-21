@@ -9,11 +9,11 @@
 只想快速验证想法？一个 `plugin.ts` 就够了，不需要配置文件、数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)）。Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`：
 
 ```ts
-import { command } from 'zhin.js';
+import { defineCommand } from 'zhin.js';
 
-command('hello', () => 'Hello from single-file-bot! 👋', { description: '打招呼' });
-command(
-  '问候',
+export const hello = defineCommand(() => 'Hello from single-file-bot! 👋', { description: '打招呼' });
+
+export const 问候 = defineCommand(
   async ({ prompt }) => {
     const name = await prompt('怎么称呼你？');
     return name ? `你好，${name}！很高兴认识你` : '已取消输入';
@@ -21,6 +21,8 @@ command(
   { description: '交互式输入示例' },
 );
 ```
+
+导出名就是命令名。以后拆成目录时，把它挪到 `commands/hello/index.ts` 并改成 `export default`，定义本身不用改（见[单文件写法](../authoring/conventions.md#single-file)）。
 
 需要时再按需扩展：
 - **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）

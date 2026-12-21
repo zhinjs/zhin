@@ -27,6 +27,31 @@ my-plugin/
 
 Skill 和 Agent 是例外：它们用 Markdown / JSON 描述，入口分别是 `skills/<name>/SKILL.md` 和 `agents/<name>/agent.json`。
 
+## 单文件写法 {#single-file}
+
+不想建目录时，能力可以直接写在 `plugin.ts` 里。**写法和约定目录完全一样，只有名字的来源不同**：目录里 `export default`，名字取目录名；`plugin.ts` 里用命名导出，名字取导出名。
+
+| 约定目录 | `plugin.ts` 单文件 |
+| --- | --- |
+| `commands/hello/index.ts`：`export default defineCommand(...)` | `export const hello = defineCommand(...)` |
+| `components/status-card/index.tsx`：`export default defineComponent(...)` | `export const statusCard = defineComponent(...)` |
+| `middlewares/audit/index.ts`：`export default defineMiddleware(...)` | `export const audit = defineMiddleware(...)` |
+| `handlers/on-join/index.ts`：`export default defineHandler('notice.group.increase', ...)` | `export const onJoin = defineHandler('notice.group.increase', ...)` |
+| `schedules/morning/index.ts`：`export default defineSchedule('0 0 9 * * *', ...)` | `export const morning = defineSchedule('0 0 9 * * *', ...)` |
+
+```ts
+// plugin.ts
+import { defineCommand } from 'zhin.js';
+
+export const hello = defineCommand(() => '你好', { description: '打招呼' });
+```
+
+- `defineCommand`、`defineComponent`、`defineMiddleware`、`defineHandler`、`defineSchedule` 都能从 `zhin.js` 直接导入，两种写法用同一个 import。
+- 驼峰导出名转成连字符：`statusCard` → `status-card`，`_` 也变成 `-`。中文导出名原样使用（`export const 问候 = ...` → `/问候`）。
+- `plugin.ts` 同时 `export default definePlugin({ ... })` 时，命名导出的能力照样注册。`setup` 里把同一个定义对象再 `addCommand` 一次不会重复注册；名字相同但定义不同会启动报错。
+- 带空格的子命令（`commands/group/mute/`）和参数目录（`[name]/`）只能用目录表达；名字要运行时才知道时用 `setup({ addCommand })`。
+- 旧的 `command('hello', ...)`、`handler(...)`、`middleware(...)`、`schedule(...)` 顶层写法仍然能用，但已不推荐。
+
 ## 目录速查
 
 | 目录 | 用来做什么 | 默认导出 | 详细文档 |

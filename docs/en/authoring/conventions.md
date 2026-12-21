@@ -27,6 +27,31 @@ my-plugin/
 
 Skills and Agents are the exception: they are described in Markdown / JSON, with entries `skills/<name>/SKILL.md` and `agents/<name>/agent.json`.
 
+## Single-file style {#single-file}
+
+If you don't want folders, write capabilities straight in `plugin.ts`. **The code is the same as in convention directories; only where the name comes from differs**: a folder file uses `export default` and takes the folder name, `plugin.ts` uses a named export and takes the export name.
+
+| Convention directory | Single `plugin.ts` |
+| --- | --- |
+| `commands/hello/index.ts`: `export default defineCommand(...)` | `export const hello = defineCommand(...)` |
+| `components/status-card/index.tsx`: `export default defineComponent(...)` | `export const statusCard = defineComponent(...)` |
+| `middlewares/audit/index.ts`: `export default defineMiddleware(...)` | `export const audit = defineMiddleware(...)` |
+| `handlers/on-join/index.ts`: `export default defineHandler('notice.group.increase', ...)` | `export const onJoin = defineHandler('notice.group.increase', ...)` |
+| `schedules/morning/index.ts`: `export default defineSchedule('0 0 9 * * *', ...)` | `export const morning = defineSchedule('0 0 9 * * *', ...)` |
+
+```ts
+// plugin.ts
+import { defineCommand } from 'zhin.js';
+
+export const hello = defineCommand(() => 'Hello', { description: 'Say hello' });
+```
+
+- `defineCommand`, `defineComponent`, `defineMiddleware`, `defineHandler` and `defineSchedule` all import from `zhin.js`, so both styles share one import.
+- camelCase export names become kebab-case: `statusCard` → `status-card`, and `_` becomes `-`. Non-ASCII names are used as-is (`export const 问候 = ...` → `/问候`).
+- When `plugin.ts` also does `export default definePlugin({ ... })`, the named exports still register. Passing the same definition object to `addCommand` in `setup` does not register it twice; the same name with a different definition fails at startup.
+- Space-separated subcommands (`commands/group/mute/`) and parameter folders (`[name]/`) need directories; for names only known at runtime use `setup({ addCommand })`.
+- The old top-level `command('hello', ...)`, `handler(...)`, `middleware(...)` and `schedule(...)` helpers still work but are no longer recommended.
+
 ## Quick lookup
 
 | Folder | What it's for | Default export | Docs |

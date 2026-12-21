@@ -52,24 +52,19 @@ export default defineCommand('改昵称', async ({ prompt }) => {
 ```
 
 ::: details 单文件写法
-不想建目录时，可以在 `plugin.ts` 里注册同一个定义，效果完全相同：
+不想建目录时，把同一个定义写进 `plugin.ts`，`export default` 换成命名导出，**导出名就是命令名**：
 
 ```ts
-import { definePlugin } from 'zhin.js';
-import { defineCommand } from 'zhin.js/command';
+// plugin.ts —— 与 commands/hello/index.ts 里的 `export default defineCommand(...)` 等价
+import { defineCommand } from 'zhin.js';
 
-export default definePlugin({
-  name: 'my-bot',
-  setup({ addCommand }) {
-    addCommand('hello', defineCommand({
-      description: '打个招呼',
-      execute: () => 'Hello from one file.',
-    }));
-  },
+export const hello = defineCommand({
+  description: '打个招呼',
+  execute: () => 'Hello from one file.',
 });
 ```
 
-两种写法共用同一套命令表和冲突检测。命令变多后移到 `commands/` 目录，修改单个命令时只会重载这一个文件。
+两种写法共用同一套命令表和冲突检测；`plugin.ts` 同时 `export default definePlugin({...})` 也没关系。命令变多后移到 `commands/` 目录，修改单个命令时只会重载这一个文件。详见[单文件写法](./conventions.md#single-file)。
 :::
 
 ## 固定回复与正则触发

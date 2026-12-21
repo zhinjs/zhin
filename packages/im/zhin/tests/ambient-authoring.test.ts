@@ -6,7 +6,12 @@ import {
   PluginScheduleHost,
   command,
   component,
+  defineCommand,
+  defineComponent,
+  defineHandler,
+  defineMiddleware,
   definePlugin,
+  defineSchedule,
   handler,
   middleware,
   recordAmbientCapability,
@@ -25,6 +30,7 @@ import {
 import middlewareFeature, { middlewareFeatureId, type MiddlewareIndex } from '@zhin.js/middleware';
 import scheduleFeature, { scheduleFeatureId, type ScheduleIndex } from '@zhin.js/schedule-feature';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
+import { defineFeatureProvider, featureId, type CapabilitySlot } from '@zhin.js/kernel';
 
 const tempDirs: string[] = [];
 
@@ -468,5 +474,190 @@ describe('zero-boilerplate ambient authoring (Plan C)', () => {
       },
     });
     expect(plugin.name).toBe('typed-setup-test');
+  });
+
+  it('registers named defineX exports alongside a default definePlugin, once per definition', async () => {
+    const dir = createTempProject('unified-export-bot');
+    const entryPath = join(dir, 'bot.ts');
+    const seen: unknown[] = [];
+
+    const modules = new DynamicModuleRuntime(
+      dir,
+      new Map([
+        [
+          entryPath,
+          () => {
+            const hello = defineCommand(() => 'hi', { description: 'Say hello' });
+            const shared = defineCommand(() => 'shared');
+            const audit = defineMiddleware(async (_ctx, next) => next());
+            const onJoin = defineHandler('notice.group.increase', (ev) => {
+              seen.push(ev);
+            });
+            const card = defineComponent((props: { title: string }) => props.title);
+            const morning = defineSchedule('0 0 9 * * *', () => {});
+            return {
+              default: definePlugin({
+                name: 'unified-export-bot',
+                setup({ addCommand }) {
+                  // Registering an exported definition in setup must not register it twice.
+                  addCommand('also-shared', shared);
+                  addCommand('ping', () => 'pong');
+                },
+              }),
+              hello,
+              shared,
+              audit,
+              onJoin,
+              card,
+              morning,
+            };
+          },
+        ],
+      ]),
+    );
+
+    const scheduleStub = createStubScheduleHost();
+    const runtime = new RootRuntime({
+      projectRoot: dir,
+      modules,
+      environment: { name: 'test', mode: 'test', platform: 'node' },
+      config: { configVersion: 2, plugins: {} },
+      installResources: ({ resources }) => {
+        resources.provide(scheduleHostToken, scheduleStub.host);
+      },
+    });
+
+    try {
+      const snapshot = await runtime.start();
+      const commands = snapshot.projections.get(commandFeatureId) as CommandIndex;
+      expect(commands.list().map((c) => c.name).sort()).toEqual(['also-shared', 'hello', 'ping']);
+      expect(await commands.execute('hello')).toBe('hi');
+      expect(commands.list().find((c) => c.name === 'hello')?.description).toBe('Say hello');
+
+      const handlers = snapshot.projections.get(handlerFeatureId) as HandlerIndex;
+      expect(handlers.list().map((h) => [h.name, h.event])).toEqual([['on-join', 'notice.group.increase']]);
+      await handlers.dispatch('notice.group.increase', ['member-1']);
+      expect(seen).toEqual(['member-1']);
+
+      const middlewares = snapshot.projections.get(middlewareFeatureId) as MiddlewareIndex;
+      expect(middlewares.list().map((m) => m.name)).toEqual(['audit']);
+
+      const components = snapshot.projections.get(componentFeatureId) as ComponentIndex;
+      expect(components.list().map((c) => c.name)).toEqual(['card']);
+
+      expect(scheduleStub.registered).toEqual([
+        { id: expect.stringContaining('morning'), cron: '0 0 9 * * *' },
+      ]);
+    } finally {
+      await runtime.stop();
+    }
+  });
+
+  it('reports a named export that collides with a setup registration of a different definition', async () => {
+    const dir = createTempProject('collide-export-bot');
+    const entryPath = join(dir, 'bot.ts');
+
+    const modules = new DynamicModuleRuntime(
+      dir,
+      new Map([
+        [
+          entryPath,
+          () => ({
+            default: definePlugin({
+              name: 'collide-export-bot',
+              setup({ addCommand }) {
+                addCommand('hello', () => 'from setup');
+              },
+            }),
+            hello: defineCommand(() => 'from export'),
+          }),
+        ],
+      ]),
+    );
+
+    const runtime = new RootRuntime({
+      projectRoot: dir,
+      modules,
+      environment: { name: 'test', mode: 'test', platform: 'node' },
+      config: { configVersion: 2, plugins: {} },
+      installResources: ({ resources }) => {
+        resources.provide(scheduleHostToken, createStubScheduleHost().host);
+      },
+    });
+
+    await expect(runtime.start()).rejects.toThrow(/Duplicate setup Capability.*export "hello"/u);
+  });
+
+  it('types defineCommand(execute, options) like the shorthand with a pattern', () => {
+    const def = defineCommand(
+      ({ params, options }) => {
+        const city: string = params.city;
+        const days: number = options.days;
+        return `${city}:${days}`;
+      },
+      {
+        description: 'Weather',
+        params: { city: { type: 'string', required: true } },
+        options: { days: { type: 'number', default: 3 } },
+      },
+    );
+    expect(def.description).toBe('Weather');
+    expect(def.params?.city.type).toBe('string');
+    expect(def.alias).toBeUndefined();
+    expect(() => defineCommand(() => 'x', { reply: 'y' } as never)).toThrow('must not declare execute or reply');
+  });
+
+  it('registers named exports branded for any other mounted Feature', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'zhin-ambient-widget-')));
+    tempDirs.push(dir);
+    const widgetFeatureId = featureId('zhin.widget');
+    const widgetFeature = defineFeatureProvider<{ readonly $feature: 'zhin.widget/1'; readonly label: string }, readonly CapabilitySlot[]>({
+      protocol: 1,
+      id: widgetFeatureId,
+      authoring: { conventions: [], validate: (value) => value as never },
+      runtime: { project: (slots) => ({ value: slots }) },
+    });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({
+      name: 'widget-bot',
+      type: 'module',
+      dependencies: { '@zhin.js/widget': '1.0.0' },
+      zhin: { protocol: 1, type: 'plugin', entry: './bot.ts', features: [{ package: '@zhin.js/widget' }], plugins: [] },
+    }));
+    const widgetDir = join(dir, 'node_modules', '@zhin.js', 'widget');
+    mkdirSync(widgetDir, { recursive: true });
+    writeFileSync(join(widgetDir, 'package.json'), JSON.stringify({
+      name: '@zhin.js/widget',
+      type: 'module',
+      zhin: { protocol: 1, type: 'feature', entry: './widget.js' },
+    }));
+    const modules: ModuleRuntime = {
+      async load<T>(source: string): Promise<T> {
+        if (source.endsWith('widget.js')) return { default: widgetFeature } as T;
+        if (source === join(dir, 'bot.ts')) {
+          return {
+            weatherCard: { $feature: 'zhin.widget/1', label: 'weather' },
+            // Brands of Features that are not mounted stay ignored, as before.
+            unrelated: { $feature: 'zhin.not-mounted/1' },
+          } as T;
+        }
+        throw new Error(`Unexpected module load: ${source}`);
+      },
+      async close() {},
+    };
+    const runtime = new RootRuntime({
+      projectRoot: dir,
+      modules,
+      environment: { name: 'test', mode: 'test', platform: 'node' },
+      config: { configVersion: 2, plugins: {} },
+    });
+    try {
+      const snapshot = await runtime.start();
+      const slots = snapshot.projections.get(widgetFeatureId) as readonly CapabilitySlot[];
+      expect(slots.map((slot) => [slot.localName, (slot.definition as { label: string }).label])).toEqual([
+        ['weather-card', 'weather'],
+      ]);
+    } finally {
+      await runtime.stop();
+    }
   });
 });

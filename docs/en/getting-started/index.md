@@ -9,11 +9,11 @@ This page takes you from zero to a running Zhin Bot, then shows how to drop para
 Just testing an idea? One `plugin.ts` is enough — no config file, database, or API key ([full example](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
 
 ```ts
-import { command } from 'zhin.js';
+import { defineCommand } from 'zhin.js';
 
-command('hello', () => 'Hello from single-file-bot! 👋', { description: 'Say hello' });
-command(
-  'greet',
+export const hello = defineCommand(() => 'Hello from single-file-bot! 👋', { description: 'Say hello' });
+
+export const greet = defineCommand(
   async ({ prompt }) => {
     const name = await prompt('What should I call you?');
     return name ? `Nice to meet you, ${name}!` : 'Cancelled';
@@ -21,6 +21,8 @@ command(
   { description: 'Interactive prompt example' },
 );
 ```
+
+The export name is the command name. When you split into folders later, move it to `commands/hello/index.ts` as `export default`; the definition itself stays the same (see [Single-file style](../authoring/conventions.md#single-file)).
 
 Grow only when you need to:
 - **More commands & platforms** → `npm create zhin-app` below (`<10MB` IM core · [IM Bot path](../paths/im-bot.md))

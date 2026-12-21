@@ -162,11 +162,17 @@ export class PluginScopeAssembler {
     // operation contexts read the immutable projection from their own snapshot.
     scope.provide(primaryConfigToken, this.#primaryConfig);
     scope.provide(projectLocaleToken, resolveLocale(this.#primaryConfig.get('locale')));
+    // Definitions registered by setup (or Root installers) by identity, so a capability that is
+    // both exported from the entry module and passed to `addCommand(...)` registers only once.
+    const setupDefinitions = new Set<unknown>();
     const register = <TDefinition>(
       feature: FeatureId | string,
       localName: string,
       capabilityDefinition: TDefinition,
-    ): void => this.#registerSetupCapability(node, manifest, feature, localName, capabilityDefinition);
+    ): void => {
+      this.#registerSetupCapability(node, manifest, feature, localName, capabilityDefinition);
+      if (capabilityDefinition && typeof capabilityDefinition === 'object') setupDefinitions.add(capabilityDefinition);
+    };
 
     if (!node.parent) {
       scope.provide(runtimeEnvironmentToken, this.environment);
@@ -252,17 +258,27 @@ export class PluginScopeAssembler {
       // An entry-less Plugin behaves as `definePlugin({ name: <unscoped package name> })`:
       // no setup; its capabilities come from convention directories under the package root.
       let definition: PluginDefinition | undefined;
+      let entryCapabilities: readonly EntryCapability[] = [];
+      let entryPath: string | undefined;
       if (manifest.entry === undefined) {
         definition = entrylessPluginDefinition(node.package.name);
       } else {
-        const entryPath = resolve(node.package.root, manifest.entry);
+        entryPath = resolve(node.package.root, manifest.entry);
+        const loadPath = entryPath;
         const { result: mod, entries: directEntries } = await runWithPluginCollector(() =>
-          this.modules.load<ModuleNamespace>(entryPath),
+          this.modules.load<ModuleNamespace>(loadPath),
         );
         const ambientEntries = directEntries.length > 0
           ? directEntries
           : (mod && typeof mod === 'object' ? this.modules.getAmbientCapabilities?.(mod) : undefined) ?? [];
-        definition = resolvePluginModuleDefinition(mod, ambientEntries, node.package.name);
+        const resolved = resolvePluginModule(
+          mod,
+          ambientEntries,
+          node.package.name,
+          (feature) => this.#setupFeatureRoots.get(featureId(feature))?.some(root => root.owner === node.id) ?? false,
+        );
+        definition = resolved.definition;
+        entryCapabilities = resolved.capabilities;
       }
       signal.throwIfAborted();
       if (!definition || typeof definition.name !== 'string') {
@@ -311,6 +327,24 @@ export class PluginScopeAssembler {
       signal.throwIfAborted();
       if (typeof returned === 'function') scope.disposers.add(returned);
       else if (returned?.dispose) scope.disposers.add(returned.dispose);
+      // `export const hello = defineCommand(...)` in the entry module is the single-file form of
+      // `commands/hello/index.ts` → `export default defineCommand(...)`; it registers whether or
+      // not the module also default-exports `definePlugin(...)`.
+      for (const entry of entryCapabilities) {
+        if (setupDefinitions.has(entry.definition)) continue;
+        try {
+          register(entry.featureId, entry.name, entry.definition);
+        } catch (error) {
+          const origin = entry.exportName === undefined
+            ? `top-level registration "${entry.name}"`
+            : `export "${entry.exportName}"`;
+          throw new Error(
+            `${error instanceof Error ? error.message : String(error)} (${origin} in ${entryPath}; `
+            + 'rename the export or stop registering the same name in setup)',
+            { cause: error },
+          );
+        }
+      }
     }
     scope.seal();
 
@@ -440,6 +474,7 @@ interface ModuleNamespace {
   readonly [key: string]: unknown;
 }
 
+/** Brands always discovered from entry exports, even before a Feature root is mounted. */
 const BRAND_TO_FEATURE_ID: Readonly<Record<string, string>> = Object.freeze({
   'zhin.command/1': 'zhin.command',
   'zhin.handler/1': 'zhin.handler',
@@ -448,18 +483,38 @@ const BRAND_TO_FEATURE_ID: Readonly<Record<string, string>> = Object.freeze({
   'zhin.schedule/1': 'zhin.schedule',
 });
 
-function resolvePluginModuleDefinition(
+/** A capability declared by the entry module: a named export or a (legacy) top-level helper call. */
+interface EntryCapability extends CollectedCapabilityEntry {
+  /** The export name, when the capability came from a named export. */
+  readonly exportName?: string;
+}
+
+/**
+ * Maps a definition brand to its Feature: the built-in IM brands above, and any other
+ * `zhin.<feature>/<version>` brand whose Feature is mounted for this Plugin (for example
+ * `zhin.agent-tool/1` when the Agent tool Feature is installed). Unknown brands are ignored.
+ */
+function featureForBrand(brand: string, mounted: (feature: string) => boolean): string | undefined {
+  const known = BRAND_TO_FEATURE_ID[brand];
+  if (known) return known;
+  const feature = /^(zhin\.[a-z][a-z0-9.-]*)\/\d+$/u.exec(brand)?.[1];
+  return feature !== undefined && mounted(feature) ? feature : undefined;
+}
+
+function resolvePluginModule(
   mod: ModuleNamespace | undefined,
   ambientEntries: readonly CollectedCapabilityEntry[],
   packageName: string,
-): PluginDefinition | undefined {
+  mounted: (feature: string) => boolean,
+): { readonly definition: PluginDefinition | undefined; readonly capabilities: readonly EntryCapability[] } {
+  let definition: PluginDefinition | undefined;
   if (mod && typeof mod === 'object') {
     const defaultExport = mod.default as PluginDefinition | undefined;
     if (defaultExport && typeof defaultExport === 'object' && typeof defaultExport.name === 'string') {
-      return defaultExport;
+      definition = defaultExport;
     }
   }
-  const collected: CollectedCapabilityEntry[] = [];
+  const collected: EntryCapability[] = [];
   const recordedDefs = new Set<unknown>();
   const recordedKeys = new Set<string>();
   for (const entry of ambientEntries) {
@@ -475,7 +530,7 @@ function resolvePluginModuleDefinition(
       if (!value || typeof value !== 'object' || !('$feature' in value)) continue;
       const brand = (value as { readonly $feature?: unknown }).$feature;
       if (typeof brand !== 'string') continue;
-      const feature = BRAND_TO_FEATURE_ID[brand];
+      const feature = featureForBrand(brand, mounted);
       if (!feature) continue;
       if (recordedDefs.has(value)) continue;
       const localName = normalizeExportCapabilityName(exportName);
@@ -483,18 +538,13 @@ function resolvePluginModuleDefinition(
       if (recordedKeys.has(key)) continue;
       recordedKeys.add(key);
       recordedDefs.add(value);
-      collected.push(Object.freeze({ featureId: feature, name: localName, definition: value }));
+      collected.push(Object.freeze({ featureId: feature, name: localName, definition: value, exportName }));
     }
   }
-  if (collected.length === 0) return undefined;
-  return definePlugin({
-    name: deriveEntrylessPluginName(packageName),
-    setup(ctx) {
-      for (const entry of collected) {
-        ctx.addFeature(entry.featureId, entry.name, entry.definition);
-      }
-    },
-  });
+  if (!definition && collected.length > 0) {
+    definition = definePlugin({ name: deriveEntrylessPluginName(packageName) });
+  }
+  return { definition, capabilities: Object.freeze(collected) };
 }
 
 function normalizeExportCapabilityName(exportName: string): string {

@@ -21,7 +21,7 @@ description: "从零写一个可配置的 /ping 子插件，挂载到你的 Bot 
 :::
 
 ::: details 只想要最少的代码？
-一个文件也能注册命令：在 `plugin.ts` 的 `setup({ addCommand })` 里调用 `addCommand('ping', defineCommand({ ... }))` 即可，见示例 [single-file-bot](../examples/index.md#single-file-bot-一个-plugin-ts-就是机器人)（Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`）。本页演示的是功能变多后更推荐的"一个能力一个文件"写法。
+一个文件也能写命令：在 `plugin.ts` 里写 `export const ping = defineCommand({ ... })` 即可，定义和 `commands/ping/index.ts` 里的一模一样，只是把 `export default` 换成了命名导出，见示例 [single-file-bot](../examples/index.md#single-file-bot-一个-plugin-ts-就是机器人)（Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`）。本页演示的是功能变多后更推荐的"一个能力一个文件"写法。
 :::
 
 ## 你要创建的文件

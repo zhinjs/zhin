@@ -12,6 +12,12 @@ export * from '@zhin.js/kernel';
 // Core wraps these kernel IM identity helpers with its own signatures; the facade keeps Core's.
 export { resolveIMSessionId, resolveIMSceneSessionId, resolveIMSceneIdForSession, type IMSceneKind } from '@zhin.js/core';
 export { command, handler, middleware, component, schedule } from './ambient-helpers.js';
+// One definer per capability, same call in both places: `commands/hello/index.ts` → `export default
+// defineCommand(...)`, or `plugin.ts` → `export const hello = defineCommand(...)`. (defineComponent comes from core.)
+export { defineCommand } from '@zhin.js/core/feature/command';
+export { defineHandler } from '@zhin.js/core/feature/handler';
+export { defineMiddleware } from '@zhin.js/core/feature/middleware';
+export { defineSchedule } from '@zhin.js/schedule-feature';
 export { checkPermissions, permissionHostToken, type PermissionContext, type PermissionSubject } from '@zhin.js/permission';
 
 export { default as logger, formatCompact, formatCompactLog, formatCompactUsage, truncatePreview } from '@zhin.js/logger';

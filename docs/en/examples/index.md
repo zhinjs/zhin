@@ -39,12 +39,12 @@ Open [Console](https://console.zhin.dev) and set API Base to `http://127.0.0.1:8
 
 ```text
 single-file-bot/
-├── plugin.ts           # single-file command registration (command('hello', ...))
+├── plugin.ts           # single file: export const hello = defineCommand(...)
 ├── package.json        # zhin.entry -> ./plugin.ts; plugins -> sandbox
 └── zhin.config.yml     # sandbox commandPrefix: '/'
 ```
 
-Commands registered with `addCommand` go into the same command table as discovered ones and behave identically. When the bot grows, split it into convention directories (see minimal-bot below). Details are in that directory's [README](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot).
+Commands exported from `plugin.ts` go into the same command table as discovered ones and are written the same way (the export name plays the folder name's role). When the bot grows, split it into convention directories (see minimal-bot below). Details are in that directory's [README](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot).
 
 ## minimal-bot: the smallest convention-directory project
 

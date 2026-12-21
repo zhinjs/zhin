@@ -47,9 +47,11 @@ pages/<name>/index.tsx                definePage()
 pages/{nav,footer}/index.tsx          layout overrides
 ```
 
-Each TypeScript capability default-exports exactly one definition. Single-file applications may
-register commands with `setup({ addCommand })`, as shown in `examples/single-file-bot`; use
-convention directories when splitting capabilities into files. Do not call the removed
+Each TypeScript capability default-exports exactly one definition. Single-file applications write the
+same definitions as named exports of `plugin.ts` (`export const hello = defineCommand(...)`; the
+export name is the capability name), as shown in `examples/single-file-bot`; move each one to its
+convention directory as `export default` when splitting into files. Use `setup({ addCommand })`
+only for names computed at runtime; the top-level `command(...)` helpers are deprecated. Do not call the removed
 `usePlugin()` or `getPlugin()` APIs. Migrate old code with
 `.github/skills/migrate-zhin-plugin-runtime`.
 

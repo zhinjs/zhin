@@ -21,7 +21,7 @@ This page writes four files by hand to explain each part. In practice, generate 
 :::
 
 ::: details Just want the least code possible?
-One file can register a command too: call `addCommand('ping', defineCommand({ ... }))` inside `setup({ addCommand })` in `plugin.ts`. See [single-file-bot](../examples/index.md#single-file-bot-one-plugin-ts-is-a-bot) (in Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`). This page shows the "one capability per file" layout that scales better as features grow.
+One file can hold a command too: write `export const ping = defineCommand({ ... })` in `plugin.ts` — the same definition as in `commands/ping/index.ts`, with a named export instead of `export default`. See [single-file-bot](../examples/index.md#single-file-bot-one-plugin-ts-is-a-bot) (in Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`). This page shows the "one capability per file" layout that scales better as features grow.
 :::
 
 ## The files you will create

@@ -131,11 +131,37 @@ export function defineHandler<K extends keyof HandlerEventMap & string>(options:
   ): void | Promise<void>;
 }): Readonly<HandlerDefinition<K>>;
 
+/** Shorthand, same as `@zhin.js/handler`: `defineHandler('notice.group.increase', handle)`. */
+export function defineHandler<K extends keyof HandlerEventMap & string>(
+  event: K,
+  handle: (
+    this: HandlerContext,
+    ...args: HandlerEventMap[K] extends unknown[] ? HandlerEventMap[K] : unknown[]
+  ) => void | Promise<void>,
+): Readonly<HandlerDefinition<K>>;
 export function defineHandler(
-  options:
+  event: string,
+  handle: (this: HandlerContext, ...args: unknown[]) => void | Promise<void>,
+): Readonly<HandlerDefinition<string>>;
+/** Event omitted: derived from the capability name (`handlers/<name>` or the export name). */
+export function defineHandler(
+  handle: (this: HandlerContext, ...args: unknown[]) => void | Promise<void>,
+): Readonly<HandlerDefinition<string>>;
+
+export function defineHandler(
+  first:
     | RuntimeClientHandlerOptions
-    | { readonly event?: string; readonly handle: unknown },
+    | { readonly event?: string; readonly handle: unknown }
+    | string
+    | ((this: HandlerContext, ...args: unknown[]) => void | Promise<void>),
+  second?: unknown,
 ): Readonly<HandlerDefinition> {
+  if (typeof first === 'function') return defineHandlerFeature(first);
+  if (typeof first === 'string') {
+    if (typeof second !== 'function') throw new TypeError('Handler handle must be a function');
+    return defineHandlerFeature(first, second as (this: HandlerContext, ...args: unknown[]) => void | Promise<void>);
+  }
+  const options = first;
   if (!('adapter' in options) || typeof options.adapter !== 'string'
     || ['message.receive', 'notice.receive', 'request.receive', 'system.receive', 'platform.receive'].includes(options.event ?? '')) {
     return defineHandlerFeature(options as {

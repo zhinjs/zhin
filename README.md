@@ -45,12 +45,11 @@
 One file (`plugin.ts`), no config file, no database, no AI required ([full example](./examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
 
 ```ts
-import { command } from 'zhin.js'
+import { defineCommand } from 'zhin.js'
 
-command('hello', () => 'Hello from Zhin! 👋', { description: 'Say hello' })
+export const hello = defineCommand(() => 'Hello from Zhin! 👋', { description: 'Say hello' })
 
-command(
-  'greet',
+export const greet = defineCommand(
   async ({ prompt }) => {
     const name = await prompt('What should I call you?')
     return name ? `Nice to meet you, ${name}!` : 'Cancelled'

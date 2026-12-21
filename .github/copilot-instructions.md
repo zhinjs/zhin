@@ -48,7 +48,7 @@ export default defineCommand({
 });
 ```
 
-单文件 demo：`examples/single-file-bot/plugin.ts`（`command(...)` 或 `setup({ addCommand })`）。
+单文件 demo：`examples/single-file-bot/plugin.ts`（`export const hello = defineCommand(...)`：与约定目录同一个 `defineX`，导出名即能力名；`command(...)` 顶层写法已弃用，`setup({ addCommand })` 只用于运行时才确定名字的注册）。
 
 ## 约定目录
 

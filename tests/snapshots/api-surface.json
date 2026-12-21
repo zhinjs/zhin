@@ -5,6 +5,10 @@
     "export{checkPermissions,permissionHostToken,type PermissionContext,type PermissionSubject}from '@zhin.js/permission';",
     "export{command,handler,middleware,component,schedule}from './ambient-helpers.js';",
     "export{default as logger,formatCompact,formatCompactLog,formatCompactUsage,truncatePreview}from '@zhin.js/logger';",
+    "export{defineCommand}from '@zhin.js/core/feature/command';",
+    "export{defineHandler}from '@zhin.js/core/feature/handler';",
+    "export{defineMiddleware}from '@zhin.js/core/feature/middleware';",
+    "export{defineSchedule}from '@zhin.js/schedule-feature';",
     "export{resolveIMSessionId,resolveIMSceneSessionId,resolveIMSceneIdForSession,type IMSceneKind}from '@zhin.js/core';"
   ],
   "zhin.js/agent": [
