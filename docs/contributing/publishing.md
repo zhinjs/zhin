@@ -4,7 +4,7 @@ title: npm 发布与可信发布
 
 # npm 发布与可信发布
 
-`.github/workflows/publish.yml` 用 changesets 发布全部非 private 包（`pnpm pub` → `changeset publish` → `pnpm publish` → npm CLI）。认证方式正在从长期 npm token 迁移到 [npm 可信发布](https://docs.npmjs.com/trusted-publishers)（OIDC）。
+`.github/workflows/publish.yml` 用 changesets 发布全部非 private 包（`pnpm pub` → `changeset publish` → `pnpm publish`）。安装、构建和发布前门禁用仓库锁定的 pnpm 9.0.2；打包和上传这一步换成 pnpm 11.29.1，因为 pnpm 9 打包时会把 workspace 依赖的键顺序打乱，同一份源码打出不同的 tarball（[#1640](https://github.com/zhinjs/zhin/issues/1640)、[pnpm/pnpm#10167](https://github.com/pnpm/pnpm/issues/10167)）。pnpm 11 自己完成上传，不再交给 npm CLI。认证方式正在从长期 npm token 迁移到 [npm 可信发布](https://docs.npmjs.com/trusted-publishers)（OIDC）。
 
 ## 发版触发与失败恢复
 
@@ -16,18 +16,18 @@ title: npm 发布与可信发布
 
 ## 工作方式
 
-发布步骤对每个包按下面的顺序认证，由 npm CLI 自己完成，不需要脚本判断：
+发布步骤对每个包按下面的顺序认证，由 pnpm 11 自己完成，不需要脚本判断：
 
-1. **可信发布（OIDC）**：job 有 `id-token: write`，npm CLI 用 GitHub 签发的短期 OIDC token 向 npmjs.com 换取只对该包有效的发布凭据。只要这个包在 npmjs.com 配置了匹配的可信发布者，就走这条路。
-2. **token 回退**：包还没有可信发布者（或配置已过期、OIDC 换取临时失败）时，换取失败，npm 继续使用 `NODE_AUTH_TOKEN`。它**只取** `secrets.NPM_TOKEN`（npm 的 Granular Access Token，需对 `@zhin.js` 作用域有发布权限）；没有配置时为空，该包发布失败。不会拿 `PERSONAL_TOKEN`：那是 GitHub 的 token，npmjs.com 会拒绝（401 / 404），只会让每个包白白等待后失败。`changesets/action` 会把 `NPM_TOKEN` 写进 npmjs 的 `.npmrc`，所以发布步骤里 `NPM_TOKEN` 和 `NODE_AUTH_TOKEN` 都只取这个 secret。
+1. **可信发布（OIDC）**：job 有 `id-token: write`，pnpm 用 GitHub 签发的短期 OIDC token 向 npmjs.com 换取只对该包有效的发布凭据。只要这个包在 npmjs.com 配置了匹配的可信发布者，就走这条路。
+2. **token 回退**：包还没有可信发布者（或配置已过期、OIDC 换取临时失败）时，换取失败，pnpm 继续使用 `NODE_AUTH_TOKEN`（`actions/setup-node` 写的 `.npmrc` 经 `NPM_CONFIG_USERCONFIG` 指过去，pnpm 11 仍认这个变量）。它**只取** `secrets.NPM_TOKEN`（npm 的 Granular Access Token，需对 `@zhin.js` 作用域有发布权限）；没有配置时为空，该包发布失败。不会拿 `PERSONAL_TOKEN`：那是 GitHub 的 token，npmjs.com 会拒绝（401 / 404），只会让每个包白白等待后失败。`changesets/action` 会把 `NPM_TOKEN` 写进 npmjs 的 `.npmrc`，所以发布步骤里 `NPM_TOKEN` 和 `NODE_AUTH_TOKEN` 都只取这个 secret。
 
-所有发布都带 [provenance](https://docs.npmjs.com/generating-provenance-statements)：OIDC 发布由 npm 自动生成；token 发布由 `NPM_CONFIG_PROVENANCE=true` 打开。provenance 要求 `package.json` 的 `repository.url` 指向 `github.com/zhinjs/zhin`，由 `pnpm check:publish-repository` 门禁保证。
+所有发布都带 [provenance](https://docs.npmjs.com/generating-provenance-statements)：发布步骤设了 `PNPM_CONFIG_PROVENANCE=true`（pnpm 11 不读 `NPM_CONFIG_PROVENANCE`，要用 `PNPM_CONFIG_` 前缀），OIDC 和 token 发布都会生成。provenance 要求 `package.json` 的 `repository.url` 指向 `github.com/zhinjs/zhin`，由 `pnpm check:publish-repository` 门禁保证。
 
 工作流的要求：
 
 | 要求 | 本仓库 |
 | --- | --- |
-| npm CLI ≥ 11.5.1、Node ≥ 22.14.0 | Node 24；`ensure npm CLI supports trusted publishing` 步骤在 npm 过旧时升级 |
+| 支持可信发布的 pnpm（11.x）、Node ≥ 22.14.0 | Node 24；`switch to pnpm 11 for packing and publishing` 步骤装 pnpm 11.29.1，并设 `PNPM_CONFIG_PM_ON_FAIL=ignore`，免得它按 `packageManager` 切回 9.0.2 |
 | `permissions: id-token: write` | publish job 已授予 |
 | GitHub 托管 runner | `ubuntu-latest` |
 | 工作流文件名与 npmjs.com 配置一致 | `publish.yml` |
