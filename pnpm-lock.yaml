@@ -4685,6 +4685,9 @@ importers:
       '@zhin.js/component':
         specifier: workspace:^
         version: link:../../../packages/im/component
+      '@zhin.js/console':
+        specifier: workspace:*
+        version: link:../../../packages/console/console
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -4694,6 +4697,9 @@ importers:
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/page':
+        specifier: workspace:*
+        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
