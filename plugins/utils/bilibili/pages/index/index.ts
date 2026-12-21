@@ -24,6 +24,8 @@ const KIND_LABELS = {
 
 const LIVE_LABELS = {
   live: { zh: '直播中', en: 'Live' },
+  replay: { zh: '轮播中', en: 'Replay' },
+  unwatched: { zh: '不看开播', en: 'Not watched' },
   offline: { zh: '没在播', en: 'Offline' },
   unknown: { zh: '还没检查', en: 'Not checked' },
 };
@@ -39,13 +41,21 @@ export default definePageBlueprint<BilibiliConsoleStatus>({
       key: 'subscriptionCount',
       label: { zh: '订阅', en: 'Subscriptions' },
       value: 'subscriptionCount',
-      hint: { $format: { zh: '关注 {0} 位 UP 主', en: '{0} creators' }, args: ['upCount'] },
+      hint: {
+        $map: {
+          path: 'persistent',
+          cases: {
+            true: { zh: '保存在数据库里', en: 'Saved in the database' },
+            false: { zh: '没配数据库，重启后订阅会丢', en: 'No database: subscriptions are lost on restart' },
+          },
+        },
+      },
     },
     {
       key: 'liveCount',
       label: { zh: '正在直播', en: 'Live now' },
       value: 'liveCount',
-      hint: { zh: '按上次检查的结果', en: 'As of the last check' },
+      hint: { $format: { zh: '共关注 {0} 位 UP 主，按上次检查', en: 'Of {0} creators, as of the last check' }, args: ['upCount'] },
     },
     {
       key: 'pollCron',
@@ -53,10 +63,11 @@ export default definePageBlueprint<BilibiliConsoleStatus>({
       value: { $cron: 'pollCron' },
       hint: {
         $map: {
-          path: 'canPush',
+          path: 'pushMode',
           cases: {
-            true: { zh: '到点检查，有更新就推送', en: 'Checks on schedule and pushes updates' },
-            false: { zh: '没有出站发送能力，暂时不会推送', en: 'Outbound delivery unavailable; nothing is sent' },
+            on: { zh: '到点检查，有更新就推送', en: 'Checks on schedule and pushes updates' },
+            'no-outbound': { zh: '没有出站发送能力，暂时不会推送', en: 'Outbound delivery unavailable; nothing is sent' },
+            off: { zh: '开播和动态都在配置里关了，不会检查', en: 'Live and posts are both switched off in the config' },
           },
         },
       },
@@ -157,8 +168,11 @@ export default definePageBlueprint<BilibiliConsoleStatus>({
           `UID：${row.uid}（https://space.bilibili.com/${row.uid}）`,
           `${en ? 'Chat' : '会话'}：${row.place}`,
           row.createdBy ? `${en ? 'Added by' : '添加人'}：${row.createdBy === 'console' ? 'Console' : row.createdBy}` : '',
-          row.conversation === null
+          row.targetState === 'legacy'
             ? (en ? 'An older subscription waiting for its chat address to be migrated; it cannot be pushed, changed or removed until then.' : '旧版订阅，会话地址迁移完成前不会推送，也不能修改或退订。')
+            : '',
+          row.targetState === 'corrupt'
+            ? (en ? 'The stored chat address cannot be read; this subscription is not pushed. Remove it with "bili unsub" in that chat.' : '保存的会话地址读不出来，这条订阅不会推送；可以在原会话里发「bili unsub」删掉。')
             : '',
         ].filter(Boolean).join('\n');
       },
@@ -169,7 +183,7 @@ export default definePageBlueprint<BilibiliConsoleStatus>({
           sortable: true,
           render: (value, row) => (typeof value === 'string' && value ? value : `UID ${row.uid}`),
         },
-        { key: 'liveState', label: { zh: '直播', en: 'Live' }, type: 'badge', toneMap: { live: 'success', offline: 'neutral', unknown: 'neutral' }, labels: LIVE_LABELS },
+        { key: 'liveState', label: { zh: '直播', en: 'Live' }, type: 'badge', toneMap: { live: 'success', replay: 'info', offline: 'neutral', unknown: 'neutral', unwatched: 'neutral' }, labels: LIVE_LABELS },
         { key: 'kinds', label: { zh: '推送内容', en: 'Push' }, type: 'badge', toneMap: { all: 'info', live: 'info', dynamic: 'info' }, labels: KIND_LABELS },
         { key: 'conversation', label: { zh: '推送会话', en: 'Delivers to' }, type: 'conversation' },
         { key: 'createdAt', label: { zh: '添加时间', en: 'Added' }, type: 'datetime', sortable: true },

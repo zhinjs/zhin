@@ -11,7 +11,7 @@ import { resolveLocale } from 'zhin.js/i18n';
 import { BiliApiError, parseUid } from './api.js';
 import { subscriptionScope, type ChannelInfo } from './channel.js';
 import type { BilibiliRuntime } from './runtime.js';
-import { getBiliState, getBiliSubs, parseKinds, type BiliModel, type BiliRow } from './store.js';
+import { getBiliState, getBiliSubs, parseKinds, wantsLive, type BiliModel, type BiliRow } from './store.js';
 import { subscriptionMigrationScope } from './target-migration.js';
 
 export const BILIBILI_CONSOLE_PAGE = 'index';
@@ -28,7 +28,9 @@ export interface BilibiliConsoleSubscription {
   /** Exact destination; null for historical rows that still wait for their target migration. */
   readonly conversation: DeliveryTarget | null;
   readonly place: string;
-  /** `live` / `offline` / `unknown` (not checked yet). */
+  /** `ok`, `legacy` (no stored target yet) or `corrupt` (stored target unreadable). */
+  readonly targetState: string;
+  /** `live` / `replay` / `offline` / `unknown` (not checked yet) / `unwatched` (nobody asks for live pushes). */
   readonly liveState: string;
   readonly createdBy: string;
   readonly createdAt: string;
@@ -39,6 +41,8 @@ export interface BilibiliConsoleStatus {
   readonly persistent: boolean;
   readonly watchLive: boolean;
   readonly watchDynamic: boolean;
+  /** `on`, `no-outbound` (nothing can be sent) or `off` (live and dynamic both switched off). */
+  readonly pushMode: string;
   readonly pollCron: string;
   readonly maxPerChannel: number;
   readonly subscriptionCount: number;
@@ -55,12 +59,12 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
 }
 
-function rowTarget(row: BiliRow): DeliveryTarget | null {
-  if (row.target_json === undefined || row.target_json === null || row.target_json === '') return null;
+function rowTarget(row: BiliRow): { readonly target: DeliveryTarget | null; readonly state: 'ok' | 'legacy' | 'corrupt' } {
+  if (row.target_json === undefined || row.target_json === null || row.target_json === '') return { target: null, state: 'legacy' };
   try {
-    return decodeTaskTarget(JSON.parse(String(row.target_json)) as Record<string, unknown>);
+    return { target: decodeTaskTarget(JSON.parse(String(row.target_json)) as Record<string, unknown>), state: 'ok' };
   } catch {
-    return null;
+    return { target: null, state: 'corrupt' };
   }
 }
 
@@ -138,22 +142,40 @@ export async function buildBilibiliConsoleStatus(runtime: BilibiliRuntime): Prom
   const State = getBiliState(runtime.db);
   const states = State ? await State.select() : [];
   const liveByUid = new Map<string, number>();
-  for (const state of states) liveByUid.set(str(state.uid), Number(state.live_status));
-  const subscriptions = rows.map((row): BilibiliConsoleSubscription => {
+  for (const state of states) {
+    const raw = state.live_status;
+    liveByUid.set(str(state.uid), raw === null || raw === undefined || raw === '' ? -1 : Number(raw));
+  }
+  // Live status is refreshed only for creators someone wants live pushes for, and only with `live` on.
+  const liveWatched = new Set<string>();
+  if (runtime.config.live) {
+    for (const row of rows) if (wantsLive(row.kinds)) liveWatched.add(str(row.uid));
+  }
+  const seen = new Set<string>();
+  const subscriptions: BilibiliConsoleSubscription[] = [];
+  for (const row of rows) {
+    const id = rowId(row);
+    // Two identical rows (a race between chat and Console) are edited and removed together.
+    if (seen.has(id)) continue;
+    seen.add(id);
     const uid = str(row.uid);
     const live = liveByUid.get(uid);
-    return {
-      id: rowId(row),
+    const { target, state } = rowTarget(row);
+    subscriptions.push({
+      id,
       uid,
       uname: str(row.uname),
       kinds: str(row.kinds) || 'all',
-      conversation: rowTarget(row),
+      conversation: target,
       place: `${str(row.adapter_name)} / ${str(row.channel_type)} / ${str(row.channel_id)}`,
-      liveState: live === 1 ? 'live' : live === undefined || live < 0 || !Number.isFinite(live) ? 'unknown' : 'offline',
+      targetState: state,
+      liveState: !liveWatched.has(uid)
+        ? 'unwatched'
+        : live === 1 ? 'live' : live === 2 ? 'replay' : live === undefined || !Number.isFinite(live) || live < 0 ? 'unknown' : 'offline',
       createdBy: str(row.creator_id),
       createdAt: str(row.created_at),
-    };
-  });
+    });
+  }
   const uids = new Set(subscriptions.map((row) => row.uid));
   const liveUids = new Set(subscriptions.filter((row) => row.liveState === 'live').map((row) => row.uid));
   const watcher = runtime.watcher;
@@ -162,6 +184,7 @@ export async function buildBilibiliConsoleStatus(runtime: BilibiliRuntime): Prom
     persistent: runtime.persistent,
     watchLive: runtime.config.live,
     watchDynamic: runtime.config.dynamic,
+    pushMode: !runtime.config.live && !runtime.config.dynamic ? 'off' : runtime.outbound === null ? 'no-outbound' : 'on',
     pollCron: runtime.config.pollCron,
     maxPerChannel: runtime.config.maxPerChannel,
     subscriptionCount: subscriptions.length,
@@ -231,7 +254,7 @@ export function createBilibiliConsoleRpc(runtime: BilibiliRuntime): PluginConsol
             const scope = subscriptionScope(channel);
             const existing = await Subs.select().where({ uid, ...scope });
             if (existing.length > 0) {
-              await Subs.update({ kinds }).where({ uid, ...scope });
+              await Subs.update({ kinds, locale }).where({ uid, ...scope });
               return { ok: true, created: false, uname: str(existing[0]!.uname) || uid };
             }
             const current = await Subs.select().where(scope);

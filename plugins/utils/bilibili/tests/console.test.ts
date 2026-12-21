@@ -63,9 +63,27 @@ describe('bilibili Console RPC', () => {
     await getBiliSubs(db)!.insert({ uid: '5', uname: 'Old', kinds: 'all', adapter_name: 'sandbox', endpoint_id: 'bot', channel_type: 'group', channel_id: 'g9', target_json: null });
     const status = await invoke('status');
     const row = (status.subscriptions as Record<string, unknown>[])[0]!;
-    expect(row).toMatchObject({ conversation: null, liveState: 'unknown', place: 'sandbox / group / g9' });
+    expect(row).toMatchObject({ conversation: null, targetState: 'legacy', liveState: 'unknown', place: 'sandbox / group / g9' });
     await expect(invoke('update', { id: row.id, kinds: 'live' })).rejects.toMatchObject({ code: 'conflict' });
     await expect(invoke('unsubscribe', { id: row.id })).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('marks live state only for watched creators and keeps the language on re-subscribe', async () => {
+    const { invoke, db } = setup();
+    await invoke('subscribe', { uid: '1', kinds: 'dynamic', conversation: group });
+    await getBiliState(db)!.insert({ uid: '1', live_status: 1 });
+    let status = await invoke('status');
+    expect(status).toMatchObject({ liveCount: 0, pushMode: 'on', subscriptions: [{ liveState: 'unwatched' }] });
+    await invoke('subscribe', { uid: '1', kinds: 'all', conversation: group, locale: 'en' });
+    expect((await getBiliSubs(db)!.select())[0]).toMatchObject({ kinds: 'all', locale: 'en' });
+    await getBiliState(db)!.update({ live_status: 2 }).where({ uid: '1' });
+    status = await invoke('status');
+    expect(status).toMatchObject({ liveCount: 0, subscriptions: [{ liveState: 'replay' }] });
+    await getBiliSubs(db)!.insert({ uid: '7', kinds: 'all', adapter_name: 'a', endpoint_id: 'b', channel_type: 'group', channel_id: 'c', target_json: '{bad' });
+    status = await invoke('status');
+    expect((status.subscriptions as Record<string, unknown>[]).find((row) => row.uid === '7')).toMatchObject({ targetState: 'corrupt', liveState: 'unknown' });
+    const off = setup({ live: false, dynamic: false });
+    expect(await off.invoke('status')).toMatchObject({ pushMode: 'off' });
   });
 
   it('declares the page', () => {
