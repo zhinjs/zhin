@@ -37,6 +37,8 @@ beforeEach(() => {
   prevCwd = process.cwd();
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-uninstall-test-'));
   fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'bot', dependencies: {} }));
+  // A project root (#1250 cli-install-no-project-check): uninstall refuses any other directory.
+  fs.writeFileSync(path.join(tmp, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
   fs.mkdirSync(pluginDir(), { recursive: true });
   fs.writeFileSync(path.join(pluginDir(), 'package.json'), '{"name":"demo"}');
   process.chdir(tmp);

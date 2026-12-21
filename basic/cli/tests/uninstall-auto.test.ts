@@ -109,6 +109,8 @@ describe('zhin uninstall <name>', () => {
     prevCwd = process.cwd();
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-uninstall-auto-'));
     fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'bot', dependencies: { '@zhin.js/adapter-icqq': '1.0.0', '@zhin.js/plugin-qrcode': '1.0.0' } }));
+    // A project root (#1250 cli-install-no-project-check): uninstall refuses any other directory.
+    fs.writeFileSync(path.join(tmp, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
     process.chdir(tmp);
     stderr = [];
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
