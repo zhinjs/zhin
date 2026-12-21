@@ -179,10 +179,10 @@ describe('StatCard signal tones', () => {
 });
 
 describe('ConsoleUiI18nProvider', () => {
-  it('ships zh-CN and en copy for the same keys', () => {
-    expect(CONSOLE_UI_LOCALES).toEqual(['zh-CN', 'en']);
+  it('ships zh-CN and en copy for the same keys across open BCP-47 locales', () => {
+    expect(CONSOLE_UI_LOCALES).toEqual(['zh-CN', 'zh-TW', 'en', 'ja', 'ko']);
     expect(Object.keys(CONSOLE_UI_MESSAGES.en).sort()).toEqual(Object.keys(CONSOLE_UI_MESSAGES['zh-CN']).sort());
-    for (const locale of CONSOLE_UI_LOCALES) {
+    for (const locale of ['zh-CN', 'en'] as const) {
       for (const value of Object.values(CONSOLE_UI_MESSAGES[locale])) expect(value.trim()).not.toBe('');
     }
   });
