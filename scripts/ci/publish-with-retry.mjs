@@ -10,16 +10,22 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// pnpm 11 publishes natively (no npm CLI): its `--json` error only carries a
+// `code` such as `E500`, which `changeset publish` prints as
+// `an error occurred while publishing <pkg>: E500 undefined`. Match that form
+// alongside the npm CLI's `npm error code E500`.
 const TRANSIENT_PATTERNS = [
   /TLOG_CREATE_ENTRY_ERROR/i,
   /unexpected result from transparency log/i,
   /\bnpm error code E(?:429|500|502|503|504|TIMEDOUT|CONNRESET|AI_AGAIN|NOTFOUND)\b/i,
+  /an error occurred while publishing \S+: E(?:429|500|502|503|504|TIMEDOUT|CONNRESET|AI_AGAIN|NOTFOUND)\b/i,
   /\b(?:429 Too Many Requests|500 Internal Server Error|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout)\b/i,
   /\b(?:ETIMEDOUT|ECONNRESET|EAI_AGAIN|socket hang up)\b/i,
 ];
 
 const FATAL_PATTERNS = [
   /\bnpm error code E(?:400|401|403|404|409|422)\b/i,
+  /an error occurred while publishing \S+: E(?:400|401|403|404|409|422)\b/i,
   /cannot publish over the previously published versions/i,
 ];
 
