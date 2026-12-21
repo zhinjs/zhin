@@ -29,6 +29,13 @@ const BYPASSES: Array<[label: string, command: string]> = [
   ['input redirect from a /dev path in a pipe', 'grep x </dev/"tcp"/h/80 | wc -l'],
   ['input fd duplication from /dev/tcp', 'cat 3<"/dev/tcp/h/80" <&3'],
   ['input redirect from a variable', 'cat < $TARGET'],
+  ['brace expansion in an input redirect', 'cat < /de{v..v}/tcp/127.0.0.1/80'],
+  ['brace expansion in an fd input redirect', 'cat 3</d{e..e}v/tcp/127.0.0.1/80 <&3'],
+  ['tilde expansion in an input redirect', 'cat < ~+/tcp/127.0.0.1/80'],
+  ['double slash /dev path', 'cat < //dev/tcp/127.0.0.1/80'],
+  ['printf -v with a subscript', "printf -v 'a[$(touch p)]' %s x"],
+  ['printf -v from $_', "echo 'a[$(touch p)]'; printf -v \"$_\" x"],
+  ['printf -v PATH before a read', 'printf -v PATH %s /tmp/evil && cat README.md'],
 ];
 
 /** Read-only commands that must stay read-only. */
@@ -44,12 +51,16 @@ const BENIGN: Array<[label: string, command: string]> = [
   ['input redirect from a file', 'wc -l < file'],
   ['input redirect from /dev/null', 'cat < /dev/null'],
   ['/dev path as a plain operand', 'ls /dev/'],
+  ['input redirect from /dev/urandom', 'head -c 16 < /dev/urandom'],
+  ['input redirect from a relative dev/ path', 'wc -l < src/dev/config.ts'],
+  ['plain printf', "printf '%s\\n' x"],
 ];
 
 describe('read-only classification — evaluated expansions and device redirects', () => {
   it.each(BYPASSES)('rejects %s: %s', (_label, command) => {
     expect(classifyBashCommand(command).isReadOnly).toBe(false);
-    expect(findBashWriteOrExecRisk(command)).toBeDefined();
+    // findBashWriteOrExecRisk inspects one segment; the compound cases are covered by the classification.
+    if (!/;|&&/u.test(command)) expect(findBashWriteOrExecRisk(command)).toBeDefined();
     expect(
       checkTurnExecPolicy(command, { security: 'allowlist', execPreset: 'readonly', approvalMode: 'auto' }).allowed,
     ).toBe(false);
@@ -86,6 +97,8 @@ describe('shell-syntax expansion helpers', () => {
     expect(findUnsafeInputRedirect('/dev/null')).toBeUndefined();
     expect(findUnsafeInputRedirect('"/dev/"tcp/h/80')).toBeDefined();
     expect(findUnsafeInputRedirect('dev/x')).toBeUndefined();
+    expect(findUnsafeInputRedirect('./dev/x')).toBeUndefined();
+    expect(findUnsafeInputRedirect('/./dev/tcp/h/80')).toBeDefined();
     expect(findUnsafeInputRedirect('//dev/tcp/h/80')).toBeDefined();
     expect(findUnsafeInputRedirect('$x')).toBeDefined();
   });

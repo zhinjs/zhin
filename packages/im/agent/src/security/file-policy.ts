@@ -914,6 +914,9 @@ const COMMAND_SIDE_EFFECTS: Readonly<Record<string, (args: readonly string[]) =>
   ag: args => args.some(arg => arg.startsWith('--pager')),
   ack: args => args.some(arg => arg.startsWith('--pager')),
   less: args => args.some(arg => /^-[A-Za-z]*[oO]/.test(arg) || /^--log-file/i.test(arg)),
+  // `printf -v NAME` assigns a variable: a subscript in NAME is evaluated and can run commands
+  // (`printf -v 'a[$(id)]' x`), and `-v PATH` changes what later segments run.
+  printf: args => args.some(arg => arg.startsWith('-v')),
 };
 
 function isBenignRedirectTarget(target: string): boolean {

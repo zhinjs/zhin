@@ -334,18 +334,24 @@ export function findEvaluatedExpansion(command: string): string | undefined {
   return undefined;
 }
 
-/** Device paths bash opens itself in a redirection (or that are harmless to read). */
-const SAFE_INPUT_DEVICES: ReadonlySet<string> = new Set(['/dev/null', '/dev/stdin', '/dev/zero']);
+/** Devices that are harmless to read from. */
+const SAFE_INPUT_DEVICES: ReadonlySet<string> = new Set([
+  '/dev/null', '/dev/stdin', '/dev/zero', '/dev/random', '/dev/urandom',
+]);
 
 /**
  * Check an input redirection source: bash opens `/dev/tcp/host/port` and `/dev/udp/...` itself as
- * sockets, matching the path after quote removal (`<"/dev/"tcp/...`). Any `/dev/` source other than
- * a few plain devices, and any source that still contains an expansion, is refused.
+ * sockets, matching the word after expansion and quote removal (`<"/dev/"tcp/...`). Refused:
+ *  - a source with an expansion bash applies to redirect words: `$` (parameters), `{` (brace
+ *    expansion: `</de{v..v}/tcp/...` expands to one word) and a leading `~` (tilde: `~+` is `$PWD`);
+ *  - an absolute path under `/dev/` (also `//dev/`, `/./dev/`) other than a few plain devices.
+ * Relative paths such as `src/dev/x` are not device paths for bash and stay allowed.
  */
 export function findUnsafeInputRedirect(rawSource: string): string | undefined {
-  if (rawSource.includes('$')) return '输入重定向的来源含变量展开，无法判定会打开什么。';
+  if (/[${]/u.test(rawSource)) return '输入重定向的来源含变量或花括号展开，无法判定会打开什么。';
   const source = unquoteToken(rawSource);
-  if (/\/dev\//u.test(source) && !SAFE_INPUT_DEVICES.has(source)) {
+  if (source.startsWith('~')) return '输入重定向的来源含 ~ 展开，无法判定会打开什么。';
+  if (/^\/[/.]*dev\//u.test(source) && !SAFE_INPUT_DEVICES.has(source)) {
     return `输入重定向打开设备路径 ${source}（/dev/tcp、/dev/udp 会建立网络连接）。`;
   }
   return undefined;
