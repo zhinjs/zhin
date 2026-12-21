@@ -628,10 +628,10 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
   ): Promise<boolean> => {
     setBusyAction(`row:${secKey}:${rowAction.name}:${rk}`);
     try {
+      const formValues = values ?? {};
       if (rowAction.onExecute) {
-        await rowAction.onExecute(row, rk, ctx);
+        await rowAction.onExecute(row, rk, ctx, formValues);
       } else if (pluginId) {
-        const formValues = values ?? {};
         const payload = rowAction.params
           ? rowAction.params(row, rk, resource.data, formValues)
           : { [rowAction.idParamKey ?? 'id']: rk, ...formValues };
@@ -988,7 +988,10 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
 
     const renderRows = (list: readonly Record<string, unknown>[]) => {
       if (list.length === 0) {
-        const emptyAction = section.emptyAction ? spec.actions?.find((a) => a.name === section.emptyAction) : undefined;
+        // An inline-form action would run without its form; only dialog and form-less actions are offered.
+        const emptyAction = section.emptyAction
+          ? spec.actions?.find((a) => a.name === section.emptyAction && (isModalAction(a) || !a.fields || a.fields.length === 0))
+          : undefined;
         return (
           <EmptyBlock
             title={section.emptyText ? pickText(section.emptyText, locale, t) : t('暂无数据')}
@@ -1057,8 +1060,8 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
                 variant: ra.variant,
                 confirm: ra.confirm,
                 confirmLabel: ra.confirmLabel,
-                // An edit form confirms nothing up front: the dialog is the confirmation.
-                ...(ra.fields && ra.fields.length > 0 ? { confirm: undefined } : {}),
+                // An edit form confirms nothing up front (not even a danger one): the dialog is the confirmation.
+                ...(ra.fields && ra.fields.length > 0 ? { confirm: undefined, noConfirm: true } : {}),
                 disabled: typeof ra.disabled === 'function' ? ((row) => (ra.disabled as (row: Record<string, unknown>) => boolean)(row)) : ra.disabled,
                 ...(ra.hidden ? { hidden: ra.hidden } : {}),
                 busy: (row, index) => busyAction === `row:${secKey}:${ra.name}:${keyOf(row, index)}`,

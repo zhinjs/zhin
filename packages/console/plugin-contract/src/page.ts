@@ -384,7 +384,8 @@ const CRON_WEEKDAYS = {
 /**
  * Plain-language reading of common cron shapes (5 or 6 fields, seconds first when 6), the same
  * shapes the Console schedule pages read out. Unknown shapes return `undefined` so callers show
- * the raw expression. The Console renderer (`@zhin.js/client`) keeps an identical copy.
+ * the raw expression. The Console renderer (`@zhin.js/client`) and the browser stub of this package
+ * (`@zhin.js/pagemanager` `CONSOLE_CONTRACT_STUB`) keep identical copies.
  */
 export function describeCron(expression: unknown, locale: ConsoleLocale): string | undefined {
   const parts = String(expression ?? '').trim().split(/\s+/u);
@@ -403,7 +404,7 @@ export function describeCron(expression: unknown, locale: ConsoleLocale): string
     if (min === '*' && hour === '*') return en ? 'Every minute' : '每分钟';
     if (step(min) && hour === '*') return en ? `Every ${step(min)} minutes` : `每 ${step(min)} 分钟`;
     if (m !== undefined && hour === '*') return en ? `Hourly at minute ${m}` : `每小时第 ${m} 分`;
-    if (m !== undefined && step(hour)) return en ? `Every ${step(hour)} hours` : `每 ${step(hour)} 小时`;
+    if (m === 0 && step(hour)) return en ? `Every ${step(hour)} hours` : `每 ${step(hour)} 小时`;
     if (m !== undefined && h !== undefined) return en ? `Daily at ${clock(h, m)}` : `每天 ${clock(h, m)}`;
     return undefined;
   }
@@ -755,10 +756,12 @@ export interface DeclarativeRowActionSpec<
     data: TData | undefined,
     values: Readonly<Record<string, string>>,
   ) => Readonly<Record<string, unknown>>;
+  /** Runs instead of the RPC; `values` are the form values of an action with {@link fields}. */
   readonly onExecute?: (
     row: TRow,
     rowKey: string,
     ctx: DeclarativePageContext<TData>,
+    values: Readonly<Record<string, string>>,
   ) => unknown;
   readonly disabled?: boolean | ((row: TRow) => boolean);
   /** Leaves the button out for a row (e.g. 「暂停」 on a paused row, 「恢复」 on a running one). */
@@ -788,7 +791,11 @@ export interface DeclarativeSectionSpec<
   readonly emptyText?: DeclarativeI18nText;
   /** Second line of the empty state, e.g. how else to create the first record. */
   readonly emptyDescription?: DeclarativeI18nText;
-  /** Name of a page action offered as a button in the empty state (e.g. 「添加第一个订阅」). */
+  /**
+   * Name of a page action offered as a button in the empty state (e.g. 「添加第一个订阅」). It must
+   * be a dialog action (`modal` / `display: 'dialog'`) or one without fields; an inline-form action
+   * is not offered.
+   */
   readonly emptyAction?: string;
   /**
    * Data path of the full record count when the status RPC returns only the first rows; the

@@ -54,6 +54,8 @@ export interface DataTableRowAction<TRow = Record<string, unknown>> {
   readonly confirm?: DeclarativeI18nText;
   readonly confirmLabel?: DeclarativeI18nText;
   readonly disabled?: boolean | ((row: TRow, index: number) => boolean);
+  /** Runs without any confirmation, even for `danger` (the action opens its own dialog). */
+  readonly noConfirm?: boolean;
   /** Leaves the button out for this row. */
   readonly hidden?: (row: TRow, index: number) => boolean;
   /** Shows the action as running for this row. */
@@ -353,6 +355,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
         variant={action.variant}
         fallbackVariant="ghost"
         locale={locale}
+        noConfirm={action.noConfirm}
         confirm={actionText(action.confirm, locale, t)}
         confirmLabel={actionText(action.confirmLabel, locale, t)}
         disabled={typeof action.disabled === 'function' ? action.disabled(row, index) : Boolean(action.disabled)}

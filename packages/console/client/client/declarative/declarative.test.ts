@@ -616,6 +616,8 @@ describe('plugin page management upgrades (row edit forms, 「更多」 menu, em
     expect(describeCron('0 30 8 * * *', 'zh-CN')).toBe('每天 08:30');
     expect(describeCron('0 0 9 * * 1', 'en')).toBe('Every Monday at 09:00');
     expect(describeCron('0 15 * * * *', 'zh-CN')).toBe('每小时第 15 分');
+    // A step of hours at minute 30 is not 「每 2 小时」 on the hour: left raw.
+    expect(describeCron('0 30 */2 * * *', 'zh-CN')).toBeUndefined();
     expect(describeCron('0 0 1 1 * *', 'zh-CN')).toBeUndefined();
     expect(describeCron('nonsense', 'zh-CN')).toBeUndefined();
     const t = (zh: string) => zh;
@@ -739,6 +741,40 @@ describe('plugin page management upgrades (row edit forms, 「更多」 menu, em
     const hint = cut.nodes().find(node => node.props?.['data-truncated-hint'] !== undefined)!;
     expect(textOf(hint)).toBe('仅显示前 2 条，共 120 条');
     cut.env.unmount();
+  });
+
+  it('hands form values to onExecute, never pre-confirms a danger edit form, and skips inline-form empty actions', async () => {
+    const seen: unknown[] = [];
+    const view = await mountPage({
+      title: 'RSS',
+      actions: [{ name: 'inline', label: '内联表单', fields: [{ key: 'url', label: 'URL' }] }],
+      sections: [
+        {
+          id: 'subs', items: 'rows', rowKey: 'id', columns: [{ key: 'title', label: '标题' }],
+          rowActions: [{
+            name: 'retarget', label: '改投递', variant: 'danger', fields: [{ key: 'title', label: '标题' }],
+            onExecute: (_row: unknown, rk: string, _ctx: unknown, values: unknown) => { seen.push({ rk, values }); },
+          }],
+        },
+        { id: 'empty', items: 'none', columns: [{ key: 'x', label: 'X' }], emptyAction: 'inline' },
+      ],
+    }, { rows: [{ id: 's1', title: '旧' }], none: [] });
+    expect(view.find('EmptyBlock')!.props?.action).toBeUndefined();
+    const table = view.find('DataTable')!;
+    const tableEnv = renderChild(TABLE, 'DataTable', table.props);
+    const button = allNodes(tableEnv.tree()).find(node => isComponent(node, 'ActionButton'))!;
+    expect(button.props?.noConfirm).toBe(true);
+    expect(allNodes(renderChild(KIT, 'ActionButton', { ...button.props, locale: 'zh-CN' }).tree()).some(node => isComponent(node, 'ConfirmDialog'))).toBe(false);
+    (table.props!.rowActions as { onExecute: (row: unknown, i: number) => unknown }[])[0]!.onExecute((table.props!.rows as unknown[])[0], 0);
+    view.env.rerender();
+    const dialog = view.find('DialogContent', node => node.props?.['data-row-action-dialog'] === 'retarget')!;
+    (allNodes(dialog).find(node => isComponent(node, 'Input'))!.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: '新' } });
+    view.env.rerender();
+    const submit = allNodes(view.find('DialogContent')!).find(node => isComponent(node, 'ActionButton'))!;
+    await (submit.props!.onRun as () => Promise<void>)();
+    await view.env.settle();
+    expect(seen).toEqual([{ rk: 's1', values: { title: '新' } }]);
+    view.env.unmount();
   });
 
   it('prefills objects as JSON, keeps scalars and falls back to the default value', () => {
