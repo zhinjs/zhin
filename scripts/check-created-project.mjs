@@ -163,9 +163,10 @@ async function checkMigrationUpgrade() {
   const protectedFiles = ['zhin.config.yml', 'plugin.ts', 'commands/hello/index.ts', 'AGENTS.md'];
   const before = await Promise.all(protectedFiles.map(file => readFile(path.join(project, file), 'utf8')));
   const cli = path.join(project, 'node_modules/@zhin.js/cli/bin/zhin.js');
-  await run(process.execPath, [cli, 'migrate', '--dry-run', '--no-install'], consumer);
+  // migrate runs at the project root only (zhinjs/zhin#1612) and upgrades every workspace member.
+  await run(process.execPath, [cli, 'migrate', '--dry-run', '--no-install'], project);
   if (await readFile(manifestFile, 'utf8') !== original) throw new Error('Migration dry-run changed the child manifest');
-  await run(process.execPath, [cli, 'migrate', '--no-install'], consumer);
+  await run(process.execPath, [cli, 'migrate', '--no-install'], project);
   const migrated = JSON.parse(await readFile(manifestFile, 'utf8'));
   if (migrated.dependencies[localName] !== 'workspace:*'
     || migrated.scripts.dev !== 'node custom-start.mjs') throw new Error('Migration changed workspace authority or a custom script');
