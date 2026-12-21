@@ -8,7 +8,8 @@
   (`create-zhin-app` defaults, dependencies installed) into the `/app` volume. Every later start
   runs the project in the volume, so plugins, adapters and configuration you change in the Console
   survive restarts and image upgrades. Mount your own project at `/app` instead and it is used as
-  is (its dependencies are installed when `node_modules` is missing).
+  is (its dependencies are installed when `node_modules` is missing; `NODE_ENV=production`, so
+  `@zhin.js/cli` and `typescript` must be in `dependencies`, not `devDependencies`).
 - **Main process:** `zhin start --foreground --mode production --no-watch` under `tini`: the
   management gateway, which serves the Console and supervises the bot instance (restarts it on
   crashes). Runs as `node` (uid 1000) and works with a read-only root filesystem (`/app` and `/tmp`
@@ -18,26 +19,33 @@
 ## Run
 
 ```bash
+printf '%s' 'at least 10 characters' > owner-password && chmod 600 owner-password
 docker run -d --name zhin --restart unless-stopped \
   -p 127.0.0.1:8068:8068 -v zhin:/app \
-  -e ZHIN_OWNER_PASSWORD='at least 10 characters' \
+  -v "$PWD/owner-password:/run/secrets/owner-password:ro" \
+  -e ZHIN_OWNER_PASSWORD_FILE=/run/secrets/owner-password \
   ghcr.io/zhinjs/zhin
 ```
+
+(`-e ZHIN_OWNER_PASSWORD=…` works too, for a quick try: the gateway and the bot never get it, but
+it stays in the container's configuration, where `docker inspect` and `docker exec` processes see
+it.)
 
 Then open the Console (`https://console.zhin.dev/?apiBaseUrl=…` with your public address, or your
 own Console) and sign in as `admin`.
 
 | Variable | |
 | --- | --- |
-| `ZHIN_OWNER_PASSWORD` / `ZHIN_OWNER_PASSWORD_FILE` | Creates the Console owner before the port opens, while there is none. Never passed on to the gateway or the bot. |
+| `ZHIN_OWNER_PASSWORD_FILE` / `ZHIN_OWNER_PASSWORD` | Creates the Console owner before the port opens, while there is none. Removed from the environment of the gateway and the bot (PID 1 included). Prefer the file. |
 | `ZHIN_OWNER` | Owner user name (default `admin`). |
 | `HTTP_TOKEN` | Bootstrap token instead of the owner password: finish setup in the Console with it. Only valid until the first owner exists. |
 | `ZHIN_SKIP_INSTALL=1` | Do not install the dependencies of a mounted project without `node_modules`. |
 | `TZ` | Process time zone (default `UTC`). |
 | Provider / adapter keys | Any variable your `zhin.config.yml` references as `${NAME}`. |
 
-Without an owner, `ZHIN_OWNER_PASSWORD` and `HTTP_TOKEN`, the container refuses to start: nobody
-could finish the setup.
+Without an owner, an owner password and `HTTP_TOKEN`, the container refuses to start: nobody
+could finish the setup. It also refuses to start when it cannot read the Console setup state (for
+example while a configured external database is not reachable yet) and retries on the next start.
 
 Other commands run in `/app`:
 

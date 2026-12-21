@@ -8,7 +8,8 @@
  * is only unhealthy once it has not been online for `offlineAfter` (accounts stopped on purpose
  * never are), and memory only once the `gateway.memoryAlert` alert is raised. Unlike the alerts,
  * the instance counts as down as soon as it is not running, requested stops included: the bot does
- * not answer either way.
+ * not answer either way. And the grace of an offline account starts again when the instance
+ * restarts (the monitor also re-arms its timers then, but remembers accounts it already reported).
  */
 import type {
   GatewayInstanceHealthEndpoint,

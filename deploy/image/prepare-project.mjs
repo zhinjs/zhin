@@ -17,7 +17,9 @@ rmSync(join(root, '.env'), { force: true });
 
 const configPath = join(root, 'zhin.config.yml');
 const config = readFileSync(configPath, 'utf8');
-if (/^\s+host:/mu.test(config)) throw new Error('zhin.config.yml already sets http.host; update prepare-project.mjs');
+// Lines of the top-level `http:` block (indented lines up to the next top-level key).
+const httpBlock = /^http:[^\n]*\n((?:[ \t]+[^\n]*\n|\s*\n)*)/mu.exec(config.endsWith('\n') ? config : `${config}\n`)?.[1] ?? '';
+if (/^[ \t]+host:/mu.test(httpBlock)) throw new Error('zhin.config.yml already sets http.host; update prepare-project.mjs');
 const withHost = /^http:\r?\n/mu.test(config)
   ? config.replace(/^http:\r?\n/mu, 'http:\n  host: 0.0.0.0\n')
   : `${config.replace(/\n?$/u, '\n')}http:\n  host: 0.0.0.0\n  token: \${HTTP_TOKEN}\n`;

@@ -112,7 +112,7 @@ docker run -d --name zhin -p 127.0.0.1:8068:8068 -v zhin:/app \
   -e ZHIN_OWNER_PASSWORD='至少 10 位的密码' ghcr.io/zhinjs/zhin
 ```
 
-`ZHIN_OWNER_PASSWORD`（或 `ZHIN_OWNER_PASSWORD_FILE`）在端口打开前创建所有者 `ZHIN_OWNER`（默认 `admin`），已有所有者时忽略；不想用它就设 `HTTP_TOKEN`，在 Console 里完成初始化。两个都没有且还没有所有者时容器拒绝启动。Kubernetes、集群部署和全部环境变量见仓库的 [deploy/image/README.md](https://github.com/zhinjs/zhin/blob/main/deploy/image/README.md)。
+`ZHIN_OWNER_PASSWORD`（生产环境请用 `ZHIN_OWNER_PASSWORD_FILE` 指向挂载的密钥文件：容器变量会留在 `docker inspect` 里）在端口打开前创建所有者 `ZHIN_OWNER`（默认 `admin`），已有所有者时忽略；不想用它就设 `HTTP_TOKEN`，在 Console 里完成初始化。两个都没有且还没有所有者时容器拒绝启动。Kubernetes、集群部署和全部环境变量见仓库的 [deploy/image/README.md](https://github.com/zhinjs/zhin/blob/main/deploy/image/README.md)。
 
 镜像用的是脚手架默认项目；需要固定依赖版本、私有包或自己的构建步骤时，用下面的模板从你的项目构建。
 

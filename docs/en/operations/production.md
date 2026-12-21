@@ -112,7 +112,7 @@ docker run -d --name zhin -p 127.0.0.1:8068:8068 -v zhin:/app \
   -e ZHIN_OWNER_PASSWORD='at least 10 characters' ghcr.io/zhinjs/zhin
 ```
 
-`ZHIN_OWNER_PASSWORD` (or `ZHIN_OWNER_PASSWORD_FILE`) creates the owner `ZHIN_OWNER` (default `admin`) before the port opens and is ignored once an owner exists; set `HTTP_TOKEN` instead to finish setup in the Console. Without either and without an owner the container refuses to start. Kubernetes, clusters and every variable: [deploy/image/README.md](https://github.com/zhinjs/zhin/blob/main/deploy/image/README.md).
+`ZHIN_OWNER_PASSWORD` (in production use `ZHIN_OWNER_PASSWORD_FILE` with a mounted secret file: a container variable stays visible in `docker inspect`) creates the owner `ZHIN_OWNER` (default `admin`) before the port opens and is ignored once an owner exists; set `HTTP_TOKEN` instead to finish setup in the Console. Without either and without an owner the container refuses to start. Kubernetes, clusters and every variable: [deploy/image/README.md](https://github.com/zhinjs/zhin/blob/main/deploy/image/README.md).
 
 The image runs the scaffold's default project; to pin dependency versions, use private packages or your own build steps, build from your project with the templates below.
 
