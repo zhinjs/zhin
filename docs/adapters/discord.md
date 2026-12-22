@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/discord/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/discord/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=bbda3202c9958a93 -->
+<!-- sync-adapter-docs:sha256=c5c999334fc72b20 -->
 
 # @zhin.js/adapter-discord
 
@@ -18,7 +18,7 @@ Zhin.js Discord 适配器（Plugin Runtime），默认通过 **Gateway WebSocket
 
 - Gateway WebSocket 入站（默认；无需公网 HTTPS / host）
 - 解析 text / mention / attachment / embed / sticker / button
-- AI 回复里的快捷按钮：点击后按用户发给机器人的一条消息处理（执行对应指令或继续对话）；点击不会回答等待中的确认，按钮里的审批指令（`approve`、`rule approve`）和绑定、认领、角色、功能指令也不会执行，需要手动输入。内容超过 `custom_id` 长度上限的快捷回复写成文字
+- AI 回复里的快捷按钮：点击后按用户发给机器人的一条消息处理（执行对应指令或继续对话）；点击不会回答等待中的确认，按钮里的审批指令（`approve`、`rule approve`）和绑定、认领、角色、功能、修改配置的指令也不会执行，需要手动输入。内容超过 `custom_id` 长度上限的快捷回复写成文字
 - 支持私聊、群组与服务器频道
 - `listChannels` 会过滤带 `CHANNEL_OBFUSCATED`（`1 << 17`）的混淆频道：自 2026-11-16 起，机器人缺少 `VIEW_CHANNEL` 时 Gateway 仍会下发这些频道（名字常为 `___hidden___`），HTTP 频道列表则不会返回它们。
 - 出站 `send({ conversation, payload })` → Discord channel message（Markdown content / media / embed / keyboard）

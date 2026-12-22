@@ -358,6 +358,8 @@ export function createChatIdentityBindGuard(options: Readonly<{ codes: ChatIdent
         redacted: `${shaped.keyword} ***`,
         handle: (message: Message) => {
           const resolved = resolveFeatureChatActor(snapshot, message);
+          // Not redeemed, but others in the group have seen the code on the button.
+          if (!resolved.ok && resolved.reason === 'quick-reply' && conversation.kind !== 'private') codes.revokeCode(shaped.code);
           const adapterKind = resolved.ok ? chatRoleMigrationAdapterKinds(snapshot)(resolved.actor.identity.adapter) : undefined;
           return executeIdentityBind({ code: shaped.code, actor: resolved.ok ? resolved.actor : resolved.reason, adapterKind, locale: message.locale }, codes);
         },

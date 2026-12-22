@@ -108,6 +108,10 @@ describe('bind messages at inbound (#1250 bind-hint-omits-command-prefix)', () =
     expect(reply).toContain('请手动输入');
     expect(store.principals.linkOfConsoleUser('u1')).toBeUndefined();
     expect(agent).not.toHaveBeenCalled();
+    // A group has seen the code, so a click there revokes it like a typed message does.
+    expect(codes.isOpen(CODE)).toBe(true);
+    await send('qq', 'group', text, 'alice', [{ type: 'action', data: { id: 'reply-1', payload: text } }, { type: 'text', data: { text } }]);
+    expect(codes.isOpen(CODE)).toBe(false);
   });
 
   it('with no open code nothing is taken: bind-shaped chat reaches commands / the Agent, uncounted (M1)', async () => {

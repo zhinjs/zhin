@@ -81,7 +81,7 @@ export type FeatureChatActorResolution =
  * the label, so a click must not grant a role, bind an account or redeem a claim for its sender.
  * Buttons the framework builds (command menus) carry the action segment alone.
  */
-function isQuickReplyClick(message: unknown): boolean {
+export function isQuickReplyClick(message: unknown): boolean {
   const segments = record(message) && Array.isArray(message.segments) ? message.segments : [];
   return ['action', 'text'].every(type => segments.some(segment => record(segment) && segment.type === type));
 }

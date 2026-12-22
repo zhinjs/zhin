@@ -8,7 +8,7 @@ Zhin.js Slack 适配器（Plugin Runtime），优先 Socket Mode，也可经 Run
 - **HTTP Events API**：`httpHostToken` POST（签名验证），**非** legacy host-router/Koa
 - 入站经 `endpoint[endpointSpec].events`；出站 `send({ conversation, payload })` → `chat.postMessage` / Block Kit
 - 约定式 `defineAdapter` / `definePlugin`（无需 `usePlugin`）
-- AI 回复里的快捷按钮：点击后按用户发给机器人的一条消息处理（执行对应指令或继续对话）；点击不会回答等待中的确认，按钮里的审批指令（`approve`、`rule approve`）和绑定、认领、角色、功能指令也不会执行，需要手动输入
+- AI 回复里的快捷按钮：点击后按用户发给机器人的一条消息处理（执行对应指令或继续对话）；点击不会回答等待中的确认，按钮里的审批指令（`approve`、`rule approve`）和绑定、认领、角色、功能、修改配置的指令也不会执行，需要手动输入
 - Block Kit 按钮、斜杠命令、消息编辑、表情反应等（见 `agents/slack/skills/slack-*/tools/`）
 
 ## 渐进式回复
