@@ -20,10 +20,21 @@ async function project(files: Record<string, string>): Promise<string> {
 it('lists sources, configuration and .env, not dependencies or runtime state', async () => {
   const root = await project({
     'plugin.ts': '', 'zhin.config.yml': '', '.env': '', 'commands/hello/index.tsx': '',
-    'node_modules/x/index.js': '', '.zhin/state.json': '{}', 'data/bot.json': '', 'lib/plugin.js': '', 'photo.png': '',
+    'package.json': '{}', 'node_modules/x/index.js': '', '.zhin/state.json': '{}', 'data/bot.json': '', 'lib/plugin.js': '', 'photo.png': '',
   });
   expect([...(await listProjectSources(root)).keys()].map((path) => path.slice(root.length + 1).replaceAll('\\', '/')).sort())
-    .toEqual(['.env', 'commands/hello/index.tsx', 'plugin.ts', 'zhin.config.yml']);
+    .toEqual(['.env', 'commands/hello/index.tsx', 'package.json', 'plugin.ts', 'zhin.config.yml']);
+});
+
+it('ignores output and state directories only where they are output and state', async () => {
+  const root = await project({
+    'package.json': '{}', 'lib/index.js': '', 'logs/a.json': '', 'commands/logs/index.ts': '', 'commands/data/index.ts': '',
+    'plugins/x/package.json': '{}', 'plugins/x/dist/index.js': '', 'plugins/x/src/lib/a.ts': '',
+    'node_modules/.modules.yaml': '',
+  });
+  expect([...(await listProjectSources(root)).keys()].map((path) => path.slice(root.length + 1).replaceAll('\\', '/')).sort()).toEqual([
+    'commands/data/index.ts', 'commands/logs/index.ts', 'node_modules/.modules.yaml', 'package.json', 'plugins/x/package.json', 'plugins/x/src/lib/a.ts',
+  ]);
 });
 
 it('names the added, changed or removed file', () => {

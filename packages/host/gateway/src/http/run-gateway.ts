@@ -127,8 +127,14 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
     ? new SourceWatch({
       root,
       onChange: (file) => {
+        if (gateway?.ownsInstanceLifecycle()) {
+          // A transaction writes files itself and starts the instance; look again from here.
+          sources!.baseline();
+          sources!.arm();
+          return;
+        }
         logger.info(`${file} 有修改，重新启动实例`);
-        void supervisor.start().catch(() => undefined);
+        void Promise.resolve(gateway?.refreshSettings()).then(() => supervisor.start()).catch(() => undefined);
       },
     })
     : undefined;
@@ -167,8 +173,8 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
   if (sources) {
     supervisor.on('state', ({ state }: InstanceStatus) => {
       if (state === 'starting') sources.baseline();
-      else if (state === 'crashed' && !gateway?.ownsInstanceLifecycle()) {
-        logger.warn('实例没有运行，原因见上面的错误。改好并保存文件后会自动重新启动。');
+      else if (state === 'crashed') {
+        if (!gateway?.ownsInstanceLifecycle()) logger.warn('实例没有运行，原因见上面的错误。改好并保存文件后会自动重新启动。');
         sources.arm();
       } else sources.disarm();
     });
@@ -202,6 +208,7 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
       ...(input.http ? { http: input.http } : {}),
       supervisor,
       transport: () => supervisor.transport,
+      ...(sources ? { crashedWaitsForChange: true } : {}),
       // `--once` is a single check run: nobody needs to be paged about it.
       ...(options.once ? { alerts: false as const } : {}),
     });

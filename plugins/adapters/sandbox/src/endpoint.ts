@@ -260,20 +260,11 @@ interface SandboxConnection {
   readonly placeholder?: boolean;
   /** {@link sandboxPrincipalOwner} of the socket's principal (#1250 b114 L1). */
   readonly principalOwner?: string | null;
-  /** Message id → the sender id the Runtime saw, for the latest messages this socket sent. */
-  readonly sentMessages?: Map<string, string>;
   /** The signed-in Console user behind the socket, if any (never exposed by {@link SandboxClient.connections}). */
   readonly consoleUser?: SandboxConsoleUser;
 }
 
-const MAX_SENT_MESSAGES = 200;
-
-function rememberSentMessage(connection: SandboxConnection, messageId: string, senderId: string): void {
-  const sent = connection.sentMessages;
-  if (!sent) return;
-  sent.set(messageId, senderId);
-  if (sent.size > MAX_SENT_MESSAGES) sent.delete(sent.keys().next().value!);
-}
+const MAX_SENT_MESSAGES = 1000;
 
 type ShellIsolationStatus = Readonly<{
   available: boolean;
@@ -443,6 +434,8 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
   readonly #options: SandboxEndpointOptions;
   readonly #locale: Locale;
   readonly #readiness = createSandboxReadinessGate(probeShellIsolation);
+  /** Message id → who sent it, for the latest messages; see {@link SandboxWsEndpoint.authorOfMessage}. */
+  readonly #sentMessages = new Map<string, { readonly connectionId: string; readonly senderId: string }>();
   #wsHandleRelease?: () => void;
   #wsPathRelease?: () => void;
   /** Every path this endpoint serves (its own `/sandbox/<id>`, plus `/sandbox` for the first one). */
@@ -736,7 +729,6 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
       connectionId, target, owner, socket, canExecute, scoped: false, subscribed: false,
       principalOwner: sandboxPrincipalOwner(connection.principal), ...(consoleUser ? { consoleUser } : {}),
       conversation: { type: 'private', id: owner },
-      sentMessages: new Map(),
       release: () => release(),
     };
     const placeholder = this.connectionRecords.get(this.#options.defaults.id);
@@ -849,7 +841,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
           focusSandboxScene(subscription, scene, false);
           this.#noteGroup(scene);
           const messageId = parsed.messageId ?? randomUUID();
-          rememberSentMessage(subscription, messageId, senderId);
+          this.#rememberSent(subscription.connectionId, messageId, senderId);
           this.#broadcast(this.#subscribers(scene, true), JSON.stringify({
             ...scene, conversation: scene, direction: 'inbound', senderId,
             displaySenderId: speaker.identity ? speaker.identity.userId : clientSenderId,
@@ -1015,9 +1007,20 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     } catch { return undefined; }
   }
 
+  /**
+   * The first sender of an id keeps it: ids are chosen by the page and broadcast to everyone in the
+   * scene, so another connection could otherwise reuse one to read the original message's outcome.
+   */
+  #rememberSent(connectionId: string, messageId: string, senderId: string): void {
+    if (this.#sentMessages.has(messageId)) return;
+    this.#sentMessages.set(messageId, { connectionId, senderId });
+    if (this.#sentMessages.size > MAX_SENT_MESSAGES) this.#sentMessages.delete(this.#sentMessages.keys().next().value!);
+  }
+
   /** The sender id the Runtime saw for message `messageId`, when live connection `connectionId` sent it. */
   authorOfMessage(connectionId: string, messageId: string): string | undefined {
-    return this.connectionRecords.get(connectionId)?.sentMessages?.get(messageId);
+    const sent = this.#sentMessages.get(messageId);
+    return sent?.connectionId === connectionId && this.connectionRecords.has(connectionId) ? sent.senderId : undefined;
   }
 
   /**

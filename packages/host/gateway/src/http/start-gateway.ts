@@ -76,6 +76,11 @@ export interface StartGatewayOptions {
    */
   readonly packages?: GatewayPackageService | false;
   /**
+   * A crashed instance is waiting for a source change (development), so a dependency transaction
+   * starts it again like a running one. Default false.
+   */
+  readonly crashedWaitsForChange?: boolean;
+  /**
    * `gateway.readyTimeout` for dependency transactions when the project sets none (see
    * {@link loadGatewaySettings}). Default 60 s.
    */
@@ -252,12 +257,14 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
       readyTimeoutMs: () => configuredReadyTimeoutMs ?? options.readyTimeoutMs,
       beforeTransaction: refreshSettings,
       hasOwner: () => registry?.initialized() ?? true,
+      ...(options.crashedWaitsForChange ? { restartCrashed: true } : {}),
     });
   let consoleStopped = false;
   const lifecycle: GatewayRpcInstance = {
-    start: async () => { await refreshSettings(); await supervisor.start(); consoleStopped = false; },
+    // Asking for a start ends the Console stop, whether or not the start succeeds.
+    start: async () => { await refreshSettings(); consoleStopped = false; await supervisor.start(); },
     stop: async (stopOptions) => { consoleStopped = true; await supervisor.stop(stopOptions); },
-    restart: async (restartOptions) => { await refreshSettings(); await supervisor.restart(restartOptions); consoleStopped = false; },
+    restart: async (restartOptions) => { await refreshSettings(); consoleStopped = false; await supervisor.restart(restartOptions); },
     status: () => supervisor.status(),
     logs: supervisor.logs,
   };

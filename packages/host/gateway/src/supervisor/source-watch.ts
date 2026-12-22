@@ -10,7 +10,12 @@ import { join, relative } from 'node:path';
 const POLL_MS = 700;
 /** A project's sources and configuration; far beyond any project, it only bounds the walk. */
 const MAX_FILES = 10_000;
-const IGNORED_DIRECTORIES: ReadonlySet<string> = new Set(['node_modules', 'data', 'logs', 'lib', 'dist', 'coverage']);
+/** Build output, ignored next to a `package.json` only: `commands/lib/` is a command. */
+const PACKAGE_OUTPUT: ReadonlySet<string> = new Set(['lib', 'dist', 'coverage']);
+/** Runtime state, ignored in the project root only. */
+const PROJECT_STATE: ReadonlySet<string> = new Set(['data', 'logs']);
+/** Rewritten by every pnpm / npm install, so installing a missing package counts as a change. */
+const INSTALL_MARKERS = ['node_modules/.modules.yaml', 'node_modules/.package-lock.json'];
 const WATCHED_FILE = /\.(?:[cm]?[jt]sx?|json|ya?ml|toml|md)$/iu;
 
 export type SourceListing = ReadonlyMap<string, string>;
@@ -18,21 +23,28 @@ export type SourceListing = ReadonlyMap<string, string>;
 /** Modification stamps of the project's source and configuration files, `.env*` included. */
 export async function listProjectSources(root: string): Promise<SourceListing> {
   const files = new Map<string, string>();
+  const note = async (path: string): Promise<void> => {
+    const stats = await stat(path).catch(() => undefined);
+    if (stats) files.set(path, `${stats.mtimeMs}:${stats.size}`);
+  };
   const walk = async (directory: string): Promise<void> => {
     const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+    const isPackage = entries.some((entry) => entry.name === 'package.json');
+    const ignored = (name: string): boolean => name.startsWith('.') || name === 'node_modules'
+      || (isPackage && PACKAGE_OUTPUT.has(name)) || (directory === root && PROJECT_STATE.has(name));
     for (const entry of entries) {
       if (files.size >= MAX_FILES) return;
       const path = join(directory, entry.name);
       if (entry.isDirectory()) {
-        if (!entry.name.startsWith('.') && !IGNORED_DIRECTORIES.has(entry.name)) await walk(path);
+        if (!ignored(entry.name)) await walk(path);
         continue;
       }
       if (!entry.name.startsWith('.env') && (entry.name.startsWith('.') || !WATCHED_FILE.test(entry.name))) continue;
-      const stats = await stat(path).catch(() => undefined);
-      if (stats) files.set(path, `${stats.mtimeMs}:${stats.size}`);
+      await note(path);
     }
   };
   await walk(root);
+  for (const marker of INSTALL_MARKERS) await note(join(root, marker));
   return files;
 }
 

@@ -175,6 +175,13 @@ describe.runIf(process.platform !== 'win32')('runGateway (long-lived gateway)', 
     expect(failed.instance).toMatchObject({ recentRestarts: 0, lastFailure: { reason: 'exit' } });
     await writeFile(join(root, 'plugin.ts'), 'fixed now');
     await until(async () => ((await local.info()).instance.state === 'running' ? true : undefined));
+
+    // Stopped on purpose, a save changes nothing; a start that fails waits for a save again.
+    await local.request('gateway.instance.stop');
+    await writeFile(join(root, 'plugin.ts'), 'broken again');
+    await expect(local.request('gateway.instance.start')).rejects.toThrow();
+    await writeFile(join(root, 'plugin.ts'), 'fixed once more');
+    await until(async () => ((await local.info()).instance.state === 'running' ? true : undefined));
     await local.request(LOCAL_GATEWAY_RPC.SHUTDOWN);
     local.close();
     expect(await exit).toBe(0);
