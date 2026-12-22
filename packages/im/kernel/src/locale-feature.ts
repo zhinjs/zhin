@@ -1,4 +1,5 @@
 import { join, sep } from 'node:path';
+import { warn } from '@zhin.js/logger';
 import {
   canonicalizeLocale,
   DEFAULT_LOCALE,
@@ -40,6 +41,36 @@ function isPlainMessageTree(value: unknown, depth = 0): value is MessageTree {
     if (!isPlainMessageTree(entry, depth + 1)) return false;
   }
   return true;
+}
+
+/**
+ * Keep only the string leaves of an arbitrary JSON value as a message tree. Files under a
+ * plugin's `locales/` used to be inert, so a value this loader can't use (numbers, arrays,
+ * `null`, i18next-style plural arrays…) is dropped and reported instead of failing the
+ * whole generation.
+ */
+function sanitizeMessageTree(
+  value: unknown,
+  path: string,
+  dropped: string[],
+  depth = 0,
+): MessageTree {
+  const out: Record<string, string | MessageTree> = {};
+  if (depth > 16 || !value || typeof value !== 'object' || Array.isArray(value)) {
+    dropped.push(path || '<root>');
+    return out;
+  }
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    const entryPath = path ? `${path}.${key}` : key;
+    if (typeof entry === 'string') {
+      out[key] = entry;
+    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      out[key] = sanitizeMessageTree(entry, entryPath, dropped, depth + 1);
+    } else {
+      dropped.push(entryPath);
+    }
+  }
+  return out;
 }
 
 function deepFreezeMessageTree(tree: MessageTree): MessageTree {
@@ -149,11 +180,18 @@ const localesDirectoryConvention: SourceConvention = Object.freeze({
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new TypeError(
-        `Invalid JSON in locale file ${source.source}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      // A broken catalog must not stop the generation: skip it and say why.
+      warn(`Skipped locale file ${source.source}: invalid JSON (${error instanceof Error ? error.message : String(error)})`);
+      return defineLocale(source.localName, {});
     }
-    return defineLocale(source.localName, parsed as MessageTree);
+    const dropped: string[] = [];
+    const messages = sanitizeMessageTree(parsed, '', dropped);
+    if (dropped.length > 0) {
+      const shown = dropped.slice(0, 5).join(', ');
+      const more = dropped.length > 5 ? ` and ${dropped.length - 5} more` : '';
+      warn(`Locale file ${source.source}: ignored non-string entries ${shown}${more}`);
+    }
+    return defineLocale(source.localName, messages);
   },
 });
 

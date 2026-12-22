@@ -98,6 +98,12 @@ The preferred alias must exist in `alias`. Menus, help, and command references u
 
 The older `createMessages({ key: { 'zh-CN', en } })` form is deprecated but still works: `zh-*` locales read Chinese and every other locale reads English. Use `createTranslator()` in new code.
 
+### `locales/` in a plugin package
+
+A plugin package's `locales/<locale>.json` (falling back to `src/locales`, then `lib/locales`) is loaded automatically; there is nothing to declare in `zhin.features`. Commands, Handlers, Middleware, Components and Agent tools get `context.t`, bound to the operation's language (the Message's language, else the project language). Lookup goes current plugin → parent → … → root plugin, following the locale fallback chain within each. `context.useTranslator('ns', locale?)` scopes to a namespace or a given language. In `setup`, `context.addLocale('ja', { … })` adds more; the same language may be added several times and merges with `locales/`, later keys winning.
+
+Only string leaves are used: a file with invalid JSON is skipped and numbers, arrays or `null` are ignored, each with a warning in the log. Neither stops the instance from starting.
+
 To list several items, use `formatList(locale, items)` from `zhin.js/i18n` instead of a hand-written separator: Chinese uses `、` and English `, `, so `formatList('en', ['a', 'b'])` is `a, b`. Pass `{ separator: 'comma' }` for longer phrases (`，` / `, `) and `{ separator: 'semicolon' }` for clauses (`；` / `; `). It only joins: no `and` in English, no escaping or sorting.
 
 Check a language value with `isLocale()` and fall back with `resolveLocale()` (an unsupported value becomes `zh-CN`); do not write `locale === 'en' ? 'en' : 'zh-CN'` or guess from an `en` prefix. Commands and messages share one project language: the project language projected with the current generation, then the Root configuration's `locale`. The Console API's `?locale=` accepts a single `zh-CN` or `en`; when absent the default language applies (page lists and the plugin marketplace then show untranslated names), any other value is a 400 (`invalid_locale`).

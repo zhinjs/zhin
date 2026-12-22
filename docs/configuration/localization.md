@@ -98,6 +98,12 @@ preferredAliasI18n: { en: 'earthquake subscribe' },
 
 旧的 `createMessages({ key: { 'zh-CN', en } })` 写法已标记弃用但仍可用：`zh-*` 读中文，其余语言读英文。新代码请用 `createTranslator()`。
 
+### 插件目录里的 `locales/`
+
+插件包的 `locales/<语言>.json`（没有时依次看 `src/locales`、`lib/locales`）会自动加载，不用在 `zhin.features` 里声明。命令、Handler、Middleware、Component 和 Agent 工具的上下文都带 `context.t`：它绑定当前操作的语言（Message 的语言，没有时用项目语言），查找顺序是当前插件 → 父插件 → … → 根插件，每一层内沿语言回退链查找；`context.useTranslator('ns', locale?)` 取某个命名空间或指定语言。也可以在 `setup` 里用 `context.addLocale('ja', { … })` 补充，同一语言可多次添加，会和 `locales/` 里的内容合并，后添加的键覆盖前面的。
+
+目录里的文件只接受字符串叶子：JSON 写错的文件会被跳过，数字、数组、`null` 这类值会被忽略，两者都会打一条警告日志，不会让实例启动失败。
+
 列举多项时用 `formatList(locale, items)`（`zhin.js/i18n`），不要手写分隔符：中文用 `、`，英文用 `, `，例如 `formatList('en', ['a', 'b'])` 得到 `a, b`。较长的短语传 `{ separator: 'comma' }`（`，` / `, `），分句传 `{ separator: 'semicolon' }`（`；` / `; `）。它只做拼接，英文不会加 `and`，也不转义或排序。
 
 语言值一律用 `isLocale()` 判断、`resolveLocale()` 回退（不支持的值得到 `zh-CN`），不要写 `locale === 'en' ? 'en' : 'zh-CN'` 或按 `en` 前缀猜测。命令与消息使用同一个项目语言：先取当前 generation 投影的项目语言，再取根配置的 `locale`。Console 接口的 `?locale=` 只接受一个 `zh-CN` 或 `en`；缺省时使用默认语言（页面列表与插件市场缺省时显示未翻译的名称），其它值返回 400（`invalid_locale`）。
