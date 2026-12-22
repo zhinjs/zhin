@@ -322,7 +322,8 @@ export function sdkExecution(
 
   // Also covers a fallback target that is less capable than the model the request was built for.
   const answerContext = (request: LanguageRequest) =>
-    contextForToolChoice(request.context, request.options?.toolChoice, acceptsToolChoiceNone(configuration.family, service.baseUrl));
+    contextForToolChoice(request.context, request.options?.toolChoice, input.binding.model.toolCalling === true
+      && acceptsToolChoiceNone(configuration.family, service.baseUrl));
 
   function validateLanguageRequest(request: LanguageRequest): void {
     if (configuration.unsupportedRequestOptions?.some(key => request.options?.[key] !== undefined)) {

@@ -2,15 +2,13 @@ import type { Context } from './types/context.js';
 import type { LlmToolChoice } from './llm-api-runtime.js';
 
 /**
- * First-party endpoints documented to accept `tool_choice: none` next to a `tools` array. Gateways
- * and self-hosted servers speaking the same protocols may reject the field or ignore it and call a
- * tool anyway, so everything else gets the request without tools.
+ * First-party endpoints that accept `tool_choice: none` next to a `tools` array and lose nothing by it.
+ * OpenAI, Anthropic and Gemini accept it too, but a request with tools cannot use their native structured
+ * output, which matters more for the published answer than the cached prefix. Gateways and self-hosted
+ * servers may reject the field or call a tool anyway. Everything not listed gets the request without tools.
  */
 const TOOL_CHOICE_NONE_HOSTS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  openai: ['api.openai.com'],
-  anthropic: ['api.anthropic.com'],
   deepseek: ['api.deepseek.com'],
-  google: ['generativelanguage.googleapis.com'],
 });
 
 /** Whether tools can stay declared on a request that must not call them (keeps the cached prefix). */

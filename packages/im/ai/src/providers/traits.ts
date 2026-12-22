@@ -19,7 +19,7 @@ export function executionTraits(input: Readonly<{
     executionPolicy: { ...(policy.maxRetries !== undefined ? { maxRetries: policy.maxRetries } : {}),
       ...(policy.requestTimeoutMs !== undefined ? { requestTimeoutMs: policy.requestTimeoutMs } : {}) },
     nativeDeferredTools: input.nativeDeferredTools === true && model.toolCalling === true,
-    ...(acceptsToolChoiceNone(family, service.baseUrl) ? { toolChoiceNone: true } : {}) };
+    ...(model.toolCalling === true && service.compat?.structuredOutput !== 'native' && acceptsToolChoiceNone(family, service.baseUrl) ? { toolChoiceNone: true } : {}) };
 }
 
 /** Routing/authentication identity only; protocol rendering and cache tuning do not change it. */
