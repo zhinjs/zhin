@@ -69,6 +69,7 @@ export * from './persistent-state.js';
 export * from './relational-state.js';
 export * from './inbox.js';
 export * from './system-log.js';
+export * from './row-retention.js';
 export * from './plugin-verification.js';
 export * from './plugin-tasks.js';
 
