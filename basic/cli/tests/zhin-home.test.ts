@@ -87,7 +87,7 @@ describe('zhin-home', () => {
 
   it('scaffoldGlobalHome writes release ranges for runtime dependencies', async () => {
     const { scaffoldGlobalHome } = await import('../src/utils/global-home-init.js');
-    const { scaffoldDependencyRange } = await import('@zhin.js/scaffold-wizard');
+    const { scaffoldDependencyRange } = await import('create-zhin-app/wizard');
 
     const root = scaffoldGlobalHome({ homeDir: fakeHome });
     const pkg = await fs.readJson(path.join(root, 'package.json'));

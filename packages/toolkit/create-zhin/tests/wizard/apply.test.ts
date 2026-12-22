@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
-import { scaffoldDependencyRange } from '../src/stack-version-ranges.js';
+import { scaffoldDependencyRange } from '../../src/wizard/stack-version-ranges.js';
 import {
   appendWizardEnvVars,
   applyAdaptersToConfig,
@@ -14,8 +14,8 @@ import {
   finalizeWizardOptions,
   mergeFeaturesIntoPackageJson, readAIPlanProposal,
   serializeRuntimeConfig,
-} from '../src/apply.js';
-import type { AdapterSetupResult, InitOptions } from '../src/types.js';
+} from '../../src/wizard/apply.js';
+import type { AdapterSetupResult, InitOptions } from '../../src/wizard/types.js';
 
 describe('apply wizard to config', () => {
   it('merges database, adapters, and ai into new runtime config format', () => {

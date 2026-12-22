@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import inquirer from 'inquirer';
 
-vi.mock('../src/weixin-ilink-login.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../src/weixin-ilink-login.js')>();
+vi.mock('../../src/wizard/weixin-ilink-login.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../src/wizard/weixin-ilink-login.js')>();
   return {
     ...original,
     loginWithIlinkQr: vi.fn(),
   };
 });
 
-const { configureWeixinIlinkBot } = await import('../src/adapter-configurers.js');
-const { loginWithIlinkQr, IlinkQrLoginError } = await import('../src/weixin-ilink-login.js');
+const { configureWeixinIlinkBot } = await import('../../src/wizard/adapter-configurers.js');
+const { loginWithIlinkQr, IlinkQrLoginError } = await import('../../src/wizard/weixin-ilink-login.js');
 
 function mockPrompt(answers: Record<string, unknown>) {
   return vi.spyOn(inquirer, 'prompt').mockImplementation(async (questions: any) => {

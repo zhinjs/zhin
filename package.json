@@ -36,7 +36,7 @@
     "init": "pnpm install",
     "zhin:local": "node scripts/zhin-local.mjs",
     "prepare:logger": "pnpm --filter @zhin.js/logger build && pnpm --filter @zhin.js/schedule build && pnpm --filter @zhin.js/cli install",
-    "prepare:cli": "pnpm --filter @zhin.js/scaffold-wizard build && pnpm --filter @zhin.js/cli build && pnpm install",
+    "prepare:cli": "pnpm --filter create-zhin-app build && pnpm --filter @zhin.js/cli build && pnpm install",
     "build": "turbo run build --filter=./basic/** --filter=./packages/** --filter=./plugins/**",
     "clean": "turbo run clean && rimraf .turbo/cache",
     "lint": "eslint .",

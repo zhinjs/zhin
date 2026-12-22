@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { loadProjectConfig } from '@zhin.js/scaffold-wizard';
+import { loadProjectConfig } from 'create-zhin-app/wizard';
 
 /** Lockfiles of every supported manager; all are captured so a manager switch is also undone. */
 export const PROJECT_LOCKFILES: readonly string[] = Object.freeze([

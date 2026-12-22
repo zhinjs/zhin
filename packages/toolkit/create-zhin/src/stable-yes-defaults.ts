@@ -1,4 +1,4 @@
-import type { InitOptions } from '@zhin.js/scaffold-wizard';
+import type { InitOptions } from './wizard/index.js';
 
 /**
  * create-zhin 默认值（ADR 0053 §1）：交互与 `-y` 相同，只生成 IM 核心 + Console Host + 沙盒的最小项目

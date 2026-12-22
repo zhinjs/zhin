@@ -28,7 +28,7 @@ import {
   scaffoldDependencyRange,
   withScaffoldVersionRanges,
   type ConsoleConfigDiagnosis,
-} from '@zhin.js/scaffold-wizard';
+} from 'create-zhin-app/wizard';
 import { logger } from '../utils/logger.js';
 import { probeGateway } from '../utils/gateway.js';
 import { DEFAULT_HTTP_PORT, InvalidHttpPortError, resolveHttpConfig, DEPENDENCY_TRANSACTION_BUSY_MESSAGE, withDependencyTransactionLock } from '@zhin.js/http';

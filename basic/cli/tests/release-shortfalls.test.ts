@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GatewayPackageService } from '@zhin.js/gateway/packages';
-import type { RegistryReleaseInfo } from '@zhin.js/scaffold-wizard';
+import type { RegistryReleaseInfo } from 'create-zhin-app/wizard';
 import { renderTransactionResult, runPackageOperationDirect, transactionResultLines, type Output } from '../src/utils/gateway.js';
 import {
   checkReleaseShortfalls,

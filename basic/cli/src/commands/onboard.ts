@@ -12,7 +12,7 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import path from 'path';
 import { execSync, spawnSync } from 'child_process';
-import { DEFAULT_CREATE_BOT_HTTP_PORT, loadProjectConfig } from '@zhin.js/scaffold-wizard';
+import { DEFAULT_CREATE_BOT_HTTP_PORT, loadProjectConfig } from 'create-zhin-app/wizard';
 import { readPluginConfigurationMap } from '@zhin.js/kernel';
 import { logger } from '../utils/logger.js';
 import { nonInteractiveMessage, stdinIsInteractive } from '../utils/interactive.js';

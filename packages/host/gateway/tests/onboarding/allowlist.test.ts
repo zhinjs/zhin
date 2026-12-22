@@ -1,4 +1,4 @@
-import { DATABASE_DIALECT_DEFINITIONS, ADAPTERS, AI_STACK_VERSIONS } from '@zhin.js/scaffold-wizard';
+import { DATABASE_DIALECT_DEFINITIONS, ADAPTERS, AI_STACK_VERSIONS } from 'create-zhin-app/wizard';
 import type { ConsolePrincipal } from '@zhin.js/http';
 import {
   authorizeInstall, createInstallAllowlist, isSafeVersionSpec, OnboardingError, parseInstallRequest,

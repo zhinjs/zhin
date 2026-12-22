@@ -12,7 +12,7 @@ import {
   releaseCheckProgress,
   releaseShortfallHeader,
   type RegistryReleaseInfo,
-} from '../src/release-cooldown.js';
+} from '../../src/wizard/release-cooldown.js';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 const registry: Record<string, RegistryReleaseInfo> = {

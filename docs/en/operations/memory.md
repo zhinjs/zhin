@@ -204,7 +204,7 @@ Ordered by the benefit measured here; "phase" refers to the phased plan of ADR 0
 | Bundle official packages on publish and emit ASCII-escaped sources | 1081 of 2498 files are two-byte sources; escaped, source strings drop from about 26MB to 16.5MB; bundling also saves per-module records | Source strings about −37%; module records and ScopeInfo fall with the module count | ADR 0068 (proposed) P1 / P2 |
 | Load convention-directory capabilities lazily from a manifest | test-bot has only 104 convention-directory files with 0.1MB of source; a production project with 42 plugins has about 900 | Proportional to the number of plugins; limited where official packages dominate | ADR 0068 (proposed) P3–P6 |
 | Do not register a global tsx loader for `.tsx` | minimal-bot runs an extra 15.6MB esbuild child process; the tsx cache index grows with its cache directory | 15MB or more | [#1250](https://github.com/zhinjs/zhin/issues/1250) |
-| Keep CLI-side code and heavy optional dependencies out of the instance | Both projects load 22 files of `@zhin.js/scaffold-wizard`; test-bot loads shiki through the code-block component of `@zhin.js/components` | 1–3MB each | [#1250](https://github.com/zhinjs/zhin/issues/1250) |
+| Keep CLI-side code and heavy optional dependencies out of the instance | Both projects load 22 files of `create-zhin-app/wizard`; test-bot loads shiki through the code-block component of `@zhin.js/components` | 1–3MB each | [#1250](https://github.com/zhinjs/zhin/issues/1250) |
 
 ## Related pages
 

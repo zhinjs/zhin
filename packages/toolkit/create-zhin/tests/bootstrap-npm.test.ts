@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createWorkspace } from '../src/workspace.js';
 import { applyCreateDefaults } from '../src/stable-yes-defaults.js';
 import type { InitOptions } from '../src/types.js';
-import { DEFAULT_CREATE_BOT_HTTP_PORT } from '@zhin.js/scaffold-wizard';
+import { DEFAULT_CREATE_BOT_HTTP_PORT } from 'create-zhin-app/wizard';
 import { parse } from 'yaml';
 
 const tmpRoots: string[] = [];

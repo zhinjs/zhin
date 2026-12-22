@@ -28,7 +28,7 @@ pnpm eval:chat --workspace <dir> --model <profile-id> --judge <profile-id>  # Re
 
 # Bootstrap (first-time or after clean)
 pnpm prepare:logger     # Build @zhin.js/logger + install CLI deps
-pnpm prepare:cli        # Build scaffold-wizard + CLI + reinstall
+pnpm prepare:cli        # Build create-zhin-app (setup wizard) + CLI + reinstall
 
 # Single package
 pnpm --filter @zhin.js/core build

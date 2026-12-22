@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyConsoleConfigFixes, diagnoseConsoleConfig } from '@zhin.js/scaffold-wizard';
+import { applyConsoleConfigFixes, diagnoseConsoleConfig } from 'create-zhin-app/wizard';
 import { formatDateTime } from '@zhin.js/kernel';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -31,7 +31,7 @@
 - `packages/im/`：IM 核心层（adapter、agent、ai、command、component、core、kernel、mcp-feature、middleware、runtime、skill、tool、zhin 等子包）。
 - `packages/host/`：Host 运行时（http / mcp / a2a / gateway；legacy router / api 插件包已删除）。`gateway` 是管理网关（ADR 0054：Console 账号与权限、终端、项目配置、依赖事务、实例监管），不依赖 `zhin.js` 与 IM 层；Console Host 由 `zhin.js/instance` 装配。
 - `packages/console/`：Remote Console（Host 只提供 API，UI 在 console.zhin.dev）。
-- `packages/toolkit/`：create-zhin（`pnpm create zhin-app`）、scaffold-wizard（配置向导）、components（纯 JSX 样式组件）、tailwind（静态工具类）、html-renderer（Shotium）、speech。
+- `packages/toolkit/`：create-zhin（`pnpm create zhin-app`，`src/wizard/` 是共享配置向导）、components（纯 JSX 样式组件）、tailwind（静态工具类）、html-renderer（Shotium）、speech。
 - `plugins/adapters/`：平台适配器（Sandbox / QQ / ICQQ / NapCat / OneBot11·12 / Discord / Telegram / Slack / KOOK / 钉钉 / 飞书 / GitHub / Email / 企微 / LINE / Satori 等）。
 - `examples/`：参考实现，见下方「示例分层」。
 
@@ -81,7 +81,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 
 ### 项目脚手架
 
-- 新建 workspace 用 `pnpm create zhin-app`（`create-zhin-app`，源码在 `packages/toolkit/create-zhin`）；已有项目增量配置用 `zhin setup`。二者共用 [`@zhin.js/scaffold-wizard`](packages/toolkit/scaffold-wizard/)。
+- 新建 workspace 用 `pnpm create zhin-app`（`create-zhin-app`，源码在 `packages/toolkit/create-zhin`）；已有项目增量配置用 `zhin setup`。二者共用 [`create-zhin-app/wizard`](packages/toolkit/create-zhin/src/wizard/)。
 
 ## 常用命令
 
@@ -100,7 +100,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - 暂无官方 Docker 镜像；自建容器使用 [`docs/public/deploy/production/`](docs/public/deploy/production/) 中由 `pnpm check:deployment-templates` 校验的模板，并参考[生产部署与运维](docs/operations/production.md)。
 - `pnpm check:install-size`：zhin.js IM 核心 production `node_modules` ≤10MB（ADR 0019）。
 - `pnpm check:install-tiers-ssot`：根 `README` Install tiers 表与 `docs/snippets/install-tiers.md` 一致。
-- 改 **CLI** 或 **create-zhin-app** 前，若报找不到 `@zhin.js/scaffold-wizard`，先执行 `pnpm --filter @zhin.js/scaffold-wizard build`（或 `pnpm prepare:cli` / 全量 `pnpm build`）。该包产物在 `lib/`，未构建时 Node 无法解析。
+- 改 **CLI** 或 **create-zhin-app** 前，若报找不到 `create-zhin-app/wizard`，先执行 `pnpm --filter create-zhin-app build`（或 `pnpm prepare:cli` / 全量 `pnpm build`）。该包产物在 `lib/`，未构建时 Node 无法解析。
 - **Harness**：IM 会话命令见 [examples/test-bot/TOOLS.md](examples/test-bot/TOOLS.md)；`zhin packages` 见 [docs/cli/index.md](docs/cli/index.md)。
 
 优先做最小范围验证，不要默认跑全量构建。
@@ -145,7 +145,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - 可选服务插件：看 plugins/services。
 - 平台适配器：看 plugins/adapters。
 - 插件开发样例和本地验证：优先 examples/minimal-bot；L4 全维度见 examples/full-bot；全量见 examples/test-bot。
-- **项目创建 / 配置向导**（适配器、AI、database 交互与写配置）：看 `packages/toolkit/scaffold-wizard/`；`create-zhin-app` 与 `basic/cli` 的 `setup` 均依赖它。
+- **项目创建 / 配置向导**（适配器、AI、database 交互与写配置）：看 `packages/toolkit/create-zhin/src/wizard/`；`create-zhin-app` 与 `basic/cli` 的 `setup` 均依赖它。
 
 ## 高价值路径
 
@@ -164,7 +164,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - packages/im/im/src/conversation-store.ts（`CONVERSATION_EVENT_MODEL`；canonical `conversation_events` 在 packages/im/zhin/src/instance/start-command.ts 由 Database Host 装配）
 - packages/im/ai/src/provider/（Provider driver / runtime / selection）与 packages/im/ai/src/llm/llm-api-runtime.ts（流式调用契约）
 - packages/im/agent/src/service.ts（`AIService`）与 packages/im/agent/src/model-runtime/
-- packages/toolkit/scaffold-wizard/src/（`adapter.ts`、`ai.ts`、`apply.ts` — 改向导时优先改这里）
+- packages/toolkit/create-zhin/src/wizard/（`adapter.ts`、`ai.ts`、`apply.ts` — 改向导时优先改这里）
 - packages/toolkit/create-zhin/src/workspace.ts（生成项目文件树，不含向导逻辑）
 - basic/cli/src/commands/setup.ts（已有项目增量向导入口）
 
