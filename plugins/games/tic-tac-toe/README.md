@@ -28,8 +28,8 @@ database:
 
 ## 交互
 
-- **原生按钮**：适配器能力画像声明 `messaging.segments.interactive: 'native'` 的会话直接用 3×3 按钮当棋盘，不再附字符棋盘
-- **文本降级**：其余会话附字符棋盘，回复 `1`–`9` 落子（与按钮 `fallback.map` 一致）
+- **原生按钮**：能力画像声明 `messaging.segments.interactive: 'native'` 的适配器用 3×3 按钮当棋盘，不再附字符棋盘
+- **文本降级**：其余适配器附字符棋盘，回复 `1`–`9` 落子（与按钮 `fallback.map` 一致）
 
 ## 开发
 

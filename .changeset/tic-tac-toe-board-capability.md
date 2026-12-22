@@ -1,5 +1,7 @@
 ---
+"@zhin.js/core": patch
+"@zhin.js/game-kit": patch
 "@zhin.js/plugin-tic-tac-toe": patch
 ---
 
-Tic-tac-toe decides whether to draw the text board from the adapter capability profile (`messaging.segments.interactive`) instead of the platform name: every platform with native buttons now shows only the 3×3 buttons, and text-only platforms keep the text board.
+Tic-tac-toe no longer checks the platform name to decide whether to draw the text board. The board is now the text fallback of its keyboard (new optional `fallback.text` on keyboard segments): it appears wherever buttons go out as text, and is left out wherever the buttons themselves show the board.

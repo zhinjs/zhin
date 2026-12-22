@@ -11,7 +11,6 @@ import {
   type GameReply,
 } from '@zhin.js/game-kit';
 import { gameServicesToken } from '../src/runtime-store.js';
-import { createAdapterFixture } from './adapter-fixture.js';
 import { createServices } from '../src/session-service.js';
 let services: ReturnType<typeof createServices>;
 
@@ -20,7 +19,6 @@ const emptyCtx = {
   generation: 0,
   config: {},
   use: () => services,
-  project: () => createAdapterFixture(),
   args: [] as string[],
   params: {} as Record<string, string | number | boolean>,
   input: { conversation: { endpoint: { adapter: 'synthetic', id: 'test-account' }, kind: 'private', id: 'alice' }, sender: { id: 'alice', name: 'Alice' }, content: '' } as never,

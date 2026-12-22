@@ -146,7 +146,7 @@
   {
     "file": "plugins/utils/bilibili/",
     "name": "bilibili",
-    "reason": "The plugin's own name and tags: it follows creators on the bilibili site and never reads the IM adapter of a conversation."
+    "reason": "The plugin's own name and tags: it follows creators on the bilibili site and never branches on the IM adapter of a conversation."
   },
   {
     "file": "plugins/utils/code-runner/skills/code-runner/tools/run_code/index.ts",

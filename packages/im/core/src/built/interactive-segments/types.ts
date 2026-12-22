@@ -38,6 +38,11 @@ export type KeyboardFallback = {
    * prints the hint line only when it is non-empty.
    */
   layout?: 'list' | 'inline';
+  /**
+   * Text printed above the hint only when the keyboard goes out as text, for what the buttons
+   * themselves show (a game board). Endpoints that render the buttons never show it.
+   */
+  text?: string;
 };
 export type KeyboardSegmentData = {
   rows: ButtonData[][];
@@ -67,6 +72,7 @@ export function isKeyboardSegment(item: unknown): item is MessageElement & {
   const { rows, fallback } = item.data;
   return Array.isArray(rows) && rows.every(row => Array.isArray(row) && row.every(isButtonData))
     && (fallback === undefined || (isRecord(fallback) && typeof fallback.hint === 'string'
+      && (fallback.text === undefined || typeof fallback.text === 'string')
       && isRecord(fallback.map) && Object.values(fallback.map).every(value => typeof value === 'string')));
 }
 

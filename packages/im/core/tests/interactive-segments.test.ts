@@ -51,7 +51,7 @@ describe('interactive segment data guards', () => {
       { rows: [[{ ...button, mode: 'unknown' }]] }, { rows: [[{ ...button, command: [] }]] },
       { rows: [[{ ...button, command: { enter: 1 } }]] }, { rows: [[{ ...button, command: { reply: 'yes' } }]] },
       { rows: [], fallback: { hint: 'choose', map: { '1': 42 } } },
-      { rows: [], fallback: { hint: 42, map: {} } }, { rows: [], fallback: { hint: 'choose', map: [] } },
+      { rows: [], fallback: { hint: 42, map: {} } }, { rows: [], fallback: { hint: 'choose', map: {}, text: 42 } }, { rows: [], fallback: { hint: 'choose', map: [] } },
     ]) expect(isKeyboardSegment({ type: 'keyboard', data })).toBe(false);
   });
 

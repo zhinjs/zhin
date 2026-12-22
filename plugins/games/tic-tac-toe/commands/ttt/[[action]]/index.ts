@@ -1,7 +1,6 @@
 import { replyGameOperation, gamePlayerFromInput, normalizeTttAction } from '@zhin.js/game-kit';
 import { defineCommand } from 'zhin.js/command';
 import { getTttHelp, runTttCommand } from '../../../src/ttt-command.js';
-import { withButtonCapability } from '../../../src/ttt-player.js';
 import { resolveGameServices } from '../../../src/runtime-store.js';
 
 export default defineCommand({
@@ -13,11 +12,11 @@ export default defineCommand({
   params: { action: { type: 'string', default: '',
     // 近似指令提示里列出真实子命令，而不是 `[action]`（#1250）。
     suggestions: ['bot', 'join', 'leave', 'quit', 'spectate'], suggestionsI18n: { 'zh-CN': ['人机', '加入', '离开', '认输', '观战'] } } },
-  async execute({ params, input, use, locale, formatCommand, session, project }) {
+  async execute({ params, input, use, locale, formatCommand, session }) {
     const action = normalizeTttAction(String(params.action ?? ''));
     if (!action || action === 'help') return getTttHelp({ locale, formatCommand });
     const services = resolveGameServices({ use });
-    const message = withButtonCapability({ project }, gamePlayerFromInput(input, { locale, formatCommand }));
+    const message = gamePlayerFromInput(input, { locale, formatCommand });
     await replyGameOperation({ session: services.session, player: message, reply: session?.reply,
       run: () => runTttCommand(services, message, action) });
   },

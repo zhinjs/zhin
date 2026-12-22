@@ -38,9 +38,9 @@ export interface GridKeyboardOptions<T = unknown> {
   statusLine: string;
   /** 是否终局（全部按钮禁用） */
   terminal?: boolean;
-  /** 省略 ASCII 文本棋盘（QQ 等平台） */
+  /** 完全不带文本棋盘。一般不需要设置：文本棋盘只在按钮降级为文本时出现。 */
   omitAsciiBoard?: boolean;
-  /** ASCII 棋盘渲染器（可选，省略则不渲染 ASCII） */
+  /** 文本棋盘渲染器（可选）：结果放进 `fallback.text`，只在端点不渲染按钮、键盘降级为文本时显示。 */
   renderAscii?: (cells: GridCell<T>[], rows: number, cols: number, highlight?: number[]) => string;
   /** 高亮的单元格索引（胜利连线等） */
   highlight?: number[];
@@ -131,9 +131,8 @@ export function buildGridKeyboard<T>(options: GridKeyboardOptions<T>): SendConte
   const fallback = buildGridFallbackMap(gamePrefix, sessionId, cells, numbering);
 
   const textLines = [statusLine];
-  if (!omitAsciiBoard && renderAscii) {
-    textLines.push('', renderAscii(cells, rows, cols, highlight));
-  }
+  // 前导换行：部分适配器把相邻文本段直接拼接，棋盘首行不能接在状态行后面。
+  const boardText = !omitAsciiBoard && renderAscii ? `\n${renderAscii(cells, rows, cols, highlight)}` : undefined;
 
   if (postChoices?.length) {
     buttonRows.push(
@@ -165,10 +164,11 @@ export function buildGridKeyboard<T>(options: GridKeyboardOptions<T>): SendConte
   const parts = [
     segment.text(textLines.join('\n')),
     segment.keyboard(buttonRows, {
-      fallback: fallbackHint || Object.keys(fallback).length > 0
+      fallback: fallbackHint || boardText || Object.keys(fallback).length > 0
         ? {
             hint: fallbackHint ?? gameMessages(options.locale)('chooseNumber'),
             map: fallback,
+            ...(boardText ? { text: boardText } : {}),
           }
         : undefined,
     }).toElement(),

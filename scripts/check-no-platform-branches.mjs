@@ -4,7 +4,8 @@
  *
  * Scans core / agent / ai / adapter runtime sources, the instance composition root
  * (packages/im/zhin/src/instance), the management gateway (packages/host/gateway/src) and every
- * non-adapter plugin (plugins/{features,games,services,utils}) for platform-name string literals (`'icqq'`, `"discord"`, ...) and unquoted platform-name object keys (`telegram: ...`,
+ * non-adapter plugin (plugins/{features,games,services,utils}) for platform-name string literals
+ * (`'icqq'`, `"discord"`, ...) and unquoted platform-name object keys (`telegram: ...`,
  * `kook?: ...`). Platform names are collected from the adapter packages (`plugins/adapters/*`, see
  * `collectAdapterPlatformNames`) plus `EXTRA_PLATFORM_NAMES`. Comments (blanked by the shared string-aware
  * stripper `scripts/lib/strip-comments.mjs`), tests and `.d.ts` files are ignored. A genuine exception

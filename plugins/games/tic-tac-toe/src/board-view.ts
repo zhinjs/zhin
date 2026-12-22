@@ -54,11 +54,10 @@ export function buildBoardInteractive(options: {
   statusLine: string;
   turnMark: Cell;
   terminal?: boolean;
-  omitAsciiBoard?: boolean;
   highlight?: number[];
   channelType?: string;
 }): SendContent {
-  const { sessionId, board, statusLine, terminal, omitAsciiBoard, highlight, channelType } = options;
+  const { sessionId, board, statusLine, terminal, highlight, channelType } = options;
 
   return buildGridKeyboard({
     locale: options.locale,
@@ -70,7 +69,6 @@ export function buildBoardInteractive(options: {
     // 进行中：明说回复 1–9 按棋盘位置落子（#1250 game-button-label-text-not-accepted）。
     statusLine: terminal ? statusLine : `${statusLine}\n${messages(options.locale)('text1')}`,
     terminal,
-    omitAsciiBoard,
     renderAscii: renderTttAscii,
     highlight,
     numbering: 'position',
