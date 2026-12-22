@@ -41,7 +41,7 @@ Three tiers:
 | `middlewares/` | `stable` | `@zhin.js/middleware` (author import: `zhin.js/middleware`) | Middleware module directory |
 | `handlers/` | `stable` | `@zhin.js/handler` (author import: `zhin.js/handler`) | Lifecycle event handler directory (`/` localName segments; omit `event` → `.` event; runtime currently wires `message.receive`) |
 | `tools/` | `experimental` | `@zhin.js/tool` | `tools/<name>/index.ts` is public; Agent/Skill-private Tools use the same nested `tools/` shape |
-| `hooks/` | `experimental` | `zhin.js/agent/hooks` | `hooks/<name>/index.ts`; Agent/Skill-private Hooks use the same nested `hooks/` shape |
+| `hooks/` | `experimental` | `zhin.js/agent/hooks` | `hooks/<name>/index.ts`; Agent/Skill-private Hooks use the same nested `hooks/` shape. Authoring types only: the runtime does not load `hooks/` yet |
 | `skills/<name>/SKILL.md` | `experimental` | `@zhin.js/skill` / Agent discovery | Skill Markdown with colocated references and scripts (published with npm packages) |
 | `pages/` | `experimental` | `@zhin.js/console-page` | Console page module directory |
 

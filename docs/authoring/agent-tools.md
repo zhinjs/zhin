@@ -404,7 +404,7 @@ agents/researcher/
 
 `collaboration.contacts` 是它可以联系的 Agent 名（不写则不能联系任何人）；`accepts_from` 限定只接受哪些 Agent 的委派（不写则接受任何被允许联系它的 Agent）。被委派时它的权限只会比委派方更小。协作工具与护栏见 [AI Agent · 多 Agent 协作](../ai/agent.md#多-agent-协作)。
 
-可选的 `workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 放场景流程、私有工具、私有 Skill、钩子和知识库。反复出现的错误应该写进 `conventions.md`。
+可选的 `workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 放场景流程、私有工具、私有 Skill、钩子和知识库。`hooks/` 在各级都只是预留目录：运行时目前不加载它，里面的 `defineHook()` 不会执行。反复出现的错误应该写进 `conventions.md`。
 
 平台适配器的 Agent 会在对应平台的消息到来时自动选中；同一平台有多个自动候选时，路由会报冲突，需要合并职责或由用户显式选择。完整格式见 [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md)。
 

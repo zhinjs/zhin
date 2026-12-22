@@ -207,6 +207,9 @@ function checkCapabilityFeatures(
   problems: PluginCheckProblems,
 ): void {
   if (!hasZhinManifest) return;
+  if (listRuntimeEntrySources(pluginDirectory).some((source) => source.startsWith('hooks/'))) {
+    problems.warnings.push('约定目录 hooks/ 目前没有 Feature 加载，其中的 defineHook() 不会执行');
+  }
   // With `zhin.features` omitted the Runtime infers every directory's Feature (manifest checks
   // require it to be a dependency); a written list is authoritative and can leave one uncovered.
   if (rawFeatures === undefined) return;
