@@ -129,9 +129,9 @@ Before and after on one machine (4 cores, Node.js 22.24, `zhin start --foregroun
 | | Start to ready | Gateway RSS | Instance RSS | PSS of both |
 | --- | --- | --- | --- | --- |
 | minimal-bot, before | about 1.5 s | 99–103MB | 151–153MB | 186–189MB |
-| minimal-bot, after | about 0.8 s | 78–88MB | 95–99MB | 115–128MB |
+| minimal-bot, after | about 0.8 s | 78–95MB | 95–100MB | 115–136MB |
 | test-bot, before | 2.5–2.7 s | 102–138MB | 178–179MB | 215–252MB |
-| test-bot, after | 1.4–1.5 s | 75–82MB | 139–141MB | 156–164MB |
+| test-bot, after | 1.4–1.6 s | 75–97MB | 139–141MB | 156–179MB |
 
 ### tsx's disk-cache index
 
