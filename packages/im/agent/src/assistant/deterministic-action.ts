@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { resolveLocale } from '@zhin.js/kernel';
+import { pinnedFetch, resolveLocale } from '@zhin.js/kernel';
 import { isBlockedIpAddress, isBlockedSsrfHostname } from '../security/network-policy.js';
 import { createScheduleAuditRecord } from '../schedule-domain/audit-logger.js';
 import type { ScheduleAttemptContext } from '../schedule-domain/attempt-context.js';
@@ -50,7 +50,7 @@ export function validateWebhookUrl(url: string): string | null {
   }
 }
 
-async function assertSafeWebhookUrl(url: string, lookup: WebhookDnsLookup = defaultWebhookDnsLookup): Promise<URL> {
+async function assertSafeWebhookUrl(url: string, lookup: WebhookDnsLookup = defaultWebhookDnsLookup): Promise<{ url: URL; addresses: string[] }> {
   const urlError = validateWebhookUrl(url);
   if (urlError) throw new Error(urlError);
   const parsed = new URL(url.trim());
@@ -59,7 +59,7 @@ async function assertSafeWebhookUrl(url: string, lookup: WebhookDnsLookup = defa
     if (isBlockedIpAddress(bareHost)) {
       throw new Error(`Webhook 目标 IP (${bareHost}) 属于私有或保留地址，已被 SSRF 防护拦截`);
     }
-    return parsed;
+    return { url: parsed, addresses: [bareHost] };
   }
   const addresses = await lookup(bareHost);
   if (!Array.isArray(addresses) || addresses.length === 0) {
@@ -71,7 +71,7 @@ async function assertSafeWebhookUrl(url: string, lookup: WebhookDnsLookup = defa
       throw new Error(`Webhook 目标解析到私有或保留 IP 地址 (${addr ?? 'unknown'})，已被 SSRF 防护拦截`);
     }
   }
-  return parsed;
+  return { url: parsed, addresses: addresses.map(entry => entry.address) };
 }
 
 async function readBoundedResponseText(
@@ -329,12 +329,11 @@ export async function executeDeterministicAction(params: {
     let body = method !== 'GET' && action.body !== undefined ? action.body : undefined;
     let response: Response | undefined;
     for (let hop = 0; hop <= WEBHOOK_MAX_REDIRECTS; hop += 1) {
-      const safeUrl = await assertSafeWebhookUrl(currentUrl, lookup);
-      response = await fetch(safeUrl.href, {
+      const { url: safeUrl, addresses } = await assertSafeWebhookUrl(currentUrl, lookup);
+      response = await pinnedFetch(safeUrl, addresses, {
         method,
         ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
         ...(body !== undefined ? { body } : {}),
-        redirect: 'manual',
         signal: combinedSignal,
       });
       const location = response.headers.get('location');

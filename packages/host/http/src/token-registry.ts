@@ -6,7 +6,8 @@ import {
   type ConsolePluginPermissionLevelResolver,
 } from '@zhin.js/console';
 import { timingSafeEqualString } from './timing-safe-equal.js';
-import { isLoopbackAddress } from './protocol-auth.js';
+import { corsMatch } from './cors.js';
+import { isLoopbackAddress, isLoopbackAuthority, isLoopbackOrigin } from './protocol-auth.js';
 import {
   globalPermissions,
   type ConsoleAccessProvider,
@@ -63,11 +64,18 @@ const tokenBootstrap: ConsolePrincipal = Object.freeze({ kind: 'bootstrap', open
  */
 export class TokenRegistry {
   readonly #primaryToken: string | undefined;
+  /** Console origins (`http.corsOrigins`) whose pages may use an open Host. */
+  readonly #trustedOrigins = new Set<string>();
   #provider: ConsoleAccessProvider | undefined;
   #pluginPermissions: (() => readonly ConsolePluginPermissionInfo[]) | undefined;
 
   constructor(config: TokenRegistryConfig = {}) {
     this.#primaryToken = config.primaryToken || undefined;
+  }
+
+  /** Adds origins whose pages may use an open Host, besides pages served from this machine. */
+  trustOrigins(origins: readonly string[]): void {
+    for (const origin of origins) this.#trustedOrigins.add(origin);
   }
 
   /** Installs the user/session backend; returns an idempotent uninstaller. */
@@ -130,7 +138,7 @@ export class TokenRegistry {
     // An open Host (no bootstrap token, no owner) holds every permission, so it is only open to
     // loopback peers that did not come through a proxy, and to callers that explicitly mark
     // themselves in-process (tests, embedding). An unknown peer address is not local.
-    if (!this.hasAnyToken()) return isOpenHostPeer(meta) ? openBootstrap : null;
+    if (!this.hasAnyToken()) return this.#isOpenHostPeer(meta) ? openBootstrap : null;
     if (this.isBootstrapToken(token)) return tokenBootstrap;
     if (!token || !this.#provider) return null;
     try {
@@ -185,6 +193,21 @@ export class TokenRegistry {
     });
   }
 
+  /**
+   * Who may use an open Host: no proxy hop, and a loopback peer or an explicit in-process caller.
+   * A browser on this machine is a loopback peer for every site it visits, so the page's origin and
+   * the requested host name have to be local or trusted too.
+   */
+  #isOpenHostPeer(meta: ConsoleRequestMeta): boolean {
+    if (meta.forwarded) return false;
+    if (meta.ip === undefined) return meta.inProcess === true;
+    if (!isLoopbackAddress(meta.ip)) return false;
+    const trusted = [...this.#trustedOrigins];
+    if (meta.origin !== undefined && !isLoopbackOrigin(meta.origin) && !corsMatch(meta.origin, trusted)) return false;
+    return meta.host === undefined || isLocalAuthority(meta.host)
+      || trusted.some(origin => origin.replace(/^https?:\/\//iu, '').toLowerCase() === meta.host!.toLowerCase());
+  }
+
   /** Synchronous legacy access: only an open Host is unrestricted. */
   resolveAccess(_token: string): ConsoleAccess {
     return this.hasAnyToken() ? publicConsoleAccess : unrestrictedConsoleAccess;
@@ -204,9 +227,9 @@ export function extractBearerToken(
   return queryToken?.trim() ?? '';
 }
 
-/** Who may use an open Host: no proxy hop, and a loopback peer or an explicit in-process caller. */
-function isOpenHostPeer(meta: ConsoleRequestMeta): boolean {
-  if (meta.forwarded) return false;
-  if (meta.ip === undefined) return meta.inProcess === true;
-  return isLoopbackAddress(meta.ip);
+/** Names Docker Desktop gives this machine; public DNS cannot serve `.internal`. */
+const DOCKER_HOST_NAME = /^(?:host|gateway)\.docker\.internal(?::\d+)?$/iu;
+
+function isLocalAuthority(authority: string): boolean {
+  return isLoopbackAuthority(authority) || DOCKER_HOST_NAME.test(authority);
 }

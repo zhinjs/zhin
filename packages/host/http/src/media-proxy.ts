@@ -1,5 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import { pinnedFetch } from '@zhin.js/kernel';
 import type { ConsoleProxyMediaKind, ConsoleProxyMediaResult } from '@zhin.js/console';
 
 /** Maximum response payload accepted by the Host media proxy (10 MiB). */
@@ -89,7 +90,7 @@ export interface ProxySafeMediaOptions {
   readonly refreshMediaUrl?: (url: string) => Promise<string | undefined>;
   /** Override DNS resolution (for unit tests). */
   readonly lookup?: MediaProxyDnsLookup;
-  /** Override fetch implementation (for unit tests). */
+  /** Override the request, which otherwise connects only to the checked addresses (for unit tests). */
   readonly fetchImpl?: MediaProxyFetch;
 }
 
@@ -269,10 +270,16 @@ function normalizeContentType(header: string | null): string | undefined {
   return normalized || undefined;
 }
 
+/** A URL that passed every check, with the only addresses a request for it may connect to. */
+interface ValidatedMediaUrl {
+  readonly url: URL;
+  readonly addresses: readonly string[];
+}
+
 async function validateAndResolveUrl(
   rawUrl: string,
   lookup: MediaProxyDnsLookup,
-): Promise<{ readonly ok: true; readonly url: URL } | { readonly ok: false; readonly error: string }> {
+): Promise<{ readonly ok: true; readonly url: URL; readonly addresses: readonly string[] } | { readonly ok: false; readonly error: string }> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -289,6 +296,7 @@ async function validateAndResolveUrl(
   if (isBlockedMediaHostname(bareHost)) {
     return { ok: false, error: `Blocked non-public media host: ${parsed.hostname}` };
   }
+  let addresses: readonly string[] = [bareHost];
   if (isIP(bareHost) === 0) {
     let records: readonly MediaProxyDnsLookupAddress[];
     try {
@@ -304,8 +312,9 @@ async function validateAndResolveUrl(
         return { ok: false, error: `Blocked non-public resolved address for host: ${parsed.hostname}` };
       }
     }
+    addresses = records.map(record => record.address);
   }
-  return { ok: true, url: parsed };
+  return { ok: true, url: parsed, addresses };
 }
 
 async function readBoundedResponseBytes(
@@ -414,34 +423,33 @@ async function fetchMediaAttempt(
     readonly maxRedirects: number;
     readonly signal?: AbortSignal;
     readonly lookup: MediaProxyDnsLookup;
-    readonly fetchImpl: MediaProxyFetch;
+    readonly fetchImpl?: MediaProxyFetch;
   },
-  prevalidatedInitialUrl?: URL,
+  prevalidatedInitial?: ValidatedMediaUrl,
 ): Promise<AttemptResult> {
   const timeoutSignal = AbortSignal.timeout(options.timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
 
   let currentUrl = initialUrl;
   for (let hop = 0; hop <= options.maxRedirects; hop += 1) {
-    let validatedUrl: URL;
-    if (hop === 0 && prevalidatedInitialUrl) {
-      validatedUrl = prevalidatedInitialUrl;
+    let target: ValidatedMediaUrl;
+    if (hop === 0 && prevalidatedInitial) {
+      target = prevalidatedInitial;
     } else {
       const validation = await validateAndResolveUrl(currentUrl, options.lookup);
       if (!validation.ok) {
         return { ok: false, error: validation.error, retryable: false, ssrfBlocked: true };
       }
-      validatedUrl = validation.url;
+      target = validation;
     }
+    const validatedUrl = target.url;
 
     let response: Response;
     try {
       signal.throwIfAborted();
-      response = await options.fetchImpl(validatedUrl.href, {
-        method: 'GET',
-        redirect: 'manual',
-        signal,
-      });
+      response = options.fetchImpl
+        ? await options.fetchImpl(validatedUrl.href, { method: 'GET', redirect: 'manual', signal })
+        : await pinnedFetch(validatedUrl, target.addresses, { signal });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return { ok: false, error: `Failed to fetch media: ${message}`, retryable: true };
@@ -544,7 +552,7 @@ export async function proxySafeMediaUrl(
     maxRedirects: options.maxRedirects ?? MEDIA_PROXY_MAX_REDIRECTS,
     signal: options.signal,
     lookup: options.lookup ?? dnsLookup,
-    fetchImpl: options.fetchImpl ?? fetch,
+    fetchImpl: options.fetchImpl,
   } as const;
 
   // ALWAYS validate SSRF constraints on the target URL before touching network or any endpoint hook.
@@ -553,7 +561,7 @@ export async function proxySafeMediaUrl(
     return { ok: false, error: initialValidation.error };
   }
 
-  const first = await fetchMediaAttempt(trimmed, attemptOptions, initialValidation.url);
+  const first = await fetchMediaAttempt(trimmed, attemptOptions, initialValidation);
   if (first.ok) {
     return {
       ok: true,

@@ -430,12 +430,12 @@ export class SatoriWebhookEndpoint extends SatoriClient implements Endpoint {
     if (this.#started) return;
     this.#started = true;
     if (!this.#options.config.token) {
-      // 未配 token 时 webhook 无鉴权：任何人知道 path 即可注入假事件。
+      // 未配 token 时只接受本机直连的回调，其他来源一律 403。
       this.#logger.warn(formatCompact({
         op: 'webhook_no_token',
         endpoint: this.#options.config.id,
         path: this.#options.config.path,
-        hint: 'set token to authenticate Satori webhook callbacks',
+        hint: 'only direct loopback callbacks are accepted; set token to authenticate remote Satori callbacks',
       }));
     }
     const isOpen = () => this.#open;

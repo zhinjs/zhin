@@ -163,6 +163,8 @@ export {
 } from './network/ssrf.js';
 export type { UrlNetworkPolicyConfig } from './network/ssrf.js';
 export { bareUrlHost, NodeNetworkTransport } from './network/pinned-transport.js';
+export { pinnedFetch } from './network/pinned-fetch.js';
+export type { PinnedFetchInit } from './network/pinned-fetch.js';
 export type {
   NetworkAddressLookup,
   NetworkBinaryResponse,
