@@ -7,8 +7,9 @@ import { scaffoldDependencyRange } from './stack-version-ranges.js';
 import { findMissingPackageDependencies, findUnresolvedPackageInstalls, type PackageJsonLike } from './project-deps.js';
 
 export const SPEECH_PACKAGE = '@zhin.js/speech';
+const COMPONENTS_PACKAGE = '@zhin.js/components';
 /** `@zhin.js/components/html` renders; the engine is its optional peer, so a project declares both. */
-export const HTML_RENDERER_PACKAGES = ['@zhin.js/components', '@pixel.js/shotium'] as const;
+export const HTML_RENDERER_PACKAGES = [COMPONENTS_PACKAGE, '@pixel.js/shotium'] as const;
 
 /** 默认 html/markdown policy 为 image 的 adapter context 名 */
 export const ADAPTERS_PREFER_HTML_IMAGE = new Set([
@@ -62,13 +63,14 @@ function configUsesHtmlImageAdapter(config: Record<string, unknown>): boolean {
   return false;
 }
 
-/** Releases of `@zhin.js/components` before the renderer moved in still satisfy a project's `^1.2.x` range. */
-function componentsLackHtml(cwd: string): boolean {
+/** Whether the package installed in the project (read from its files, never loaded) lacks an export subpath. */
+function installedWithoutExport(cwd: string, packageName: string, subpath: string): boolean {
   try {
-    const manifest = createRequire(path.join(cwd, 'package.json'))('@zhin.js/components/package.json') as { exports?: Record<string, unknown> };
-    return manifest.exports?.['./html'] === undefined;
+    const manifestPath = createRequire(path.join(cwd, 'package.json')).resolve(`${packageName}/package.json`);
+    const manifest = fs.readJsonSync(manifestPath) as { exports?: Record<string, unknown> };
+    return manifest.exports?.[subpath] === undefined;
   } catch (error) {
-    // Those releases do not export their package.json either.
+    // `@zhin.js/components` releases without `/html` do not export their package.json either.
     return (error as NodeJS.ErrnoException).code === 'ERR_PACKAGE_PATH_NOT_EXPORTED';
   }
 }
@@ -101,8 +103,9 @@ function diagnosePeer(
     reason,
     missingFromPackageJson,
     notInstalled,
-    outdated: declared.includes('@zhin.js/components') && !notInstalled.includes('@zhin.js/components')
-      && componentsLackHtml(cwd) ? ['@zhin.js/components'] : [],
+    // Releases of the component package before the renderer moved in still satisfy a `^1.2.x` range.
+    outdated: declared.includes(COMPONENTS_PACKAGE) && !notInstalled.includes(COMPONENTS_PACKAGE)
+      && installedWithoutExport(cwd, COMPONENTS_PACKAGE, './html') ? [COMPONENTS_PACKAGE] : [],
   };
 }
 
