@@ -165,12 +165,17 @@ describe('plugin source checks', () => {
     const directory = createPluginDirectory({
       'package.json': JSON.stringify(manifest),
       'hooks/audit/index.ts': 'export default {};\n',
+      'hooks/helper.ts': 'export {};\n',
+      'agents/ops/skills/deploy/hooks/check/index.ts': 'export default {};\n',
     });
 
-    expect(checkPluginSource(directory, manifest).warnings).toContainEqual(expect.stringContaining('约定目录 hooks/'));
+    expect(checkPluginSource(directory, manifest).warnings).toContainEqual(
+      expect.stringMatching(/约定目录 hooks\/.*：hooks\/audit\/index\.ts、agents\/ops\/skills\/deploy\/hooks\/check\/index\.ts$/u),
+    );
     const problems = { errors: [] as string[], warnings: [] as string[] };
     checkZhinManifest(directory, manifest, problems);
-    expect(problems.errors).toEqual([]);
+    // agents/ still infers its own Feature; hooks/ adds nothing.
+    expect(problems.errors).toEqual([expect.stringContaining('约定目录 agents/')]);
   });
 
   it('keeps marketplace metadata strict: an invalid category or locale is an error (the instance only warns)', () => {

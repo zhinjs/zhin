@@ -420,8 +420,8 @@ my-plugin/
 ├── skills/short-url/
 │   ├── SKILL.md
 │   ├── tools/normalize/index.ts      # Skill 专用工具
-│   └── hooks/audit/index.ts
-├── hooks/audit/index.ts
+│   └── hooks/audit/index.ts  # 预留，目前不会被加载
+├── hooks/audit/index.ts  # 预留，目前不会被加载
 └── agents/reviewer/
     ├── agent.json
     ├── system.md
@@ -432,8 +432,8 @@ my-plugin/
     ├── skills/review/
     │   ├── SKILL.md
     │   ├── tools/check-result/index.ts
-    │   └── hooks/audit/index.ts
-    ├── hooks/audit/index.ts
+    │   └── hooks/audit/index.ts  # 预留，目前不会被加载
+    ├── hooks/audit/index.ts  # 预留，目前不会被加载
     └── knowledge/
 ```
 

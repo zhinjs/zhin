@@ -380,8 +380,8 @@ my-plugin/
 ├── skills/short-url/
 │   ├── SKILL.md
 │   ├── tools/normalize/index.ts      # Skill-only tool
-│   └── hooks/audit/index.ts
-├── hooks/audit/index.ts
+│   └── hooks/audit/index.ts  # reserved, not loaded yet
+├── hooks/audit/index.ts  # reserved, not loaded yet
 └── agents/reviewer/
     ├── agent.json
     ├── system.md
@@ -392,8 +392,8 @@ my-plugin/
     ├── skills/review/
     │   ├── SKILL.md
     │   ├── tools/check-result/index.ts
-    │   └── hooks/audit/index.ts
-    ├── hooks/audit/index.ts
+    │   └── hooks/audit/index.ts  # reserved, not loaded yet
+    ├── hooks/audit/index.ts  # reserved, not loaded yet
     └── knowledge/
 ```
 

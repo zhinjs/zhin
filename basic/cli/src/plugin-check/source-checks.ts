@@ -58,6 +58,9 @@ export function listRuntimeEntrySources(pluginDirectory: string): string[] {
   return sources;
 }
 
+/** A Hook entry at the package root or private to a Skill / Agent. */
+const HOOK_ENTRY = /^(?:(?:agents\/[^/]+\/)?(?:skills\/[^/]+\/)?)hooks\/[^/]+\/index\.[cm]?[jt]sx?$/u;
+
 /** Files of an asset convention directory such as `skills/` (package-relative, posix). */
 export function listAssetFiles(pluginDirectory: string): string[] {
   const assets: string[] = [];
@@ -207,8 +210,11 @@ function checkCapabilityFeatures(
   problems: PluginCheckProblems,
 ): void {
   if (!hasZhinManifest) return;
-  if (listRuntimeEntrySources(pluginDirectory).some((source) => source.startsWith('hooks/'))) {
-    problems.warnings.push('约定目录 hooks/ 目前没有 Feature 加载，其中的 defineHook() 不会执行');
+  // `skills/` and `agents/` are asset directories; their private hooks/ are not loaded either.
+  const hooks = [...listRuntimeEntrySources(pluginDirectory), ...listAssetFiles(pluginDirectory)]
+    .filter((file) => HOOK_ENTRY.test(file));
+  if (hooks.length > 0) {
+    problems.warnings.push(`约定目录 hooks/ 目前没有官方 Feature 加载，其中的 defineHook() 不会执行：${hooks.join('、')}`);
   }
   // With `zhin.features` omitted the Runtime infers every directory's Feature (manifest checks
   // require it to be a dependency); a written list is authoritative and can leave one uncovered.
