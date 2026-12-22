@@ -58,6 +58,20 @@ describe('Agent ingress refusals of unauthorized senders (#1250)', () => {
     return { input, reply, archiveSession, outcomes };
   }
 
+  it('never settles an approval from a clicked button, whatever its label says', async () => {
+    for (const content of ['/approve always bash', 'approve tap_1', 'rule approve abc']) {
+      const settle = vi.fn(() => 'settled');
+      const t = run({ content, kind: 'private', globalOwner: true, groupRuleReply: settle, toolApprovalReply: settle });
+      const click = { ...t.input.message, segments: [{ type: 'action', data: { id: 'reply-1', payload: content } }, { type: 'text', data: { text: content } }] };
+      const approve = vi.spyOn(ownerApprovals, 'handleCommand');
+      expect(await tryHandleIngressCommands({ ...t.input, message: click } as unknown as IngressCommandsContext)).toBe(false);
+      expect(settle).not.toHaveBeenCalled();
+      expect(approve).not.toHaveBeenCalled();
+      expect(t.reply).not.toHaveBeenCalled();
+      approve.mockRestore();
+    }
+  });
+
   it('leaves the management commands to the command dispatch (#1250 第 83 批)', async () => {
     for (const content of ['/models', '/tree', '/fork 1', '/compact', '/reset', '/health', 'ai.health']) {
       const t = run({ content });

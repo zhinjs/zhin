@@ -454,8 +454,10 @@ export function createChatOwnerClaimGuard(options: Readonly<{
       return Object.freeze({
         name: 'claim',
         redacted: `${shaped?.keyword ?? '认领'} ***`,
-        handle: (message: Message) => {
+        handle: async (message: Message) => {
           const resolved = resolveFeatureChatActor(snapshot, message);
+          // Not redeemed, but others in the group have seen the code on the button.
+          if (!resolved.ok && resolved.reason === 'quick-reply' && conversation.kind !== 'private') await claim.revokeIfCarried(text);
           const adapterKind = resolved.ok ? chatRoleMigrationAdapterKinds(snapshot)(resolved.actor.identity.adapter) : undefined;
           return executeOwnerClaim({ code: shaped ? shaped.code : text, actor: resolved.ok ? resolved.actor : resolved.reason, adapterKind, locale: message.locale }, claim);
         },

@@ -1,5 +1,5 @@
 import { adapterFeatureId, isAdapterIndex, isSimulationOnlyAdapterIndex } from '@zhin.js/adapter';
-import { isOwner } from '@zhin.js/core';
+import { isActionMessage, isOwner } from '@zhin.js/core';
 import type { Message, SendContent } from '@zhin.js/core/runtime';
 import type { RuntimeSnapshot } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
@@ -52,6 +52,8 @@ export async function tryHandleIngressCommands(input: IngressCommandsContext): P
     toolApprovalIm,
     reply,
   } = input;
+  // The model writes quick-reply buttons and their labels: an approval has to be typed, never clicked.
+  if (isActionMessage(message)) return false;
   const zhinAgent = agent.agent;
   // zhinjs/zhin#1250: a handler reports that its reply refuses a sender without the permission; that
   // refusal is answered in a private chat only and is silent in a group or channel.

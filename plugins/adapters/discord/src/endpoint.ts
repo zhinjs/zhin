@@ -55,6 +55,7 @@ import {
   discordInboundConversation,
   formatButtonContent,
   formatButtonSegments,
+  readButtonPayload,
   formatInboundContent,
   formatInboundSegments,
   formatOutboundBody,
@@ -290,6 +291,7 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
   admitButton(interaction: DiscordButtonInbound): void {
     if (!this.#open) return;
     const conversation = discordInboundConversation(String(this.#options.id), interaction);
+    const { payload, command } = readButtonPayload(interaction);
     void this[endpointSpec].events.emit('message.receive', {
       event: interaction.event,
       platformSentAt: interaction.platformSentAt,
@@ -297,11 +299,13 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
       message: { conversation, id: interaction.id },
       content: formatButtonContent(interaction),
       segments: formatButtonSegments(interaction),
+      // A quick reply is addressed to the bot, like the command its user would have typed.
+      ...(command ? { mentioned: true } : {}),
       sender: { id: interaction.userId, name: interaction.userName },
       endpointId: this.#options.config.id,
       metadata: Object.freeze({
         eventType: 'button',
-        payload: interaction.customId,
+        payload,
         sourceMessageId: interaction.sourceMessageId,
       }),
     }).catch((err) => {
@@ -702,6 +706,7 @@ export class DiscordInteractionsEndpoint extends DiscordRestClient implements En
   admitButton(interaction: DiscordButtonInbound): void {
     if (!this.#open) return;
     const conversation = discordInboundConversation(String(this.#options.id), interaction);
+    const { payload, command } = readButtonPayload(interaction);
     void this[endpointSpec].events.emit('message.receive', {
       event: interaction.event,
       platformSentAt: interaction.platformSentAt,
@@ -709,11 +714,13 @@ export class DiscordInteractionsEndpoint extends DiscordRestClient implements En
       message: { conversation, id: interaction.id },
       content: formatButtonContent(interaction),
       segments: formatButtonSegments(interaction),
+      // A quick reply is addressed to the bot, like the command its user would have typed.
+      ...(command ? { mentioned: true } : {}),
       sender: { id: interaction.userId, name: interaction.userName },
       endpointId: this.#options.config.id,
       metadata: Object.freeze({
         eventType: 'button',
-        payload: interaction.customId,
+        payload,
         sourceMessageId: interaction.sourceMessageId,
       }),
     }).catch((err) => {
