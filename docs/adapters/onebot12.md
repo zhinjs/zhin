@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/onebot12/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/onebot12/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=36bf01df9b6982bb -->
+<!-- sync-adapter-docs:sha256=2dcf041d54dc3d56 -->
 
 # @zhin.js/adapter-onebot12
 
@@ -69,7 +69,7 @@ plugins:
 onebot12:
   connection: ws
   reconnect_interval: 5000
-  heartbeat_interval: 30000
+  heartbeat_interval: 30000 # 连续 2 次心跳无任何应答即断开重连
   endpoints:
     - id: ob12-bot
       platform: qq

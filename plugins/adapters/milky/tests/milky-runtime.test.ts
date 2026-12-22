@@ -58,6 +58,7 @@ const baseConfig: MilkyWsConfig = resolveMilkyConfig({
 
 function createMockWs(): MilkyWsSocket & {
   emitOpen: () => void;
+  emitPong: () => void;
   emitMessage: (data: string) => void;
   emitClose: (code?: number, reason?: string) => void;
   emitError: (error: Error) => void;
@@ -78,6 +79,9 @@ function createMockWs(): MilkyWsSocket & {
     on,
     emitOpen() {
       emit('open');
+    },
+    emitPong() {
+      emit('pong');
     },
     emitMessage(data: string) {
       emit('message', data);
@@ -486,6 +490,40 @@ describe('milky plugin runtime adapter', () => {
 
     await endpoint.stop();
     expect(ws.close).toHaveBeenCalled();
+  });
+
+  it('drops a half-open connection that stops answering pings and reconnects', async () => {
+    vi.useFakeTimers();
+    const sockets: Array<ReturnType<typeof createMockWs> & { terminate: ReturnType<typeof vi.fn> }> = [];
+    const endpoint = await createEndpointHarness(() => new MilkyWsEndpoint({
+      id: capabilityId(rootPluginId(), adapterFeature, 'milky'),
+      config: { ...baseConfig, heartbeat_interval: 1_000, reconnect_interval: 500 },
+      callApi: vi.fn(async () => ({})),
+      createWebSocket: () => {
+        const ws = createMockWs();
+        const socket = Object.assign(ws, {
+          // Only terminate() ends a half-open socket; its close event follows.
+          terminate: vi.fn(() => ws.emitClose(1006, '')),
+        });
+        sockets.push(socket);
+        queueMicrotask(() => ws.emitOpen());
+        return socket;
+      },
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(async () => undefined), send: vi.fn(async () => 'sent') }, undefined) });
+    await endpoint.start();
+    endpoint.open();
+    // Answered pings keep the connection however long it stays quiet.
+    for (let i = 0; i < 6; i += 1) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      sockets[0].emitPong();
+    }
+    expect(sockets[0].terminate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(sockets[0].terminate).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sockets).toHaveLength(2);
+    expect(endpoint.index.describe()[0]?.transportState).toBe('open');
+    await endpoint.stop();
   });
 
   it('does not admit inbound while closed', async () => {

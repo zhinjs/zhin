@@ -14,13 +14,19 @@ const lifecycleEntry = pathToFileURL(join(repo, 'packages/im/zhin/src/instance/p
 const roots: string[] = [];
 afterAll(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 
-function freePort(): Promise<number> {
-  return new Promise((done, reject) => {
-    const server = createServer().once('error', reject).listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => done(typeof address === 'object' && address ? address.port : 0));
-    });
-  });
+const pickedPorts = new Set<number>();
+
+/**
+ * The instance binds the port seconds after it was picked, so it must stay below the ephemeral
+ * range (32768+): the OS hands those out to parallel test files for `listen(0)` and connections.
+ */
+async function freePort(): Promise<number> {
+  for (;;) {
+    const port = 20_000 + Math.floor(Math.random() * 10_000);
+    if (pickedPorts.has(port)) continue;
+    pickedPorts.add(port);
+    if (await portIsFree(port)) return port;
+  }
 }
 
 function portIsFree(port: number): Promise<boolean> {

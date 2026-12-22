@@ -48,6 +48,9 @@ import {
 import { createNapCatContentPort } from './onebot-get-msg.js';
 import { NapcatClient } from './client.js';
 
+/** `ws` waits forever for an upgrade reply by default, which would stall the reconnect loop for good. */
+const WS_HANDSHAKE_TIMEOUT_MS = 30_000;
+
 export interface NapCatWsEndpointOptions {
   readonly id: CapabilityId;
   readonly signal?: AbortSignal;
@@ -235,7 +238,7 @@ export class NapCatWsEndpoint extends NapcatClient implements Endpoint {
     const { url, headers, safeUrl } = buildWsConnectOptions(this.#options.config);
     const create = this.#options.createWebSocket
       ?? ((connectUrl: string, options: NapCatWsCreateOptions) =>
-        new WebSocket(connectUrl, { headers: options.headers }) as unknown as NapCatWsSocket);
+        new WebSocket(connectUrl, { headers: options.headers, handshakeTimeout: WS_HANDSHAKE_TIMEOUT_MS }) as unknown as NapCatWsSocket);
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;
