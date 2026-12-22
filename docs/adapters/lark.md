@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/lark/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/lark/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=f59e25d99e2afd1b -->
+<!-- sync-adapter-docs:sha256=8f0bbecec6186233 -->
 
 # @zhin.js/adapter-lark
 
@@ -165,7 +165,7 @@ endpoints:
 
 ### 原生 Markdown、分享与按钮
 
-Canonical `markdown` 使用飞书 `interactive` JSON 2.0 消息中的 `markdown` 组件；普通文字保留为 `plain_text`，图片上传后可放入同一张卡片。`share` 映射为标题、描述和打开 URL 的原生卡片按钮，不声称提供平台网页预览抓取。Canonical `keyboard` 按行映射为原生 action/button，回传 `value.zhin_payload`。
+Canonical `markdown` 使用飞书 `interactive` JSON 2.0 消息中的 `markdown` 组件；普通文字保留为 `plain_text`，图片上传后可放入同一张卡片。`share` 映射为标题、描述和打开 URL 的原生卡片按钮，不声称提供平台网页预览抓取。Canonical `keyboard` 按行映射为原生 action/button，回传 `value.zhin_payload`；禁用按钮映射为 `disabled: true`。Markdown 与按钮或分享混发时使用 JSON 1.0 卡片，Markdown 以 `lark_md` 呈现，标题行显示为加粗。
 
 应用后台须启用 **card.action.trigger** 卡片回调，与消息接收使用同样的长连接或 HTTP 回调入口。适配器立即返回 ACK，不等待业务回复。回调映射真实 operator.open_id、context.open_chat_id 和 sourceMessageId，且只关联当前端点近 5 分钟内成功发送的卡片，保留原会话/线程信息。重启后未关联的旧卡片点击会丢弃；重复回调去重。仅本地 SDK/HTTP 合同与回归已验证，实机点击和权限配置仍需验收。
 

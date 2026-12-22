@@ -71,6 +71,7 @@ import {
 import type { AdapterInstance } from './adapter.js';
 import { isTrustedSimulationAdapter, type EndpointDesiredRepository, type EndpointSecretResolver, type EndpointDesiredRecord, type EndpointChildLease, type EndpointChildView, type EndpointPortScope,
   type EndpointStartFailure, type EndpointStartPhase } from './adapter-types.js';
+import type { EndpointInteractiveLimits } from './endpoint-interactive.js';
 import { bindPlatformEndpoint, endpointRuntimeOf, type AnyEndpoint } from './endpoint-specification.js';
 import { configuredSelfProfile, endpointCreationConfiguration, isEndpointProfileConfigurationChange, mergeEndpointProfileConfiguration,
   type SelfProfile, type SelfProfilePort, type SelfProfileSnapshot } from './endpoint-profile.js';
@@ -884,6 +885,13 @@ export class AdapterIndex {
     const lease = this.acquire(id, context.signal, record.endpoint);
     try { return await lease.run((_endpoint, signal) => content.resolve(reference, { ...context, signal })); }
     finally { lease.release(); }
+  }
+
+  /** Native-button limits the active Endpoint reports for one conversation; none for an unknown or stopped one. */
+  interactiveLimits(id: CapabilityId, conversation: ConversationRef): EndpointInteractiveLimits | undefined {
+    const record = this.#record(id);
+    if (!record?.started || record.stopped || !record.endpoint) return undefined;
+    return endpointRuntimeOf(record.endpoint).interactiveLimits?.(conversation);
   }
 
   /** #1250: inbound media directories the active Endpoint declared; none for an unknown or stopped one. */

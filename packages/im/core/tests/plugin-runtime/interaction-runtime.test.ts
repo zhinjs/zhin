@@ -112,6 +112,51 @@ describe('UserInteraction via ImRuntime', () => {
     }
   });
 
+  it.each([
+    ['confirm', { type: 'confirm', title: '删除？' }],
+    ['approval', { type: 'select', title: '执行？', purpose: 'approval', options: [{ label: '批准', value: 'yes' }, { label: '拒绝', value: 'no' }] }],
+  ] as const)('asks a %s prompt again when the typed number labels another live keyboard', async (_name, request) => {
+    for (const [content, mentioned] of [['1', false], ['2', false], ['@bot 1', true]] as const) {
+      const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+      const interactions = new RuntimeInteractionCoordinator(router);
+      const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'private' as const, id: 'alice' };
+      const reply = vi.fn(async () => ({ status: 'sent' as const }));
+      const message = new Message({ conversation, content, mentioned, sender: { id: 'alice' } }, { generation: 1, reply });
+      const abort = new AbortController();
+      try {
+        // An AI quick reply and another member's prompt: neither payload nor position may answer the prompt.
+        router.rememberFallback(conversation, 1, { '1': 'zhin:ask:other:0', '2': '确认' });
+        const settled = vi.fn();
+        interactions.create(message).ask({ ...request, signal: abort.signal } as never).then(settled, () => {});
+        await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
+        await vi.waitFor(() => expect(reply.mock.calls.length).toBeGreaterThan(1));
+        expect(settled).not.toHaveBeenCalled();
+      } finally { abort.abort(); }
+    }
+  });
+
+  it.each(['zhin:ask:other:0', '继续'])('answers a list that prints its own numbers while another keyboard holds them (%s)', async (held) => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
+    const message = new Message({ conversation, content: '1', sender: { id: 'alice' } }, { generation: 1, reply: vi.fn(async () => ({ status: 'sent' as const })) });
+    router.rememberFallback(conversation, 1, { '1': held });
+    const answer = interactions.create(message).ask({ type: 'select', title: '选', options: [{ label: 'A', value: 'a', description: 'first' }, { label: 'B', value: 'b', description: 'second' }] });
+    await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
+    await expect(answer).resolves.toBe('a');
+  });
+
+  it('gives a text prompt the typed number itself, not the option of another live keyboard', async () => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'private' as const, id: 'alice' };
+    const message = new Message({ conversation, content: '2', sender: { id: 'alice' } }, { generation: 1, reply: vi.fn(async () => ({ status: 'sent' as const })) });
+    router.rememberFallback(conversation, 1, { '2': '确认' });
+    const answer = interactions.create(message).ask({ type: 'text', title: '名称' });
+    await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
+    await expect(answer).resolves.toBe('2');
+  });
+
   it('clears numbered text fallbacks after an interaction times out so later group messages are never hijacked as expired', async () => {
     vi.useFakeTimers();
     const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });

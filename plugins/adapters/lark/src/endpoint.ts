@@ -15,6 +15,8 @@ export class LarkEndpoint extends LarkClient implements Endpoint {
       send: (request: import('zhin.js/adapter').EndpointSendRequest) => this.sendPayload(request),
       name: this.configName(),
       control: this.endpointControl,
+      // Card buttons only call back; Core writes prefilled-command buttons as numbered text.
+      interactiveLimits: () => ({ commandButtons: false as const }),
       management: this.endpointManagement,
       inboundMedia: this.endpointInboundMedia,
       streaming: this.endpointStreaming,

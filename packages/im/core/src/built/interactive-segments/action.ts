@@ -26,6 +26,11 @@ export function isActionMessage(message: Message): boolean {
 
 const PAYLOAD_PATTERN = /^[a-z0-9_]+:[^:\s]+:[a-z0-9_-]+$/i;
 
+/** @internal `prefix:session:id`, the form interactive handlers are routed by. */
+export function isInteractivePayload(payload: string): boolean {
+  return PAYLOAD_PATTERN.test(payload);
+}
+
 /** 去掉 @bot、XML at 段、首尾空白（QQ 指令预填文本归一化） */
 export function stripInteractiveCommandText(raw: string): string {
   let text = raw.trim();

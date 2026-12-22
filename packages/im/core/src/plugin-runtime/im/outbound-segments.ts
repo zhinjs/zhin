@@ -3,7 +3,7 @@ import type {
   HtmlRendererHost,
   RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import { activeCapabilityKinds, resolveStaticCapabilities, type AdapterCapabilityProfile } from '@zhin.js/adapter';
+import { activeCapabilityKinds, adapterFeatureId, isAdapterIndex, resolveStaticCapabilities, type AdapterCapabilityProfile, type EndpointInteractiveLimits } from '@zhin.js/adapter';
 import type { ConversationKind, ConversationRef } from '@zhin.js/im';
 import { htmlToFallbackText } from '../../built/html-to-text.js';
 import { flattenOutboundArray } from '../../built/outbound-content-arrays.js';
@@ -174,6 +174,20 @@ export function isOutboundSegment(value: unknown): value is OutboundSegment {
 }
 
 /**
+ * Native-button limits the concrete Endpoint reports for this conversation (its own configuration and
+ * state), on top of the Adapter's static declaration. Needs the whole conversation reference.
+ */
+export function resolveEndpointInteractiveLimits(
+  adapter: CapabilityId,
+  snapshot: RuntimeSnapshot,
+  conversation?: OutboundConversationScope,
+): EndpointInteractiveLimits | undefined {
+  if (!conversation || !('id' in conversation) || !('endpoint' in conversation)) return undefined;
+  const index = snapshot.projections?.get(adapterFeatureId);
+  return isAdapterIndex(index) ? index.interactiveLimits?.(adapter, conversation as ConversationRef) : undefined;
+}
+
+/**
  * 解析端点的出站 interactive 策略：优先读 adapter definition 上声明的
  * `segments.interactive`（ADR 0044：原生按钮由 adapter 自己声明，core 不认平台名），否则回退 'text'。
  */
@@ -182,6 +196,7 @@ export function resolveOutboundInteractivePolicy(
   snapshot: RuntimeSnapshot,
   conversation?: OutboundConversationScope,
 ): InteractivePolicy {
+  if (resolveEndpointInteractiveLimits(adapter, snapshot, conversation)?.native === false) return 'text';
   const declared = readDeclaredInteractivePolicy(resolveDeclaredSegments(adapter, snapshot, conversation));
   if (declared) return declared;
   return DEFAULT_INTERACTIVE_POLICY;
@@ -385,7 +400,7 @@ export function applyOutboundButtonLimit(
   });
 }
 
-const MORE_OPTIONS_HINT = '更多选项（回复序号或名称）：';
+export const MORE_OPTIONS_HINT = '更多选项（回复序号或名称）：';
 
 /**
  * keyboard 段降级：'text' 端点把 keyboard 渲染为编号文本，并把有效
