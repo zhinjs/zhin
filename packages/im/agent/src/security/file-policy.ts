@@ -738,6 +738,10 @@ function jqReadsEnvironment(program: string): boolean {
       continue;
     }
     if (/\s/u.test(char)) continue;
+    if (char === '#') {
+      while (i + 1 < program.length && program[i + 1] !== '\n') i += 1;
+      continue;
+    }
     if (/[A-Za-z_]/u.test(char)) {
       const start = i;
       while (i + 1 < program.length && /\w/u.test(program[i + 1]!)) i += 1;
@@ -772,7 +776,7 @@ function dumpsProcessEnvironment(command: string): boolean {
       }
     }
     // Words past the budget were not read as globs.
-    if (budget.left <= 0 && /proc|environ/u.test(command)) return true;
+    if (budget.left <= 0 && /\/proc\b|\benviron\b/u.test(command)) return true;
   }
   for (const part of command.split(/[\r\n]+/u).flatMap(line => splitCompoundCommand(line)).flatMap(splitPipeSegments)) {
     const { words } = scanShellSegment(part);
@@ -981,12 +985,12 @@ const GREP: PatternCommand = { short: 'efABCmdD', long: GREP_LONG };
 const RIPGREP: PatternCommand = {
   short: 'efABCmtTgjMrdE',
   long: { ...GREP_LONG, '--type': 1, '--type-not': 1, '--glob': 1, '--iglob': 1, '--max-depth': 1, '--replace': 1, '--threads': 1,
-    '--max-columns': 1, '--sort': 1, '--sortr': 1, '--encoding': 1, '--max-filesize': 1, '--ignore-file': 1 },
+    '--max-columns': 1, '--sort': 1, '--sortr': 1, '--encoding': 1, '--max-filesize': 1, '--ignore-file': 1, '--engine': 1, '--colors': 1, '--context-separator': 1 },
 };
 const AWK: PatternCommand = { short: 'fvF', long: { '--file': 1, '--assign': 1, '--field-separator': 1 } };
 /** Commands whose first operand is a pattern or program, not a file (unless an option supplies it). */
 const PATTERN_FIRST_COMMANDS: Readonly<Record<string, PatternCommand>> = {
-  grep: GREP, rg: RIPGREP, ag: { short: 'ABCGm', long: {} }, ack: { short: 'ABCm', long: { '--type': 1 } },
+  grep: GREP, rg: RIPGREP, ag: { short: 'ABCGm', long: { '--ignore': 1 } }, ack: { short: 'ABCm', long: { '--type': 1 } },
   sed: { short: 'efl', long: { '--expression': 1, '--file': 1 } },
   awk: AWK, gawk: AWK, mawk: AWK,
   // `-f` makes the first operand the program file, so it takes no value of its own.
