@@ -25,9 +25,9 @@ For production, follow the full flow below and take a backup first. Stop the Bot
 The steps this batch of patch / minor releases needs:
 
 - **Webhook callbacks need a credential**: without one, OneBot12, Milky, NapCat, Satori and Lark accept only loopback callbacks. See [Adapter webhooks](#webhook-credentials) below.
-- **Replace `@zhin.js/html-renderer` with `@zhin.js/components`**: `pnpm add @zhin.js/components@latest @pixel.js/shotium` and import from `@zhin.js/components/html`. Without `@pixel.js/shotium`, HTML messages fall back to text. `zhin doctor --fix` writes both packages; see [Retired packages](../migrations/retired-packages.md).
+- **Replace `@zhin.js/html-renderer` with `@zhin.js/components`**: `pnpm add @zhin.js/components@latest @pixel.js/shotium` and import from `@zhin.js/components/html`. Without `@pixel.js/shotium`, HTML messages fall back to text. When the project needs HTML rendering, `zhin doctor --fix` writes both packages; see [Retired packages](../migrations/retired-packages.md).
 - **Upgrade `zhin.js` and every game plugin together**: `@zhin.js/game-kit` is merged into `@zhin.js/plugin-game-hub` (the `/kit` subpath). New games need the runtime from the same batch, and enabling them next to an old or third-party game that still depends on `@zhin.js/game-kit` fails with `Conflicting Feature provider: zhin.game`.
-- **Persist `.zhin/` in container deployments**: from the second start on, transformed project sources and Console pages come from `.zhin/cache/`, so startup is faster and memory smaller. If `.zhin/` is not on a persistent volume, every start is a first start. `.zhin/` also holds the Console account store and keys, which must persist anyway; see [Production](./production.md).
+- **Persist `.zhin/` in container deployments**: from the second start on, transformed project sources and (with `--no-watch`) Console pages come from `.zhin/cache/`, so startup is faster and memory smaller. If `.zhin/` is not on a persistent volume, every start is a first start. `.zhin/` also holds the Console account store and keys, which must persist anyway; see [Production](./production.md).
 
 ## Adapter webhooks: loopback callers only until a credential is set {#webhook-credentials}
 

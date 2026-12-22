@@ -25,9 +25,9 @@ npx zhin start --once --mode test  # 装配冒烟
 这批 patch / minor 发布里需要动手的地方：
 
 - **Webhook 回调要配凭据**：OneBot12、Milky、NapCat、Satori 和飞书没配凭据时只收本机回调，见下一节[适配器 Webhook](#webhook-credentials)。
-- **`@zhin.js/html-renderer` 换成 `@zhin.js/components`**：`pnpm add @zhin.js/components@latest @pixel.js/shotium`，import 改成 `@zhin.js/components/html`；不装 `@pixel.js/shotium` 时 HTML 消息降级为文字。`zhin doctor --fix` 会写入这两个包，详见[已退役的包](../migrations/retired-packages.md)。
+- **`@zhin.js/html-renderer` 换成 `@zhin.js/components`**：`pnpm add @zhin.js/components@latest @pixel.js/shotium`，import 改成 `@zhin.js/components/html`；不装 `@pixel.js/shotium` 时 HTML 消息降级为文字。项目需要 HTML 渲染时，`zhin doctor --fix` 会写入这两个包，详见[已退役的包](../migrations/retired-packages.md)。
 - **`zhin.js` 和所有游戏插件一起升级**：`@zhin.js/game-kit` 并入 `@zhin.js/plugin-game-hub`（`/kit` 子路径）。新版游戏需要同批发布的运行时，和仍依赖 `@zhin.js/game-kit` 的旧版或第三方游戏同时启用会报 `Conflicting Feature provider: zhin.game`。
-- **容器部署要持久化 `.zhin/`**：第二次启动起，项目源码和 Console 页面的转换结果从 `.zhin/cache/` 读取，启动更快、内存更小；`.zhin/` 不在持久卷上，每次启动都按第一次处理。`.zhin/` 里还有 Console 账号库与密钥，本来就必须持久化，见[生产部署](./production.md)。
+- **容器部署要持久化 `.zhin/`**：第二次启动起，项目源码和 Console 页面（`--no-watch` 时）的转换结果从 `.zhin/cache/` 读取，启动更快、内存更小；`.zhin/` 不在持久卷上，每次启动都按第一次处理。`.zhin/` 里还有 Console 账号库与密钥，本来就必须持久化，见[生产部署](./production.md)。
 
 ## 适配器 Webhook：没配凭据只收本机回调 {#webhook-credentials}
 
