@@ -39,7 +39,7 @@ export {
   isPromptSectionIndex,
   PromptSectionIndex,
   promptSectionFeatureId,
-} from '@zhin.js/prompt-section';
+} from '../feature/prompt-section/index.js';
 export type {
   AgentPromptSectionDefinition,
   AgentPromptSectionInput,
@@ -47,7 +47,7 @@ export type {
   PromptSectionDescriptor,
   PromptSectionLayer,
   PromptSectionRetention,
-} from '@zhin.js/prompt-section';
+} from '../feature/prompt-section/index.js';
 
 export {
   buildDisciplinedPrompt,

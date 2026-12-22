@@ -15,11 +15,19 @@ import { join } from 'node:path';
 export interface ConventionFeature {
   readonly package: string;
   readonly feature?: string;
+  /**
+   * The provider ships with an optional install tier (`@zhin.js/agent`): the inferred reference is
+   * optional, so a project without that package loads the Plugin and skips the directory.
+   */
+  readonly optional?: true;
 }
 
 /** Convention directories whose provider is a named one (`zhin.providers.<feature>` of the package). */
 export const CONVENTION_FEATURES: Readonly<Record<string, ConventionFeature>> = Object.freeze({
   schedules: Object.freeze({ package: '@zhin.js/core', feature: 'schedule' }),
+  'prompt-sections': Object.freeze({ package: '@zhin.js/agent', feature: 'prompt-section', optional: true }),
+  mcps: Object.freeze({ package: '@zhin.js/agent', feature: 'mcp', optional: true }),
+  agents: Object.freeze({ package: '@zhin.js/agent', feature: 'agent', optional: true }),
 });
 
 /**
@@ -36,11 +44,11 @@ export const CONVENTION_FEATURE_PACKAGES: Readonly<Record<string, string>> = Obj
   handlers: '@zhin.js/handler',
   schedules: '@zhin.js/core',
   tools: '@zhin.js/tool',
-  'prompt-sections': '@zhin.js/prompt-section',
-  mcps: '@zhin.js/mcp-feature',
+  'prompt-sections': '@zhin.js/agent',
+  mcps: '@zhin.js/agent',
   adapters: '@zhin.js/adapter',
   skills: '@zhin.js/skill',
-  agents: '@zhin.js/agent-feature',
+  agents: '@zhin.js/agent',
 });
 
 /** A Feature reference implied by a convention directory rather than written in `zhin.features`. */
@@ -48,6 +56,8 @@ export interface InferredFeatureReference {
   readonly package: string;
   /** `zhin.providers` name when the directory's provider is a named one. */
   readonly feature?: string;
+  /** Set for directories whose provider ships with an optional install tier (see {@link ConventionFeature.optional}). */
+  readonly optional?: true;
   /** The convention directory (relative to the package root) that implied the reference. */
   readonly directory: string;
 }
@@ -73,7 +83,9 @@ export function featuresOmitted(manifest: ConventionFeatureManifest): boolean {
  *   is authoritative: such a Plugin loads exactly as it did before inference existed.
  * - Isolated Plugins never infer (they cannot mount Host Features; their code runs outside it).
  * - Inferred references carry no `api` range, so the installed Feature version is accepted, and
- *   they are required: an unresolvable one fails like a missing declared Feature.
+ *   they are required: an unresolvable one fails like a missing declared Feature. The exception is
+ *   a directory whose provider ships with `@zhin.js/agent` (`agents/`, `mcps/`, `prompt-sections/`):
+ *   its reference is optional, so a project without the Agent tier skips that directory.
  */
 export function inferConventionFeatureReferences(
   packageRoot: string,

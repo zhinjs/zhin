@@ -114,7 +114,7 @@ describe('config documentation alignment', () => {
     for (const content of [aiPathMd, aiPathEnMd]) {
       expect(content).toContain('zhin setup --ai');
       expect(content).toContain('@zhin.js/tool');
-      expect(content).toContain('@zhin.js/prompt-section');
+      expect(content).toContain('`prompt-section` Feature');
       expect(content).not.toContain('pnpm add @zhin.js/agent zod ai');
     }
   });

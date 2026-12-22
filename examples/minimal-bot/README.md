@@ -55,8 +55,8 @@ minimal-bot/
 `@zhin.js/component`; the Feature providers discover the corresponding directories. There are
 no module-level registration side effects.
 
-The Tool authoring Feature is mounted for discovery. Install `@zhin.js/agent`,
-`@zhin.js/agent-feature`, Zod, AI SDK packages, and a model provider when enabling Agent execution;
+The Tool authoring Feature is mounted for discovery. Install `@zhin.js/agent`
+(it also provides the `agents/` Feature), Zod, AI SDK packages, and a model provider when enabling Agent execution;
 the default IM installation stays small. The complete directory-based Agent examples live in
 [`multi-agent-room`](../multi-agent-room/) and [`test-bot`](../test-bot/).
 See [agent authoring](../../docs/authoring/agent-tools.md).

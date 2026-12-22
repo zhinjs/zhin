@@ -13,10 +13,10 @@ import {
 } from '@zhin.js/kernel';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import { ToolIndex, defineAgentTool, toolFeatureId } from '@zhin.js/tool';
-import { AgentIndex, agentFeatureId } from '@zhin.js/agent-feature';
-import { McpIndex, mcpFeatureId } from '@zhin.js/mcp-feature';
+import { AgentIndex, agentFeatureId } from '../../src/feature/agent/index.js';
+import { McpIndex, mcpFeatureId } from '../../src/feature/mcp/index.js';
 import { SkillIndex, skillFeatureId } from '@zhin.js/skill';
-import { PromptSectionIndex, promptSectionFeatureId } from '@zhin.js/prompt-section';
+import { PromptSectionIndex, promptSectionFeatureId } from '../../src/feature/prompt-section/index.js';
 import {
   AgentRuntime,
   AgentTurnCoordinator,

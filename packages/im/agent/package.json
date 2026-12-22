@@ -120,6 +120,21 @@
       "types": "./lib/migration/index.d.ts",
       "development": "./src/migration/index.ts",
       "import": "./lib/migration/index.js"
+    },
+    "./feature/agent": {
+      "types": "./lib/feature/agent/index.d.ts",
+      "development": "./src/feature/agent/index.ts",
+      "import": "./lib/feature/agent/index.js"
+    },
+    "./feature/mcp": {
+      "types": "./lib/feature/mcp/index.d.ts",
+      "development": "./src/feature/mcp/index.ts",
+      "import": "./lib/feature/mcp/index.js"
+    },
+    "./feature/prompt-section": {
+      "types": "./lib/feature/prompt-section/index.d.ts",
+      "development": "./src/feature/prompt-section/index.ts",
+      "import": "./lib/feature/prompt-section/index.js"
     }
   },
   "files": [
@@ -134,7 +149,6 @@
   },
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
-    "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/agent-media": "^0.2.0",
     "@zhin.js/ai": "workspace:*",
     "@zhin.js/core": "workspace:*",
@@ -143,9 +157,7 @@
     "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/mcp-feature": "workspace:*",
     "@zhin.js/permission": "workspace:*",
-    "@zhin.js/prompt-section": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "ajv": "^8.18.0",
@@ -276,6 +288,35 @@
       "./migration": {
         "types": "./lib/migration/index.d.ts",
         "import": "./lib/migration/index.js"
+      },
+      "./feature/agent": {
+        "types": "./lib/feature/agent/index.d.ts",
+        "import": "./lib/feature/agent/index.js"
+      },
+      "./feature/mcp": {
+        "types": "./lib/feature/mcp/index.d.ts",
+        "import": "./lib/feature/mcp/index.js"
+      },
+      "./feature/prompt-section": {
+        "types": "./lib/feature/prompt-section/index.d.ts",
+        "import": "./lib/feature/prompt-section/index.js"
+      }
+    }
+  },
+  "zhin": {
+    "protocol": 1,
+    "type": "feature",
+    "engine": "^1.0.0",
+    "featureApi": "1.0.0",
+    "providers": {
+      "agent": {
+        "entry": "./lib/feature/agent/provider.js"
+      },
+      "mcp": {
+        "entry": "./lib/feature/mcp/provider.js"
+      },
+      "prompt-section": {
+        "entry": "./lib/feature/prompt-section/provider.js"
       }
     }
   },

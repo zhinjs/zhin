@@ -68,7 +68,7 @@ github:
 
 ## 已移除的能力
 
-- **`ai.githubMcp.enabled` / `ai.githubMcp.token`**：Plugin Runtime 迁移后 `register-github-mcp`（stdio `@modelcontextprotocol/server-github`，PAT 人身份）已移除，该配置不再生效。如需 MCP 工具，请按 `mcps/<name>/index.ts`（`@zhin.js/mcp-feature`）约定自行装配。
+- **`ai.githubMcp.enabled` / `ai.githubMcp.token`**：Plugin Runtime 迁移后 `register-github-mcp`（stdio `@modelcontextprotocol/server-github`，PAT 人身份）已移除，该配置不再生效。如需 MCP 工具，请按 `mcps/<name>/index.ts`（`@zhin.js/agent` 的 `mcp` Feature）约定自行装配。
 - 轮询降级已删除，入站只通过 Webhook；没有保留无效的轮询配置字段。
 
 ## Channel ID

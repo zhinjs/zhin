@@ -38,7 +38,6 @@
   },
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
-    "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
@@ -55,6 +54,7 @@
   },
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
+    "@zhin.js/agent": "workspace:^",
     "@zhin.js/command": "workspace:^",
     "@zhin.js/console": "workspace:^",
     "@zhin.js/core": "workspace:^",
@@ -65,6 +65,9 @@
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
+    "@zhin.js/agent": {
+      "optional": true
+    },
     "@zhin.js/command": {
       "optional": true
     },
@@ -81,6 +84,7 @@
   "devDependencies": {
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
+    "@zhin.js/agent": "workspace:*",
     "@zhin.js/http": "workspace:*",
     "@zhin.js/ui": "workspace:*",
     "react": "^19.2.8",
@@ -144,8 +148,10 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/agent-feature",
-        "api": "^1.0.0"
+        "package": "@zhin.js/agent",
+        "feature": "agent",
+        "api": "^1.0.0",
+        "optional": true
       },
       {
         "package": "@zhin.js/page",

@@ -44,12 +44,10 @@
     "@zhin.js/adapter-wecom": "workspace:*",
     "@zhin.js/adapter-weixin-ilink": "workspace:*",
     "@zhin.js/agent": "workspace:*",
-    "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/cli": "workspace:*",
     "@zhin.js/components": "workspace:*",
     "@zhin.js/jsx": "workspace:*",
     "@zhin.js/mcp": "workspace:*",
-    "@zhin.js/mcp-feature": "workspace:*",
     "@zhin.js/page": "workspace:*",
     "@zhin.js/plugin-60s": "workspace:*",
     "@zhin.js/plugin-blackjack": "workspace:*",
@@ -109,11 +107,13 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/agent-feature",
+        "package": "@zhin.js/agent",
+        "feature": "agent",
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/mcp-feature",
+        "package": "@zhin.js/agent",
+        "feature": "mcp",
         "api": "^1.0.0"
       }
     ],

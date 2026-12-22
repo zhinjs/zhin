@@ -53,7 +53,6 @@
   "dependencies": {
     "@imhelper/onebot-v11": "1.0.10",
     "@zhin.js/adapter": "workspace:*",
-    "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
@@ -75,6 +74,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/ws": "^8.18.1",
+    "@zhin.js/agent": "workspace:*",
     "@zhin.js/http": "workspace:*",
     "@zhin.js/pagemanager": "workspace:*",
     "@zhin.js/ui": "workspace:*",
@@ -86,6 +86,7 @@
   },
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
+    "@zhin.js/agent": "workspace:^",
     "@zhin.js/command": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/ui": "workspace:^",
@@ -94,6 +95,9 @@
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
+    "@zhin.js/agent": {
+      "optional": true
+    },
     "@zhin.js/command": {
       "optional": true
     },
@@ -147,8 +151,10 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/agent-feature",
-        "api": "^1.0.0"
+        "package": "@zhin.js/agent",
+        "feature": "agent",
+        "api": "^1.0.0",
+        "optional": true
       },
       {
         "package": "@zhin.js/page",

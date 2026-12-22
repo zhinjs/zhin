@@ -1,6 +1,6 @@
 /**
  * Generation-owned Agent Prompt Section authoring contracts.
- * @module @zhin.js/prompt-section
+ * @module @zhin.js/agent/feature/prompt-section
  */
 /** @public Prompt Section authoring contract and `defineAgentPromptSection`. */
 export * from './definition.js';

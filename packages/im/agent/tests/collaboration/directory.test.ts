@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentDescriptor } from '@zhin.js/agent-feature';
+import type { AgentDescriptor } from '../../src/feature/agent/index.js';
 import { ALL } from '@zhin.js/harness';
 import { createCollaborationDirectory } from '../../src/collaboration/directory.js';
 import { COLLABORATION_TOOL_NAMES } from '../../src/collaboration/contracts.js';

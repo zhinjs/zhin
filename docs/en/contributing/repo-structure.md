@@ -11,7 +11,7 @@ Cloning this repo for the first time, the 20-odd top-level directories can feel 
 | Directory | Contents |
 | --- | --- |
 | `basic/` | Foundation layer: `cli`, `database`, `logger`, `schedule`, `schema` (logging, database, config validation, CLI) |
-| `packages/im/` | IM core layer: `adapter`, `agent`, `ai`, `command`, `component`, `core`, `handler`, `im`, `kernel` (plugin model, Feature providers and shared primitives), `mcp-feature`, `middleware`, `runtime` (including `config-file` and `isolate`), `skill`, `tool`, `zhin`, etc. |
+| `packages/im/` | IM core layer: `adapter`, `agent`, `ai`, `command`, `component`, `core`, `handler`, `im`, `kernel` (plugin model, Feature providers and shared primitives), `middleware`, `runtime` (including `config-file` and `isolate`), `skill`, `tool`, `zhin`, etc. |
 | `packages/console/` | Remote Console support packages (`client`, `console`, `layout`, `page`, `pagemanager`, `ui`). The Host only provides the API; the UI lives in a separate repo [zhin-console](https://github.com/zhinjs/console) (console.zhin.dev) |
 | `packages/host/` | Host runtime: `http` (`@zhin.js/http`), `mcp` (MCP Server), `a2a` (A2A Server), `gateway` (`@zhin.js/gateway`, management gateway, ADR 0054) |
 | `packages/toolkit/` | `create-zhin` (`pnpm create zhin-app`; `src/wizard/` is the shared config wizard), `components` (pure JSX visuals; `/tailwind` static utilities, `/html` renders images with Shotium), `speech` |

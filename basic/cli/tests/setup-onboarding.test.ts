@@ -85,7 +85,7 @@ describe('zhin setup (non-interactive)', () => {
     await setupCommand.parseAsync(['node', 'zhin', '-y', '--enable-ai', '--skip-adapters', '--install']);
     expect(readState().steps).toMatchObject({ ai: 'done', adapters: 'skipped' });
     const installed = calls.map(call => call.at(-1)!.replace(/(?<=.)@.*$/u, ''));
-    expect(installed).toEqual(expect.arrayContaining(['@zhin.js/agent', 'zod', 'ai', '@zhin.js/tool', '@zhin.js/prompt-section']));
+    expect(installed).toEqual(expect.arrayContaining(['@zhin.js/agent', 'zod', 'ai', '@zhin.js/tool']));
     expect(calls.every(call => /^(?:@[^/]+\/)?[a-z0-9.-]+(?:@\^[\d.]+)?$/u.test(call.at(-1)!))).toBe(true);
     expect(calls.every(call => call[0] === 'add')).toBe(true);
     expect(output.some(line => line.startsWith('✓ @zhin.js/agent'))).toBe(true);
@@ -151,7 +151,7 @@ describe.runIf(process.platform !== 'win32')('zhin setup --install beside a runn
       const install = gateway.requests.find(request => request.type === 'gateway.packages.install');
       expect(install?.data).toMatchObject({ enable: false });
       const specs = (install!.data as { packages: string[] }).packages.map(spec => spec.replace(/(?<=.)@.*$/u, ''));
-      expect(specs).toEqual(expect.arrayContaining(['@zhin.js/agent', 'zod', 'ai', '@zhin.js/tool', '@zhin.js/prompt-section']));
+      expect(specs).toEqual(expect.arrayContaining(['@zhin.js/agent', 'zod', 'ai', '@zhin.js/tool']));
       const text = output.join('');
       expect(text).toContain('经由网关安装');
       expect(text).toContain('  · 停止实例');

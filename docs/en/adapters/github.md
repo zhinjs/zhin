@@ -78,7 +78,7 @@ github:
 
 ## Removed Capabilities
 
-- **`ai.githubMcp.enabled` / `ai.githubMcp.token`**: After Plugin Runtime migration, `register-github-mcp` (stdio `@modelcontextprotocol/server-github`, PAT personal identity) has been removed, and this configuration no longer takes effect. For MCP tools, use the `mcps/<name>/index.ts` (`@zhin.js/mcp-feature`) convention.
+- **`ai.githubMcp.enabled` / `ai.githubMcp.token`**: After Plugin Runtime migration, `register-github-mcp` (stdio `@modelcontextprotocol/server-github`, PAT personal identity) has been removed, and this configuration no longer takes effect. For MCP tools, use the `mcps/<name>/index.ts` (the `mcp` Feature of `@zhin.js/agent`) convention.
 - Polling fallback has been deleted; inbound events use Webhooks only. No inert polling configuration field remains.
 
 ## Channel ID

@@ -13,7 +13,7 @@ With AI enabled, the bot answers messages that match no command using an LLM. Th
 - **Sub-agent**: a specialized assistant with its own responsibilities, rules and tools.
 
 ::: tip Before you start
-Run `npx zhin setup --ai` first. The wizard installs a model SDK and declares `@zhin.js/tool` and `@zhin.js/prompt-section`, which is what makes `tools/` and `prompt-sections/` recognized. See the [AI overview](../ai/index.md).
+Run `npx zhin setup --ai` first. The wizard installs `@zhin.js/agent` and a model SDK and declares `@zhin.js/tool` and the `prompt-section` Feature of `@zhin.js/agent`, which is what makes `tools/` and `prompt-sections/` recognized. See the [AI overview](../ai/index.md).
 :::
 
 ## Your first tool
@@ -255,7 +255,7 @@ Use a Prompt Section for product terms, answer conventions or tool-use constrain
 
 ```ts
 // prompt-sections/project-rules/index.ts
-import { defineAgentPromptSection } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection } from 'zhin.js/agent';
 
 export default defineAgentPromptSection({
   title: 'Project rules',
@@ -280,11 +280,11 @@ Without `npx zhin setup --ai`, declare both the dependency and the Feature in `p
 ```json
 {
   "dependencies": {
-    "@zhin.js/prompt-section": "latest"
+    "@zhin.js/agent": "latest"
   },
   "zhin": {
     "features": [
-      { "package": "@zhin.js/prompt-section", "api": "^1.0.0" }
+      { "package": "@zhin.js/agent", "feature": "prompt-section", "api": "^1.0.0" }
     ]
   }
 }
@@ -366,7 +366,7 @@ agents/researcher/
 
 Optional `workflows/`, `tools/`, `skills/`, `hooks/` and `knowledge/` hold scenario flows, private tools, private Skills, hooks and a knowledge base. `hooks/` is a reserved folder at every level: the runtime does not load it yet, so a `defineHook()` in it never runs. Mistakes that recur belong in `conventions.md`.
 
-A platform adapter's Agent is selected automatically when a message arrives from that platform; if one platform has several automatic candidates, routing reports a conflict — merge responsibilities or let the user choose explicitly. Full format: [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md).
+A platform adapter's Agent is selected automatically when a message arrives from that platform; if one platform has several automatic candidates, routing reports a conflict — merge responsibilities or let the user choose explicitly. Full format: [folder-based sub-agent notes of `@zhin.js/agent`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent/README.md#目录化子-agentagents).
 
 ## Recommended layout
 

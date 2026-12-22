@@ -13,7 +13,7 @@ description: "让 AI 调用你写的函数：编写 Tool、限制可用范围与
 - **Agent**：有独立职责、规则和工具的专门助手，可被其他 Agent 联系、委派。
 
 ::: tip 开始前
-先运行 `npx zhin setup --ai` 启用 AI。向导会安装模型 SDK，并声明 `@zhin.js/tool` 与 `@zhin.js/prompt-section`，`tools/`、`prompt-sections/` 目录才会被识别。详见 [AI 总览](../ai/index.md)。
+先运行 `npx zhin setup --ai` 启用 AI。向导会安装 `@zhin.js/agent` 与模型 SDK，并声明 `@zhin.js/tool` 与 `@zhin.js/agent` 的 `prompt-section` Feature，`tools/`、`prompt-sections/` 目录才会被识别。详见 [AI 总览](../ai/index.md)。
 :::
 
 ## 写第一个工具
@@ -265,7 +265,7 @@ export default defineAgentTool({
 
 ```ts
 // prompt-sections/project-rules/index.ts
-import { defineAgentPromptSection } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection } from 'zhin.js/agent';
 
 export default defineAgentPromptSection({
   title: 'Project rules',
@@ -290,11 +290,11 @@ export default defineAgentPromptSection({
 ```json
 {
   "dependencies": {
-    "@zhin.js/prompt-section": "latest"
+    "@zhin.js/agent": "latest"
   },
   "zhin": {
     "features": [
-      { "package": "@zhin.js/prompt-section", "api": "^1.0.0" }
+      { "package": "@zhin.js/agent", "feature": "prompt-section", "api": "^1.0.0" }
     ]
   }
 }
@@ -406,7 +406,7 @@ agents/researcher/
 
 可选的 `workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 放场景流程、私有工具、私有 Skill、钩子和知识库。`hooks/` 在各级都只是预留目录：运行时目前不加载它，里面的 `defineHook()` 不会执行。反复出现的错误应该写进 `conventions.md`。
 
-平台适配器的 Agent 会在对应平台的消息到来时自动选中；同一平台有多个自动候选时，路由会报冲突，需要合并职责或由用户显式选择。完整格式见 [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md)。
+平台适配器的 Agent 会在对应平台的消息到来时自动选中；同一平台有多个自动候选时，路由会报冲突，需要合并职责或由用户显式选择。完整格式见 [`@zhin.js/agent` 的目录化子 Agent 说明](https://github.com/zhinjs/zhin/blob/main/packages/im/agent/README.md#目录化子-agentagents)。
 
 ## 推荐的目录组织
 

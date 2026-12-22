@@ -1,6 +1,6 @@
 import { agentHostToken, type AgentHostPort } from '../agent-host-port.js';
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
-import { agentFeatureId, isAgentIndex } from '@zhin.js/agent-feature';
+import { agentFeatureId, isAgentIndex } from '../../feature/agent/index.js';
 import {
   decodeTaskTarget,
   encodeTaskTarget,

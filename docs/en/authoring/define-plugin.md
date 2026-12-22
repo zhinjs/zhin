@@ -509,17 +509,17 @@ A plugin truly requires only two fields; the minimal manifest is `"zhin": { "pro
 | `handlers/` | `@zhin.js/handler` |
 | `schedules/` | `@zhin.js/core` (`feature: 'schedule'`) |
 | `tools/` | `@zhin.js/tool` |
-| `prompt-sections/` | `@zhin.js/prompt-section` |
-| `mcps/` | `@zhin.js/mcp-feature` |
+| `prompt-sections/` | `@zhin.js/agent` (`feature: 'prompt-section'`, optional) |
+| `mcps/` | `@zhin.js/agent` (`feature: 'mcp'`, optional) |
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
-| `agents/` | `@zhin.js/agent-feature` |
+| `agents/` | `@zhin.js/agent` (`feature: 'agent'`, optional) |
 
 `hooks/` is not in the table: no Feature package loads it yet, so the folder neither implies a dependency nor runs its `defineHook()` modules.
 
-The table exists once, in `@zhin.js/runtime` (`CONVENTION_FEATURE_PACKAGES`); `zhin plugin check`, `zhin create` and the repository checks all read it.
+The table exists once, in `@zhin.js/runtime` (`CONVENTION_FEATURE_PACKAGES`, with named providers in `CONVENTION_FEATURES`); `zhin plugin check`, `zhin create` and the repository checks all read it. A row with `feature` refers to a named provider in that package's `zhin.providers`; the inferred reference is `{ package, feature }`.
 
-- **`features` omitted**: every directory present requires its Feature package. Inferred references carry no `api` range and accept the installed version; the package must still be listed in `dependencies` / `peerDependencies`. A missing one fails with `PackageResolutionError`, like a missing declared Feature, and the message names the directory that implied it.
+- **`features` omitted**: every directory present requires its Feature package. Inferred references carry no `api` range and accept the installed version; the package must still be listed in `dependencies` / `peerDependencies`. A missing one fails with `PackageResolutionError`, like a missing declared Feature, and the message names the directory that implied it. The exception is the three directories marked optional: their providers ship with the optional `@zhin.js/agent` tier, so the inferred reference is `optional` and a project without the Agent skips the directory (plugins usually list `@zhin.js/agent` as an optional peer).
 - **`features` written** (even `[]`): the list is complete and nothing is inferred, exactly as before. Entries apply as written (`api` and `optional` kept); a directory the list does not cover does not mount its Feature (`zhin plugin check` warns).
 - Stable Features the Root inherits from `zhin.js` / `@zhin.js/core` take precedence over inference; `platformFeatures` is unchanged.
 - Plugins with `runtime: "isolated"` never infer (isolated plugins cannot mount Host Features).

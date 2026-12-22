@@ -108,7 +108,7 @@ describe('migration installer admission', () => {
 
 describe('migrate dry-run and config-version guidance', () => {
   it('a dry-run says nothing changed, keeps pins and points a v1 project to migrate instances', async () => {
-    const original = JSON.stringify({ dependencies: { 'zhin.js': '^1.1.0', '@zhin.js/agent-feature': '1.1.6' } }, null, 2);
+    const original = JSON.stringify({ dependencies: { 'zhin.js': '^1.1.0', '@zhin.js/skill': '1.1.6' } }, null, 2);
     writeFileSync(join(directory, 'package.json'), original);
     writeFileSync(join(directory, 'zhin.config.yml'), 'plugins:\n  reminder:\n    token: synthetic-secret\n');
     writeFileSync(join(directory, 'pnpm-lock.yaml'), '');
@@ -117,7 +117,7 @@ describe('migrate dry-run and config-version guidance', () => {
     const output = vi.mocked(console.log).mock.calls.map(args => args.join(' ')).join('\n');
     expect(output).toContain('dry-run 结束：未写入任何文件，也未安装依赖');
     expect(output).not.toContain('迁移完成');
-    expect(output).not.toContain('@zhin.js/agent-feature: 1.1.6 →');
+    expect(output).not.toContain('@zhin.js/skill: 1.1.6 →');
     expect(output).toContain('zhin.js: ^1.1.0 → ^9.4.2');
     expect(output).toContain('zhin migrate instances --apply');
     expect(output).not.toContain('synthetic-secret');

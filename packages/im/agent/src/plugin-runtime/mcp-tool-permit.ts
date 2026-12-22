@@ -4,7 +4,7 @@
  * The resulting permit list is checked by the same `PermissionHost` gate as plugin tools.
  */
 import { assertPermitSyntax } from '@zhin.js/permission';
-import type { McpToolHints } from '@zhin.js/mcp-feature';
+import type { McpToolHints } from '../feature/mcp/index.js';
 
 /** Reserved word: everyone may use the tool (same as a plugin tool without `permissions`). */
 export const MCP_PERMIT_EVERYONE = 'everyone';

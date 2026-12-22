@@ -312,7 +312,7 @@ describe('migrate', () => {
       scripts: { dev: 'zhin runtime start', start: 'zhin runtime start', daemon: 'zhin runtime start --daemon', stop: 'zhin stop', build: 'tsc --noEmit' },
       dependencies: {
         'zhin.js': '^1.1.0',
-        '@zhin.js/agent-feature': '1.1.6',
+        '@zhin.js/skill': '1.1.6',
         '@zhin.js/calendar': 'link:../calendar',
         '@zhin.js/local': 'file:./vendor/local.tgz',
       },
@@ -322,13 +322,13 @@ describe('migrate', () => {
       upgradePackageJson(pkgPath, { toLatest: true, dryRun: true });
       const output = log.mock.calls.map(args => args.join(' ')).join('\n');
       expect(output).toContain('zhin.js: ^1.1.0 → ^9.4.2');
-      expect(output).not.toContain('@zhin.js/agent-feature: 1.1.6 →');
-      expect(output).toContain('@zhin.js/agent-feature: 1.1.6 已锁定');
+      expect(output).not.toContain('@zhin.js/skill: 1.1.6 →');
+      expect(output).toContain('@zhin.js/skill: 1.1.6 已锁定');
     } finally { log.mockRestore(); }
     upgradePackageJson(pkgPath, { toLatest: true, dryRun: false });
     expect(JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).dependencies).toEqual({
       'zhin.js': '^9.4.2',
-      '@zhin.js/agent-feature': '1.1.6',
+      '@zhin.js/skill': '1.1.6',
       '@zhin.js/calendar': 'link:../calendar',
       '@zhin.js/local': 'file:./vendor/local.tgz',
     });

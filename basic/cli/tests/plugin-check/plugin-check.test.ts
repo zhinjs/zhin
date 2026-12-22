@@ -156,6 +156,23 @@ describe('plugin source checks', () => {
     expect(problems.errors).toEqual([expect.stringContaining('约定目录 middlewares/ 推断出 Feature @zhin.js/middleware')]);
   });
 
+  it('warns instead of failing when an optional Agent directory is inferred but @zhin.js/agent is not declared', () => {
+    const manifest = scaffoldManifest();
+    manifest.name = '@acme/demo';
+    const zhin = manifest.zhin as Record<string, unknown>;
+    delete zhin.entry;
+    delete zhin.features;
+    const directory = createPluginDirectory({
+      'package.json': JSON.stringify(manifest),
+      'agents/helper/agent.json': '{}\n',
+    });
+
+    const problems = { errors: [] as string[], warnings: [] as string[] };
+    checkZhinManifest(directory, manifest, problems);
+    expect(problems.errors).toEqual([]);
+    expect(problems.warnings).toEqual([expect.stringContaining('约定目录 agents/ 推断出可选 Feature @zhin.js/agent')]);
+  });
+
   it('warns that hooks/ is not loaded instead of requiring a Feature for it', () => {
     const manifest = scaffoldManifest();
     manifest.name = '@acme/demo';
@@ -174,8 +191,9 @@ describe('plugin source checks', () => {
     );
     const problems = { errors: [] as string[], warnings: [] as string[] };
     checkZhinManifest(directory, manifest, problems);
-    // agents/ still infers its own Feature; hooks/ adds nothing.
-    expect(problems.errors).toEqual([expect.stringContaining('约定目录 agents/')]);
+    // agents/ still infers its own (optional) Feature; hooks/ adds nothing.
+    expect(problems.errors).toEqual([]);
+    expect(problems.warnings).toEqual([expect.stringContaining('约定目录 agents/')]);
   });
 
   it('keeps marketplace metadata strict: an invalid category or locale is an error (the instance only warns)', () => {

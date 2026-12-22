@@ -14,7 +14,7 @@ import mcpFeature, {
   mcpToolHintsFromAnnotations,
   normalizeMcpToolHints,
   parseMcpDefinition,
-} from '../src/index.js';
+} from '../../../src/feature/mcp/index.js';
 
 describe('MCP Feature', () => {
   it('rejects JavaScript project access during transport creation instead of capturing another Feature', async () => {

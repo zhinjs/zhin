@@ -1,6 +1,6 @@
 import { type ConstructionContext, type CapabilityContext, featureId, createToken } from '@zhin.js/kernel';
 import { Adapter, createEndpointSpecification, endpointSpec, defineAdapter } from '@zhin.js/adapter';
-import { defineMcp } from '@zhin.js/mcp-feature';
+import { defineMcp } from '@zhin.js/agent/feature/mcp';
 import { defineCommand } from '@zhin.js/command';
 
 const feature = featureId('fixture.operation');

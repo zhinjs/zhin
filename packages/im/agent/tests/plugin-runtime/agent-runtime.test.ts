@@ -35,12 +35,12 @@ import {
   AgentIndex,
   agentFeatureId,
   parseAgentPackage,
-} from '@zhin.js/agent-feature';
+} from '../../src/feature/agent/index.js';
 import {
   McpIndex,
   defineMcp,
   mcpFeatureId,
-} from '@zhin.js/mcp-feature';
+} from '../../src/feature/mcp/index.js';
 import {
   SkillIndex,
   parseSkillMarkdown,
@@ -56,7 +56,7 @@ import {
   PromptSectionIndex,
   defineAgentPromptSection,
   promptSectionFeatureId,
-} from '@zhin.js/prompt-section';
+} from '../../src/feature/prompt-section/index.js';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
 import { compactAgentMessages } from '@zhin.js/ai';
 import { createTurnIngress, type TurnContextState } from '../../src/turn/turn-ingress.js';

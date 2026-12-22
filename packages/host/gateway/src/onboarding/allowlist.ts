@@ -89,7 +89,7 @@ export function createInstallAllowlist(options: InstallAllowlistOptions = {}): I
   }
   for (const [name, version] of Object.entries(AI_STACK_VERSIONS)) add(name, 'ai', version);
   // AI authoring conventions the wizard adds with the agent (collectWizardDependencies).
-  for (const name of ['@zhin.js/tool', '@zhin.js/prompt-section']) add(name, 'ai', stack[name]);
+  for (const name of ['@zhin.js/tool']) add(name, 'ai', stack[name]);
   for (const entry of options.market ?? []) {
     if (entry && typeof entry.name === 'string') add(entry.name, 'market', entry.version);
   }

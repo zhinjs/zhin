@@ -228,7 +228,7 @@ npx zhin setup --ai   # pick a provider preset (OpenAI, DeepSeek, Qwen, Anthropi
 pnpm install && pnpm dev
 ```
 
-The wizard installs `@zhin.js/agent` along with `@zhin.js/tool` and `@zhin.js/prompt-section`, enables AI in `zhin.config.yml`, and generates an `ai.plan.yml` (with API keys stored in `.env`) that is automatically seeded into the runtime catalog on first startup:
+The wizard installs `@zhin.js/agent` along with `@zhin.js/tool` (and declares the `prompt-section` Feature of `@zhin.js/agent`), enables AI in `zhin.config.yml`, and generates an `ai.plan.yml` (with API keys stored in `.env`) that is automatically seeded into the runtime catalog on first startup:
 
 ```yaml
 # zhin.config.yml

@@ -5,7 +5,7 @@
  * Duplicate agent names: the first descriptor wins; later ones are ignored.
  * Everything returned is frozen.
  */
-import type { AgentCollaborationBudget, AgentDescriptor } from '@zhin.js/agent-feature';
+import type { AgentCollaborationBudget, AgentDescriptor } from '../feature/agent/index.js';
 import {
   ALL,
   agentOf,

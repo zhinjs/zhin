@@ -17,7 +17,7 @@ const packageJson = JSON.parse(
   dependencies?: Record<string, string>;
   zhin?: {
     entry: string;
-    features: Array<{ package: string }>;
+    features: Array<{ package: string; feature?: string }>;
     plugins: Array<{ package: string; instanceKey: string }>;
   };
 };
@@ -29,10 +29,10 @@ describe('full-bot L4 配置契约', () => {
     expect(packageJson.zhin?.entry).toBe('./plugin.ts');
     // command/component 经 zhin.js 门面的 platformFeatures 继承（ADR 0053），
     // 静态声明只保留门面不覆盖的 skill/tool/page
-    expect(packageJson.zhin?.features.map((feature) => feature.package)).toEqual([
+    expect(packageJson.zhin?.features.map((feature) => feature.feature === undefined ? feature.package : `${feature.package}#${feature.feature}`)).toEqual([
       '@zhin.js/skill',
       '@zhin.js/tool',
-      '@zhin.js/prompt-section',
+      '@zhin.js/agent#prompt-section',
       '@zhin.js/page',
     ]);
     expect(packageJson.dependencies?.['zhin.js']).toBeDefined();

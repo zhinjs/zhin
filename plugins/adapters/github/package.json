@@ -45,7 +45,6 @@
   },
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
-    "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
@@ -66,7 +65,6 @@
     "@zhin.js/core": "workspace:^",
     "@zhin.js/http": "workspace:^",
     "@zhin.js/page": "workspace:^",
-    "@zhin.js/prompt-section": "workspace:^",
     "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
     "zhin.js": "workspace:^"
@@ -84,9 +82,6 @@
     "@zhin.js/page": {
       "optional": true
     },
-    "@zhin.js/prompt-section": {
-      "optional": true
-    },
     "@zhin.js/ui": {
       "optional": true
     },
@@ -100,7 +95,6 @@
   "devDependencies": {
     "@types/node": "^26.1.2",
     "@zhin.js/agent": "workspace:*",
-    "@zhin.js/prompt-section": "workspace:*",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "zhin.js": "workspace:*"
@@ -160,15 +154,18 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/agent-feature",
-        "api": "^1.0.0"
+        "package": "@zhin.js/agent",
+        "feature": "agent",
+        "api": "^1.0.0",
+        "optional": true
       },
       {
         "package": "@zhin.js/page",
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/prompt-section",
+        "package": "@zhin.js/agent",
+        "feature": "prompt-section",
         "api": "^1.0.0",
         "optional": true
       }

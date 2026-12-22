@@ -183,7 +183,6 @@ export function collectWizardDependencies(
     // AI authoring conventions（与 create-zhin 路径对齐）
     ...(options.ai?.enabled ? {
       '@zhin.js/tool': ZHIN_STACK_VERSIONS['@zhin.js/tool'],
-      '@zhin.js/prompt-section': ZHIN_STACK_VERSIONS['@zhin.js/prompt-section'],
     } : {}),
   });
 }
@@ -191,17 +190,18 @@ export function collectWizardDependencies(
 /** 向导结果需要合并进 package.json zhin.features 的条目（与 create-zhin 路径对齐） */
 export function collectWizardFeatures(
   options: Pick<InitOptions, 'ai'>,
-): Array<{ package: string; api: string }> {
+): Array<{ package: string; feature?: string; api: string }> {
   return options.ai?.enabled ? [
     { package: '@zhin.js/tool', api: '^1.1.0' },
-    { package: '@zhin.js/prompt-section', api: '^1.0.0' },
+    // prompt-sections/ is discovered by the `prompt-section` provider of @zhin.js/agent (installed with AI).
+    { package: '@zhin.js/agent', feature: 'prompt-section', api: '^1.0.0' },
   ] : [];
 }
 
 /** 把 features 清单条目合并进项目 package.json 的 zhin.features（zhin setup 路径） */
 export async function mergeFeaturesIntoPackageJson(
   projectDir: string,
-  entries: Array<{ package: string; api: string }>,
+  entries: Array<{ package: string; feature?: string; api: string }>,
 ): Promise<boolean> {
   if (entries.length === 0) return false;
   const pkgPath = path.join(projectDir, 'package.json');
@@ -211,12 +211,12 @@ export async function mergeFeaturesIntoPackageJson(
   const zhin = pkg.zhin && typeof pkg.zhin === 'object' && !Array.isArray(pkg.zhin)
     ? pkg.zhin
     : { protocol: 1, type: 'plugin', entry: './plugin.ts' };
-  const features: Array<{ package: string; api?: string }> = Array.isArray(zhin.features)
+  const features: Array<{ package: string; feature?: string; api?: string }> = Array.isArray(zhin.features)
     ? [...zhin.features]
     : [];
   let changed = false;
   for (const entry of entries) {
-    if (features.some((item) => item?.package === entry.package)) continue;
+    if (features.some((item) => item?.package === entry.package && item?.feature === entry.feature)) continue;
     features.push(entry);
     changed = true;
   }

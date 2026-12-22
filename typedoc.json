@@ -10,7 +10,7 @@
     "packages/im/handler/src/definition.ts",
     "packages/im/tool/src/definition.ts",
     "packages/im/skill/src/definition.ts",
-    "packages/im/prompt-section/src/definition.ts",
+    "packages/im/agent/src/feature/prompt-section/definition.ts",
     "packages/im/core/src/plugin-runtime/im/public-api.ts",
     "packages/im/agent/src/resource-hub/public-api.ts",
     "packages/host/http/src/public-api.ts"

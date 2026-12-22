@@ -95,8 +95,14 @@
       "@zhin.js/agent": [
         "./packages/im/agent/src/index.ts"
       ],
-      "@zhin.js/agent-feature": [
-        "./packages/im/agent-feature/src/index.ts"
+      "@zhin.js/agent/feature/agent": [
+        "./packages/im/agent/src/feature/agent/index.ts"
+      ],
+      "@zhin.js/agent/feature/mcp": [
+        "./packages/im/agent/src/feature/mcp/index.ts"
+      ],
+      "@zhin.js/agent/feature/prompt-section": [
+        "./packages/im/agent/src/feature/prompt-section/index.ts"
       ],
       "@zhin.js/agent/config": [
         "./packages/im/agent/src/config/index.ts"
@@ -277,9 +283,6 @@
       ],
       "@zhin.js/mcp": [
         "./packages/host/mcp/src/index.ts"
-      ],
-      "@zhin.js/mcp-feature": [
-        "./packages/im/mcp-feature/src/index.ts"
       ],
       "@zhin.js/mcp/runtime": [
         "./packages/host/mcp/src/runtime.ts"
@@ -463,9 +466,6 @@
       ],
       "@zhin.js/pagemanager/plugin-runtime": [
         "./packages/console/pagemanager/src/plugin-runtime/index.ts"
-      ],
-      "@zhin.js/prompt-section": [
-        "./packages/im/prompt-section/src/index.ts"
       ],
       "zhin.js/handler": [
         "./packages/im/zhin/src/handler.ts"

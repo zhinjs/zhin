@@ -116,7 +116,7 @@ turn 会跨代执行。
 - 🛡️ **6 层 Bash 安全**：`ExecPolicy` 纵深防御（危险黑名单、环境变量剥离、wrapper 剥离、复合命令拆分、只读放行、交互式审批）
 - 📂 **文件访问安全**：`FilePolicy` 路径检查、设备路径拦截、命令读写分类
 - 📋 **精简系统提示词**：`PromptSegmentRegistry` 组装 `system` → `environment` → `role_rules` → `platform` → `scene` 五层文本分段，并在缓存断点处切分 `SystemPromptSplit`（ADR 0041 / 0042）
-- 🧩 **代际提示词能力**：插件通过 `promptSegmentToken`（或 `@zhin.js/prompt-section`）向当前 Runtime generation 贡献文本段，随 generation 发布与释放，并在 `systemPromptMaxChars` 预算下明确保留或失败
+- 🧩 **代际提示词能力**：插件通过 `promptSegmentToken`（或 `prompt-sections/` 目录，见 [Prompt Section](#prompt-sectionprompt-sections)）向当前 Runtime generation 贡献文本段，随 generation 发布与释放，并在 `systemPromptMaxChars` 预算下明确保留或失败
 - 🔌 **框架挂载**：Plugin Runtime (basic/cli) 装配 Agent 服务，通过 Scope+Token 提供
 - 📦 **上下文与记忆**：`ContextRepository`（`agent_messages`）、`AgentSessionStore`；聊天事件从 `ConversationEventStore` 游标消费
 - ⏰ **定时任务**：`ScheduleManager` + `createScheduleTools`（`schedule_*` 工具）、`schedule-domain/` 执行记录
@@ -147,7 +147,7 @@ turn 会跨代执行。
 并在 `scene` 段之前设置缓存断点，将无时钟的稳定前缀与易变尾部切分为 `SystemPromptSplit`
 （`{ stable, scene }`）下发给 Provider 以复用前缀缓存。
 
-插件通过 `promptSegmentToken`（或 `@zhin.js/prompt-section`）注册文本段，随所在 generation 生命周期自动挂载与释放；
+插件通过 `promptSegmentToken`（或 `prompt-sections/` 目录，见 [Prompt Section](#prompt-sectionprompt-sections)）注册文本段，随所在 generation 生命周期自动挂载与释放；
 重复 `id` 会在组装时被拒绝，最终内容按 `retention`、`budgetOrder` 和 `maxChars` 执行预算策略。
 `PromptAssemblyRegistry` 仅作为向文本段投影的 `@deprecated` 兼容适配层保留。
 
@@ -244,6 +244,152 @@ pnpm add @ai-sdk/openai   # 示例：按厂商安装 provider SDK
 | 限流 | `RateLimiter`（`@zhin.js/ai`）、`UsageQuota` |
 
 类型（如 `ZhinAgentConfig`、`ContextConfig`、`AgentState`、`McpServerEntry` 等）均从包入口导出或从 `@zhin.js/core` 再导出。
+
+## Feature providers（`agents/`、`mcps/`、`prompt-sections/`）
+
+`@zhin.js/agent` 的 `package.json#zhin.providers` 带三个具名 Feature provider，插件在 `zhin.features` 里按 `{ "package": "@zhin.js/agent", "feature": "<名字>" }` 引用，省略 `features` 时由对应约定目录推断：
+
+| 约定目录 | provider | 作者 API 子路径 |
+| --- | --- | --- |
+| `agents/` | `agent` | `@zhin.js/agent/feature/agent` |
+| `mcps/` | `mcp` | `@zhin.js/agent/feature/mcp`（`defineMcp`） |
+| `prompt-sections/` | `prompt-section` | `@zhin.js/agent/feature/prompt-section`（`defineAgentPromptSection`，根入口与 `zhin.js/agent` 也导出） |
+
+`@zhin.js/agent` 是可选安装档位：适配器等插件把它写成可选 peer，引用写 `"optional": true`；由约定目录推断出的这三类引用也是可选的。没装 Agent 的项目照常加载插件，只跳过这些目录。
+
+### 目录化子 Agent（`agents/`）
+
+目录化子 Agent Feature。主 Agent 使用插件根目录的标准 `AGENTS.md`；命名子 Agent 使用 `agents/<name>/` 自包含模块。运行时只识别 `agent.json`，不扫描单文件 `.agent.md`、`agent.ts` 或 `instructions.md`。
+
+#### 目录约定
+
+```text
+my-plugin/
+├── AGENTS.md
+└── agents/
+    └── backend-engineer/
+        ├── agent.json
+        ├── system.md
+        ├── boundaries.md
+        ├── conventions.md
+        ├── workflows/
+        │   └── create-api.md
+        ├── tools/
+        │   └── schema-validator/
+        │       └── index.ts
+        ├── skills/
+        │   └── db-migration/
+        │       ├── SKILL.md
+        │       └── tools/
+        │           └── schema-check/
+        │               └── index.ts
+        ├── hooks/
+        │   └── audit/
+        │       └── index.ts
+        └── knowledge/
+            └── internal-architecture.md
+```
+
+`agents/<name>` 必须使用小写 kebab-case。四个核心文件缺一不可；`workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 可省略。`entry_points` 决定提示词的组合顺序，并且必须包含三个核心 Markdown 文件。
+
+```json
+{
+  "name": "Backend Engineer Agent",
+  "version": "1.0.0",
+  "description": "负责后端业务逻辑与 API 设计",
+  "trigger_rules": {
+    "file_patterns": ["src/backend/**", "database/**"],
+    "keywords": ["api", "service", "migration"]
+  },
+  "entry_points": ["system.md", "boundaries.md", "conventions.md"],
+  "permissions": ["role(developer)"]
+}
+```
+
+`system.md` 定义身份与任务，`boundaries.md` 定义权限和行为边界，`conventions.md` 只扩展、具象化根 `AGENTS.md`。反复出现的项目坑应补充到 `conventions.md`。
+
+`workflows/` 与 `knowledge/` 进入 Agent 指令；`tools/<name>/index.ts` 是由 `@zhin.js/tool` 校验、审批和审计的私有 Tool；`skills/<name>/SKILL.md` 是由 `@zhin.js/skill` 投影的私有 Skill。目录结构只声明归属，不绕过 Feature 准入。
+
+#### Projection 与热重载
+
+`AgentIndex.list()` 返回全树 qualified descriptors；`visible(owner)` 和 `get(owner, name)` 使用 nearest-owner inheritance。Agent 的 manifest、入口文件及资源文件变化只替换对应 Slot，进行中的 turn 继续使用原 generation。
+
+### MCP Client（`mcps/`）
+
+下一代 MCP Client Feature。它从 `mcps/<name>/index.ts` 发现 provider-neutral client definition，并将连接实例的创建、启动、调用和销毁绑定到 Plugin owner 与 generation lease。
+
+#### 目录约定
+
+```text
+mcps/
+├── filesystem/index.ts
+└── memory/index.ts
+```
+
+只发现一级命名目录中的 `index.ts`；同目录其他文件都是该连接的 helper。连接参数、URL、command 和 secret 应从 owner config/resource 读取，不写入另一份全局 MCP 配置 registry。
+
+#### 定义 MCP Client
+
+```ts
+import { defineMcp } from '@zhin.js/agent/feature/mcp';
+import { mcpTransportFactoryToken } from '../plugin.js';
+
+export default defineMcp({
+  description: 'Workspace filesystem tools',
+  create(context) {
+    const client = context.use(mcpTransportFactoryToken).create(context.config);
+    return {
+      start: () => client.connect(),
+      stop: () => client.close(),
+      listTools: () => client.listTools(),
+      callTool: (name, input) => client.callTool(name, input),
+    };
+  },
+});
+```
+
+`create()` 在 projection prepare 中执行，只能构造 inert client；网络连接必须放在 `start()`。具体 stdio/HTTP transport 和 MCP SDK 由 Plugin Resource 或可选 adapter 提供，本包没有相关第三方依赖。
+
+单文件插件可用 `setup({ addMcp })` 注册 `defineMcp(...)`。它仍走相同的连接 handoff、
+owner 继承和 generation 回收。
+
+#### 生命周期
+
+```text
+prepare candidate: create()
+before commit:     candidate.start()
+commit:            publish new McpIndex
+old lease = 0:     previous.stop()
+rollback:          candidate.stop()
+```
+
+MCP 候选连接不会触碰旧 client。旧 turn 继续通过旧 projection 与 snapshot lease 完成在途调用；新 turn 只看到已启动并已提交的新 client。要求排他连接时，连接必须由 Process Host 持有，并让 generation 只原子切换逻辑路由，不能在 shadow prepare 中抢占旧连接。
+
+`McpIndex` 对连接使用 owner inheritance。动态工具名由 client 返回；orchestrator 可投影为 `{connection}__{tool}`，但该模型命名不改变 Capability identity。
+
+
+
+#### Transport 创建上下文
+
+`create(context)` 只提供 `owner`、`config`、`generation`、`signal` 和 `use(token)`；
+Adapter 还提供端点的 `id`、`endpointId` 和 `name`。这些值属于 owner 的创建生命周期，
+不是每次消息或工具调用的 operation snapshot。未改 owner 的连接可跨局部热重载保留。
+
+创建上下文不提供 `project()`，类型和实际对象都如此；JavaScript 强行调用会抛出
+`TypeError`，不会悄悄读取旧代投影。需要跨 Feature 的业务执行放在 command、handler、
+middleware 或 tool 中，通过它们当前 operation 的上下文解析。
+
+### Prompt Section（`prompt-sections/`）
+
+Generation-owned Agent Prompt Section Feature。插件根目录的
+`prompt-sections/<name>/index.ts` 默认导出 `defineAgentPromptSection(...)`，并作为
+immutable capability slot 进入当前 generation。
+
+Prompt Section 只贡献模型上下文，不授予 Tool、文件、网络、审批或协作权限。
+`PromptSectionIndex.visible(owner, profile)` 按 Plugin owner 继承链解析，并固定到当前
+generation；HMR 原子发布新 projection，在途 Turn 继续使用旧 snapshot。
+
+平台插件可声明 `platforms` 与 `scopes: ['private' | 'group' | 'channel']`；Agent 在每轮入站按可信平台和场景筛选。未声明不限制；声明的场景列表必须非空且无重复，不使用用户消息正文推断权限。
 
 ## 执行上下文
 

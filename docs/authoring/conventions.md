@@ -241,7 +241,7 @@ tools:
 ---
 ```
 
-`agents/<name>/` 定义一个子 Agent，必须包含 `agent.json`、`system.md`、`boundaries.md`、`conventions.md`；可选的 `workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 分别放场景流程、私有工具、私有 Skill、私有钩子（目前不会被加载）和知识库。主 Agent 的规则写在插件根目录的 `AGENTS.md`，子 Agent 的 `conventions.md` 只能在此基础上延伸。详见 [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md)。
+`agents/<name>/` 定义一个子 Agent，必须包含 `agent.json`、`system.md`、`boundaries.md`、`conventions.md`；可选的 `workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 分别放场景流程、私有工具、私有 Skill、私有钩子（目前不会被加载）和知识库。主 Agent 的规则写在插件根目录的 `AGENTS.md`，子 Agent 的 `conventions.md` 只能在此基础上延伸。详见 [`@zhin.js/agent` 的目录化子 Agent 说明](https://github.com/zhinjs/zhin/blob/main/packages/im/agent/README.md#目录化子-agentagents)。
 
 ### pages/：Console 页面
 
@@ -316,10 +316,10 @@ flowchart LR
 | `adapters/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/adapter` | `zhin.adapter` | `defineAdapter(...)` |
 | `tools/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/tool` | `zhin.agent-tool` | `defineAgentTool(...)` |
 | `hooks/` | `<name>/index.ts` | 命名目录 | server | 无（目前不会被加载） | — | `defineHook(...)`（`@zhin.js/agent/hooks`） |
-| `prompt-sections/<name>/` | `index.ts` | 是 | server | `@zhin.js/prompt-section` | `zhin.agent-prompt-section` | `defineAgentPromptSection(...)` |
+| `prompt-sections/<name>/` | `index.ts` | 是 | server | `@zhin.js/agent`（`feature: 'prompt-section'`） | `zhin.agent-prompt-section` | `defineAgentPromptSection(...)` |
 | `skills/` | 子目录 + `SKILL.md` | 一层 | server | `@zhin.js/skill` | `zhin.skill` | Markdown 文本 |
-| `agents/` | `<name>/agent.json` + 3 个核心 Markdown | 一层 | server | `@zhin.js/agent-feature` | `zhin.agent` | 目录化 Agent 定义 |
-| `mcps/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/mcp-feature` | `zhin.mcp` | `defineMcp(...)` |
+| `agents/` | `<name>/agent.json` + 3 个核心 Markdown | 一层 | server | `@zhin.js/agent`（`feature: 'agent'`） | `zhin.agent` | 目录化 Agent 定义 |
+| `mcps/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/agent`（`feature: 'mcp'`） | `zhin.mcp` | `defineMcp(...)` |
 | `schedules/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/core`（`feature: 'schedule'`） | `zhin.schedule` | `schedule(...)` |
 | `pages/` | `<name>/index.ts(x)`；`nav` / `footer` 为布局槽 | 命名目录 | client | `@zhin.js/page` / `@zhin.js/layout` | `zhin.page` / `zhin.layout` | 页面构件 |
 

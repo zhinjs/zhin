@@ -25,7 +25,7 @@ import {
   type VenueDefinition,
 } from '@zhin.js/core';
 import { childPluginId, createCapabilitySlot, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
-import { defineAgentPromptSection, type PromptSectionDescriptor } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection, type PromptSectionDescriptor } from '../../src/feature/prompt-section/index.js';
 import { ToolIndex, type ToolAvailabilityContext } from '@zhin.js/tool';
 import { collaborationIdle } from '../../src/collaboration/registry.js';
 import { DEFAULT_ENGAGEMENT_BUDGET, HostMailbox } from '../../src/collaboration/host-mailbox.js';
@@ -33,7 +33,7 @@ import type { BudgetAmounts } from '@zhin.js/harness';
 import { runInMailTurn } from '../../src/collaboration/mail-turn-context.js';
 import { normalizeMailboxConfig } from '../../src/turn/mailbox-config.js';
 import type { TurnAdmission } from '../../src/turn/turn-admission.js';
-import type { AgentDescriptor } from '@zhin.js/agent-feature';
+import type { AgentDescriptor } from '../../src/feature/agent/index.js';
 import { AgentCore } from '../../src/core/agent-core.js';
 import { DEFAULT_AGENT_CORE_CONFIG, createDefaultAgentCoreDeps } from '../../src/core/compose-deps.js';
 import { isTurnTerminalEvent, type TurnEvent, type TurnTerminalEvent } from '../../src/event/turn-event.js';

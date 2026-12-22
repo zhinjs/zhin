@@ -15,7 +15,7 @@ import {
   isAgentIndex,
   agentFeatureId,
   type AgentDescriptor,
-} from '@zhin.js/agent-feature';
+} from '../feature/agent/index.js';
 import {
   type McpIndex,
   isMcpIndex,
@@ -23,7 +23,7 @@ import {
   type McpDescriptor,
   type McpToolDescriptor,
   type McpToolHints,
-} from '@zhin.js/mcp-feature';
+} from '../feature/mcp/index.js';
 import {
   type SkillIndex,
   isSkillIndex,
@@ -42,7 +42,7 @@ import {
   promptSectionFeatureId,
   type PromptSectionDescriptor,
   type PromptProfile,
-} from '@zhin.js/prompt-section';
+} from '../feature/prompt-section/index.js';
 import { promptSegmentToken, promptSegmentsOf } from '../prompt/tokens.js';
 import type { PromptSegment } from '../prompt/segments/types.js';
 import { isTextSegmentKind } from '../prompt/segments/registry.js';

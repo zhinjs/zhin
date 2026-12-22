@@ -26,7 +26,7 @@ const repoRoot = path.resolve(__dirname, '..');
 // basic/{logger,schema,database} 仍保持最底层约束。
 // Plugin Runtime 分层：
 // kernel（插件模型、宿主 token、Feature provider 基座与通用原语，不依赖任何 IM 层）
-// → provider 包（adapter/command/component/middleware/handler/tool/skill/agent-feature/mcp-feature）
+// → provider 包（adapter/command/component/middleware/handler/tool/skill，以及 agent / core 包内的具名 provider 目录）
 // → runtime（RootHost 装配 + isolate / config-file）。
 // packages/host/http/src/contract（@zhin.js/http/contract）是协议 Host 的最小端口（路由 + body），零依赖。
 // packages/host/http 是具体 HTTP / WebSocket Host，仅依赖 basic + kernel。
@@ -72,10 +72,11 @@ export const layers = {
   'packages/im/handler': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/tool': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/skill': { level: 1, allowedImports: providerLayerAllowed },
-  'packages/im/agent-feature': { level: 1, allowedImports: providerLayerAllowed },
-  'packages/im/mcp-feature': { level: 1, allowedImports: providerLayerAllowed },
-  'packages/im/prompt-section': { level: 1, allowedImports: providerLayerAllowed },
-  'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section'] },
+  // Named Feature providers shipped inside a higher package (zhin.providers) stay provider-layer code:
+  // @zhin.js/agent/feature/{agent,mcp,prompt-section} and @zhin.js/core/feature/schedule.
+  'packages/im/agent/src/feature': { level: 1, allowedImports: providerLayerAllowed },
+  'packages/im/core/src/feature/schedule': { level: 1, allowedImports: providerLayerAllowed },
+  'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill'] },
   // ADR 0054: the management gateway never loads zhin.js, IM layers or plugin code.
   'packages/host/gateway': { level: 1, allowedImports: managementAllowed(['packages/console/console']) },
   'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/console', 'packages/host/http/src/contract'] },
@@ -83,7 +84,7 @@ export const layers = {
   'packages/im/ai': { level: 2, allowedImports: ['basic', 'packages/im/kernel'] },
   'packages/im/harness': { level: 3, allowedImports: ['basic', 'packages/im/im', 'packages/im/kernel', 'packages/im/core'] },
   'packages/im/core': { level: 3, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/im', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/permission', 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler'] },
-  'packages/im/agent': { level: 4, allowedImports: ['basic', 'packages/im/im', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/permission', 'packages/im/adapter', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/skill', 'packages/im/tool'] },
+  'packages/im/agent': { level: 4, allowedImports: ['basic', 'packages/im/im', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/permission', 'packages/im/adapter', 'packages/im/skill', 'packages/im/tool'] },
   // define-plugin.ts 是 @zhin.js/kernel 的门面 re-export（zhin.js/plugin-runtime 子路径），允许。
   // ADR 0054 §0: the instance composition root (moved from basic/cli). The
   // packages/host/gateway edge is temporary (IAM / terminal installers and shared
@@ -131,9 +132,6 @@ export const packageNameToPath = {
   '@zhin.js/handler': 'packages/im/handler',
   '@zhin.js/tool': 'packages/im/tool',
   '@zhin.js/skill': 'packages/im/skill',
-  '@zhin.js/agent-feature': 'packages/im/agent-feature',
-  '@zhin.js/mcp-feature': 'packages/im/mcp-feature',
-  '@zhin.js/prompt-section': 'packages/im/prompt-section',
   '@zhin.js/runtime': 'packages/im/runtime',
   '@zhin.js/im': 'packages/im/im',
   '@zhin.js/console': 'packages/console/console',

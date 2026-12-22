@@ -22,7 +22,6 @@
     "@zhin.js/jsx": "workspace:*",
     "@zhin.js/mcp": "workspace:*",
     "@zhin.js/page": "workspace:*",
-    "@zhin.js/prompt-section": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "ai": "^7.0.44",
@@ -55,7 +54,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/prompt-section",
+        "package": "@zhin.js/agent",
+        "feature": "prompt-section",
         "api": "^1.0.0"
       },
       {
