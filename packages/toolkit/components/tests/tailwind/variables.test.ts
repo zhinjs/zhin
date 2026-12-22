@@ -1,4 +1,4 @@
-import { createVariableResolver } from "../src/variables.js";
+import { createVariableResolver } from "../../src/tailwind/variables.js";
 
 describe("element-local CSS variables", () => {
   it("handles fallback lists, empty fallbacks and quoted function text without corrupting tokens", () => {

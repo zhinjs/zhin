@@ -1,5 +1,5 @@
 import { htmlRendererToken, type RuntimeSnapshot } from '@zhin.js/kernel';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { projectOutboundPayload } from '../../src/plugin-runtime/im/outbound-renderer.js';
 
 const conversation = { endpoint: { id: 'adapter:test', adapter: 'test' }, kind: 'group', id: 'group-1' } as ConversationRef;

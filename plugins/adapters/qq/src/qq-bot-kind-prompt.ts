@@ -1,4 +1,4 @@
-import { conversationRefKey } from '@zhin.js/im-contract';
+import { conversationRefKey } from '@zhin.js/im';
 import { createDeliveryTarget } from 'zhin.js';
 import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';

@@ -2,7 +2,7 @@ import { createDatabaseHost } from '@zhin.js/core/runtime';
 import {
   CONVERSATION_EVENT_MODEL, CONVERSATION_CURSOR_MODEL, DatabaseConversationEventStore,
   type ConversationEvent,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import { CHAT_MESSAGE_MODEL, CONTEXT_SUMMARY_MODEL } from '@zhin.js/ai';
 import type { MySQL } from '@zhin.js/database/dialects/mysql';
 

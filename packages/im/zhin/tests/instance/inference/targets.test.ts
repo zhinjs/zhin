@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { adapterFeatureId } from '@zhin.js/adapter';
-import { CONVERSATION_EVENT_MODEL } from '@zhin.js/im-contract';
+import { CONVERSATION_EVENT_MODEL } from '@zhin.js/im';
 import { encodeTaskTarget, rootPluginId, SnapshotStore, type SnapshotState } from '@zhin.js/kernel';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { migrateConversationColumns } from '@zhin.js/core/runtime';

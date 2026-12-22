@@ -17,6 +17,7 @@
     "stop": "停止后台运行的网关（zhin stop）"
   },
   "dependencies": {
+    "@pixel.js/shotium": "^0.12.1",
     "@ai-sdk/anthropic": "^4.0.25",
     "@ai-sdk/deepseek": "^3.0.17",
     "@ai-sdk/google": "^4.0.29",
@@ -46,7 +47,6 @@
     "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/cli": "workspace:*",
     "@zhin.js/components": "workspace:*",
-    "@zhin.js/html-renderer": "workspace:*",
     "@zhin.js/jsx": "workspace:*",
     "@zhin.js/mcp": "workspace:*",
     "@zhin.js/mcp-feature": "workspace:*",

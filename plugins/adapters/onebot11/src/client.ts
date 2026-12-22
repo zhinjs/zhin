@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import {
   OneBotV11Client,
   type OneBotV11Event as ImHelperOneBot11Event,

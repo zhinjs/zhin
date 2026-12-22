@@ -1,4 +1,4 @@
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 
 /** Lazy JSX. Functions are evaluated only during rendering. */
 export function Fragment(props: Readonly<{ children?: JSXRenderable }>): JSXRenderable {

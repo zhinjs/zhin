@@ -1,5 +1,5 @@
-import type { ConversationRef, EndpointRef } from '@zhin.js/im-contract';
-import { normalizePlatformStanding } from '@zhin.js/im-contract';
+import type { ConversationRef, EndpointRef } from '@zhin.js/im';
+import { normalizePlatformStanding } from '@zhin.js/im';
 import type { ConversationAddress, MessageSenderRef } from '../plugin-runtime/im/contracts.js';
 
 export { composeSideEventName, parseSideEventName, sideEventConversation } from '@zhin.js/adapter';

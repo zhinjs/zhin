@@ -1,5 +1,5 @@
 import { createOnebot11SelfProfile } from '../src/self-profile.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 
 const signal = new AbortController().signal;
 

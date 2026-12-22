@@ -273,7 +273,7 @@ Next: [AI overview](./docs/en/ai/index.md) · [Agent tools, Skills and Prompt Se
 | **AI** | `npx zhin setup --ai` (installs `@zhin.js/agent` and features) | Agent, sessions, memory, tools, compaction |
 | **Provider** | `@ai-sdk/openai` etc. | Calls to a specific LLM vendor |
 | **MCP** | `@modelcontextprotocol/sdk` | Use tools from external MCP servers |
-| **Rich media** | `@zhin.js/html-renderer` | Render HTML / Markdown replies to images (falls back to text) |
+| **Rich media** | `@zhin.js/components` + `@pixel.js/shotium` | Render HTML / Markdown replies to images (falls back to text) |
 | **Speech** | `@zhin.js/speech` | Speech-to-text in, text-to-speech out |
 
 Detailed table and sizes: [Install tiers](./docs/en/getting-started/index.md#install-tiers). Since 1.1, `ZhinAgent` / `AIService` are imported from `zhin.js/agent` / `zhin.js/ai`, not from `zhin.js`.

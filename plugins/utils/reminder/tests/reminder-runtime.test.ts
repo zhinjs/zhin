@@ -24,7 +24,7 @@ import cancel from '../commands/remind/cancel/index.js';
 import create from '../commands/remind/create/index.js';
 import { reminderServiceToken } from '../src/runtime.js';
 import { REMINDER_STATE_KEY, parseReminderInstant, type ReminderBook, type ReminderService } from '../src/service.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { randomUUID } from 'node:crypto';
 import { pluginTaskProviderToken, type PluginTaskProvider, type PluginTaskSnapshot } from '../../../../packages/im/kernel/src/index.js';
 import { ADMIN_REMINDER_STATE_KEY, type AdminReminderBook } from '../src/admin-tasks.js';

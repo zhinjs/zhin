@@ -1,4 +1,4 @@
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 /**
  * What this account can currently do with native buttons in one conversation, when that is less than

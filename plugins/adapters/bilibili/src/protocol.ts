@@ -9,7 +9,7 @@ import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
  * - 动态 id 不能直接当评论区 oid：必须先用动态详情（`x/polymer/web-dynamic/v1/detail`）的
  *   `basic.comment_type` / `basic.comment_id_str` 解析出 (type, oid)，见 {@link resolveDynamicCommentArea}。
  */
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 /** 视频评论区 type（x/v2/reply?type=1）。 */
 export const BILIBILI_VIDEO_COMMENT_TYPE = 1;

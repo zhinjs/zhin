@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { EndpointMessageStream, EndpointStreamAcknowledgement, EndpointStreaming, EndpointStreamRequest } from 'zhin.js/adapter';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { formatOutboundPlan, type TelegramWireSegment } from './protocol.js';
 import { escapeTelegramHtml } from './markdown-to-html.js';
 import { sliceTelegramMarkdown } from './stream-markdown.js';

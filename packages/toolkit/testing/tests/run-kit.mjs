@@ -26,7 +26,7 @@ let kit;
 let stateDatabase;
 const schedules = manualScheduleHost();
 try {
-  for (const name of ['adapter','command','component','middleware','handler','schedule-feature','kernel','core','permission','im-contract','runtime','tool','skill']) {
+  for (const name of ['adapter','command','component','middleware','handler','schedule-feature','kernel','core','permission','im','runtime','tool','skill']) {
     await link(`@zhin.js/${name}`, join(repo, 'packages/im', name));
   }
   await link('zhin.js', join(repo,'packages/im/zhin'));

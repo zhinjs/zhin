@@ -19,7 +19,7 @@ import {
 } from '@zhin.js/kernel';
 import { assertPermitSyntax } from '@zhin.js/permission';
 import { validateArgumentSchemas } from './arguments.js';
-import type { UserInteraction } from '@zhin.js/im-contract';
+import type { UserInteraction } from '@zhin.js/im';
 import { normalizeExecutionPolicy, type CommandExecutionPolicy } from './execution-policy.js';
 export type { CommandExecutionPolicy, CommandExecutionLimit } from './execution-policy.js';
 
@@ -190,7 +190,7 @@ export interface CommandSender {
 }
 
 /**
- * 命令侧入站会话契约（结构对齐 `@zhin.js/im-contract` 的 ConversationRef；
+ * 命令侧入站会话契约（结构对齐 `@zhin.js/im` 的 ConversationRef；
  * command 为 Feature 层，不能 import core / IM 契约包，故独立声明）。
  */
 export interface CommandConversation {

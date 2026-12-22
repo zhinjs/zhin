@@ -107,7 +107,7 @@ flowchart LR
 ```
 
 - **SendContent 形态**（`packages/im/core/src/plugin-runtime/im/contracts.ts`）：字符串；canonical `Segment`（一等公民，见下文「多模态」）；消息 JSX（默认映射 Segment，仅 `<html>` / `<Html>` 子树转 HTML）；`component(name, props)` 组件调用（经 `ComponentIndex` 递归渲染，深度上限 32）；`raw(payload)` 原样透传；以及它们的数组嵌套。
-- **Envelope** 携带 `conversation`（结构化会话寻址 `ConversationRef`，`@zhin.js/im-contract`）、`requester`（发起方插件，用于组件权限与审计）、`generation`，并提供 `replace(payload)` 给出站中间件改写内容。
+- **Envelope** 携带 `conversation`（结构化会话寻址 `ConversationRef`，`@zhin.js/im`）、`requester`（发起方插件，用于组件权限与审计）、`generation`，并提供 `replace(payload)` 给出站中间件改写内容。
 - **出站中间件**与入站共用一套定义，`target: 'outbound'` 即拦截出站。
 - **运行时所有权**集中在 `OutboundDeliveryRuntime`：它独占渲染、媒体与交互策略投影、出站中间件、Endpoint 投递、会话事实记账和消息观察事件发布。`ImRuntime` 只负责取得正确的 generation 租约并委托投递。
 - **最终一公里**在 `AdapterIndex.send`：endpoint 必须声明 `outbound` 能力、且处于 `started && !stopped`，否则抛错；通过后由该运行实例的租约调用 `createEndpointSpecification` 注册的 send 钩子落到平台，SDK 原生方法保持自身合同。
@@ -116,7 +116,7 @@ flowchart LR
 
 ## 多模态：双向 Segment 一贯制
 
-全框架只有一种媒体表达——`@zhin.js/im-contract` 的 canonical `Segment` + `MediaRef`：
+全框架只有一种媒体表达——`@zhin.js/im` 的 canonical `Segment` + `MediaRef`：
 
 ```ts
 interface MediaRef {

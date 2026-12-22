@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { AgentRunEvent, AgentRunIdentity } from '@zhin.js/ai/agent-stream';
 import type { JournalRunSummary, JournalStore } from '@zhin.js/ai/journal-store';
-import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
+import { conversationRefKey, type ConversationRef } from '@zhin.js/im';
 import type { StoredTurnResult, TurnDeliveryRecord, TurnDeliveryStore, TurnRecoveryIdentity, TurnResultCursor, TurnResultsPage } from './turn-delivery.js';
 import { omitInlineMedia } from '../trace/request-trace.js';
 

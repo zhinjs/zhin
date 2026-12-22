@@ -2,7 +2,7 @@ import { type HttpHost } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
 import { withTestUsers } from '../utils/console-users.js';
 import { createTurnTraceArchive, type TurnTrace } from '@zhin.js/agent/trace';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

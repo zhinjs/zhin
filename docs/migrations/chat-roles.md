@@ -143,6 +143,6 @@ Console 页面与插件 RPC 的 `requiredRoles` 仍是 **Console 账号的角色
 
 ## 6. 适配器作者
 
-- 在入站消息的 `sender.platform` 上报归一的发言者平台身份（`@zhin.js/im-contract` 的 `PlatformStanding`），在能力画像 `scene.platformStanding` 中声明能报告 `standing` / `roles` / `permissions` 中的哪些。在过渡期，Runtime 仍会从旧的 `sender.roles`（`owner` / `admin`）与 `sender.permissions` 推出 `platform`。
+- 在入站消息的 `sender.platform` 上报归一的发言者平台身份（`@zhin.js/im` 的 `PlatformStanding`），在能力画像 `scene.platformStanding` 中声明能报告 `standing` / `roles` / `permissions` 中的哪些。在过渡期，Runtime 仍会从旧的 `sender.roles`（`owner` / `admin`）与 `sender.permissions` 推出 `platform`。
 - 平台能查询机器人自身在会话中的身份时，实现 `management.inspectSelfStanding({ conversation, signal })`（返回 `PlatformStanding` 或 `undefined`），并在能力画像中声明 `scene.selfStanding`。不要自己缓存或按消息调用：框架经 `AdapterIndex.selfStanding` 按会话缓存，并在机器人角色变化事件（`member.role_changed`、机器人自身的 `member.joined` / `member.left`）时失效。声明了 `scene.selfStanding` 却没有实现该方法会在装配时报错。
 - 工具若用 `platform-permission:<名>` / `bot-permission:<名>`，适配器需要把这些权限名放进对应身份的 `permissions`。

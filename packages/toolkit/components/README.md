@@ -202,17 +202,27 @@ Row、Col 默认 gap 为 0。表格与分区不再给已有外距的竖向子组
 
 这两个 block 之间的纵向间距为 16px；改为 Flex column 后为 32px。普通 block 布局可用于原生 HTML 与 Shotium 截图。默认规范不限制 `custom.style`：业务需要时仍可以设置非对称 margin/padding。
 
+## HTML 转图片
+
+`@zhin.js/components/html` 把 HTML 渲染成 PNG / JPEG / WebP。渲染引擎 `@pixel.js/shotium`（原生二进制约 38 MB）是可选 peer，不会随组件库安装：
+
+```bash
+pnpm add @zhin.js/components @pixel.js/shotium
+```
+
+装好后 `zhin start` 自动用它把出站 HTML 转成图片；没装引擎时降级为文字。配置与 API 见 [HTML 渲染说明](src/html/README.md)。
+
 ## Tailwind 静态工具类
 
-按需安装 `@zhin.js/tailwind`，先 `await createTailwindStyle()` 完成异步初始化，再用返回的同步 `tw(classes)` 生成样式：
+从 `@zhin.js/components/tailwind` 子路径导入，先 `await createTailwindStyle()` 完成异步初始化，再用返回的同步 `tw(classes)` 生成样式：
 
 ```tsx
-import { createTailwindStyle } from '@zhin.js/tailwind';
+import { createTailwindStyle } from '@zhin.js/components/tailwind';
 
 const tw = await createTailwindStyle();
 const content = <div style={tw('p-4 rounded-xl bg-blue-50')}>服务状态</div>;
 ```
 
-其返回的内联样式可用于原生元素 `style`、组件 `custom.style` 和 `theme.components`；组件库本身不依赖 Tailwind。工具类中的固定颜色不会自动替换成 ThemeProvider 的 palette，主题仍通过显式配置组合。完整示例与边界见 [Tailwind 包说明](../tailwind/README.md)。
+其返回的内联样式可用于原生元素 `style`、组件 `custom.style` 和 `theme.components`；主入口不加载 Tailwind。工具类中的固定颜色不会自动替换成 ThemeProvider 的 palette，主题仍通过显式配置组合。完整示例与边界见 [Tailwind 子路径说明](src/tailwind/README.md)。
 
 控件的纯文本或数字标签可直接提供可访问名称；JSX 或异步标签需显式传入 `ariaLabel` 才声明 checkbox/radio/switch 语义。没有名称时保持装饰展示，不提前执行标签组件。

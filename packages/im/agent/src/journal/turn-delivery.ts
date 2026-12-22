@@ -1,7 +1,7 @@
 import type { AgentRunIdentity } from '@zhin.js/ai/agent-stream';
 import type { JournalStore } from '@zhin.js/ai/journal-store';
 import type { CoreReplyStream, ReplyStreamSnapshot } from '@zhin.js/core/runtime';
-import { EndpointDeliveryError, type ConversationRef, type DeliveryReceipt, type MessageRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef, type DeliveryReceipt, type MessageRef } from '@zhin.js/im';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import type { DeliveryOutcome, ReplyAnswerContext, ReplyPort, TurnOrigin } from '../turn/turn-ingress.js';
 import { randomUUID } from 'node:crypto';

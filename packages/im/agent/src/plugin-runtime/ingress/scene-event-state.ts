@@ -10,7 +10,7 @@ import {
   createMemberPresenceEvent,
   type EventMessage,
 } from '@zhin.js/ai';
-import type { ConversationEvent } from '@zhin.js/im-contract';
+import type { ConversationEvent } from '@zhin.js/im';
 import { WHOLE_SCENE_IDS } from '../../session-profile.js';
 
 function idOf(actor: { id: unknown } | undefined): string | undefined {

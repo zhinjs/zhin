@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 
 /** The owning protocol supplies a live writer; connection/reconnection stays with its lifecycle. */
 export interface PendingRpcTransport { send(payload: string): void; }

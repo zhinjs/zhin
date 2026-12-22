@@ -11,7 +11,7 @@
 
 import { spawn } from 'node:child_process';
 import { createEndpointOperation } from 'zhin.js/adapter';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { redactSecretText } from '@zhin.js/logger';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

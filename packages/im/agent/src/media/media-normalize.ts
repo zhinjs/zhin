@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { MediaRef } from '@zhin.js/im-contract';
+import type { MediaRef } from '@zhin.js/im';
 import type { OutboundMediaTrust } from '@zhin.js/core';
 import type { Locale } from '@zhin.js/kernel';
 import type { MediaContentBlock } from '@zhin.js/ai';

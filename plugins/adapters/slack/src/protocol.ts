@@ -4,7 +4,7 @@ import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
  * Canonicalization is owned by gateway/core before endpoint.send.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { isMediaRef, type MediaRef, type ConversationKind, type ConversationRef } from '@zhin.js/im-contract';
+import { isMediaRef, type MediaRef, type ConversationKind, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { mrkdwnToMarkdown } from './mrkdwn-to-markdown.js';
 import { DEFAULT_SLACK_SDK_LOG_LEVEL, isSlackSdkLogLevel, SLACK_SDK_LOG_LEVELS, type SlackSdkLogLevel } from './sdk-logger.js';

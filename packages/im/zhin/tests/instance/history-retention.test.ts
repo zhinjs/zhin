@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDatabaseHost, migrateConversationColumns, migrateInboxColumns } from '@zhin.js/core/runtime';
-import { CONVERSATION_EVENT_MODEL, DatabaseConversationEventStore, type ConversationEvent } from '@zhin.js/im-contract';
+import { CONVERSATION_EVENT_MODEL, DatabaseConversationEventStore, type ConversationEvent } from '@zhin.js/im';
 import { defineInboxTables } from '@zhin.js/kernel';
 import type { StructuredDatabase } from '@zhin.js/database';
 import { HistoryRetention, resolveHistoryRetentionDays } from '../../src/instance/history-retention.js';

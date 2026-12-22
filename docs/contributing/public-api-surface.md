@@ -131,7 +131,7 @@
 | `fetchPublicMediaBytes()` / `InboundAudioUrlTranscriber`（`transcribeUrl` 的返回含 `{ status: 'refused', code: 'speech_url_blocked' }`） | `internal` | `@zhin.js/kernel` · `@zhin.js/agent/security` · `@zhin.js/agent/runtime` | 下载用户给的媒体地址：只连公网 HTTPS（`allowHttp` 时也接受公网 HTTP，只用于平台产出的语音地址，`InboundAudioUrlOrigin` 区分来源）、按解析出的地址连接、逐跳校验重定向（调用方请求头只发给首个地址的同源）、限大小与超时（DNS 解析也受时限约束）；Speech Host 的语音下载、`voice_stt`、入站识图 `fetchUrlAsBase64` 与 core `fetchOutboundMedia`（出站从不打开 `allowHttp`）共用（#1250 第 45 / 46 批；实现在 kernel，agent 转导出） |
 | Agent Host 装配（`composeZhinAgentRuntime`） | `internal` | `@zhin.js/agent/runtime` | CLI composition root 使用的装配函数；返回显式 `host` 契约，不暴露 `asPrivate` 转换口 |
 | classic `ToolRuntime` / builtin policy resolver | `internal` | `@zhin.js/agent` 包内实现 | 旧独立执行链的内部机制；生产回合只使用 generation-owned `TurnToolRuntime` |
-| Root Host 安装器（`*-host-installer.ts`） | `internal` | `@zhin.js/core/runtime` · `zhin.js/instance` | database / outbound / component / locale 安装器归 `@zhin.js/core/runtime`；agent（`agent/host-installer.ts`）、configuration、feature、schedule、restart、protocol（MCP / A2A）、speech、html-renderer 安装器与 console 装配在 `packages/im/zhin/src/instance/`；装配细节随时可变 |
+| Root Host 安装器（`*-host-installer.ts`） | `internal` | `@zhin.js/core/runtime` · `zhin.js/instance` | database / outbound / component / locale 安装器归 `@zhin.js/core/runtime`；agent（`agent/host-installer.ts`）、configuration、feature、schedule、restart、protocol（MCP / A2A）、speech、HTML 渲染安装器与 console 装配在 `packages/im/zhin/src/instance/`；装配细节随时可变 |
 | `@zhin.js/harness`（Mailbox / Authority / BudgetLedger / GuardKernel / Journal） | `internal` | `@zhin.js/harness` | ADR 0048 多 Agent 协作微内核，由 `@zhin.js/agent` 装配；插件作者通过 `agent.json` 的 `collaboration` 与协作工具使用，不直接依赖 |
 
 ## Deprecated / 已迁移

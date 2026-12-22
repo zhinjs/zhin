@@ -8,7 +8,7 @@ import {
   type SendContent,
   untrustedContent,
 } from '@zhin.js/core/runtime';
-import { EndpointDeliveryError, type TextSegment } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type TextSegment } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { CapabilityId, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
 import {

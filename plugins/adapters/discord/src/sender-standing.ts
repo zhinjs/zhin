@@ -11,7 +11,7 @@
  *   all flags when the member is an administrator.
  */
 import { PermissionFlagsBits } from 'discord.js';
-import type { PlatformStanding } from '@zhin.js/im-contract';
+import type { PlatformStanding } from '@zhin.js/im';
 import type { DiscordInboundMessage } from './protocol.js';
 
 const FLAG_ENTRIES = Object.entries(PermissionFlagsBits) as [string, bigint][];

@@ -18,7 +18,7 @@ export const FEATURE_CONFIG_LEVELS: readonly FeatureConfigLevel[] = Object.freez
  * (ADR 0057 §2).
  */
 export type FeatureFileLevel = Exclude<FeatureConfigLevel, 'conversation'>;
-/** Mirrors `ConversationKind` of `@zhin.js/im-contract` (this package has no dependencies). */
+/** Mirrors `ConversationKind` of `@zhin.js/im` (this package has no dependencies). */
 export type FeatureConversationKind = 'group' | 'private' | 'channel';
 export const FEATURE_CONVERSATION_KINDS: readonly FeatureConversationKind[] = Object.freeze(['group', 'private', 'channel']);
 /** Longest accepted platform conversation id (unescaped). */

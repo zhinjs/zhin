@@ -7,7 +7,7 @@
  * - 风控即熔断：发送遇到频控 / 风控错误码后停止发送，直到重启。
  * - 不落盘：所有状态都在内存里，且有上限。
  */
-import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification,
   createEndpointLifecycle,

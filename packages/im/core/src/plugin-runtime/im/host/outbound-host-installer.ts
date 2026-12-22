@@ -1,7 +1,7 @@
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { EndpointRuntime } from '../endpoint-runtime.js';
 import type { SendContent } from '../contracts.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import {
   outboundHostToken,
   outboundRootHostToken,

@@ -1,6 +1,6 @@
 import type { HttpInstance, HttpRequestOptions } from '@larksuiteoapi/node-sdk';
 import { Readable, PassThrough } from 'node:stream';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { LarkFetch } from './client.js';
 import { larkHttpFailureReason } from './failure-reason.js';
 

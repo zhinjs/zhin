@@ -4,7 +4,7 @@
  * 永远不要记录 Cookie。
  */
 import { createHash } from 'node:crypto';
-import type { SelfProfile } from '@zhin.js/im-contract';
+import type { SelfProfile } from '@zhin.js/im';
 import { BILIBILI_LIVE_RISK_CODES, type LiveDanmaku, type ResolvedBilibiliLiveConfig } from './protocol.js';
 
 export type BilibiliLiveFetch = (
@@ -86,9 +86,9 @@ export class BilibiliLiveClient {
   #publishedNavSequence = 0;
 
   /** Public account facts from the native nav response, never Cookie or WBI keys. */
-  get currentSelfProfile(): Readonly<import('@zhin.js/im-contract').SelfProfile> { return this.#selfProfile; }
+  get currentSelfProfile(): Readonly<import('@zhin.js/im').SelfProfile> { return this.#selfProfile; }
 
-  async readSelfProfile(signal: AbortSignal): Promise<Readonly<import('@zhin.js/im-contract').SelfProfile>> {
+  async readSelfProfile(signal: AbortSignal): Promise<Readonly<import('@zhin.js/im').SelfProfile>> {
     signal.throwIfAborted();
     const snapshot = await this.#nav(signal);
     signal.throwIfAborted();

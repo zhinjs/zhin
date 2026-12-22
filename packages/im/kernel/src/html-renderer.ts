@@ -20,7 +20,7 @@ export interface HtmlRenderResult {
 
 /**
  * Thin Host Resource for Plugin Runtime outbound html→image rendering.
- * Implemented by the optional `@zhin.js/html-renderer` package (wired by the
+ * Implemented by the optional `@zhin.js/components/html` package (wired by the
  * CLI Host); absent when the package is not installed — consumers must fall
  * back to plain text.
  */

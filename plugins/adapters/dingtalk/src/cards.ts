@@ -1,7 +1,7 @@
 import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
 import { randomUUID } from 'node:crypto';
-import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im';
 import type { EndpointInteractiveLimits } from 'zhin.js/adapter';
 import { formatOutboundBody, type DingTalkMessage, type ResolvedDingTalkConfig } from './protocol.js';
 

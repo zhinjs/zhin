@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { fetchOutboundMedia, type OutboundMediaFetcher } from '@zhin.js/core';
-import { isMediaRef, type MediaRef } from '@zhin.js/im-contract';
+import { isMediaRef, type MediaRef } from '@zhin.js/im';
 
 export interface MediaBinary {
   readonly data: Buffer;

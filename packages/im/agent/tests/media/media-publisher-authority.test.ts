@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import { publishOutboundElements } from '../../src/media/media-publisher.js';
 import type { OutboundMediaAuthority } from '../../src/media/media-normalize.js';
 import type { NetworkTransport } from '../../src/security/turn-network-client.js';

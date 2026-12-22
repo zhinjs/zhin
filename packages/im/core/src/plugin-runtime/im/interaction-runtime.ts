@@ -11,7 +11,7 @@ import {
   type UserInteractionSequenceResult,
   type UserInteractionStep,
   type UserInteractionValue,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import {
   assertUserInteractionRequest,
   parseUserInteractionAnswer,

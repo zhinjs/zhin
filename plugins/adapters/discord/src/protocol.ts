@@ -3,7 +3,7 @@ import { validateDiscordGatewayFaultProxy } from './gateway-fault-proxy.js';
 /** Discord Gateway protocol helpers. Canonicalization is owned by Core. */
 
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
-import { isMediaRef, type ConversationRef } from '@zhin.js/im-contract';
+import { isMediaRef, type ConversationRef } from '@zhin.js/im';
 import { discordGuildPermissionNamesFromChannelBitfield } from './sender-standing.js';
 import type { Segment } from '@zhin.js/core/runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';

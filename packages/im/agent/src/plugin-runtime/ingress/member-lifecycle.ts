@@ -27,7 +27,7 @@ import {
   type WelcomeRender,
 } from '../../index.js';
 import type { RuntimeSceneEventSignal } from '@zhin.js/core/runtime';
-import type { ConversationEventReader, ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationEventReader, ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { checkControlAtIngress, logControlBlocked } from './control-gate.js';
 import { observeSceneWakeAndCheckSpeak } from './session-gate.js';

@@ -13,7 +13,7 @@
  * 两个 GET 的分页字段写在「请求体」标题下，示例却是不带 body 的 GET。
  * 未传 cursor/limit 时请求与示例一致；调用方传入时放到 query，不发明 JSON body。
  */
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type {
   EndpointGroupBlacklistChangeResult,
   EndpointGroupBlacklistPage,

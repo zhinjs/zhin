@@ -1,5 +1,5 @@
 import type { JSXStyle } from "@zhin.js/jsx";
-import { createTailwindStyle, type TailwindStyle } from "../src/index.js";
+import { createTailwindStyle, type TailwindStyle } from "../src/tailwind/index.js";
 
 async function author() {
   const tw = await createTailwindStyle({

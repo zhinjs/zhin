@@ -1,5 +1,5 @@
 import type { JSX as BaseJSX, JSXAttributes, JSXRenderable, HtmlProps } from '@zhin.js/jsx';
-import type { MediaRef, ForwardSegment, ShareSegment } from '@zhin.js/im-contract';
+import type { MediaRef, ForwardSegment, ShareSegment } from '@zhin.js/im';
 import type { ButtonProps, ImageProps, MentionProps, FaceProps, TextProps, MarkdownProps } from './message-tags.js';
 import type { AudioSegment, VideoSegment, FileSegment } from '../built/segment-contract/types.js';
 import type { KeyboardSegmentData, ActionSegmentData } from '../built/interactive-segments/types.js';

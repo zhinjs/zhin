@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createToken, type CapabilityId } from '@zhin.js/kernel';
-import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im-contract';
+import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im';
 import type { PeerRegistry } from '@zhin.js/adapter';
 import { getLogger } from '@zhin.js/logger';
 import { segmentsToPlainText } from '../../built/segment-contract/text.js';

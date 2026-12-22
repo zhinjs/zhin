@@ -11,7 +11,7 @@ export {
 export { buildZtReportHtml, ZT_REPORT_CANVAS } from "./zt-report-card.js";
 export type { ZtReportCardProps } from "./zt-report-card.js";
 
-/** 系统状态卡片出站（html 段；装 @zhin.js/html-renderer 自动出图，否则降级 text） */
+/** 系统状态卡片出站（html 段；装 @zhin.js/components 与 @pixel.js/shotium 自动出图，否则降级 text） */
 export async function ztReportReply(
   data: ZtReportData,
   options?: { subtitle?: string }

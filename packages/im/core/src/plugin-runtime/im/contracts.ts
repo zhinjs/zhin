@@ -20,7 +20,7 @@ import {
   type OperationResourceView,
   type CapabilityOperationFactory,
 } from '@zhin.js/kernel';
-import type { ConversationRef, DeliveryReceipt, MessageRef, PlatformStanding, SelfProfilePort } from '@zhin.js/im-contract';
+import type { ConversationRef, DeliveryReceipt, MessageRef, PlatformStanding, SelfProfilePort } from '@zhin.js/im';
 import type { ChatRole, ChatRoleLevels } from '../../built/roles.js';
 import type { MessageOrigin } from './inbound-origin.js';
 import { inboundOutcomeSink, type InboundOutcomeSink } from './inbound-outcome-ledger.js';

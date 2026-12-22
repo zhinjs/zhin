@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { DingTalkCards, type DingTalkCardCallback } from './cards.js';
 import { DingTalkStream, type DingTalkStreamSocketFactory } from './stream.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 /**
  * DingTalkClient — lifecycle, outbound, admit, OpenAPI helpers for agent tools.
  */

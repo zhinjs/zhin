@@ -66,7 +66,7 @@ import {
   type ConversationResolution,
   type EndpointCapabilities,
   type EndpointKindCapabilities,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 
 import type { AdapterInstance } from './adapter.js';
 import { isTrustedSimulationAdapter, type EndpointDesiredRepository, type EndpointSecretResolver, type EndpointDesiredRecord, type EndpointChildLease, type EndpointChildView, type EndpointPortScope,

@@ -14,7 +14,7 @@ This page translates [`plugins/adapters/satori/README.md`](https://github.com/zh
 
 Zhin.js [Satori](https://satori.chat/zh-CN/introduction.html) **chat protocol** adapter (Plugin Runtime). Supports **forward WebSocket client** (`connection: ws`) and **Webhook inbound** (`connection: webhook`, POST route via `httpHostToken`).
 
-> Satori is a chat protocol. Image rendering uses `@zhin.js/html-renderer` (`@pixel.js/shotium`) and is independent of this adapter.
+> Satori is a chat protocol. Image rendering uses `@zhin.js/components/html` (`@pixel.js/shotium`) and is independent of this adapter.
 
 ## Features
 

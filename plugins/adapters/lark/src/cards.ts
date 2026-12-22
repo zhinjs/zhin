@@ -1,6 +1,6 @@
 import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { LarkSendBody, LarkWireSegment } from './protocol.js';
 
 /** Feishu JSON card v1: ordered native rich text, link and button components. */

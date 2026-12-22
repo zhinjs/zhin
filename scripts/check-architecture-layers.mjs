@@ -48,7 +48,7 @@ function managementAllowed(extra) {
 }
 const providerLayerAllowed = [
   'basic',
-  'packages/im/im-contract',
+  'packages/im/im',
   'packages/im/kernel',
   'packages/im/permission',
 ];
@@ -60,11 +60,10 @@ export const layers = {
   'packages/host/http/src/contract': { level: 0, allowedImports: [] },
   'basic/cli': { level: 0, allowedImports: managementAllowed(['basic', 'packages/host/gateway', 'packages/console']) },
   'basic': { level: 0, allowedImports: ['basic'] },
-  'packages/im/jsx': { level: 0, allowedImports: ['packages/im/im-contract'] },
-  'packages/toolkit/tailwind': { level: 0, allowedImports: ['packages/im/jsx'] },
+  'packages/im/jsx': { level: 0, allowedImports: ['packages/im/im'] },
   'packages/toolkit/components': { level: 0, allowedImports: ['packages/im/jsx'] },
   'packages/toolkit/create-zhin': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/runtime'] },
-  'packages/im/im-contract': { level: 0, allowedImports: [] },
+  'packages/im/im': { level: 0, allowedImports: [] },
   'packages/im/permission': { level: 1, allowedImports: ['basic', 'packages/im/kernel'] },
   'packages/im/adapter': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/command': { level: 1, allowedImports: providerLayerAllowed },
@@ -83,9 +82,9 @@ export const layers = {
   'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/console', 'packages/host/http/src/contract'] },
   'packages/im/kernel': { level: 1, allowedImports: ['basic'] },
   'packages/im/ai': { level: 2, allowedImports: ['basic', 'packages/im/kernel'] },
-  'packages/im/harness': { level: 3, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/kernel', 'packages/im/core'] },
-  'packages/im/core': { level: 3, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/permission', 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler'] },
-  'packages/im/agent': { level: 4, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/permission', 'packages/im/adapter', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/skill', 'packages/im/tool'] },
+  'packages/im/harness': { level: 3, allowedImports: ['basic', 'packages/im/im', 'packages/im/kernel', 'packages/im/core'] },
+  'packages/im/core': { level: 3, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/im', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/permission', 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler'] },
+  'packages/im/agent': { level: 4, allowedImports: ['basic', 'packages/im/im', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/permission', 'packages/im/adapter', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/skill', 'packages/im/tool'] },
   // define-plugin.ts 是 @zhin.js/kernel 的门面 re-export（zhin.js/plugin-runtime 子路径），允许。
   // ADR 0054 §0: the instance composition root (moved from basic/cli). The
   // packages/host/gateway edge is temporary (IAM / terminal installers and shared
@@ -107,7 +106,6 @@ const layerPathsBySpecificity = Object.keys(layers).sort((a, b) => b.length - a.
 export const packageNameToPath = {
   '@zhin.js/jsx': 'packages/im/jsx',
   'create-zhin-app': 'packages/toolkit/create-zhin',
-  '@zhin.js/tailwind': 'packages/toolkit/tailwind',
   '@zhin.js/components': 'packages/toolkit/components',
   '@zhin.js/logger': 'basic/logger',
   '@zhin.js/schema': 'basic/schema',
@@ -122,7 +120,6 @@ export const packageNameToPath = {
   '@zhin.js/gateway': 'packages/host/gateway',
   '@zhin.js/speech': 'packages/toolkit/speech',
   '@zhin.js/testing': 'packages/toolkit/testing',
-  '@zhin.js/html-renderer': 'packages/toolkit/html-renderer',
   '@zhin.js/http/contract': 'packages/host/http/src/contract',
   '@zhin.js/mcp': 'packages/host/mcp',
   '@zhin.js/a2a': 'packages/host/a2a',
@@ -140,7 +137,7 @@ export const packageNameToPath = {
   '@zhin.js/prompt-section': 'packages/im/prompt-section',
   '@zhin.js/schedule-feature': 'packages/im/schedule-feature',
   '@zhin.js/runtime': 'packages/im/runtime',
-  '@zhin.js/im-contract': 'packages/im/im-contract',
+  '@zhin.js/im': 'packages/im/im',
   '@zhin.js/console': 'packages/console/console',
   '@zhin.js/pagemanager': 'packages/console/pagemanager',
   '@zhin.js/client': 'packages/console/client',

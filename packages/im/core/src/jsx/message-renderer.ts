@@ -1,5 +1,5 @@
 import { Fragment, Html, isJsxElement, renderToHtml, type JSXRenderable, type HtmlProps, type HtmlRenderable, type JSXProps } from '@zhin.js/jsx';
-import type { Segment, TextSegment } from '@zhin.js/im-contract';
+import type { Segment, TextSegment } from '@zhin.js/im';
 import { segment } from '../utils.js';
 import { isSegmentContent } from '../plugin-runtime/im/contracts.js';
 import { Image, type ButtonProps, type ImageProps } from './message-tags.js';

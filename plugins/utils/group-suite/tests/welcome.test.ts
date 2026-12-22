@@ -15,7 +15,7 @@ import { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '../../..
 import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId, childPluginId, type SnapshotState } from '../../../../packages/im/kernel/src/index.js';
 import { CommandIndex, commandFeatureId, defineCommand } from '../../../../packages/im/command/src/index.js';
 import { ImRuntime, installComponentHost, memberWelcomeOwnerToken, outboundMessageToken, type IncomingNotice, type OutboundEnvelope } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
-import { EndpointDeliveryError } from '../../../../packages/im/im-contract/src/index.js';
+import { EndpointDeliveryError } from '../../../../packages/im/im/src/index.js';
 import { AiControlPlane, AiSessionOps, SessionProfileStore, type ControlFlagsPatch } from '../../../../packages/im/agent/src/index.js';
 import { MemberLifecycle, capabilityLocalName } from '../../../../packages/im/agent/src/plugin-runtime/index.js';
 import welcome from '../handlers/welcome/index.js';

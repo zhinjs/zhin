@@ -1,11 +1,15 @@
+import { createRequire } from 'node:module';
 import { wizardText } from './messages.js';
 import fs from 'fs-extra';
 import path from 'node:path';
 import { readPluginConfigurationMap, type Locale } from '@zhin.js/kernel';
+import { scaffoldDependencyRange } from './stack-version-ranges.js';
 import { findMissingPackageDependencies, findUnresolvedPackageInstalls, type PackageJsonLike } from './project-deps.js';
 
 export const SPEECH_PACKAGE = '@zhin.js/speech';
-export const HTML_RENDERER_PACKAGE = '@zhin.js/html-renderer';
+const COMPONENTS_PACKAGE = '@zhin.js/components';
+/** `@zhin.js/components/html` renders; the engine is its optional peer, so a project declares both. */
+export const HTML_RENDERER_PACKAGES = [COMPONENTS_PACKAGE, '@pixel.js/shotium'] as const;
 
 /** 默认 html/markdown policy 为 image 的 adapter context 名 */
 export const ADAPTERS_PREFER_HTML_IMAGE = new Set([
@@ -16,11 +20,13 @@ export const ADAPTERS_PREFER_HTML_IMAGE = new Set([
 ]);
 
 export interface OptionalPeerDiagnosis {
-  packageName: string;
+  packageNames: readonly string[];
   required: boolean;
   reason: string;
   missingFromPackageJson: string[];
   notInstalled: string[];
+  /** Installed, but too old to have the subpath that is needed: its range has to be rewritten. */
+  outdated: string[];
 }
 
 export interface OptionalPeersDiagnosis {
@@ -57,30 +63,53 @@ function configUsesHtmlImageAdapter(config: Record<string, unknown>): boolean {
   return false;
 }
 
+/** Whether the package installed in the project (read from its files, never loaded) lacks an export subpath. */
+function installedWithoutExport(cwd: string, packageName: string, subpath: string): boolean {
+  try {
+    const manifestPath = createRequire(path.join(cwd, 'package.json')).resolve(`${packageName}/package.json`);
+    const manifest = fs.readJsonSync(manifestPath) as { exports?: Record<string, unknown> };
+    return manifest.exports?.[subpath] === undefined;
+  } catch (error) {
+    // `@zhin.js/components` releases without `/html` do not export their package.json either.
+    return (error as NodeJS.ErrnoException).code === 'ERR_PACKAGE_PATH_NOT_EXPORTED';
+  }
+}
+
+/** Packages whose range has to be written to package.json (absent, or installed too old). */
+export function optionalPeersToDeclare(diagnosis: OptionalPeerDiagnosis): string[] {
+  return [...new Set([...diagnosis.missingFromPackageJson, ...diagnosis.outdated])];
+}
+
+/** Everything that keeps the peer from working. */
+export function optionalPeerProblems(diagnosis: OptionalPeerDiagnosis): string[] {
+  return [...new Set([...optionalPeersToDeclare(diagnosis), ...diagnosis.notInstalled])];
+}
+
 function diagnosePeer(
   cwd: string,
   pkg: PackageJsonLike,
-  packageName: string,
+  packageNames: readonly string[],
   required: boolean,
   reason: string,
 ): OptionalPeerDiagnosis | undefined {
   if (!required) return undefined;
-  const requiredDeps = {
-    [packageName]: 'latest',
-  };
+  const requiredDeps = Object.fromEntries(packageNames.map((name) => [name, 'latest']));
   const missingFromPackageJson = findMissingPackageDependencies(pkg, requiredDeps);
-  const declared = [packageName].filter((n) => !missingFromPackageJson.includes(n));
+  const declared = packageNames.filter((n) => !missingFromPackageJson.includes(n));
   const notInstalled = findUnresolvedPackageInstalls(cwd, declared);
   return {
-    packageName,
+    packageNames,
     required: true,
     reason,
     missingFromPackageJson,
     notInstalled,
+    // Releases of the component package before the renderer moved in still satisfy a `^1.2.x` range.
+    outdated: declared.includes(COMPONENTS_PACKAGE) && !notInstalled.includes(COMPONENTS_PACKAGE)
+      && installedWithoutExport(cwd, COMPONENTS_PACKAGE, './html') ? [COMPONENTS_PACKAGE] : [],
   };
 }
 
-/** 按 zhin.config 推断 optional peer（speech / html-renderer）是否应安装 */
+/** 按 zhin.config 推断 optional peer（speech / HTML 渲染）是否应安装 */
 export function diagnoseOptionalPeers(
   cwd: string,
   config: Record<string, unknown>,
@@ -103,7 +132,7 @@ export function diagnoseOptionalPeers(
   const speech = diagnosePeer(
     cwd,
     packageJson,
-    SPEECH_PACKAGE,
+    [SPEECH_PACKAGE],
     speechRequired,
     speechRequired
       ? (readSpeechStrategy(config) === 'transcribe'
@@ -115,7 +144,7 @@ export function diagnoseOptionalPeers(
   const htmlRenderer = diagnosePeer(
     cwd,
     packageJson,
-    HTML_RENDERER_PACKAGE,
+    HTML_RENDERER_PACKAGES,
     htmlRendererRequired,
     htmlRendererRequired
       ? (config.htmlRenderer != null
@@ -128,19 +157,18 @@ export function diagnoseOptionalPeers(
 }
 
 export function formatOptionalPeerFixCommand(diagnosis: OptionalPeerDiagnosis): string {
-  const missing = [
-    ...diagnosis.missingFromPackageJson,
-    ...diagnosis.notInstalled.filter((n) => !diagnosis.missingFromPackageJson.includes(n)),
-  ];
-  const unique = [...new Set(missing)];
+  const unique = optionalPeerProblems(diagnosis);
   if (unique.length === 0) return 'pnpm install';
-  return `pnpm add ${unique.map((n) => `${n}@latest`).join(' ')}`;
+  // The engine is a 0.x third-party package: install the range the renderer declares, not `latest`.
+  // Double quotes, because an unquoted `^` is an escape character in cmd.exe.
+  const spec = (name: string): string => name === '@pixel.js/shotium' ? `"${name}@${scaffoldDependencyRange(name)}"` : `${name}@latest`;
+  return `pnpm add ${unique.map(spec).join(' ')}`;
 }
 
 export function getOptionalPeerDependencies(config: Record<string, unknown>, locale: Locale = 'zh-CN'): Record<string, string> {
   const peers = diagnoseOptionalPeers(process.cwd(), config, undefined, locale);
   const deps: Record<string, string> = {};
   if (peers.speech?.required) deps[SPEECH_PACKAGE] = 'latest';
-  if (peers.htmlRenderer?.required) deps[HTML_RENDERER_PACKAGE] = 'latest';
+  if (peers.htmlRenderer?.required) for (const name of HTML_RENDERER_PACKAGES) deps[name] = scaffoldDependencyRange(name);
   return deps;
 }

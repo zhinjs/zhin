@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { conversationRefKey, type ConversationKind, type ConversationRef } from '@zhin.js/im-contract';
+import { conversationRefKey, type ConversationKind, type ConversationRef } from '@zhin.js/im';
 import type { PersonalSessionAddress, PersonalSessionIdentity, PersonalSessionOwner } from './types.js';
 
 function identityPart(value: string, label: string): string {

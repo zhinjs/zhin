@@ -9,7 +9,7 @@ import type {
   ToolQuestionPort,
 } from '@zhin.js/tool';
 import type { ScheduleJobCreator, ScheduleJobExecutionPlan, ScheduleJobProvenance } from '../assistant/types.js';
-import type { ConversationContextBlock, MessageRef } from '@zhin.js/im-contract';
+import type { ConversationContextBlock, MessageRef } from '@zhin.js/im';
 import type { AiOutboundSegmentProfile } from '@zhin.js/core';
 import type { CoreReplyStream } from '@zhin.js/core/runtime';
 
@@ -114,14 +114,14 @@ export interface TurnContextState {
     id?: string;
     name?: string;
     /** Account facts retain their platform/configured provenance; distinct from a group card. */
-    profile?: import('@zhin.js/im-contract').SelfProfileSnapshot;
+    profile?: import('@zhin.js/im').SelfProfileSnapshot;
     profileError?: 'lookup_failed';
     platformRole?: string;
     /**
      * ADR 0056 §1: the Bot account's own normalized standing here (`bot:*` permits), from the
      * Adapter's `scene.selfStanding` lookup or, without one, the member-role fact. Absent = unknown.
      */
-    platform?: import('@zhin.js/im-contract').PlatformStanding;
+    platform?: import('@zhin.js/im').PlatformStanding;
     /** Stable lookup outcome code; role remains unknown when the platform read fails. */
     platformRoleError?: string;
     /** Missing/null is unknown; 0 means confirmed unmuted; positive values are expiry timestamps. */
@@ -543,7 +543,7 @@ function chatRoleLevelsOfPrincipal(principal: TurnPrincipal): TurnPrincipal['cha
 }
 
 /** The Bot's standing fact: the self-standing lookup, else the member-role fact (`owner` / `admin` / `member`). */
-function botStandingOf(bot: NonNullable<TurnContextState['bot']> | undefined): import('@zhin.js/im-contract').PlatformStanding | undefined {
+function botStandingOf(bot: NonNullable<TurnContextState['bot']> | undefined): import('@zhin.js/im').PlatformStanding | undefined {
   if (!bot) return undefined;
   if (bot.platform) return bot.platform;
   const role = bot.platformRole;

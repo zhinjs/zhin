@@ -24,7 +24,7 @@ import {
   type NapCatEvent,
   type NapCatWsConfig,
 } from '../src/protocol.js';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { recordsInboundTextEvidence } from '../../test-utils/inbound-evidence.js';
 
 const adapterFeature = featureId('zhin.adapter');

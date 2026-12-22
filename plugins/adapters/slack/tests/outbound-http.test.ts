@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { once } from 'node:events';
+import { sendSlackContent } from '../src/slack-outbound.js';
 import { createSlackWebClient, slackDeliveryError } from '../src/web-client.js';
 
 it.each(['lost', '500', '429', 'denied'] as const)('actual Slack SDK sends one POST for %s and preserves outcome', async mode => {
@@ -21,4 +22,15 @@ it.each(['lost', '500', '429', 'denied'] as const)('actual Slack SDK sends one P
     expect(calls).toBe(1);
     await new Promise(resolve => setTimeout(resolve, 30)); expect(calls).toBe(1);
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+it('reports a refused connection as not sent, but not once an earlier upload was accepted', async () => {
+  const logger = { debug() {}, info() {}, warn() {}, error() {}, setLevel() {}, getLevel() { return 'error'; }, setName() {} } as never;
+  const client = createSlackWebClient('fixture-only', { slackApiUrl: 'http://127.0.0.1:1/api/', logger });
+  const send = (content: unknown, chatClient: Parameters<typeof sendSlackContent>[0] = client) =>
+    sendSlackContent(chatClient, { channel: 'fixture', content, logger }).catch(error => slackDeliveryError(error));
+  await expect(send('fixture')).resolves.toMatchObject({ code: 'endpoint_disconnected', disposition: 'not_sent' });
+  const uploaded = { chat: client.chat, filesUploadV2: async () => ({ ok: true }) } as never;
+  await expect(send([{ type: 'file', data: { media: { kind: 'base64', value: 'YQ==' }, name: 'a.txt' } }, { type: 'text', data: { text: 'b' } }], uploaded))
+    .resolves.toMatchObject({ code: 'delivery_unconfirmed', disposition: 'unknown' });
 });

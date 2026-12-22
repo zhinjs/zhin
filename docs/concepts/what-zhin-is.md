@@ -31,7 +31,7 @@ return (
 ```
 
 - **原生交互与自动降级**：支持原生按钮的平台直接渲染交互键盘；不支持按钮的纯文本群聊自动降级为编号菜单（回复数字即触发同一个 `onClick` 回调，且仅在当前会话与当前 Generation 有效）。
-- **HTML 转高清图片**：写在 `<html>...</html>` 边界内的样式组件（`@zhin.js/components`）会自动经 `@zhin.js/html-renderer` 渲染为图片发出。
+- **HTML 转高清图片**：写在 `<html>...</html>` 边界内的样式组件（`@zhin.js/components`）会自动经 `@zhin.js/components/html` 渲染为图片发出。
 
 ### 3. 统一的收发管道与多账号（Multi-Endpoint）路由
 

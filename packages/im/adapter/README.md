@@ -85,7 +85,7 @@ expanded Endpoint. Runtime callers should query the resulting `EndpointCapabilit
 instead of probing optional endpoint methods. Declarations and the explicit
 `EndpointControl` port are validated in both directions, so hidden or unimplemented
 operations fail candidate generation before commit. The zero-dependency types live in
-[`@zhin.js/im-contract`](../im-contract/README.md).
+[`@zhin.js/im`](../im/README.md).
 
 Framework-facing outbound code carries a structured `ConversationRef`.
 `EndpointSendRequest` is `{ conversation, payload }`; platform adapters derive

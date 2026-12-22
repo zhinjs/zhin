@@ -14,7 +14,7 @@ import type {
   RuntimeSceneEventSignal,
   SendContent,
 } from '@zhin.js/core/runtime';
-import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
+import { conversationRefKey, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { createTranslator, type Locale, type PluginId, type SnapshotLease } from '@zhin.js/kernel';
 import { HostMailbox } from '../../collaboration/host-mailbox.js';

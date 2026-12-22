@@ -1,6 +1,6 @@
-# @zhin.js/im-contract
+# @zhin.js/im
 
-`@zhin.js/im-contract` is the zero-dependency, transport-neutral contract for
+`@zhin.js/im` is the zero-dependency, transport-neutral contract for
 Zhin IM integrations. It provides stable identities and delivery semantics
 without importing Plugin Runtime, a platform SDK, or an AI package.
 
@@ -28,7 +28,7 @@ import type {
   ConversationRef,
   DeliveryReceipt,
   EndpointCapabilities,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 
 const capabilities: EndpointCapabilities = {
   inbound: true,
@@ -76,6 +76,6 @@ of reaching through `@zhin.js/core`.
 ## Development
 
 ```bash
-pnpm --filter @zhin.js/im-contract test
-pnpm --filter @zhin.js/im-contract build
+pnpm --filter @zhin.js/im test
+pnpm --filter @zhin.js/im build
 ```
