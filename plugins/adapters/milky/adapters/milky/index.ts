@@ -2,7 +2,7 @@
  * Convention entry: discover `adapters/milky/index.ts` → defineAdapter.
  */
 import { defineAdapter } from 'zhin.js/adapter';
-import { QQ_FACE_REACTION_IDS, QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
+import { QQ_FACE_REACTION_IDS, QQ_FACE_REACTIONS } from '@zhin.js/adapter/onebot';
 import { MilkyAdapter } from '../../src/adapter.js';
 import {
   type MilkyEndpointConfig,

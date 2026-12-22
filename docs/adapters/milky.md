@@ -44,7 +44,7 @@ pnpm add @zhin.js/adapter-milky
 出站：`send({ conversation, payload })` → HTTP `send_private_message` / `send_group_message`（payload 已由 gateway/core 渲染；无 segment-mapper）
 
 Endpoint 直接继承 `@imhelper/milky-v1` 的 `MilkyV1Client`；当前操作的 `$client` 就是该实际实例。插件可直接调用
-`$client.call()`、`getGroupList()` 等公开能力；`handler({ adapter: 'milky', event: ... })`
+`$client.call()`、`getGroupList()` 等公开能力；`defineHandler({ adapter: 'milky', event: ... })`
 使用 imhelper 的精确事件名与 payload 类型。HTTP、纯事件 WS/WSS 和 `ingest()` 都汇入同一个
 原生 Client 事件流；所属 `MilkyAdapter` 管理账号与运行实例，协议连接、鉴权、重连和心跳保留在该实际 Client 中。
 

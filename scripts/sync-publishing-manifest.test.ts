@@ -11,7 +11,7 @@ describe('sync-publishing-manifest', () => {
     const packages = collectPublicPackages() as { name: string; dir: string; group: string }[];
     const names = packages.map((pkg) => pkg.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toContain('@zhin.js/adapter-onebot-events');
+    expect(names).toContain('@zhin.js/adapter');
     expect(names).toContain('@zhin.js/adapter-juejin');
     expect(names).toContain('@zhin.js/adapter-douyin-live');
   });
