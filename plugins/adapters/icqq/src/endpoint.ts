@@ -879,8 +879,13 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     });
   }
 
+  /** A dropped or reconnecting login: nothing reaches the SDK, so the caller may safely send again later. */
+  #assertOnline(): void {
+    if (!this.#started || !this.isOnline()) throw new EndpointDeliveryError('endpoint_disconnected', 'icqq endpoint 未连接', 'not_sent');
+  }
+
   async #sendFramework({ conversation, payload, signal }: EndpointSendRequest): Promise<EndpointSendResult> {
-    if (!this.#started) throw new EndpointDeliveryError('endpoint_disconnected', 'icqq endpoint 未连接', 'not_sent');
+    this.#assertOnline();
     const operation = createEndpointOperation({ signal });
     const mediaMode = resolveIcqqOutboundMediaMode(this.#options.config);
     const prepared = await operation.prepare(async () => isIcqqSegmentPayload(payload)
@@ -904,6 +909,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       const messages = formatOutboundMessageParts(prepared.content);
       const parsed = icqqOutboundTarget(conversation);
       const parts: EndpointSendPart[] = [];
+      // Media preparation can take long enough to lose the connection.
+      this.#assertOnline();
       for (const [index, { message, sourceIndices }] of messages.entries()) {
         const preview = formatIcqqSendablePreview(message);
         let result: { message_id?: unknown };

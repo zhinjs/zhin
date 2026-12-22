@@ -51,4 +51,11 @@ describe('MCP localhost exemption behind a proxy', () => {
     expect(mcpAuthRequired({}, proxied('x-forwarded-for'), {}, false)).toBe(true);
     expect(mcpAuthRequired({}, proxied('forwarded'), {}, false)).toBe(true);
   });
+
+  it('never treats a page from another origin as localhost', () => {
+    const from = (origin: string) => mcpAuthRequired({}, { headers: new Headers({ origin }), remoteAddress: '127.0.0.1' }, {}, false);
+    expect(from('https://site.example')).toBe(true);
+    expect(from('null')).toBe(true);
+    expect(from('http://localhost:6274')).toBe(false);
+  });
 });

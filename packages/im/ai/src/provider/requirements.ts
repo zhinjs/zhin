@@ -31,7 +31,8 @@ export function assertProviderLanguageRequirements(input: Readonly<{
   const thinking = input.request.options?.thinkingLevel ?? input.binding.profile.parameters.thinkingLevel;
   if (!providerModelSupports({ model: input.binding.model, requirements: {
     input: [...modalities], streaming: input.streaming,
-    toolCalling: !!input.request.context.tools?.length,
+    // An answer-only request needs no tool support: the driver drops the tools where it must.
+    toolCalling: input.request.options?.toolChoice !== 'none' && !!input.request.context.tools?.length,
     thinking: thinking === 'low' || thinking === 'medium' || thinking === 'high',
   } })) throw new ProviderError('unsupported-capability');
 }

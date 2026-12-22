@@ -133,7 +133,7 @@ group-suite:
 
 | | teach 问答（`teach` / `teach-regex` / `teach-list` / `forget`） | 关键词回复（`keyword-add` / `keyword-list` / `keyword-remove`） |
 |---|---|---|
-| 匹配方式 | **整条消息**与问题完全一致；开启 `teachAllowRegex` 后可用 `teach-regex` 正则匹配，回答可引用 `$1`–`$9` 捕获组 | 消息**包含**关键词即回复（子串匹配） |
+| 匹配方式 | **整条消息**与问题完全一致；开启 `teachAllowRegex` 后可用 `teach-regex` 正则匹配，回答可引用 `$1`–`$9` 捕获组 | 消息**包含**关键词即回复（子串匹配）；带命令前缀的消息和 `keyword-add` / `keyword-remove` 命令不触发 |
 | 开关 | 有数据库时始终生效 | 需 `keywordReply: true` |
 | 存储 | 插件自有问答表（插件数据库） | Database Host 会话状态（或显式 `ephemeralKeywords: true` 的临时词库） |
 | 额外能力 | 冷却 `teachCooldownMs`、命中计数、分页 `teachPageSize`、上限 `teachMaxPerGroup` | 一群最多 200 条、整体 < 64 KiB |

@@ -2,7 +2,7 @@ import { adminText, taskDetail, formatTaskDetail, isAdminTextKey, LocalizedTaskE
 import { rssMessages as t } from './i18n.js';
 import { formatList, resolveLocale, type Locale } from 'zhin.js/i18n';
 import { createHash, randomUUID } from 'node:crypto';
-import { createDeliveryTarget, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
+import { createDeliveryTarget, isOfflineDeliveryError, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { EndpointDeliveryError } from '@zhin.js/im';
 import { createGenerationAdmissionGate, generationAdmissionSource, PluginTaskError,
   type JsonValue, type PluginTask, type PluginTaskAction, type PluginTaskMutation,
@@ -201,7 +201,7 @@ export class AdministratorRssTasks implements PluginTaskProvider {
           const claimed = readBook(result).tasks.find(item => item.id === task.id && item.claimId === claimId && item.state === 'unknown');
           if (!claimed || this.#stopped) continue;
           await this.#deliver(claimed, claimed.pending ? formatSummary(claimed.url, claimed.pending, this.#config.maxItems, resolveLocale(claimed.locale))
-            : formatNewItems(feed.title || claimed.url, newItems, this.#config.maxItems, resolveLocale(claimed.locale)));
+            : formatNewItems(feed.title || claimed.url, newItems, this.#config.maxItems, resolveLocale(claimed.locale)), task.seen);
         }
       });
     } finally { this.#working = false; }
@@ -216,9 +216,10 @@ export class AdministratorRssTasks implements PluginTaskProvider {
     });
     return readBook(result).tasks.find(item => item.id === task.id && item.claimId === claimId && item.state === 'unknown');
   }
-  async #deliver(claimed: Task, content: string): Promise<void> {
+  /** `seenBefore`: the cursor before this poll, restored when an offline account must get the same items again. */
+  async #deliver(claimed: Task, content: string, seenBefore?: Task['seen']): Promise<void> {
     if (this.#stopped) return;
-    let state: Task['state'] = 'unknown', detail = taskDetail('unknown');
+    let state: Task['state'] = 'unknown', offline = false, detail = taskDetail('unknown');
     let enabled: boolean;
     try { enabled = this.#enabledFor(claimed.target); } catch { enabled = true; }
     if (!enabled) { state = 'scheduled'; detail = taskDetail('featureDisabled'); }
@@ -226,14 +227,17 @@ export class AdministratorRssTasks implements PluginTaskProvider {
       const id = await this.#outbound.sendTarget!(claimed.target, feedText(content), { locale: resolveLocale(claimed.locale) });
       if (id) { state = 'scheduled'; detail = taskDetail('delivered'); }
     } catch (error) {
-      if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }
+      // Nothing was sent and the account is only offline: keep the subscription and what it still has to say.
+      if (isOfflineDeliveryError(error)) { state = 'scheduled'; offline = true; detail = taskDetail('offline'); }
+      else if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }
     }
     const revision = randomUUID(), version = randomUUID();
     await this.#state.update<AdministratorRssBook>(ADMIN_RSS_STATE_KEY, current => {
       const book = readBook(current), live = book.tasks.find(item => item.id === claimed.id);
       if (live?.claimId !== claimed.claimId || live.state !== 'unknown') return current;
       return bounded({ ...book, version: 2, revision, tasks: book.tasks.map(item => item.id === claimed.id
-        ? { ...item, state, ...detail, version, ...(state === 'scheduled' ? { pending: null } : {}) } : item) });
+        ? { ...item, state, ...detail, version, ...(offline ? (claimed.pending || !seenBefore ? {} : { seen: seenBefore })
+          : state === 'scheduled' ? { pending: null } : {}) } : item) });
     });
   }
   async #recordCheck(task: Task, detailKey: AdminTextKey): Promise<void> {

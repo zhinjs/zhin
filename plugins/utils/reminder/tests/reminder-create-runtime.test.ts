@@ -82,7 +82,8 @@ async function fixture(options: { afterSend?: (count: number) => void; locale?: 
 }
 function rendered(sent: EndpointSendRequest[]): string { return JSON.stringify(sent.map(item => item.payload)); }
 
-describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, interaction and SQLite', () => {
+// Every case starts a Root with SQLite and real HMR modules, which a loaded CI runner can stretch past 10 s.
+describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, interaction and SQLite', { timeout: 30_000 }, () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('accepts a Chinese confirmation in an English flow, preserves its locale and formats the actual prefix', async () => {

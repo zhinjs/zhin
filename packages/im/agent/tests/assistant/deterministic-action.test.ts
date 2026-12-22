@@ -11,6 +11,16 @@ vi.mock('node:dns/promises', () => ({
   lookup: dnsLookupMock,
 }));
 
+/** Addresses each request was allowed to connect to; the response comes from the stubbed `fetch`. */
+const { pinnedAddresses } = vi.hoisted(() => ({ pinnedAddresses: [] as string[][] }));
+vi.mock('@zhin.js/kernel', async importOriginal => ({
+  ...await importOriginal<typeof import('@zhin.js/kernel')>(),
+  pinnedFetch: async (url: URL, addresses: string[], init: RequestInit) => {
+    pinnedAddresses.push([...addresses]);
+    return globalThis.fetch(url.href, init);
+  },
+}));
+
 import {
   TimerScheduler,
   createScheduleJobStoreFromConfig,
@@ -196,9 +206,10 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
       expect.objectContaining({
         method: 'POST',
         body: '{"ping":1}',
-        redirect: 'manual',
       }),
     );
+    // The request may only connect to the address that was checked.
+    expect(pinnedAddresses.at(-1)).toEqual(['93.184.216.34']);
     expect(sent).toEqual(['ok-body']);
     expect((await scheduler.listJobs()).find(j => j.id === 'wh-1')?.state.lastStatus).toBe('ok');
 
@@ -355,7 +366,6 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://cdn.example.org/final', expect.objectContaining({
       method: 'GET',
       headers: { 'X-Custom': 'keep' },
-      redirect: 'manual',
     }));
 
     // More than 5 redirects fail cleanly.

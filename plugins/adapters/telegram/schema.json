@@ -22,7 +22,7 @@
         },
         "secretToken": {
           "type": "string",
-          "description": "Verified via X-Telegram-Bot-Api-Secret-Token."
+          "description": "Verified via X-Telegram-Bot-Api-Secret-Token. Derived from the bot token when omitted."
         }
       }
     },

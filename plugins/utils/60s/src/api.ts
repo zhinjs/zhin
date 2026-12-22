@@ -19,7 +19,8 @@ export function asArray(value: unknown): unknown[] {
 }
 
 export function formatList(items: ListItem[], limit = 10): string {
-  return items
+  // The payload is third-party JSON: anything but a list shows as an empty one.
+  return (asArray(items) as ListItem[])
     .slice(0, limit)
     .map((item, i) => {
       const obj = typeof item === 'string' ? null : item;

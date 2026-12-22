@@ -36,7 +36,7 @@ export interface PipelineDeps {
   };
   weightPersist: boolean;
   weightHoldoutFallback: boolean;
-  outbound: ((text: string) => Promise<void>) | null;
+  outbound: ((text: string) => Promise<number>) | null;
 }
 
 function backtestOpts(deps: PipelineDeps) {
@@ -174,8 +174,7 @@ export async function runLotteryPipeline(
 
   let pushed = false;
   if (options.push && reportText && deps.outbound) {
-    await deps.outbound(reportText);
-    pushed = true;
+    pushed = await deps.outbound(reportText) > 0;
   }
 
   return {

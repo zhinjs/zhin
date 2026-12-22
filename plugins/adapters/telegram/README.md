@@ -124,7 +124,7 @@ telegram:
 ```
 
 启动时注册 Host 路由并调用 `setWebhook`；停止时释放路由。
-配置 `secretToken` 后，回调须携带匹配的 `X-Telegram-Bot-Api-Secret-Token`，否则返回 403。
+回调须携带匹配的 `X-Telegram-Bot-Api-Secret-Token`，否则返回 403。`secretToken` 可省略：此时密钥由 Bot Token 自动派生，并随 `setWebhook` 注册给 Telegram。
 
 ## 稳定化范围
 

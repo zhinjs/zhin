@@ -1,0 +1,37 @@
+name: Warm build cache
+
+# Pull requests and merge queue entries can only restore caches of their own ref or of main.
+# CI on main reuses the merge queue's result and builds nothing, so without this workflow the
+# newest cache on main came from the last release batch and matched almost no package.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  # Resolve repository .npmrc placeholders without exposing credentials to build code.
+  NPM_TOKEN: ''
+
+jobs:
+  build:
+    if: github.repository == 'zhinjs/zhin'
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-workspace
+        with:
+          npm-token: ${{ secrets.PERSONAL_TOKEN }}

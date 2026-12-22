@@ -49,6 +49,8 @@
     "accessMissing": "{provider}: 响应缺少 access_token",
     "clientMissing": "{provider}: 缺少 {field}",
     "refreshHttp": "{provider}: token 刷新失败 HTTP {status}：{detail}",
-    "refreshAccessMissing": "{provider}: 刷新响应缺少 access_token"
+    "refreshAccessMissing": "{provider}: 刷新响应缺少 access_token",
+    "timeout": "日历服务 {seconds} 秒内没有响应，请稍后再试",
+    "createTimeout": "日历服务 {seconds} 秒内没有响应，日程可能已经创建；请先查看日历，再决定是否重试"
   }
 }

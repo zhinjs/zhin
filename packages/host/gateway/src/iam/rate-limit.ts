@@ -15,8 +15,20 @@ interface Bucket {
   lockouts: number;
 }
 
+/** One credential check in progress. `end` releases it and may be called more than once. */
+export interface LoginAttempt {
+  /** Milliseconds until the caller may try again; 0 when the attempt may proceed. */
+  readonly wait: number;
+  end(): void;
+}
+
+/** Wait reported when only unfinished attempts, not a lockout, stand in the way. */
+const PENDING_RETRY_MS = 1_000;
+
 export class LoginRateLimiter {
   readonly #buckets = new Map<string, Bucket>();
+  /** Attempts whose credential check has not finished; they count as failures until it does. */
+  readonly #pending = new Map<string, number>();
   readonly #max: number;
   readonly #window: number;
   readonly #maxLock: number;
@@ -43,6 +55,34 @@ export class LoginRateLimiter {
       if (bucket && bucket.lockedUntil > now) wait = Math.max(wait, bucket.lockedUntil - now);
     }
     return wait;
+  }
+
+  /**
+   * Reserves an attempt before the (asynchronous) credential check, so a concurrent burst cannot
+   * get more checks than the failure budget leaves. Call `end` once the outcome is recorded.
+   */
+  begin(keys: readonly string[]): LoginAttempt {
+    const wait = this.retryAfter(keys);
+    if (wait > 0) return { wait, end: () => undefined };
+    const now = this.#now();
+    for (const key of keys) {
+      const failures = this.#buckets.get(key)?.failures.filter(at => now - at < this.#window).length ?? 0;
+      if (failures + (this.#pending.get(key) ?? 0) >= this.#max) return { wait: PENDING_RETRY_MS, end: () => undefined };
+    }
+    for (const key of keys) this.#pending.set(key, (this.#pending.get(key) ?? 0) + 1);
+    let active = true;
+    return {
+      wait: 0,
+      end: () => {
+        if (!active) return;
+        active = false;
+        for (const key of keys) {
+          const left = (this.#pending.get(key) ?? 1) - 1;
+          if (left > 0) this.#pending.set(key, left);
+          else this.#pending.delete(key);
+        }
+      },
+    };
   }
 
   fail(keys: readonly string[]): void {

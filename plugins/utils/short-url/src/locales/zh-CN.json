@@ -8,6 +8,7 @@
     "expandFailed": "展开失败: {detail}",
     "serviceError": "is.gd 返回 {status}",
     "noResult": "缩短服务未返回链接",
-    "expandError": "无法展开链接 ({status})"
+    "expandError": "无法展开链接 ({status})",
+    "timeout": "服务没有及时响应，请稍后再试"
   }
 }

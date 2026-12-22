@@ -3,7 +3,7 @@
  */
 import type { LarkCardAction } from './cards.js';
 import { isLarkReactionEventType, type LarkReactionEvent, type LarkReactionEventType } from './reaction.js';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import { verifyProtocolAccessToken, type HttpHost, type HttpRouteRegistration } from '@zhin.js/http';
 import { readTextBody } from '@zhin.js/http/contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
@@ -40,16 +40,23 @@ export function registerLarkWebhookRoutes(
 ): HttpRouteRegistration[] {
   const path = handler.config.webhookPath;
   return [
-    http.route('POST', path, (request) => handleLarkWebhookRequest(request, handler), { summary: 'Lark/Feishu event webhook', tags: ['lark'] }),
+    http.route('POST', path, (request, { remoteAddress }) => handleLarkWebhookRequest(request, handler, remoteAddress), { summary: 'Lark/Feishu event webhook', tags: ['lark'] }),
   ];
 }
 
 export async function handleLarkWebhookRequest(
   request: Request,
   handler: LarkWebhookHandler,
+  remoteAddress?: string,
 ): Promise<Response> {
   const unavailable = () => new Response(JSON.stringify({ code: -1, msg: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   try {
+    if (!handler.config.encryptKey && !handler.config.verificationToken
+      && !verifyProtocolAccessToken(undefined, { headers: request.headers, url: request.url, remoteAddress })) {
+      // Nothing proves the caller is Lark, so only direct loopback callers (local debugging) are admitted.
+      logger.warn(formatCompact({ op: 'webhook', ok: false, error: 'rejected: configure verificationToken or encryptKey' }));
+      return new Response('Forbidden', { status: 403, headers: { 'Content-Type': 'text/plain' } });
+    }
     const epoch = handler.inboundEpoch?.();
     const rawBody = await readTextBody(request);
 

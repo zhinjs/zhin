@@ -16,6 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { BiliApiError, type BiliClient, type DynamicItem, type LiveInfo } from './api.js';
 import type { ResolvedBilibiliConfig } from './config.js';
 import { formatDynamic, formatLiveStart } from './format.js';
+import type { DeliveryRetryQueue } from 'zhin.js';
 import type { BiliOutboundPush } from './runtime.js';
 import {
   emptyState,
@@ -40,6 +41,8 @@ export interface WatcherOptions {
   readonly config: Readonly<ResolvedBilibiliConfig>;
   readonly client: BiliClient;
   readonly outbound: BiliOutboundPush | null;
+  /** Holds pushes whose account is offline; without it they fail like any other. */
+  readonly retry?: DeliveryRetryQueue;
   readonly signal?: AbortSignal;
   readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   readonly random?: () => number;
@@ -139,10 +142,17 @@ export class BilibiliWatcher {
       try {
         const target = row.target_json == null ? undefined
           : decodeTaskTarget(JSON.parse(String(row.target_json)) as Record<string, unknown>);
-        await push({ ...(target ? { target } : {}), adapterName, endpointKey, channelType, channelId, locale: resolveLocale(row.locale), content: content(resolveLocale(row.locale)) });
-        pushed += 1;
+        const send = () => push({ ...(target ? { target } : {}), adapterName, endpointKey, channelType, channelId, locale: resolveLocale(row.locale), content: content(resolveLocale(row.locale)) });
+        // The watch position advances either way, so a push that finds the account offline must be kept.
+        const outcome = this.#options.retry
+          ? await this.#options.retry.deliver({ key: JSON.stringify([endpointKey, channelType, channelId, row.target_json ?? null]), send,
+            // Unsubscribed while waiting: say nothing more. The table has no id column.
+            isCurrent: async () => ((await getBiliSubs(this.#options.db)?.select().where({ uid: row.uid, adapter_name: adapterName, endpoint_id: endpointKey, channel_type: channelType, channel_id: channelId })) ?? [])
+              .some(current => (current.target_json ?? null) === (row.target_json ?? null)) })
+          : (await send(), 'sent');
+        if (outcome === 'sent') pushed += 1;
       } catch (error) {
-        this.#options.warn?.(`[bilibili] subscription delivery failed: ${error instanceof Error ? error.message : String(error)}`);
+        (this.#options.warn ?? console.warn)(`[bilibili] subscription delivery failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
     return pushed;

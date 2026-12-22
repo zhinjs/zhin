@@ -14,6 +14,11 @@ const CI_CREDENTIAL_PERMISSIONS = { contents: 'read', packages: 'read' };
 const PREPARED_JOBS = ['checks', 'l4-eval', 'package-verify', 'bun-smoke', 'docs'];
 const PREPARE_WORKSPACE = './.github/actions/prepare-workspace';
 
+/** The JSON literals of `matrix.include`: the release legs, then the nightly legs. */
+function testMatrices(config: { jobs: { test: { strategy: { matrix: { include: string } } } } }) {
+  return [...config.jobs.test.strategy.matrix.include.matchAll(/'(\[[^']*\])'/g)].map(match => match[1]!);
+}
+
 function expectNoCredentialOutside(steps: Step[], allowed: readonly Step[]) {
   for (const step of steps) {
     if (!allowed.includes(step)) expect(JSON.stringify(step.env ?? {})).not.toMatch(/github\.token|secrets\./);
@@ -94,13 +99,21 @@ describe('untrusted candidate CI credential isolation', () => {
     expect(config.jobs['coverage-merge'].permissions).toEqual({ contents: 'read' });
     expect(JSON.stringify(config.jobs['coverage-merge'])).not.toMatch(/secrets\.|github\.token|gh run cancel/);
     expect(config.jobs.test.name).toBeUndefined();
-    const entries: Array<{ os: string; 'node-version': number; shard: number; 'total-shards': number }> = config.jobs.test.strategy.matrix.include;
+    const entries: Array<{ os: string; 'node-version': number; shard: number; 'total-shards': number }> = JSON.parse(testMatrices(config)[1]!);
     const osNodePairs = [...new Set(entries.map(entry => `test (${entry.os}, ${entry['node-version']})`))];
     expect(osNodePairs).toEqual([
-      'test (ubuntu-latest, 22)', 'test (ubuntu-latest, 24)', 'test (ubuntu-latest, 26)',
+      'test (ubuntu-latest, 24)', 'test (ubuntu-latest, 22)', 'test (ubuntu-latest, 26)',
       'test (windows-latest, 22)', 'test (windows-latest, 24)', 'test (windows-latest, 26)',
     ]);
-    expect(entries.filter(entry => entry.os === 'ubuntu-latest' && entry['node-version'] === 24)).toHaveLength(4);
+    const node24 = entries.filter(entry => entry.os === 'ubuntu-latest' && entry['node-version'] === 24);
+    expect(node24.map(entry => entry.shard)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(node24.every(entry => entry['total-shards'] === 6)).toBe(true);
+    // A release batch runs exactly the Node 24 Linux legs, and coverage waits for all of them.
+    expect(config.jobs.test.strategy.matrix.include).toMatch(/^\$\{\{ fromJSON\(inputs\.mode == 'release' &&/);
+    expect(JSON.parse(testMatrices(config)[0]!)).toEqual(node24);
+    expect(config.jobs['coverage-merge'].steps.some((step: Step) => step.run?.endsWith('--expected-shards 6'))).toBe(true);
+    // A runtime that cannot install must not cancel the others (nightly runs lost every Linux result that way).
+    expect(config.jobs.test.strategy['fail-fast']).toBe(false);
     expect(readFileSync(new URL('../../.npmrc', import.meta.url), 'utf8')).toContain('//npm.pkg.github.com/:_authToken=${NPM_TOKEN}');
   });
 });

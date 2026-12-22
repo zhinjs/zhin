@@ -39,6 +39,7 @@ export * from './plugin.js';
 /** @public Root configuration contract shared by Runtime and composition tooling. */
 export * from './plugin-configuration.js';
 export * from './i18n.js';
+export * from './locale-feature.js';
 /** @public Plugin marketplace metadata (`package.json#zhin.metadata`) and its readers. */
 export * from './marketplace-metadata.js';
 export * from './root-config-file.js';
@@ -61,6 +62,8 @@ export * from './component-host.js';
 export * from './outbound-host.js';
 /** @public 跨通道发送辅助：`createOutboundSender` / `sendTo`（承诺 semver）。 */
 export * from './outbound-sender.js';
+/** @public 账号短暂离线时的主动推送补发：`DeliveryRetryQueue` / `isOfflineDeliveryError`。 */
+export * from './delivery-retry.js';
 export * from './delivery-target.js';
 export * from './persistent-state.js';
 export * from './relational-state.js';
@@ -162,6 +165,8 @@ export {
 } from './network/ssrf.js';
 export type { UrlNetworkPolicyConfig } from './network/ssrf.js';
 export { bareUrlHost, NodeNetworkTransport } from './network/pinned-transport.js';
+export { pinnedFetch } from './network/pinned-fetch.js';
+export type { PinnedFetchInit } from './network/pinned-fetch.js';
 export type {
   NetworkAddressLookup,
   NetworkBinaryResponse,

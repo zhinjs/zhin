@@ -1,3 +1,4 @@
+import type { DeliveryRetryQueue } from 'zhin.js';
 import { resolveCommandSession } from 'zhin.js/command';
 import { resolveBilibiliConfig, type BilibiliConfig } from '../src/config.js';
 import type { BiliClient, DynamicItem, LiveInfo, RoomInfo, UserCard } from '../src/api.js';
@@ -78,7 +79,7 @@ export interface Harness {
   sleeps: number[];
 }
 
-export function harness(config: BilibiliConfig = {}, withOutbound = true): Harness {
+export function harness(config: BilibiliConfig = {}, withOutbound = true, retry?: DeliveryRetryQueue, onPush?: () => void): Harness {
   const db = createInMemoryBiliDb();
   const client = new FakeClient();
   const pushes: Harness['pushes'] = [];
@@ -86,13 +87,14 @@ export function harness(config: BilibiliConfig = {}, withOutbound = true): Harne
   const clock = { now: 1_800_000_000_000 };
   const resolved = resolveBilibiliConfig({ jitterMs: 0, requestGapMs: 0, ...config });
   const outbound = withOutbound
-    ? async (input: Parameters<BiliOutboundPush>[0]) => { pushes.push(input); }
+    ? async (input: Parameters<BiliOutboundPush>[0]) => { onPush?.(); pushes.push(input); }
     : null;
   const watcher = new BilibiliWatcher({
     db,
     config: resolved,
     client: client as unknown as BiliClient,
     outbound,
+    retry,
     now: () => clock.now,
     random: () => 0.5,
     sleep: async (ms) => { sleeps.push(ms); },

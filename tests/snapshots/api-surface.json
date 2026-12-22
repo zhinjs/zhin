@@ -220,7 +220,7 @@
     "export{component}from './ambient-helpers.js';"
   ],
   "zhin.js/i18n": [
-    "export{BUILTIN_LOCALES,canonicalizeLocale,createFormatter,createMessages,createTranslator,DEFAULT_LOCALE,formatDateTime,formatList,formatMessage,isLocale,lookupMessage,projectLocale,projectLocaleToken,queryLocale,resolveLocale,resolveLocaleChain,SUPPORTED_LOCALES,userLocalePreferencesToken,type BuiltInLocale,type CreateTranslatorOptions,type FormatDateTimeOptions,type FormatListOptions,type FormatMessageOptions,type IntlFormatter,type Locale,type LocaleMessagesMap,type MessageCatalog,type MessageTree,type MessageValue,type MessageValues,type NamespaceKeyOf,type NestedKeyOf,type SubtreeAt,type Translator,type UserLocalePreferences,}from '@zhin.js/kernel';"
+    "export{BUILTIN_LOCALES,canonicalizeLocale,createFormatter,createMessages,createTranslator,DEFAULT_LOCALE,defineLocale,formatDateTime,formatList,formatMessage,getLocaleIndex,isLocale,isLocaleIndex,localeFeature,localeFeatureId,LocaleIndex,lookupMessage,projectLocale,projectLocaleToken,queryLocale,resolveLocale,resolveLocaleChain,SUPPORTED_LOCALES,userLocalePreferencesToken,type BuiltInLocale,type CreateTranslatorOptions,type FormatDateTimeOptions,type FormatListOptions,type FormatMessageOptions,type IntlFormatter,type Locale,type LocaleCatalogDefinition,type LocaleMessagesMap,type MessageCatalog,type MessageTree,type MessageValue,type MessageValues,type NamespaceKeyOf,type NestedKeyOf,type SubtreeAt,type Translator,type UserLocalePreferences,}from '@zhin.js/kernel';"
   ],
   "@zhin.js/jsx": [
     "export type{HtmlProps,HtmlRenderable}from './element.js';",

@@ -252,7 +252,7 @@ function checkSingleCommand(
 
   if (allowed) {
     // curl/wget 白名单放行时，额外校验 URL（SSRF 防护 + 数据外泄阻断）
-    if (cmdName === 'curl' || cmdName === 'wget') {
+    if (cmdName === 'curl' || cmdName === 'wget' || cmdName === 'dig') {
       const urlCheck = validateNetworkCommandUrl(fullSubCommand);
       if (!urlCheck.safe) {
         return { allowed: false, reason: urlCheck.reason };

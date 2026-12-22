@@ -34,6 +34,7 @@ import {
   type ConsolePrincipal,
 } from './access-control.js';
 import type { ConsoleDenialReason } from '@zhin.js/console';
+import { corsMatch } from './cors.js';
 import type { HttpHostAddress } from './host-options.js';
 
 export type { HttpHostAddress } from './host-options.js';
@@ -250,6 +251,7 @@ export function createHttpRouter(options: HttpRouterOptions = {}): HttpRouter {
   const tokenRegistry = options.tokenRegistry ?? new TokenRegistry({
     primaryToken: options.token,
   } satisfies TokenRegistryConfig);
+  tokenRegistry.trustOrigins(corsOrigins);
   const secure = options.secure === true;
   const readAddress = options.address ?? (() => undefined);
   const forwarded = options.authentication === 'forwarded';
@@ -734,15 +736,6 @@ function requiresHttpAuth(
     return false;
   }
   return pathname === apiBase || pathname.startsWith(`${apiBase}/`);
-}
-
-function corsMatch(origin: string | undefined, allowed: readonly string[]): boolean {
-  if (!origin || allowed.length === 0) return false;
-  return allowed.includes('*')
-    || allowed.some((entry) => (
-      entry === origin
-      || (entry.endsWith('*') && origin.startsWith(entry.slice(0, -1)))
-    ));
 }
 
 function corsHeaders(origin: string, allowed: readonly string[]): Record<string, string> {

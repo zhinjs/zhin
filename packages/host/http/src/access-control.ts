@@ -55,6 +55,10 @@ export interface ConsoleRequestMeta {
    * request never counts as local: an open Host (no bootstrap token, no owner) refuses it.
    */
   readonly forwarded?: boolean;
+  /** `Origin` header: the page that sent the request. An open Host refuses untrusted pages. */
+  readonly origin?: string;
+  /** `Host` header. An open Host refuses names that are not this machine (DNS rebinding). */
+  readonly host?: string;
   /**
    * An in-process caller with no network peer (tests, embedding), set explicitly by the caller.
    * An open Host admits it like a loopback peer; a request without `ip` and without this marker
@@ -129,11 +133,15 @@ export function requestMeta(
   options: { readonly inProcess?: boolean } = {},
 ): ConsoleRequestMeta {
   const agent = request.headers.get('user-agent');
+  const origin = request.headers.get('origin');
+  const host = request.headers.get('host');
   return Object.freeze({
     ...(remoteAddress ? { ip: remoteAddress } : {}),
     ...(options.inProcess === true && !remoteAddress ? { inProcess: true } : {}),
     ...(typeof agent === 'string' ? { userAgent: agent.slice(0, 256) } : {}),
     ...(hasForwardingHeaders(request.headers) ? { forwarded: true } : {}),
+    ...(origin !== null ? { origin: origin.slice(0, 256) } : {}),
+    ...(host !== null ? { host: host.slice(0, 256) } : {}),
   });
 }
 

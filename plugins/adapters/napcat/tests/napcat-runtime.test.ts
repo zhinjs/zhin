@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { wsConnectionFromMock } from '../../test-utils/http.js';
 import { createAdapterHarness, createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { describe, expect, it, vi, afterEach } from 'vitest';
@@ -630,6 +631,29 @@ describe('napcat plugin runtime adapter', () => {
       expect.objectContaining({ user_id: 10001 }),
     );
 
+    await endpoint.stop();
+  });
+
+  it('answers 403 to an HTTP report without the configured credential and 200 to a signed one', async () => {
+    const http = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(http);
+    const gateway: OutboundMessageService = { receive: vi.fn(async () => Object.freeze({ matched: false })), send: vi.fn(async () => 'sent') };
+    const endpoint = await createEndpointHarness(() => new NapCatHttpEndpoint({
+      id: capabilityId(rootPluginId(), adapterFeature, 'napcat'),
+      http,
+      config: resolveNapCatConfig({
+        connection: 'http', id: 'http-bot', http_url: 'http://127.0.0.1:3000', post_path: '/napcat/post', access_token: 'fixture-token',
+      }) as ReturnType<typeof resolveNapCatConfig> & { connection: 'http' },
+      callHttpAction: vi.fn(async () => ({ status: 'ok', retcode: 0, data: {} })),
+    }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) });
+    await endpoint.start();
+    const { port } = await http.listen();
+    endpoint.open();
+    const body = JSON.stringify({ post_type: 'meta_event', meta_event_type: 'heartbeat' });
+    const post = async (headers: Record<string, string>) => (await globalThis.fetch(`http://127.0.0.1:${port}/napcat/post`, { method: 'POST', headers, body })).status;
+    expect(await post({})).toBe(403);
+    expect(await post({ 'x-signature': 'sha1=00' })).toBe(403);
+    expect(await post({ 'x-signature': `sha1=${createHmac('sha1', 'fixture-token').update(body).digest('hex')}` })).toBe(200);
     await endpoint.stop();
   });
 });

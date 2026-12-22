@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { LoginRateLimiter } from '../../src/iam/rate-limit.js';
 
 describe('LoginRateLimiter', () => {
+  it('counts unfinished attempts against the failure budget', () => {
+    const limiter = new LoginRateLimiter({ maxFailures: 3 });
+    const keys = ['ip:a', 'user:a'];
+    const attempts = Array.from({ length: 10 }, () => limiter.begin(keys));
+    expect(attempts.filter(attempt => attempt.wait === 0)).toHaveLength(3);
+    // A finished success frees its slot, and ending twice frees it only once.
+    attempts[0]!.end();
+    attempts[0]!.end();
+    expect(limiter.begin(keys).wait).toBe(0);
+    expect(limiter.begin(keys).wait).toBeGreaterThan(0);
+    // An unrelated caller is not affected.
+    expect(limiter.begin(['ip:b', 'user:b']).wait).toBe(0);
+  });
+
   it('enforces a hard cap by evicting oldest buckets even when none are expired', () => {
     let now = 1_000;
     const limiter = new LoginRateLimiter({
