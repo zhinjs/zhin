@@ -61,6 +61,8 @@ export * from './component-host.js';
 export * from './outbound-host.js';
 /** @public 跨通道发送辅助：`createOutboundSender` / `sendTo`（承诺 semver）。 */
 export * from './outbound-sender.js';
+/** @public 账号短暂离线时的主动推送补发：`DeliveryRetryQueue` / `isOfflineDeliveryError`。 */
+export * from './delivery-retry.js';
 export * from './delivery-target.js';
 export * from './persistent-state.js';
 export * from './relational-state.js';

@@ -1,8 +1,10 @@
 import { projectLocaleToken, resolveLocale, type Locale } from 'zhin.js/i18n';
 import {
+  DeliveryRetryQueue,
   definePlugin,
   definePluginCapabilityGraph,
   databaseHostToken,
+  logger,
   outboundHostToken,
   pluginConsoleRpcToken,
   scheduleHostToken,
@@ -75,10 +77,13 @@ export default definePlugin<LotteryConfig>({
       }
       return createInMemoryLotteryDb();
     })();
-    let outboundPush: ((text: string) => Promise<void>) | null = null;
+    let outboundPush: ((text: string) => Promise<number>) | null = null;
     if (context.resources.has(outboundHostToken) && config.pushTargets.length > 0) {
       const outbound = context.resources.use(outboundHostToken);
+      const retry = new DeliveryRetryQueue({ name: 'lottery' });
+      context.lifecycle.add(() => retry.stop());
       outboundPush = async (text) => {
+        let accepted = 0;
         for (const target of config.pushTargets) {
           const endpointKey = target.endpointKey || target.adapter;
           const kind = (target.channelType || 'private') as 'private' | 'group' | 'channel';
@@ -91,16 +96,22 @@ export default definePlugin<LotteryConfig>({
           } catch { enabled = true; }
           if (!enabled) continue;
           try {
-            await outbound.send({
-              adapter: target.adapter,
-              endpointKey,
-              conversation: { kind, id: target.channelId },
-              content: text,
+            await retry.deliver({
+              key: JSON.stringify([target.adapter, endpointKey, kind, target.channelId]),
+              send: () => outbound.send({
+                adapter: target.adapter,
+                endpointKey,
+                conversation: { kind, id: target.channelId },
+                content: text,
+              }),
             });
-          } catch {
-            // OutboundHost logs; an unresolvable target is skipped. Continue remaining targets.
+            accepted += 1;
+          } catch (error) {
+            // One bad target must not stop the remaining ones, but its failure has to be visible.
+            logger.warn(`[lottery] push to ${target.adapter}/${kind}/${target.channelId} failed: ${error instanceof Error ? error.message : String(error)}`);
           }
         }
+        return accepted;
       };
     }
     const enabledGames = Object.freeze([...lotteryEnabledGames(config)]);

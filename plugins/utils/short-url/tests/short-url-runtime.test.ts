@@ -46,6 +46,14 @@ describe('@zhin.js/plugin-short-url', () => {
     expect(isValidUrl('not-a-url')).toBe(false);
   });
 
+  it('answers a timeout in words instead of the runtime abort message', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); }));
+    try {
+      const context = { params: { url: 'https://example.com' }, args: [], locale: 'zh-CN' } as never;
+      expect(await shortenCommand.execute(context)).toBe('缩短失败: 服务没有及时响应，请稍后再试');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('rejects invalid url in shorten command', async () => {
     const result = await shortenCommand.execute({
       owner: {} as never,

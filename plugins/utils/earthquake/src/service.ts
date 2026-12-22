@@ -11,10 +11,12 @@ import { messages as t } from './i18n.js';
  *   are remembered without pushing, so startup or source recovery never floods groups.
  * - Events older than `maxEventAgeMinutes` are never pushed.
  * - Each physical event is pushed at most once (it is marked seen before sending;
- *   a failed send is logged and not retried, to avoid duplicate deliveries).
+ *   a failed send is logged and not retried, to avoid duplicate deliveries; only a send
+ *   that found the account offline, where nothing went out, waits in the retry queue).
  * - Pushes are rate-limited per conversation; skipped events are summarised as a
  *   count in that conversation's next allowed push.
  */
+import type { DeliveryRetryQueue } from 'zhin.js';
 import type { EarthquakeSourceId, ResolvedEarthquakeConfig } from './config.js';
 import { mergeReports, SeenEventLog } from './dedupe.js';
 import { matchesFilter, type EventFilter } from './filters.js';
@@ -41,6 +43,8 @@ export interface EarthquakeServiceOptions {
   readonly config: ResolvedEarthquakeConfig;
   readonly store: SubscriptionStore;
   readonly push?: PushSender;
+  /** Holds alerts whose account is offline; without it they fail like any other. */
+  readonly retry?: DeliveryRetryQueue;
   readonly deps?: HttpDependencies;
   readonly logger?: ServiceLogger;
   /** Replaces the default CENC/USGS sources (tests, custom mirrors). */
@@ -70,6 +74,8 @@ export interface PollReport {
   readonly pushed: number;
   readonly rateLimited: number;
   readonly failedPushes: number;
+  /** Alerts waiting for an offline account; absent when there are none. */
+  readonly queued?: number;
   readonly error?: string;
 }
 
@@ -116,6 +122,7 @@ export class EarthquakeService {
   readonly store: SubscriptionStore;
   readonly #sources: readonly FeedSource[];
   readonly #push?: PushSender;
+  readonly #retry?: DeliveryRetryQueue;
   readonly #logger?: ServiceLogger;
   readonly #now: () => number;
   readonly #seen = new SeenEventLog();
@@ -130,6 +137,7 @@ export class EarthquakeService {
     this.config = options.config;
     this.store = options.store;
     this.#push = options.push;
+    this.#retry = options.retry;
     this.#logger = options.logger;
     this.#now = options.deps?.now ?? Date.now;
     this.#sources = options.sources ?? createDefaultSources(options.config, options.deps);
@@ -275,6 +283,7 @@ export class EarthquakeService {
     let pushed = 0;
     let rateLimited = 0;
     let failedPushes = 0;
+    let queued = 0;
     for (const subscription of subscriptions) {
       const matching = fresh.filter((event) => matchesFilter(event, subscription));
       if (matching.length === 0) continue;
@@ -287,14 +296,17 @@ export class EarthquakeService {
       const content = this.#formatPush(matching, this.#rateLimitedCounts.get(key) ?? 0, resolveLocale(subscription.locale));
       this.#rateLimitedCounts.delete(key);
       try {
-        await this.#push(subscription, content);
-        pushed += 1;
+        const push = this.#push;
+        const send = () => push(subscription, content);
+        const outcome = this.#retry ? await this.#retry.deliver({ key, send }) : (await send(), 'sent');
+        if (outcome === 'sent') pushed += 1;
+        else queued += 1;
       } catch (error) {
         failedPushes += 1;
         this.#logger?.warn(`[earthquake] push to ${subscription.adapter}/${subscription.conversationKind}/${subscription.conversationId} failed: ${errorMessage(error)}`);
       }
     }
-    return { status: 'ok', outcomes, newEvents: fresh.length, pushed, rateLimited, failedPushes };
+    return { status: 'ok', outcomes, newEvents: fresh.length, pushed, rateLimited, failedPushes, ...(queued ? { queued } : {}) };
   }
 
   #formatPush(events: readonly EarthquakeEvent[], previouslyRateLimited: number, locale: Locale): string {

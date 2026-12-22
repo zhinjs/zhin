@@ -1,6 +1,7 @@
 import { DataMigrationError, TargetMigrationScopes } from 'zhin.js/plugin-runtime';
 import { createSubscriptionTargetMigration, subscriptionMigrationScope } from './src/target-migration.js';
 import {
+  DeliveryRetryQueue,
   definePlugin,
   databaseHostToken,
   outboundHostToken,
@@ -52,8 +53,10 @@ export default definePlugin<BilibiliConfig>({
       }
       : null;
 
+    const retry = new DeliveryRetryQueue({ name: 'bilibili' });
+    context.lifecycle.add(() => retry.stop());
     const client = new BiliClient({ timeout: config.timeout, cookie: config.cookie });
-    const watcher = new BilibiliWatcher({ db, config, client, outbound: push, signal: context.signal });
+    const watcher = new BilibiliWatcher({ db, config, client, outbound: push, retry, signal: context.signal });
     const runtime = Object.freeze({
       db,
       migrationScopes,

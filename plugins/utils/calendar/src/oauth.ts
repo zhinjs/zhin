@@ -1,3 +1,4 @@
+import { withRequestTimeout } from './fetch-timeout.js';
 import { CalendarError } from './errors.js';
 /**
  * Google Calendar and Microsoft Graph providers backed by OAuthTokenManager
@@ -107,7 +108,7 @@ async function withBearer(
 export function createGoogleCalendarProvider(
   options: OAuthCalendarOptions
 ): CalendarProvider {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = withRequestTimeout(options.fetchImpl);
   const manager =
     options.tokenManager ??
     new OAuthTokenManager({
@@ -202,7 +203,7 @@ export function microsoftCalendarBase(calendarId: string): string {
 export function createMicrosoftCalendarProvider(
   options: OAuthCalendarOptions
 ): CalendarProvider {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = withRequestTimeout(options.fetchImpl);
   const manager =
     options.tokenManager ??
     new OAuthTokenManager({

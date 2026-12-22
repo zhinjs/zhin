@@ -144,6 +144,17 @@ describe.skipIf(!sqliteAvailable)('administrator RSS through real Runtime and SQ
     await f.tick(); expect(f.send).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a subscription and its unsent items while the account is offline', async () => {
+    const load = mockFeed('base'); const f = await setup(); const provider = f.provider()!;
+    await createTask(provider); await f.tick(); load.mockResolvedValue(items('new', 'base'));
+    f.send.mockRejectedValueOnce(new EndpointDeliveryError('endpoint_disconnected', 'offline', 'not_sent'));
+    await f.tick(); expect((await provider.read()).tasks[0]).toMatchObject({ state: 'scheduled' });
+    expect((await provider.read()).tasks[0]!.detail).toContain('离线');
+    await f.tick(); expect(f.send).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(f.send.mock.calls[1]![1])).toContain('new');
+    await f.tick(); expect(f.send).toHaveBeenCalledTimes(2);
+  });
+
   it('persists a claim before external send and does not overwrite a concurrent cancellation with its receipt', async () => {
     const load = mockFeed('base'); const f = await setup(); const provider = f.provider()!;
     await createTask(provider); await f.tick(); load.mockResolvedValue(items('new', 'base'));

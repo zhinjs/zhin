@@ -1,3 +1,4 @@
+import { withRequestTimeout } from './fetch-timeout.js';
 import { CalendarError } from './errors.js';
 /**
  * Minimal CalDAV client (RFC 4791) for listing and creating VEVENTs.
@@ -246,7 +247,7 @@ function buildVevent(input: CreateEventInput, uid: string, timezone: string): st
 }
 
 export function createCalDavProvider(options: CalDavOptions): CalendarProvider {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = withRequestTimeout(options.fetchImpl);
   const auth = basicAuth(options.username, options.password);
   const base = options.calendarUrl.endsWith("/")
     ? options.calendarUrl

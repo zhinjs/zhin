@@ -3,6 +3,7 @@ import { createEarthquakeTargetMigration } from './src/target-migration.js';
 import { resolveLocale } from 'zhin.js/i18n';
 import {
   databaseHostToken,
+  DeliveryRetryQueue,
   definePlugin,
   logger,
   outboundHostToken,
@@ -75,10 +76,18 @@ export default definePlugin<EarthquakeConfig>({
       };
     }
 
+    const retry = new DeliveryRetryQueue({
+      name: 'earthquake',
+      // Never deliver an alert that is older than the configured maximum age.
+      windowMs: Math.min(30, config.maxEventAgeMinutes) * 60_000,
+    });
+    context.lifecycle.add(() => retry.stop());
+
     const service = new EarthquakeService({
       config,
       store,
       push,
+      retry,
       logger: { warn: (message) => logger.warn(message) },
     });
     earthquakeServiceStore.provide(context, service);

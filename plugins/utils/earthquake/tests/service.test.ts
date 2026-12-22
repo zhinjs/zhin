@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DeliveryRetryQueue } from 'zhin.js';
 import { resolveEarthquakeConfig } from '../src/config.js';
 import { EarthquakeService, EarthquakeUnavailableError, type PushSender } from '../src/service.js';
 import { createMemoryState, SubscriptionStore, type EarthquakeSubscription } from '../src/subscriptions.js';
@@ -28,7 +29,7 @@ interface Feeds {
   usgs?: Route;
 }
 
-function setup(feeds: Feeds, configOverrides: Record<string, unknown> = {}) {
+function setup(feeds: Feeds, configOverrides: Record<string, unknown> = {}, retry?: DeliveryRetryQueue) {
   const clock = { now: NOW };
   const fetch = createRoutedFetch({
     [MIRROR_URL]: feeds.mirror ?? (() => statusResponse(503)),
@@ -43,6 +44,7 @@ function setup(feeds: Feeds, configOverrides: Record<string, unknown> = {}) {
     config,
     store,
     push,
+    retry,
     logger,
     deps: { fetch, sleep: async () => undefined, now: () => clock.now, random: () => 0 },
   });
@@ -289,6 +291,25 @@ describe('EarthquakeService.poll', () => {
     vi.spyOn(store, 'list').mockRejectedValueOnce(new Error('db locked'));
     usgs.state.quakes = [SICHUAN_USGS, JAPAN_USGS];
     await expect(service.poll()).resolves.toMatchObject({ status: 'failed', error: 'db locked' });
+  });
+
+  it('keeps an alert whose account is offline and delivers it once', async () => {
+    vi.useFakeTimers();
+    const retry = new DeliveryRetryQueue({ name: 'earthquake-test' });
+    try {
+      const usgs = mutableFeed((quakes) => usgsBody(quakes));
+      const { service, store, push } = setup({ usgs: usgs.route }, { sources: ['usgs'] }, retry);
+      await store.upsert(subscription({ minMagnitude: 0 }));
+      await service.poll();
+      push.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }));
+      usgs.state.quakes = [SICHUAN_USGS];
+      expect(await service.poll()).toMatchObject({ status: 'ok', pushed: 0, failedPushes: 0, queued: 1 });
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(push).toHaveBeenCalledTimes(2);
+      expect(push.mock.calls[1]).toEqual(push.mock.calls[0]);
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(push).toHaveBeenCalledTimes(2);
+    } finally { retry.stop(); vi.useRealTimers(); }
   });
 
   it('skips overlapping ticks (single flight) and stops after stop()', async () => {

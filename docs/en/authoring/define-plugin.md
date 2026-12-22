@@ -293,6 +293,16 @@ await outbound.send({
 
 Proactive sends go through the same rendering, filtering and logging. Never call a platform SDK directly to send messages.
 
+While an account is reconnecting, a proactive push fails and is known not to have been sent. To keep it, use `DeliveryRetryQueue`: it holds the message in memory and delivers it in order once the account is back, for up to 30 minutes by default. Any other failure, including an unknown outcome, is thrown as usual and never sent again.
+
+```ts
+import { DeliveryRetryQueue } from 'zhin.js';
+
+const retry = new DeliveryRetryQueue({ name: 'my-plugin' });
+context.lifecycle.add(() => retry.stop());
+await retry.deliver({ key: target.id, send: () => outbound.sendTarget!(target, text) });
+```
+
 ### Register a tool for the AI
 
 ```ts
