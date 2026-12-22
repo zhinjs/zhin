@@ -124,6 +124,10 @@ export function extractNetworkCommandHostnames(command: string): string[] {
   for (const url of findUrlCandidates(command)) add(url);
   const invocation = findNetworkToolInvocation(command);
   if (invocation) {
+    // `--url host` and a proxy are contacted as well; both may omit the scheme.
+    for (const [name, value] of networkOptions(invocation.tool, invocation.args)) {
+      if ((name === '--url' || PROXY_OPTIONS.has(name)) && value && !value.includes('://')) add(`http://${value}`);
+    }
     for (const word of positionalNetworkArgs(invocation.tool, invocation.args)) {
       if (word.includes('://') || !BARE_HOST_ARG.test(word)) continue;
       add(`http://${word}`);
@@ -223,6 +227,86 @@ export function isDataExfiltrationAttempt(command: string): boolean {
   return false;
 }
 
+// ── 危险选项 ───────────────────────────────────────────────────────────
+
+/**
+ * curl / wget options that load further options or code, or send the request somewhere other than
+ * the URL that was checked. Both tools accept unambiguous abbreviations, so `--conf` counts too.
+ */
+const UNCHECKABLE_LONG_OPTIONS: Readonly<Record<'curl' | 'wget', readonly string[]>> = {
+  curl: ['--config', '--unix-socket', '--abstract-unix-socket', '--resolve', '--connect-to', '--variable', '--expand-',
+    '--netrc', '--engine', '--dns-servers', '--doh-url', '--etag-compare'],
+  wget: ['--input-file', '--execute', '--config', '--use-askpass'],
+};
+const UNCHECKABLE_SHORT_OPTIONS: Readonly<Record<'curl' | 'wget', string>> = { curl: 'Kn', wget: 'ie' };
+/** Options whose `@value` (or, for a cookie, a value without `=`) is read from a file. */
+const FILE_VALUE_OPTIONS: Readonly<Record<string, string>> = {
+  H: '--header', b: '--cookie', w: '--write-out',
+  '--header': '--header', '--proxy-header': '--header', '--cookie': '--cookie', '--write-out': '--write-out', '--url-query': '--url-query',
+};
+const PROXY_OPTIONS: ReadonlySet<string> = new Set([
+  'x', '--proxy', '--preproxy', '--socks4', '--socks4a', '--socks5', '--socks5-hostname', '--proxy1.0',
+]);
+
+function isAbbreviationOf(option: string, name: string): boolean {
+  if (option === name || (name.endsWith('-') && option.startsWith(name))) return true;
+  // Anything shorter is ambiguous for the tools themselves.
+  return option.length >= 4 && !LONG_VALUE_OPTIONS.has(option) && name.startsWith(option);
+}
+
+/** Options of a curl / wget invocation as `[name, value]`; a short cluster is split up. */
+function networkOptions(tool: 'curl' | 'wget', args: readonly string[]): Array<readonly [string, string]> {
+  const options: Array<readonly [string, string]> = [];
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i]!;
+    if (word.startsWith('--')) {
+      const eq = word.indexOf('=');
+      options.push(eq >= 0 ? [word.slice(0, eq), word.slice(eq + 1)] : [word, args[i + 1] ?? '']);
+      continue;
+    }
+    if (!word.startsWith('-')) continue;
+    for (let j = 1; j < word.length; j++) {
+      const flag = word[j]!;
+      const takesValue = SHORT_VALUE_OPTIONS[tool].includes(flag);
+      options.push([flag, takesValue ? word.slice(j + 1) || (args[i + 1] ?? '') : '']);
+      if (takesValue) break;
+    }
+  }
+  return options;
+}
+
+/** Why a curl / wget / dig command cannot be judged by its URLs alone; undefined when it can. */
+function findUncheckableNetworkUse(command: string): string | undefined {
+  const { words } = scanShellSegment(command);
+  const dig = words.findIndex(word => /(?:^|\/)dig$/u.test(word));
+  if (dig >= 0 && words.slice(dig + 1).some(word => /^-f/u.test(word))) return 'dig -f 会把文件内容作为查询发出';
+  const invocation = findNetworkToolInvocation(command);
+  if (!invocation) return undefined;
+  const { tool, args } = invocation;
+  const start = words.length - args.length - 1;
+  // LD_PRELOAD, CURL_HOME, http_proxy … change what runs or where the request goes.
+  if (words.slice(0, start).some(word => /^[A-Za-z_]\w*=/u.test(word))) return `${tool} 前带环境变量赋值`;
+  for (const [name, value] of networkOptions(tool, args)) {
+    const long = name.startsWith('--');
+    if (long
+      ? UNCHECKABLE_LONG_OPTIONS[tool].some(option => isAbbreviationOf(name, option))
+      : UNCHECKABLE_SHORT_OPTIONS[tool].includes(name)) return `选项 ${long ? name : `-${name}`}`;
+    if (tool !== 'curl') continue;
+    const fileValue = FILE_VALUE_OPTIONS[name];
+    if (fileValue === '--cookie' ? value !== '' && !value.includes('=')
+      : fileValue === '--url-query' ? /^[^=]*@/u.test(value)
+        : fileValue !== undefined && value.startsWith('@')) return `选项 ${long ? name : `-${name}`} 会读取本地文件`;
+  }
+  for (const word of positionalNetworkArgs(tool, args)) {
+    const scheme = /^([a-z][a-z0-9+.-]*):\//iu.exec(word)?.[1]?.toLowerCase();
+    if (scheme && scheme !== 'http' && scheme !== 'https') return `协议 ${scheme}`;
+    // Host part only: a pattern or variable in the path cannot change where the request goes.
+    const authority = /^(?:[^/]*:\/\/)?[^/?#]*/u.exec(word)![0];
+    if (/[{}[\]$]/u.test(authority.replace(/\[[0-9a-f:.]+\](?=:\d+$|$)/iu, ''))) return '主机名里含变量或通配';
+  }
+  return undefined;
+}
+
 // ── 网络命令访问控制 ───────────────────────────────────────────────────
 
 export interface NetworkPolicyConfig {
@@ -292,6 +376,7 @@ export function checkNetworkCommandAccess(
 /**
  * 校验 exec-policy 允许的网络命令（curl/wget）的 URL 安全性
  * - 阻断数据外泄模式（curl -d @file / -F f=@file / -T file …）
+ * - 阻断无法按 URL 校验的选项（配置文件、改写连接目标、读取本地文件 …）
  * - 阻断 SSRF 目标（内网/元数据端点）
  */
 export function validateNetworkCommandUrl(command: string): { safe: boolean; reason?: string } {
@@ -301,6 +386,11 @@ export function validateNetworkCommandUrl(command: string): { safe: boolean; rea
       safe: false,
       reason: '检测到潜在数据外泄模式（curl/wget 上传本地文件：-d @file、-F name=@file、-T file 等）。',
     };
+  }
+
+  const uncheckable = findUncheckableNetworkUse(command);
+  if (uncheckable) {
+    return { safe: false, reason: `网络命令被拒绝：${uncheckable}，无法按 URL 校验实际访问的目标。请改用普通的 http(s) 请求。` };
   }
 
   // SSRF 检测 — every URL and bare host argument, not just the first one

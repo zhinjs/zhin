@@ -20,6 +20,7 @@ import {
   findUnsafeInputRedirect,
   splitCompoundCommand,
   splitPipeSegments,
+  unquoteToken,
 } from './shell-syntax.js';
 
 // ── 设备路径阻止──────────────
@@ -719,6 +720,32 @@ function resolveEffectiveCommandTokens(segment: string): { baseCmd: string; argS
   return null;
 }
 
+/** jq options followed by values, so the first remaining operand is the program. */
+const JQ_VALUE_OPTIONS: Readonly<Record<string, number>> = {
+  '--arg': 2, '--argjson': 2, '--slurpfile': 2, '--rawfile': 2, '--indent': 1, '-L': 1,
+};
+
+/** Reads the whole process environment without naming `env` / `printenv` as the command. */
+function dumpsProcessEnvironment(command: string): boolean {
+  const names = command.split(/[\s;|&()]+/u).flatMap(shellWordPaths);
+  if (names.some(name => path.posix.basename(name) === 'environ') && names.some(name => /\/proc(?:\/|$)/u.test(name))) return true;
+  for (const part of command.split(/[\r\n]+/u).flatMap(line => splitCompoundCommand(line)).flatMap(splitPipeSegments)) {
+    const { words } = scanShellSegment(part);
+    const start = words.findIndex(word => /^(?:jq|[gm]?awk)$/u.test(path.posix.basename(word)));
+    if (start < 0) continue;
+    if (!words[start]!.endsWith('jq')) {
+      if (words.slice(start + 1).some(word => /\bENVIRON\b/u.test(word))) return true;
+      continue;
+    }
+    let index = start + 1;
+    while (index < words.length && words[index]!.startsWith('-')) index += 1 + (JQ_VALUE_OPTIONS[words[index]!] ?? 0);
+    // `.env`, `"env"` and `{env: …}` are ordinary keys; `env` and `$ENV` are the environment.
+    const program = (words[index] ?? '').replace(/"(?:[^"\\]|\\.)*"/gu, '""');
+    if (/\$ENV\b/u.test(program) || /(?<![\w.$"{-])env\b(?!\s*:)/u.test(program)) return true;
+  }
+  return false;
+}
+
 /**
  * 检查 bash 命令是否可能泄漏敏感环境变量或文件。
  * 返回 { safe: true } 或 { safe: false, reason: string }。
@@ -736,6 +763,10 @@ export function checkBashCommandSafety(command: string): { safe: boolean; reason
     if (resolved && ENV_DUMP_COMMAND_NAMES.has(resolved.baseCmd)) {
       return { safe: false, reason: '禁止执行环境变量导出命令（env/printenv/export/set），可能泄漏密钥' };
     }
+  }
+
+  if (dumpsProcessEnvironment(trimmed)) {
+    return { safe: false, reason: '禁止读取进程环境（/proc/<pid>/environ、jq env、awk ENVIRON），可能泄漏密钥' };
   }
 
   if (ENV_ECHO_PATTERN.test(trimmed)) {
@@ -772,7 +803,13 @@ const BASH_PATH_OPERAND_ONLY_COMMANDS: ReadonlySet<string> = new Set([
  * 从 bash 只读/搜索命令及输入重定向中提取可能的目标文件路径（不含 flag）。
  */
 export function extractBashReadPaths(command: string): string[] {
-  const paths: string[] = [];
+  const paths = new Set<string>();
+  // Backslash separators (Windows) survive in the as-written form; the shell reading follows it.
+  const add = (rawWord: string) => {
+    const written = stripShellTokenQuotes(rawWord);
+    if (written) paths.add(written);
+    for (const path of shellWordPaths(rawWord)) if (path) paths.add(path);
+  };
   // Quote-aware split: `grep 'a|b' .env` must keep `.env` attached to grep.
   for (const part of command.trim().split(/[\r\n]+/).flatMap(line => splitCompoundCommand(line))) {
     for (const segment of splitPipeSegments(part)) {
@@ -783,11 +820,9 @@ export function extractBashReadPaths(command: string): string[] {
       for (let i = 0; i < tokens.length; i++) {
         const rawTok = tokens[i]!;
         if (rawTok === '<' && i + 1 < tokens.length) {
-          const redirTarget = stripShellTokenQuotes(tokens[i + 1]!);
-          if (redirTarget) paths.push(redirTarget);
+          add(tokens[i + 1]!);
         } else if (rawTok.startsWith('<') && !rawTok.startsWith('<<')) {
-          const redirTarget = stripShellTokenQuotes(rawTok.slice(1));
-          if (redirTarget) paths.push(redirTarget);
+          add(rawTok.slice(1));
         }
       }
       if (
@@ -800,11 +835,59 @@ export function extractBashReadPaths(command: string): string[] {
         const tok = stripShellTokenQuotes(rawTok);
         if (!tok || tok.startsWith('-') || tok.startsWith('<')) continue;
         if (tok === '|' || tok === '&&' || tok === '||' || tok === ';') break;
-        paths.push(tok);
+        add(rawTok);
       }
     }
   }
-  return paths;
+  return [...paths];
+}
+
+/** Characters that lose their glob / brace meaning when quoted, and stand-ins that keep them apart. */
+const SHELL_PATTERN_CHARS = '*?[]{},';
+const QUOTED_PATTERN_BASE = 0xe000;
+
+/** Names a glob component may match, by where it stands. Only names the path rules treat as secret. */
+function sensitiveNamesUnder(parent: string, component: string): readonly string[] {
+  // Without dotglob a pattern has to spell the leading dot, so `*` never reaches a dot file.
+  if (component.startsWith('.')) {
+    return ['.env', '.env.local', '.env.production', '.ssh', '.gnupg', '.aws', '.azure', '.gcloud', '.kube', '.docker',
+      '.password-store', '.npmrc', '.pypirc', '.netrc', '.pgpass', '.my.cnf', '.bash_history', '.zsh_history'];
+  }
+  if (/^id/iu.test(component)) return ['id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa'];
+  if (parent === '/') return ['etc', 'proc'];
+  if (parent === '/etc/') return ['passwd', 'shadow', 'sudoers', 'hosts'];
+  if (parent === '/proc/') return ['self'];
+  return parent.startsWith('/proc/') ? ['environ'] : [];
+}
+
+/**
+ * The paths one raw shell word can name after quote removal, brace expansion and globbing. Globs
+ * are not read from disk: a component is replaced by each sensitive name it matches, so ordinary
+ * patterns (`src/*.ts`) stay as written and need no extra confirmation.
+ */
+function shellWordPaths(rawWord: string): string[] {
+  const pattern = unquoteToken(decodeAnsiCQuoting(rawWord), char => {
+    const index = SHELL_PATTERN_CHARS.indexOf(char);
+    return index < 0 ? char : String.fromCharCode(QUOTED_PATTERN_BASE + index);
+  });
+  const paths = new Set<string>();
+  for (const word of expandWord(pattern) ?? [pattern]) {
+    let candidates = [''];
+    for (const component of word.split(/(?<=\/)/u)) {
+      const name = component.replace(/\/$/u, '');
+      const slash = component.slice(name.length);
+      candidates = candidates.flatMap(parent => {
+        const matched = /[*?[]/u.test(name)
+          ? sensitiveNamesUnder(parent, name).filter(candidate => globMatches(name, candidate))
+          : [];
+        return (matched.length ? matched : [name]).map(value => parent + value + slash);
+      }).slice(0, 256);
+    }
+    for (const candidate of candidates) {
+      paths.add(candidate.replace(/[\ue000-\ue006]/gu, char => SHELL_PATTERN_CHARS[char.charCodeAt(0) - QUOTED_PATTERN_BASE]!));
+    }
+  }
+  return [...paths];
 }
 
 /** 目录列出类命令 */
