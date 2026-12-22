@@ -521,6 +521,7 @@
     "export * from './topology-transaction.js';",
     "export * from './typescript-specifier-remap.js';",
     "export * from '@zhin.js/kernel';",
+    "export{configureSourceTranspiler,type SourceTranspilerOptions}from './transpile-cache.js';",
     "export{readPluginConfigSchema}from './plugin-config-schema.js';"
   ],
   "runtime/config-file": [

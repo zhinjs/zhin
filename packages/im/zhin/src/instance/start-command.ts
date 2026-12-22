@@ -49,6 +49,7 @@ import {
   type EnvStore,
   type EnvironmentLayers,
   type RootResourceInstaller,
+  configureSourceTranspiler,
   ensureTypeScriptSpecifierRemap,
   expandEnvironmentValue,
   findLiteralConfigSecrets,
@@ -125,6 +126,10 @@ export {
 } from './start/module.js';
 
 const REMOTE_CONSOLE_URL = 'https://console.zhin.dev';
+
+function resolveModuleUrl(specifier: string): string | undefined {
+  try { return import.meta.resolve(specifier); } catch { return undefined; }
+}
 
 export interface StartCommandOptions {
   readonly root: string;
@@ -224,6 +229,12 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
   if (!controlChannel && options.standaloneHttp !== true && !parsed.standalone) throw new InstanceGatewayRequiredError();
   const inProcessRestartSupported = !controlChannel && parsed.standalone && !parsed.once;
   const restartSupported = (controlChannel !== undefined || inProcessRestartSupported) && !parsed.once;
+  configureSourceTranspiler({
+    cacheDir: join(options.root, '.zhin', 'cache', 'modules'),
+    // The page builder always brings esbuild; without it a `.tsx` command would load the whole
+    // TypeScript compiler into the instance.
+    resolveCompilerFrom: [import.meta.url, resolveModuleUrl('@zhin.js/pagemanager')].filter((base) => base !== undefined),
+  });
   if (!parsed.noWatch && !parsed.once) ensureTypeScriptSpecifierRemap();
   const packageManifest = JSON.parse(await readFile(join(options.root, 'package.json'), 'utf8'));
   if (Array.isArray(packageManifest.zhin?.plugins) && packageManifest.zhin.plugins.length) throw new Error('Legacy package.json zhin.plugins detected; run zhin migrate instances');
