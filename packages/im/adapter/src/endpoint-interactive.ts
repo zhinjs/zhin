@@ -9,10 +9,12 @@ import type { ConversationRef } from '@zhin.js/im-contract';
 export interface EndpointInteractiveLimits {
   /** `false`: no native buttons here; every keyboard goes out as text. */
   readonly native?: false;
-  /** Most buttons one message may carry; the lower of this and the static limit applies. */
+  /** Most buttons one message may carry; the static limit still applies on top. */
   readonly maxButtons?: number;
   /** `false`: the platform control has no disabled state; disabled buttons are written as text. */
   readonly disabledButtons?: false;
+  /** `false`: no `mode: 'command'` buttons (prefilled user input); they are written as text. */
+  readonly commandButtons?: false;
 }
 
 /** Answers synchronously from the Endpoint's own state; `undefined` keeps the static declaration. */

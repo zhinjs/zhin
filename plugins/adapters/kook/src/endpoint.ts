@@ -110,7 +110,7 @@ export class KookWebsocketEndpoint extends RuntimeKookClient implements Endpoint
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
       name: options.config.id,
-      management: this.#management, control: this.#control,
+      management: this.#management, control: this.#control, interactiveLimits: () => ({ commandButtons: false }),
       profile: createKookSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
     };
     Object.defineProperty(hooks, 'transportState', { get: () => this.#transportState });
@@ -282,7 +282,7 @@ export class KookWebhookEndpoint extends RuntimeKookClient implements Endpoint {
     this[endpointSpec] = createEndpointSpecification(this, {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request), name: options.config.id,
-      management: this.#management, control: this.#control,
+      management: this.#management, control: this.#control, interactiveLimits: () => ({ commandButtons: false }),
       profile: createKookSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
       get transportState() { return readTransportState(); },
     });

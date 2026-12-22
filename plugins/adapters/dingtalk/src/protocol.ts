@@ -278,9 +278,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
   let media: DingTalkSendBody | null = null;
   let markdownTitle: string | undefined;
 
-  for (const [index, item] of items.entries()) {
-    const previous = items[index - 1];
-    const afterMarkdown = typeof previous === 'object' && previous.type === 'markdown';
+  for (const item of items) {
     if (typeof item === 'string') {
       textParts.push(item);
       continue;
@@ -288,8 +286,6 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
     const data = item.data ?? {};
     switch (item.type) {
       case 'text':
-        // Markdown is a block: text after it (a keyboard written as text) starts its own paragraph.
-        if (afterMarkdown && !String(data.content ?? data.text ?? '').startsWith('\n')) textParts.push('\n\n');
         textParts.push(String(data.content ?? data.text ?? ''));
         break;
       case 'at':

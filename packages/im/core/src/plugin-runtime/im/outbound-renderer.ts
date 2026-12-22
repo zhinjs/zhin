@@ -24,6 +24,7 @@ import {
   type IncomingContext,
   type SendContent,
 } from './contracts.js';
+import { applyEndpointInteractiveLimits } from './endpoint-button-limits.js';
 import { JsxButtonRegistry } from './interactive-router.js';
 import {
   outboundCommandEnvironmentToken,
@@ -158,9 +159,11 @@ export async function projectOutboundPayload(
     reasons.add('interactive_text_policy');
   }
   if (!options.deferInteractive) {
-    payload = applyOutboundInteractivePolicy(payload, interactive, options.rememberFallback);
-    if (interactive === 'native') payload = applyOutboundButtonLimit(payload, resolveOutboundMaxButtons(adapter, snapshot, conversation), options.rememberFallback,
-      { disabledButtons: resolveEndpointInteractiveLimits(adapter, snapshot, conversation)?.disabledButtons });
+    const limits = resolveEndpointInteractiveLimits(adapter, snapshot, conversation);
+    const limited = applyEndpointInteractiveLimits(payload, limits && interactive === 'text' ? { native: false } : limits, options.rememberFallback);
+    if (limited !== payload) reasons.add('interactive_text_policy');
+    payload = applyOutboundInteractivePolicy(limited, interactive, options.rememberFallback);
+    if (interactive === 'native') payload = applyOutboundButtonLimit(payload, resolveOutboundMaxButtons(adapter, snapshot, conversation), options.rememberFallback);
   }
   if (Array.isArray(payload)) {
     payload = payload.filter(item => !(item?.type === 'text' && item.data?.text === ''));

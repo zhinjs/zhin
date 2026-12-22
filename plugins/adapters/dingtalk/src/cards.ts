@@ -3,7 +3,7 @@ import { messages as t } from './i18n.js';
 import { randomUUID } from 'node:crypto';
 import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
 import type { EndpointInteractiveLimits } from 'zhin.js/adapter';
-import type { DingTalkMessage, ResolvedDingTalkConfig } from './protocol.js';
+import { formatOutboundBody, type DingTalkMessage, type ResolvedDingTalkConfig } from './protocol.js';
 
 export interface DingTalkCardCallback { outTrackId?: string; spaceType?: string; spaceId?: string; userId?: string; userIdType?: number; corpId?: string; content?: string }
 interface CardRecord { conversation: ConversationRef; spaceType: string; spaceId: string; staffId?: string; senderId?: string; corpId?: string; payloads: Set<string>; expiresAt: number }
@@ -40,11 +40,12 @@ export class DingTalkCards {
     const spaceType = conversation.kind === 'group' ? 'IM_GROUP' : 'IM_ROBOT';
     const spaceId = spaceType === 'IM_GROUP' ? conversation.id : context.senderStaffId;
     if (!spaceId) throw new EndpointDeliveryError('card_context_required', 'DingTalk private card requires senderStaffId', 'not_sent');
-    const text = segments.filter(item => item?.type !== 'keyboard').map(item => {
-      if (typeof item === 'string') return item;
-      if (item?.type === 'text' || item?.type === 'markdown') return String(item.data?.text ?? item.data?.content ?? '');
-      throw new EndpointDeliveryError('invalid_payload', 'DingTalk interactive cards accept text/markdown and keyboard only', 'not_sent');
-    }).filter(Boolean).join('\n\n');
+    const rest = segments.filter(item => item?.type !== 'keyboard');
+    const body = rest.length ? formatOutboundBody(rest, locale) : undefined;
+    // The template's `text` variable is Markdown, so a link card becomes a Markdown link.
+    const text = body?.link
+      ? [`[${(body.link.title || body.link.messageUrl) ?? ''}](${body.link.messageUrl ?? ''})`, body.link.text].filter(Boolean).join('\n\n')
+      : body?.markdown?.text ?? body?.text?.content ?? '';
     const cardParamMap: Record<string, string> = { title: t(locale)('message'), text };
     for (let i = 0; i < count; i++) { cardParamMap[`button${i}_label`] = buttons[i]?.label ?? ''; cardParamMap[`button${i}_payload`] = buttons[i]?.payload ?? ''; cardParamMap[`button${i}_visible`] = buttons[i] ? 'true' : 'false'; }
     const id = randomUUID();

@@ -581,13 +581,6 @@ describe('native button limit (#1250 select-over-10-options-no-buttons)', () => 
     expect(remembered).toEqual([Object.fromEntries(buttons.map((b, i) => [String(i + 1), b.payload]))]);
   });
 
-  it('counts the limit across every keyboard of the message', () => {
-    const single = (index: number) => ({ type: 'keyboard', data: { rows: [[buttons[index]!]] } });
-    const payload = applyOutboundButtonLimit([single(0), single(1), single(2)], 2) as Array<{ type: string; data: Record<string, any> }>;
-    expect(payload.map(item => item.type)).toEqual(['keyboard', 'keyboard', 'text']);
-    expect(payload[2]!.data.text).toContain('1. 歌曲3');
-  });
-
   it('numbers the overflow after the buttons when the runtime allocates fresh numbers, so 「1」 stays the first option', () => {
     const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
     const conversation = { endpoint: { adapter: 'test', id: 'default' }, kind: 'private', id: 'u1' } as never;

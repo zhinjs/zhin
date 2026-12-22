@@ -167,6 +167,8 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
       get name() { return options.config.id; },
       control: this.#control, content: this.#content, management: this.#management,
+      // Bot API callback buttons cannot prefill user input; Core writes those as numbered text.
+      interactiveLimits: () => ({ commandButtons: false }),
       streaming: options.config.streaming !== false ? createTelegramStreaming(() => this, options.config.streamingIntervalMs) : undefined,
       profile: createTelegramSelfProfile({ client: this,
         current: () => this.#botName === undefined ? {} : { nickname: this.#botName },

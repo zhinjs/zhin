@@ -140,5 +140,13 @@ describe('keyboards the card cannot carry (projected by Core, then encoded)', ()
     const first = await project([single('prev', true), single('next')], {});
     expect(first.card!.body.cardData.cardParamMap).toMatchObject({ text: '— prev (不可用)', button0_label: 'next', button1_visible: 'false' });
     expect(first.remembered).toEqual([]);
+    const four = await project([single('a'), { type: 'text', data: { text: '说明' } }, single('b'), single('c')], {});
+    expect(four.card!.body.cardData.cardParamMap).toMatchObject({ button0_label: 'a', button1_label: 'b', text: expect.stringContaining('3. c') });
+  });
+
+  it('keeps inline text together and carries mentions and images on the card', async () => {
+    const { card } = await project([{ type: 'text', data: { text: '共 ' } }, { type: 'text', data: { text: '3' } }, { type: 'text', data: { text: ' 项' } },
+      { type: 'mention', data: { target: 'u1', name: 'Alice' } }, { type: 'image', data: { media: { kind: 'url', value: 'https://example.com/a.png' } } }, { type: 'keyboard', data: { rows: [[{ id: 'y', label: 'Yes', payload: 'answer' }]] } }], {});
+    expect(card!.body.cardData.cardParamMap.text).toBe('共 3 项@Alice \n![](https://example.com/a.png)\n');
   });
 });

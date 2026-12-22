@@ -10,7 +10,6 @@ import { flattenOutboundArray } from '../../built/outbound-content-arrays.js';
 import { toCanonicalSegments } from '../../built/generic-segment-mapper.js';
 import {
   effectiveKeyboardFallbackMap,
-  disabledButtonText,
   renderKeyboardAsText,
 } from '../../built/interactive-segments/resolve.js';
 import {
@@ -362,10 +361,8 @@ export function resolveOutboundMaxButtons(
   // ADR 0064 F1: read through the same per-conversation declaration as the interactive policy, so
   // a kind section that declares its own `segments` (QQ channels) supplies its own limit.
   const segments = resolveDeclaredSegments(adapter, snapshot, conversation) as Partial<OutboundSegmentsPolicy> | undefined;
-  const limits = [segments?.interactiveLimits?.maxButtons,
-    resolveEndpointInteractiveLimits(adapter, snapshot, conversation)?.maxButtons]
-    .filter((max): max is number => typeof max === 'number' && Number.isInteger(max) && max >= 1);
-  return limits.length > 0 ? Math.min(...limits) : undefined;
+  const max = segments?.interactiveLimits?.maxButtons;
+  return typeof max === 'number' && Number.isInteger(max) && max >= 1 ? max : undefined;
 }
 
 /**
@@ -378,44 +375,32 @@ export function applyOutboundButtonLimit(
   payload: unknown,
   maxButtons: number | undefined,
   remember?: (map: Record<string, string>) => Record<string, string> | void,
-  options: { readonly disabledButtons?: boolean } = {},
 ): unknown {
-  const disabledAsText = options.disabledButtons === false;
-  if ((maxButtons === undefined && !disabledAsText) || !Array.isArray(payload)) return payload;
-  // The limit counts the whole message: a menu may send one keyboard per button.
-  let left = maxButtons ?? Number.POSITIVE_INFINITY;
+  if (maxButtons === undefined || !Array.isArray(payload)) return payload;
   return payload.flatMap((item) => {
     if (!isKeyboardSegment(item)) return [item];
     const data = item.data as KeyboardSegmentData;
     const flat = data.rows.flat();
-    const candidates = disabledAsText ? flat.filter(button => !button.disabled) : flat;
-    const kept = new Set(candidates.slice(0, left));
-    left -= kept.size;
-    if (kept.size === flat.length) return [item];
+    if (flat.length <= maxButtons) return [item];
+    const kept = new Set(flat.slice(0, maxButtons));
     const rows = data.rows.map(row => row.filter(button => kept.has(button))).filter(row => row.length > 0);
     const keptPayloads = new Set([...kept].map(button => button.payload));
     // Remember the whole keyboard, not just the overflow: the runtime renumbers digit labels from
     // the conversation's next free number, so registering only options 11–12 would publish them
     // as 「1」「2」 and a reply 「1」 would pick option 11 instead of the first button (#1250).
     const full = effectiveKeyboardFallbackMap(data);
-    const overflows = Object.values(full).some(value => !keptPayloads.has(value));
-    const remembered = overflows ? remember?.(full) : undefined;
+    const remembered = remember?.(full);
     const map = remembered && typeof remembered === 'object' && !Array.isArray(remembered) ? remembered : full;
-    const options = Object.entries(map).filter(([, value]) => !keptPayloads.has(value))
+    const lines = Object.entries(map).filter(([, value]) => !keptPayloads.has(value))
       .sort(([a], [b]) => Number(a) - Number(b)).map(([key, value]) =>
         `${key}. ${flat.find(button => !button.disabled && button.payload === value)?.label ?? '·'}`);
-    const lines = [
-      ...(options.length > 0 ? [MORE_OPTIONS_HINT, ...options] : []),
-      ...(disabledAsText ? flat.filter(button => button.disabled).map(disabledButtonText) : []),
-    ];
-    return [
-      ...(lines.length > 0 ? [{ type: 'text', data: { text: lines.join('\n') } }] : []),
-      ...(kept.size > 0 ? [{ ...item, data: { ...data, rows } }] : []),
-    ];
+    const keyboard = { ...item, data: { ...data, rows } };
+    if (lines.length === 0) return [keyboard];
+    return [{ type: 'text', data: { text: `${MORE_OPTIONS_HINT}\n${lines.join('\n')}` } }, keyboard];
   });
 }
 
-const MORE_OPTIONS_HINT = '更多选项（回复序号或名称）：';
+export const MORE_OPTIONS_HINT = '更多选项（回复序号或名称）：';
 
 /**
  * keyboard 段降级：'text' 端点把 keyboard 渲染为编号文本，并把有效

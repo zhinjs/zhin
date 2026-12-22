@@ -67,6 +67,12 @@ it('uses JSON 2.0 native markdown for inline code rather than v1 lark_md', () =>
   expect(JSON.parse(body.content)).toEqual({ schema: '2.0', body: { elements: [{ tag: 'markdown', content: '**bold** `acceptance` & < >' }] } });
 });
 
+it('splits a row wider than one action module', () => {
+  const row = Array.from({ length: 6 }, (_, index) => ({ id: `${index}`, label: `${index}`, payload: `p${index}` }));
+  const card = JSON.parse(formatOutboundBody([{ type: 'keyboard', data: { rows: [row] } }]).content);
+  expect(card.elements.map((element: { actions: unknown[] }) => element.actions.length)).toEqual([5, 1]);
+});
+
 it('sends a Markdown prompt with buttons as one action card and disables disabled buttons', () => {
   const body = formatOutboundBody([
     { type: 'markdown', data: { content: '### **确认**操作\n\n```sh\n# comment\n```' } },

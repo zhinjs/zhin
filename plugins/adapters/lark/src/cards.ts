@@ -38,14 +38,14 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
         const rows = data.rows as Array<Array<{ id?: string; label?: string; payload?: string; url?: string; disabled?: boolean }>> | undefined;
         if (!Array.isArray(rows) || rows.length === 0) throw unsupported();
         for (const row of rows) {
-          if (!Array.isArray(row) || !row.length || row.length > 5) throw unsupported();
+          if (!Array.isArray(row) || !row.length) throw unsupported();
           const actions = row.map(button => {
             if (!button.label || (!button.payload && !button.url)) throw unsupported();
             return { tag: 'button', text: { tag: 'plain_text', content: button.label },
               ...(button.disabled ? { disabled: true } : {}),
               ...(button.url ? { url: button.url } : { value: { zhin_payload: button.payload, zhin_button_id: button.id } }) };
           });
-          elements.push({ tag: 'action', actions });
+          for (let start = 0; start < actions.length; start += 5) elements.push({ tag: 'action', actions: actions.slice(start, start + 5) });
         }
         break;
       }
