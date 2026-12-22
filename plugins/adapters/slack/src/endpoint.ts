@@ -3,6 +3,7 @@
  */
 import { WebClient, type Logger, type WebClientOptions } from '@slack/web-api';
 import { SocketModeClient } from '@slack/socket-mode';
+import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import { createSlackWebApiAgent } from './web-api-proxy.js';
 import { createSlackStreamAgent } from './stream-proxy.js';
 import { slackSocketConnectionError } from './socket-error.js';
@@ -233,7 +234,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
   }
 
   async #sendFramework({ conversation, payload, signal }: EndpointSendRequest): Promise<string> {
-    if (!this.#started) throw new Error('Slack client not connected');
+    if (!this.#started) throw new EndpointDeliveryError('endpoint_disconnected', 'Slack client not connected', 'not_sent');
     const channel = conversation.id;
     const threadTs = conversation.threadId;
     try {
@@ -409,7 +410,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
   }
 
   async #editMessage(request: SlackEditRequest): Promise<void> {
-    if (!this.#started) throw new Error('Slack client not connected');
+    if (!this.#started) throw new EndpointDeliveryError('endpoint_disconnected', 'Slack client not connected', 'not_sent');
     await editSlackContent(this, request);
   }
 
