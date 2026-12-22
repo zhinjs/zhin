@@ -3,6 +3,8 @@ import * as path from 'node:path';
 import ts from 'typescript';
 
 const AGENT_PACKAGE = '@zhin.js/agent';
+/** `zhin.js/agent` re-exports the Agent, so it fails the same way without the package. */
+const AGENT_SPECIFIER = /^(?:@zhin\.js\/agent|zhin\.js\/agent)(?:\/|$)/u;
 const SOURCE_FILE = /\.[cm]?tsx?$/u;
 /**
  * `prompt-sections/` and `mcps/` load only through Features the Agent tier provides; `evals/` and
@@ -12,7 +14,7 @@ const SKIPPED_DIRECTORIES = new Set([
   'node_modules', 'lib', 'dist', 'tests', '__tests__', 'evals', 'mcps', 'prompt-sections',
 ]);
 
-/** Lines of `source` that load `@zhin.js/agent` as soon as the module is evaluated. */
+/** Lines of `source` that load the Agent as soon as the module is evaluated. */
 export function findStaticAgentImports(source, fileName = 'source.ts') {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
   const lines = [];
@@ -23,8 +25,7 @@ export function findStaticAgentImports(source, fileName = 'source.ts') {
     else continue;
     const specifier = statement.moduleSpecifier?.text;
     // `import { type X }` still loads the module: convention files compile with verbatimModuleSyntax.
-    if (typeOnly || !specifier) continue;
-    if (specifier !== AGENT_PACKAGE && !specifier.startsWith(`${AGENT_PACKAGE}/`)) continue;
+    if (typeOnly || !specifier || !AGENT_SPECIFIER.test(specifier)) continue;
     lines.push(file.getLineAndCharacterOfPosition(statement.getStart(file)).line + 1);
   }
   return lines;

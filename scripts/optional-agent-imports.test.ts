@@ -9,6 +9,7 @@ describe('findStaticAgentImports', () => {
     expect(findStaticAgentImports("\nimport {\n  a,\n} from '@zhin.js/agent/security';")).toEqual([2]);
     expect(findStaticAgentImports("import '@zhin.js/agent';")).toEqual([1]);
     expect(findStaticAgentImports("import { type A } from '@zhin.js/agent';")).toEqual([1]);
+    expect(findStaticAgentImports("import { a } from 'zhin.js/agent';")).toEqual([1]);
     expect(findStaticAgentImports("export * from '@zhin.js/agent';")).toEqual([1]);
   });
 
