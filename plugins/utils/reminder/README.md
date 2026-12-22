@@ -13,7 +13,6 @@ zhin install @zhin.js/plugin-reminder
 
 ```json
 {
-  "features": [{ "package": "@zhin.js/core/feature/schedule" }],
   "plugins": [
     { "package": "@zhin.js/plugin-reminder", "instanceKey": "reminder" }
   ]

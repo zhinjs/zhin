@@ -13,7 +13,6 @@ zhin install @zhin.js/plugin-ledger
 
 ```json
 {
-  "features": [{ "package": "@zhin.js/core/feature/schedule" }],
   "plugins": [
     { "package": "@zhin.js/plugin-ledger", "instanceKey": "ledger" }
   ]
