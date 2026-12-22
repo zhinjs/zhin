@@ -738,10 +738,6 @@ function jqReadsEnvironment(program: string): boolean {
       continue;
     }
     if (/\s/u.test(char)) continue;
-    if (char === '#') {
-      while (i + 1 < program.length && program[i + 1] !== '\n') i += 1;
-      continue;
-    }
     if (/[A-Za-z_]/u.test(char)) {
       const start = i;
       while (i + 1 < program.length && /\w/u.test(program[i + 1]!)) i += 1;
@@ -776,7 +772,7 @@ function dumpsProcessEnvironment(command: string): boolean {
       }
     }
     // Words past the budget were not read as globs.
-    if (budget.left <= 0 && /\/proc\b|\benviron\b/u.test(command)) return true;
+    if (budget.left <= 0 && /\bproc\b|\benviron\b/u.test(command)) return true;
   }
   for (const part of command.split(/[\r\n]+/u).flatMap(line => splitCompoundCommand(line)).flatMap(splitPipeSegments)) {
     const { words } = scanShellSegment(part);

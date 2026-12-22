@@ -71,7 +71,7 @@ describe('sensitive reads spelled with shell syntax', () => {
 
   it.each([
     'cat /proc/self/environ', 'cat /pro?/1/environ', 'cat /proc/$PPID/environ', 'cd /proc/self && cat environ',
-    'jq -n env', "jq -n '$ENV'", "jq --arg a b -n 'env.PATH'", 'cd /proc/1; cat envi*', 'cat //proc/1/envir?n', `jq -rn '"\\(env.HOME)"'`, 'jq --library-path . -n env', 'jq -n --arg f -f env',
+    'jq -n env', "jq -n '$ENV'", "jq --arg a b -n 'env.PATH'", 'cd /proc/1; cat envi*', 'cat //proc/1/envir?n', `jq -rn '"\\(env.HOME)"'`, 'jq --library-path . -n env', 'jq -n --arg f -f env', "jq -n $'1 # c\\n| env'",
     `true ${'{a,b}'.repeat(12)}; cat /proc/1/environ`, "awk 'BEGIN{for (k in ENVIRON) print k}'",
   ])('refuses the environment dump %s', (command) => {
     expect(checkBashCommandSafety(command).safe).toBe(false);
@@ -81,7 +81,7 @@ describe('sensitive reads spelled with shell syntax', () => {
     'cat src/*.ts', 'wc -l *.json', 'cat .github/workflows/*.yml', 'head -20 .eslintrc*',
     "find . -name '*.ts'", 'cat docs/environ.md', 'wc -l ../*/*', 'grep -rn foo ../*/*', "jq -r --arg n v '.a[] | .key' f.json",
     "jq --arg n v '. | .env' f.json", 'rg -t ts "obj .key" src', `grep -rn --include '*.ts' "a .env" src`, 'grep -e "obj .key" src', 'grep -rn "source .env" scripts', "grep -rn 'load .env' src", 'cat /proc/net/*', 'cat /proc/sys/vm/*',
-    "jq '{name, env, image}' a.json", "jq '.a[] | {name, env}' a.json", 'jq . env.json', "jq '.a # env' a.json", 'ag --ignore lib "load .env" src', "jq '{env: .a}' package.json",
+    "jq '{name, env, image}' a.json", "jq '.a[] | {name, env}' a.json", 'jq . env.json', 'ag --ignore lib "load .env" src', "jq '{env: .a}' package.json",
     "jq -r '.scripts[\"env\"]' package.json", "jq --arg env x '.a == $env' package.json",
   ])('does not add a confirmation to %s', async (command) => {
     expect((await decide(command)).status).toBe('allowed');

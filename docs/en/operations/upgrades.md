@@ -20,6 +20,18 @@ npx zhin start --once --mode test  # assembly smoke test
 
 For production, follow the full flow below and take a backup first. Stop the Bot before upgrading so dependency directories are not replaced under a running process.
 
+## Adapter webhooks: loopback callers only until a credential is set {#webhook-credentials}
+
+**This changes behaviour.** Without a credential, the HTTP callbacks of OneBot12, Milky, NapCat, Satori and Lark accept only direct requests from the same machine. A platform that calls back from another host or container, or through a reverse proxy, is refused and the bot receives no messages. Before upgrading, configure the credential and enter the same value on the platform side:
+
+| Adapter | Setting |
+| --- | --- |
+| OneBot12, Milky, NapCat | `access_token` (also the key of NapCat's `X-Signature` reports) |
+| Satori | `token` |
+| Lark / Feishu | `verificationToken` or `encryptKey` |
+
+Two more: when `webhook.secretToken` is omitted, Telegram derives a secret from the bot token and registers it through `setWebhook` at startup, with no configuration change. WeChat MP accepts only encrypted messages in secure mode (`encryptMode: secure`), so `encodingAESKey` is required there.
+
 ## Upgrading to `@zhin.js/cli` 1.2: Console access control {#console-access-control}
 
 1.2 stores Console users, roles and API tokens in the database: `http.token` only creates the first owner, `http.tokens` is removed (the Host refuses to start while it is configured), and automation uses an API token from `ZHIN_CONSOLE_TOKEN`. See [Upgrading to Console access control](../migrations/console-access-control.md) for the full steps.
