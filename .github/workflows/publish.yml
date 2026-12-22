@@ -118,12 +118,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || secrets.GITHUB_TOKEN }}
       # Auto-merge is restricted strictly to the generated version PR ("chore: update versions").
+      # GitHub starts no workflow for events caused by GITHUB_TOKEN. A version PR queued by
+      # github-actions[bot] therefore gets no merge_group run and holds the head of the merge
+      # queue until it times out (#1625, #1629, #1660, #1662), so only RELEASE_PR_TOKEN may queue it.
       - name: enable auto-merge for version PR
         if: steps.changesets.outputs.pullRequestNumber != ''
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
           PR_NUMBER: ${{ steps.changesets.outputs.pullRequestNumber }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            message="Version PR #$PR_NUMBER is ready: approve its workflow runs, then have a maintainer add it to the merge queue. RELEASE_PR_TOKEN is not set, and an entry queued by github-actions[bot] never gets a CI run."
+            echo "::notice::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           title="$(gh pr view "$PR_NUMBER" --json title --jq '.title')"
           test "$title" = "chore: update versions" || { echo "Refusing auto-merge for non-version PR: $title"; exit 1; }
           gh pr merge "$PR_NUMBER" --auto --squash

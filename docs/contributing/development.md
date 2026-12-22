@@ -287,7 +287,7 @@ main 上已有的待发 changeset 不算：版本 PR 可能先把它们消费掉
 
 1. 在 Actions → **Build and Publish** → **Run workflow**，选择 `main`。日常 main push 不再自动更新版本 PR 或跑全量发版检查。
 2. 主配置仍有 changeset 时，先对这次不可变源码提交跑完整验收。失败或取消时，main 的版本、CHANGELOG 和 changeset 全部保持原样，修复后重新启动批次即可。
-3. 全量验收成功后，才执行 `pnpm bump` 并创建或更新 `chore: update versions` PR。若 main 已前进，拒绝生成旧批次版本，需重新运行。版本 PR 及其合并队列还会核对当前基线的正式全量验收记录。
+3. 全量验收成功后，才执行 `pnpm bump` 并创建或更新 `chore: update versions` PR。若 main 已前进，拒绝生成旧批次版本，需重新运行。版本 PR 及其合并队列还会核对当前基线的正式全量验收记录。没有配置 `RELEASE_PR_TOKEN` 时，版本 PR 由 `github-actions[bot]` 创建：先批准它的检查运行，检查通过后由维护者加入合并队列。工作流不会替你入队，因为 `GITHUB_TOKEN` 触发的入队不会启动 CI，会一直堵在队首直到超时。配置后版本 PR 自动入队。
 4. 合并版本 PR 后，自动核对生成树与验收源，再构建最终版本、验证 tarball 导入和已安装消费者，最后发布 npm。不会对同一份源码再跑一次全量矩阵。
 5. npm 发布开始后的部分失败**不回退版本**：npm 不能覆盖已发布的同版本。保持源码和版本不变，手动重跑同一 workflow 续发；Changesets 跳过已发布包。若源码已变化，拒绝以旧版本续发，需先处理新的批次。
 

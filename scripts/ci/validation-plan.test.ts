@@ -248,6 +248,10 @@ describe('workflow routing contracts', () => {
     expect(release.jobs.version.environment).toBeUndefined();
     expect(release.jobs.version.permissions['id-token']).toBeUndefined();
     expect(JSON.stringify(release.jobs.version)).not.toContain('secrets.NPM_TOKEN');
+    // An entry queued with GITHUB_TOKEN gets no merge_group run and blocks the whole queue.
+    const autoMerge = release.jobs.version.steps.find((step: { run?: string }) => step.run?.includes('gh pr merge'));
+    expect(autoMerge.env.GH_TOKEN).toBe('${{ secrets.RELEASE_PR_TOKEN }}');
+    expect(autoMerge.run.indexOf('exit 0')).toBeLessThan(autoMerge.run.indexOf('gh pr merge'));
     const action = release.jobs.version.steps.find((step: { uses?: string }) => step.uses?.startsWith('changesets/action@'));
     expect(action.with.publish).toBeUndefined();
     expect(release.jobs.publish.environment).toBe('npm-production');
