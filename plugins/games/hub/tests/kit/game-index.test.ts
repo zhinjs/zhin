@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { childPluginId, createCapabilitySlot, rootPluginId } from '@zhin.js/kernel';
-import { defineGame, type RuntimeRegisteredGame } from '../src/game-definition.js';
-import { GameIndex } from '../src/game-index.js';
-import { gameFeatureId } from '../src/provider.js';
-import type { GameRecordPort } from '../src/game-records.js';
-import type { GameSessionProvider } from '../src/session-coordinator.js';
+import { defineGame, type RuntimeRegisteredGame } from '../../src/kit/game-definition.js';
+import { GameIndex } from '../../src/kit/game-index.js';
+import { gameFeatureId } from '../../src/kit/provider.js';
+import type { GameRecordPort } from '../../src/kit/game-records.js';
+import type { GameSessionProvider } from '../../src/kit/session-coordinator.js';
 
 const records: GameRecordPort = {
   record: async () => undefined,

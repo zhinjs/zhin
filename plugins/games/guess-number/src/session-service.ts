@@ -4,7 +4,7 @@ import {
   generateSessionId,
   type GamePlayer,
   type GameSessionDatabase,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { MAX, MAX_ATTEMPTS, MIN, newSecret } from './engine.js';
 import type { GuessSessionRow } from './models.js';
 

@@ -1,5 +1,5 @@
 import { createTranslator, formatList } from 'zhin.js/i18n';
-import type { GamePlayer } from '@zhin.js/game-kit';
+import type { GamePlayer } from '@zhin.js/plugin-game-hub/kit';
 import type { RouletteConfig } from './config.js';
 import { MIN_ROULETTE_PLAYERS, currentPlayer, loserOf, remainingChambers, survivorsOf,
   type RoulettePlayer, type RouletteState } from './engine.js';

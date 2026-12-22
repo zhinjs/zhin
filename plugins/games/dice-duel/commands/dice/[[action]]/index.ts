@@ -1,4 +1,4 @@
-import { gameActionWords, gameCommandAction, gameCommandMatch, replyGameOperation, gamePlayerFromInput, normalizeDiceAction } from '@zhin.js/game-kit';
+import { gameActionWords, gameCommandAction, gameCommandMatch, replyGameOperation, gamePlayerFromInput, normalizeDiceAction } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { getDiceHelp, runDiceCommand } from '../../../src/dice-command.js';
 import { resolveGameServices } from '../../../src/runtime-store.js';

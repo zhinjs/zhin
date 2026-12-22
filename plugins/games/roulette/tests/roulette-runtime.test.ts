@@ -1,5 +1,5 @@
-import { invokeGameCommand } from '../../../../packages/game-kit/tests/command-operation-fixture.js';
-import { channelKey, gamePlayerFromInput, gameTargetFromKey } from '@zhin.js/game-kit';
+import { invokeGameCommand } from '../../hub/tests/kit/command-operation-fixture.js';
+import { channelKey, gamePlayerFromInput, gameTargetFromKey } from '@zhin.js/plugin-game-hub/kit';
 import { EventEmitter } from 'node:events';
 import { RuntimeMessage } from '@zhin.js/core/runtime';
 import { runRouletteCommand } from '../src/roulette-command.js';
@@ -27,9 +27,9 @@ import { RouletteGroupSettings } from '../src/session-service.js';
 
 const bulletChamber = vi.hoisted(() => ({ next: 5 }));
 
-// The cylinder is spun with game-kit's secure random; pin it so every round is reproducible.
-vi.mock('@zhin.js/game-kit', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@zhin.js/game-kit')>(),
+// The cylinder is spun with the game kit's secure random; pin it so every round is reproducible.
+vi.mock('@zhin.js/plugin-game-hub/kit', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@zhin.js/plugin-game-hub/kit')>(),
   secureRandomInt: () => bulletChamber.next,
 }));
 

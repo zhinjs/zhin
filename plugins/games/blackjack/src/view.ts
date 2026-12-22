@@ -1,5 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
-import { buildChoiceKeyboard } from '@zhin.js/game-kit';
+import { buildChoiceKeyboard } from '@zhin.js/plugin-game-hub/kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import { BJ_PREFIX, formatHand, handValue, isBlackjack, TARGET } from './engine.js';
 import type { BjSessionRow } from './models.js';

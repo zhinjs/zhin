@@ -5,7 +5,7 @@ import {
   type GameCommandFormatter,
   type GameIndex,
   type RuntimeRegisteredGame,
-} from '@zhin.js/game-kit';
+} from './kit/index.js';
 import type { Locale } from 'zhin.js/i18n';
 
 export const gameIndexStore = definePluginStore<GameIndex>(

@@ -1,4 +1,4 @@
-import { defineGamePlugin, type InMemoryGameDb } from '@zhin.js/game-kit';
+import { defineGamePlugin, type InMemoryGameDb } from '@zhin.js/plugin-game-hub/kit';
 import type { RouletteConfig } from './src/config.js';
 import { ROULETTE_TABLES, defineHostTables, type RouletteSessionRow } from './src/models.js';
 import { rouletteFeatureGateStore, rouletteServicesToken } from './src/runtime.js';

@@ -7,7 +7,7 @@ import {
   type GameOutcome,
   type GameSessionDatabase,
   type SessionMutationResult,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import {
   activePlayer,
   applyDungeonAction,

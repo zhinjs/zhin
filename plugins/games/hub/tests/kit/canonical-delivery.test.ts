@@ -1,15 +1,15 @@
-import { channelKey } from '../src/board-sender.js';
-import { sendGameSessionMessage } from '../src/session-delivery.js';
+import { channelKey } from '../../src/kit/board-sender.js';
+import { sendGameSessionMessage } from '../../src/kit/session-delivery.js';
 import {
   extractChannelInfo as rssChannel,
   subscriptionScope as rssScope,
-} from '../../../plugins/utils/rss/src/channel.js';
+} from '../../../../utils/rss/src/channel.js';
 import {
   extractChannelInfo as biliChannel,
   subscriptionScope as biliScope,
-} from '../../../plugins/utils/bilibili/src/channel.js';
-import { extractConversation } from '../../../plugins/utils/earthquake/src/conversation.js';
-import { SubscriptionStore, createMemoryState } from '../../../plugins/utils/earthquake/src/subscriptions.js';
+} from '../../../../utils/bilibili/src/channel.js';
+import { extractConversation } from '../../../../utils/earthquake/src/conversation.js';
+import { SubscriptionStore, createMemoryState } from '../../../../utils/earthquake/src/subscriptions.js';
 import { decodeTaskTarget } from 'zhin.js/plugin-runtime';
 
 const target = { endpoint: { adapter: 'icqq', id: 'canonical\0first' }, kind: 'group' as const, id: 'group' };

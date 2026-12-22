@@ -1,4 +1,4 @@
-import { invokeGameCommand } from '../../../../packages/game-kit/tests/command-operation-fixture.js';
+import { invokeGameCommand } from '../../hub/tests/kit/command-operation-fixture.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseCommandDefinition } from 'zhin.js/command';
 import { DisposeStack, scheduleHostToken } from 'zhin.js';
@@ -6,7 +6,7 @@ import {
   createMemoryGameServices,
   plainTextFromSendContent,
   type GameReply,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import plugin from '../plugin.ts';
 import gameCommand from '../commands/guess/[[action]]/index.ts';
 import { GUESS_HELP } from '../src/index.js';

@@ -10,7 +10,7 @@ import {
   type GameRecordPort,
   type RuntimeRegisteredGame,
   type GameSessionProvider,
-} from '@zhin.js/game-kit';
+} from '../src/kit/index.js';
 import plugin from '../plugin.ts';
 import gamesCommand from '../commands/games/[[action]]/index.ts';
 import statsCommand from '../commands/战绩/index.ts';

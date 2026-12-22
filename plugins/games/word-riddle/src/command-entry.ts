@@ -1,4 +1,4 @@
-import { gameActionWords, gameCommandMatch } from '@zhin.js/game-kit';
+import { gameActionWords, gameCommandMatch } from '@zhin.js/plugin-game-hub/kit';
 
 /** The riddle command's short entry (`猜谜`, `猜谜 开始`): its `defineCommand({ match })` (#1250 第 82 批). */
 export const RIDDLE_SHORT_ENTRY = gameCommandMatch(['猜谜'], gameActionWords('riddle'));

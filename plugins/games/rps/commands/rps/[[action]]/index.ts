@@ -1,4 +1,4 @@
-import { gameActionWords, gameCommandAction, gameCommandMatch, replyGameOperation, gamePlayerFromInput, normalizeRpsAction } from '@zhin.js/game-kit';
+import { gameActionWords, gameCommandAction, gameCommandMatch, replyGameOperation, gamePlayerFromInput, normalizeRpsAction } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { getRpsHelp, runRpsCommand } from '../../../src/rps-command.js';
 import { resolveGameServices } from '../../../src/runtime-store.js';

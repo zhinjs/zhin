@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DeterministicRandom } from '@zhin.js/game-kit';
+import { DeterministicRandom } from '@zhin.js/plugin-game-hub/kit';
 import {
   activePlayer,
   applyDungeonAction,

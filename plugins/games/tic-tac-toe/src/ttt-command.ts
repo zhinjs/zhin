@@ -1,5 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
-import { formatGameHelp, gameCommandHint, gameCommandFeedback, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { formatGameHelp, gameCommandHint, gameCommandFeedback, channelKey, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import { formatPlayerWithMark, formatRosterLine } from './player-label.js';
 import { startBotGame, startPvpGame } from './game-flow.js';
 import type { SessionServices } from './session-service.js';

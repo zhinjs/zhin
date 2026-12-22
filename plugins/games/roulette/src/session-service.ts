@@ -7,7 +7,7 @@ import {
   type GamePlayer,
   type GameOutcome,
   type GameSessionDatabase,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import type { RouletteConfig } from './config.js';
 import {
   cancelGame,

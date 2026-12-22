@@ -24,7 +24,8 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/dependency` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/devteam` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/feature-kit` | merged into `@zhin.js/kernel` | `@zhin.js/kernel` (also for `declare module`) | rewrite imports, remove the dependency |
-| `@zhin.js/game-shared` | renamed `@zhin.js/game-kit` | `@zhin.js/game-kit` (rewrite against its current exports) | rewrite imports, remove the dependency |
+| `@zhin.js/game-kit` | merged into `@zhin.js/plugin-game-hub` | `@zhin.js/plugin-game-hub/kit`; in `zhin.features` write `{ "package": "@zhin.js/plugin-game-hub", "feature": "game" }` | rewrite the imports and the manifest, depend on `@zhin.js/plugin-game-hub`. Upgrade `zhin.js` and every game plugin together; a new game enabled next to one still on the old package fails with `Conflicting Feature provider: zhin.game` |
+| `@zhin.js/game-shared` | merged into `@zhin.js/plugin-game-hub` | `@zhin.js/plugin-game-hub/kit` (rewrite against its current exports) | rewrite the imports, depend on `@zhin.js/plugin-game-hub` |
 | `@zhin.js/hmr` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/host-http` | renamed `@zhin.js/http` | `@zhin.js/http`; the `/node` and `/bridge` subpaths stay (also for `declare module`) | rewrite imports, remove the dependency |
 | `@zhin.js/host-http-contract` | merged into `@zhin.js/http` | `@zhin.js/http/contract` | rewrite imports, depend on `@zhin.js/http` instead |

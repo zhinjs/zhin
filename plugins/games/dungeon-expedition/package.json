@@ -44,7 +44,7 @@
   "license": "MIT",
   "dependencies": {
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/game-kit": "workspace:*"
+    "@zhin.js/plugin-game-hub": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
@@ -86,7 +86,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/game-kit",
+        "package": "@zhin.js/plugin-game-hub",
+        "feature": "game",
         "api": "^1.0.0"
       }
     ],

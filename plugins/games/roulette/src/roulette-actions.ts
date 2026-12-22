@@ -1,5 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
-import type { GamePlayer } from '@zhin.js/game-kit';
+import type { GamePlayer } from '@zhin.js/plugin-game-hub/kit';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
 import localeEn from './locales/en.json' with { type: 'json' };
 export type RouletteCommandAction =

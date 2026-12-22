@@ -1,5 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
-import { buildChoiceKeyboard } from '@zhin.js/game-kit';
+import { buildChoiceKeyboard } from '@zhin.js/plugin-game-hub/kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { ChainSessionRow } from './models.js';
 import { CHAIN_PREFIX, getGloss, idiomCount, modeLabel, promptLine } from './engine.js';

@@ -3,7 +3,7 @@ import { channelKey,
   createMemoryGameServices,
   plainTextFromSendContent,
   type GamePlayer,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import {
   handleGuessChoice,
   processGuess,

@@ -1,4 +1,4 @@
-import { channelKey } from '../src/board-sender.js';
+import { channelKey } from '../../src/kit/board-sender.js';
 /**
  * 第二轮审计修复的回归测试
  * - grid-keyboard：postChoices 编号从可落子格子数后续起，不覆盖格子映射
@@ -7,13 +7,13 @@ import { channelKey } from '../src/board-sender.js';
  * - game-records：按 Host/插件作用域取库
  */
 import { describe, expect, it, vi } from 'vitest';
-import { buildGridKeyboard, type GridCell } from '../src/grid-keyboard.js';
-import { boardMessageMatches } from '../src/game-session.js';
-import { createInMemoryGameDb } from '../src/memory-db.js';
+import { buildGridKeyboard, type GridCell } from '../../src/kit/grid-keyboard.js';
+import { boardMessageMatches } from '../../src/kit/game-session.js';
+import { createInMemoryGameDb } from '../../src/kit/memory-db.js';
 import {
   GameRecordStore,
   type GameRecordDatabase,
-} from '../src/game-records.js';
+} from '../../src/kit/game-records.js';
 
 describe('audit fixes: grid fallback 编号', () => {
   it('postChoices 编号从可落子格子数后续起，不覆盖格子映射', () => {

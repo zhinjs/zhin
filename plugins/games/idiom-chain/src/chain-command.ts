@@ -1,4 +1,4 @@
-import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import { createTranslator, resolveLocale, type Locale } from 'zhin.js/i18n';
 import { continueGame, startGame } from './game-flow.js';
 import { cachedIdiomCount, modeLabel, promptLine, type MatchMode } from './idiom-provider.js';

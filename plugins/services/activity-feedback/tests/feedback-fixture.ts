@@ -1,6 +1,6 @@
 import { activityFeedbackSource, type AIEventPayload, type ActivityFeedbackSource } from '@zhin.js/agent';
 import type { OutboundHost, CapturedOutboundOperation } from 'zhin.js/plugin-runtime';
-import { plainTextFromSendContent } from '../../../../packages/game-kit/src/send-content-text.js';
+import { plainTextFromSendContent } from '../../../../plugins/games/hub/src/kit/send-content-text.js';
 
 /** Explicit test operation hook; production events use Core's captured RuntimeMessage. */
 export function withOperation<T extends { conversation: ActivityFeedbackSource['target'] }>(message: T): T {

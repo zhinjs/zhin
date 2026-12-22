@@ -4,7 +4,7 @@ import {
   plainTextFromSendContent,
   type GameEventSession,
   type InMemoryGameDb,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { outboundHostToken } from 'zhin.js';
 import { defineHostTables, type TttSessionRow } from './src/models.js';
 import { gameServicesToken } from './src/runtime-store.js';

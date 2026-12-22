@@ -24,13 +24,13 @@ describe('sync-publishing-manifest', () => {
   it('rewrites only the manifest section with group counts', () => {
     const packages = [
       { name: '@x/a', dir: 'basic/a', group: 'basic/' },
-      { name: '@x/b', dir: 'packages/game-kit', group: 'packages/game-kit' },
+      { name: '@x/b', dir: 'packages/standalone', group: 'packages/standalone' },
     ];
     expect(renderManifest(packages)).toContain('### `basic/`（1）\n\n- [ ] `@x/a` — `basic/a`');
     const doc = '# T\n\n## 包清单\n\nstale\n\n## 之后\n\nkeep\n';
     const next = syncManifest(doc, packages);
     expect(next.startsWith('# T\n\n## 包清单\n\n以下 2 个')).toBe(true);
-    expect(next).toContain('### `packages/game-kit`（1）');
+    expect(next).toContain('### `packages/standalone`（1）');
     expect(next.endsWith('\n\n## 之后\n\nkeep\n')).toBe(true);
     expect(next).not.toContain('stale');
   });

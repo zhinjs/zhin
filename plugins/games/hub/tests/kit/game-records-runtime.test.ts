@@ -1,6 +1,6 @@
-import { channelKey } from '../src/board-sender.js';
+import { channelKey } from '../../src/kit/board-sender.js';
 import { describe, expect, it, vi } from 'vitest';
-import { GameRecordStore, type GameRecordDatabase } from '../src/game-records.js';
+import { GameRecordStore, type GameRecordDatabase } from '../../src/kit/game-records.js';
 
 function createDatabase() {
   const create = vi.fn(async () => undefined);

@@ -1,4 +1,4 @@
-import { channelKey, createMemoryGameServices, plainTextFromSendContent, type GamePlayer } from '@zhin.js/game-kit';
+import { channelKey, createMemoryGameServices, plainTextFromSendContent, type GamePlayer } from '@zhin.js/plugin-game-hub/kit';
 import { handleChoice, startAdventure } from '../src/game-flow.js';
 import { getAdvHelp } from '../src/adv-command.js';
 import { createServices } from '../src/session-service.js';

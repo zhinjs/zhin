@@ -1,5 +1,5 @@
 import { createTranslator, type Locale } from 'zhin.js/i18n';
-import { secureRandomIntInclusive } from '@zhin.js/game-kit';
+import { secureRandomIntInclusive } from '@zhin.js/plugin-game-hub/kit';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
 import localeEn from './locales/en.json' with { type: 'json' };
 
