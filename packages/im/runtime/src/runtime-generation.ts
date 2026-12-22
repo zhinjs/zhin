@@ -15,7 +15,7 @@ export interface RuntimeGenerationModel {
   readonly graph: ProjectGraph;
   readonly providers: ReadonlyMap<FeatureId, FeatureProvider>;
   readonly rootsByFeature: ReadonlyMap<FeatureId, readonly CapabilityRoot[]>;
-  readonly featureIdsByPackageRoot: ReadonlyMap<string, FeatureId>;
+  readonly featureIdsByProvider: ReadonlyMap<string, FeatureId>;
   readonly scopes: ReadonlyMap<PluginId, Scope>;
   readonly assets: GenerationAssets;
 }

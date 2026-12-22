@@ -38,10 +38,12 @@ export function assertFeatureApi(
   owner: ResolvedPackage,
   reference: PackageReference,
   feature: ResolvedPackage,
+  /** The featureApi of the selected provider (named providers may declare their own). */
+  providerFeatureApi?: string,
 ): void {
-  const actual = feature.packageJson.zhin.type === 'feature'
+  const actual = providerFeatureApi ?? (feature.packageJson.zhin.type === 'feature'
     ? feature.packageJson.zhin.featureApi
-    : undefined;
+    : undefined);
   if (actual && !semver.valid(actual)) {
     throw new PackageContractError(
       feature.name,

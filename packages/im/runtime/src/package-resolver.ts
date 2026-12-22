@@ -1,6 +1,6 @@
 import { access, readFile, readdir, realpath } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve } from 'node:path';
-import { parsePackageJson, type ManifestWarning, type PackageJson } from './manifest.js';
+import { parsePackageJson, type ManifestWarning, type PackageJson, type ZhinFeatureProviderEntry } from './manifest.js';
 
 export interface ResolvedPackage {
   readonly name: string;
@@ -158,13 +158,28 @@ export class NodePackageResolver implements PackageResolver {
     const entry = declaredEntry === undefined
       ? undefined
       : await resolveRuntimeEntry(normalized, declaredEntry, source);
-    const packageJson = entry === undefined || entry === declaredEntry
+    // Named Feature providers (`zhin.providers`) resolve like the entry: source in a workspace,
+    // built JavaScript from node_modules.
+    const declaredProviders = parsedPackageJson.zhin.providers;
+    let providers = declaredProviders;
+    if (declaredProviders !== undefined) {
+      const resolved: Record<string, ZhinFeatureProviderEntry> = {};
+      let changed = false;
+      for (const [name, provider] of Object.entries(declaredProviders)) {
+        const providerEntry = await resolveRuntimeEntry(normalized, provider.entry, source);
+        changed ||= providerEntry !== provider.entry;
+        resolved[name] = providerEntry === provider.entry ? provider : Object.freeze({ ...provider, entry: providerEntry });
+      }
+      if (changed) providers = Object.freeze(resolved);
+    }
+    const packageJson = (entry === undefined || entry === declaredEntry) && providers === declaredProviders
       ? parsedPackageJson
       : Object.freeze({
           ...parsedPackageJson,
           zhin: Object.freeze({
             ...parsedPackageJson.zhin,
-            entry,
+            ...(entry !== undefined ? { entry } : {}),
+            ...(providers !== undefined ? { providers } : {}),
           }),
         });
     const result = Object.freeze({

@@ -155,7 +155,7 @@ export class SubtreeGenerationPreparer {
       const ownership = SourceOwnershipIndex.fromGeneration(
         this.graph,
         snapshot,
-        this.model.featureIdsByPackageRoot,
+        this.model.featureIdsByProvider,
       );
       const replacements = new Map(plugins.createdScopeDisposers());
       // Local prepare still commits a complete immutable generation. The
@@ -235,7 +235,7 @@ function assertCompatibleTopology(
 }
 
 function featureRoots(node: PluginGraphNode): readonly string[] {
-  return node.features.map((feature) => feature.package.root);
+  return node.features.map((feature) => feature.key);
 }
 
 function sameValues(left: readonly unknown[], right: readonly unknown[]): boolean {

@@ -1,7 +1,7 @@
 import { normalizeSourcePath } from './source-path.js';
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { CapabilityId, FeatureId, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
-import type { ZhinFeatureManifest } from './manifest.js';
+
 import type { ModuleWatchRoot } from './module-runtime.js';
 import type { ProjectGraph, PluginGraphNode } from './project-graph.js';
 import { PLATFORM_FEATURE_CARRIER, PLATFORM_FEATURE_FACADE } from './platform-features.js';
@@ -36,7 +36,7 @@ export class SourceOwnershipIndex {
   static fromGeneration(
     graph: ProjectGraph,
     snapshot: RuntimeSnapshot,
-    featureIdsByPackageRoot: ReadonlyMap<string, FeatureId>,
+    featureIdsByProvider: ReadonlyMap<string, FeatureId>,
   ): SourceOwnershipIndex {
     const index = new SourceOwnershipIndex();
     for (const pkg of graph.packages.values()) {
@@ -74,13 +74,13 @@ export class SourceOwnershipIndex {
           source: resolve(packageRoot, 'package.json'),
           role: 'manifest',
           owner: node.id,
-          feature: featureIdsByPackageRoot.get(packageRoot),
+          feature: featureIdsByProvider.get(requirement.key),
         });
         index.add({
-          source: resolve(packageRoot, (requirement.package.packageJson.zhin as ZhinFeatureManifest).entry),
+          source: resolve(packageRoot, requirement.provider.entry),
           role: 'feature',
           owner: node.id,
-          feature: featureIdsByPackageRoot.get(packageRoot),
+          feature: featureIdsByProvider.get(requirement.key),
         });
       }
     });
