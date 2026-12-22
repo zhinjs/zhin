@@ -40,7 +40,7 @@ Endpoint 直接继承 `@imhelper/milky-v1` 的 `MilkyV1Client`；当前操作的
 
 1. 启动兼容 Milky 的实现，并记录 HTTP API 与事件连接地址。
 2. 正向 WS/SSE 需 Zhin 主动可达实现端；Webhook/反向 WS 需实现端可达 Zhin HTTP Host。
-3. 两端配置相同的 `access_token`，生产环境不要暴露无鉴权接口。
+3. 两端配置相同的 `access_token`，生产环境不要暴露无鉴权接口；Webhook 与反向 WS 未配 `access_token` 时只接受本机直连。
 
 ## 最小配置
 
@@ -52,7 +52,7 @@ plugins:
 milky:
   connection: ws
   reconnect_interval: 5000
-  heartbeat_interval: 30000
+  heartbeat_interval: 30000 # 连续 2 次心跳无任何应答即断开重连
   endpoints:
     - id: milky-bot
       baseUrl: "http://127.0.0.1:8080"

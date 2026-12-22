@@ -8,6 +8,7 @@
     "expandFailed": "Could not expand the URL: {detail}",
     "serviceError": "is.gd returned HTTP {status}",
     "noResult": "The shortening service did not return a URL.",
-    "expandError": "Could not expand the URL (HTTP {status})"
+    "expandError": "Could not expand the URL (HTTP {status})",
+    "timeout": "The service did not respond in time. Try again later"
   }
 }

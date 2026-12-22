@@ -5,6 +5,7 @@
  *
  * 并行执行只读检查，按 CPU 核心数限制并发；会原地构建 workspace
  * 产物的检查单独串行，避免测试读取半写入的 lib/ 文件。
+ * 设 HARNESS_SOURCE_ONLY=1 只跑不依赖构建产物的轻量检查（PR CI 的 contracts 用）。
  * 设 HARNESS_SEQUENTIAL=1 回退到串行模式（调试用）。
  */
 import { exec } from 'node:child_process';
@@ -18,6 +19,8 @@ const repoRoot = path.resolve(__dirname, '..');
 
 const skipUnitTests = process.env.HARNESS_SKIP_TEST === '1';
 const skipUiAudit = process.env.HARNESS_SKIP_UI_AUDIT === '1';
+// PR CI (`contracts`) runs only the checks that need no built packages; type-check runs beside them.
+const sourceOnly = process.env.HARNESS_SOURCE_ONLY === '1';
 const sequential = process.env.HARNESS_SEQUENTIAL === '1';
 const concurrency = sequential ? 1 : Math.min(availableParallelism(), 4);
 
@@ -351,7 +354,8 @@ const checks = [
     command: 'pnpm check:a2a-mesh',
     description: '禁止残留 MCP Agent Mesh v1 符号',
   },
-].filter((c) => !(skipUnitTests && c.name === 'Unit Tests') && !(skipUiAudit && c.name === 'Plugin UI Audit'));
+].filter((c) => !(skipUnitTests && c.name === 'Unit Tests') && !(skipUiAudit && c.name === 'Plugin UI Audit'))
+  .filter((c) => !sourceOnly || !(HEAVY_CHECKS.has(c.name) || EXCLUSIVE_CHECKS.has(c.name) || c.name === 'Plugin UI Audit'));
 
 function executeCheck(check) {
   return new Promise((resolve) => {
@@ -421,7 +425,7 @@ async function main() {
   const heavy = checks.filter((c) => (
     HEAVY_CHECKS.has(c.name) && !EXCLUSIVE_CHECKS.has(c.name)
   ));
-  const light = checks.filter((c) => !HEAVY_CHECKS.has(c.name));
+  const light = checks.filter((c) => !HEAVY_CHECKS.has(c.name) && !EXCLUSIVE_CHECKS.has(c.name));
 
   const mode = sequential ? 'sequential' : `parallel (concurrency=${concurrency})`;
   console.log(`Running ${checks.length} harness checks [${mode}]...`);

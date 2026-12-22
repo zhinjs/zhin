@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { receiveOneBotLikeSideEvent } from '../src/dispatch.js';
-import { mapNoticeParts } from '../src/normalize.js';
+import { receiveOneBotLikeSideEvent } from '../../src/onebot/dispatch.js';
+import { mapNoticeParts } from '../../src/onebot/normalize.js';
 
 async function canonical(platform: string, raw: Record<string, unknown>) {
   const emitted: Array<Record<string, any>> = [];

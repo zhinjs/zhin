@@ -121,4 +121,15 @@ describe("agentLoop resolveMissingTool", () => {
 
     expect(JSON.stringify(results[0])).toContain("Unknown tool: read_file\"");
   });
+
+  it("appends an auto-loaded tool instead of filling its deferred slot", async () => {
+    const { executed } = await run({
+      tools: [tool("discover"), { ...tool("read_file"), deferLoading: true }, tool("loaded_earlier")],
+      resolveMissingTool: async (name) => tool(name),
+    });
+    expect(executed).toEqual(["read_file"]);
+    expect(contexts[1]!.tools!.map((entry) => [entry.name, entry.deferLoading === true])).toEqual([
+      ["discover", false], ["loaded_earlier", false], ["read_file", false],
+    ]);
+  });
 });

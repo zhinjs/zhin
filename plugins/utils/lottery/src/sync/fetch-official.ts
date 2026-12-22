@@ -33,13 +33,19 @@ function ticaiHeaders(): Record<string, string> {
   };
 }
 
+/** Bounds one page request including its body, so a stalled source cannot hang the daily pipeline. */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 async function fetchJson<T>(
   url: string,
   headers: Record<string, string>,
   fetchImpl: typeof fetch,
 ): Promise<T> {
-  const res = await fetchImpl(url, { headers });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`HTTP ${res.status}`);
+  }
   return (await res.json()) as T;
 }
 

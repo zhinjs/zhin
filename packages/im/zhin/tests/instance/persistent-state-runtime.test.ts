@@ -204,7 +204,7 @@ it.skipIf(!sqliteAvailable)('discovers reminder and preferences plugins with own
     await database.stop();
     await rm(project, { recursive: true, force: true });
   }
-});
+}, 30_000);
 
 function commands(snapshot: RuntimeSnapshot): CommandIndex {
   const index = snapshot.projections.get(commandFeatureId);

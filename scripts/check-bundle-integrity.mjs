@@ -21,12 +21,17 @@
  *          `pnpm check:bundle-integrity` works on a fresh checkout.
  * --skip-unbuilt  skip packages without `lib/` (CI's build job checks only what it built).
  */
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import * as path from 'node:path';
+import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BUNDLE_OUT_DIR, bundleEntries, bundleOptions, loadEsbuild, parseExtraEntries } from './bundle-package.mjs';
 
+const run = promisify(execFile);
+const ts = createRequire(import.meta.url)('typescript');
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WORKSPACE_DIRS = ['basic', 'packages', 'plugins'];
 const REFERENCE_DIR = '.bundle-integrity';
@@ -79,7 +84,7 @@ function runtimeSourceFiles(packageDir, esbuild) {
   }).map((file) => `src/${file}`);
 }
 
-function exportNames(packageDir, files) {
+async function exportNames(packageDir, files) {
   const script = `
     const files = JSON.parse(process.argv[1]);
     const result = {};
@@ -93,13 +98,50 @@ function exportNames(packageDir, files) {
     }
     process.stdout.write(JSON.stringify(result));
   `;
-  const output = execFileSync(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(files)], {
+  const { stdout } = await run(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(files)], {
     cwd: packageDir,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, NODE_ENV: 'production' },
   });
-  return JSON.parse(output);
+  return JSON.parse(stdout);
+}
+
+/** Parsed dependency declarations (lib.*.d.ts, @types, built packages), shared by every package. */
+const declarationFiles = new Map();
+
+/**
+ * `tsc -p tsconfig.json --noCheck --outDir <referenceDir>` in this process, so the declarations
+ * every package needs are parsed once instead of once per package.
+ */
+function emitReference(packageDir, referenceDir) {
+  const parsed = ts.getParsedCommandLineOfConfigFile(
+    path.join(packageDir, 'tsconfig.json'),
+    { outDir: referenceDir, declaration: false, declarationMap: false, noCheck: true },
+    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: failOnDiagnostics },
+  );
+  failOnDiagnostics(...parsed.errors);
+  const host = ts.createCompilerHost(parsed.options);
+  const read = host.getSourceFile.bind(host);
+  host.getCurrentDirectory = () => packageDir;
+  host.getSourceFile = (file, options, ...rest) => {
+    if (!file.endsWith('.d.ts')) return read(file, options, ...rest);
+    const key = [file, options.languageVersion, options.impliedNodeFormat, options.jsDocParsingMode].join('|');
+    if (!declarationFiles.has(key)) declarationFiles.set(key, read(file, options, ...rest));
+    return declarationFiles.get(key);
+  };
+  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options, host });
+  const { emitSkipped, diagnostics } = program.emit();
+  failOnDiagnostics(...program.getOptionsDiagnostics(), ...program.getSyntacticDiagnostics(), ...diagnostics);
+  if (emitSkipped) throw new Error(`${packageDir}: TypeScript emitted no reference build`);
+}
+
+function failOnDiagnostics(...diagnostics) {
+  const errors = diagnostics.filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error);
+  if (errors.length === 0) return;
+  throw new Error(ts.formatDiagnostics(errors, {
+    getCanonicalFileName: (file) => file, getCurrentDirectory: () => repoRoot, getNewLine: () => '\n',
+  }));
 }
 
 async function checkPackage(packageDir) {
@@ -162,15 +204,11 @@ async function checkPackage(packageDir) {
   const referenceDir = path.join(packageDir, REFERENCE_DIR);
   fs.rmSync(referenceDir, { recursive: true, force: true });
   try {
-    const tsc = path.join(packageDir, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
-    execFileSync(tsc, ['-p', 'tsconfig.json', '--outDir', REFERENCE_DIR, '--declaration', 'false', '--declarationMap', 'false', '--noCheck'], {
-      cwd: packageDir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: process.platform === 'win32',
-    });
+    emitReference(packageDir, referenceDir);
     const exportEntries = entries.filter((entry) => entry.subpath !== null);
-    const bundled = exportNames(packageDir, exportEntries.map((entry) => `${BUNDLE_OUT_DIR}/${entry.out}.js`));
-    const reference = exportNames(packageDir, exportEntries.map((entry) => `${REFERENCE_DIR}/${entry.out}.js`));
+    const [bundled, reference] = await Promise.all([BUNDLE_OUT_DIR, REFERENCE_DIR].map((dir) => (
+      exportNames(packageDir, exportEntries.map((entry) => `${dir}/${entry.out}.js`))
+    )));
     for (const entry of exportEntries) {
       const got = bundled[`${BUNDLE_OUT_DIR}/${entry.out}.js`];
       const want = reference[`${REFERENCE_DIR}/${entry.out}.js`];
@@ -208,8 +246,16 @@ async function main() {
       shell: process.platform === 'win32',
     });
   }
-  const problems = [];
-  for (const packageDir of packages) problems.push(...await checkPackage(packageDir));
+  // Compiling is serial in this process; the import probes run in child processes alongside it.
+  const results = new Array(packages.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(availableParallelism(), packages.length) }, async () => {
+    while (next < packages.length) {
+      const index = next++;
+      results[index] = await checkPackage(packages[index]);
+    }
+  }));
+  const problems = results.flat();
   if (problems.length > 0) {
     console.error(`check:bundle-integrity: ${problems.length} problem(s)`);
     for (const problem of problems) console.error(`  - ${problem}`);

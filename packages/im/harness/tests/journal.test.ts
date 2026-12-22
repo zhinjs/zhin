@@ -352,6 +352,67 @@ describe.skipIf(!sqliteAvailable)('DatabaseEngagementJournal cross-process safet
     expect(read.map(e => [e.seq, e.type])).toEqual([[0, 'engagement_opened'], [1, 'mail_admitted']]);
   });
 
+  /** Counts statements by kind over a real sqlite journal database. */
+  async function countingJournal(retention?: JournalRetention) {
+    const db = Registry.create<Record<string, object>, 'sqlite'>('sqlite', { filename: ':memory:' });
+    defineEngagementEventModel(db);
+    await db.start();
+    const raw = db as unknown as EngagementJournalDatabase;
+    const counts = { select: 0, insert: 0, delete: 0 };
+    const counting: EngagementJournalDatabase = {
+      select: (t, f) => { counts.select++; return raw.select(t, f); },
+      insert: (t, row) => { counts.insert++; return raw.insert(t, row); },
+      delete: (t, c) => { counts.delete++; return raw.delete(t, c); },
+    };
+    return { raw, counts, journal: new DatabaseEngagementJournal(counting, { retention }) };
+  }
+
+  it('reads the table only for the first append of an engagement and not to compact a short one', async () => {
+    const { counts, journal } = await countingJournal();
+    for (let i = 0; i < 4; i++) await journal.append(ev('a'));
+    await journal.append({ engagementId: 'a', at: 1000, type: 'engagement_closed', data: { status: 'completed' } });
+    await journal.compact('a');
+    expect(counts).toEqual({ select: 1, insert: 5, delete: 0 });
+    // Compaction forgets the seq, so a later append reads it back and continues.
+    expect((await journal.append(ev('a'))).seq).toBe(5);
+    expect(counts.select).toBe(2);
+  });
+
+  it('re-reads the seq when another process appended in between', async () => {
+    const { raw, journal } = await countingJournal();
+    await journal.append(ev('a'));
+    await new DatabaseEngagementJournal(raw).append(ev('a'));
+    await new DatabaseEngagementJournal(raw).append(ev('a'));
+    expect((await journal.append(ev('a'))).seq).toBe(3);
+    expect((await journal.append(ev('a'))).seq).toBe(4);
+  });
+
+  it('continues after compaction renumbered the events', async () => {
+    const { journal } = await countingJournal();
+    await journal.append({ engagementId: 'a', at: 1000, type: 'engagement_opened', data: {} });
+    for (let i = 0; i < 25; i++) await journal.append({ engagementId: 'a', at: 1000, type: 'turn_started', data: {} });
+    await journal.append({ engagementId: 'a', at: 1000, type: 'engagement_closed', data: { status: 'completed' } });
+    await journal.compact('a');
+    const length = (await journal.read('a')).length;
+    expect(length).toBeLessThan(27);
+    expect((await journal.append(ev('a'))).seq).toBe(length);
+  });
+
+  it('prunes by the last event and starts a pruned engagement over', async () => {
+    const { counts, journal } = await countingJournal({ maxAgeMs: 10 * DAY, maxEventsPerEngagement: 100 });
+    await journal.append(ev('old', DAY));
+    await journal.append(ev('mixed', DAY));
+    await journal.append(ev('mixed', 19 * DAY));
+    await journal.append(ev('fresh', 19 * DAY));
+    counts.select = 0;
+    expect(await journal.prune(20 * DAY)).toBe(1);
+    // One query for the candidates, one for each candidate; `fresh` is never read.
+    expect(counts.select).toBe(3);
+    expect(await journal.read('old')).toHaveLength(0);
+    expect(await journal.read('mixed')).toHaveLength(2);
+    expect((await journal.append(ev('old', 20 * DAY))).seq).toBe(0);
+  });
+
   it('gives up after bounded retries and rethrows non-conflict errors', async () => {
     const failing: EngagementJournalDatabase = {
       select: () => ({ where: async () => [] }),

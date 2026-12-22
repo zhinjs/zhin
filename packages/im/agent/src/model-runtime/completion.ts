@@ -197,6 +197,7 @@ export function resolveModelDescriptor(
     ...(sdk ? { sdk } : {}),
     ...(promptFamily ? { promptFamily } : {}),
     ...(nativeDeferredTools !== undefined ? { nativeDeferredTools } : {}),
+    ...(traits.toolChoiceNone === true ? { toolChoiceNone: true } : {}),
     ...(promptCacheRouting ? { promptCacheRouting } : {}),
     ...(unsupportedRequestOptions ? { unsupportedRequestOptions } : {}),
     ...(midConversationSystem ? { midConversationSystem } : {}),

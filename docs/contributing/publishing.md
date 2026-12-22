@@ -196,10 +196,9 @@ done < names.txt
 - [ ] `@zhin.js/http` — `packages/host/http`
 - [ ] `@zhin.js/mcp` — `packages/host/mcp`
 
-### `packages/im/`（22）
+### `packages/im/`（21）
 
 - [ ] `@zhin.js/adapter` — `packages/im/adapter`
-- [ ] `@zhin.js/adapter-onebot-events` — `packages/im/adapter-onebot-events`
 - [ ] `@zhin.js/agent` — `packages/im/agent`
 - [ ] `@zhin.js/agent-feature` — `packages/im/agent-feature`
 - [ ] `@zhin.js/ai` — `packages/im/ai`

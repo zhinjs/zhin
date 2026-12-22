@@ -1,4 +1,4 @@
-import { receiveOneBotLikeSideEvent, type OneBotLikeRawEvent } from '@zhin.js/adapter-onebot-events';
+import { receiveOneBotLikeSideEvent, type OneBotLikeRawEvent } from '@zhin.js/adapter/onebot';
 import type { EndpointEventEmitter } from 'zhin.js/adapter';
 import { formatCompact, type getAdapterLogger } from '@zhin.js/logger';
 import type { ApproveJoinRequestOptions } from 'qq-official-bot';

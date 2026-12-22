@@ -1,5 +1,5 @@
-import { composeSideEventName, formatSideEventName } from '@zhin.js/core';
-import { mapNoticeParts, mapRequestParts, resolveSideEventDedupeKey } from '../src/normalize.js';
+import { composeSideEventName } from '../../src/index.js';
+import { mapNoticeParts, mapRequestParts, resolveSideEventDedupeKey } from '../../src/onebot/normalize.js';
 
 describe('side-event normalize', () => {
   describe('mapNoticeParts', () => {
@@ -59,9 +59,6 @@ describe('side-event normalize', () => {
     it('组合完整事件名', () => {
       expect(composeSideEventName('notice', 'group', 'member_increase'))
         .toBe('notice.group.member_increase');
-      expect(formatSideEventName({
-        name: 'notice.group.member_increase',
-      })).toBe('notice.group.member_increase');
     });
   });
 

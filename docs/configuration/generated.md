@@ -1162,7 +1162,7 @@ outline: [2, 3]
 | `lark.endpoints[].appId` | string | 是 | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | 是 | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | 否 | — | Lark encrypt key |
-| `lark.endpoints[].verificationToken` | string | 否 | — | Lark verification token |
+| `lark.endpoints[].verificationToken` | string | 否 | — | Lark verification token. Webhook mode needs this or encryptKey; without both, remote callbacks are rejected. |
 | `lark.endpoints[].webhookPath` | string | 否 | — | — |
 | `lark.endpoints[].apiBaseUrl` | string | 否 | — | — |
 | `lark.endpoints[].isFeishu` | boolean | 否 | — | — |
@@ -1620,7 +1620,7 @@ outline: [2, 3]
 | `telegram.webhook` | object | 否 | — | Webhook settings when polling is false. |
 | `telegram.webhook.domain` | string | 否 | — | — |
 | `telegram.webhook.path` | string | 否 | `"/telegram/webhook"` | — |
-| `telegram.webhook.secretToken` | string | 否 | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
+| `telegram.webhook.secretToken` | string | 否 | — | Verified via X-Telegram-Bot-Api-Secret-Token. Derived from the bot token when omitted. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | 否 | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | 否 | `"https://api.telegram.org"` | — |
 | `telegram.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |

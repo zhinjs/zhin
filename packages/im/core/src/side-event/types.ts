@@ -48,7 +48,4 @@ export type ComposedSystemName =
   | 'system.online'
   | (string & {});
 
-export interface SideEventParts {
-  scene_type: string;
-  sub_type: string;
-}
+export type { SideEventParts } from '@zhin.js/adapter';

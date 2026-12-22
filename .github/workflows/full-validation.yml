@@ -353,53 +353,34 @@ jobs:
     timeout-minutes: 25
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: true
+      # One broken runtime (for example a registry refusing Windows installs) must not hide
+      # the results of the others.
+      fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            node-version: 22
-            shard: 1
-            total-shards: 2
-          - os: ubuntu-latest
-            node-version: 22
-            shard: 2
-            total-shards: 2
-          - os: ubuntu-latest
-            node-version: 24
-            shard: 1
-            total-shards: 4
-          - os: ubuntu-latest
-            node-version: 24
-            shard: 2
-            total-shards: 4
-          - os: ubuntu-latest
-            node-version: 24
-            shard: 3
-            total-shards: 4
-          - os: ubuntu-latest
-            node-version: 24
-            shard: 4
-            total-shards: 4
-          - os: ubuntu-latest
-            node-version: 26
-            shard: 1
-            total-shards: 2
-          - os: ubuntu-latest
-            node-version: 26
-            shard: 2
-            total-shards: 2
-          - os: windows-latest
-            node-version: 22
-            shard: 1
-            total-shards: 1
-          - os: windows-latest
-            node-version: 24
-            shard: 1
-            total-shards: 1
-          - os: windows-latest
-            node-version: 26
-            shard: 1
-            total-shards: 1
+        # A release batch validates Node 24 on Linux; the nightly run adds the other runtimes.
+        include: >-
+          ${{ fromJSON(inputs.mode == 'release' &&
+          '[{"os":"ubuntu-latest","node-version":24,"shard":1,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":2,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":3,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":4,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":5,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":6,"total-shards":6}]'
+          ||
+          '[{"os":"ubuntu-latest","node-version":24,"shard":1,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":2,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":3,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":4,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":5,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":24,"shard":6,"total-shards":6},
+            {"os":"ubuntu-latest","node-version":22,"shard":1,"total-shards":2},
+            {"os":"ubuntu-latest","node-version":22,"shard":2,"total-shards":2},
+            {"os":"ubuntu-latest","node-version":26,"shard":1,"total-shards":2},
+            {"os":"ubuntu-latest","node-version":26,"shard":2,"total-shards":2},
+            {"os":"windows-latest","node-version":22,"shard":1,"total-shards":1},
+            {"os":"windows-latest","node-version":24,"shard":1,"total-shards":1},
+            {"os":"windows-latest","node-version":26,"shard":1,"total-shards":1}]'
+          ) }}
     steps:
       - name: setup pnpm
         uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v4
@@ -430,29 +411,27 @@ jobs:
       # Existing package credential for cross-organization @icqqjs dependencies.
       # Only this script-free install receives the existing PERSONAL_TOKEN credential.
       - name: install dependencies
-        if: ${{ inputs.mode != 'release' || (matrix.os == 'ubuntu-latest' && matrix.node-version == 24) }}
         run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
         env:
           NPM_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
 
       - name: run dependency lifecycle scripts without registry credentials
-        if: ${{ inputs.mode != 'release' || (matrix.os == 'ubuntu-latest' && matrix.node-version == 24) }}
         run: pnpm rebuild
 
       # Avoid per-package pnpm/cmd orchestrators on Windows. The same package
       # scripts run serially in dependency order under one pnpm process.
       - name: verify Windows build failure handling
-        if: ${{ runner.os == 'Windows' && inputs.mode != 'release' }}
+        if: ${{ runner.os == 'Windows' }}
         run: pnpm exec vitest run scripts/ci/build-windows.test.ts
 
       - name: build packages (Windows)
-        if: ${{ runner.os == 'Windows' && inputs.mode != 'release' }}
+        if: ${{ runner.os == 'Windows' }}
         run: ./scripts/ci/build-windows.ps1
         env:
           CI_NODE_VERSION: ${{ matrix.node-version }}
 
       - name: upload Windows build resource samples
-        if: ${{ always() && runner.os == 'Windows' && inputs.mode != 'release' }}
+        if: ${{ always() && runner.os == 'Windows' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-build-resources-node-${{ matrix.node-version }}-attempt-${{ github.run_attempt }}
@@ -463,7 +442,7 @@ jobs:
 
       # Same turbo cache as `prepare-workspace` (Windows builds through build-windows.ps1).
       - name: restore turbo build cache
-        if: ${{ runner.os != 'Windows' && (inputs.mode != 'release' || (matrix.os == 'ubuntu-latest' && matrix.node-version == 24)) }}
+        if: ${{ runner.os != 'Windows' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
@@ -472,8 +451,14 @@ jobs:
             turbo-${{ runner.os }}-
 
       - name: build packages
-        if: ${{ runner.os != 'Windows' && (inputs.mode != 'release' || (matrix.os == 'ubuntu-latest' && matrix.node-version == 24)) }}
+        if: ${{ runner.os != 'Windows' }}
         run: pnpm build --cache-dir=.turbo/cache
+
+      - name: drop turbo cache entries of other trees
+        if: ${{ runner.os != 'Windows' }}
+        # Only saves space: an uncleaned cache is still a correct one.
+        continue-on-error: true
+        run: node scripts/ci/prune-turbo-cache.mjs
 
       - name: run tests with coverage
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
@@ -494,7 +479,7 @@ jobs:
       # fsync. Windows remains an install/build compatibility gate; runtime
       # semantics are covered across every supported Node version on Linux.
       - name: run tests (other supported runtimes)
-        if: ${{ inputs.mode != 'release' && runner.os != 'Windows' && !(matrix.os == 'ubuntu-latest' && matrix.node-version == 24) }}
+        if: ${{ runner.os != 'Windows' && !(matrix.os == 'ubuntu-latest' && matrix.node-version == 24) }}
         run: pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
 
   coverage-merge:
@@ -521,7 +506,7 @@ jobs:
           path: coverage-shards
 
       - name: merge coverage shards and enforce thresholds
-        run: node scripts/ci/merge-coverage.mjs coverage-shards --out coverage --lines 45 --branches 35 --expected-shards 4
+        run: node scripts/ci/merge-coverage.mjs coverage-shards --out coverage --lines 45 --branches 35 --expected-shards 6
 
       # Public tokenless uploads require Codecov tokenless access to be enabled.
       # Reporting must not reintroduce long-lived secrets into candidate jobs.

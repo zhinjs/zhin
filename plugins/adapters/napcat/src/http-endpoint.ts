@@ -11,7 +11,7 @@ import {
   type EndpointSendRequest,
   type EndpointTransportState,
 } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import type { HttpHost, HttpRouteRegistration, RouteContext } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { createNapCatEndpointManagement } from './endpoint-management.js';
@@ -41,7 +41,7 @@ import { receiveNapCatSideEvent } from './side-event-dispatch.js';
 import { createNapCatContentPort } from './onebot-get-msg.js';
 import { NapcatClient } from './client.js';
 import { readTextBody } from '@zhin.js/http/contract';
-import { verifyNapCatAccessToken } from './wss-auth.js';
+import { verifyNapCatAccessToken, verifyNapCatSignature } from './wss-auth.js';
 
 export interface NapCatHttpEndpointOptions {
   readonly id: CapabilityId;
@@ -96,6 +96,14 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
     if (this.#started) return;
     this.#stopped = false;
     this.#started = true;
+    if (!this.#options.config.access_token) {
+      this.#logger.warn(formatCompact({
+        endpoint: this.#options.config.id,
+        mode: 'http',
+        ok: false,
+        error: 'missing access_token; only direct loopback callbacks are accepted',
+      }));
+    }
     this.#setupRoutes();
     this.#logger.info(formatCompact({
       op: 'listen',
@@ -214,16 +222,19 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
   #setupRoutes(): void {
     const path = this.#options.config.post_path;
     this.#routeReleases.push(
-      this.#options.http.route('POST', path, (request) => this.#handlePost(request), { summary: 'NapCat HTTP event callback', tags: ['napcat'] }),
+      this.#options.http.route('POST', path, (request, context) => this.#handlePost(request, context), { summary: 'NapCat HTTP event callback', tags: ['napcat'] }),
     );
   }
 
-  async #handlePost(request: Request): Promise<Response> {
+  async #handlePost(request: Request, context: Pick<RouteContext, 'url' | 'remoteAddress'>): Promise<Response> {
     try {
-      if (!verifyNapCatAccessToken(this.#options.config.access_token, request)) {
+      const { access_token: accessToken } = this.#options.config;
+      const signature = accessToken ? request.headers.get('x-signature') : null;
+      const admitted = verifyNapCatAccessToken(accessToken, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress });
+      const raw = admitted || signature ? await readTextBody(request) : '';
+      if (!admitted && !verifyNapCatSignature(accessToken, signature, raw)) {
         return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
       }
-      const raw = await readTextBody(request);
       let ev: NapCatEvent;
       try {
         ev = JSON.parse(raw) as NapCatEvent;

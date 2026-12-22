@@ -46,6 +46,9 @@ import type { MilkyWsCreateOptions, MilkyWsSocket } from './ws-types.js';
 
 const WS_OPEN = 1;
 
+/** `ws` waits forever for an upgrade reply by default, which would stall the reconnect loop for good. */
+const WS_HANDSHAKE_TIMEOUT_MS = 30_000;
+
 export interface MilkyWsEndpointOptions {
   readonly id: CapabilityId;
   readonly signal?: AbortSignal;
@@ -108,6 +111,7 @@ export class MilkyWsEndpoint extends MilkyClient implements Endpoint {
         maxIntervalMs: Number.MAX_SAFE_INTEGER,
         jitterMs: 0,
       },
+      heartbeat: { intervalMs: options.config.heartbeat_interval, watchdogMisses: 2 },
     });
   }
 
@@ -225,7 +229,7 @@ export class MilkyWsEndpoint extends MilkyClient implements Endpoint {
     const { url, headers, safeUrl } = buildWsConnectOptions(this.#options.config);
     const create = this.#options.createWebSocket
       ?? ((connectUrl: string, options: MilkyWsCreateOptions) =>
-        new WebSocket(connectUrl, { headers: options.headers }) as unknown as MilkyWsSocket);
+        new WebSocket(connectUrl, { headers: options.headers, handshakeTimeout: WS_HANDSHAKE_TIMEOUT_MS }) as unknown as MilkyWsSocket);
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;
@@ -234,6 +238,8 @@ export class MilkyWsEndpoint extends MilkyClient implements Endpoint {
       handle.onForceClose(() => {
         try {
           ws.close();
+          // A half-open peer never answers the close frame: drop the socket so `close` fires now.
+          ws.terminate?.();
         } catch {
           /* ignore */
         }
@@ -262,17 +268,25 @@ export class MilkyWsEndpoint extends MilkyClient implements Endpoint {
             } catch {
               /* ignore */
             }
-          }, this.#options.config.heartbeat_interval);
+          });
         }
         resolve();
       });
 
       this.#clientSocketRelease?.();
-      this.#clientSocketRelease = this.acceptWebSocket(ws);
+      const releaseClientSocket = this.acceptWebSocket(ws);
+      this.#clientSocketRelease = releaseClientSocket;
+
+      const alive = () => {
+        if (this.#ws === ws) this.#lifecycle.notifyHeartbeatAck();
+      };
+      ws.on('pong', alive);
+      ws.on('message', alive);
 
       ws.on('close', (code, reason) => {
-        this.#clientSocketRelease?.();
-        this.#clientSocketRelease = undefined;
+        releaseClientSocket();
+        // A late close of a replaced socket must not detach the current one.
+        if (this.#clientSocketRelease === releaseClientSocket) this.#clientSocketRelease = undefined;
         const reasonStr = typeof reason === 'string'
           ? reason
           : Buffer.isBuffer(reason)

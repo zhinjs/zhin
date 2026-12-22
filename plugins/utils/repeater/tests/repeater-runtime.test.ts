@@ -128,14 +128,14 @@ describe('@zhin.js/plugin-repeater', () => {
     expect(replies).toEqual([]);
     expect(next).toHaveBeenCalledTimes(2);
 
-    // 第三个不同 sender 同文 → 复读一次且不再放行
+    // 第三个不同 sender 同文 → 复读一次；消息本身照常放行（可能是无前缀命令）
     await handle(makeContext('c'), next);
     expect(replies).toEqual(['echo']);
-    expect(next).toHaveBeenCalledTimes(2);
+    expect(next).toHaveBeenCalledTimes(3);
 
     // 私聊直接放行
     await handle(makeContext('d', 'private'), next);
-    expect(next).toHaveBeenCalledTimes(3);
+    expect(next).toHaveBeenCalledTimes(4);
     expect(replies).toEqual(['echo']);
     engine.dispose();
   });
@@ -161,6 +161,18 @@ describe('@zhin.js/plugin-repeater', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('never echoes or consumes the same command sent by several people', async () => {
+    const engine = new RepeaterEngine();
+    const next = vi.fn(async () => {}), $reply = vi.fn(async () => {});
+    for (const sender of ['a', 'b', 'c']) await middleware.handle({
+      input: { conversation: { endpoint: { id: 'bot', adapter: 'sandbox' }, kind: 'group', id: 'g1' }, content: '/签到',
+        commandPrefix: '/', sender: { id: sender }, metadata: {}, $reply },
+      config: { threshold: 2, cooldown: 5_000, maxLength: 200 }, has: () => false, use: () => engine,
+    } as never, next);
+    expect($reply).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(3);
+    engine.dispose();
   });
   it('uses the per-conversation effective threshold (ADR 0055)', async () => {
     const engine = new RepeaterEngine();

@@ -1,3 +1,4 @@
+import { withRequestTimeout } from './fetch-timeout.js';
 import { CalendarError } from './errors.js';
 /**
  * In-memory OAuth access-token cache with proactive refresh, single-flight,
@@ -113,7 +114,7 @@ export class OAuthTokenManager {
     this.#clientSecret = (options.clientSecret ?? "").trim();
     this.#tenant = (options.tenant ?? "common").trim() || "common";
     this.#tokenFile = (options.tokenFile ?? "").trim();
-    this.#fetch = options.fetchImpl ?? fetch;
+    this.#fetch = withRequestTimeout(options.fetchImpl);
     this.#now = options.now ?? Date.now;
     this.#logger = options.logger ?? {
       warn: (message) => console.warn(message),

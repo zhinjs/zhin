@@ -1,4 +1,4 @@
-import type { SideEventParts } from '@zhin.js/core';
+import type { SideEventParts } from '../side-event-parts.js';
 
 /** OneBot v11 / NapCat 的 notice_type 原始值 → 标准 scene_type + sub_type */
 export const ONEBOT_NOTICE_PARTS_MAP: Record<string, SideEventParts> = {

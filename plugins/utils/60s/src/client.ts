@@ -1,6 +1,7 @@
 import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
 import { definePluginStore } from 'zhin.js';
+import { UserFacingError } from 'zhin.js/command';
 
 export const DEFAULT_API_BASE = 'https://60s.viki.moe';
 
@@ -31,32 +32,45 @@ export class SixtySClient {
     try {
       response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     } catch (error) {
-      const cause = error as Error;
-      throw new Error(
-        cause.name === 'TimeoutError' ? t(locale)('requestTimeout') : t(locale)('requestFailed', { detail: cause.message }),
-        { cause: error },
-      );
+      throw requestError(error, locale);
     }
     if (!response.ok) {
-      throw new Error(t(locale)('httpError', { status: response.status, text: response.statusText }));
+      await response.body?.cancel();
+      throw new UserFacingError(t(locale)('httpError', { status: response.status, text: response.statusText }));
     }
     const contentType = response.headers.get('content-type') ?? '';
     if (!contentType.includes('application/json')) {
-      throw new Error(t(locale)('jsonError', { type: contentType || 'unknown' }));
+      await response.body?.cancel();
+      throw new UserFacingError(t(locale)('jsonError', { type: contentType || 'unknown' }));
     }
-    const envelope = (await response.json()) as {
+    let envelope: {
       error?: string;
       code?: number;
       message?: string;
       msg?: string;
       data?: T;
     };
-    if (envelope.error) throw new Error(envelope.error);
+    try {
+      envelope = (await response.json()) as typeof envelope;
+    } catch (error) {
+      // The timeout also covers the body; a broken body is reported like a failed request.
+      throw requestError(error, locale);
+    }
+    if (envelope.error) throw new UserFacingError(envelope.error);
     if (envelope.code !== undefined && envelope.code !== 200 && envelope.code !== 0) {
-      throw new Error(envelope.message || envelope.msg || t(locale)('apiError', { code: envelope.code }));
+      throw new UserFacingError(envelope.message || envelope.msg || t(locale)('apiError', { code: envelope.code }));
     }
     return (envelope.data ?? envelope) as T;
   }
+}
+
+/** Replies carry the reason: commands would otherwise answer only with a generic internal error. */
+function requestError(error: unknown, locale?: Locale): UserFacingError {
+  const cause = error instanceof Error ? error : new Error(String(error));
+  return new UserFacingError(
+    cause.name === 'TimeoutError' ? t(locale)('requestTimeout') : t(locale)('requestFailed', { detail: cause.message }),
+    { cause: error },
+  );
 }
 
 export const sixtySClientStore = definePluginStore<SixtySClient>(

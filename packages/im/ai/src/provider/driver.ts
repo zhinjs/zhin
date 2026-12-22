@@ -145,6 +145,8 @@ export interface ProviderExecutionTraits {
   readonly executionPolicy?: ProviderExecutionPolicy;
   readonly promptFamily?: string;
   readonly nativeDeferredTools?: boolean;
+  /** The endpoint honours `toolChoice: 'none'` with tools declared, so an answer-only request keeps its cached prefix. */
+  readonly toolChoiceNone?: boolean;
   /** The protocol owns cache routing; framework-generated routing hints are omitted. */
   readonly promptCacheRouting?: 'driver';
   readonly midConversationSystem?: 'system' | 'developer' | 'none';

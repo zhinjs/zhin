@@ -3,6 +3,7 @@ import { createEarthquakeTargetMigration } from './src/target-migration.js';
 import { resolveLocale } from 'zhin.js/i18n';
 import {
   databaseHostToken,
+  DeliveryRetryQueue,
   definePlugin,
   logger,
   outboundHostToken,
@@ -75,10 +76,14 @@ export default definePlugin<EarthquakeConfig>({
       };
     }
 
+    const retry = new DeliveryRetryQueue({ name: 'earthquake' });
+    context.lifecycle.add(() => retry.stop());
+
     const service = new EarthquakeService({
       config,
       store,
       push,
+      retry,
       logger: { warn: (message) => logger.warn(message) },
     });
     earthquakeServiceStore.provide(context, service);

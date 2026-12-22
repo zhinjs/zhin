@@ -732,6 +732,15 @@ describe('Answering-step tool retention & toolChoice: none across protocols', ()
 });
 
 describe('Append-only tool ordering across agentLoop and native protocols', () => {
+  it('mergeToolsAppendOnly appends a deferred tool when it is loaded, whatever its old slot', () => {
+    const tool = (name: string, deferLoading?: true): LlmTool => ({ name, description: name, inputJsonSchema: { type: 'object' }, ...(deferLoading ? { deferLoading } : {}) });
+    const start = [tool('discover'), tool('a', true), tool('b', true)];
+    const second = mergeToolsAppendOnly(start, [tool('discover'), tool('b'), tool('a', true)]);
+    const third = mergeToolsAppendOnly(second, [tool('discover'), tool('b'), tool('a')]);
+    const eager = (tools: readonly LlmTool[]) => tools.filter(entry => !entry.deferLoading).map(entry => entry.name);
+    expect([start, second, third].map(eager)).toEqual([['discover'], ['discover', 'b'], ['discover', 'b', 'a']]);
+  });
+
   it('mergeToolsAppendOnly keeps existing prefix order and appends new tools at the end', () => {
     const initial = [makeTool('z_weather'), makeTool('m_search')];
     const incomingSorted = [makeTool('a_calc'), makeTool('m_search'), makeTool('z_weather'), makeTool('b_time')];

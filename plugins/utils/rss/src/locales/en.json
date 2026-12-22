@@ -43,7 +43,8 @@
     "atLeast": "at least",
     "source": "Source: {url}",
     "untitled": "Untitled article",
-    "summaryMore": "Showing {count} short items; visit the source for the rest. Counts are based on the bounded polling window."
+    "summaryMore": "Showing {count} short items; visit the source for the rest. Counts are based on the bounded polling window.",
+    "deliveryQueued": "Account offline; it is delivered once the account is back"
   },
   "admin": {
     "invalidTarget": "Provide a complete valid account, conversation, parent container and thread.",
@@ -95,6 +96,7 @@
     "quietFields": "Provide the quiet timezone, start and end together. Leave all three empty to disable quiet hours.",
     "quietZoneOffset": "Use an IANA timezone such as Asia/Shanghai, not a fixed offset such as +08:00.",
     "quietZone": "Use a valid IANA timezone such as Asia/Shanghai.",
-    "quietClock": "Use HH:mm in 24-hour format; quiet start and end must be different."
+    "quietClock": "Use HH:mm in 24-hour format; quiet start and end must be different.",
+    "offline": "The account is offline and nothing was sent; the next poll retries it"
   }
 }

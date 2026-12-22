@@ -32,7 +32,8 @@ export function isTieredParallelTool(toolName: string): boolean {
 /**
  * Merges a refreshed tool list in append-only order for KV cache stability:
  * existing tools keep their exact prefix positions (refreshed in place), and
- * newly loaded tools are appended to the end in incoming load order.
+ * newly loaded tools follow in incoming load order. A deferred tool has no
+ * prefix position yet, so loading it appends instead of filling its old slot.
  */
 export function mergeToolsAppendOnly(
   existing: readonly LlmTool[],
@@ -47,7 +48,7 @@ export function mergeToolsAppendOnly(
   const merged: LlmTool[] = [];
   const seen = new Set<string>();
   for (const tool of existing) {
-    if (seen.has(tool.name)) continue;
+    if (seen.has(tool.name) || tool.deferLoading) continue;
     const next = incomingByName.get(tool.name);
     if (next) {
       merged.push(next);
