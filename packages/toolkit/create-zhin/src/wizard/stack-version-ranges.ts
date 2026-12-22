@@ -19,8 +19,8 @@ export const STACK_VERSION_RANGES_FILE = 'stack-version-ranges.json';
 /** Written when no derived range is known for a package. */
 export const FALLBACK_DEPENDENCY_RANGE = 'latest';
 
-/** Zhin packages whose peerDependencies define the supported third-party AI stack. */
-const THIRD_PARTY_RANGE_SOURCES = ['@zhin.js/ai', '@zhin.js/agent'] as const;
+/** Zhin packages whose peerDependencies define the supported third-party AI stack and render engine. */
+const THIRD_PARTY_RANGE_SOURCES = ['@zhin.js/ai', '@zhin.js/agent', '@zhin.js/components'] as const;
 
 export interface StackVersionRanges {
   readonly [packageName: string]: string;
@@ -74,7 +74,7 @@ function workspacePackageDirectories(workspaceRoot: string): string[] {
 
 /**
  * Collect ranges from a zhin monorepo checkout: `^<version>` for every published Zhin package,
- * plus the third-party AI ranges Zhin itself declares as peers.
+ * plus the third-party ranges (AI stack, render engine) Zhin itself declares as peers.
  */
 export function collectStackVersionRanges(workspaceRoot: string): StackVersionRanges {
   const ranges: Record<string, string> = {};

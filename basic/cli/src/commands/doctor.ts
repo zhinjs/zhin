@@ -165,9 +165,9 @@ export const doctorCommand = new Command('doctor')
         }
         for (const peer of [upgrade.optionalPeers.speech, upgrade.optionalPeers.htmlRenderer]) {
           if (peer && peer.missingFromPackageJson.length > 0) {
-            await mergeManifestDependencies(cwd, {
-              [peer.packageName]: scaffoldDependencyRange(peer.packageName),
-            });
+            await mergeManifestDependencies(cwd, Object.fromEntries(
+              peer.missingFromPackageJson.map((name) => [name, scaffoldDependencyRange(name)]),
+            ));
           }
         }
         console.log(chalk.green('已写入 package.json，请运行 pnpm install'));
@@ -553,13 +553,13 @@ export const doctorCommand = new Command('doctor')
         });
       }
 
-      // 6b. optional peer（speech / html-renderer）
+      // 6b. optional peer（speech / HTML 渲染）
       try {
         const config = loadedConfig ?? await readConfig(path.join(cwd, existingConfig));
         const peerDiagnosis = diagnoseOptionalPeers(cwd, config as Record<string, unknown>);
         for (const [label, peer] of [
           ['Speech (@zhin.js/speech)', peerDiagnosis.speech],
-          ['HTML Renderer (@zhin.js/html-renderer)', peerDiagnosis.htmlRenderer],
+          ['HTML Renderer (@zhin.js/components/html)', peerDiagnosis.htmlRenderer],
         ] as const) {
           if (!peer?.required) continue;
           const missing = [...new Set([...peer.missingFromPackageJson, ...peer.notInstalled])];
@@ -575,20 +575,20 @@ export const doctorCommand = new Command('doctor')
           results.push({
             name: label,
             status: 'warn',
-            message: `需要 ${peer.packageName}（${peer.reason}），缺少: ${missing.join(', ')}`,
+            message: `需要 ${peer.packageNames.join(' 与 ')}（${peer.reason}），缺少: ${missing.join(', ')}`,
             fix: options.fix ? '将写入 package.json' : fixCmd,
           });
           if (options.fix && peer.missingFromPackageJson.length > 0) {
-            await mergeManifestDependencies(cwd, {
-              [peer.packageName]: scaffoldDependencyRange(peer.packageName),
-            });
+            await mergeManifestDependencies(cwd, Object.fromEntries(
+              peer.missingFromPackageJson.map((name) => [name, scaffoldDependencyRange(name)]),
+            ));
           }
         }
       } catch {
         results.push({
           name: 'Optional peer',
           status: 'warn',
-          message: '无法读取配置以检查 speech / html-renderer',
+          message: '无法读取配置以检查 speech / HTML 渲染',
         });
       }
     }

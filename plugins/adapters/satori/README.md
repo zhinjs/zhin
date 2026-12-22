@@ -2,7 +2,7 @@
 
 Zhin.js [Satori](https://satori.chat/zh-CN/introduction.html) **聊天协议**适配器（Plugin Runtime）。支持 **WebSocket 正向客户端**（`connection: ws`）与 **Webhook 入站**（`connection: webhook`，经 `httpHostToken` POST 路由）。
 
-> Satori 是聊天协议；图片渲染统一使用 `@zhin.js/html-renderer`（`@pixel.js/shotium`），与本适配器无关。
+> Satori 是聊天协议；图片渲染统一使用 `@zhin.js/components/html`（`@pixel.js/shotium`），与本适配器无关。
 
 ## 功能特性
 

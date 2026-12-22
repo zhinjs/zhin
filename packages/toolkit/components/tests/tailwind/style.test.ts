@@ -1,5 +1,5 @@
 import { jsx, renderToHtml } from "@zhin.js/jsx";
-import { createTailwindStyle } from "../src/index.js";
+import { createTailwindStyle } from "../../src/tailwind/index.js";
 
 describe("official Tailwind static inline styles", () => {
   it("compiles layout, logical spacing, fonts, colors, radii and browser grid", async () => {

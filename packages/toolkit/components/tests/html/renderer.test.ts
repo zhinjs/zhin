@@ -39,16 +39,16 @@ vi.mock('@pixel.js/shotium', () => ({
 import {
   createHtmlRenderer,
   type FontConfig,
-} from '../src/index.js';
-import { isFullDocument, wrapDocument } from '../src/html.js';
-import { createEngine } from '../src/engine.js';
-import { resolveHtmlRendererConfig } from '../src/config.js';
+} from '../../src/html/index.js';
+import { isFullDocument, wrapDocument } from '../../src/html/html.js';
+import { createEngine } from '../../src/html/engine.js';
+import { resolveHtmlRendererConfig } from '../../src/html/config.js';
 
 function makeFont(name: string, style?: FontConfig['style']): FontConfig {
   return { name, data: Buffer.from('font'), weight: 400, style };
 }
 
-describe('@zhin.js/html-renderer', () => {
+describe('@zhin.js/components/html', () => {
   beforeEach(() => {
     screenshotMock.mockClear();
     screenshotMock.mockResolvedValue({

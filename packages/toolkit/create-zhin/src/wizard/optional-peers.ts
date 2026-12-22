@@ -2,10 +2,12 @@ import { wizardText } from './messages.js';
 import fs from 'fs-extra';
 import path from 'node:path';
 import { readPluginConfigurationMap, type Locale } from '@zhin.js/kernel';
+import { scaffoldDependencyRange } from './stack-version-ranges.js';
 import { findMissingPackageDependencies, findUnresolvedPackageInstalls, type PackageJsonLike } from './project-deps.js';
 
 export const SPEECH_PACKAGE = '@zhin.js/speech';
-export const HTML_RENDERER_PACKAGE = '@zhin.js/html-renderer';
+/** `@zhin.js/components/html` renders; the engine is its optional peer, so a project declares both. */
+export const HTML_RENDERER_PACKAGES = ['@zhin.js/components', '@pixel.js/shotium'] as const;
 
 /** 默认 html/markdown policy 为 image 的 adapter context 名 */
 export const ADAPTERS_PREFER_HTML_IMAGE = new Set([
@@ -16,7 +18,7 @@ export const ADAPTERS_PREFER_HTML_IMAGE = new Set([
 ]);
 
 export interface OptionalPeerDiagnosis {
-  packageName: string;
+  packageNames: readonly string[];
   required: boolean;
   reason: string;
   missingFromPackageJson: string[];
@@ -60,19 +62,17 @@ function configUsesHtmlImageAdapter(config: Record<string, unknown>): boolean {
 function diagnosePeer(
   cwd: string,
   pkg: PackageJsonLike,
-  packageName: string,
+  packageNames: readonly string[],
   required: boolean,
   reason: string,
 ): OptionalPeerDiagnosis | undefined {
   if (!required) return undefined;
-  const requiredDeps = {
-    [packageName]: 'latest',
-  };
+  const requiredDeps = Object.fromEntries(packageNames.map((name) => [name, 'latest']));
   const missingFromPackageJson = findMissingPackageDependencies(pkg, requiredDeps);
-  const declared = [packageName].filter((n) => !missingFromPackageJson.includes(n));
+  const declared = packageNames.filter((n) => !missingFromPackageJson.includes(n));
   const notInstalled = findUnresolvedPackageInstalls(cwd, declared);
   return {
-    packageName,
+    packageNames,
     required: true,
     reason,
     missingFromPackageJson,
@@ -80,7 +80,7 @@ function diagnosePeer(
   };
 }
 
-/** 按 zhin.config 推断 optional peer（speech / html-renderer）是否应安装 */
+/** 按 zhin.config 推断 optional peer（speech / HTML 渲染）是否应安装 */
 export function diagnoseOptionalPeers(
   cwd: string,
   config: Record<string, unknown>,
@@ -103,7 +103,7 @@ export function diagnoseOptionalPeers(
   const speech = diagnosePeer(
     cwd,
     packageJson,
-    SPEECH_PACKAGE,
+    [SPEECH_PACKAGE],
     speechRequired,
     speechRequired
       ? (readSpeechStrategy(config) === 'transcribe'
@@ -115,7 +115,7 @@ export function diagnoseOptionalPeers(
   const htmlRenderer = diagnosePeer(
     cwd,
     packageJson,
-    HTML_RENDERER_PACKAGE,
+    HTML_RENDERER_PACKAGES,
     htmlRendererRequired,
     htmlRendererRequired
       ? (config.htmlRenderer != null
@@ -134,13 +134,16 @@ export function formatOptionalPeerFixCommand(diagnosis: OptionalPeerDiagnosis): 
   ];
   const unique = [...new Set(missing)];
   if (unique.length === 0) return 'pnpm install';
-  return `pnpm add ${unique.map((n) => `${n}@latest`).join(' ')}`;
+  // The engine is a 0.x third-party package: install the range the renderer declares, not `latest`.
+  // Double quotes, because an unquoted `^` is an escape character in cmd.exe.
+  const spec = (name: string): string => name === '@pixel.js/shotium' ? `"${name}@${scaffoldDependencyRange(name)}"` : `${name}@latest`;
+  return `pnpm add ${unique.map(spec).join(' ')}`;
 }
 
 export function getOptionalPeerDependencies(config: Record<string, unknown>, locale: Locale = 'zh-CN'): Record<string, string> {
   const peers = diagnoseOptionalPeers(process.cwd(), config, undefined, locale);
   const deps: Record<string, string> = {};
   if (peers.speech?.required) deps[SPEECH_PACKAGE] = 'latest';
-  if (peers.htmlRenderer?.required) deps[HTML_RENDERER_PACKAGE] = 'latest';
+  if (peers.htmlRenderer?.required) for (const name of HTML_RENDERER_PACKAGES) deps[name] = scaffoldDependencyRange(name);
   return deps;
 }

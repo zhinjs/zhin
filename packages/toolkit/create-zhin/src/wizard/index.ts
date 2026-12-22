@@ -101,7 +101,7 @@ export type { ZhinStackDiagnosis, ZhinStackIncompatibility } from './zhin-stack-
 
 export {
   SPEECH_PACKAGE,
-  HTML_RENDERER_PACKAGE,
+  HTML_RENDERER_PACKAGES,
   ADAPTERS_PREFER_HTML_IMAGE,
   diagnoseOptionalPeers,
   formatOptionalPeerFixCommand,

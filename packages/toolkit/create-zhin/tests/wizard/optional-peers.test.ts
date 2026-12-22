@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { diagnoseOptionalPeers, ADAPTERS_PREFER_HTML_IMAGE } from '../../src/wizard/optional-peers.js';
+import { diagnoseOptionalPeers, formatOptionalPeerFixCommand, ADAPTERS_PREFER_HTML_IMAGE } from '../../src/wizard/optional-peers.js';
 import { diagnoseUpgradeToL4 } from '../../src/wizard/upgrade-l4.js';
 
 describe('diagnoseOptionalPeers', () => {
@@ -17,14 +17,23 @@ describe('diagnoseOptionalPeers', () => {
     }, { dependencies: {} })).toThrow(/configVersion must be 2/);
   });
 
-  it('requires html-renderer for new runtime plugins map with html-image adapter instanceKey', () => {
+  it('requires the HTML renderer for new runtime plugins map with html-image adapter instanceKey', () => {
     const result = diagnoseOptionalPeers('/tmp', {
       configVersion: 2, plugins: { kook: '@zhin.js/adapter-kook' }, kook: { endpoints: [{ id: 'kook-bot', token: '${KOOK_TOKEN}' }] },
     }, { dependencies: {} });
     expect(result.htmlRenderer?.required).toBe(true);
+    expect(result.htmlRenderer?.missingFromPackageJson).toEqual(['@zhin.js/components', '@pixel.js/shotium']);
+    expect(formatOptionalPeerFixCommand(result.htmlRenderer!)).toMatch(/^pnpm add @zhin\.js\/components@latest "@pixel\.js\/shotium@\^0\.\d+\.\d+"$/u);
   });
 
-  it('does not require html-renderer for plugins map without html-image adapters', () => {
+  it('asks only for the engine when the project already has the component package', () => {
+    const result = diagnoseOptionalPeers('/tmp', { configVersion: 2, htmlRenderer: { width: 540 } }, {
+      dependencies: { '@zhin.js/components': '^1.2.5' },
+    });
+    expect(result.htmlRenderer?.missingFromPackageJson).toEqual(['@pixel.js/shotium']);
+  });
+
+  it('does not require the HTML renderer for plugins map without html-image adapters', () => {
     const result = diagnoseOptionalPeers('/tmp', {
       configVersion: 2, plugins: { sandbox: '@zhin.js/adapter-sandbox' }, sandbox: { endpoints: [{ id: 'sandbox-bot' }] },
     }, { dependencies: {} });

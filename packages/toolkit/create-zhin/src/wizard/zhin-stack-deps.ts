@@ -34,7 +34,6 @@ export const ZHIN_STACK_VERSIONS = {
   '@zhin.js/client': 'latest',
   '@zhin.js/components': 'latest',
   '@zhin.js/speech': 'latest',
-  '@zhin.js/html-renderer': 'latest',
   '@zhin.js/mcp': 'latest',
   '@zhin.js/adapter-sandbox': 'latest',
   '@zhin.js/adapter-dingtalk': 'latest',

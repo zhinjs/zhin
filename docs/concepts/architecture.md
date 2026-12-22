@@ -237,10 +237,10 @@ kernel、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A
   <button onClick={async () => '已触发发布'}>发布到生产</button>
 </card>
 
-// 2. HTML 子树（经 @zhin.js/html-renderer 渲染为高清图片段发出）
+// 2. HTML 子树（经 @zhin.js/components/html 渲染为高清图片段发出）
 <html>
   <div style={{ padding: '24px', background: '#0f172a', color: '#f8fafc' }}>状态看板</div>
 </html>
 ```
 
-可选 `@zhin.js/tailwind` 使用官方 Tailwind 编译器将静态工具类转换为内联样式，输出可用于 JSX、组件局部样式和共享主题。它不依赖 Core、组件库或渲染引擎；JSX 基础包也不加载它。图片渲染统一由可选 `@zhin.js/html-renderer` 使用 `@pixel.js/shotium` 完成，不再维护 Satori 图片工具包。
+可选 `@zhin.js/components/tailwind` 使用官方 Tailwind 编译器将静态工具类转换为内联样式，输出可用于 JSX、组件局部样式和共享主题。这个子路径不加载 Core、样式组件或渲染引擎；JSX 基础包也不加载它。图片渲染统一由可选 `@zhin.js/components/html` 使用 `@pixel.js/shotium` 完成，不再维护 Satori 图片工具包。
