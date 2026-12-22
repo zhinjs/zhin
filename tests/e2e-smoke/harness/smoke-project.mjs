@@ -18,7 +18,6 @@ const linkedFrameworkPackages = [
   'middleware',
   'permission',
   'runtime',
-  'schedule-feature',
   'skill',
   'tool',
 ];

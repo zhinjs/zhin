@@ -1427,9 +1427,6 @@ importers:
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/schedule-feature':
-        specifier: workspace:*
-        version: link:../schedule-feature
       '@zhin.js/schema':
         specifier: workspace:*
         version: link:../../../basic/schema
@@ -1638,19 +1635,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/im/schedule-feature:
-    dependencies:
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
   packages/im/skill:
     dependencies:
       '@zhin.js/kernel':
@@ -1739,9 +1723,6 @@ importers:
       '@zhin.js/schedule':
         specifier: workspace:*
         version: link:../../../basic/schedule
-      '@zhin.js/schedule-feature':
-        specifier: workspace:*
-        version: link:../schedule-feature
       chalk:
         specifier: ^5.6.2
         version: 5.6.2
@@ -4007,9 +3988,6 @@ importers:
         specifier: workspace:^
         version: link:../../../packages/im/middleware
     devDependencies:
-      '@zhin.js/schedule-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/schedule-feature
       '@zhin.js/testing':
         specifier: workspace:*
         version: link:../../../packages/toolkit/testing
@@ -4507,9 +4485,6 @@ importers:
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page
-      '@zhin.js/schedule-feature':
-        specifier: workspace:^
-        version: link:../../../packages/im/schedule-feature
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4548,9 +4523,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@zhin.js/schedule-feature':
+      '@zhin.js/core':
         specifier: workspace:*
-        version: link:../../../packages/im/schedule-feature
+        version: link:../../../packages/im/core
       '@zhin.js/testing':
         specifier: workspace:*
         version: link:../../../packages/toolkit/testing
@@ -4767,9 +4742,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@zhin.js/schedule-feature':
+      '@zhin.js/core':
         specifier: workspace:*
-        version: link:../../../packages/im/schedule-feature
+        version: link:../../../packages/im/core
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

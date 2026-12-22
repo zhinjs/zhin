@@ -5,7 +5,7 @@ import {
   PluginScheduleHost, createToken, definePlugin, rootPluginId, scheduleHostToken, scheduleRootHostToken,
   type ScheduleHost, type ScheduleJobRegistration,
 } from '@zhin.js/kernel';
-import scheduleFeature, { defineSchedule, type ScheduleContext } from '../../schedule-feature/src/index.js';
+import scheduleFeature, { defineSchedule, type ScheduleContext } from '../../core/src/feature/schedule/index.js';
 import { RootRuntime, type ModuleRuntime } from '../src/index.js';
 
 const temporary: string[] = [];

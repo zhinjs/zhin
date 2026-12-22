@@ -18,7 +18,7 @@ plugins:
 ```
 
 应用 Host 必须共享同一物理实例的 `@zhin.js/command`、`@zhin.js/middleware`、
-`@zhin.js/handler`、`@zhin.js/schedule-feature`、`@zhin.js/tool` 与 `@zhin.js/skill`
+`@zhin.js/handler`、`@zhin.js/core`（`/feature/schedule`）、`@zhin.js/tool` 与 `@zhin.js/skill`
 Feature provider，并装配 Schedule Host。正常 CLI 负责 Host 装配；手写测试 Host 也需要显式安装这些资源。
 
 ```yaml

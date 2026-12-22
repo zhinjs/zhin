@@ -1,4 +1,4 @@
-import { defineSchedule } from '@zhin.js/schedule-feature';
+import { defineSchedule } from '@zhin.js/core/feature/schedule';
 import { ledgerServiceToken } from '../../src/runtime.js';
 
 export default defineSchedule({

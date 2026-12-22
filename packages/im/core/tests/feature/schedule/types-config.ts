@@ -1,5 +1,5 @@
 import type { PluginSetupContext } from '@zhin.js/kernel';
-import { defineSchedule } from '../../src/index.js';
+import { defineSchedule } from '../../../src/feature/schedule/index.js';
 
 declare const setup: PluginSetupContext<{ interval: number }>;
 setup.addSchedule('typed', defineSchedule<{ interval: number }>({

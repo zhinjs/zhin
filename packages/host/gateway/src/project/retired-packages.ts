@@ -316,6 +316,13 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已并入 create-zhin-app：把 import 从 @zhin.js/scaffold-wizard 改成 create-zhin-app/wizard，依赖改成 create-zhin-app，然后删除 @zhin.js/scaffold-wizard 依赖',
   },
   {
+    name: '@zhin.js/schedule-feature',
+    status: 'merged',
+    replacement: '@zhin.js/core',
+    imports: [{ from: '@zhin.js/schedule-feature', to: '@zhin.js/core/feature/schedule', symbols: [] }],
+    action: '已并入 @zhin.js/core：把 import 从 @zhin.js/schedule-feature 改成 @zhin.js/core/feature/schedule；zhin.features 里的 { package: "@zhin.js/schedule-feature" } 改成 { package: "@zhin.js/core", feature: "schedule" }（或省略 features 交给 schedules/ 推断），然后删除 @zhin.js/schedule-feature 依赖',
+  },
+  {
     // 20519bbfa5: replaced by the content-moderation hooks of @zhin.js/plugin-content-moderation
     // (see that plugin's README).
     name: '@zhin.js/sensitive-filter',

@@ -1,4 +1,4 @@
-import { defineSchedule } from '@zhin.js/schedule-feature';
+import { defineSchedule } from '@zhin.js/core/feature/schedule';
 import { groupSuiteRuntimeToken } from '../../src/runtime-state.js';
 import { flushStatsBuffer } from '../../src/stats-lib.js';
 

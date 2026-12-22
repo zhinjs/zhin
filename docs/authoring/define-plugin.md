@@ -507,7 +507,7 @@ Zhin 内部把每个版本称为一个 generation，详见 [Generation 生命周
 | `components/` | `@zhin.js/component` |
 | `middlewares/` | `@zhin.js/middleware` |
 | `handlers/` | `@zhin.js/handler` |
-| `schedules/` | `@zhin.js/schedule-feature` |
+| `schedules/` | `@zhin.js/core`（`feature: 'schedule'`） |
 | `tools/` | `@zhin.js/tool` |
 | `prompt-sections/` | `@zhin.js/prompt-section` |
 | `mcps/` | `@zhin.js/mcp-feature` |

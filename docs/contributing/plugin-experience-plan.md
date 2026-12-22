@@ -64,7 +64,7 @@ CLI 和 Console 使用同一安装与配置服务：安装 → 依赖检查 → 
 
 ### 第三阶段交付边界
 
-本阶段保留 `schedules/<name>/index.ts`，并补齐 `execute(ctx)`。每次执行的 owner、generation、config 与资源解析由 Runtime 提供；`plugin.ts` 注入同一定义。持久化的是业务状态和投递目标，不保存上下文、Client 或回调。示例见 [Schedule Feature](https://github.com/zhinjs/zhin/blob/main/packages/im/schedule-feature/README.md)。
+本阶段保留 `schedules/<name>/index.ts`，并补齐 `execute(ctx)`。每次执行的 owner、generation、config 与资源解析由 Runtime 提供；`plugin.ts` 注入同一定义。持久化的是业务状态和投递目标，不保存上下文、Client 或回调。示例见 [持久提醒插件](https://github.com/zhinjs/zhin/blob/main/plugins/utils/reminder/README.md)。
 
 | 调用方 | 当前验收范围 |
 | --- | --- |

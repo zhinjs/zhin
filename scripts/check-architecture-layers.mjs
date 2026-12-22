@@ -75,8 +75,7 @@ export const layers = {
   'packages/im/agent-feature': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/mcp-feature': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/prompt-section': { level: 1, allowedImports: providerLayerAllowed },
-  'packages/im/schedule-feature': { level: 1, allowedImports: providerLayerAllowed },
-  'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/schedule-feature'] },
+  'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section'] },
   // ADR 0054: the management gateway never loads zhin.js, IM layers or plugin code.
   'packages/host/gateway': { level: 1, allowedImports: managementAllowed(['packages/console/console']) },
   'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/console', 'packages/host/http/src/contract'] },
@@ -90,7 +89,7 @@ export const layers = {
   // packages/host/gateway edge is temporary (IAM / terminal installers and shared
   // project-file services) until the gateway process owns them (B1.4).
   'packages/im/zhin/src/instance': { level: 6, allowedImports: ['basic', 'packages/im', 'packages/host', 'packages/console', 'packages/toolkit'] },
-  'packages/im/zhin': { level: 5, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/im/runtime', 'packages/im/permission', 'packages/im/middleware', 'packages/im/schedule-feature'] },
+  'packages/im/zhin': { level: 5, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/im/runtime', 'packages/im/permission', 'packages/im/middleware'] },
   // Protocol Hosts consume only the narrow HTTP route contract; they must not
   // depend on the concrete HTTP Host implementation.
   'packages/host/mcp': { level: 7, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/tool', 'packages/host/http/src/contract'] },
@@ -135,7 +134,6 @@ export const packageNameToPath = {
   '@zhin.js/agent-feature': 'packages/im/agent-feature',
   '@zhin.js/mcp-feature': 'packages/im/mcp-feature',
   '@zhin.js/prompt-section': 'packages/im/prompt-section',
-  '@zhin.js/schedule-feature': 'packages/im/schedule-feature',
   '@zhin.js/runtime': 'packages/im/runtime',
   '@zhin.js/im': 'packages/im/im',
   '@zhin.js/console': 'packages/console/console',

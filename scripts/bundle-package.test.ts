@@ -13,10 +13,14 @@ afterEach(async () => {
   await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
-async function fixture(exportsField: Record<string, unknown>, files: Record<string, string>): Promise<string> {
+async function fixture(
+  exportsField: Record<string, unknown>,
+  files: Record<string, string>,
+  manifest: Record<string, unknown> = {},
+): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'zhin-bundle-package-'));
   temporary.push(root);
-  await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@test/bundled', type: 'module', exports: exportsField }));
+  await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@test/bundled', type: 'module', exports: exportsField, ...manifest }));
   await writeFile(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext' } }));
   for (const [file, content] of Object.entries(files)) {
     await mkdir(join(root, file, '..'), { recursive: true });
@@ -36,6 +40,20 @@ describe('bundle-package', () => {
       { subpath: '.', out: 'index', source: 'src/index.ts', importTarget: './lib/index.js' },
       { subpath: './tool', out: 'tool/index', source: 'src/tool/index.ts', importTarget: './lib/tool/index.js' },
     ]);
+  });
+
+  it('bundles each named Feature provider entry (zhin.providers) as its own entry point', async () => {
+    const root = await fixture(
+      { '.': { import: './lib/index.js' } },
+      { 'src/index.ts': 'export const a = 1;\n', 'src/feature/schedule/provider.ts': 'export default {};\n' },
+      { zhin: { protocol: 1, type: 'plugin', providers: { schedule: { entry: './lib/feature/schedule/provider.js' } } } },
+    );
+    expect(bundleEntries(root).entries).toContainEqual({
+      subpath: null,
+      out: 'feature/schedule/provider',
+      source: 'src/feature/schedule/provider.ts',
+      importTarget: './lib/feature/schedule/provider.js',
+    });
   });
 
   it('refuses an exports target without a source file', async () => {

@@ -124,6 +124,10 @@ export function bundleEntries(packageDir) {
         ? Object.values(manifest.bin)
         : []),
     ...(typeof manifest.zhin?.entry === 'string' ? [manifest.zhin.entry] : []),
+    // Named Feature providers (`zhin.providers.<name>.entry`) load as their own entry points too.
+    ...(manifest.zhin?.providers && typeof manifest.zhin.providers === 'object'
+      ? Object.values(manifest.zhin.providers).map((provider) => provider?.entry)
+      : []),
   ];
   for (const target of extraTargets) {
     if (typeof target !== 'string') continue;

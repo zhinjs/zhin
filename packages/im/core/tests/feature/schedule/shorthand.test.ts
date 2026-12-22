@@ -3,7 +3,7 @@ import {
   defineSchedule,
   parseScheduleDefinition,
   type ScheduleContext,
-} from '../src/index.js';
+} from '../../../src/feature/schedule/index.js';
 
 describe('defineSchedule shorthand', () => {
   it('accepts defineSchedule(cron, executeFn)', async () => {

@@ -9,7 +9,7 @@ import { childPluginId, rootPluginId, definePlugin, databaseHostToken, databaseR
   scheduleHostToken, scheduleRootHostToken, PluginScheduleHost, outboundHostToken, outboundRootHostToken, PluginOutboundHost,
   pluginVerificationToken, type ScheduleHost, type ScheduleJobRegistration, type PluginVerificationHost } from '../../../../packages/im/kernel/src/index.js';
 import commandFeature, { commandFeatureId, CommandIndex } from '../../../../packages/im/command/src/index.js';
-import scheduleFeature from '@zhin.js/schedule-feature';
+import scheduleFeature from '@zhin.js/core/feature/schedule';
 import { RootRuntime, type ModuleRuntime } from '../../../../packages/im/runtime/src/index.js';
 import { createDatabaseHost } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { sqliteAvailable } from '../../../../packages/im/zhin/tests/instance/sqlite-availability.js';

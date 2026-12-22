@@ -7,7 +7,7 @@ import {
 } from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { createHttpRouter, httpHostToken } from '@zhin.js/http';
-import scheduleFeature, { defineSchedule } from '../../../schedule-feature/src/index.js';
+import scheduleFeature, { defineSchedule } from '../../../core/src/feature/schedule/index.js';
 import { createScheduleHost } from '../../src/instance/schedule-host-installer.js';
 import { applyPluginToggle } from '../../src/instance/plugin-apply-channel.js';
 
