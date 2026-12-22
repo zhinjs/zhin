@@ -46,7 +46,42 @@ export async function successfulRun({ repository, workflow, sha, token, currentR
     && run.status === 'completed' && run.conclusion === 'success');
 }
 
-export async function planValidation({ eventName, event, sha, repository, workflow, token, currentRun, git, findRun = successfulRun }) {
+/** `checks` uploads an artifact with this name after a pull request run validated the tree in full. */
+export const treeEvidenceName = tree => `ci-validated-tree-${tree}`;
+/** Some contracts read npm and release tags, so an old result does not speak for today. */
+const TREE_EVIDENCE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * A pull request run validates the merge of its head into main. When main has not moved since,
+ * the merge queue asks for the same tree again; find the run that already passed on it.
+ */
+export async function successfulTreeRun({ repository, tree, token, now = Date.now(), fetcher = fetch }) {
+  if (!shaPattern.test(tree ?? '') || !token) return undefined;
+  const read = async path => {
+    const response = await fetcher(new URL(`https://api.github.com/repos/${repository}/actions/${path}`), {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`Tree evidence request failed (${response.status})`);
+    return response.json();
+  };
+  const name = treeEvidenceName(tree);
+  const { artifacts = [] } = await read(`artifacts?${new URLSearchParams({ name, per_page: '10' })}`);
+  for (const artifact of artifacts) {
+    const source = artifact.workflow_run;
+    const age = now - Date.parse(artifact.created_at);
+    // Runs of a fork execute the fork's workflow file: never accept their evidence.
+    if (artifact.name !== name || artifact.expired || !(age >= 0 && age < TREE_EVIDENCE_MAX_AGE_MS)
+      || !source?.id || source.repository_id !== source.head_repository_id) continue;
+    const run = await read(`runs/${source.id}`);
+    if (run.repository?.full_name === repository && run.head_repository?.full_name === repository
+      && run.path === '.github/workflows/ci.yml' && run.event === 'pull_request'
+      && run.status === 'completed' && run.conclusion === 'success') return run;
+  }
+  return undefined;
+}
+
+export async function planValidation({ eventName, event, sha, repository, workflow, token, currentRun, git, findRun = successfulRun, findTreeRun = successfulTreeRun }) {
   const full = reason => ({ mode: 'full', reason });
   try {
     if (eventName === 'push' && event.ref === 'refs/heads/main') {
@@ -58,7 +93,13 @@ export async function planValidation({ eventName, event, sha, repository, workfl
     const changes = git('diff', '--no-renames', '--name-status', '-z', base, head).split('\0');
     const files = [];
     for (let index = 0; index + 1 < changes.length; index += 2) files.push({ status: changes[index], path: changes[index + 1] });
-    if (!versionCandidate(files)) return full('Source or non-generated content requires complete validation');
+    if (!versionCandidate(files)) {
+      if (eventName === 'merge_group' && workflow === 'ci.yml') {
+        const run = await findTreeRun({ repository, tree: git('rev-parse', `${head}^{tree}`).trim(), token });
+        if (run) return { mode: 'reuse', reason: `Identical tree already passed pull request validation: run ${run.id}` };
+      }
+      return full('Source or non-generated content requires complete validation');
+    }
     // Pure generated metadata is useful only when its source baseline already passed.
     const baseline = await findRun({ repository, workflow, sha: base, token, currentRun });
     if (!baseline) return full('Version baseline has no successful validation evidence');

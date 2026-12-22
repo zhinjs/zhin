@@ -47,7 +47,13 @@ export function affectedScope({ changed, packages, tests, testSources = {} }) {
   const lint = changed.filter(file => /\.[cm]?[jt]sx?$/.test(file));
   const agentEval = all || changed.some(file => /^packages\/im\/(?:agent|ai|tool|harness|zhin)\//.test(file));
   const pluginUiAudit = all || changed.some(file => /^(?:packages\/console\/|plugins\/[^/]+\/[^/]+\/pages\/)/.test(file));
-  return { all, builds, tests: selected.sort(), lint, agentEval, pluginUiAudit };
+  // Release-only acceptance of what users install, run early when the change can affect it.
+  const packageVerify = all || affected.has('zhin.js') || affected.has('create-zhin-app')
+    || changed.some(file => /^scripts\/(?:check-(?:created-project|plugin-scaffold|pack-imports|console-contract)|workspace-pack-closure)\b/.test(file));
+  // The official Console is another repository: only changes to its contracts wait for its build.
+  const consoleContract = changed.some(file => /^(?:packages\/console\/|scripts\/(?:check-console-contract|workspace-pack-closure)\b)/.test(file));
+  const gatewayE2e = all || affected.has('minimal-bot');
+  return { all, builds, tests: selected.sort(), lint, agentEval, pluginUiAudit, packageVerify, consoleContract, gatewayE2e };
 }
 
 export function readScope(root, base, head) {
@@ -93,6 +99,9 @@ export function scopeOutputs(scope) {
     tests: scope.tests.length > 0,
     agent_eval: Boolean(scope.agentEval),
     plugin_ui_audit: Boolean(scope.pluginUiAudit),
+    package_verify: Boolean(scope.packageVerify || scope.consoleContract),
+    console_contract: Boolean(scope.consoleContract),
+    gateway_e2e: Boolean(scope.gatewayE2e),
   };
 }
 

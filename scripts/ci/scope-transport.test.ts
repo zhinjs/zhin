@@ -36,9 +36,9 @@ function fixture() {
 import { appendFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { EventEmitter } from 'node:events';
-const capture = args => appendFileSync(process.env.CI_SCOPE_CAPTURE, JSON.stringify({
+const capture = (args, env = {}) => appendFileSync(process.env.CI_SCOPE_CAPTURE, JSON.stringify({
   args, base: process.env.PR_SCOPE_BASE, head: process.env.PR_SCOPE_HEAD,
-  expandedScope: Object.hasOwn(process.env, 'PR_SCOPE'),
+  expandedScope: Object.hasOwn(process.env, 'PR_SCOPE'), sourceOnly: env.HARNESS_SOURCE_ONLY,
 }) + '\\n');
 const exec = childProcess.execFileSync;
 childProcess.execFileSync = (command, args, options) => {
@@ -49,7 +49,7 @@ childProcess.execFileSync = (command, args, options) => {
 const spawn = childProcess.spawn;
 childProcess.spawn = (command, args, options) => {
   if (command !== 'pnpm') return spawn(command, args, options);
-  capture(args); const child = new EventEmitter(); queueMicrotask(() => child.emit('exit', 0)); return child;
+  capture(args, options.env); const child = new EventEmitter(); queueMicrotask(() => child.emit('exit', 0)); return child;
 };
 syncBuiltinESMExports();
 `);
@@ -82,9 +82,11 @@ describe('bounded PR scope transport', () => {
     const outputs = Object.fromEntries(output.trim().split('\n').map(line => line.split('=')));
     expect(outputs).toEqual({
       base: f.base, head: f.head, builds: 'true', tests: 'true', agent_eval: 'true', plugin_ui_audit: 'true',
+      package_verify: 'true', console_contract: 'false', gateway_e2e: 'true',
     });
     expect(scopeOutputs(expanded)).toEqual({
       base: f.base, head: f.head, builds: true, tests: true, agent_eval: true, plugin_ui_audit: true,
+      package_verify: true, console_contract: false, gateway_e2e: true,
     });
     const env = { ...f.env, PR_SCOPE_BASE: outputs.base, PR_SCOPE_HEAD: outputs.head };
     for (const mode of ['build', 'test', 'contracts']) {
@@ -92,24 +94,20 @@ describe('bounded PR scope transport', () => {
         'scripts/ci/run-pr-check.mjs', mode], { cwd: f.root, env, stdio: 'pipe' });
     }
     const commands = readFileSync(f.env.CI_SCOPE_CAPTURE, 'utf8').trim().split('\n').map(line => JSON.parse(line)) as {
-      args: string[]; base: string; head: string; expandedScope: boolean;
+      args: string[]; base: string; head: string; expandedScope: boolean; sourceOnly?: string;
     }[];
-    expect(commands).toHaveLength(21);
+    expect(commands).toHaveLength(6);
     expect(commands.every(command => command.base === f.base && command.head === f.head && !command.expandedScope)).toBe(true);
     expect(commands.find(command => command.args.includes('turbo'))?.args).toEqual([
       'exec', 'turbo', 'run', 'build', '--cache-dir=.turbo/cache', '--filter=@fixture/app...', '--filter=@fixture/other...',
     ]);
     expect(commands.find(command => command.args[0] === 'check:bundle-integrity')?.args).toEqual(['check:bundle-integrity', '--skip-unbuilt']);
     expect(commands.find(command => command.args.includes('vitest'))?.args).toEqual([
-      'exec', 'vitest', 'run', ...f.tests, '--shard=2/4', '--maxWorkers=2', '--passWithNoTests',
+      'exec', 'vitest', 'run', ...f.tests, '--shard=2/4', '--maxWorkers=3', '--passWithNoTests',
     ]);
     expect(commands.find(command => command.args.includes('eslint'))?.args).toEqual(['exec', 'eslint', '--no-warn-ignored', ...f.tests]);
-    expect(commands.filter(command => command.args.length === 1).map(command => command.args[0]).sort()).toEqual([
-      'type-check', 'check:api-docs', 'check:architecture', 'check:dependency-policy', 'check:release-plan', 'check:harness-paths',
-      'check:no-removed-plugin-api', 'check:api-surface', 'check:plugin-runtime-api', 'check:feature-peers', 'check:doc-links',
-      'check:runtime-config-boundaries', 'check:plugin-runtime-migration-readiness', 'check:publishing-manifest', 'check:plugin',
-      'check:console-ui-styles', 'check:adapter-docs',
-    ].sort());
+    expect(commands.filter(command => command.args.length === 1).map(command => command.args[0])).toEqual(['type-check', 'check:all']);
+    expect(commands.find(command => command.args[0] === 'check:all')).toMatchObject({ sourceOnly: '1' });
   });
 
   it('scopes a dispatched branch run from where it left main', () => {
