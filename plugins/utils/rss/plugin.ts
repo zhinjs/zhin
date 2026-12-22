@@ -3,6 +3,7 @@ import { createSubscriptionTargetMigration, subscriptionMigrationScope } from '.
 import { feedText } from './src/literal.js';
 import { projectLocaleToken, resolveLocale, type Locale } from 'zhin.js/i18n';
 import {
+  DeliveryRetryQueue,
   definePlugin,
   definePluginCapabilityGraph,
   logger,
@@ -98,6 +99,8 @@ export default definePlugin<RssConfig>({
         else await run();
       };
     }
+    const retry = new DeliveryRetryQueue({ name: 'rss' });
+    context.lifecycle.add(() => retry.stop());
     let projectLocale: Locale | undefined;
     try {
       projectLocale = context.resources.use(projectLocaleToken);
@@ -110,6 +113,7 @@ export default definePlugin<RssConfig>({
       locale: resolveLocale(projectLocale),
       config: Object.freeze({ ...config }),
       outbound: outboundPush,
+      retry,
       health: createRssHealthBook(),
     }));
 

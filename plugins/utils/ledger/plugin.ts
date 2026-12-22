@@ -1,5 +1,6 @@
 import {
   databaseHostToken,
+  DeliveryRetryQueue,
   definePlugin,
   definePluginCapabilityGraph,
   outboundHostToken,
@@ -44,7 +45,10 @@ export default definePlugin<LedgerConfig>({
     const database = context.resources.use(databaseHostToken);
     defineLedgerTables(database);
     const outbound = context.resources.has(outboundHostToken) ? context.resources.use(outboundHostToken) : undefined;
+    const retry = new DeliveryRetryQueue({ name: 'ledger' });
+    context.lifecycle.add(() => retry.stop());
     const service = ledgerServiceStore.provide(context, new LedgerService(database, outbound, config, {
+      retry,
       // ADR 0050 / 0055: switch and `reportWhenEmpty` resolved for each subscriber's private conversation.
       isEnabledFor: target => context.isEnabledFor({ conversation: target }),
       reportWhenEmptyFor: target => context.configFor({ conversation: target }).reportWhenEmpty ?? config.reportWhenEmpty,

@@ -353,6 +353,7 @@
     "export * from './component-host.js';",
     "export * from './data-migration.js';",
     "export * from './database-host.js';",
+    "export * from './delivery-retry.js';",
     "export * from './delivery-target.js';",
     "export * from './dispose.js';",
     "export * from './environment-expansion.js';",

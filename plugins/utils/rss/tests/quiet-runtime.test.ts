@@ -104,6 +104,16 @@ describe.skipIf(!sqliteAvailable)('RSS quiet digest through real owner Runtime a
     await f.restart(); await f.tick(); expect(f.send).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a queued digest while the account is offline', async () => {
+    const s = await setup(); await queue(s); const { f } = s;
+    f.send.mockRejectedValueOnce(new EndpointDeliveryError('endpoint_disconnected', 'offline', 'not_sent'));
+    s.at('2026-10-21T00:00:00Z'); await f.tick();
+    expect((await book(f)).tasks[0]).toMatchObject({ state: 'scheduled', detailKey: 'offline' });
+    expect((await book(f)).tasks[0]!.pending).not.toBeNull();
+    await f.tick(); expect(f.send).toHaveBeenCalledTimes(2);
+    expect((await book(f)).tasks[0]!.pending).toBeNull();
+  });
+
   it('retains queued samples through HMR, rejected candidates and SQLite reopen without creating a new scheduler', async () => {
     const s = await setup(); await queue(s); const { f, provider } = s;
     const before = await book(f); expect((await f.hmr(true)).length).toBeGreaterThan(0); expect(await book(f)).toEqual(before);
