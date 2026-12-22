@@ -14,7 +14,7 @@ title: 仓库结构
 | `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
 | `packages/console/` | Remote Console 支撑包（`client`、`console`（契约：主入口 wire 协议，`/plugin`、`/entries` 子路径）、`layout`、`page`、`pagemanager`，以及 Console 与插件页面共用的组件库 `ui`（`@zhin.js/ui`，ADR 0063））。Host 提供 Server-Driven Blueprints 与 API，UI 在独立仓库 [zhin-console](https://github.com/zhinjs/console)（console.zhin.dev） |
 | `packages/host/` | Host 运行时：`http`（`@zhin.js/http`）、`mcp`（MCP Server）、`a2a`（A2A Server）、`gateway`（`@zhin.js/gateway`，管理网关，ADR 0054） |
-| `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`，`src/wizard/` 是共享配置向导）、`components`（纯 JSX 样式）、`tailwind`（静态工具类）、`html-renderer`（Shotium）、`speech` |
+| `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`，`src/wizard/` 是共享配置向导）、`components`（纯 JSX 样式；`/tailwind` 静态工具类、`/html` 用 Shotium 出图）、`speech` |
 | `packages/game-kit/` | 游戏开发套件（供 `plugins/games/` 使用） |
 | `plugins/adapters/` | 平台适配器：sandbox、qq、icqq、napcat、onebot11/12、discord、telegram、slack、kook、dingtalk、lark、line、wecom、email、github、satori 等 |
 | `plugins/features/` | 功能插件（如 `process-monitor`） |

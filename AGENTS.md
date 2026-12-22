@@ -31,7 +31,7 @@
 - `packages/im/`：IM 核心层（adapter、agent、ai、command、component、core、kernel、mcp-feature、middleware、runtime、skill、tool、zhin 等子包）。
 - `packages/host/`：Host 运行时（http / mcp / a2a / gateway；legacy router / api 插件包已删除）。`gateway` 是管理网关（ADR 0054：Console 账号与权限、终端、项目配置、依赖事务、实例监管），不依赖 `zhin.js` 与 IM 层；Console Host 由 `zhin.js/instance` 装配。
 - `packages/console/`：Remote Console（Host 只提供 API，UI 在 console.zhin.dev）。
-- `packages/toolkit/`：create-zhin（`pnpm create zhin-app`，`src/wizard/` 是共享配置向导）、components（纯 JSX 样式组件）、tailwind（静态工具类）、html-renderer（Shotium）、speech。
+- `packages/toolkit/`：create-zhin（`pnpm create zhin-app`，`src/wizard/` 是共享配置向导）、components（纯 JSX 样式组件；`/tailwind` 静态工具类、`/html` 用 Shotium 出图）、speech。
 - `plugins/adapters/`：平台适配器（Sandbox / QQ / ICQQ / NapCat / OneBot11·12 / Discord / Telegram / Slack / KOOK / 钉钉 / 飞书 / GitHub / Email / 企微 / LINE / Satori 等）。
 - `examples/`：参考实现，见下方「示例分层」。
 
@@ -110,7 +110,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - TypeScript 本地导入通常必须使用 `.js` 扩展名。
 - JSX 使用 `zhin.js/jsx`（`jsxImportSource: "zhin.js"`）；默认排版消息并转为有序 Segment，小写原生标签（`text/image/mention/share/card/button/markdown/face` 等）无需导入且有属性类型提示；注册组件可用 `<music />` 调用，自定义组件返回 `null` 则省略。只有 `<html>` / `<Html>` 内部的 JSX 转为 HTML 段，HTML 样式组件必须放在该边界内。原生 `button.onClick` 接收点击 Message，返回值通过统一链路回复；回调仅在原会话和当前 generation 有效。`execute`、入站 `handle`、组件 `render` 可返回 JSX；出站使用 `envelope.replace(JSX)` + `next()`，不返回内容。组件 API 从 `zhin.js/component` 导入；可选 HTML 样式从 `@zhin.js/components` 导入。
 - **唯一入口：Plugin Runtime**：`plugin.ts`（如果有）default-export `definePlugin()`；只有约定目录的插件可以省略 `plugin.ts` 与 `zhin.entry`（插件名取去掉 scope 的包名），用 `zhin start` 启动（ADR 0054：管理网关 `@zhin.js/gateway` 监管 Zhin 实例；默认后台运行，`--foreground` 前台运行，生产模板与 `pnpm start` 用它；`zhin runtime start` 是 `zhin start --foreground` 的别名；`--standalone` 仅用于测试与开发）。网关持有 HTTP 端口、Console 账号存储 `.zhin/gateway.db`（ADR 0059）与 Console 认证（`/auth/*`、`iam.*`、终端、审计），实例只对网关转发的主体做授权；代码能力统一使用命名目录与固定入口：`commands/**/index.ts`、`adapters|components|handlers|middlewares|pages|mcps|schedules/<name>/index.ts`、`tools|hooks/<name>/index.ts`。Skill 使用 `skills/<name>/SKILL.md`，Agent 使用 `agents/<name>/agent.json`。同一能力目录的其他文件都是 helper。Tool 的四个正式位置是根 `tools/`、`agents/<name>/tools/`、`skills/<name>/tools/`、`agents/<name>/skills/<name>/tools/`；后三者只随 Agent 选择或 Skill 激活渐进披露。主 Agent 使用插件根 `AGENTS.md`；子 Agent 必须同时包含 `system.md`、`boundaries.md`、`conventions.md`，后者只能延伸根规则。`zhin.js/node` 与 `bootstrapNode` **已删除且不再导出**。
-- 服务端 TSX 只负责 JSX 转译；不支持直接导入 `.css`、CSS Modules、`?raw`，不包含 Sass/SCSS、Less、Stylus、PostCSS 等样式构建。使用原生内联 `style`、组件主题与 `custom.style`；可选 `@zhin.js/tailwind` 的 `createTailwindStyle()` 将静态工具类转内联样式，不接管 `className` 或 CSS 文件。图片渲染统一为 `@zhin.js/html-renderer` → `@pixel.js/shotium`。
+- 服务端 TSX 只负责 JSX 转译；不支持直接导入 `.css`、CSS Modules、`?raw`，不包含 Sass/SCSS、Less、Stylus、PostCSS 等样式构建。使用原生内联 `style`、组件主题与 `custom.style`；可选 `@zhin.js/components/tailwind` 的 `createTailwindStyle()` 将静态工具类转内联样式，不接管 `className` 或 CSS 文件。图片渲染统一为 `@zhin.js/components/html` → `@pixel.js/shotium`。
 - **Legacy API 已移除**：`usePlugin()` / `getPlugin()` 已不再导出，也勿导入已不存在的 `zhin.js/node`；门禁 `pnpm check:no-removed-plugin-api` 防止仓库内重新引入这些调用。
 - 发送消息不能绕过统一链路：`Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件 → 平台 `Endpoint`（`pnpm check:harness-paths` 门禁）。
 - Endpoint 可按 `capabilities`（`inbound` / `outbound`）拆分 IO；跨平台出站用 `inject(adapter).sendMessage`，见 [docs/concepts/message-flow.md](docs/concepts/message-flow.md)。

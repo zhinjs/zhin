@@ -407,7 +407,7 @@ All come from `zhin.js` except `httpHostToken` (from `@zhin.js/http`). A token i
 | `databaseHostToken` | `database:` is configured | `define(name, columns)` defines this plugin's tables; `models.get(name)` reads/writes (`select` / `insert` / `update` / `delete` / `count`) |
 | `scheduleHostToken` | Always | `register(job)` registers a 6-field cron (`sec min hour day month weekday`) and returns a cancel function; `list()` lists this plugin's jobs |
 | `outboundHostToken` | An adapter is available | `send(input)` pushes a message and returns the platform message id or `null`; some platforms support `addReaction` / `removeReaction` / `recall` |
-| `htmlRendererToken` | `@zhin.js/html-renderer` is installed | `render(html, { width, format, backgroundColor })` outputs PNG; fall back to plain text when missing |
+| `htmlRendererToken` | `@zhin.js/components` and `@pixel.js/shotium` are installed | `render(html, { width, format, backgroundColor })` outputs PNG; fall back to plain text when missing |
 | `runtimeEventPublisherToken` | Root plugin with Console enabled | `publish(type, data)` broadcasts to Console's live event stream |
 | `httpHostToken` | The HTTP service is enabled | `route(method, path, (request, context) => Response, meta?)` registers HTTP routes (Web standard `Request` / `Response`, see [HTTP route contract](./host-tokens.md#http-route-contract)); `ws(path).onConnection(connection => …)` registers WebSockets |
 

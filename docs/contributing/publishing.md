@@ -166,7 +166,7 @@ done < names.txt
 
 ## 包清单
 
-以下 102 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
+以下 100 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
 
 ### `basic/`（5）
 
@@ -220,13 +220,11 @@ done < names.txt
 - [ ] `@zhin.js/tool` — `packages/im/tool`
 - [ ] `zhin.js` — `packages/im/zhin`
 
-### `packages/toolkit/`（7）
+### `packages/toolkit/`（5）
 
 - [ ] `@zhin.js/components` — `packages/toolkit/components`
 - [ ] `create-zhin-app` — `packages/toolkit/create-zhin`
-- [ ] `@zhin.js/html-renderer` — `packages/toolkit/html-renderer`
 - [ ] `@zhin.js/speech` — `packages/toolkit/speech`
-- [ ] `@zhin.js/tailwind` — `packages/toolkit/tailwind`
 - [ ] `@zhin.js/testing` — `packages/toolkit/testing`
 - [ ] `zhin` — `packages/toolkit/zhin-shim`
 

@@ -61,7 +61,6 @@ export const layers = {
   'basic/cli': { level: 0, allowedImports: managementAllowed(['basic', 'packages/host/gateway', 'packages/console']) },
   'basic': { level: 0, allowedImports: ['basic'] },
   'packages/im/jsx': { level: 0, allowedImports: ['packages/im/im'] },
-  'packages/toolkit/tailwind': { level: 0, allowedImports: ['packages/im/jsx'] },
   'packages/toolkit/components': { level: 0, allowedImports: ['packages/im/jsx'] },
   'packages/toolkit/create-zhin': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/runtime'] },
   'packages/im/im': { level: 0, allowedImports: [] },
@@ -107,7 +106,6 @@ const layerPathsBySpecificity = Object.keys(layers).sort((a, b) => b.length - a.
 export const packageNameToPath = {
   '@zhin.js/jsx': 'packages/im/jsx',
   'create-zhin-app': 'packages/toolkit/create-zhin',
-  '@zhin.js/tailwind': 'packages/toolkit/tailwind',
   '@zhin.js/components': 'packages/toolkit/components',
   '@zhin.js/logger': 'basic/logger',
   '@zhin.js/schema': 'basic/schema',
@@ -122,7 +120,6 @@ export const packageNameToPath = {
   '@zhin.js/gateway': 'packages/host/gateway',
   '@zhin.js/speech': 'packages/toolkit/speech',
   '@zhin.js/testing': 'packages/toolkit/testing',
-  '@zhin.js/html-renderer': 'packages/toolkit/html-renderer',
   '@zhin.js/http/contract': 'packages/host/http/src/contract',
   '@zhin.js/mcp': 'packages/host/mcp',
   '@zhin.js/a2a': 'packages/host/a2a',

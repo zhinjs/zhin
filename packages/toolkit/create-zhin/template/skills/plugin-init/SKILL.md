@@ -176,7 +176,7 @@ export default command({
 }
 ```
 
-服务端 JSX 统一使用 `jsxImportSource: "zhin.js"` 和 `zhin.js/jsx`；可选样式组件用 `@zhin.js/components`，截图用 `@zhin.js/html-renderer`（`@pixel.js/shotium`）。不直接导入 CSS 或使用样式预处理器。
+服务端 JSX 统一使用 `jsxImportSource: "zhin.js"` 和 `zhin.js/jsx`；可选样式组件用 `@zhin.js/components`，截图用 `@zhin.js/components/html`（`@pixel.js/shotium`）。不直接导入 CSS 或使用样式预处理器。
 
 ### 第 7 步：测试与 README
 

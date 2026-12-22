@@ -23,7 +23,7 @@
 `zhin.config.yml` 内含注释块 `speech:`、`htmlRenderer:`、`ai.multimodal.audio`。启用前安装 optional peer：
 
 ```bash
-pnpm add @zhin.js/speech @zhin.js/html-renderer   # 按需
+pnpm add @zhin.js/speech @zhin.js/components @pixel.js/shotium   # 按需
 zhin doctor --fix
 ```
 

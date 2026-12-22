@@ -212,7 +212,7 @@ When writing a Feature (a new capability type), depend only on `kernel` -- do no
   <button onClick={async () => 'Release triggered'}>Deploy to Production</button>
 </card>
 
-// 2. HTML subtree (rendered into an image segment via @zhin.js/html-renderer)
+// 2. HTML subtree (rendered into an image segment via @zhin.js/components/html)
 <html>
   <div style={{ padding: '24px', background: '#0f172a', color: '#f8fafc' }}>Status Board</div>
 </html>

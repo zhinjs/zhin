@@ -407,7 +407,7 @@ export default definePlugin({
 | `databaseHostToken` | 配置了 `database:` | `define(name, columns)` 定义本插件的表；`models.get(name)` 读写（`select` / `insert` / `update` / `delete` / `count`） |
 | `scheduleHostToken` | 始终可用 | `register(job)` 注册 6 段 cron（`秒 分 时 日 月 周`），返回取消函数；`list()` 列出本插件任务 |
 | `outboundHostToken` | 有可用的适配器 | `send(input)` 主动推送，返回平台消息 id 或 `null`；部分平台支持 `addReaction` / `removeReaction` / `recall` |
-| `htmlRendererToken` | 安装了 `@zhin.js/html-renderer` | `render(html, { width, format, backgroundColor })` 输出 PNG；未安装时应降级为纯文本 |
+| `htmlRendererToken` | 安装了 `@zhin.js/components` 与 `@pixel.js/shotium` | `render(html, { width, format, backgroundColor })` 输出 PNG；未安装时应降级为纯文本 |
 | `runtimeEventPublisherToken` | Bot 根插件，启用 Console 时 | `publish(type, data)` 向 Console 实时事件流广播 |
 | `httpHostToken` | 启用了 HTTP 服务 | `route(method, path, (request, context) => Response, meta?)` 注册 HTTP 路由（Web 标准 `Request` / `Response`，见 [HTTP 路由契约](./host-tokens.md#http-路由契约)）；`ws(path).onConnection(connection => …)` 注册 WebSocket |
 

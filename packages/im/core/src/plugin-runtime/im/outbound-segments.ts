@@ -41,7 +41,7 @@ import type { OutboundFallbackReason } from './message-events.js';
  * Segment payloads are normalized to the canonical Segment SSOT
  * (`built/segment-contract`，复用 `toCanonicalSegments`：at→mention、
  * 旧 wire 字段 `{url,file,base64}`→MediaRef)。`html` segments additionally
- * need a Host renderer: image when `@zhin.js/html-renderer` is installed,
+ * need a Host renderer: image when `@zhin.js/components` and `@pixel.js/shotium` are installed,
  * plain-text fallback otherwise. 渲染产出的 base64 图片按端点声明的媒体
  * 能力（`resolveOutboundMediaPolicy`）协商降级。
  */
