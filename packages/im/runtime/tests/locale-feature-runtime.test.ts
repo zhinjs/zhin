@@ -209,13 +209,14 @@ describe('built-in localeFeature in RootRuntime (ADR 0071 Phase 2)', () => {
     await put(join(root, 'plugin.ts'), 'export default {};\n');
     await put(join(root, 'locales/zh-CN.json'), JSON.stringify({ title: '标题', count: 3, items: ['a', 'b'], nested: { ok: '好', bad: null } }));
     await put(join(root, 'locales/en.json'), '{ not json');
+    await put(join(root, 'locales/zh_CN.json'), JSON.stringify({ title: '重复文件' }));
 
     const modules: ModuleRuntime = {
       async load<T>(): Promise<T> {
         return { default: definePlugin({
           name: 'root',
           setup(context) {
-            context.addLocale?.('zh-CN', { extra: '额外' });
+            context.addLocale?.('zh-CN', { extra: '额外', title: '被文件覆盖' });
             context.addLocale?.('zh_CN', { more: '更多' });
             context.addLocale?.('ja', { title: 'タイトル' });
             context.addLocale?.('ja', { extra: '追加' });
@@ -230,7 +231,7 @@ describe('built-in localeFeature in RootRuntime (ADR 0071 Phase 2)', () => {
     await runtime.start();
 
     const zh = createCapabilityContext({ snapshot: runtime.snapshot, ownerId: rootPluginId(), locale: 'zh-CN' });
-    expect(zh.t('title')).toBe('标题');
+    expect(zh.t('title')).toBe('标题'); // locales/ file keeps its key over addLocale; zh_CN.json is skipped
     expect(zh.t('nested.ok')).toBe('好');
     expect(zh.t.has('count')).toBe(false);
     expect(zh.t.has('items')).toBe(false);

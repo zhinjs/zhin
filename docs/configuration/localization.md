@@ -100,9 +100,9 @@ preferredAliasI18n: { en: 'earthquake subscribe' },
 
 ### 插件目录里的 `locales/`
 
-插件包的 `locales/<语言>.json`（没有时依次看 `src/locales`、`lib/locales`）会自动加载，不用在 `zhin.features` 里声明。命令、Handler、Middleware、Component 和 Agent 工具的上下文都带 `context.t`：它绑定当前操作的语言（Message 的语言，没有时用项目语言），查找顺序是当前插件 → 父插件 → … → 根插件，每一层内沿语言回退链查找；`context.useTranslator('ns', locale?)` 取某个命名空间或指定语言。也可以在 `setup` 里用 `context.addLocale('ja', { … })` 补充，同一语言可多次添加，会和 `locales/` 里的内容合并，后添加的键覆盖前面的。
+插件包的 `locales/<语言>.json`（没有时看 `src/locales` 或 `lib/locales`；装在 `node_modules` 里的包先看 `lib/locales`）会自动加载，不用在 `zhin.features` 里声明。命令、Handler、Middleware、Component 和 Agent 工具的上下文都带 `context.t`：它绑定当前操作的语言（Message 的语言，没有时用项目语言；出站 Middleware 目前总是用项目语言），查找顺序是当前插件 → 父插件 → … → 根插件，每一层内沿语言回退链查找；`context.useTranslator('ns', locale?)` 取某个命名空间或指定语言。也可以在 `setup` 里用 `context.addLocale('ja', { … })` 补充，同一语言可多次添加，会和 `locales/` 里的内容合并：多次 `addLocale` 之间后添加的键覆盖前面的，同一个键在 `locales/` 文件里也有时以文件为准。
 
-目录里的文件只接受字符串叶子：JSON 写错的文件会被跳过，数字、数组、`null` 这类值会被忽略，两者都会打一条警告日志，不会让实例启动失败。
+目录里的文件只接受字符串叶子：JSON 写错的文件会被跳过，数字、数组、`null` 这类值会被忽略，同一语言的两个文件（如 `zh_CN.json` 和 `zh-CN.json`）只用写法规范的那个，以上情况都会打一条警告日志，不会让实例启动失败。
 
 列举多项时用 `formatList(locale, items)`（`zhin.js/i18n`），不要手写分隔符：中文用 `、`，英文用 `, `，例如 `formatList('en', ['a', 'b'])` 得到 `a, b`。较长的短语传 `{ separator: 'comma' }`（`，` / `, `），分句传 `{ separator: 'semicolon' }`（`；` / `; `）。它只做拼接，英文不会加 `and`，也不转义或排序。
 

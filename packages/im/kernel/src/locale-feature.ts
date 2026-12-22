@@ -124,6 +124,11 @@ function isLocaleCatalogDefinition(value: unknown): value is LocaleCatalogDefini
   );
 }
 
+function isCanonicalFileName(name: string): boolean {
+  const tag = name.slice(0, -'.json'.length);
+  return canonicalizeLocale(tag) === tag;
+}
+
 async function discoverLocaleDir(
   context: DiscoveryContext,
   directory: string,
@@ -137,13 +142,24 @@ async function discoverLocaleDir(
   const found: DiscoveredSource[] = [];
   const sorted = [...entries]
     .filter((entry) => entry.kind === 'file' && entry.name.endsWith('.json'))
-    .sort((left, right) => left.name.localeCompare(right.name));
+    // A file named with the canonical tag (`zh-CN.json`) wins over a variant spelling (`zh_CN.json`).
+    .sort((left, right) => Number(!isCanonicalFileName(left.name)) - Number(!isCanonicalFileName(right.name))
+      || left.name.localeCompare(right.name));
+  const seen = new Map<string, string>();
   for (const entry of sorted) {
     const rawTag = entry.name.slice(0, -'.json'.length);
     const canonical = canonicalizeLocale(rawTag);
     if (!canonical) continue;
+    const localName = canonical.toLowerCase();
+    const previous = seen.get(localName);
+    if (previous) {
+      // `zh_CN.json` next to `zh-CN.json`: keep the first, don't fail the generation.
+      warn(`Skipped locale file ${join(directory, entry.name)}: ${previous} already provides ${canonical}`);
+      continue;
+    }
+    seen.set(localName, entry.name);
     found.push(Object.freeze({
-      localName: canonical.toLowerCase(),
+      localName,
       source: join(directory, entry.name),
       target: 'server' as const,
     }));
