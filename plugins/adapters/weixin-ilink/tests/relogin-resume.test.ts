@@ -49,3 +49,35 @@ it('polls with the new token right after a relogin that follows an expired sessi
     expect(authorizations).toEqual(['Bearer new-token', 'Bearer new-token']);
   } finally { await endpoint.stop(); rmSync(directory, { recursive: true, force: true }); }
 });
+
+it('ignores an expired reply for the old token that arrives while the relogin is still finishing', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ilink-relogin-race-'));
+  const config = resolveWeixinIlinkConfig({ id: 'relogin-race', botToken: 'old-token', dataDir: directory });
+  const tokens: (string | undefined)[] = [];
+  let expireOldPoll!: () => void;
+  const getUpdates = vi.fn((options: { token?: string; abortSignal?: AbortSignal }) => {
+    tokens.push(options.token);
+    if (options.token !== 'old-token') return idleIlinkUpdates(options);
+    return new Promise<{ errcode: number }>(resolve => { expireOldPoll = () => resolve({ errcode: -14 }); });
+  });
+  const notifyStart = vi.fn(async (options: { token?: string }) => {
+    if (options.token === 'new-token') {
+      expireOldPoll();
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    return {};
+  });
+  const endpoint = await createEndpointHarness(() => new WeixinIlinkEndpoint({ ...idleIlinkTransport, notifyStart,
+    id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'relogin-race'), config,
+    state: new WeixinIlinkStateStore(config.id, directory),
+    resolveCredentials: async () => ({ botToken: 'old-token' }), getUpdates,
+  }), { capabilities: ['inbound', 'outbound'], operations: ['typing'], gateway: createTestEventGateway({ receive: vi.fn(async () => undefined) }) });
+  try {
+    await endpoint.start(); endpoint.open();
+    await vi.waitFor(() => expect(tokens).toEqual(['old-token']));
+    await endpoint.endpoint.relogin();
+    await vi.waitFor(() => expect(tokens.at(-1)).toBe('new-token'));
+    expect(endpoint.endpoint.getHealth()).toMatchObject({ pollingState: 'polling' });
+    expect(endpoint.endpoint.getHealth().sessionPausedUntil).toBeUndefined();
+  } finally { await endpoint.stop(); rmSync(directory, { recursive: true, force: true }); }
+});

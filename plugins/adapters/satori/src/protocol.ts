@@ -260,6 +260,8 @@ export interface SatoriApiRequest extends SatoriApiOptions {
 }
 
 const HTTP_TIMEOUT_MS = 30_000;
+/** Sends and uploads carry media inline (or make the server fetch it) before the reply comes. */
+const MEDIA_HTTP_TIMEOUT_MS = 120_000;
 
 export async function callSatoriApi<T = unknown>(
   { resource, method, params = {}, ...options }: SatoriApiRequest,
@@ -276,7 +278,9 @@ export async function callSatoriApi<T = unknown>(
   if (options.signal?.aborted) throw new EndpointDeliveryError('endpoint_inactive', 'Satori request ended before submission', 'not_sent', { cause: options.signal.reason });
   const body = JSON.stringify(params);
   // A server that accepts the request and never answers must not hold the caller (undici waits 300s).
-  const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(HTTP_TIMEOUT_MS)]) : AbortSignal.timeout(HTTP_TIMEOUT_MS);
+  const carriesMedia = resource === 'upload' || (resource === 'message' && method === 'create');
+  const timeout = AbortSignal.timeout(carriesMedia ? MEDIA_HTTP_TIMEOUT_MS : HTTP_TIMEOUT_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   let res: Response;
   let text: string;
   try {

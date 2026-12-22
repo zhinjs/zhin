@@ -4,7 +4,11 @@ import { callSatoriApi } from '../src/protocol.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
-it.each(['headers', 'body'] as const)('stops waiting for a server that never finishes the response %s', async stage => {
+it.each([
+  ['headers', { resource: 'login', method: 'get' }, 30_000],
+  ['body', { resource: 'login', method: 'get' }, 30_000],
+  ['headers', { resource: 'message', method: 'create' }, 120_000],
+] as const)('stops waiting for a server that never finishes the response %s (%o)', async (stage, request, limit) => {
   const nativeTimeout = AbortSignal.timeout.bind(AbortSignal);
   const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => nativeTimeout(100));
   const server = createServer((_request, response: ServerResponse) => {
@@ -16,8 +20,8 @@ it.each(['headers', 'body'] as const)('stops waiting for a server that never fin
   const baseUrl = `http://127.0.0.1:${address.port}`;
   try {
     // The platform may have acted on the request, so the outcome stays unknown.
-    await expect(callSatoriApi({ baseUrl, platform: 'synthetic', userId: 'bot', resource: 'login', method: 'get' })).rejects.toMatchObject({ code: 'delivery_unconfirmed', disposition: 'unknown' });
-    expect(timeout).toHaveBeenCalledWith(30_000);
+    await expect(callSatoriApi({ baseUrl, platform: 'synthetic', userId: 'bot', ...request })).rejects.toMatchObject({ code: 'delivery_unconfirmed', disposition: 'unknown' });
+    expect(timeout).toHaveBeenCalledWith(limit);
   } finally {
     server.closeAllConnections();
     await new Promise<void>(resolve => server.close(() => resolve()));

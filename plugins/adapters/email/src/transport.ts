@@ -1,6 +1,7 @@
 /**
  * Email SMTP/IMAP transport factories (nodemailer + imap).
  */
+import { Socket } from 'node:net';
 import nodemailer from 'nodemailer';
 import Imap from 'imap';
 import { getAdapterLogger, truncatePreview } from '@zhin.js/logger';
@@ -99,13 +100,18 @@ export function defaultCreateImap(
   const secrets = [...collectEmailSecrets(undefined, config), ...(options.secrets ?? [])];
   const target = options.logger ?? getAdapterLogger('email', options.endpointId ?? '');
   const debugTarget = logLevel === 'debug' && target.withLevel ? target.withLevel('debug') : target;
-  // `@types/imap` does not declare `socketTimeout`, which `imap` 0.8 reads.
-  const imapConfig: Imap.Config & { readonly socketTimeout: number } = {
+  // With TLS, `imap` arms the timer on this raw socket but listens on the TLS wrapper, which never emits
+  // it. Closing the raw socket ends both; `imap` then reports `close` and the endpoint reconnects.
+  const socket = new Socket();
+  socket.on('timeout', () => { socket.destroy(); });
+  // `@types/imap` declares neither `socket` nor `socketTimeout`, which `imap` 0.8 reads.
+  const imapConfig: Imap.Config & { readonly socketTimeout: number; readonly socket: Socket } = {
     user: config.user,
     password: config.password,
     host: config.host,
     port: config.port,
     tls: config.tls,
+    socket,
     // Off by default: on a dead link the pending command would never return and no mail is checked again.
     socketTimeout: IMAP_SOCKET_TIMEOUT_MS,
     ...(config.serverName ? { tlsOptions: { servername: config.serverName } } : {}),

@@ -228,13 +228,14 @@ export class WeixinIlinkClient extends EventEmitter {
           token: creds.botToken,
         });
       } finally {
+        // The loop continues with the new token whether it was waiting or still polling with the old one.
         this.#pollPauseWake?.abort();
+        this.#pollRequestAbort?.abort();
       }
       this.#lastPollError = undefined;
       this.#consecutivePollFailures = 0;
       this.#pollingState = 'polling';
       this.#activeLoginFlow?.online();
-      this.#pollRequestAbort?.abort();
     })().finally(() => {
       if (this.#loginAbort === controller) this.#loginAbort = undefined;
       if (this.#reloginPromise === task) this.#reloginPromise = undefined;
@@ -682,11 +683,12 @@ export class WeixinIlinkClient extends EventEmitter {
       this.#pollRequestAbort = request;
       this.#lastPollAt = Date.now();
       this.#pollingState = 'polling';
+      const token = this.#creds.botToken;
       try {
         const resp = await this.#getUpdates({
           baseUrl: this.apiBaseUrl,
           metadata: this.#metadata,
-          token: this.#creds.botToken,
+          token,
           get_updates_buf: getUpdatesBuf,
           timeoutMs: nextTimeoutMs,
           abortSignal: AbortSignal.any([abortSignal, request.signal]),
@@ -704,6 +706,8 @@ export class WeixinIlinkClient extends EventEmitter {
           || (resp.errcode !== undefined && resp.errcode !== 0);
 
         if (isApiError) {
+          // An error of the session a relogin has just replaced says nothing about the new one.
+          if (token !== this.#creds.botToken) continue;
           const sessionExpired =
             resp.errcode === SESSION_EXPIRED_ERRCODE || resp.ret === SESSION_EXPIRED_ERRCODE;
           if (sessionExpired) {

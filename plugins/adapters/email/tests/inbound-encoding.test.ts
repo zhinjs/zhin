@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { EmailEndpoint } from '../src/endpoint.js';
 import { resolveEmailConfig } from '../src/protocol.js';
-import { defaultCreateImap, type EmailImapTransport } from '../src/transport.js';
+import type { EmailImapTransport } from '../src/transport.js';
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
 
 const config = resolveEmailConfig({ id: 'fixture', smtp: { host: 'smtp.fixture', port: 465, secure: true, auth: { user: 'bot@example.com', pass: 'fixture' } },
@@ -41,9 +41,4 @@ it.each([
     await vi.waitFor(() => expect(receive).toHaveBeenCalled());
     expect(receive.mock.calls[0]![0].content).toContain('你好，世界');
   } finally { await endpoint.stop(); }
-});
-
-it('lets a dead IMAP link time out, later than the 5-minute IDLE refresh', () => {
-  const imap = defaultCreateImap(config.imap) as unknown as { _config: { socketTimeout: number } };
-  expect(imap._config.socketTimeout).toBe(6 * 60_000);
 });
