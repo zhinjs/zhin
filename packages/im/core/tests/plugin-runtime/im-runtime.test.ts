@@ -75,6 +75,7 @@ import type { RoomInboundRouteInput, RoomRouteDecision } from '../../src/plugin-
 import {
   ImRuntime,
   ingressRouteToken,
+  reportInboundOutcome,
   roomMembershipToken,
   Message,
   MessageDispatcher,
@@ -5450,6 +5451,24 @@ describe('IM Runtime inbound origin routing', () => {
       } finally { await close(f); }
     });
 
+    it('a Room takes the number of a quick reply only from the person it answered', async () => {
+      const { f, ids, seen, msg } = await room();
+      const contents: string[] = [];
+      installRoute(f, async (m) => {
+        if (m.content === 'ask') await m.$reply(keyboard('go on') as never);
+        else { contents.push(m.content); seen.push({ id: m.conversation.endpoint.id }); }
+        return true;
+      });
+      try {
+        const [a, b] = ids;
+        await receive(f.im, msg(b!, 'qr-1', { content: 'ask', segments: [{ type: 'mention', data: { target: 'bot-b' } }, { type: 'text', data: { text: 'ask' } }], mentioned: true }));
+        await Promise.all([a!, b!].map((id) => receive(f.im, msg(id, 'qr-2', { content: '1', sender: { id: 'bob' } }))));
+        await Promise.all([a!, b!].map((id) => receive(f.im, msg(id, 'qr-3', { content: '1' }))));
+        expect(contents).toEqual(['1', 'go on']);
+        expect(seen.map(({ id }) => id)).toEqual([a, b]);
+      } finally { await close(f); }
+    });
+
     it('a live keyboard on B: answering with the button label routes to B and is consumed once', async () => {
       const { f, ids, seen, clicks, msg, sendKeyboard } = await room();
       try {
@@ -6165,5 +6184,110 @@ describe('approval prompts and their answers stay out of the Agent background (#
       await say('m-next', '改到 11 点');
       expect((await background('m-next')).some(text => text.includes('m-stray'))).toBe(true);
     } finally { await fixture.adapters.stop(); await fixture.store.close(); }
+  });
+});
+
+describe('quick replies picked by number', () => {
+  const quickReplies = (...payloads: string[]) => ({ type: 'keyboard', data: { rows: [payloads.map((payload, i) => ({
+    id: `reply-${i + 1}`, label: `选项${i + 1}`, payload, mode: 'command' as const }))] } });
+
+  /** Every message the Agent route sees is recorded; `ask` answers with quick replies, `list` with a list of its own. */
+  async function quickReplyFixture(kind: 'private' | 'group' = 'group') {
+    const sent: unknown[] = [];
+    const executed = vi.fn(() => 'command ran');
+    const routed: Message[] = [];
+    const fixture = await createFixture([], sent, undefined, undefined, undefined, {
+      adapterSegments: { interactive: 'text' }, commandResult: executed,
+      inboundMiddleware: (_input, next) => next(), outboundMiddleware: (_input, next) => next(),
+    });
+    let confirmation: Promise<unknown> | undefined;
+    installRoute(fixture, async message => {
+      routed.push(message);
+      if (message.content === 'ask') await message.$reply([{ type: 'text', data: { text: '1. 甲\n2. 乙' } }, quickReplies('/gh issue list open', '继续说', 'a:b:c')] as SendContent);
+      if (message.content === 'list') await message.$reply('可以这样做：\n1. 北京\n2) 上海');
+      reportInboundOutcome(message, { outcome: 'replied', reason: 'agent', stage: 'agent_gate' });
+      if (message.content === 'chat') await message.$reply('好的，1 分钟后见');
+      if (message.content === 'confirm') {
+        confirmation = fixture.im.createInteraction(message)!.ask({ type: 'confirm', title: '删除数据？' }).catch(error => error);
+        await vi.waitFor(() => expect(JSON.stringify(sent.at(-1))).toContain('删除数据'));
+      }
+      return true;
+    });
+    const say = (content: string, sender = 'alice', extra: object = {}) => {
+      const input = fixtureInput(fixture, content);
+      return receive(fixture.im, { ...input, conversation: { ...input.conversation, kind }, sender: { id: sender }, ...extra });
+    };
+    return { fixture, sent, executed, routed, say, confirmation: () => confirmation,
+      stop: async () => { await fixture.adapters.stop(); await fixture.store.close(); } };
+  }
+
+  it('runs the command, or hands the text to the Agent, like a click on the button', async () => {
+    const t = await quickReplyFixture();
+    try {
+      await t.say('ask');
+      expect(JSON.stringify(t.sent[0])).toContain('1. 选项1');
+      expect(await t.say('1')).toMatchObject({ matched: true, command: 'gh issue list' });
+      expect(t.executed).toHaveBeenCalledTimes(1);
+      await t.say('2');
+      expect(t.routed.at(-1)).toMatchObject({ content: '继续说', mentioned: true,
+        segments: [{ type: 'action', data: { payload: '继续说' } }, { type: 'text', data: { text: '继续说' } }] });
+      // An interactive payload belongs to its handler, a number without a button to nobody.
+      for (const other of ['3', '4']) {
+        await t.say(other);
+        expect(t.routed.at(-1)).toMatchObject({ content: other });
+      }
+    } finally { await t.stop(); }
+  });
+
+  it('takes a bare number in a group only from the person who was answered', async () => {
+    const t = await quickReplyFixture();
+    try {
+      await t.say('ask');
+      await t.say('1', 'bob');
+      expect(t.executed).not.toHaveBeenCalled();
+      expect(t.routed.at(-1)).toMatchObject({ content: '1' });
+      // Alice addressing someone else is no pick either.
+      await t.say('@carol 1', 'alice', { segments: [{ type: 'mention', data: { target: 'carol' } }, { type: 'text', data: { text: ' 1' } }] });
+      await t.say('1', 'alice', { replyTo: { id: 'message-of-carol' } });
+      expect(t.executed).not.toHaveBeenCalled();
+      await t.say('@bot 1', 'bob', { mentioned: true, segments: [{ type: 'mention', data: { target: 'bot' } }, { type: 'text', data: { text: ' 1' } }] });
+      expect(t.executed).toHaveBeenCalledTimes(1);
+      await t.say('1', 'alice', { segments: [{ type: 'text', data: { text: '1' } }, { type: 'image', data: { url: 'https://example.com/a.png' } }] });
+      expect(t.executed).toHaveBeenCalledTimes(1);
+    } finally { await t.stop(); }
+  });
+
+  it('gives the numbers up to a later list, not to ordinary text', async () => {
+    const t = await quickReplyFixture('private');
+    try {
+      await t.say('ask');
+      await t.say('chat');
+      await t.say('1');
+      expect(t.executed).toHaveBeenCalledTimes(1);
+      await t.say('list');
+      for (const number of ['1', '2']) {
+        await t.say(number);
+        expect(t.routed.at(-1)).toMatchObject({ content: number });
+      }
+      expect(t.executed).toHaveBeenCalledTimes(1);
+    } finally { await t.stop(); }
+  });
+
+  it('never answers a pending confirmation, before or after the numbers were given up', async () => {
+    const t = await quickReplyFixture('private');
+    try {
+      await t.say('ask');
+      await t.say('list');
+      await t.say('confirm');
+      const settled = vi.fn();
+      void t.confirmation()!.then(settled);
+      const routed = t.routed.length;
+      for (const number of ['1', '2']) await t.say(number);
+      expect(settled).not.toHaveBeenCalled();
+      expect(t.executed).not.toHaveBeenCalled();
+      expect(t.routed).toHaveLength(routed);
+      await t.say('取消');
+      await expect(t.confirmation()).resolves.toBe(false);
+    } finally { await t.stop(); }
   });
 });

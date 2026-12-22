@@ -28,6 +28,7 @@ import {
   type Message,
   type MessageDispatchResult,
   type MessageSenderRef,
+  type RuntimeMessageFacts,
   type RuntimeMessageOperation,
   type SendRequest,
 } from './contracts.js';
@@ -371,10 +372,10 @@ export class InboundRuntime {
       const execute = async (): Promise<MessageDispatchResult> => {
         const segments = input.segments ? Object.freeze([...input.segments]) : undefined;
         const recorded: { sequence?: number } = {};
-        const message = new RuntimeMessage(
+        const createMessage = ({ content, segments, mentioned }: Pick<RuntimeMessageFacts, 'content' | 'segments' | 'mentioned'>) => new RuntimeMessage(
           {
             conversation,
-            content: input.content,
+            content,
             sender: enrichedSender,
             metadata: Object.freeze({ ...input.metadata }),
             segments,
@@ -413,7 +414,7 @@ export class InboundRuntime {
                   }
                 : {}),
               message: Object.freeze({
-                text: input.content,
+                text: content,
                 receivedAt,
                 ...(input.message ? { id: input.message.id, ref: input.message } : {}),
                 ...(segments ? { segments } : {}),
@@ -441,6 +442,7 @@ export class InboundRuntime {
             },
           },
         );
+        const message = createMessage({ content: input.content, segments, mentioned });
         // A secret-bearing message never enters the conversation history.
         const conversationSequence = secret ? undefined : await this.context.recordIncoming(input, enrichedSender, {
           // ADR 0067 D8: original-text evidence only where the adapter vouches for its text segments.
@@ -537,8 +539,20 @@ export class InboundRuntime {
         } else {
           const interactionFactory = (value: unknown) =>
             this.context.interactions.createFromUnknown(value);
+          // Only here, after every pending prompt had its turn: a quick reply never answers one.
+          const quickReply = this.#quickReplyText(message, lease.value, input.mentioned === true);
+          if (quickReply !== undefined) ledger.markAddressed(true);
+          const routed = quickReply === undefined ? message : createMessage({
+            content: quickReply,
+            // The shape of a clicked quick reply: the action segment keeps it out of typed approvals.
+            segments: Object.freeze([
+              { type: 'action', data: { id: input.content.trim(), payload: quickReply } },
+              { type: 'text', data: { text: quickReply } },
+            ]),
+            mentioned: true,
+          });
           const outcome = await runInboundMiddlewareAndSpine({
-            message,
+            message: routed,
             lease,
             requester,
             conversationSequence,
@@ -550,28 +564,28 @@ export class InboundRuntime {
             runHandlers: () => dispatchInboundHandlers({
               lease,
               event: 'message.receive',
-              args: [withEndpointEventPayload(source, message)],
+              args: [withEndpointEventPayload(source, routed)],
               signal: operationSignal,
               interactions: this.context.interactions,
               deliver: (req, snap) => this.context.deliver(req, snap),
             }),
             dispatchInteractive: () => dispatchInboundInteractive({
-              message,
+              message: routed,
               requester,
               admission,
               snapshot: lease.value,
               interactions: this.context.interactions,
             }),
             dispatchCommand: (observe) => this.#dispatcher.dispatchWithReply(
-              message,
+              routed,
               lease.value,
               interactionFactory,
               observe,
             ),
             suggestCommand: () => suggestCommandReply(
-              message,
+              routed,
               lease.value,
-              message.commandPrefix ?? this.#dispatcher.commandEnvironment(message, lease.value).prefix,
+              routed.commandPrefix ?? this.#dispatcher.commandEnvironment(routed, lease.value).prefix,
             ),
             hasReplied: () => operationReplied,
             findEventHandlerName: (event) =>
@@ -691,6 +705,16 @@ export class InboundRuntime {
       }
     }
     return undefined;
+  }
+
+  /** The quick reply this message picks by its number (see `RuntimeInteractiveRouter.resolveQuickReply`). */
+  #quickReplyText(message: Message, snapshot: RuntimeSnapshot, platformMentioned: boolean): string | undefined {
+    // `message.mentioned` is also set by Room routing; only what the platform reports counts here.
+    const addressed = platformMentioned || (message.replyTo !== undefined
+      && this.context.resolveReplyTarget?.(message.conversation, message.replyTo.id) === message.conversation.endpoint.id);
+    const text = this.context.interactions.resolveQuickReply?.(message, snapshot, addressed);
+    // The model writes this text: one that carries a one-time secret is not run (the guard saw only the number).
+    return text === undefined || this.#matchSecret({ conversation: message.conversation, content: text }, snapshot) ? undefined : text;
   }
 
   /** True for the first `not_addressed` of `conv` in the minute of `at` (see {@link InboundRuntime.#quietLogged}). */

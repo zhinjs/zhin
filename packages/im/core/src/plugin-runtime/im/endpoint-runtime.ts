@@ -411,7 +411,8 @@ export class EndpointRuntime {
                 // Opening admitted this whole stream; capture.release only closes new admission.
                 retained.assertActive();
                 return this.context.send({ conversation: target, requester, content,
-                  ...(options.locale ? { locale: options.locale } : {}), [operationEndpoint]: retained }, snapshot.value, execution);
+                  ...(options.locale ? { locale: options.locale } : {}), [operationEndpoint]: retained }, snapshot.value,
+                  options.source?.senderId !== undefined ? { ...execution, askedBy: options.source.senderId } : execution);
               },
               release: () => { try { retained.release(); } finally { releaseCall(); } },
             });

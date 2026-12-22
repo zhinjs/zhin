@@ -3,11 +3,12 @@ import { bindOperationInput, type PluginId, type PluginNodeSnapshot, type Runtim
 import { conversationRefKey, type ConversationRef } from '@zhin.js/im';
 import { jsx } from '@zhin.js/jsx';
 import { interactionMessages as t } from '../../built/interaction-messages.js';
-import { resolvePayloadFromText } from '../../built/interactive-segments/action.js';
+import { isInteractivePayload, resolvePayloadFromText, stripInteractiveCommandText } from '../../built/interactive-segments/action.js';
 import { isKeyboardSegment } from '../../built/interactive-segments/types.js';
 import type { Segment } from '../../built/segment-contract/types.js';
 import type { ButtonClickHandler, ButtonProps } from '../../jsx/message-tags.js';
 import { operationEndpoint, type Message, type SendRequest } from './contracts.js';
+import { ledgerScopeOf } from './inbound-origin.js';
 import { refuseInteraction } from './interaction-refusal.js';
 import { snapshotIsSimulationOnly } from './command-feedback.js';
 import { assertPermitSyntax, describeDeniedPermit, permissionHostToken, toPermissionSubject, type PermissionHost } from '@zhin.js/permission';
@@ -184,6 +185,62 @@ export function collectButtonPayloads(payload: unknown): Set<string> {
   return result;
 }
 
+/** Quick replies (`mode: 'command'`) of one outgoing message: choosing one means sending its payload as text. */
+export interface QuickReplies {
+  readonly payloads: ReadonlySet<string>;
+  /** Whom the message answers: in a group, only this person picks with a bare number. */
+  readonly askedBy?: string;
+}
+
+/** The quick replies among a payload's buttons. Runtime callbacks and `prefix:session:id` have their own handlers. */
+export function collectQuickReplies(payload: unknown, askedBy?: string): QuickReplies | undefined {
+  const payloads = new Set<string>();
+  for (const item of Array.isArray(payload) ? payload : [payload]) {
+    if (!isKeyboardSegment(item)) continue;
+    for (const button of item.data.rows.flat()) {
+      if (button.mode === 'command' && !button.disabled && button.payload.trim() !== ''
+        && !button.payload.startsWith('zhin:') && !isInteractivePayload(button.payload)) payloads.add(button.payload);
+    }
+  }
+  return payloads.size > 0 ? { payloads, ...(askedBy !== undefined ? { askedBy } : {}) } : undefined;
+}
+
+/** What may accompany a typed number: anything else (an image, a file) makes it a message of its own. */
+const NUMBER_COMPANIONS: ReadonlySet<string> = new Set(['text', 'mention', 'at', 'reply']);
+/** A line that starts with a number, as in a list the reader picks from: `1. …`, `**2、…`, `(3) …`, `4 - …`, `5️⃣`, `| 6 |`. */
+const NUMBERED_LINE = /^[ \t>*_#|-]*[(（【[]?(\d{1,6})(?:\uFE0F?\u20E3|[ \t]*[、，)）】\]|]|[ \t]*[.,:：](?!\d)|[ \t]+[-–—][ \t])/u;
+/** `①` … `⑳`. */
+const CIRCLED_LINE = /^[ \t>*_#|-]*([\u2460-\u2473])/u;
+
+/** A number with nothing around it: no mention, no quote. */
+function isBareNumber(input: { readonly content: string; readonly segments?: readonly Segment[] }): boolean {
+  return /^\d+$/u.test(input.content.trim()) && (input.segments ?? []).every(segment => segment.type === 'text');
+}
+
+/** The text next to any mention; the segments know where a display name with spaces ends. */
+function typedText(message: Message): string {
+  return message.segments?.some(segment => segment.type === 'mention' || segment.type === 'at')
+    ? message.segments.map(segment => segment.type === 'text' ? String(segment.data.text ?? '') : '').join('').trim()
+    : stripInteractiveCommandText(message.content);
+}
+
+/** The numbers a payload's text lists line by line. */
+function listedNumbers(payload: unknown): Set<string> {
+  const numbers = new Set<string>();
+  for (const item of Array.isArray(payload) ? payload : [payload]) {
+    const data = (item as { data?: { text?: unknown; content?: unknown } } | null | undefined)?.data;
+    const text = typeof item === 'string' ? item : data?.text ?? data?.content;
+    if (typeof text !== 'string') continue;
+    for (const line of text.split('\n')) {
+      const digits = NUMBERED_LINE.exec(line)?.[1];
+      const circled = digits === undefined ? CIRCLED_LINE.exec(line)?.[1] : undefined;
+      if (digits !== undefined) numbers.add(digits);
+      else if (circled !== undefined) numbers.add(String(circled.charCodeAt(0) - 0x245F));
+    }
+  }
+  return numbers;
+}
+
 const DEFAULT_FALLBACK_TTL_MS = 60 * 60 * 1000;
 
 type RuntimeInteractiveHandler = (message: Message) => Promise<boolean> | boolean;
@@ -200,6 +257,7 @@ export interface InteractiveRouterOptions {
 
 export interface RememberFallbackContext {
   readonly ttlMs?: number;
+  readonly quickReplies?: QuickReplies;
   readonly incarnation?: PluginIncarnationRef;
 }
 
@@ -219,6 +277,9 @@ interface InteractiveFallbackEntry {
   readonly incarnation?: PluginIncarnationRef;
   readonly map: Readonly<Record<string, string>>;
   readonly expiresAt: number;
+  readonly quickReplies?: QuickReplies;
+  /** The chat, whichever of our bots is in it. */
+  readonly scene: string;
 }
 
 interface ExpiredFallbackEntry {
@@ -242,6 +303,8 @@ export class RuntimeInteractiveRouter<Admission = never> {
   readonly #conversationNumbers = new Map<string, number>();
   /** Keyboards whose prompt ended (answered, cancelled, timed out): no longer waiting for an answer. */
   readonly #settled = new WeakSet<InteractiveFallbackEntry>();
+  /** Quick-reply numbers that a later message reused for a list of its own. */
+  readonly #reusedNumbers = new WeakMap<InteractiveFallbackEntry, Set<string>>();
   readonly #fallbackTtlMs: number;
   readonly #numberingScope: 'router' | 'conversation';
 
@@ -295,6 +358,8 @@ export class RuntimeInteractiveRouter<Admission = never> {
         ? ttlMsOrContext
         : ttlMsOrContext.incarnation)
       : undefined;
+    const quickReplies = ttlMsOrContext && typeof ttlMsOrContext === 'object' && 'quickReplies' in ttlMsOrContext
+      ? ttlMsOrContext.quickReplies : undefined;
     const key = conversationRefKey(conversation);
     const entries = this.#fallbacks.get(key) ?? [];
     // #1250 b90: numbering restarts at 1 once no keyboard in the conversation is still waiting for an
@@ -307,11 +372,14 @@ export class RuntimeInteractiveRouter<Admission = never> {
     for (const [label, payload] of Object.entries(map)) {
       allocated[/^\d+$/.test(label) ? String(this.#allocateNumber(key)) : label] = payload;
     }
+    this.#reuseNumbers(conversation, new Set(Object.keys(allocated)));
     entries.push(Object.freeze({
       generation,
+      scene: ledgerScopeOf(conversation),
       ...(incarnation ? { incarnation } : {}),
       map: Object.freeze({ ...allocated }),
       expiresAt: Date.now() + ttlMs,
+      ...(quickReplies ? { quickReplies } : {}),
     }));
     if (entries.length > MAX_FALLBACK_ENTRIES_PER_CONVERSATION) {
       entries.splice(0, entries.length - MAX_FALLBACK_ENTRIES_PER_CONVERSATION);
@@ -375,6 +443,7 @@ export class RuntimeInteractiveRouter<Admission = never> {
     generation: number,
     input: { readonly content: string; readonly segments?: readonly Segment[] },
     snapshot?: RuntimeSnapshot,
+    senderId?: string,
   ): boolean {
     const now = Date.now();
     const entries = this.#fallbacks.get(conversationRefKey(conversation));
@@ -386,7 +455,16 @@ export class RuntimeInteractiveRouter<Admission = never> {
     }
     const raw = input.content.trim();
     if (!raw) return false;
-    return resolvePayloadFromText(raw, Object.assign({}, ...live.map(entry => entry.map))) !== undefined;
+    const payload = resolvePayloadFromText(raw, Object.assign({}, ...live.map(entry => entry.map)));
+    if (payload === undefined) return false;
+    // Two keyboards may offer the same payload: the typed label says which one is meant.
+    const owner = live.filter(entry => entry.map[raw] === payload).at(-1)
+      ?? live.filter(entry => Object.values(entry.map).includes(payload)).at(-1);
+    if (!owner || !this.#isQuickReply(owner, payload)) return true;
+    // A quick reply claims only the bare number of the person it answered; a mention or a quote
+    // already says which bot is meant.
+    return senderId !== undefined && senderId === owner.quickReplies?.askedBy && isBareNumber(input)
+      && this.#quickReplyEntry(conversation, generation, raw, snapshot) !== undefined;
   }
 
   resolvePayload(
@@ -421,6 +499,63 @@ export class RuntimeInteractiveRouter<Admission = never> {
           ? this.#fallbackMap(message.conversation, fallbackGeneration, snapshot)
           : undefined),
     );
+  }
+
+  /**
+   * The text a typed number stands for when it picks a quick reply that went out as a numbered list,
+   * otherwise `undefined`. The caller handles it like a click on that button. In a group a bare
+   * number is ordinary chatter, so it counts only from the person the reply answered; anyone else
+   * has to address the bot (`addressed`: the platform reports a mention, or it quotes this bot).
+   */
+  resolveQuickReply(message: Message, snapshot?: RuntimeSnapshot, addressed = false): string | undefined {
+    if (message.segments?.some(segment => !NUMBER_COMPANIONS.has(segment.type))) return undefined;
+    const number = typedText(message);
+    const entry = this.#quickReplyEntry(message.conversation, message.generation, number, snapshot);
+    if (!entry) return undefined;
+    const mayPick = addressed || message.conversation.kind === 'private'
+      || (message.replyTo === undefined && isBareNumber(message) && message.sender?.id !== undefined
+        && message.sender.id === entry.quickReplies?.askedBy);
+    return mayPick ? entry.map[number] : undefined;
+  }
+
+  /** A `command` button whose payload a registered handler takes is that handler's, not text to send. */
+  #isQuickReply(entry: InteractiveFallbackEntry, payload: string): boolean {
+    return entry.quickReplies?.payloads.has(payload) === true && !this.#handlers.some(handler => payload.startsWith(handler.prefix));
+  }
+
+  /** The live keyboard whose quick reply `number` picks, unless another list took the number over. */
+  #quickReplyEntry(conversation: ConversationRef, generation: number, number: string, snapshot?: RuntimeSnapshot): InteractiveFallbackEntry | undefined {
+    if (!/^\d+$/u.test(number)) return undefined;
+    const now = Date.now();
+    // The newest keyboard owns a label that occurs twice, as in `#fallbackMap`.
+    const entry = this.#fallbacks.get(conversationRefKey(conversation))?.filter(candidate =>
+      candidate.expiresAt > now && this.#isEntryLive(candidate, generation, snapshot) && Object.hasOwn(candidate.map, number)).at(-1);
+    return entry && this.#isQuickReply(entry, entry.map[number]!) && !this.#reusedNumbers.get(entry)?.has(number) ? entry : undefined;
+  }
+
+  /**
+   * A new message with its own numbered list takes those numbers over from earlier quick replies:
+   * the reader means the newer list. The keyboards stay known, so their numbers are not allocated
+   * again and still never answer a prompt.
+   */
+  releaseQuickReplyNumbers(conversation: ConversationRef, payload: unknown): void {
+    if (this.#fallbacks.size > 0) this.#reuseNumbers(conversation, listedNumbers(payload));
+  }
+
+  /** Readers see one chat, so this covers the quick replies of every bot of ours in it. */
+  #reuseNumbers(conversation: ConversationRef, numbers: ReadonlySet<string>): void {
+    if (numbers.size === 0) return;
+    const scene = ledgerScopeOf(conversation);
+    for (const entries of this.#fallbacks.values()) {
+      for (const entry of entries) {
+        if (!entry.quickReplies || entry.scene !== scene) continue;
+        for (const number of numbers) {
+          if (!Object.hasOwn(entry.map, number)) continue;
+          const reused = this.#reusedNumbers.get(entry) ?? new Set<string>();
+          this.#reusedNumbers.set(entry, reused.add(number));
+        }
+      }
+    }
   }
 
   /** Bounded label-only history: stale text buttons are not mistaken for new input. */
