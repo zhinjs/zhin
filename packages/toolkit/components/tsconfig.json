@@ -3,6 +3,9 @@
   "compilerOptions": {
     "outDir": "./lib",
     "rootDir": "./src",
+    "types": [
+      "node"
+    ],
     "lib": [
       "ES2022"
     ]

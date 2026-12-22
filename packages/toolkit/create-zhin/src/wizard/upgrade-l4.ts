@@ -4,7 +4,7 @@ import fs from 'fs-extra';
 import path from 'node:path';
 import { diagnoseAIDependencies, formatAIDependencyFixCommand, getRequiredAIDependenciesForConfig, isAiEnabledInConfig, findMissingPackageDependencies, findUnresolvedPackageInstalls, packagesNeedingAiStackFix, type PackageJsonLike } from './project-deps.js';
 
-import { diagnoseOptionalPeers, formatOptionalPeerFixCommand, getOptionalPeerDependencies } from './optional-peers.js';
+import { diagnoseOptionalPeers, formatOptionalPeerFixCommand, getOptionalPeerDependencies, optionalPeerProblems } from './optional-peers.js';
 
 export interface UpgradeToL4Diagnosis {
   ai: ReturnType<typeof diagnoseAIDependencies>;
@@ -62,10 +62,7 @@ export function diagnoseUpgradeToL4(
   const missingOptionalPeers: string[] = [];
   for (const peer of [optionalPeers.speech, optionalPeers.htmlRenderer]) {
     if (!peer?.required) continue;
-    missingOptionalPeers.push(
-      ...peer.missingFromPackageJson,
-      ...peer.notInstalled.filter((n) => !peer.missingFromPackageJson.includes(n)),
-    );
+    missingOptionalPeers.push(...optionalPeerProblems(peer));
   }
 
   const fixParts: string[] = [];
@@ -78,7 +75,7 @@ export function diagnoseUpgradeToL4(
     ));
   }
   for (const peer of [optionalPeers.speech, optionalPeers.htmlRenderer]) {
-    if (peer && (peer.missingFromPackageJson.length > 0 || peer.notInstalled.length > 0)) {
+    if (peer && optionalPeerProblems(peer).length > 0) {
       fixParts.push(formatOptionalPeerFixCommand(peer));
     }
   }

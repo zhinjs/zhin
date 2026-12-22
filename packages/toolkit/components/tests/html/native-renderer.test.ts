@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { RenderResult } from '../src/index.js';
-import { readImageSize } from '../src/image.js';
+import type { RenderResult } from '../../src/html/index.js';
+import { readImageSize } from '../../src/html/image.js';
 
 // Blink's native lifetime is process-wide. A fresh OS process makes this test
 // independent of Vitest worker reuse and other files calling stop().

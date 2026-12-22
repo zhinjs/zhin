@@ -30,19 +30,21 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/host-http-contract` | 并入 `@zhin.js/http` | `@zhin.js/http/contract` | 改写 import，依赖改成 `@zhin.js/http` |
 | `@zhin.js/host-api` | 已删除 | 无：`zhin start` 自动装配 Console 与 HTTP Host | 删除依赖及其插件配置 |
 | `@zhin.js/host-router` | 已删除 | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/http` 提供 | 删除依赖及其插件配置 |
+| `@zhin.js/html-renderer` | 并入 `@zhin.js/components` | `@zhin.js/components/html`；渲染引擎 `@pixel.js/shotium` 改为可选 peer | 依赖改成 `@zhin.js/components` 与 `@pixel.js/shotium`，改写 import；不装引擎时 HTML 消息降级为文字 |
 | `@zhin.js/http-host` | 已删除（拆进 `@zhin.js/host-router` 与 `@zhin.js/host-api`，两者也已删除） | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/http` 提供 | 删除依赖 |
 | `@zhin.js/interaction` | 并入 `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | 改写 import 后删除依赖 |
 | `@zhin.js/isolate` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-github-notify` | 改为 GitHub 适配器 | `@zhin.js/adapter-github`（Webhook 通知是它的一部分） | 改依赖、按它的文档配置后删除旧依赖 |
-| `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/html-renderer` | 改依赖后删除旧依赖及其插件配置 |
+| `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/components/html` | 依赖改成 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除旧依赖及其插件配置 |
 | `@zhin.js/plugin-runtime` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`，`@zhin.js/plugin-runtime/js-runtime` 改成 `@zhin.js/kernel/js-runtime`（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-test-kit` | 改名为 `@zhin.js/testing` | `@zhin.js/testing`（API 与 `PluginTestKit` 不变） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-voice` | 已删除 | `@zhin.js/speech`，配置键 `voice:` 改为 `speech:` | 改依赖与配置后删除旧依赖 |
 | `@zhin.js/queue-runtime` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
-| `@zhin.js/satori` | 已删除 | 栅格渲染统一由 `@zhin.js/html-renderer` 提供 | 改用替代包后删除依赖 |
+| `@zhin.js/satori` | 已删除 | 栅格渲染统一由 `@zhin.js/components/html` 提供 | 改用 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除依赖 |
 | `@zhin.js/scaffold-wizard` | 并入 `create-zhin-app` | `create-zhin-app/wizard` | 改写 import，依赖改成 `create-zhin-app`；`pnpm-workspace.yaml` 用 `@zhin.js/*` 豁免发布冷却的，再加上 `create-zhin-app` |
 | `@zhin.js/sensitive-filter` | 已删除 | `@zhin.js/plugin-content-moderation` | 改依赖并配置后删除旧依赖及其插件配置 |
 | `@zhin.js/storage-port` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
+| `@zhin.js/tailwind` | 并入 `@zhin.js/components` | `@zhin.js/components/tailwind` | 改写 import，依赖改成 `@zhin.js/components` |
 | `@zhin.js/types` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/workroom` | 已删除 | 无：多 Bot 共享的群或频道改在 `ai.venues` 声明，协作范围写在 `agents/<name>/agent.json` 的 `collaboration` | 删除依赖 |
 

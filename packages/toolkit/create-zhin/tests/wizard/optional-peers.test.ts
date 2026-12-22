@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { diagnoseOptionalPeers, ADAPTERS_PREFER_HTML_IMAGE } from '../../src/wizard/optional-peers.js';
+import { diagnoseOptionalPeers, optionalPeersToDeclare, formatOptionalPeerFixCommand, ADAPTERS_PREFER_HTML_IMAGE } from '../../src/wizard/optional-peers.js';
 import { diagnoseUpgradeToL4 } from '../../src/wizard/upgrade-l4.js';
 
 describe('diagnoseOptionalPeers', () => {
@@ -17,14 +20,45 @@ describe('diagnoseOptionalPeers', () => {
     }, { dependencies: {} })).toThrow(/configVersion must be 2/);
   });
 
-  it('requires html-renderer for new runtime plugins map with html-image adapter instanceKey', () => {
+  it('requires the HTML renderer for new runtime plugins map with html-image adapter instanceKey', () => {
     const result = diagnoseOptionalPeers('/tmp', {
       configVersion: 2, plugins: { kook: '@zhin.js/adapter-kook' }, kook: { endpoints: [{ id: 'kook-bot', token: '${KOOK_TOKEN}' }] },
     }, { dependencies: {} });
     expect(result.htmlRenderer?.required).toBe(true);
+    expect(result.htmlRenderer?.missingFromPackageJson).toEqual(['@zhin.js/components', '@pixel.js/shotium']);
+    expect(formatOptionalPeerFixCommand(result.htmlRenderer!)).toMatch(/^pnpm add @zhin\.js\/components@latest "@pixel\.js\/shotium@\^0\.\d+\.\d+"$/u);
   });
 
-  it('does not require html-renderer for plugins map without html-image adapters', () => {
+  it('asks only for the engine when the project already has the component package', () => {
+    const result = diagnoseOptionalPeers('/tmp', { configVersion: 2, htmlRenderer: { width: 540 } }, {
+      dependencies: { '@zhin.js/components': '^1.2.5' },
+    });
+    expect(result.htmlRenderer?.missingFromPackageJson).toEqual(['@pixel.js/shotium']);
+  });
+
+  it.each([
+    ['a release without /html', { '.': './lib/index.js' }, ['@zhin.js/components']],
+    ['a release with /html', { '.': './lib/index.js', './html': './lib/html/index.js', './package.json': './package.json' }, []],
+  ])('checks that the installed component package can render: %s', (_name, exports, outdated) => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-optional-peers-'));
+    try {
+      for (const [name, manifest] of Object.entries({ '@zhin.js/components': { exports }, '@pixel.js/shotium': {} })) {
+        const directory = path.join(cwd, 'node_modules', name);
+        fs.mkdirSync(directory, { recursive: true });
+        fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: '1.2.5', ...manifest }));
+      }
+      const pkg = { dependencies: { '@zhin.js/components': '^1.2.5', '@pixel.js/shotium': '^0.12.1' } };
+      fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify(pkg));
+      const { htmlRenderer } = diagnoseOptionalPeers(cwd, { configVersion: 2, htmlRenderer: {} }, pkg);
+      expect(htmlRenderer?.outdated).toEqual(outdated);
+      expect(optionalPeersToDeclare(htmlRenderer!)).toEqual(outdated);
+      expect(formatOptionalPeerFixCommand(htmlRenderer!)).toBe(outdated.length > 0 ? 'pnpm add @zhin.js/components@latest' : 'pnpm install');
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it('does not require the HTML renderer for plugins map without html-image adapters', () => {
     const result = diagnoseOptionalPeers('/tmp', {
       configVersion: 2, plugins: { sandbox: '@zhin.js/adapter-sandbox' }, sandbox: { endpoints: [{ id: 'sandbox-bot' }] },
     }, { dependencies: {} });

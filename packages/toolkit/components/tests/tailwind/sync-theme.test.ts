@@ -15,10 +15,10 @@ describe("bundled theme synchronization", () => {
     const root = mkdtempSync(join(tmpdir(), "zhin-theme-"));
     try {
       mkdirSync(join(root, "scripts"));
-      mkdirSync(join(root, "src"));
+      mkdirSync(join(root, "src/tailwind"), { recursive: true });
       mkdirSync(join(root, "node_modules/tailwindcss"), { recursive: true });
       copyFileSync(
-        new URL("../scripts/sync-theme.mjs", import.meta.url),
+        new URL("../../scripts/sync-theme.mjs", import.meta.url),
         join(root, "scripts/sync-theme.mjs")
       );
       writeFileSync(
@@ -26,7 +26,7 @@ describe("bundled theme synchronization", () => {
         JSON.stringify({ name: "tailwindcss", version: "4.9.0" })
       );
       const theme = join(root, "node_modules/tailwindcss/theme.css");
-      const output = join(root, "src/default-theme.ts");
+      const output = join(root, "src/tailwind/default-theme.ts");
       writeFileSync(theme, "@theme {\n  --color-test: red;\n}\n");
       const run = (...args: string[]) =>
         execFileSync(

@@ -11,4 +11,4 @@ export type {
   WaitUntil,
 } from './types.js';
 
-export const HTML_RENDERER_PACKAGE = '@zhin.js/html-renderer';
+export const HTML_RENDERER_PACKAGE = '@zhin.js/components/html';

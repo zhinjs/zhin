@@ -1,4 +1,4 @@
-# @zhin.js/html-renderer
+# @zhin.js/components/html
 
 HTML → 图片，供 Zhin.js 出站富媒体段（`segment.html` / `segment.markdown`）使用。
 
@@ -7,10 +7,10 @@ HTML → 图片，供 Zhin.js 出站富媒体段（`segment.html` / `segment.mar
 ## 安装
 
 ```bash
-pnpm add @zhin.js/html-renderer
+pnpm add @zhin.js/components @pixel.js/shotium
 ```
 
-未安装时，`html: 'image'` 的 HTML 出站段降级为文本；原生 HTML 与纯文本平台按 Adapter 的声明处理。
+引擎 `@pixel.js/shotium` 是 `@zhin.js/components` 的可选 peer，两个包都要装。缺任何一个时，`html: 'image'` 的 HTML 出站段降级为文本；原生 HTML 与纯文本平台按 Adapter 的声明处理。
 
 ## 配置（zhin.config.yml）
 
@@ -28,7 +28,7 @@ htmlRenderer:
 ## API
 
 ```typescript
-import { createHtmlRenderer } from '@zhin.js/html-renderer';
+import { createHtmlRenderer } from '@zhin.js/components/html';
 
 const renderer = createHtmlRenderer({ width: 540 });
 const png = await renderer.render('<div>Hello</div>', { format: 'png' });
@@ -43,7 +43,7 @@ CLI 将可选 renderer 装配为 generation Resource，Core 的统一出站链�
 
 ## 运行环境与字体
 
-本包按 npm 已发布的 Shotium 0.12.1 接口使用同步 `start()` 与 `releaseMemory()`，不会依赖 GitHub 主分支尚未发布的接口。SDK 导入时不启动引擎，首次渲染时加载对应平台的原生包；安装时需要保留 optional dependencies。支持 Windows、macOS，以及 glibc／musl 的 Linux，均有 x64 和 arm64 构建。
+本包按 npm 已发布的 Shotium 0.12.1 接口使用同步 `start()` 与 `releaseMemory()`，不会依赖 GitHub 主分支尚未发布的接口。SDK 导入时不启动引擎，首次渲染时加载对应平台的原生包；安装时需要保留 `@pixel.js/shotium` 的 optional dependencies。支持 Windows、macOS，以及 glibc／musl 的 Linux，均有 x64 和 arm64 构建。
 
 默认 `mode: inprocess` 使用进程内共享的 Blink 引擎；其缓存目录与 User-Agent 在进程内固定，不能在热重载时改为另一套配置。SDK 拒绝不一致配置时，本包也会保留该错误。`mode: daemon` 将引擎放在独立进程中，由 SDK 按配置定位服务。
 

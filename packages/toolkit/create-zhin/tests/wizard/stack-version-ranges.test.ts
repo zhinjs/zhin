@@ -39,6 +39,11 @@ function createFakeWorkspace(): string {
     version: '1.1.14-beta.2',
     peerDependencies: { '@modelcontextprotocol/sdk': '^1.29.0', zod: '^3.0.0' },
   });
+  writeManifest(root, 'packages/toolkit/components', {
+    name: '@zhin.js/components',
+    version: '1.2.5',
+    peerDependencies: { '@pixel.js/shotium': '^0.12.1' },
+  });
   writeManifest(root, 'packages/toolkit/create-zhin', { name: 'create-zhin-app', version: '1.1.6' });
   writeManifest(root, 'examples/minimal-bot', { name: '@zhin.js/example-minimal-bot', version: '0.0.1', private: true });
   writeManifest(root, 'packages/toolkit/other', { name: 'third-party-tool', version: '2.0.0' });
@@ -61,8 +66,10 @@ describe('stack version ranges', () => {
 
     expect(ranges).toEqual({
       '@modelcontextprotocol/sdk': '^1.29.0',
+      '@pixel.js/shotium': '^0.12.1',
       '@zhin.js/agent': '^1.1.14-beta.2',
       '@zhin.js/ai': '^1.1.36',
+      '@zhin.js/components': '^1.2.5',
       ai: '^7.0.0',
       'zhin.js': '^1.1.11',
       zod: '^4.0.0',
