@@ -201,4 +201,49 @@ describe('built-in localeFeature in RootRuntime (ADR 0071 Phase 2)', () => {
     expect(childCtxAfter.t('greeting', { name: 'Ada' })).toBe('Hot-reloaded child hello Ada');
     expect(childCtxAfter.t('common.cancel')).toBe('Cancel');
   });
+
+  it('skips broken or non-string locale entries instead of failing the generation, and merges addLocale with locales/ and repeated calls', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'zhin-locale-lenient-')));
+    temporary.push(root);
+    await put(join(root, 'package.json'), JSON.stringify({ name: '@test/app', zhin: manifest }));
+    await put(join(root, 'plugin.ts'), 'export default {};\n');
+    await put(join(root, 'locales/zh-CN.json'), JSON.stringify({ title: '标题', count: 3, items: ['a', 'b'], nested: { ok: '好', bad: null } }));
+    await put(join(root, 'locales/en.json'), '{ not json');
+    await put(join(root, 'locales/zh_CN.json'), JSON.stringify({ title: '重复文件' }));
+
+    const modules: ModuleRuntime = {
+      async load<T>(): Promise<T> {
+        return { default: definePlugin({
+          name: 'root',
+          setup(context) {
+            context.addLocale?.('zh-CN', { extra: '额外', title: '被文件覆盖' });
+            context.addLocale?.('zh_CN', { more: '更多' });
+            context.addLocale?.('ja', { title: 'タイトル' });
+            context.addLocale?.('ja', { extra: '追加' });
+          },
+        }) } as T;
+      },
+      async close() {},
+    };
+    const config = new MemoryDocument(join(root, 'zhin.config.json'), { configVersion: 2, locale: 'zh-CN' });
+    const runtime = new RootRuntime({ projectRoot: root, config, environment, modules });
+    running.push(runtime);
+    await runtime.start();
+
+    const zh = createCapabilityContext({ snapshot: runtime.snapshot, ownerId: rootPluginId(), locale: 'zh-CN' });
+    expect(zh.t('title')).toBe('标题'); // locales/ file keeps its key over addLocale; zh_CN.json is skipped
+    expect(zh.t('nested.ok')).toBe('好');
+    expect(zh.t.has('count')).toBe(false);
+    expect(zh.t.has('items')).toBe(false);
+    expect(zh.t('extra')).toBe('额外');
+    expect(zh.t('more')).toBe('更多');
+
+    const ja = createCapabilityContext({ snapshot: runtime.snapshot, ownerId: rootPluginId(), locale: 'ja' });
+    expect(ja.t('title')).toBe('タイトル');
+    expect(ja.t('extra')).toBe('追加');
+
+    // The broken en.json contributes nothing; English falls back along the chain.
+    const en = createCapabilityContext({ snapshot: runtime.snapshot, ownerId: rootPluginId(), locale: 'en' });
+    expect(en.t('title')).toBe('标题');
+  });
 });
