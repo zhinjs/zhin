@@ -1,5 +1,8 @@
 import type { CapabilityOperation } from './operation-resources.js';
 import { bindGenerationAdmission, type GenerationAdmissionGate } from '../admission.js';
+import type { Locale, Translator } from '../i18n-core.js';
+import { projectLocale } from '../i18n.js';
+import { createFallbackTranslator, getLocaleIndex } from '../locale-feature.js';
 import { type FeatureId, type PluginId } from '../identity.js';
 import { type PluginNodeSnapshot, type RuntimeSnapshot } from '../snapshot.js';
 import { type Token } from '../token.js';
@@ -24,6 +27,15 @@ export interface CapabilityContext<TConfig = unknown> extends ConstructionContex
   has<T>(token: Token<T>): boolean;
   /** Resolve a generation-owned Feature projection from this operation's snapshot. */
   project<T>(feature: FeatureId): T;
+  /**
+   * Proximity-resolved translator bound to this plugin (`current → parent → … → root`)
+   * and the operation's locale (falling back to project locale).
+   */
+  readonly t: Translator;
+  /**
+   * Return a proximity-resolved translator scoped to an optional namespace and/or explicit locale.
+   */
+  useTranslator(namespace?: string, locale?: Locale): Translator;
 }
 
 /** Deliberately excludes operation projections from the actual runtime object. */
@@ -60,13 +72,24 @@ export interface CapabilityContextOptions {
   readonly admission?: GenerationAdmissionGate;
   readonly signal?: AbortSignal;
   readonly operation?: CapabilityOperation;
+  /** Explicit operation locale (defaults to the project locale from `snapshot`). */
+  readonly locale?: Locale;
 }
 export function createCapabilityContext<TConfig = unknown>(input: CapabilityContextOptions): CapabilityContext<TConfig> {
   const { snapshot, ownerId, admission, operation } = input;
   const signal = operation?.signal ?? input.signal ?? new AbortController().signal;
   const owner = createConstructionContext<TConfig>(snapshot, ownerId, admission, signal);
+  const resolvedLocale = input.locale ?? projectLocale(snapshot);
+  const makeTranslator = (namespace?: string, locale?: Locale): Translator => {
+    const targetLocale = locale ?? resolvedLocale;
+    const index = getLocaleIndex(snapshot);
+    return index ? index.translator(ownerId, targetLocale, namespace) : createFallbackTranslator(targetLocale, namespace);
+  };
+  const t = makeTranslator();
   return Object.freeze({
     ...owner,
+    t,
+    useTranslator: makeTranslator,
     use<T>(token: Token<T>): T {
       return operation?.resources?.has(token) ? operation.resources.use(token) : owner.use(token);
     },

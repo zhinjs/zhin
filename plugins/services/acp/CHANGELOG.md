@@ -1,5 +1,15 @@
 # @zhin.js/acp
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [685715d]
+- Updated dependencies [02669c6]
+  - @zhin.js/tool@1.1.37
+  - @zhin.js/client@1.5.18
+  - @zhin.js/page@1.3.12
+
 ## 0.1.1
 
 ### Patch Changes

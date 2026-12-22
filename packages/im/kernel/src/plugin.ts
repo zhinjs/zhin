@@ -2,7 +2,7 @@
  * Canonical plugin definition consumed from `zhin.js`.
  * @module zhin.js
  */
-import type { Locale } from './i18n.js';
+import type { Locale, MessageTree } from './i18n.js';
 import type { Dispose, DisposeStack } from './dispose.js';
 import type { GenerationHandoffRegistry } from './handoff.js';
 import type { FeatureId, PluginId } from './identity.js';
@@ -81,6 +81,8 @@ export interface PluginSetupContext<TConfig = unknown> {
   readonly resources: Scope;
   readonly lifecycle: DisposeStack;
   readonly handoff: GenerationHandoffRegistry;
+  /** Built-in Locale Feature shortcut: register an in-memory locale catalog for this plugin. */
+  addLocale?(locale: Locale, messages: MessageTree): void;
   /**
    * Registers an in-memory definition through the same validation and
    * projection transaction used by convention-discovered capabilities.

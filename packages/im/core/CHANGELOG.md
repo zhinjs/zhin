@@ -1,5 +1,23 @@
 # @zhin.js/core
 
+## 1.15.21
+
+### Patch Changes
+
+- b2d50f9: Harden the built-in `locales/` Feature: a locale file with invalid JSON, or a second file for the same language (`zh_CN.json` next to `zh-CN.json`), is skipped and non-string values (numbers, arrays, `null`) are ignored, each with a warning, instead of failing the whole generation; `addLocale` may repeat a language or add to one `locales/` already provides (merged: later `addLocale` keys win, a `locales/` file keeps its own keys) and canonicalizes the tag (`zh_CN` → `zh-CN`); inbound Middleware and Component `context.t` now follow the operation's language; the FakePlugin fallback translator keeps the namespace prefix.
+- Updated dependencies [685715d]
+- Updated dependencies [5a0774b]
+- Updated dependencies [02669c6]
+- Updated dependencies [b2d50f9]
+  - @zhin.js/kernel@1.8.2
+  - @zhin.js/command@1.5.12
+  - @zhin.js/handler@1.1.33
+  - @zhin.js/adapter@1.6.20
+  - @zhin.js/middleware@1.1.34
+  - @zhin.js/component@1.2.12
+  - @zhin.js/permission@1.3.12
+  - @zhin.js/schedule-feature@1.1.31
+
 ## 1.15.20
 
 ### Patch Changes
