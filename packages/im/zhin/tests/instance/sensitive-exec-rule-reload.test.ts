@@ -59,6 +59,8 @@ it('keeps the running generation\'s sensitive command rule when a reload is roll
     rejectSetup = false;
     await runtime.reload();
     expect(runtime.snapshot.generation).toBe(2);
+    // The replaced generation is disposed after the commit; only the new rule is left then.
+    await vi.waitFor(() => expect([setups, disposals]).toEqual([3, 2]));
     expect(isSensitiveExecSubcommand(command, 'reloadcli drop all')).toBe(true);
   } finally {
     await runtime.stop();
