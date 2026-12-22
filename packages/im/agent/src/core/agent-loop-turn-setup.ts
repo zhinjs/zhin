@@ -37,7 +37,7 @@ import { buildLlmToolsForProvider } from '../tool/deferred-resolution.js';
 import { DEFERRED_META_TOOL_NAMES, type ToolCatalogItem } from '../tool-catalog/types.js';
 import { resolveDeferredApiTools, residentToolNames } from '../tool-catalog/tool-catalog.js';
 import type { TurnEvent } from '../event/turn-event.js';
-import { scenePromptPartsForTurn } from '../context/turn-envelope.js';
+import { scenePromptPartsForTurn, sessionGuidanceForTurn } from '../context/turn-envelope.js';
 import { appendRuntimeContext } from '../context/turn-user-message.js';
 import { ExecutableToolRegistry } from '../tool/executable-tool-registry.js';
 import { withoutForbiddenShell } from '../plugin-runtime/native-bash-tool.js';
@@ -326,10 +326,12 @@ export async function prepareAgentLoopTurnSetup(
   // Prompt-cache layout: everything that varies by turn or sender (observed scene state, capability
   // availability, deferred tool index, network note) rides in the runtime-context
   // tail of the current user message, after the body. A change there no longer invalidates the
-  // cached history prefix. Only the bound conversation identity belongs in the session-stable tail.
+  // cached history prefix. Only the bound conversation identity and session guidance belong in the session-stable scene part.
   const runtimeTail: import('@zhin.js/ai').TextContentBlock[] = [];
   const scene = scenePromptPartsForTurn(input.turnContext);
   if (scene) promptParts = appendScene(promptParts, scene.identity);
+  const guidance = sessionGuidanceForTurn(input.turnContext);
+  if (guidance) promptParts = appendScene(promptParts, guidance);
   if (scene?.state) runtimeTail.push(createPromptContextBlock('scene', scene.state));
   const capabilityTail = input.promptRuntime?.capabilityTail?.trim();
   if (capabilityTail) runtimeTail.push(createPromptContextBlock('turn-capabilities', capabilityTail));
