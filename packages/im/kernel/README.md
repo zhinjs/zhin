@@ -8,7 +8,7 @@ Zhin 的内核，所有插件、Feature 包和 Host 的共同底座，只依赖 
 
 子路径 `@zhin.js/kernel/js-runtime` 是 Zhin 适配 JavaScript 运行时（Node.js、Bun）的唯一位置，见下文「运行时适配」。
 
-kernel 不依赖任何 IM 层（`core`、`agent`、`im` 等）；YAML、AJV、watcher、模块加载与热重载属于 `@zhin.js/runtime`。普通插件从 `zhin.js` 导入即可，Feature 包作者和适配器（`declare module '@zhin.js/kernel'` 增补 `AdapterRegistry`）直接依赖本包。
+kernel 不依赖任何 IM 层（`core`、`agent`、`@zhin.js/im` 等）；YAML、AJV、watcher、模块加载与热重载属于 `@zhin.js/runtime`。普通插件从 `zhin.js` 导入即可，Feature 包作者和适配器（`declare module '@zhin.js/kernel'` 增补 `AdapterRegistry`）直接依赖本包。
 
 ```ts
 import { createToken, definePlugin, defineFeatureProvider, RootController } from '@zhin.js/kernel';

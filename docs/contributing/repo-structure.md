@@ -55,7 +55,7 @@ flowchart BT
 
 `packages/im/harness`（`@zhin.js/harness`）是 ADR 0048 的多 Agent 协作微内核（Mailbox、Authority、预算账本、Guard Kernel、Engagement Journal），不含 IM 概念；`packages/im/agent/src/collaboration/` 把它接到 Agent 运行时并提供协作工具，多 Bot 协作场所（Venue）在 `packages/im/core/src/venue/`。
 
-`kernel` 是底座（插件模型、Feature provider 与通用原语），`im` 与 `interaction` 是 IM 契约；Feature 包在其上描述单一能力，
+`kernel` 是底座（插件模型、Feature provider 与通用原语），`@zhin.js/im` 与 `interaction` 是 IM 契约；Feature 包在其上描述单一能力，
 `core` 负责组装 IM 链路。`kernel` 与 `ai` 不依赖任何 IM 层。唯一跨层装配点是
 `packages/im/zhin/src/instance/`（`zhin.js/instance`，ADR 0054 §0），在这里组合 IM、Agent 与 Console Host。
 `@zhin.js/gateway`（`packages/host/gateway`：Console 账号与权限、终端、项目配置与依赖事务）与

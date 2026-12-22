@@ -210,6 +210,22 @@ describe('retired @zhin.js packages (#1250 retired-package-not-flagged)', () => 
     expect(findRetiredZhinPackage('@zhin.js/ui')).toBeUndefined();
   });
 
+  it('maps the IM contracts from @zhin.js/im-contract to @zhin.js/im', () => {
+    const source = [
+      "import type { ConversationRef } from '@zhin.js/im-contract';",
+      "import type { InteractionRequest } from '@zhin.js/im-contract/interaction';",
+      "declare module '@zhin.js/im-contract' {}",
+      "import { conversationRefKey } from '@zhin.js/im';",
+    ].join('\n');
+    expect(findRetiredImports(source).map(use => [use.line, use.specifier, use.replacement])).toEqual([
+      [1, '@zhin.js/im-contract', '@zhin.js/im'],
+      [2, '@zhin.js/im-contract/interaction', '@zhin.js/im/interaction'],
+      [3, '@zhin.js/im-contract', '@zhin.js/im'],
+    ]);
+    expect(findRetiredZhinPackage('@zhin.js/im-contract')?.status).toBe('renamed');
+    expect(findRetiredZhinPackage('@zhin.js/im')).toBeUndefined();
+  });
+
   it('ignores specifiers in line and block comments and inside other strings', () => {
     const source = [
       "// copied from '@zhin.js/config-yaml'",

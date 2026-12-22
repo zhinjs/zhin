@@ -218,7 +218,7 @@ flowchart LR
 ## 分层规则的推论
 
 写 Feature（新能力类型）时只依赖 `kernel`，不要 import `core`。
-`kernel`、`ai` 不知道群、私聊这些 IM 概念。`im` 定义 IM 契约，Adapter 和 Core 消费这些契约。
+`kernel`、`ai` 不知道群、私聊这些 IM 概念。`@zhin.js/im` 定义 IM 契约，Adapter 和 Core 消费这些契约。
 Host 均由实例装配根 `zhin.js/instance` 装配，但不属于同一依赖层：HTTP / WebSocket Host 只依赖基础服务、
 kernel、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A2A Host
 可以消费 Core、AI 与 Kernel，通过 HTTP 契约接入路由，不依赖具体 HTTP Host 实现。
@@ -228,7 +228,7 @@ kernel、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A
 
 ## JSX 与展示组件
 
-`@zhin.js/jsx` 提供惰性 JSX tree 与 HTML serializer，仅依赖基础 `im` 的类型。Core 默认把 JSX 排版成有序 Segment；只有 `<html>` / `<Html>` 子树转为 `segment.html`。小写原生标签具有类型提示且无需导入，注册组件可按名字作为标签使用；`zhin.js/jsx` 是作者门面。可选 `@zhin.js/components` 使用 JSX 基础包及 Markdown／代码高亮依赖，展示位接受 `JSXRenderable`，不依赖 Core、React 或图片引擎。图片工具只消费 HTML，平台差异由 Adapter 声明策略承接。
+`@zhin.js/jsx` 提供惰性 JSX tree 与 HTML serializer，仅依赖基础 `@zhin.js/im` 的类型。Core 默认把 JSX 排版成有序 Segment；只有 `<html>` / `<Html>` 子树转为 `segment.html`。小写原生标签具有类型提示且无需导入，注册组件可按名字作为标签使用；`zhin.js/jsx` 是作者门面。可选 `@zhin.js/components` 使用 JSX 基础包及 Markdown／代码高亮依赖，展示位接受 `JSXRenderable`，不依赖 Core、React 或图片引擎。图片工具只消费 HTML，平台差异由 Adapter 声明策略承接。
 
 ```tsx
 // 1. 原生消息段 JSX（自动降级为各平台原生卡片/按钮或文本菜单）

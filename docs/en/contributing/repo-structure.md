@@ -53,7 +53,7 @@ flowchart BT
   gateway --> cli["@zhin.js/cli"]
 ```
 
-`kernel` is the foundation (plugin model, Feature providers and shared primitives); `im` and `interaction` are the IM contracts. Feature packages describe one capability above them, while `core` assembles the IM path. `kernel` and `ai` depend on no IM layer. The only cross-layer assembly point is `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0), which composes IM, Agent, and Console Host. `@zhin.js/gateway` (`packages/host/gateway`: Console accounts and permissions, terminal, project configuration and package transactions) and `@zhin.js/cli` do not depend on `zhin.js` or IM layers.
+`kernel` is the foundation (plugin model, Feature providers and shared primitives); `@zhin.js/im` and `interaction` are the IM contracts. Feature packages describe one capability above them, while `core` assembles the IM path. `kernel` and `ai` depend on no IM layer. The only cross-layer assembly point is `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0), which composes IM, Agent, and Console Host. `@zhin.js/gateway` (`packages/host/gateway`: Console accounts and permissions, terminal, project configuration and package transactions) and `@zhin.js/cli` do not depend on `zhin.js` or IM layers.
 
 ## Four packages and two processes
 

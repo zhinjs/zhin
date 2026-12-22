@@ -42,7 +42,7 @@
 
 ```
 logger / schedule → kernel → adapter / command / component / middleware / handler
-im ───────────────────────────────→ adapter / core / agent
+im ────────────────────────────────────────→ adapter / core / agent
 kernel ─────────────────────→ ai ─────────→ agent
 feature packages + kernel ────────────────→ core → zhin
 kernel ───────────────────────────────────→ runtime → gateway → cli
