@@ -20,7 +20,7 @@ import type { RuntimeEnvironment } from './environment.js';
 import type { EnvironmentLayers } from './environment-store.js';
 import { FeatureProjector, composeGenerationHandoffs } from './feature-projector.js';
 import type { IsolatedPluginRuntimePort } from './isolation.js';
-import type { ZhinFeatureManifest } from './manifest.js';
+import { featureReferenceLabel } from './feature-requirement.js';
 import type { ModuleRuntime } from './module-runtime.js';
 import { NodeDiscoveryHost } from './node-discovery-host.js';
 import {
@@ -28,7 +28,7 @@ import {
   type PluginConfigResolver,
   type RootResourceInstaller,
 } from './plugin-scope-assembler.js';
-import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
+import type { FeatureRequirementNode, PluginGraphNode, ProjectGraph } from './project-graph.js';
 import {
   prepareRuntimeGeneration,
   type PreparedRuntimeGeneration,
@@ -60,7 +60,7 @@ import {
 interface FeatureTopology {
   readonly providers: ReadonlyMap<FeatureId, FeatureProvider>;
   readonly rootsByFeature: ReadonlyMap<FeatureId, readonly CapabilityRoot[]>;
-  readonly featureIdsByPackageRoot: ReadonlyMap<string, FeatureId>;
+  readonly featureIdsByProvider: ReadonlyMap<string, FeatureId>;
 }
 
 /** Runtime-local invalidation to commit alongside an ABI-safe manifest change. */
@@ -204,7 +204,7 @@ export class TopologyGenerationPreparer {
       const ownership = SourceOwnershipIndex.fromGeneration(
         this.graph,
         snapshot,
-        featureTopology.featureIdsByPackageRoot,
+        featureTopology.featureIdsByProvider,
       );
       const replacements = new Map(plugins.createdScopeDisposers());
       const assets = this.model.assets.replaceScopes(
@@ -230,7 +230,7 @@ export class TopologyGenerationPreparer {
           graph: this.graph,
           providers: featureTopology.providers,
           rootsByFeature: featureTopology.rootsByFeature,
-          featureIdsByPackageRoot: featureTopology.featureIdsByPackageRoot,
+          featureIdsByProvider: featureTopology.featureIdsByProvider,
           scopes: new Map(plugins.scopes),
           assets,
         },
@@ -249,21 +249,21 @@ export class TopologyGenerationPreparer {
     const catalog = new FeatureCatalog();
     const providers = new Map<FeatureId, FeatureProvider>();
     const rootsByFeature = new Map<FeatureId, CapabilityRoot[]>();
-    const featureIdsByPackageRoot = new Map<string, FeatureId>();
-    const loadedByPackageRoot = new Map<string, FeatureProvider>();
+    const featureIdsByProvider = new Map<string, FeatureId>();
+    const loadedByProvider = new Map<string, FeatureProvider>();
 
     for (const node of graphNodes(this.graph).values()) {
       for (const requirement of node.features) {
-        const packageRoot = resolve(requirement.package.root);
-        let provider = loadedByPackageRoot.get(packageRoot);
+        const key = requirement.key;
+        let provider = loadedByProvider.get(key);
         if (!provider) {
-          const previousId = this.model.featureIdsByPackageRoot.get(packageRoot);
-          provider = !plan.reloadedFeaturePackages.has(packageRoot) && previousId
+          const previousId = this.model.featureIdsByProvider.get(key);
+          provider = !plan.reloadedFeatureProviders.has(key) && previousId
             ? this.model.providers.get(previousId)
             : undefined;
-          if (!provider) provider = await loadProvider(this.modules, requirement.package);
-          loadedByPackageRoot.set(packageRoot, provider);
-          featureIdsByPackageRoot.set(packageRoot, provider.id);
+          if (!provider) provider = await loadProvider(this.modules, requirement);
+          loadedByProvider.set(key, provider);
+          featureIdsByProvider.set(key, provider.id);
           catalog.add(provider);
           providers.set(provider.id, provider);
         }
@@ -288,7 +288,7 @@ export class TopologyGenerationPreparer {
       rootsByFeature: new Map(
         [...rootsByFeature].map(([feature, roots]) => [feature, Object.freeze(roots)]),
       ),
-      featureIdsByPackageRoot: new Map(featureIdsByPackageRoot),
+      featureIdsByProvider: new Map(featureIdsByProvider),
     };
   }
 
@@ -310,15 +310,15 @@ export class TopologyGenerationPreparer {
       }
     }
     for (const mount of plan.addedFeatures) {
-      const feature = topology.featureIdsByPackageRoot.get(mount.packageRoot);
+      const feature = topology.featureIdsByProvider.get(mount.provider);
       if (feature) refresh.add(ownerFeatureKey(mount.owner, feature));
     }
-    for (const mount of featureMountsForReload(this.graph, plan.reloadedFeaturePackages)) {
-      const feature = topology.featureIdsByPackageRoot.get(mount.packageRoot);
+    for (const mount of featureMountsForReload(this.graph, plan.reloadedFeatureProviders)) {
+      const feature = topology.featureIdsByProvider.get(mount.provider);
       if (feature) refresh.add(ownerFeatureKey(mount.owner, feature));
     }
     for (const mount of plan.removedFeatures) {
-      const previousFeature = this.model.featureIdsByPackageRoot.get(mount.packageRoot);
+      const previousFeature = this.model.featureIdsByProvider.get(mount.provider);
       if (previousFeature) refresh.add(ownerFeatureKey(mount.owner, previousFeature));
     }
 
@@ -373,15 +373,14 @@ export class TopologyGenerationPreparer {
 
 async function loadProvider(
   modules: ModuleRuntime,
-  pkg: PluginGraphNode['features'][number]['package'],
+  requirement: FeatureRequirementNode,
 ): Promise<FeatureProvider> {
-  const manifest = pkg.packageJson.zhin as ZhinFeatureManifest;
   const module = await modules.load<{ readonly default?: unknown }>(
-    resolve(pkg.root, manifest.entry),
+    resolve(requirement.package.root, requirement.provider.entry),
   );
   const provider = module.default as FeatureProvider | undefined;
   if (!provider || provider.protocol !== 1) {
-    throw new TypeError(`${pkg.name} does not default-export a Feature provider`);
+    throw new TypeError(`${featureReferenceLabel({ package: requirement.package.name, feature: requirement.provider.feature })} does not default-export a Feature provider`);
   }
   return provider;
 }
@@ -422,13 +421,12 @@ function mountedFeatures(topology: FeatureTopology): ReadonlySet<string> {
 
 function featureMountsForReload(
   graph: ProjectGraph,
-  packageRoots: ReadonlySet<string>,
+  providers: ReadonlySet<string>,
 ): readonly FeatureMount[] {
   const mounts: FeatureMount[] = [];
   for (const node of graphNodes(graph).values()) {
     for (const requirement of node.features) {
-      const packageRoot = resolve(requirement.package.root);
-      if (packageRoots.has(packageRoot)) mounts.push({ owner: node.id, packageRoot });
+      if (providers.has(requirement.key)) mounts.push({ owner: node.id, provider: requirement.key });
     }
   }
   return mounts;

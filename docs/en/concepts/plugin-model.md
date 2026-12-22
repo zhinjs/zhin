@@ -74,6 +74,26 @@ Packages with `type: "feature"` have fewer fields: `protocol` / `type` / `entry`
 }
 ```
 
+A package can also ship several named Feature providers: list each `entry` (and an optional `featureApi`, defaulting to the package's `featureApi`) by name under `zhin.providers`, and a Plugin references one with `{ "package", "feature" }`. A Feature package that ships only named providers may omit `entry`; a Plugin package may ship named providers next to its own entry. Each provider loads and hot-reloads on its own, and one reference may appear only once per Plugin.
+
+```json
+{
+  "zhin": {
+    "protocol": 1,
+    "type": "feature",
+    "featureApi": "1.0.0",
+    "providers": {
+      "schedule": { "entry": "./lib/schedule/provider.js" },
+      "page": { "entry": "./lib/page/provider.js", "featureApi": "2.0.0" }
+    }
+  }
+}
+```
+
+```json
+{ "zhin": { "features": [{ "package": "@example/bundle", "feature": "schedule", "api": "^1.0.0" }] } }
+```
+
 Example projects are private workspaces, so they can use `plugin.ts` as the entry point directly and benefit from source-level HMR. Publishable npm plugins must declare `./plugin.js` and include that file along with the JavaScript build output from convention directories in the published package; the Runtime will not execute TypeScript entry points as published artifacts within `node_modules`. Official plugin builds are handled by `scripts/build-plugin-runtime-entries.mjs`.
 
 ## Plugin vs. Feature

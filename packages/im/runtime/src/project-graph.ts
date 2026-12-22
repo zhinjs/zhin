@@ -21,10 +21,20 @@ import {
   mergeFeatureReferences,
 } from './platform-features.js';
 import { inferConventionFeatureReferences } from './convention-features.js';
+import {
+  featureProviderKey,
+  featureReferenceLabel,
+  selectFeatureProvider,
+  type FeatureProviderSource,
+} from './feature-requirement.js';
 
 export interface FeatureRequirementNode {
   readonly reference: PackageReference;
   readonly package: ResolvedPackage;
+  /** The provider module the reference names (the package's entry or one of `zhin.providers`). */
+  readonly provider: FeatureProviderSource;
+  /** Identity of the provider ({@link featureProviderKey}): one package may ship several. */
+  readonly key: string;
   /** Convention directory that implied this requirement when `zhin.features` does not list it. */
   readonly inferredFrom?: string;
 }
@@ -154,15 +164,16 @@ export class ProjectGraphService {
       featureRefs = mergeFeatureReferences(featureRefs, inferred.map((reference) => Object.freeze({ package: reference.package })));
     }
 
-    const featurePackages = new Set<string>();
+    const featureLabels = new Set<string>();
     const features = await Promise.all(
       featureRefs.map(async (reference) => {
-        if (featurePackages.has(reference.package)) {
+        const label = featureReferenceLabel(reference);
+        if (featureLabels.has(label)) {
           throw new ProjectGraphError(
-            `Duplicate Feature requirement ${reference.package} in ${pkg.name}`,
+            `Duplicate Feature requirement ${label} in ${pkg.name}`,
           );
         }
-        featurePackages.add(reference.package);
+        featureLabels.add(label);
         const directory = inferredFrom.get(reference.package);
         let resolved: ResolvedPackage | undefined;
         try {
@@ -176,11 +187,18 @@ export class ProjectGraphService {
           );
         }
         if (!resolved) return undefined;
-        assertPackageType(resolved, 'feature');
+        const provider = selectFeatureProvider(resolved, reference);
+        if (typeof provider === 'string') throw new ProjectGraphError(provider);
         assertPackageEngine(resolved, this.#engineVersion);
-        assertFeatureApi(pkg, reference, resolved);
+        assertFeatureApi(pkg, reference, resolved, provider.featureApi);
         addPackage(packages, resolved);
-        return Object.freeze({ reference, package: resolved, ...(directory !== undefined ? { inferredFrom: directory } : {}) });
+        return Object.freeze({
+          reference,
+          package: resolved,
+          provider,
+          key: featureProviderKey(resolved.root, provider.feature),
+          ...(directory !== undefined ? { inferredFrom: directory } : {}),
+        });
       }),
     );
 
@@ -232,6 +250,8 @@ export class ProjectGraphService {
       // carrier 回退：继承自 @zhin.js/core 的 Feature 引用声明在 carrier 上，
       // 从引用包解析失败（未声明 / 未安装 / workspace 链接缺失）时改从 carrier 解析。
       if (featureCarrier) {
+        // The carrier's references to its own named providers resolve to the carrier itself.
+        if (reference.package === featureCarrier.name) return featureCarrier;
         // A Feature the carrier does not provide is the package's own: its error names the package to fix.
         const inherited = declaredPackageDependency(
           featureCarrier.packageJson.dependencies, featureCarrier.packageJson.optionalDependencies, reference.package,

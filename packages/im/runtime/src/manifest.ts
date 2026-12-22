@@ -2,9 +2,27 @@ import { PLUGIN_CATEGORIES, isPluginCategory, type PluginCategory, type Locale }
 
 export interface PackageReference {
   readonly package: string;
+  /**
+   * Feature references only: the named provider of `package` (`zhin.providers.<feature>`), for a
+   * package that ships more than one Feature provider. Absent: the package's own `zhin.entry`.
+   */
+  readonly feature?: string;
   readonly optional?: boolean;
   readonly api?: string;
 }
+
+/** One named Feature provider of a package (`zhin.providers.<name>`). */
+export interface ZhinFeatureProviderEntry {
+  /** Package-relative module that default-exports the Feature provider. */
+  readonly entry: string;
+  readonly featureApi?: string;
+}
+
+/** Named Feature providers a package ships next to (or instead of) its own entry. */
+export type ZhinFeatureProviders = Readonly<Record<string, ZhinFeatureProviderEntry>>;
+
+/** Feature provider names: the same shape as Plugin names. */
+export const FEATURE_PROVIDER_NAME = /^[a-z][a-z0-9-]*$/;
 
 export interface ChildPluginReference extends PackageReference {
   readonly instanceKey: string;
@@ -53,14 +71,21 @@ export interface ZhinPluginManifest {
    */
   readonly featuresOmitted?: true;
   readonly plugins: readonly ChildPluginReference[];
+  /** Named Feature providers this package also ships (referenced as `{ package, feature }`). */
+  readonly providers?: ZhinFeatureProviders;
 }
 
 export interface ZhinFeatureManifest {
   readonly protocol: 1;
   readonly type: 'feature';
-  readonly entry: string;
+  /**
+   * The package's own provider (referenced as `{ package }`). Absent when the package ships only
+   * named providers (`providers`), which are then referenced as `{ package, feature }`.
+   */
+  readonly entry?: string;
   readonly engine?: string;
   readonly featureApi?: string;
+  readonly providers?: ZhinFeatureProviders;
 }
 
 export type ZhinPackageManifest = ZhinPluginManifest | ZhinFeatureManifest;
@@ -255,7 +280,9 @@ function parseZhinManifest(
   // `zhin.entry` wins when present; `exports["./zhin"]` is the standard-field alternative.
   // A Plugin may declare neither (entry-less Plugin); a Feature always needs an entry.
   const exportedEntry = record.entry === undefined ? zhinExportTarget(packageExports) : undefined;
-  const entryless = type === 'plugin' && record.entry === undefined && exportedEntry === undefined;
+  const providers = parseFeatureProviders(record.providers, `${source}.providers`, issues);
+  const entryless = (type === 'plugin' || (type === 'feature' && providers !== undefined))
+    && record.entry === undefined && exportedEntry === undefined;
   const entry = entryless
     ? undefined
     : exportedEntry !== undefined
@@ -270,13 +297,14 @@ function parseZhinManifest(
   }
 
   if (type === 'feature') {
-    if (!entry) return undefined;
+    if (!entry && !providers) return undefined;
     return Object.freeze({
       protocol: 1,
       type,
-      entry,
+      ...(entry !== undefined ? { entry } : {}),
       engine,
       featureApi: optionalString(record.featureApi, `${source}.featureApi`, issues),
+      ...(providers !== undefined ? { providers } : {}),
     });
   }
 
@@ -305,7 +333,35 @@ function parseZhinManifest(
     features: parseReferences(record.features, `${source}.features`, issues, false),
     ...(record.features === undefined ? { featuresOmitted: true as const } : {}),
     plugins: parseReferences(record.plugins, `${source}.plugins`, issues, true),
+    ...(providers !== undefined ? { providers } : {}),
   });
+}
+
+function parseFeatureProviders(value: unknown, source: string, issues: string[]): ZhinFeatureProviders | undefined {
+  if (value === undefined) return undefined;
+  const record = asRecord(value, source, issues);
+  const providers: Record<string, ZhinFeatureProviderEntry> = {};
+  for (const [name, item] of Object.entries(record)) {
+    const itemSource = `${source}.${name}`;
+    if (!FEATURE_PROVIDER_NAME.test(name)) {
+      issues.push(`${itemSource} is not a valid Feature provider name`);
+      continue;
+    }
+    const entryRecord = asRecord(item, itemSource, issues);
+    const entry = readRelativeEntry(entryRecord.entry, `${itemSource}.entry`, issues);
+    if (!entry) continue;
+    providers[name] = Object.freeze({
+      entry,
+      ...(entryRecord.featureApi !== undefined
+        ? { featureApi: optionalString(entryRecord.featureApi, `${itemSource}.featureApi`, issues) }
+        : {}),
+    });
+  }
+  if (Object.keys(providers).length === 0) {
+    issues.push(`${source} must name at least one Feature provider`);
+    return undefined;
+  }
+  return Object.freeze(providers);
 }
 
 function parsePluginMetadata(
@@ -425,8 +481,14 @@ function parseReferences(
       issues.push(`${itemSource}.instanceKey is invalid`);
       return [];
     }
+    const feature = child ? undefined : optionalString(record.feature, `${itemSource}.feature`, issues);
+    if (feature !== undefined && !FEATURE_PROVIDER_NAME.test(feature)) {
+      issues.push(`${itemSource}.feature is not a valid Feature provider name`);
+      return [];
+    }
     return [{
       package: packageName,
+      ...(feature !== undefined ? { feature } : {}),
       instanceKey: instanceKey ?? packageName,
       optional: optionalBoolean(record.optional, `${itemSource}.optional`, issues),
       api: optionalString(record.api, `${itemSource}.api`, issues),

@@ -79,7 +79,7 @@ export class SlotGenerationPreparer {
       const ownership = SourceOwnershipIndex.fromGeneration(
         this.model.graph,
         snapshot,
-        this.model.featureIdsByPackageRoot,
+        this.model.featureIdsByProvider,
       );
       const assets = this.model.assets.replaceProjections(
         projectedFeatures,

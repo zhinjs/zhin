@@ -73,6 +73,26 @@ description: "插件是什么、插件树如何组成、Plugin 与 Feature 的�
 }
 ```
 
+一个包也可以带多个具名 Feature provider：在 `zhin.providers` 里按名字列出各自的 `entry`（和可选的 `featureApi`，缺省用包的 `featureApi`），插件用 `{ "package", "feature" }` 引用其中一个。只带具名 provider 的 Feature 包可以不写 `entry`；Plugin 包也可以在自己的入口之外带具名 provider。每个 provider 单独加载、单独热重载，同一个引用在一个插件里只能出现一次。
+
+```json
+{
+  "zhin": {
+    "protocol": 1,
+    "type": "feature",
+    "featureApi": "1.0.0",
+    "providers": {
+      "schedule": { "entry": "./lib/schedule/provider.js" },
+      "page": { "entry": "./lib/page/provider.js", "featureApi": "2.0.0" }
+    }
+  }
+}
+```
+
+```json
+{ "zhin": { "features": [{ "package": "@example/bundle", "feature": "schedule", "api": "^1.0.0" }] } }
+```
+
 示例项目是私有 workspace，因此可以直接以 `plugin.ts` 为入口并获得源码 HMR。可发布的 npm 插件必须声明 `./plugin.js`，且将该文件和约定目录的 JavaScript 产物放入发布包；Runtime 在 `node_modules` 中不会把 TypeScript 入口当作发布产物执行。官方插件的构建由 `scripts/build-plugin-runtime-entries.mjs` 完成。
 
 ## Plugin 与 Feature

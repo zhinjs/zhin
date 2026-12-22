@@ -1,12 +1,12 @@
-import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { PluginId } from '@zhin.js/kernel';
-import type { ZhinFeatureManifest, ZhinPluginManifest } from './manifest.js';
-import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
+import type { ZhinPluginManifest } from './manifest.js';
+import type { FeatureRequirementNode, PluginGraphNode, ProjectGraph } from './project-graph.js';
 
 export interface FeatureMount {
   readonly owner: PluginId;
-  readonly packageRoot: string;
+  /** The mounted provider (`FeatureRequirementNode.key`: package root, `#name` for a named one). */
+  readonly provider: string;
 }
 
 export interface TopologyTransactionPlan {
@@ -15,7 +15,8 @@ export interface TopologyTransactionPlan {
   readonly replacedPluginRoots: readonly PluginId[];
   readonly addedFeatures: readonly FeatureMount[];
   readonly removedFeatures: readonly FeatureMount[];
-  readonly reloadedFeaturePackages: ReadonlySet<string>;
+  /** Provider keys whose package or provider declaration changed. */
+  readonly reloadedFeatureProviders: ReadonlySet<string>;
   readonly treeChanged: boolean;
   readonly featureOrderChanged: boolean;
   readonly changed: boolean;
@@ -39,7 +40,7 @@ export class TopologyTransactionPlanner {
     const nextFeatures = featureMounts(next);
     const addedFeatures = difference(nextFeatures, previousFeatures);
     const removedFeatures = difference(previousFeatures, nextFeatures);
-    const reloadedFeaturePackages = changedFeaturePackages(previous, next);
+    const reloadedFeatureProviders = changedFeatureProviders(previous, next);
     const treeChanged = childOrderChanged(previousNodes, nextNodes);
     const featureOrderChanged = !sameValues(
       previousFeatures.map(featureMountKey),
@@ -51,7 +52,7 @@ export class TopologyTransactionPlanner {
       || replacedPluginRoots.length > 0
       || addedFeatures.length > 0
       || removedFeatures.length > 0
-      || reloadedFeaturePackages.size > 0
+      || reloadedFeatureProviders.size > 0
       || treeChanged
       || featureOrderChanged
     );
@@ -62,7 +63,7 @@ export class TopologyTransactionPlanner {
       replacedPluginRoots,
       addedFeatures,
       removedFeatures,
-      reloadedFeaturePackages,
+      reloadedFeatureProviders,
       treeChanged,
       featureOrderChanged,
       changed,
@@ -84,7 +85,7 @@ export function featureMounts(graph: ProjectGraph): readonly FeatureMount[] {
     for (const feature of node.features) {
       mounts.push(Object.freeze({
         owner: node.id,
-        packageRoot: resolve(feature.package.root),
+        provider: feature.key,
       }));
     }
   }
@@ -143,35 +144,31 @@ function childOrderChanged(
   return false;
 }
 
-function changedFeaturePackages(
+function changedFeatureProviders(
   previous: ProjectGraph,
   next: ProjectGraph,
 ): ReadonlySet<string> {
-  const previousPackages = featurePackages(previous);
+  const previousProviders = featureProviders(previous);
   const result = new Set<string>();
-  for (const [root, pkg] of featurePackages(next)) {
-    const old = previousPackages.get(root);
+  for (const [key, requirement] of featureProviders(next)) {
+    const old = previousProviders.get(key);
     if (!old) continue;
-    const oldManifest = old.packageJson.zhin as ZhinFeatureManifest;
-    const nextManifest = pkg.packageJson.zhin as ZhinFeatureManifest;
     if (
-      old.name !== pkg.name
-      || oldManifest.entry !== nextManifest.entry
-      || oldManifest.engine !== nextManifest.engine
-      || oldManifest.featureApi !== nextManifest.featureApi
-    ) result.add(root);
+      old.package.name !== requirement.package.name
+      || old.provider.entry !== requirement.provider.entry
+      || old.package.packageJson.zhin.engine !== requirement.package.packageJson.zhin.engine
+      || old.provider.featureApi !== requirement.provider.featureApi
+    ) result.add(key);
   }
   return result;
 }
 
-function featurePackages(graph: ProjectGraph) {
-  const packages = new Map<string, PluginGraphNode['features'][number]['package']>();
+function featureProviders(graph: ProjectGraph): ReadonlyMap<string, FeatureRequirementNode> {
+  const providers = new Map<string, FeatureRequirementNode>();
   for (const node of indexGraph(graph).values()) {
-    for (const feature of node.features) {
-      packages.set(resolve(feature.package.root), feature.package);
-    }
+    for (const feature of node.features) providers.set(feature.key, feature);
   }
-  return packages;
+  return providers;
 }
 
 function difference(
@@ -183,7 +180,7 @@ function difference(
 }
 
 function featureMountKey(mount: FeatureMount): string {
-  return `${mount.owner}\0${mount.packageRoot}`;
+  return `${mount.owner}\0${mount.provider}`;
 }
 
 function sameValues(left: readonly unknown[], right: readonly unknown[]): boolean {

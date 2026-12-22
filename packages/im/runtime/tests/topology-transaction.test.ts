@@ -6,6 +6,8 @@ import {
 } from '@zhin.js/kernel';
 import {
   TopologyTransactionPlanner,
+  featureProviderKey,
+  selectFeatureProvider,
   type PluginGraphNode,
   type ProjectGraph,
   type ResolvedPackage,
@@ -53,9 +55,9 @@ describe('TopologyTransactionPlanner', () => {
 
     const plan = new TopologyTransactionPlanner().plan(previous, next);
 
-    expect(plan.addedFeatures).toEqual([{ owner: b, packageRoot: '/feature/command' }]);
-    expect(plan.removedFeatures).toEqual([{ owner: a, packageRoot: '/feature/command' }]);
-    expect(plan.reloadedFeaturePackages).toEqual(new Set(['/feature/command']));
+    expect(plan.addedFeatures).toEqual([{ owner: b, provider: '/feature/command' }]);
+    expect(plan.removedFeatures).toEqual([{ owner: a, provider: '/feature/command' }]);
+    expect(plan.reloadedFeatureProviders).toEqual(new Set(['/feature/command']));
     expect(plan.replacedPluginRoots).toEqual([]);
   });
 
@@ -88,10 +90,11 @@ function node(
     instanceKey: id === 'root' ? 'root' : id.slice(id.lastIndexOf('/') + 1),
     package: pluginPackage(id),
     parent,
-    features: features.map((pkg) => ({
-      reference: { package: pkg.name },
-      package: pkg,
-    })),
+    features: features.map((pkg) => {
+      const provider = selectFeatureProvider(pkg, {});
+      if (typeof provider === 'string') throw new Error(provider);
+      return { reference: { package: pkg.name }, package: pkg, provider, key: featureProviderKey(pkg.root) };
+    }),
     children,
   };
 }

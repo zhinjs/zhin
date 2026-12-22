@@ -507,6 +507,7 @@
     "export * from './convention-features.js';",
     "export * from './environment-store.js';",
     "export * from './environment.js';",
+    "export * from './feature-requirement.js';",
     "export * from './hmr-coordinator.js';",
     "export * from './host/index.js';",
     "export * from './invalidation-planner.js';",

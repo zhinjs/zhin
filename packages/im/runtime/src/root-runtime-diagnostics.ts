@@ -36,7 +36,7 @@ import { FeatureProjector, composeGenerationHandoffs, type ProjectionState } fro
 import { GenerationAssets } from './generation-assets.js';
 import type { GenerationInvalidationPlan, ProcessInvalidationPlan } from './invalidation-planner.js';
 import type { IsolatedPluginRuntimePort } from './isolation.js';
-import type { ZhinFeatureManifest } from './manifest.js';
+import { featureReferenceLabel } from './feature-requirement.js';
 import type { ModuleRuntime } from './module-runtime.js';
 import { NodeDiscoveryHost } from './node-discovery-host.js';
 import { pluginEventInstances, type PluginEventInstance } from './plugin-events.js';
@@ -375,7 +375,7 @@ export class GenerationAssembler {
   readonly #capabilities = new Map<CapabilityId, CapabilitySlot>();
   readonly #catalog = new FeatureCatalog();
   readonly #rootsByFeature = new Map<FeatureId, CapabilityRoot[]>();
-  readonly #featureIdsByPackageRoot = new Map<string, FeatureId>();
+  readonly #featureIdsByProvider = new Map<string, FeatureId>();
   readonly #projectionDisposers = new Map<FeatureId, Dispose>();
   readonly #host: NodeDiscoveryHost;
   readonly #plugins: PluginScopeAssembler;
@@ -416,7 +416,7 @@ export class GenerationAssembler {
       const state = projected.state;
       const snapshot = createSnapshotView(this.generation, state);
       this.#plugins.bindCandidateSnapshot(snapshot);
-      const ownership = SourceOwnershipIndex.fromGeneration(this.graph, snapshot, this.#featureIdsByPackageRoot);
+      const ownership = SourceOwnershipIndex.fromGeneration(this.graph, snapshot, this.#featureIdsByProvider);
       const assets = GenerationAssets.create(this.#plugins.createdScopeDisposers(), this.#projectionDisposers);
       return prepareRuntimeGeneration(
         {
@@ -429,7 +429,7 @@ export class GenerationAssembler {
           graph: this.graph,
           providers: new Map(this.#catalog.values().map((provider) => [provider.id, provider])),
           rootsByFeature: new Map([...this.#rootsByFeature].map(([feature, roots]) => [feature, Object.freeze([...roots])])),
-          featureIdsByPackageRoot: new Map(this.#featureIdsByPackageRoot),
+          featureIdsByProvider: new Map(this.#featureIdsByProvider),
           scopes: new Map(this.#plugins.scopes),
           assets,
         },
@@ -447,20 +447,19 @@ export class GenerationAssembler {
   async #loadProviders(node: PluginGraphNode, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
     for (const requirement of node.features) {
-      const manifest = requirement.package.packageJson.zhin as ZhinFeatureManifest;
-      const module = await this.modules.load<ModuleNamespace>(resolve(requirement.package.root, manifest.entry));
+      const module = await this.modules.load<ModuleNamespace>(resolve(requirement.package.root, requirement.provider.entry));
       signal.throwIfAborted();
+      const label = featureReferenceLabel({ package: requirement.package.name, feature: requirement.provider.feature });
       const provider = module.default as FeatureProvider | undefined;
       if (!provider || provider.protocol !== 1) {
-        throw new TypeError(`${requirement.package.name} does not default-export a Feature provider`);
+        throw new TypeError(`${label} does not default-export a Feature provider`);
       }
       this.#catalog.add(provider);
-      const packageRoot = resolve(requirement.package.root);
-      const existingFeature = this.#featureIdsByPackageRoot.get(packageRoot);
+      const existingFeature = this.#featureIdsByProvider.get(requirement.key);
       if (existingFeature && existingFeature !== provider.id) {
-        throw new Error(`Feature package ${requirement.package.name} changed identity within one generation`);
+        throw new Error(`Feature provider ${label} changed identity within one generation`);
       }
-      this.#featureIdsByPackageRoot.set(packageRoot, provider.id);
+      this.#featureIdsByProvider.set(requirement.key, provider.id);
       const roots = this.#rootsByFeature.get(provider.id) ?? [];
       roots.push({ owner: node.id, packageRoot: node.package.root });
       this.#rootsByFeature.set(provider.id, roots);

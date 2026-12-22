@@ -207,6 +207,46 @@ describe('Root/process boundary', () => {
     await runtime.stop();
   });
 
+  it('escalates a named provider Feature API contract change', async () => {
+    const project = await createProject();
+    const writeManifests = async (api: string, featureApi: string) => {
+      await writeJson(join(project, 'package.json'), {
+        name: '@test/root', type: 'module', dependencies: { '@test/command': 'workspace:*' },
+        zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@test/command', feature: 'command', api }] },
+      });
+      await writeJson(join(project, 'packages/command/package.json'), {
+        name: '@test/command', type: 'module',
+        zhin: { protocol: 1, type: 'feature', providers: { command: { entry: './index.ts', featureApi } } },
+      });
+    };
+    await writeManifests('^1.0.0', '1.0.0');
+    await touch(join(project, 'packages/command/index.ts'));
+    const modules = new FakeModules();
+    modules.set(join(project, 'plugin.ts'), { default: definePlugin({ name: 'root' }) });
+    modules.set(join(project, 'packages/command/index.ts'), { default: commandFeature });
+    const runtime = new RootRuntime({ config: { configVersion: 2, plugins: {} },
+      projectRoot: project,
+      modules,
+      environment: { name: 'test', mode: 'test', platform: 'node' },
+    });
+    await runtime.start();
+    const restarts: ProcessInvalidationPlan[] = [];
+    const hmr = runtime.createHmrCoordinator({
+      onRestartRequired(plan) { restarts.push(plan); },
+      onError() {},
+    });
+
+    await writeManifests('^2.0.0', '2.0.0');
+    await Promise.all([
+      hmr.enqueue(join(project, 'package.json')),
+      hmr.enqueue(join(project, 'packages/command/package.json')),
+    ]);
+
+    expect(runtime.snapshot.generation).toBe(1);
+    expect(restarts[0]?.reasons).toContain('Feature API contract changed: @test/command#command');
+    await runtime.stop();
+  });
+
   it('rejects an incompatible Feature API candidate before provider import or restart', async () => {
     const project = await createProject();
     await writeFeatureRootManifest(project, '^1.0.0');

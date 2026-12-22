@@ -1,6 +1,6 @@
 import { access, readFile, readdir, realpath } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve } from 'node:path';
-import { parsePackageJson, type ManifestWarning, type PackageJson } from './manifest.js';
+import { parsePackageJson, type ManifestWarning, type PackageJson, type ZhinFeatureProviderEntry } from './manifest.js';
 
 export interface ResolvedPackage {
   readonly name: string;
@@ -101,6 +101,10 @@ export class NodePackageResolver implements PackageResolver {
     //    目录即声明——跳过依赖声明检查，也不入 node_modules。
     if (request.startsWith('./')) return this.#resolveLocal(request, from);
 
+    // A package may reference its own named Feature providers (`{ package: <self>, feature }`):
+    // it resolves to itself without declaring itself as a dependency.
+    if (request === from.name) return from;
+
     // 2. 声明检查（仅包名引用），按声明位置分级：
     //    - dependencies / optionalDependencies：硬要求，引用必须能在此声明；
     //    - peerDependencies：宽松声明——允许未安装，解析失败由引用方 optional 容错；
@@ -158,13 +162,28 @@ export class NodePackageResolver implements PackageResolver {
     const entry = declaredEntry === undefined
       ? undefined
       : await resolveRuntimeEntry(normalized, declaredEntry, source);
-    const packageJson = entry === undefined || entry === declaredEntry
+    // Named Feature providers (`zhin.providers`) resolve like the entry: source in a workspace,
+    // built JavaScript from node_modules.
+    const declaredProviders = parsedPackageJson.zhin.providers;
+    let providers = declaredProviders;
+    if (declaredProviders !== undefined) {
+      const resolved: Record<string, ZhinFeatureProviderEntry> = {};
+      let changed = false;
+      for (const [name, provider] of Object.entries(declaredProviders)) {
+        const providerEntry = await resolveRuntimeEntry(normalized, provider.entry, source);
+        changed ||= providerEntry !== provider.entry;
+        resolved[name] = providerEntry === provider.entry ? provider : Object.freeze({ ...provider, entry: providerEntry });
+      }
+      if (changed) providers = Object.freeze(resolved);
+    }
+    const packageJson = (entry === undefined || entry === declaredEntry) && providers === declaredProviders
       ? parsedPackageJson
       : Object.freeze({
           ...parsedPackageJson,
           zhin: Object.freeze({
             ...parsedPackageJson.zhin,
-            entry,
+            ...(entry !== undefined ? { entry } : {}),
+            ...(providers !== undefined ? { providers } : {}),
           }),
         });
     const result = Object.freeze({

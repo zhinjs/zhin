@@ -631,6 +631,155 @@ describe('static Project Graph', () => {
     await expect(new ProjectGraphService(incompatibleResolver).inspect(incompatible, await application(incompatible)))
       .rejects.toThrow('@test/root requires ^2.0.0, provider declares 1.4.0');
   });
+
+  it('resolves several named Feature providers of one package as separate requirements', async () => {
+    const root = await project({
+      root: {
+        name: '@test/root',
+        dependencies: { '@test/bundle': 'workspace:*', '@test/host': 'workspace:*' },
+        zhin: {
+          protocol: 1,
+          type: 'plugin',
+          entry: './plugin.ts',
+          features: [
+            { package: '@test/bundle', feature: 'schedule', api: '^1.0.0' },
+            { package: '@test/bundle', feature: 'page' },
+            { package: '@test/host', feature: 'tool' },
+          ],
+        },
+      },
+      features: [{
+        directory: 'bundle',
+        json: {
+          name: '@test/bundle',
+          zhin: {
+            protocol: 1,
+            type: 'feature',
+            featureApi: '1.2.0',
+            providers: {
+              schedule: { entry: './schedule.ts' },
+              page: { entry: './page.ts', featureApi: '2.0.0' },
+            },
+          },
+        },
+      }, {
+        // A Plugin package may ship named providers next to its own entry.
+        directory: 'host',
+        json: {
+          name: '@test/host',
+          zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', providers: { tool: { entry: './tool.ts', featureApi: '1.0.0' } } },
+        },
+      }],
+    });
+
+    const resolver = await NodePackageResolver.create(root);
+    const graph = await new ProjectGraphService(resolver).inspect(root, await application(root));
+    const bundleRoot = await realpathResolved(join(root, 'packages', 'bundle'));
+    const hostRoot = await realpathResolved(join(root, 'packages', 'host'));
+    expect(graph.root.features.map((item) => [item.key, item.provider.entry, item.provider.featureApi])).toEqual([
+      [`${bundleRoot}#schedule`, './schedule.ts', '1.2.0'],
+      [`${bundleRoot}#page`, './page.ts', '2.0.0'],
+      [`${hostRoot}#tool`, './tool.ts', '1.0.0'],
+    ]);
+  });
+
+  it('rejects an unknown provider name, a bare reference to a provider-only package and duplicates', async () => {
+    const make = (features: unknown[]) => project({
+      root: {
+        name: '@test/root',
+        dependencies: { '@test/bundle': 'workspace:*' },
+        zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features },
+      },
+      features: [{
+        directory: 'bundle',
+        json: {
+          name: '@test/bundle',
+          zhin: { protocol: 1, type: 'feature', providers: { schedule: { entry: './schedule.ts' } } },
+        },
+      }],
+    });
+    const inspect = async (root: string) => new ProjectGraphService(await NodePackageResolver.create(root))
+      .inspect(root, await application(root));
+
+    const unknown = await make([{ package: '@test/bundle', feature: 'page' }]);
+    await expect(inspect(unknown)).rejects.toThrow('@test/bundle has no Feature provider "page" (zhin.providers)');
+    const bare = await make([{ package: '@test/bundle' }]);
+    await expect(inspect(bare)).rejects.toThrow('reference one of its providers (schedule) with "feature"');
+    const duplicate = await make([{ package: '@test/bundle', feature: 'schedule' }, { package: '@test/bundle', feature: 'schedule' }]);
+    await expect(inspect(duplicate)).rejects.toThrow('Duplicate Feature requirement @test/bundle#schedule in @test/root');
+  });
+
+  it('lets a package reference its own named provider without declaring itself', async () => {
+    const root = await project({
+      root: {
+        name: '@test/root',
+        zhin: {
+          protocol: 1,
+          type: 'plugin',
+          entry: './plugin.ts',
+          features: [{ package: '@test/root', feature: 'schedule' }],
+          providers: { schedule: { entry: './schedule.ts' } },
+        },
+      },
+    });
+    const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
+    expect(graph.root.features.map((item) => item.key)).toEqual([`${await realpathResolved(root)}#schedule`]);
+  });
+
+  it('resolves the platform carrier\'s references to its own named providers for a Root that depends only on zhin.js', async () => {
+    const root = await project({
+      root: { name: '@test/root', dependencies: { 'zhin.js': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts' } },
+      features: [{
+        directory: 'zhin-js',
+        json: {
+          name: 'zhin.js',
+          dependencies: { '@zhin.js/core': 'workspace:*' },
+          zhin: { protocol: 1, type: 'plugin', entry: './index.ts', features: [] },
+        },
+      }, {
+        directory: 'core',
+        json: {
+          name: '@zhin.js/core',
+          zhin: {
+            protocol: 1,
+            type: 'plugin',
+            entry: './index.ts',
+            features: [{ package: '@zhin.js/core', feature: 'schedule', api: '^1.0.0' }],
+            providers: { schedule: { entry: './schedule.ts', featureApi: '1.0.0' } },
+          },
+        },
+      }],
+    });
+    const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
+    const coreRoot = await realpathResolved(join(root, 'packages', 'core'));
+    expect(graph.root.features.map((item) => item.key)).toEqual([`${coreRoot}#schedule`]);
+  });
+
+  it('does not read provider names from the object prototype', async () => {
+    const root = await project({
+      root: {
+        name: '@test/root',
+        dependencies: { '@test/bundle': 'workspace:*' },
+        zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@test/bundle', feature: 'constructor' }] },
+      },
+      features: [{
+        directory: 'bundle',
+        json: { name: '@test/bundle', zhin: { protocol: 1, type: 'feature', providers: { schedule: { entry: './schedule.ts' } } } },
+      }],
+    });
+    await expect(new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root)))
+      .rejects.toThrow('@test/bundle has no Feature provider "constructor" (zhin.providers)');
+  });
+
+  it('validates zhin.providers and reference feature names', () => {
+    const parse = (zhin: unknown) => () => parsePackageJson({ name: '@test/x', zhin }, 'package.json');
+    expect(parse({ protocol: 1, type: 'feature', providers: { Bad: { entry: './a.ts' } } }))
+      .toThrow('package.json#zhin.providers.Bad is not a valid Feature provider name');
+    expect(parse({ protocol: 1, type: 'feature', providers: {} }))
+      .toThrow('package.json#zhin.providers must name at least one Feature provider');
+    expect(parse({ protocol: 1, type: 'plugin', entry: './p.ts', features: [{ package: '@test/y', feature: 'X' }] }))
+      .toThrow('package.json#zhin.features[0].feature is not a valid Feature provider name');
+  });
 });
 
 interface ProjectInput {

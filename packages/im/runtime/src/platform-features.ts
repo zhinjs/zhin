@@ -34,8 +34,9 @@ export function mergeFeatureReferences(
   declared: readonly PackageReference[],
   inherited: readonly PackageReference[],
 ): readonly PackageReference[] {
-  const seen = new Set(declared.map((item) => item.package));
-  const extras = inherited.filter((item) => !seen.has(item.package));
+  const key = (item: PackageReference) => item.feature === undefined ? item.package : `${item.package}#${item.feature}`;
+  const seen = new Set(declared.map(key));
+  const extras = inherited.filter((item) => !seen.has(key(item)));
   if (extras.length === 0) return declared;
   return Object.freeze([...declared, ...extras]);
 }
