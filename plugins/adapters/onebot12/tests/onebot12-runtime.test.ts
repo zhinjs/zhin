@@ -54,6 +54,7 @@ const baseConfig: OneBot12WsConfig = resolveOneBot12Config({ platform: 'qq', use
 
 function createMockWs(): OneBot12WsSocket & {
   emitOpen: () => void;
+  emitPong: () => void;
   emitMessage: (data: string) => void;
   emitClose: (code?: number, reason?: string) => void;
   emitError: (error: Error) => void;
@@ -79,6 +80,9 @@ function createMockWs(): OneBot12WsSocket & {
     on,
     emitOpen() {
       emit('open');
+    },
+    emitPong() {
+      emit('pong');
     },
     emitMessage(data: string) {
       emit('message', data);
@@ -378,6 +382,38 @@ describe('onebot12 plugin runtime adapter', () => {
 
     await endpoint.stop();
     expect(ws.close).toHaveBeenCalled();
+  });
+
+  it('reconnects when neither ping nor get_status is answered, and keeps a peer that only answers pings', async () => {
+    vi.useFakeTimers();
+    const sockets: Array<ReturnType<typeof createMockWs> & { terminate: ReturnType<typeof vi.fn>; ping: ReturnType<typeof vi.fn> }> = [];
+    const endpoint = await createEndpointHarness(() => new OneBot12WsEndpoint({
+      id: capabilityId(rootPluginId(), adapterFeature, 'onebot12'),
+      config: { ...baseConfig, heartbeat_interval: 1_000, reconnect_interval: 500 },
+      createWebSocket: () => {
+        const ws = createMockWs();
+        const socket = Object.assign(ws, {
+          ping: vi.fn(),
+          terminate: vi.fn(() => ws.emitClose(1006, '')),
+        });
+        sockets.push(socket);
+        queueMicrotask(() => ws.emitOpen());
+        return socket;
+      },
+    }), { name: 'onebot12', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(async () => undefined), send: vi.fn(async () => 'sent') }, undefined) });
+    await endpoint.start();
+    endpoint.open();
+    for (let i = 0; i < 6; i += 1) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      sockets[0].emitPong();
+    }
+    expect(sockets[0].ping).toHaveBeenCalledTimes(6);
+    expect(sockets[0].terminate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(sockets[0].terminate).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sockets).toHaveLength(2);
+    await endpoint.stop();
   });
 
   it('marks mentioned when a mention segment targets self.user_id', async () => {

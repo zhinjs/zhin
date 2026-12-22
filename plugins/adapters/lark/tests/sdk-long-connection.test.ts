@@ -22,6 +22,8 @@ describe('published Lark SDK long connection contract', () => {
     const connection = transport.connect().then(() => { settled = true; });
     await Promise.resolve();
     expect(settled).toBe(false);
+    // The SDK only detects a half-open link when its pong watchdog is on (off by default).
+    expect((client as unknown as { pingTimeoutSec: number }).pingTimeoutSec).toBe(30);
     // Published SDK stores callback on the constructed instance; exercising it
     // proves our bridge uses the readiness callback instead of start settlement.
     (client as unknown as { onReady(): void }).onReady();
