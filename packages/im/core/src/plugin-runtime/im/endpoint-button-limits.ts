@@ -1,4 +1,5 @@
 import type { EndpointInteractiveLimits } from '@zhin.js/adapter';
+import { isInteractivePayload } from '../../built/interactive-segments/action.js';
 import { disabledButtonText, effectiveKeyboardFallbackMap, renderKeyboardAsText } from '../../built/interactive-segments/resolve.js';
 import { isKeyboardSegment, type ButtonData, type KeyboardSegmentData } from '../../built/interactive-segments/types.js';
 import { MORE_OPTIONS_HINT } from './outbound-segments.js';
@@ -21,12 +22,14 @@ export function applyEndpointInteractiveLimits(
   let changed = items !== payload;
   const result = items.flatMap((item, index) => {
     if (!isKeyboardSegment(item)) return [item];
-    const data = item.data as KeyboardSegmentData;
+    const original = item.data as KeyboardSegmentData;
+    const data = { ...original, rows: original.rows.map(row => row.map(button => asCallback(button, limits))) };
     const flat = data.rows.flat();
     const kept = new Set(flat.filter(button => canShow(button, limits)).slice(0, max));
-    if (flat.length > 0 && kept.size === flat.length) return [item];
+    const untouched = original.rows.every((row, r) => row.length > 0 && row.every((button, b) => button === data.rows[r]![b] && kept.has(button)));
+    if (flat.length > 0 && untouched) return [item];
     changed = true;
-    const text = leftoverText(data, kept, remember);
+    const text = kept.size === flat.length ? '' : leftoverText(data, kept, remember);
     const next = items[index + 1];
     const rows = data.rows.map(row => row.filter(button => kept.has(button))).filter(row => row.length > 0);
     return [
@@ -36,6 +39,13 @@ export function applyEndpointInteractiveLimits(
     ];
   });
   return changed ? result : payload;
+}
+
+/** An interactive payload (`prefix:session:id`) reaches its handler from a click too, so it needs no prefilled input. */
+function asCallback(button: ButtonData, limits: EndpointInteractiveLimits): ButtonData {
+  if (button.mode !== 'command' || limits.commandButtons !== false || !isInteractivePayload(button.payload)) return button;
+  const { command: _command, ...rest } = button;
+  return { ...rest, mode: 'callback' };
 }
 
 function canShow(button: ButtonData, limits: EndpointInteractiveLimits): boolean {

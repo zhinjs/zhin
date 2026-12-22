@@ -23,7 +23,7 @@ export class DingTalkCards {
     const deliverable = config.mode === 'stream' && !!config.cardTemplateId && !!context
       && (conversation.kind === 'group' || (conversation.kind === 'private' && !!context.senderStaffId));
     // The fixed template has label / payload / visible variables per button, but no disabled state.
-    return deliverable ? { maxButtons: config.cardButtonCount ?? 2, disabledButtons: false } : { native: false };
+    return deliverable ? { maxButtons: config.cardButtonCount ?? 2, disabledButtons: false, commandButtons: false } : { native: false };
   }
   prepare(config: ResolvedDingTalkConfig, conversation: ConversationRef, payload: unknown, locale?: Locale) {
     const segments = Array.isArray(payload) ? payload : [payload];

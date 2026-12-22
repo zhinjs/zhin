@@ -112,6 +112,20 @@ describe('UserInteraction via ImRuntime', () => {
     }
   });
 
+  it('reads a typed number as the answer to the current prompt, not as an option of an older live keyboard', async () => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'private' as const, id: 'alice' };
+    const message = new Message({ conversation, content: '2', sender: { id: 'alice' } }, { generation: 1, reply: vi.fn(async () => ({ status: 'sent' as const })) });
+    const abort = new AbortController();
+    try {
+      router.rememberFallback(conversation, 1, { '1': '继续', '2': '确认' });
+      const answer = interactions.create(message).ask({ type: 'confirm', title: '删除？', signal: abort.signal }).catch(error => error);
+      await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
+      await expect(answer).resolves.toBe(false);
+    } finally { abort.abort(); }
+  });
+
   it('clears numbered text fallbacks after an interaction times out so later group messages are never hijacked as expired', async () => {
     vi.useFakeTimers();
     const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });

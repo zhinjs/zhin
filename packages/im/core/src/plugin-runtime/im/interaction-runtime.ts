@@ -358,7 +358,8 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     };
     const askAction = payload?.startsWith(ASK_ACTION_PREFIX) === true && claim.actions.has(payload);
     // "@bot 2" in a group answers the prompt: the mention itself is not part of the answer.
-    const plain = payload ?? message.content;
+    // A typed number the prompt itself did not register belongs to an older keyboard; the prompt reads it as typed.
+    const plain = payload?.startsWith(ASK_ACTION_PREFIX) ? payload : message.content;
     const text = message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
     // An answer already taken (waiting for the prompt's delivery) is never displaced by a later message.
     if (!askAction && !claim.hasBuffered() && this.#escapes(message, text, classify, options)) {

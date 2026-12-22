@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/kook/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/kook/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=663644b03bb0afe1 -->
+<!-- sync-adapter-docs:sha256=751226f679dce0ca -->
 
 # @zhin.js/adapter-kook
 
@@ -114,7 +114,7 @@ platform permit checker 由 `plugin.ts` 的 generation 生命周期注册；Capa
 
 出站统一经 `outboundMessageToken` 渲染。canonical `markdown` 保留 KMarkdown；图片上传后以原生卡片保留图文混排；canonical `reply` 通过 SDK quote 参数传递。视频、音频和文件 URL 表示为链接，本地这些文件的上传尚未接线。
 
-canonical `keyboard` 映射为原生 Card `action-group`，每组最多 4 个按钮，更宽的行自动拆成多组，`click: return-val` 将 payload 原样返回。WebSocket 和 Webhook 的 `message_btn_click` 事件进入可靠的 canonical `action` 消息段，携带实际点击人、会话和 `sourceMessageId`。按钮显示成功不能算交互通过，必须实际点击并核对回调。disabled 按钮用空 `click` 发送（可见，点击无事件）；command 模式按钮（预填指令）由 Core 写成编号文本。官方合同：[卡片按钮](https://developer.kookapp.cn/doc/cardmessage)、[按钮点击事件](https://developer.kookapp.cn/doc/event/user)。
+canonical `keyboard` 映射为原生 Card `action-group`，每组最多 4 个按钮，更宽的行自动拆成多组，`click: return-val` 将 payload 原样返回。WebSocket 和 Webhook 的 `message_btn_click` 事件进入可靠的 canonical `action` 消息段，携带实际点击人、会话和 `sourceMessageId`。按钮显示成功不能算交互通过，必须实际点击并核对回调。disabled 按钮用空 `click` 发送（可见，点击无事件）；command 模式按钮（预填指令）由 Core 改成回调按钮或编号文本。官方合同：[卡片按钮](https://developer.kookapp.cn/doc/cardmessage)、[按钮点击事件](https://developer.kookapp.cn/doc/event/user)。
 
 canonical `share` 映射为含标题、描述/正文与“打开链接”按钮的 Card；只支持 HTTP(S) URL，不代表平台原生应用/音乐名片。share 的 image/audio/app metadata 尚未接线，明确拒绝。实机分享验收需核对标题、描述与点击后的目标 URL。
 

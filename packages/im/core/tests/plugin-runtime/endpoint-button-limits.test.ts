@@ -13,10 +13,17 @@ describe('endpoint interactive limits', () => {
 
   it('writes command buttons as numbered text and keeps the hint', () => {
     const remember = vi.fn();
-    const command = { type: 'keyboard', data: { rows: [[button('help', { mode: 'command' })]], fallback: { hint: '也可以直接发送对应指令。', map: { 1: 'x:s:help' } } } };
+    const command = { type: 'keyboard', data: { rows: [[button('help', { payload: '/help', mode: 'command' })]], fallback: { hint: '也可以直接发送对应指令。', map: { 1: '/help' } } } };
     expect(applyEndpointInteractiveLimits([text('答案'), command, text('尾')], { commandButtons: false }, remember))
       .toEqual([text('答案'), text('\n\n也可以直接发送对应指令。\n1. help\n\n'), text('尾')]);
-    expect(remember).toHaveBeenCalledWith({ 1: 'x:s:help' });
+    expect(remember).toHaveBeenCalledWith({ 1: '/help' });
+  });
+
+  it('keeps command buttons with an interactive payload as callback buttons and drops empty rows', () => {
+    const restart = button('again', { mode: 'command', command: { enter: true } });
+    expect(applyEndpointInteractiveLimits([{ type: 'keyboard', data: { rows: [[], [restart]] } }], { commandButtons: false }))
+      .toEqual([keyboard(button('again', { mode: 'callback' }))]);
+    expect(applyEndpointInteractiveLimits([text('hi'), { type: 'keyboard', data: { rows: [[]] } }], { commandButtons: false })).toEqual([text('hi')]);
   });
 
   it('counts the whole message, numbers all keyboards together and uses the allocated numbers', () => {

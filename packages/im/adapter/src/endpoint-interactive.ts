@@ -13,7 +13,10 @@ export interface EndpointInteractiveLimits {
   readonly maxButtons?: number;
   /** `false`: the platform control has no disabled state; disabled buttons are written as text. */
   readonly disabledButtons?: false;
-  /** `false`: no `mode: 'command'` buttons (prefilled user input); they are written as text. */
+  /**
+   * `false`: no `mode: 'command'` buttons (prefilled user input). Ones with an interactive payload
+   * (`prefix:session:id`) become callback buttons, the others are written as text.
+   */
   readonly commandButtons?: false;
 }
 
