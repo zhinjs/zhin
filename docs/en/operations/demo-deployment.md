@@ -23,7 +23,7 @@ This page only describes how to deploy one; it does not refer to any existing de
 Use a **separate project** for the demo — never open a demo account on a production Bot. A read-only account can see status, logs, the account list, conversations and inboxes, feature configuration (secret values masked), database contents and project files.
 
 ```bash
-npm create zhin-app zhin-demo -- -y --adapter sandbox
+npm create zhin-app zhin-demo -- -y
 cd zhin-demo
 ```
 

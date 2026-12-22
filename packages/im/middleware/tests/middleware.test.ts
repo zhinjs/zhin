@@ -183,7 +183,7 @@ describe('Middleware Feature', () => {
     expect(middleware.phase).toBe('before-dispatch');
     expect(middleware.order).toBe(0);
     expect(parseMiddlewareDefinition(middleware)).toBe(middleware);
-    expect(() => parseMiddlewareDefinition({ handle() {} })).toThrow('defineMiddleware');
+    expect(() => parseMiddlewareDefinition({ handle() {} })).toThrow('export default middleware(');
     expect(() => defineMiddleware({ order: 1.5, handle() {} })).toThrow('safe integer');
   });
 

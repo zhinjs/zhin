@@ -6,12 +6,12 @@
 
 ## 10 行代码先看看 {#start-simple}
 
-只想快速验证想法？一个 `plugin.ts` 就够了，不需要配置文件、数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)）。Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`：
+命令可以全写在一个 `plugin.ts` 里，不需要数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot)）。先按[第 1 步](#_1-创建并启动)创建项目，再把这几行写进项目的 `plugin.ts`：
 
 ```ts
 import { command } from 'zhin.js';
 
-command('hello', () => 'Hello from single-file-bot! 👋', { description: '打招呼' });
+command('hi', () => 'Hello from Zhin! 👋', { description: '打招呼' });
 command(
   '问候',
   async ({ prompt }) => {
@@ -22,7 +22,7 @@ command(
 );
 ```
 
-以后拆成目录时，把它挪到 `commands/hello/index.ts`，写成 `export default command(() => ..., { description: '打招呼' })`，只是去掉名字（见[单文件写法](../authoring/conventions.md#single-file)）。
+以后拆成目录时，把它挪到 `commands/hi/index.ts`，写成 `export default command(() => ..., { description: '打招呼' })`，只是去掉名字（见[单文件写法](../authoring/conventions.md#single-file)）。
 
 需要时再按需扩展：
 - **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）
@@ -42,7 +42,7 @@ cd my-bot
 pnpm dev
 ```
 
-终端只问三件事：项目语言、项目名称、初始化令牌（默认随机生成，回车确认）。生成的是最小项目——IM 核心 + Console Host，不含数据库驱动、适配器和 AI 依赖；数据库、平台和 AI 都留到 Console 里配置。创建结束时会打印启动命令和一条 Console 链接：
+终端只问三件事：项目语言、项目名称、初始化令牌（默认随机生成，回车确认）。生成的是最小项目——IM 核心、Console Host，加上 Sandbox（浏览器里的模拟聊天窗口，不需要平台账号）；数据库、聊天平台和 AI 都留到 Console 里配置。创建结束时会打印启动命令和一条 Console 链接：
 
 ```text
 ✔ 项目已创建：my-bot
@@ -55,8 +55,8 @@ pnpm dev
 
 `pnpm dev` 就是 `zhin start --foreground --watch source config`：前台启动**管理网关**，网关再拉起 **Zhin 实例**（你的 Bot）。网关监听 HTTP 端口、负责 Console 登录与初始化；实例跑插件和适配器，改代码会热重载。Ctrl+C 同时停止两者。不想占着终端时用 `npx zhin start`（后台运行），再用 `npx zhin status`、`npx zhin logs -f`、`npx zhin stop` 管理，见 [zhin start](../cli/runtime.md)。
 
-::: tip 跳过 Console 里的适配器步骤
-脚本或想直接试聊时，可以在创建时就装上 Sandbox（浏览器里的模拟聊天窗口）：`npm create zhin-app my-bot -- -y --adapter sandbox`。`--database`、`--adapter`、`--ai` 等参数的完整说明见 [create-zhin-app README](https://github.com/zhinjs/zhin/tree/main/packages/toolkit/create-zhin#参数详解)。
+::: tip 在创建时就选好数据库、平台或 AI
+脚本里可以用 `--database`、`--adapter`、`--ai` 等参数一次配好，见 [create-zhin-app README](https://github.com/zhinjs/zhin/tree/main/packages/toolkit/create-zhin#参数详解)。传了 `--adapter` 就只装你列出的适配器，还想要 Sandbox 时写成 `--adapter sandbox,qq`。
 :::
 
 ## 2. 在 Console 里完成初始化
@@ -65,18 +65,16 @@ pnpm dev
 
 1. **数据库**：保持默认 SQLite 即可（文件在 `.zhin/data.sqlite`）。
 2. **所有者账号**：设置用户名和密码并登录；此后初始化令牌失效，日常用账号登录。
-3. **AI**：这一页先跳过，之后再用 `npx zhin setup --ai` 或 Console 打开。
-4. **聊天平台**：选 **Sandbox**，不需要任何平台账号。
-5. **完成**：汇总后进入首页。
+3. **开始使用**：登录后列出三件事——先试聊一句、接入 AI 模型、连上聊天渠道。现在只做第一件，其余可以跳过。
 
-每一步都可以跳过：AI 以后在「AI 与模型」设置，聊天平台在「账号与会话」的「接入新平台账号」接入。每一步用什么凭据、需要什么权限见 [Console 初始化与引导](../console/onboarding.md)。
+以后随时可以再做：AI 用 `npx zhin setup --ai` 或 Console 侧栏的「AI 中心」，聊天平台用 `npx zhin setup --adapters` 或「插件中心」。每一步用什么凭据、需要什么权限见 [Console 初始化与引导](../console/onboarding.md)。
 
 ## 3. 发送 `/hello` 验证
 
 任选以下一种方式：
 
 - **方式 A：Console 沙盒（推荐）**
-  在上一步登录的 Console 里打开侧栏「会话 → 沙盒」，发送 `/hello`。
+  在上一步登录的 Console 里打开侧栏「会话」，发送 `/hello`。
 - **方式 B：独立 Sandbox 页面**
   浏览器打开 `http://127.0.0.1:8068/sandbox`。这个页面不走 Console 登录：完成上一步初始化（创建所有者）之后，`.env` 里的 `HTTP_TOKEN` 已失效，需要一个 Console API 令牌——在 Console 顶栏用户名 →「个人设置」（`/account`）签发，粘贴到页面右上角后点「保存 Token 并重连」，状态变为 `connected` 后再发送 `/hello`。未连接时发送按钮不可用，页面会说明原因。
 
@@ -140,8 +138,8 @@ export default command({
   execute: () => (
     <card title="⚡ 今日状态打卡">
       <text>选择你现在的状态：</text>
-      <button label="🔥 状态拉满" onClick={(msg) => `${msg.$sender.name} 已打卡：状态拉满！`} />
-      <button label="☕ 需要咖啡" onClick={(msg) => `${msg.$sender.name} 正在补充咖啡因…`} />
+      <button label="🔥 状态拉满" onClick={(msg) => `${msg.sender?.name} 已打卡：状态拉满！`} />
+      <button label="☕ 需要咖啡" onClick={(msg) => `${msg.sender?.name} 正在补充咖啡因…`} />
     </card>
   ),
 });
@@ -158,7 +156,7 @@ import { defineAgentTool } from '@zhin.js/tool';
 
 export default defineAgentTool<{ city: string }>({
   description: '查询城市实时天气',
-  parameters: Schema.object({
+  inputSchema: Schema.object({
     city: Schema.string().required().description('城市名称，例如上海'),
   }),
   requiresApproval: 'never',

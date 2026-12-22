@@ -152,7 +152,7 @@ plugins:
   my-plugin: ./plugins/my-plugin
 ```
 
-然后 `pnpm dev`。修改 `commands/`、`tools/` 等约定目录下的文件会按能力热重载（日志 `hmr_reload | scope: capability`）；修改被多个模块共享的 `src/` 辅助模块时，日志会打印 `restartRequired`，开发模式会自动重启进程。插件版本与 Bot 的 zhin 版本不一致时 pnpm 会装出两份，`zhin doctor` 会提示，先对齐版本。
+然后 `pnpm dev`。修改 `commands/`、`tools/` 等约定目录下的文件会按能力热重载（日志 `hmr_reload | scope: capability`）；修改被多个模块共享的 `src/` 辅助模块时，开发模式会自动重启实例。插件版本与 Bot 的 zhin 版本不一致时 pnpm 会装出两份，`zhin doctor` 会提示，先对齐版本。
 
 用完后删除 `plugins/my-plugin` 链接和 `plugins` 中的这一项，再 `pnpm install`。
 
@@ -181,7 +181,7 @@ zhin dev unlink glossary                          # 撤销
 - 两边的 `package.json`、锁文件都不改，也不执行 `pnpm install`；
 - 在插件目录重新 `pnpm install` 会恢复它自己的依赖，之后再执行一次 `zhin dev link`（幂等）；
 - 插件与 bot 的 zhin 版本应在插件 `peerDependencies` 声明的范围内，链接后插件单测跑的也是 bot 那一份；
-- 改插件共享的 `src/` 模块时运行时会整体重启（`restartRequired`），改约定目录里的文件只重载对应能力；
+- 改插件共享的 `src/` 模块时实例会整体重启，改约定目录里的文件只重载对应能力；
 - 编辑器保存时产生的临时、交换、锁和备份文件不会触发重载：`.!<数字>!*`（如 `.!97910!index.ts`）、`*.swp` / `*.swo` / `*.swx`、Vim 的探测文件 `4913`、`*~`、Emacs 的 `.#*`、`*.tmp`、JetBrains 的 `*___jb_tmp___` / `*___jb_old___`。只看文件名本身，`tmp.ts`、`foo.tmp.ts` 这类普通源码照常重载。
 
 ## 6. 端口与干净退出

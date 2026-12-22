@@ -5,8 +5,8 @@ layout: home
 <ZhinHero tagline="Write once in TypeScript. Run your bot on QQ, WeChat, Lark, DingTalk, Discord, Telegram, and 20+ chat platforms. File-based commands, cross-platform JSX cards, leak-free hot reload, and opt-in AI agents — managed from the browser." />
 
 <ZhinTerminal>
-<b>$</b> npm create zhin-app my-bot -y && cd my-bot && pnpm dev<br>
-<span>✔ Bot started — open http://127.0.0.1:8068/sandbox to chat immediately (no account or model key needed)</span>
+<b>$</b> npm create zhin-app my-bot -- -y && cd my-bot && pnpm dev<br>
+<span>✔ Bot started — open the Console link in the terminal and chat in the Sandbox (no platform account or model key needed)</span>
 </ZhinTerminal>
 
 <ZhinRolePaths heading="Start With What You Need" intro="No need to learn everything upfront — pick a goal and go." :items="[
@@ -20,7 +20,7 @@ layout: home
   { title: 'One codebase, 20+ platforms', desc: 'QQ, WeChat, WeCom, DingTalk, Lark, Discord, Telegram, Slack, KOOK, LINE… Your code sees one unified message; adapters handle platform differences.' },
   { title: 'A feature is a file', desc: '<code>commands/hello/index.ts</code> is the <code>/hello</code> command. Middleware, JSX components, schedules, and AI tools work the same way — zero registration boilerplate.' },
   { title: 'Generation-isolated hot reload', desc: 'Save to hot-reload. In-flight messages finish on the old version, and if new code throws on startup, the previous version keeps serving.' },
-  { title: 'Develop with zero accounts', desc: 'Open <code>http://127.0.0.1:8068/sandbox</code> for an instant simulated chat window — build and test everything without a platform account or model key.' },
+  { title: 'Develop with zero accounts', desc: 'Every new project comes with the Sandbox, a simulated chat window — build and test everything without a platform account or model key.' },
   { title: 'Managed in the browser', desc: 'Connect <code>console.zhin.dev</code> to your bot: send test messages, inspect logs, edit schema forms, and manage plugins with zero frontend deployment.' },
   { title: 'Opt-in AI (<10MB core)', desc: 'The default install is a lean IM core under 10MB. Run <code>npx zhin setup --ai</code> to add LLMs, tools, 3-layer memory, and MCP.' },
 ]" />
@@ -39,8 +39,8 @@ export default command({
   execute: ({ params }) => (
     <card title={`📊 ${params.topic}`}>
       <text>Click a button (or reply with its number):</text>
-      <button label="👍 Yes" onClick={(m) => `${m.$sender.name} voted Yes`} />
-      <button label="🤔 Wait" onClick={(m) => `${m.$sender.name} voted Wait`} />
+      <button label="👍 Yes" onClick={(m) => `${m.sender?.name} voted Yes`} />
+      <button label="🤔 Wait" onClick={(m) => `${m.sender?.name} voted Wait`} />
     </card>
   ),
 });
@@ -63,12 +63,12 @@ my-bot/
 **Up and running in 3 steps** (no platform accounts or API keys):
 
 ```bash
-npm create zhin-app my-bot -y
+npm create zhin-app my-bot -- -y
 cd my-bot && pnpm dev
 ```
 
-1. **Instant local Sandbox**: Open `http://127.0.0.1:8068/sandbox` and send `/hello`
-2. **Remote Console**: Or open [console.zhin.dev](https://console.zhin.dev) with `http://127.0.0.1:8068`; the first time, create the owner account with `HTTP_TOKEN` from `.env` (the bootstrap token), then sign in with that account
+1. **Create your account**: Open the Console link printed in the terminal, keep the default database and create the owner account
+2. **Start chatting**: In the Console, open **Conversations** in the sidebar and send `/hello`
 3. **Hot-reload on save**: Edit any file under `commands/` and test immediately without restarting
 
 **Where to go next**

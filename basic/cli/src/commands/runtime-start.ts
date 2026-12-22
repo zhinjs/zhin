@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { isSupervisedInstanceProcess } from '@zhin.js/gateway/supervisor';
 import { parseStartOptions } from '@zhin.js/runtime/config';
 import { runProjectInstance } from './runtime-instance.js';
-import { requireProjectRoot } from '../utils/project-root.js';
+import { missingConfigMessage, requireProjectRoot } from '../utils/project-root.js';
 
 /** Splits `zhin start` arguments into CLI-only flags and the instance start options. */
 export function splitStartArguments(args: readonly string[]): { readonly foreground: boolean; readonly rest: readonly string[] } {
@@ -43,6 +43,12 @@ export async function runRuntimeStart(
   }
   const root = resolve(process.cwd());
   const parsed = parseStartOptions([...args]);
+  const missingConfig = supervised ? undefined : missingConfigMessage(root);
+  if (missingConfig) {
+    process.stderr.write(`zhin: ${missingConfig}\n`);
+    process.exitCode = 1;
+    return;
+  }
   if (!supervised && !parsed.standalone) {
     // Parent: the long-lived gateway (HTTP server on `http.port`, local control socket,
     // supervisor) spawns this command again as the instance and forwards HTTP to it over the

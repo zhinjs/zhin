@@ -103,7 +103,7 @@ describe('Command Feature', () => {
   it('brands definitions without module-level registration', () => {
     const command = defineCommand({ execute: ({ args }) => args.join(' ') });
     expect(parseCommandDefinition(command)).toBe(command);
-    expect(() => parseCommandDefinition({ execute() {} })).toThrow('defineCommand');
+    expect(() => parseCommandDefinition({ execute() {} })).toThrow('export default command(');
   });
 
   it('defineCommand.withConfig<Config>() validates and brands like the direct form', () => {

@@ -77,6 +77,19 @@ export async function renderToSegments(node: JSXRenderable, options: MessageRend
             output.push(button);
             lastButtonIndex = output.length - 1;
           }
+        } else if (type === 'card' && props.children !== undefined) {
+          // With children, <card> is a cross-platform layout; without them it stays the platform's own payload.
+          const { title, content, children, ...payload } = props;
+          const extra = Object.keys(payload);
+          if (extra.length) {
+            throw new TypeError(`<card> with children accepts only title and content (got ${extra.join(', ')}); a platform-native card payload takes no children`);
+          }
+          for (const line of [title, content]) {
+            if (line == null || line === '') continue;
+            if (typeof line !== 'string') throw new TypeError('<card> title and content must be strings when the card has children');
+            output.push(segment.text(`${line}\n`));
+          }
+          await render(children, depth + 1);
         } else if (typeof type === 'string' && isNativeMessageTag(type)) {
           const { children, ...data } = props;
           if ((type === 'text' || type === 'markdown') && children !== undefined) {

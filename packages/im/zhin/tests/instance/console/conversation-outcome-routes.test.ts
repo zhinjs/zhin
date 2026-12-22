@@ -16,9 +16,12 @@ afterEach(async () => { for (const close of cleanups.splice(0).reverse()) await 
 async function fixture() {
   const root = rootPluginId();
   const connection = { target: 'bot', owner: 'configured-owner', placeholder: false, socket: { readyState: 1 } };
+  const live = { identity: undefined as string | undefined, sent: new Map<string, string>() };
   const index = { $projection: 'zhin.adapter-index/1', describe: () => [{ id: 'canonical', name: 'bot', admitted: true }],
     clientAdapter: () => 'sandbox', capabilityProfile: () => ({ default: { runtime: { sandbox: true } } }),
-    clientById: () => ({ connectionById: (id: string) => id === 'live' ? connection : undefined }) };
+    clientById: () => ({ connectionById: (id: string) => id === 'live' ? connection : undefined,
+      chatIdentityOf: (id: string) => id === 'live' ? live.identity : undefined,
+      authorOfMessage: (id: string, messageId: string) => id === 'live' ? live.sent.get(messageId) : undefined }) };
   const state: SnapshotState = { root, tree: new Map([[root, { id: root, instanceKey: 'root', packageName: 'test', packageRoot: '/x', children: [] }]]),
     config: new Map(), resources: new Map(), capabilities: new Map(), projections: new Map([[adapterFeatureId, index]]) };
   const snapshots = new SnapshotStore(state);
@@ -36,7 +39,7 @@ async function fixture() {
   };
   const request = (query: Record<string, string> = {}, token = 'full') => fetch(`http://127.0.0.1:${port}/api/conversations/outcomes?${new URLSearchParams({
     connectionId: 'live', sessionKey: 'sandbox:bot:group:测试群', ...query })}`, { headers: { authorization: `Bearer ${token}` } });
-  return { request, settle, connection };
+  return { request, settle, connection, live };
 }
 
 it('returns the outcome of a Sandbox group message nobody addressed, with its reason and text', async () => {
@@ -88,6 +91,22 @@ it('lists only the connection owner\'s messages, never another principal\'s unde
   expect((await (await f.request({ messageId: 'm-real' })).json()).data.outcomes).toEqual([]);
   // No plugin name (operator text) in the response.
   expect(JSON.stringify(all)).not.toContain('help-plugin');
+});
+
+it('returns the outcome of a message this connection sent as its chat identity or a typed simulated id', async () => {
+  const f = await fixture();
+  f.live.sent.set('m-me', 'console-u1').set('m-sim', '~sim:dev-user');
+  f.settle('m-me', { outcome: 'not_addressed', reason: 'prefix_mismatch', stage: 'command' }, 'console-u1');
+  f.settle('m-sim', { outcome: 'not_addressed', reason: 'no_command', stage: 'command' }, '~sim:dev-user');
+  f.settle('m-other-tab', { outcome: 'not_addressed', reason: 'no_command', stage: 'command' }, '~sim:dev-user');
+  const read = async (messageId: string) => (await (await f.request({ messageId })).json()).data.outcomes;
+  expect(await read('m-me')).toMatchObject([{ messageId: 'm-me', text: '这条消息没有带指令前缀，这里也没有别的功能接它，所以没有回复。' }]);
+  expect(await read('m-sim')).toMatchObject([{ messageId: 'm-sim', reason: 'no_command' }]);
+  // The same simulated id used on another connection is not this one's message.
+  expect(await read('m-other-tab')).toEqual([]);
+  // Without a message id: the owner and the Console user's own chat identity.
+  f.live.identity = 'console-u1';
+  expect((await (await f.request()).json()).data.outcomes.map((o: { messageId: string }) => o.messageId)).toEqual(['m-me']);
 });
 
 it('answers an invalid ?locale= with 400 invalid_locale and keeps the default without one (#1250 batch 77)', async () => {

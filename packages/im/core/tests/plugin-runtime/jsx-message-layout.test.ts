@@ -113,10 +113,25 @@ it('combines Text and Markdown children while rejecting embedded nontext message
   await expect(renderToSegments(jsx('text', { children: jsx('mention', { target: '123' }) }))).rejects.toThrow('must produce text');
 });
 
-it('preserves reserved native Card payload fields and rejects JSX card children', async () => {
+it('preserves reserved native Card payload fields', async () => {
   const data = { key: 'native-key', children: [{ key: 'nested', content: 'native data' }] };
   expect(await renderToSegments(jsx(Card, { data }))).toEqual([{ type: 'card', data }]);
-  await expect(renderToSegments(jsx('card', { children: jsx('b', { children: 'layout' }) }))).rejects.toThrow('not children');
+});
+
+it('lays out a <card> with children as title, content, then the children', async () => {
+  const onClick = () => 'done';
+  const segments = await renderToSegments(jsx('card', {
+    title: 'Lunch?', content: 'Vote below', children: [jsx('text', { children: 'pick one' }), jsx('button', { label: 'yes', onClick })],
+  }), { bindButton: () => ({ type: 'button', data: { id: 'b1', label: 'yes' } }) as never });
+  expect(segments.map(({ type }) => type)).toEqual(['text', 'text', 'text', 'button']);
+  expect(segments.slice(0, 3).map(({ data }) => (data as { text: string }).text).join('')).toBe('Lunch?\nVote below\npick one');
+  // Without children the same tag stays a native payload.
+  expect(await renderToSegments(jsx('card', { title: 'Lunch?' }))).toEqual([{ type: 'card', data: { title: 'Lunch?' } }]);
+});
+
+it('rejects native payload fields on a <card> that has children', async () => {
+  await expect(renderToSegments(jsx('card', { header: {}, children: 'x' }))).rejects.toThrow('accepts only title and content (got header)');
+  await expect(renderToSegments(jsx('card', { title: { text: 'x' }, children: 'x' }))).rejects.toThrow('must be strings');
 });
 
 it('accepts MIME parameters in base64 image data URIs', async () => {

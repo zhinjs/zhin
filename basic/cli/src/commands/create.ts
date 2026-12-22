@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { logger } from '../utils/logger.js';
 import { output } from '../utils/output.js';
+import { rootConfigFilesIn } from '../utils/project-root.js';
 import {
   CONVENTION_FEATURE_PACKAGES,
   featureApiRange,
@@ -257,6 +258,19 @@ function objectField(manifest: JsonObject, field: string): JsonObject {
   return manifest[field] as JsonObject;
 }
 
+/** The `zhin.features` entry alone; see {@link declareFeature}. */
+function declareFeatureEntry(manifest: JsonObject, featurePackage: string): string[] {
+  const zhin = manifest.zhin as JsonObject;
+  // Omitted features stay omitted: writing a list would make it authoritative and switch
+  // convention inference off for the other directories.
+  const features = Array.isArray(zhin.features) ? zhin.features as unknown[] : undefined;
+  const declared = features === undefined || features.some((entry) => entry === featurePackage
+    || (isObject(entry) && entry.package === featurePackage));
+  if (declared) return [];
+  features.push({ package: featurePackage, api: featureApiRange(featurePackage) });
+  return [`zhin.features 添加 ${featurePackage}（api ${featureApiRange(featurePackage)}）`];
+}
+
 /**
  * Declare the Feature in `zhin.features` (only when the manifest lists features: with
  * `zhin.features` omitted the Runtime infers it from the convention directory) and, when the
@@ -266,17 +280,7 @@ function objectField(manifest: JsonObject, field: string): JsonObject {
  * `workspace:` stays a workspace link, anything else gets the release range.
  */
 export function declareFeature(manifest: JsonObject, featurePackage: string, pluginDirectory: string): string[] {
-  const changes: string[] = [];
-  const zhin = manifest.zhin as JsonObject;
-  // Omitted features stay omitted: writing a list would make it authoritative and switch
-  // convention inference off for the other directories.
-  const features = Array.isArray(zhin.features) ? zhin.features as unknown[] : undefined;
-  const declared = features === undefined || features.some((entry) => entry === featurePackage
-    || (isObject(entry) && entry.package === featurePackage));
-  if (!declared && features) {
-    features.push({ package: featurePackage, api: featureApiRange(featurePackage) });
-    changes.push(`zhin.features 添加 ${featurePackage}（api ${featureApiRange(featurePackage)}）`);
-  }
+  const changes = declareFeatureEntry(manifest, featurePackage);
   if (hasStackDependency(manifest, featurePackage)) return changes;
 
   const zhinSpec = ['peerDependencies', 'devDependencies', 'dependencies']
@@ -295,6 +299,33 @@ export function declareFeature(manifest: JsonObject, featurePackage: string, plu
     devDependencies[featurePackage] = devRange;
     changes.push(`devDependencies 添加 ${featurePackage}@${devRange}`);
   }
+  return changes;
+}
+
+/** Features every app gets from `zhin.js` (`@zhin.js/core` declares them): nothing to declare. */
+const APP_INHERITED_FEATURES: ReadonlySet<string> = new Set([
+  '@zhin.js/command', '@zhin.js/middleware', '@zhin.js/handler', '@zhin.js/component',
+]);
+
+/** An app (Root plugin): it has the Root configuration and installs `zhin.js` itself. */
+function isApp(manifest: JsonObject, directory: string): boolean {
+  return isObject(manifest.dependencies) && 'zhin.js' in manifest.dependencies && rootConfigFilesIn(directory).length > 0;
+}
+
+/**
+ * An app is run, not published: a Feature it needs is a plain dependency. As an optional peer plus
+ * devDependency (the plugin policy) it would be missing after a production install.
+ */
+export function declareAppFeature(manifest: JsonObject, featurePackage: string, directory: string): string[] {
+  if (APP_INHERITED_FEATURES.has(featurePackage)) return [];
+  const changes = declareFeatureEntry(manifest, featurePackage);
+  const dependencies = manifest.dependencies as JsonObject;
+  if (featurePackage in dependencies) return changes;
+  const workspace = typeof dependencies['zhin.js'] === 'string' && dependencies['zhin.js'].startsWith('workspace:');
+  const range = workspace ? 'workspace:*' : resolveStackRange(featurePackage, directory);
+  dependencies[featurePackage] = range;
+  if (isObject(manifest.devDependencies)) delete manifest.devDependencies[featurePackage];
+  changes.push(`dependencies 添加 ${featurePackage}@${range}`);
   return changes;
 }
 
@@ -333,7 +364,8 @@ export function createConvention(options: CreateConventionOptions): CreateConven
 
   const featurePackage = CONVENTION_FEATURE_PACKAGES[spec.directory]!;
   const manifest = structuredClone(plugin.manifest);
-  const manifestChanges = declareFeature(manifest, featurePackage, plugin.directory);
+  const declare = isApp(manifest, plugin.directory) ? declareAppFeature : declareFeature;
+  const manifestChanges = declare(manifest, featurePackage, plugin.directory);
 
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, conventionTemplate(kind, segments, { parameter, event }), 'utf8');
@@ -350,7 +382,7 @@ interface CreateCommandOptions {
 }
 
 export const createCommand = new Command('create')
-  .description('在当前插件包生成约定目录能力文件，并在 package.json#zhin.features 声明对应 Feature')
+  .description('在当前项目或插件包生成约定目录能力文件；package.json 缺少所需声明时一并补上')
   .argument('<kind>', `能力类型（${CREATE_KINDS.join(' | ')}）`)
   .argument('<name>', '名称；command / handler 可用 / 分段（如 gh/issue、message/receive），command 末段可为 [param]')
   .option('--cwd <dir>', '插件目录（默认从当前目录向上找最近的 package.json）')
@@ -380,10 +412,10 @@ export const createCommand = new Command('create')
       const relativeRoot = path.relative(process.cwd(), result.pluginDirectory) || '.';
       logger.success(`${result.overwritten ? '已覆盖' : '已创建'} ${path.join(relativeRoot, result.file)}`);
       if (result.manifestChanges.length === 0) {
-        output.line('  package.json 已声明所需 Feature，未修改');
+        output.line('  package.json 不需要修改');
       } else {
         for (const change of result.manifestChanges) output.line(`  package.json：${change}`);
-        if (result.manifestChanges.some((change) => change.includes('Dependencies'))) {
+        if (result.manifestChanges.some((change) => /dependencies/iu.test(change))) {
           output.line('  依赖有变化：请运行 pnpm install');
         }
       }
