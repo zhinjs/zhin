@@ -427,7 +427,7 @@ export function createCodexAppServerExecution(
     const { context } = request;
     const key = sessionKeyOf();
     const { stable, volatile } = splitSystem(context);
-    const tools = service.tools && key ? toolSpecs(context.tools) : undefined;
+    const tools = service.tools && key ? toolSpecs(request.options?.toolChoice === 'none' ? undefined : context.tools) : undefined;
     const withTools = !!tools && tools.specs.length > 0;
     const systemHash = createHash('sha256').update(`${model.id}\n${stable}\n${withTools ? tools!.hash : ''}`).digest('hex');
     const messages = context.messages;

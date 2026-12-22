@@ -78,6 +78,8 @@ export interface Model {
   /** Driver-derived prompt compatibility; never a user-authored SDK selector. */
   promptFamily?: string;
   nativeDeferredTools?: boolean;
+  /** Driver-derived: tools may stay declared on a request sent with `toolChoice: 'none'`. */
+  toolChoiceNone?: boolean;
   promptCacheRouting?: 'driver';
   /** Driver-declared request option keys rejected by this model's protocol; pruned on fallback. */
   unsupportedRequestOptions?: readonly import('../../provider/driver.js').LanguageRequestOptionKey[];

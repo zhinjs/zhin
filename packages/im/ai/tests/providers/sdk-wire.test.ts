@@ -1,4 +1,4 @@
-import { openAiCompatibleProvider, openAiProvider, googleProvider, miniMaxProvider, cloudflareProvider } from '../../src/providers/api-key.js';
+import { openAiCompatibleProvider, openAiProvider, googleProvider, deepSeekProvider, miniMaxProvider, cloudflareProvider } from '../../src/providers/api-key.js';
 import { callContext, chatReply, driverFixture, prompt, sse } from './fixtures.js';
 
 describe('real installed SDK Provider requests (offline transport)', () => {
@@ -35,6 +35,28 @@ describe('real installed SDK Provider requests (offline transport)', () => {
     expect(result.usage.totalTokens).toBe(15);
     await expect(client.stream({ request: { context: prompt } })).rejects.toThrow('unsupported-capability');
     expect(requests).toHaveLength(1);
+    await client.close();
+  });
+
+  it.each([
+    { definition: deepSeekProvider, baseUrl: undefined, kept: true },
+    { definition: deepSeekProvider, baseUrl: 'https://gateway.example/v1', kept: false },
+    { definition: openAiCompatibleProvider, baseUrl: 'https://api.deepseek.com.gateway.example/v1', kept: false },
+  ])('sends an answer-only request with its tools only where tool_choice none is documented ($definition.id $baseUrl)', async ({ definition, baseUrl, kept }) => {
+    const bodies: Record<string, unknown>[] = [];
+    const fixture = driverFixture({ definition, options: baseUrl ? { baseUrl } : {},
+      model: { id: 'configured-model', kinds: ['language'], protocol: 'openai-chat', streaming: false, toolCalling: true },
+      parameters: { maxRetries: 0 },
+      fetch: async (url, init) => { bodies.push(await new Request(url, init).json() as Record<string, unknown>); return chatReply(); },
+    });
+    const client = await fixture.runtime.openOperation({ context: callContext });
+    const context = { ...prompt, tools: [{ name: 'lookup', description: 'Read', inputJsonSchema: { type: 'object', properties: {} } }] };
+    await client.generate({ request: { context } });
+    await client.generate({ request: { context, options: { toolChoice: 'none' } } });
+    expect(bodies[0]!.tools).toHaveLength(1);
+    expect(bodies[1]!.tools).toEqual(kept ? bodies[0]!.tools : undefined);
+    expect(bodies[1]!.tool_choice).toBe(kept ? 'none' : undefined);
+    expect(bodies[1]!.messages).toEqual(bodies[0]!.messages);
     await client.close();
   });
 

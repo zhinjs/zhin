@@ -6,6 +6,7 @@ import type { Model } from '../llm/types/model.js';
 import { resolveEffectiveOutputTokens } from '../llm/llm-api-runtime.js';
 import { createGeminiCachingFetch, createGeminiContextCacheState, type GeminiContextCacheState } from '../llm/gemini-context-cache.js';
 import { createProviderResourceKey } from '../provider/resources.js';
+import { acceptsToolChoiceNone, contextForToolChoice } from '../llm/tool-choice-none.js';
 import { withResponseHeaderTimeout } from '../llm/response-header-timeout.js';
 import { normalizeAnthropicBaseUrl, normalizeGoogleBaseUrl, normalizeOpenAiCompatibleBaseUrl, normalizeMiniMaxBaseUrl, withoutEndpointQuery } from '../llm/sdk-endpoints.js';
 import { imageModel, languageModel } from './sdk-models.js';
@@ -319,6 +320,10 @@ export function sdkExecution(
     return { combined, token: first.token, fetch: checked, sessionId, grant: first };
   }
 
+  // Also covers a fallback target that is less capable than the model the request was built for.
+  const answerContext = (request: LanguageRequest) =>
+    contextForToolChoice(request.context, request.options?.toolChoice, acceptsToolChoiceNone(configuration.family, service.baseUrl));
+
   function validateLanguageRequest(request: LanguageRequest): void {
     if (configuration.unsupportedRequestOptions?.some(key => request.options?.[key] !== undefined)) {
       throw new ProviderProtocolError('unsupported-parameter');
@@ -400,7 +405,7 @@ export function sdkExecution(
         grant,
       },
       model: modelMetadata(),
-      context: request.context,
+      context: answerContext(request),
       options,
     };
   }
@@ -413,7 +418,7 @@ export function sdkExecution(
       }
       const prepared = await call(request, signal);
       const { streamViaAiSdk } = await import('../llm/bridge/ai-sdk-stream.js');
-      yield* streamViaAiSdk(prepared.model, prepared.metadata, request.context, prepared.options);
+      yield* streamViaAiSdk(prepared.model, prepared.metadata, answerContext(request), prepared.options);
     } catch (error) { throw safeSdkError(error); }
   }
 
@@ -429,7 +434,7 @@ export function sdkExecution(
             }
             const prepared = await call(request, signal);
             const { generateTextViaAiSdk } = await import('../llm/bridge/ai-sdk-stream.js');
-            return await generateTextViaAiSdk(prepared.model, prepared.metadata, request.context, prepared.options);
+            return await generateTextViaAiSdk(prepared.model, prepared.metadata, answerContext(request), prepared.options);
           }
           for await (const event of await stream(request, signal)) {
             if (event.type === 'text_delta' && event.text) request.options?.onTextDelta?.(event.text);

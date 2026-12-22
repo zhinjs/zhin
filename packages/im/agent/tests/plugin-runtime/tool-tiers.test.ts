@@ -243,6 +243,20 @@ describe('discover loads schemas without duplicating them in results', () => {
     expect(loaded[0].deferLoading).not.toBe(true);
   });
 
+  it.each([false, true])('only appends newly loaded tools, in this turn and the next (native deferral: %s)', async (nativeDeferredTools) => {
+    const saved: DeferredToolSessionSnapshot[] = [];
+    const wire = (plan: DeferredCapabilityPlan) => buildLlmToolsForProvider({ nativeDeferredTools, catalog: [...plan.catalog], apiTools: plan.resolvedTools, alwaysLoaded: residentToolNames(plan.catalog, DEFERRED_META_TOOL_NAMES), sessionLoadedNames: plan.controller.loadedToolNames() })
+      .filter(entry => entry.deferLoading !== true).map(entry => entry.name);
+    const first = planFor({ tier: 'chat', saved });
+    const before = wire(first);
+    await run(first, 'discover', { query: 'weather' });
+    const second = planFor({ tier: 'chat', snapshot: saved.at(-1), saved });
+    const loadedOnce = wire(second);
+    expect(loadedOnce).toEqual([...before, 'weather']);
+    await run(second, 'discover', { query: 'kick' });
+    expect(wire(planFor({ tier: 'chat', snapshot: saved.at(-1) }))).toEqual([...loadedOnce, 'group_kick']);
+  });
+
   it('loads the best few matches, preserving ranking and the limit', async () => {
     const plan = planFor({
       tier: 'chat',
