@@ -16,7 +16,7 @@ Zhin.js Lark (Feishu) adapter (Plugin Runtime). Sends and receives messages via 
 
 ## Features
 
-- Webhook event reception (`httpHostToken` POST + optional verificationToken / encryptKey signature)
+- Webhook event reception (`httpHostToken` POST + verificationToken / encryptKey verification; configure at least one)
 - URL verification challenge (`url_verification`)
 - Automatic Tenant Access Token refresh
 - Supports both Feishu and Lark international edition API base URLs
@@ -67,8 +67,8 @@ lark:
     - name: my-lark-bot
       appId: ${LARK_APP_ID}
       appSecret: ${LARK_APP_SECRET}
-      # encryptKey: ${LARK_ENCRYPT_KEY}          # optional
-      # verificationToken: ${LARK_VERIFY_TOKEN}  # optional
+      # encryptKey: ${LARK_ENCRYPT_KEY}          # webhook mode needs this or verificationToken
+      # verificationToken: ${LARK_VERIFY_TOKEN}  # without either, remote callbacks are rejected
 ```
 
 The root plugin the main configuration `plugins` map (or project graph) must reference `@zhin.js/adapter-lark` (`instanceKey: lark`).

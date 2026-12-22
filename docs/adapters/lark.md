@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/lark/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/lark/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=e9432fb17a755c4f -->
+<!-- sync-adapter-docs:sha256=f59e25d99e2afd1b -->
 
 # @zhin.js/adapter-lark
 
@@ -16,7 +16,7 @@ Zhin.js 飞书 / Lark 适配器（Plugin Runtime），通过 Runtime Host HTTP W
 
 ## 功能
 
-- Webhook 事件接收（`httpHostToken` POST + 可选 verificationToken / encryptKey 签名）；配置 `encryptKey` 后自动解密 `{"encrypt": ...}` 事件体（AES-256-CBC）
+- Webhook 事件接收（`httpHostToken` POST + verificationToken / encryptKey 校验，至少配一个）；配置 `encryptKey` 后自动解密 `{"encrypt": ...}` 事件体（AES-256-CBC）
 - URL 验证挑战（`url_verification`）
 - Tenant Access Token 自动刷新
 - 支持飞书与 Lark 国际版 API 基址
@@ -81,8 +81,8 @@ lark:
     - id: my-lark-bot
       appId: ${LARK_APP_ID}
       appSecret: ${LARK_APP_SECRET}
-      # encryptKey: ${LARK_ENCRYPT_KEY}          # 可选
-      # verificationToken: ${LARK_VERIFY_TOKEN}  # 可选
+      # encryptKey: ${LARK_ENCRYPT_KEY}          # Webhook 模式与 verificationToken 至少配一个
+      # verificationToken: ${LARK_VERIFY_TOKEN}  # 都不配时拒绝所有远端回调
 ```
 
 主配置 `plugins` 映射需引用 `@zhin.js/adapter-lark`（`instanceKey: lark`）。
@@ -153,7 +153,7 @@ endpoints:
     appSecret: ${LARK_APP_SECRET}
 ```
 
-长连接不注册 HTTP 路由，也不需要公网域名、`verificationToken` 或 `encryptKey`。出站仍走 OpenAPI。SDK 处理协议 ACK 和心跳；共享 `createEndpointLifecycle` 负责停止与重连，SDK 内建重连关闭。连接启动只在 SDK `onReady` 握手完成后成功，30 秒未完成则失败；运行中每秒读取 SDK 连接状态。每个 endpoint 对消息 ID 做 5 分钟去重（最多 10,000 项）；这是进程内平台重推防护，跨重启业务去重由应用自己的持久化记录负责。
+长连接不注册 HTTP 路由，也不需要公网域名、`verificationToken` 或 `encryptKey`。出站仍走 OpenAPI。SDK 处理协议 ACK 和心跳；共享 `createEndpointLifecycle` 负责停止与重连，SDK 内建重连关闭。连接启动只在 SDK `onReady` 握手完成后成功，30 秒未完成则失败；运行中每秒读取 SDK 连接状态，心跳发出后 30 秒没有任何回包也按断线重连。每个 endpoint 对消息 ID 做 5 分钟去重（最多 10,000 项）；这是进程内平台重推防护，跨重启业务去重由应用自己的持久化记录负责。
 
 启动到 generation 开放之间最多缓存 100 条消息，停止清空；超过上限会明确告警。事件处理不等待下游回复，保证 SDK ACK 不被回复链路阻塞。同应用多客户端是集群分发，不能用于验证两个 Bot 的账号隔离，应使用不同应用。
 

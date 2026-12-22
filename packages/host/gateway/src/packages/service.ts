@@ -109,6 +109,8 @@ export interface GatewayPackageServiceOptions {
   readonly beforeTransaction?: () => Promise<void>;
   /** After `ready`, a failure within this window (crash, crash storm) fails the transaction. Default 5 s. */
   readonly stableMs?: number;
+  /** Start a `crashed` instance after a transaction, as if it had been running (default false). */
+  readonly restartCrashed?: boolean;
   readonly now?: () => number;
 }
 
@@ -317,6 +319,10 @@ export class GatewayPackageService {
   }
 
   /** What a transaction would do, after authorization; changes nothing. */
+  #runs(state: InstanceState): boolean {
+    return RUNNING_STATES.has(state) || (state === 'crashed' && this.#options.restartCrashed === true);
+  }
+
   async plan(operation: GatewayPackageOperation, packages: readonly unknown[] | 'all', principal: GatewayPrincipal | undefined): Promise<GatewayPackagePlan> {
     const authorized = await this.authorize(principal, operation, packages);
     // The same refusal the update itself gives, so a confirm-then-run client hears it before confirming.
@@ -328,7 +334,7 @@ export class GatewayPackageService {
       all: packages === 'all',
       packageManager: await detectPackageManager(this.#root),
       instanceState,
-      restartsInstance: instanceState !== 'unmanaged' && RUNNING_STATES.has(instanceState),
+      restartsInstance: instanceState !== 'unmanaged' && this.#runs(instanceState),
     });
   }
 
@@ -614,7 +620,7 @@ export class GatewayPackageService {
     const detach = this.#relay.attach((stream, chunk) => emit({ type: 'output', id, stream, chunk }));
     const instance = this.#options.instance;
     const before = this.#instanceState();
-    const wasRunning = instance !== undefined && RUNNING_STATES.has(instance.state);
+    const wasRunning = instance !== undefined && this.#runs(instance.state);
     const startAfter = instance !== undefined && (options.startInstance ?? wasRunning);
     const run = async (args: readonly string[]): Promise<void> => {
       this.#workflow.invalidateCaches?.();

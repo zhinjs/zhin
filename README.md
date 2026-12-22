@@ -42,12 +42,12 @@
 
 ## Start in 10 Lines
 
-One file (`plugin.ts`), no config file, no database, no AI required ([full example](./examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
+Commands can all live in one `plugin.ts`; no database and no AI required ([full example](./examples/single-file-bot)). Create a project with the command [below](#30-second-quick-start), then put these lines into its `plugin.ts`:
 
 ```ts
 import { command } from 'zhin.js'
 
-command('hello', () => 'Hello from Zhin! 👋', { description: 'Say hello' })
+command('hi', () => 'Hello from Zhin! 👋', { description: 'Say hello' })
 
 command(
   'greet',
@@ -69,13 +69,13 @@ Grow only when you need to:
 No platform account and no model key required (Node.js **≥22.19.0**, pnpm 9+):
 
 ```bash
-npm create zhin-app my-bot -- -y --adapter sandbox
+npm create zhin-app my-bot -- -y
 cd my-bot
 pnpm dev          # zhin start --foreground: management gateway + your bot, hot reload
 ```
 
 1. **Finish setup in the Console**: open the Console link printed in the terminal (`https://console.zhin.dev/?apiBaseUrl=…#token=…`; the bootstrap token after `#` never leaves your browser). Keep the default SQLite database and create the owner account.
-2. **Chat with the Sandbox**: in the Console, open **Conversations → Sandbox** and send `/hello`. (The standalone page `http://127.0.0.1:8068/sandbox` works without signing in only before step 1; once the owner exists it needs a Console API token, issued under your user name → **Personal settings** (`/account`) and pasted into the box at the top right.)
+2. **Chat with the Sandbox**: in the Console, open **Conversations** in the sidebar and send `/hello`. (The standalone page `http://127.0.0.1:8068/sandbox` works too, but needs a Console API token: issue one under your user name → **Personal settings** (`/account`) and paste it into the box at the top right.)
 3. **Run it in the background**: `npx zhin start` (then `zhin status`, `zhin logs -f`, `zhin stop`).
 
 Full walkthrough: [Quick start](./docs/en/getting-started/index.md) · Something wrong? Run `npx zhin doctor`.
@@ -115,8 +115,8 @@ export default command({
   execute: ({ params }) => (
     <card title={`📊 ${params.topic}`}>
       <text>Click a button (or reply with its number on plain-text platforms):</text>
-      <button label="👍 Yes" onClick={(msg) => `Recorded 👍 from ${msg.$sender.name}`} />
-      <button label="🤔 Wait" onClick={(msg) => `Recorded 🤔 from ${msg.$sender.name}`} />
+      <button label="👍 Yes" onClick={(msg) => `Recorded 👍 from ${msg.sender?.name}`} />
+      <button label="🤔 Wait" onClick={(msg) => `Recorded 🤔 from ${msg.sender?.name}`} />
     </card>
   ),
 })
@@ -133,7 +133,7 @@ import { defineAgentTool } from '@zhin.js/tool'
 
 export default defineAgentTool<{ city: string }>({
   description: 'Get live weather for a city',
-  parameters: Schema.object({
+  inputSchema: Schema.object({
     city: Schema.string().required().description('City name, e.g. Shanghai'),
   }),
   requiresApproval: 'never',

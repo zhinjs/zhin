@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { parseCommandDefinition } from 'zhin.js/command';
+import { parseCommandDefinition, UserFacingError } from 'zhin.js/command';
 import { formatList } from '../src/api.js';
 import { DEFAULT_API_BASE, SixtySClient, sixtySClientToken } from '../src/client.js';
 import plugin from '../plugin.ts';
@@ -114,6 +114,22 @@ describe('fetchApi guards', () => {
       headers: { get: () => 'text/html' },
     })));
     await expect(new SixtySClient(() => undefined).fetch('/test')).rejects.toThrow('502 Bad Gateway');
+    // Commands show only a UserFacingError's text; anything else becomes a generic internal error.
+    await expect(new SixtySClient(() => undefined).fetch('/test')).rejects.toBeInstanceOf(UserFacingError);
+  });
+
+  it('reports a timeout while the body is read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true, status: 200, statusText: 'OK', headers: { get: () => 'application/json' },
+      json: async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); },
+    })));
+    const error = await new SixtySClient(() => undefined).fetch('/test').catch(caught => caught);
+    expect(error).toBeInstanceOf(UserFacingError);
+    expect(error.message).toContain('超时');
+  });
+
+  it('shows a malformed list as empty', () => {
+    expect(formatList({ message: 'maintenance' } as never)).toBe('');
   });
 
   it('rejects HTML error pages instead of crashing on res.json()', async () => {

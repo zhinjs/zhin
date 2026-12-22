@@ -364,7 +364,7 @@ agents/researcher/
 
 `collaboration.contacts` lists the Agent names it may contact (omit to disallow contacting any Agent); `accepts_from` restricts which Agents may delegate to it (omit to accept delegation from any Agent allowed to contact it). When delegated to, its permissions are never wider than the delegator's. See [AI Agent · Multi-Agent collaboration](../ai/agent.md).
 
-Optional `workflows/`, `tools/`, `skills/`, `hooks/` and `knowledge/` hold scenario flows, private tools, private Skills, hooks and a knowledge base. Mistakes that recur belong in `conventions.md`.
+Optional `workflows/`, `tools/`, `skills/`, `hooks/` and `knowledge/` hold scenario flows, private tools, private Skills, hooks and a knowledge base. `hooks/` is a reserved folder at every level: the runtime does not load it yet, so a `defineHook()` in it never runs. Mistakes that recur belong in `conventions.md`.
 
 A platform adapter's Agent is selected automatically when a message arrives from that platform; if one platform has several automatic candidates, routing reports a conflict — merge responsibilities or let the user choose explicitly. Full format: [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md).
 
@@ -380,8 +380,8 @@ my-plugin/
 ├── skills/short-url/
 │   ├── SKILL.md
 │   ├── tools/normalize/index.ts      # Skill-only tool
-│   └── hooks/audit/index.ts
-├── hooks/audit/index.ts
+│   └── hooks/audit/index.ts  # reserved, not loaded yet
+├── hooks/audit/index.ts  # reserved, not loaded yet
 └── agents/reviewer/
     ├── agent.json
     ├── system.md
@@ -392,8 +392,8 @@ my-plugin/
     ├── skills/review/
     │   ├── SKILL.md
     │   ├── tools/check-result/index.ts
-    │   └── hooks/audit/index.ts
-    ├── hooks/audit/index.ts
+    │   └── hooks/audit/index.ts  # reserved, not loaded yet
+    ├── hooks/audit/index.ts  # reserved, not loaded yet
     └── knowledge/
 ```
 

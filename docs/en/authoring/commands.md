@@ -519,7 +519,7 @@ qq:
       commandPrefix: '' # override for a single account
 ```
 
-The Sandbox created by `npm create zhin-app --adapter sandbox` is set to `/`.
+The Sandbox that `npm create zhin-app` sets up uses `/`.
 
 ### Browse loaded commands
 

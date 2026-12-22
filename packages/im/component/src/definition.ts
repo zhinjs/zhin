@@ -156,5 +156,5 @@ export function parseComponentDefinition(value: unknown): ComponentDefinition {
 }
 
 function invalidComponent(): TypeError {
-  return new TypeError('Component module must default-export defineComponent(...)');
+  return new TypeError('Component module must default-export a component: export default component((props) => …), without a name');
 }

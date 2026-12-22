@@ -92,7 +92,7 @@ npm create zhin-app my-awesome-bot
   https://console.zhin.dev/?apiBaseUrl=http%3A%2F%2F127.0.0.1%3A8068#token=<初始化令牌>
 ```
 
-端口与 base 取自生成的配置（`http.port`、`http.base`）。打开链接后 Console 依次引导：数据库 → 所有者账号 → AI → 适配器，每一步都可以跳过、以后再回来。初始化令牌在创建第一个所有者后失效。
+端口与 base 取自生成的配置（`http.port`、`http.base`）。打开链接后先选数据库、创建所有者账号，再进入「开始使用」页：在沙盒发第一条消息 → 接入 AI → 接入聊天平台，后面几步可以跳过、以后再回来。初始化令牌在创建第一个所有者后失效。
 
 ### 快速创建（跳过交互）
 
@@ -103,7 +103,7 @@ npm create zhin-app my-bot -y
 npm create zhin-app my-bot --yes
 ```
 
-`-y` 只确认默认值，不会预装适配器或 AI。
+`-y` 只确认默认值：带沙盒，不接入聊天平台或 AI。
 
 ### 参数详解
 
@@ -117,7 +117,7 @@ npm create zhin-app my-bot --yes
 | `--config-format <yaml\|json>` | 配置文件格式 | `yaml` |
 | `--dev-skills` / `--no-dev-skills` | 是否复制插件开发技能模板到 `skills/` | 不复制 |
 | `--database [<dialect>]` | 写入 `database:`。给出方言（`sqlite`、`mysql`、`pg`、`mongodb`、`redis`、`memory`）时使用该方言的默认连接参数，连接信息写入 `.env`；不带值时进入数据库向导 | 不写入，使用默认 SQLite |
-| `--adapter <name>[,<name>]` | 安装并挂载适配器（可重复）。`sandbox` 与字段式适配器使用默认值，凭据写成 `.env` 引用；带专用配置流程的平台（如 `telegram`、`qq`、`discord`）会询问该平台的凭据 | 不安装 |
+| `--adapter <name>[,<name>]` | 安装并挂载适配器（可重复）。`sandbox` 与字段式适配器使用默认值，凭据写成 `.env` 引用；带专用配置流程的平台（如 `telegram`、`qq`、`discord`）会询问该平台的凭据。给出后只装列出的这些 | `sandbox` |
 | `--adapters` | 进入适配器选择向导（与 `zhin setup --adapters` 相同） | — |
 | `--ai` | 进入 AI 向导并安装 AI 依赖（与 `zhin setup --ai` 相同） | 不启用 |
 | `--with pm2` | 额外加入 PM2：`pm2` devDependency、`ecosystem.config.cjs` 与 `pm2:*` 脚本（高级用法；推荐 `zhin service install`） | 不加入 |
@@ -128,13 +128,11 @@ npm create zhin-app my-bot --yes
 - 依赖: `zhin.js`、`@zhin.js/skill`、`@zhin.js/components` 与 Console 页面 Feature（`@zhin.js/console/plugin`、`@zhin.js/page`、`@zhin.js/layout`）；`@zhin.js/cli` 为 devDependency
 - 数据库: 不写 `database:`，Runtime 使用默认 SQLite（`.zhin/data.sqlite`），可在 Console 引导里更换
 - 初始化令牌: 随机生成，写入 `.env` 的 `HTTP_TOKEN`
-- 适配器: 无（`plugins: {}`），在 Console 引导或 `zhin setup --adapters` 中添加
+- 适配器: 只有沙盒（实例键 `sandbox`、`commandPrefix: /`、Endpoint `sandbox-bot`，与 [examples/minimal-bot](../../../examples/minimal-bot/) 一致），用来在 Console 里试聊；聊天平台在 Console 引导或 `zhin setup --adapters` 中添加
 - AI: 不启用，在 Console 引导或 `zhin setup --ai` 中启用
 - Remote Console: `https://console.zhin.dev`；脚手架写入 `http.port: 8068`、`http.base: /api`，Console 里的 API Base 为 `http://127.0.0.1:8068`（见 [docs/console/index.md](../../../docs/console/index.md)）。8068 已被占用时（例如同一台机器上另一个 Zhin 项目正在运行），脚手架改用其后第一个空闲端口并在终端说明占用者是不是 Zhin 网关
 - 守护进程: 不生成任何服务文件，也不加 PM2；需要开机自启时在项目目录运行 `npx zhin service install`，按当前系统现场生成
 - 插件开发技能模板: 未安装（`devSkills: false`）
-
-需要本地 Sandbox 调试时加 `--adapter sandbox`；它与 [examples/minimal-bot](../../../examples/minimal-bot/) 的 Sandbox 实例一致（实例键 `sandbox`、`commandPrefix: /`、Endpoint `sandbox-bot`）。
 
 ## 与 @zhin.js/cli 的分工
 

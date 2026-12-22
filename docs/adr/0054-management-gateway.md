@@ -135,7 +135,7 @@ interface HttpHost {
 
 - 状态：`stopped | starting | running | stopping | backoff | crashed`；附 pid、启动时间、`generation`、最近退出码、最近一次失败的日志尾部。
 - 崩溃重启沿用现有风暴保护（每分钟 10 次、间隔 3 秒）；超限进入 `crashed`，等人处理。
-- 开发模式（`pnpm dev`，即 `zhin start --foreground --watch source config`）：网关以开发参数拉起实例，实例内的 HMR 不变。`zhin dev` 是本地插件 link / unlink 工具，与启动无关。
+- 开发模式（`pnpm dev`，即 `zhin start --foreground --watch source config`）：网关以开发参数拉起实例，实例内的 HMR 不变；实例启动失败（未就绪就退出）时不按风暴预算重试，等源码或配置保存后再启动（2026-12-22）。`zhin dev` 是本地插件 link / unlink 工具，与启动无关。
 
 ### 6. CLI
 

@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { rootPluginId } from '@zhin.js/kernel';
 import type { DeferredToolSessionSnapshot } from '@zhin.js/ai';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import {
+  capabilityAsAgentTool,
   createDeferredCapabilityPlan,
   DISCOVER_SCHEMA_LIMIT,
   type DeferredCapabilityPlan,
@@ -91,6 +92,21 @@ async function run(plan: DeferredCapabilityPlan, name: string, input: unknown): 
 }
 
 const resolvedNames = (plan: DeferredCapabilityPlan) => plan.resolvedTools.map(entry => entry.name);
+
+describe('capabilityAsAgentTool', () => {
+  it('converts a schema object once and never hands out something a turn could change', () => {
+    const toJSONSchema = vi.fn(() => ({ type: 'object', properties: { city: { type: 'string' } } }));
+    const inputSchema = { safeParse: (data: unknown) => ({ success: true as const, data }), toJSONSchema };
+    const capability = { ...tool('weather'), inputSchema } as ToolCapability;
+    const first = capabilityAsAgentTool(capability);
+    const second = capabilityAsAgentTool({ ...capability });
+    expect(second.parameters).toBe(first.parameters);
+    expect(toJSONSchema).toHaveBeenCalledTimes(1);
+    expect(Object.isFrozen((first.parameters.properties as Record<string, object>).city)).toBe(true);
+    expect(capabilityAsAgentTool({ ...capability, inputSchema: { ...inputSchema } } as ToolCapability).parameters).toEqual(first.parameters);
+    expect(toJSONSchema).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('resolveToolTier', () => {
   const imTurn = (scope: string, roles: string[]) => ({
@@ -241,6 +257,20 @@ describe('discover loads schemas without duplicating them in results', () => {
     expect(loaded).toHaveLength(1);
     expect(loaded[0].inputJsonSchema).toEqual(tool('group_kick').inputSchema);
     expect(loaded[0].deferLoading).not.toBe(true);
+  });
+
+  it.each([false, true])('only appends newly loaded tools, in this turn and the next (native deferral: %s)', async (nativeDeferredTools) => {
+    const saved: DeferredToolSessionSnapshot[] = [];
+    const wire = (plan: DeferredCapabilityPlan) => buildLlmToolsForProvider({ nativeDeferredTools, catalog: [...plan.catalog], apiTools: plan.resolvedTools, alwaysLoaded: residentToolNames(plan.catalog, DEFERRED_META_TOOL_NAMES), sessionLoadedNames: plan.controller.loadedToolNames() })
+      .filter(entry => entry.deferLoading !== true).map(entry => entry.name);
+    const first = planFor({ tier: 'chat', saved });
+    const before = wire(first);
+    await run(first, 'discover', { query: 'weather' });
+    const second = planFor({ tier: 'chat', snapshot: saved.at(-1), saved });
+    const loadedOnce = wire(second);
+    expect(loadedOnce).toEqual([...before, 'weather']);
+    await run(second, 'discover', { query: 'kick' });
+    expect(wire(planFor({ tier: 'chat', snapshot: saved.at(-1) }))).toEqual([...loadedOnce, 'group_kick']);
   });
 
   it('loads the best few matches, preserving ranking and the limit', async () => {

@@ -20,6 +20,8 @@ import {
   findUnsafeInputRedirect,
   splitCompoundCommand,
   splitPipeSegments,
+  unquoteToken,
+  BENIGN_ENV_ASSIGNMENT,
 } from './shell-syntax.js';
 
 // ── 设备路径阻止──────────────
@@ -178,7 +180,7 @@ function expandBraces(command: string): string | undefined {
   return out.join('');
 }
 
-function expandWord(word: string): string[] | undefined {
+function expandWord(word: string, limit = BRACE_EXPANSION_LIMIT): string[] | undefined {
   let results = [word];
   for (let round = 0; round < 64; round += 1) {
     let changed = false;
@@ -188,7 +190,7 @@ function expandWord(word: string): string[] | undefined {
       if (!parts) { next.push(item); continue; }
       changed = true;
       for (const alternative of parts.alternatives) next.push(parts.prefix + alternative + parts.suffix);
-      if (next.length > BRACE_EXPANSION_LIMIT) return undefined;
+      if (next.length > limit) return undefined;
     }
     results = next;
     if (!changed) return results;
@@ -720,6 +722,73 @@ function resolveEffectiveCommandTokens(segment: string): { baseCmd: string; argS
 }
 
 /**
+ * Whether a jq program uses the environment: `env` or `$ENV`, also inside a string interpolation.
+ * `.env`, `"env"`, `{env: …}` and the shorthand `{name, env}` are ordinary keys.
+ */
+function jqReadsEnvironment(program: string): boolean {
+  const open: string[] = [];
+  let previous = '';
+  for (let i = 0; i < program.length; i += 1) {
+    const char = program[i]!;
+    if (open.at(-1) === '"') {
+      if (char === '\\') {
+        i += 1;
+        if (program[i] === '(') { open.push('('); previous = '('; }
+      } else if (char === '"') { open.pop(); previous = '"'; }
+      continue;
+    }
+    if (/\s/u.test(char)) continue;
+    if (/[A-Za-z_]/u.test(char)) {
+      const start = i;
+      while (i + 1 < program.length && /\w/u.test(program[i + 1]!)) i += 1;
+      const name = program.slice(start, i + 1);
+      if (previous === '$' ? name === 'ENV' : name === 'env' && previous !== '.') {
+        let next = i + 1;
+        while (next < program.length && /\s/u.test(program[next]!)) next += 1;
+        const isKey = open.at(-1) === '{' && (previous === '{' || previous === ',') && /[:,}]/u.test(program[next] ?? '');
+        if (previous === '$' || !isKey) return true;
+      }
+      previous = 'a';
+      continue;
+    }
+    if (char === '"' || char === '(' || char === '[' || char === '{') open.push(char);
+    else if (char === ')' || char === ']' || char === '}') open.pop();
+    previous = char;
+  }
+  return false;
+}
+
+/** Reads the whole process environment without naming `env` / `printenv` as the command. */
+function dumpsProcessEnvironment(command: string): boolean {
+  if (/[/*?[]/u.test(command) && /[*?[{'"\\]|proc/u.test(command)) {
+    const budget = { left: COMMAND_EXPANSION_LIMIT };
+    const entersProcess = /\bcd\s+\S*\/proc\//u.test(command);
+    for (const raw of command.split(/[\s;|&()<>]+/u)) {
+      for (const name of shellWordPaths(raw.replace(/^\w+=/u, ''), budget)) {
+        const base = path.posix.basename(name);
+        const directory = name.slice(0, name.length - base.length);
+        if (base === 'environ' && PROC_PROCESS_DIR.test(directory)) return true;
+        if (entersProcess && base.startsWith('e') && globMatches(base, 'environ')) return true;
+      }
+    }
+    // Words past the budget were not read as globs.
+    if (budget.left <= 0 && /\bproc\b|\benviron\b/u.test(command)) return true;
+  }
+  for (const part of command.split(/[\r\n]+/u).flatMap(line => splitCompoundCommand(line)).flatMap(splitPipeSegments)) {
+    const { words } = scanShellSegment(part);
+    const start = words.findIndex(word => /^(?:jq|[gmn]?awk)$/u.test(path.posix.basename(word)));
+    if (start < 0) continue;
+    const args = words.slice(start + 1);
+    if (!words[start]!.endsWith('jq')) {
+      if (args.some(word => /\bENVIRON\s*[[)]|\bin\s+ENVIRON\b/u.test(word))) return true;
+      continue;
+    }
+    if (jqReadsEnvironment(splitPatternOperands('jq', args).pattern ?? '')) return true;
+  }
+  return false;
+}
+
+/**
  * 检查 bash 命令是否可能泄漏敏感环境变量或文件。
  * 返回 { safe: true } 或 { safe: false, reason: string }。
  */
@@ -736,6 +805,10 @@ export function checkBashCommandSafety(command: string): { safe: boolean; reason
     if (resolved && ENV_DUMP_COMMAND_NAMES.has(resolved.baseCmd)) {
       return { safe: false, reason: '禁止执行环境变量导出命令（env/printenv/export/set），可能泄漏密钥' };
     }
+  }
+
+  if (dumpsProcessEnvironment(trimmed)) {
+    return { safe: false, reason: '禁止读取进程环境（/proc/<pid>/environ、jq env、awk ENVIRON），可能泄漏密钥' };
   }
 
   if (ENV_ECHO_PATTERN.test(trimmed)) {
@@ -772,7 +845,12 @@ const BASH_PATH_OPERAND_ONLY_COMMANDS: ReadonlySet<string> = new Set([
  * 从 bash 只读/搜索命令及输入重定向中提取可能的目标文件路径（不含 flag）。
  */
 export function extractBashReadPaths(command: string): string[] {
-  const paths: string[] = [];
+  const paths = new Set<string>();
+  const budget = { left: COMMAND_EXPANSION_LIMIT };
+  const add = (rawWord: string) => {
+    const written = stripShellTokenQuotes(rawWord);
+    if (written) paths.add(written);
+  };
   // Quote-aware split: `grep 'a|b' .env` must keep `.env` attached to grep.
   for (const part of command.trim().split(/[\r\n]+/).flatMap(line => splitCompoundCommand(line))) {
     for (const segment of splitPipeSegments(part)) {
@@ -783,28 +861,183 @@ export function extractBashReadPaths(command: string): string[] {
       for (let i = 0; i < tokens.length; i++) {
         const rawTok = tokens[i]!;
         if (rawTok === '<' && i + 1 < tokens.length) {
-          const redirTarget = stripShellTokenQuotes(tokens[i + 1]!);
-          if (redirTarget) paths.push(redirTarget);
+          add(tokens[i + 1]!);
         } else if (rawTok.startsWith('<') && !rawTok.startsWith('<<')) {
-          const redirTarget = stripShellTokenQuotes(rawTok.slice(1));
-          if (redirTarget) paths.push(redirTarget);
+          add(rawTok.slice(1));
         }
       }
-      if (
-        !BASH_READ_COMMANDS.has(baseCmd) && !BASH_SEARCH_COMMANDS.has(baseCmd)
-        && !BASH_PATH_OPERAND_ONLY_COMMANDS.has(baseCmd)
-      ) continue;
+      const readsOperands = BASH_READ_COMMANDS.has(baseCmd) || BASH_SEARCH_COMMANDS.has(baseCmd)
+        || BASH_PATH_OPERAND_ONLY_COMMANDS.has(baseCmd);
+      // The words above are split on spaces as written; these are the same operands as the shell reads them.
+      for (const word of fileOperandWords(segment, baseCmd, readsOperands)) {
+        for (const reading of shellWordPaths(word, budget)) if (reading) paths.add(reading);
+      }
+      if (!readsOperands) continue;
       for (let i = argStartIndex; i < tokens.length; i++) {
         const rawTok = tokens[i];
         if (!rawTok || rawTok === '<') continue;
         const tok = stripShellTokenQuotes(rawTok);
         if (!tok || tok.startsWith('-') || tok.startsWith('<')) continue;
         if (tok === '|' || tok === '&&' || tok === '||' || tok === ';') break;
-        paths.push(tok);
+        add(rawTok);
       }
     }
   }
-  return paths;
+  return [...paths];
+}
+
+/** Characters that lose their glob / brace meaning when quoted, and stand-ins that keep them apart. */
+const SHELL_PATTERN_CHARS = '*?[]{},';
+const QUOTED_PATTERN_BASE = 0xe000;
+/** Limits on what one command may expand to; beyond them the word counts as naming a secret. */
+const WORD_EXPANSION_LIMIT = 256;
+/** Characters over all readings, so neither many readings nor long words add up. */
+const COMMAND_EXPANSION_LIMIT = 64 * 1024;
+const MAX_BRACES_PER_WORD = 16;
+
+const SENSITIVE_DOT_DIRS = ['.ssh', '.gnupg', '.gpg', '.aws', '.azure', '.gcloud', '.kube', '.docker', '.password-store'];
+const SENSITIVE_DOT_FILES = ['.env', '.env.local', '.env.production', '.npmrc', '.pypirc', '.netrc', '.pgpass', '.my.cnf',
+  '.passwd', '.bash_history', '.zsh_history', '.node_repl_history', '.python_history'];
+/** `/proc/<pid>/` or `/proc/<pid>/task/<tid>/`; the id may itself be a glob or a variable. */
+const PROC_PROCESS_DIR = /^\/proc\/(?:self|thread-self|\d+|(?=[^/]*[*?[$])[^/]+)\/(?:task\/[^/]+\/)?$/u;
+
+/** Secret names a glob component may match, by where it stands and whether it ends the path. */
+function sensitiveNamesFor(parent: string, component: string, last: boolean): readonly string[] {
+  // Without dotglob a pattern has to spell the leading dot, so `*` never reaches a dot file.
+  if (component.startsWith('.')) return last ? [...SENSITIVE_DOT_FILES, ...SENSITIVE_DOT_DIRS] : SENSITIVE_DOT_DIRS;
+  if (parent.endsWith('.config/')) return ['gcloud'];
+  if (!last) return [];
+  if (parent === '/etc/') return ['passwd', 'shadow', 'gshadow', 'sudoers', 'hosts'];
+  if (PROC_PROCESS_DIR.test(parent)) return ['environ'];
+  // Bare `*` or `*.json` would match key names too; only patterns that spell part of one count.
+  return /^id|rsa|dsa|ed25519|^cred/iu.test(component)
+    ? ['id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa', 'credentials', 'credentials.json'] : [];
+}
+
+/** The path as written (normalised), or with its first glob that can name a secret replaced by that name. */
+function resolveSensitiveGlob(word: string): string {
+  // `../../etc/x` may reach the root from any depth, so it is judged as `/etc/x`. A
+  // bare `*` there is taken for an ordinary sibling directory.
+  const normalized = path.posix.normalize(word).replace(/\*{2,}/gu, '*')
+    .replace(/^(?:\.\.\/)+(?=(?:etc|proc)\/|(?=[^/]*[a-z])[^/]*[*?[])/iu, '/');
+  const components = normalized.split('/');
+  let parent = '';
+  for (let index = 0; index < components.length; index += 1) {
+    let name = components[index]!;
+    const last = index === components.length - 1;
+    if (/[*?[]/u.test(name)) {
+      const hit = sensitiveNamesFor(parent, name, last).find(candidate => globMatches(name, candidate));
+      if (hit) return [parent + hit, ...components.slice(index + 1)].join('/');
+      if (parent === '/') name = ['etc', 'proc'].find(candidate => globMatches(name, candidate)) ?? name;
+    }
+    parent += last ? name : `${name}/`;
+  }
+  return parent;
+}
+
+/**
+ * The paths one raw shell word can name after quote removal, brace expansion and globbing. Globs
+ * are not read from disk, so ordinary patterns (`src/*.ts`) stay as written and need no extra
+ * confirmation. `budget` is shared by the words of a command and keeps the work bounded.
+ */
+function shellWordPaths(rawWord: string, budget: { left: number }): string[] {
+  if (!/['"\\$*?[{]|\.\.|\/\/|\/\.\//u.test(rawWord)) return [rawWord];
+  const pattern = unquoteToken(decodeAnsiCQuoting(rawWord), char => {
+    const index = SHELL_PATTERN_CHARS.indexOf(char);
+    return index < 0 ? char : String.fromCharCode(QUOTED_PATTERN_BASE + index);
+  });
+  let words: string[] | undefined = [pattern];
+  if (/[*?[{]/u.test(pattern)) {
+    const limit = Math.min(WORD_EXPANSION_LIMIT, Math.floor(budget.left / pattern.length));
+    if (limit < 1 || pattern.split('{', MAX_BRACES_PER_WORD + 2).length > MAX_BRACES_PER_WORD + 1) words = undefined;
+    else if (pattern.includes('{')) words = expandWord(pattern, limit);
+    if (!words) {
+      budget.left = 0;
+      // Too many readings to check: judged like the most sensitive one.
+      return [`${rawWord.slice(0, 80)}…/.env`];
+    }
+    budget.left -= words.length * pattern.length;
+  }
+  const paths = new Set<string>();
+  for (const word of words) {
+    for (const reading of [word, resolveSensitiveGlob(word)]) {
+      paths.add(reading.replace(/[\ue000-\ue006]/gu, char => SHELL_PATTERN_CHARS[char.charCodeAt(0) - QUOTED_PATTERN_BASE]!));
+    }
+  }
+  return [...paths];
+}
+
+interface PatternCommand {
+  /** Short options that take a value; `e` and `f` supply the pattern where listed. */
+  readonly short: string;
+  /** Long options that take a value, with the number of words when it is not one. */
+  readonly long: Readonly<Record<string, number>>;
+}
+const GREP_LONG = {
+  '--regexp': 1, '--file': 1, '--include': 1, '--exclude': 1, '--exclude-dir': 1, '--exclude-from': 1, '--max-count': 1,
+  '--after-context': 1, '--before-context': 1, '--context': 1,
+};
+const GREP: PatternCommand = { short: 'efABCmdD', long: GREP_LONG };
+const RIPGREP: PatternCommand = {
+  short: 'efABCmtTgjMrdE',
+  long: { ...GREP_LONG, '--type': 1, '--type-not': 1, '--glob': 1, '--iglob': 1, '--max-depth': 1, '--replace': 1, '--threads': 1,
+    '--max-columns': 1, '--sort': 1, '--sortr': 1, '--encoding': 1, '--max-filesize': 1, '--ignore-file': 1, '--engine': 1, '--colors': 1, '--context-separator': 1 },
+};
+const AWK: PatternCommand = { short: 'fvF', long: { '--file': 1, '--assign': 1, '--field-separator': 1 } };
+/** Commands whose first operand is a pattern or program, not a file (unless an option supplies it). */
+const PATTERN_FIRST_COMMANDS: Readonly<Record<string, PatternCommand>> = {
+  grep: GREP, rg: RIPGREP, ag: { short: 'ABCGm', long: { '--ignore': 1 } }, ack: { short: 'ABCm', long: { '--type': 1 } },
+  sed: { short: 'efl', long: { '--expression': 1, '--file': 1 } },
+  awk: AWK, gawk: AWK, mawk: AWK,
+  // `-f` makes the first operand the program file, so it takes no value of its own.
+  jq: {
+    short: 'L',
+    long: { '--arg': 2, '--argjson': 2, '--slurpfile': 2, '--rawfile': 2, '--indent': 1, '--library-path': 1 },
+  },
+};
+const FILE_VALUE_OPTION = /^--(?:file|slurpfile|rawfile|exclude-from|ignore-file)$/u;
+
+/** Separates the pattern or program of a search command from the files it reads; option values are neither. */
+function splitPatternOperands(baseCmd: string, args: readonly string[]): { pattern?: string; files: string[] } {
+  const spec = PATTERN_FIRST_COMMANDS[baseCmd];
+  const positional: string[] = [];
+  const files: string[] = [];
+  let supplied = !spec;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!;
+    if (arg === '--') { positional.push(...args.slice(i + 1)); break; }
+    if (!arg.startsWith('-') || arg === '-') { positional.push(arg); continue; }
+    if (!spec) continue;
+    if (arg.startsWith('--')) {
+      const eq = arg.indexOf('=');
+      const name = eq < 0 ? arg : arg.slice(0, eq);
+      if (name === '--file' || name === '--from-file' || (name.length > 4 && ('--regexp'.startsWith(name) || '--expression'.startsWith(name)))) supplied = true;
+      const count = eq < 0 ? spec.long[name] ?? 0 : 0;
+      if (FILE_VALUE_OPTION.test(name)) files.push(eq < 0 ? args[i + count] ?? '' : arg.slice(eq + 1));
+      i += count;
+      continue;
+    }
+    if (baseCmd === 'jq' && arg.includes('f')) supplied = true;
+    for (let j = 1; j < arg.length; j += 1) {
+      const flag = arg[j]!;
+      if (!spec.short.includes(flag)) continue;
+      const value = arg.slice(j + 1) || (args[i += 1] ?? '');
+      if (flag === 'e' || flag === 'f') supplied = true;
+      if (flag === 'f') files.push(value);
+      break;
+    }
+  }
+  const pattern = supplied ? undefined : positional.shift();
+  return { ...(pattern === undefined ? {} : { pattern }), files: [...files, ...positional] };
+}
+
+/** File operands of one pipeline segment as raw shell words, input redirections included. */
+function fileOperandWords(segment: string, baseCmd: string, readsOperands: boolean): string[] {
+  const scan = scanShellSegment(segment);
+  if (!readsOperands) return scan.inputRedirects;
+  const start = scan.words.findIndex(word => path.posix.basename(word) === baseCmd);
+  const { files } = splitPatternOperands(baseCmd, scan.rawWords.slice(start + 1));
+  return [...files.filter(word => word && !/^\d+$/u.test(word)), ...scan.inputRedirects];
 }
 
 /** 目录列出类命令 */
@@ -829,9 +1062,6 @@ export interface BashCommandClassification {
 }
 
 // ── Write / exec side-effect detection ──────────────────────────────
-
-/** Environment assignments that cannot redirect which binary or helper gets executed. */
-const BENIGN_ENV_ASSIGNMENT = /^(LC_[A-Z_]+|LANG|LANGUAGE|TZ|NO_COLOR|TERM|COLUMNS|LINES)=/;
 
 /** Wrappers that run the following command unchanged (mirrors exec-policy SAFE_WRAPPERS). */
 const TRANSPARENT_WRAPPERS: ReadonlySet<string> = new Set([

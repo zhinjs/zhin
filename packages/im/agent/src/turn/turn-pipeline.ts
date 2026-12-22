@@ -187,7 +187,6 @@ async function processTextTurnInner(
       turn: turnContext,
       content,
       turnUser,
-      deferredStats,
       prebuiltMessages: extras?.prebuiltMessages,
       mode: turnMedia.some((item) => item.kind === 'image') ? 'vision' : undefined,
     });

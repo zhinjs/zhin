@@ -59,7 +59,7 @@ export default command({
 | `handlers/<name>/index.ts` | `handler()` |
 | `components/*/index.tsx` | `component()` |
 | `tools/<name>/index.ts` | `defineAgentTool()` |
-| `hooks/<name>/index.ts` | `defineHook()` |
+| `hooks/<name>/index.ts` | `defineHook()` (reserved, not loaded yet) |
 | `mcps/<name>/index.ts` | `defineMcp()` |
 | `schedules/<name>/index.ts` | `schedule()` |
 | `agents/<agent>/tools/<name>/index.ts` | Agent-private `defineAgentTool()` |

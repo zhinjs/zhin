@@ -378,7 +378,7 @@ return segment.html({ html: await renderToHtml(node), width: 640, text: '服务�
 小写标签对应消息段类型，属性对应消息段数据，带有类型提示：`text`、`image`、`mention`、`face`、`audio`、`video`、`file`、`record`、`voice`、`reply`、`forward`、`share`、`dice`、`rps`、`card`、`keyboard`、`action`、`markdown`、`link`、`qrcode`、`tts`，以及带回调的 `button` 和 HTML 边界 `html`。
 
 - `<image src={...}>` 接受 URL、路径、base64 或 `MediaRef`，也可以直接传 `<image media={...} />`。
-- `<card {...payload} />` 是平台原生卡片，交给适配器处理；它**不是**组件库里的 `Card`。
+- `<card title="…">` 里放子节点时是跨平台布局：标题、可选的 `content` 和子节点（文字、图片、按钮）按顺序组成一条消息，除 `title`、`content` 外不接受其他属性。不带子节点的 `<card {...payload} />` 是平台原生卡片，交给适配器处理。两种都**不是**组件库里的 `Card`。
 - `<markdown>` 输出 Markdown 消息段；它**不是**组件库里的 `MarkdownView`。
 
 ### 中间件上下文

@@ -293,6 +293,16 @@ await outbound.send({
 
 Proactive sends go through the same rendering, filtering and logging. Never call a platform SDK directly to send messages.
 
+While an account is reconnecting, a proactive push fails and is known not to have been sent. To keep it, use `DeliveryRetryQueue`: it holds the message in memory and delivers it in order once the account is back, for up to 30 minutes by default. Any other failure, including an unknown outcome, is thrown as usual and never sent again.
+
+```ts
+import { DeliveryRetryQueue } from 'zhin.js';
+
+const retry = new DeliveryRetryQueue({ name: 'my-plugin' });
+context.lifecycle.add(() => retry.stop());
+await retry.deliver({ key: target.id, send: () => outbound.sendTarget!(target, text) });
+```
+
 ### Register a tool for the AI
 
 ```ts
@@ -500,11 +510,12 @@ A plugin truly requires only two fields; the minimal manifest is `"zhin": { "pro
 | `schedules/` | `@zhin.js/schedule-feature` |
 | `tools/` | `@zhin.js/tool` |
 | `prompt-sections/` | `@zhin.js/prompt-section` |
-| `hooks/` | `@zhin.js/hook-feature` |
 | `mcps/` | `@zhin.js/mcp-feature` |
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
 | `agents/` | `@zhin.js/agent-feature` |
+
+`hooks/` is not in the table: no Feature package loads it yet, so the folder neither implies a dependency nor runs its `defineHook()` modules.
 
 The table exists once, in `@zhin.js/runtime` (`CONVENTION_FEATURE_PACKAGES`); `zhin plugin check`, `zhin create` and the repository checks all read it.
 

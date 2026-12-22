@@ -86,7 +86,8 @@
     "invalidState": "Reminder storage is invalid; delivery has been stopped",
     "refIndexOutOfRange": "There is no reminder #{index} ({count} in total); check remind list first",
     "refTooShort": "Give the number from remind list, the full task ID, or an ID prefix of at least {min} characters",
-    "refAmbiguous": "This ID prefix matches several reminders; use the number or a longer prefix:\n{candidates}"
+    "refAmbiguous": "This ID prefix matches several reminders; use the number or a longer prefix:\n{candidates}",
+    "offline": "The account is offline and nothing was sent; it is retried automatically"
   },
   "admin": {
     "invalidTarget": "Provide a complete valid account, conversation, parent container and thread.",
@@ -122,6 +123,7 @@
     "delivered": "Delivery confirmed",
     "featureDisabled": "Reminders are switched off for the target account or conversation; this run was not sent",
     "rejected": "The platform confirmed no delivery or rejected it. The task has stopped.",
-    "stateNote": "{detail}; state records scheduling facts, not platform connection or delivery health."
+    "stateNote": "{detail}; state records scheduling facts, not platform connection or delivery health.",
+    "offline": "The account is offline and nothing was sent; it is retried automatically"
   }
 }

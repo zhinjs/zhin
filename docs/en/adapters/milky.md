@@ -58,7 +58,7 @@ plugins:
 milky:
   connection: ws
   reconnect_interval: 5000
-  heartbeat_interval: 30000
+  heartbeat_interval: 30000 # reconnects after 2 heartbeats without any answer
   endpoints:
     - id: milky-bot
       baseUrl: "http://127.0.0.1:8080"

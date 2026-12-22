@@ -91,6 +91,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `database` | object | no | — | Database Host and dialect connection options. |
 | `database.dialect` | string | no | — | 数据库方言。 |
 | `database.filename` | string | no | — | SQLite 文件路径。 |
+| `database.historyRetentionDays` | integer \| string | no | — | 聊天历史保留天数，正整数；不写则一直保留。启动时与之后每小时删除更早的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要，删除后不能恢复（SQLite、MySQL、PostgreSQL）。原来没有 database 配置的项目要同时写 filename: .zhin/data.sqlite。 |
 | `database.mode` | string | no | — | SQLite 兼容模式字段。 |
 | `database.host` | string | no | — | 数据库主机。 |
 | `database.port` | number \| string | no | — | 网络数据库端口。 |
@@ -1162,7 +1163,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `lark.endpoints[].appId` | string | yes | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | yes | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | no | — | Lark encrypt key |
-| `lark.endpoints[].verificationToken` | string | no | — | Lark verification token |
+| `lark.endpoints[].verificationToken` | string | no | — | Lark verification token. Webhook mode needs this or encryptKey; without both, remote callbacks are rejected. |
 | `lark.endpoints[].webhookPath` | string | no | — | — |
 | `lark.endpoints[].apiBaseUrl` | string | no | — | — |
 | `lark.endpoints[].isFeishu` | boolean | no | — | — |
@@ -1620,7 +1621,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `telegram.webhook` | object | no | — | Webhook settings when polling is false. |
 | `telegram.webhook.domain` | string | no | — | — |
 | `telegram.webhook.path` | string | no | `"/telegram/webhook"` | — |
-| `telegram.webhook.secretToken` | string | no | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
+| `telegram.webhook.secretToken` | string | no | — | Verified via X-Telegram-Bot-Api-Secret-Token. Derived from the bot token when omitted. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | no | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | no | `"https://api.telegram.org"` | — |
 | `telegram.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |

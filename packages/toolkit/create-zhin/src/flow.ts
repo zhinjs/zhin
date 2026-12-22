@@ -124,7 +124,8 @@ export async function resolveCreateOptions(
   else if (args.database) options.database = databaseDefaults(args.database);
 
   if (args.adapters === 'interactive') options.adapters = await deps.configureAdapters(locale);
-  else if (args.adapters?.length) options.adapters = await buildAdapterSetup(args.adapters, locale);
+  // The Sandbox needs no credentials and is where the first message is sent, so it is there unless --adapter picks others.
+  else options.adapters = await buildAdapterSetup(args.adapters?.length ? args.adapters : ['sandbox'], locale);
 
   if (args.ai) options.ai = await deps.configureAI(locale);
 

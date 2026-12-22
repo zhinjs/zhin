@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scenePromptPartsForTurn } from '../../src/context/turn-envelope.js';
+import { scenePromptPartsForTurn, sessionGuidanceForTurn } from '../../src/context/turn-envelope.js';
 import { appendScene, joinSystemPrompt } from '../../src/prompt/assembly.js';
 import type { TurnContextView } from '../../src/context/turn-envelope.js';
 
@@ -23,6 +23,19 @@ describe('scene identity and current state', () => {
     expect(after.state).toBe('[scene_name:After;owner_id:b;admins:c;member_count:13;global_mute:true;assistant_role:member;]');
     expect(after.state).not.toMatch(/Before|assistant_role:admin|member_count:12/);
     expect(system(after.identity).text).not.toMatch(/After|owner_id|admins|member_count|mute|assistant_role/);
+  });
+
+  it('keeps session guidance identical whoever speaks, in whatever role or language', () => {
+    const base = turn();
+    const speak = (subjectId: string, roles: string[], input: Record<string, unknown>, access: string) => sessionGuidanceForTurn({
+      ...base, principal: { subjectId, roles }, input: { text: subjectId, commandPrefix: '/', ...input },
+      policy: { filesystem: { workspaceRoot: '/bot', access } },
+    } as TurnContextView);
+    const owner = speak('owner', ['owner'], { locale: 'en', commandMenu: '/menu' }, 'workspace-write');
+    expect(speak('member', ['user'], { locale: 'zh-CN', commandMenu: '/菜单' }, 'read-only')).toBe(owner);
+    expect(owner).toContain('Chat command prefix: "/"');
+    expect(owner).toContain('Workspace: /bot');
+    expect(owner).toContain('Memory paths: data/memory/global/MEMORY.md');
   });
 
   it('does not replay known facts after the next observation becomes unknown', () => {

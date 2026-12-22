@@ -154,13 +154,14 @@ function failure(message: string): InstanceFailure {
   return { reason: 'exit', message, at: 0, exitCode: 1, signal: null, logTail: ['boom from instance'] };
 }
 
-function service(options: { instance?: PackageTransactionInstance; pm?: GatewayPackageManager; workflow?: PackageWorkflowPort; hasOwner?: () => boolean } = {}) {
+function service(options: { restartCrashed?: boolean; instance?: PackageTransactionInstance; pm?: GatewayPackageManager; workflow?: PackageWorkflowPort; hasOwner?: () => boolean } = {}) {
   const pm = options.pm ?? fakePackageManager();
   return new GatewayPackageService({
     projectRoot: root,
     packageManager: pm,
     ...(options.workflow ? { workflow: options.workflow } : {}),
     ...(options.instance ? { instance: options.instance } : {}),
+    ...(options.restartCrashed ? { restartCrashed: true } : {}),
     hasOwner: options.hasOwner ?? (() => true),
     readyTimeoutMs: 200,
     stableMs: 30,
@@ -201,6 +202,15 @@ describe('GatewayPackageService transactions', () => {
     });
     expect(await packages.install(['pg'], { principal: owner })).toMatchObject({ ok: true });
     expect(order).toEqual(['refresh', 'read:250']);
+  });
+
+  it('starts a crashed instance again only when it was waiting for a change', async () => {
+    const waiting = new FakeInstance('crashed');
+    expect(await service({ instance: waiting, restartCrashed: true }).install(['pg'], { principal: owner }))
+      .toMatchObject({ ok: true, instance: { before: 'crashed', after: 'running' } });
+    const crashed = new FakeInstance('crashed');
+    await service({ instance: crashed }).install(['pg'], { principal: owner });
+    expect(crashed.calls).not.toContain('start');
   });
 
   it('leaves a stopped instance stopped unless asked to start it', async () => {

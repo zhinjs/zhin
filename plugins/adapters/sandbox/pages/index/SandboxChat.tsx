@@ -161,6 +161,8 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     /** Live binding of the current socket; drives the Host-provided quick commands. */
     const [readyConnectionId, setReadyConnectionId] = useState<string | undefined>(undefined)
     const [commandHints, setCommandHints] = useState<SandboxCommandHints | null>(null)
+    const commandMenuRef = useRef<string | undefined>(undefined)
+    commandMenuRef.current = commandHints?.menu
     const [showNewSession, setShowNewSession] = useState(false)
     const [newSessionName, setNewSessionName] = useState('')
     const [newSessionScope, setNewSessionScope] = useState<SandboxScope>('private')
@@ -293,7 +295,8 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         catch (err) { console.error('[Sandbox] Failed to fetch face list:', err); setInlineNotices((n) => ({ ...n, emoji: true })) }
     }
 
-    useEffect(() => { fetchFaceList() }, [])
+    // The list comes from a third-party site: read it (and report a failure) only once the picker is used.
+    useEffect(() => { if (showFacePicker && faceList.length === 0) void fetchFaceList() }, [showFacePicker])
 
     // Quick commands come from the Host's command index and the endpoint's commandPrefix;
     // without an answer the composer offers none rather than guessing.
@@ -839,7 +842,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 if (connectionRef.current.connectionId !== connectionId) return
                 void readMessageOutcome(connectionId, key, messageId, localeRef.current, undefined, requestContext).then((outcome) => {
                     if (outcome === undefined) { if (index + 1 < delays.length) attempt(index + 1); return }
-                    const text = quietOutcomeNotice(outcome, localeRef.current)
+                    const text = quietOutcomeNotice(outcome, localeRef.current, commandMenuRef.current)
                     if (text) setOutcomeNotice({ messageId, sessionKey: key, text })
                 }).catch(() => { /* silent-ok: the notice is optional; the run log keeps the outcome */ })
             }, delays[index])
@@ -1024,6 +1027,12 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         if (event.key === 'Enter' || event.key === 'Tab') {
             if (filteredCommands.length > 0) {
                 const chosen = filteredCommands[Math.min(commandActiveIndex, filteredCommands.length - 1)]
+                // A command typed in full is sent, not completed to itself or to a longer one.
+                const typed = `${effectiveCommandPrefix}${commandQuery.trim()}`
+                if (event.key === 'Enter' && commandActiveIndex === 0 && filteredCommands.some((item) => item.text === typed)) {
+                    handleCommandTrigger(false, '')
+                    return false
+                }
                 if (chosen) {
                     selectCommand(chosen)
                     return true

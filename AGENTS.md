@@ -139,7 +139,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - 框架核心、Plugin/Adapter/Dispatcher：看 packages/im/core。
 - AI 引擎、Session、Compaction、Provider、ModelRegistry、`getModel`：看 [packages/im/ai](packages/im/ai/README.md) 与 [docs/ai/index.md](docs/ai/index.md)。
 - AI 编排、工具发现、安全策略、MCP client：看 [packages/im/agent](packages/im/agent/README.md)。
-- **插件 AI 创作面**（`tools/<name>/index.ts`、`skills/<name>/SKILL.md`、`agents/<name>/`、`hooks/<name>/index.ts`）：看 [docs/authoring/agent-tools.md](docs/authoring/agent-tools.md)。
+- **插件 AI 创作面**（`tools/<name>/index.ts`、`skills/<name>/SKILL.md`、`agents/<name>/`、`hooks/<name>/index.ts`（预留，运行时目前不加载））：看 [docs/authoring/agent-tools.md](docs/authoring/agent-tools.md)。
 - 应用入口（IM 核心 + 可选 agent 子路径）：看 [packages/im/zhin](packages/im/zhin/README.md)（canonical `conversation_events` 由 CLI Database Host 装配）。
 - Host 运行时（http / mcp / a2a）：看 packages/host。
 - 可选服务插件：看 plugins/services。

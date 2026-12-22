@@ -213,7 +213,7 @@ http:
 
 Without `http.port` the gateway listens on 8068, the value the scaffold writes (early 1.x runtimes defaulted to 8086; projects that set a port are unaffected). `http.port` accepts only an integer from 1 to 65535, or a `${VAR}` reference that expands to one (`0` lets the system pick a free port, for tests); anything else is refused by `zhin config set`, Console saves and `zhin config check`, and startup fails instead of silently using the default port.
 
-Until the first owner exists, Console/API routes on a Host with no `http.token` accept unauthenticated requests only from loopback peers whose request carries no `X-Forwarded-For` / `Forwarded` header (local development). Those two headers are the only proxy signal: a reverse proxy on the same machine that does not add them cannot be told apart, so never put this open mode behind a reverse proxy; configure `http.token` or create the owner before exposing the Host through one. After an owner exists, Console routes accept only Console sessions and API tokens (`mcp.token`, `a2a.token` and adapter protocol credentials keep authenticating their own routes), and `http.token` is refused everywhere. `http.tokens` is removed: startup fails while it is still configured; use Console users and API tokens instead.
+Until the first owner exists, Console/API routes on a Host with no `http.token` accept unauthenticated requests only from loopback peers whose request carries no `X-Forwarded-For` / `Forwarded` header (local development). The request's `Origin`, when present, must be this machine or listed in `http.corsOrigins`, and its `Host` must name this machine. Those two headers are the only proxy signal: a reverse proxy on the same machine that does not add them cannot be told apart, so never put this open mode behind a reverse proxy; configure `http.token` or create the owner before exposing the Host through one. After an owner exists, Console routes accept only Console sessions and API tokens (`mcp.token`, `a2a.token` and adapter protocol credentials keep authenticating their own routes), and `http.token` is refused everywhere. `http.tokens` is removed: startup fails while it is still configured; use Console users and API tokens instead.
 
 ## database
 
@@ -291,6 +291,33 @@ database:
 - At start the instance probes the account's privileges; if it holds too much, the SQL editor is off and the page says why (`capabilities.sqlReason`). The instance **never** creates the account by itself.
 - SQLite, MongoDB, Redis and memory ignore the block. The instance's SQLite connection always refuses `ATTACH` (not configurable).
 - Console accounts are not in the project database but in `.zhin/gateway.db`; see the [upgrade notes](../migrations/gateway-storage.md).
+
+### Chat history retention (`database.historyRetentionDays`) {#history-retention}
+
+Chat history is kept forever by default, so the database grows with every message. To limit it, set the
+number of days to keep:
+
+```yaml
+database:
+  dialect: sqlite
+  filename: .zhin/data.sqlite   # the file used when `database` was omitted; keep your own filename if you had one
+  historyRetentionDays: 90      # positive integer; omit to keep everything
+```
+
+::: warning Projects that had no `database` block
+Write `filename: .zhin/data.sqlite` as well. With a `database` block but no `filename`, SQLite uses
+`./data/bot.db` instead, which looks as if all history were gone (the original file is still there).
+:::
+
+- At startup and then hourly, older message events, inbox messages and reactions, and Agent session
+  messages and summaries are deleted in batches. Deleted content disappears from Console chat and from the
+  bot's conversation context (a session summary written within the period may still restate older
+  content), and **cannot be restored**; back up the database before turning this on.
+- Sessions themselves, friend and group requests, notices, scheduled tasks, usage statistics and long-term
+  memory are not affected.
+- Applies to SQLite, MySQL and PostgreSQL. A SQLite file does not shrink; new messages reuse the freed
+  space. To shrink it, stop Zhin and run `VACUUM` once.
+- Restart after changing it. Startup fails when the value is not a positive integer.
 
 ### Other dialects
 

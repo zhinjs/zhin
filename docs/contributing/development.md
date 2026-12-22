@@ -277,17 +277,17 @@ main 上已有的待发 changeset 不算：版本 PR 可能先把它们消费掉
 
 ## 发版（GitHub CI）
 
-日常 PR 与合并队列使用快速 CI，目标是在 **5 分钟内**完成实际检查：验证受影响的包及下游消费者，Linux Node 24 构建一次，四个分片复用构建产物运行选中的单测，同时检查源码契约、发版计划和改动文件的 lint。全局依赖/工具链变化会扩大到全部包；不通过时不会用超时或空测试冒充成功。GitHub runner 的排队时间不受仓库控制。
+日常 PR 与合并队列使用快速 CI，目标是在 **5 分钟内**完成实际检查：验证受影响的包及下游消费者，Linux Node 24 构建一次，四个分片复用构建产物运行选中的单测，同时跑类型检查、`pnpm check:all` 里不需要构建产物的全部检查，以及改动文件的 lint。改动会影响用户安装到的包时，还会跑两项原本只在发版批次里跑的验收：打包后的导入、生成项目与脚手架（改了 `packages/console/` 时加上官方 Console 的类型检查和构建；zhinjs/console 的 main 自己就过不了时，PR 上只告警，发版时仍会拦下），以及网关端到端套件。全局依赖/工具链变化会扩大到全部包；不通过时不会用超时或空测试冒充成功。GitHub runner 的排队时间不受仓库控制。
 
-必需检查为 `checks`：它聚合分流、契约、构建、测试的真实结果，规划失败或任何应运行的任务失败都会阻止合并。合入 main 的**同一 SHA**已有成功的 CI 时复用结果；查询失败、没有证据或不同 SHA 都继续验证。纯版本 PR 必须与从已验证基线重新执行 Changesets 得到的整棵文件树一致；不能只靠标题或分支名跳过检查。
+必需检查为 `checks`：它聚合分流、契约、构建、测试的真实结果，规划失败或任何应运行的任务失败都会阻止合并。合入 main 的**同一 SHA**已有成功的 CI 时复用结果；合并队列里的文件树如果和 24 小时内某次全绿的 PR 检查完全一致（即 PR 检查之后 main 没有变化），也复用那次结果。查询失败、没有证据或内容不同都继续验证。纯版本 PR 必须与从已验证基线重新执行 Changesets 得到的整棵文件树一致；不能只靠标题或分支名跳过检查。
 
-全量 Node 22/24/26 × Linux/Windows、覆盖率、数据库、四个平台安装、打包消费者、脚手架与文档浏览器验收保留在 `.github/workflows/full-validation.yml`，每天 02:00（Asia/Shanghai / Asia/Manila）执行，也可单独手动运行。完整发版批次也调用同一 workflow。nightly 只验证，不消费 changeset、不发布。
+全量 Node 22/24/26 × Linux/Windows、覆盖率、数据库、四个平台安装、打包消费者、脚手架与文档浏览器验收保留在 `.github/workflows/full-validation.yml`，每天 02:00（Asia/Shanghai / Asia/Manila）执行，也可单独手动运行。完整发版批次也调用同一 workflow。发版批次只跑 Linux Node 24，nightly 再加其他系统和 Node 版本。nightly 只验证，不消费 changeset、不发布。
 
 ### 显式发版批次
 
 1. 在 Actions → **Build and Publish** → **Run workflow**，选择 `main`。日常 main push 不再自动更新版本 PR 或跑全量发版检查。
 2. 主配置仍有 changeset 时，先对这次不可变源码提交跑完整验收。失败或取消时，main 的版本、CHANGELOG 和 changeset 全部保持原样，修复后重新启动批次即可。
-3. 全量验收成功后，才执行 `pnpm bump` 并创建或更新 `chore: update versions` PR。若 main 已前进，拒绝生成旧批次版本，需重新运行。版本 PR 及其合并队列还会核对当前基线的正式全量验收记录。
+3. 全量验收成功后，才执行 `pnpm bump` 并创建或更新 `chore: update versions` PR。若 main 已前进，拒绝生成旧批次版本，需重新运行。版本 PR 及其合并队列还会核对当前基线的正式全量验收记录。没有配置 `RELEASE_PR_TOKEN` 时，版本 PR 由 `github-actions[bot]` 创建：先批准它的检查运行，检查通过后由维护者加入合并队列。工作流不会替你入队，因为 `GITHUB_TOKEN` 触发的入队不会启动 CI，会一直堵在队首直到超时。配置后版本 PR 自动入队。
 4. 合并版本 PR 后，自动核对生成树与验收源，再构建最终版本、验证 tarball 导入和已安装消费者，最后发布 npm。不会对同一份源码再跑一次全量矩阵。
 5. npm 发布开始后的部分失败**不回退版本**：npm 不能覆盖已发布的同版本。保持源码和版本不变，手动重跑同一 workflow 续发；Changesets 跳过已发布包。若源码已变化，拒绝以旧版本续发，需先处理新的批次。
 

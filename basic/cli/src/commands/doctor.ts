@@ -903,7 +903,7 @@ export const doctorCommand = new Command('doctor')
         status: gateway.consoleInitialized ? 'ok' : 'warn',
         message: gateway.consoleInitialized
           ? '已初始化（用账号登录；自动化用 API 令牌 ZHIN_CONSOLE_TOKEN）'
-          : '尚未创建所有者：初始化令牌（HTTP_TOKEN）在此之前拥有全部权限',
+          : '尚未创建所有者：初始化令牌（HTTP_TOKEN）只能用来完成初始化',
         fix: gateway.consoleInitialized ? undefined : 'zhin console init，或用初始化令牌打开 Console 完成初始化向导'
       });
     }

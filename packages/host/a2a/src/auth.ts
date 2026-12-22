@@ -22,11 +22,20 @@ export function extractBearerToken(req: A2aAuthRequest): string {
   return auth.startsWith('Bearer ') ? auth.slice(7) : '';
 }
 
+const LOCAL_AUTHORITY = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|(?:host|gateway)\.docker\.internal)(?::\d+)?$/iu;
+const LOOPBACK_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/iu;
+
 /** Same loopback test as the MCP Host (duplicated: Hosts do not import each other). */
 export function isLocalhost(req: A2aAuthRequest): boolean {
   const addr = req.remoteAddress ?? '';
   // Proxied requests are never local, whatever the proxy's own address.
   if (req.headers.has('x-forwarded-for') || req.headers.has('forwarded')) return false;
+  // Neither is a browser page from another origin, although its browser runs on this machine.
+  const origin = req.headers.get('origin');
+  if (origin !== null && !LOOPBACK_ORIGIN.test(origin)) return false;
+  // A rebound DNS name makes a page same-origin, and same-origin GETs carry no Origin.
+  const host = req.headers.get('host');
+  if (host !== null && !LOCAL_AUTHORITY.test(host)) return false;
   return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 }
 

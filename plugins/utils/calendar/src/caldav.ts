@@ -1,3 +1,4 @@
+import { creatingEvent, withRequestTimeout } from './fetch-timeout.js';
 import { CalendarError } from './errors.js';
 /**
  * Minimal CalDAV client (RFC 4791) for listing and creating VEVENTs.
@@ -246,7 +247,7 @@ function buildVevent(input: CreateEventInput, uid: string, timezone: string): st
 }
 
 export function createCalDavProvider(options: CalDavOptions): CalendarProvider {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = withRequestTimeout(options.fetchImpl);
   const auth = basicAuth(options.username, options.password);
   const base = options.calendarUrl.endsWith("/")
     ? options.calendarUrl
@@ -283,7 +284,7 @@ export function createCalDavProvider(options: CalDavOptions): CalendarProvider {
     async createEvent(input, signal) {
       const uid = `${randomUUID()}@zhin`;
       const url = new URL(`${uid}.ics`, base).toString();
-      const response = await fetchImpl(url, {
+      const response = await creatingEvent(fetchImpl(url, {
         method: "PUT",
         headers: {
           authorization: auth,
@@ -292,7 +293,7 @@ export function createCalDavProvider(options: CalDavOptions): CalendarProvider {
         },
         body: buildVevent(input, uid, options.timezone),
         signal,
-      });
+      }));
       if (response.status !== 201 && response.status !== 204) {
         throw new CalendarError('caldavHttp', { method: 'PUT', status: response.status });
       }

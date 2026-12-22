@@ -115,6 +115,24 @@ V8 stores a source made only of Latin-1 characters as a one-byte string; a singl
 
 With `--after-turn` on test-bot (fake model, two model calls and one tool call per turn) the heap used after GC grew by 8.0MB after 3 turns and by 7.7MB after 30 turns. The growth is mostly compiled code (+5.8MB: functions the turn runs are compiled for the first time) and AI SDK modules loaded on demand — a one-time warm-up that **does not grow with the number of turns**; heapTotal before GC after the turns did not exceed its level at startup. The observation in [#1250](https://github.com/zhinjs/zhin/issues/1250) that "an AI turn pushes heapTotal to 340MB and it stays there" was **not reproduced** with the fake model here: its context is small (about 20–50KB per call), while real turns with long history, memory, large tool output and streaming create many more short-lived objects, which together with the V8 behaviour above shows up as a heapTotal that stays high.
 
+### Startup cache `.zhin/cache/`
+
+The instance keeps repeated startup work in `.zhin/cache/`; it pays off from the second start on:
+
+- `modules/`: the JavaScript of the project's own `.ts` / `.tsx` files. On a hit the instance loads neither Node's type stripper (SWC as WebAssembly) nor the TypeScript compiler; once loaded, both stay in memory until the process ends.
+- `console-pages/`: the hashes of every file the last build of a Console page read, and its result. While nothing changed, no esbuild child process and no TypeScript worker start. Only used without watching (`--no-watch`), and never in a project without a package manager lock file, because a dependency upgrade could not be noticed there.
+
+Entries in `modules/` expire when the source, the JSX settings in `tsconfig.json`, or the version of Node.js or the compiler changes; `console-pages/` also checks lock files, `package.json` files and the builder's own code. There is nothing to clean up by hand, and the directory can be deleted at any time at the cost of one slower start. In containers, keep `.zhin/` on a persistent volume, otherwise every start is a first start.
+
+Before and after on one machine (4 cores, Node.js 22.24, `zhin start --foreground --mode production --no-watch`). "Before" has no such caches, and the gateway loads the whole CLI command tree:
+
+| | Start to ready | Gateway RSS | Instance RSS | PSS of both |
+| --- | --- | --- | --- | --- |
+| minimal-bot, before | about 1.5 s | 99–103MB | 151–153MB | 186–189MB |
+| minimal-bot, after | about 0.8 s | 78–95MB | 95–100MB | 115–136MB |
+| test-bot, before | 2.5–2.7 s | 102–138MB | 178–179MB | 215–252MB |
+| test-bot, after | 1.4–1.6 s | 75–97MB | 139–141MB | 156–179MB |
+
 ### tsx's disk-cache index
 
 As soon as a project has one `.tsx` file, the instance registers the tsx loader. On its first transform tsx reads the listing of its whole cache directory (`tsx-` plus the user id under the system temp dir) into the heap, a few objects per cache entry. On the development machine that directory had about 270,000 entries, which took minimal-bot's heap after GC from 51MB to 106MB. Production hosts usually have few entries, but every source change adds one (they expire after 7 days). The script gives the instance an empty temp dir by default to exclude this; `--host-tmpdir` shows the real situation of the host.

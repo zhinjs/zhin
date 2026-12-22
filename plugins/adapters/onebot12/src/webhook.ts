@@ -13,7 +13,7 @@ import {
   type EndpointSendRequest,
   type PendingRpcRequest,
 } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import type { HttpHost, HttpRouteRegistration, RouteContext } from '@zhin.js/http';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { createOneBot12EndpointManagement } from './endpoint-management.js';
@@ -90,12 +90,12 @@ export class OneBot12WebhookEndpoint extends Onebot12Client implements Endpoint 
     if (this.#started) return;
     this.#started = true;
     if (!this.#options.config.access_token) {
-      // webhook 模式未配 access_token 时任何 POST 都会被放行（verifyOneBotAccessToken 直接 return true）
+      // 未配 access_token 时只接受本机直连的回调，其他来源一律 403
       logger.warn(formatCompact({
         endpoint: this.#options.config.id,
         mode: 'webhook',
         ok: false,
-        error: 'missing access_token',
+        error: 'missing access_token; only direct loopback callbacks are accepted',
       }));
     }
     this.#setupRoutes();
@@ -209,13 +209,13 @@ export class OneBot12WebhookEndpoint extends Onebot12Client implements Endpoint 
   #setupRoutes(): void {
     const path = this.#options.config.path;
     this.#routeReleases.push(
-      this.#options.http.route('POST', path, (request) => this.#handleWebhook(request), { summary: 'OneBot12 webhook callback', tags: ['onebot12'] }),
+      this.#options.http.route('POST', path, (request, context) => this.#handleWebhook(request, context), { summary: 'OneBot12 webhook callback', tags: ['onebot12'] }),
     );
   }
 
-  async #handleWebhook(request: Request): Promise<Response> {
+  async #handleWebhook(request: Request, context: Pick<RouteContext, 'url' | 'remoteAddress'>): Promise<Response> {
     try {
-      if (!verifyOneBotAccessToken(this.#options.config.access_token, request)) {
+      if (!verifyOneBotAccessToken(this.#options.config.access_token, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress })) {
         return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
       }
       if (!this.#open) {

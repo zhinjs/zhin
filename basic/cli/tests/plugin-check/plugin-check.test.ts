@@ -156,6 +156,28 @@ describe('plugin source checks', () => {
     expect(problems.errors).toEqual([expect.stringContaining('约定目录 middlewares/ 推断出 Feature @zhin.js/middleware')]);
   });
 
+  it('warns that hooks/ is not loaded instead of requiring a Feature for it', () => {
+    const manifest = scaffoldManifest();
+    manifest.name = '@acme/demo';
+    const zhin = manifest.zhin as Record<string, unknown>;
+    delete zhin.entry;
+    delete zhin.features;
+    const directory = createPluginDirectory({
+      'package.json': JSON.stringify(manifest),
+      'hooks/audit/index.ts': 'export default {};\n',
+      'hooks/helper.ts': 'export {};\n',
+      'agents/ops/skills/deploy/hooks/check/index.ts': 'export default {};\n',
+    });
+
+    expect(checkPluginSource(directory, manifest).warnings).toContainEqual(
+      expect.stringMatching(/约定目录 hooks\/.*：hooks\/audit\/index\.ts、agents\/ops\/skills\/deploy\/hooks\/check\/index\.ts$/u),
+    );
+    const problems = { errors: [] as string[], warnings: [] as string[] };
+    checkZhinManifest(directory, manifest, problems);
+    // agents/ still infers its own Feature; hooks/ adds nothing.
+    expect(problems.errors).toEqual([expect.stringContaining('约定目录 agents/')]);
+  });
+
   it('keeps marketplace metadata strict: an invalid category or locale is an error (the instance only warns)', () => {
     const manifest = scaffoldManifest();
     (manifest.zhin as Record<string, unknown>).metadata = { category: 'fun', displayNameI18n: { ja: 'デモ' } };

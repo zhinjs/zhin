@@ -213,7 +213,7 @@ http:
 
 未配置 `http.port` 时网关监听 8068，与脚手架写入的值一致（1.x 早期版本的运行时默认是 8086，已写入端口的项目不受影响）。`http.port` 只接受 1–65535 的整数，或展开后为该范围整数的 `${VAR}` 引用（`0` 表示由系统分配空闲端口，用于测试）；其他值在 `zhin config set`、Console 保存和 `zhin config check` 时都会被拒绝，启动时报错退出，不会悄悄换成默认端口。
 
-未配置 `http.token`、且还没有所有者时，Console / API 路由只接受来自本机回环地址、且不带 `X-Forwarded-For` / `Forwarded` 转发头的无凭据请求（适合本地开发）。是否经过代理只看这两个请求头：不添加它们的同机反向代理识别不出来，所以不要把这种开放模式放在反向代理之后；要经代理暴露，先配置 `http.token` 或创建所有者。创建所有者之后，Console 路由只接受 Console 会话和 API 令牌（`mcp.token`、`a2a.token` 和适配器协议凭据仍各自认证自己的路由），`http.token` 一律拒绝。`http.tokens` 已删除：配置里还有它时启动失败，请改用 Console 用户与 API 令牌。
+未配置 `http.token`、且还没有所有者时，Console / API 路由只接受来自本机回环地址、且不带 `X-Forwarded-For` / `Forwarded` 转发头的无凭据请求（适合本地开发）；浏览器页面发来的请求还要求 `Origin` 是本机或在 `http.corsOrigins` 里，`Host` 也必须是本机名称。是否经过代理只看这两个请求头：不添加它们的同机反向代理识别不出来，所以不要把这种开放模式放在反向代理之后；要经代理暴露，先配置 `http.token` 或创建所有者。创建所有者之后，Console 路由只接受 Console 会话和 API 令牌（`mcp.token`、`a2a.token` 和适配器协议凭据仍各自认证自己的路由），`http.token` 一律拒绝。`http.tokens` 已删除：配置里还有它时启动失败，请改用 Console 用户与 API 令牌。
 
 ## database
 
@@ -288,6 +288,26 @@ database:
 - 实例启动时探测这个账号的权限，不合格时 SQL 控制台关闭并在页面上说明原因（`capabilities.sqlReason`）；实例启动时**不会**自动建号。
 - SQLite、MongoDB、Redis、内存方言忽略这个块。SQLite 的实例连接总是拒绝 `ATTACH`（不能配置）。
 - Console 账号本身不在项目数据库里，而在 `.zhin/gateway.db`，见[升级说明](../migrations/gateway-storage.md)。
+
+### 聊天历史保留天数（`database.historyRetentionDays`） {#history-retention}
+
+聊天历史默认一直保留，数据库会随消息增长。需要限制大小时，写上保留天数：
+
+```yaml
+database:
+  dialect: sqlite
+  filename: .zhin/data.sqlite   # 原来没写 database 时就是这个文件；原来写了 filename 的保持不变
+  historyRetentionDays: 90      # 正整数；不写则一直保留
+```
+
+::: warning 原来没写 `database` 的项目
+要连同 `filename: .zhin/data.sqlite` 一起写。写了 `database` 却没写 `filename` 时，SQLite 会改用 `./data/bot.db`，看起来就像历史都没了（原文件还在）。
+:::
+
+- 启动时以及之后每小时，分批删除早于这个天数的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要。删掉的内容在 Console 聊天里看不到，也不再进入机器人的会话上下文（保留期内生成的会话摘要仍可能概括到更早的内容），**不能恢复**；首次开启前先备份数据库。
+- 会话本身、好友与加群申请、通知、定时任务、用量统计和长期记忆不受影响。
+- 对 SQLite、MySQL、PostgreSQL 生效。SQLite 文件不会因此变小，空出的空间由新消息复用；要缩小文件，停止 Zhin 后执行一次 `VACUUM`。
+- 修改后需要重启。不是正整数时启动会报错。
 
 ### 其他方言
 

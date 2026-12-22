@@ -46,8 +46,10 @@ import {
 } from '../utils/log-filter.js';
 import { previewUpdate, renderUpdatePreview } from '../utils/update-preview.js';
 import { projectReleaseCheck } from '../utils/release-shortfalls.js';
-import { requireProjectRoot } from '../utils/project-root.js';
-import { runtimeCommand } from './runtime.js';
+import { missingConfigMessage, requireProjectRoot } from '../utils/project-root.js';
+import { runRuntimeStart, splitStartArguments } from './runtime-start.js';
+
+export { splitStartArguments };
 
 /**
  * `zhin status` exit code when no gateway runs (LSB "program is not running"; scripts and
@@ -75,20 +77,6 @@ function fail(error: unknown): void {
   process.exitCode = 1;
 }
 
-/** Splits `zhin start` arguments into CLI-only flags and the instance start options. */
-export function splitStartArguments(args: readonly string[]): { readonly foreground: boolean; readonly rest: readonly string[] } {
-  let foreground = false;
-  const rest: string[] = [];
-  for (const argument of args) {
-    if (argument === '--foreground' || argument === '-f') foreground = true;
-    else if (argument === '--daemon' || argument === '-d') continue;
-    else rest.push(argument);
-  }
-  // `--once` (CI check) and `--standalone` / `--single-process` (no gateway) always run attached.
-  if (rest.includes('--once') || rest.includes('--standalone') || rest.includes('--single-process')) foreground = true;
-  return { foreground, rest };
-}
-
 /** The bootstrap token for the Console link of a running gateway (its own start options pick the environment). */
 function setupTokenFor(root: string, status: LocalGatewayInfoResult, environment?: string): Promise<string | undefined> {
   let name = environment;
@@ -114,14 +102,14 @@ export const startCommand = new Command('start')
     const { foreground, rest } = splitStartArguments(command.args);
     // The supervised instance child is spawned at the root by the gateway: no check there.
     if (isSupervisedInstanceProcess()) {
-      await runtimeCommand.parseAsync(['start', ...rest], { from: 'user' });
+      await runRuntimeStart(rest);
       return;
     }
     // Checked here (not only in `runtime start`) so the suggested command keeps `--foreground`.
     const project = projectTarget(['zhin', 'start', ...command.args]);
     if (!project) return;
     if (foreground) {
-      await runtimeCommand.parseAsync(['start', ...rest], { from: 'user' });
+      await runRuntimeStart(rest, ['zhin', 'start', ...command.args]);
       return;
     }
     const { root } = project;
@@ -133,6 +121,8 @@ export const startCommand = new Command('start')
         process.stdout.write(`网关已在运行。\n${renderStatus(running, Date.now(), { setupToken }).join('\n')}\n`);
         return;
       }
+      const missingConfig = missingConfigMessage(root);
+      if (missingConfig) throw new Error(missingConfig);
       const started = await startGatewayDaemon({ root, args: rest });
       const setupToken = await setupTokenFor(root, started.status, parsed.environment);
       process.stdout.write(`✓ 网关已在后台启动（pid ${started.pid}）\n${renderStatus(started.status, Date.now(), { setupToken }).join('\n')}\n`);

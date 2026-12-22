@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DeliveryRetryQueue } from 'zhin.js';
 import * as feeds from '../src/feed.js';
 import { createInMemoryRssDb, getRssSeen, getRssSubs } from '../src/db-store.js';
 import { checkSubscriptions, cleanOldSeen, markItemsSeen } from '../src/poll.js';
@@ -49,6 +50,23 @@ describe('rss seen retention (fixed clock)', () => {
     expect(pushes).toHaveLength(1);
     expect((await getRssSeen(runtime.db)!.select()).map(row => row.item_guid).sort()).toEqual(['a', 'pinned']);
     expect(load).toHaveBeenCalledTimes(22);
+  });
+
+  it('keeps a chat push for an offline account, but drops it after unsubscribing', async () => {
+    vi.useRealTimers(); vi.useFakeTimers();
+    for (const unsubscribe of [false, true]) {
+      const retry = new DeliveryRetryQueue({ name: 'rss-test' });
+      const outbound = vi.fn(async () => {});
+      outbound.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }));
+      const runtime: RssRuntime = { ...setup().runtime, outbound, retry };
+      await subscribe(runtime);
+      vi.spyOn(feeds, 'fetchFeed').mockResolvedValue({ title: 'Demo', items: [item('a')] });
+      expect(await checkSubscriptions(runtime, { urls: [URL_] })).toMatchObject({ totalNew: 1, pushed: 0 });
+      if (unsubscribe) await getRssSubs(runtime.db)!.delete().where({ url: URL_ });
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(outbound).toHaveBeenCalledTimes(unsubscribe ? 1 : 2);
+      retry.stop();
+    }
   });
 
   it('never announces an item whose publish date is older than the retention window', async () => {

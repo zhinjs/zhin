@@ -42,6 +42,7 @@ Per-group overrides: the repeater supports all four levels. In a group, an `admi
 3. 同一用户连续发送不计入（防止刷屏触发）
 4. 每条消息在同一群只复读一次
 5. 冷却期内不重复触发
+6. 带命令前缀的消息（如多人发送 `/签到`）不参与复读；复读不会拦下原消息，命令、AI 和其他插件照常处理
 
 ## 命令
 

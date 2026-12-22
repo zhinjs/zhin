@@ -87,6 +87,8 @@ export interface ContextRepository {
   listBranchPoints(sessionId: string): Promise<SessionBranchPoint[]>;
   setActiveLeaf(sessionId: string, messageId: number): Promise<boolean>;
   jumpToBranchIndex(sessionId: string, index: number): Promise<SessionBranchJumpResult>;
+  /** Drops what is held in memory for a session whose stored rows were deleted from outside. */
+  forgetSession?(sessionId: string): void;
   getDeferredToolSnapshot(sessionId: string): Promise<DeferredToolSessionSnapshot>;
   setDeferredToolSnapshot(sessionId: string, snapshot: DeferredToolSessionSnapshot): Promise<void>;
 }
@@ -398,6 +400,10 @@ export class DatabaseContextRepository implements ContextRepository {
     return createContext('', messages);
   }
 
+  forgetSession(sessionId: string): void {
+    this.hotContextCache.delete(sessionId);
+  }
+
   private rememberHotContext(sessionId: string, entry: CachedSessionTail): void {
     this.hotContextCache.delete(sessionId);
     this.hotContextCache.set(sessionId, entry);
@@ -531,8 +537,9 @@ export class DatabaseContextRepository implements ContextRepository {
     }
     if (lastId != null) {
       await this.sessionStore.setActiveLeafMessageId(sessionId, lastId);
+    } else {
+      await this.sessionStore.touch(sessionId);
     }
-    await this.sessionStore.touch(sessionId);
     if (lastId != null && !guessedId) this.extendHotContext(sessionId, previousLeafId, inserted, lastId);
     else this.hotContextCache.delete(sessionId);
   }
@@ -569,7 +576,12 @@ export class DatabaseContextRepository implements ContextRepository {
       const session = await this.sessionStore.getBySessionId(sessionId);
       const path = buildActivePathRows(rows, session?.active_leaf_message_id);
       const anchor = this.checkpoints.resolve(sessionId, contextRevision(path, summaries), prefix);
-      if (signal?.aborted || anchor == null || !path.some(row => row.id === anchor)) return false;
+      if (signal?.aborted) return false;
+      if (anchor == null || !path.some(row => row.id === anchor)) {
+        // What is held in memory may be what no longer matches the stored rows; read them again next time.
+        this.hotContextCache.delete(sessionId);
+        return false;
+      }
       await this.insertSummary(sessionId, summary.trim(), { anchorMessageId: anchor });
       return true;
     });

@@ -394,7 +394,7 @@ describe('CachePlanEmitter (emitCachePlan)', () => {
       expect(uncached.body.systemInstruction).toEqual({ parts: [{ text: SYSTEM_G1 }] });
       expect(uncached.body.contents).toEqual([{ role: 'user', parts: [{ text: 'hi' }] }]);
 
-      // With outputSchema + tools + systemPromptCacheBreakpoint, stable systemInstruction stays cached while structured instruction goes with dynamic contents.
+      // With outputSchema + tools + systemPromptCacheBreakpoint, the structured instruction joins the stable systemInstruction and only the scene goes with the contents.
       const schema = { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'] };
       const structured = encodeNativeRequest(
         'google',
@@ -410,10 +410,11 @@ describe('CachePlanEmitter (emitCachePlan)', () => {
         false,
       );
       expect(structured.promptStructured).toBe(true);
-      expect(structured.body.systemInstruction).toEqual({ parts: [{ text: STABLE_PREFIX }] });
+      const systemText = (structured.body.systemInstruction as any).parts[0].text as string;
+      expect(systemText.startsWith(STABLE_PREFIX)).toBe(true);
+      expect(systemText).toContain(JSON.stringify(schema));
       const firstContentText = (structured.body.contents as any[])[0].parts[0].text as string;
-      expect(firstContentText).toContain(SCENE_GROUP_1);
-      expect(firstContentText).toContain(JSON.stringify(schema));
+      expect(firstContentText).toBe(SCENE_GROUP_1);
     });
   });
 
@@ -732,6 +733,15 @@ describe('Answering-step tool retention & toolChoice: none across protocols', ()
 });
 
 describe('Append-only tool ordering across agentLoop and native protocols', () => {
+  it('mergeToolsAppendOnly appends a deferred tool when it is loaded, whatever its old slot', () => {
+    const tool = (name: string, deferLoading?: true): LlmTool => ({ name, description: name, inputJsonSchema: { type: 'object' }, ...(deferLoading ? { deferLoading } : {}) });
+    const start = [tool('discover'), tool('a', true), tool('b', true)];
+    const second = mergeToolsAppendOnly(start, [tool('discover'), tool('b'), tool('a', true)]);
+    const third = mergeToolsAppendOnly(second, [tool('discover'), tool('b'), tool('a')]);
+    const eager = (tools: readonly LlmTool[]) => tools.filter(entry => !entry.deferLoading).map(entry => entry.name);
+    expect([start, second, third].map(eager)).toEqual([['discover'], ['discover', 'b'], ['discover', 'b', 'a']]);
+  });
+
   it('mergeToolsAppendOnly keeps existing prefix order and appends new tools at the end', () => {
     const initial = [makeTool('z_weather'), makeTool('m_search')];
     const incomingSorted = [makeTool('a_calc'), makeTool('m_search'), makeTool('z_weather'), makeTool('b_time')];

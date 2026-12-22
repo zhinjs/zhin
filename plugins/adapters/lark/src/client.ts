@@ -57,6 +57,8 @@ import { createLarkInboundMediaFetcher } from './inbound-media.js';
 
 /** 出站 HTTP 调用统一 30s 超时。 */
 const OUTBOUND_TIMEOUT_MS = 30_000;
+/** Files up to 30 MB take longer than a plain call. */
+const UPLOAD_TIMEOUT_MS = 120_000;
 /** Bot-info lookup for mention checks: bounded, and retried at most once a minute after a failure. */
 const BOT_OPEN_ID_TIMEOUT_MS = 5_000;
 const BOT_OPEN_ID_RETRY_MS = 60_000;
@@ -295,12 +297,12 @@ export class LarkClient extends SdkClient {
         return;
       }
       if (!this.#options.config.encryptKey && !this.#options.config.verificationToken) {
-        // encryptKey / verificationToken 都未配置时 webhook 完全无鉴权，任何人可伪造事件
+        // encryptKey / verificationToken 都未配置时无法确认来源，只接受本机直连的回调
         this.#logger.warn(formatCompact({
           endpoint: this.#options.config.id,
           op: 'webhook',
           ok: false,
-          error: 'neither encryptKey nor verificationToken configured; webhook is unauthenticated',
+          error: 'neither encryptKey nor verificationToken configured; remote webhook callbacks are rejected',
         }));
       }
       await this.#refreshAccessToken();
@@ -690,6 +692,7 @@ export class LarkClient extends SdkClient {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: form,
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
       });
       const data = await response.json() as LarkApiResponse;
       if (data.code === 0) {

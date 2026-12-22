@@ -19,7 +19,7 @@ pnpm build              # Full build (Turborepo: basic/ → packages/ → plugin
 pnpm test               # Run all Vitest tests
 pnpm test:watch         # Watch mode
 pnpm test:coverage      # Coverage report
-pnpm test:e2e:gateway   # Slow process-level gateway suite (tests/e2e-gateway, after pnpm build); skipped by pnpm test, run once in full-validation.yml
+pnpm test:e2e:gateway   # Slow process-level gateway suite (tests/e2e-gateway, after pnpm build); skipped by pnpm test, run in full-validation.yml and on PRs that affect minimal-bot
 pnpm lint               # ESLint (.ts,.tsx)
 pnpm type-check         # tsc --noEmit -p tsconfig.typecheck.json
 pnpm dev                # Start minimal-bot (examples/minimal-bot); use pnpm dev:test for test-bot
@@ -195,9 +195,9 @@ Key config (`vitest.config.ts`):
 
 ## CI
 
-GitHub Actions (`ci.yml`): PR/push/merge-queue gate on `ubuntu-latest` — `plan` (affected scope) → `contracts` (source contracts + changed-file lint) → `build` → `test` (4 shards) → `checks`; 10–15 min timeouts, concurrency-cancelled per ref.
+GitHub Actions (`ci.yml`): PR/push/merge-queue gate on `ubuntu-latest` — `plan` (affected scope) → `contracts` (type-check + source-only `check:all` + changed-file lint) → `build` → `test` (4 shards) + `package-verify` + `gateway-e2e` (when affected) → `checks`; 10–15 min timeouts, concurrency-cancelled per ref.
 
-Full validation (`full-validation.yml`): nightly / manual / reusable. Matrix OS (ubuntu/windows) × Node.js (22/24/26), `fail-fast: true`, 25-min timeout. Coverage + codecov upload only on `ubuntu-latest` + Node 24.
+Full validation (`full-validation.yml`): nightly / manual / reusable. Matrix OS (ubuntu/windows) × Node.js (22/24/26), `fail-fast: false`, 25-min timeout. Coverage + codecov upload only on `ubuntu-latest` + Node 24.
 
 Publish workflow (`publish.yml`): On push to `main`, auto-bumps versions via Changesets and publishes to npm.
 

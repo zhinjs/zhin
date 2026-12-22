@@ -28,12 +28,20 @@
     "export type{PendingRpc,PendingRpcOptions,PendingRpcRequest,PendingRpcEnvelope,PendingRpcTransport}from './pending-rpc.js';",
     "export{InboundDeduper,InboundMessageDeduper,type InboundDeduperOptions,type InboundMessageDeduperOptions}from './inbound-deduper.js';",
     "export{TtlLookupCache,type TtlLookupCacheOptions}from './ttl-lookup-cache.js';",
+    "export{composeSideEventName,parseSideEventName,senderFromId,sideEventConversation,type SideEventParts}from './side-event-parts.js';",
     "export{consoleAccountTarget,ownedConsoleAdapter,mutateConsoleAdapter,prepareConsoleAdapterMutation,type AdapterConsoleMutation,type AdapterConsoleConfigAction}from './adapter-runtime-console.js';",
     "export{createPendingRpc}from './pending-rpc.js';",
     "export{default}from './provider.js';",
     "export{endpointEventGatewayToken}from './endpoint.js';",
     "export{endpointSpec,createEndpointSpecification,isEndpoint}from './endpoint-specification.js';",
     "export{promoteInboundMessagePayload,extractReplyIdFromSegment,extractMentionTargetFromSegment}from './inbound-promotion.js';"
+  ],
+  "adapter/onebot": [
+    "export * from './dispatch.js';",
+    "export * from './maps.js';",
+    "export * from './normalize.js';",
+    "export * from './reactions.js';",
+    "export type{OneBotLikeNotice,OneBotLikeRequest,OneBotLikeSystemEvent}from './events.js';"
   ],
   "agent-feature": [
     "export * from './agent-index.js';",
@@ -353,6 +361,7 @@
     "export * from './component-host.js';",
     "export * from './data-migration.js';",
     "export * from './database-host.js';",
+    "export * from './delivery-retry.js';",
     "export * from './delivery-target.js';",
     "export * from './dispose.js';",
     "export * from './environment-expansion.js';",
@@ -383,6 +392,7 @@
     "export * from './root-config-document.js';",
     "export * from './root-config-file.js';",
     "export * from './root-controller.js';",
+    "export * from './row-retention.js';",
     "export * from './schedule-host.js';",
     "export * from './shared-lifetime.js';",
     "export * from './snapshot.js';",
@@ -395,6 +405,7 @@
     "export type{HolidayInput,ScatterInput,FestivalName}from '@zhin.js/schedule';",
     "export type{IMSceneKind,IMSceneIdentity,ResolveIMSessionIdInput,}from './im-identity.js';",
     "export type{NetworkAddressLookup,NetworkBinaryResponse,NetworkTextResponse,NetworkTransport,NodeNetworkTransportOptions,PinnedAddressConnect,}from './network/pinned-transport.js';",
+    "export type{PinnedFetchInit}from './network/pinned-fetch.js';",
     "export type{PublicMediaFetchFailure,PublicMediaFetchOptions,PublicMediaFetchResult,}from './network/public-media-fetch.js';",
     "export type{ScheduleFireCallback,MemoryScheduleRegistration,ScheduleEngineOptions,JobContext,ResolvedJob,ScheduleKind,}from './schedule-engine.js';",
     "export type{UrlNetworkPolicyConfig}from './network/ssrf.js';",
@@ -410,6 +421,7 @@
     "export{formatPluginTableName,formatPluginScheduleId,legacyPluginTableName,parseLegacyPluginResourceName,}from './owner-scoped-resource-host.js';",
     "export{isHeartbeatEmpty}from './heartbeat.js';",
     "export{isPromptPayloadKey,containsChatOwnerClaimCode,isChatIdentityBindText,createChatOwnerClaimCodeScanner,foldChatOwnerClaimText,isSecretLikeKey,matchChatOwnerClaimText,redactApprovalDisplay,redactChatIdentityBindText,redactChatOwnerClaimText,registerChatOwnerClaimCode,redactDecisionPayload,redactSecretText,}from './redaction.js';",
+    "export{pinnedFetch}from './network/pinned-fetch.js';",
     "export{renderTemplatePaths}from './template-paths.js';",
     "export{resolveIMSceneIdForSession,resolveIMSceneSessionId,resolveIMSessionId,}from './im-identity.js';"
   ],
@@ -518,6 +530,7 @@
     "export * from './topology-transaction.js';",
     "export * from './typescript-specifier-remap.js';",
     "export * from '@zhin.js/kernel';",
+    "export{configureSourceTranspiler,type SourceTranspilerOptions}from './transpile-cache.js';",
     "export{readPluginConfigSchema}from './plugin-config-schema.js';"
   ],
   "runtime/config-file": [

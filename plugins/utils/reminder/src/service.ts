@@ -1,10 +1,11 @@
 import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { reminderMessages as t } from './i18n.js';
 import { randomUUID } from 'node:crypto';
-import { createDeliveryTarget, formatDateTime, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
+import { createDeliveryTarget, formatDateTime, isOfflineDeliveryError, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import type { ReminderConfig } from './config.js';
 import { reminderText } from './literal.js';
+import { OfflineRetrySchedule } from './offline-retry.js';
 import { AdministratorReminderTasks } from './admin-tasks.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime } from './timing.js';
 import { formatReminderLocalTime } from './natural-time.js';
@@ -13,8 +14,8 @@ export { MAX_DELAY_SECONDS, parseReminderInstant } from './timing.js';
 export const REMINDER_STATE_KEY = 'reminders/v1';
 export class ReminderInputError extends Error {}
 
-type ReminderDetailKey = 'userCancelled' | 'skipped' | 'unknown' | 'unconfirmed' | 'delivered' | 'deliveryFailed' | 'checkUnconfirmed' | 'featureDisabled';
-const detailKeys: readonly ReminderDetailKey[] = ['userCancelled', 'skipped', 'unknown', 'unconfirmed', 'delivered', 'deliveryFailed', 'checkUnconfirmed', 'featureDisabled'];
+type ReminderDetailKey = 'userCancelled' | 'skipped' | 'unknown' | 'unconfirmed' | 'delivered' | 'deliveryFailed' | 'checkUnconfirmed' | 'featureDisabled' | 'offline';
+const detailKeys: readonly ReminderDetailKey[] = ['userCancelled', 'skipped', 'unknown', 'unconfirmed', 'delivered', 'deliveryFailed', 'checkUnconfirmed', 'featureDisabled', 'offline'];
 function taskDetail(locale: Locale | undefined, detailKey: ReminderDetailKey, failureCode?: string) {
   return { detailKey, detail: t(locale)(detailKey, { code: failureCode ?? '' }), failureCode: failureCode ?? null };
 }
@@ -73,6 +74,7 @@ export class ReminderService {
   readonly #outbound: OutboundHost;
   readonly #config: ReminderConfig;
   readonly #enabledFor: ReminderDeliveryGate;
+  readonly #offline = new OfflineRetrySchedule();
   #working = false;
   #stopped = false;
   #administratorFirst = false;
@@ -153,7 +155,7 @@ export class ReminderService {
             if (task.intervalMs !== null && now - task.nextRunAt > this.#config.missedGraceSeconds * 1000) {
               return { ...task, nextRunAt: nextPeriodicTime(task.nextRunAt, task.intervalMs, now), ...taskDetail(task.locale, 'skipped') };
             }
-            if (claimed) return task;
+            if (claimed || !this.#offline.due(task, now)) return task;
             claimed = true;
             // Persist the conservative disposition before touching the external
             // platform. A crash here cannot cause an automatic duplicate send.
@@ -170,6 +172,7 @@ export class ReminderService {
           continue;
         }
         let status: TaskStatus = 'unknown';
+        let retryLater = false;
         let detail = taskDetail(task.locale, 'unconfirmed');
         if (!this.#enabledFor(task.target)) {
           // Switched off for this account / conversation: nothing is sent. One-shot tasks end,
@@ -178,14 +181,19 @@ export class ReminderService {
         } else try {
           const id = await this.#outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale))('notification', { text: task.text })), { locale: resolveLocale(task.locale) });
           if (id) { status = task.intervalMs === null ? 'delivered' : 'pending'; detail = taskDetail(task.locale, 'delivered'); }
+          this.#offline.clear(task.id);
         } catch (error) {
-          if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') {
+          if (isOfflineDeliveryError(error) && this.#offline.postpone(task, Date.now())) {
+            // Nothing reached the platform and the account is only offline (starting, reconnecting):
+            // keep the task and its fire time. A recurring one is skipped once `missedGraceSeconds` passed.
+            status = 'pending'; retryLater = true; detail = taskDetail(task.locale, 'offline');
+          } else if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') {
             status = 'failed'; detail = taskDetail(task.locale, 'deliveryFailed', error.code);
           } else detail = taskDetail(task.locale, 'checkUnconfirmed');
         }
         await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => ({ version: 1,
           tasks: readBook(current).tasks.map(item => item.id === task.id && item.claimId === claimId && item.status === 'unknown'
-            ? { ...item, status, ...detail, ...(status === 'pending' && task.intervalMs !== null
+            ? { ...item, status, ...detail, ...(status === 'pending' && !retryLater && task.intervalMs !== null
               ? { nextRunAt: nextPeriodicTime(task.nextRunAt, task.intervalMs, Date.now()) } : {}) } : item),
         }));
       }

@@ -62,6 +62,8 @@ GROUP BY provider, model;
 
 会话的来源列记录创建来源，不改变会话路由、权限或归属。旧会话无法证明来源时为 `NULL`；不会从字符串 session key 猜测身份。消息正文、结构化 Segment、任意扩展仍用原格式保存，以保证回放无损；常用查询不需要再解析整段 JSON。
 
+这些消息表默认一直保留；要自动删除旧消息，见 [`database.historyRetentionDays`](../configuration/index.md#history-retention)。
+
 身份列采用可逆 `k1:` 编码：`%` 编为 `%25`，NUL 编为 `%00`，其他字符不变。原因是 canonical endpoint ID 可能含 NUL，而 PostgreSQL 文本不接受 NUL。插件可从 `zhin.js/plugin-runtime` 导入 `encodeStorageIdentity` / `decodeStorageIdentity` 构造过滤条件或解码。`NULL` 与空字符串仍可区分。任务自由文本也使用该编码保证跨库回放；provider/model 和状态等列保持普通文本。
 
 ## 任务表与原子更新

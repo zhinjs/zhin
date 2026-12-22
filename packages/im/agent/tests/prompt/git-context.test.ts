@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { clearGitStatusCache, getGitStatusLine, GIT_STATUS_TTL_MS } from '../../src/prompt/git-context.js';
+import { clearGitStatusCache, getGitStatusLine, GIT_STATUS_MISS_TTL_MS, GIT_STATUS_TTL_MS } from '../../src/prompt/git-context.js';
 
 const tmpDirs: string[] = [];
 
@@ -79,6 +79,18 @@ describe('getGitStatusLine', () => {
 
     fs.writeFileSync(path.join(dir, 'new.txt'), 'new');
     // TTL 内仍是缓存值
+    expect(await getGitStatusLine(dir)).toBe('Git: main | clean');
+  });
+
+  it('不是 git 仓库时用更长的 TTL，过期后能发现新建的仓库', async () => {
+    const dir = mkTmp();
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+    expect(await getGitStatusLine(dir)).toBeNull();
+    git(dir, ['init', '-b', 'main']);
+    now.mockReturnValue(start + GIT_STATUS_TTL_MS);
+    expect(await getGitStatusLine(dir)).toBeNull();
+    now.mockReturnValue(start + GIT_STATUS_MISS_TTL_MS);
     expect(await getGitStatusLine(dir)).toBe('Git: main | clean');
   });
 

@@ -22,7 +22,7 @@ if (mode === 'build') {
 } else if (mode === 'test') {
   if (existsSync('pr-build.tgz')) run('tar', ['-xzf', 'pr-build.tgz']);
   const selected = scope.tests;
-  if (selected.length) pnpm(['exec', 'vitest', 'run', ...selected, `--shard=${process.env.PR_SHARD}/4`, '--maxWorkers=2', '--passWithNoTests']);
+  if (selected.length) pnpm(['exec', 'vitest', 'run', ...selected, `--shard=${process.env.PR_SHARD}/4`, '--maxWorkers=3', '--passWithNoTests']);
 } else if (mode === 'agent-eval') {
   if (existsSync('pr-build.tgz')) run('tar', ['-xzf', 'pr-build.tgz']);
   pnpm(['eval:agent']);
@@ -40,20 +40,16 @@ if (mode === 'build') {
 } else if (mode === 'contracts') {
   const lint = scope.lint.filter(file => existsSync(file));
   if (lint.length) pnpm(['exec', 'eslint', '--no-warn-ignored', ...lint]);
-  // Source contracts + whole-repo type-check & API docs surface stay on every PR so
-  // release validation never surprises after merge.
-  const checks = ['type-check', 'check:api-docs', 'check:architecture', 'check:dependency-policy', 'check:release-plan', 'check:harness-paths',
-    'check:no-removed-plugin-api', 'check:api-surface', 'check:plugin-runtime-api', 'check:feature-peers', 'check:doc-links',
-    'check:runtime-config-boundaries', 'check:plugin-runtime-migration-readiness', 'check:publishing-manifest',
-    'check:console-ui-styles', 'check:plugin', 'check:adapter-docs'];
+  // Whole-repo type-check plus every check:all entry that needs no build, so release
+  // validation never surprises after merge.
   const { spawn } = await import('node:child_process');
-  const queue = [...checks];
   const runCheck = command => new Promise((resolve, reject) => {
-    const child = spawn('pnpm', [command], { stdio: 'inherit', env: { ...process.env, NPM_TOKEN: '' } });
+    const child = spawn('pnpm', [command], { stdio: 'inherit', env: { ...process.env, NPM_TOKEN: '', HARNESS_SOURCE_ONLY: '1' } });
     child.once('error', reject);
     child.once('exit', code => code === 0 ? resolve() : reject(new Error(`${command} failed (${code})`)));
   });
-  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
-    while (queue.length) await runCheck(queue.shift());
-  }));
+  // Report both: one failure must not hide the other until the next push.
+  const results = await Promise.allSettled(['type-check', 'check:all'].map(runCheck));
+  const failed = results.filter(result => result.status === 'rejected');
+  if (failed.length) throw new Error(failed.map(result => result.reason.message).join('; '));
 } else throw new Error(`Unknown PR check: ${mode}`);

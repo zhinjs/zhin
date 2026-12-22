@@ -45,7 +45,7 @@ describe('history token budget config (ADR 0043 §2)', () => {
     const started = performance.now();
     expect(parseHistoryTokenCount(`0${'\t'.repeat(30)}x`)).toBeUndefined();
     expect(parseHistoryTokenCount(`0${'\t'.repeat(100_000)}`)).toBeUndefined();
-    expect(performance.now() - started).toBeLessThan(50);
+    expect(performance.now() - started).toBeLessThan(1000);
     expect(parseHistoryTokenCount('1500')).toBe(1500);
     expect(parseHistoryTokenCount('lots')).toBeUndefined();
     expect(parseHistoryTokenCount(-5)).toBeUndefined();

@@ -2,7 +2,7 @@
  * Convention entry: discover `adapters/icqq/index.ts` → defineAdapter.
  */
 import { defineAdapter, resolvePlatformRole } from 'zhin.js/adapter';
-import { QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
+import { QQ_FACE_REACTIONS } from '@zhin.js/adapter/onebot';
 import { IcqqAdapter } from '../../src/adapter.js';
 import type { IcqqEndpointConfig } from '../../src/protocol.js';
 

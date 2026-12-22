@@ -33,7 +33,7 @@ components/<name>/index.ts            component()    // import from zhin.js/comp
 middlewares/<name>/index.ts           middleware()   // import from zhin.js/middleware
 handlers/<name>/index.ts              handler()      // explicit event supports dotted runtime names
 tools/<name>/index.ts                 defineAgentTool()
-hooks/<name>/index.ts                 defineHook()         // import from zhin.js/agent
+hooks/<name>/index.ts                 defineHook()         // import from @zhin.js/agent/hooks; reserved, not loaded yet
 skills/<name>/SKILL.md                Markdown Skill SSOT
 skills/<name>/tools/<name>/index.ts   Skill-private defineAgentTool()
 agents/<name>/agent.json              Agent metadata SSOT

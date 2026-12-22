@@ -203,7 +203,7 @@ describe('@zhin.js/plugin-bilibili setup', () => {
       channelId: 'room', content: 'Already formatted notification', locale: 'en' })).rejects.toMatchObject({ code: 'unavailable' });
     expect(send).not.toHaveBeenCalled();
     expect(jobs).toMatchObject([{ id: 'bilibili/watch', cron: '*/90 * * * * *' }]);
-    expect(disposers).toHaveLength(1);
+    expect(disposers).toHaveLength(2);
   });
 
   it('falls back to memory without hosts', async () => {

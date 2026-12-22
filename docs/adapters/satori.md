@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/satori/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/satori/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=d00c89acce4ebdfe -->
+<!-- sync-adapter-docs:sha256=19458b0a93de3dc0 -->
 
 # @zhin.js/adapter-satori
 
@@ -133,6 +133,7 @@ SDK 会向 `path` 发送 POST，请求头 `Satori-Opcode: 0` 表示事件；每�
 | 现象 | 排查 |
 | --- | --- |
 | WS IDENTIFY 失败 | 检查 `baseUrl`、平台/用户标识与 token |
+| Webhook 返回 403 | 未配 `token` 时只接受本机直连；远端回调必须配置 `token` |
 | Webhook 无事件 | 确认路径、`Satori-Opcode: 0` 与 HTTP Host |
 | 401 | 检查 API、WS IDENTIFY 与 Webhook 使用的 token 是否一致 |
 | 发送目标错误 | 核对 `channel_id` 与 Conversation kind；DIRECT 才映射为 private |

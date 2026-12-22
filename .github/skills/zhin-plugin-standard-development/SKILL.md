@@ -26,7 +26,7 @@ user-invocable: true
 | `tools/<name>/index.ts` | `defineAgentTool()` |
 | `mcps/<name>/index.ts` | `defineMcp()` |
 | `schedules/<name>/index.ts` | `schedule()`；也可在 `plugin.ts` 注入 |
-| `hooks/<name>/index.ts` | `defineHook()` |
+| `hooks/<name>/index.ts` | `defineHook()`（预留，目前不会被加载） |
 | `pages/<name>/index.tsx` | `definePage()`（`nav/` / `footer/` 为布局槽） |
 | `skills/<name>/SKILL.md` | Markdown Skill |
 | `agents/<name>/agent.json` | Agent 元数据；提示词和边界文件与其同目录 |
@@ -91,7 +91,7 @@ Sass/SCSS、Less、Stylus、PostCSS 等样式构建；使用内联 style、主�
 | 出站改写 | `target: 'outbound'` | `middlewares/<name>/index.ts` |
 | 定时 | `schedule`，或 setup 注入 | `schedules/<name>/index.ts` / `plugin.ts` |
 | Handler | `handler`，显式声明事件 | `handlers/<name>/index.ts` |
-| Hook | `defineHook` | `hooks/<name>/index.ts` |
+| Hook | `defineHook`（预留，目前不会被加载） | `hooks/<name>/index.ts` |
 | 组件 | `component` | `components/<name>/index.tsx` |
 | AI 工具 | `defineAgentTool` | `tools/<name>/index.ts` |
 | Skill | `SKILL.md`，按需披露专用工具 | `skills/<name>/SKILL.md` |

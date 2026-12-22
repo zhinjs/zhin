@@ -142,14 +142,6 @@ export interface ChatClaimAdapters {
   readonly simulationOnly: boolean;
 }
 
-/** #1250 owner-hints-dead-end-sandbox-only: how the first owner is made when only simulation adapters are loaded. */
-export const CHAT_OWNER_SANDBOX_PATH = {
-  'zh-CN': '只装了模拟适配器（Sandbox），认领与绑定在这里都不被接受：在 Console 的 Sandbox 打开「以我的聊天身份发言」并发一条消息'
-    + '（会为你的 Console 账号建立 console-<用户 id> 身份），再到 Console「聊天角色」把全局 owner 授予这个身份。',
-  en: 'Only simulation adapters (the Sandbox) are loaded, where claims and bind codes are refused: turn on "Speak as my chat identity" in the Console Sandbox and send a message '
-    + '(it creates the identity console-<user id> for your Console account), then grant that identity global owner under Chat roles in the Console.',
-} as const;
-
 /** Process-wide claim state; {@link refresh} after the role store loaded. */
 export class ChatOwnerClaim {
   readonly #options: ChatOwnerClaimOptions;
@@ -216,11 +208,13 @@ export class ChatOwnerClaim {
 
   #logOpen(code: string, simulationOnly: boolean): void {
     // Never the code itself: the log reaches SystemLog and `GET /logs`.
-    this.#options.logger.warn(simulationOnly
-      ? `聊天角色：还没有全局 owner（聊天主人）。${CHAT_OWNER_SANDBOX_PATH['zh-CN']}`
-        + `接入真实平台后也可以在私聊中发送「认领 <码>」（码见 zhin status，哈希前缀 ${chatOwnerClaimCodeHash(code)}）。`
-        + ` (No global chat owner yet. ${CHAT_OWNER_SANDBOX_PATH.en})`
-      : `聊天角色：还没有全局 owner（聊天主人）。认领码见 zhin status（或本机 ${CHAT_OWNER_CLAIM_FILE}），`
+    if (simulationOnly) {
+      // Nothing to do before a chat platform is connected: `zhin status` has the full path.
+      this.#options.logger.info(`聊天角色：还没有聊天主人（全局 owner），试聊和普通指令不受影响。需要时在 Sandbox 打开「以我的聊天身份发言」，再到「聊天角色」授予，详见 zhin status（哈希前缀 ${chatOwnerClaimCodeHash(code)}）。`
+        + ' (No global chat owner yet; chatting and ordinary commands work without one. See zhin status.)');
+      return;
+    }
+    this.#options.logger.warn(`聊天角色：还没有全局 owner（聊天主人）。认领码见 zhin status（或本机 ${CHAT_OWNER_CLAIM_FILE}），`
         + `哈希前缀 ${chatOwnerClaimCodeHash(code)}；在私聊中直接向机器人发送「认领 <码>」（不需要命令前缀）即成为全局 owner。认领码一次性，实例重启后轮换。`
         + '也可以在 Console「聊天角色」页授予全局 owner。'
         + ` (No global chat owner yet: the claim code is shown by zhin status; hash prefix ${chatOwnerClaimCodeHash(code)}.)`);

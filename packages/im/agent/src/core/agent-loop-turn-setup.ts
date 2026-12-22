@@ -37,7 +37,7 @@ import { buildLlmToolsForProvider } from '../tool/deferred-resolution.js';
 import { DEFERRED_META_TOOL_NAMES, type ToolCatalogItem } from '../tool-catalog/types.js';
 import { resolveDeferredApiTools, residentToolNames } from '../tool-catalog/tool-catalog.js';
 import type { TurnEvent } from '../event/turn-event.js';
-import { scenePromptPartsForTurn } from '../context/turn-envelope.js';
+import { scenePromptPartsForTurn, sessionGuidanceForTurn } from '../context/turn-envelope.js';
 import { appendRuntimeContext } from '../context/turn-user-message.js';
 import { ExecutableToolRegistry } from '../tool/executable-tool-registry.js';
 import { withoutForbiddenShell } from '../plugin-runtime/native-bash-tool.js';
@@ -192,11 +192,12 @@ export async function prepareAgentLoopTurnSetup(
   const prepareReply = !!initialReplyRun && hasTools
     && ![...allTools, ...resolvedTools, ...(input.toolCatalog ?? [])].some(tool => tool.name === 'prepare_reply');
   type LlmToolsList = ReturnType<typeof agentToolsToLlmTools>;
-  const withReplyTransition = (tools: LlmToolsList): LlmToolsList => prepareReply ? [...tools, {
+  // First, so a tool loaded later in the session is still appended after everything already sent.
+  const withReplyTransition = (tools: LlmToolsList): LlmToolsList => prepareReply ? [{
     name: 'prepare_reply',
     description: 'When all work and tools are finished, call this alone to enter the final public answer. No tools are available afterwards.',
     inputJsonSchema: { type: 'object', properties: {}, additionalProperties: false },
-  }] : tools;
+  }, ...tools] : tools;
   const chatFailure: ChatFailureOptions | undefined = input.turnContext.origin.kind === 'im'
     ? { master: input.turnContext.principal.roles.includes('owner'), locale: input.turnContext.input?.locale }
     : undefined;
@@ -325,10 +326,13 @@ export async function prepareAgentLoopTurnSetup(
   // Prompt-cache layout: everything that varies by turn or sender (observed scene state, capability
   // availability, deferred tool index, network note) rides in the runtime-context
   // tail of the current user message, after the body. A change there no longer invalidates the
-  // cached history prefix. Only the bound conversation identity belongs in the session-stable tail.
+  // cached history prefix. Only the bound conversation identity and session guidance belong in the session-stable scene part.
   const runtimeTail: import('@zhin.js/ai').TextContentBlock[] = [];
   const scene = scenePromptPartsForTurn(input.turnContext);
   if (scene) promptParts = appendScene(promptParts, scene.identity);
+  // A delegated actor has its own session key, whose memory files nothing reads back.
+  const guidance = input.promptProfile.kind === 'delegated' ? undefined : sessionGuidanceForTurn(input.turnContext);
+  if (guidance) promptParts = appendScene(promptParts, guidance);
   if (scene?.state) runtimeTail.push(createPromptContextBlock('scene', scene.state));
   const capabilityTail = input.promptRuntime?.capabilityTail?.trim();
   if (capabilityTail) runtimeTail.push(createPromptContextBlock('turn-capabilities', capabilityTail));

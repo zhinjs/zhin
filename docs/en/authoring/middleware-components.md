@@ -368,7 +368,7 @@ return segment.html({ html: await renderToHtml(node), width: 640, text: 'Service
 Lowercase tags map to segment types and their attributes to segment data, with type hints: `text`, `image`, `mention`, `face`, `audio`, `video`, `file`, `record`, `voice`, `reply`, `forward`, `share`, `dice`, `rps`, `card`, `keyboard`, `action`, `markdown`, `link`, `qrcode`, `tts`, plus `button` with callbacks and the `html` boundary.
 
 - `<image src={...}>` takes a URL, path, base64 or `MediaRef`; `<image media={...} />` also works.
-- `<card {...payload} />` is a platform-native card handled by the adapter — **not** the library's `Card`.
+- `<card title="…">` with children is a cross-platform layout: the title, an optional `content` and the children (text, images, buttons) form one message in order, and no other attribute is accepted. `<card {...payload} />` without children is a platform-native card handled by the adapter. Neither is the library's `Card`.
 - `<markdown>` outputs a Markdown segment — **not** the library's `MarkdownView`.
 
 ### Middleware context

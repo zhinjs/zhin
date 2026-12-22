@@ -10,6 +10,11 @@
       "types": "./lib/index.d.ts",
       "development": "./src/index.ts",
       "import": "./lib/index.js"
+    },
+    "./onebot": {
+      "types": "./lib/onebot/index.d.ts",
+      "development": "./src/onebot/index.ts",
+      "import": "./lib/onebot/index.js"
     }
   },
   "files": [
@@ -52,6 +57,10 @@
       ".": {
         "types": "./lib/index.d.ts",
         "import": "./lib/index.js"
+      },
+      "./onebot": {
+        "types": "./lib/onebot/index.d.ts",
+        "import": "./lib/onebot/index.js"
       }
     }
   },

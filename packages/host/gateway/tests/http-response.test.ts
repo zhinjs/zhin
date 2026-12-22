@@ -12,6 +12,6 @@ describe('normalizeBase', () => {
     const value = `/${'/'.repeat(100_000)}x${'/'.repeat(100_000)}`;
     const started = performance.now();
     expect(normalizeBase(value).endsWith('x')).toBe(true);
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

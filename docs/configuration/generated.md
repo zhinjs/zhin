@@ -91,6 +91,7 @@ outline: [2, 3]
 | `database` | object | 否 | — | Database Host 与方言连接参数。 |
 | `database.dialect` | string | 否 | — | 数据库方言。 |
 | `database.filename` | string | 否 | — | SQLite 文件路径。 |
+| `database.historyRetentionDays` | integer \| string | 否 | — | 聊天历史保留天数，正整数；不写则一直保留。启动时与之后每小时删除更早的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要，删除后不能恢复（SQLite、MySQL、PostgreSQL）。原来没有 database 配置的项目要同时写 filename: .zhin/data.sqlite。 |
 | `database.mode` | string | 否 | — | SQLite 兼容模式字段。 |
 | `database.host` | string | 否 | — | 数据库主机。 |
 | `database.port` | number \| string | 否 | — | 网络数据库端口。 |
@@ -1162,7 +1163,7 @@ outline: [2, 3]
 | `lark.endpoints[].appId` | string | 是 | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | 是 | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | 否 | — | Lark encrypt key |
-| `lark.endpoints[].verificationToken` | string | 否 | — | Lark verification token |
+| `lark.endpoints[].verificationToken` | string | 否 | — | Lark verification token. Webhook mode needs this or encryptKey; without both, remote callbacks are rejected. |
 | `lark.endpoints[].webhookPath` | string | 否 | — | — |
 | `lark.endpoints[].apiBaseUrl` | string | 否 | — | — |
 | `lark.endpoints[].isFeishu` | boolean | 否 | — | — |
@@ -1620,7 +1621,7 @@ outline: [2, 3]
 | `telegram.webhook` | object | 否 | — | Webhook settings when polling is false. |
 | `telegram.webhook.domain` | string | 否 | — | — |
 | `telegram.webhook.path` | string | 否 | `"/telegram/webhook"` | — |
-| `telegram.webhook.secretToken` | string | 否 | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
+| `telegram.webhook.secretToken` | string | 否 | — | Verified via X-Telegram-Bot-Api-Secret-Token. Derived from the bot token when omitted. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | 否 | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | 否 | `"https://api.telegram.org"` | — |
 | `telegram.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |

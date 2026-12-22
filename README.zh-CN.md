@@ -42,12 +42,12 @@
 
 ## 10 行代码跑起来
 
-只需一个 `plugin.ts`，不要配置文件、不要数据库、不要模型 Key（[完整示例](./examples/single-file-bot/plugin.ts)）。Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`：
+命令可以全写在一个 `plugin.ts` 里，不要数据库、不要模型 Key（[完整示例](./examples/single-file-bot)）。先用[下面的命令](#30-秒快速开始)创建项目，再把这几行写进项目的 `plugin.ts`：
 
 ```ts
 import { command } from 'zhin.js'
 
-command('hello', () => 'Hello from Zhin! 👋', { description: '打招呼' })
+command('hi', () => 'Hello from Zhin! 👋', { description: '打招呼' })
 
 command(
   '问候',
@@ -69,13 +69,13 @@ command(
 不需要任何平台账号，也不需要模型 Key（要求 Node.js **≥22.19.0** 与 pnpm 9+）：
 
 ```bash
-npm create zhin-app my-bot -- -y --adapter sandbox
+npm create zhin-app my-bot -- -y
 cd my-bot
 pnpm dev          # zhin start --foreground：管理网关 + 你的 Bot，热重载
 ```
 
 1. **在 Console 里完成初始化**：打开终端打印的 Console 链接（`https://console.zhin.dev/?apiBaseUrl=…#token=…`，`#` 之后的初始化令牌不会离开浏览器），保持默认 SQLite，创建所有者账号。
-2. **在沙盒里聊天**：在 Console 打开「会话 → 沙盒」，发送 `/hello`。（独立页面 `http://127.0.0.1:8068/sandbox` 只在第 1 步之前免登录可用；创建所有者之后需要 Console API 令牌：顶栏用户名 →「个人设置」（`/account`）签发，粘贴到页面右上角。）
+2. **在沙盒里聊天**：在 Console 打开侧栏「会话」，发送 `/hello`。（也可以用独立页面 `http://127.0.0.1:8068/sandbox`，但它需要 Console API 令牌：顶栏用户名 →「个人设置」（`/account`）签发，粘贴到页面右上角。）
 3. **后台运行**：`npx zhin start`（之后用 `zhin status`、`zhin logs -f`、`zhin stop`）。
 
 完整步骤：[快速开始](./docs/getting-started/index.md) · 遇到环境问题先运行 `npx zhin doctor`。
@@ -115,8 +115,8 @@ export default command({
   execute: ({ params }) => (
     <card title={`📊 ${params.topic}`}>
       <text>点击按钮投票（纯文本平台可直接回复对应序号）：</text>
-      <button label="👍 赞成" onClick={(msg) => `已记录 ${msg.$sender.name} 投了 👍`} />
-      <button label="🤔 再议" onClick={(msg) => `已记录 ${msg.$sender.name} 投了 🤔`} />
+      <button label="👍 赞成" onClick={(msg) => `已记录 ${msg.sender?.name} 投了 👍`} />
+      <button label="🤔 再议" onClick={(msg) => `已记录 ${msg.sender?.name} 投了 🤔`} />
     </card>
   ),
 })
@@ -133,7 +133,7 @@ import { defineAgentTool } from '@zhin.js/tool'
 
 export default defineAgentTool<{ city: string }>({
   description: '查询城市实时天气',
-  parameters: Schema.object({
+  inputSchema: Schema.object({
     city: Schema.string().required().description('城市名称，如上海'),
   }),
   requiresApproval: 'never',

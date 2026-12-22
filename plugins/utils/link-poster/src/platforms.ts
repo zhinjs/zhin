@@ -1,7 +1,7 @@
 import type { LinkMeta } from './types.js'
 import { resolveLocale, type Locale } from 'zhin.js/i18n'
 import { messages as t } from './i18n.js'
-import { fetchPublic, readCappedBody } from './public-fetch.js'
+import { fetchPublic, readCappedBody, type PublicResponse } from './public-fetch.js'
 
 // ── 工具函数 ──────────────────────────────────────────────────────────────────
 
@@ -24,19 +24,19 @@ async function readText(res: Response): Promise<string> {
  * Fetch with redirects followed by hand. Every hop must pass `isAllowed` (the platform host
  * allow-list, or the structural image rule) AND resolve to public addresses only, so neither an
  * allowed short link nor a public CDN name pointing at a private address can reach an internal
- * host. One timeout bounds all hops and the body.
+ * host. One timeout bounds all hops and the body. `url` is where the redirects ended; the
+ * response itself is built from a pinned socket and has no `url` of its own.
  */
 async function fetchWithTimeout(
   url: string,
   init?: Omit<RequestInit, 'redirect' | 'signal'>,
   isAllowed: (url: string) => boolean = isSupportedLinkHost,
-): Promise<Response> {
-  const { response } = await fetchPublic(url, {
+): Promise<PublicResponse> {
+  return fetchPublic(url, {
     timeoutMs: FETCH_TIMEOUT,
     init,
     allow: (hop) => isAllowed(hop.href),
   })
-  return response
 }
 
 /**
@@ -64,7 +64,7 @@ async function imageToDataUri(url: string | undefined): Promise<string | undefin
   try {
     if (url.startsWith('//')) url = 'https:' + url
     if (url.startsWith('http:')) url = url.replace('http:', 'https:')
-    const res = await fetchWithTimeout(url, {
+    const { response: res } = await fetchWithTimeout(url, {
       headers: { Referer: new URL(url).origin, 'User-Agent': 'Mozilla/5.0' },
     }, isPublicImageUrl)
     if (!res.ok) return undefined
@@ -90,20 +90,26 @@ function formatNumber(n: number | undefined, locale?: Locale): string {
   return String(n)
 }
 
+const HTML_ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+/** Attribute values are HTML-encoded: an undecoded `&amp;` breaks signed cover URLs and shows up in titles. */
+function decodeEntities(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (whole, dec?: string, hex?: string, name?: string) => {
+    if (name) return HTML_ENTITIES[name.toLowerCase()] ?? whole
+    const code = dec ? Number.parseInt(dec, 10) : Number.parseInt(hex!, 16)
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole
+  })
+}
+
 function extractMeta(html: string, property: string): string | undefined {
-  // 匹配 <meta property="og:title" content="..."> 或 <meta name="..." content="...">
-  const re = new RegExp(
-    `<meta\\s+(?:property|name)=["']${property}["']\\s+content=["']([^"']*?)["']`,
-    'i',
-  )
-  const m = html.match(re)
-  if (m) return m[1]
-  // 反转属性顺序：content 在前
-  const re2 = new RegExp(
-    `<meta\\s+content=["']([^"']*?)["']\\s+(?:property|name)=["']${property}["']`,
-    'i',
-  )
-  return html.match(re2)?.[1]
+  // 匹配 <meta property="og:title" content="..."> 或 <meta name="..." content="...">，以及 content 在前的写法。
+  // The value ends at the quote it started with, so an apostrophe inside "..." does not cut it.
+  const value = `content=(?:"([^"]*)"|'([^']*)')`
+  const key = `(?:property|name)=["']${property}["']`
+  const match = html.match(new RegExp(`<meta\\s+${key}\\s+${value}`, 'i'))
+    ?? html.match(new RegExp(`<meta\\s+${value}\\s+${key}`, 'i'))
+  const raw = match?.[1] ?? match?.[2]
+  return raw === undefined ? undefined : decodeEntities(raw)
 }
 
 // ── Bilibili ──────────────────────────────────────────────────────────────────
@@ -113,14 +119,15 @@ const BILIBILI_RE = /(?:bilibili\.com\/video\/|b23\.tv\/)/i
 async function parseBilibili(url: string, locale?: Locale): Promise<LinkMeta | null> {
   // 短链跳转
   if (url.includes('b23.tv')) {
-    const res = await fetchWithTimeout(url)
-    url = res.url
+    const short = await fetchWithTimeout(url)
+    await short.response.body?.cancel()
+    url = short.url
   }
   const bvMatch = url.match(/BV[\w]+/)
   if (!bvMatch) return null
 
   const api = `https://api.bilibili.com/x/web-interface/view?bvid=${bvMatch[0]}`
-  const res = await fetchWithTimeout(api, {
+  const { response: res } = await fetchWithTimeout(api, {
     headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.bilibili.com/' },
   })
   const json = JSON.parse(await readText(res)) as any
@@ -158,7 +165,7 @@ async function parseGithub(url: string, locale?: Locale): Promise<LinkMeta | nul
   if (issueMatch) {
     const [, type, num] = issueMatch
     const apiType = type === 'pull' ? 'pulls' : 'issues'
-    const res = await fetchWithTimeout(
+    const { response: res } = await fetchWithTimeout(
       `https://api.github.com/repos/${owner}/${repo}/${apiType}/${num}`,
       { headers },
     )
@@ -179,7 +186,7 @@ async function parseGithub(url: string, locale?: Locale): Promise<LinkMeta | nul
   }
 
   // 仓库
-  const res = await fetchWithTimeout(`https://api.github.com/repos/${owner}/${repo}`, { headers })
+  const { response: res } = await fetchWithTimeout(`https://api.github.com/repos/${owner}/${repo}`, { headers })
   if (!res.ok) return null
   const d = JSON.parse(await readText(res)) as any
   return {
@@ -204,7 +211,7 @@ const DOUYIN_RE = /(?:douyin\.com\/video\/|v\.douyin\.com\/)/i
 
 async function parseDouyin(url: string, locale?: Locale): Promise<LinkMeta | null> {
   try {
-    const res = await fetchWithTimeout(url, {
+    const { response: res, url: finalUrl } = await fetchWithTimeout(url, {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1',
@@ -219,7 +226,7 @@ async function parseDouyin(url: string, locale?: Locale): Promise<LinkMeta | nul
       title,
       description: extractMeta(html, 'og:description'),
       cover: await imageToDataUri(extractMeta(html, 'og:image')),
-      url: res.url || url,
+      url: finalUrl,
       author: extractMeta(html, 'og:site_name') || t(locale)('douyin'),
     }
   } catch {
@@ -233,7 +240,7 @@ const XIAOHONGSHU_RE = /(?:xiaohongshu\.com\/(?:explore|discovery)|xhslink\.com\
 
 async function parseXiaohongshu(url: string, locale?: Locale): Promise<LinkMeta | null> {
   try {
-    const res = await fetchWithTimeout(url, {
+    const { response: res, url: finalUrl } = await fetchWithTimeout(url, {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1',
@@ -248,7 +255,7 @@ async function parseXiaohongshu(url: string, locale?: Locale): Promise<LinkMeta 
       title,
       description: extractMeta(html, 'og:description'),
       cover: await imageToDataUri(extractMeta(html, 'og:image')),
-      url: res.url || url,
+      url: finalUrl,
       author: extractMeta(html, 'author') || extractMeta(html, 'og:site_name') || t(locale)('xiaohongshu'),
     }
   } catch {

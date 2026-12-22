@@ -95,7 +95,7 @@ defaults:
 2. **提醒任务想"别烦我"**：assistant 的定时任务默认失败也通知。
    `assistant.defaults.notifyOnFailure: false` 关掉。
 3. **Console 连不上**：Console 里填 `http://127.0.0.1:8068`。第一次连接时用 `.env` 里的 `HTTP_TOKEN`（初始化令牌）创建所有者账号，
-   之后用账号登录（或先运行 `npx zhin console init`）；只想聊天可以直接打开 `http://127.0.0.1:8068/sandbox`。
+   之后用账号登录（或先运行 `npx zhin console init`），再到侧栏「会话」聊天。
 
 ## 后续扩展方向
 

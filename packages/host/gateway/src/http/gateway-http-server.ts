@@ -180,7 +180,7 @@ export class GatewayHttpServer {
       handle: (request, info) => this.#router.handle(request, info),
       upgrade: (request) => this.#upgrade(request),
       onListening: (address) => {
-        logger.info(formatCompact({ op: 'gateway_listening', origin: address.origin, base: this.apiBase }));
+        logger.debug(formatCompact({ op: 'gateway_listening', origin: address.origin, base: this.apiBase }));
       },
     }));
   }
