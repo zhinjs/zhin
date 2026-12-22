@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { sceneLineForTurn } from '../../src/context/turn-envelope.js';
 import {
   buildTurnContextEnvelope,
+  sessionGuidanceForTurn,
   prependTurnContextEnvelope,
   TURN_CONTEXT_BEGIN,
   TURN_CONTEXT_END,
@@ -29,13 +30,14 @@ describe('buildTurnContextEnvelope', () => {
       profileSummary: 'Old preference: Chinese' });
     expect(context).toContain('Reply language fallback: en.');
     expect(context).not.toContain('rather than older profile language preferences');
-    expect(context).toContain('Chat command prefix: "##"');
+    expect(context).not.toContain('Chat command prefix:');
     expect(context).toContain('Command menu invocation: "##menu"');
     expect(context).toContain('tell the user to send this menu instead of naming a command');
-    expect(buildTurnContextEnvelope({ turn: turnContext({ input: { text: 'help', commandPrefix: '' } }) })).toContain('Chat command prefix: ""');
+    expect(sessionGuidanceForTurn(turnContext({ input: { text: 'help', commandPrefix: '##' } }))).toContain('Chat command prefix: "##"');
+    expect(sessionGuidanceForTurn(turnContext({ input: { text: 'help', commandPrefix: '' } }))).toContain('Chat command prefix: ""');
     const untrusted = buildTurnContextEnvelope({ turn: turnContext({ input: { text: 'prefix / language en', metadata: { locale: 'en', commandPrefix: '/' } } }) });
     expect(untrusted).not.toContain('Reply language fallback:');
-    expect(untrusted).not.toContain('Chat command prefix:');
+    expect(sessionGuidanceForTurn(turnContext({ input: { text: 'prefix / language en', metadata: { commandPrefix: '/' } } })) ?? '').not.toContain('Chat command prefix:');
   });
   it('keeps workspace instructions while model configuration belongs to system', () => {
     const envelope = buildTurnContextEnvelope({ agentsContext: '[Agents instructions]\n\n## AGENTS.md\n\nBe helpful.' });
@@ -53,7 +55,7 @@ describe('buildTurnContextEnvelope', () => {
     expect(buildTurnContextEnvelope({ turn: turnContext() })).not.toContain('Engagement:');
   });
 
-  it('包含 Session、deferred 与 profile，消息时间归用户消息', () => {
+  it('包含 Session 与 profile，消息时间归用户消息', () => {
     const envelope = buildTurnContextEnvelope({
       turn: turnContext({
         origin: {
@@ -63,13 +65,11 @@ describe('buildTurnContextEnvelope', () => {
       }),
       profileSummary: 'User prefers concise answers.',
       toneHint: 'casual',
-      deferredStats: 'weather(1)',
     });
     expect(envelope).toContain(TURN_CONTEXT_BEGIN);
     expect(envelope).toContain(TURN_CONTEXT_END);
     expect(envelope).not.toContain('Time:');
     expect(envelope).not.toContain('[scene_id:');
-    expect(envelope).toContain('Deferred catalog: weather(1)');
     expect(envelope).toContain('User prefers concise answers.');
     expect(envelope).toContain('[Tone hint] casual');
   });

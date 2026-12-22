@@ -6,7 +6,6 @@ export interface TurnEnvelopeParts {
   /** 状态感知：最近社交事件（`[Scene events]`，ephemeral）。 */
   sceneEvents?: string;
   toneHint?: string;
-  deferredStats?: string;
   activeSkillsContext?: string;
   quoteSystemHint?: string;
   modelLine?: string;
