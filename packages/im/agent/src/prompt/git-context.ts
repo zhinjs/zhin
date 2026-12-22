@@ -14,7 +14,7 @@ const GIT_TIMEOUT_MS = 2000;
 const MAX_LINE_CHARS = 256;
 /** 同一 cwd 的摘要复用时长；短到不影响下一回合看到工具改动，长到能吸收同一时刻的并发回合。 */
 export const GIT_STATUS_TTL_MS = 2000;
-/** 不是 git 仓库时的复用时长：部署目录通常没有 .git，没必要每回合都起一个 git 进程。 */
+/** git 明确回答「不是仓库」时的复用时长（超时等其他错误不算）：部署目录通常没有 .git，没必要每回合都起一个 git 进程。 */
 export const GIT_STATUS_MISS_TTL_MS = 60_000;
 
 interface CacheEntry {
@@ -24,22 +24,25 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>();
 
+class NotARepositoryError extends Error {}
+
 function runGit(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile('git', args, { cwd, timeout: GIT_TIMEOUT_MS }, (err, stdout) => {
-      if (err) reject(err);
+    execFile('git', args, { cwd, timeout: GIT_TIMEOUT_MS, env: { ...process.env, LC_ALL: 'C' } }, (err, stdout, stderr) => {
+      if (err) reject(/not a git repository/i.test(stderr) ? new NotARepositoryError() : err);
       else resolve(stdout);
     });
   });
 }
 
-async function readGitStatusLine(cwd: string): Promise<string | null> {
+async function readGitStatusLine(cwd: string, onNotRepository: () => void): Promise<string | null> {
   let raw: string;
   try {
     // 非工作树（普通目录、.git 内部、裸仓库）时 git 以非零码退出 → null。
     // --branch 首行形如 `## main...origin/main [ahead 1]`；无提交时为 `## No commits yet on main`
     raw = await runGit(cwd, ['status', '--short', '--branch']);
-  } catch {
+  } catch (error) {
+    if (error instanceof NotARepositoryError) onNotRepository();
     return null;
   }
   const lines = raw.split('\n').filter(Boolean);
@@ -72,7 +75,7 @@ async function readGitStatusLine(cwd: string): Promise<string | null> {
 
 /**
  * 返回单行 git 摘要，如 `Git: main | 3M 1A 2? | ahead 1`；非 git 仓库或失败返回 null。
- * 同一 cwd 在 {@link GIT_STATUS_TTL_MS} 内复用上一次结果；null 复用 {@link GIT_STATUS_MISS_TTL_MS}。
+ * 同一 cwd 在 {@link GIT_STATUS_TTL_MS} 内复用上一次结果；确认不是仓库时复用 {@link GIT_STATUS_MISS_TTL_MS}。
  */
 export function getGitStatusLine(cwd: string): Promise<string | null> {
   const now = Date.now();
@@ -82,11 +85,12 @@ export function getGitStatusLine(cwd: string): Promise<string | null> {
   for (const [key, entry] of cache) {
     if (entry.expiresAt <= now) cache.delete(key);
   }
-  const value = readGitStatusLine(cwd);
-  const entry: CacheEntry = { expiresAt: now + GIT_STATUS_TTL_MS, value };
+  const entry: CacheEntry = {
+    expiresAt: now + GIT_STATUS_TTL_MS,
+    value: readGitStatusLine(cwd, () => { entry.expiresAt = now + GIT_STATUS_MISS_TTL_MS; }),
+  };
   cache.set(cwd, entry);
-  void value.then(line => { if (line === null) entry.expiresAt = now + GIT_STATUS_MISS_TTL_MS; });
-  return value;
+  return entry.value;
 }
 
 /** 清空缓存（测试用；或调用方明确知道仓库状态刚变化时）。 */

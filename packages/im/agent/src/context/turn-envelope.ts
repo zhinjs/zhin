@@ -107,9 +107,9 @@ export function scenePromptPartsForTurn(
 }
 
 /**
- * Facts that hold for the whole session, for the scene part of the system prompt. Only what no sender,
- * role or language can change belongs here: a change invalidates the cached history behind it (the dated
- * memory path does so once a day).
+ * Facts that hold for the whole session, for the scene part of the system prompt. Nothing that
+ * follows the sender's role or language belongs here: a change invalidates the cached history behind it
+ * (the dated memory path does so once a day, a Sandbox run with its own working directory when it changes).
  */
 export function sessionGuidanceForTurn(turn: TurnContextView | undefined): string | undefined {
   if (!turn) return undefined;

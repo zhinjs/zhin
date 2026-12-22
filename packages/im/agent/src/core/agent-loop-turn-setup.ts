@@ -330,7 +330,8 @@ export async function prepareAgentLoopTurnSetup(
   const runtimeTail: import('@zhin.js/ai').TextContentBlock[] = [];
   const scene = scenePromptPartsForTurn(input.turnContext);
   if (scene) promptParts = appendScene(promptParts, scene.identity);
-  const guidance = sessionGuidanceForTurn(input.turnContext);
+  // A delegated actor has its own session key, whose memory files nothing reads back.
+  const guidance = input.promptProfile.kind === 'delegated' ? undefined : sessionGuidanceForTurn(input.turnContext);
   if (guidance) promptParts = appendScene(promptParts, guidance);
   if (scene?.state) runtimeTail.push(createPromptContextBlock('scene', scene.state));
   const capabilityTail = input.promptRuntime?.capabilityTail?.trim();
