@@ -32,7 +32,7 @@ it.each([true, false])('closes a connection whose server falls silent (tls: %s)'
   const imap = defaultCreateImap(config.imap);
   const settings = (imap as unknown as { _config: { socketTimeout: number; authTimeout: number } })._config;
   expect(settings.socketTimeout).toBe(6 * 60_000); // later than the 5-minute IDLE refresh of `imap`
-  settings.socketTimeout = 300;
+  settings.socketTimeout = 1_000;
   settings.authTimeout = 60_000; // only the socket timeout may end this connection
   try {
     imap.on('error', () => undefined);

@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { WeixinIlinkEndpoint } from '../src/endpoint.js';
+import { loginWithQr } from '../src/login.js';
 import { WeixinIlinkStateStore } from '../src/credentials.js';
 import { resolveWeixinIlinkConfig } from '../src/protocol.js';
 import { idleIlinkTransport, idleIlinkUpdates } from './transport-fixture.js';
@@ -50,18 +51,20 @@ it('polls with the new token right after a relogin that follows an expired sessi
   } finally { await endpoint.stop(); rmSync(directory, { recursive: true, force: true }); }
 });
 
-it('ignores an expired reply for the old token that arrives while the relogin is still finishing', async () => {
+// The login service may confirm the scan without issuing a new token; the stored one stays in use.
+it.each(['new-token', 'old-token'])('is not paused by an expired reply that arrives while a relogin with %s is still finishing', async nextToken => {
+  vi.mocked(loginWithQr).mockResolvedValueOnce({ botToken: nextToken });
   const directory = mkdtempSync(join(tmpdir(), 'ilink-relogin-race-'));
   const config = resolveWeixinIlinkConfig({ id: 'relogin-race', botToken: 'old-token', dataDir: directory });
   const tokens: (string | undefined)[] = [];
   let expireOldPoll!: () => void;
   const getUpdates = vi.fn((options: { token?: string; abortSignal?: AbortSignal }) => {
     tokens.push(options.token);
-    if (options.token !== 'old-token') return idleIlinkUpdates(options);
+    if (tokens.length > 1) return idleIlinkUpdates(options);
     return new Promise<{ errcode: number }>(resolve => { expireOldPoll = () => resolve({ errcode: -14 }); });
   });
-  const notifyStart = vi.fn(async (options: { token?: string }) => {
-    if (options.token === 'new-token') {
+  const notifyStart = vi.fn(async () => {
+    if (tokens.length > 0) { // the call of the relogin, not of the first start
       expireOldPoll();
       await new Promise(resolve => setTimeout(resolve, 20));
     }
@@ -76,7 +79,8 @@ it('ignores an expired reply for the old token that arrives while the relogin is
     await endpoint.start(); endpoint.open();
     await vi.waitFor(() => expect(tokens).toEqual(['old-token']));
     await endpoint.endpoint.relogin();
-    await vi.waitFor(() => expect(tokens.at(-1)).toBe('new-token'));
+    await vi.waitFor(() => expect(tokens.length).toBeGreaterThan(1));
+    expect(tokens.at(-1)).toBe(nextToken);
     expect(endpoint.endpoint.getHealth()).toMatchObject({ pollingState: 'polling' });
     expect(endpoint.endpoint.getHealth().sessionPausedUntil).toBeUndefined();
   } finally { await endpoint.stop(); rmSync(directory, { recursive: true, force: true }); }

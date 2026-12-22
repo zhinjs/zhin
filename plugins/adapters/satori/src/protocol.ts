@@ -278,7 +278,7 @@ export async function callSatoriApi<T = unknown>(
   if (options.signal?.aborted) throw new EndpointDeliveryError('endpoint_inactive', 'Satori request ended before submission', 'not_sent', { cause: options.signal.reason });
   const body = JSON.stringify(params);
   // A server that accepts the request and never answers must not hold the caller (undici waits 300s).
-  const carriesMedia = resource === 'upload' || (resource === 'message' && method === 'create');
+  const carriesMedia = resource === 'upload' || (resource === 'message' && (method === 'create' || method === 'update'));
   const timeout = AbortSignal.timeout(carriesMedia ? MEDIA_HTTP_TIMEOUT_MS : HTTP_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   let res: Response;

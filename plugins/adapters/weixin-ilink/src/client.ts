@@ -228,6 +228,8 @@ export class WeixinIlinkClient extends EventEmitter {
           token: creds.botToken,
         });
       } finally {
+        // A poll that overlapped the login may have paused it again, even with an unchanged token.
+        this.#sessionGuard.resume();
         // The loop continues with the new token whether it was waiting or still polling with the old one.
         this.#pollPauseWake?.abort();
         this.#pollRequestAbort?.abort();
