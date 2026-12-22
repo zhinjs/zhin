@@ -274,6 +274,16 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     return this.#router.rememberFallback(conversation, generation, map, ttlMsOrContext);
   }
 
+  /** See {@link RuntimeInteractiveRouter.resolveQuickReply}. Ask only once no pending prompt took the message. */
+  resolveQuickReply(message: Message, snapshot?: RuntimeSnapshot, addressed?: boolean): string | undefined {
+    return this.#router.resolveQuickReply(message, snapshot, addressed);
+  }
+
+  /** See {@link RuntimeInteractiveRouter.releaseQuickReplyNumbers}. */
+  releaseQuickReplyNumbers(conversation: ConversationRef, payload: unknown): void {
+    this.#router.releaseQuickReplyNumbers(conversation, payload);
+  }
+
   async dispatch(message: Message, admission?: Admission, snapshot?: RuntimeSnapshot): Promise<boolean> {
     const effectiveSnapshot = snapshot ?? (message instanceof RuntimeMessage ? message[interactionOperationScope]()?.snapshot : undefined);
     const payload = this.#router.resolvePayload(message, { snapshot: effectiveSnapshot });

@@ -540,7 +540,7 @@ export async function executeInboundTurnSpine(
 export type InboundInteractionPort = Pick<
   RuntimeInteractionCoordinator<GenerationAdmissionGate>,
   'create' | 'createForMessage' | 'createFromUnknown' | 'dispatch' | 'resolveClaim'
-> & Partial<Pick<RuntimeInteractionCoordinator<GenerationAdmissionGate>, 'hasPendingAnswer' | 'resolveClaimDetailed'>>;
+> & Partial<Pick<RuntimeInteractionCoordinator<GenerationAdmissionGate>, 'hasPendingAnswer' | 'resolveClaimDetailed' | 'resolveQuickReply'>>;
 
 export interface InboundOutcome {
   readonly dispatch: MessageDispatchResult;

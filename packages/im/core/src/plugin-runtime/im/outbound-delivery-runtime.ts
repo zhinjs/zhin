@@ -17,7 +17,7 @@ import { OutboundRenderer, projectOutboundPayload, resolveOutboundPresentation, 
 import { flattenOutboundArray } from '../../built/outbound-content-arrays.js';
 import { requireAdapters } from './endpoint-runtime.js';
 import { formatConversationLog, previewMessageContent, type RuntimeMessageEvent, type RuntimeMessageRendering } from './message-events.js';
-import { collectButtonPayloads, type JsxButtonBatch, type PluginIncarnationRef, type RememberFallbackContext } from './interactive-router.js';
+import { collectButtonPayloads, collectQuickReplies, type JsxButtonBatch, type PluginIncarnationRef, type RememberFallbackContext } from './interactive-router.js';
 import type { RuntimeMessageDiagnostics } from './message-diagnostics.js';
 
 const logger = getLogger('im.outbound');
@@ -45,11 +45,15 @@ interface OutboundDeliveryContext {
     map: Record<string, string>,
     context?: number | RememberFallbackContext | PluginIncarnationRef,
   ): Record<string, string> | void;
+  /** Called before each delivery: numbers its text lists no longer pick earlier quick replies. */
+  releaseQuickReplyNumbers?(conversation: ConversationRef, payload: unknown): void;
   publish(event: RuntimeMessageEvent): void;
 }
 
 /** Internal transport continuation. Rendering, policy and middleware still own every submitted revision. */
 export interface OutboundDeliveryExecution {
+  /** Sender of the message a stream answers; a plain reply carries it in `SendRequest.incoming`. */
+  readonly askedBy?: string;
   send(request: import('@zhin.js/adapter').EndpointSendRequest): Promise<{
     readonly result?: EndpointSendResult;
     readonly confirmedContent?: readonly Segment[];
@@ -187,6 +191,8 @@ export class OutboundDeliveryRuntime {
                 replaced = await this.#renderer.render(replacement as SendContent, renderItemOptions);
               }
             }
+            const quickReplies = collectQuickReplies(replaced, request.incoming?.sender?.id ?? execution?.askedBy);
+            this.context.releaseQuickReplyNumbers?.(request.conversation, replaced);
             projection = await projectOutboundPayload(replaced, request.conversation, snapshot, {
               presentation, signal: renderOptions.signal,
               ...(request.locale ? { locale: request.locale } : {}),
@@ -195,6 +201,7 @@ export class OutboundDeliveryRuntime {
                 for (const value of Object.values(map)) buttonPayloads.add(value);
                 return this.context.rememberFallback(request.conversation, snapshot.generation, map, {
                   incarnation: fallbackIncarnation,
+                  ...(quickReplies ? { quickReplies } : {}),
                 });
               },
             });
