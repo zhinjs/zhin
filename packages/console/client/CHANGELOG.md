@@ -1,5 +1,11 @@
 # @zhin.js/client
 
+## 1.5.18
+
+### Patch Changes
+
+- 02669c6: Keep `createMessages` (`zhin.js/i18n`) and `useLocale` / `detectLocale` / `translate` (`@zhin.js/client`) as deprecated compatibility APIs so third-party plugins written against them keep working after the ADR 0071 i18n migration; docs now teach `createTranslator` / `useTranslations`.
+
 ## 1.5.17
 
 ### Patch Changes

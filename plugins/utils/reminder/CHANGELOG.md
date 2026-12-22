@@ -1,5 +1,14 @@
 # @zhin.js/plugin-reminder
 
+## 1.0.37
+
+### Patch Changes
+
+- Updated dependencies [685715d]
+  - @zhin.js/tool@1.1.37
+  - @zhin.js/page@1.3.12
+  - @zhin.js/skill@1.1.32
+
 ## 1.0.36
 
 ### Patch Changes
