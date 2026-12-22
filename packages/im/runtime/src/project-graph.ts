@@ -250,6 +250,8 @@ export class ProjectGraphService {
       // carrier 回退：继承自 @zhin.js/core 的 Feature 引用声明在 carrier 上，
       // 从引用包解析失败（未声明 / 未安装 / workspace 链接缺失）时改从 carrier 解析。
       if (featureCarrier) {
+        // The carrier's references to its own named providers resolve to the carrier itself.
+        if (reference.package === featureCarrier.name) return featureCarrier;
         // A Feature the carrier does not provide is the package's own: its error names the package to fix.
         const inherited = declaredPackageDependency(
           featureCarrier.packageJson.dependencies, featureCarrier.packageJson.optionalDependencies, reference.package,

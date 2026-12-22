@@ -726,6 +726,35 @@ describe('static Project Graph', () => {
     expect(graph.root.features.map((item) => item.key)).toEqual([`${await realpathResolved(root)}#schedule`]);
   });
 
+  it('resolves the platform carrier\'s references to its own named providers for a Root that depends only on zhin.js', async () => {
+    const root = await project({
+      root: { name: '@test/root', dependencies: { 'zhin.js': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts' } },
+      features: [{
+        directory: 'zhin-js',
+        json: {
+          name: 'zhin.js',
+          dependencies: { '@zhin.js/core': 'workspace:*' },
+          zhin: { protocol: 1, type: 'plugin', entry: './index.ts', features: [] },
+        },
+      }, {
+        directory: 'core',
+        json: {
+          name: '@zhin.js/core',
+          zhin: {
+            protocol: 1,
+            type: 'plugin',
+            entry: './index.ts',
+            features: [{ package: '@zhin.js/core', feature: 'schedule', api: '^1.0.0' }],
+            providers: { schedule: { entry: './schedule.ts', featureApi: '1.0.0' } },
+          },
+        },
+      }],
+    });
+    const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
+    const coreRoot = await realpathResolved(join(root, 'packages', 'core'));
+    expect(graph.root.features.map((item) => item.key)).toEqual([`${coreRoot}#schedule`]);
+  });
+
   it('does not read provider names from the object prototype', async () => {
     const root = await project({
       root: {

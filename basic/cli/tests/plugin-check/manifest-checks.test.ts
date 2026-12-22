@@ -88,6 +88,21 @@ describe('zhin manifest validation', () => {
     expect(problems.warnings).toEqual([expect.stringContaining('未声明 zhin.engine')]);
     expect(problems.errors).toEqual([expect.stringContaining('zhin.features 引用了 @zhin.js/command')]);
   });
+
+  it('lets only a named Feature reference name the package itself', () => {
+    const named = emptyProblems();
+    checkZhinManifest(createDirectory(), pluginManifest({}, {
+      features: [{ package: '@zhin.js/command', api: '^1.0.0' }, { package: 'zhin.js-example', feature: 'schedule' }],
+      providers: { schedule: { entry: './schedule.js' } },
+    }), named);
+    expect(named.errors).toEqual([]);
+
+    const bare = emptyProblems();
+    checkZhinManifest(createDirectory(), pluginManifest({}, {
+      features: [{ package: '@zhin.js/command', api: '^1.0.0' }, { package: 'zhin.js-example' }],
+    }), bare);
+    expect(bare.errors).toEqual([expect.stringContaining('zhin.features 引用了 zhin.js-example')]);
+  });
 });
 
 describe('peerDependencies policy', () => {
