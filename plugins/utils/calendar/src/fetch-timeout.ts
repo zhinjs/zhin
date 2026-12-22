@@ -9,6 +9,8 @@ export async function creatingEvent<T>(request: Promise<T>): Promise<T> {
     return await request;
   } catch (error) {
     if (error instanceof CalendarError && error.code === 'timeout') throw new CalendarError('createTimeout', error.params);
+    // The body stalled after the server had already answered.
+    if (error instanceof Error && error.name === 'TimeoutError') throw new CalendarError('createTimeout', { seconds: CALENDAR_REQUEST_TIMEOUT_MS / 1000 });
     throw error;
   }
 }

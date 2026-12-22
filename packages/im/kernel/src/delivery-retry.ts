@@ -41,7 +41,7 @@ export interface RetryableDelivery {
   /** Absolute time (epoch ms) after which the message is worthless; shortens the queue's window. */
   readonly expiresAt?: number;
   /**
-   * Asked before a waiting message is sent: false drops it. Use it for whatever may have changed
+   * Asked before a waiting message is sent: false drops it, an error asks again later. Use it for whatever may have changed
    * meanwhile, such as a removed subscription or a switched-off conversation.
    */
   readonly isCurrent?: () => boolean | Promise<boolean>;
@@ -136,26 +136,37 @@ export class DeliveryRetryQueue {
         this.#lanes.delete(key);
         return;
       }
-      try {
-        if (Date.now() >= item.expiresAt) {
-          this.#logger.warn(`waiting push expired: ${messageOf(lane.lastError)}`);
-        } else if (item.isCurrent && !await item.isCurrent()) {
-          this.#logger.info('waiting push dropped: no longer wanted');
-        } else if (this.#stopped) {
-          return;
-        } else {
-          await item.send();
-          lane.attempt = 0;
-          this.#logger.info('account is back, delivered a waiting push');
-        }
-      } catch (error) {
-        if (this.#stopped) return;
-        lane.lastError = error;
-        if (isOfflineDeliveryError(error) && Date.now() < item.expiresAt) {
+      if (Date.now() >= item.expiresAt) {
+        this.#logger.warn(`waiting push expired: ${messageOf(lane.lastError)}`);
+      } else {
+        let current: boolean;
+        try {
+          current = await item.isCurrent?.() ?? true;
+        } catch (error) {
+          // Nothing was sent and the answer is unknown (say, the database is down too): ask again later.
+          if (this.#stopped) return;
+          lane.lastError = error;
           this.#schedule(key, lane);
           return;
         }
-        this.#logger.warn(`waiting push dropped: ${messageOf(error)}`);
+        if (this.#stopped) return;
+        if (!current) {
+          this.#logger.info('waiting push dropped: no longer wanted');
+        } else {
+          try {
+            await item.send();
+            lane.attempt = 0;
+            this.#logger.info('account is back, delivered a waiting push');
+          } catch (error) {
+            if (this.#stopped) return;
+            lane.lastError = error;
+            if (isOfflineDeliveryError(error) && Date.now() < item.expiresAt) {
+              this.#schedule(key, lane);
+              return;
+            }
+            this.#logger.warn(`waiting push dropped: ${messageOf(error)}`);
+          }
+        }
       }
       // A stop during the send already emptied the lane.
       if (this.#stopped) return;

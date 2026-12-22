@@ -293,14 +293,19 @@ export class EarthquakeService {
         this.#rateLimitedCounts.set(key, (this.#rateLimitedCounts.get(key) ?? 0) + matching.length);
         continue;
       }
-      const content = this.#formatPush(matching, this.#rateLimitedCounts.get(key) ?? 0, resolveLocale(subscription.locale));
+      const skipped = this.#rateLimitedCounts.get(key) ?? 0;
       this.#rateLimitedCounts.delete(key);
       try {
         const push = this.#push;
-        const send = () => push(subscription, content);
+        const maxAgeMs = this.config.maxEventAgeMinutes * 60_000;
+        // A waiting alert leaves out the events that have become too old meanwhile.
+        const send = () => {
+          const recent = matching.filter((event) => this.#now() - event.primary.time < maxAgeMs);
+          return push(subscription, this.#formatPush(recent.length ? recent : matching, skipped, resolveLocale(subscription.locale)));
+        };
         const outcome = this.#retry ? await this.#retry.deliver({ key, send,
-          // Never an alert older than the configured age, nor one for a removed subscription.
-          expiresAt: Math.min(...matching.map((event) => event.primary.time)) + this.config.maxEventAgeMinutes * 60_000,
+          // Never only outdated events, nor an alert for a removed subscription.
+          expiresAt: Math.max(...matching.map((event) => event.primary.time)) + maxAgeMs,
           isCurrent: async () => await this.store.get(key) !== undefined }) : (await send(), 'sent');
         if (outcome === 'sent') pushed += 1;
         else queued += 1;

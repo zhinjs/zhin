@@ -182,7 +182,7 @@ export function createGoogleCalendarProvider(
       if (!response.ok)
         throw new CalendarError('createHttp', { provider: 'Google Calendar', status: response.status });
       return mapGoogleEvent(
-        (await response.json()) as Record<string, unknown>,
+        (await creatingEvent(response.json())) as Record<string, unknown>,
         options.timezone
       );
     },
@@ -287,7 +287,7 @@ export function createMicrosoftCalendarProvider(
       if (!response.ok)
         throw new CalendarError('createHttp', { provider: 'Microsoft Graph', status: response.status });
       return mapMicrosoftEvent(
-        (await response.json()) as Record<string, unknown>,
+        (await creatingEvent(response.json())) as Record<string, unknown>,
         options.timezone
       );
     },

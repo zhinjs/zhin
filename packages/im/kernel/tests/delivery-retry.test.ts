@@ -106,11 +106,15 @@ describe('DeliveryRetryQueue', () => {
     const gone = vi.fn(async () => {}), broken = vi.fn(async () => {}), kept = vi.fn(async () => {});
     gone.mockRejectedValueOnce(offline());
     await queue.deliver({ key: 'a', send: gone, isCurrent: async () => false });
-    await queue.deliver({ key: 'a', send: broken, isCurrent: () => { throw new Error('database closed'); } });
+    await queue.deliver({ key: 'a', send: broken, isCurrent: vi.fn(() => true).mockImplementationOnce(() => { throw new Error('database down'); }) });
     await queue.deliver({ key: 'a', send: kept, isCurrent: () => true });
     await vi.advanceTimersByTimeAsync(15_000);
     expect(gone).toHaveBeenCalledTimes(1);
+    // The check itself failed: undecided, so it stays and is asked again.
     expect(broken).not.toHaveBeenCalled();
+    expect(queue.pending).toBe(2);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(broken).toHaveBeenCalledTimes(1);
     expect(kept).toHaveBeenCalledTimes(1);
     expect(queue.pending).toBe(0);
   });

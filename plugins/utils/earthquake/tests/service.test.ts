@@ -331,6 +331,28 @@ describe('EarthquakeService.poll', () => {
     }
   });
 
+  it('leaves only the outdated quake out of a waiting alert', async () => {
+    vi.useFakeTimers({ now: NOW });
+    const retry = new DeliveryRetryQueue({ name: 'earthquake-test' });
+    try {
+      const usgs = mutableFeed((quakes) => usgsBody(quakes));
+      const { service, store, push, clock } = setup({ usgs: usgs.route }, { sources: ['usgs'], maxEventAgeMinutes: 60 }, retry);
+      await store.upsert(subscription({ minMagnitude: 0 }));
+      await service.poll();
+      push.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }));
+      usgs.state.quakes = [
+        { ...SICHUAN_USGS, time: NOW - 60 * 60_000 + 10_000 }, { ...JAPAN_USGS, time: NOW - 60_000 },
+      ];
+      expect(await service.poll()).toMatchObject({ queued: 1 });
+      expect(push.mock.calls[0]![1]).toContain('（2 条）');
+      clock.now = NOW + 15_000;
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(push).toHaveBeenCalledTimes(2);
+      expect(push.mock.calls[1]![1]).toContain('Honshu');
+      expect(push.mock.calls[1]![1]).not.toContain('（2 条）');
+    } finally { retry.stop(); vi.useRealTimers(); }
+  });
+
   it('skips overlapping ticks (single flight) and stops after stop()', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
