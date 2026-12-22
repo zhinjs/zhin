@@ -14,6 +14,9 @@ import {
   type EmailSdkLogTarget,
 } from './sdk-logger.js';
 
+/** Longer than the 5-minute IDLE refresh of `imap`, so a healthy quiet connection never hits it. */
+const IMAP_SOCKET_TIMEOUT_MS = 6 * 60_000;
+
 export interface EmailTransportLogOptions {
   readonly logLevel?: EmailSdkLogLevel;
   readonly endpointId?: string;
@@ -96,15 +99,19 @@ export function defaultCreateImap(
   const secrets = [...collectEmailSecrets(undefined, config), ...(options.secrets ?? [])];
   const target = options.logger ?? getAdapterLogger('email', options.endpointId ?? '');
   const debugTarget = logLevel === 'debug' && target.withLevel ? target.withLevel('debug') : target;
-  return new Imap({
+  // `@types/imap` does not declare `socketTimeout`, which `imap` 0.8 reads.
+  const imapConfig: Imap.Config & { readonly socketTimeout: number } = {
     user: config.user,
     password: config.password,
     host: config.host,
     port: config.port,
     tls: config.tls,
+    // Off by default: on a dead link the pending command would never return and no mail is checked again.
+    socketTimeout: IMAP_SOCKET_TIMEOUT_MS,
     ...(config.serverName ? { tlsOptions: { servername: config.serverName } } : {}),
     ...(logLevel === 'debug'
       ? { debug: (msg: string) => debugTarget.debug(truncatePreview(redactEmailLogText(msg, secrets), 2000)) }
       : {}),
-  }) as unknown as EmailImapTransport;
+  };
+  return new Imap(imapConfig) as unknown as EmailImapTransport;
 }

@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/milky/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/milky/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=d68d291a916d0f51 -->
+<!-- sync-adapter-docs:sha256=90b513e03663069c -->
 
 # @zhin.js/adapter-milky
 
@@ -44,7 +44,7 @@ pnpm add @zhin.js/adapter-milky
 出站：`send({ conversation, payload })` → HTTP `send_private_message` / `send_group_message`（payload 已由 gateway/core 渲染；无 segment-mapper）
 
 Endpoint 直接继承 `@imhelper/milky-v1` 的 `MilkyV1Client`；当前操作的 `$client` 就是该实际实例。插件可直接调用
-`$client.call()`、`getGroupList()` 等公开能力；`handler({ adapter: 'milky', event: ... })`
+`$client.call()`、`getGroupList()` 等公开能力；`defineHandler({ adapter: 'milky', event: ... })`
 使用 imhelper 的精确事件名与 payload 类型。HTTP、纯事件 WS/WSS 和 `ingest()` 都汇入同一个
 原生 Client 事件流；所属 `MilkyAdapter` 管理账号与运行实例，协议连接、鉴权、重连和心跳保留在该实际 Client 中。
 
@@ -64,7 +64,7 @@ plugins:
 milky:
   connection: ws
   reconnect_interval: 5000
-  heartbeat_interval: 30000
+  heartbeat_interval: 30000 # 连续 2 次心跳无任何应答即断开重连
   endpoints:
     - id: milky-bot
       baseUrl: "http://127.0.0.1:8080"

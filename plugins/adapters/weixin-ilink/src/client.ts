@@ -142,6 +142,8 @@ export class WeixinIlinkClient extends EventEmitter {
   #pollAbort?: AbortController;
   /** Aborts the in-flight long poll when input closes. */
   #pollRequestAbort?: AbortController;
+  /** Ends the current wait between polls. */
+  #pollPauseWake?: AbortController;
   #openWaiters: (() => void)[] = [];
   #pollPromise?: Promise<void>;
   #loginAbort?: AbortController;
@@ -216,11 +218,18 @@ export class WeixinIlinkClient extends EventEmitter {
         this.#buildQrOptions(),
       );
       this.#creds = creds;
-      await this.#notifyStart({
-        baseUrl: this.apiBaseUrl,
-        metadata: this.#metadata,
-        token: creds.botToken,
-      });
+      // Both belong to the replaced session: the typing config holds its token, the guard its cooldown (1 h).
+      this.#configManager = this.#createConfigManager(creds.botToken);
+      this.#sessionGuard.resume();
+      try {
+        await this.#notifyStart({
+          baseUrl: this.apiBaseUrl,
+          metadata: this.#metadata,
+          token: creds.botToken,
+        });
+      } finally {
+        this.#pollPauseWake?.abort();
+      }
       this.#lastPollError = undefined;
       this.#consecutivePollFailures = 0;
       this.#pollingState = 'polling';
@@ -232,6 +241,12 @@ export class WeixinIlinkClient extends EventEmitter {
     });
     this.#reloginPromise = task;
     return task;
+  }
+  #createConfigManager(token: string): WeixinConfigManager {
+    return new WeixinConfigManager(
+      { baseUrl: this.apiBaseUrl, metadata: this.#metadata, token, abortSignal: this.executionSignal },
+      (msg) => this.#sdkLogger.debug(msg),
+    );
   }
   #buildQrOptions(): WeixinIlinkQrLoginOptions {
     return {
@@ -411,15 +426,7 @@ export class WeixinIlinkClient extends EventEmitter {
         });
 
         this.executionSignal?.throwIfAborted();
-        this.#configManager = new WeixinConfigManager(
-          {
-            baseUrl: this.apiBaseUrl,
-            metadata: this.#metadata,
-            token: this.#creds.botToken,
-            abortSignal: this.executionSignal,
-          },
-          (msg) => this.#sdkLogger.debug(msg),
-        );
+        this.#configManager = this.#createConfigManager(this.#creds.botToken);
 
         this.#pollAbort = new AbortController();
         this.#pollingState = 'polling';
@@ -646,6 +653,14 @@ export class WeixinIlinkClient extends EventEmitter {
     return this.#open;
   }
 
+  /** Waits between polls; a successful relogin ends the wait early. */
+  async #pausePoll(ms: number, abortSignal: AbortSignal): Promise<void> {
+    const wake = new AbortController();
+    this.#pollPauseWake = wake;
+    await pause(ms, AbortSignal.any([abortSignal, wake.signal]));
+    if (this.#pollPauseWake === wake) this.#pollPauseWake = undefined;
+  }
+
   async #pollLoop(abortSignal: AbortSignal): Promise<void> {
     if (!this.#creds?.botToken) return;
 
@@ -659,7 +674,7 @@ export class WeixinIlinkClient extends EventEmitter {
         continue;
       }
       if (this.#sessionGuard.paused) {
-        await pause(this.#sessionGuard.remainingMs, abortSignal);
+        await this.#pausePoll(this.#sessionGuard.remainingMs, abortSignal);
         continue;
       }
 
@@ -697,7 +712,7 @@ export class WeixinIlinkClient extends EventEmitter {
             this.#lastPollError = 'session_expired';
             this.#consecutivePollFailures = 0;
             consecutiveFailures = 0;
-            await pause(this.#sessionGuard.remainingMs, abortSignal);
+            await this.#pausePoll(this.#sessionGuard.remainingMs, abortSignal);
             continue;
           }
           consecutiveFailures += 1;
@@ -705,9 +720,9 @@ export class WeixinIlinkClient extends EventEmitter {
           this.#lastPollError = resp.errmsg?.trim() || `api_error_${resp.errcode ?? resp.ret ?? 'unknown'}`;
           // 退避后不清零：对端持续挂时清零会让重试固定打满 RETRY_DELAY_MS。
           if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-            await pause(BACKOFF_DELAY_MS, abortSignal);
+            await this.#pausePoll(BACKOFF_DELAY_MS, abortSignal);
           } else {
-            await pause(RETRY_DELAY_MS, abortSignal);
+            await this.#pausePoll(RETRY_DELAY_MS, abortSignal);
           }
           continue;
         }
@@ -740,9 +755,9 @@ export class WeixinIlinkClient extends EventEmitter {
           error: err instanceof Error ? err.message : String(err),
         }));
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-          await pause(BACKOFF_DELAY_MS, abortSignal);
+          await this.#pausePoll(BACKOFF_DELAY_MS, abortSignal);
         } else {
-          await pause(RETRY_DELAY_MS, abortSignal);
+          await this.#pausePoll(RETRY_DELAY_MS, abortSignal);
         }
       }
     }

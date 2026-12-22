@@ -57,6 +57,8 @@ import { createLarkInboundMediaFetcher } from './inbound-media.js';
 
 /** 出站 HTTP 调用统一 30s 超时。 */
 const OUTBOUND_TIMEOUT_MS = 30_000;
+/** Files up to 30 MB take longer than a plain call. */
+const UPLOAD_TIMEOUT_MS = 120_000;
 /** Bot-info lookup for mention checks: bounded, and retried at most once a minute after a failure. */
 const BOT_OPEN_ID_TIMEOUT_MS = 5_000;
 const BOT_OPEN_ID_RETRY_MS = 60_000;
@@ -690,6 +692,7 @@ export class LarkClient extends SdkClient {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: form,
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
       });
       const data = await response.json() as LarkApiResponse;
       if (data.code === 0) {

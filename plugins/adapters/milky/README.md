@@ -52,7 +52,7 @@ plugins:
 milky:
   connection: ws
   reconnect_interval: 5000
-  heartbeat_interval: 30000
+  heartbeat_interval: 30000 # 连续 2 次心跳无任何应答即断开重连
   endpoints:
     - id: milky-bot
       baseUrl: "http://127.0.0.1:8080"
