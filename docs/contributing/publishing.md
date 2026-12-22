@@ -215,7 +215,6 @@ done < names.txt
 - [ ] `@zhin.js/permission` — `packages/im/permission`
 - [ ] `@zhin.js/prompt-section` — `packages/im/prompt-section`
 - [ ] `@zhin.js/runtime` — `packages/im/runtime`
-- [ ] `@zhin.js/schedule-feature` — `packages/im/schedule-feature`
 - [ ] `@zhin.js/skill` — `packages/im/skill`
 - [ ] `@zhin.js/tool` — `packages/im/tool`
 - [ ] `zhin.js` — `packages/im/zhin`

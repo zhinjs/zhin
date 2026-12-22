@@ -48,7 +48,6 @@
     "@zhin.js/game-kit": "workspace:*"
   },
   "devDependencies": {
-    "@zhin.js/schedule-feature": "workspace:*",
     "@zhin.js/testing": "workspace:*",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
@@ -93,7 +92,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/schedule-feature",
+        "package": "@zhin.js/core",
+        "feature": "schedule",
         "api": "^1.0.0"
       }
     ],
@@ -114,17 +114,13 @@
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",
     "@zhin.js/middleware": "workspace:^",
-    "zhin.js": "workspace:^",
-    "@zhin.js/schedule-feature": "workspace:^"
+    "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@zhin.js/command": {
       "optional": true
     },
     "@zhin.js/middleware": {
-      "optional": true
-    },
-    "@zhin.js/schedule-feature": {
       "optional": true
     }
   }

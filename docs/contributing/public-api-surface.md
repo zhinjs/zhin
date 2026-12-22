@@ -30,7 +30,7 @@
 | `defineAgentTool` | `experimental` | `@zhin.js/tool`（`tools/<name>/index.ts`） | `@zhin.js/tool` | AI 工具模块，Agent 自动发现 |
 | `defineAgentPromptSection` | `experimental` | `@zhin.js/prompt-section` | `@zhin.js/prompt-section` | generation-owned Prompt 分段，声明 layer、预算保留级别与适用 profile |
 | `defineMcp` | `experimental` | `@zhin.js/mcp-feature` | `@zhin.js/mcp-feature` | generation-owned MCP 连接（`mcps/<name>/index.ts`） |
-| `schedule` | `experimental` | `@zhin.js/schedule-feature` | `@zhin.js/schedule-feature` | generation-owned 定时任务（`schedules/<name>/index.ts` 或 `plugin.ts` 注入） |
+| `schedule` | `experimental` | `@zhin.js/core/feature/schedule` | `@zhin.js/core`（具名 provider `schedule`） | generation-owned 定时任务（`schedules/<name>/index.ts` 或 `plugin.ts` 注入） |
 
 > 注意：**没有 `defineAgentSkill`**。Agent 技能是纯 Markdown（`skills/<name>/SKILL.md`，由 `@zhin.js/skill` 的 `parseSkillMarkdown` 解析），不是代码符号。
 
@@ -47,7 +47,7 @@
 | `hooks/` | `experimental` | `@zhin.js/agent/hooks` | `hooks/<name>/index.ts`；Agent/Skill 私有 Hook 放在所属目录的同构 `hooks/` 下。只有创作类型，运行时目前不加载 `hooks/` |
 | `skills/<name>/SKILL.md` | `experimental` | `@zhin.js/skill` / Agent 发现 | Skill Markdown，可在同目录附带参考资料与脚本（随 npm 包发布） |
 | `mcps/` | `experimental` | `@zhin.js/mcp-feature` | `mcps/<name>/index.ts`，替代旧 connection 入口 |
-| `schedules/` | `experimental` | `@zhin.js/schedule-feature` | `schedules/<name>/index.ts`；也允许 `plugin.ts` 注入 |
+| `schedules/` | `experimental` | `@zhin.js/core`（具名 provider `schedule`） | `schedules/<name>/index.ts`；也允许 `plugin.ts` 注入 |
 | `pages/` | `experimental` | `@zhin.js/console-page` | `pages/<name>/index.ts(x)`；`nav` / `footer` 是布局槽 |
 
 ### Host Token（`context.resources.use(token)` 消费）

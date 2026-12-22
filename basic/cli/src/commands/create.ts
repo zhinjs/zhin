@@ -6,6 +6,7 @@ import { output } from '../utils/output.js';
 import { rootConfigFilesIn } from '../utils/project-root.js';
 import {
   CONVENTION_FEATURE_PACKAGES,
+  conventionFeature,
   featureApiRange,
   resolveStackRange,
 } from './new-plugin-manifest.js';
@@ -259,16 +260,18 @@ function objectField(manifest: JsonObject, field: string): JsonObject {
 }
 
 /** The `zhin.features` entry alone; see {@link declareFeature}. */
-function declareFeatureEntry(manifest: JsonObject, featurePackage: string): string[] {
+function declareFeatureEntry(manifest: JsonObject, featurePackage: string, feature?: string): string[] {
   const zhin = manifest.zhin as JsonObject;
   // Omitted features stay omitted: writing a list would make it authoritative and switch
   // convention inference off for the other directories.
   const features = Array.isArray(zhin.features) ? zhin.features as unknown[] : undefined;
-  const declared = features === undefined || features.some((entry) => entry === featurePackage
-    || (isObject(entry) && entry.package === featurePackage));
+  const declared = features === undefined || features.some((entry) => (feature === undefined && entry === featurePackage)
+    || (isObject(entry) && entry.package === featurePackage && entry.feature === feature));
   if (declared) return [];
-  features.push({ package: featurePackage, api: featureApiRange(featurePackage) });
-  return [`zhin.features 添加 ${featurePackage}（api ${featureApiRange(featurePackage)}）`];
+  const label = feature === undefined ? featurePackage : `${featurePackage}#${feature}`;
+  const api = featureApiRange(label);
+  features.push({ package: featurePackage, ...(feature !== undefined ? { feature } : {}), api });
+  return [`zhin.features 添加 ${label}（api ${api}）`];
 }
 
 /**
@@ -279,8 +282,14 @@ function declareFeatureEntry(manifest: JsonObject, featurePackage: string): stri
  * that are not declared as dependencies). Ranges follow the package's own zhin.js spec:
  * `workspace:` stays a workspace link, anything else gets the release range.
  */
-export function declareFeature(manifest: JsonObject, featurePackage: string, pluginDirectory: string): string[] {
-  const changes = declareFeatureEntry(manifest, featurePackage);
+export function declareFeature(
+  manifest: JsonObject,
+  featurePackage: string,
+  pluginDirectory: string,
+  /** `zhin.providers` name when the directory's provider is a named one (e.g. `schedule` of `@zhin.js/core`). */
+  feature?: string,
+): string[] {
+  const changes = declareFeatureEntry(manifest, featurePackage, feature);
   if (hasStackDependency(manifest, featurePackage)) return changes;
 
   const zhinSpec = ['peerDependencies', 'devDependencies', 'dependencies']
@@ -316,11 +325,12 @@ function isApp(manifest: JsonObject, directory: string): boolean {
  * An app is run, not published: a Feature it needs is a plain dependency. As an optional peer plus
  * devDependency (the plugin policy) it would be missing after a production install.
  */
-export function declareAppFeature(manifest: JsonObject, featurePackage: string, directory: string): string[] {
+export function declareAppFeature(manifest: JsonObject, featurePackage: string, directory: string, feature?: string): string[] {
   if (APP_INHERITED_FEATURES.has(featurePackage)) return [];
-  const changes = declareFeatureEntry(manifest, featurePackage);
+  const changes = declareFeatureEntry(manifest, featurePackage, feature);
   const dependencies = manifest.dependencies as JsonObject;
-  if (featurePackage in dependencies) return changes;
+  // `@zhin.js/core` (e.g. its `schedule` provider) comes with `zhin.js`, the platform carrier.
+  if (featurePackage in dependencies || featurePackage === '@zhin.js/core') return changes;
   const workspace = typeof dependencies['zhin.js'] === 'string' && dependencies['zhin.js'].startsWith('workspace:');
   const range = workspace ? 'workspace:*' : resolveStackRange(featurePackage, directory);
   dependencies[featurePackage] = range;
@@ -362,10 +372,10 @@ export function createConvention(options: CreateConventionOptions): CreateConven
     throw new CreateConventionError(`${file} 已存在；加 --force 覆盖`);
   }
 
-  const featurePackage = CONVENTION_FEATURE_PACKAGES[spec.directory]!;
+  const { package: featurePackage, feature } = conventionFeature(spec.directory);
   const manifest = structuredClone(plugin.manifest);
   const declare = isApp(manifest, plugin.directory) ? declareAppFeature : declareFeature;
-  const manifestChanges = declare(manifest, featurePackage, plugin.directory);
+  const manifestChanges = declare(manifest, featurePackage, plugin.directory, feature);
 
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, conventionTemplate(kind, segments, { parameter, event }), 'utf8');

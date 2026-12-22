@@ -24,7 +24,7 @@ import {
   type HandlerIndex,
 } from '@zhin.js/core/feature/handler';
 import middlewareFeature, { middlewareFeatureId, type MiddlewareIndex } from '@zhin.js/middleware';
-import scheduleFeature, { scheduleFeatureId, type ScheduleIndex } from '@zhin.js/schedule-feature';
+import scheduleFeature, { scheduleFeatureId, type ScheduleIndex } from '@zhin.js/core/feature/schedule';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { defineCommand } from '../src/command.js';
 import { defineHandler } from '../src/handler.js';
@@ -58,7 +58,7 @@ function createTempProject(name: string, entry = './bot.ts'): string {
         '@zhin.js/handler': '1.0.0',
         '@zhin.js/middleware': '1.0.0',
         '@zhin.js/component': '1.0.0',
-        '@zhin.js/schedule-feature': '1.0.0',
+        '@zhin.js/core': '1.0.0',
       },
       zhin: {
         protocol: 1,
@@ -69,7 +69,7 @@ function createTempProject(name: string, entry = './bot.ts'): string {
           { package: '@zhin.js/handler' },
           { package: '@zhin.js/middleware' },
           { package: '@zhin.js/component' },
-          { package: '@zhin.js/schedule-feature' },
+          { package: '@zhin.js/core', feature: 'schedule' },
         ],
         plugins: [],
       },
@@ -80,7 +80,7 @@ function createTempProject(name: string, entry = './bot.ts'): string {
     ['@zhin.js/handler', './handler.js'],
     ['@zhin.js/middleware', './middleware.js'],
     ['@zhin.js/component', './component.js'],
-    ['@zhin.js/schedule-feature', './schedule.js'],
+    ['@zhin.js/core', './schedule.js'],
   ] as const) {
     const pkgDir = join(dir, 'node_modules', ...pkgName.split('/'));
     mkdirSync(pkgDir, { recursive: true });
@@ -89,7 +89,9 @@ function createTempProject(name: string, entry = './bot.ts'): string {
       JSON.stringify({
         name: pkgName,
         type: 'module',
-        zhin: { protocol: 1, type: 'feature', entry: entryFile },
+        zhin: pkgName === '@zhin.js/core'
+          ? { protocol: 1, type: 'feature', providers: { schedule: { entry: entryFile } } }
+          : { protocol: 1, type: 'feature', entry: entryFile },
       }),
     );
   }

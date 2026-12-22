@@ -6,7 +6,7 @@ import {
   type ScheduleHost,
 } from '@zhin.js/kernel';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
-import scheduleFeature, { defineSchedule } from '../../../schedule-feature/src/index.js';
+import scheduleFeature, { defineSchedule } from '../../../core/src/feature/schedule/index.js';
 import { createScheduleHost } from '../../src/instance/schedule-host-installer.js';
 
 it('keeps real process schedules alive through failed HMR and switches callbacks only at publication', async () => {

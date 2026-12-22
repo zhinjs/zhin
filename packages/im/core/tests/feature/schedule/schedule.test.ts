@@ -14,7 +14,7 @@ import scheduleFeature, {
   defineSchedule,
   ScheduleIndex,
   scheduleFeatureId,
-} from '../src/index.js';
+} from '../../../src/feature/schedule/index.js';
 
 describe('Schedule Feature', () => {
   it('discovers schedules/<name>/index.ts and ignores sibling helpers', async () => {

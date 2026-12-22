@@ -180,7 +180,7 @@ export const CONVENTION_SOURCE_DIRECTORIES = [
  * The single source of truth lives in `@zhin.js/runtime`, which infers these packages for
  * `zhin.features`; `zhin plugin check` checks them and `zhin create` declares them.
  */
-export { CONVENTION_FEATURE_PACKAGES } from '@zhin.js/runtime';
+export { CONVENTION_FEATURE_PACKAGES, conventionFeature } from '@zhin.js/runtime';
 
 /** `zhin.features[].api` ranges: the major of each provider's `zhin.featureApi`. */
 const FEATURE_API_RANGES: Readonly<Record<string, string>> = {

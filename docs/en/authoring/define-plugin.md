@@ -507,7 +507,7 @@ A plugin truly requires only two fields; the minimal manifest is `"zhin": { "pro
 | `components/` | `@zhin.js/component` |
 | `middlewares/` | `@zhin.js/middleware` |
 | `handlers/` | `@zhin.js/handler` |
-| `schedules/` | `@zhin.js/schedule-feature` |
+| `schedules/` | `@zhin.js/core` (`feature: 'schedule'`) |
 | `tools/` | `@zhin.js/tool` |
 | `prompt-sections/` | `@zhin.js/prompt-section` |
 | `mcps/` | `@zhin.js/mcp-feature` |

@@ -125,7 +125,6 @@
     "@zhin.js/permission": "workspace:*",
     "@zhin.js/prompt-section": "workspace:*",
     "@zhin.js/schedule": "workspace:*",
-    "@zhin.js/schedule-feature": "workspace:*",
     "chalk": "^5.6.2",
     "open": "^11.0.0",
     "yaml": "^2.9.0"

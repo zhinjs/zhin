@@ -8,7 +8,7 @@
  * Rules (docs/contributing/publishing.md#发布包目录规范):
  *   - relative imports in packed .js/.mjs/.cjs resolve to packed files;
  *   - main / module / bin / exports targets of the published manifest are packed;
- *   - `zhin.entry` is packed JavaScript; test files are not packed;
+ *   - `zhin.entry` and each `zhin.providers.<name>.entry` are packed JavaScript; test files are not packed;
  *   - warnings for packed build configuration, unresolved source maps and dead TypeScript sources.
  */
 import * as path from 'node:path';
@@ -122,6 +122,16 @@ export async function findPackLayoutProblems({ files, manifest, readFile: read }
     const file = normalizePacked(entry);
     if (!RUNTIME_ENTRY.test(file)) errors.push(`zhin.entry -> ${entry} is not JavaScript`);
     else if (!packedSet.has(file)) errors.push(`zhin.entry -> ${entry} is not in the tarball`);
+  }
+  const providers = manifest.zhin && typeof manifest.zhin === 'object' ? manifest.zhin.providers : undefined;
+  if (providers && typeof providers === 'object') {
+    for (const [name, provider] of Object.entries(providers)) {
+      const providerEntry = provider && typeof provider === 'object' ? provider.entry : undefined;
+      if (typeof providerEntry !== 'string') continue;
+      const file = normalizePacked(providerEntry);
+      if (!RUNTIME_ENTRY.test(file)) errors.push(`zhin.providers.${name}.entry -> ${providerEntry} is not JavaScript`);
+      else if (!packedSet.has(file)) errors.push(`zhin.providers.${name}.entry -> ${providerEntry} is not in the tarball`);
+    }
   }
 
   const tests = packed.filter((file) => TEST_FILE.test(file));

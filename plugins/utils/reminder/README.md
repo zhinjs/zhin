@@ -5,7 +5,7 @@
 ## 安装
 
 ```bash
-pnpm add @zhin.js/command @zhin.js/schedule-feature
+pnpm add @zhin.js/command @zhin.js/core
 zhin install @zhin.js/plugin-reminder
 ```
 
@@ -13,7 +13,7 @@ zhin install @zhin.js/plugin-reminder
 
 ```json
 {
-  "features": [{ "package": "@zhin.js/schedule-feature" }],
+  "features": [{ "package": "@zhin.js/core/feature/schedule" }],
   "plugins": [
     { "package": "@zhin.js/plugin-reminder", "instanceKey": "reminder" }
   ]
