@@ -1,3 +1,4 @@
+import { stripInteractiveCommandText } from '../../built/interactive-segments/action.js';
 import { projectLocale, resolveLocale, type RuntimeSnapshot, type Locale } from '@zhin.js/kernel';
 import { interactionMessages as t } from '../../built/interaction-messages.js';
 import {
@@ -87,6 +88,8 @@ interface UserInteractionClaim {
   readonly incarnation?: PluginIncarnationRef;
   readonly isLiveFor: (generation: number, currentSnapshot?: RuntimeSnapshot) => boolean;
   readonly actions: ReadonlyMap<string, string>;
+  /** The options are numbered in the prompt text itself (no keyboard), and it is not an approval. */
+  readonly printsOwnNumbers: boolean;
   readonly classify?: (raw: string, action: boolean) => boolean;
   readonly owner?: string;
   readonly accept: (raw: string, action?: boolean) => boolean;
@@ -113,6 +116,8 @@ export interface PendingUserInteraction {
 }
 
 const ASK_ACTION_PREFIX = 'zhin:ask:';
+/** Stands in for a number that belongs to another keyboard; no option label or answer word equals it. */
+const OTHERS_NUMBER = `${ASK_ACTION_PREFIX}other-keyboard`;
 /** Claim subject of a prompt that anyone in the conversation may answer (`answeredBy: 'anyone'`). */
 const ANYONE_SUBJECT = '\u0000anyone';
 
@@ -358,8 +363,14 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     };
     const askAction = payload?.startsWith(ASK_ACTION_PREFIX) === true && claim.actions.has(payload);
     // "@bot 2" in a group answers the prompt: the mention itself is not part of the answer.
-    const plain = payload ?? message.content;
-    const text = message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
+    // A typed number that labels another live keyboard: a prompt without options reads it as typed. A prompt
+    // with options must neither take that keyboard's payload nor guess that its own 「1」 was meant, because
+    // that could confirm or approve something: it stays unanswered and is asked again. A list that prints its
+    // own numbers in the text means those numbers, except for approvals, which are answered by name then.
+    const othersNumber = payload !== undefined && !explicit && !claim.actions.has(payload)
+      && claim.actions.size > 0 && !claim.printsOwnNumbers && /^\d+$/u.test(stripInteractiveCommandText(message.content));
+    const plain = payload?.startsWith(ASK_ACTION_PREFIX) ? payload : message.content;
+    const text = othersNumber ? OTHERS_NUMBER : message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
     // An answer already taken (waiting for the prompt's delivery) is never displaced by a later message.
     if (!askAction && !claim.hasBuffered() && this.#escapes(message, text, classify, options)) {
       // An `anyone` prompt is not the sender's own: the message passes through and the prompt stays.
@@ -368,7 +379,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       return Object.freeze({ answerLike: false, escaped: true, notify: this.#takeExitNotice(this.#conversationKey(message)),
         ...(claim.owner ? { owner: claim.owner } : {}) });
     }
-    if (payload?.startsWith(ASK_ACTION_PREFIX)) {
+    if (!othersNumber && payload?.startsWith(ASK_ACTION_PREFIX)) {
       const answer = claim.actions.get(payload);
       if (answer !== undefined) return taken(answer, true);
       // Native stale callbacks never answer a new question. Plain text remains
@@ -705,6 +716,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       ...(incarnation ? { incarnation } : {}),
       isLiveFor,
       actions: answers,
+      printsOwnNumbers: prompt.optionsInDescription === true && prompt.purpose !== 'approval',
       ...(request.classify ? { classify: request.classify } : {}),
       ...(request.owner ? { owner: request.owner } : {}),
       answer,

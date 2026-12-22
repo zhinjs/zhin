@@ -209,6 +209,17 @@ describe('workflow routing contracts', () => {
     expect(JSON.stringify(ci)).not.toMatch(/--coverage|windows-latest/);
     // Release-only acceptance runs early, but only for changes that can reach what users install.
     expect(ci.jobs['package-verify'].if).toContain("needs.plan.outputs.package_verify == 'true'");
+    // Every check of the split job belongs to exactly one existing part, so none is skipped in both.
+    const verify = ci.jobs['package-verify'];
+    const parts = (verify.steps as { run?: string; if?: string }[]).filter(step => step.run)
+      .map(step => [step.run, [...(step.if ?? '').matchAll(/matrix\.part == '(\w+)'/g)].map(match => match[1])]);
+    expect(parts).toEqual([
+      ['pnpm check:pack-imports', ['packages']],
+      ['pnpm check:console-contract', ['packages']],
+      ['pnpm check:created-project', ['project']],
+      ['node scripts/check-plugin-scaffold.mjs --no-build', ['project']],
+    ]);
+    expect(verify.strategy).toEqual({ 'fail-fast': false, matrix: { part: ['packages', 'project'] } });
     // A Console main that is broken on its own must not block PRs, but must block a release.
     const contractEnv = (definition: { jobs: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> }) => Object.values(definition.jobs)
       .flatMap(job => job.steps ?? []).filter(step => step.run?.includes('check:console-contract')).map(step => step.env?.ZHIN_CONSOLE_TOLERATE_BROKEN_BASELINE);

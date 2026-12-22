@@ -39,14 +39,17 @@ export async function sendKookOutbound(
         const rows = item.data?.rows;
         if (!Array.isArray(rows) || !rows.length) throw new EndpointDeliveryError('invalid_payload', 'KOOK keyboard requires button rows', 'not_sent');
         for (const row of rows) {
-          if (!Array.isArray(row) || !row.length || row.length > 4) throw new EndpointDeliveryError('invalid_payload', 'KOOK button rows require 1-4 buttons', 'not_sent');
+          if (!Array.isArray(row) || !row.length) throw new EndpointDeliveryError('invalid_payload', 'KOOK button rows require at least one button', 'not_sent');
           const elements = row.map(button => {
             if (!button || typeof button !== 'object' || typeof button.label !== 'string' || !button.label.trim() || typeof button.payload !== 'string' || !button.payload) throw new EndpointDeliveryError('invalid_payload', 'KOOK buttons require label and payload', 'not_sent');
-            if (button.disabled || button.mode === 'command') throw new EndpointDeliveryError('unsupported_operation', 'KOOK disabled/command buttons are not implemented', 'not_sent');
+            if (button.mode === 'command') throw new EndpointDeliveryError('unsupported_operation', 'KOOK command buttons are not implemented', 'not_sent');
+            // An empty `click` is KOOK's button without any event, so a disabled one reports nothing back.
+            if (button.disabled) return { type: 'button', theme: 'secondary', value: '', click: '', text: { type: 'plain-text', content: button.label } };
             return { type: 'button', theme: button.style === 'danger' ? 'danger' : button.style === 'primary' ? 'primary' : 'secondary',
               value: button.payload, click: 'return-val', text: { type: 'plain-text', content: button.label } };
           });
-          modules.push({ type: 'action-group', elements });
+          // An action-group holds at most four buttons; a wider row continues in the next group.
+          for (let start = 0; start < elements.length; start += 4) modules.push({ type: 'action-group', elements: elements.slice(start, start + 4) });
         }
       } else if (item && typeof item === 'object' && item.type === 'share') {
         hasCard = true;
