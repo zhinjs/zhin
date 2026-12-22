@@ -44,3 +44,33 @@ it('preserves cancellation cause without copying private caller details into the
   const outcome = pending.catch(error => error); caller.abort(cause);
   const error = await outcome; expect(error.cause).toBe(cause); expect(error.message).not.toContain(cause.message);
 });
+
+describe('singleAttempt', () => {
+  const refused = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED', syscall: 'connect' });
+  const offline = { code: 'endpoint_disconnected', disposition: 'not_sent' };
+  it.each([
+    ['a refused connection', refused()],
+    ['a DNS failure', Object.assign(new Error('dns'), { code: 'EAI_AGAIN', syscall: 'getaddrinfo' })],
+    ['a connect timeout', Object.assign(new Error('timeout'), { code: 'ETIMEDOUT', syscall: 'connect' })],
+    ['a fetch cause', new TypeError('fetch failed', { cause: refused() })],
+    ['an SDK original', Object.assign(new Error('request'), { original: refused() })],
+    ['every address failing', Object.assign(new AggregateError([refused(), refused()]), { code: 'ECONNREFUSED' })],
+  ])('confirms %s as not sent', async (_name, error) => {
+    await expect(createEndpointOperation({ singleAttempt: true }).run(() => Promise.reject(error))).rejects.toMatchObject(offline);
+    await expect(createEndpointOperation().run(() => Promise.reject(error))).rejects.toBe(error);
+  });
+  it.each([
+    ['a reset', Object.assign(new Error('reset'), { code: 'ECONNRESET', syscall: 'read' })],
+    ['a read timeout', Object.assign(new Error('timeout'), { code: 'ETIMEDOUT', syscall: 'read' })],
+    ['a lost response', new TypeError('fetch failed', { cause: Object.assign(new Error('closed'), { code: 'UND_ERR_SOCKET' }) })],
+  ])('leaves %s undecided', async (_name, error) => {
+    await expect(createEndpointOperation({ singleAttempt: true }).run(() => Promise.reject(error))).rejects.toBe(error);
+  });
+  it('does not claim a partly submitted operation was not sent, nor blame the platform for a preparation failure', async () => {
+    const operation = createEndpointOperation({ singleAttempt: true });
+    const error = refused();
+    await expect(operation.prepare(() => Promise.reject(error))).rejects.toBe(error);
+    await operation.run(() => 'accepted');
+    await expect(operation.run(() => Promise.reject(error))).rejects.toBe(error);
+  });
+});

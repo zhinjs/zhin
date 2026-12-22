@@ -44,7 +44,7 @@ export async function sendSlackContent(
   client: SlackChatClient,
   { content, logger, signal, fetchMedia = fetchOutboundMedia, ...opts }: SlackContentRequest,
 ): Promise<SlackOutboundResult> {
-  const operation = createEndpointOperation({ signal });
+  const operation = createEndpointOperation({ signal, singleAttempt: true });
   const wire = formatOutboundWire(content);
   const threadTs = opts.threadTs ?? wire.replyTo;
   const blocks = [...wire.blocks];

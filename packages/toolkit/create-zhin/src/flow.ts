@@ -11,7 +11,7 @@ import {
   type AdapterSetupResult,
   type DatabaseConfig,
   type InitOptions,
-} from '@zhin.js/scaffold-wizard';
+} from './wizard/index.js';
 import type { CreateArgs } from './args.js';
 import type { Locale } from '@zhin.js/kernel';
 import { createText } from './messages.js';

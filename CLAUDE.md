@@ -28,7 +28,7 @@ pnpm eval:chat --workspace <dir> --model <profile-id> --judge <profile-id>  # Re
 
 # Bootstrap (first-time or after clean)
 pnpm prepare:logger     # Build @zhin.js/logger + install CLI deps
-pnpm prepare:cli        # Build scaffold-wizard + CLI + reinstall
+pnpm prepare:cli        # Build create-zhin-app (setup wizard) + CLI + reinstall
 
 # Single package
 pnpm --filter @zhin.js/core build
@@ -77,7 +77,7 @@ packages/host/gateway       # Management gateway (ADR 0054): IAM, terminal, proj
 basic/cli                   # `zhin` CLI: depends on the gateway, never on IM layers
 
 packages/console/{console,page,layout,pagemanager,client,ui}  # 控制台栈（平行，不经 IM 发送链）；console = @zhin.js/console（契约，/plugin、/entries 子路径）；ui = @zhin.js/ui（浏览器组件库，ADR 0063）
-packages/toolkit/{create-zhin,components,tailwind,html-renderer}         # 脚手架与渲染库
+packages/toolkit/{create-zhin,components}                                # 脚手架与渲染库
 ```
 
 **禁止的导入**：kernel 不能导入 ai/core/agent/zhin；ai 不能导入 core/agent/zhin；core 不能导入 agent/zhin；kernel 是插件与 Feature 包的底座，插件可以直接导入它（普通插件优先从 `zhin.js` 导入）。

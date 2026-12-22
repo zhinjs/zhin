@@ -184,6 +184,7 @@ export interface EndpointManagement {
   removeGroupBlacklist?(request: EndpointGroupBlacklistChangeRequest): Promise<EndpointGroupBlacklistChangeResult>;
 }
 
+export { endpointUnreachableError } from './connection-failure.js';
 export { createEndpointOperation } from './endpoint-operation.js';
 export type { EndpointOperation, EndpointOperationOptions } from './endpoint-operation.js';
 

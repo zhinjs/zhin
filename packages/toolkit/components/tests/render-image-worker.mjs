@@ -1,10 +1,9 @@
-import { createRequire } from 'node:module';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createHtmlRenderer } from '../../html-renderer/src/index.ts';
+import { stop } from '@pixel.js/shotium';
+import { createHtmlRenderer } from '../src/html/index.ts';
 
-const requireRenderer = createRequire(new URL('../../html-renderer/package.json', import.meta.url));
 const cacheDir = await mkdtemp(join(tmpdir(), 'zhin-component-shotium-'));
 const renderer = createHtmlRenderer({ cacheDir });
 // Startup (module graph through tsx, Chromium launch) is load-dependent; do it before announcing
@@ -14,7 +13,7 @@ try { await renderer.render('<div style="width:8px;height:8px;background:#000"><
 catch (error) { startupError = error.stack ?? String(error); }
 process.on('message', async (request) => {
   if (request.stop) {
-    try { await requireRenderer('@pixel.js/shotium').stop(); }
+    try { await stop(); }
     finally { await rm(cacheDir, { recursive: true, force: true }); process.disconnect(); }
     return;
   }

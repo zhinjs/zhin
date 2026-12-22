@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { withScaffoldVersionRanges } from '@zhin.js/scaffold-wizard';
+import { withScaffoldVersionRanges } from 'create-zhin-app/wizard';
 
 /**
  * A bot project runs `zhin start` in production too: the CLI starts the management gateway,

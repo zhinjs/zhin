@@ -39,7 +39,7 @@ import {
 import { importProjectInstanceCli } from '../utils/project-instance.js';
 import { isLegacyScript, LEGACY_PROJECT_SCRIPTS, RECOMMENDED_PROJECT_SCRIPTS, REMOVED_PROJECT_SCRIPTS, removedProjectScriptReplacement } from '../plugin-runtime/migrate/start-scripts.js';
 import { gatewayRangeFor, isBotProjectDirectory, withStartStackDependencies } from '../plugin-runtime/migrate/start-stack-dependencies.js';
-import { isAiEnabledInConfig, withScaffoldVersionRanges } from '@zhin.js/scaffold-wizard';
+import { isAiEnabledInConfig, withScaffoldVersionRanges } from 'create-zhin-app/wizard';
 import { cachedRegistryLookup, npmRegistryLookup, type RegistryLookup } from '../utils/registry-version.js';
 import { pinnedPnpmMajor, syncNativeBuildAllowance, usesPnpm, type PnpmVersionProbe } from '../utils/native-build-deps.js';
 import { isExactVersionSpecifier, isLocalDependencySpecifier, isPinnedSpecifier } from '../utils/dependency-specifiers.js';

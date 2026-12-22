@@ -53,10 +53,10 @@ together with the resource artifact. If later processes and cleanup steps cannot
 retrying in place does not recover the runner. The same commit passing on a different runner only
 proves that one environment failure recovered, not that an intermittent problem is fixed.
 
-If you get an error about `@zhin.js/scaffold-wizard` not being found before working on CLI or create-zhin-app, build it first (output goes to `lib/`; Node cannot resolve it before building):
+If you get an error about `create-zhin-app/wizard` not being found before working on CLI or create-zhin-app, build it first (output goes to `lib/`; Node cannot resolve it before building):
 
 ```bash
-pnpm --filter @zhin.js/scaffold-wizard build   # or pnpm prepare:cli
+pnpm --filter create-zhin-app build   # or pnpm prepare:cli
 ```
 
 ## Harness CI Gates (pnpm check:all)

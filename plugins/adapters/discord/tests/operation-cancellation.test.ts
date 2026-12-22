@@ -7,7 +7,7 @@ import { createHttpHost } from '@zhin.js/http/node';
 import { adapterFeatureId } from 'zhin.js/adapter';
 import { capabilityId, rootPluginId } from 'zhin.js';
 import { discordFixture } from './fixture.js';
-import { DiscordGatewayEndpoint, DiscordInteractionsEndpoint } from '../src/endpoint.js';
+import { DiscordGatewayEndpoint, DiscordInteractionsEndpoint, DiscordRestClient } from '../src/endpoint.js';
 import { resolveDiscordConfig } from '../src/protocol.js';
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
 const identity = capabilityId(rootPluginId(), adapterFeatureId, 'discord');
@@ -19,6 +19,16 @@ async function gatewayFixture(methods: object) {
   const conversation = { endpoint: { adapter: 'discord', id: f.canonicalId }, kind: 'channel' as const, id: 'channel' };
   return { ...f, conversation };
 }
+it('confirms a send as not sent when Discord cannot be reached, in the channel lookup or the message request', async () => {
+  const refused = async () => { throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED', syscall: 'connect' }); };
+  const offline = { code: 'endpoint_disconnected', disposition: 'not_sent' };
+  for (const fetch of [refused, async () => ({ isSendable: () => true, send: refused })]) {
+    const f = await gatewayFixture({ channels: { fetch } });
+    try { await expect(f.send({ conversation: f.conversation, payload: 'hello' })).rejects.toMatchObject(offline); } finally { await f.stop(); }
+  }
+  const rest = new DiscordRestClient('synthetic', async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('dns'), { code: 'ENOTFOUND' }) }); });
+  await expect(rest.createMessage({ channelId: 'channel', body: { content: 'hello' } })).rejects.toMatchObject(offline);
+});
 it('cancels a pending Gateway channel lookup before a native send can be submitted', async () => {
   const lookup = deferred<{ isSendable(): boolean; send: ReturnType<typeof vi.fn> }>(), send = vi.fn(async () => ({ id: 'late' }));
   const fetch = vi.fn(() => lookup.promise), f = await gatewayFixture({ channels: { fetch } }), caller = new AbortController();

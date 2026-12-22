@@ -165,15 +165,15 @@ importers:
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../packages/im/runtime
-      '@zhin.js/scaffold-wizard':
-        specifier: workspace:*
-        version: link:../../packages/toolkit/scaffold-wizard
       chalk:
         specifier: ^5.6.2
         version: 5.6.2
       commander:
         specifier: ^15.0.0
         version: 15.0.0
+      create-zhin-app:
+        specifier: workspace:*
+        version: link:../../packages/toolkit/create-zhin
       cross-spawn:
         specifier: ^7.1.0
         version: 7.1.2
@@ -673,6 +673,9 @@ importers:
       '@ai-sdk/openai-compatible':
         specifier: ^3.0.18
         version: 3.0.18(zod@4.6.7)
+      '@pixel.js/shotium':
+        specifier: ^0.12.1
+        version: 0.12.1
       '@zhin.js/adapter-dingtalk':
         specifier: workspace:*
         version: link:../../plugins/adapters/dingtalk
@@ -748,9 +751,6 @@ importers:
       '@zhin.js/gateway':
         specifier: workspace:*
         version: link:../../packages/host/gateway
-      '@zhin.js/html-renderer':
-        specifier: workspace:*
-        version: link:../../packages/toolkit/html-renderer
       '@zhin.js/jsx':
         specifier: workspace:*
         version: link:../../packages/im/jsx
@@ -1090,9 +1090,9 @@ importers:
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
-      '@zhin.js/scaffold-wizard':
+      create-zhin-app:
         specifier: workspace:*
-        version: link:../../toolkit/scaffold-wizard
+        version: link:../../toolkit/create-zhin
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
@@ -1803,19 +1803,28 @@ importers:
       marked:
         specifier: ^16.4.2
         version: 16.4.2
+      postcss:
+        specifier: 8.5.25
+        version: 8.5.25
+      postcss-value-parser:
+        specifier: 4.2.0
+        version: 4.2.0
       shiki:
         specifier: ^2.5.0
         version: 2.5.0
+      tailwindcss:
+        specifier: 4.3.3
+        version: 4.3.3
     devDependencies:
+      '@pixel.js/shotium':
+        specifier: ^0.12.1
+        version: 0.12.1
+      '@types/node':
+        specifier: ^26.1.2
+        version: 26.1.2
       '@types/pngjs':
         specifier: ^6.0.5
         version: 6.0.5
-      '@zhin.js/html-renderer':
-        specifier: workspace:*
-        version: link:../html-renderer
-      '@zhin.js/tailwind':
-        specifier: workspace:*
-        version: link:../tailwind
       html-react-parser:
         specifier: ^6.1.5
         version: 6.1.5(@types/react@19.2.18)(react@19.2.8)
@@ -1827,50 +1836,6 @@ importers:
         version: 6.0.3
 
   packages/toolkit/create-zhin:
-    dependencies:
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../../im/kernel
-      '@zhin.js/scaffold-wizard':
-        specifier: workspace:*
-        version: link:../scaffold-wizard
-      chalk:
-        specifier: ^5.6.2
-        version: 5.6.2
-      fs-extra:
-        specifier: ^11.4.0
-        version: 11.4.0
-      inquirer:
-        specifier: ^14.0.2
-        version: 14.0.2(@types/node@26.1.2)
-      yaml:
-        specifier: ^2.9.0
-        version: 2.9.0
-    devDependencies:
-      '@types/fs-extra':
-        specifier: ^11.0.4
-        version: 11.0.4
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/toolkit/html-renderer:
-    dependencies:
-      '@pixel.js/shotium':
-        specifier: ^0.12.1
-        version: 0.12.1
-    devDependencies:
-      '@zhin.js/core':
-        specifier: workspace:*
-        version: link:../../im/core
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/toolkit/scaffold-wizard:
     dependencies:
       '@zhin.js/kernel':
         specifier: workspace:*
@@ -1909,25 +1874,6 @@ importers:
 
   packages/toolkit/speech:
     devDependencies:
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/toolkit/tailwind:
-    dependencies:
-      postcss:
-        specifier: 8.5.25
-        version: 8.5.25
-      postcss-value-parser:
-        specifier: 4.2.0
-        version: 4.2.0
-      tailwindcss:
-        specifier: 4.3.3
-        version: 4.3.3
-    devDependencies:
-      '@zhin.js/jsx':
-        specifier: workspace:*
-        version: link:../../im/jsx
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4620,12 +4566,15 @@ importers:
 
   plugins/utils/link-poster:
     dependencies:
+      '@pixel.js/shotium':
+        specifier: ^0.12.1
+        version: 0.12.1
+      '@zhin.js/components':
+        specifier: workspace:*
+        version: link:../../../packages/toolkit/components
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/html-renderer':
-        specifier: workspace:*
-        version: link:../../../packages/toolkit/html-renderer
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware

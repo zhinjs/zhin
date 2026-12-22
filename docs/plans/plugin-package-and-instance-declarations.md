@@ -244,10 +244,10 @@ pnpm exec vitest run basic/cli/tests/plugin-management.test.ts basic/cli/tests/p
 pnpm exec vitest run basic/cli/tests/plugin-runtime
 
 # P6：用户创建/向导与发布消费路径
-pnpm --filter @zhin.js/scaffold-wizard test
+pnpm --filter create-zhin-app test
 pnpm --filter create-zhin-app test
 pnpm exec vitest run basic/cli/tests/new-integration.test.ts basic/cli/tests/setup-save.test.ts tests/docs/first-plugin-runtime.test.ts
-pnpm --filter @zhin.js/scaffold-wizard build
+pnpm --filter create-zhin-app build
 pnpm check:plugin-scaffold
 pnpm check:created-project
 
@@ -272,7 +272,7 @@ pnpm check:all
 - 作者契约：[PluginDefinition](../../packages/im/kernel/src/plugin.ts)、[Token](../../packages/im/kernel/src/token.ts)、[Schema reader](../../packages/im/runtime/src/plugin-config-schema.ts)、[配置组合](../../packages/im/runtime/src/config-composer.ts)。
 - 候选提交：[RootRuntime](../../packages/im/runtime/src/root-runtime.ts)、[RuntimeInputPlanner](../../packages/im/runtime/src/runtime-input-planner.ts)、[TopologyGenerationPreparer](../../packages/im/runtime/src/topology-generation-preparer.ts)、[ConfigFileDocument](../../packages/im/runtime/src/config-file/config-file-document.ts)。
 - 管理和展示：[lifecycle store](../../packages/im/runtime/src/host/plugin-lifecycle-store.ts)、[workflow](../../packages/host/gateway/src/plugin-management/workflow.ts)、[旧卸载入口](../../basic/cli/src/commands/uninstall.ts)、[Console Schema catalog](../../packages/host/gateway/src/config/plugin-schema-catalog.ts)。
-- 创建与迁移：[wizard apply](../../packages/toolkit/scaffold-wizard/src/apply.ts)、[create workspace](../../packages/toolkit/create-zhin/src/workspace.ts)、[CLI migrate](../../basic/cli/src/commands/migrate.ts)。`migrate instances` 为独立实例迁移入口，不与普通依赖升级隐式绑定。
+- 创建与迁移：[wizard apply](../../packages/toolkit/create-zhin/src/wizard/apply.ts)、[create workspace](../../packages/toolkit/create-zhin/src/workspace.ts)、[CLI migrate](../../basic/cli/src/commands/migrate.ts)。`migrate instances` 为独立实例迁移入口，不与普通依赖升级隐式绑定。
 
 用户已确认第 1 节扁平格式和直接破坏性更新，P0–P7 按此范围实施。若调整主配置位置、包内组合归属或兼容策略，应先改本文和 fixture，再开始相应实现；不在实施途中以局部修补悄悄改变公共契约。
 

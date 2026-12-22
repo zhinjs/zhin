@@ -15,7 +15,7 @@
 | **AI** | `+ @zhin.js/agent zod ai` | +~12–15MB | ZhinAgent、会话、工具、压缩 |
 | **Provider** | `+ @ai-sdk/openai` 等 | 按厂商 | 大模型调用 |
 | **MCP** | `+ @modelcontextprotocol/sdk` | +~数 MB | MCP Client |
-| **Rich media** | `+ @zhin.js/html-renderer` | 按平台（含原生引擎） | 出站 `html` / `markdown` 转 PNG（未装则降级 text） |
+| **Rich media** | `+ @zhin.js/components @pixel.js/shotium` | 按平台（含原生引擎） | 出站 `html` / `markdown` 转 PNG（未装则降级 text） |
 | **Speech** | `+ @zhin.js/speech` | +~数 MB | 入站 STT、出站 TTS、`segment.tts`（未装则 warn 降级） |
 <!-- #endregion tiers-table -->
 
@@ -26,7 +26,7 @@
 | **AI** | `+ @zhin.js/agent zod ai` | +~12–15MB | ZhinAgent, sessions, tools, compaction |
 | **Provider** | `+ @ai-sdk/openai` etc. | per vendor | LLM calls |
 | **MCP** | `+ @modelcontextprotocol/sdk` | + a few MB | MCP client |
-| **Rich media** | `+ @zhin.js/html-renderer` | platform-dependent (includes native engine) | outbound `html` / `markdown` to PNG (falls back to text if missing) |
+| **Rich media** | `+ @zhin.js/components @pixel.js/shotium` | platform-dependent (includes native engine) | outbound `html` / `markdown` to PNG (falls back to text if missing) |
 | **Speech** | `+ @zhin.js/speech` | + a few MB | inbound STT, outbound TTS, `segment.tts` (warns and degrades if missing) |
 <!-- #endregion tiers-table-en -->
 
@@ -37,7 +37,7 @@
 | **AI** | `+ @zhin.js/agent zod ai` | ZhinAgent、会话与工具 |
 | **Provider** | `+ @ai-sdk/openai` 等 | 大模型调用 |
 | **Cards** | `+ @zhin.js/components` | 纯 JSX 样式组件（按需；无 React / 图片引擎） |
-| **Rich media** | `+ @zhin.js/html-renderer` | 出站 html/markdown 转 PNG |
+| **Rich media** | `+ @zhin.js/components @pixel.js/shotium` | 出站 html/markdown 转 PNG |
 | **Speech** | `+ @zhin.js/speech` | 入站 STT、出站 TTS、voice_stt/voice_tts 工具 |
 <!-- #endregion tiers-table-host -->
 
@@ -68,7 +68,7 @@ pnpm add @ai-sdk/openai   # 示例：按 provider 替换
 <!-- #endregion deps-install -->
 
 <!-- #region doctor -->
-`zhin doctor --fix` 或 `zhin config check --fix` 可根据 `ai.enabled` 自动补全 `package.json`；并检查 `@zhin.js/speech` / `@zhin.js/html-renderer` optional peer。升级到 L4：`zhin doctor --upgrade-l4`。
+`zhin doctor --fix` 或 `zhin config check --fix` 可根据 `ai.enabled` 自动补全 `package.json`；并检查 `@zhin.js/speech` / `@zhin.js/components/html` optional peer。升级到 L4：`zhin doctor --upgrade-l4`。
 <!-- #endregion doctor -->
 
 <!-- #region scaffold-note -->

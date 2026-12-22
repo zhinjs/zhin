@@ -30,18 +30,21 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/host-http-contract` | merged into `@zhin.js/http` | `@zhin.js/http/contract` | rewrite imports, depend on `@zhin.js/http` instead |
 | `@zhin.js/host-api` | removed | none: `zhin start` assembles the Console and HTTP Host | remove the dependency and its plugin configuration |
 | `@zhin.js/host-router` | removed | none: `@zhin.js/http`, assembled by `zhin start`, serves HTTP | remove the dependency and its plugin configuration |
+| `@zhin.js/html-renderer` | merged into `@zhin.js/components` | `@zhin.js/components/html`; the `@pixel.js/shotium` engine is now an optional peer | depend on `@zhin.js/components` and `@pixel.js/shotium`, rewrite the imports; without the engine HTML messages fall back to text |
 | `@zhin.js/http-host` | removed (split into `@zhin.js/host-router` and `@zhin.js/host-api`, both removed too) | none: `@zhin.js/http`, assembled by `zhin start`, serves HTTP | remove the dependency |
 | `@zhin.js/interaction` | merged into `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | rewrite imports, remove the dependency |
 | `@zhin.js/isolate` | merged into `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-github-notify` | became the GitHub adapter | `@zhin.js/adapter-github` (webhook notifications are part of it) | depend on it, configure it per its docs, remove the old dependency |
-| `@zhin.js/plugin-html-renderer` | removed | `@zhin.js/html-renderer` | switch the dependency, remove the old one and its plugin configuration |
+| `@zhin.js/plugin-html-renderer` | removed | `@zhin.js/components/html` | depend on `@zhin.js/components` and `@pixel.js/shotium`, remove the old one and its plugin configuration |
 | `@zhin.js/plugin-runtime` | merged into `@zhin.js/kernel` | `@zhin.js/kernel`; `@zhin.js/plugin-runtime/js-runtime` becomes `@zhin.js/kernel/js-runtime` (also for `declare module`) | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-test-kit` | renamed `@zhin.js/testing` | `@zhin.js/testing` (same API, same `PluginTestKit`) | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-voice` | removed | `@zhin.js/speech`; the config key `voice:` becomes `speech:` | switch the dependency and configuration, remove the old dependency |
 | `@zhin.js/queue-runtime` | retired | no direct replacement | remove the dependency once nothing uses it |
-| `@zhin.js/satori` | removed | raster rendering now comes from `@zhin.js/html-renderer` | switch to it, remove the dependency |
+| `@zhin.js/satori` | removed | raster rendering now comes from `@zhin.js/components/html` | depend on `@zhin.js/components` and `@pixel.js/shotium`, remove the dependency |
+| `@zhin.js/scaffold-wizard` | merged into `create-zhin-app` | `create-zhin-app/wizard` | rewrite the imports, depend on `create-zhin-app`; if `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` lists `@zhin.js/*`, add `create-zhin-app` |
 | `@zhin.js/sensitive-filter` | removed | `@zhin.js/plugin-content-moderation` | depend on and configure it, remove the old dependency and its plugin configuration |
 | `@zhin.js/storage-port` | retired | no direct replacement | remove the dependency once nothing uses it |
+| `@zhin.js/tailwind` | merged into `@zhin.js/components` | `@zhin.js/components/tailwind` | rewrite the imports, depend on `@zhin.js/components` |
 | `@zhin.js/types` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/workroom` | removed | none: declare groups or channels shared by several bots in `ai.venues`, and the collaboration scope in `collaboration` of `agents/<name>/agent.json` | remove the dependency |
 

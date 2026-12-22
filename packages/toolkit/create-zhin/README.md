@@ -1,7 +1,7 @@
 # create-zhin-app
 
 ::: warning 依赖版本
-向导将 `zhin.js` / `@zhin.js/*` 写成与 `@zhin.js/scaffold-wizard` 同一次发布的真实版本范围（如 `^1.1.11`），AI 栈第三方包使用 Zhin 声明的 peer 范围，不再写 `latest`（政策：`pnpm check:dependency-policy`）。caret 范围仍会接收补丁与次版本；生产环境请提交 lockfile。
+向导将 `zhin.js` / `@zhin.js/*` 写成与本包同一次发布的真实版本范围（如 `^1.1.11`），AI 栈第三方包使用 Zhin 声明的 peer 范围，不再写 `latest`（政策：`pnpm check:dependency-policy`）。caret 范围仍会接收补丁与次版本；生产环境请提交 lockfile。
 :::
 
 快速创建 Zhin 机器人 workspace 项目的脚手架工具，提供一键创建和配置新项目的能力。
@@ -52,7 +52,7 @@ pnpm build
 
 ## 工作原理
 
-`create-zhin-app` 只负责**生成最小 workspace 项目**与依赖安装（[ADR 0053 §1](../../../docs/adr/0053-console-onboarding.md)）。数据库、所有者账号、AI、适配器在 Host 启动后由 Console 引导完成；`zhin setup` 也能在终端里补充。显式传入 `--database` / `--adapter` / `--ai` 时，写入逻辑来自共享包 [`@zhin.js/scaffold-wizard`](../scaffold-wizard/)（与 `zhin setup` 同一套）。
+`create-zhin-app` 只负责**生成最小 workspace 项目**与依赖安装（[ADR 0053 §1](../../../docs/adr/0053-console-onboarding.md)）。数据库、所有者账号、AI、适配器在 Host 启动后由 Console 引导完成；`zhin setup` 也能在终端里补充。显式传入 `--database` / `--adapter` / `--ai` 时，写入逻辑来自共享向导 [`src/wizard/`](src/wizard/)（与 `zhin setup` 同一套）。
 
 工作流程：
 
@@ -139,9 +139,9 @@ npm create zhin-app my-bot --yes
 | 工具 | 用途 |
 |------|------|
 | **create-zhin-app** (`pnpm create zhin-app`) | 创建完整 workspace 项目（生成文件树 + 向导） |
-| **@zhin.js/scaffold-wizard** | 共享向导库（database / adapters / AI）；被上表两项消费 |
+| **create-zhin-app/wizard** | 共享向导库（database / adapters / AI）；被上表两项消费 |
 | **zhin new** | 创建插件/服务/适配器包的唯一官方入口：`zhin new <name> --standalone` 生成可发布的独立插件，不加则在已有项目内生成本地插件 |
-| **zhin setup** | 已有项目内增量配置（与 create 共用 scaffold-wizard） |
+| **zhin setup** | 已有项目内增量配置（与 create 共用同一套向导） |
 | **zhin onboard** | 项目内外统一入口：新建项目或复用配置运行 setup |
 | **zhin doctor** | 健康检查与环境修复 |
 
@@ -428,7 +428,7 @@ npm install
 
 `create-zhin-app` 是开源项目，欢迎贡献：
 
-- **向导逻辑**（适配器/AI/数据库交互、写 config/env/deps）：改 [`@zhin.js/scaffold-wizard`](../scaffold-wizard/)，并跑 `pnpm --filter @zhin.js/scaffold-wizard test`
+- **向导逻辑**（适配器/AI/数据库交互、写 config/env/deps）：改 [`src/wizard/`](src/wizard/)，并跑 `pnpm --filter create-zhin-app test`
 - **项目模板与生成**（目录结构、README、skills）：改本包 `src/workspace.ts` 等，并跑 `pnpm --filter create-zhin-app test`
 
 1. Fork 项目

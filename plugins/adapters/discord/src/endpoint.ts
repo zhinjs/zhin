@@ -27,10 +27,12 @@ import {
   type EndpointTransportState,
   type EndpointManagementRequest,
   createEndpointOperation,
+  endpointUnreachableError,
   type EndpointGroupRequest,
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import {
+  EndpointDeliveryError,
   type ConversationRef,
   type ConversationReference,
   type ConversationResolution,
@@ -349,7 +351,7 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
   }
 
   async #sendBody({ channelId, body, signal }: DiscordCreateMessageRequest): Promise<string> {
-    const operation = createEndpointOperation({ signal });
+    const operation = createEndpointOperation({ signal, singleAttempt: true });
     let stage = 'fetch_channel';
     try {
       const channel = await operation.prepare(() => this.#requireClient().channels.fetch(channelId));
@@ -367,7 +369,8 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
         code: typeof details?.code === 'number' ? details.code : 'unknown',
         status: typeof details?.status === 'number' ? details.status : undefined,
       }));
-      throw error;
+      // The render stage downloads user media; an unreachable media host says nothing about Discord.
+      throw (stage === 'fetch_channel' && endpointUnreachableError(error)) || error;
     }
   }
 
@@ -380,7 +383,7 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
   }
 
   #requireClient(): DiscordClientTransport {
-    if (!this.#connection) throw new Error('Discord client not connected');
+    if (!this.#connection) throw new EndpointDeliveryError('endpoint_disconnected', 'Discord client not connected', 'not_sent');
     return this;
   }
 }
@@ -429,7 +432,7 @@ export class DiscordRestClient {
   async request<T = unknown>({ method, path, body, signal }: DiscordRestRequest): Promise<T> {
     const deadline = AbortSignal.timeout(OUTBOUND_TIMEOUT_MS);
     const operationSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
-    const operation = createEndpointOperation({ signal: operationSignal });
+    const operation = createEndpointOperation({ signal: operationSignal, singleAttempt: true });
     const execute = async () => {
       const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
       const encodedBody = body === undefined ? undefined : isFormData ? body : JSON.stringify(body);

@@ -10,35 +10,59 @@
       "types": "./lib/index.d.ts",
       "development": "./src/index.ts",
       "import": "./lib/index.js"
-    }
+    },
+    "./html": {
+      "types": "./lib/html/index.d.ts",
+      "development": "./src/html/index.ts",
+      "import": "./lib/html/index.js"
+    },
+    "./tailwind": {
+      "types": "./lib/tailwind/index.d.ts",
+      "development": "./src/tailwind/index.ts",
+      "import": "./lib/tailwind/index.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "lib",
     "src",
     "README.md",
-    "examples"
+    "examples",
+    "LICENSE"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/sync-theme.mjs --check && tsc",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. packages/toolkit/components/tests",
     "preview": "node examples/gallery.mjs",
     "preview:serve": "node --watch examples/gallery.mjs --serve",
-    "test-type": "tsc --noEmit -p tests/tsconfig.json"
+    "test-type": "tsc --noEmit -p tests/tsconfig.json",
+    "sync:theme": "node scripts/sync-theme.mjs"
   },
   "dependencies": {
     "@zhin.js/jsx": "workspace:*",
     "entities": "^7.0.1",
     "marked": "^16.4.2",
-    "shiki": "^2.5.0"
+    "postcss": "8.5.25",
+    "postcss-value-parser": "4.2.0",
+    "shiki": "^2.5.0",
+    "tailwindcss": "4.3.3"
+  },
+  "peerDependencies": {
+    "@pixel.js/shotium": "^0.12.1"
+  },
+  "peerDependenciesMeta": {
+    "@pixel.js/shotium": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "html-react-parser": "^6.1.5",
-    "typescript": "^6.0.3",
-    "@zhin.js/html-renderer": "workspace:*",
-    "pngjs": "^7.0.0",
+    "@pixel.js/shotium": "^0.12.1",
+    "@types/node": "^26.1.2",
     "@types/pngjs": "^6.0.5",
-    "@zhin.js/tailwind": "workspace:*"
+    "html-react-parser": "^6.1.5",
+    "pngjs": "^7.0.0",
+    "typescript": "^6.0.3"
   },
   "engines": {
     "node": ">=22.19.0"
@@ -56,7 +80,16 @@
       ".": {
         "types": "./lib/index.d.ts",
         "import": "./lib/index.js"
-      }
+      },
+      "./html": {
+        "types": "./lib/html/index.d.ts",
+        "import": "./lib/html/index.js"
+      },
+      "./tailwind": {
+        "types": "./lib/tailwind/index.d.ts",
+        "import": "./lib/tailwind/index.js"
+      },
+      "./package.json": "./package.json"
     }
   }
 }

@@ -19,7 +19,7 @@ import {
   loadProjectConfig,
   packageToInstanceKey,
   renderProjectConfigPatch,
-} from '@zhin.js/scaffold-wizard';
+} from 'create-zhin-app/wizard';
 
 interface InstallOptions {
   saveDev?: boolean;

@@ -14,7 +14,7 @@ import {
   formatAIDependencyHint,
   configureProjectLocale,
   readProjectLocaleArgument,
-} from '@zhin.js/scaffold-wizard';
+} from './wizard/index.js';
 import { createWorkspace } from './workspace.js';
 import { ensurePnpmInstalled, installDependencies, reportScaffoldReleaseShortfalls, runPostInstallDoctor } from './install.js';
 import { assertCreateNodeVersion } from './node-requirement.js';

@@ -21,7 +21,7 @@ import {
   type AdapterSetupResult,
   type DatabaseConfig,
   type InitOptions,
-} from '@zhin.js/scaffold-wizard';
+} from './wizard/index.js';
 import { createConfigFile, generateDatabaseEnvVars } from './config.js';
 import { CREATE_NODE_REQUIREMENT } from './node-requirement.js';
 import { CREATE_BOT_SCRIPTS } from './scripts.js';

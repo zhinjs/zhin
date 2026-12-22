@@ -118,9 +118,9 @@ Core 从实际入站实例捕获单次操作 Session，提供 Adapter、Endpoint
 
 | 包 | 是什么 | 依赖边界 |
 | --- | --- | --- |
-| `create-zhin-app` | 建项目：只问语言、项目名、初始化令牌（ADR 0053） | 只依赖 `@zhin.js/scaffold-wizard` |
+| `create-zhin-app` | 建项目：只问语言、项目名、初始化令牌（ADR 0053） | `/wizard` 子路径是与 `zhin setup`、网关共用的配置向导；只依赖 `kernel` 与 `runtime` |
 | `@zhin.js/cli`（`zhin` 命令） | 管理项目：`start / stop / restart / status / logs`、`install / uninstall / update`、`console init / user`、`setup`、插件开发工具 | 依赖 `@zhin.js/gateway`，**不依赖 `zhin.js` 与 IM 层** |
-| `@zhin.js/gateway` | 管理网关进程：HTTP 服务器、认证与权限、初始化与引导、实例监管、依赖事务、终端、日志、本地控制套接字 | 依赖 `@zhin.js/http`、`database`、`@zhin.js/console`、`runtime`（仅配置与项目文件工具）、`scaffold-wizard`；**不依赖 `zhin.js` 与 IM 层，不加载插件** |
+| `@zhin.js/gateway` | 管理网关进程：HTTP 服务器、认证与权限、初始化与引导、实例监管、依赖事务、终端、日志、本地控制套接字 | 依赖 `@zhin.js/http`、`database`、`@zhin.js/console`、`runtime`（仅配置与项目文件工具）、`create-zhin-app/wizard`；**不依赖 `zhin.js` 与 IM 层，不加载插件** |
 | `zhin.js` | Zhin 实例：IM Runtime、插件、适配器、Agent；实例装配根 `zhin.js/instance` | 现有 IM 层；HTTP 只通过 `BridgedHttpHost`（`@zhin.js/http/bridge`） |
 
 新项目依赖 `zhin.js`、`@zhin.js/gateway` 与 `@zhin.js/cli`。`pnpm check:architecture` 强制 CLI 与网关不导入 IM 层。
@@ -237,10 +237,10 @@ kernel、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A
   <button onClick={async () => '已触发发布'}>发布到生产</button>
 </card>
 
-// 2. HTML 子树（经 @zhin.js/html-renderer 渲染为高清图片段发出）
+// 2. HTML 子树（经 @zhin.js/components/html 渲染为高清图片段发出）
 <html>
   <div style={{ padding: '24px', background: '#0f172a', color: '#f8fafc' }}>状态看板</div>
 </html>
 ```
 
-可选 `@zhin.js/tailwind` 使用官方 Tailwind 编译器将静态工具类转换为内联样式，输出可用于 JSX、组件局部样式和共享主题。它不依赖 Core、组件库或渲染引擎；JSX 基础包也不加载它。图片渲染统一由可选 `@zhin.js/html-renderer` 使用 `@pixel.js/shotium` 完成，不再维护 Satori 图片工具包。
+可选 `@zhin.js/components/tailwind` 使用官方 Tailwind 编译器将静态工具类转换为内联样式，输出可用于 JSX、组件局部样式和共享主题。这个子路径不加载 Core、样式组件或渲染引擎；JSX 基础包也不加载它。图片渲染统一由可选 `@zhin.js/components/html` 使用 `@pixel.js/shotium` 完成，不再维护 Satori 图片工具包。

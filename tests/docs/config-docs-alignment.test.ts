@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONFIG } from '../../packages/im/agent/src/config/index.js';
-import { DEFAULT_CREATE_BOT_HTTP_PORT } from '../../packages/toolkit/scaffold-wizard/src/zhin-stack-deps.js';
+import { DEFAULT_CREATE_BOT_HTTP_PORT } from '../../packages/toolkit/create-zhin/src/wizard/zhin-stack-deps.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const configurationMd = fs.readFileSync(

@@ -88,7 +88,7 @@ export default definePlugin<ReminderConfig>({
 
 | Token | You get | Main methods |
 | --- | --- | --- |
-| `htmlRendererToken` (`zhin.js`) | `HtmlRendererHost` | `render(html, opts)` → PNG; requires `@zhin.js/html-renderer`, otherwise outbound HTML falls back to text |
+| `htmlRendererToken` (`zhin.js`) | `HtmlRendererHost` | `render(html, opts)` → PNG; requires `@zhin.js/components` and `@pixel.js/shotium`, otherwise outbound HTML falls back to text |
 | `httpHostToken` (`@zhin.js/http`) | `HttpHost` | `route(method, path, handler, meta?)` registers HTTP routes (shared by Console, MCP, A2A and adapter webhooks); `ws(path, { auth? })` registers WebSockets |
 
 #### HTTP route contract
