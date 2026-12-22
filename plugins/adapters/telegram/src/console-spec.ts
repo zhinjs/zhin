@@ -58,8 +58,8 @@ export const telegramConsoleSpec = {
       groupI18n: { en: 'Connection & Webhook' },
       placeholder: '自定义随机字符串（校验 X-Telegram-Bot-Api-Secret-Token）',
       placeholderI18n: { en: 'Optional secret token for webhook header verification' },
-      description: 'Webhook 请求头校验密钥（可选）',
-      descriptionI18n: { en: 'Webhook secret token' },
+      description: 'Webhook 请求头校验密钥（可选；留空时由 Bot Token 自动派生）',
+      descriptionI18n: { en: 'Webhook secret token (optional; derived from the bot token when empty)' },
     },
     {
       key: 'streaming',

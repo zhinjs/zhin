@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/napcat/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/napcat/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=ed14c625e24b7d72 -->
+<!-- sync-adapter-docs:sha256=3a4791c9f3f12fb5 -->
 
 # @zhin.js/adapter-napcat
 
@@ -46,7 +46,7 @@ pnpm add @zhin.js/adapter-napcat
 
 1. 安装并登录 NapCatQQ，启用一个与 Zhin 配置匹配的 OneBot 11 连接。
 2. 正向 WS 需 Zhin 可达 NapCat；反向 WS/HTTP 上报需 NapCat 可达 Zhin HTTP Host。
-3. 两端配置相同的 `access_token`，不要把未鉴权端口暴露到公网。
+3. 两端配置相同的 `access_token`，不要把未鉴权端口暴露到公网；HTTP 回调与反向 WS 未配 `access_token` 时只接受本机直连。
 
 ## 最小配置
 
@@ -81,6 +81,7 @@ endpoint 配置，不会从环境变量推断 endpoint id。
 ## 鉴权
 
 - **Bearer**：`Authorization: Bearer <access_token>`
+- **HTTP 回调**：同时接受 NapCat 的 `X-Signature: sha1=<HMAC-SHA1>` 签名（密钥即 `access_token`）
 - 正向 WS 在 Upgrade 时附带请求头，并在 URL query 写入 `access_token`
 
 ## AI 工具

@@ -652,7 +652,9 @@ describe('satori webhook auth', () => {
     const req = (auth?: string) => ({
       headers: new Headers(auth === undefined ? {} : { authorization: auth }),
     });
-    expect(verifySatoriToken(undefined, req())).toBe(true);
+    expect(verifySatoriToken(undefined, req())).toBe(false);
+    expect(verifySatoriToken(undefined, { ...req(), remoteAddress: '203.0.113.7' })).toBe(false);
+    expect(verifySatoriToken(undefined, { ...req(), remoteAddress: '127.0.0.1' })).toBe(true);
     expect(verifySatoriToken('secret', req('Bearer secret'))).toBe(true);
     expect(verifySatoriToken('secret', req('Bearer wrong!'))).toBe(false);
     // 长度不一致不能抛异常（timingSafeEqual 等长前置检查）

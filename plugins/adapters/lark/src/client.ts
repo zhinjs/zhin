@@ -295,12 +295,12 @@ export class LarkClient extends SdkClient {
         return;
       }
       if (!this.#options.config.encryptKey && !this.#options.config.verificationToken) {
-        // encryptKey / verificationToken 都未配置时 webhook 完全无鉴权，任何人可伪造事件
+        // encryptKey / verificationToken 都未配置时无法确认来源，只接受本机直连的回调
         this.#logger.warn(formatCompact({
           endpoint: this.#options.config.id,
           op: 'webhook',
           ok: false,
-          error: 'neither encryptKey nor verificationToken configured; webhook is unauthenticated',
+          error: 'neither encryptKey nor verificationToken configured; remote webhook callbacks are rejected',
         }));
       }
       await this.#refreshAccessToken();

@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/telegram/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/telegram/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=5a0a4c4db63ba98d -->
+<!-- sync-adapter-docs:sha256=c978c5b5420e4013 -->
 
 # @zhin.js/adapter-telegram
 
@@ -136,7 +136,7 @@ telegram:
 ```
 
 启动时注册 Host 路由并调用 `setWebhook`；停止时释放路由。
-配置 `secretToken` 后，回调须携带匹配的 `X-Telegram-Bot-Api-Secret-Token`，否则返回 403。
+回调须携带匹配的 `X-Telegram-Bot-Api-Secret-Token`，否则返回 403。`secretToken` 可省略：此时密钥由 Bot Token 自动派生，并随 `setWebhook` 注册给 Telegram。
 
 ## 稳定化范围
 

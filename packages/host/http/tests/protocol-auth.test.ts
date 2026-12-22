@@ -1,3 +1,5 @@
+import { requestMeta } from '../src/access-control.js';
+import { TokenRegistry } from '../src/token-registry.js';
 import { isLoopbackAddress, verifyProtocolAccessToken } from '../src/protocol-auth.js';
 
 const request = (input: { authorization?: string; url?: string; ip?: string }) => ({
@@ -32,5 +34,33 @@ describe('protocol socket access', () => {
     expect(verifyProtocolAccessToken('secret', {
       headers: new Headers(), url: '/ws?access_token=secret',
     })).toBe(true);
+  });
+});
+
+describe('browser pages reaching a loopback listener', () => {
+  it('does not treat a page from another origin as a local protocol peer', () => {
+    const from = (origin: string) => verifyProtocolAccessToken(undefined, {
+      headers: new Headers({ origin }), url: '/ws', remoteAddress: '127.0.0.1',
+    });
+    expect(from('https://site.example')).toBe(false);
+    expect(from('null')).toBe(false);
+    expect(from('http://localhost.site.example')).toBe(false);
+    expect(from('http://localhost:5173')).toBe(true);
+    expect(from('http://127.0.0.1:8068')).toBe(true);
+  });
+
+  it('opens an unconfigured Host only to local or trusted pages and host names', async () => {
+    const registry = new TokenRegistry();
+    registry.trustOrigins(['https://console.example', 'https://bot.example']);
+    const admitted = async (headers: Record<string, string>) =>
+      await registry.authenticate('', requestMeta({ headers: new Headers(headers) }, '127.0.0.1')) !== null;
+    expect(await admitted({ host: 'localhost:8068' })).toBe(true);
+    expect(await admitted({ host: '[::1]:8068', origin: 'http://localhost:8068' })).toBe(true);
+    expect(await admitted({ host: 'host.docker.internal:8068' })).toBe(true);
+    expect(await admitted({ host: '127.0.0.1:8068', origin: 'https://console.example' })).toBe(true);
+    expect(await admitted({ host: 'bot.example' })).toBe(true);
+    expect(await admitted({ host: '127.0.0.1:8068', origin: 'https://site.example' })).toBe(false);
+    expect(await admitted({ host: '127.0.0.1:8068', origin: 'null' })).toBe(false);
+    expect(await admitted({ host: 'site.example:8068' })).toBe(false);
   });
 });
