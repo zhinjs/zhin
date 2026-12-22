@@ -64,7 +64,7 @@ function sanitizeMessageTree(
     const entryPath = path ? `${path}.${key}` : key;
     if (typeof entry === 'string') {
       out[key] = entry;
-    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+    } else if (entry && typeof entry === 'object' && !Array.isArray(entry) && depth < 16) {
       out[key] = sanitizeMessageTree(entry, entryPath, dropped, depth + 1);
     } else {
       dropped.push(entryPath);
@@ -144,7 +144,7 @@ async function discoverLocaleDir(
     .filter((entry) => entry.kind === 'file' && entry.name.endsWith('.json'))
     // A file named with the canonical tag (`zh-CN.json`) wins over a variant spelling (`zh_CN.json`).
     .sort((left, right) => Number(!isCanonicalFileName(left.name)) - Number(!isCanonicalFileName(right.name))
-      || left.name.localeCompare(right.name));
+      || (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
   const seen = new Map<string, string>();
   for (const entry of sorted) {
     const rawTag = entry.name.slice(0, -'.json'.length);
@@ -230,7 +230,10 @@ export class LocaleIndex {
     this.#snapshot = snapshot;
     this.#fallbackLocale = projectLocale(snapshot) ?? DEFAULT_LOCALE;
     const mutable = new Map<PluginId, Record<string, MessageTree>>();
-    for (const slot of slots) {
+    // Setup catalogs (`addLocale`) merge first so `locales/` files win on the same key, whatever
+    // order the generation preparer inserted the slots in (topology transactions add setup slots last).
+    const ordered = [...slots.filter((slot) => slot.origin === 'setup'), ...slots.filter((slot) => slot.origin !== 'setup')];
+    for (const slot of ordered) {
       const def = slot.definition;
       let ownerMap = mutable.get(slot.owner);
       if (!ownerMap) {

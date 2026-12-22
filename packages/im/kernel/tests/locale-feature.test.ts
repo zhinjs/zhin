@@ -111,6 +111,36 @@ describe('built-in localeFeature & LocaleIndex (ADR 0071 Phase 2)', () => {
     })),
   ];
 
+  it('lets locales/ files win over addLocale on the same key whatever the slot order', () => {
+    const fileSlot = makeSlot(root, defineLocale('zh-CN', { title: '文件', fileOnly: '只在文件' }));
+    const setupSlot: CapabilitySlot<LocaleCatalogDefinition> = Object.freeze({
+      ...makeSlot(root, defineLocale('zh-CN', { title: '代码', setupOnly: '只在代码' })),
+      id: capabilityId(root, localeFeatureId, 'zh-cn/setup-1'),
+      localName: 'zh-cn/setup-1',
+      origin: 'setup' as const,
+    });
+    // Topology transactions insert setup slots after the rediscovered file slots.
+    for (const order of [[fileSlot, setupSlot], [setupSlot, fileSlot]]) {
+      const t = getLocaleIndex(makeSnapshot([makePluginNode(root)], order))!.translator(root, 'zh-CN');
+      expect(t('title')).toBe('文件');
+      expect(t('fileOnly')).toBe('只在文件');
+      expect(t('setupOnly')).toBe('只在代码');
+    }
+  });
+
+  it('drops locale objects nested deeper than the catalog limit instead of failing the load', async () => {
+    let nested: Record<string, unknown> = { leaf: 'too deep' };
+    for (let level = 0; level < 20; level += 1) nested = { level: nested };
+    const json = JSON.stringify({ ok: '好', deep: nested });
+    const [convention] = localeFeature.authoring!.conventions!;
+    const catalog = await convention!.load(
+      { localName: 'zh-CN', source: '/tmp/locales/zh-CN.json', target: { kind: 'file' } } as never,
+      { host: { readText: async () => json } } as never,
+    );
+    expect(catalog.locale).toBe('zh-CN');
+    expect(catalog.messages.ok).toBe('好');
+  });
+
   it('resolves translations with strict proximity: current plugin -> parent plugin -> root plugin', () => {
     const snapshot = makeSnapshot(nodes, slots);
     const index = getLocaleIndex(snapshot)!;
