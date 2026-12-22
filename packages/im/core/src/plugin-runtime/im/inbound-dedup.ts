@@ -1,5 +1,5 @@
 import type { PeerRegistry } from '@zhin.js/adapter';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { CapabilityId, RuntimeSnapshot } from '@zhin.js/kernel';
 import { readMentionSegmentTarget } from '../../built/segment-contract/mention.js';

@@ -5,7 +5,7 @@ import {
   type ChatAppendStreamArguments,
 } from '@slack/web-api';
 import { createEndpointOperation } from 'zhin.js/adapter';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { slackDeliveryError } from './web-client.js';
 
 type StreamContent = Pick<ChatAppendStreamArguments, 'markdown_text' | 'chunks'>;

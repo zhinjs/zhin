@@ -8,7 +8,7 @@
  * - 审批：`approveDraft()` 由人触发（`bili-draft send <id>` 命令），才会调用 `x/v2/reply/add` 真正发出。
  * - 风控错误码立即熔断，停止轮询与发送，不自动重试。
  */
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { avatarField, createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, type EndpointSendRequest, type EndpointTransportState, type EndpointPreviousIdentity } from 'zhin.js/adapter';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';

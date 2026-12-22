@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { conversationRefKey, messageRefKey, type ConversationContextBlock, type ConversationRef, type MessageRef, type TextSegment } from '@zhin.js/im-contract';
+import { conversationRefKey, messageRefKey, type ConversationContextBlock, type ConversationRef, type MessageRef, type TextSegment } from '@zhin.js/im';
 import { createUserMessage, renderContextMessage, type UserMessage } from '@zhin.js/ai';
 import { splitOutputMessages, type AgentOutputElement } from '../outbound/agent-output.js';
 import type { DeliveryOutcome } from '../turn/turn-ingress.js';

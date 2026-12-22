@@ -1,5 +1,5 @@
 import type { EndpointProfile } from 'zhin.js/adapter';
-import type { SelfProfile } from '@zhin.js/im-contract';
+import type { SelfProfile } from '@zhin.js/im';
 import type { TelegramClientApi } from './telegram-client.js';
 import { TelegramApiError } from './api-error.js';
 

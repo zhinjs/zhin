@@ -1,5 +1,5 @@
 import { renderAgentOutput, type TurnOutcome } from '../../index.js';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import type { Message } from '@zhin.js/core/runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 

@@ -1,6 +1,6 @@
 import { INBOX_MESSAGE_QUERY_COLUMNS, INBOX_TABLE_MESSAGE, INBOX_TABLE_REACTION, encodeStorageIdentity } from '@zhin.js/kernel';
 import { ensureDatabaseColumns, ensureDatabaseIndex, type StructuredDatabase } from '@zhin.js/database';
-import { CONVERSATION_EVENT_QUERY_MODEL, conversationEventQueryFields, readStoredConversationEvent } from '@zhin.js/im-contract';
+import { CONVERSATION_EVENT_QUERY_MODEL, conversationEventQueryFields, readStoredConversationEvent } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 export interface ConversationMigrationOptions {

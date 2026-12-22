@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im-contract';
+import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im';
 import type { RuntimeMessageRendering } from './message-events.js';
 import type { CommandExecutionLimit } from '@zhin.js/command';
 import type { MessageOutcome, MessageOutcomeRecord } from './message-outcome.js';

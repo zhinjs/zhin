@@ -6,7 +6,7 @@ import { deleteConfigurationPath, readConfigurationPath, writeConfigurationPath 
 import { configuredSelfProfile, endpointCreationConfiguration, isEndpointProfileConfigurationChange, type SelfProfile } from './endpoint-profile.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { EndpointDeliveryError, SELF_PROFILE_FIELDS } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, SELF_PROFILE_FIELDS } from '@zhin.js/im';
 import { computeBackoffDelay, DisposeStack, environmentReferencesIn, GenerationCompensationError, type CapabilityId } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { retireEndpoint, isEndpoint, endpointRuntimeOf, type AnyEndpoint } from './endpoint-specification.js';

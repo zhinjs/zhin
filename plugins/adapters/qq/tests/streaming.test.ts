@@ -1,5 +1,5 @@
 import { Bot, ReceiverMode, type StreamMessagePayload } from 'qq-official-bot';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { createQqStreaming } from '../src/streaming.js';
 import { QqPassiveReplyLedger } from '../src/passive-reply.js';
 

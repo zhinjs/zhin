@@ -32,7 +32,8 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/host-router` | 已删除 | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/http` 提供 | 删除依赖及其插件配置 |
 | `@zhin.js/html-renderer` | 并入 `@zhin.js/components` | `@zhin.js/components/html`；渲染引擎 `@pixel.js/shotium` 改为可选 peer | 依赖改成 `@zhin.js/components` 与 `@pixel.js/shotium`，改写 import；不装引擎时 HTML 消息降级为文字 |
 | `@zhin.js/http-host` | 已删除（拆进 `@zhin.js/host-router` 与 `@zhin.js/host-api`，两者也已删除） | 无：HTTP 服务由 `zhin start` 装配的 `@zhin.js/http` 提供 | 删除依赖 |
-| `@zhin.js/interaction` | 并入 `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | 改写 import 后删除依赖 |
+| `@zhin.js/im-contract` | 改名为 `@zhin.js/im` | `@zhin.js/im`，`/interaction` 子路径照旧（`declare module` 也改成它） | 改写 import 后删除依赖 |
+| `@zhin.js/interaction` | 并入 `@zhin.js/im` | `@zhin.js/im/interaction` | 改写 import 后删除依赖 |
 | `@zhin.js/isolate` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-github-notify` | 改为 GitHub 适配器 | `@zhin.js/adapter-github`（Webhook 通知是它的一部分） | 改依赖、按它的文档配置后删除旧依赖 |
 | `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/components/html` | 依赖改成 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除旧依赖及其插件配置 |

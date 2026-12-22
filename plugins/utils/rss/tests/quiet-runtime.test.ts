@@ -1,6 +1,6 @@
 import { literalText } from './literal-text.js';
 import { randomUUID } from 'node:crypto';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { PluginTaskProvider } from '../../../../packages/im/kernel/src/index.js';
 import { sqliteAvailable } from '../../../../packages/im/zhin/tests/instance/sqlite-availability.js';
 import * as feed from '../src/feed.js';

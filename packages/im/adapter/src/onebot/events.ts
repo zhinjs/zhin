@@ -1,4 +1,4 @@
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 interface OneBotLikeEventBase {
   readonly id: string;

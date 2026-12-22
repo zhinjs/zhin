@@ -17,7 +17,7 @@ import type { TurnContextState } from '../../turn/turn-ingress.js';
 import type { ToolCapability } from '../capability-ingress.js';
 import type { CapabilityId, RuntimeSnapshot } from '@zhin.js/kernel';
 import type { SceneFactRefresher } from './scene-fact-refresher.js';
-import type { ConversationRef, PlatformStanding, SelfProfilePort } from '@zhin.js/im-contract';
+import type { ConversationRef, PlatformStanding, SelfProfilePort } from '@zhin.js/im';
 
 export type EndpointOwnerResolver = (adapterLocalName: string, endpointKey: string) => string | undefined;
 const logger = getLogger('agent');
@@ -366,7 +366,7 @@ async function resolveTurnFacts(
   const endpoint = adapters.connection(endpointId, endpointId);
   let id = endpoint?.selfUserId;
   if (!id && !selfProfile) return undefined;
-  let profile: import('@zhin.js/im-contract').SelfProfileSnapshot | undefined;
+  let profile: import('@zhin.js/im').SelfProfileSnapshot | undefined;
   let profileError: 'lookup_failed' | undefined;
   if (selfProfile) {
     try { profile = await selfProfile.read({ signal }); }

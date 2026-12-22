@@ -6,7 +6,7 @@ import { createCapabilitySlot, createSnapshotView, SnapshotStore, rootPluginId,
   type CapabilityId, type CapabilitySlot, type FeatureId, type SnapshotState } from '@zhin.js/kernel';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type Endpoint } from '@zhin.js/adapter';
 import { ToolIndex, defineAgentTool, toolFeatureId } from '../../../../../tool/src/index.js';
-import { MemoryConversationEventStore, type MessageRef, type Segment } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type MessageRef, type Segment } from '@zhin.js/im';
 import { ImRuntime } from '@zhin.js/core/runtime';
 import { ZhinAgent, renderAgentOutput, type AgentOutputElement } from '@zhin.js/agent';
 import { CapabilityIngress, createFullAgentTurnEngine } from '@zhin.js/agent/runtime';

@@ -7,7 +7,7 @@ import { normalizeQqInteraction } from './interaction.js';
 import { awaitQqStartup } from './start-deadline.js';
 import { createQqStreaming } from './streaming.js';
 import { bridgeQqSdkLogger, DEFAULT_QQ_SDK_LOG_LEVEL } from './sdk-logger.js';
-import { EndpointDeliveryError, standingFromMemberRole, type MessageRef, type PlatformStanding, type SelfStandingRequest } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, standingFromMemberRole, type MessageRef, type PlatformStanding, type SelfStandingRequest } from '@zhin.js/im';
 import {
   addQqGroupBlacklist,
   approveQqGroupJoinRequest,

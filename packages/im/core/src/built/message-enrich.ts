@@ -1,7 +1,7 @@
 /**
  * Message enrich — inbound authorization snapshots and synthetic communication context.
  */
-import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im-contract';
+import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im';
 import { resolveLocale, type Locale } from '@zhin.js/kernel';
 import type {
   Message,

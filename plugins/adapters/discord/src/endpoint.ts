@@ -38,7 +38,7 @@ import {
   type ConversationResolution,
   type PlatformStanding,
   type SelfStandingRequest,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import { formatCompact, getAdapterLogger, getLogger } from '@zhin.js/logger';
 import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import type { CapabilityId } from 'zhin.js';
@@ -764,7 +764,7 @@ async function resolveDiscordContent(
     const row = await response.json() as Record<string, unknown>;
     const author = row.author as Record<string, unknown> | undefined;
     const attachments = Array.isArray(row.attachments) ? row.attachments : [];
-    const segments: import('@zhin.js/im-contract').Segment[] = [];
+    const segments: import('@zhin.js/im').Segment[] = [];
     if (typeof row.content === 'string' && row.content.trim()) segments.push({ type: 'text', data: { text: row.content } });
     for (const item of attachments.slice(0, context.maxEntries)) {
       const attachment = item as Record<string, unknown>;

@@ -1,4 +1,4 @@
-/** Canonical Segment SSOT lives in @zhin.js/im-contract. */
+/** Canonical Segment SSOT lives in @zhin.js/im. */
 import type {
   ForwardSegment,
   MediaRef,
@@ -8,7 +8,7 @@ import type {
   Segment,
   SegmentBase,
   TextSegment,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 
 export type {
   ForwardSegment,
@@ -19,7 +19,7 @@ export type {
   Segment,
   SegmentBase,
   TextSegment,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 
 /**
  * 媒体引用占位（全框架唯一媒体表达）。

@@ -1,7 +1,7 @@
 // #1012 A9 方案②：插件旧欢迎经 memberWelcomeOwnerToken 询问归属；只读配置，不发送、不写审计。
 import { describe, expect, it, vi } from 'vitest';
 import { AiSessionOps, DecisionEventLog } from '@zhin.js/agent';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { MemberLifecycle } from '@zhin.js/agent/runtime';
 
 const endpoint = Object.freeze({ id: 'root/qq\0zhin.adapter\0icqq~main', adapter: 'icqq' });

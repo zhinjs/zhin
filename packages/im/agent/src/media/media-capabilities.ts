@@ -1,4 +1,4 @@
-import type { EndpointCapabilities, EndpointConversationKind } from '@zhin.js/im-contract';
+import type { EndpointCapabilities, EndpointConversationKind } from '@zhin.js/im';
 import {
   DEFAULT_OUTBOUND_CAPABILITIES,
   type OutboundMediaCapabilities,

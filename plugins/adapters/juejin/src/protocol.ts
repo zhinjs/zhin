@@ -8,7 +8,7 @@ import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adap
  * - 读：`POST /interact_api/v1/comment/list`（`item_type=2` 文章，`sort=0` 最新在前），一级评论 + 每楼内联的前几条回复。
  * - 写：`POST /interact_api/v1/reply/publish`（只回复已有评论楼，带 `reply_to_comment_id`；回复楼中楼时再带 `reply_to_reply_id`）。
  */
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 /** 文章评论区 item_type（`interact_api` 里 2 = 文章，4 = 沸点；本 adapter 只支持文章）。 */
 export const JUEJIN_ARTICLE_ITEM_TYPE = 2;

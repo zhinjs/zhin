@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Client } from '@icqqjs/icqq';
 import type { EndpointContentResolveContext } from 'zhin.js/adapter';
-import type { ConversationMessage, ConversationReference } from '@zhin.js/im-contract';
+import type { ConversationMessage, ConversationReference } from '@zhin.js/im';
 
 import { IcqqContentResolver } from '../src/content-resolver.js';
 

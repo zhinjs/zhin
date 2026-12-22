@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { adapterFeatureId, type EndpointMemberInspectionRequest, type EndpointGroupInspectionRequest } from '@zhin.js/adapter';
 import { SCENE_FACT_STALE_MS, SceneFactStore, SessionProfileStore } from '@zhin.js/agent';
-import type { ConversationEvent } from '@zhin.js/im-contract';
+import type { ConversationEvent } from '@zhin.js/im';
 import { resolveRuntimeTurnContextState } from '@zhin.js/agent/runtime';
 import { SceneFactRefresher } from '@zhin.js/agent/runtime';
 import { SceneEventIngress } from '@zhin.js/agent/runtime';

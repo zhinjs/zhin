@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { type OutputElement, renderToPlainText } from '@zhin.js/ai';
-import type { Segment, MediaRef } from '@zhin.js/im-contract';
+import type { Segment, MediaRef } from '@zhin.js/im';
 import { trustedMediaRef } from '@zhin.js/core';
 import type { OutboundMediaCapabilities, MediaBinaryPayload, MediaKind } from './media-types.js';
 import { resolveOutboundCapabilities } from './media-capabilities.js';

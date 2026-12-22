@@ -6,7 +6,7 @@ import {
   type PluginId,
   type RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import type { UserInteraction, UserInteractionRequest } from '@zhin.js/im-contract';
+import type { UserInteraction, UserInteractionRequest } from '@zhin.js/im';
 import {
   CommandIndex,
   commandFeatureId,

@@ -42,7 +42,7 @@
 
 ```
 logger / schedule → kernel → adapter / command / component / middleware / handler
-im-contract ───────────────────────────────→ adapter / core / agent
+im ────────────────────────────────────────→ adapter / core / agent
 kernel ─────────────────────→ ai ─────────→ agent
 feature packages + kernel ────────────────→ core → zhin
 kernel ───────────────────────────────────→ runtime → gateway → cli
@@ -51,7 +51,7 @@ kernel ────────────────────────�
 | 层 | 包 | 一句话 |
 |----|-----|--------|
 | 内核 | `@zhin.js/kernel` | 插件树、Scope、generation、显式能力图（`definePluginCapabilityGraph`）、Host 契约，Feature provider 与约定发现，以及调度、错误、脱敏、网络等通用原语；`/js-runtime` 子路径收口 Node / Bun 差异 |
-| IM 契约 | `@zhin.js/im-contract`（含 `/interaction`） | 身份、消息段、会话与交互语义；零依赖 |
+| IM 契约 | `@zhin.js/im`（含 `/interaction`） | 身份、消息段、会话与交互语义；零依赖 |
 | Feature 包 | adapter / command / component / middleware / handler / tool / skill 等 | 在 kernel 的 Feature 机制上各自描述一种能力 |
 | 基础服务 | `basic/logger` `schema` `schedule` `database` | 日志、校验、存储、日历调度 |
 | AI 引擎 | `@zhin.js/ai`（含 `provider-auth` 与 `model-registry`） | Provider、认证、模型注册表、agentLoop、会话、记忆；无 IM 概念 |
@@ -161,7 +161,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - packages/im/agent/src/security/（工具安全检查统一走 `policy-facade.ts` 的 `runToolPolicies`；新增策略只在声明式策略表注册，builtin 工具不再手写策略链）
 - packages/im/agent/src/bootstrap.ts
 - packages/im/zhin/src/index.ts
-- packages/im/im-contract/src/conversation-store.ts（`CONVERSATION_EVENT_MODEL`；canonical `conversation_events` 在 packages/im/zhin/src/instance/start-command.ts 由 Database Host 装配）
+- packages/im/im/src/conversation-store.ts（`CONVERSATION_EVENT_MODEL`；canonical `conversation_events` 在 packages/im/zhin/src/instance/start-command.ts 由 Database Host 装配）
 - packages/im/ai/src/provider/（Provider driver / runtime / selection）与 packages/im/ai/src/llm/llm-api-runtime.ts（流式调用契约）
 - packages/im/agent/src/service.ts（`AIService`）与 packages/im/agent/src/model-runtime/
 - packages/toolkit/create-zhin/src/wizard/（`adapter.ts`、`ai.ts`、`apply.ts` — 改向导时优先改这里）

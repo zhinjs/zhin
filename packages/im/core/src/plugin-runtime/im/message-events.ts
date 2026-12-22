@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { isJsxElement, type JSXElement } from '@zhin.js/jsx';
 import { createToken, type PluginId } from '@zhin.js/kernel';
-import type { ConversationRef, DeliveryReceipt, Segment } from '@zhin.js/im-contract';
+import type { ConversationRef, DeliveryReceipt, Segment } from '@zhin.js/im';
 import type { Message, MessageSenderRef, OutboundEnvelope, SendContent } from './contracts.js';
 
 export interface EndpointEvent {
@@ -129,7 +129,7 @@ export class RuntimeMessageEventStream implements RuntimeMessageEventSource {
  */
 export interface RuntimeSceneEventSignal {
   readonly sequence: number;
-  readonly event: import('@zhin.js/im-contract').ConversationEvent;
+  readonly event: import('@zhin.js/im').ConversationEvent;
   /** Live endpoint key of the receiving bot account. */
   readonly endpointId?: string;
   /** Bot account candidates (endpoint key, platform self id) for "is the target the bot". */

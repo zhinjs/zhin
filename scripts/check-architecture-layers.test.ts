@@ -407,8 +407,8 @@ describe('workroom domain directories stay framework-free', () => {
   });
 
   it.each([
-    '@zhin.js/im-contract',
-    '@zhin.js/im-contract/sub',
+    '@zhin.js/im',
+    '@zhin.js/im/sub',
     'node:path',
     'node:fs/promises',
     './x.js',

@@ -5,7 +5,7 @@ import type { Locale } from '@zhin.js/kernel';
 import { type SendOptions, sceneRefToSendOptions } from '@zhin.js/core';
 import { getLogger, formatCompact } from '@zhin.js/logger';
 import type { JobNotify } from './types.js';
-import type { DeliveryReceipt } from '@zhin.js/im-contract';
+import type { DeliveryReceipt } from '@zhin.js/im';
 const logger = getLogger('notification-router');
 
 export type ImJobNotify = Extract<JobNotify, { channel: 'im' }>;

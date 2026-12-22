@@ -1,7 +1,7 @@
 import { Schema } from '@zhin.js/schema';
 import type { MediaRef, Segment } from './types.js';
 
-export { isMediaRef } from '@zhin.js/im-contract';
+export { isMediaRef } from '@zhin.js/im';
 
 const platformSchema = Schema.dict(Schema.any());
 

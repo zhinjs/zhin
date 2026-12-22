@@ -13,7 +13,7 @@ const linkedFrameworkPackages = [
   'component',
   'core',
   'handler',
-  'im-contract',
+  'im',
   'kernel',
   'middleware',
   'permission',

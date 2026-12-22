@@ -8,7 +8,7 @@ import type {
   ConversationReference,
   ForwardEntry,
   Segment,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import { normalizeForwardMsgResponse } from './forward-msg.js';
 
 const DEFAULT_MAX_ENTRIES = 2000;

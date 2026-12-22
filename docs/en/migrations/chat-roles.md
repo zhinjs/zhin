@@ -143,6 +143,6 @@ Removed spellings fail when the command, middleware or Agent tool is defined, an
 
 ## 6. Adapter authors
 
-- Report the sender's normalized platform standing on `sender.platform` of inbound messages (`PlatformStanding` from `@zhin.js/im-contract`) and declare which of `standing` / `roles` / `permissions` you report in the capability profile's `scene.platformStanding`. During the transition the Runtime still derives `platform` from the old `sender.roles` (`owner` / `admin`) and `sender.permissions`.
+- Report the sender's normalized platform standing on `sender.platform` of inbound messages (`PlatformStanding` from `@zhin.js/im`) and declare which of `standing` / `roles` / `permissions` you report in the capability profile's `scene.platformStanding`. During the transition the Runtime still derives `platform` from the old `sender.roles` (`owner` / `admin`) and `sender.permissions`.
 - When the platform can tell the bot's own standing in a conversation, implement `management.inspectSelfStanding({ conversation, signal })` (returns a `PlatformStanding` or `undefined`) and declare `scene.selfStanding`. Do not cache or call it per message: the framework caches through `AdapterIndex.selfStanding` per conversation and drops the entry on the bot's role-change events (`member.role_changed`, the bot's own `member.joined` / `member.left`). Declaring `scene.selfStanding` without the method fails at assembly.
 - Tools that use `platform-permission:<name>` / `bot-permission:<name>` need the adapter to put those names into the matching standing's `permissions`.

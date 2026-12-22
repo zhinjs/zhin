@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type Endpoint } from '@zhin.js/adapter';
 import { ImRuntime, ingressRouteToken, type IngressRoute, type InboundSecretGuard } from '@zhin.js/core/runtime';
-import { MemoryConversationEventStore } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore } from '@zhin.js/im';
 import {
   SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId,
   type CapabilityId, type CapabilitySlot, type FeatureId, type SnapshotState,

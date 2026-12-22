@@ -6,7 +6,7 @@ import type { CapabilityId, ConstructionContext } from '@zhin.js/kernel';
 import type {
   EndpointCapabilities,
   EndpointOperation,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import type { AdapterInstance } from './adapter.js';
 import { normalizeLoginDeclaration, type AdapterLoginDeclaration } from './login-capability.js';
 import {

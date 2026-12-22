@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { callNapCatHttpAction, readNapCatActionResponse, type NapCatEvent, type ResolvedNapCatConfig } from './protocol.js';
 import { createNapCatRpc, type NapCatRpc } from './ws-transport.js';
-import { EndpointDeliveryError, type SelfProfile } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type SelfProfile } from '@zhin.js/im';
 import type { PendingRpcRequest } from 'zhin.js/adapter';
 import type { NapCatWsSocket } from './ws-types.js';
 

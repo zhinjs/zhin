@@ -11,7 +11,7 @@
  *    for a while and fail fast instead of calling the platform again.
  */
 import { createEndpointOperation, type EndpointOperation } from 'zhin.js/adapter';
-import { EndpointDeliveryError, type ConversationRef, type EndpointSendPart } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef, type EndpointSendPart } from '@zhin.js/im';
 import type { Sendable } from 'qq-official-bot';
 import { QQ_AT_EVERYONE, type QqOutboundElem, type QqOutboundMessage } from './outbound.js';
 import { callQqHttp, qqCardSendRequest, qqHttpOf, type QqTuwenContent } from './qq-v2.js';

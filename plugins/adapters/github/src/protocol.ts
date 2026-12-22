@@ -5,7 +5,7 @@ import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adap
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { isMediaRef, type ConversationRef } from '@zhin.js/im-contract';
+import { isMediaRef, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 const logger = getLogger('github');

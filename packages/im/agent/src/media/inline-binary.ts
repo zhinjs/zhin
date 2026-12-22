@@ -10,7 +10,7 @@
  * 一次线性扫描（每个字符只看一次，data URL 前缀只回看有限长度），构造输入也不会退化为平方复杂度。
  */
 import type { AgentMessage, AssistantMessage, Context, LlmCompletionPort, UserMessage } from '@zhin.js/ai';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import { EXPLORATION_TOOLS } from '../core/tool-calls-user-format.js';
 

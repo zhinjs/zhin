@@ -236,11 +236,19 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已删除（拆进 @zhin.js/host-router 与 @zhin.js/host-api，两者也已删除）：HTTP 服务由 zhin start 装配的 @zhin.js/http 提供；删除 @zhin.js/http-host 依赖',
   },
   {
+    // The package regrouping (2026-12): the IM transport contracts are published as @zhin.js/im.
+    name: '@zhin.js/im-contract',
+    status: 'renamed',
+    replacement: '@zhin.js/im',
+    imports: [{ from: '@zhin.js/im-contract', to: '@zhin.js/im', symbols: [], subpaths: ['interaction'] }],
+    action: '已改名为 @zhin.js/im（导出与 /interaction 子路径不变）：把 import 从 @zhin.js/im-contract 改成 @zhin.js/im（declare module 也改），然后删除 @zhin.js/im-contract 依赖',
+  },
+  {
     name: '@zhin.js/interaction',
     status: 'merged',
-    replacement: '@zhin.js/im-contract',
-    imports: [{ from: '@zhin.js/interaction', to: '@zhin.js/im-contract/interaction', symbols: [] }],
-    action: '已并入 @zhin.js/im-contract：把 import 从 @zhin.js/interaction 改成 @zhin.js/im-contract/interaction，然后删除 @zhin.js/interaction 依赖',
+    replacement: '@zhin.js/im',
+    imports: [{ from: '@zhin.js/interaction', to: '@zhin.js/im/interaction', symbols: [] }],
+    action: '已并入 @zhin.js/im：把 import 从 @zhin.js/interaction 改成 @zhin.js/im/interaction，然后删除 @zhin.js/interaction 依赖',
   },
   {
     name: '@zhin.js/isolate',

@@ -1,5 +1,5 @@
 import { redactChatIdentityBindText } from '@zhin.js/kernel';
-import type { ForwardEntry, Segment } from '@zhin.js/im-contract';
+import type { ForwardEntry, Segment } from '@zhin.js/im';
 
 /** Maximum character length of an inline raster `data:image/` URL echoed to Console. */
 export const MAX_SAFE_DATA_IMAGE_CHARS = 2 * 1024 * 1024;

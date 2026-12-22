@@ -207,7 +207,7 @@ done < names.txt
 - [ ] `@zhin.js/core` — `packages/im/core`
 - [ ] `@zhin.js/handler` — `packages/im/handler`
 - [ ] `@zhin.js/harness` — `packages/im/harness`
-- [ ] `@zhin.js/im-contract` — `packages/im/im-contract`
+- [ ] `@zhin.js/im` — `packages/im/im`
 - [ ] `@zhin.js/jsx` — `packages/im/jsx`
 - [ ] `@zhin.js/kernel` — `packages/im/kernel`
 - [ ] `@zhin.js/mcp-feature` — `packages/im/mcp-feature`

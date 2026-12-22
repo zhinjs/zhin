@@ -2,7 +2,7 @@ import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
 /** Sandbox WebSocket wire protocol helpers (no legacy Adapter/Endpoint). */
 
 import { readFileSync } from 'node:fs';
-import { isMediaRef, type ConversationKind, type ConversationRef } from '@zhin.js/im-contract';
+import { isMediaRef, type ConversationKind, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { expandSandboxInboundSyntax, stripSandboxInboundSyntax } from './inbound-syntax.js';
 import { resolveSandboxMediaConfig, type ResolvedSandboxMediaConfig, type SandboxMediaConfig } from './media-config.js';

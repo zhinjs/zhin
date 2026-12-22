@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import searchCommand from '../commands/点歌/[keyword]/index.ts';
 import loginCommand from '../commands/login/[platform]/index.ts';
 import selectionMiddleware from '../middlewares/music-selection/index.ts';

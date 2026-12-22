@@ -7,7 +7,7 @@ import { SCENE_WAKE_METADATA_KEY } from '../scene-events.js';
 import { formatReplyLanguageLine, userSetReplyLocale } from '../prompt/rules/reply-language.js';
 import { formatMergedTurnBlock } from '../turn/merged-turn-context.js';
 import { formatLiveDanmakuBlock } from '../turn/live-turn-context.js';
-import { SELF_PROFILE_FIELDS, type SelfProfileSnapshot } from '@zhin.js/im-contract';
+import { SELF_PROFILE_FIELDS, type SelfProfileSnapshot } from '@zhin.js/im';
 
 export const TURN_CONTEXT_BEGIN = '[Turn context]';
 export const TURN_CONTEXT_END = '[/Turn context]';

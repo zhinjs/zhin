@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Adapter, AdapterIndex, createPeerRegistry, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type Endpoint } from '@zhin.js/adapter';
 import { ImRuntime, ingressRouteToken, roomMembershipToken, type IngressRoute } from '@zhin.js/core/runtime';
-import { MemoryConversationEventStore } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore } from '@zhin.js/im';
 import {
   containsChatOwnerClaimCode,
   SnapshotStore,

@@ -15,7 +15,7 @@ import {
   type MessageRef,
   type SequencedConversationEvent,
   type Segment,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import { getLogger } from '@zhin.js/logger';
 import { redactChatIdentityBindText, redactChatOwnerClaimText } from '@zhin.js/kernel';
 import { isCanonicalSegment } from '../../built/segment-contract/assert.js';

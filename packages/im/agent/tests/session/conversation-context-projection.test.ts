@@ -1,6 +1,6 @@
 import { ConversationRuntime } from '../../../core/src/plugin-runtime/im/conversation-runtime.js';
 import { createMemoryContextRepository, createUserMessage, EMPTY_TOKEN_USAGE, projectPromptContext, type AssistantMessage } from '@zhin.js/ai';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { conversationContextMessage, deliveredMessageContextRef, deliveredReplyContextRef, deliveredTextDigest, deliveredReplyContextRefs, plannedReplyTexts } from '../../src/session/context-provenance.js';
 import { stampDeliveredMessageId } from '../../src/session/participant-header-stamp.js';
 

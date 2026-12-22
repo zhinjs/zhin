@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 
 /** Project SDK request failures into stable delivery evidence without exposing request data. */
 export function qqDeliveryFailure(error: unknown) {

@@ -1,6 +1,6 @@
 import { RuntimeKookClient } from '../src/ws.js';
 import { WebsocketReceiver } from 'kook-client';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 
 it('does not infer online from SDK receiver state before lifecycle admission', () => {
   const client = new RuntimeKookClient({ token: 'fixture', mode: 'websocket', logLevel: 'off' });
