@@ -1,5 +1,25 @@
 # @zhin.js/agent
 
+## 1.11.23
+
+### Patch Changes
+
+- 5a0774b: Resolve CodeQL alerts: strip trailing punctuation from numeric suspension replies with a linear backward scan instead of a backtracking regex, and write declared configuration paths with `Object.defineProperty` after rejecting `__proto__`, `prototype` and `constructor` segments.
+- Updated dependencies [685715d]
+- Updated dependencies [5a0774b]
+- Updated dependencies [02669c6]
+- Updated dependencies [b2d50f9]
+  - @zhin.js/kernel@1.8.2
+  - @zhin.js/tool@1.1.37
+  - @zhin.js/adapter@1.6.20
+  - @zhin.js/core@1.15.21
+  - @zhin.js/agent-feature@1.1.32
+  - @zhin.js/ai@1.9.21
+  - @zhin.js/mcp-feature@1.2.11
+  - @zhin.js/permission@1.3.12
+  - @zhin.js/prompt-section@1.1.31
+  - @zhin.js/skill@1.1.32
+
 ## 1.11.22
 
 ### Patch Changes

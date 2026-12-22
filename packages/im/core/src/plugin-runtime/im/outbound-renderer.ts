@@ -220,6 +220,8 @@ interface RenderOperation extends Pick<OutboundRenderContext, 'requester' | 'sna
   /** Lazy: built for the first text that contains a placeholder marker, then reused. */
   readonly template?: (text: string) => TemplateContext;
   readonly jsxCache: WeakMap<JSXElement, Promise<unknown>>;
+  /** Operation language for Components' `context.t` (same as template placeholders). */
+  readonly locale?: Locale;
 }
 
 /** Each recursive branch owns its depth and ancestry; sibling branches share no mutable sets. */
@@ -257,7 +259,8 @@ export class OutboundRenderer {
     const locale = renderLocaleOf(context);
     const ctx = conversation && host ? lazyTemplateContext(conversation, incoming, requester, snapshot, locale) : undefined;
     const operation: RenderOperation = { requester, snapshot, host, template: ctx,
-      jsxCache: context.jsxCache ?? new WeakMap(), signal, bindButton, ...(conversation ? { conversation } : {}) };
+      jsxCache: context.jsxCache ?? new WeakMap(), signal, bindButton, ...(conversation ? { conversation } : {}),
+      ...(locale ? { locale } : {}) };
     const rendered = await this.#render(content, { operation, depth: 0,
       arrayAncestors: new Set(), jsxAncestors: new Set() });
     signal?.throwIfAborted();
@@ -266,7 +269,7 @@ export class OutboundRenderer {
 
   async #render(content: SendContent, traversal: RenderTraversal): Promise<unknown> {
     const { operation, depth, arrayAncestors, jsxAncestors } = traversal;
-    const { requester, snapshot, host, template: ctx, jsxCache, signal, bindButton } = operation;
+    const { requester, snapshot, host, template: ctx, jsxCache, signal, bindButton, locale } = operation;
     signal?.throwIfAborted();
     if (depth > maxComponentDepth) throw new Error('Component render depth exceeded 32');
     if (typeof content === 'string') return compileText(content, host, ctx);
@@ -289,7 +292,7 @@ export class OutboundRenderer {
           if (!isComponentIndex(components)) {
             throw new TypeError(`Unknown message tag ${name}; register a component or wrap HTML in <html>`);
           }
-          const rendered = await components.render(requester, name, props, { snapshot, ...(signal ? { signal } : {}) });
+          const rendered = await components.render(requester, name, props, { snapshot, ...(signal ? { signal } : {}), ...(locale ? { locale } : {}) });
           if (rendered == null) return [];
           // Resolve every SendContent shape with the same depth and ancestry
           // guards as ComponentCall. Root raw payloads remain opaque.
