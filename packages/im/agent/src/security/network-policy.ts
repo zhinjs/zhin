@@ -142,7 +142,7 @@ export function extractNetworkCommandHostnames(command: string): string[] {
 /** Short options that consume a value; the rest of a short cluster (or the next word) belongs to them. */
 const SHORT_VALUE_OPTIONS: Readonly<Record<'curl' | 'wget', string>> = {
   curl: 'AbcCdDeEFHKmoPQrtTuUwxXyYz',
-  wget: 'aABDeiIlLoOPQRtTUwX',
+  wget: 'aABDeiIloOPQRtTUwX',
 };
 /** Common long options written as `--name value`; `--url` is absent on purpose (its value is a target). */
 const LONG_VALUE_OPTIONS: ReadonlySet<string> = new Set([
@@ -167,6 +167,13 @@ const LONG_VALUE_OPTIONS: ReadonlySet<string> = new Set([
   '--append-output', '--default-page', '--prefer-family', '--secure-protocol', '--rejected-log', '--warc-file',
 ]);
 
+/** Listed for curl, but flags of wget (`--cookie` abbreviates `--cookies`). */
+const WGET_FLAGS: ReadonlySet<string> = new Set(['--cookie', '--proxy']);
+
+function takesLongValue(tool: 'curl' | 'wget', option: string): boolean {
+  return LONG_VALUE_OPTIONS.has(option) && !(tool === 'wget' && WGET_FLAGS.has(option));
+}
+
 function findNetworkToolInvocation(command: string): { tool: 'curl' | 'wget'; args: string[] } | undefined {
   const { words } = scanShellSegment(command);
   const start = words.findIndex(word => /(?:^|\/)(?:curl|wget)$/.test(word));
@@ -180,7 +187,7 @@ function positionalNetworkArgs(tool: 'curl' | 'wget', args: readonly string[]): 
   for (let i = 0; i < args.length; i++) {
     const word = args[i]!;
     if (word.startsWith('--')) {
-      if (!word.includes('=') && LONG_VALUE_OPTIONS.has(word)) i++;
+      if (!word.includes('=') && takesLongValue(tool, word)) i++;
       continue;
     }
     if (word.startsWith('-') && word.length > 1) {
@@ -200,7 +207,8 @@ function positionalNetworkArgs(tool: 'curl' | 'wget', args: readonly string[]): 
  */
 function isLongOption(option: string, name: string): boolean {
   if (option === name) return true;
-  return option.length >= 4 && !LONG_VALUE_OPTIONS.has(option) && name.startsWith(option);
+  // `--url` is an option of its own, not short for `--url-query`.
+  return option.length >= 4 && option !== '--url' && !LONG_VALUE_OPTIONS.has(option) && name.startsWith(option);
 }
 
 const CURL_DATA_LONG_OPTIONS: ReadonlySet<string> = new Set([
@@ -216,7 +224,8 @@ function uploadsLocalFile(tool: 'curl' | 'wget', words: readonly string[]): bool
       const value = eq >= 0 ? word.slice(eq + 1) : words[i + 1] ?? '';
       if (['--upload-file', '--post-file', '--body-file'].some(option => isLongOption(name, option))) return true;
       // `--data-urlencode name@file` also reads a file.
-      if (value.includes('@') && [...CURL_DATA_LONG_OPTIONS].some(option => isLongOption(name, option))) return true;
+      if (/^[^=]*@/u.test(value) && isLongOption(name, '--data-urlencode')) return true;
+      if (value.startsWith('@') && [...CURL_DATA_LONG_OPTIONS].some(option => isLongOption(name, option))) return true;
       if (isLongOption(name, '--form') && /=[@<]/.test(value)) return true;
       continue;
     }
@@ -259,7 +268,7 @@ export function isDataExfiltrationAttempt(command: string): boolean {
  */
 const UNCHECKABLE_LONG_OPTIONS: Readonly<Record<'curl' | 'wget', readonly string[]>> = {
   curl: ['--config', '--unix-socket', '--abstract-unix-socket', '--resolve', '--connect-to', '--variable', '--expand-',
-    '--netrc', '--engine', '--dns-servers', '--doh-url', '--etag-compare'],
+    '--netrc', '--netrc-file', '--netrc-optional', '--engine', '--dns-servers', '--doh-url', '--etag-compare'],
   wget: ['--input-file', '--execute', '--config', '--use-askpass'],
 };
 const UNCHECKABLE_SHORT_OPTIONS: Readonly<Record<'curl' | 'wget', string>> = { curl: 'Kn', wget: 'ie' };
@@ -277,7 +286,7 @@ function networkOptions(tool: 'curl' | 'wget', args: readonly string[]): Array<r
     if (word.startsWith('--')) {
       const eq = word.indexOf('=');
       options.push(eq >= 0 ? [word.slice(0, eq), word.slice(eq + 1)] : [word, args[i + 1] ?? '']);
-      if (eq < 0 && LONG_VALUE_OPTIONS.has(word)) i++;
+      if (eq < 0 && takesLongValue(tool, word)) i++;
       continue;
     }
     if (!word.startsWith('-')) continue;

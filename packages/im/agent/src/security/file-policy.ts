@@ -721,11 +721,6 @@ function resolveEffectiveCommandTokens(segment: string): { baseCmd: string; argS
   return null;
 }
 
-/** jq options followed by values, so the first remaining operand is the program. */
-const JQ_VALUE_OPTIONS: Readonly<Record<string, number>> = {
-  '--arg': 2, '--argjson': 2, '--slurpfile': 2, '--rawfile': 2, '--indent': 1, '-L': 1, '--library-path': 1,
-};
-
 /**
  * Whether a jq program uses the environment: `env` or `$ENV`, also inside a string interpolation.
  * `.env`, `"env"`, `{env: …}` and the shorthand `{name, env}` are ordinary keys.
@@ -776,6 +771,8 @@ function dumpsProcessEnvironment(command: string): boolean {
         if (entersProcess && base.startsWith('e') && globMatches(base, 'environ')) return true;
       }
     }
+    // Words past the budget were not read as globs.
+    if (budget.left <= 0 && /proc|environ/u.test(command)) return true;
   }
   for (const part of command.split(/[\r\n]+/u).flatMap(line => splitCompoundCommand(line)).flatMap(splitPipeSegments)) {
     const { words } = scanShellSegment(part);
@@ -786,10 +783,7 @@ function dumpsProcessEnvironment(command: string): boolean {
       if (args.some(word => /\bENVIRON\s*[[)]|\bin\s+ENVIRON\b/u.test(word))) return true;
       continue;
     }
-    if (args.some(word => /^(?:-[A-Za-z]*f|--from-file)$/u.test(word))) continue;
-    let index = 0;
-    while (index < args.length && args[index]!.startsWith('-')) index += 1 + (JQ_VALUE_OPTIONS[args[index]!] ?? 0);
-    if (jqReadsEnvironment(args[index] ?? '')) return true;
+    if (jqReadsEnvironment(splitPatternOperands('jq', args).pattern ?? '')) return true;
   }
   return false;
 }
@@ -897,14 +891,15 @@ const SHELL_PATTERN_CHARS = '*?[]{},';
 const QUOTED_PATTERN_BASE = 0xe000;
 /** Limits on what one command may expand to; beyond them the word counts as naming a secret. */
 const WORD_EXPANSION_LIMIT = 256;
-const COMMAND_EXPANSION_LIMIT = 1024;
+/** Characters over all readings, so neither many readings nor long words add up. */
+const COMMAND_EXPANSION_LIMIT = 64 * 1024;
 const MAX_BRACES_PER_WORD = 16;
 
 const SENSITIVE_DOT_DIRS = ['.ssh', '.gnupg', '.gpg', '.aws', '.azure', '.gcloud', '.kube', '.docker', '.password-store'];
 const SENSITIVE_DOT_FILES = ['.env', '.env.local', '.env.production', '.npmrc', '.pypirc', '.netrc', '.pgpass', '.my.cnf',
   '.passwd', '.bash_history', '.zsh_history', '.node_repl_history', '.python_history'];
 /** `/proc/<pid>/` or `/proc/<pid>/task/<tid>/`; the id may itself be a glob or a variable. */
-const PROC_PROCESS_DIR = /^\/proc\/(?:self|thread-self|\d+|[^/]*[*?[$][^/]*)\/(?:task\/[^/]+\/)?$/u;
+const PROC_PROCESS_DIR = /^\/proc\/(?:self|thread-self|\d+|(?=[^/]*[*?[$])[^/]+)\/(?:task\/[^/]+\/)?$/u;
 
 /** Secret names a glob component may match, by where it stands and whether it ends the path. */
 function sensitiveNamesFor(parent: string, component: string, last: boolean): readonly string[] {
@@ -921,8 +916,10 @@ function sensitiveNamesFor(parent: string, component: string, last: boolean): re
 
 /** The path as written (normalised), or with its first glob that can name a secret replaced by that name. */
 function resolveSensitiveGlob(word: string): string {
-  // `../../etc/x` may reach the root from any depth, so it is judged as `/etc/x`.
-  const normalized = path.posix.normalize(word).replace(/^(?:\.\.\/)+(?=(?:etc|proc)\/|[^/]*[*?[])/u, '/');
+  // `../../etc/x` may reach the root from any depth, so it is judged as `/etc/x`. A
+  // bare `*` there is taken for an ordinary sibling directory.
+  const normalized = path.posix.normalize(word).replace(/\*{2,}/gu, '*')
+    .replace(/^(?:\.\.\/)+(?=(?:etc|proc)\/|(?=[^/]*[a-z])[^/]*[*?[])/iu, '/');
   const components = normalized.split('/');
   let parent = '';
   for (let index = 0; index < components.length; index += 1) {
@@ -949,15 +946,18 @@ function shellWordPaths(rawWord: string, budget: { left: number }): string[] {
     const index = SHELL_PATTERN_CHARS.indexOf(char);
     return index < 0 ? char : String.fromCharCode(QUOTED_PATTERN_BASE + index);
   });
-  const words = pattern.includes('{')
-    ? pattern.split('{', MAX_BRACES_PER_WORD + 2).length > MAX_BRACES_PER_WORD + 1 ? undefined : expandWord(pattern, WORD_EXPANSION_LIMIT)
-    : [pattern];
-  if (!words || words.length > budget.left) {
-    budget.left = 0;
-    // Too many readings to check: judged like the most sensitive one.
-    return [`${rawWord.slice(0, 80)}…/.env`];
+  let words: string[] | undefined = [pattern];
+  if (/[*?[{]/u.test(pattern)) {
+    const limit = Math.min(WORD_EXPANSION_LIMIT, Math.floor(budget.left / pattern.length));
+    if (limit < 1 || pattern.split('{', MAX_BRACES_PER_WORD + 2).length > MAX_BRACES_PER_WORD + 1) words = undefined;
+    else if (pattern.includes('{')) words = expandWord(pattern, limit);
+    if (!words) {
+      budget.left = 0;
+      // Too many readings to check: judged like the most sensitive one.
+      return [`${rawWord.slice(0, 80)}…/.env`];
+    }
+    budget.left -= words.length * pattern.length;
   }
-  budget.left -= words.length;
   const paths = new Set<string>();
   for (const word of words) {
     for (const reading of [word, resolveSensitiveGlob(word)]) {
@@ -967,24 +967,77 @@ function shellWordPaths(rawWord: string, budget: { left: number }): string[] {
   return [...paths];
 }
 
+interface PatternCommand {
+  /** Short options that take a value; `e` and `f` supply the pattern where listed. */
+  readonly short: string;
+  /** Long options that take a value, with the number of words when it is not one. */
+  readonly long: Readonly<Record<string, number>>;
+}
+const GREP_LONG = {
+  '--regexp': 1, '--file': 1, '--include': 1, '--exclude': 1, '--exclude-dir': 1, '--exclude-from': 1, '--max-count': 1,
+  '--after-context': 1, '--before-context': 1, '--context': 1,
+};
+const GREP: PatternCommand = { short: 'efABCmdD', long: GREP_LONG };
+const RIPGREP: PatternCommand = {
+  short: 'efABCmtTgjMrdE',
+  long: { ...GREP_LONG, '--type': 1, '--type-not': 1, '--glob': 1, '--iglob': 1, '--max-depth': 1, '--replace': 1, '--threads': 1,
+    '--max-columns': 1, '--sort': 1, '--sortr': 1, '--encoding': 1, '--max-filesize': 1, '--ignore-file': 1 },
+};
+const AWK: PatternCommand = { short: 'fvF', long: { '--file': 1, '--assign': 1, '--field-separator': 1 } };
 /** Commands whose first operand is a pattern or program, not a file (unless an option supplies it). */
-const PATTERN_FIRST_COMMANDS: ReadonlySet<string> = new Set(['grep', 'rg', 'ag', 'ack', 'sed', 'jq', 'awk', 'gawk', 'mawk']);
+const PATTERN_FIRST_COMMANDS: Readonly<Record<string, PatternCommand>> = {
+  grep: GREP, rg: RIPGREP, ag: { short: 'ABCGm', long: {} }, ack: { short: 'ABCm', long: { '--type': 1 } },
+  sed: { short: 'efl', long: { '--expression': 1, '--file': 1 } },
+  awk: AWK, gawk: AWK, mawk: AWK,
+  // `-f` makes the first operand the program file, so it takes no value of its own.
+  jq: {
+    short: 'L',
+    long: { '--arg': 2, '--argjson': 2, '--slurpfile': 2, '--rawfile': 2, '--indent': 1, '--library-path': 1 },
+  },
+};
+const FILE_VALUE_OPTION = /^--(?:file|slurpfile|rawfile|exclude-from|ignore-file)$/u;
+
+/** Separates the pattern or program of a search command from the files it reads; option values are neither. */
+function splitPatternOperands(baseCmd: string, args: readonly string[]): { pattern?: string; files: string[] } {
+  const spec = PATTERN_FIRST_COMMANDS[baseCmd];
+  const positional: string[] = [];
+  const files: string[] = [];
+  let supplied = !spec;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!;
+    if (arg === '--') { positional.push(...args.slice(i + 1)); break; }
+    if (!arg.startsWith('-') || arg === '-') { positional.push(arg); continue; }
+    if (!spec) continue;
+    if (arg.startsWith('--')) {
+      const eq = arg.indexOf('=');
+      const name = eq < 0 ? arg : arg.slice(0, eq);
+      if (name === '--file' || name === '--from-file' || (name.length > 4 && ('--regexp'.startsWith(name) || '--expression'.startsWith(name)))) supplied = true;
+      const count = eq < 0 ? spec.long[name] ?? 0 : 0;
+      if (FILE_VALUE_OPTION.test(name)) files.push(eq < 0 ? args[i + count] ?? '' : arg.slice(eq + 1));
+      i += count;
+      continue;
+    }
+    if (baseCmd === 'jq' && arg.includes('f')) supplied = true;
+    for (let j = 1; j < arg.length; j += 1) {
+      const flag = arg[j]!;
+      if (!spec.short.includes(flag)) continue;
+      const value = arg.slice(j + 1) || (args[i += 1] ?? '');
+      if (flag === 'e' || flag === 'f') supplied = true;
+      if (flag === 'f') files.push(value);
+      break;
+    }
+  }
+  const pattern = supplied ? undefined : positional.shift();
+  return { ...(pattern === undefined ? {} : { pattern }), files: [...files, ...positional] };
+}
 
 /** File operands of one pipeline segment as raw shell words, input redirections included. */
 function fileOperandWords(segment: string, baseCmd: string, readsOperands: boolean): string[] {
   const scan = scanShellSegment(segment);
   if (!readsOperands) return scan.inputRedirects;
   const start = scan.words.findIndex(word => path.posix.basename(word) === baseCmd);
-  const args = scan.rawWords.slice(start + 1);
-  let skipPattern = PATTERN_FIRST_COMMANDS.has(baseCmd)
-    && !args.some(arg => /^(?:-[A-Za-z]*[ef]|--(?:regexp|file|expression|from-file)(?:=|$))/u.test(arg));
-  const operands: string[] = [];
-  for (const arg of args) {
-    if (arg.startsWith('-') || /^\d+$/u.test(arg)) continue;
-    if (skipPattern) skipPattern = false;
-    else operands.push(arg);
-  }
-  return [...operands, ...scan.inputRedirects];
+  const { files } = splitPatternOperands(baseCmd, scan.rawWords.slice(start + 1));
+  return [...files.filter(word => word && !/^\d+$/u.test(word)), ...scan.inputRedirects];
 }
 
 /** 目录列出类命令 */

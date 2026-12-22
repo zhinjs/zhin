@@ -76,8 +76,8 @@ async function fetchFromAddress(url: URL, address: string, init: PinnedFetchInit
       const responseHeaders = normalizeHeaders(response.headers);
       // Asked for `identity`; decode the few servers that compress anyway, as `fetch` does.
       const decoder = empty ? undefined
-        : encoding === 'gzip' || encoding === 'x-gzip' || encoding === 'deflate' ? zlib.createUnzip()
-          : encoding === 'br' ? zlib.createBrotliDecompress() : undefined;
+        : encoding === 'gzip' || encoding === 'x-gzip' || encoding === 'deflate' ? zlib.createUnzip({ finishFlush: zlib.constants.Z_SYNC_FLUSH })
+          : encoding === 'br' ? zlib.createBrotliDecompress({ finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH }) : undefined;
       if (decoder) {
         delete responseHeaders['content-encoding'];
         delete responseHeaders['content-length'];
