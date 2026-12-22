@@ -29,7 +29,7 @@ GitHub 仓库通知。以前是每个平台一个进程一套代码，现在要�
  icqq × 5 ─────▶ │                               │
  qq 官方 × 2 ──▶ │  zhin（test-bot）              │
  slack ────────▶ │  ├─ AdapterIndex（11 endpoint）│
- github ───────▶ │  ├─ 游戏插件 × 9（game-kit）    │
+ github ───────▶ │  ├─ 游戏插件 × 9（game-hub）    │
                  │  ├─ Agent Host（AI 对话/工具） │
  sandbox ──────▶ │  └─ HTTP Host :8068           │
                  └───────────┬───────────────────┘

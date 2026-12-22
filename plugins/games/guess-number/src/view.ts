@@ -1,5 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
-import { buildChoiceKeyboard } from '@zhin.js/game-kit';
+import { buildChoiceKeyboard } from '@zhin.js/plugin-game-hub/kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { GuessSessionRow } from './models.js';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };

@@ -3,9 +3,9 @@ import {
   buildChoiceKeyboard,
   buildChoiceFallbackMap,
   parseChoicePayload,
-} from '../src/choice-keyboard.js';
-import { matchesGameTextFallback, resolveGameTextPayload } from '../src/game-interactive.js';
-import { buildGridKeyboard, buildGridFallbackMap, type GridCell } from '../src/grid-keyboard.js';
+} from '../../src/kit/choice-keyboard.js';
+import { matchesGameTextFallback, resolveGameTextPayload } from '../../src/kit/game-interactive.js';
+import { buildGridKeyboard, buildGridFallbackMap, type GridCell } from '../../src/kit/grid-keyboard.js';
 import { renderKeyboardAsText } from '@zhin.js/core';
 
 describe('choice-keyboard', () => {

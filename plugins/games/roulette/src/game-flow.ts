@@ -1,5 +1,5 @@
 import { createTranslator, resolveLocale, type Locale } from 'zhin.js/i18n';
-import { gameCommandHint, GameSessionConflictError, SessionRevisionConflictError, channelKey, gameTargetFromKey, type GamePlayer } from '@zhin.js/game-kit';
+import { gameCommandHint, GameSessionConflictError, SessionRevisionConflictError, channelKey, gameTargetFromKey, type GamePlayer } from '@zhin.js/plugin-game-hub/kit';
 import type { RouletteConfig } from './config.js';
 import { RouletteRuleError, loserOf, type RouletteState } from './engine.js';
 import type { RouletteSessionRow } from './models.js';

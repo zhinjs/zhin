@@ -5,7 +5,7 @@ import { createTranslator, type Locale } from 'zhin.js/i18n';
  * @see https://www.npmjs.com/package/chinese-idiom-chengyu
  */
 import { createRequire } from 'node:module';
-import { secureRandomItem } from '@zhin.js/game-kit';
+import { secureRandomItem } from '@zhin.js/plugin-game-hub/kit';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
 import localeEn from './locales/en.json' with { type: 'json' };
 

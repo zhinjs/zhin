@@ -13,7 +13,7 @@ import {
   GameSessionCoordinator,
   type BaseGameSessionRow,
   type GameSessionDatabase,
-} from '../src/index.js';
+} from '../../src/kit/index.js';
 
 interface TestSessionRow extends BaseGameSessionRow {
   player_id: string;

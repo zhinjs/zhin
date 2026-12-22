@@ -4,7 +4,7 @@ import {
   generateSessionId,
   type GamePlayer,
   type GameSessionDatabase,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import type { AdvModelName, AdvSessionRow } from './models.js';
 import { createProfileService, ProfileService } from './profile-service.js';
 

@@ -6,7 +6,7 @@ import {
   gamePlayerFromInput,
   type LeaderboardEntry,
   type GameIndex,
-} from '@zhin.js/game-kit';
+} from '../../../src/kit/index.js';
 import { gameHubScopeStore } from '../../../src/scope-tracker.js';
 import localeZhCN from '../../../src/locales/zh-CN.json' with { type: 'json' };
 import localeEn from '../../../src/locales/en.json' with { type: 'json' };

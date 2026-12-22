@@ -5,7 +5,7 @@ import {
   gamePlayerFromInput,
   parseChoicePayload,
   resolveGameTextPayload,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import type { Message } from '@zhin.js/core/runtime';
 import { defineMiddleware } from 'zhin.js/middleware';
 import { handleDungeonChoice } from '../../src/game-flow.js';

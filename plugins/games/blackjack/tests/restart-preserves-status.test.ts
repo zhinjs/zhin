@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMemoryGameServices } from '@zhin.js/game-kit';
+import { createMemoryGameServices } from '@zhin.js/plugin-game-hub/kit';
 import { handleChoice } from '../src/game-flow.js';
 import { createServices } from '../src/session-service.js';
 

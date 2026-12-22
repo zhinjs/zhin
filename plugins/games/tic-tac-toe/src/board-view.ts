@@ -7,7 +7,7 @@ import {
   parseCellButtonId as parseButtonId,
   channelKey,
   type GridCell,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import {
   asciiBoard,
   cellLabel,

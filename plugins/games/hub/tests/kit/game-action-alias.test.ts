@@ -4,8 +4,8 @@ import {
   normalizeBjAction,
   normalizeChainAction,
   normalizeTttAction,
-} from '../src/game-action-alias.js';
-import { gameCommandAction, gameCommandMatch } from '../src/command-match.js';
+} from '../../src/kit/game-action-alias.js';
+import { gameCommandAction, gameCommandMatch } from '../../src/kit/command-match.js';
 
 describe('game action tables (#1250 第 82 批)', () => {
   it('normalizes Chinese and English action words to one action', () => {

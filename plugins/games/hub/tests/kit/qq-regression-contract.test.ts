@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildChoiceKeyboard } from '../src/choice-keyboard.js';
+import { buildChoiceKeyboard } from '../../src/kit/choice-keyboard.js';
 
 /** Phase 0 契约（自动化）；实机项见 examples/qq-games-bot/QQ-REGRESSION.md */
 describe('QQ regression contracts', () => {

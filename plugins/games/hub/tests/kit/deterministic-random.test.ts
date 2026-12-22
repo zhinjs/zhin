@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DeterministicRandom } from '../src/index.js';
+import { DeterministicRandom } from '../../src/kit/index.js';
 
 describe('DeterministicRandom', () => {
   it('replays the same sequence from the same seed', () => {

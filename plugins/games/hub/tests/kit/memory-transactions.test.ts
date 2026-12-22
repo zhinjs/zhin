@@ -1,4 +1,4 @@
-import { createInMemoryGameDb, type InMemoryGameModel } from '../src/memory-db.js';
+import { createInMemoryGameDb, type InMemoryGameModel } from '../../src/kit/memory-db.js';
 
 function deferred() { let resolve!: () => void; const promise = new Promise<void>(done => { resolve = done; }); return { promise, resolve }; }
 

@@ -5,7 +5,7 @@ import {
   gamePlayerFromInput,
   parseChoicePayload,
   resolveGameTextPayload,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { defineMiddleware } from 'zhin.js/middleware';
 import type { Message } from '@zhin.js/core/runtime';
 import { resolveGameServices } from '../../src/runtime-store.js';

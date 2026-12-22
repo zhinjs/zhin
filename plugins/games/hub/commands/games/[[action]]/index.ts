@@ -1,5 +1,5 @@
 import { defineCommand } from 'zhin.js/command';
-import { gameFeatureId, type GameIndex } from '@zhin.js/game-kit';
+import { gameFeatureId, type GameIndex } from '../../../src/kit/index.js';
 import { createTranslator } from 'zhin.js/i18n';
 import localeZhCN from '../../../src/locales/zh-CN.json' with { type: 'json' };
 import localeEn from '../../../src/locales/en.json' with { type: 'json' };

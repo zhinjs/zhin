@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyInteractionProfile } from '../src/interaction-profiles.js';
+import { applyInteractionProfile } from '../../src/kit/interaction-profiles.js';
 
 describe('applyInteractionProfile', () => {
   const base = {

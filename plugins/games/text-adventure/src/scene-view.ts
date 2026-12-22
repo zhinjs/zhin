@@ -1,6 +1,6 @@
 import { resolveLocale } from 'zhin.js/i18n';
 import type { SendContent } from '@zhin.js/core/runtime';
-import { buildChoiceKeyboard } from '@zhin.js/game-kit';
+import { buildChoiceKeyboard } from '@zhin.js/plugin-game-hub/kit';
 import type { AdvProfileRow, AdvSessionRow } from './models.js';
 import { formatProgressCompact } from './profile-format.js';
 import {

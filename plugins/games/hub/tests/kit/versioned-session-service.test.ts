@@ -5,7 +5,7 @@ import {
   createInMemoryGameDb,
   type GameSessionDatabase,
   type VersionedGameSessionRow,
-} from '../src/index.js';
+} from '../../src/kit/index.js';
 
 interface TestRow extends VersionedGameSessionRow {
   player_id: string;

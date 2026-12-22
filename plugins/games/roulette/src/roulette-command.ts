@@ -1,4 +1,4 @@
-import { gamePlayerFromInput } from '@zhin.js/game-kit';
+import { gamePlayerFromInput } from '@zhin.js/plugin-game-hub/kit';
 import { runRouletteAction } from './game-flow.js';
 import { normalizeRouletteAction, getRouletteHelp } from './roulette-actions.js';
 import { resolveRouletteFlow, senderRolesOf, type RouletteCapabilityContext } from './runtime.js';

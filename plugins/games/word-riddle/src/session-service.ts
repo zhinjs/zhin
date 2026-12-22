@@ -4,7 +4,7 @@ import {
   generateSessionId,
   type GamePlayer,
   type GameSessionDatabase,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { pickRoundQueue, type RiddleType } from './riddles-catalog.js';
 import type { RiddleSessionRow } from './models.js';
 

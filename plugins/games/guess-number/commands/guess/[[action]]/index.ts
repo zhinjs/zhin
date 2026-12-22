@@ -1,4 +1,4 @@
-import { gameActionWords, gameCommandAction, gameCommandMatch, replyGameOperation, gamePlayerFromInput, normalizeGuessAction } from '@zhin.js/game-kit';
+import { gameActionWords, gameCommandAction, gameCommandMatch, replyGameOperation, gamePlayerFromInput, normalizeGuessAction } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { getGuessHelp, runGuessCommand } from '../../../src/guess-command.js';
 import { resolveGameServices } from '../../../src/runtime-store.js';

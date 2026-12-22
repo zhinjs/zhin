@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelKey, gamePlayerFromInput, gameTargetFromKey } from '../src/index.js';
+import { channelKey, gamePlayerFromInput, gameTargetFromKey } from '../../src/kit/index.js';
 
 const conversation = { endpoint: { id: 'root/test\0zhin.adapter\0slot~old', adapter: 'synthetic' },
   kind: 'group' as const, id: 'room-1' };

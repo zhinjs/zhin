@@ -166,7 +166,7 @@ done < names.txt
 
 ## 包清单
 
-以下 99 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
+以下 98 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
 
 ### `basic/`（5）
 
@@ -184,10 +184,6 @@ done < names.txt
 - [ ] `@zhin.js/page` — `packages/console/page`
 - [ ] `@zhin.js/pagemanager` — `packages/console/pagemanager`
 - [ ] `@zhin.js/ui` — `packages/console/ui`
-
-### `packages/game-kit`（1）
-
-- [ ] `@zhin.js/game-kit` — `packages/game-kit`
 
 ### `packages/host/`（4）
 

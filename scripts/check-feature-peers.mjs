@@ -43,6 +43,8 @@ for (const dir of PLUGIN_DIRS) {
 
     for (const ref of features) {
       if (!ref.package) continue;
+      // A package loads the Feature it provides itself without depending on itself.
+      if (ref.package === pkg.name) continue;
       if (!(ref.package in declared)) {
         errors.push(`${dir}/${name}: zhin.features references "${ref.package}" but it is not in dependencies/peerDependencies/optionalDependencies`);
       }

@@ -19,18 +19,18 @@ import {
   type SnapshotState,
   type TokenId,
 } from 'zhin.js';
-import { createDatabaseHost } from '../../im/core/src/plugin-runtime/im/host/database-host-installer.js';
-import { MemoryDesiredRepository } from '../../../plugins/adapters/test-utils/desired-repository.js';
-import { ImRuntime } from '../../im/core/src/plugin-runtime/im/index.js';
-import { RuntimeMessage } from '../../im/core/src/plugin-runtime/im/contracts.js';
-import { defineHostTables } from '../../../plugins/games/tic-tac-toe/src/models.js';
-import { createServices } from '../../../plugins/games/tic-tac-toe/src/session-service.js';
-import command from '../../../plugins/games/tic-tac-toe/commands/ttt/[[action]]/index.js';
-import { handleMove } from '../../../plugins/games/tic-tac-toe/src/game-flow.js';
-import { channelKey, gameTargetFromKey } from '../src/board-sender.js';
-import { createGameTargetMigration } from '../src/target-migration.js';
-import { createHostGameDb } from '../src/memory-db.js';
-import { defineGameRecordTable } from '../src/game-records.js';
+import { createDatabaseHost } from '../../../../../packages/im/core/src/plugin-runtime/im/host/database-host-installer.js';
+import { MemoryDesiredRepository } from '../../../../adapters/test-utils/desired-repository.js';
+import { ImRuntime } from '../../../../../packages/im/core/src/plugin-runtime/im/index.js';
+import { RuntimeMessage } from '../../../../../packages/im/core/src/plugin-runtime/im/contracts.js';
+import { defineHostTables } from '../../../tic-tac-toe/src/models.js';
+import { createServices } from '../../../tic-tac-toe/src/session-service.js';
+import command from '../../../tic-tac-toe/commands/ttt/[[action]]/index.js';
+import { handleMove } from '../../../tic-tac-toe/src/game-flow.js';
+import { channelKey, gameTargetFromKey } from '../../src/kit/board-sender.js';
+import { createGameTargetMigration } from '../../src/kit/target-migration.js';
+import { createHostGameDb } from '../../src/kit/memory-db.js';
+import { defineGameRecordTable } from '../../src/kit/game-records.js';
 
 function deferred() {
   let resolve!: () => void;

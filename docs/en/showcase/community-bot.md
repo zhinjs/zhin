@@ -30,7 +30,7 @@ in the config means one `icqq` plugin + 5 endpoints, not one plugin duplicated f
  icqq × 5 ─────▶ │                               │
  qq official × 2 ▶ │  zhin (test-bot)              │
  slack ────────▶ │  ├─ AdapterIndex (11 endpoints) │
- github ───────▶ │  ├─ Game plugins × 9 (game-kit) │
+ github ───────▶ │  ├─ Game plugins × 9 (game-hub) │
                  │  ├─ Agent Host (AI chat/tools)  │
  sandbox ──────▶ │  └─ HTTP Host :8068             │
                  └───────────┬───────────────────┘

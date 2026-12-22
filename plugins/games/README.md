@@ -4,7 +4,7 @@
 
 | 插件 | 说明 |
 |------|------|
-| [@zhin.js/game-kit](../../packages/game-kit/) | 通用游戏工具包（交互键盘、版本化会话、事件与游戏大厅） |
+| [@zhin.js/plugin-game-hub](./hub/) | 游戏大厅（`games` / `战绩` / `排行`）；[`/kit`](./hub/src/kit/) 子路径是所有游戏共用的工具包（交互键盘、版本化会话、事件与游戏索引） |
 | [@zhin.js/plugin-tic-tac-toe](./tic-tac-toe/) | 井字棋（`井字棋` / `ttt`） |
 | [@zhin.js/plugin-rps](./rps/) | 猜拳对决（`猜拳` / `rps` · 三局两胜） |
 | [@zhin.js/plugin-guess-number](./guess-number/) | 猜数字（`猜数` / `guess` · 1~100） |
@@ -20,12 +20,13 @@
 
 ```
 plugins/games/
+├── hub/                # 游戏大厅插件；src/kit/ 是共用工具包
 ├── dungeon-expedition/ # 大型多人稳定性样本
 ├── tic-tac-toe/        # 井字棋插件
 └── ...                 # 其他独立游戏包
 ```
 
-通用底座位于 `packages/game-kit/`，提供：
+通用底座是游戏大厅包的 `@zhin.js/plugin-game-hub/kit`（源码在 `plugins/games/hub/src/kit/`）。游戏包依赖它，但不会因此启用大厅插件。它提供：
 
 - **网格键盘** - 任意尺寸按钮棋盘（3×3、15×15 等）
 - **结构化交互** - 按钮与文本 fallback 共用语义
@@ -36,7 +37,7 @@ plugins/games/
 
 所有游戏共用一套约定（#1250 `game-command-names-mixed-language`）：
 
-- **每个子命令都有中英两种写法，两种都能用。** 中文：开始 / 继续 / 退出 / 认输 / 加入 / 离开 / 观战 / 人机 / 帮助；英文：`start` / `continue` / `quit` / `join` / `leave` / `spectate` / `bot` / `help`。各游戏的 action 表（`@zhin.js/game-kit` 的 `normalize*Action`，或游戏自己的表）同时接受两者。
+- **每个子命令都有中英两种写法，两种都能用。** 中文：开始 / 继续 / 退出 / 认输 / 加入 / 离开 / 观战 / 人机 / 帮助；英文：`start` / `continue` / `quit` / `join` / `leave` / `spectate` / `bot` / `help`。各游戏的 action 表（`@zhin.js/plugin-game-hub/kit` 的 `normalize*Action`，或游戏自己的表）同时接受两者。
 - **帮助和提示里的写法跟命令名同一种语言。** 命令名含汉字（`猜数字`、`井字棋`、`玩石头剪刀布`）就写 `猜数字 开始`；英文命令名（`guess`、`ttt`）就写 `guess start`。`formatGameHelp()` / `gameCommandHint()` 统一处理，自己拼帮助的游戏（地牢、轮盘、冒险、猜谜）按同一规则选词。
 - **游戏标题与中文命令名一致**：井字棋的命令是 `井字棋`（旧名 `井字游戏` 仍可用）。
 - **`退出` 与 `认输` 不同**：`quit` 只结束对局、不计胜负（帮助写「结束当前对局（不计胜负）」）；对手会记一胜的退出写作 `forfeit`，中文「认输」，帮助写「认输并结束对局」（井字棋、成语接龙）。

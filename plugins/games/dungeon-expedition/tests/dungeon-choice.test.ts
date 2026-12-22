@@ -3,7 +3,7 @@ import {
   channelKey,
   createMemoryGameServices,
   plainTextFromSendContent,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import middleware from '../middlewares/dungeon-choice/index.ts';
 import {
   createServices,

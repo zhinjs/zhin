@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateSessionId } from '../src/game-session.js';
+import { generateSessionId } from '../../src/kit/game-session.js';
 
 describe('game-session', () => {
   it('generates unique IDs', () => {

@@ -1,7 +1,7 @@
 # @zhin.js/plugin-dungeon-expedition
 
 多人、可恢复、确定性回放的 Zhin.js 地牢远征游戏。这个插件既是可玩的
-1-4 人回合游戏，也是 `@zhin.js/game-kit` 的稳定性验收样本。
+1-4 人回合游戏，也是 `@zhin.js/plugin-game-hub/kit` 的稳定性验收样本。
 
 ## 安装
 

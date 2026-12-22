@@ -5,7 +5,7 @@
  * contract here: one reply, no `next()`, outcome `handler_replied` / `game_input`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { channelKey, createMemoryGameServices } from '@zhin.js/game-kit';
+import { channelKey, createMemoryGameServices } from '@zhin.js/plugin-game-hub/kit';
 import { InboundOutcomeLedger, inboundOutcomeSink } from '@zhin.js/core/runtime';
 import digit from '../middlewares/guess-digit/index.ts';
 import choice from '../middlewares/guess-choice/index.ts';

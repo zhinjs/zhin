@@ -1,7 +1,7 @@
 /** #1250 game-command-names-mixed-language / game-quit-means-forfeit. */
 import { describe, expect, it } from 'vitest';
-import { formatGameHelp, gameCommandHint } from '../src/game-command-help.js';
-import { normalizeGuessAction, normalizeRpsAction, normalizeTttAction } from '../src/game-action-alias.js';
+import { formatGameHelp, gameCommandHint } from '../../src/kit/game-command-help.js';
+import { normalizeGuessAction, normalizeRpsAction, normalizeTttAction } from '../../src/kit/game-action-alias.js';
 
 const help = (command: string, locale: 'zh-CN' | 'en') => formatGameHelp({
   presentation: { locale, formatCommand: () => command },

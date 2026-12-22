@@ -1,5 +1,5 @@
 import { createTranslator, resolveLocale } from 'zhin.js/i18n';
-import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import type { TttSessionRow } from './models.js';
 import { buildBoardInteractive } from './board-view.js';
 import {

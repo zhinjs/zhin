@@ -1,6 +1,6 @@
 /** #1250 near-miss-suggestion-param-misleading: 「玩石头剪刀布 石头」 starts a game and plays the move. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { channelKey, createMemoryGameServices, plainTextFromSendContent, type GamePlayer } from '@zhin.js/game-kit';
+import { channelKey, createMemoryGameServices, plainTextFromSendContent, type GamePlayer } from '@zhin.js/plugin-game-hub/kit';
 import { runRpsCommand } from '../src/rps-command.js';
 import { createServices, type SessionService } from '../src/session-service.js';
 

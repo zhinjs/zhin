@@ -1,7 +1,6 @@
 import { defineAgentTool } from '@zhin.js/tool';
-import { z } from 'zod';
 import { commandFeatureId, isCommandIndex } from 'zhin.js/command';
-import type { GameCommandFormatter } from '@zhin.js/game-kit';
+import type { GameCommandFormatter } from '../../../../src/kit/index.js';
 import type { Locale } from 'zhin.js/i18n';
 import {
   resolveGameIndex,
@@ -9,9 +8,10 @@ import {
   type GameCatalogEntry,
 } from '../../../../src/catalog.js';
 
-const inputSchema = z.object({
-  game: z.string().optional().describe('Optional game name or id to filter'),
-});
+const inputSchema = {
+  type: 'object',
+  properties: { game: { type: 'string', description: 'Optional game name or id to filter' } },
+} as const;
 
 export default defineAgentTool<{ game?: string }, { count: number; games: GameCatalogEntry[] }>({
   description: '查询游戏大厅中已注册的小游戏目录（名称、别名、人数范围、简介与开局指令；开局指令不含指令前缀，本会话配置了指令前缀时发送前要加上）',
