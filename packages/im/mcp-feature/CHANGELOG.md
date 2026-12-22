@@ -1,5 +1,14 @@
 # @zhin.js/mcp-feature
 
+## 1.2.11
+
+### Patch Changes
+
+- Updated dependencies [685715d]
+- Updated dependencies [02669c6]
+- Updated dependencies [b2d50f9]
+  - @zhin.js/kernel@1.8.2
+
 ## 1.2.10
 
 ### Patch Changes
