@@ -70,5 +70,71 @@
     "name": "sandbox",
     "text": "sandbox: 'read-only'",
     "reason": "Codex app-server thread/start JSON-RPC parameter selecting Codex CLI's read-only sandbox mode, not the sandbox IM adapter."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/dispatch.ts",
+    "name": "onebot",
+    "text": "input.platform ?? 'onebot'",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (default flavor when the caller names none), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/maps.ts",
+    "name": "onebot",
+    "text": "export type OneBotEventFlavor =",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (type declaration), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/maps.ts",
+    "name": "napcat",
+    "text": "export type OneBotEventFlavor =",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (type declaration), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/maps.ts",
+    "name": "icqq",
+    "text": "export type OneBotEventFlavor =",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (type declaration), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/maps.ts",
+    "name": "icqq",
+    "text": "icqq: ICQQ_NOTICE_OVERRIDES",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (key of its override table), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/normalize.ts",
+    "name": "onebot",
+    "text": "export type SideEventPlatform =",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (type declaration), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/normalize.ts",
+    "name": "icqq",
+    "text": "export type SideEventPlatform =",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (type declaration), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/normalize.ts",
+    "name": "napcat",
+    "text": "export type SideEventPlatform =",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (type declaration), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/normalize.ts",
+    "name": "icqq",
+    "text": "if (platform === 'icqq' ||",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (fallback for unmapped notice types), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/normalize.ts",
+    "name": "onebot",
+    "text": "if (platform === 'icqq' ||",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (fallback for unmapped notice types), not a runtime platform branch."
+  },
+  {
+    "file": "packages/im/adapter/src/onebot/normalize.ts",
+    "name": "napcat",
+    "text": "if (platform === 'icqq' ||",
+    "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (fallback for unmapped notice types), not a runtime platform branch."
   }
 ]

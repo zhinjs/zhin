@@ -3,6 +3,8 @@ import type { Message, Notice, Request, SystemEvent } from 'zhin.js';
 import type { Notice as CoreNotice, Request as CoreRequest, SystemEvent as CoreSystem, RuntimeSystemEvent, SystemEventBase } from '@zhin.js/core';
 import type { Notice as RuntimeNotice, Request as RuntimeRequest, SystemEvent as RuntimeSystem } from '@zhin.js/core/runtime';
 import type { Notice as FacadeNotice, Request as FacadeRequest, SystemEvent as FacadeSystem } from 'zhin.js/core/runtime';
+import type { IncomingNotice, IncomingRequest, IncomingSystemEvent } from '@zhin.js/core';
+import type { OneBotLikeNotice, OneBotLikeRequest, OneBotLikeSystemEvent } from '@zhin.js/adapter/onebot';
 import { defineHandler } from 'zhin.js/handler';
 
 // Included in tsconfig.typecheck.json so these assertions run in the CI type gate.
@@ -12,6 +14,10 @@ expectTypeOf<Notice>().toEqualTypeOf<FacadeNotice>();
 expectTypeOf<Request>().toEqualTypeOf<CoreRequest>();
 expectTypeOf<Request>().toEqualTypeOf<RuntimeRequest>();
 expectTypeOf<Request>().toEqualTypeOf<FacadeRequest>();
+// @zhin.js/adapter cannot import Core, so its OneBot payloads are checked against the canonical input here.
+expectTypeOf<OneBotLikeNotice>().toMatchTypeOf<IncomingNotice>();
+expectTypeOf<OneBotLikeRequest>().toMatchTypeOf<IncomingRequest>();
+expectTypeOf<OneBotLikeSystemEvent>().toMatchTypeOf<IncomingSystemEvent>();
 expectTypeOf<RuntimeSystemEvent>().toMatchTypeOf<SystemEventBase>();
 expectTypeOf<SystemEvent>().toEqualTypeOf<CoreSystem>();
 expectTypeOf<SystemEvent>().toEqualTypeOf<RuntimeSystem>();

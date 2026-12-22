@@ -14,8 +14,8 @@
       "@zhin.js/a2a/runtime": [
         "./packages/host/a2a/src/runtime.ts"
       ],
-      "@zhin.js/adapter-onebot-events": [
-        "./packages/im/adapter-onebot-events/src/index.ts"
+      "@zhin.js/adapter/onebot": [
+        "./packages/im/adapter/src/onebot/index.ts"
       ],
       "@zhin.js/adapter": [
         "./packages/im/adapter/src/index.ts"
@@ -604,7 +604,7 @@
     "packages/im/kernel/src/**/*",
     "packages/im/harness/src/**/*",
     "packages/im/core/src/**/*",
-    "packages/im/adapter-onebot-events/src/**/*",
+    "packages/im/adapter/src/onebot/**/*",
     "packages/im/core/tests/public-events.test-d.ts",
     "basic/schedule/tests/types.smoke.test-d.ts",
     "packages/im/agent/src/**/*",

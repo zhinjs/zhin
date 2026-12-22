@@ -1,12 +1,6 @@
-import {
-  buildNotice,
-  buildRequest,
-  buildSystem,
-  composeSideEventName,
-  senderFromId,
-  sideEventConversation,
-} from '@zhin.js/core';
-import type { EndpointEventEmitter } from '@zhin.js/adapter';
+import type { EndpointEventEmitter } from '../endpoint.js';
+import { composeSideEventName, senderFromId, sideEventConversation } from '../side-event-parts.js';
+import { withRawMetadata, type OneBotLikeNotice, type OneBotLikeRequest, type OneBotLikeSystemEvent } from './events.js';
 import {
   mapNoticeParts,
   mapRequestParts,
@@ -55,7 +49,7 @@ export async function receiveOneBotLikeSideEvent(
         : raw.user_id != null && String(raw.user_id) !== String(raw.operator_id ?? '')
           ? raw.user_id
           : undefined;
-    const notice = buildNotice(raw, {
+    const notice = withRawMetadata<OneBotLikeNotice>(raw, {
       id,
       clientAdapter: input.adapter,
       endpointId: input.endpointKey,
@@ -122,7 +116,7 @@ export async function receiveOneBotLikeSideEvent(
       );
       return operation;
     };
-    const request = buildRequest(raw, {
+    const request = withRawMetadata<OneBotLikeRequest>(raw, {
       id,
       clientAdapter: input.adapter,
       endpointId: input.endpointKey,
@@ -165,7 +159,7 @@ export async function receiveOneBotLikeSideEvent(
     const name = postType.startsWith('system.')
       ? (postType.split('.').length === 2 ? composeSideEventName(postType, subType) : postType)
       : composeSideEventName('system', metaType, subType);
-    const system = buildSystem(raw, {
+    const system = withRawMetadata<OneBotLikeSystemEvent>(raw, {
       id: `system:${toMillis(raw.time)}_${metaType}_${subType ?? ''}`,
       clientAdapter: input.adapter,
       endpointId: input.endpointKey,

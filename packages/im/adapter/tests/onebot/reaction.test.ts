@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { EndpointEventEmitter } from '@zhin.js/adapter';
-import type { IncomingNotice } from '@zhin.js/core';
-import { receiveOneBotLikeSideEvent } from '../src/dispatch.js';
-import { resolveSideEventDedupeKey } from '../src/normalize.js';
+import type { EndpointEventEmitter } from '../../src/index.js';
+import type { OneBotLikeNotice } from '../../src/onebot/index.js';
+import { receiveOneBotLikeSideEvent } from '../../src/onebot/dispatch.js';
+import { resolveSideEventDedupeKey } from '../../src/onebot/normalize.js';
 
-async function notice(raw: Record<string, unknown>, platform = 'onebot'): Promise<IncomingNotice | undefined> {
-  let captured: IncomingNotice | undefined;
-  const emit: EndpointEventEmitter = async (name, payload) => { if (name === 'notice.receive') captured = payload as IncomingNotice; };
+async function notice(raw: Record<string, unknown>, platform = 'onebot'): Promise<OneBotLikeNotice | undefined> {
+  let captured: OneBotLikeNotice | undefined;
+  const emit: EndpointEventEmitter = async (name, payload) => { if (name === 'notice.receive') captured = payload as OneBotLikeNotice; };
   await receiveOneBotLikeSideEvent(emit, { adapter: 'onebot11', endpointKey: 'bot', platform, raw });
   return captured;
 }
