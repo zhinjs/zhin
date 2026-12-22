@@ -24,7 +24,7 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/dependency` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/devteam` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/feature-kit` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`（`declare module` 也改成它） | 改写 import 后删除依赖 |
-| `@zhin.js/game-kit` | 并入 `@zhin.js/plugin-game-hub` | `@zhin.js/plugin-game-hub/kit`；`zhin.features` 里改写成 `{ "package": "@zhin.js/plugin-game-hub", "feature": "game" }` | 改写 import 与清单，依赖改成 `@zhin.js/plugin-game-hub` |
+| `@zhin.js/game-kit` | 并入 `@zhin.js/plugin-game-hub` | `@zhin.js/plugin-game-hub/kit`；`zhin.features` 里改写成 `{ "package": "@zhin.js/plugin-game-hub", "feature": "game" }` | 改写 import 与清单，依赖改成 `@zhin.js/plugin-game-hub`。`zhin.js` 和所有游戏插件要一起升级；新版游戏与仍用旧包的游戏同时启用会报 `Conflicting Feature provider: zhin.game` |
 | `@zhin.js/game-shared` | 并入 `@zhin.js/plugin-game-hub` | `@zhin.js/plugin-game-hub/kit`（按它的当前导出改写） | 改写 import，依赖改成 `@zhin.js/plugin-game-hub` |
 | `@zhin.js/hmr` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/host-http` | 改名为 `@zhin.js/http` | `@zhin.js/http`，`/node`、`/bridge` 子路径照旧（`declare module` 也改成它） | 改写 import 后删除依赖 |
