@@ -4,7 +4,7 @@ import {
   databaseChoiceLabel,
   getDatabaseDialectDefinition,
   validateDatabaseConfig,
-} from '../src/database-definitions.js';
+} from '../../src/wizard/database-definitions.js';
 
 describe('database dialect definitions', () => {
   it('publishes one schema and a visible verification baseline for every dialect', () => {

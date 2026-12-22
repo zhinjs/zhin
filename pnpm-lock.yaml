@@ -165,15 +165,15 @@ importers:
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../packages/im/runtime
-      '@zhin.js/scaffold-wizard':
-        specifier: workspace:*
-        version: link:../../packages/toolkit/scaffold-wizard
       chalk:
         specifier: ^5.6.2
         version: 5.6.2
       commander:
         specifier: ^15.0.0
         version: 15.0.0
+      create-zhin-app:
+        specifier: workspace:*
+        version: link:../../packages/toolkit/create-zhin
       cross-spawn:
         specifier: ^7.1.0
         version: 7.1.2
@@ -1090,9 +1090,9 @@ importers:
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
-      '@zhin.js/scaffold-wizard':
+      create-zhin-app:
         specifier: workspace:*
-        version: link:../../toolkit/scaffold-wizard
+        version: link:../../toolkit/create-zhin
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
@@ -1831,50 +1831,6 @@ importers:
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../../im/kernel
-      '@zhin.js/scaffold-wizard':
-        specifier: workspace:*
-        version: link:../scaffold-wizard
-      chalk:
-        specifier: ^5.6.2
-        version: 5.6.2
-      fs-extra:
-        specifier: ^11.4.0
-        version: 11.4.0
-      inquirer:
-        specifier: ^14.0.2
-        version: 14.0.2(@types/node@26.1.2)
-      yaml:
-        specifier: ^2.9.0
-        version: 2.9.0
-    devDependencies:
-      '@types/fs-extra':
-        specifier: ^11.0.4
-        version: 11.0.4
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/toolkit/html-renderer:
-    dependencies:
-      '@pixel.js/shotium':
-        specifier: ^0.12.1
-        version: 0.12.1
-    devDependencies:
-      '@zhin.js/core':
-        specifier: workspace:*
-        version: link:../../im/core
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/toolkit/scaffold-wizard:
-    dependencies:
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../../im/kernel
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
@@ -1903,6 +1859,19 @@ importers:
       '@types/qrcode':
         specifier: ^1.5.6
         version: 1.5.6
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/toolkit/html-renderer:
+    dependencies:
+      '@pixel.js/shotium':
+        specifier: ^0.12.1
+        version: 0.12.1
+    devDependencies:
+      '@zhin.js/core':
+        specifier: workspace:*
+        version: link:../../im/core
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

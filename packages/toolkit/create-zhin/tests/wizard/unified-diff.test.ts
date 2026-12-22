@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unifiedLineDiff } from '../src/unified-diff.js';
+import { unifiedLineDiff } from '../../src/wizard/unified-diff.js';
 
 const names = { from: 'a/x.yml', to: 'b/x.yml', context: 1 } as const;
 

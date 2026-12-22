@@ -7,7 +7,7 @@ import { parse as parseYaml } from 'yaml';
  * Version ranges that scaffolds write into new bot projects instead of `latest`.
  *
  * They are derived from the real package versions of the release that ships this package:
- * - published package: `prepack` writes `lib/stack-version-ranges.json` from the monorepo,
+ * - published package: `prepack` writes `lib/wizard/stack-version-ranges.json` from the monorepo,
  *   so the ranges match the versions released together with it;
  * - inside the zhin monorepo (source / tests / local builds): read live from the workspace.
  * Anything unknown keeps the `latest` fallback, so a scaffold never writes an invalid range.
@@ -105,7 +105,7 @@ export function findZhinWorkspaceRoot(startDirectory: string): string | undefine
   let directory = startDirectory;
   for (;;) {
     const isWorkspaceRoot = fs.existsSync(path.join(directory, 'pnpm-workspace.yaml'))
-      && fs.existsSync(path.join(directory, 'packages/toolkit/scaffold-wizard/package.json'));
+      && fs.existsSync(path.join(directory, 'packages/toolkit/create-zhin/package.json'));
     if (isWorkspaceRoot) return directory;
     const parent = path.dirname(directory);
     if (parent === directory) return undefined;

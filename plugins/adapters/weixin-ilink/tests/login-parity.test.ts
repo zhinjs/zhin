@@ -6,7 +6,7 @@ import { WeixinIlinkStateStore } from '../src/credentials.js';
 import { IlinkClientMetadata } from '../src/ilink-meta.js';
 import { loginWithQr } from '../src/login.js';
 import { resolveWeixinIlinkConfig } from '../src/protocol.js';
-import { loginWithIlinkQr } from '../../../../packages/toolkit/scaffold-wizard/src/weixin-ilink-login.js';
+import { loginWithIlinkQr } from '../../../../packages/toolkit/create-zhin/src/wizard/weixin-ilink-login.js';
 
 interface CapturedRequest {
   readonly url: string;

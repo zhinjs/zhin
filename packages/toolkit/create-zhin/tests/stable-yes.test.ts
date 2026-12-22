@@ -7,7 +7,7 @@ import { createWorkspace } from '../src/workspace.js';
 import { applyCreateDefaults } from '../src/stable-yes-defaults.js';
 import { buildAdapterSetup } from '../src/flow.js';
 import type { InitOptions } from '../src/types.js';
-import { scaffoldDependencyRange } from '@zhin.js/scaffold-wizard';
+import { scaffoldDependencyRange } from 'create-zhin-app/wizard';
 import { parse } from 'yaml';
 import Ajv2020 from 'ajv/dist/2020.js';
 

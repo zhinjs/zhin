@@ -4,12 +4,12 @@
  * `@zhin.js/gateway/plugin-management`) must not load it at startup (#1250
  * `instance-still-loads-cli-bits`): import it through this loader, never statically.
  */
-type ScaffoldWizard = typeof import('@zhin.js/scaffold-wizard');
+type ScaffoldWizard = typeof import('create-zhin-app/wizard');
 
 let pending: Promise<ScaffoldWizard> | undefined;
 
 export function loadScaffoldWizard(): Promise<ScaffoldWizard> {
-  pending ??= import('@zhin.js/scaffold-wizard').catch((error: unknown) => {
+  pending ??= import('create-zhin-app/wizard').catch((error: unknown) => {
     pending = undefined;
     throw error;
   });

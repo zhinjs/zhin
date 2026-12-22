@@ -13,7 +13,7 @@ import {
   type RegistryReleaseLookup,
   type ReleaseCheckItem,
   type ReleaseShortfall,
-} from '@zhin.js/scaffold-wizard';
+} from './wizard/index.js';
 import { execSync } from 'node:child_process';
 import chalk from 'chalk';
 import path from 'path';

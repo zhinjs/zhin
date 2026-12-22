@@ -40,6 +40,8 @@ export const managementLayerAllowed = Object.freeze([
   'packages/im/kernel',
   'packages/im/runtime',
   'packages/host/http',
+  // The setup wizard (create-zhin-app/wizard) both share with the scaffold.
+  'packages/toolkit/create-zhin',
 ]);
 function managementAllowed(extra) {
   return [...managementLayerAllowed, ...extra];
@@ -61,6 +63,7 @@ export const layers = {
   'packages/im/jsx': { level: 0, allowedImports: ['packages/im/im-contract'] },
   'packages/toolkit/tailwind': { level: 0, allowedImports: ['packages/im/jsx'] },
   'packages/toolkit/components': { level: 0, allowedImports: ['packages/im/jsx'] },
+  'packages/toolkit/create-zhin': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/runtime'] },
   'packages/im/im-contract': { level: 0, allowedImports: [] },
   'packages/im/permission': { level: 1, allowedImports: ['basic', 'packages/im/kernel'] },
   'packages/im/adapter': { level: 1, allowedImports: providerLayerAllowed },
@@ -103,6 +106,7 @@ const layerPathsBySpecificity = Object.keys(layers).sort((a, b) => b.length - a.
 // 包名到路径的映射
 export const packageNameToPath = {
   '@zhin.js/jsx': 'packages/im/jsx',
+  'create-zhin-app': 'packages/toolkit/create-zhin',
   '@zhin.js/tailwind': 'packages/toolkit/tailwind',
   '@zhin.js/components': 'packages/toolkit/components',
   '@zhin.js/logger': 'basic/logger',

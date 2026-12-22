@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * dynamic `import()` when a command, wizard step or Console action needs them.
  */
 const FORBIDDEN_PACKAGES = [
-  '@zhin.js/scaffold-wizard', '@zhin.js/cli', 'puppeteer-core', 'inquirer', 'typescript',
+  'create-zhin-app', '@zhin.js/cli', 'puppeteer-core', 'inquirer', 'typescript',
   // Import analysis for hot reload loads with the first reload, not at startup (`prod-runs-dependency-index`).
   'es-module-lexer',
 ];
@@ -179,6 +179,6 @@ describe('zhin.js/instance static import graph', () => {
     // The CLI is the scaffolding tool: `program.ts` may depend on the wizard statically. This keeps
     // the launcher assertions above meaningful (the walk does find the wizard where it is imported).
     const graph = staticGraph(resolve(repositoryRoot, 'basic/cli/src/program.ts'));
-    expect(graph.packages.has('@zhin.js/scaffold-wizard')).toBe(true);
+    expect(graph.packages.has('create-zhin-app')).toBe(true);
   }, 60_000);
 });

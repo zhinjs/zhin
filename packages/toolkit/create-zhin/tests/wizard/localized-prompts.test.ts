@@ -1,9 +1,9 @@
 import inquirer from 'inquirer';
-import { configureAdapters } from '../src/adapter.js';
-import { configureDatabaseOptions } from '../src/database.js';
-import { configureAI } from '../src/ai.js';
-import { validateDatabaseConfig } from '../src/database-definitions.js';
-import { WIZARD_MESSAGES, wizardText } from '../src/messages.js';
+import { configureAdapters } from '../../src/wizard/adapter.js';
+import { configureDatabaseOptions } from '../../src/wizard/database.js';
+import { configureAI } from '../../src/wizard/ai.js';
+import { validateDatabaseConfig } from '../../src/wizard/database-definitions.js';
+import { WIZARD_MESSAGES, wizardText } from '../../src/wizard/messages.js';
 
 afterEach(() => vi.restoreAllMocks());
 

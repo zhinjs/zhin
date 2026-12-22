@@ -145,7 +145,7 @@ it('runs the main Agent turn through Inference and the SDK using the selected Pr
 });
 
 it('imports the wizard-confirmed capabilities and sends real tool schemas through the main Agent and the SDK', async () => {
-  const { materializeAIPlan } = await import('../../../../toolkit/scaffold-wizard/src/ai.js');
+  const { materializeAIPlan } = await import('../../../../toolkit/create-zhin/src/wizard/ai.js');
   const { reviewProviderPlan, createEmptyProviderGraph, createInferenceRuntime } = await import('@zhin.js/ai/provider');
   const { openAiProvider } = await import('@zhin.js/ai/providers');
   const { chatReply } = await import('../../../ai/tests/providers/fixtures.js');

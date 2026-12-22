@@ -52,7 +52,7 @@ const DEFAULT_LOGIN_TIMEOUT_MS = 480_000;
 
 function readPackageVersion(): string {
   try {
-    const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../package.json');
+    const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as { version?: string };
     return pkg.version ?? '0.0.0';
   } catch {

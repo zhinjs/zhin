@@ -1,4 +1,4 @@
-import { ADAPTERS, DATABASE_DIALECT_DEFINITIONS, type DatabaseConfig, type InitOptions } from '@zhin.js/scaffold-wizard';
+import { ADAPTERS, DATABASE_DIALECT_DEFINITIONS, type DatabaseConfig, type InitOptions } from './wizard/index.js';
 import type { Locale } from '@zhin.js/kernel';
 import { createText } from './messages.js';
 

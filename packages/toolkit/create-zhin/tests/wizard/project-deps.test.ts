@@ -12,9 +12,9 @@ import {
   findInstalledAiStackIncompatibilities,
   findUnresolvedPackageInstalls,
   getRequiredAIDependenciesForConfig,
-} from '../src/project-deps.js';
-import { RECOMMENDED_AI_DEFAULTS } from '../src/ai.js';
-import type { InitOptions } from '../src/types.js';
+} from '../../src/wizard/project-deps.js';
+import { RECOMMENDED_AI_DEFAULTS } from '../../src/wizard/ai.js';
+import type { InitOptions } from '../../src/wizard/types.js';
 
 describe('project-deps', () => {
   it('lists AI stack package names for wizard hints', () => {
@@ -174,7 +174,7 @@ it('installs the explicit proposal protocol SDKs without treating it as startup 
 });
 
 it('diagnoseAIDependencies reads ai.plan.yml in cwd when proposal is not explicitly passed', async () => {
-  const { diagnoseAIDependencies } = await import('../src/project-deps.js');
+  const { diagnoseAIDependencies } = await import('../../src/wizard/project-deps.js');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'zhin-ai-plan-diag-'));
   try {
     await fs.writeJson(path.join(dir, 'package.json'), {

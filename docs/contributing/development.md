@@ -49,10 +49,10 @@ CI 的 Windows 构建使用 `scripts/ci/build-windows.ps1`：单个 pnpm 进程�
 资源附件检查。若连后续进程与清理步骤也无法启动，原地重试不能恢复 runner。
 更换 runner 后同一提交通过只能证明该次环境故障恢复，不能证明偶发问题已根治。
 
-改 CLI 或 create-zhin-app 之前，如果报找不到 `@zhin.js/scaffold-wizard`，先构建它（产物在 `lib/`，未构建时 Node 无法解析）：
+改 CLI 或 create-zhin-app 之前，如果报找不到 `create-zhin-app/wizard`，先构建它（产物在 `lib/`，未构建时 Node 无法解析）：
 
 ```bash
-pnpm --filter @zhin.js/scaffold-wizard build   # 或 pnpm prepare:cli
+pnpm --filter create-zhin-app build   # 或 pnpm prepare:cli
 ```
 
 ## harness 门禁（pnpm check:all）

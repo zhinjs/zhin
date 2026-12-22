@@ -12,17 +12,17 @@ const canonicalConsumers = [
   'packages/host/gateway/src/config/configuration-projection.ts',
   'packages/host/gateway/src/config/configuration.ts',
   'packages/im/zhin/src/instance/start-command.ts',
-  'packages/toolkit/scaffold-wizard/src/apply.ts',
-  'packages/toolkit/scaffold-wizard/src/optional-peers.ts',
-  'packages/toolkit/scaffold-wizard/src/project-config-plan.ts',
-  'packages/toolkit/scaffold-wizard/src/zhin-stack-deps.ts',
+  'packages/toolkit/create-zhin/src/wizard/apply.ts',
+  'packages/toolkit/create-zhin/src/wizard/optional-peers.ts',
+  'packages/toolkit/create-zhin/src/wizard/project-config-plan.ts',
+  'packages/toolkit/create-zhin/src/wizard/zhin-stack-deps.ts',
 ];
 const canonicalAiConsumers = [
   'basic/cli/src/commands/onboard.ts',
   'basic/cli/src/commands/setup.ts',
   'packages/toolkit/create-zhin/src/index.ts',
-  'packages/toolkit/scaffold-wizard/src/ai.ts',
-  'packages/toolkit/scaffold-wizard/src/project-deps.ts',
+  'packages/toolkit/create-zhin/src/wizard/ai.ts',
+  'packages/toolkit/create-zhin/src/wizard/project-deps.ts',
 ];
 
 const violations = [];

@@ -1,3 +1,3 @@
-import type { InitOptions } from '@zhin.js/scaffold-wizard';
-export { DATABASE_PACKAGES } from '@zhin.js/scaffold-wizard';
-export type { InitOptions, DatabaseConfig, AISetupConfig, AdapterSetupResult } from '@zhin.js/scaffold-wizard';
+import type { InitOptions } from './wizard/index.js';
+export { DATABASE_PACKAGES } from './wizard/index.js';
+export type { InitOptions, DatabaseConfig, AISetupConfig, AdapterSetupResult } from './wizard/index.js';

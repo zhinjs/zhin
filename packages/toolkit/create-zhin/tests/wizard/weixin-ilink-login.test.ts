@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   IlinkQrLoginError,
   loginWithIlinkQr,
-} from '../src/weixin-ilink-login.js';
+} from '../../src/wizard/weixin-ilink-login.js';
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return {

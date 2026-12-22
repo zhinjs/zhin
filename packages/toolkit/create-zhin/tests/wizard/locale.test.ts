@@ -1,6 +1,6 @@
 import inquirer from 'inquirer';
-import { configureProjectLocale, readProjectLocaleArgument } from '../src/locale.js';
-import { applyWizardOptionsToConfig, buildRuntimeConfigDocument } from '../src/apply.js';
+import { configureProjectLocale, readProjectLocaleArgument } from '../../src/wizard/locale.js';
+import { applyWizardOptionsToConfig, buildRuntimeConfigDocument } from '../../src/wizard/apply.js';
 
 afterEach(() => vi.restoreAllMocks());
 

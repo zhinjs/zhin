@@ -100,9 +100,9 @@ A running Zhin project is made of four public packages working together ([ADR 00
 
 | Package | What it is | Dependency boundary |
 | --- | --- | --- |
-| `create-zhin-app` | Creates a project; asks only for language, project name and bootstrap token (ADR 0053) | Depends only on `@zhin.js/scaffold-wizard` |
+| `create-zhin-app` | Creates a project; asks only for language, project name and bootstrap token (ADR 0053) | Its `/wizard` subpath is the config wizard shared with `zhin setup` and the gateway; depends only on `kernel` and `runtime` |
 | `@zhin.js/cli` (the `zhin` command) | Manages the project: `start / stop / restart / status / logs`, `install / uninstall / update`, `console init / user`, `setup`, plugin tooling | Depends on `@zhin.js/gateway`, **never on `zhin.js` or IM layers** |
-| `@zhin.js/gateway` | The management gateway process: HTTP server, authentication and permissions, setup and onboarding, instance supervision, dependency transactions, terminal, logs, local control socket | Depends on `@zhin.js/http`, `database`, `@zhin.js/console`, `runtime` (config and project-file tools only), `scaffold-wizard`; **never on `zhin.js` or IM layers, and loads no plugins** |
+| `@zhin.js/gateway` | The management gateway process: HTTP server, authentication and permissions, setup and onboarding, instance supervision, dependency transactions, terminal, logs, local control socket | Depends on `@zhin.js/http`, `database`, `@zhin.js/console`, `runtime` (config and project-file tools only), `create-zhin-app/wizard`; **never on `zhin.js` or IM layers, and loads no plugins** |
 | `zhin.js` | The Zhin instance: IM Runtime, plugins, adapters, Agent; instance composition root `zhin.js/instance` | The IM layers; HTTP only through `BridgedHttpHost` (`@zhin.js/http/bridge`) |
 
 New projects depend on `zhin.js`, `@zhin.js/gateway` and `@zhin.js/cli`. `pnpm check:architecture` enforces that the CLI and the gateway import no IM layer.
