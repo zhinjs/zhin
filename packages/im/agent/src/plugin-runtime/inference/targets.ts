@@ -10,7 +10,7 @@ import {
   type SnapshotLease,
 } from '@zhin.js/kernel';
 import type { StructuredDatabase } from '@zhin.js/database';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { inferencePolicyKeys } from './turn-context.js';
 import type { SubAgentModelKey } from '../../model-runtime/types.js';
 

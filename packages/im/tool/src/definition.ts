@@ -11,7 +11,7 @@ import type {
   DeliveryTarget,
   Locale,
 } from '@zhin.js/kernel';
-import type { SelfProfilePort, SelfProfileSnapshot } from '@zhin.js/im-contract';
+import type { SelfProfilePort, SelfProfileSnapshot } from '@zhin.js/im';
 import { isToolInputSchema, type ToolInputSchema } from './input-schema.js';
 
 const toolBrand = 'zhin.agent-tool/1' as const;

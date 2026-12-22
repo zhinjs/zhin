@@ -68,7 +68,7 @@ import {
   defineHandler,
   handlerFeatureId,
 } from '@zhin.js/handler';
-import { EndpointDeliveryError, MemoryConversationEventStore, type ConversationRef, type EndpointSendResult } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, MemoryConversationEventStore, type ConversationRef, type EndpointSendResult } from '@zhin.js/im';
 import { imOperationResourcesToken, untrustedContent, type ConversationAddress, type ImOperationResourcesInput } from '../../src/plugin-runtime/im/contracts.js';
 import type { IngressRoute } from '../../src/plugin-runtime/im/inbound-spine.js';
 import type { RoomInboundRouteInput, RoomRouteDecision } from '../../src/plugin-runtime/im/inbound-origin.js';
@@ -154,7 +154,7 @@ function receiveEvent(im: ImRuntime, name: string, payload: unknown): Promise<un
 
 describe('IM Runtime', () => {
   it('reads a rich bubble from the platform when its receipt retained an ID without a verified local body', async () => {
-    const resolve = vi.fn(async (reference: import('@zhin.js/im-contract').ConversationReference) => ({
+    const resolve = vi.fn(async (reference: import('@zhin.js/im').ConversationReference) => ({
       status: 'resolved' as const, reference,
       value: { ref: reference.kind === 'message' ? reference.message : { conversation: {} as ConversationRef, id: '' },
         segments: [{ type: 'text' as const, data: { text: 'actual platform body' } }], timestamp: Date.now() },

@@ -1,5 +1,5 @@
 import type { CoreReplyStream, ReplyStreamSnapshot } from '@zhin.js/core/runtime';
-import type { DeliveryReceipt } from '@zhin.js/im-contract';
+import type { DeliveryReceipt } from '@zhin.js/im';
 import { ReplyStreamRun } from '../../src/core/reply-stream-run.js';
 import { deliverProgressiveReply } from '../../src/outbound/progressive-reply-delivery.js';
 
@@ -69,7 +69,7 @@ it.each([
 });
 
 it.each(['not_sent', 'rejected', 'unknown'] as const)('preserves explicit %s evidence if the tail throws', async disposition => {
-  const { EndpointDeliveryError } = await import('@zhin.js/im-contract');
+  const { EndpointDeliveryError } = await import('@zhin.js/im');
   const { run } = fixture({ status: 'sent', message, parts: [{ message }] });
   const send = vi.fn(async () => { throw new EndpointDeliveryError('tail_code', 'tail', disposition); });
   const result = await deliverProgressiveReply({ run, snapshot }, [...output, { type: 'image', url: 'https://example.test/generated.png' }], { send });
@@ -88,7 +88,7 @@ it('reports the confirmed resource stop once without regenerating the original r
 });
 
 it.each(['not_sent', 'rejected', 'unknown'] as const)('retains completed tail slots when the remaining send throws %s', async disposition => {
-  const { EndpointDeliveryError } = await import('@zhin.js/im-contract');
+  const { EndpointDeliveryError } = await import('@zhin.js/im');
   const tailMessage = { conversation, id: 'tail-1' };
   const empty = { receipt: { status: 'suppressed' as const }, confirmed: [], update: vi.fn(),
     finish: vi.fn(async () => ({ status: 'suppressed' as const })), cancel: vi.fn(async () => ({ status: 'suppressed' as const })) };
@@ -103,7 +103,7 @@ it.each(['not_sent', 'rejected', 'unknown'] as const)('retains completed tail sl
 });
 
 it('keeps confirmed body slots before partially sent tail slots without inventing tail content', async () => {
-  const { EndpointDeliveryError } = await import('@zhin.js/im-contract');
+  const { EndpointDeliveryError } = await import('@zhin.js/im');
   const { run } = fixture({ status: 'sent', message, parts: [{ message }] });
   const send = vi.fn(async () => { throw new EndpointDeliveryError('tail_unknown', 'tail', 'unknown',
     { parts: [{ messageId: 'tail-1' }, {}] }); });
@@ -117,7 +117,7 @@ it('keeps confirmed body slots before partially sent tail slots without inventin
 });
 
 it.each(['parts', 'message'] as const)('retains the canonical tail %s target instead of reconstructing it from origin or prefix', async shape => {
-  const { EndpointDeliveryError } = await import('@zhin.js/im-contract');
+  const { EndpointDeliveryError } = await import('@zhin.js/im');
   const { run } = fixture({ status: 'sent', message, parts: [{ message }] });
   const actual = { conversation: { ...conversation, id: 'redirected', threadId: 'topic' }, id: 'actual-tail' };
   const receipt: DeliveryReceipt = { status: 'failed', ...(shape === 'parts' ? { parts: [{ message: actual }, {}] } : { message: actual }) };
@@ -132,7 +132,7 @@ it.each(['parts', 'message'] as const)('retains the canonical tail %s target ins
 });
 
 it('retains tail-only canonical references without an origin, prefix reference or optional target parameter', async () => {
-  const { EndpointDeliveryError } = await import('@zhin.js/im-contract');
+  const { EndpointDeliveryError } = await import('@zhin.js/im');
   const actual = { conversation: { ...conversation, id: 'redirected', threadId: 'topic' }, id: 'actual-tail' };
   const native: CoreReplyStream = { receipt: { status: 'suppressed' }, confirmed: [], update: vi.fn(),
     finish: async () => ({ status: 'suppressed' }), cancel: async () => ({ status: 'suppressed' }) };

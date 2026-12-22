@@ -1,7 +1,7 @@
 import type {
   ConversationReference,
   ConversationResolution,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 
 export interface EndpointContentResolveContext {
   readonly signal: AbortSignal;

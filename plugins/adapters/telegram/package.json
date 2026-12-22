@@ -43,7 +43,7 @@
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/http": "workspace:*",
-    "@zhin.js/im-contract": "workspace:*",
+    "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/page": "workspace:*",

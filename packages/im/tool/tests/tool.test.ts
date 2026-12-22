@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SelfProfilePort } from '@zhin.js/im-contract';
+import type { SelfProfilePort } from '@zhin.js/im';
 import {
   childPluginId,
   createCapabilitySlot,

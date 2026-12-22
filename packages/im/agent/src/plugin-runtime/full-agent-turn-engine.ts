@@ -8,7 +8,7 @@ import type { AIEventPayload } from '../ai-event-subscriber.js';
 import { applyInboundMediaInjection, perceptionDelegationNote, resolveTurnMediaInjection, type InboundPerceptionCall } from '../turn/inbound-media.js';
 import type { TurnEvent } from '../event/turn-event.js';
 import type { ReplyPhaseFacts, ReplyPhaseLifecycle } from '../core/reply-phase.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { DeliveryOutcome, TurnIngress } from '../turn/turn-ingress.js';
 import type { AgentLoopTurnResult } from '../core/agent-core-ports.js';
 import { noteTurnTrace } from '../trace/turn-trace-registry.js';

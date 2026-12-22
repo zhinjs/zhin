@@ -5,7 +5,7 @@ import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { isMediaRef, type ConversationRef } from '@zhin.js/im-contract';
+import { isMediaRef, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 const logger = getLogger('line');

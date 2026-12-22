@@ -1,5 +1,5 @@
 import { RuntimeMessageDiagnostics } from '../../src/plugin-runtime/im/message-diagnostics.js';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 const conversation: ConversationRef = { endpoint: { id: 'endpoint-1', adapter: 'telegram' }, kind: 'channel', id: 'room',
   parent: { kind: 'channel', id: 'guild' }, threadId: 'thread-1' };

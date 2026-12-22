@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { projectTelegramMarkdown } from './markdown-to-html.js';
 
 interface HtmlTag { readonly name: string; readonly html: string; }

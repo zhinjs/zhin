@@ -9,7 +9,7 @@ import {
 } from '../../src/turn/merged-turn-context.js';
 import { buildTurnContextBlocks } from '../../src/context/turn-envelope.js';
 import type { AgentOutputElement } from '../../src/outbound/agent-output.js';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 
 const SENDERS: TurnMergedSender[] = [
   { subjectId: '1001', displayName: 'Alice', messageIds: ['m1'], texts: ['今晚几点开会'] },

@@ -1,5 +1,5 @@
 import type { EndpointProfile, PendingRpcRequest } from 'zhin.js/adapter';
-import { EndpointDeliveryError, type SelfProfile } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type SelfProfile } from '@zhin.js/im';
 
 interface NapcatSelfProfileClient {
   readonly currentSelfProfile?: Readonly<SelfProfile>;

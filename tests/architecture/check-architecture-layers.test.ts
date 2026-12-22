@@ -16,7 +16,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.resolve(__dirname, '../../scripts/check-architecture-layers.mjs');
 
 describe('check-architecture-layers (ADR 0048 H5)', () => {
-  it('registers @zhin.js/harness between core/kernel/im-contract and agent and removes @zhin.js/workroom', () => {
+  it('registers @zhin.js/harness between core/kernel/im and agent and removes @zhin.js/workroom', () => {
     expect(packageNameToPath['@zhin.js/harness']).toBe('packages/im/harness');
     expect((packageNameToPath as Record<string, string>)['@zhin.js/workroom']).toBeUndefined();
     expect((layers as Record<string, unknown>)['packages/im/workroom']).toBeUndefined();
@@ -24,7 +24,7 @@ describe('check-architecture-layers (ADR 0048 H5)', () => {
     const harnessLayer = layers['packages/im/harness'];
     expect(harnessLayer).toBeDefined();
     expect(harnessLayer.allowedImports).toEqual(
-      expect.arrayContaining(['basic', 'packages/im/im-contract', 'packages/im/kernel', 'packages/im/core']),
+      expect.arrayContaining(['basic', 'packages/im/im', 'packages/im/kernel', 'packages/im/core']),
     );
     expect(harnessLayer.allowedImports).not.toContain('packages/im/agent');
 

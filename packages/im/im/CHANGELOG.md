@@ -1,4 +1,4 @@
-# @zhin.js/im-contract
+# @zhin.js/im
 
 ## 1.3.5
 

@@ -1,5 +1,5 @@
 import type { Locale } from 'zhin.js/i18n';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { sessionKey } from '../session.js';
 import { messages as t } from '../i18n.js';
 import type { QrLoginProvider, QrLoginSource, QrPollResult } from './types.js';

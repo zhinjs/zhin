@@ -1,7 +1,7 @@
 import { adapterFeatureId, isAdapterIndex, resolveStaticCapabilities } from '@zhin.js/adapter';
 import type { RuntimeSnapshot, SnapshotReader } from '@zhin.js/kernel';
 import { jsonResponse, type RouteContext } from '@zhin.js/http';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 export interface SandboxWorkspaceScope {
   readonly endpoint: Readonly<{ adapter: string; id: string }>;

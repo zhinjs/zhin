@@ -32,7 +32,8 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/host-router` | removed | none: `@zhin.js/http`, assembled by `zhin start`, serves HTTP | remove the dependency and its plugin configuration |
 | `@zhin.js/html-renderer` | merged into `@zhin.js/components` | `@zhin.js/components/html`; the `@pixel.js/shotium` engine is now an optional peer | depend on `@zhin.js/components` and `@pixel.js/shotium`, rewrite the imports; without the engine HTML messages fall back to text |
 | `@zhin.js/http-host` | removed (split into `@zhin.js/host-router` and `@zhin.js/host-api`, both removed too) | none: `@zhin.js/http`, assembled by `zhin start`, serves HTTP | remove the dependency |
-| `@zhin.js/interaction` | merged into `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | rewrite imports, remove the dependency |
+| `@zhin.js/im-contract` | renamed `@zhin.js/im` | `@zhin.js/im`; the `/interaction` subpath stays (change `declare module` too) | rewrite imports, remove the dependency |
+| `@zhin.js/interaction` | merged into `@zhin.js/im` | `@zhin.js/im/interaction` | rewrite imports, remove the dependency |
 | `@zhin.js/isolate` | merged into `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-github-notify` | became the GitHub adapter | `@zhin.js/adapter-github` (webhook notifications are part of it) | depend on it, configure it per its docs, remove the old dependency |
 | `@zhin.js/plugin-html-renderer` | removed | `@zhin.js/components/html` | depend on `@zhin.js/components` and `@pixel.js/shotium`, remove the old one and its plugin configuration |

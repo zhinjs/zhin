@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUserMessage } from '@zhin.js/ai';
-import type { ConversationContextBlock, DeliveryReceipt } from '@zhin.js/im-contract';
+import type { ConversationContextBlock, DeliveryReceipt } from '@zhin.js/im';
 import { rootPluginId } from '@zhin.js/kernel';
 import { UsageQuota } from '../../src/security/usage-quota.js';
 import { PromptController } from '../../src/turn/prompt-controller.js';

@@ -263,11 +263,11 @@
       "@zhin.js/components/html": [
         "./packages/toolkit/components/src/html/index.ts"
       ],
-      "@zhin.js/im-contract": [
-        "./packages/im/im-contract/src/index.ts"
+      "@zhin.js/im": [
+        "./packages/im/im/src/index.ts"
       ],
-      "@zhin.js/im-contract/interaction": [
-        "./packages/im/im-contract/src/interaction.ts"
+      "@zhin.js/im/interaction": [
+        "./packages/im/im/src/interaction.ts"
       ],
       "@zhin.js/kernel": [
         "./packages/im/kernel/src/index.ts"

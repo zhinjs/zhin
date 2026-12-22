@@ -5,7 +5,7 @@
  * templates shown to the sender and to administrators.
  */
 import { describeCommandDenial } from '@zhin.js/permission';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { createTranslator, type Locale, type MessageValues, type PluginId } from '@zhin.js/kernel';
 
 /** Outcome codes (ADR 0061 §1.1–§1.6). Snake case, append-only. @public */

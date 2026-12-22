@@ -1,6 +1,6 @@
 import { createEndpointOperation, type EndpointProfile } from 'zhin.js/adapter';
 import type { Client, ClientUser, User } from 'discord.js';
-import type { SelfProfile } from '@zhin.js/im-contract';
+import type { SelfProfile } from '@zhin.js/im';
 import type { DiscordRestRequest } from './endpoint.js';
 import { DiscordRestRequestError } from './rest-request-error.js';
 

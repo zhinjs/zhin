@@ -50,7 +50,7 @@ export interface DeliveredMessageStampInput {
   readonly status?: string;
   readonly messageId?: string;
   readonly messageIds?: readonly (string | null)[];
-  readonly messages?: readonly (import('@zhin.js/im-contract').MessageRef | null)[];
+  readonly messages?: readonly (import('@zhin.js/im').MessageRef | null)[];
   readonly contextRefs?: readonly string[];
   readonly conversationSequence?: number;
   readonly conversationSequences?: readonly (number | null)[];

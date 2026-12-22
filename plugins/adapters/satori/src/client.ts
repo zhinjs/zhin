@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import {
   SatoriV1Client,
   type SatoriV1Event,

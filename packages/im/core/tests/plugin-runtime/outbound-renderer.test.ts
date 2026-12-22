@@ -9,7 +9,7 @@ import {
   renderTemplatePaths,
 } from '@zhin.js/kernel';
 import { ComponentIndex, componentFeatureId, defineComponent } from '@zhin.js/component';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { OutboundRenderer } from '../../src/plugin-runtime/im/outbound-renderer.js';
 import { component, type IncomingContext, type SendContent } from '../../src/plugin-runtime/im/contracts.js';
 

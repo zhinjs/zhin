@@ -6,7 +6,7 @@ import { createTranslator, type Locale } from 'zhin.js/i18n';
  */
 
 import { createHash, createDecipheriv, timingSafeEqual } from 'node:crypto';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
 import localeEn from './locales/en.json' with { type: 'json' };
 

@@ -5,7 +5,7 @@
  */
 import { type SessionProfileStore, type SpeakBlockReason } from '../../index.js';
 import type { Message } from '@zhin.js/core/runtime';
-import type { ConversationEventReader } from '@zhin.js/im-contract';
+import type { ConversationEventReader } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 const logger = getLogger('agent');

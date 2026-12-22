@@ -11,7 +11,7 @@
  * @module @zhin.js/adapter
  */
 import { getLogger } from '@zhin.js/logger';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import type {
   AdapterCapability,
   AdapterOperation,

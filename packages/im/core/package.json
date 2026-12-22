@@ -70,7 +70,7 @@
     "@zhin.js/component": "workspace:*",
     "@zhin.js/database": "workspace:*",
     "@zhin.js/handler": "workspace:*",
-    "@zhin.js/im-contract": "workspace:*",
+    "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/middleware": "workspace:*",

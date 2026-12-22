@@ -5,7 +5,7 @@ import { createTestEndpointEventGateway } from '../../test-utils/endpoint.js';
 import { capabilityId, featureId, rootPluginId, createCapabilitySlot, SnapshotStore, type RuntimeSnapshot } from 'zhin.js';
 import { Adapter, AdapterIndex, adapterFeatureId, defineAdapter, endpointEventGatewayToken, type EndpointEvent } from 'zhin.js/adapter';
 import type { HttpHost } from '@zhin.js/http';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { TelegramEndpoint, type TelegramFetch } from '../src/endpoint.js';
 import { resolveTelegramConfig, type TelegramUpdate } from '../src/protocol.js';
 import { handleTelegramWebhookRequest, type TelegramWebhookHandler } from '../src/webhook.js';

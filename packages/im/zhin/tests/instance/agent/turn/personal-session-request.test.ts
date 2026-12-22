@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { personalSessionIdentity } from '@zhin.js/agent/personal-session';
 import { Message } from '@zhin.js/core/runtime';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { createRuntimeTurnAccess, createRuntimeTurnRequest, runtimeImSessionKey,
   runtimePersonalSessionAddress, runtimeSceneTaskSessionKey } from '@zhin.js/agent/runtime';
 

@@ -7,7 +7,7 @@
 import { parsePartialJson } from '@zhin.js/ai';
 import type { AiOutboundSegmentProfile } from '@zhin.js/core';
 import type { ReplyStreamSnapshot } from '@zhin.js/core/runtime';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import { decodeStructuredReply, TOOL_CALL_MARKUP } from '../../src/outbound/structured-reply.js';
 
 export interface LegacyStructuredReplyStreamParser {

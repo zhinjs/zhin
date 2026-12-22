@@ -21,7 +21,7 @@ import {
   type EndpointSendRequest,
 } from '@zhin.js/adapter';
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '@zhin.js/middleware';
-import { EndpointDeliveryError, type ConversationRef, type EndpointSendResult } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef, type EndpointSendResult } from '@zhin.js/im';
 import { getLogger } from '@zhin.js/logger';
 import { Fragment, Html, jsx } from '../../src/jsx.js';
 import { segment } from '../../src/utils.js';

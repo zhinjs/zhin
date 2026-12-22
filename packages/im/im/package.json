@@ -1,5 +1,5 @@
 {
-  "name": "@zhin.js/im-contract",
+  "name": "@zhin.js/im",
   "version": "1.3.5",
   "description": "Stable IM transport contracts for Zhin.js",
   "type": "module",
@@ -23,7 +23,7 @@
   "scripts": {
     "build": "tsc",
     "clean": "rimraf lib",
-    "test": "vitest run --root ../../.. packages/im/im-contract/tests"
+    "test": "vitest run --root ../../.. packages/im/im/tests"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
@@ -35,7 +35,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhinjs/zhin.git",
-    "directory": "packages/im/im-contract"
+    "directory": "packages/im/im"
   },
   "publishConfig": {
     "access": "public",

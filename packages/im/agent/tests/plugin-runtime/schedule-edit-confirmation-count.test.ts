@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createUserMessage } from '@zhin.js/ai';
-import type { ConversationContextBlock, DeliveryReceipt } from '@zhin.js/im-contract';
+import type { ConversationContextBlock, DeliveryReceipt } from '@zhin.js/im';
 import { rootPluginId } from '@zhin.js/kernel';
 import type { ToolExecutionContext } from '@zhin.js/tool';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';

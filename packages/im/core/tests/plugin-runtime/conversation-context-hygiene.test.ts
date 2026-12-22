@@ -4,7 +4,7 @@ import {
   MemoryConversationEventStore,
   type ConversationEvent,
   type ConversationRef,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import {
   CONVERSATION_CONTEXT_MAX_AGE_MS,
   ConversationRuntime,

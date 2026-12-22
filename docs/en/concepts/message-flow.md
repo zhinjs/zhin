@@ -98,7 +98,7 @@ flowchart LR
 ```
 
 - **SendContent forms** (`packages/im/core/src/plugin-runtime/im/contracts.ts`): string; canonical `Segment` (first-class citizen, see "Multimodal" below); `component(name, props)` component call (recursively rendered via `ComponentIndex`, depth limit 32); `raw(payload)` passthrough; and nested arrays of any of these.
-- **Envelope** carries `conversation` (structured conversation addressing, `ConversationRef` from `@zhin.js/im-contract`), `requester` (the originating plugin, used for component permissions and auditing), `generation`, and provides `replace(payload)` for outbound middleware to rewrite content.
+- **Envelope** carries `conversation` (structured conversation addressing, `ConversationRef` from `@zhin.js/im`), `requester` (the originating plugin, used for component permissions and auditing), `generation`, and provides `replace(payload)` for outbound middleware to rewrite content.
 - **Outbound middleware** shares the same definition as inbound; `target: 'outbound'` intercepts outbound messages.
 - **Runtime ownership** belongs to `OutboundDeliveryRuntime`: it exclusively controls rendering, media and interaction policy projection, outbound middleware, Endpoint delivery, conversation fact recording, and observer event publication. `ImRuntime` only acquires the correct generation lease and delegates delivery.
 - **The last mile** is in `AdapterIndex.send`: the endpoint must declare `outbound` capability and be in `started && !stopped` state, otherwise an error is thrown; once passed, the incarnation lease invokes the send hook registered through `createEndpointSpecification` to deliver to the platform. Native SDK methods retain their own contracts.
@@ -107,7 +107,7 @@ Ordinary message delivery must go through this unified pipeline (`$reply` / `$re
 
 ## Multimodal: bidirectional Segment uniformity
 
-The framework has exactly one media representation -- canonical `Segment` + `MediaRef` from `@zhin.js/im-contract`:
+The framework has exactly one media representation -- canonical `Segment` + `MediaRef` from `@zhin.js/im`:
 
 ```ts
 interface MediaRef {

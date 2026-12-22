@@ -1,5 +1,5 @@
 import type { RuntimeSceneEventSignal } from '@zhin.js/core/runtime';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { SIDE_EVENT_PUSH } from '@zhin.js/console';
 import type { ConsoleEventHub } from '@zhin.js/http';
 import { formatCompact, getLogger } from '@zhin.js/logger';

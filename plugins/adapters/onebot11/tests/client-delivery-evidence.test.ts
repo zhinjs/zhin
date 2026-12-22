@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { ProtocolError } from 'imhelper';
 import { Onebot11Client, onebot11ClientOptions, onebot11SdkSelfId, callOnebot11Client, readOnebot11Response } from '../src/client.js';
 import { resolveOneBot11Config } from '../src/protocol.js';

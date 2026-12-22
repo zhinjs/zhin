@@ -1,6 +1,6 @@
 import type { Client } from '@icqqjs/icqq';
 import { createEndpointOperation, type EndpointProfile } from 'zhin.js/adapter';
-import type { SelfProfile } from '@zhin.js/im-contract';
+import type { SelfProfile } from '@zhin.js/im';
 
 type IcqqProfileClient = Pick<Client,
   'uin' | 'nickname' | 'isOnline' | 'getProfile' | 'setNickname' | 'setGender' |

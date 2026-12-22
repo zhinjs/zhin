@@ -15,18 +15,18 @@
 import {
   normalizePlatformStanding,
   type ChatRoleLevels, type ConversationRef, type PlatformStanding, type PlatformStandingLevel,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import {
   featureKeyLevel, formatFeatureResolutionKey, parseFeatureConversationKey, parseFeatureResolutionKey,
   resolveEndpointFeatureKey,
   type FeatureConfigLevel, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 
-export type { PlatformStanding, PlatformStandingLevel } from '@zhin.js/im-contract';
+export type { PlatformStanding, PlatformStandingLevel } from '@zhin.js/im';
 export {
   CHAT_ROLE_LEVELS, chatRoleHeldAt, hostChatRole, isChatRoleLevel, normalizeChatRoleLevels,
   type ChatRoleLevel, type ChatRoleLevels,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 
 // ============================================================================
 // Roles

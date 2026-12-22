@@ -178,7 +178,7 @@ it('records a Host-authored answer phase before the global terminal while leavin
 });
 
 it.each(['not_sent', 'rejected', 'unknown'] as const)('records %s thrown answer evidence without rewriting the exception', async disposition => {
-  const { EndpointDeliveryError } = await import('@zhin.js/im-contract');
+  const { EndpointDeliveryError } = await import('@zhin.js/im');
   const error = new EndpointDeliveryError('specific_code', 'message', disposition);
   const records: TurnDeliveryRecord[] = [];
   const port = recordFinalReply({ send: async () => { throw error; } }, identity, () => false,
@@ -189,7 +189,7 @@ it.each(['not_sent', 'rejected', 'unknown'] as const)('records %s thrown answer 
 });
 
 it.each(['parts', 'message', 'legacy'] as const)('keeps scoped %s exception evidence without treating the ingress scene as the reply target', async shape => {
-  const { EndpointDeliveryError } = await import('@zhin.js/im-contract');
+  const { EndpointDeliveryError } = await import('@zhin.js/im');
   const actual = { conversation: { ...conversation, id: 'redirected', threadId: 'topic' }, id: 'native-target' };
   const receipt = shape === 'legacy' ? undefined : { status: 'failed' as const,
     ...(shape === 'parts' ? { parts: [{ message: actual }, {}] } : { message: actual }) };

@@ -34,7 +34,7 @@ export * from './notice.js'
 export * from './request.js'
 export * from './system-event.js'
 export * from './side-event/index.js'
-export type * from '@zhin.js/im-contract/interaction'
+export type * from '@zhin.js/im/interaction'
 export * from './types.js'
 export * from './utils.js'
 export * from './errors.js'
@@ -87,8 +87,8 @@ export type {
 } from '@zhin.js/kernel'
 // IM contract / capability types surfaced through `zhin.js` so toolkits (e.g. `@zhin.js/testing`)
 // can type against the app's single core tree instead of pinning their own copies.
-export type { ConversationRef, DeliveryReceipt } from '@zhin.js/im-contract'
-export { conversationRefKey } from '@zhin.js/im-contract'
+export type { ConversationRef, DeliveryReceipt } from '@zhin.js/im'
+export { conversationRefKey } from '@zhin.js/im'
 export { readOperationSession } from '@zhin.js/kernel'
 export type { CapabilityContext, OperationClientPort, OperationSession, OperationScene, OperationSender, OperationMessage, OperationMessageRef } from '@zhin.js/kernel'
 

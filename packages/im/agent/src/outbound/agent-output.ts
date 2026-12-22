@@ -4,7 +4,7 @@ import {
   stripLeakedParticipantHeadersInStream,
   type OutputElement,
 } from '@zhin.js/ai';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 
 export { stripLeakedParticipantHeaders, stripLeakedParticipantHeadersInStream };
 

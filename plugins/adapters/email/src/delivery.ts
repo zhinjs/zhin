@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { EmailSmtpResult } from './transport.js';
 
 function address(value: unknown): string | undefined {

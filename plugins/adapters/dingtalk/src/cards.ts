@@ -1,7 +1,7 @@
 import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
 import { randomUUID } from 'node:crypto';
-import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im';
 import type { DingTalkMessage, ResolvedDingTalkConfig } from './protocol.js';
 
 export interface DingTalkCardCallback { outTrackId?: string; spaceType?: string; spaceId?: string; userId?: string; userIdType?: number; corpId?: string; content?: string }

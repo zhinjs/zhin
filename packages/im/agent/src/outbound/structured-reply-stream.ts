@@ -1,7 +1,7 @@
 import { parsePartialJson, stripLeakedParticipantHeadersInStream } from '@zhin.js/ai';
 import type { AiOutboundSegmentProfile } from '@zhin.js/core';
 import type { ReplyStreamSnapshot } from '@zhin.js/core/runtime';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import { decodeStructuredReply, TOOL_CALL_MARKUP } from './structured-reply.js';
 import { ReplyJsonCandidate } from './reply-json-candidate.js';
 

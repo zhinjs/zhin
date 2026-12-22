@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
-import { EndpointDeliveryError, SELF_PROFILE_FIELDS, isSelfProfileBirthday, type MediaRef, type SelfProfileChange, type SelfProfilePort } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, SELF_PROFILE_FIELDS, isSelfProfileBirthday, type MediaRef, type SelfProfileChange, type SelfProfilePort } from '@zhin.js/im';
 import { defineAgentTool, type ToolExecutionContext } from '@zhin.js/tool';
 import type { ImageAssetPublisher } from '../media/image-assets.js';
 import type { LocalImageAssetStore } from '../media/local-image-assets.js';

@@ -1,7 +1,7 @@
 import { type HttpHost } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
 import { withTestUsers } from '../utils/console-users.js';
-import { CONVERSATION_EVENT_MODEL, CONVERSATION_CURSOR_MODEL, DatabaseConversationEventStore, type ConversationEvent, type ConversationEventReader, type ConversationRef, type Segment } from '@zhin.js/im-contract';
+import { CONVERSATION_EVENT_MODEL, CONVERSATION_CURSOR_MODEL, DatabaseConversationEventStore, type ConversationEvent, type ConversationEventReader, type ConversationRef, type Segment } from '@zhin.js/im';
 import type { StructuredDatabase } from '@zhin.js/database';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -317,7 +317,7 @@ describe('damaged stored rows (#1250 conversation-migration-bad-row-blocks-start
   });
 
   it('stops reporting after the limit with one suppression notice', async () => {
-    const { INVALID_ROW_REPORT_LIMIT } = await import('@zhin.js/im-contract');
+    const { INVALID_ROW_REPORT_LIMIT } = await import('@zhin.js/im');
     const reported: { id: string; reason: string }[] = [];
     const store = new DatabaseConversationEventStore(database.models.get('conversation_events')!, database.models.get('conversation_event_cursors')!,
       { onInvalidRow: row => reported.push(row) });

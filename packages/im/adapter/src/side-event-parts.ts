@@ -1,4 +1,4 @@
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 /** The `scene_type` + `sub_type` half of a canonical side event name (`notice.<scene>.<sub>`). */
 export interface SideEventParts {

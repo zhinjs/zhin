@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 
 /** Machine-readable failures. Sending is never automatically retried. */
 export type TelegramApiErrorKind =

@@ -1,4 +1,4 @@
-import type { ConversationRef, MessageRef } from '@zhin.js/im-contract';
+import type { ConversationRef, MessageRef } from '@zhin.js/im';
 
 /**
  * Transport-neutral control plane for a live endpoint.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { QqActiveMessageGate, QqPassiveReplyLedger, type QqReplySource } from '../src/passive-reply.js';
 import { markdownAsText, sendQqMessages } from '../src/qq-send.js';
 

@@ -1,4 +1,4 @@
-import { MemoryConversationEventStore } from '../../../packages/im/im-contract/src/conversation-store.js';
+import { MemoryConversationEventStore } from '../../../packages/im/im/src/conversation-store.js';
 import { ConversationRuntime } from '../../../packages/im/core/src/plugin-runtime/im/conversation-runtime.js';
 
 /**

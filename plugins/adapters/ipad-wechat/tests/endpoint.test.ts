@@ -4,7 +4,7 @@ import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { endpointSpec, parseAdapterDefinition } from 'zhin.js/adapter';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import plugin from '../plugin.ts';
 import adapterDefinition from '../adapters/ipad-wechat/index.ts';
 import { IpadWechatEndpoint, IpadWechatLoginError, resolveIpadWechatConfig } from '../src/index.js';

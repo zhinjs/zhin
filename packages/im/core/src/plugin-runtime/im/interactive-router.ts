@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { bindOperationInput, type PluginId, type PluginNodeSnapshot, type RuntimeSnapshot } from '@zhin.js/kernel';
-import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
+import { conversationRefKey, type ConversationRef } from '@zhin.js/im';
 import { jsx } from '@zhin.js/jsx';
 import { interactionMessages as t } from '../../built/interaction-messages.js';
 import { resolvePayloadFromText } from '../../built/interactive-segments/action.js';

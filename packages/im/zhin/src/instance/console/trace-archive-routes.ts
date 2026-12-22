@@ -4,7 +4,7 @@
  * trace route; every response goes through a redaction pass again.
  */
 import { jsonResponse } from '@zhin.js/http';
-import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
+import { conversationRefKey, type ConversationRef } from '@zhin.js/im';
 import type { TurnTrace } from '@zhin.js/agent/trace';
 import type { HttpHost } from '@zhin.js/http';
 import { parseBoundedInteger } from '@zhin.js/gateway/http';
