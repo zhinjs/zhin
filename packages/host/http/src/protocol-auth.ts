@@ -31,7 +31,8 @@ export function isLoopbackHost(host: string | undefined): boolean {
 export function isLoopbackAuthority(authority: string): boolean {
   try {
     const { hostname } = new URL(`http://${authority}`);
-    return hostname.endsWith('.localhost') || isLoopbackHost(hostname);
+    // `0.0.0.0` reaches this machine and is an address, so no DNS name can stand behind it.
+    return hostname.endsWith('.localhost') || hostname === '0.0.0.0' || isLoopbackHost(hostname);
   } catch {
     return false;
   }

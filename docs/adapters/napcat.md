@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/napcat/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/napcat/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=d8c5518b65876d7c -->
+<!-- sync-adapter-docs:sha256=3a4791c9f3f12fb5 -->
 
 # @zhin.js/adapter-napcat
 
@@ -81,6 +81,7 @@ endpoint 配置，不会从环境变量推断 endpoint id。
 ## 鉴权
 
 - **Bearer**：`Authorization: Bearer <access_token>`
+- **HTTP 回调**：同时接受 NapCat 的 `X-Signature: sha1=<HMAC-SHA1>` 签名（密钥即 `access_token`）
 - 正向 WS 在 Upgrade 时附带请求头，并在 URL query 写入 `access_token`
 
 ## AI 工具

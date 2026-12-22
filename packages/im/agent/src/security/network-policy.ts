@@ -35,7 +35,7 @@ import {
   isBlockedIpAddress,
   isBlockedSsrfHostname,
 } from '@zhin.js/kernel';
-import { scanShellSegment } from './shell-syntax.js';
+import { BENIGN_ENV_ASSIGNMENT, scanShellSegment } from './shell-syntax.js';
 
 // The address rules live in `@zhin.js/kernel` so the IM core and adapters share them (#1250 第 46 批).
 export {
@@ -126,7 +126,8 @@ export function extractNetworkCommandHostnames(command: string): string[] {
   if (invocation) {
     // `--url host` and a proxy are contacted as well; both may omit the scheme.
     for (const [name, value] of networkOptions(invocation.tool, invocation.args)) {
-      if ((name === '--url' || PROXY_OPTIONS.has(name)) && value && !value.includes('://')) add(`http://${value}`);
+      // Only `http` URLs have numeric hosts canonicalised, so a proxy scheme is replaced for the check.
+      if (value && (name === '--url' || PROXY_OPTIONS.has(name))) add(`http://${value.replace(/^[a-z0-9+.-]+:\/\//iu, '')}`);
     }
     for (const word of positionalNetworkArgs(invocation.tool, invocation.args)) {
       if (word.includes('://') || !BARE_HOST_ARG.test(word)) continue;
@@ -150,6 +151,20 @@ const LONG_VALUE_OPTIONS: ReadonlySet<string> = new Set([
   '--cert', '--key', '--data', '--data-raw', '--data-binary', '--data-ascii', '--data-urlencode', '--json',
   '--form', '--form-string', '--upload-file', '--output-dir', '--max-filesize', '--limit-rate',
   '--output-document', '--output-file', '--directory-prefix', '--timeout', '--tries', '--wait',
+  // curl
+  '--url-query', '--dump-header', '--stderr', '--trace', '--trace-ascii', '--etag-save', '--etag-compare', '--proxy',
+  '--preproxy', '--proxy-user', '--proxy-header', '--socks4', '--socks4a', '--socks5', '--socks5-hostname', '--noproxy',
+  '--interface', '--local-port', '--oauth2-bearer', '--aws-sigv4', '--proto', '--proto-redir', '--proto-default',
+  '--tls-max', '--ciphers', '--pinnedpubkey', '--capath', '--cert-type', '--key-type', '--pass', '--libcurl',
+  '--speed-limit', '--speed-time', '--max-redirs', '--retry-max-time', '--keepalive-time', '--expect100-timeout',
+  '--continue-at', '--time-cond', '--request-target', '--quote',
+  // wget
+  '--post-data', '--post-file', '--body-data', '--body-file', '--method', '--accept', '--reject', '--accept-regex',
+  '--reject-regex', '--password', '--http-user', '--http-password', '--proxy-password', '--domains', '--exclude-domains',
+  '--level', '--quota', '--read-timeout', '--dns-timeout', '--waitretry', '--save-cookies', '--load-cookies', '--base',
+  '--cut-dirs', '--include-directories', '--exclude-directories', '--restrict-file-names', '--certificate',
+  '--private-key', '--ca-certificate', '--ca-directory', '--max-redirect', '--start-pos', '--bind-address',
+  '--append-output', '--default-page', '--prefer-family', '--secure-protocol', '--rejected-log', '--warc-file',
 ]);
 
 function findNetworkToolInvocation(command: string): { tool: 'curl' | 'wget'; args: string[] } | undefined {
@@ -179,6 +194,15 @@ function positionalNetworkArgs(tool: 'curl' | 'wget', args: readonly string[]): 
   return positional;
 }
 
+/**
+ * Whether `option`, as typed, is `name`. curl and wget accept unambiguous abbreviations, so
+ * `--data-bin` is `--data-binary`; anything shorter than two letters is ambiguous for both.
+ */
+function isLongOption(option: string, name: string): boolean {
+  if (option === name) return true;
+  return option.length >= 4 && !LONG_VALUE_OPTIONS.has(option) && name.startsWith(option);
+}
+
 const CURL_DATA_LONG_OPTIONS: ReadonlySet<string> = new Set([
   '--data', '--data-binary', '--data-ascii', '--data-urlencode', '--json',
 ]);
@@ -190,10 +214,10 @@ function uploadsLocalFile(tool: 'curl' | 'wget', words: readonly string[]): bool
       const eq = word.indexOf('=');
       const name = eq >= 0 ? word.slice(0, eq) : word;
       const value = eq >= 0 ? word.slice(eq + 1) : words[i + 1] ?? '';
-      if (name === '--upload-file' || name === '--post-file' || name === '--body-file') return true;
+      if (['--upload-file', '--post-file', '--body-file'].some(option => isLongOption(name, option))) return true;
       // `--data-urlencode name@file` also reads a file.
-      if (CURL_DATA_LONG_OPTIONS.has(name) && value.includes('@')) return true;
-      if (name === '--form' && /=[@<]/.test(value)) return true;
+      if (value.includes('@') && [...CURL_DATA_LONG_OPTIONS].some(option => isLongOption(name, option))) return true;
+      if (isLongOption(name, '--form') && /=[@<]/.test(value)) return true;
       continue;
     }
     if (tool !== 'curl' || !word.startsWith('-') || word.length < 2) continue;
@@ -231,7 +255,7 @@ export function isDataExfiltrationAttempt(command: string): boolean {
 
 /**
  * curl / wget options that load further options or code, or send the request somewhere other than
- * the URL that was checked. Both tools accept unambiguous abbreviations, so `--conf` counts too.
+ * the URL that was checked.
  */
 const UNCHECKABLE_LONG_OPTIONS: Readonly<Record<'curl' | 'wget', readonly string[]>> = {
   curl: ['--config', '--unix-socket', '--abstract-unix-socket', '--resolve', '--connect-to', '--variable', '--expand-',
@@ -239,20 +263,11 @@ const UNCHECKABLE_LONG_OPTIONS: Readonly<Record<'curl' | 'wget', readonly string
   wget: ['--input-file', '--execute', '--config', '--use-askpass'],
 };
 const UNCHECKABLE_SHORT_OPTIONS: Readonly<Record<'curl' | 'wget', string>> = { curl: 'Kn', wget: 'ie' };
-/** Options whose `@value` (or, for a cookie, a value without `=`) is read from a file. */
-const FILE_VALUE_OPTIONS: Readonly<Record<string, string>> = {
-  H: '--header', b: '--cookie', w: '--write-out',
-  '--header': '--header', '--proxy-header': '--header', '--cookie': '--cookie', '--write-out': '--write-out', '--url-query': '--url-query',
-};
+/** curl options whose `@value` is read from a file (`--url-query` also takes `name@file`). */
+const FILE_VALUE_LONG_OPTIONS = ['--header', '--proxy-header', '--write-out'];
 const PROXY_OPTIONS: ReadonlySet<string> = new Set([
   'x', '--proxy', '--preproxy', '--socks4', '--socks4a', '--socks5', '--socks5-hostname', '--proxy1.0',
 ]);
-
-function isAbbreviationOf(option: string, name: string): boolean {
-  if (option === name || (name.endsWith('-') && option.startsWith(name))) return true;
-  // Anything shorter is ambiguous for the tools themselves.
-  return option.length >= 4 && !LONG_VALUE_OPTIONS.has(option) && name.startsWith(option);
-}
 
 /** Options of a curl / wget invocation as `[name, value]`; a short cluster is split up. */
 function networkOptions(tool: 'curl' | 'wget', args: readonly string[]): Array<readonly [string, string]> {
@@ -262,14 +277,17 @@ function networkOptions(tool: 'curl' | 'wget', args: readonly string[]): Array<r
     if (word.startsWith('--')) {
       const eq = word.indexOf('=');
       options.push(eq >= 0 ? [word.slice(0, eq), word.slice(eq + 1)] : [word, args[i + 1] ?? '']);
+      if (eq < 0 && LONG_VALUE_OPTIONS.has(word)) i++;
       continue;
     }
     if (!word.startsWith('-')) continue;
     for (let j = 1; j < word.length; j++) {
       const flag = word[j]!;
       const takesValue = SHORT_VALUE_OPTIONS[tool].includes(flag);
-      options.push([flag, takesValue ? word.slice(j + 1) || (args[i + 1] ?? '') : '']);
-      if (takesValue) break;
+      if (!takesValue) { options.push([flag, '']); continue; }
+      // The value is the rest of the cluster, else the next word, which is then not an option.
+      options.push([flag, word.slice(j + 1) || (args[++i] ?? '')]);
+      break;
     }
   }
   return options;
@@ -285,17 +303,18 @@ function findUncheckableNetworkUse(command: string): string | undefined {
   const { tool, args } = invocation;
   const start = words.length - args.length - 1;
   // LD_PRELOAD, CURL_HOME, http_proxy … change what runs or where the request goes.
-  if (words.slice(0, start).some(word => /^[A-Za-z_]\w*=/u.test(word))) return `${tool} 前带环境变量赋值`;
+  if (words.slice(0, start).some(word => /^[A-Za-z_]\w*=/u.test(word) && !BENIGN_ENV_ASSIGNMENT.test(word))) return `${tool} 前带环境变量赋值`;
   for (const [name, value] of networkOptions(tool, args)) {
     const long = name.startsWith('--');
     if (long
-      ? UNCHECKABLE_LONG_OPTIONS[tool].some(option => isAbbreviationOf(name, option))
+      ? UNCHECKABLE_LONG_OPTIONS[tool].some(option => (option.endsWith('-') ? name.startsWith(option) : isLongOption(name, option)))
       : UNCHECKABLE_SHORT_OPTIONS[tool].includes(name)) return `选项 ${long ? name : `-${name}`}`;
     if (tool !== 'curl') continue;
-    const fileValue = FILE_VALUE_OPTIONS[name];
-    if (fileValue === '--cookie' ? value !== '' && !value.includes('=')
-      : fileValue === '--url-query' ? /^[^=]*@/u.test(value)
-        : fileValue !== undefined && value.startsWith('@')) return `选项 ${long ? name : `-${name}`} 会读取本地文件`;
+    const readsFile = long
+      ? (value.startsWith('@') && FILE_VALUE_LONG_OPTIONS.some(option => isLongOption(name, option)))
+        || (/^[^=]*@/u.test(value) && isLongOption(name, '--url-query'))
+      : value.startsWith('@') && (name === 'H' || name === 'w');
+    if (readsFile) return `选项 ${long ? name : `-${name}`} 会读取本地文件`;
   }
   for (const word of positionalNetworkArgs(tool, args)) {
     const scheme = /^([a-z][a-z0-9+.-]*):\//iu.exec(word)?.[1]?.toLowerCase();

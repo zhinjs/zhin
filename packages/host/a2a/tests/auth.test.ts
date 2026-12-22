@@ -45,5 +45,8 @@ describe('A2A localhost behind a proxy', () => {
     expect(from('https://site.example')).toBe(false);
     expect(from('null')).toBe(false);
     expect(from('http://localhost:6274')).toBe(true);
+    const at = (host: string) => isLocalhost({ headers: new Headers({ host }), remoteAddress: '127.0.0.1' });
+    expect(at('site.example:8086')).toBe(false);
+    expect(at('127.0.0.1:8086')).toBe(true);
   });
 });

@@ -69,6 +69,7 @@ endpoint 配置，不会从环境变量推断 endpoint id。
 ## 鉴权
 
 - **Bearer**：`Authorization: Bearer <access_token>`
+- **HTTP 回调**：同时接受 NapCat 的 `X-Signature: sha1=<HMAC-SHA1>` 签名（密钥即 `access_token`）
 - 正向 WS 在 Upgrade 时附带请求头，并在 URL query 写入 `access_token`
 
 ## AI 工具

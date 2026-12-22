@@ -41,12 +41,15 @@ export async function pinnedFetch(url: URL, addresses: readonly string[], init: 
 
 async function fetchFromAddress(url: URL, address: string, init: PinnedFetchInit): Promise<Response> {
   init.signal?.throwIfAborted();
-  const { Readable } = await import('node:stream');
+  const { pipeline, Readable } = await import('node:stream');
+  const zlib = await import('node:zlib');
   const send = (url.protocol === 'https:' ? (await import('node:https')).request : (await import('node:http')).request) as typeof http.request;
   const servername = url.protocol === 'https:' ? sniHostName(url) : undefined;
-  const headers: Record<string, string> = {};
+  // What `fetch` sends by default: some services refuse requests without a User-Agent.
+  const headers = new Headers({ 'User-Agent': 'zhin.js', Accept: '*/*' });
+  if (init.body !== undefined) headers.set('Content-Type', 'text/plain;charset=UTF-8');
   for (const [name, value] of Object.entries(init.headers ?? {})) {
-    if (!/^(?:host|accept-encoding|content-length|transfer-encoding|connection)$/iu.test(name)) headers[name] = value;
+    if (!/^(?:host|accept-encoding|content-length|transfer-encoding|connection)$/iu.test(name)) headers.set(name, value);
   }
   return new Promise<Response>((resolve, reject) => {
     const request = send({
@@ -56,7 +59,7 @@ async function fetchFromAddress(url: URL, address: string, init: PinnedFetchInit
       path: `${url.pathname}${url.search}`,
       method: init.method ?? 'GET',
       headers: {
-        ...headers,
+        ...Object.fromEntries(headers),
         Host: url.host,
         'Accept-Encoding': 'identity',
         ...(init.body !== undefined ? { 'Content-Length': String(Buffer.byteLength(init.body)) } : {}),
@@ -67,13 +70,25 @@ async function fetchFromAddress(url: URL, address: string, init: PinnedFetchInit
       ...(servername ? { servername } : {}),
     }, (response) => {
       const status = response.statusCode ?? 0;
+      const encoding = response.headers['content-encoding']?.trim().toLowerCase();
       const empty = NULL_BODY_STATUSES.has(status) || init.method === 'HEAD';
       if (empty) response.resume();
+      const responseHeaders = normalizeHeaders(response.headers);
+      // Asked for `identity`; decode the few servers that compress anyway, as `fetch` does.
+      const decoder = empty ? undefined
+        : encoding === 'gzip' || encoding === 'x-gzip' || encoding === 'deflate' ? zlib.createUnzip()
+          : encoding === 'br' ? zlib.createBrotliDecompress() : undefined;
+      if (decoder) {
+        delete responseHeaders['content-encoding'];
+        delete responseHeaders['content-length'];
+      }
+      // Errors reach the reader through the last stream; the callback only keeps them handled.
+      const body = decoder ? pipeline(response, decoder, () => undefined) : response;
       try {
-        resolve(new Response(empty ? null : Readable.toWeb(response) as NodeReadableStream as unknown as ReadableStream, {
+        resolve(new Response(empty ? null : Readable.toWeb(body) as NodeReadableStream as unknown as ReadableStream, {
           status,
           statusText: response.statusMessage ?? '',
-          headers: normalizeHeaders(response.headers),
+          headers: responseHeaders,
         }));
       } catch (error) {
         response.destroy();
@@ -81,6 +96,12 @@ async function fetchFromAddress(url: URL, address: string, init: PinnedFetchInit
       }
     });
     request.once('error', error => reject(init.signal?.aborted ? init.signal.reason ?? error : error));
+    request.once('upgrade', (_response, socket) => {
+      socket.destroy();
+      reject(new Error('Unexpected protocol upgrade'));
+    });
+    // No-op after a response; otherwise nothing else would settle the promise.
+    request.once('close', () => reject(new Error('Connection closed without a response')));
     request.end(init.body);
   });
 }

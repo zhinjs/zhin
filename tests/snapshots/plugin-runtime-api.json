@@ -394,6 +394,7 @@
     "export type{HolidayInput,ScatterInput,FestivalName}from '@zhin.js/schedule';",
     "export type{IMSceneKind,IMSceneIdentity,ResolveIMSessionIdInput,}from './im-identity.js';",
     "export type{NetworkAddressLookup,NetworkBinaryResponse,NetworkTextResponse,NetworkTransport,NodeNetworkTransportOptions,PinnedAddressConnect,}from './network/pinned-transport.js';",
+    "export type{PinnedFetchInit}from './network/pinned-fetch.js';",
     "export type{PublicMediaFetchFailure,PublicMediaFetchOptions,PublicMediaFetchResult,}from './network/public-media-fetch.js';",
     "export type{ScheduleFireCallback,MemoryScheduleRegistration,ScheduleEngineOptions,JobContext,ResolvedJob,ScheduleKind,}from './schedule-engine.js';",
     "export type{UrlNetworkPolicyConfig}from './network/ssrf.js';",
@@ -409,6 +410,7 @@
     "export{formatPluginTableName,formatPluginScheduleId,legacyPluginTableName,parseLegacyPluginResourceName,}from './owner-scoped-resource-host.js';",
     "export{isHeartbeatEmpty}from './heartbeat.js';",
     "export{isPromptPayloadKey,containsChatOwnerClaimCode,isChatIdentityBindText,createChatOwnerClaimCodeScanner,foldChatOwnerClaimText,isSecretLikeKey,matchChatOwnerClaimText,redactApprovalDisplay,redactChatIdentityBindText,redactChatOwnerClaimText,registerChatOwnerClaimCode,redactDecisionPayload,redactSecretText,}from './redaction.js';",
+    "export{pinnedFetch}from './network/pinned-fetch.js';",
     "export{renderTemplatePaths}from './template-paths.js';",
     "export{resolveIMSceneIdForSession,resolveIMSceneSessionId,resolveIMSessionId,}from './im-identity.js';"
   ],

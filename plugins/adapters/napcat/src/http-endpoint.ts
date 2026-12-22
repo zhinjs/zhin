@@ -41,7 +41,7 @@ import { receiveNapCatSideEvent } from './side-event-dispatch.js';
 import { createNapCatContentPort } from './onebot-get-msg.js';
 import { NapcatClient } from './client.js';
 import { readTextBody } from '@zhin.js/http/contract';
-import { verifyNapCatAccessToken } from './wss-auth.js';
+import { verifyNapCatAccessToken, verifyNapCatSignature } from './wss-auth.js';
 
 export interface NapCatHttpEndpointOptions {
   readonly id: CapabilityId;
@@ -228,10 +228,13 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
 
   async #handlePost(request: Request, context: Pick<RouteContext, 'url' | 'remoteAddress'>): Promise<Response> {
     try {
-      if (!verifyNapCatAccessToken(this.#options.config.access_token, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress })) {
+      const { access_token: accessToken } = this.#options.config;
+      const signature = accessToken ? request.headers.get('x-signature') : null;
+      const admitted = verifyNapCatAccessToken(accessToken, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress });
+      const raw = admitted || signature ? await readTextBody(request) : '';
+      if (!admitted && !verifyNapCatSignature(accessToken, signature, raw)) {
         return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
       }
-      const raw = await readTextBody(request);
       let ev: NapCatEvent;
       try {
         ev = JSON.parse(raw) as NapCatEvent;

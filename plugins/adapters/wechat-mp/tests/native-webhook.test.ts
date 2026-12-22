@@ -31,8 +31,8 @@ it('resolves subscribe reply language through the bound endpoint specification r
     expect(await response.text()).toContain('Thank you for following!'); expect(f.resolveLocale).toHaveBeenCalledWith(expect.anything(), 'actual-user');
   } finally { await f.close(); }
 });
-it('rejects a plaintext message in secure mode', async () => {
-  const f = await fixture({ encrypt: true, encryptMode: 'secure', encodingAESKey: 'a'.repeat(43) });
+it.each([{ encodingAESKey: 'a'.repeat(43) }, {}])('rejects a plaintext message in secure mode (%o)', async (key) => {
+  const f = await fixture({ encrypt: true, encryptMode: 'secure', ...key });
   try {
     const response = await f.post('<xml><ToUserName>bot</ToUserName><FromUserName>actual-user</FromUserName><CreateTime>1</CreateTime><MsgType>text</MsgType><Content>hello</Content><MsgId>1</MsgId></xml>');
     expect(response.status).toBe(403); expect(f.receive).not.toHaveBeenCalled();

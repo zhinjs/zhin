@@ -1,6 +1,7 @@
 /** `pinnedFetch` against a real local server; the caller decides which addresses count as checked. */
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pinnedFetch } from '../src/network/pinned-fetch.js';
 
@@ -63,6 +64,23 @@ describe('pinnedFetch', () => {
     const text = response.text();
     late.abort();
     await expect(text).rejects.toThrow();
+  });
+
+  it('sends the default headers of fetch and decodes a compressed answer', async () => {
+    let headers: http.IncomingHttpHeaders = {};
+    const port = await listen((request, response) => {
+      headers = request.headers;
+      response.writeHead(200, { 'content-encoding': 'gzip' }).end(gzipSync('decoded'));
+    });
+    const response = await pinnedFetch(new URL(`http://hook.invalid:${port}/`), ['127.0.0.1'], { method: 'POST', body: 'x' });
+    expect(await response.text()).toBe('decoded');
+    expect(response.headers.has('content-encoding')).toBe(false);
+    expect(headers).toMatchObject({ 'user-agent': 'zhin.js', accept: '*/*', 'content-type': 'text/plain;charset=UTF-8' });
+  });
+
+  it('rejects when the server switches protocols', async () => {
+    const port = await listen((_request, response) => { response.writeHead(101, { connection: 'upgrade', upgrade: 'x' }).end(); });
+    await expect(pinnedFetch(new URL(`http://hook.invalid:${port}/`), ['127.0.0.1'])).rejects.toThrow();
   });
 
   it('refuses to run without a checked address', async () => {

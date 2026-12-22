@@ -42,6 +42,9 @@ export function stripEnvVarPrefix(command: string): string {
   return rest.trim();
 }
 
+/** Environment assignments that cannot redirect which binary or helper gets executed. */
+export const BENIGN_ENV_ASSIGNMENT = /^(LC_[A-Z_]+|LANG|LANGUAGE|TZ|NO_COLOR|TERM|COLUMNS|LINES)=/;
+
 // ── Safe wrapper 剥离──────────────
 
 /**
