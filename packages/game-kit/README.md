@@ -130,7 +130,10 @@ const board = buildGridKeyboard({
 });
 ```
 
-`plainTextFromSendContent()` 会在无编辑能力或 text-only 路径移除按钮并保留正文；平台差异
+`buildGridKeyboard({ renderAscii })` 的文本棋盘放在键盘的 `fallback.text`：按钮降级为文本时才显示，
+端点原生渲染按钮时不出现，游戏不需要判断平台。
+
+`plainTextFromSendContent()` 会在无编辑能力或 text-only 路径移除按钮并保留正文（含键盘的 `fallback.text`）；平台差异
 仍由 Adapter 出站链处理。`gamePlayerFromInput()` 把 Runtime `Message` 转成游戏引擎使用
 的不可变 `GamePlayer`：完整 `target`、真实 `sender` 与展示选项；不会保留 Client 或补造发言者。
 

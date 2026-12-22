@@ -136,5 +136,49 @@
     "name": "napcat",
     "text": "if (platform === 'icqq' ||",
     "reason": "@zhin.js/adapter/onebot is the raw event mapping shared by OneBot-family adapters (ADR 0044 §3): the name is the protocol flavor the calling adapter passes in (fallback for unmapped notice types), not a runtime platform branch."
+  },
+  {
+    "file": "plugins/services/acp/src/transport.ts",
+    "name": "line",
+    "text": "#readline.on('line'",
+    "reason": "Node.js readline Interface 'line' event name for JSONL stdio framing, not the LINE platform."
+  },
+  {
+    "file": "plugins/utils/bilibili/",
+    "name": "bilibili",
+    "reason": "The plugin's own name and tags: it follows creators on the bilibili site and never branches on the IM adapter of a conversation."
+  },
+  {
+    "file": "plugins/utils/code-runner/skills/code-runner/tools/run_code/index.ts",
+    "name": "sandbox",
+    "text": "tags: [",
+    "reason": "Tool search tag for running code in a sandbox, not the sandbox IM adapter."
+  },
+  {
+    "file": "plugins/utils/link-poster/",
+    "name": "bilibili",
+    "reason": "Content site a shared link points to (LinkInfo.platform), not the IM platform of the conversation."
+  },
+  {
+    "file": "plugins/utils/link-poster/",
+    "name": "github",
+    "reason": "Content site a shared link points to (LinkInfo.platform), not the IM platform of the conversation."
+  },
+  {
+    "file": "plugins/utils/music/",
+    "name": "qq",
+    "reason": "MusicSource 'qq' is the QQ Music catalogue, not the QQ IM adapter."
+  },
+  {
+    "file": "plugins/utils/reminder/src/console.ts",
+    "name": "sandbox",
+    "text": ": 'sandbox'",
+    "reason": "Default target of the older Console form fields when the caller names no adapter (the local sandbox account), not a behaviour branch."
+  },
+  {
+    "file": "plugins/utils/rss/src/console.ts",
+    "name": "sandbox",
+    "text": ": 'sandbox'",
+    "reason": "Default target of the older Console form fields when the caller names no adapter (the local sandbox account), not a behaviour branch."
   }
 ]

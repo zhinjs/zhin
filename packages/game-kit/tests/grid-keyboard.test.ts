@@ -132,9 +132,10 @@ describe('grid-keyboard', () => {
       });
       const textData = (content[0] as { data: { text: string } }).data.text;
       expect(textData).not.toContain('ASCII_BOARD');
+      expect((content[1] as { data: { fallback: { text?: string } } }).data.fallback.text).toBeUndefined();
     });
 
-    it('includes ASCII board when flag is false', () => {
+    it('carries the ASCII board as text fallback of the keyboard', () => {
       const cells: GridCell[] = Array(9).fill(null).map(() => ({
         state: 0,
         label: '·',
@@ -151,8 +152,8 @@ describe('grid-keyboard', () => {
         renderAscii: asciiRenderer,
         omitAsciiBoard: false,
       });
-      const textData = (content[0] as { data: { text: string } }).data.text;
-      expect(textData).toContain('ASCII_BOARD');
+      expect((content[0] as { data: { text: string } }).data.text).not.toContain('ASCII_BOARD');
+      expect((content[1] as { data: { fallback: { text: string } } }).data.fallback.text).toBe('\nASCII_BOARD');
     });
 
     it('merges postChoices into one keyboard segment', () => {

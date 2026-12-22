@@ -35,7 +35,6 @@ export function isBotSession(session: TttSessionRow): boolean {
 }
 
 export interface TttBoardView {
-  /** Exact player scene determines the declared platform presentation. */
   readonly player: Pick<GamePlayer, 'target'>;
   readonly session: TttSessionRow;
   readonly statusLine: string;
@@ -54,7 +53,6 @@ export function renderBoard(input: TttBoardView): GameReply {
     statusLine,
     turnMark: session.turn as Cell,
     terminal,
-    omitAsciiBoard: message.target.endpoint.adapter === 'qq',
     highlight,
     channelType: message.target.kind,
   });

@@ -101,7 +101,7 @@ sender: { id: 'alice', name: 'Alice' } };
       move_count: 1,
     });
 
-    expect(send).toHaveBeenCalledWith({ endpoint: message.target.endpoint, kind: 'private', id: 'watcher' }, expect.any(String));
+    expect(send).toHaveBeenCalledWith({ endpoint: message.target.endpoint, kind: 'private', id: 'watcher' }, expect.stringContaining('-+-+-'));
     await lifecycle.dispose();
   });
 });

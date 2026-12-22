@@ -65,6 +65,7 @@ export function renderKeyboardAsText(data: KeyboardSegmentData, allocatedMap?: R
   const lines: string[] = [];
   const flat = data.rows.flat();
   const entries = Object.entries(allocatedMap ?? effectiveKeyboardFallbackMap(data)).sort(([a], [b]) => Number(a) - Number(b));
+  if (data.fallback?.text) lines.push(data.fallback.text);
   if (data.fallback?.layout === 'inline' && entries.length) {
     if (data.fallback.hint) lines.push(data.fallback.hint);
     lines.push(entries.map(([key, payload]) => {

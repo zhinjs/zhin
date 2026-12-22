@@ -28,8 +28,8 @@ database:
 
 ## 交互
 
-- **Native 按钮**：Sandbox、Telegram、Discord、KOOK、Lark、QQ 系等（见 `interactivePolicy: native`）
-- **文本降级**：回复 `1`–`9` 落子（与按钮 `fallback.map` 一致）
+- **原生按钮**：能力画像声明 `messaging.segments.interactive: 'native'` 的适配器用 3×3 按钮当棋盘，不再附字符棋盘
+- **文本降级**：其余适配器附字符棋盘，回复 `1`–`9` 落子（与按钮 `fallback.map` 一致）
 
 ## 开发
 

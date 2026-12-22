@@ -3,13 +3,16 @@
  * ADR 0044 §6: runtime code reads adapter capabilities, never platform names.
  *
  * Scans core / agent / ai / adapter runtime sources, the instance composition root
- * (packages/im/zhin/src/instance) and the management gateway (packages/host/gateway/src) for platform-name string
- * literals (`'icqq'`, `"discord"`, ...) and unquoted platform-name object keys (`telegram: ...`,
+ * (packages/im/zhin/src/instance), the management gateway (packages/host/gateway/src) and every
+ * non-adapter plugin (plugins/{features,games,services,utils}) for platform-name string literals
+ * (`'icqq'`, `"discord"`, ...) and unquoted platform-name object keys (`telegram: ...`,
  * `kook?: ...`). Platform names are collected from the adapter packages (`plugins/adapters/*`, see
  * `collectAdapterPlatformNames`) plus `EXTRA_PLATFORM_NAMES`. Comments (blanked by the shared string-aware
  * stripper `scripts/lib/strip-comments.mjs`), tests and `.d.ts` files are ignored. A genuine exception
  * must be listed in `scripts/no-platform-branches-allowlist.json` with a reason and, optionally, a `text`
- * fragment that limits it to the lines containing that fragment (every current entry has one).
+ * fragment that limits it to the lines containing that fragment. A plugin whose own domain shares a
+ * platform's name (the music source `qq`, the content site `bilibili`) is listed once with its directory
+ * (`file` ending in `/`, no `text`); lines there that mention an adapter or endpoint are still flagged.
  *
  * Collected names can collide with ordinary words (`line`, `email`, `sandbox`, `slack`): a new adapter
  * package adds its id to the scan automatically. `scripts/check-no-platform-branches.test.ts` keeps a
@@ -30,6 +33,11 @@ export const SCAN_ROOTS = [
   'packages/im/adapter/src',
   'packages/im/zhin/src/instance',
   'packages/host/gateway/src',
+  // Whole plugin packages: convention directories (commands/, middlewares/, tools/, ...) are runtime code too.
+  'plugins/features',
+  'plugins/games',
+  'plugins/services',
+  'plugins/utils',
 ];
 
 /**
@@ -124,13 +132,16 @@ export function findPlatformBranches(source) {
 
 /**
  * Does an allowlist entry cover this hit? Same file and name, and — when the entry has `text` — the
- * hit's line contains that fragment.
+ * hit's line contains that fragment. A directory entry (`file` ending in `/`) covers the files below it,
+ * except lines that mention an adapter or endpoint: those are about the IM platform.
  * @param {{ file: string; name: string; text?: string }} entry
  * @param {string} file repo-relative POSIX path
  * @param {{ name: string; text: string }} hit
  */
 export function allowlistCovers(entry, file, hit) {
-  return entry.file === file && entry.name === hit.name && (!entry.text || hit.text.includes(entry.text));
+  const directory = entry.file.endsWith('/');
+  if (directory && (!file.startsWith(entry.file) || /adapter|endpoint/iu.test(hit.text))) return false;
+  return (directory || entry.file === file) && entry.name === hit.name && (!entry.text || hit.text.includes(entry.text));
 }
 
 function loadAllowlist() {

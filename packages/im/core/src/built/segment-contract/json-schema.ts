@@ -172,6 +172,7 @@ export const outboundSegmentJsonSchema: JsonSchemaObject = {
         hint: { type: 'string' },
         map: { type: 'object', additionalProperties: { type: 'string' } },
         layout: { type: 'string', enum: ['list', 'inline'] },
+        text: { type: 'string', description: '仅在按钮降级为文本时显示在提示上方的文字' },
       }, ['hint', 'map']),
     }, ['rows'])),
     strictBranch('action', interactiveDataObject({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs script
-import { allowlistCovers, collectAdapterPlatformNames, EXTRA_PLATFORM_NAMES, findPlatformBranches, LITERAL_ONLY_NAMES, PLATFORM_NAMES, run } from './check-no-platform-branches.mjs';
+import { allowlistCovers, collectAdapterPlatformNames, EXTRA_PLATFORM_NAMES, findPlatformBranches, LITERAL_ONLY_NAMES, PLATFORM_NAMES, run, SCAN_ROOTS } from './check-no-platform-branches.mjs';
 
 /** A whole-repository scan, measured at a few seconds locally and slower under CI coverage. */
 const REPO_SCAN_TIMEOUT_MS = 60_000;
@@ -110,10 +110,24 @@ describe('check-no-platform-branches', () => {
     expect(allowlistCovers({ file: 'a.ts', name: 'line', reason: 'x' }, 'a.ts', { name: 'line', text: 'anything' })).toBe(true);
   });
 
-  it('every allowlist entry is narrowed to a text fragment', async () => {
+  it('directory entries exempt a plugin domain name but not adapter comparisons', () => {
+    const entry = { file: 'plugins/utils/music/', name: 'qq', reason: 'x' };
+    expect(allowlistCovers(entry, 'plugins/utils/music/src/types.ts', { name: 'qq', text: "source: 'qq'," })).toBe(true);
+    expect(allowlistCovers(entry, 'plugins/utils/music/src/types.ts', { name: 'qq', text: "if (target.endpoint.adapter === 'qq') {" })).toBe(false);
+    expect(allowlistCovers(entry, 'plugins/utils/music-extra/src/a.ts', { name: 'qq', text: "source: 'qq'," })).toBe(false);
+  });
+
+  it('scans plugin packages and flags an adapter comparison there (tic-tac-toe)', () => {
+    expect(SCAN_ROOTS).toEqual(expect.arrayContaining(['plugins/features', 'plugins/games', 'plugins/services', 'plugins/utils']));
+    expect(findPlatformBranches("omitAsciiBoard: message.target.endpoint.adapter === 'qq',").map((hit: { name: string }) => hit.name)).toEqual(['qq']);
+  });
+
+  it('every allowlist entry is narrowed to a text fragment or a plugin directory', async () => {
     const { readFileSync } = await import('node:fs');
-    const entries = JSON.parse(readFileSync(new URL('./no-platform-branches-allowlist.json', import.meta.url), 'utf8')) as Array<{ text?: string }>;
-    for (const entry of entries) expect(entry.text, JSON.stringify(entry)).toBeTruthy();
+    const entries = JSON.parse(readFileSync(new URL('./no-platform-branches-allowlist.json', import.meta.url), 'utf8')) as Array<{ file: string; text?: string }>;
+    for (const entry of entries) {
+      expect(Boolean(entry.text) || /^plugins\/[^/]+\/[^/]+\/$/u.test(entry.file), JSON.stringify(entry)).toBe(true);
+    }
   });
 
   it('ignores comment markers inside strings when blanking comments', () => {
