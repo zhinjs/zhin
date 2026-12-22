@@ -145,7 +145,10 @@ export class BilibiliWatcher {
         const send = () => push({ ...(target ? { target } : {}), adapterName, endpointKey, channelType, channelId, locale: resolveLocale(row.locale), content: content(resolveLocale(row.locale)) });
         // The watch position advances either way, so a push that finds the account offline must be kept.
         const outcome = this.#options.retry
-          ? await this.#options.retry.deliver({ key: JSON.stringify([endpointKey, channelType, channelId, row.target_json ?? null]), send })
+          ? await this.#options.retry.deliver({ key: JSON.stringify([endpointKey, channelType, channelId, row.target_json ?? null]), send,
+            // Unsubscribed while waiting: say nothing more. The table has no id column.
+            isCurrent: async () => ((await getBiliSubs(this.#options.db)?.select().where({ uid: row.uid, adapter_name: adapterName, endpoint_id: endpointKey, channel_type: channelType, channel_id: channelId })) ?? [])
+              .some(current => (current.target_json ?? null) === (row.target_json ?? null)) })
           : (await send(), 'sent');
         if (outcome === 'sent') pushed += 1;
       } catch (error) {

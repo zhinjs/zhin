@@ -7,6 +7,7 @@ import { childPluginId, rootPluginId, PluginDatabaseHost } from '../../../../pac
 import { createDatabaseHost } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { sqliteAvailable } from '../../../../packages/im/zhin/tests/instance/sqlite-availability.js';
 import { REMINDER_STATE_KEY, ReminderService, type ReminderBook } from '../src/service.js';
+import { OfflineRetrySchedule } from '../src/offline-retry.js';
 import type { ReminderConfig } from '../src/config.js';
 import { ADMIN_REMINDER_STATE_KEY, type AdminReminderBook } from '../src/admin-tasks.js';
 
@@ -61,6 +62,16 @@ describe.skipIf(!sqliteAvailable)('reminders while the account is offline', () =
       await f.at(DUE + 31 * 60_000);
       expect(await f.task()).toMatchObject({ status: 'failed', failureCode: 'endpoint_disconnected' });
     } finally { await f.database.stop(); }
+  });
+
+  it('gives a rescheduled reminder a new window', () => {
+    const schedule = new OfflineRetrySchedule();
+    const task = { id: 'a', nextRunAt: DUE, intervalMs: null };
+    expect(schedule.postpone(task, DUE)).toBe(true);
+    const edited = { ...task, nextRunAt: DUE + 2 * 3_600_000 };
+    expect(schedule.due(edited, edited.nextRunAt)).toBe(true);
+    expect(schedule.postpone(edited, edited.nextRunAt)).toBe(true);
+    expect(schedule.due(edited, edited.nextRunAt + 5_000)).toBe(false);
   });
 
   it('keeps a recurring reminder alive however long the account is offline', async () => {

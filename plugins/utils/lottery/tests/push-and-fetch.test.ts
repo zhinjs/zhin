@@ -3,7 +3,7 @@ import plugin from '../plugin.js';
 import { lotteryRuntimeToken, type LotteryRuntime } from '../src/runtime-state.js';
 import { fetchFucaiDraws, fetchTicaiDraws } from '../src/sync/fetch-official.js';
 
-async function setup(send: (input: { conversation: { id: string } }) => Promise<unknown>) {
+async function setup(send: (input: { conversation: { id: string } }) => Promise<unknown>, isEnabledFor = () => true) {
   let runtime: LotteryRuntime | undefined;
   const cleanups: (() => unknown)[] = [];
   await plugin.setup!({
@@ -14,7 +14,7 @@ async function setup(send: (input: { conversation: { id: string } }) => Promise<
       provide: (token: unknown, value: LotteryRuntime) => { if (token === lotteryRuntimeToken) runtime = value; },
     },
     lifecycle: { add: (cleanup: () => unknown) => { cleanups.push(cleanup); } },
-    configFor: () => ({}), isEnabledFor: () => true,
+    configFor: () => ({}), isEnabledFor,
   } as never);
   return { runtime: runtime!, dispose: () => { for (const cleanup of cleanups) cleanup(); } };
 }
@@ -47,6 +47,21 @@ describe('lottery push', () => {
     dispose();
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(send).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('lottery switch', () => {
+  it('drops a waiting report once the target was switched off', async () => {
+    vi.useFakeTimers();
+    let enabled = true;
+    const send = vi.fn(async () => { throw Object.assign(new Error('offline'), { code: 'endpoint_inactive', disposition: 'not_sent' }); });
+    const { runtime, dispose } = await setup(send, () => enabled);
+    try {
+      expect(await runtime.outbound!('report')).toBe(2);
+      enabled = false;
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(send).toHaveBeenCalledTimes(2);
+    } finally { dispose(); vi.useRealTimers(); }
   });
 });
 

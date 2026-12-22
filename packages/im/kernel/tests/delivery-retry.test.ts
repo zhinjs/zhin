@@ -78,8 +78,41 @@ describe('DeliveryRetryQueue', () => {
     await queue.deliver({ key: 'a', send });
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(queue.pending).toBe(0);
-    // Now, +15 s, +45 s, +105 s (past the window).
-    expect(send).toHaveBeenCalledTimes(4);
+    // Now, +15 s, +45 s.
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it('never sends after the window or the message\'s own expiry, even when the account is back', async () => {
+    const queue = new DeliveryRetryQueue({ name: 'test' });
+    const start = Date.now();
+    const late = vi.fn(async () => {}), short = vi.fn(async () => {});
+    late.mockImplementation(async () => { if (Date.now() - start < 30 * 60_000) throw offline(); });
+    short.mockImplementation(async () => { if (Date.now() - start < 20_000) throw offline(); });
+    await queue.deliver({ key: 'a', send: late });
+    await queue.deliver({ key: 'b', send: short, expiresAt: start + 20_000 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(short).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    const attempts = late.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(late).toHaveBeenCalledTimes(attempts);
+    expect(late.mock.results.every(result => result.type === 'return')).toBe(true);
+    await Promise.allSettled(late.mock.results.map(result => result.value)).then(results => expect(results.every(result => result.status === 'rejected')).toBe(true));
+    expect(queue.pending).toBe(0);
+  });
+
+  it('drops a waiting message that is no longer wanted and goes on with the next one', async () => {
+    const queue = new DeliveryRetryQueue({ name: 'test' });
+    const gone = vi.fn(async () => {}), broken = vi.fn(async () => {}), kept = vi.fn(async () => {});
+    gone.mockRejectedValueOnce(offline());
+    await queue.deliver({ key: 'a', send: gone, isCurrent: async () => false });
+    await queue.deliver({ key: 'a', send: broken, isCurrent: () => { throw new Error('database closed'); } });
+    await queue.deliver({ key: 'a', send: kept, isCurrent: () => true });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(gone).toHaveBeenCalledTimes(1);
+    expect(broken).not.toHaveBeenCalled();
+    expect(kept).toHaveBeenCalledTimes(1);
+    expect(queue.pending).toBe(0);
   });
 
   it('is bounded and rejects with the offline error when full', async () => {

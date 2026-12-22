@@ -22,7 +22,7 @@ describe('keyword auto-reply and commands', () => {
     expect(await receive('求个链接', '/')).toEqual({ replied: 1, passed: 0 });
   });
 
-  it.each([['/keyword-remove 链接', '/'], ['/translate 链接', '/'], ['keyword-remove 链接', ''], ['keyword remove 链接', ''], ['alpha keyword-add 链接 新地址', '']])(
+  it.each([['/keyword-remove 链接', '/'], ['/translate 链接', '/'], ['@bot /keyword-remove 链接', '/'], ['keyword-remove 链接', ''], ['keyword remove 链接', ''], ['alpha keyword-add 链接 新地址', '']])(
     'lets the command %s run', async (content, prefix) => {
       expect(await receive(content, prefix)).toEqual({ replied: 0, passed: 1 });
     });

@@ -76,11 +76,7 @@ export default definePlugin<EarthquakeConfig>({
       };
     }
 
-    const retry = new DeliveryRetryQueue({
-      name: 'earthquake',
-      // Never deliver an alert that is older than the configured maximum age.
-      windowMs: Math.min(30, config.maxEventAgeMinutes) * 60_000,
-    });
+    const retry = new DeliveryRetryQueue({ name: 'earthquake' });
     context.lifecycle.add(() => retry.stop());
 
     const service = new EarthquakeService({

@@ -83,6 +83,22 @@ describe('BilibiliWatcher', () => {
     } finally { retry.stop(); vi.useRealTimers(); }
   });
 
+  it('drops a waiting notice after unsubscribing', async () => {
+    vi.useFakeTimers();
+    const retry = new DeliveryRetryQueue({ name: 'bilibili-test' });
+    let attempts = 0;
+    try {
+      const h = harness({}, true, retry, () => { attempts += 1; throw Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }); });
+      await subscribe(h, '1', 'live');
+      h.client.liveStatus.set('1', live('1', 0)); await h.watcher.tick();
+      h.client.liveStatus.set('1', live('1', 1, 2000)); await h.watcher.tick();
+      await getBiliSubs(h.db)!.delete().where({ uid: '1' });
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(attempts).toBe(1);
+      expect(retry.pending).toBe(0);
+    } finally { retry.stop(); vi.useRealTimers(); }
+  });
+
   it('detects a new live session even if the offline gap was missed', async () => {
     const h = harness();
     await subscribe(h, '1', 'live');

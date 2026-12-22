@@ -38,6 +38,13 @@ export interface RetryableDelivery {
   readonly key: string;
   /** Sends once. Called again only after it failed with an offline error. */
   readonly send: () => Promise<unknown>;
+  /** Absolute time (epoch ms) after which the message is worthless; shortens the queue's window. */
+  readonly expiresAt?: number;
+  /**
+   * Asked before a waiting message is sent: false drops it. Use it for whatever may have changed
+   * meanwhile, such as a removed subscription or a switched-off conversation.
+   */
+  readonly isCurrent?: () => boolean | Promise<boolean>;
 }
 
 const DELAYS_MS = [15_000, 30_000, 60_000, 120_000, 300_000] as const;
@@ -45,7 +52,7 @@ const DEFAULT_WINDOW_MS = 30 * 60_000;
 const DEFAULT_MAX_PENDING = 200;
 
 interface Lane {
-  readonly items: { readonly send: () => Promise<unknown>; readonly expiresAt: number }[];
+  readonly items: (RetryableDelivery & { readonly expiresAt: number })[];
   attempt: number;
   timer?: ReturnType<typeof setTimeout>;
   lastError: unknown;
@@ -53,7 +60,8 @@ interface Lane {
 
 /**
  * Keeps proactive pushes (feeds, alerts, reports) that failed only because the account was offline
- * and sends them once it is back. In memory and bounded: a process restart drops what is waiting.
+ * and sends them once it is back. In memory and bounded: a process restart or a plugin reload drops
+ * what is waiting.
  *
  * ```ts
  * const retry = new DeliveryRetryQueue({ name: 'my-plugin' });
@@ -106,15 +114,16 @@ export class DeliveryRetryQueue {
     if (!lane) {
       lane = { items: [], attempt: 0, lastError: error };
       this.#lanes.set(input.key, lane);
-      this.#schedule(input.key, lane);
       this.#logger.warn(`account offline, the push will be retried: ${messageOf(error)}`);
     }
-    lane.items.push({ send: input.send, expiresAt: Date.now() + this.#windowMs });
+    lane.items.push({ ...input, expiresAt: Math.min(Date.now() + this.#windowMs, input.expiresAt ?? Infinity) });
     this.#pending += 1;
+    if (!lane.timer) this.#schedule(input.key, lane);
   }
 
   #schedule(key: string, lane: Lane): void {
-    const delay = DELAYS_MS[Math.min(lane.attempt, DELAYS_MS.length - 1)]!;
+    const remaining = Math.max(0, lane.items[0]!.expiresAt - Date.now());
+    const delay = Math.min(DELAYS_MS[Math.min(lane.attempt, DELAYS_MS.length - 1)]!, remaining);
     lane.attempt += 1;
     lane.timer = setTimeout(() => { void this.#drain(key, lane); }, delay);
     lane.timer.unref?.();
@@ -128,9 +137,17 @@ export class DeliveryRetryQueue {
         return;
       }
       try {
-        await item.send();
-        lane.attempt = 0;
-        this.#logger.info('account is back, delivered a waiting push');
+        if (Date.now() >= item.expiresAt) {
+          this.#logger.warn(`waiting push expired: ${messageOf(lane.lastError)}`);
+        } else if (item.isCurrent && !await item.isCurrent()) {
+          this.#logger.info('waiting push dropped: no longer wanted');
+        } else if (this.#stopped) {
+          return;
+        } else {
+          await item.send();
+          lane.attempt = 0;
+          this.#logger.info('account is back, delivered a waiting push');
+        }
       } catch (error) {
         if (this.#stopped) return;
         lane.lastError = error;

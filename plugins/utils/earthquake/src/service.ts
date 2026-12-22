@@ -298,7 +298,10 @@ export class EarthquakeService {
       try {
         const push = this.#push;
         const send = () => push(subscription, content);
-        const outcome = this.#retry ? await this.#retry.deliver({ key, send }) : (await send(), 'sent');
+        const outcome = this.#retry ? await this.#retry.deliver({ key, send,
+          // Never an alert older than the configured age, nor one for a removed subscription.
+          expiresAt: Math.min(...matching.map((event) => event.primary.time)) + this.config.maxEventAgeMinutes * 60_000,
+          isCurrent: async () => await this.store.get(key) !== undefined }) : (await send(), 'sent');
         if (outcome === 'sent') pushed += 1;
         else queued += 1;
       } catch (error) {

@@ -1,4 +1,4 @@
-import { withRequestTimeout } from '../src/fetch-timeout.js';
+import { creatingEvent, withRequestTimeout } from '../src/fetch-timeout.js';
 import { OAuthTokenManager } from '../src/token-manager.js';
 
 /** Never answers; ends only through its abort signal. */
@@ -9,6 +9,11 @@ const stalled = vi.fn((_input: unknown, init?: RequestInit) => new Promise<Respo
 describe('calendar request timeout', () => {
   it('turns a stalled request into a calendar error', async () => {
     await expect(withRequestTimeout(stalled as never, 20)('https://calendar.example/')).rejects.toMatchObject({ name: 'CalendarError', code: 'timeout' });
+  });
+
+  it('warns that a timed out create may have succeeded', async () => {
+    const request = withRequestTimeout(stalled as never, 20)('https://calendar.example/', { method: 'PUT' });
+    await expect(creatingEvent(request)).rejects.toMatchObject({ code: 'createTimeout' });
   });
 
   it('keeps the caller\'s own abort reason', async () => {

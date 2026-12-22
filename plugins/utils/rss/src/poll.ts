@@ -116,7 +116,10 @@ async function pushToSubscribers(input: RssFeedPushRequest): Promise<number> {
       };
       // The items are already marked seen, so a push that finds the account offline must be kept.
       const outcome = runtime.retry
-        ? await runtime.retry.deliver({ key: JSON.stringify([endpointKey, channelType, channelId, sub.target_json ?? null]), send })
+        ? await runtime.retry.deliver({ key: JSON.stringify([endpointKey, channelType, channelId, sub.target_json ?? null]), send,
+          // Unsubscribed while waiting: say nothing more. The table has no id column.
+          isCurrent: async () => (await Subs.select().where({ url: feedUrl, adapter_name: adapterName, endpoint_id: endpointKey, channel_type: channelType, channel_id: channelId }))
+            .some(row => (row.target_json ?? null) === (sub.target_json ?? null)) })
         : (await send(), 'sent');
       if (outcome === 'sent') pushed += 1;
       else health(new Error(t(resolveLocale(runtime.locale))('deliveryQueued')));

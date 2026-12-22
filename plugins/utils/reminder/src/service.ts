@@ -155,7 +155,7 @@ export class ReminderService {
             if (task.intervalMs !== null && now - task.nextRunAt > this.#config.missedGraceSeconds * 1000) {
               return { ...task, nextRunAt: nextPeriodicTime(task.nextRunAt, task.intervalMs, now), ...taskDetail(task.locale, 'skipped') };
             }
-            if (claimed || !this.#offline.due(task.id, now)) return task;
+            if (claimed || !this.#offline.due(task, now)) return task;
             claimed = true;
             // Persist the conservative disposition before touching the external
             // platform. A crash here cannot cause an automatic duplicate send.
@@ -183,7 +183,7 @@ export class ReminderService {
           if (id) { status = task.intervalMs === null ? 'delivered' : 'pending'; detail = taskDetail(task.locale, 'delivered'); }
           this.#offline.clear(task.id);
         } catch (error) {
-          if (isOfflineDeliveryError(error) && this.#offline.postpone(task.id, Date.now(), task.intervalMs !== null)) {
+          if (isOfflineDeliveryError(error) && this.#offline.postpone(task, Date.now())) {
             // Nothing reached the platform and the account is only offline (starting, reconnecting):
             // keep the task and its fire time. A recurring one is skipped once `missedGraceSeconds` passed.
             status = 'pending'; retryLater = true; detail = taskDetail(task.locale, 'offline');

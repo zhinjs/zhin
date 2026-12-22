@@ -397,6 +397,21 @@ describe('opt-in daily report (FakeClock)', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('drops a waiting report after the user opts out', async () => {
+    const created = await fixture();
+    await created.run('记账日报 开启', privateMessage('alice'));
+    await created.run('记 午饭 20', privateMessage('alice'));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      created.fake.outboundHost.failNext(Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }));
+      await created.clock.advance(12 * 3_600_000);
+      const attempts = created.fake.sent.length;
+      await created.run('记账日报 关闭', privateMessage('alice'));
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(created.fake.sent.length).toBe(attempts);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('skips empty days unless reportWhenEmpty is set, and stops after opting out', async () => {
     const created = await fixture();
     await created.run('记账日报 开启', privateMessage('alice'));

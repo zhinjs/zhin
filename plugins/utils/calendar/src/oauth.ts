@@ -1,4 +1,4 @@
-import { withRequestTimeout } from './fetch-timeout.js';
+import { creatingEvent, withRequestTimeout } from './fetch-timeout.js';
 import { CalendarError } from './errors.js';
 /**
  * Google Calendar and Microsoft Graph providers backed by OAuthTokenManager
@@ -168,7 +168,7 @@ export function createGoogleCalendarProvider(
           ? { date: dateInZone(input.end, options.timezone) }
           : { dateTime: input.end.toISOString(), timeZone: options.timezone },
       };
-      const response = await withBearer(
+      const response = await creatingEvent(withBearer(
         manager,
         fetchImpl,
         `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events`,
@@ -178,7 +178,7 @@ export function createGoogleCalendarProvider(
           body: JSON.stringify(body),
           signal,
         }
-      );
+      ));
       if (!response.ok)
         throw new CalendarError('createHttp', { provider: 'Google Calendar', status: response.status });
       return mapGoogleEvent(
@@ -272,7 +272,7 @@ export function createMicrosoftCalendarProvider(
           : { dateTime: input.end.toISOString().replace(/\.\d{3}Z$/, ""), timeZone: "UTC" },
         isAllDay: Boolean(input.all_day),
       };
-      const response = await withBearer(
+      const response = await creatingEvent(withBearer(
         manager,
         fetchImpl,
         `${base}/events`,
@@ -283,7 +283,7 @@ export function createMicrosoftCalendarProvider(
           signal,
         },
         { prefer: `outlook.timezone="${options.timezone}"` }
-      );
+      ));
       if (!response.ok)
         throw new CalendarError('createHttp', { provider: 'Microsoft Graph', status: response.status });
       return mapMicrosoftEvent(

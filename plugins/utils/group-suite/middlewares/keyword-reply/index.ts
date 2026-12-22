@@ -30,7 +30,9 @@ export default defineMiddleware<Message, GroupSuiteConfig>({
     }
     // Keywords match anywhere in the text, so `/keyword-remove 链接` would be answered instead of run.
     const prefix = context.input.commandPrefix;
-    if (prefix ? text.startsWith(prefix) : KEYWORD_COMMAND.test(text)) {
+    // A command may follow a mention of the bot, like in the command router.
+    const command = text.replace(/^(?:@\S+\s+)+/u, '');
+    if (prefix ? command.startsWith(prefix) : KEYWORD_COMMAND.test(command)) {
       await next();
       return;
     }

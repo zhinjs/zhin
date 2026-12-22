@@ -16,7 +16,7 @@ export default defineMiddleware<Message, RepeaterConfig>({
   async handle(context, next) {
     // Several people sending the same command are using it, not chanting: never echo or count it.
     const prefix = context.input.commandPrefix;
-    if (prefix && context.input.content.trimStart().startsWith(prefix)) {
+    if (prefix && context.input.content.trimStart().replace(/^(?:@\S+\s+)+/u, '').startsWith(prefix)) {
       await next();
       return;
     }

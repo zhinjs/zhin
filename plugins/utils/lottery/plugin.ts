@@ -90,14 +90,16 @@ export default definePlugin<LotteryConfig>({
           // ADR 0050 / 0055: scheduled reports are not messages; skip accounts / conversations where lottery is off.
           // The selector resolves through the same AdapterIndex path as the send below; an unresolvable
           // target falls back to the global switch and is delivered (or rejected) as before.
-          let enabled = true;
-          try {
-            enabled = context.isEnabledFor({ endpoint: { adapter: target.adapter, endpointKey }, conversation: { kind, id: target.channelId } });
-          } catch { enabled = true; }
-          if (!enabled) continue;
+          const isEnabled = (): boolean => {
+            try {
+              return context.isEnabledFor({ endpoint: { adapter: target.adapter, endpointKey }, conversation: { kind, id: target.channelId } });
+            } catch { return true; }
+          };
+          if (!isEnabled()) continue;
           try {
             await retry.deliver({
               key: JSON.stringify([target.adapter, endpointKey, kind, target.channelId]),
+              isCurrent: isEnabled,
               send: () => outbound.send({
                 adapter: target.adapter,
                 endpointKey,

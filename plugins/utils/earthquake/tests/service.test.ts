@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DeliveryRetryQueue } from 'zhin.js';
 import { resolveEarthquakeConfig } from '../src/config.js';
 import { EarthquakeService, EarthquakeUnavailableError, type PushSender } from '../src/service.js';
-import { createMemoryState, SubscriptionStore, type EarthquakeSubscription } from '../src/subscriptions.js';
+import { createMemoryState, subscriptionKey, SubscriptionStore, type EarthquakeSubscription } from '../src/subscriptions.js';
 import {
   createRoutedFetch,
   JAPAN_USGS,
@@ -294,7 +294,7 @@ describe('EarthquakeService.poll', () => {
   });
 
   it('keeps an alert whose account is offline and delivers it once', async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ now: NOW });
     const retry = new DeliveryRetryQueue({ name: 'earthquake-test' });
     try {
       const usgs = mutableFeed((quakes) => usgsBody(quakes));
@@ -310,6 +310,25 @@ describe('EarthquakeService.poll', () => {
       await vi.advanceTimersByTimeAsync(60 * 60_000);
       expect(push).toHaveBeenCalledTimes(2);
     } finally { retry.stop(); vi.useRealTimers(); }
+  });
+
+  it('drops a waiting alert after unsubscribing or once the quake is too old', async () => {
+    for (const reason of ['unsubscribed', 'too old'] as const) {
+      vi.useFakeTimers({ now: NOW });
+      const retry = new DeliveryRetryQueue({ name: 'earthquake-test' });
+      try {
+        const usgs = mutableFeed((quakes) => usgsBody(quakes));
+        const { service, store, push } = setup({ usgs: usgs.route }, { sources: ['usgs'], maxEventAgeMinutes: 60 }, retry);
+        await store.upsert(subscription({ minMagnitude: 0 }));
+        await service.poll();
+        push.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }));
+        usgs.state.quakes = [{ ...SICHUAN_USGS, time: reason === 'too old' ? NOW - 60 * 60_000 + 10_000 : SICHUAN_USGS.time }];
+        expect(await service.poll()).toMatchObject({ queued: 1 });
+        if (reason === 'unsubscribed') await store.remove(subscriptionKey(subscription()));
+        await vi.advanceTimersByTimeAsync(60 * 60_000);
+        expect(push).toHaveBeenCalledTimes(1);
+      } finally { retry.stop(); vi.useRealTimers(); }
+    }
   });
 
   it('skips overlapping ticks (single flight) and stops after stop()', async () => {

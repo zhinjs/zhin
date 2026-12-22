@@ -148,7 +148,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
         if (task.intervalMs !== null && now - task.nextRunAt > this.config.missedGraceSeconds * 1000) {
           changed = true; return { ...task, nextRunAt: nextPeriodicTime(task.nextRunAt, task.intervalMs, now), ...taskDetail('skipped') };
         }
-        if (claimed || !this.#offline.due(task.id, now)) return task;
+        if (claimed || !this.#offline.due(task, now)) return task;
         changed = claimed = true;
         return { ...task, state: 'unknown' as const, claimId, lastRunAt: now, ...taskDetail('delivering') };
       });
@@ -169,7 +169,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
       this.#offline.clear(task.id);
     } catch (error) {
       // The account is only offline and nothing was sent: keep the task and its fire time for the next scan.
-      if (isOfflineDeliveryError(error) && this.#offline.postpone(task.id, Date.now(), task.intervalMs !== null)) { state = 'scheduled'; retryLater = true; detail = taskDetail('offline'); }
+      if (isOfflineDeliveryError(error) && this.#offline.postpone(task, Date.now())) { state = 'scheduled'; retryLater = true; detail = taskDetail('offline'); }
       else if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }
     }
     const revision = randomUUID();

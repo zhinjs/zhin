@@ -248,7 +248,9 @@ export class LedgerService {
         const { reportTarget, reportLocale } = subscriber;
         const sendTarget = this.#outbound.sendTarget.bind(this.#outbound);
         const send = () => sendTarget(reportTarget, t(reportLocale)('report', { text: summary.full }), { locale: resolveLocale(reportLocale) });
-        const outcome = this.#retry ? await this.#retry.deliver({ key: subscriber.ownerKey, send }) : (await send(), 'sent');
+        const outcome = this.#retry ? await this.#retry.deliver({ key: subscriber.ownerKey, send,
+          // Opted out or switched off while waiting: the report is no longer wanted.
+          isCurrent: async () => this.#enabledFor(reportTarget) && (await this.#store.getUser(subscriber.ownerKey))?.reportEnabled === true }) : (await send(), 'sent');
         if (outcome === 'sent') sent += 1;
       } catch (error) {
         logger.warn(`daily report delivery failed: ${error instanceof Error ? error.message : String(error)}`);

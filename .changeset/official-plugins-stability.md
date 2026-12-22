@@ -1,6 +1,7 @@
 ---
 "@zhin.js/kernel": patch
 "zhin.js": patch
+"@zhin.js/adapter-icqq": patch
 "@zhin.js/process-monitor": patch
 "@zhin.js/plugin-60s": patch
 "@zhin.js/plugin-bilibili": patch

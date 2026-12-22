@@ -50,6 +50,7 @@
     "clientMissing": "{provider}: missing {field}",
     "refreshHttp": "{provider}: token refresh failed, HTTP {status}: {detail}",
     "refreshAccessMissing": "{provider}: the refresh response has no access_token",
-    "timeout": "The calendar service did not respond within {seconds} seconds. Try again later"
+    "timeout": "The calendar service did not respond within {seconds} seconds. Try again later",
+    "createTimeout": "The calendar service did not respond within {seconds} seconds. The event may already exist: check the calendar before trying again"
   }
 }
