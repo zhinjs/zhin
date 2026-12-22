@@ -135,6 +135,17 @@ describe('UserInteraction via ImRuntime', () => {
     }
   });
 
+  it.each(['zhin:ask:other:0', '继续'])('answers a list that prints its own numbers while another keyboard holds them (%s)', async (held) => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
+    const message = new Message({ conversation, content: '1', sender: { id: 'alice' } }, { generation: 1, reply: vi.fn(async () => ({ status: 'sent' as const })) });
+    router.rememberFallback(conversation, 1, { '1': held });
+    const answer = interactions.create(message).ask({ type: 'select', title: '选', options: [{ label: 'A', value: 'a', description: 'first' }, { label: 'B', value: 'b', description: 'second' }] });
+    await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
+    await expect(answer).resolves.toBe('a');
+  });
+
   it('gives a text prompt the typed number itself, not the option of another live keyboard', async () => {
     const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
     const interactions = new RuntimeInteractionCoordinator(router);

@@ -88,6 +88,8 @@ interface UserInteractionClaim {
   readonly incarnation?: PluginIncarnationRef;
   readonly isLiveFor: (generation: number, currentSnapshot?: RuntimeSnapshot) => boolean;
   readonly actions: ReadonlyMap<string, string>;
+  /** The options are numbered in the prompt text itself (no keyboard), and it is not an approval. */
+  readonly printsOwnNumbers: boolean;
   readonly classify?: (raw: string, action: boolean) => boolean;
   readonly owner?: string;
   readonly accept: (raw: string, action?: boolean) => boolean;
@@ -363,9 +365,10 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     // "@bot 2" in a group answers the prompt: the mention itself is not part of the answer.
     // A typed number that labels another live keyboard: a prompt without options reads it as typed. A prompt
     // with options must neither take that keyboard's payload nor guess that its own 「1」 was meant, because
-    // that could confirm or approve something: it stays unanswered and is asked again.
+    // that could confirm or approve something: it stays unanswered and is asked again. A list that prints its
+    // own numbers in the text means those numbers, except for approvals, which are answered by name then.
     const othersNumber = payload !== undefined && !explicit && !claim.actions.has(payload)
-      && claim.actions.size > 0 && /^\d+$/u.test(stripInteractiveCommandText(message.content));
+      && claim.actions.size > 0 && !claim.printsOwnNumbers && /^\d+$/u.test(stripInteractiveCommandText(message.content));
     const plain = payload?.startsWith(ASK_ACTION_PREFIX) ? payload : message.content;
     const text = othersNumber ? OTHERS_NUMBER : message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
     // An answer already taken (waiting for the prompt's delivery) is never displaced by a later message.
@@ -713,6 +716,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       ...(incarnation ? { incarnation } : {}),
       isLiveFor,
       actions: answers,
+      printsOwnNumbers: prompt.optionsInDescription === true && prompt.purpose !== 'approval',
       ...(request.classify ? { classify: request.classify } : {}),
       ...(request.owner ? { owner: request.owner } : {}),
       answer,
