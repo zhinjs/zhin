@@ -981,6 +981,20 @@ describe('icqq plugin runtime adapter', () => {
     await endpoint.stop();
   });
 
+  it('confirms nothing was sent while a started account is reconnecting', async () => {
+    const endpoint = await createEndpoint();
+    await endpoint.start(new AbortController().signal);
+    endpoint.open();
+    const online = vi.spyOn(endpoint.endpoint, 'isOnline').mockReturnValue(false);
+    const conversation = { endpoint: { id: 'test-endpoint', adapter: 'test' }, kind: 'group' as const, id: '100' };
+    const payload = [{ type: 'text', data: { text: '提醒' } }];
+    await expect(endpoint.send({ conversation, payload })).rejects.toMatchObject({ code: 'endpoint_disconnected', disposition: 'not_sent' });
+    expect(endpoint.endpoint.sendGroupMsg).not.toHaveBeenCalled();
+    online.mockReturnValue(true);
+    await expect(endpoint.send({ conversation, payload })).resolves.toMatchObject({ parts: [{ messageId: 'sent-1' }] });
+    await endpoint.stop();
+  });
+
   it('reports a failure after the first delivered part as partial and unknown', async () => {
     const endpoint = await createEndpoint();
     await endpoint.start(new AbortController().signal);
