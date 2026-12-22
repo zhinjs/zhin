@@ -60,7 +60,7 @@ export class ComponentIndex {
     requesterId: PluginId,
     name: string,
     props: TProps,
-    options: Readonly<{ signal?: AbortSignal; snapshot?: RuntimeSnapshot }> = {},
+    options: Readonly<{ signal?: AbortSignal; snapshot?: RuntimeSnapshot; locale?: string }> = {},
   ): Promise<TResult> {
     options.signal?.throwIfAborted();
     const snapshot = options.snapshot ?? this.snapshot;
@@ -69,7 +69,7 @@ export class ComponentIndex {
     const record = this.#resolve(requesterId, name, snapshot);
     if (!record) throw new Error(`Unknown Component ${name} for ${requesterId}`);
     const context: ComponentContext = Object.freeze({
-      ...createCapabilityContext({ snapshot: snapshot, ownerId: record.owner }),
+      ...createCapabilityContext({ snapshot: snapshot, ownerId: record.owner, ...(options.locale ? { locale: options.locale } : {}) }),
       requester,
       ...(options.signal ? { signal: options.signal } : {}),
     });
