@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Sendable } from 'kook-client';
 import { EndpointDeliveryError, isMediaRef, type MessageRef } from '@zhin.js/im';
 import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
-import { createEndpointOperation, type EndpointRecallRequest, type EndpointSendRequest } from 'zhin.js/adapter';
+import { createEndpointOperation, endpointUnreachableError, type EndpointRecallRequest, type EndpointSendRequest } from 'zhin.js/adapter';
 import { formatOutboundKmarkdown } from './protocol.js';
 import type { KookClientTransport } from './ws.js';
 import { outboundMessages as t } from './i18n.js';
@@ -22,7 +22,7 @@ export async function sendKookOutbound(
   { conversation, payload, locale, signal }: EndpointSendRequest,
   { fetchMedia = fetchOutboundMedia }: KookOutboundOptions = {},
 ): Promise<string> {
-  const operation = createEndpointOperation({ signal });
+  const operation = createEndpointOperation({ signal, singleAttempt: true });
   try {
     const items = Array.isArray(payload) ? payload : payload && typeof payload === 'object' ? [payload] : [payload];
     let quote: { message_id: string } | undefined;
@@ -82,7 +82,8 @@ export async function sendKookOutbound(
               continue;
             }
           }
-          url = await operation.prepare(() => client.uploadMedia!(bytes));
+          try { url = await operation.prepare(() => client.uploadMedia!(bytes)); }
+          catch (error) { throw endpointUnreachableError(error) ?? error; }
         }
         if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new EndpointDeliveryError('delivery_unconfirmed', 'KOOK upload returned no media URL', 'unknown');
         modules.push({ type: 'container', elements: [{ type: 'image', src: url, alt: String(item.data?.alt ?? 'image') }] });

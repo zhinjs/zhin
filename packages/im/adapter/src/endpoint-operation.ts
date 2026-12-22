@@ -1,6 +1,15 @@
 import { EndpointDeliveryError } from '@zhin.js/im';
+import { endpointUnreachableError } from './connection-failure.js';
 
-export interface EndpointOperationOptions { readonly signal?: AbortSignal; }
+export interface EndpointOperationOptions {
+  readonly signal?: AbortSignal;
+  /**
+   * The client behind `run` never retries by itself, so a connection that was never opened proves the
+   * effect was not submitted: `run` then rejects with `endpoint_disconnected` / `not_sent`, unless an
+   * earlier effect of this operation was already submitted.
+   */
+  readonly singleAttempt?: boolean;
+}
 export interface EndpointOperation {
   readonly signal?: AbortSignal;
   /** Preparing an effect may issue read requests, but has not submitted that effect itself. */
@@ -14,7 +23,7 @@ export interface EndpointOperation {
  * ends its logical wait and prevents later submissions even when the SDK has no abort API.
  * Owned RPC/fetch transports keep their more precise wire evidence and consume the signal directly.
  */
-export function createEndpointOperation({ signal }: EndpointOperationOptions = {}): EndpointOperation {
+export function createEndpointOperation({ signal, singleAttempt }: EndpointOperationOptions = {}): EndpointOperation {
   // Evidence belongs to the entire action, including earlier accepted bubbles or media publications.
   let effectSubmitted = false;
   const execute = <T>(invoke: () => T | PromiseLike<T>, effect: 'prepare' | 'submit'): Promise<T> => {
@@ -32,10 +41,12 @@ export function createEndpointOperation({ signal }: EndpointOperationOptions = {
         effectSubmitted ? 'unknown' : 'not_sent', { cause: signal?.reason }) });
       signal?.addEventListener('abort', onAbort, { once: true });
       if (signal?.aborted) { onAbort(); return; }
+      const mayBeUnsent = singleAttempt && effect === 'submit' && !effectSubmitted;
+      const fail = (error: unknown) => settle({ error: (mayBeUnsent && endpointUnreachableError(error)) || error });
       try {
         if (effect === 'submit') effectSubmitted = true;
-        Promise.resolve(invoke()).then(value => settle({ value }), error => settle({ error }));
-      } catch (error) { settle({ error }); }
+        Promise.resolve(invoke()).then(value => settle({ value }), fail);
+      } catch (error) { fail(error); }
     });
   };
   return Object.freeze({ signal,
