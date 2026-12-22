@@ -46,7 +46,7 @@ Custom lint checks:
 - `pnpm check:no-platform-branches` — 检测运行时代码（含 `plugins/{features,games,services,utils}`）是否出现平台名分支（应读适配器能力画像，ADR 0044；白名单 `scripts/no-platform-branches-allowlist.json`）
 - `pnpm check:runtime-branches` — 只有 `@zhin.js/kernel/js-runtime` 的适配器（`packages/im/kernel/src/js-runtime/adapters/`）能判断 Bun / Node、使用 `process.execPath` 和 `node:module` 钩子；其他代码用 `currentRuntime()`（白名单 `scripts/runtime-branches-allowlist.json`）
 - `pnpm check:no-removed-plugin-api` — 检测是否重新调用已从 public surface 删除的 Plugin lookup API
-- `pnpm check:plugin-capability-publish` — 带 agent/ 的插件发布清单（files、prepublishOnly）
+- `pnpm check:plugin-capability-publish` — 带 agent/ 的插件发布清单（files、prepublishOnly）；`@zhin.js/agent` 为可选 peer 的插件不得静态导入它的运行时值
 - `pnpm check:bundle-integrity` — esbuild 打包发布的官方包（ADR 0068，目前 `@zhin.js/agent`，构建脚本 `scripts/bundle-package.mjs`）：源文件不重复、不遗漏，exports 导出名与 `tsc` 一致；先构建再跑（`--build` 自动构建）
 - `pnpm check:all` — 运行所有 harness 检查（含 type-check / lint / test）
 

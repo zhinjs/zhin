@@ -93,7 +93,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - `pnpm type-check` / `pnpm lint` / `pnpm test`：也可单独跑（已含于 check:all）。
 - `pnpm check:doc-links`：检查文档相对链接是否断裂。
 - `pnpm sync:adapter-docs` / `pnpm check:adapter-docs`：平台适配器文档与 `plugins/adapters/*/README.md` 同步。
-- `pnpm check:plugin-capability-publish`：插件 `package.json` 须发布实际存在的能力目录与文档，并用 `prepublishOnly` 先构建。
+- `pnpm check:plugin-capability-publish`：插件 `package.json` 须发布实际存在的能力目录与文档，并用 `prepublishOnly` 先构建。声明 `@zhin.js/agent` 为可选 peer 的插件只能 `import type` 或在调用时动态导入它。
 - `pnpm --filter <pkg> build|test`：只验证单个包。
 - `pnpm check:l4-ci`：PR 门禁 L4 确定性子集（编排/记忆/full-bot 契约）。
 - `pnpm check:l4`：L4 全维度验收（编排 + 语义记忆 + full-bot 契约 + MCP 鉴权 + adapter L4；实机 IM 项 `L4_SKIP_PLATFORM=1` 跳过）；nightly workflow（`full-validation.yml` 的 `checks` 作业）跑全量。

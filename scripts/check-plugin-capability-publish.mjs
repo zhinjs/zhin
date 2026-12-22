@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-/** Ensure published plugins ship every package-root capability directory. */
+/**
+ * Ensure published plugins ship every package-root capability directory, and that plugins with
+ * `@zhin.js/agent` as an optional peer never import it statically.
+ */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findOptionalAgentImports } from './lib/optional-agent-imports.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoots = [
@@ -44,14 +48,17 @@ console.log('Plugin capability publish check: OK');
 
 function checkPlugin(pluginRoot) {
   const present = capabilityEntries.filter((entry) => fs.existsSync(path.join(pluginRoot, entry)));
-  if (present.length === 0) return;
   const relative = path.relative(repoRoot, pluginRoot);
   const manifestPath = path.join(pluginRoot, 'package.json');
   if (!fs.existsSync(manifestPath)) {
-    violations.push(`${relative}: capability directories require package.json`);
+    if (present.length > 0) violations.push(`${relative}: capability directories require package.json`);
     return;
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  for (const location of findOptionalAgentImports(pluginRoot, manifest)) {
+    violations.push(`${relative}/${location}: @zhin.js/agent is an optional peer; use \`import type\` or a dynamic import()`);
+  }
+  if (present.length === 0) return;
   if (manifest.private !== true) {
     const published = new Set(manifest.files ?? []);
     for (const entry of present) {

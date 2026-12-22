@@ -1,6 +1,6 @@
 import { createTranslator, resolveLocale, type Locale } from 'zhin.js/i18n';
 import type { Message } from 'zhin.js';
-import { getCurrentCommMessage } from '@zhin.js/agent/security';
+import { currentCommMessage } from '../../../../src/current-comm-message.js';
 import type { GithubEndpoint } from '../../../../src/endpoint.js';
 import type { EventType } from '../../../../src/types.js';
 import localeZhCN from '../../../../src/locales/zh-CN.json' with { type: 'json' };
@@ -19,7 +19,7 @@ function subscriptionsModel(client: GithubEndpoint) {
 }
 
 export async function executeGithubStar(args: { action: 'star' | 'unstar' | 'check'; repo: string }, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
-  const msg = commMessage ?? getCurrentCommMessage();
+  const msg = commMessage ?? await currentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   const gh = await client.getUserOrDefaultApi(msg?.clientAdapter, msg?.sender?.id);
   switch (args.action) {
@@ -41,7 +41,7 @@ export async function executeGithubStar(args: { action: 'star' | 'unstar' | 'che
 }
 
 export async function executeGithubSubscribe(args: { repo: string; events?: string }, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
-  const msg = commMessage ?? getCurrentCommMessage();
+  const msg = commMessage ?? await currentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.sender?.id || !msg?.conversation.id || !msg?.endpointId) {
     return t(locale)('missingChannel');
@@ -80,7 +80,7 @@ export async function executeGithubSubscribe(args: { repo: string; events?: stri
 }
 
 export async function executeGithubUnsubscribe(args: { repo: string }, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
-  const msg = commMessage ?? getCurrentCommMessage();
+  const msg = commMessage ?? await currentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.conversation.id || !msg?.endpointId) {
     return t(locale)('missingChannel');
@@ -102,7 +102,7 @@ export async function executeGithubUnsubscribe(args: { repo: string }, client: G
 }
 
 export async function executeGithubSubscriptions(_args: Record<string, never>, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
-  const msg = commMessage ?? getCurrentCommMessage();
+  const msg = commMessage ?? await currentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.conversation.id || !msg?.endpointId) {
     return t(locale)('missingChannel');

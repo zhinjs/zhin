@@ -2,7 +2,7 @@ import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { messages as t } from "../../messages.js";
 import { formatCompact } from '@zhin.js/logger';
 import { formatDateTime, type Message } from 'zhin.js';
-import { getCurrentCommMessage } from '@zhin.js/agent/security';
+import { currentCommMessage } from '../../../../src/current-comm-message.js';
 import { GhClient } from '../../../../src/gh-client.js';
 import type { GithubEndpoint } from '../../../../src/endpoint.js';
 
@@ -30,7 +30,7 @@ function depsLogger() {
 
 export async function executeGithubBind(_args: Record<string, never>, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
   const log = depsLogger();
-  const msg = commMessage ?? getCurrentCommMessage();
+  const msg = commMessage ?? await currentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale)('missingUser');
 
@@ -132,7 +132,7 @@ export async function executeGithubBind(_args: Record<string, never>, client: Gi
 }
 
 export async function executeGithubUnbind(_args: Record<string, never>, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
-  const msg = commMessage ?? getCurrentCommMessage();
+  const msg = commMessage ?? await currentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale)('missingUser');
 
@@ -147,7 +147,7 @@ export async function executeGithubUnbind(_args: Record<string, never>, client: 
 }
 
 export async function executeGithubWhoami(_args: Record<string, never>, client: GithubEndpoint, commMessage?: Message, preference?: Locale) {
-  const msg = commMessage ?? getCurrentCommMessage();
+  const msg = commMessage ?? await currentCommMessage();
   const locale = resolveLocale(preference ?? msg?.locale);
   if (!msg?.clientAdapter || !msg?.sender?.id) return t(locale)('missingUser');
 
