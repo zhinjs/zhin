@@ -11,7 +11,7 @@ import {
   type EndpointSendRequest,
   type EndpointTransportState,
 } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import type { HttpHost, HttpRouteRegistration, RouteContext } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { createNapCatEndpointManagement } from './endpoint-management.js';
@@ -96,6 +96,14 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
     if (this.#started) return;
     this.#stopped = false;
     this.#started = true;
+    if (!this.#options.config.access_token) {
+      this.#logger.warn(formatCompact({
+        endpoint: this.#options.config.id,
+        mode: 'http',
+        ok: false,
+        error: 'missing access_token; only direct loopback callbacks are accepted',
+      }));
+    }
     this.#setupRoutes();
     this.#logger.info(formatCompact({
       op: 'listen',
@@ -214,13 +222,13 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
   #setupRoutes(): void {
     const path = this.#options.config.post_path;
     this.#routeReleases.push(
-      this.#options.http.route('POST', path, (request) => this.#handlePost(request), { summary: 'NapCat HTTP event callback', tags: ['napcat'] }),
+      this.#options.http.route('POST', path, (request, context) => this.#handlePost(request, context), { summary: 'NapCat HTTP event callback', tags: ['napcat'] }),
     );
   }
 
-  async #handlePost(request: Request): Promise<Response> {
+  async #handlePost(request: Request, context: Pick<RouteContext, 'url' | 'remoteAddress'>): Promise<Response> {
     try {
-      if (!verifyNapCatAccessToken(this.#options.config.access_token, request)) {
+      if (!verifyNapCatAccessToken(this.#options.config.access_token, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress })) {
         return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
       }
       const raw = await readTextBody(request);

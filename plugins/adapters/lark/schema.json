@@ -53,7 +53,7 @@
           },
           "verificationToken": {
             "type": "string",
-            "description": "Lark verification token"
+            "description": "Lark verification token. Webhook mode needs this or encryptKey; without both, remote callbacks are rejected."
           },
           "webhookPath": {
             "type": "string"

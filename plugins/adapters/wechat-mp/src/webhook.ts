@@ -125,6 +125,12 @@ export async function handleWeChatMpMessage(
       return new Response('Forbidden', { status: 403, headers: { 'Content-Type': 'text/plain' } });
     }
 
+    // Secure mode is encrypted end to end: a plaintext body is not covered by any signature.
+    if (config.encrypt && config.encryptMode === 'secure' && encryptType !== 'aes') {
+      logger.error('Plaintext message rejected in secure mode');
+      return new Response('Forbidden', { status: 403, headers: { 'Content-Type': 'text/plain' } });
+    }
+
     let xmlString = await readTextBody(request);
 
     if (config.encrypt && encryptType === 'aes' && config.encodingAESKey) {

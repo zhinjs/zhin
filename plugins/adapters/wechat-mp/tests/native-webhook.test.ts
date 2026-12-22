@@ -5,10 +5,10 @@ import { createEndpointHarness, createTestEventGateway } from '../../test-utils/
 import { WeChatMpEndpoint } from '../src/endpoint.js';
 import { computeSignatureHash, resolveWeChatMpConfig } from '../src/protocol.js';
 
-async function fixture() {
+async function fixture(overrides: object = {}) {
   const http = createHttpHost({ host: '127.0.0.1', port: 0 });
   const receive = vi.fn(async (_message: unknown) => undefined), resolveLocale = vi.fn(async () => 'en' as const);
-  const config = resolveWeChatMpConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret', token: 'synthetic-callback', replyMode: 'customer_service' });
+  const config = resolveWeChatMpConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret', token: 'synthetic-callback', replyMode: 'customer_service', ...overrides });
   const harness = await createEndpointHarness(() => new WeChatMpEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'wechat-mp'), config, http,
     fetch: vi.fn(async () => ({ data: { access_token: 'synthetic-token', expires_in: 7200 } })) }), { gateway: { ...createTestEventGateway({ receive }), resolveLocale } });
   await harness.start(); harness.open(); const { port } = await http.listen();
@@ -29,5 +29,12 @@ it('resolves subscribe reply language through the bound endpoint specification r
   try {
     const response = await f.post('<xml><ToUserName>bot</ToUserName><FromUserName>actual-user</FromUserName><CreateTime>1</CreateTime><MsgType>event</MsgType><Event>subscribe</Event></xml>');
     expect(await response.text()).toContain('Thank you for following!'); expect(f.resolveLocale).toHaveBeenCalledWith(expect.anything(), 'actual-user');
+  } finally { await f.close(); }
+});
+it('rejects a plaintext message in secure mode', async () => {
+  const f = await fixture({ encrypt: true, encryptMode: 'secure', encodingAESKey: 'a'.repeat(43) });
+  try {
+    const response = await f.post('<xml><ToUserName>bot</ToUserName><FromUserName>actual-user</FromUserName><CreateTime>1</CreateTime><MsgType>text</MsgType><Content>hello</Content><MsgId>1</MsgId></xml>');
+    expect(response.status).toBe(403); expect(f.receive).not.toHaveBeenCalled();
   } finally { await f.close(); }
 });
