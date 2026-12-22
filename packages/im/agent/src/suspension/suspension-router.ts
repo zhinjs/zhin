@@ -106,6 +106,26 @@ function normalizeReplyLabel(text: string): string {
   return chars.slice(0, end).join('').trim().toLowerCase();
 }
 
+/**
+ * Remove trailing punctuation/whitespace that may follow a numeric option reply
+ * (`.`, `。`, `,`, `，`, `、`, `!`, `！`, `?`, `？` and whitespace), scanning backwards once.
+ * Equivalent to `.replace(/[.。,，、!！?？\s]+$/u, '')` without its polynomial backtracking.
+ */
+const TRAILING_NUMERIC_PUNCTUATION = new Set(['.', '。', ',', '，', '、', '!', '！', '?', '？']);
+
+function stripTrailingNumericPunctuation(text: string): string {
+  let end = text.length;
+  while (end > 0) {
+    const ch = text.charAt(end - 1);
+    if (TRAILING_NUMERIC_PUNCTUATION.has(ch) || /\s/u.test(ch)) {
+      end -= 1;
+    } else {
+      break;
+    }
+  }
+  return text.slice(0, end);
+}
+
 function matchOption(
   options: readonly TurnSuspensionOption[],
   raw: string,
@@ -114,10 +134,7 @@ function matchOption(
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
 
-  const numericCandidate = trimmed
-    .normalize('NFKC')
-    .replace(/[.。,，、!！?？\s]+$/u, '')
-    .trim();
+  const numericCandidate = stripTrailingNumericPunctuation(trimmed.normalize('NFKC')).trim();
   if (/^[1-9]\d*$/u.test(numericCandidate)) {
     const parsedIndex = Number(numericCandidate);
     const explicitIdx = options.findIndex((opt) => opt.index === parsedIndex);

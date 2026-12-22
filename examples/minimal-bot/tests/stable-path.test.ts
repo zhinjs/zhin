@@ -280,8 +280,8 @@ describe('minimal-bot Stable Plugin Runtime contract', () => {
       // commands claim + bind (ADR 0060), and five Host config routes: config / fields / get /
       // set / unset.
       capabilities: 16,
-      // adapter + command + component + middleware + handler + schedule + tool（platformFeatures 继承）
-      projections: 7,
+      // adapter + command + component + middleware + handler + schedule + tool（platformFeatures 继承）+ locale（内置）
+      projections: 8,
     });
     expect((await new MigrationReadiness().inspect(botRoot)).state).toBe('ready');
   });
