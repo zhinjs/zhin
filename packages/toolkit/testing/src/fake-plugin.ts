@@ -135,7 +135,7 @@ export class FakePlugin<TConfig = unknown> {
     const useTranslator = (namespace?: string, locale?: Locale): Translator => {
       const candidate = this.projections.get(localeFeatureId);
       if (isLocaleIndex(candidate)) return candidate.translator(this.id, locale, namespace);
-      return createTranslator({})(locale) as Translator;
+      return (namespace ? createTranslator({})(locale, namespace as never) : createTranslator({})(locale)) as Translator;
     };
     return Object.freeze({
       signal: this.signal, owner, generation: this.generation,

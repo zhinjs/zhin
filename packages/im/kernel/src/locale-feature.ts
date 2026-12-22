@@ -1,4 +1,5 @@
 import { join, sep } from 'node:path';
+import { warn } from '@zhin.js/logger';
 import {
   canonicalizeLocale,
   DEFAULT_LOCALE,
@@ -40,6 +41,36 @@ function isPlainMessageTree(value: unknown, depth = 0): value is MessageTree {
     if (!isPlainMessageTree(entry, depth + 1)) return false;
   }
   return true;
+}
+
+/**
+ * Keep only the string leaves of an arbitrary JSON value as a message tree. Files under a
+ * plugin's `locales/` used to be inert, so a value this loader can't use (numbers, arrays,
+ * `null`, i18next-style plural arrays…) is dropped and reported instead of failing the
+ * whole generation.
+ */
+function sanitizeMessageTree(
+  value: unknown,
+  path: string,
+  dropped: string[],
+  depth = 0,
+): MessageTree {
+  const out: Record<string, string | MessageTree> = {};
+  if (depth > 16 || !value || typeof value !== 'object' || Array.isArray(value)) {
+    dropped.push(path || '<root>');
+    return out;
+  }
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    const entryPath = path ? `${path}.${key}` : key;
+    if (typeof entry === 'string') {
+      out[key] = entry;
+    } else if (entry && typeof entry === 'object' && !Array.isArray(entry) && depth < 16) {
+      out[key] = sanitizeMessageTree(entry, entryPath, dropped, depth + 1);
+    } else {
+      dropped.push(entryPath);
+    }
+  }
+  return out;
 }
 
 function deepFreezeMessageTree(tree: MessageTree): MessageTree {
@@ -93,6 +124,11 @@ function isLocaleCatalogDefinition(value: unknown): value is LocaleCatalogDefini
   );
 }
 
+function isCanonicalFileName(name: string): boolean {
+  const tag = name.slice(0, -'.json'.length);
+  return canonicalizeLocale(tag) === tag;
+}
+
 async function discoverLocaleDir(
   context: DiscoveryContext,
   directory: string,
@@ -106,13 +142,24 @@ async function discoverLocaleDir(
   const found: DiscoveredSource[] = [];
   const sorted = [...entries]
     .filter((entry) => entry.kind === 'file' && entry.name.endsWith('.json'))
-    .sort((left, right) => left.name.localeCompare(right.name));
+    // A file named with the canonical tag (`zh-CN.json`) wins over a variant spelling (`zh_CN.json`).
+    .sort((left, right) => Number(!isCanonicalFileName(left.name)) - Number(!isCanonicalFileName(right.name))
+      || (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+  const seen = new Map<string, string>();
   for (const entry of sorted) {
     const rawTag = entry.name.slice(0, -'.json'.length);
     const canonical = canonicalizeLocale(rawTag);
     if (!canonical) continue;
+    const localName = canonical.toLowerCase();
+    const previous = seen.get(localName);
+    if (previous) {
+      // `zh_CN.json` next to `zh-CN.json`: keep the first, don't fail the generation.
+      warn(`Skipped locale file ${join(directory, entry.name)}: ${previous} already provides ${canonical}`);
+      continue;
+    }
+    seen.set(localName, entry.name);
     found.push(Object.freeze({
-      localName: canonical.toLowerCase(),
+      localName,
       source: join(directory, entry.name),
       target: 'server' as const,
     }));
@@ -149,11 +196,18 @@ const localesDirectoryConvention: SourceConvention = Object.freeze({
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new TypeError(
-        `Invalid JSON in locale file ${source.source}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      // A broken catalog must not stop the generation: skip it and say why.
+      warn(`Skipped locale file ${source.source}: invalid JSON (${error instanceof Error ? error.message : String(error)})`);
+      return defineLocale(source.localName, {});
     }
-    return defineLocale(source.localName, parsed as MessageTree);
+    const dropped: string[] = [];
+    const messages = sanitizeMessageTree(parsed, '', dropped);
+    if (dropped.length > 0) {
+      const shown = dropped.slice(0, 5).join(', ');
+      const more = dropped.length > 5 ? ` and ${dropped.length - 5} more` : '';
+      warn(`Locale file ${source.source}: ignored non-string entries ${shown}${more}`);
+    }
+    return defineLocale(source.localName, messages);
   },
 });
 
@@ -176,7 +230,10 @@ export class LocaleIndex {
     this.#snapshot = snapshot;
     this.#fallbackLocale = projectLocale(snapshot) ?? DEFAULT_LOCALE;
     const mutable = new Map<PluginId, Record<string, MessageTree>>();
-    for (const slot of slots) {
+    // Setup catalogs (`addLocale`) merge first so `locales/` files win on the same key, whatever
+    // order the generation preparer inserted the slots in (topology transactions add setup slots last).
+    const ordered = [...slots.filter((slot) => slot.origin === 'setup'), ...slots.filter((slot) => slot.origin !== 'setup')];
+    for (const slot of ordered) {
       const def = slot.definition;
       let ownerMap = mutable.get(slot.owner);
       if (!ownerMap) {

@@ -21,6 +21,7 @@ import {
   outboundHostToken,
   outboundRootHostToken,
   featureId,
+  defineLocale,
   localeFeatureId,
   rootPluginId,
   scheduleHostToken,
@@ -315,12 +316,22 @@ export class PluginScopeAssembler {
         handoff: this.#handoffs,
         addFeature: register,
       };
+      let localeSetupCount = 0;
       for (const [method, feature] of this.#setupFeatureAliases) {
         const normalize = this.#setupFeatureNormalizers.get(method);
         setupContext[method] = (name: string, ...args: unknown[]) => {
-          const localName = feature === localeFeatureId ? name.toLowerCase() : name;
           const value = normalize ? normalize(...args) : args[0];
-          register(feature, localName, value);
+          if (feature === localeFeatureId) {
+            // `addLocale` may repeat a language, or add to one the plugin's `locales/` already
+            // provides: give each call its own slot and let the Locale index merge by locale.
+            const catalog = (value as { brand?: unknown } | undefined)?.brand === 'zhin.locale/1'
+              ? value as ReturnType<typeof defineLocale>
+              : defineLocale(name, value as Parameters<typeof defineLocale>[1]);
+            localeSetupCount += 1;
+            register(feature, `${catalog.locale.toLowerCase()}/setup-${localeSetupCount}`, catalog);
+            return;
+          }
+          register(feature, name, value);
         };
       }
       const returned = await definition.setup?.(
