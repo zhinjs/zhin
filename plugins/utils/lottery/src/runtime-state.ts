@@ -9,7 +9,8 @@ export interface LotteryRuntime {
   readonly db: LotteryDb;
   readonly config: Readonly<LotteryConfig>;
   readonly enabledGames: readonly GameId[];
-  readonly outbound: ((text: string) => Promise<void>) | null;
+  /** Pushes to every configured target; resolves to how many were sent or are waiting for their account. */
+  readonly outbound: ((text: string) => Promise<number>) | null;
 }
 
 export const lotteryRuntimeStore = definePluginStore<LotteryRuntime>(

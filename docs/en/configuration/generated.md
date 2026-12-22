@@ -1162,7 +1162,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `lark.endpoints[].appId` | string | yes | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | yes | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | no | — | Lark encrypt key |
-| `lark.endpoints[].verificationToken` | string | no | — | Lark verification token |
+| `lark.endpoints[].verificationToken` | string | no | — | Lark verification token. Webhook mode needs this or encryptKey; without both, remote callbacks are rejected. |
 | `lark.endpoints[].webhookPath` | string | no | — | — |
 | `lark.endpoints[].apiBaseUrl` | string | no | — | — |
 | `lark.endpoints[].isFeishu` | boolean | no | — | — |
@@ -1620,7 +1620,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `telegram.webhook` | object | no | — | Webhook settings when polling is false. |
 | `telegram.webhook.domain` | string | no | — | — |
 | `telegram.webhook.path` | string | no | `"/telegram/webhook"` | — |
-| `telegram.webhook.secretToken` | string | no | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
+| `telegram.webhook.secretToken` | string | no | — | Verified via X-Telegram-Bot-Api-Secret-Token. Derived from the bot token when omitted. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | no | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | no | `"https://api.telegram.org"` | — |
 | `telegram.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |

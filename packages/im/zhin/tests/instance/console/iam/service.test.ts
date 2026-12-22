@@ -129,6 +129,14 @@ describe('ConsoleIamService', () => {
     expect(await service.authenticate(token)).toBeNull();
   });
 
+  it('does not let a concurrent burst exceed the failure budget', async () => {
+    const { service } = await openIam({ rateLimiter: new LoginRateLimiter({ maxFailures: 3 }) });
+    const results = await Promise.allSettled(Array.from({ length: 8 }, () => service.login('alice', 'wrong-password-value', { ip: '9.9.9.9' })));
+    const codes = results.map(result => result.status === 'rejected' ? (result.reason as { code?: string }).code : 'ok');
+    expect(codes.filter(code => code === 'unauthorized')).toHaveLength(3);
+    expect(codes.filter(code => code === 'rate_limited')).toHaveLength(5);
+  });
+
   it('rate-limits failed logins per username and IP with an exponential lockout', async () => {
     let now = 0;
     const { service, clock } = await openIam({ rateLimiter: new LoginRateLimiter({ now: () => now }) });

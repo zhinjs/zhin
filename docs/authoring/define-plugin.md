@@ -293,6 +293,16 @@ await outbound.send({
 
 主动推送同样经过渲染、过滤和日志，不要直接调用平台 SDK 发消息。
 
+账号正在重连时，主动推送会失败，而且确定没有发出。不想丢掉这条消息，就交给 `DeliveryRetryQueue`：它在内存里保留消息，账号恢复后按原顺序补发，默认最多等 30 分钟。其他失败（包括结果不明）照常抛出，不会重发。
+
+```ts
+import { DeliveryRetryQueue } from 'zhin.js';
+
+const retry = new DeliveryRetryQueue({ name: 'my-plugin' });
+context.lifecycle.add(() => retry.stop());
+await retry.deliver({ key: target.id, send: () => outbound.sendTarget!(target, text) });
+```
+
 ### 给 AI 注册工具
 
 ```ts

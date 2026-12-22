@@ -22,6 +22,7 @@ import {
   processMonitorToken,
   resolveProcessMonitorConfig,
 } from '../src/index.js';
+import { HEARTBEAT_MS } from '../src/monitor.js';
 
 (globalThis as { React?: typeof React }).React = React;
 
@@ -117,6 +118,72 @@ describe('@zhin.js/process-monitor runtime', () => {
       totalUptime: 0,
     };
     expect(classifyStartup(state, process.pid, now).reason).toBe('restart');
+  });
+
+  it('classifies a long run that stopped beating without a clean exit as crash', () => {
+    const now = Date.now();
+    const state = { lastPid: process.pid + 1, lastStartTime: now - 24 * 3_600_000, lastAliveTime: now - 30_000,
+      cleanExit: false, restartCount: 0, crashCount: 0, totalUptime: 0 };
+    expect(classifyStartup(state, process.pid, now)).toEqual({ reason: 'crash', uptime: 24 * 3_600_000 - 30_000 });
+  });
+
+  it('beats while running and marks a clean exit after dispose only for exit code 0', () => {
+    vi.useFakeTimers();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-process-monitor-'));
+    const stateFile = path.join(dir, 'state.json');
+    const read = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const before = new Set(process.listeners('exit'));
+    let now = 1_000_000;
+    try {
+      const monitor = new ProcessMonitor({}, { stateFile, now: () => now });
+      monitor.start();
+      now += HEARTBEAT_MS;
+      vi.advanceTimersByTime(HEARTBEAT_MS);
+      expect(read()).toMatchObject({ lastAliveTime: now, cleanExit: false });
+      monitor.dispose();
+      const added = process.listeners('exit').filter(listener => !before.has(listener));
+      expect(added).toHaveLength(1);
+      const exit = added[0] as (code: number) => void;
+      exit(1);
+      expect(read().cleanExit).toBe(false);
+      now += 5_000;
+      exit(0);
+      expect(read()).toMatchObject({ cleanExit: true, lastAliveTime: now });
+      expect(fs.readdirSync(dir)).toEqual(['state.json']);
+      fs.rmSync(stateFile);
+      exit(0);
+      expect(fs.existsSync(stateFile)).toBe(false);
+      // A reload replaces the listener instead of adding one per generation.
+      const reloaded = new ProcessMonitor({}, { stateFile, now: () => now });
+      reloaded.start(); reloaded.dispose();
+      expect(process.listeners('exit').filter(listener => !before.has(listener))).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('notifies every webhook on a restart, bounded in time, even when one fails', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-process-monitor-'));
+    const stateFile = path.join(dir, 'state.json');
+    fs.writeFileSync(stateFile, JSON.stringify({ lastPid: process.pid + 1, lastStartTime: 1_000, lastAliveTime: 2_000,
+      cleanExit: false, restartCount: 0, crashCount: 0, totalUptime: 0 }));
+    const calls: [string, RequestInit | undefined][] = [];
+    const monitor = new ProcessMonitor({ notifyChannels: [
+      { type: 'webhook', target: 'https://dead.example/hook' }, { type: 'webhook', target: 'https://live.example/hook' },
+    ] }, { stateFile, now: () => 60_000, fetch: (async (url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      if (url.includes('dead')) throw new Error('connect refused');
+      return new Response('ok');
+    }) as never });
+    try {
+      monitor.start();
+      await vi.waitFor(() => expect(calls).toHaveLength(2));
+      for (const [, init] of calls) expect(init!.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      monitor.dispose();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('process-status command returns status text', async () => {

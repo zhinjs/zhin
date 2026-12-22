@@ -337,7 +337,7 @@ export function createTurnCompletionRuntime<TLlmTools extends ReturnType<typeof 
   if (localInspection) completionUsage.transport = localInspection.wrap(completionUsage.transport);
 
   const rebuildLlmTools = (): TLlmTools => {
-    // Provider requests omit schemas during answering; retain the local execution catalog
+    // Provider requests cannot call tools during answering; retain the local execution catalog
     // so an admitted follow-up can resume ordinary tools in its own phase.
     if (state.answering) return getLlmTools();
     const refreshed = refreshResolvedTools();
@@ -384,10 +384,15 @@ export function createTurnCompletionRuntime<TLlmTools extends ReturnType<typeof 
   const attempt = (method: keyof LlmCompletionPort): LlmCompletionPort['complete'] => async (model, context, options) => {
     if (!state.answering) return completionUsage.transport[method](model, context, options);
     const run = state.replyRun;
-    if (!run) return completionUsage.transport[method](model, { ...context, tools: undefined }, options);
+    // Answer-only request. Where the endpoint honours `toolChoice: 'none'` the tools stay declared:
+    // they sit at the front of the cached prefix, and dropping them bills the whole prompt again.
+    const keepTools = model.toolChoiceNone === true && !!context.tools?.length;
+    const answerContext = keepTools ? context : { ...context, tools: undefined };
+    const answerOptions = keepTools ? { ...options, toolChoice: 'none' as const } : options;
+    if (!run) return completionUsage.transport[method](model, answerContext, answerOptions);
     const epoch = run.begin();
-    return completionUsage.transport[method](model, { ...context, tools: undefined }, {
-      ...options,
+    return completionUsage.transport[method](model, answerContext, {
+      ...answerOptions,
       signal: options?.signal ? AbortSignal.any([options.signal, run.failureSignal]) : run.failureSignal,
       onTextDelta: text => { options?.onTextDelta?.(text); run.append(text, epoch); },
       retryAllowed: () => !run.offered && options?.retryAllowed?.() !== false,

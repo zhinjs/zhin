@@ -2,12 +2,13 @@ import { adminText, taskDetail, formatTaskDetail, isAdminTextKey, LocalizedTaskE
 import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { reminderMessages as t } from './i18n.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { createDeliveryTarget, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
+import { createDeliveryTarget, isOfflineDeliveryError, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { PluginTaskError, createGenerationAdmissionGate, generationAdmissionSource, type JsonValue, type PluginTask, type PluginTaskAction, type PluginTaskMutation,
   type PluginTaskProvider, type PluginTaskSnapshot } from 'zhin.js/plugin-runtime';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import type { ReminderConfig } from './config.js';
 import { reminderText } from './literal.js';
+import { OfflineRetrySchedule } from './offline-retry.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime, parseReminderInstant } from './timing.js';
 
 export const ADMIN_REMINDER_STATE_KEY = 'admin-reminders/v1';
@@ -45,6 +46,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
     intervalSeconds: { type: 'integer', minimum: 60, maximum: MAX_DELAY_SECONDS, 'x-i18n': {"en": {"title": "Interval in seconds (optional)"}}, title: '周期秒数（可选）' },
   } } as const;
   #stopped = false;
+  readonly #offline = new OfflineRetrySchedule();
   readonly #admission = createGenerationAdmissionGate();
   get [generationAdmissionSource]() { return [this.#admission]; }
   private readonly state: PluginStateStore;
@@ -146,7 +148,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
         if (task.intervalMs !== null && now - task.nextRunAt > this.config.missedGraceSeconds * 1000) {
           changed = true; return { ...task, nextRunAt: nextPeriodicTime(task.nextRunAt, task.intervalMs, now), ...taskDetail('skipped') };
         }
-        if (claimed) return task;
+        if (claimed || !this.#offline.due(task, now)) return task;
         changed = claimed = true;
         return { ...task, state: 'unknown' as const, claimId, lastRunAt: now, ...taskDetail('delivering') };
       });
@@ -157,15 +159,18 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
 
   async deliver(task: AdminTask): Promise<void> {
     if (this.#stopped) return;
-    let state: AdminTask['state'] = 'unknown'; let detail = taskDetail('unknown');
+    let state: AdminTask['state'] = 'unknown'; let retryLater = false; let detail = taskDetail('unknown');
     if (!this.enabledFor(task.target)) {
       // ADR 0050 / 0055: switched off for the target account / conversation, so nothing is sent.
       state = task.intervalMs === null ? 'failed' : 'scheduled'; detail = taskDetail('featureDisabled');
     } else try {
       const id = await this.outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale))('notification', { text: task.text })), { locale: resolveLocale(task.locale) });
       if (id) { state = task.intervalMs === null ? 'succeeded' : 'scheduled'; detail = taskDetail('delivered'); }
+      this.#offline.clear(task.id);
     } catch (error) {
-      if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }
+      // The account is only offline and nothing was sent: keep the task and its fire time for the next scan.
+      if (isOfflineDeliveryError(error) && this.#offline.postpone(task, Date.now())) { state = 'scheduled'; retryLater = true; detail = taskDetail('offline'); }
+      else if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }
     }
     const revision = randomUUID();
     await this.state.update<AdminReminderBook>(ADMIN_REMINDER_STATE_KEY, current => {
@@ -173,7 +178,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
       const tasks = book.tasks.map(item => {
         if (item.id !== task.id || item.claimId !== task.claimId || item.state !== 'unknown') return item;
         changed = true;
-        return { ...item, state, ...detail, ...(state === 'scheduled' && task.intervalMs !== null
+        return { ...item, state, ...detail, ...(state === 'scheduled' && !retryLater && task.intervalMs !== null
           ? { nextRunAt: nextPeriodicTime(task.nextRunAt, task.intervalMs, Date.now()) } : {}) };
       });
       return changed ? bounded({ ...book, revision, tasks }) : current;

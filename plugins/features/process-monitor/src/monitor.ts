@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import v8 from 'node:v8';
-import { definePluginStore, formatDateTime } from 'zhin.js';
+import { definePluginStore, formatDateTime, getLogger } from 'zhin.js';
+
+const logger = getLogger('process-monitor');
 
 export interface NotifyChannel {
   type: 'webhook';
@@ -52,6 +54,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const EVENT_RETENTION_MS = 30 * DAY_MS;
 export const MAX_EVENTS = 500;
 
+/** Upper bound for one Webhook request, so a dead receiver cannot hold up the others. */
+const NOTIFY_TIMEOUT_MS = 10_000;
+/** How often the running process records that it is alive; bounds the error of a crash's uptime. */
+export const HEARTBEAT_MS = 60_000;
+/** The one process-wide `exit` listener; it outlives plugin reloads and always belongs to the latest monitor. */
+const exitHookKey = Symbol.for('zhin.process-monitor.exit-hook');
+
 export type StartupReason = 'start' | 'restart' | 'crash';
 export type ResolvedProcessMonitorConfig = ReturnType<typeof resolveProcessMonitorConfig>;
 
@@ -93,6 +102,8 @@ export function classifyStartup(
     ? state.lastAliveTime
     : now;
   const uptime = Math.max(0, endTime - state.lastStartTime);
+  // With a heartbeat the missing clean exit is proof of a crash however long the run was. Only
+  // files written before the heartbeat existed still need the "quick relaunch" guess.
   return state.cleanExit === true || (state.lastAliveTime == null && uptime >= 5 * 60 * 1000)
     ? { reason: 'restart', uptime }
     : { reason: 'crash', uptime };
@@ -339,6 +350,7 @@ export class ProcessMonitor {
   #started = false;
   #startReason: StartupReason | undefined;
   #lastTestNotify: ProcessMonitorNotifyTestResult | undefined;
+  #heartbeat?: ReturnType<typeof setInterval>;
   #signalHandlers?: { readonly sigterm: () => void; readonly sigint: () => void };
   #policyOverrides: {
     enabled?: boolean;
@@ -417,9 +429,37 @@ export class ProcessMonitor {
     process.on('SIGTERM', sigterm);
     process.on('SIGINT', sigint);
     this.#signalHandlers = { sigterm, sigint };
+    this.#installExitHook();
+    this.#heartbeat = setInterval(() => {
+      this.#state.lastAliveTime = this.#now();
+      this.#saveState();
+    }, HEARTBEAT_MS);
+    this.#heartbeat.unref?.();
+  }
+
+  /**
+   * `zhin stop` / `restart` end the instance through the gateway's shutdown message, not a signal,
+   * and the plugin is disposed before the process exits. Exit code 0 is what tells that apart from
+   * a crash, so the listener stays after `dispose()` and is only replaced by the next monitor.
+   */
+  #installExitHook(): void {
+    const holder = globalThis as { [exitHookKey]?: (code: number) => void };
+    const previous = holder[exitHookKey];
+    if (previous) process.removeListener('exit', previous);
+    const hook = (code: number): void => {
+      // Only a file this process still owns; never recreate a removed one.
+      if (code !== 0 || this.#state.lastPid !== process.pid || !fs.existsSync(this.#stateFile)) return;
+      this.#state.cleanExit = true;
+      this.#state.lastAliveTime = this.#now();
+      this.#saveState();
+    };
+    holder[exitHookKey] = hook;
+    process.on('exit', hook);
   }
 
   dispose(): void {
+    clearInterval(this.#heartbeat);
+    this.#heartbeat = undefined;
     if (this.#signalHandlers) {
       process.removeListener('SIGTERM', this.#signalHandlers.sigterm);
       process.removeListener('SIGINT', this.#signalHandlers.sigint);
@@ -622,7 +662,9 @@ export class ProcessMonitor {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(NOTIFY_TIMEOUT_MS),
         });
+        await response.body?.cancel();
         if (response.ok) {
           sentCount += 1;
           results.push({ index, type: channel.type, target: masked, ok: true, status: response.status });
@@ -726,7 +768,10 @@ export class ProcessMonitor {
   #saveState(): void {
     try {
       fs.mkdirSync(path.dirname(this.#stateFile), { recursive: true });
-      fs.writeFileSync(this.#stateFile, JSON.stringify(this.#state, null, 2));
+      // Rename so a crash in the middle of a write never leaves a truncated file (and lost counters).
+      const temporary = `${this.#stateFile}.${process.pid}.tmp`;
+      fs.writeFileSync(temporary, JSON.stringify(this.#state, null, 2));
+      fs.renameSync(temporary, this.#stateFile);
     } catch {
       // Monitoring must not interrupt the host process.
     }
@@ -747,7 +792,7 @@ export class ProcessMonitor {
     this.#state.cleanExit = false;
     this.#state.lastPid = process.pid;
     this.#state.lastStartTime = now;
-    this.#state.lastAliveTime = undefined;
+    this.#state.lastAliveTime = now;
     this.#saveState();
 
     const shouldNotify = reason === 'start'
@@ -767,16 +812,22 @@ export class ProcessMonitor {
       uptime,
       memory: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
     };
-    for (const channel of this.#config.notifyChannels) {
+    const body = JSON.stringify({ event: 'process_restart', data: record, stats: this.#state });
+    await Promise.all(this.#config.notifyChannels.map(async (channel) => {
+      const masked = maskNotifyTarget(channel.target);
       try {
-        await this.#fetch(channel.target, {
+        const response = await this.#fetch(channel.target, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ event: 'process_restart', data: record, stats: this.#state }),
+          body,
+          signal: AbortSignal.timeout(NOTIFY_TIMEOUT_MS),
         });
-      } catch {
-        // Notification failure must not interrupt monitoring.
+        await response.body?.cancel();
+        if (!response.ok) logger.warn(`${reason} notification to ${masked} failed: HTTP ${response.status}`);
+      } catch (caught) {
+        // Notification failure must not interrupt monitoring, but a silent one hides missed alerts.
+        logger.warn(`${reason} notification to ${masked} failed: ${sanitizeNotifyError(caught, channel.target, masked)}`);
       }
-    }
+    }));
   }
 }

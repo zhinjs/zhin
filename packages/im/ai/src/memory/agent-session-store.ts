@@ -21,6 +21,7 @@ export interface AgentSessionRepository {
   getOrCreateActive(input: CreateAgentSessionInput): Promise<AgentSessionRecord>;
   touch(sessionId: string): Promise<void>;
   getBySessionId(sessionId: string): Promise<AgentSessionRecord | null>;
+  /** Also marks the session as used now, as `touch` does. */
   setActiveLeafMessageId(sessionId: string, messageId: number | null): Promise<void>;
   archiveByKey(sessionKey: string): Promise<boolean>;
   archiveIdleForKey(sessionKey: string): Promise<number>;
@@ -53,21 +54,16 @@ export class AgentSessionStore implements AgentSessionRepository {
   }
 
   async findActive(sessionKey: string): Promise<AgentSessionRecord | null> {
-    try {
-      const rows = await this.model
-        .select()
-        .where({ session_key: sessionKey, status: 'active' });
-      if (!rows?.length) return null;
-      return rows.sort((a, b) => b.updated_at - a.updated_at)[0] ?? null;
-    } catch (err) {
-      throw persistenceFailure('agent_session.find_active', err);
-    }
+    return newestSession(await this.selectActive(sessionKey, 'agent_session.find_active'));
   }
 
   async getOrCreateActive(input: CreateAgentSessionInput): Promise<AgentSessionRecord> {
     return this.creationLock.run(input.session_key, async () => {
-      await this.archiveIdleForKey(input.session_key);
-      const existing = await this.findActive(input.session_key);
+      // One read serves both the idle archiving and the lookup.
+      const active = await this.selectActive(input.session_key,
+        this.config.sessionIdleArchiveMs > 0 ? 'agent_session.archive_idle' : 'agent_session.find_active');
+      const idle = await this.archiveIdle(active);
+      const existing = newestSession(active.filter(row => !idle.has(row)));
       if (existing) {
         await this.touch(existing.session_id);
         return existing;
@@ -135,25 +131,39 @@ export class AgentSessionStore implements AgentSessionRepository {
   }
 
   async archiveIdleForKey(sessionKey: string): Promise<number> {
+    if (this.config.sessionIdleArchiveMs <= 0) return 0;
+    return (await this.archiveIdle(await this.selectActive(sessionKey, 'agent_session.archive_idle'))).size;
+  }
+
+  private async selectActive(sessionKey: string, operation: string): Promise<AgentSessionRecord[]> {
+    try {
+      return await this.model.select().where({ session_key: sessionKey, status: 'active' }) ?? [];
+    } catch (err) {
+      throw persistenceFailure(operation, err);
+    }
+  }
+
+  /** Archives the idle ones of these active rows and returns them. */
+  private async archiveIdle(rows: readonly AgentSessionRecord[]): Promise<Set<AgentSessionRecord>> {
+    const idle = new Set<AgentSessionRecord>();
     const idleMs = this.config.sessionIdleArchiveMs;
-    if (idleMs <= 0) return 0;
+    if (idleMs <= 0) return idle;
     const cutoff = Date.now() - idleMs;
     try {
-      const rows = await this.model
-        .select()
-        .where({ session_key: sessionKey, status: 'active' });
-      let n = 0;
       for (const row of rows) {
-        if (row.updated_at < cutoff) {
-          await this.model.update({ status: 'archived', updated_at: Date.now() }).where({ session_id: row.session_id });
-          n++;
-        }
+        if (row.updated_at >= cutoff) continue;
+        await this.model.update({ status: 'archived', updated_at: Date.now() }).where({ session_id: row.session_id });
+        idle.add(row);
       }
-      return n;
+      return idle;
     } catch (err) {
       throw persistenceFailure('agent_session.archive_idle', err);
     }
   }
+}
+
+function newestSession(rows: readonly AgentSessionRecord[]): AgentSessionRecord | null {
+  return [...rows].sort((a, b) => b.updated_at - a.updated_at)[0] ?? null;
 }
 
 export class MemoryAgentSessionStore implements AgentSessionRepository {

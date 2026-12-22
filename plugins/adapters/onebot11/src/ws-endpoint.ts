@@ -44,6 +44,9 @@ import {
 import { probeOnebot11SelfId, resolveOnebot11SelfId } from './self-id.js';
 import { callOnebot11Client, readOnebot11Response, onebot11ClientOptions, forwardOnebot11ClientEvents, Onebot11Client } from './client.js';
 
+/** `ws` waits forever for an upgrade reply by default, which would stall the reconnect loop for good. */
+const WS_HANDSHAKE_TIMEOUT_MS = 30_000;
+
 export interface OneBot11WsEndpointOptions {
   readonly signal?: AbortSignal;
   readonly id: CapabilityId;
@@ -245,7 +248,7 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
     const { url, headers, safeUrl } = buildWsConnectOptions(this.#options.config);
     const create = this.#options.createWebSocket
       ?? ((connectUrl: string, options: OneBot11WsCreateOptions) =>
-        new WebSocket(connectUrl, { headers: options.headers }) as unknown as OneBot11WsSocket);
+        new WebSocket(connectUrl, { headers: options.headers, handshakeTimeout: WS_HANDSHAKE_TIMEOUT_MS }) as unknown as OneBot11WsSocket);
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;

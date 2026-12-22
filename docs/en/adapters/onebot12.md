@@ -58,7 +58,7 @@ plugins:
 onebot12:
   connection: ws
   reconnect_interval: 5000
-  heartbeat_interval: 30000
+  heartbeat_interval: 30000 # reconnects after 2 heartbeats without any answer
   endpoints:
     - id: ob12-bot
       platform: qq

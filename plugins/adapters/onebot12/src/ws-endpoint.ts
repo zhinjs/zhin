@@ -44,6 +44,9 @@ import {
 } from './ws-types.js';
 import { createOneBot12Rpc, type OneBot12Rpc } from './ws-transport.js';
 
+/** `ws` waits forever for an upgrade reply by default, which would stall the reconnect loop for good. */
+const WS_HANDSHAKE_TIMEOUT_MS = 30_000;
+
 export interface OneBot12WsEndpointOptions {
   readonly signal?: AbortSignal;
   readonly id: CapabilityId;
@@ -107,7 +110,7 @@ export class OneBot12WsEndpoint extends Onebot12Client implements Endpoint {
         maxIntervalMs: config.reconnect_interval,
         jitterMs: 0,
       },
-      heartbeat: { intervalMs: config.heartbeat_interval },
+      heartbeat: { intervalMs: config.heartbeat_interval, watchdogMisses: 2 },
     });
   }
 
@@ -227,7 +230,7 @@ export class OneBot12WsEndpoint extends Onebot12Client implements Endpoint {
     const { url, headers, safeUrl } = buildWsConnectOptions(this.#options.config);
     const create = this.#options.createWebSocket
       ?? ((connectUrl: string, options: OneBot12WsCreateOptions) =>
-        new WebSocket(connectUrl, { headers: options.headers }) as unknown as OneBot12WsSocket);
+        new WebSocket(connectUrl, { headers: options.headers, handshakeTimeout: WS_HANDSHAKE_TIMEOUT_MS }) as unknown as OneBot12WsSocket);
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;
@@ -254,9 +257,15 @@ export class OneBot12WsEndpoint extends Onebot12Client implements Endpoint {
           url: safeUrl,
         }));
         this.#lifecycle.startHeartbeat(() => {
+          // The protocol ping keeps the watchdog fed by implementations that never answer get_status.
+          ws.ping?.();
           this.#callAction('get_status', {}).catch(() => {});
         });
         resolve();
+      });
+
+      ws.on('pong', () => {
+        if (this.#ws === ws) this.#lifecycle.notifyHeartbeatAck();
       });
 
       ws.on('message', (data) => {

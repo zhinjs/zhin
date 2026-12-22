@@ -26,8 +26,10 @@ function makeInboxDb(tables: Record<string, Record<string, unknown>[] | Error>) 
           select: () => ({
             where: async (query: Record<string, unknown>) => {
               if (entry instanceof Error) throw entry;
-              return entry.filter((row) =>
-                Object.entries(query).every(([key, value]) => row[key] === value));
+              return entry.filter((row) => Object.entries(query).every(([key, value]) =>
+                value !== null && typeof value === 'object'
+                  ? Number(row[key]) < Number((value as { $lt: number }).$lt)
+                  : row[key] === value));
             },
           }),
           update: (patch: Record<string, unknown>) => ({
@@ -1858,7 +1860,7 @@ describe('dispatchExtendedConsoleRpc', () => {
         },
       ];
 
-      // limit=2 excludes id=1 from the returned page, yet reply-2 still gets enriched from the conversation batch.
+      // limit=2 excludes id=1 from the returned page, yet reply-2 still gets enriched by looking the message up.
       const res = await dispatchExtendedConsoleRpc(
         'inbox.messages',
         { adapter: 'icqq', endpointKey: 'bot', channelId: 'group-1', channelType: 'group', limit: 2 },

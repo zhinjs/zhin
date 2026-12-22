@@ -1,6 +1,6 @@
 import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
-import { getLogger, type DeliveryTarget, type OutboundHost, type PluginDatabaseHost } from 'zhin.js';
+import { getLogger, type DeliveryRetryQueue, type DeliveryTarget, type OutboundHost, type PluginDatabaseHost } from 'zhin.js';
 import type { ResolvedLedgerConfig } from './config.js';
 import { parseEntryInput } from './entry-input.js';
 import type { LedgerCaller } from './identity.js';
@@ -44,6 +44,8 @@ export interface LedgerServiceOptions {
    */
   readonly isEnabledFor?: (target: DeliveryTarget) => boolean;
   readonly reportWhenEmptyFor?: (target: DeliveryTarget) => boolean;
+  /** Holds reports whose account is offline; without it they fail like any other. */
+  readonly retry?: DeliveryRetryQueue;
 }
 
 /**
@@ -58,6 +60,7 @@ export class LedgerService {
   readonly #outbound: OutboundHost | undefined;
   readonly #config: ResolvedLedgerConfig;
   readonly #now: () => number;
+  readonly #retry?: DeliveryRetryQueue;
   readonly #enabledFor: (target: DeliveryTarget) => boolean;
   readonly #reportWhenEmptyFor: (target: DeliveryTarget) => boolean;
   /** Serialises writes per user so two quick `记` commands never share an `#id`. */
@@ -70,6 +73,7 @@ export class LedgerService {
     this.#outbound = outbound;
     this.#config = config;
     this.#now = options.now ?? (() => Date.now());
+    this.#retry = options.retry;
     this.#enabledFor = options.isEnabledFor ?? (() => true);
     this.#reportWhenEmptyFor = options.reportWhenEmptyFor ?? (() => config.reportWhenEmpty);
   }
@@ -221,8 +225,9 @@ export class LedgerService {
 
   /**
    * Called every minute by the schedule. Once the local time reaches `reportTime`, each subscriber
-   * who has not had today's report gets it in their private chat. A failed delivery is logged and
-   * not retried that day, so an unreachable user is not messaged every minute.
+   * who has not had today's report gets it in their private chat. A report that
+   * finds the account offline waits for it; any other failed delivery is logged and not retried
+   * that day, so an unreachable user is not messaged every minute.
    */
   async runDailyReports(): Promise<number> {
     const nowMs = this.#now();
@@ -240,8 +245,13 @@ export class LedgerService {
       if (entries.length === 0 && !this.#reportWhenEmptyFor(subscriber.reportTarget)) continue;
       const summary = formatPeriodSummary(summarize(entries, 'today', nowMs, timezone, subscriber.reportLocale), subscriber.reportLocale);
       try {
-        await this.#outbound.sendTarget(subscriber.reportTarget, t(subscriber.reportLocale)('report', { text: summary.full }), { locale: resolveLocale(subscriber.reportLocale) });
-        sent += 1;
+        const { reportTarget, reportLocale } = subscriber;
+        const sendTarget = this.#outbound.sendTarget.bind(this.#outbound);
+        const send = () => sendTarget(reportTarget, t(reportLocale)('report', { text: summary.full }), { locale: resolveLocale(reportLocale) });
+        const outcome = this.#retry ? await this.#retry.deliver({ key: subscriber.ownerKey, send,
+          // Opted out or switched off while waiting: the report is no longer wanted.
+          isCurrent: async () => this.#enabledFor(reportTarget) && (await this.#store.getUser(subscriber.ownerKey))?.reportEnabled === true }) : (await send(), 'sent');
+        if (outcome === 'sent') sent += 1;
       } catch (error) {
         logger.warn(`daily report delivery failed: ${error instanceof Error ? error.message : String(error)}`);
       }

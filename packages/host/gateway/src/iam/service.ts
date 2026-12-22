@@ -403,22 +403,27 @@ export class ConsoleIamService implements ConsoleAccessProvider {
     this.#requireReady();
     const username = typeof usernameInput === 'string' ? usernameInput.trim().toLowerCase() : '';
     const keys = [`ip:${meta.ip ?? 'unknown'}`, `user:${username}`];
-    const wait = this.#limiter.retryAfter(keys);
-    if (wait > 0) {
+    const attempt = this.#limiter.begin(keys);
+    if (attempt.wait > 0) {
       this.audit({ actor: `login:${username.slice(0, 64)}`, action: 'auth.login', outcome: 'denied', detail: { reason: 'rate_limited' }, ...(meta.ip ? { ip: meta.ip } : {}) });
-      throw new IamError('rate_limited', '登录尝试过多，请稍后再试', wait);
+      throw new IamError('rate_limited', '登录尝试过多，请稍后再试', attempt.wait);
     }
-    const secret = typeof password === 'string' ? password : '';
-    const [row] = USERNAME.test(username) && secret
-      ? await this.#model('users').select('id', 'password_hash', 'disabled').where({ username })
-      : [];
-    const ok = row && Number(row.disabled) !== 1
-      ? await verifyPassword(secret, String(row.password_hash))
-      : await verifyAgainstDummy(secret || 'x');
-    if (!ok || !row) {
-      this.#limiter.fail(keys);
-      this.audit({ actor: row ? `user:${String(row.id)}` : `login:${username.slice(0, 64)}`, action: 'auth.login', outcome: 'denied', ...(meta.ip ? { ip: meta.ip } : {}) });
-      throw new IamError('unauthorized', '用户名或密码错误');
+    let row: Record<string, unknown> | undefined;
+    try {
+      const secret = typeof password === 'string' ? password : '';
+      [row] = USERNAME.test(username) && secret
+        ? await this.#model('users').select('id', 'password_hash', 'disabled').where({ username })
+        : [];
+      const ok = row && Number(row.disabled) !== 1
+        ? await verifyPassword(secret, String(row.password_hash))
+        : await verifyAgainstDummy(secret || 'x');
+      if (!ok || !row) {
+        this.#limiter.fail(keys);
+        this.audit({ actor: row ? `user:${String(row.id)}` : `login:${username.slice(0, 64)}`, action: 'auth.login', outcome: 'denied', ...(meta.ip ? { ip: meta.ip } : {}) });
+        throw new IamError('unauthorized', '用户名或密码错误');
+      }
+    } finally {
+      attempt.end();
     }
     this.#limiter.succeed([`user:${username}`]);
     const issued = await this.#issueSession(String(row.id), meta);
@@ -514,11 +519,16 @@ export class ConsoleIamService implements ConsoleAccessProvider {
   async changePassword(principal: ConsoleUserPrincipal, current: unknown, next: unknown, meta: ConsoleRequestMeta = {}): Promise<{ token?: string; expiresAt?: number }> {
     const [row] = await this.#model('users').select('password_hash').where({ id: principal.userId });
     const keys = [`ip:${meta.ip ?? 'unknown'}`, `user:${principal.username}`];
-    if (this.#limiter.retryAfter(keys) > 0) throw new IamError('rate_limited', '尝试过多，请稍后再试', this.#limiter.retryAfter(keys));
-    if (!row || typeof current !== 'string' || !await verifyPassword(current, String(row.password_hash))) {
-      this.#limiter.fail(keys);
-      this.audit({ actor: actorOf(principal), action: 'auth.password', outcome: 'denied' });
-      throw new IamError('unauthorized', '当前密码错误');
+    const attempt = this.#limiter.begin(keys);
+    if (attempt.wait > 0) throw new IamError('rate_limited', '尝试过多，请稍后再试', attempt.wait);
+    try {
+      if (!row || typeof current !== 'string' || !await verifyPassword(current, String(row.password_hash))) {
+        this.#limiter.fail(keys);
+        this.audit({ actor: actorOf(principal), action: 'auth.password', outcome: 'denied' });
+        throw new IamError('unauthorized', '当前密码错误');
+      }
+    } finally {
+      attempt.end();
     }
     await this.#setPassword(principal.userId, next);
     this.audit({ actor: actorOf(principal), action: 'auth.password', outcome: 'ok' });

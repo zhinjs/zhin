@@ -377,11 +377,12 @@ export class EmailClient extends EventEmitter {
 
   async #handleImapMessage(msg: EmailImapFetchMessage, current: () => boolean, validity: unknown): Promise<void> {
     // Resume decoding from this receipt's await chain, rather than starting it inside a foreign SDK callback.
-    const source = await this.#awaitInbound(new Promise<{ body: string; uid: number }>(resolve => {
-      let body = ''; let uid = 0;
-      msg.on('body', stream => { stream.on('data', (chunk: Buffer | string) => { if (!this.executionSignal?.aborted) body += chunk.toString(); }); });
+    const source = await this.#awaitInbound(new Promise<{ body: Buffer; uid: number }>(resolve => {
+      // Bytes, not text: a chunk can end inside a character, and the mail may not be UTF-8 at all.
+      const chunks: Buffer[] = []; let uid = 0;
+      msg.on('body', stream => { stream.on('data', (chunk: Buffer | string) => { if (!this.executionSignal?.aborted) chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk); }); });
       msg.once('attributes', attrs => { uid = attrs.uid ?? 0; });
-      msg.once('end', () => resolve({ body, uid }));
+      msg.once('end', () => resolve({ body: Buffer.concat(chunks), uid }));
     }));
     const parsed = await this.#awaitInbound(simpleParser(source.body));
     if (!current()) return;

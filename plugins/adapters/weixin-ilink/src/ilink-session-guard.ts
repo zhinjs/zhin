@@ -20,6 +20,11 @@ export class IlinkSessionGuard {
     );
   }
 
+  /** A new login replaces the expired session, so its cooldown no longer applies. */
+  resume(): void {
+    this.#pauseUntil = 0;
+  }
+
   get paused(): boolean {
     return this.remainingMs > 0;
   }
