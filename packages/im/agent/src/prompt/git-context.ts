@@ -14,9 +14,11 @@ const GIT_TIMEOUT_MS = 2000;
 const MAX_LINE_CHARS = 256;
 /** 同一 cwd 的摘要复用时长；短到不影响下一回合看到工具改动，长到能吸收同一时刻的并发回合。 */
 export const GIT_STATUS_TTL_MS = 2000;
+/** 不是 git 仓库时的复用时长：部署目录通常没有 .git，没必要每回合都起一个 git 进程。 */
+export const GIT_STATUS_MISS_TTL_MS = 60_000;
 
 interface CacheEntry {
-  readonly expiresAt: number;
+  expiresAt: number;
   readonly value: Promise<string | null>;
 }
 
@@ -70,7 +72,7 @@ async function readGitStatusLine(cwd: string): Promise<string | null> {
 
 /**
  * 返回单行 git 摘要，如 `Git: main | 3M 1A 2? | ahead 1`；非 git 仓库或失败返回 null。
- * 同一 cwd 在 {@link GIT_STATUS_TTL_MS} 内复用上一次结果（含 null）。
+ * 同一 cwd 在 {@link GIT_STATUS_TTL_MS} 内复用上一次结果；null 复用 {@link GIT_STATUS_MISS_TTL_MS}。
  */
 export function getGitStatusLine(cwd: string): Promise<string | null> {
   const now = Date.now();
@@ -81,7 +83,9 @@ export function getGitStatusLine(cwd: string): Promise<string | null> {
     if (entry.expiresAt <= now) cache.delete(key);
   }
   const value = readGitStatusLine(cwd);
-  cache.set(cwd, { expiresAt: now + GIT_STATUS_TTL_MS, value });
+  const entry: CacheEntry = { expiresAt: now + GIT_STATUS_TTL_MS, value };
+  cache.set(cwd, entry);
+  void value.then(line => { if (line === null) entry.expiresAt = now + GIT_STATUS_MISS_TTL_MS; });
   return value;
 }
 
