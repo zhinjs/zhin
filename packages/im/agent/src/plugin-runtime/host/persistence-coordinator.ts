@@ -8,6 +8,7 @@ import {
 } from '@zhin.js/kernel';
 import {
   DatabaseEngagementJournal,
+  ENGAGEMENT_EVENTS_TABLE,
   defineEngagementEventMigrationModel,
   defineEngagementEventModel,
   migrateEngagementEventIds,
@@ -144,11 +145,19 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
     const raw = database?.getRawDatabase() as StructuredDatabase | undefined;
     if (sessionsInDatabase) {
       if (!raw) throw new Error('Agent persistence requires an active database connection');
-      if (sql) await migrateAgentQueryColumns(raw);
+      if (sql) {
+        await migrateAgentQueryColumns(raw);
+        await ensureAgentTurnIndexes(raw);
+      }
       await activateAiDatabaseStorage(raw, { aiService: foundation.service, zhinAgent: foundation.agent }, config, foundation.semanticMemory);
       foundation.agent.markMemoryPersistenceReady();
     }
     if (sql) {
+      // Every AI turn appends to and reads back one engagement; the table keeps 30 days of them.
+      if (raw) {
+        await ensureDatabaseIndex(raw, ENGAGEMENT_EVENTS_TABLE, 'engagement_events_engagement_seq',
+          [{ name: 'engagement_id', text: true }, { name: 'seq' }]);
+      }
       foundation.setEngagementJournal?.(
         new DatabaseEngagementJournal(createHostEngagementJournalDatabase(database)),
       );
@@ -252,4 +261,15 @@ async function migrateAgentQueryColumns(database: StructuredDatabase): Promise<v
   await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_actor_time', [{ name: 'actor_id', text: true }, { name: 'timestamp' }]);
   await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_conversation_event', [{ name: 'conversation_event_id' }]);
   await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_message_key', [{ name: 'message_key', text: true }]);
+}
+
+/** Lookups every AI turn makes; without these each one scans the whole table. */
+async function ensureAgentTurnIndexes(database: StructuredDatabase): Promise<void> {
+  await ensureDatabaseIndex(database, 'agent_sessions', 'agent_sessions_session', [{ name: 'session_id', text: true }]);
+  // `agent_messages_session_time` cannot serve "latest row id of a session" without sorting it.
+  await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_session_id', [{ name: 'session_id', text: true }, { name: 'id' }]);
+  await ensureDatabaseIndex(database, 'agent_summaries', 'agent_summaries_session_time', [{ name: 'session_id', text: true }, { name: 'created_at' }]);
+  await ensureDatabaseIndex(database, 'ai_user_profiles', 'ai_user_profiles_user', [{ name: 'user_id', text: true }]);
+  await ensureDatabaseIndex(database, 'ai_user_relations', 'ai_user_relations_user', [{ name: 'user_id', text: true }, { name: 'platform', text: true }]);
+  await ensureDatabaseIndex(database, 'ai_session_profiles', 'ai_session_profiles_scene', [{ name: 'scene_key', text: true }, { name: 'platform', text: true }]);
 }

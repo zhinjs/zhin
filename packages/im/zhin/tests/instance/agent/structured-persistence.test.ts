@@ -220,6 +220,34 @@ describe.each(dialects)('Agent structured persistence without Workroom (%s)', di
     await seed.stop();
   }
 
+  it('indexes the lookups every AI turn makes', async () => {
+    await activate();
+    const raw = host.getRawDatabase() as StructuredDatabase;
+    const expected: Record<string, string> = {
+      engagement_events: 'engagement_events_engagement_seq', agent_sessions: 'agent_sessions_session',
+      agent_messages: 'agent_messages_session_id', agent_summaries: 'agent_summaries_session_time',
+      ai_user_profiles: 'ai_user_profiles_user', ai_user_relations: 'ai_user_relations_user', ai_session_profiles: 'ai_session_profiles_scene',
+    };
+    for (const [table, index] of Object.entries(expected)) {
+      const rows = await raw.query<Record<string, unknown>[]>(dialect === 'sqlite' ? `PRAGMA index_list("${table}")`
+        : dialect === 'mysql' ? `SHOW INDEX FROM \`${table}\`` : `SELECT indexname AS name FROM pg_indexes WHERE tablename = '${table}'`);
+      expect(rows.map(row => row.name ?? row.Key_name), table).toContain(index);
+    }
+    if (dialect !== 'sqlite') return;
+    for (const sql of [
+      'SELECT "seq" FROM "engagement_events" WHERE "engagement_id" = ?',
+      'SELECT * FROM "agent_sessions" WHERE "session_id" = ?',
+      'SELECT "id" FROM "agent_messages" WHERE "session_id" = ? ORDER BY "id" DESC LIMIT 1',
+      'SELECT * FROM "agent_summaries" WHERE "session_id" = ? ORDER BY "created_at" DESC LIMIT 500',
+      'SELECT * FROM "ai_user_profiles" WHERE "user_id" = ?',
+      'SELECT * FROM "ai_user_relations" WHERE "platform" = ? AND "user_id" = ?',
+      'SELECT * FROM "ai_session_profiles" WHERE "platform" = ? AND "scene_key" = ?',
+    ]) {
+      const plan = await raw.query<Record<string, unknown>[]>(`EXPLAIN QUERY PLAN ${sql}`, Array(sql.split('?').length - 1).fill('x'));
+      expect(plan.map(row => String(row.detail)).join('; '), sql).toMatch(/^SEARCH (?!.*TEMP B-TREE)/);
+    }
+  });
+
   type Journal = { listEngagements(): Promise<readonly string[]>; read(id: string): Promise<readonly { type: string; data: Record<string, unknown> }[]> };
 
   it('splits engagements merged under reused pre-b35 ids once after activation (#1250 b35)', async () => {

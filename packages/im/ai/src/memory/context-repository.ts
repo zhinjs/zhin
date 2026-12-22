@@ -531,8 +531,9 @@ export class DatabaseContextRepository implements ContextRepository {
     }
     if (lastId != null) {
       await this.sessionStore.setActiveLeafMessageId(sessionId, lastId);
+    } else {
+      await this.sessionStore.touch(sessionId);
     }
-    await this.sessionStore.touch(sessionId);
     if (lastId != null && !guessedId) this.extendHotContext(sessionId, previousLeafId, inserted, lastId);
     else this.hotContextCache.delete(sessionId);
   }
