@@ -1,5 +1,6 @@
 /**
- * Extract plain text from SendContent (skip buttons / keyboard) for text-only game paths.
+ * Extract plain text from SendContent for text-only game paths: buttons are skipped, a keyboard
+ * contributes only its text fallback (`fallback.text`, e.g. the board).
  */
 
 export function plainTextFromSendContent(content: unknown): string {
@@ -12,9 +13,10 @@ export function plainTextFromSendContent(content: unknown): string {
       .join('\n');
   }
   if (typeof content === 'object' && content !== null && 'type' in content) {
-    const seg = content as { type: unknown; data?: { text?: unknown; label?: unknown } };
+    const seg = content as { type: unknown; data?: { text?: unknown; label?: unknown; fallback?: { text?: unknown } } };
     if (seg.type === 'text') return String(seg.data?.text ?? '');
-    // buttons / keyboard / other segments omitted in text-only mode
+    if (seg.type === 'keyboard') return typeof seg.data?.fallback?.text === 'string' ? seg.data.fallback.text : '';
+    // buttons / other segments omitted in text-only mode
     return '';
   }
   return '';
