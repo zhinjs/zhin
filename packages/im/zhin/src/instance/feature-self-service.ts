@@ -67,16 +67,28 @@ export interface FeatureChatActor {
  * Why a chat command cannot act for its sender here (zhinjs/zhin#1250 `self-service-unknown-conversation-opaque`):
  * the chat-role reasons ({@link ChatRoleSubjectFailure}) plus `unkeyed-conversation` — the message
  * resolves only to its endpoint (the adapter reports no conversation kind / id a setting can be
- * stored under, or the account id cannot carry conversations).
+ * stored under, or the account id cannot carry conversations) — and `quick-reply` — the sender clicked
+ * a quick-reply button instead of typing the command.
  */
-export type FeatureChatActorFailure = ChatRoleSubjectFailure | 'unkeyed-conversation';
+export type FeatureChatActorFailure = ChatRoleSubjectFailure | 'unkeyed-conversation' | 'quick-reply';
 
 export type FeatureChatActorResolution =
   | Readonly<{ ok: true; actor: FeatureChatActor }>
   | Readonly<{ ok: false; reason: FeatureChatActorFailure }>;
 
+/**
+ * A clicked quick reply: its text comes with the action segment. The model writes both the text and
+ * the label, so a click must not grant a role, bind an account or redeem a claim for its sender.
+ * Buttons the framework builds (command menus) carry the action segment alone.
+ */
+export function isQuickReplyClick(message: unknown): boolean {
+  const segments = record(message) && Array.isArray(message.segments) ? message.segments : [];
+  return ['action', 'text'].every(type => segments.some(segment => record(segment) && segment.type === type));
+}
+
 /** Resolves who sent the command and where, or why that is not possible. */
 export function resolveFeatureChatActor(snapshot: Pick<RuntimeSnapshot, 'config' | 'projections' | 'tree'>, message: unknown): FeatureChatActorResolution {
+  if (isQuickReplyClick(message)) return Object.freeze({ ok: false as const, reason: 'quick-reply' as const });
   const subject = resolveChatRoleMessageContext(snapshot, message);
   if (!subject.ok) return Object.freeze({ ok: false as const, reason: subject.reason });
   // Chat commands act on a conversation; an unkeyable conversation (endpoint-level fallback) has none.

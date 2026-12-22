@@ -6,6 +6,7 @@ import { describeGlobalOwnerRequired } from '@zhin.js/permission';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import { ConfigChatAccessError, ConfigChatRequestRejectedError, parseConfigurationPath, formatConfigurationPath, type ConsoleConfigurationStore } from './console/module.js';
 import type { ConfigurationChatAuthorizer } from '@zhin.js/core/runtime';
+import { featureChatActorFailureText, isQuickReplyClick } from './feature-self-service.js';
 import { unauthorizedCommandReply } from './unauthorized-command-reply.js';
 import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
 import localeEn from '../locales/en.json' with { type: 'json' };
@@ -138,6 +139,7 @@ export function installConfigurationHost(options: Readonly<{ store: Store; autho
       return `${messages(command.locale)('read')}\n${JSON.stringify(result.value, null, 2)}`;
     });
     const write = async (command: CommandContext, action: 'set' | 'unset') => {
+      if (isQuickReplyClick(command.input)) return featureChatActorFailureText('quick-reply', command.locale);
       const path = pathOf(command);
       if (!path?.length) return messages(command.locale)('path');
       // Resolve the exact leaf first: denied paths stop here with their fixed reason,

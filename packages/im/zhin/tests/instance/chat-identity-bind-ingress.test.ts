@@ -74,11 +74,11 @@ async function setup() {
   cleanups.push(async () => { await index.stop(); await snapshots.close(); await claim.dispose(); });
   const endpointOf = (name: 'qq' | 'sandbox') => adapters[name].getEndpoint(adapters[name].list()[0]!.instanceId)!;
   let sequence = 0;
-  const send = async (name: 'qq' | 'sandbox', kind: 'private' | 'group', content: string, sender = 'alice') => {
+  const send = async (name: 'qq' | 'sandbox', kind: 'private' | 'group', content: string, sender = 'alice', segments?: readonly { type: string; data: Record<string, unknown> }[]) => {
     const endpoint = endpointOf(name);
     const before = endpoint.sent.length;
     const conversation = { endpoint: { id: name, adapter: name }, kind, id: kind === 'private' ? sender : 'room' };
-    await endpoint[endpointSpec].events.message({ conversation, content, endpointId: name === 'qq' ? 'bot' : 'sim', sender: { id: sender }, event: {},
+    await endpoint[endpointSpec].events.message({ conversation, content, ...(segments ? { segments } : {}), endpointId: name === 'qq' ? 'bot' : 'sim', sender: { id: sender }, event: {},
       message: { conversation, id: `m${(sequence += 1)}` } });
     return endpoint.sent.slice(before).map(payload => JSON.stringify(payload)).join('\n');
   };
@@ -98,6 +98,20 @@ describe('bind messages at inbound (#1250 bind-hint-omits-command-prefix)', () =
     expect(store.principals.linkOfConsoleUser('u1')).toBeDefined();
     expect(agent).not.toHaveBeenCalled();
     expect(JSON.stringify(appended)).not.toContain(CODE);
+  });
+
+  it('never binds from a clicked quick reply: the model wrote its label and text', async () => {
+    const { send, codes, store, agent } = await setup();
+    codes.create({ consoleUserId: 'u1', canManageGlobal: false });
+    const text = `绑定 ${CODE}`;
+    const reply = await send('qq', 'private', text, 'alice', [{ type: 'action', data: { id: 'reply-1', payload: text } }, { type: 'text', data: { text } }]);
+    expect(reply).toContain('请手动输入');
+    expect(store.principals.linkOfConsoleUser('u1')).toBeUndefined();
+    expect(agent).not.toHaveBeenCalled();
+    // A group has seen the code, so a click there revokes it like a typed message does.
+    expect(codes.isOpen(CODE)).toBe(true);
+    await send('qq', 'group', text, 'alice', [{ type: 'action', data: { id: 'reply-1', payload: text } }, { type: 'text', data: { text } }]);
+    expect(codes.isOpen(CODE)).toBe(false);
   });
 
   it('with no open code nothing is taken: bind-shaped chat reaches commands / the Agent, uncounted (M1)', async () => {
