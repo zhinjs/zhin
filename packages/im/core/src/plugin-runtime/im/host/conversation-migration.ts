@@ -111,7 +111,8 @@ export async function migrateInboxColumns(database: StructuredDatabase): Promise
   await ensureDatabaseIndex(database, INBOX_TABLE_MESSAGE, 'inbox_message_direction_time', [{ name: 'direction', text: true }, { name: 'created_at' }]);
   // Console chat: one page of a conversation, the messages its replies quote, and its reactions.
   await ensureDatabaseIndex(database, INBOX_TABLE_MESSAGE, 'inbox_message_channel_time', [{ name: 'channel_id', text: true }, { name: 'created_at' }]);
-  await ensureDatabaseIndex(database, INBOX_TABLE_MESSAGE, 'inbox_message_platform_id', [{ name: 'platform_message_id', text: true }]);
+  await ensureDatabaseIndex(database, INBOX_TABLE_MESSAGE, 'inbox_message_platform_id',
+    [{ name: 'platform_message_id', text: true }, { name: 'channel_id', text: true }, { name: 'created_at' }]);
   if (database.models.has(INBOX_TABLE_REACTION)) {
     await ensureDatabaseIndex(database, INBOX_TABLE_REACTION, 'inbox_reaction_channel_time', [{ name: 'channel_id', text: true }, { name: 'created_at' }]);
   }

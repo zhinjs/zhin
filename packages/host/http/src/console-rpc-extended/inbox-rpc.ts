@@ -141,6 +141,15 @@ export async function listPendingRequests(
   return { data: { requests, inboxEnabled: enabled, source: 'inbox' } };
 }
 
+/** Row ids are 32-bit on PostgreSQL; comparing with a larger number fails there. */
+const MAX_ROW_ID = 2_147_483_647;
+
+/** `column < cursor` for an integer column; a cursor beyond every stored value adds no condition. */
+function cursorCondition(column: string, cursor: number | undefined, max: number): Record<string, unknown> {
+  if (cursor == null || cursor > max) return {};
+  return { [column]: { $lt: Math.ceil(cursor) } };
+}
+
 export async function listInboxMessages(
   d: Record<string, unknown>,
   ctx: ConsoleRpcExtendedCtx,
@@ -170,8 +179,8 @@ export async function listInboxMessages(
   // 只读这一页：会话历史没有上限，整段读出会随消息量变慢。下面的内存过滤 / 排序 / 截断是无下推能力模型的兜底。
   const { rows, enabled } = await readInboxRows(ctx, TABLE_MESSAGE, {
     ...where,
-    ...(beforeTs == null ? {} : { created_at: { $lt: beforeTs } }),
-    ...(beforeId == null ? {} : { id: { $lt: beforeId } }),
+    ...cursorCondition('created_at', beforeTs, Number.MAX_SAFE_INTEGER),
+    ...cursorCondition('id', beforeId, MAX_ROW_ID),
   }, {
     orderBy: { field: 'created_at', direction: 'DESC' },
     limit,
@@ -353,11 +362,11 @@ async function enrichReplySegments(
       const lookup = async (condition: Record<string, unknown>) => (await readInboxRows(ctx, TABLE_MESSAGE, {
         ...conversationWhere,
         ...condition,
-      }, { limit: 1 })).rows[0];
+      }, { orderBy: { field: 'created_at', direction: 'DESC' }, limit: 1 })).rows[0];
       const rowId = /^[1-9]\d*$/u.test(replyId) ? Number(replyId) : undefined;
       // A reply may also name the inbox row itself, as `indexReplySummaries` allows.
       const matched = await lookup({ platform_message_id: replyId })
-        ?? (Number.isSafeInteger(rowId) ? await lookup({ id: rowId }) : undefined);
+        ?? (rowId !== undefined && rowId <= MAX_ROW_ID ? await lookup({ id: rowId }) : undefined);
       if (!matched) return;
       const info = extractReplySummaryFromRow(matched);
       if (info.senderName || info.summary) {
