@@ -213,8 +213,8 @@ export function findVersionedReleaseBaseline({ root, directory, name, version, e
 
     let evidence = evidenceCache.get(commit);
     if (evidence === undefined) {
-      const deleted = git('diff', '--name-only', '--diff-filter=D', `${commit}^`, commit, '--', '.changeset')
-        .trim().split('\n').filter((file) => /^\.changeset\/[^/]+\.md$/.test(file) && file !== '.changeset/README.md');
+      const deleted = git('diff', '-z', '--name-only', '--diff-filter=D', `${commit}^`, commit, '--', '.changeset')
+        .split('\0').filter((file) => /^\.changeset\/[^/]+\.md$/.test(file) && file !== '.changeset/README.md');
       const declarations = deleted.flatMap((file) => {
         const frontmatter = readAt(`${commit}^`, file)?.split(/^---\s*$/m)[1] ?? '';
         return frontmatter.split(/\r?\n/).flatMap((line) => {

@@ -103,7 +103,9 @@ async function consoleAlreadyBroken() {
   try {
     verifyConsole(baselineDir);
     return false;
-  } catch {
+  } catch (error) {
+    // Killed (out of memory, timeout) is not a verdict on the Console.
+    if (error.signal || error.status == null) throw error;
     return true;
   }
 }

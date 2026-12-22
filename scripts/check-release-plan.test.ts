@@ -628,6 +628,19 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       expect(repo.check({ PR_SCOPE_BASE: queueBase }).status).toBe(1);
     });
 
+    it.each([true, false])('rejects an uncovered change in a non-ASCII path (candidate range: %s)', (candidate) => {
+      const repo = fixture();
+      rmSync(path.join(repo.root, '.changeset/fix.md'));
+      repo.commit();
+      repo.git('tag', '@test/demo@1.1.0');
+      const base = repo.git('rev-parse', 'HEAD');
+      repo.write('packages/demo/commands/地震/index.ts', 'export {};\n');
+      repo.commit();
+      const result = repo.check(candidate ? { PR_SCOPE_BASE: base } : {});
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('packages/demo/commands/地震/index.ts');
+    });
+
     it('accepts a PR with its own changeset', () => {
       const repo = fixture();
       const base = branch(repo);
