@@ -710,7 +710,9 @@ function addBundleInputs(result: BuildResult, projectRoot: string, inputs: Artif
   const base = realpathSync(projectRoot);
   for (const path of Object.keys(result.metafile?.inputs ?? {})) {
     if (/^(?:zhin-[\w-]+:|\(disabled\):|<)/u.test(path)) continue;
-    const file = resolve(base, path);
+    const literal = resolve(base, path);
+    // `import './a.js?raw'` is listed with its suffix.
+    const file = existsSync(literal) ? literal : literal.replace(/[?#].*$/u, '');
     // The generated entry has a name next to the page but is never written.
     if (basename(file) === wrapperName && !existsSync(file)) continue;
     inputs.addExisting(file);
@@ -1066,8 +1068,11 @@ function sharedModuleRequests(code: string, absSource: string, projectRoot: stri
   for (const moduleId of VERSIONED_SHARED_MODULES) {
     if (!code.includes(`"${moduleId}"`) && !code.includes(`'${moduleId}'`)) continue;
     // `workspace:^` ranges take the version of the linked package, which no lock file records.
-    const manifest = resolveFrom(absSource, `${moduleId}/package.json`);
-    if (manifest) inputs.add(manifest);
+    // `exports.json` shapes the shared module the page loads under this build's version tag.
+    for (const name of ['package.json', 'exports.json']) {
+      const file = resolveFrom(absSource, `${moduleId}/${name}`);
+      if (file) inputs.add(file);
+    }
     const { range, consumer } = peerRangeForPage(absSource, moduleId, projectRoot);
     const imports = importedNames(code, moduleId);
     sharedModules[moduleId] = {

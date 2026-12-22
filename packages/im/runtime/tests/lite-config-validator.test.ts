@@ -72,9 +72,29 @@ describe('lite config validator', () => {
     }
   });
 
-  it('keeps applying defaults before anyOf when a schema has no conditional', () => {
-    const schema = { type: 'object', properties: { a: { default: 1 } }, anyOf: [{ required: ['a'] }] };
-    expect(validateConfigNatively(schema, {})).toEqual([]);
+  it('evaluates composition before sibling defaults when a schema has multipleOf, as Ajv does', () => {
+    const has = (key: string) => ({ type: 'object', properties: { [key]: {} }, required: [key] });
+    const schema = { type: 'object', properties: { a: { type: 'number', default: 2, multipleOf: 2 }, b: { type: 'number' } }, oneOf: [has('a'), has('b')] };
+    expect(canValidateNatively(schema)).toBe(true);
+    for (const input of [{ b: 1 }, {}, { a: 4 }, { a: 3, b: 1 }]) compare(schema, input);
+  });
+
+  it('keeps its own order for schemas it always validated: defaults, allOf, anyOf, not', () => {
+    const withDefault = { properties: { a: { default: 1 } } };
+    expect(validateConfigNatively({ type: 'object', ...withDefault, anyOf: [{ required: ['a'] }] }, {})).toEqual([]);
+    expect(validateConfigNatively({ type: 'object', allOf: [withDefault], anyOf: [{ required: ['a'] }] }, {})).toEqual([]);
+    expect(validateConfigNatively({ type: 'object', allOf: [withDefault], not: { required: ['a'] } }, {})).toHaveLength(1);
+  });
+
+  it('leaves defaults in test-only branches and broken references next to a conditional to Ajv', () => {
+    const conditional = { if: { $ref: '#/$defs/x' }, then: {} };
+    const x = { properties: { m: { default: 'z' } } };
+    expect(canValidateNatively({ $defs: { x: {} }, ...conditional })).toBe(true);
+    expect(canValidateNatively({ $defs: { x }, ...conditional })).toBe(false);
+    expect(canValidateNatively({ $defs: { x: { $ref: '#/$defs/y' }, y: x }, ...conditional })).toBe(false);
+    expect(canValidateNatively({ if: {}, then: { $ref: '#/$defs/missing' } })).toBe(false);
+    expect(canValidateNatively({ if: {}, then: {}, anyOf: [x] })).toBe(false);
+    expect(canValidateNatively({ anyOf: [x] })).toBe(true);
   });
 
   it('reports why each branch of anyOf / oneOf failed', () => {

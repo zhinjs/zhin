@@ -92,6 +92,15 @@ describe('Console page build cache', () => {
     await expectBuilds(0, load);
   });
 
+  it('caches a page that imports a file with a query suffix', async () => {
+    await edit('pages/hello/index.tsx', PAGE.replace('./label.js', './plain.js?x'));
+    await edit('pages/hello/plain.js', "export const label = 'one';\n");
+    await load();
+    await expectBuilds(0, load);
+    await edit('pages/hello/plain.js', "export const label = 'two';\n");
+    await expectBuilds(1, load);
+  });
+
   it('follows extended tsconfig files', async () => {
     await edit('base.json', '{"compilerOptions":{"target":"es2022"}}');
     await edit('tsconfig.json', '{"extends":"./base.json"}');

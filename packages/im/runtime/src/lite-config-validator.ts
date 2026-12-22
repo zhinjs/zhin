@@ -45,15 +45,48 @@ function someSchema(schema: unknown, test: (schema: Record<string, unknown>) => 
   return isRecord(schema) && (test(schema) || subschemas(schema).some((sub) => someSchema(sub, test)));
 }
 
-/** Returns true if the schema tree uses only keywords supported by the zero-dep validator. */
+/**
+ * Keywords this validator left to Ajv at first. Documents with them keep Ajv's evaluation order (sibling
+ * defaults come after composition); all others keep the order this validator always had for them.
+ */
+function needsAjvOrder(schema: Record<string, unknown>): boolean {
+  return schema.if !== undefined || schema.multipleOf !== undefined;
+}
+
+/** Whether `test` holds for `schema` or any schema it contains or refers to. */
+function reaches(root: LiteConfigSchema, schema: unknown, test: (schema: Record<string, unknown>) => boolean, seen = new Set<unknown>()): boolean {
+  if (!isRecord(schema) || seen.has(schema)) return false;
+  seen.add(schema);
+  const scope = typeof schema.$id === 'string' ? schema : root;
+  return test(schema)
+    || (typeof schema.$ref === 'string' && reaches(scope, resolvePointer(scope, schema.$ref), test, seen))
+    || subschemas(schema).some((sub) => reaches(scope, sub, test, seen));
+}
+
+/** Schemas Ajv refuses or fills in differently: broken references, defaults in branches that only test. */
+function hasAjvOnlyParts(root: LiteConfigSchema, schema: unknown): boolean {
+  if (!isRecord(schema)) return false;
+  const scope = typeof schema.$id === 'string' ? schema : root;
+  if (typeof schema.$ref === 'string' && resolvePointer(scope, schema.$ref) === undefined) return true;
+  const tests = [schema.if, schema.not, ...[schema.anyOf, schema.oneOf].flatMap((list) => (Array.isArray(list) ? list as unknown[] : []))];
+  return tests.some((branch) => reaches(scope, branch, (sub) => sub.default !== undefined))
+    || subschemas(schema).some((sub) => hasAjvOnlyParts(scope, sub));
+}
+
+/** Returns true if the zero-dep validator can stand in for Ajv on this schema document. */
 export function canValidateNatively(schema: unknown): boolean {
+  if (!usesSupportedKeywords(schema)) return false;
+  return !someSchema(schema, needsAjvOrder) || !hasAjvOnlyParts(schema as LiteConfigSchema, schema);
+}
+
+/** Returns true if the schema tree uses only keywords supported by the zero-dep validator. */
+function usesSupportedKeywords(schema: unknown): boolean {
   if (typeof schema === 'boolean') return true;
   if (!isRecord(schema)) return false;
   // Ajv's strict mode reports a conditional that can never apply; leave that report to Ajv.
   const conditional = schema.then !== undefined || schema.else !== undefined;
   if ((schema.if !== undefined) !== conditional) return false;
-  // Ajv also reports these at compile time: a default that would be ignored, a meaningless divisor.
-  if (someSchema(schema.if, (sub) => sub.default !== undefined)) return false;
+  // Ajv reports a meaningless divisor at compile time.
   if (schema.multipleOf !== undefined
     && !(typeof schema.multipleOf === 'number' && Number.isFinite(schema.multipleOf) && schema.multipleOf > 0)) return false;
   for (const [key, val] of Object.entries(schema)) {
@@ -61,7 +94,7 @@ export function canValidateNatively(schema: unknown): boolean {
     if (key === '$ref' && (typeof val !== 'string' || !val.startsWith('#/'))) return false;
     if ((key === 'allOf' || key === 'anyOf' || key === 'oneOf') && !Array.isArray(val)) return false;
   }
-  return subschemas(schema).every(canValidateNatively);
+  return subschemas(schema).every(usesSupportedKeywords);
 }
 
 function escapePointer(segment: string): string {
@@ -255,7 +288,7 @@ function validateNode(
   if (!ajvOrder) validateComposition(scope, schema, value, path, errors, applyDefaults, ajvOrder);
 }
 
-/** `not`, `anyOf`, `oneOf`, `allOf` and `if`, in the order Ajv evaluates them. */
+/** Ajv's order is `not`, `anyOf`, `oneOf`, `allOf`, `if`; the native one swaps `not` and `allOf`. */
 function validateComposition(
   scope: LiteConfigSchema,
   schema: Record<string, unknown>,
@@ -265,13 +298,25 @@ function validateComposition(
   applyDefaults: boolean,
   ajvOrder: boolean,
 ): void {
-  if (schema.not !== undefined) {
-    const notErrors: ErrorObject[] = [];
-    validateNode(scope, schema.not, value, path, notErrors, false, ajvOrder);
-    if (notErrors.length === 0) {
-      errors.push(makeError(path, 'not', 'must NOT be valid'));
+  const validateAllOf = (): void => {
+    if (Array.isArray(schema.allOf)) {
+      for (const branch of schema.allOf) {
+        validateNode(scope, branch, value, path, errors, applyDefaults, ajvOrder);
+      }
     }
-  }
+  };
+  const validateNot = (): void => {
+    if (schema.not !== undefined) {
+      const notErrors: ErrorObject[] = [];
+      validateNode(scope, schema.not, value, path, notErrors, false, ajvOrder);
+      if (notErrors.length === 0) {
+        errors.push(makeError(path, 'not', 'must NOT be valid'));
+      }
+    }
+  };
+  // `allOf` can add defaults, so its place decides what the other keywords see.
+  if (ajvOrder) validateNot();
+  else validateAllOf();
 
   // A failed anyOf / oneOf also reports why each branch failed; the summary alone names no cause.
   for (const [keyword, message] of [
@@ -293,11 +338,8 @@ function validateComposition(
     errors.push(...reasons, makeError(path, keyword, message, params));
   }
 
-  if (Array.isArray(schema.allOf)) {
-    for (const branch of schema.allOf) {
-      validateNode(scope, branch, value, path, errors, applyDefaults, ajvOrder);
-    }
-  }
+  if (ajvOrder) validateAllOf();
+  else validateNot();
 
   if (schema.if !== undefined) {
     const ifErrors: ErrorObject[] = [];
@@ -316,9 +358,7 @@ function validateComposition(
 /** Validates `data` in-place (applying defaults) against `schema` with zero external dependencies. */
 export function validateConfigNatively(schema: LiteConfigSchema, data: unknown): ErrorObject[] {
   const errors: ErrorObject[] = [];
-  // Schemas without conditionals keep the order this validator always had for them: composition sees
-  // sibling defaults. Conditionals depend on Ajv's order, which validated them before.
-  const ajvOrder = someSchema(schema, (sub) => sub.if !== undefined);
+  const ajvOrder = someSchema(schema, needsAjvOrder);
   validateNode(schema, schema, data, '', errors, true, ajvOrder);
   return errors;
 }

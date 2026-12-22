@@ -202,6 +202,8 @@ export class ClientArtifactCache {
         // Also of linked workspace packages: their `exports` decide which file an import means.
         addNearestManifest(directory, files);
       }
+      // The page's own manifest names its peer ranges, also when the page is installed.
+      addNearestManifest(dirname(source), files);
       if ([...build.inputs.required].some((file) => fileHash(file) === null)) return;
       const record: ArtifactRecord = {
         version: RECORD_VERSION,
