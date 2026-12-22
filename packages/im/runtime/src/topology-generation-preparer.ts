@@ -12,6 +12,7 @@ import {
   type RuntimeConfigDocument,
   FeatureCatalog,
   FeatureDiscovery,
+  localeFeature,
   type CapabilityRoot,
   type FeatureProvider,
 } from '@zhin.js/kernel';
@@ -271,6 +272,17 @@ export class TopologyGenerationPreparer {
         rootsByFeature.set(provider.id, roots);
       }
     }
+    // Built-in Locale Feature (on par with command): always mounted for every plugin in the tree.
+    if (!providers.has(localeFeature.id)) {
+      catalog.add(localeFeature);
+      providers.set(localeFeature.id, localeFeature);
+    }
+    const localeRoots = rootsByFeature.get(localeFeature.id) ?? [];
+    for (const node of graphNodes(this.graph).values()) {
+      localeRoots.push({ owner: node.id, packageRoot: node.package.root });
+    }
+    rootsByFeature.set(localeFeature.id, localeRoots);
+
     return {
       providers: new Map(providers),
       rootsByFeature: new Map(

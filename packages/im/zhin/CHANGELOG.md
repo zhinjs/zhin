@@ -1,5 +1,26 @@
 # zhin.js
 
+## 1.11.22
+
+### Patch Changes
+
+- 685715d: Promote `locales/<locale>.json` into a built-in Core Feature (`localeFeature` / `zhin.locale`, ADR 0071 Phase 2) with automatic runtime mounting, HMR reload, strict proximity lookup (`current plugin -> parent plugin -> ... -> root`), programmatic `context.addLocale(locale, messages)`, and automatic `context.t` / `context.useTranslator` injection across capability contexts.
+- 02669c6: Keep `createMessages` (`zhin.js/i18n`) and `useLocale` / `detectLocale` / `translate` (`@zhin.js/client`) as deprecated compatibility APIs so third-party plugins written against them keep working after the ADR 0071 i18n migration; docs now teach `createTranslator` / `useTranslations`.
+- Updated dependencies [685715d]
+- Updated dependencies [5a0774b]
+- Updated dependencies [02669c6]
+- Updated dependencies [b2d50f9]
+  - @zhin.js/kernel@1.8.2
+  - @zhin.js/command@1.5.12
+  - @zhin.js/adapter@1.6.20
+  - @zhin.js/middleware@1.1.34
+  - @zhin.js/component@1.2.12
+  - @zhin.js/core@1.15.21
+  - @zhin.js/http@1.9.1
+  - @zhin.js/permission@1.3.12
+  - @zhin.js/prompt-section@1.1.31
+  - @zhin.js/schedule-feature@1.1.31
+
 ## 1.11.21
 
 ### Patch Changes
