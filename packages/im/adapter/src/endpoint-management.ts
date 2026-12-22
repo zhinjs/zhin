@@ -1,4 +1,4 @@
-import type { PlatformStanding, SelfStandingRequest } from '@zhin.js/im-contract';
+import type { PlatformStanding, SelfStandingRequest } from '@zhin.js/im';
 import { isEndpoint, endpointRuntimeOf } from './endpoint-specification.js';
 
 export interface EndpointFriend {

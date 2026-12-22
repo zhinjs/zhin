@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createScheduleExecutionFixture as fixture, scheduleFixtureJob as job, createFixtureFileWriter } from '../helpers/schedule-execution-fixture.js';
 import { createNotificationRouter } from '../../src/assistant/notification-router.js';
-import type { DeliveryReceipt } from '@zhin.js/im-contract';
+import type { DeliveryReceipt } from '@zhin.js/im';
 
 describe('schedule whole-task replay safety through actual tool admission', () => {
   it.each(['stop', 'timeout'] as const)('preserves completed business after %s during final delivery, together with the late ACK and file action', async mode => {

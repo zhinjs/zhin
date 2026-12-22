@@ -3,7 +3,7 @@ import { bridgeLarkSdkLogger, DEFAULT_LARK_SDK_LOG_LEVEL, toLarkLoggerLevel } fr
 import { createLarkSdkHttpInstance } from './sdk-http.js';
 import { createLarkWebApiTransport } from './web-api-proxy.js';
 import type { LarkCardAction } from './cards.js';
-import { EndpointDeliveryError, type ConversationRef, type PlatformStanding, type SelfStandingRequest } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef, type PlatformStanding, type SelfStandingRequest } from '@zhin.js/im';
 /**
  * LarkEndpoint — lifecycle, outbound, admit, OpenAPI helpers for agent tools.
  */

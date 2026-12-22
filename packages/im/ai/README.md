@@ -71,7 +71,7 @@ async function runTurn(transport: LlmCompletionPort, model: Model) {
 
 ### 持久化与上下文（ADR 0009）
 
-Agent 会话数据模型（IM conversation facts 由 `@zhin.js/im-contract` 的 `ConversationEventStore` 拥有）：
+Agent 会话数据模型（IM conversation facts 由 `@zhin.js/im` 的 `ConversationEventStore` 拥有）：
 
 | 模块 | 表 / 存储 | 用途 |
 |------|-----------|------|

@@ -3,7 +3,7 @@ import { rssMessages as t } from './i18n.js';
 import { formatList, resolveLocale, type Locale } from 'zhin.js/i18n';
 import { createHash, randomUUID } from 'node:crypto';
 import { createDeliveryTarget, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { createGenerationAdmissionGate, generationAdmissionSource, PluginTaskError,
   type JsonValue, type PluginTask, type PluginTaskAction, type PluginTaskMutation,
   type PluginTaskProvider, type PluginTaskSnapshot } from 'zhin.js/plugin-runtime';

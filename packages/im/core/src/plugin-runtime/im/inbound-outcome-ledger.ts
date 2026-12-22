@@ -6,7 +6,7 @@
  * `im_message_outcomes` is a later phase (P3).
  */
 import { randomUUID } from 'node:crypto';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { redactSecretText } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {

@@ -2,7 +2,7 @@ import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { reminderMessages as t } from './i18n.js';
 import { randomUUID } from 'node:crypto';
 import { createDeliveryTarget, formatDateTime, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { ReminderConfig } from './config.js';
 import { reminderText } from './literal.js';
 import { AdministratorReminderTasks } from './admin-tasks.js';

@@ -158,7 +158,7 @@ describe.each(['memory', 'database'] as const)('versioned conversation messages 
   });
 });
 
-describe('@zhin.js/im-contract', () => {
+describe('@zhin.js/im', () => {
   it('owns the canonical media guard without depending on Core', () => {
     expect(isMediaRef({ kind: 'url', value: 'https://example.com/a.png' })).toBe(true);
     expect(isMediaRef({ kind: 'unknown', value: 'x' })).toBe(false);

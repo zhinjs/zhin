@@ -1,7 +1,7 @@
 /**
  * Zero-dependency, transport-neutral IM contracts. Runtime state and platform
  * SDK details belong in higher layers.
- * @module @zhin.js/im-contract
+ * @module @zhin.js/im
  */
 export * from './identity.js';
 export * from './segment.js';

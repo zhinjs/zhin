@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryConversationEventStore, type ConversationEvent } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type ConversationEvent } from '@zhin.js/im';
 import { buildNotice, buildRequest, senderFromId } from '../src/side-event/normalize.js';
 import { composeSideEventName, sideEventConversation } from '../src/side-event/base.js';
 import { RuntimeNotice, type IncomingNotice } from '../src/notice.js';

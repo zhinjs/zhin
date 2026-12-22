@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AiControlPlane, AiSessionOps, DecisionEventLog, SessionProfileStore } from '@zhin.js/agent';
-import { MemoryConversationEventStore, type ConversationEvent } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type ConversationEvent } from '@zhin.js/im';
 import { MemberLifecycle, WELCOME_PREVIEW_SAMPLE } from '@zhin.js/agent/runtime';
 import { SceneEventIngress } from '@zhin.js/agent/runtime';
 

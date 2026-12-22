@@ -1,5 +1,5 @@
 import { WebClient, ErrorCode, type WebClientOptions } from '@slack/web-api';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 
 /** A non-idempotent outbound API call gets exactly one transport attempt. */
 export function createSlackWebClient(token: string, options: WebClientOptions = {}): WebClient {

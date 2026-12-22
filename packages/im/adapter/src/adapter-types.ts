@@ -5,7 +5,7 @@ import type { EndpointSendRequest, EndpointSendResult } from './endpoint-contrac
 import { resolveStaticCapabilities, type AdapterCapabilityProfile, type AdapterCapabilityResolver } from './capability-profile.js';
 import type { EndpointStreaming } from './endpoint-stream.js';
 import type { AdapterLoginDeclaration } from './login-capability.js';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 /** Persistent account identity is independent of its reusable display/config name. */
 export interface EndpointDesiredRecord {

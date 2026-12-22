@@ -19,7 +19,7 @@ import {
   type ConversationResolution,
   type MessageRef,
   type PlatformStanding,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { runTelegramPollLoop } from './polling.js';

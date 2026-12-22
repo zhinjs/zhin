@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createDeliveryTarget, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { PluginTaskError, createGenerationAdmissionGate, generationAdmissionSource, type JsonValue, type PluginTask, type PluginTaskAction, type PluginTaskMutation,
   type PluginTaskProvider, type PluginTaskSnapshot } from 'zhin.js/plugin-runtime';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { ReminderConfig } from './config.js';
 import { reminderText } from './literal.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime, parseReminderInstant } from './timing.js';

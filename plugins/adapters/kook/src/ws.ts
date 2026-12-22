@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createKookApiAgent, type KookApiProxy } from './api-proxy.js';
 import { readFile } from 'node:fs/promises';
 import { fetchOutboundMedia, isOutboundMediaRefused } from '@zhin.js/core';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { Client, WebsocketReceiver } from 'kook-client';
 import { createKookStreamSocket } from './stream-proxy.js';
 import { createEndpointLifecycle, type EndpointTransportState } from 'zhin.js/adapter';

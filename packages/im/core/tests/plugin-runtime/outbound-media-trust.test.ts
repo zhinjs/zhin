@@ -5,7 +5,7 @@ import {
   type RuntimeSnapshot,
   renderTemplatePaths,
 } from '@zhin.js/kernel';
-import type { ConversationRef, MediaRef, Segment } from '@zhin.js/im-contract';
+import type { ConversationRef, MediaRef, Segment } from '@zhin.js/im';
 import { OutboundRenderer } from '../../src/plugin-runtime/im/outbound-renderer.js';
 import { untrustedContent, type SendContent } from '../../src/plugin-runtime/im/contracts.js';
 import {

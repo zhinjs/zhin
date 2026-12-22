@@ -31,7 +31,7 @@ flowchart BT
         database["@zhin.js/database"]
     end
     subgraph runtime["运行时底座"]
-        imc["@zhin.js/im-contract<br/>IM 传输与用户交互契约"]
+        imc["@zhin.js/im<br/>IM 传输与用户交互契约"]
         rt["@zhin.js/runtime<br/>RootRuntime / ProjectGraph / HMR"]
     end
     subgraph kernel["内核"]
@@ -77,7 +77,7 @@ flowchart BT
 
 依赖关系以各包的 `package.json` 为准。从下往上读这张图：
 
-底座是两个彼此独立的包：`@zhin.js/kernel` 提供 generation、snapshot、dispose 与 token，Feature provider 的注册、发现与投影机制，以及调度、错误、脱敏、网络等通用原语，只依赖 basic 层；`@zhin.js/im-contract`（含 `/interaction` 子路径）是零依赖契约，提供传输中立的身份、消息段、会话事件、投递语义与用户交互的请求及结论。Feature 层各包（adapter / command / component / middleware / handler / tool / skill / …）只依赖这两个底座，彼此不互相依赖。
+底座是两个彼此独立的包：`@zhin.js/kernel` 提供 generation、snapshot、dispose 与 token，Feature provider 的注册、发现与投影机制，以及调度、错误、脱敏、网络等通用原语，只依赖 basic 层；`@zhin.js/im`（含 `/interaction` 子路径）是零依赖契约，提供传输中立的身份、消息段、会话事件、投递语义与用户交互的请求及结论。Feature 层各包（adapter / command / component / middleware / handler / tool / skill / …）只依赖这两个底座，彼此不互相依赖。
 
 再往上，`@zhin.js/core` 把 adapter / command / component / middleware 四个 Feature 和 kernel 组装成 IM 层（Plugin、Adapter、Endpoint、消息收发）。门面包 `zhin.js` 把核心包重新导出为统一入口——插件作者只需 `import { ... } from 'zhin.js'`。`@zhin.js/agent`、`@zhin.js/ai` 等是可选 peer 依赖，默认安装只含 IM 核心，AI 按需加装。
 
@@ -97,7 +97,7 @@ Core 从实际入站实例捕获单次操作 Session，提供 Adapter、Endpoint
 |----|----|------|
 | 基础层 | `basic/logger` `schema` `schedule` `database` | 日志、配置校验、日历调度、数据库，零/近零依赖 |
 | 内核 | `@zhin.js/kernel`（用户从 `zhin.js` 导入） | generation 事务、快照租约、handoff、显式能力图（`definePluginCapabilityGraph`）、Host 契约；声明 Feature provider、按约定发现能力；错误体系、调度引擎、脱敏与网络等通用原语；不依赖任何 IM 层 |
-| IM 契约 | `@zhin.js/im-contract`（含 `/interaction`） | Endpoint、会话、消息段与结构化用户交互契约 |
+| IM 契约 | `@zhin.js/im`（含 `/interaction`） | Endpoint、会话、消息段与结构化用户交互契约 |
 | Feature 层 | `@zhin.js/adapter` `command` `component` `middleware` … | 一类能力的契约（如 `defineAdapter`）+ 投影索引（如 `AdapterIndex`） |
 | AI 引擎 | `@zhin.js/ai`（含 provider-auth 与 model-registry） | Provider、认证、模型注册表、agentLoop、会话、记忆，无 IM 概念 |
 | Agent Harness | `@zhin.js/harness` | 多 Agent 协作微内核：Actor 串行信箱（Mailbox）、权限收窄（Authority）、守恒预算账本（BudgetLedger）、确定性准入（GuardKernel）、共享黑板（Blackboard）与唯一事件账本（`engagement_events` Journal） |
@@ -218,7 +218,7 @@ flowchart LR
 ## 分层规则的推论
 
 写 Feature（新能力类型）时只依赖 `kernel`，不要 import `core`。
-`kernel`、`ai` 不知道群、私聊这些 IM 概念。`im-contract` 定义 IM 契约，Adapter 和 Core 消费这些契约。
+`kernel`、`ai` 不知道群、私聊这些 IM 概念。`im` 定义 IM 契约，Adapter 和 Core 消费这些契约。
 Host 均由实例装配根 `zhin.js/instance` 装配，但不属于同一依赖层：HTTP / WebSocket Host 只依赖基础服务、
 kernel、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A2A Host
 可以消费 Core、AI 与 Kernel，通过 HTTP 契约接入路由，不依赖具体 HTTP Host 实现。
@@ -228,7 +228,7 @@ kernel、HTTP 契约和 Console wire 契约，不依赖 Core 或 Agent；MCP / A
 
 ## JSX 与展示组件
 
-`@zhin.js/jsx` 提供惰性 JSX tree 与 HTML serializer，仅依赖基础 `im-contract` 的类型。Core 默认把 JSX 排版成有序 Segment；只有 `<html>` / `<Html>` 子树转为 `segment.html`。小写原生标签具有类型提示且无需导入，注册组件可按名字作为标签使用；`zhin.js/jsx` 是作者门面。可选 `@zhin.js/components` 使用 JSX 基础包及 Markdown／代码高亮依赖，展示位接受 `JSXRenderable`，不依赖 Core、React 或图片引擎。图片工具只消费 HTML，平台差异由 Adapter 声明策略承接。
+`@zhin.js/jsx` 提供惰性 JSX tree 与 HTML serializer，仅依赖基础 `im` 的类型。Core 默认把 JSX 排版成有序 Segment；只有 `<html>` / `<Html>` 子树转为 `segment.html`。小写原生标签具有类型提示且无需导入，注册组件可按名字作为标签使用；`zhin.js/jsx` 是作者门面。可选 `@zhin.js/components` 使用 JSX 基础包及 Markdown／代码高亮依赖，展示位接受 `JSXRenderable`，不依赖 Core、React 或图片引擎。图片工具只消费 HTML，平台差异由 Adapter 声明策略承接。
 
 ```tsx
 // 1. 原生消息段 JSX（自动降级为各平台原生卡片/按钮或文本菜单）

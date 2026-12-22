@@ -1,6 +1,6 @@
 import type { CapabilityId } from '@zhin.js/kernel';
-import type { ConversationRef, MessageRef, PlatformStanding } from '@zhin.js/im-contract';
-export type { EndpointSendPart, EndpointSendResult } from '@zhin.js/im-contract';
+import type { ConversationRef, MessageRef, PlatformStanding } from '@zhin.js/im';
+export type { EndpointSendPart, EndpointSendResult } from '@zhin.js/im';
 
 /** Stable identity of the Endpoint which produced an event. */
 export interface EndpointIdentity {

@@ -13,7 +13,7 @@ import { PromptController } from '../../src/turn/prompt-controller.js';
 import { UsageQuota } from '../../src/security/usage-quota.js';
 import { TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';
 import { ReplyStreamRun } from '../../src/core/reply-stream-run.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { deliveredTextDigest } from '../../src/session/context-provenance.js';
 import { TurnTraceCollector } from '../../src/trace/turn-trace.js';
 import { registerTurnTrace } from '../../src/trace/turn-trace-registry.js';

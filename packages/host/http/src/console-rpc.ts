@@ -32,7 +32,7 @@ const WORKROOM_CATALOG_UNAVAILABLE_CODE = 'workroom_catalog_unavailable' as cons
 /**
  * Console RPC 请求结构：未锚定 endpoint 的会话地址（结构对齐
  * `Omit<ConversationRef,'endpoint'>`；host/http 架构分层不允许依赖
- * `@zhin.js/im-contract`，故本地结构化声明，endpoint 由 ImRuntime 锚定）。
+ * `@zhin.js/im`，故本地结构化声明，endpoint 由 ImRuntime 锚定）。
  */
 export interface ConversationAddress {
   readonly kind: 'private' | 'group' | 'channel';

@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { RuntimeMessage } from '../../../../../core/src/plugin-runtime/im/contracts.js';
 import { describe, expect, it, vi } from 'vitest';
 import { AiControlPlane, AiSessionOps, DecisionEventLog, SessionProfileStore, type TurnRequest } from '@zhin.js/agent';
-import { MemoryConversationEventStore, type ConversationEvent } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type ConversationEvent } from '@zhin.js/im';
 import { rootPluginId, type RuntimeSnapshot, type SnapshotLease } from '@zhin.js/kernel';
 import { AgentTurnIngressRoute } from '@zhin.js/agent/runtime';
 import { SceneEventIngress } from '@zhin.js/agent/runtime';

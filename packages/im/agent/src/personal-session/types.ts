@@ -1,4 +1,4 @@
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import type { ProfileSelection } from '@zhin.js/ai/provider';
 
 /** Constructed by a trusted ingress from its authenticated platform identity. */

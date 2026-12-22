@@ -5,7 +5,7 @@ import {
   type RuntimeSnapshot,
   renderTemplatePaths,
 } from '@zhin.js/kernel';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 const { execFileMock, execFileSyncMock } = vi.hoisted(() => ({
   execFileMock: vi.fn(),

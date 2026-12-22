@@ -737,7 +737,7 @@ describe('doctor: retired @zhin.js packages (#1250 retired-package-not-flagged)'
     });
     try {
       expect(output).toContain('已停更的 Zhin 包: package.json 的 dependencies 依赖 @zhin.js/config-yaml（^1.1.0）：已停更并入 @zhin.js/runtime：改用 @zhin.js/runtime 的 YamlConfigDocument');
-      expect(output).toContain('plugins/foo/package.json 的 dependencies 依赖 @zhin.js/interaction（^1.0.0）：已并入 @zhin.js/im-contract');
+      expect(output).toContain('plugins/foo/package.json 的 dependencies 依赖 @zhin.js/interaction（^1.0.0）：已并入 @zhin.js/im');
       expect(output).toContain('从 package.json 删除 @zhin.js/config-yaml');
       expect(output).toContain('从 plugins/foo/package.json 删除 @zhin.js/interaction');
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }

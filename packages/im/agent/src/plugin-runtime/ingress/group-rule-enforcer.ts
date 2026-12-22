@@ -29,7 +29,7 @@
 import { randomUUID } from 'node:crypto';
 import type { GroupRuleDefaultOutcome, GroupRuleViolationTrigger } from '@zhin.js/core/runtime';
 import { chatRoleIncludes, type ChatRole, type SendContent } from '@zhin.js/core';
-import { isPlatformManager, type PlatformStanding } from '@zhin.js/im-contract';
+import { isPlatformManager, type PlatformStanding } from '@zhin.js/im';
 import {
   DEFAULT_GROUP_RULE_WINDOW_MS,
   GROUP_RULE_TRIGGERS,

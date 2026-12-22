@@ -6,7 +6,7 @@ import { Adapter, AdapterIndex, adapterFeatureId, defineAdapter, createEndpointS
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import { SnapshotStore, createSnapshotView, createCapabilitySlot, rootPluginId, childPluginId, expandEnvironmentValue,
   type SnapshotState, type PluginId } from '@zhin.js/kernel';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { ImRuntime, installComponentHost } from '../../src/plugin-runtime/im/index.js';
 import { MessageDispatcher } from '../../src/plugin-runtime/im/message-dispatcher.js';
 import * as environment from '../../src/plugin-runtime/im/outbound-command-environment.js';

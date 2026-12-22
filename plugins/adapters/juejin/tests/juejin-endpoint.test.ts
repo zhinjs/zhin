@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, readdirSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { createTestEventGateway } from '../../test-utils/endpoint.js';
 import { createJuejinHarness } from './juejin-harness.js';
 import { ARTICLE, SELF_UID, comment, fakeFetch, type FakeOptions } from './juejin-fake.js';

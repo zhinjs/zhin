@@ -4,7 +4,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createHttpHost } from '@zhin.js/http/node';
 import { projectOutboundPayload, type OutboundMessageService } from '@zhin.js/core/runtime';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import defineGithubAdapter from '../adapters/github/index.js';
 import { GithubEndpoint } from '../src/endpoint.js';
 import { GhClient } from '../src/gh-client.js';

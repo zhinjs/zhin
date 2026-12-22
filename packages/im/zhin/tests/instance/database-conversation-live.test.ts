@@ -7,7 +7,7 @@ import {
   DatabaseConversationEventStore,
   messageRefKey,
   type ConversationEvent,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import {
   INBOX_TABLE_DEFINITIONS,
   INBOX_TABLE_MESSAGE,

@@ -3,7 +3,7 @@ import { ADMIN_REMINDER_STATE_KEY } from '../../../../../plugins/utils/reminder/
 import { REMINDER_STATE_KEY } from '../../../../../plugins/utils/reminder/src/service.js';
 import { createAdministratorRssState } from '../../../../../plugins/utils/rss/src/storage.js';
 import { ADMIN_RSS_STATE_KEY } from '../../../../../plugins/utils/rss/src/admin-tasks.js';
-import { CONVERSATION_EVENT_MODEL, CONVERSATION_EVENT_QUERY_MODEL, CONVERSATION_CURSOR_MODEL, DatabaseConversationEventStore, type ConversationEvent } from '@zhin.js/im-contract';
+import { CONVERSATION_EVENT_MODEL, CONVERSATION_EVENT_QUERY_MODEL, CONVERSATION_CURSOR_MODEL, DatabaseConversationEventStore, type ConversationEvent } from '@zhin.js/im';
 import {
   INBOX_MESSAGE_QUERY_COLUMNS,
   INBOX_MESSAGE_DEFINITION,

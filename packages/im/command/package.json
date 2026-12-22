@@ -26,7 +26,7 @@
     "test": "vitest run --root ../../.. packages/im/command/tests"
   },
   "dependencies": {
-    "@zhin.js/im-contract": "workspace:*",
+    "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/permission": "workspace:*",
     "segment-matcher": "^1.0.5"

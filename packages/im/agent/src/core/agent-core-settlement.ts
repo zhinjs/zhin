@@ -17,7 +17,7 @@ import type { ReplyPhaseLifecycle, ReplyPhaseFacts } from './reply-phase.js';
 import { decodeStructuredReply, isInteractiveKeyboardSupported, pruneReplySegmentsProfile } from '../outbound/structured-reply.js';
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { isInlineMediaRef, mergeToolOutboundElements, sentInlineMediaPlaceholder, toolMediaKinds, type CopiedInlineMediaDrop } from '../media/media-tool-bridge.js';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import { omitInlineBinaryInAssistantMessage, omitInlineBinaryInAssistantMessages, stripFrameworkPlaceholders } from '../media/inline-binary.js';
 import { sanitizeAssistantReply, sanitizeAssistantReplyDetailed } from './text-sanitize.js';
 import { describeToolCallsForUser, type ToolCallRecord } from './tool-calls-user-format.js';

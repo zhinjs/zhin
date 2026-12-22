@@ -10,7 +10,7 @@ import {
   type RuntimeSnapshot,
   type SnapshotLease,
 } from '@zhin.js/kernel';
-import { normalizePlatformStanding, type DeliveryReceipt, type UserInteraction } from '@zhin.js/im-contract';
+import { normalizePlatformStanding, type DeliveryReceipt, type UserInteraction } from '@zhin.js/im';
 import { createErrorId, formatCompact, getLogger, truncatePreview } from '@zhin.js/logger';
 import type { IncomingNotice, Notice } from '../../notice.js';
 import type { IncomingRequest, Request } from '../../request.js';

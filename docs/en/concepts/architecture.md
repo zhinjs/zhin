@@ -31,7 +31,7 @@ flowchart BT
         database["@zhin.js/database"]
     end
     subgraph runtime["Runtime base"]
-        imc["@zhin.js/im-contract<br/>IM transport & interaction contract"]
+        imc["@zhin.js/im<br/>IM transport & interaction contract"]
         rt["@zhin.js/runtime<br/>RootRuntime / ProjectGraph / HMR"]
     end
     subgraph kernel["Kernel"]
@@ -72,7 +72,7 @@ flowchart BT
 
 Dependencies are defined by each package's `package.json`. Read the diagram from the bottom up:
 
-The foundation consists of two independent packages: `@zhin.js/kernel` owns generation, snapshots, disposal, and tokens, the registration, discovery, and projection mechanism for Feature providers, and shared primitives (scheduling, errors, redaction, network), depending only on the basic layer; `@zhin.js/im-contract` (including `/interaction`) is a zero-dependency contract for transport-neutral identities, segments, conversation events, delivery semantics, and typed user-interaction requests and conclusions. Feature-layer packages (adapter / command / component / middleware / handler / tool / skill / ...) depend only on these two and do not depend on each other.
+The foundation consists of two independent packages: `@zhin.js/kernel` owns generation, snapshots, disposal, and tokens, the registration, discovery, and projection mechanism for Feature providers, and shared primitives (scheduling, errors, redaction, network), depending only on the basic layer; `@zhin.js/im` (including `/interaction`) is a zero-dependency contract for transport-neutral identities, segments, conversation events, delivery semantics, and typed user-interaction requests and conclusions. Feature-layer packages (adapter / command / component / middleware / handler / tool / skill / ...) depend only on these two and do not depend on each other.
 
 Moving further up, `@zhin.js/core` assembles the adapter / command / component / middleware Features together with the kernel into the IM layer (Plugin, Adapter, Endpoint, message send/receive). The facade package `zhin.js` re-exports core packages as a unified entry -- plugin authors only need `import { ... } from 'zhin.js'`. `@zhin.js/agent`, `@zhin.js/ai`, etc. are optional peer dependencies, so the default installation contains only the IM core, with AI added on demand.
 
@@ -82,7 +82,7 @@ Moving further up, `@zhin.js/core` assembles the adapter / command / component /
 |-------|---------|---------------|
 | Foundation | `basic/logger` `schema` `schedule` `database` | Logging, config validation, calendar scheduling, database -- zero/near-zero dependencies |
 | Kernel | `@zhin.js/kernel` (imported from `zhin.js`) | Generation transactions, snapshot leases, handoff, explicit capability graphs (`definePluginCapabilityGraph`), Host contracts; Feature provider declaration and convention discovery; errors, the schedule engine, redaction, and network primitives -- depends on no IM layer |
-| IM contract | `@zhin.js/im-contract` (including `/interaction`) | Endpoint, conversation, segment, and structured user-interaction contracts |
+| IM contract | `@zhin.js/im` (including `/interaction`) | Endpoint, conversation, segment, and structured user-interaction contracts |
 | Feature layer | `@zhin.js/adapter` `command` `component` `middleware` ... | Contract for a capability type (e.g. `defineAdapter`) + projection index (e.g. `AdapterIndex`) |
 | AI engine | `@zhin.js/ai` (including provider-auth & model-registry) | Provider, auth, model registry, agentLoop, sessions, memory -- no IM concepts |
 | Agent Harness | `@zhin.js/harness` | Multi-agent collaboration microkernel: per-actor serial Mailbox, Authority attenuation, conserved BudgetLedger, deterministic GuardKernel, shared Blackboard, and single-authority `engagement_events` Journal |

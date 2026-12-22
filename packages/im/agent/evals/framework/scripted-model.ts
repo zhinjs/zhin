@@ -1,5 +1,5 @@
 import { SyntheticCompletionRuntime } from '../../../ai/tests/helpers/synthetic-completion-runtime.js';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import { aiOutboundJsonSchema } from '@zhin.js/core';
 /**
  * Step-scripted fake model for the PR-gate eval tier.

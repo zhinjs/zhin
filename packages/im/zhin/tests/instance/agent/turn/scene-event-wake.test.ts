@@ -1,6 +1,6 @@
 import { runtimeSceneTaskSessionKey } from '@zhin.js/agent/runtime';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryConversationEventStore, type ConversationEvent, type ConversationRef } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type ConversationEvent, type ConversationRef } from '@zhin.js/im';
 import { SessionProfileStore, type TurnRequest } from '@zhin.js/agent';
 import { SceneEventWake } from '@zhin.js/agent/runtime';
 import { SceneEventIngress, SCENE_WAKE_INPUT_TEXT } from '@zhin.js/agent/runtime';

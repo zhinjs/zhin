@@ -11,7 +11,7 @@ import { execFile } from 'node:child_process';
 import { principalAllows, type HttpHost, type WsConnection } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import { hostChatRole, isMediaRef, toCanonicalSegments, type CapabilityId, type ChatRoleReader, type MessageElement } from 'zhin.js';
-import { EndpointDeliveryError, type MessageRef, type PlatformStandingLevel } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type MessageRef, type PlatformStandingLevel } from '@zhin.js/im';
 import {
   bindSandboxWsSocket,
   sandboxSocketOf,

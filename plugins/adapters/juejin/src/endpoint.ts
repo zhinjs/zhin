@@ -7,7 +7,7 @@
  * - 审批：`approveDraft()` 由人触发（Console「掘金评论审批」页或 `juejin-draft send <id>`），才会调用 `reply/publish` 真正发出。
  * - 风控（HTTP 403/429、非 JSON、`err_msg` 含频繁 / 验证码等）立即熔断，停止轮询与发送，不自动重试。
  */
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, type EndpointSendRequest, type EndpointTransportState } from 'zhin.js/adapter';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';

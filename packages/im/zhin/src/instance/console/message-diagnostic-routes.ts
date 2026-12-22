@@ -1,5 +1,5 @@
 import type { RuntimeMessageDiagnosticsReader } from '@zhin.js/core/runtime';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { isExplicitConsolePrincipal, jsonResponse, type HttpHost } from '@zhin.js/http';
 import { withNoStore } from './no-store.js';
 import type { ConsoleMessageDiagnostic } from '@zhin.js/console';

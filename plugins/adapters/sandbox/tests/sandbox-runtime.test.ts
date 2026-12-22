@@ -10,7 +10,7 @@ import { getProcessPeerRegistry } from 'zhin.js/adapter';
 import { endpointRuntimeOf } from '../../../../packages/im/adapter/src/endpoint-specification.js';
 import { createHttpHost } from '@zhin.js/http/node';
 import type { OutboundMessageService } from '@zhin.js/core/runtime';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { createSandboxReadinessGate, SandboxWsEndpoint } from '../src/endpoint.js';
 import {
   formatSandboxOutbound,

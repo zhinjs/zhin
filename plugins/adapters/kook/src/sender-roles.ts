@@ -12,7 +12,7 @@
  *   机器人自身身份（`inspectSelfStanding`）走同一套规则。
  */
 import { TtlLookupCache } from 'zhin.js/adapter';
-import type { PlatformStanding } from '@zhin.js/im-contract';
+import type { PlatformStanding } from '@zhin.js/im';
 import type { KookClientTransport } from './ws.js';
 
 const CACHE_TTL_MS = 60_000;

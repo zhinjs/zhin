@@ -1,4 +1,4 @@
-import type { ConversationRef, MessageRef } from '@zhin.js/im-contract';
+import type { ConversationRef, MessageRef } from '@zhin.js/im';
 import type { CapturedOutboundOperation } from '@zhin.js/kernel';
 import {
   MessageTypingIndicator, NativeTypingIndicator, NoneTypingIndicator, ReactionTypingIndicator,

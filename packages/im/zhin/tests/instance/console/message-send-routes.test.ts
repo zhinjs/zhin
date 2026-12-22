@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { withTestUsers } from '../utils/console-users.js';
 import { createHttpHost } from '@zhin.js/http/node';
 import { CONSOLE_ERROR_ID_PATTERN, CONSOLE_SEND_FAILURE_MESSAGES, isConsoleApiErrorBody } from '@zhin.js/console';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { untrustedContent } from '@zhin.js/core';
 import { registerMessageSendRoutes } from '../../../src/instance/console/message-send-routes.js';
 

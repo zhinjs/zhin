@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib';
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { describe, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import adapter from '../adapters/bilibili-live/index.js';
 import { BilibiliLiveEndpoint, type LiveSocket } from '../src/endpoint.js';
 import { LIVE_OP, resolveBilibiliLiveConfig } from '../src/protocol.js';

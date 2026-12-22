@@ -1,4 +1,4 @@
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { createTelegramStreaming } from '../src/streaming.js';
 import { TelegramClient } from '../src/telegram-client.js';
 import { resolveTelegramConfig } from '../src/protocol.js';

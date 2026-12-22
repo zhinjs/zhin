@@ -2,7 +2,7 @@
  * Configuration and pure message mapping between `@wchats/ipad` and Zhin.
  * No I/O here: everything is unit-testable without the SDK.
  */
-import { isMediaRef, type MediaRef, type Segment } from '@zhin.js/im-contract';
+import { isMediaRef, type MediaRef, type Segment } from '@zhin.js/im';
 import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
 
 export const ADAPTER_KEY = 'ipad-wechat';

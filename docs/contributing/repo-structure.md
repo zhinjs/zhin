@@ -11,7 +11,7 @@ title: 仓库结构
 | 目录 | 内容 |
 | --- | --- |
 | `basic/` | 基础层：`cli`、`database`、`logger`、`schedule`、`schema`（日志、数据库、配置校验、命令行） |
-| `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im-contract`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
+| `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
 | `packages/console/` | Remote Console 支撑包（`client`、`console`（契约：主入口 wire 协议，`/plugin`、`/entries` 子路径）、`layout`、`page`、`pagemanager`，以及 Console 与插件页面共用的组件库 `ui`（`@zhin.js/ui`，ADR 0063））。Host 提供 Server-Driven Blueprints 与 API，UI 在独立仓库 [zhin-console](https://github.com/zhinjs/console)（console.zhin.dev） |
 | `packages/host/` | Host 运行时：`http`（`@zhin.js/http`）、`mcp`（MCP Server）、`a2a`（A2A Server）、`gateway`（`@zhin.js/gateway`，管理网关，ADR 0054） |
 | `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`）、`scaffold-wizard`（配置向导）、`components`（纯 JSX 样式）、`tailwind`（静态工具类）、`html-renderer`（Shotium）、`speech` |
@@ -38,7 +38,7 @@ title: 仓库结构
 ```mermaid
 flowchart BT
   basic["logger · schema · schedule · database"] --> kernel["kernel"]
-  contract["im-contract · interaction"] --> features
+  contract["im · interaction"] --> features
   kernel --> features["adapter · command · component · middleware · handler"]
   features --> core["core"]
   kernel --> core
@@ -55,7 +55,7 @@ flowchart BT
 
 `packages/im/harness`（`@zhin.js/harness`）是 ADR 0048 的多 Agent 协作微内核（Mailbox、Authority、预算账本、Guard Kernel、Engagement Journal），不含 IM 概念；`packages/im/agent/src/collaboration/` 把它接到 Agent 运行时并提供协作工具，多 Bot 协作场所（Venue）在 `packages/im/core/src/venue/`。
 
-`kernel` 是底座（插件模型、Feature provider 与通用原语），`im-contract` 与 `interaction` 是 IM 契约；Feature 包在其上描述单一能力，
+`kernel` 是底座（插件模型、Feature provider 与通用原语），`im` 与 `interaction` 是 IM 契约；Feature 包在其上描述单一能力，
 `core` 负责组装 IM 链路。`kernel` 与 `ai` 不依赖任何 IM 层。唯一跨层装配点是
 `packages/im/zhin/src/instance/`（`zhin.js/instance`，ADR 0054 §0），在这里组合 IM、Agent 与 Console Host。
 `@zhin.js/gateway`（`packages/host/gateway`：Console 账号与权限、终端、项目配置与依赖事务）与

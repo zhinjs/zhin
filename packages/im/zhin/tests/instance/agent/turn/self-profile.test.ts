@@ -1,5 +1,5 @@
 import { adapterFeatureId } from '@zhin.js/adapter';
-import type { SelfProfilePort, SelfProfileSnapshot } from '@zhin.js/im-contract';
+import type { SelfProfilePort, SelfProfileSnapshot } from '@zhin.js/im';
 import { resolveRuntimeTurnContextState } from '@zhin.js/agent/runtime';
 
 const signal = new AbortController().signal;

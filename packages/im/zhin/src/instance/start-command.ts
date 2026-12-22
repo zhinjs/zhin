@@ -34,7 +34,7 @@ import {
   CONVERSATION_EVENT_MODEL,
   DatabaseConversationEventStore,
   type ConversationDbModel,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import { waitForDependencyTransaction } from './dependency-transaction-wait.js';
 import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/http';
 import { setLevel, getLogger, formatCompact, type LogLevelInput } from '@zhin.js/logger';

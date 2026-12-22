@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isMediaRef, type MediaRef } from '@zhin.js/im-contract';
+import { isMediaRef, type MediaRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import { downloadRemoteImageToTemp } from './upload.js';

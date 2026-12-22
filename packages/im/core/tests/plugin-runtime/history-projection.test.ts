@@ -1,5 +1,5 @@
 // #1250 sandbox-history-image-as-raw: one allowlist for what outbound segments become history.
-import { MemoryConversationEventStore, type ConversationRef } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type ConversationRef } from '@zhin.js/im';
 import { ConversationRuntime } from '../../src/plugin-runtime/im/conversation-runtime.js';
 import { raw } from '../../src/plugin-runtime/im/contracts.js';
 import { isPublicHttpUrl } from '../../src/built/segment-contract/media.js';

@@ -1,5 +1,5 @@
 import { jsx, type JSXElement, type JSXRenderable } from '@zhin.js/jsx';
-import type { MediaRef, Segment } from '@zhin.js/im-contract';
+import type { MediaRef, Segment } from '@zhin.js/im';
 import type { Message, SendContent } from '../plugin-runtime/im/contracts.js';
 import type { ActionSegmentData, ButtonData, KeyboardSegmentData } from '../built/interactive-segments/types.js';
 import type { MessageTagProps } from './intrinsic-elements.js';

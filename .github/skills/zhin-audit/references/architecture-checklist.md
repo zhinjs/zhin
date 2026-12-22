@@ -4,7 +4,7 @@
 
 - [ ] 以 `docs/concepts/architecture.md` 与各包 `package.json` 为准，运行 `pnpm check:architecture` 和 `pnpm check:domain-module-boundaries`。
 - [ ] `kernel → Feature packages`；Feature 包不反向依赖 Core。
-- [ ] `im-contract` 保持传输中立；kernel 与 ai 不引入 Adapter、Endpoint、Message 等 IM 概念。
+- [ ] `im` 保持传输中立；kernel 与 ai 不引入 Adapter、Endpoint、Message 等 IM 概念。
 - [ ] `basic/cli` 是唯一 composition root；低层包不直接装配 Host 或上层实现。
 
 ## Plugin Runtime 与 Resource

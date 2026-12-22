@@ -25,5 +25,5 @@ export function isAgentForbiddenWorkroomReference(spec) {
 export function isForbiddenDomainSpecifier(spec) {
   if (spec.startsWith('.') || spec.startsWith('/')) return false;
   if (spec.startsWith('node:')) return false;
-  return spec !== '@zhin.js/im-contract' && !spec.startsWith('@zhin.js/im-contract/');
+  return spec !== '@zhin.js/im' && !spec.startsWith('@zhin.js/im/');
 }

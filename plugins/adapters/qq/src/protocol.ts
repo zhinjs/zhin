@@ -6,7 +6,7 @@ import {
 } from 'zhin.js/adapter';
 /** QQ Official Bot protocol helpers. Canonicalization is owned by Core. */
 
-import { EndpointDeliveryError, type ConversationKind, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationKind, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { resolveQqIntents } from './qq-intents.js';
 import { DEFAULT_QQ_SDK_LOG_LEVEL, isQqSdkLogLevel, QQ_SDK_LOG_LEVELS, type QqSdkLogLevel } from './sdk-logger.js';

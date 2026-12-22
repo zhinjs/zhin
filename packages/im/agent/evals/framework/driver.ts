@@ -4,7 +4,7 @@ import { runWithAgentTurnConfiguration } from '../../src/turn/agent-turn-context
 import { createScopedPerceptionFactory } from '../../src/media/scoped-perception.js';
 import { renderAgentOutput } from '../../src/outbound/agent-output.js';
 import { deliveredTextDigest, plannedReplyTexts } from '../../src/session/context-provenance.js';
-import type { ConversationContextBlock, ConversationRef, MessageRef } from '@zhin.js/im-contract';
+import type { ConversationContextBlock, ConversationRef, MessageRef } from '@zhin.js/im';
 import { ConversationRuntime } from '../../../core/src/plugin-runtime/im/conversation-runtime.js';
 /**
  * Engine driver: assembles the smallest real host (ZhinAgent + AgentCore +

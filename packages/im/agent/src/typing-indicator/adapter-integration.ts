@@ -10,7 +10,7 @@ import type { TypingIndicatorOptions } from './index.js';
 
 /**
  * One conversation kind of an Endpoint's capability profile, as far as activity feedback needs it.
- * Structurally a subset of `EndpointKindCapabilities` (`@zhin.js/im-contract`).
+ * Structurally a subset of `EndpointKindCapabilities` (`@zhin.js/im`).
  */
 export interface ActivityFeedbackKindCapabilities {
   readonly feedback?: Readonly<{

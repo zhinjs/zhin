@@ -1,5 +1,5 @@
 import { createOnebot11SelfProfile } from './self-profile.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 /**
  * OneBot11 WS client endpoint — outbound connect to OneBot implementation.
  */

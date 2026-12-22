@@ -34,7 +34,7 @@ import {
   type QrLoginProvider,
 } from '../src/login/index.js';
 import type { MusicInfo, MusicSource } from '../src/types.js';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 
 function conversation(endpointId: string, id: string): ConversationRef {
   return { endpoint: { adapter: 'test', id: endpointId }, kind: 'group', id };

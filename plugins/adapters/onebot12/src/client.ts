@@ -1,6 +1,6 @@
 import { readOnebot12Response } from './response.js';
 export { readOnebot12Response } from './response.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import {
   OneBotV12Client,
   type OneBotV12Event as ImHelperOneBot12Event,

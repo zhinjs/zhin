@@ -9,7 +9,7 @@
  * - 不落盘：所有状态都在内存里，且有上限。
  */
 import WebSocket from 'ws';
-import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification,
   createEndpointLifecycle,

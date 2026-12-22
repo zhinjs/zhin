@@ -4,7 +4,7 @@ import type {
   RuntimeSnapshot,
 } from '@zhin.js/kernel';
 import { activeCapabilityKinds, resolveStaticCapabilities, type AdapterCapabilityProfile } from '@zhin.js/adapter';
-import type { ConversationKind, ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationKind, ConversationRef } from '@zhin.js/im';
 import { htmlToFallbackText } from '../../built/html-to-text.js';
 import { flattenOutboundArray } from '../../built/outbound-content-arrays.js';
 import { toCanonicalSegments } from '../../built/generic-segment-mapper.js';

@@ -3,7 +3,7 @@ import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, d
   endpointEventGatewayToken, endpointSpec, type Endpoint, type EndpointSendRequest, type EndpointStreaming } from '@zhin.js/adapter';
 import { SnapshotStore, createCapabilitySlot, createSnapshotView, rootPluginId,
   type SnapshotState, type TokenId } from '@zhin.js/kernel';
-import { EndpointDeliveryError, MemoryConversationEventStore, type MessageRef, type Segment } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, MemoryConversationEventStore, type MessageRef, type Segment } from '@zhin.js/im';
 import { MiddlewareIndex, defineMiddleware, middlewareFeatureId, type MiddlewareDefinition } from '@zhin.js/middleware';
 import { MemoryDesiredRepository } from '../../../../../plugins/adapters/test-utils/desired-repository.js';
 import { ImRuntime, type OutboundEnvelope, type ReplyStreamSnapshot } from '../../src/plugin-runtime/im/index.js';

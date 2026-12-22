@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { createNapCatEndpointControl } from './control.js';
 import { toCanonicalSegments } from '@zhin.js/core';
 /**

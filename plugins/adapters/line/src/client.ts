@@ -1,5 +1,5 @@
 import { LineApiClient } from './api-client.js';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 /**
  * LineClient — lifecycle, outbound, admit, OpenAPI helpers for agent tools.
  */

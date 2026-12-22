@@ -3,7 +3,7 @@ import { resolveLocale } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { EndpointDeliveryError, type DeliveryReceipt, type MessageRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type DeliveryReceipt, type MessageRef } from '@zhin.js/im';
 import type { NotificationRouter } from './assistant/notification-router.js';
 import type { ScheduleJob, ScheduleJobExecutionPlan, ScheduleJobProvenance } from './assistant/types.js';
 import { scheduleJobCreatorFromPrincipal } from './assistant/job-creator.js';

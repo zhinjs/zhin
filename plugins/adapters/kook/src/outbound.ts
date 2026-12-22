@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Sendable } from 'kook-client';
-import { EndpointDeliveryError, isMediaRef, type MessageRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, isMediaRef, type MessageRef } from '@zhin.js/im';
 import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import { createEndpointOperation, type EndpointRecallRequest, type EndpointSendRequest } from 'zhin.js/adapter';
 import { formatOutboundKmarkdown } from './protocol.js';

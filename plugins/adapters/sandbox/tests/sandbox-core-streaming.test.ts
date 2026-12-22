@@ -2,7 +2,7 @@ import WebSocket from 'ws';
 import { AdapterIndex, adapterFeatureId, endpointEventGatewayToken } from '@zhin.js/adapter';
 import { createCapabilitySlot, createSnapshotView, SnapshotStore, rootPluginId, projectLocaleToken, type SnapshotState } from 'zhin.js';
 import { ImRuntime, type CoreReplyStream, type ReplyStreamSnapshot } from '@zhin.js/core/runtime';
-import { MemoryConversationEventStore } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore } from '@zhin.js/im';
 import { httpHostToken } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
 import sandboxAdapter from '../adapters/sandbox/index.js';

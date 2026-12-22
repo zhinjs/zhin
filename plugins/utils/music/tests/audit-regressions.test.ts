@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import selectionMiddleware from '../middlewares/music-selection/index.js';
 import { MusicSearchSessions, sessionKey } from '../src/session.js';
 import { QrLoginRuntime, type QrLoginProvider, type QrPollResult } from '../src/login/index.js';

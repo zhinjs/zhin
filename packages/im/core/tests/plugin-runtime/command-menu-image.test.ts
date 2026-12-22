@@ -3,7 +3,7 @@ import {
   childPluginId, createCapabilitySlot, featureId, htmlRendererToken, rootPluginId,
   type HtmlRendererHost, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { getLogger } from '@zhin.js/logger';
 import { jsx } from '@zhin.js/jsx';
 import { projectOutboundPayload } from '../../src/plugin-runtime/im/outbound-renderer.js';
