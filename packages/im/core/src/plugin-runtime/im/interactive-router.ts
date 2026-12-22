@@ -208,13 +208,20 @@ export function collectQuickReplies(payload: unknown, askedBy?: string): QuickRe
 /** What may accompany a typed number: anything else (an image, a file) makes it a message of its own. */
 const NUMBER_COMPANIONS: ReadonlySet<string> = new Set(['text', 'mention', 'at', 'reply']);
 /** A line that starts with a number, as in a list the reader picks from: `1. …`, `**2、…`, `(3) …`, `4 - …`, `5️⃣`, `| 6 |`. */
-const NUMBERED_LINE = /^[ \t>*_#|-]*[(（【[]?(\d{1,6})(?:\uFE0F?\u20E3|[ \t]*[.、,，)）】\]:：|](?!\d)|[ \t]+[-–—][ \t])/u;
+const NUMBERED_LINE = /^[ \t>*_#|-]*[(（【[]?(\d{1,6})(?:\uFE0F?\u20E3|[ \t]*[、，)）】\]|]|[ \t]*[.,:：](?!\d)|[ \t]+[-–—][ \t])/u;
 /** `①` … `⑳`. */
 const CIRCLED_LINE = /^[ \t>*_#|-]*([\u2460-\u2473])/u;
 
 /** A number with nothing around it: no mention, no quote. */
 function isBareNumber(input: { readonly content: string; readonly segments?: readonly Segment[] }): boolean {
   return /^\d+$/u.test(input.content.trim()) && (input.segments ?? []).every(segment => segment.type === 'text');
+}
+
+/** The text next to any mention; the segments know where a display name with spaces ends. */
+function typedText(message: Message): string {
+  return message.segments?.some(segment => segment.type === 'mention' || segment.type === 'at')
+    ? message.segments.map(segment => segment.type === 'text' ? String(segment.data.text ?? '') : '').join('').trim()
+    : stripInteractiveCommandText(message.content);
 }
 
 /** The numbers a payload's text lists line by line. */
@@ -450,7 +457,9 @@ export class RuntimeInteractiveRouter<Admission = never> {
     if (!raw) return false;
     const payload = resolvePayloadFromText(raw, Object.assign({}, ...live.map(entry => entry.map)));
     if (payload === undefined) return false;
-    const owner = live.filter(entry => Object.values(entry.map).includes(payload)).at(-1);
+    // Two keyboards may offer the same payload: the typed label says which one is meant.
+    const owner = live.filter(entry => entry.map[raw] === payload).at(-1)
+      ?? live.filter(entry => Object.values(entry.map).includes(payload)).at(-1);
     if (!owner || !this.#isQuickReply(owner, payload)) return true;
     // A quick reply claims only the bare number of the person it answered; a mention or a quote
     // already says which bot is meant.
@@ -500,7 +509,7 @@ export class RuntimeInteractiveRouter<Admission = never> {
    */
   resolveQuickReply(message: Message, snapshot?: RuntimeSnapshot, addressed = false): string | undefined {
     if (message.segments?.some(segment => !NUMBER_COMPANIONS.has(segment.type))) return undefined;
-    const number = stripInteractiveCommandText(message.content);
+    const number = typedText(message);
     const entry = this.#quickReplyEntry(message.conversation, message.generation, number, snapshot);
     if (!entry) return undefined;
     const mayPick = addressed || message.conversation.kind === 'private'

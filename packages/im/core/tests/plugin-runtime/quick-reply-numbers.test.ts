@@ -14,7 +14,7 @@ const pick = (router: RuntimeInteractiveRouter, bot: string, content = '1') => r
   new Message({ conversation: at(bot), content, sender: { id: 'alice' } }, { generation: 1, reply: async () => ({ status: 'sent' }) }));
 
 describe('quick reply numbers', () => {
-  it.each(['1. 北京', '**1、** 北京', '(1) 北京', '【1】北京', '① 北京', '1️⃣ 北京', '1 - 北京', '| 1 | 北京 |', '请选择：\n > 1) 北京'])(
+  it.each(['1. 北京', '**1、** 北京', '(1) 北京', '【1】北京', '① 北京', '1️⃣ 北京', '1 - 北京', '1、3天行程', '1)2024', '| 1 | 北京 |', '请选择：\n > 1) 北京'])(
     'gives the number up to the list %j', text => {
       const router = routerWith('a');
       router.releaseQuickReplyNumbers(at('a'), [{ type: 'markdown', data: { content: text } }]);
@@ -33,6 +33,20 @@ describe('quick reply numbers', () => {
     const started = performance.now();
     router.releaseQuickReplyNumbers(at('a'), '\n'.repeat(200_000));
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('goes by the typed number when two keyboards offer the same text', () => {
+    const router = routerWith('a');
+    router.rememberFallback(at('a'), 1, { 1: 'go on' }, { quickReplies: { payloads: new Set(['go on']), askedBy: 'bob' } });
+    const claims = (content: string, sender: string) => router.resolvesLiveFallback(at('a'), 1, { content }, undefined, sender);
+    expect([claims('2', 'alice'), claims('2', 'bob'), claims('3', 'alice'), claims('3', 'bob')]).toEqual([true, false, false, true]);
+  });
+
+  it('reads the number next to a mention whose display name has spaces', () => {
+    const message = new Message({ conversation: at('a'), content: '@My Bot 1', sender: { id: 'bob' },
+      segments: [{ type: 'mention', data: { target: 'bot' } }, { type: 'text', data: { text: ' 1' } }] },
+    { generation: 1, reply: async () => ({ status: 'sent' }) });
+    expect(routerWith('a').resolveQuickReply(message, undefined, true)).toBe('/reset');
   });
 
   it('means the newest bot of a shared group, and leaves a mention or a quote to normal routing', () => {
