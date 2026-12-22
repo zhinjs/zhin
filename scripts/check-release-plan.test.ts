@@ -696,6 +696,52 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
     });
 
+    describe('version PR queued behind a PR with its own changeset', () => {
+      const pretty = (version: string, extra = {}) =>
+        `${JSON.stringify({ name: '@test/demo', version, type: 'module', files: ['src'], license: 'MIT', ...extra }, null, 2)}\n`;
+      function queued({ ahead = {}, versionPr }: { ahead?: object; versionPr?: (repo: ReturnType<typeof fixture>) => void } = {}) {
+        const repo = fixture();
+        repo.write('packages/demo/package.json', pretty('1.1.0'));
+        repo.commit();
+        repo.git('checkout', '-qb', 'changeset-release/main');
+        repo.write('packages/demo/package.json', pretty('1.1.1'));
+        repo.write('packages/demo/CHANGELOG.md', '# Demo\n\n## 1.1.1\n\n### Patch Changes\n\nFix demo.\n\n## 1.1.0\n');
+        rmSync(path.join(repo.root, '.changeset/fix.md'));
+        repo.commit();
+        versionPr?.(repo);
+        repo.git('checkout', '-q', 'main');
+        repo.write('.changeset/ahead.md', '---\n"@test/demo": patch\n---\nQueued ahead.\n');
+        repo.write('packages/demo/src/index.ts', 'export const value = 2;\n');
+        repo.write('packages/demo/package.json', pretty('1.1.0', ahead));
+        repo.commit();
+        const base = repo.git('rev-parse', 'HEAD');
+        repo.git('merge', '--no-ff', '-qm', 'Merge version PR', 'changeset-release/main');
+        return repo.check({ PR_SCOPE_BASE: base });
+      }
+
+      it('accepts the bump of a package the other changeset plans', () => {
+        const result = queued();
+        expect(result.output).toContain('Release plan check passed');
+        expect(result.status).toBe(0);
+      });
+
+      it('accepts it when the PR ahead edited the same package.json', () => {
+        const result = queued({ ahead: { sideEffects: false } });
+        expect(result.output).toContain('Release plan check passed');
+        expect(result.status).toBe(0);
+      });
+
+      it('still rejects a change made on top of the version commit', () => {
+        const result = queued({ versionPr: (repo) => {
+          repo.write('packages/demo/src/extra.ts', 'export {};\n');
+          repo.commit();
+        } });
+        expect(result.status).toBe(1);
+        expect(result.output).toContain('packages/demo/src/extra.ts');
+        expect(result.output).not.toContain('packages/demo/package.json');
+      });
+    });
+
     it('measures from the merge base, ignoring changes main made after the PR branched', () => {
       const repo = fixture();
       const branchPoint = branch(repo);
