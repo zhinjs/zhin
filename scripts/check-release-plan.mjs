@@ -173,6 +173,20 @@ function readVersionTags() {
   return { existingTags, tagToCommit, tagDates };
 }
 
+function isMergeCommit(commit) {
+  return spawnSync('git', ['rev-parse', '--quiet', '--verify', `${commit}^2`], { cwd: root }).status === 0;
+}
+
+/** The tree of `base` with `commit` merged in and nothing else (conflicts keep their markers). */
+function mergedTree(base, commit) {
+  const result = spawnSync('git', ['merge-tree', '--write-tree', '--no-messages', '--name-only', base, commit], { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0 && result.status !== 1) {
+    process.stderr.write(result.stderr ?? '');
+    process.exit(1);
+  }
+  return result.stdout.split('\n')[0];
+}
+
 function readWorkspacePackagesWithVersionTags({ packages, existingTags, tagToCommit }, plannedPackages, approvedMinors, candidateRange) {
   const evidenceCache = new Map();
   const versionedBaselines = new Map();
@@ -183,14 +197,23 @@ function readWorkspacePackagesWithVersionTags({ packages, existingTags, tagToCom
     // its version commit recognised. Only packages the candidate touched are worth the lookup.
     if (plannedPackages.has(pkg.name)
       && !candidateRange?.changedFiles.some((file) => file.startsWith(`${pkg.directory}/`))) continue;
-    const baseline = findVersionedReleaseBaseline({
+    const find = (ref) => findVersionedReleaseBaseline({
       root,
       directory: pkg.directory,
       name: pkg.name,
       version: pkg.version,
       evidenceCache,
       approvedMinors,
+      ref,
     });
+    let baseline = find('HEAD');
+    // When both sides edited package.json, the merge commit itself carries the bump. As a baseline
+    // it would hide everything else it merged, so follow the merged branch to the version commit.
+    while (candidateRange && baseline && isMergeCommit(baseline)) {
+      const inner = find(`${baseline}^2`);
+      if (!inner) break;
+      baseline = inner;
+    }
     if (baseline) versionedBaselines.set(pkg.name, baseline);
   }
   const missingTags = findMissingVersionTags({
@@ -263,7 +286,7 @@ function readCandidateRange() {
     process.exit(1);
   }
   const mergeBase = gitOutput(['merge-base', base, 'HEAD']);
-  const changedFiles = gitOutput(['diff', '--name-only', `${mergeBase}..HEAD`]).split('\n').filter(Boolean);
+  const changedFiles = gitOutput(['diff', '--no-renames', '--name-only', `${mergeBase}..HEAD`]).split('\n').filter(Boolean);
   const ownChangesets = gitOutput(['diff', '--name-only', '--diff-filter=d', `${mergeBase}..HEAD`, '--', '.changeset'])
     .split('\n')
     .filter((file) => /^\.changeset\/[^/]+\.md$/u.test(file) && !/^\.changeset\/README\.md$/iu.test(file));
@@ -283,19 +306,18 @@ function readCandidatePlannedPackages(range) {
 
 /**
  * Per package: files the candidate changed. When the package's release baseline (its version tag,
- * or the version commit awaiting a tag) is in the candidate's own commits (`mergeBase..HEAD`), only files also
- * changed after it by the candidate's own commits count, so a version PR's bump (alone or in a
- * merge group) is not an unreleased change, even when main edited the same file meanwhile. A baseline at or before the merge base filters nothing: a PR that reverts a file main
- * changed after the tag still changes the package.
+ * or the version commit awaiting a tag) is in the candidate's own commits (`mergeBase..HEAD`), only
+ * files that differ from the merge base with just that baseline merged in count: a version PR's
+ * bump (alone or in a merge group) is not an unreleased change, whatever main changed meanwhile,
+ * and anything else in the candidate is. A baseline at or before the merge base filters nothing:
+ * a PR that reverts a file main changed after the tag still changes the package.
  */
 function readCandidateCoveragePackages({ packages, tagToCommit, versionedBaselines }, range) {
   const diffByBaseline = new Map();
   const changedSince = (baselineCommit) => {
     if (!diffByBaseline.has(baselineCommit)) {
-      const lines = (args) => gitOutput(args).split('\n').filter(Boolean);
-      // --remerge-diff lists a merge's files only where it differs from the automatic merge.
-      const own = new Set(lines(['log', '--remerge-diff', '--name-only', '--format=', 'HEAD', `^${baselineCommit}`, `^${range.mergeBase}`]));
-      diffByBaseline.set(baselineCommit, new Set(lines(['diff', '--name-only', `${baselineCommit}..HEAD`]).filter((file) => own.has(file))));
+      const expected = mergedTree(range.mergeBase, baselineCommit);
+      diffByBaseline.set(baselineCommit, new Set(gitOutput(['diff', '--no-renames', '--name-only', expected, 'HEAD']).split('\n').filter(Boolean)));
     }
     return diffByBaseline.get(baselineCommit);
   };

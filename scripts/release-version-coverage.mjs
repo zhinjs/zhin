@@ -179,7 +179,7 @@ export function findMinorLineViolations({
 // output as the baseline, and still check for package changes after that commit.
 // A package may also be versioned X.Y.Z → X.(Y+1).0 from its own minor declaration, but only
 // when `approvedMinors.get(name).version` is exactly the version package.json now carries.
-export function findVersionedReleaseBaseline({ root, directory, name, version, evidenceCache = new Map(), approvedMinors = new Map() }) {
+export function findVersionedReleaseBaseline({ root, directory, name, version, evidenceCache = new Map(), approvedMinors = new Map(), ref = 'HEAD' }) {
   const git = (...args) => {
     const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
     if (result.status !== 0) throw new Error(result.stderr || 'Failed to read release history');
@@ -190,7 +190,7 @@ export function findVersionedReleaseBaseline({ root, directory, name, version, e
     return result.status === 0 ? result.stdout : undefined;
   };
   const manifestFile = `${directory}/package.json`;
-  const commits = git('log', '--format=%H', 'HEAD', '--', manifestFile).trim().split('\n').filter(Boolean);
+  const commits = git('log', '--format=%H', ref, '--', manifestFile).trim().split('\n').filter(Boolean);
   for (const commit of commits) {
     const currentText = readAt(commit, manifestFile);
     const previousText = readAt(`${commit}^`, manifestFile);
