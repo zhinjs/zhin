@@ -193,6 +193,7 @@ it('migrates an active TTT scope without losing state or related rows and drains
       config: {},
       args: [],
       use: () => services,
+      project: () => ({ turnCapabilities: () => undefined }),
       locale: 'en',
       formatCommand: () => 'ttt',
     } as never);

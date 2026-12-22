@@ -1,6 +1,7 @@
 import { createTranslator, resolveLocale } from 'zhin.js/i18n';
-import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { channelKey, type GameReply } from '@zhin.js/game-kit';
 import type { TttSessionRow } from './models.js';
+import type { TttPlayer } from './ttt-player.js';
 import { buildBoardInteractive } from './board-view.js';
 import {
   applyMove,
@@ -35,8 +36,8 @@ export function isBotSession(session: TttSessionRow): boolean {
 }
 
 export interface TttBoardView {
-  /** Exact player scene determines the declared platform presentation. */
-  readonly player: Pick<GamePlayer, 'target'>;
+  /** The player's scene and its declared button capability determine the presentation. */
+  readonly player: Pick<TttPlayer, 'target' | 'nativeButtons'>;
   readonly session: TttSessionRow;
   readonly statusLine: string;
   readonly terminal?: boolean;
@@ -54,7 +55,7 @@ export function renderBoard(input: TttBoardView): GameReply {
     statusLine,
     turnMark: session.turn as Cell,
     terminal,
-    omitAsciiBoard: message.target.endpoint.adapter === 'qq',
+    omitAsciiBoard: message.nativeButtons,
     highlight,
     channelType: message.target.kind,
   });
@@ -64,7 +65,7 @@ export function renderBoard(input: TttBoardView): GameReply {
 
 export async function restartFromTerminal(
   services: SessionServices,
-  message: GamePlayer,
+  message: TttPlayer,
   sessionId: string,
 ): Promise<GameReply | null> {
   return services.session.runInScope({ scope: channelKey(message), run: async () => {
@@ -102,7 +103,7 @@ function playerIdForTurn(session: TttSessionRow): string {
 
 export async function handleMove(
   services: SessionServices,
-  message: GamePlayer,
+  message: TttPlayer,
   sessionId: string,
   cell: number,
 ): Promise<GameReply | null> {
@@ -172,7 +173,7 @@ export async function handleMove(
 
 async function runBotMove(
   services: SessionServices,
-  message: GamePlayer,
+  message: TttPlayer,
   session: TttSessionRow,
 ): Promise<GameReply | null> {
   const board = parseBoard(session.board);
@@ -183,14 +184,14 @@ async function runBotMove(
   const fakeMessage = {
     ...message,
     sender: { ...message.sender, id: BOT_ID, name: '机器人' },
-  } as GamePlayer;
+  } as TttPlayer;
 
   return handleMove(services, fakeMessage, session.id, cell);
 }
 
 export async function startBotGame(
   services: SessionServices,
-  message: GamePlayer,
+  message: TttPlayer,
 ): Promise<GameReply> {
   return services.session.runInScope({ scope: channelKey(message), run: async () => {
     const ch = channelKey(message);
@@ -216,7 +217,7 @@ export async function startBotGame(
 
 export async function startPvpGame(
   services: SessionServices,
-  message: GamePlayer,
+  message: TttPlayer,
   playerX: TttPlayerRef,
   playerO: TttPlayerRef,
 ): Promise<GameReply> {

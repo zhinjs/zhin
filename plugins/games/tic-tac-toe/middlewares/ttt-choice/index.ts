@@ -1,6 +1,7 @@
 import { replyGameOperation, channelKey, gamePlayerFromInput, matchesGameTextFallback, parseChoicePayload, resolveGameTextPayload } from '@zhin.js/game-kit';
 import { defineMiddleware } from 'zhin.js/middleware';
 import type { Message } from '@zhin.js/core/runtime';
+import { withButtonCapability } from '../../src/ttt-player.js';
 import { resolveGameServices } from '../../src/runtime-store.js';
 import { buildFallbackMap, TTT_PREFIX, parseTttPayload } from '../../src/board-view.js';
 import { emptyBoard, parseBoard } from '../../src/engine.js';
@@ -34,7 +35,7 @@ export default defineMiddleware<Message>({
         const session = await services.session.getById(restart.sessionId);
         if (session?.channel_key === ch) {
           await replyGameOperation({ session: services.session, player: message, reply: content => context.input.$reply(content), input: context.input,
-      run: () => restartFromTerminal(services, message, restart.sessionId) });
+      run: () => restartFromTerminal(services, withButtonCapability(context, message), restart.sessionId) });
           return;
         }
       }
@@ -43,7 +44,7 @@ export default defineMiddleware<Message>({
         const session = await services.session.getById(move.sessionId);
         if (session?.channel_key === ch) {
           await replyGameOperation({ session: services.session, player: message, reply: content => context.input.$reply(content), input: context.input,
-      run: () => handleMove(services, message, move.sessionId, move.cell) });
+      run: () => handleMove(services, withButtonCapability(context, message), move.sessionId, move.cell) });
           return;
         }
       }
@@ -69,6 +70,6 @@ export default defineMiddleware<Message>({
       return;
     }
     await replyGameOperation({ session: services.session, player: message, reply: content => context.input.$reply(content), input: context.input,
-      run: () => handleMove(services, message, session.id, move.cell) });
+      run: () => handleMove(services, withButtonCapability(context, message), session.id, move.cell) });
   },
 });

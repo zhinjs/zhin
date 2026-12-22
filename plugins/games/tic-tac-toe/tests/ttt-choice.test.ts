@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import middleware from '../middlewares/ttt-choice/index.ts';
 import { startBotGame } from '../src/game-flow.js';
 import { channelKey, createMemoryGameServices } from '@zhin.js/game-kit';
+import { createAdapterFixture } from './adapter-fixture.js';
 import { createServices, type SessionServices } from '../src/session-service.js';
 
 const replies: string[] = [];
@@ -18,6 +19,8 @@ $reply: async (reply: unknown) => {
     } };
 }
 
+const adapters = createAdapterFixture();
+
 function makeCtx(input: unknown) {
   return {
     input,
@@ -25,6 +28,7 @@ function makeCtx(input: unknown) {
     generation: 0,
     config: {},
     use: () => services,
+    project: () => adapters,
   } as never;
 }
 

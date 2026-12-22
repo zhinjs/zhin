@@ -1,6 +1,7 @@
 import { createTranslator } from 'zhin.js/i18n';
 import { formatGameHelp, gameCommandHint, gameCommandFeedback, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import { formatPlayerWithMark, formatRosterLine } from './player-label.js';
+import type { TttPlayer } from './ttt-player.js';
 import { startBotGame, startPvpGame } from './game-flow.js';
 import type { SessionServices } from './session-service.js';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
@@ -13,7 +14,7 @@ export const TTT_HELP = getTttHelp();
 
 export async function runTttCommand(
   services: SessionServices,
-  message: GamePlayer,
+  message: TttPlayer,
   action: string,
 ): Promise<GameReply> {
   return services.session.runInScope({ scope: channelKey(message), run: async () => {
