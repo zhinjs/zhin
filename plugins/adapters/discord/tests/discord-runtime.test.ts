@@ -463,7 +463,7 @@ describe('discord quick replies', () => {
       const [quick, game, callback] = receive.mock.calls.map(call => (call as unknown[])[0]);
       // The action segment stays: a click never answers a pending confirmation or approval by its text.
       expect(quick).toMatchObject({ content: '/help', mentioned: true, metadata: { payload: '/help' },
-        segments: [{ type: 'action', data: { payload: '/help' } }] });
+        segments: [{ type: 'action', data: { payload: '/help' } }, { type: 'text', data: { text: '/help' } }] });
       expect(game).toMatchObject({ content: '[action: ttt:s1:new]', segments: [{ type: 'action', data: { payload: 'ttt:s1:new' } }] });
       expect(game).not.toHaveProperty('mentioned');
       expect(callback).toMatchObject({ content: '[action: vote]' });
@@ -478,6 +478,9 @@ describe('discord quick replies', () => {
     expect(body.content).toBe(`pick\n搜索：${long}`);
     expect(body.components?.[0]?.components.map(button => button.label)).toEqual(['帮助']);
     expect(formatOutboundBody(keyboard({ label: '搜索', payload: long, mode: 'command' }))).toEqual({ content: `搜索：${long}` });
+    // After text that follows the keyboard, and never past the limit that would refuse the whole message.
+    expect(formatOutboundBody([...keyboard({ label: '搜索', payload: long, mode: 'command' }), { type: 'text', data: { text: 'tail' } }]).content).toBe(`tail\n搜索：${long}`);
+    expect(formatOutboundBody([{ type: 'text', data: { text: 'a'.repeat(1950) } }, ...keyboard({ label: '搜索', payload: long, mode: 'command' })]).content).toBe('a'.repeat(1950));
   });
 });
 

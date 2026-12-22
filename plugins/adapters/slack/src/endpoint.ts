@@ -316,7 +316,8 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
         // A quick reply is addressed to the bot, like the command its user would have typed.
         content: command ?? formatInteractionContent(payload),
         ...(command !== undefined ? { mentioned: true } : {}),
-        segments: [{ type: 'action', data: { id: actionTs, payload: payload.actions[0].value ?? payload.actions[0].action_id, ...(messageTs ? { sourceMessageId: messageTs } : {}) } }],
+        segments: [{ type: 'action', data: { id: actionTs, payload: payload.actions[0].value ?? payload.actions[0].action_id, ...(messageTs ? { sourceMessageId: messageTs } : {}) } },
+          ...(command !== undefined ? [{ type: 'text' as const, data: { text: command } }] : [])],
         sender: { id: userId },
         endpointId: this.#options.config.id,
         metadata: Object.freeze({

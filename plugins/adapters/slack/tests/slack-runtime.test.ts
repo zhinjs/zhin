@@ -555,7 +555,7 @@ it('delivers a clicked quick reply as the text the user would have typed', async
     const [quick, game, callback] = receive.mock.calls.map(call => (call as unknown[])[0]);
     // The action segment stays: a click never answers a pending confirmation or approval by its text.
     expect(quick).toMatchObject({ content: '/help', mentioned: true, metadata: { actionId: 'reply-1' },
-      segments: [{ type: 'action', data: { payload: '/help' } }] });
+      segments: [{ type: 'action', data: { payload: '/help' } }, { type: 'text', data: { text: '/help' } }] });
     expect(game).toMatchObject({ content: '[action: again 再来一局]', segments: [{ type: 'action', data: { payload: 'ttt:s1:new' } }] });
     expect(game).not.toHaveProperty('mentioned');
     expect(callback).toMatchObject({ content: '[action: plain 投票]' });

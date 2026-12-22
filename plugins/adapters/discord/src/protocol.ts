@@ -322,6 +322,7 @@ export function formatInboundContent(msg: DiscordInboundMessage): string {
  */
 const COMMAND_ID_PREFIX = 'cmd>';
 const CUSTOM_ID_LIMIT = 100;
+const CONTENT_LIMIT = 2000;
 const INTERACTIVE_PAYLOAD = /^[a-z0-9_]+:[^:\s]+:[a-z0-9_-]+$/i;
 
 function quickReplyOf(button: { payload?: string; url?: string; mode?: string }): string | undefined {
@@ -392,16 +393,17 @@ export function formatInboundSegments(msg: DiscordInboundMessage): Segment[] {
  * 与 formatButtonContent / metadata.payload 同源。
  */
 export function formatButtonSegments(interaction: DiscordButtonInbound): Segment[] {
+  const { payload, command } = readButtonPayload(interaction);
   return [{
     type: 'action',
     data: {
       id: interaction.id,
-      payload: readButtonPayload(interaction).payload,
+      payload,
       ...(interaction.sourceMessageId
         ? { sourceMessageId: interaction.sourceMessageId }
         : {}),
     },
-  }];
+  }, ...(command ? [{ type: 'text', data: { text: payload } }] : [])];
 }
 
 /**
@@ -433,6 +435,7 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
   const embeds: Record<string, unknown>[] = [];
   const files: Array<{ name: string; url?: string; file?: string; base64?: string }> = [];
   let components: DiscordOutboundBody['components'];
+  const longReplies: string[] = [];
   let reply: DiscordOutboundBody['reply'];
 
   for (const item of segments) {
@@ -526,7 +529,7 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
         }>>;
         for (const button of rows.flat()) {
           const command = quickReplyOf(button);
-          if (exceedsCustomId(command)) content += `${content && !content.endsWith('\n') ? '\n' : ''}${button.label}：${command}`;
+          if (exceedsCustomId(command)) longReplies.push(`${button.label}：${command}`);
         }
         const shown = rows.map(row => row.filter(button => !exceedsCustomId(quickReplyOf(button)))).filter(row => row.length > 0);
         if (shown.length === 0) break;
@@ -560,8 +563,15 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
     }
   }
 
+  content = content.trim();
+  // Written last and only as far as they fit: the answer itself must still be sendable.
+  for (const line of longReplies) {
+    const next = content ? `${content}\n${line}` : line;
+    if (next.length <= CONTENT_LIMIT) content = next;
+  }
+
   return {
-    ...(content.trim() ? { content: content.trim() } : {}),
+    ...(content ? { content } : {}),
     ...(embeds.length > 0 ? { embeds: embeds.slice(0, 10) } : {}),
     ...(files.length > 0 ? { files } : {}),
     ...(components ? { components } : {}),
