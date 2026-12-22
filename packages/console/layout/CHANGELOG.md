@@ -1,5 +1,14 @@
 # @zhin.js/layout
 
+## 1.1.36
+
+### Patch Changes
+
+- Updated dependencies [685715d]
+- Updated dependencies [02669c6]
+- Updated dependencies [b2d50f9]
+  - @zhin.js/kernel@1.8.2
+
 ## 1.1.35
 
 ### Patch Changes
