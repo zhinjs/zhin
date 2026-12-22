@@ -110,7 +110,7 @@ export function bareUrlHost(url: URL): string {
 }
 
 /** SNI carries a host name without the trailing root dot (RFC 6066 §3); `media.example.` → `media.example`. */
-function sniHostName(url: URL): string | undefined {
+export function sniHostName(url: URL): string | undefined {
   const host = bareUrlHost(url);
   if (isIP(host)) return undefined;
   const name = host.replace(/\.+$/u, '');
@@ -226,7 +226,7 @@ export function createPinnedAddressConnect(tls: PinnedAddressTlsOptions = {}): P
 /** The production pinned request (default trust store). Internal; see {@link createPinnedAddressConnect}. */
 export const requestPinnedAddress: PinnedAddressConnect = createPinnedAddressConnect();
 
-function normalizeHeaders(headers: http.IncomingHttpHeaders): Record<string, string> {
+export function normalizeHeaders(headers: http.IncomingHttpHeaders): Record<string, string> {
   return Object.fromEntries(Object.entries(headers).flatMap(([name, value]) => {
     if (value === undefined) return [];
     return [[name.toLowerCase(), Array.isArray(value) ? value.join(', ') : value]];

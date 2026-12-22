@@ -1,7 +1,7 @@
 /**
  * Telegram webhook HTTP: secret token → parse → handle update.
  */
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { readTextBody } from '@zhin.js/http/contract';
 import { getLogger } from '@zhin.js/logger';
@@ -14,6 +14,16 @@ export function safeTokenEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * The secret Telegram must echo in `X-Telegram-Bot-Api-Secret-Token`: the configured one, else one
+ * derived from the bot token. It is stable across restarts and replicas, and it does not reveal the
+ * bot token, so callbacks are always authenticated.
+ */
+export function telegramWebhookSecret(config: Pick<ResolvedTelegramConfig, 'token' | 'webhook'>): string {
+  return config.webhook?.secretToken
+    || createHmac('sha256', config.token).update('zhin.js/telegram/webhook-secret').digest('hex');
 }
 
 export interface TelegramWebhookHandler {
@@ -37,12 +47,9 @@ export async function handleTelegramWebhookRequest(
   handler: TelegramWebhookHandler,
 ): Promise<Response> {
   try {
-    const secret = handler.config.webhook?.secretToken;
-    if (secret) {
-      const token = request.headers.get('x-telegram-bot-api-secret-token');
-      if (!token || !safeTokenEqual(token, secret)) {
-        return new Response(JSON.stringify({ ok: false, description: 'Invalid secret token' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
-      }
+    const token = request.headers.get('x-telegram-bot-api-secret-token');
+    if (!token || !safeTokenEqual(token, telegramWebhookSecret(handler.config))) {
+      return new Response(JSON.stringify({ ok: false, description: 'Invalid secret token' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
     }
 
     const rawBody = await readTextBody(request);

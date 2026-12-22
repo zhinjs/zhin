@@ -4,6 +4,7 @@ import { createHttpHost, type HttpHost } from '@zhin.js/http/node';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import type { TelegramFetch } from '../src/endpoint.js';
 import { resolveTelegramConfig, type TelegramMessage } from '../src/protocol.js';
+import { telegramWebhookSecret } from '../src/webhook.js';
 
 const adapterFeature = featureId('zhin.adapter');
 const hosts: HttpHost[] = [];
@@ -31,7 +32,7 @@ function textMessage(): TelegramMessage {
   };
 }
 
-function webhookConfig(id: string, path: string, secretToken: string) {
+function webhookConfig(id: string, path: string, secretToken: string | undefined) {
   return resolveTelegramConfig({
     id,
     token: '123456:SYNTHETIC',
@@ -45,7 +46,7 @@ async function startWebhook(
   http: HttpHost,
   id: string,
   path: string,
-  secretToken: string,
+  secretToken: string | undefined,
   receive: (payload: unknown) => unknown,
 ) {
   const endpoint = await telegramFixture({
@@ -60,6 +61,37 @@ async function startWebhook(
 }
 
 describe('telegram webhook host routing and replay', () => {
+  it('authenticates callbacks with a derived secret when none is configured', async () => {
+    const http = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(http);
+    const receive = vi.fn(async () => undefined);
+    const config = webhookConfig('hook-derived', '/telegram/derived', undefined);
+    const secret = telegramWebhookSecret(config);
+    // Telegram accepts 1–256 characters of A-Z, a-z, 0-9, _ and -.
+    expect(secret).toMatch(/^[\w-]{1,256}$/);
+    expect(secret).not.toContain('SYNTHETIC');
+    const registered: unknown[] = [];
+    const api = apiFetch();
+    const endpoint = await telegramFixture({
+      id: capabilityId(rootPluginId(), adapterFeature, 'hook-derived'), http, config,
+      fetch: async (url, init) => {
+        if (String(url).endsWith('/setWebhook')) registered.push(JSON.parse(String(init?.body)));
+        return api(url, init);
+      },
+    }, { receive, send: vi.fn(async () => 'sent') });
+    await endpoint.start();
+    endpoint.open();
+    const { port } = await http.listen();
+    const post = (headers: Record<string, string>) => fetch(`http://127.0.0.1:${port}/telegram/derived`, {
+      method: 'POST', headers, body: JSON.stringify({ update_id: 1, message: textMessage() }),
+    });
+    expect(registered).toEqual([expect.objectContaining({ secret_token: secret })]);
+    expect((await post({})).status).toBe(403);
+    expect(receive).not.toHaveBeenCalled();
+    expect((await post({ 'x-telegram-bot-api-secret-token': secret })).status).toBe(200);
+    await endpoint.stop();
+  });
+
   it('accepts each secret only on its own path', async () => {
     const http = createHttpHost({ host: '127.0.0.1', port: 0 });
     hosts.push(http);

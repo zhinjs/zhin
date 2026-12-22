@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { comparison, planValidation, successfulRun, versionCandidate, versionSource, requireReleaseBatch } from './validation-plan.mjs';
+import { comparison, planValidation, successfulRun, versionCandidate, versionSource, requireReleaseBatch, successfulTreeRun, treeEvidenceName } from './validation-plan.mjs';
 import { verifyVersionTree } from './verify-version-tree.mjs';
 import { affectedScope } from './affected-scope.mjs';
 import { releaseMode } from './release-mode.mjs';
@@ -61,6 +61,52 @@ describe('validation reuse boundaries', () => {
     await expect(requireReleaseBatch({ ...options, findRun: async () => evidence })).resolves.toBeUndefined();
     await expect(requireReleaseBatch({ ...options, result: { mode: 'full' }, findRun: async () => evidence })).rejects.toThrow('not reproducible');
     await expect(requireReleaseBatch({ ...options, eventName: 'merge_group', event: {}, findRun: async () => undefined })).rejects.toThrow('full release batch');
+  });
+
+  it('reuses a pull request run for the merge queue only when it validated the identical tree', async () => {
+    const tree = 'd'.repeat(40);
+    const options = { eventName: 'merge_group', event: { merge_group: { base_sha: base } }, sha,
+      repository: repo, workflow: 'ci.yml', token: 'synthetic', currentRun: 2, findRun: async () => undefined,
+      git: (...args: string[]) => args[0] === 'rev-parse' ? `${tree}\n` : 'M\0src.ts\0' };
+    const asked: string[] = [];
+    const findTreeRun = async (query: { tree: string }) => { asked.push(query.tree); return { id: 7 }; };
+    await expect(planValidation({ ...options, findTreeRun })).resolves.toMatchObject({ mode: 'reuse' });
+    expect(asked).toEqual([tree]);
+    await expect(planValidation({ ...options, findTreeRun: async () => undefined })).resolves.toMatchObject({ mode: 'full' });
+    await expect(planValidation({ ...options, findTreeRun: async () => { throw new Error('502'); } })).resolves.toMatchObject({ mode: 'full' });
+    // Pull requests, release proofs and generated version trees never take this path.
+    await expect(planValidation({ ...options, findTreeRun, eventName: 'pull_request', event: { pull_request: { base: { sha: base } } } })).resolves.toMatchObject({ mode: 'full' });
+    await expect(planValidation({ ...options, findTreeRun, workflow: 'publish.yml' })).resolves.toMatchObject({ mode: 'full' });
+    await expect(planValidation({ ...options, findTreeRun, git: () => 'D\0.changeset/patch.md\0M\0packages/a/package.json\0' })).resolves.toMatchObject({ mode: 'full' });
+    expect(asked).toHaveLength(1);
+  });
+
+  it('accepts tree evidence only from a recent, successful, same-repository pull request run of ci.yml', async () => {
+    const tree = 'd'.repeat(40), now = Date.parse('2026-12-22T12:00:00Z');
+    const artifact = { name: treeEvidenceName(tree), expired: false, created_at: '2026-12-22T11:00:00Z',
+      workflow_run: { id: 7, repository_id: 1, head_repository_id: 1 } };
+    const run = { id: 7, created_at: '2026-12-22T10:30:00Z', path: '.github/workflows/ci.yml', event: 'pull_request', status: 'completed', conclusion: 'success',
+      repository: { full_name: repo }, head_repository: { full_name: repo } };
+    const find = (artifactPatch = {}, runPatch = {}) => successfulTreeRun({ repository: repo, tree, token: 'synthetic', now,
+      fetcher: async (url: URL) => ({ ok: true, json: async () => url.pathname.endsWith('/artifacts')
+        ? { artifacts: [{ ...artifact, ...artifactPatch }] } : { ...run, ...runPatch } }) });
+    await expect(find()).resolves.toMatchObject({ id: 7 });
+    for (const patch of [{ expired: true }, { created_at: '2026-12-21T11:00:00Z' }, { created_at: 'invalid' }, { name: treeEvidenceName(sha) },
+      { workflow_run: { id: 7, repository_id: 1, head_repository_id: 2 } }]) await expect(find(patch)).resolves.toBeUndefined();
+    for (const patch of [{ created_at: '2026-12-19T10:30:00Z' }, { conclusion: 'failure' }, { status: 'in_progress', conclusion: null }, { event: 'workflow_dispatch' },
+      { path: '.github/workflows/other.yml' }, { head_repository: { full_name: 'fork/zhin' } }]) await expect(find({}, patch)).resolves.toBeUndefined();
+    await expect(successfulTreeRun({ repository: repo, tree, token: 'synthetic', now, fetcher: async () => ({ ok: false, status: 403 }) })).rejects.toThrow('403');
+  });
+
+  it('records the validated tree only after every selected job passed on a pull request', () => {
+    const { checks } = workflow('ci').jobs;
+    const [gate, ...record] = checks.steps;
+    expect(gate.env.FULL).toBe('${{ needs.plan.outputs.full }}');
+    expect(record).toHaveLength(2);
+    for (const step of record) expect(step.if).toBe("github.event_name == 'pull_request' && needs.plan.outputs.full == 'true'");
+    expect(record[1].with.name).toBe(treeEvidenceName('${{ needs.plan.outputs.tree }}'));
+    // Every job of the workflow is either planning or aggregated by the gate.
+    expect(Object.keys(workflow('ci').jobs).filter(job => job !== 'checks').sort()).toEqual([...checks.needs].sort());
   });
 
   it('requires a validated baseline before attempting a generated-version proof', async () => {
@@ -155,19 +201,29 @@ describe('workflow routing contracts', () => {
     expect(ci.on).toHaveProperty('merge_group');
     expect(workflow('plugin-runtime-size').on).toHaveProperty('merge_group');
     expect(ci.jobs.checks.if).toContain('always()');
-    expect(ci.jobs.checks.needs).toEqual(['plan', 'contracts', 'build', 'test', 'agent-eval', 'plugin-ui-audit']);
+    expect(ci.jobs.checks.needs).toEqual(['plan', 'contracts', 'build', 'test', 'agent-eval', 'plugin-ui-audit', 'package-verify', 'gateway-e2e']);
     const aggregate = ci.jobs.checks.steps[0];
     expect(aggregate.env.PLAN).toBe('${{ needs.plan.result }}');
     for (const variable of ['PLAN', 'CONTRACTS', 'BUILD', 'TEST']) expect(aggregate.run).toContain(`test "$${variable}" = success`);
     expect(ci.jobs.test.strategy.matrix.shard).toEqual([1, 2, 3, 4]);
-    expect(JSON.stringify(ci)).not.toMatch(/--coverage|check:created-project|check:all|windows-latest/);
+    expect(JSON.stringify(ci)).not.toMatch(/--coverage|windows-latest/);
+    // Release-only acceptance runs early, but only for changes that can reach what users install.
+    expect(ci.jobs['package-verify'].if).toContain("needs.plan.outputs.package_verify == 'true'");
+    // A Console main that is broken on its own must not block PRs, but must block a release.
+    const contractEnv = (definition: { jobs: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> }) => Object.values(definition.jobs)
+      .flatMap(job => job.steps ?? []).filter(step => step.run?.includes('check:console-contract')).map(step => step.env?.ZHIN_CONSOLE_TOLERATE_BROKEN_BASELINE);
+    expect(contractEnv(ci)).toEqual(['1']);
+    expect(contractEnv(workflow('full-validation'))).toEqual([undefined]);
+    expect(ci.jobs['gateway-e2e'].if).toContain("needs.plan.outputs.gateway_e2e == 'true'");
+    for (const variable of ['PACKAGE_VERIFY', 'GATEWAY_E2E']) expect(aggregate.run).toContain(`test "$${variable}" = success`);
     const full = workflow('full-validation');
     expect(full.on).toHaveProperty('schedule');
     expect(full.on).toHaveProperty('workflow_call');
     expect(full.on).not.toHaveProperty('pull_request');
     expect(full.on).not.toHaveProperty('push');
-    const matrixInclude: Array<{ os: string; 'node-version': number }> = full.jobs.test.strategy.matrix.include;
-    expect([...new Set(matrixInclude.map(entry => entry['node-version']))]).toEqual([22, 24, 26]);
+    const matrixInclude: Array<{ os: string; 'node-version': number }> = JSON.parse(
+      [...full.jobs.test.strategy.matrix.include.matchAll(/'(\[[^']*\])'/g)].at(-1)[1]);
+    expect([...new Set(matrixInclude.map(entry => entry['node-version']))].sort()).toEqual([22, 24, 26]);
     expect([...new Set(matrixInclude.map(entry => entry.os))]).toEqual(['ubuntu-latest', 'windows-latest']);
     expect(JSON.stringify(full.jobs.test)).toContain('--coverage');
     expect(JSON.stringify(full.jobs['coverage-merge'])).toContain('merge-coverage.mjs');
@@ -197,6 +253,12 @@ describe('workflow routing contracts', () => {
     expect(release.jobs.version.environment).toBeUndefined();
     expect(release.jobs.version.permissions['id-token']).toBeUndefined();
     expect(JSON.stringify(release.jobs.version)).not.toContain('secrets.NPM_TOKEN');
+    // An entry queued with GITHUB_TOKEN gets no merge_group run and blocks the whole queue.
+    const autoMerge = release.jobs.version.steps.find((step: { run?: string }) => step.run?.includes('gh pr merge'));
+    expect(autoMerge.env.GH_TOKEN).toBe('${{ secrets.RELEASE_PR_TOKEN }}');
+    expect(autoMerge.run).toMatch(/if \[ -z "\$GH_TOKEN" \]; then[\s\S]*exit 0\nfi\n[\s\S]*gh pr merge/);
+    const checkout = release.jobs.version.steps.find((step: { uses?: string }) => step.uses?.startsWith('actions/checkout@'));
+    expect(checkout.with.token).toBe('${{ secrets.RELEASE_PR_TOKEN || secrets.GITHUB_TOKEN }}');
     const action = release.jobs.version.steps.find((step: { uses?: string }) => step.uses?.startsWith('changesets/action@'));
     expect(action.with.publish).toBeUndefined();
     expect(release.jobs.publish.environment).toBe('npm-production');
@@ -241,6 +303,29 @@ describe('affected PR scope', () => {
     expect(scope.all).toBe(false);
     expect(scope.builds).toEqual(['other']);
     expect(scope.tests).toContain('packages/other/tests/c.test.ts');
+  });
+  it('runs release-only package and gateway acceptance when a change can reach what users install', () => {
+    const shipped = [
+      { name: '@zhin.js/kernel', dir: 'packages/im/kernel', dependencies: [] },
+      { name: 'zhin.js', dir: 'packages/im/zhin', dependencies: ['@zhin.js/kernel'] },
+      { name: 'minimal-bot', dir: 'examples/minimal-bot', dependencies: ['zhin.js'] },
+      { name: '@zhin.js/cli', dir: 'basic/cli', dependencies: ['@zhin.js/kernel'] },
+      { name: '@zhin.js/adapter-sandbox', dir: 'plugins/adapters/sandbox', dependencies: ['zhin.js'] },
+      { name: 'leaf', dir: 'plugins/utils/leaf', dependencies: ['zhin.js'] },
+    ];
+    const pick = (file: string) => {
+      const { packageVerify, consoleContract, gatewayE2e } = affectedScope({ changed: [file], packages: shipped, tests: [] });
+      return { packageVerify, consoleContract, gatewayE2e };
+    };
+    expect(pick('packages/im/kernel/src/index.ts')).toEqual({ packageVerify: true, consoleContract: false, gatewayE2e: true });
+    expect(pick('plugins/utils/leaf/src/index.ts')).toEqual({ packageVerify: false, consoleContract: false, gatewayE2e: false });
+    expect(pick('packages/console/client/client/index.ts')).toMatchObject({ consoleContract: true });
+    expect(pick('basic/cli/src/cli.ts')).toMatchObject({ packageVerify: true });
+    expect(pick('plugins/adapters/sandbox/src/index.ts')).toEqual({ packageVerify: false, consoleContract: false, gatewayE2e: true });
+    // The jobs' own definitions are tried on the change that edits them.
+    expect(pick('.github/workflows/ci.yml')).toMatchObject({ packageVerify: true, gatewayE2e: true });
+    expect(pick('scripts/check-created-project.mjs')).toMatchObject({ packageVerify: true });
+    expect(pick('tests/e2e-gateway/helpers.ts')).toMatchObject({ gatewayE2e: true });
   });
   it('covers dynamic workflow/doc contracts and global toolchain changes conservatively', () => {
     expect(affectedScope({ changed: ['.github/workflows/ci.yml'], packages, tests }).tests).toEqual(['scripts/ci/plan.test.ts', 'tests/docs/workflow.test.ts']);

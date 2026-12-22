@@ -2,7 +2,7 @@
  * Satori webhook HTTP: token → opcode → parse → admit.
  */
 import { timingSafeEqual } from 'node:crypto';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import { verifyProtocolAccessToken, type HttpHost, type HttpRouteRegistration } from '@zhin.js/http';
 import { getLogger } from '@zhin.js/logger';
 import {
   SatoriOpcode,
@@ -23,16 +23,17 @@ export function registerSatoriWebhookRoutes(
 ): HttpRouteRegistration[] {
   const path = handler.config.path;
   return [
-    http.route('POST', path, (request) => handleSatoriWebhookRequest(request, handler), { summary: 'Satori webhook callback', tags: ['satori'] }),
+    http.route('POST', path, (request, { remoteAddress }) => handleSatoriWebhookRequest(request, handler, remoteAddress), { summary: 'Satori webhook callback', tags: ['satori'] }),
   ];
 }
 
 export async function handleSatoriWebhookRequest(
   request: Request,
   handler: SatoriWebhookHandler,
+  remoteAddress?: string,
 ): Promise<Response> {
   try {
-    if (!verifySatoriToken(handler.config.token, request)) {
+    if (!verifySatoriToken(handler.config.token, { headers: request.headers, remoteAddress })) {
       return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
     }
     const opcode = resolveSatoriOpcode(request);
@@ -54,8 +55,12 @@ export function resolveSatoriOpcode(request: { readonly headers: Headers }): num
   return Number.isNaN(parsed) ? undefined : parsed;
 }
 
-export function verifySatoriToken(token: string | undefined, request: { readonly headers: Headers }): boolean {
-  if (!token) return true;
+/** Without a configured token only direct loopback callers are admitted. */
+export function verifySatoriToken(
+  token: string | undefined,
+  request: { readonly headers: Headers; readonly remoteAddress?: string },
+): boolean {
+  if (!token) return verifyProtocolAccessToken(undefined, { url: '/', ...request });
   const auth = request.headers.get('authorization') ?? '';
   const expected = Buffer.from(`Bearer ${token}`, 'utf8');
   const actual = Buffer.from(auth, 'utf8');

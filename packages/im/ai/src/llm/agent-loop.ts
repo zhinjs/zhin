@@ -185,8 +185,12 @@ async function executeToolCallsInTurn(options: ExecuteToolCallsOptions): Promise
     const resolved = await config.resolveMissingTool(name, signal);
     if (!resolved) return;
     const idx = tools.findIndex((t) => t.name === resolved.name);
-    if (idx >= 0) tools[idx] = resolved;
-    else tools.push(resolved);
+    // Same rule as mergeToolsAppendOnly: a deferred entry has no prefix position, so loading it appends.
+    if (idx >= 0 && !tools[idx]?.deferLoading) tools[idx] = resolved;
+    else {
+      if (idx >= 0) tools.splice(idx, 1);
+      tools.push(resolved);
+    }
   };
 
   const runOne = async (

@@ -814,37 +814,6 @@ describe('telegram webhook auth', () => {
     expect(safeTokenEqual('hook-secret', 'hook-secret-longer')).toBe(false);
     expect(safeTokenEqual('hook-secret', '')).toBe(false);
   });
-
-  it('warns once at startup when webhook has no secretToken', async () => {
-    const http = createHttpHost({ host: '127.0.0.1', port: 0 });
-    hosts.push(http);
-    const { getAdapterLogger } = await import('@zhin.js/logger');
-    const warn = vi.spyOn(getAdapterLogger('telegram', 'no-secret-bot'), 'warn');
-    const endpoint = await telegramFixture({
-      id: capabilityId(rootPluginId(), adapterFeature, 'telegram'),
-      http,
-      config: resolveTelegramConfig({
-        id: 'no-secret-bot',
-        token: '123456:TEST-TOKEN',
-        apiBaseUrl: 'https://api.telegram.test',
-        polling: false,
-        webhook: { domain: 'https://bot.example.com', path: '/telegram/webhook' },
-      }),
-      fetch: mockApiFetch()
-    }, {
-        receive: vi.fn(async () => Object.freeze({ matched: false })),
-        send: vi.fn(async () => 'sent'),
-      }, undefined);
-    try {
-      await endpoint.start();
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('webhook_no_secret'),
-      );
-    } finally {
-      warn.mockRestore();
-      await endpoint.stop();
-    }
-  });
 });
 
 describe('telegram permission lookup isolation', () => {

@@ -45,7 +45,7 @@ Endpoint 直接继承 `@imhelper/onebot-v12` 的 `OneBotV12Client`；当前操�
 
 1. 启动兼容 OneBot 12 的实现，并确认其支持所选 WS 或 Webhook 模式。
 2. Webhook 出站还需要可用的 `api_url`；反向连接需要实现端可达 Zhin HTTP Host。
-3. 两端配置相同的 `access_token`，生产环境必须启用鉴权。
+3. 两端配置相同的 `access_token`，生产环境必须启用鉴权；Webhook 与反向 WS 未配 `access_token` 时只接受本机直连。
 
 ## 最小配置
 

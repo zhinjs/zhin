@@ -192,11 +192,12 @@ export async function prepareAgentLoopTurnSetup(
   const prepareReply = !!initialReplyRun && hasTools
     && ![...allTools, ...resolvedTools, ...(input.toolCatalog ?? [])].some(tool => tool.name === 'prepare_reply');
   type LlmToolsList = ReturnType<typeof agentToolsToLlmTools>;
-  const withReplyTransition = (tools: LlmToolsList): LlmToolsList => prepareReply ? [...tools, {
+  // First, so a tool loaded later in the session is still appended after everything already sent.
+  const withReplyTransition = (tools: LlmToolsList): LlmToolsList => prepareReply ? [{
     name: 'prepare_reply',
     description: 'When all work and tools are finished, call this alone to enter the final public answer. No tools are available afterwards.',
     inputJsonSchema: { type: 'object', properties: {}, additionalProperties: false },
-  }] : tools;
+  }, ...tools] : tools;
   const chatFailure: ChatFailureOptions | undefined = input.turnContext.origin.kind === 'im'
     ? { master: input.turnContext.principal.roles.includes('owner'), locale: input.turnContext.input?.locale }
     : undefined;

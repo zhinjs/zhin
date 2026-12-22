@@ -38,7 +38,7 @@ function replyStream() {
 
 type Answer = ReturnType<typeof assistantTextReply>;
 type Step = (context: Context, options?: StreamOptions) => Answer | Promise<Answer>;
-async function run(steps: Step[], options: { tools?: AgentTool[]; stream?: CoreReplyStream; signal?: AbortSignal; retries?: number; maxIterations?: number; replySegments?: import('@zhin.js/core').AiOutboundSegmentProfile; replyPhases?: ReplyPhaseLifecycle; controller?: PromptController; outputSchema?: false | Record<string, unknown>; bot?: boolean; interactiveRun?: InteractiveRun; toolOutcome?: unknown; turnId?: string } = {}) {
+async function run(steps: Step[], options: { tools?: AgentTool[]; stream?: CoreReplyStream; signal?: AbortSignal; retries?: number; maxIterations?: number; replySegments?: import('@zhin.js/core').AiOutboundSegmentProfile; replyPhases?: ReplyPhaseLifecycle; controller?: PromptController; outputSchema?: false | Record<string, unknown>; bot?: boolean; interactiveRun?: InteractiveRun; toolOutcome?: unknown; turnId?: string; toolChoiceNone?: boolean } = {}) {
   const llm = wireMockLlmApi({ models: ['m'] });
   const calls: Context[] = [];
   vi.spyOn(llm.runtime, 'complete').mockImplementation(async (_model, context, opts) => {
@@ -52,7 +52,7 @@ async function run(steps: Step[], options: { tools?: AgentTool[]; stream?: CoreR
   const tools = options.tools ?? [];
   const host = {
     contextRepository: { loadContext: async () => ({ messages: [] }), appendMessages: async (_id: string, messages: AgentMessage[]) => { persisted.push(...messages); } },
-    getTurnExecution: () => executionBundle({ model: { api: 'fixture', provider: (llm.provider).name, input: ['text'], contextWindow: 0, maxTokens: 8192, ...(llm.runtime).model((llm.provider).name, (llm.provider).models?.[0]) }, completion: llm.runtime }), completion: llm.runtime,
+    getTurnExecution: () => executionBundle({ model: { api: 'fixture', provider: (llm.provider).name, input: ['text'], contextWindow: 0, maxTokens: 8192, ...(llm.runtime).model((llm.provider).name, (llm.provider).models?.[0]), ...(options.toolChoiceNone ? { toolChoiceNone: true } : {}) }, completion: llm.runtime }), completion: llm.runtime,
     config: { maxIterations: options.maxIterations ?? 3, outputSchema: options.outputSchema, providerResilience: { maxRetries: options.retries ?? 0, emptyReplyRetries: 0 },
       toolExecution: 'sequential', compaction: {}, contextTokens: 100_000,
       toolBudget: { autoContinue: 'off', progressMaxUpdates: 0, extendBy: 0 } },
@@ -118,6 +118,28 @@ describe('public answer stage', () => {
     await f.result.projectConversation?.({ confirmedOutput: [{ type: 'message', segments: [{ type: 'text', data: { text: 'public' } }] }] });
     expect(f.persisted.some(message => message.role === 'toolResult')).toBe(true);
     expect(f.persisted.filter(message => message.role === 'assistant').at(-1)).toMatchObject({ content: [{ type: 'text', text: structured('public') }] });
+  });
+
+  it('keeps the cached prefix while answering when the model honours toolChoice none', async () => {
+    const { stream, snapshots, updated } = replyStream();
+    const f = await run([
+      (_context, opts) => {
+        expect(opts?.toolChoice).toBeUndefined();
+        return assistantToolCallReply([{ id: 'ready', name: 'prepare_reply', arguments: {} }]);
+      },
+      async (_context, opts) => {
+        expect(opts?.toolChoice).toBe('none');
+        opts?.onTextDelta?.(partial('public'));
+        await updated;
+        expect(snapshots).toHaveLength(1);
+        return assistantTextReply(structured('public answer'));
+      },
+    ], { tools: [lookup], stream, toolChoiceNone: true });
+    expect(f.calls).toHaveLength(2);
+    expect(f.calls[1]!.tools?.map(tool => tool.name)).toEqual(['prepare_reply', 'lookup']);
+    expect(JSON.stringify(f.calls[1]!.tools)).toBe(JSON.stringify(f.calls[0]!.tools));
+    expect(f.calls[1]!.systemPrompt).toEqual(f.calls[0]!.systemPrompt);
+    expect(f.result.reply).toBe('public answer');
   });
 
   it('projects accepted input and complete tool pairs without claiming an unsent answer', async () => {
@@ -364,7 +386,7 @@ describe('real PromptController answer phases', () => {
         return assistantTextReply(structured('first answer'));
       },
       (context, opts) => {
-        expect(context.tools?.map(tool => tool.name)).toEqual(['lookup', 'prepare_reply']);
+        expect(context.tools?.map(tool => tool.name)).toEqual(['prepare_reply', 'lookup']);
         expect(opts?.onTextDelta).toBeUndefined();
         return assistantToolCallReply([{ id: 'read-2', name: 'lookup', arguments: {} }]);
       },

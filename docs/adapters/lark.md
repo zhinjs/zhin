@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/lark/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/lark/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=eee74b8097ea47ba -->
+<!-- sync-adapter-docs:sha256=f59e25d99e2afd1b -->
 
 # @zhin.js/adapter-lark
 
@@ -16,7 +16,7 @@ Zhin.js 飞书 / Lark 适配器（Plugin Runtime），通过 Runtime Host HTTP W
 
 ## 功能
 
-- Webhook 事件接收（`httpHostToken` POST + 可选 verificationToken / encryptKey 签名）；配置 `encryptKey` 后自动解密 `{"encrypt": ...}` 事件体（AES-256-CBC）
+- Webhook 事件接收（`httpHostToken` POST + verificationToken / encryptKey 校验，至少配一个）；配置 `encryptKey` 后自动解密 `{"encrypt": ...}` 事件体（AES-256-CBC）
 - URL 验证挑战（`url_verification`）
 - Tenant Access Token 自动刷新
 - 支持飞书与 Lark 国际版 API 基址
@@ -81,8 +81,8 @@ lark:
     - id: my-lark-bot
       appId: ${LARK_APP_ID}
       appSecret: ${LARK_APP_SECRET}
-      # encryptKey: ${LARK_ENCRYPT_KEY}          # 可选
-      # verificationToken: ${LARK_VERIFY_TOKEN}  # 可选
+      # encryptKey: ${LARK_ENCRYPT_KEY}          # Webhook 模式与 verificationToken 至少配一个
+      # verificationToken: ${LARK_VERIFY_TOKEN}  # 都不配时拒绝所有远端回调
 ```
 
 主配置 `plugins` 映射需引用 `@zhin.js/adapter-lark`（`instanceKey: lark`）。
