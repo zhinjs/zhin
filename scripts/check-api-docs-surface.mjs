@@ -10,12 +10,14 @@ const expectedSurface = new Map([
   ['zhin.js/i18n', [
     'BUILTIN_LOCALES', 'BuiltInLocale', 'CreateTranslatorOptions', 'DEFAULT_LOCALE',
     'FormatDateTimeOptions', 'FormatListOptions', 'FormatMessageOptions', 'IntlFormatter',
-    'Locale', 'LocaleMessagesMap', 'MessageCatalog', 'MessageTree', 'MessageValue',
-    'MessageValues', 'NamespaceKeyOf', 'NestedKeyOf', 'SUPPORTED_LOCALES', 'SubtreeAt',
-    'Translator', 'UserLocalePreferences', 'canonicalizeLocale', 'createFormatter',
-    'createMessages', 'createTranslator', 'formatDateTime', 'formatList', 'formatMessage', 'isLocale',
-    'lookupMessage', 'projectLocale', 'projectLocaleToken', 'queryLocale', 'resolveLocale',
-    'resolveLocaleChain', 'userLocalePreferencesToken',
+    'Locale', 'LocaleCatalogDefinition', 'LocaleIndex', 'LocaleMessagesMap', 'MessageCatalog',
+    'MessageTree', 'MessageValue', 'MessageValues', 'NamespaceKeyOf', 'NestedKeyOf',
+    'SUPPORTED_LOCALES', 'SubtreeAt', 'Translator', 'UserLocalePreferences',
+    'canonicalizeLocale', 'createFormatter', 'createMessages', 'createTranslator', 'defineLocale',
+    'formatDateTime', 'formatList', 'formatMessage', 'getLocaleIndex', 'isLocale',
+    'isLocaleIndex', 'localeFeature', 'localeFeatureId', 'lookupMessage', 'projectLocale',
+    'projectLocaleToken', 'queryLocale', 'resolveLocale', 'resolveLocaleChain',
+    'userLocalePreferencesToken',
   ]],
   ['@zhin.js/http', [
     'AuthenticatedTokenPrincipal', 'HttpHost', 'HttpHostAddress', 'WsConnection',
@@ -155,8 +157,8 @@ const expectedMembers = new Map([
   ['zhin.js.StateWriteOptions', ['ttlMs']],
   ['zhin.js/command.CommandContext', [
     '$client', 'adapter', 'args', 'choose', 'config', 'confirm', 'endpoint', 'generation', 'has', 'input', 'interaction',
-    'options', 'owner', 'params', 'project', 'prompt', 'reply', 'scene', 'segments', 'sender', 'session', 'signal', 'use',
-    'locale', 'formatCommand', 'match',
+    'options', 'owner', 'params', 'project', 'prompt', 'reply', 'scene', 'segments', 'sender', 'session', 'signal', 't',
+    'use', 'useTranslator', 'locale', 'formatCommand', 'match',
   ]],
   ['zhin.js/command.CommandOptionSchema', [
     'alias', 'choices', 'default', 'description', 'max', 'min', 'optional', 'pattern', 'type', 'validate',

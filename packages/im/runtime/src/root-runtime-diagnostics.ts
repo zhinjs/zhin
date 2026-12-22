@@ -22,6 +22,7 @@ import {
   type SnapshotState,
   FeatureCatalog,
   FeatureDiscovery,
+  localeFeature,
   type CapabilityRoot,
   type FeatureProvider,
 } from '@zhin.js/kernel';
@@ -401,6 +402,7 @@ export class GenerationAssembler {
     signal.throwIfAborted();
     try {
       await this.#loadProviders(this.graph.root, signal);
+      this.#registerBuiltinFeatures();
       this.#plugins.installSetupFeatureAliases(
         featureSetupAliases(this.#catalog.values()),
         this.#rootsByFeature,
@@ -464,6 +466,16 @@ export class GenerationAssembler {
       this.#rootsByFeature.set(provider.id, roots);
     }
     for (const child of node.children) await this.#loadProviders(child, signal);
+  }
+
+  #registerBuiltinFeatures(): void {
+    // Built-in Locale Feature (on par with command): always mounted for every plugin in the tree.
+    this.#catalog.add(localeFeature);
+    const localeRoots = this.#rootsByFeature.get(localeFeature.id) ?? [];
+    for (const node of graphNodes(this.graph.root)) {
+      localeRoots.push({ owner: node.id, packageRoot: node.package.root });
+    }
+    this.#rootsByFeature.set(localeFeature.id, localeRoots);
   }
 
   async #discover(signal: AbortSignal): Promise<void> {

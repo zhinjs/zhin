@@ -5,6 +5,7 @@ import {
   type PluginSetupContext, type Token, type PluginLifecycleEventMap, type FeatureTarget,
 } from 'zhin.js/plugin-runtime';
 import type { CapabilityContext } from 'zhin.js';
+import { createTranslator, isLocaleIndex, localeFeatureId, type Locale, type Translator } from 'zhin.js/i18n';
 import { parsePluginConfigSchema } from '@zhin.js/runtime';
 import { FakeClock, FakeScheduleRootHost } from './fake-clock.js';
 import { FakeDatabaseRootHost, FakeOutboundRootHost, type FakeOutboundCall } from './fake-hosts.js';
@@ -131,6 +132,11 @@ export class FakePlugin<TConfig = unknown> {
     const owner: PluginNodeSnapshot = Object.freeze({
       id: this.id, instanceKey: this.name, packageName: this.name, packageRoot: '/fake', children: [],
     });
+    const useTranslator = (namespace?: string, locale?: Locale): Translator => {
+      const candidate = this.projections.get(localeFeatureId);
+      if (isLocaleIndex(candidate)) return candidate.translator(this.id, locale, namespace);
+      return createTranslator({})(locale) as Translator;
+    };
     return Object.freeze({
       signal: this.signal, owner, generation: this.generation,
       config: this.config as Readonly<TConfig>,
@@ -140,6 +146,8 @@ export class FakePlugin<TConfig = unknown> {
         if (!this.projections.has(feature)) throw new Error(`Missing Feature projection ${feature}`);
         return this.projections.get(feature) as T;
       },
+      t: useTranslator(),
+      useTranslator,
     });
   }
 

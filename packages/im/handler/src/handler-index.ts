@@ -111,7 +111,14 @@ export class HandlerIndex {
       const session = readOperationSession(authorInput);
       const actualAdapter = session?.adapterName ?? operationClientAdapter(authorInput);
       if (expectedAdapter && actualAdapter !== expectedAdapter) continue;
-      const base = createCapabilityContext({ snapshot: operationSnapshot, ownerId: record.owner, admission: undefined, signal: options?.signal ?? session?.signal });
+      const eventLocale = readEventLocale(authorInput);
+      const base = createCapabilityContext({
+        snapshot: operationSnapshot,
+        ownerId: record.owner,
+        admission: undefined,
+        signal: options?.signal ?? session?.signal,
+        ...(eventLocale ? { locale: eventLocale } : {}),
+      });
       const interaction = options?.resolveInteraction?.(event, authorArgs, record.owner);
       const context = { ...base, ...(interaction !== undefined ? { interaction } : {}) } as HandlerContext;
       Object.defineProperty(context, 'session', { enumerable: true, get: () => readOperationSession(authorInput, expectedAdapter) });
@@ -126,6 +133,14 @@ export class HandlerIndex {
       }
     }
   }
+}
+
+function readEventLocale(input: unknown): string | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const record = input as { locale?: unknown; message?: { locale?: unknown } };
+  if (typeof record.locale === 'string' && record.locale) return record.locale;
+  if (typeof record.message?.locale === 'string' && record.message.locale) return record.message.locale;
+  return undefined;
 }
 
 export function isHandlerIndex(value: unknown): value is HandlerIndex {

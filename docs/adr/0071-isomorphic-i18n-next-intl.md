@@ -4,7 +4,7 @@ sidebar: false
 
 # ADR 0071：零外部依赖同构多语言体系（参考 `next-intl` 范式）
 
-状态：提议（2026-12-21）
+状态：已实施（2026-12-22）
 
 关联：[ADR 0019](./index.md)（IM 核心 ≤10MB 安装分层）、[ADR 0062](./0062-one-path-per-task.md)（每件事只留一条路）、[ADR 0063](./0063-console-plugin-ui-unification.md)（Console 与插件页面 UI 统一）。
 
@@ -99,6 +99,20 @@ plugins/services/acp/
   - 移除旧的 `createMessages`（`zhin.js/i18n`）与旧的 `useLocale(dictionary)`（`@zhin.js/client`），全仓 143 处服务端目录与 50 处前端页面统一迁移到 `createTranslator` / `useTranslations` + `locales/<lang>.json`；
   - `ConsoleLocale`（`@zhin.js/console`）同步放开为 `BuiltInLocale | (string & {})`，保持与 `@zhin.js/kernel` `Locale` 的类型等价门禁通过。
 
+### 2.6 内置 `locales/` Core Feature 与就近查找（Phase 2）
+
+将多语言资源目录 `locales/<locale>.json` 提升为与 `command` 同级的**内置 Core Feature（`localeFeature`，id: `zhin.locale`）**：
+
+- **零配置内置挂载**：`localeFeature` 直接定义在 `@zhin.js/kernel`（不新增 npm 包），由 `@zhin.js/runtime`（`GenerationAssembler` 与 `TopologyGenerationPreparer`）在每一代启动与拓扑变更时自动挂载到插件树中的每个节点，插件无需在 `package.json#zhin.features` 显式声明即可使用。
+- **约定目录 + 编程式注册 + 热更新**：
+  - 自动发现 `<packageRoot>/locales/<locale>.json`（兼容未提升目录的包回退扫描 `src/locales` / `lib/locales`），JSON 文件改动后经 HMR 槽位热重载即时生效；
+  - `PluginSetupContext` 提供 `context.addLocale(locale, messages)`（以及 `defineLocale(locale, messages)`），支持插件在 `setup()` 中按需动态注册语言包。
+- **严格就近原则（`current → parent → … → root`）**：
+  - `LocaleIndex` 持有每代不可变的插件词典投影，按插件树父链由近及远查找：`当前插件 locales/ → 父插件 locales/ → … → 根插件 locales/`；
+  - 在同一插件层级内遵循 `resolveLocaleChain(locale, projectLocale)`（精确匹配 → 区域/繁体级联 → 项目默认语言 → `en`），同级未命中再向父插件回退，兄弟插件彼此完全隔离。
+- **能力上下文自动注入**：
+  - `CapabilityContext`（`CommandContext` / `HandlerContext` / `ToolExecutionContext` / `ComponentContext` / `MiddlewareContext` 的公共基类）自动注入 `context.t(key, values)` 与 `context.useTranslator(namespace?, locale?)`，直接绑定到当前操作语言与所属插件的就近查找链，业务代码无需手写 JSON import 与 `createTranslator` 样板。
+
 ## 3. 备选方案
 
 | 备选方案 | 不采纳原因 |
@@ -114,3 +128,4 @@ plugins/services/acp/
 | **P1：同构内核** | 在 `@zhin.js/kernel` 实现 `canonicalizeLocale`、`resolveLocaleChain`、轻量 ICU 格式化器（`{var}` / `plural` / `select`）、`createTranslator`、`createFormatter`，放开 `Locale` 并移除旧 `createMessages` | 完整单测覆盖 `zh-HK → zh-TW → zh-CN → en`、`ja`、`en` 复数规则、缺 key 回退、防二次模板注入 |
 | **P2：Console 与前端 Hook** | `@zhin.js/console` 同步放开 `ConsoleLocale`；`@zhin.js/client` 新增 `IntlProvider`、`useTranslations`、`useFormatter`（支持按语言动态加载），移除旧 `useLocale(dictionary)` | 前端单测 + 多语切换验证 |
 | **P3：全仓一次性迁移与收口** | 扫描并一次性迁移全仓全部核心包与官方插件（`createMessages` / `useLocale` / `isZh ? ... : ...`）至 `locales/<lang>.json` + `createTranslator` / `useTranslations`，确保打包与 `check:all` 全绿 | `pnpm check:all` 全绿 + 零旧接口残留 |
+| **P4：内置 `localeFeature` 与就近查找** | 在 `@zhin.js/kernel` 实现内置 `localeFeature` 与 `LocaleIndex`，`@zhin.js/runtime` 自动全树挂载并支持 HMR，`CapabilityContext` 自动注入 `context.t` / `context.useTranslator` | 内核单测 + 运行时自动发现/HMR 集成测试 + 命令分发就近查找测试 |
