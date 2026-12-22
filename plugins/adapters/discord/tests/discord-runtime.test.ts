@@ -437,6 +437,50 @@ describe('discord protocol helpers', () => {
   });
 });
 
+describe('discord quick replies', () => {
+  const keyboard = (...buttons: Record<string, unknown>[]) => [{ type: 'keyboard', data: { rows: [buttons] } }];
+  const click = (customId: string) => ({ id: 'i1', customId, channelId: 'c1', channelKind: 'channel' as const, userId: 'u1', userName: 'alice' });
+
+  it.each(['gateway', 'interactions'] as const)('delivers a clicked quick reply as the text the user would have typed (%s)', async (connection) => {
+    const receive = vi.fn(async () => Object.freeze({ matched: true }));
+    const id = capabilityId(rootPluginId(), adapterFeature, 'discord');
+    const gateway = { receive, send: vi.fn(async () => 'sent') };
+    const http = createHttpHost({ host: '127.0.0.1', port: 0 });
+    const endpoint = connection === 'gateway'
+      ? await discordFixture(() => new DiscordGatewayEndpoint({ id, config: resolveDiscordConfig({ id: 'discord', token: 'tok', connection }) as never }),
+        () => createMockClient(), gateway, undefined)
+      : await discordFixture(() => new DiscordInteractionsEndpoint({ id, http,
+        config: resolveDiscordConfig({ id: 'discord', token: 'tok', connection, applicationId: 'app', publicKey: 'aa' }) as never }), undefined, gateway, undefined);
+    await endpoint.start(); endpoint.open();
+    try {
+      const body = formatOutboundBody(keyboard(
+        { label: '帮助', payload: '/help', mode: 'command' },
+        { label: '再来一局', payload: 'ttt:s1:new', mode: 'command' },
+        { label: '投票', payload: 'vote' },
+      ));
+      for (const button of body.components![0]!.components) endpoint.endpoint.admitButton(click(button.custom_id!));
+      await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(3));
+      const [quick, game, callback] = receive.mock.calls.map(call => (call as unknown[])[0]);
+      // The action segment stays: a click never answers a pending confirmation or approval by its text.
+      expect(quick).toMatchObject({ content: '/help', mentioned: true, metadata: { payload: '/help' },
+        segments: [{ type: 'action', data: { payload: '/help' } }] });
+      expect(game).toMatchObject({ content: '[action: ttt:s1:new]', segments: [{ type: 'action', data: { payload: 'ttt:s1:new' } }] });
+      expect(game).not.toHaveProperty('mentioned');
+      expect(callback).toMatchObject({ content: '[action: vote]' });
+      expect(callback).not.toHaveProperty('mentioned');
+    } finally { await endpoint.stop(); await http.close(); }
+  });
+
+  it('writes a quick reply that does not fit into custom_id as text instead of cutting the command', () => {
+    const long = `/search ${'x'.repeat(100)}`;
+    const body = formatOutboundBody([{ type: 'text', data: { text: 'pick' } },
+      ...keyboard({ label: '搜索', payload: long, mode: 'command' }, { label: '帮助', payload: '/help', mode: 'command' })]);
+    expect(body.content).toBe(`pick\n搜索：${long}`);
+    expect(body.components?.[0]?.components.map(button => button.label)).toEqual(['帮助']);
+    expect(formatOutboundBody(keyboard({ label: '搜索', payload: long, mode: 'command' }))).toEqual({ content: `搜索：${long}` });
+  });
+});
+
 describe('discord plugin runtime adapter', () => {
   it('resolves scoped message content and attachment media through Discord REST', async () => {
     const endpoint = await discordFixture(() => new DiscordGatewayEndpoint({id: capabilityId(rootPluginId(), adapterFeature, 'discord'),

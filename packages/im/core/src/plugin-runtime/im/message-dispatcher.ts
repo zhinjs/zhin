@@ -248,6 +248,8 @@ function stripCommandPrefix(
   segments: readonly Readonly<CommandSegment>[],
   prefix: string,
 ): CommandMatchInput | undefined {
+  // A clicked quick reply has only its action segment; the command text is in `content`.
+  if (segments.length > 0 && segments.every(segment => segment.type === 'action')) return undefined;
   let pendingPrefix = prefix;
   let atStart = true;
   let trimLeading = true;

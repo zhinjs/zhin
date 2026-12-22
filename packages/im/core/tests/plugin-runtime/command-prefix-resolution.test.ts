@@ -277,3 +277,18 @@ describe('defaultCommandPrefixResolver · DB desired config precedence (#account
     expect(defaultCommandPrefixResolver(f.makeMessage(id, '!ping', 'bot-a', effectiveSnapshot), effectiveSnapshot)).toBe('!');
   });
 });
+
+describe('clicked quick replies', () => {
+  it.each(['', '/'])('runs the command of an action-only message with command prefix %j', async (commandPrefix) => {
+    const f = await createPrefixFixture({ yamlConfig: { commandPrefix, endpoints: [{ id: 'bot-a' }] }, noDatabase: true });
+    const id = f.index.resolve(String(f.owner), 'bot-a')!;
+    const payload = `${commandPrefix}ping`;
+    const click = new Message({
+      conversation: { endpoint: { id: String(id), adapter: 'qq' }, kind: 'group', id: 'group-1' },
+      content: payload, segments: [{ type: 'action', data: { id: 'reply-1', payload } }], endpointId: 'bot-a',
+    }, { generation: f.snapshot.generation, snapshot: f.snapshot, reply: async () => ({ status: 'sent' as const }) });
+    const dispatcher = new MessageDispatcher();
+    expect(dispatcher.routesToCommand(click, f.snapshot)).toBe(true);
+    await expect(dispatcher.dispatch(click, f.snapshot)).resolves.toMatchObject({ matched: true, value: 'pong' });
+  });
+});

@@ -33,6 +33,7 @@ import type { CapabilityId } from 'zhin.js';
 import {
   formatInboundContent,
   formatInteractionContent,
+  readInteractionAction,
   formatSlashContent,
   resolveSlackChannelType,
   slackInboundConversation,
@@ -298,6 +299,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
       if (payload.response_url) {
         postSlackEphemeral(payload.response_url, '已收到', this.#logger);
       }
+      const { actionId, command } = readInteractionAction(payload.actions[0]!);
       const actionTs = payload.actions[0]?.action_ts ?? messageTs ?? `action-${Date.now()}`;
       const platformSentAt = Number(payload.actions[0]?.action_ts) * 1_000;
       const conversation = slackInboundConversation(String(this.#options.id), {
@@ -311,13 +313,15 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
         event: payload,
         ...(Number.isFinite(platformSentAt) ? { platformSentAt } : {}),
         message: { conversation, id: actionTs },
-        content: formatInteractionContent(payload),
+        // A quick reply is addressed to the bot, like the command its user would have typed.
+        content: command ?? formatInteractionContent(payload),
+        ...(command !== undefined ? { mentioned: true } : {}),
         segments: [{ type: 'action', data: { id: actionTs, payload: payload.actions[0].value ?? payload.actions[0].action_id, ...(messageTs ? { sourceMessageId: messageTs } : {}) } }],
         sender: { id: userId },
         endpointId: this.#options.config.id,
         metadata: Object.freeze({
           eventType: 'block_actions',
-          actionId: payload.actions[0]?.action_id,
+          actionId,
           threadTs,
         }),
       }).catch((err) => {

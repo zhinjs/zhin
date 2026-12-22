@@ -315,8 +315,34 @@ export function formatInboundContent(msg: DiscordInboundMessage): string {
   return text;
 }
 
+/**
+ * Marks the `custom_id` of a quick-reply button (`mode: 'command'`): a click is delivered as the text
+ * its user would have typed. An interactive payload (`prefix:session:id`) has its own handler and
+ * stays an ordinary callback.
+ */
+const COMMAND_ID_PREFIX = 'cmd>';
+const CUSTOM_ID_LIMIT = 100;
+const INTERACTIVE_PAYLOAD = /^[a-z0-9_]+:[^:\s]+:[a-z0-9_-]+$/i;
+
+function quickReplyOf(button: { payload?: string; url?: string; mode?: string }): string | undefined {
+  return button.mode === 'command' && !button.url && typeof button.payload === 'string' && button.payload.trim() !== ''
+    && !INTERACTIVE_PAYLOAD.test(button.payload) ? button.payload : undefined;
+}
+
+/** A cut command would run as a different one, so a quick reply that does not fit is written as text. */
+function exceedsCustomId(command: string | undefined): command is string {
+  return command !== undefined && COMMAND_ID_PREFIX.length + command.length > CUSTOM_ID_LIMIT;
+}
+
+/** The clicked button's payload; `command` when it is a quick reply. */
+export function readButtonPayload(interaction: DiscordButtonInbound): { readonly payload: string; readonly command: boolean } {
+  const command = interaction.customId.startsWith(COMMAND_ID_PREFIX);
+  return { payload: command ? interaction.customId.slice(COMMAND_ID_PREFIX.length) : interaction.customId, command };
+}
+
 export function formatButtonContent(interaction: DiscordButtonInbound): string {
-  return `[action: ${interaction.customId}]`;
+  const { payload, command } = readButtonPayload(interaction);
+  return command ? payload : `[action: ${payload}]`;
 }
 
 function attachmentMediaKind(contentType: string | undefined): 'image' | 'audio' | 'video' | 'file' {
@@ -370,7 +396,7 @@ export function formatButtonSegments(interaction: DiscordButtonInbound): Segment
     type: 'action',
     data: {
       id: interaction.id,
-      payload: interaction.customId,
+      payload: readButtonPayload(interaction).payload,
       ...(interaction.sourceMessageId
         ? { sourceMessageId: interaction.sourceMessageId }
         : {}),
@@ -496,8 +522,15 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
           url?: string;
           disabled?: boolean;
           style?: string;
+          mode?: string;
         }>>;
-        components = rows.map((row) => ({
+        for (const button of rows.flat()) {
+          const command = quickReplyOf(button);
+          if (exceedsCustomId(command)) content += `${content && !content.endsWith('\n') ? '\n' : ''}${button.label}：${command}`;
+        }
+        const shown = rows.map(row => row.filter(button => !exceedsCustomId(quickReplyOf(button)))).filter(row => row.length > 0);
+        if (shown.length === 0) break;
+        components = shown.map((row) => ({
           type: 1 as const,
           components: row.map((btn) => {
             const url = typeof btn.url === 'string' && /^https?:\/\//i.test(btn.url.trim()) ? btn.url.trim() : undefined;
@@ -512,7 +545,7 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
             }
             return {
               type: 2 as const,
-              custom_id: String(btn.payload ?? '').slice(0, 100),
+              custom_id: `${quickReplyOf(btn) === undefined ? '' : COMMAND_ID_PREFIX}${String(btn.payload ?? '')}`.slice(0, CUSTOM_ID_LIMIT),
               label: btn.label,
               style: btn.style === 'danger' ? 4 : btn.style === 'primary' ? 1 : 2,
               disabled: !!btn.disabled,
