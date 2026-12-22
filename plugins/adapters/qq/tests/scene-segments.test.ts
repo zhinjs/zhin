@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { projectOutboundPayload, resolveAiOutboundSegments, resolveOutboundSupportedSegments } from '@zhin.js/core/runtime';
-import { type ConversationRef } from '@zhin.js/im-contract';
+import { type ConversationRef } from '@zhin.js/im';
 import qqAdapter from '../adapters/qq/index.js';
 
 /** ADR 0064 F1: the `channel` section replaces the segment declaration, so guild channels get no rich cards. */

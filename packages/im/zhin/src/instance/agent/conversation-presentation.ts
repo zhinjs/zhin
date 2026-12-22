@@ -9,7 +9,7 @@
  */
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
 import { messageLocale } from '@zhin.js/core/runtime';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { createToken, projectLocale, type Locale, type RuntimeSnapshot, type SnapshotReader } from '@zhin.js/kernel';
 
 export interface ConversationPresentationTarget {

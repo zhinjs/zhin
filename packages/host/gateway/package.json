@@ -93,7 +93,7 @@
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/runtime": "workspace:*",
-    "@zhin.js/scaffold-wizard": "workspace:*",
+    "create-zhin-app": "workspace:*",
     "dotenv": "^17.4.2",
     "fs-extra": "^11.4.0",
     "semver": "^7.8.6",

@@ -11,7 +11,7 @@ import { AiControlPlane, DecisionEventLog, requestApprovalOutcome, type TurnRequ
 import { HostMailbox } from '@zhin.js/agent/turn';
 import type { CoreReplyStream, Message, OpenReplyStreamOptions } from '@zhin.js/core/runtime';
 import { InboundOutcomeLedger, createIngressRouteFacade, inboundOutcomeSink } from '@zhin.js/core/runtime';
-import { MemoryConversationEventStore, type ConversationEvent, type ConversationRef } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type ConversationEvent, type ConversationRef } from '@zhin.js/im';
 import { ConversationRuntime } from '../../../../../core/src/plugin-runtime/im/conversation-runtime.js';
 import { executeInboundTurnSpine } from '../../../../../core/src/plugin-runtime/im/inbound-spine.js';
 import { createCapabilitySlot, rootPluginId, SnapshotStore, userLocalePreferencesToken, type Locale, type PluginId, type RuntimeSnapshot,

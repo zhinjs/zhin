@@ -1,5 +1,5 @@
 import type { EndpointProfile, PendingRpcRequest } from 'zhin.js/adapter';
-import type { SelfProfile } from '@zhin.js/im-contract';
+import type { SelfProfile } from '@zhin.js/im';
 
 interface Onebot11SelfProfileOptions {
   readonly call: (request: PendingRpcRequest) => Promise<unknown>;

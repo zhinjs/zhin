@@ -3,7 +3,7 @@
  *
  * `standing` 使用跨平台规范名 owner / admin / member / guest；细粒度管理员权限放在 `permissions`。
  */
-import type { PlatformStanding } from '@zhin.js/im-contract';
+import type { PlatformStanding } from '@zhin.js/im';
 
 export function platformPermit(perm: string): string {
   return `platform-permission:${perm}`;

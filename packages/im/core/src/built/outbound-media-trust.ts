@@ -26,7 +26,7 @@
 import { fileURLToPath } from 'node:url';
 import { createTranslator, type Locale } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { isMediaRef } from './segment-contract/validate.js';
 import type { MediaRef, Segment } from './segment-contract/types.js';
 import { toCanonicalSegments } from './generic-segment-mapper.js';

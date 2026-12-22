@@ -1,7 +1,7 @@
 import type { Bot, PrivateMessageStream } from 'qq-official-bot';
 import { createEndpointOperation, type EndpointMessageStream, type EndpointStreaming, type EndpointStreamRequest,
   type EndpointStreamAcknowledgement } from 'zhin.js/adapter';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { qqDeliveryFailure } from './delivery-error.js';
 import { QQ_PASSIVE_SOURCE_CODES, type PassiveReplyGrant, type QqPassiveReplyLedger, type QqReplySource } from './passive-reply.js';
 import { qqOutboundKind, resolveOutboundMessageId } from './protocol.js';

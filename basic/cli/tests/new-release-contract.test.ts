@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 
-vi.mock('@zhin.js/scaffold-wizard', () => ({ scaffoldDependencyRange: () => 'latest' }));
+vi.mock('create-zhin-app/wizard', () => ({ scaffoldDependencyRange: () => 'latest' }));
 const { newCommand } = await import('../src/commands/new.js');
 
 afterEach(() => { vi.restoreAllMocks(); });

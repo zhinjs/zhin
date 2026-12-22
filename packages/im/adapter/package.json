@@ -10,6 +10,11 @@
       "types": "./lib/index.d.ts",
       "development": "./src/index.ts",
       "import": "./lib/index.js"
+    },
+    "./onebot": {
+      "types": "./lib/onebot/index.d.ts",
+      "development": "./src/onebot/index.ts",
+      "import": "./lib/onebot/index.js"
     }
   },
   "files": [
@@ -21,7 +26,7 @@
     "test": "vitest run --root ../../.. packages/im/adapter/tests"
   },
   "dependencies": {
-    "@zhin.js/im-contract": "workspace:*",
+    "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*"
   },
@@ -52,6 +57,10 @@
       ".": {
         "types": "./lib/index.d.ts",
         "import": "./lib/index.js"
+      },
+      "./onebot": {
+        "types": "./lib/onebot/index.d.ts",
+        "import": "./lib/onebot/index.js"
       }
     }
   },

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { ADAPTERS, isAiEnabledInConfig } from '@zhin.js/scaffold-wizard';
+import { ADAPTERS, isAiEnabledInConfig } from 'create-zhin-app/wizard';
 
 export const ONBOARDING_STEPS = Object.freeze(['database', 'owner', 'ai', 'adapters'] as const);
 export type OnboardingStep = typeof ONBOARDING_STEPS[number];

@@ -28,7 +28,7 @@ import {
   type EndpointSendResult,
   type EndpointTransportState,
 } from 'zhin.js/adapter';
-import { EndpointDeliveryError, type MediaRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type MediaRef } from '@zhin.js/im';
 import {
   fetchOutboundMedia,
   isOutboundMediaRefused,

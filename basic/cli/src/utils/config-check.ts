@@ -10,7 +10,7 @@ import {
   formatZhinStackFixCommand,
   packagesNeedingZhinStackFix,
   validateDatabaseConfig,
-} from '@zhin.js/scaffold-wizard';
+} from 'create-zhin-app/wizard';
 import { expandEnvironmentValue, readApplicationPluginDeclaration } from '@zhin.js/runtime';
 import { DEFAULT_HTTP_PORT, InvalidHttpPortError, describeInvalidPortValue, parseHttpPort } from '@zhin.js/http';
 import { findConfigFile, readConfig } from '@zhin.js/gateway/project';

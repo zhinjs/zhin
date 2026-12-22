@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createDeliveryTarget, isOfflineDeliveryError, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { PluginTaskError, createGenerationAdmissionGate, generationAdmissionSource, type JsonValue, type PluginTask, type PluginTaskAction, type PluginTaskMutation,
   type PluginTaskProvider, type PluginTaskSnapshot } from 'zhin.js/plugin-runtime';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import type { ReminderConfig } from './config.js';
 import { reminderText } from './literal.js';
 import { OfflineRetrySchedule } from './offline-retry.js';

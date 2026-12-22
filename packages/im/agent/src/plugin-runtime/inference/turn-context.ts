@@ -1,6 +1,6 @@
 import type { ProviderCallContext } from '@zhin.js/ai/provider';
 import type { TurnRequest } from '../../index.js';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import type { RuntimeMessage } from '@zhin.js/core/runtime';
 import { createRuntimeTurnAccess, resolveRuntimeSenderRoles, runtimePersonalSessionAddress } from '../ingress/request.js';
 import {

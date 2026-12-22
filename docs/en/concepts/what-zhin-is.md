@@ -31,7 +31,7 @@ return (
 ```
 
 - **Native interactions with automatic fallback**: Platforms with native interactive buttons render real buttons; plain-text group chats automatically fall back to a numbered text menu (replying with the number triggers the exact same `onClick` handler, scoped safely to that conversation and generation).
-- **HTML to crisp images**: Visual components inside `<html>...</html>` (`@zhin.js/components`) are rendered into images on the fly via `@zhin.js/html-renderer`.
+- **HTML to crisp images**: Visual components inside `<html>...</html>` (`@zhin.js/components`) are rendered into images on the fly via `@zhin.js/components/html`.
 
 ### 3. Unified Inbound/Outbound Pipeline & Multi-Endpoint Routing
 

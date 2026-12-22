@@ -19,7 +19,7 @@ import type {
   ConversationEvent,
   ConversationEventReader,
   ConversationRef,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import type {
   AgentOutputElement,
   AiControlPlane,

@@ -1,4 +1,4 @@
-import { CONVERSATION_EVENT_QUERY_MODEL } from '@zhin.js/im-contract';
+import { CONVERSATION_EVENT_QUERY_MODEL } from '@zhin.js/im';
 import type { StructuredDatabase } from '@zhin.js/database';
 import { migrateConversationColumns } from '@zhin.js/core/runtime';
 

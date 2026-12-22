@@ -30,7 +30,7 @@ import {
   type ConversationResolution,
   type ConversationRef,
   type DeliveryReceipt,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import {
   Message,
   imOperationResourcesToken,
@@ -41,7 +41,7 @@ import {
   type SendRequest,
 } from './contracts.js';
 import { LoginAssist } from '../../built/login-assist.js';
-import type { UserInteraction } from '@zhin.js/im-contract';
+import type { UserInteraction } from '@zhin.js/im';
 import type { OutboundRenderer } from './outbound-renderer.js';
 import { RuntimeInteractionCoordinator, type PendingUserInteraction } from './interaction-runtime.js';
 import { ConversationRuntime } from './conversation-runtime.js';

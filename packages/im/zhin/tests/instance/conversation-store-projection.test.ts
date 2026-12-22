@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type StructuredDatabase } from '@zhin.js/database';
 import { CONVERSATION_EVENT_MODEL, CONVERSATION_EVENT_QUERY_MODEL, CONVERSATION_CURSOR_MODEL,
-  DatabaseConversationEventStore, conversationEventQueryFields, conversationRefKey, messageRefKey, type ConversationEvent, type ConversationRef } from '@zhin.js/im-contract';
+  DatabaseConversationEventStore, conversationEventQueryFields, conversationRefKey, messageRefKey, type ConversationEvent, type ConversationRef } from '@zhin.js/im';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { migrateConversationColumns } from '@zhin.js/core/runtime';
 
@@ -242,7 +242,7 @@ it('#1250 b114: a stored interaction answer survives a restart on the database s
 // note); this covers the reader from b114 on, facing an event type newer than itself.
 it('#1250 b114: a reader that does not know an event type skips the row with its warning', async () => {
   const f = await fixture();
-  const { isConversationEvent } = await import('@zhin.js/im-contract');
+  const { isConversationEvent } = await import('@zhin.js/im');
   const answered = { type: 'message.interaction_answered', eventId: 'answered:a', conversation: scene, timestamp: 1, message: { conversation: scene, id: 'a' } };
   expect(isConversationEvent(answered)).toBe(true);
   expect(isConversationEvent({ ...answered, message: { id: 'a' } })).toBe(false);

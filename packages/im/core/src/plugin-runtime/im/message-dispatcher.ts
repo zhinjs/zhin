@@ -11,7 +11,7 @@ import {
   type CommandMatchInput,
   type CommandSegment,
 } from '@zhin.js/command';
-import type { UserInteractionFactory } from '@zhin.js/im-contract';
+import type { UserInteractionFactory } from '@zhin.js/im';
 import { formatCompact, getLogger, truncatePreview } from '@zhin.js/logger';
 import type { Message, MessageDispatchResult, SendContent } from './contracts.js';
 import { commandMenuReply, renderCommandFeedback } from './command-feedback.js';

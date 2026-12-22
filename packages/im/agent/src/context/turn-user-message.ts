@@ -107,6 +107,8 @@ function orderTail(blocks: readonly TextContentBlock[]): TextContentBlock[] {
  *
  * Earlier the runtime context preceded the body, so the next request (where history carries the body
  * alone) diverged at the start of this message and lost every cached token after it.
+ *
+ * A turn without runtime context still gets an owned body: storage and the quote rendering rely on it.
  */
 export function appendTurnContextBlocks(
   messages: AgentMessage[],
@@ -114,7 +116,7 @@ export function appendTurnContextBlocks(
   extra?: AgentMessageExtra,
 ): AgentMessage[] {
   const first = messages[0];
-  if (first?.role !== 'user' || !Array.isArray(first.content) || !blocks.length) return messages;
+  if (first?.role !== 'user' || !Array.isArray(first.content)) return messages;
   const user = first as UserMessage;
   const hasOwnedBody = user.content.some(block => block.presentation === 'user-input');
   const isBody = (block: UserBlock): boolean => hasOwnedBody
@@ -133,7 +135,7 @@ export function appendTurnContextBlocks(
   const tail = orderTail([...blocks.map(asRuntimeTail), ...existingTail]);
   return [renderUserMessageForLlm({
     ...user,
-    content: [...body, ...persisted, runtimeContextMarkerBlock(), ...tail],
+    content: [...body, ...persisted, ...(tail.length ? [runtimeContextMarkerBlock(), ...tail] : [])],
   }, extra), ...messages.slice(1)];
 }
 

@@ -17,7 +17,7 @@
  */
 import type { VenueProjector } from '@zhin.js/core';
 import type { CoreReplyStream, ReplyStreamSnapshot } from '@zhin.js/core/runtime';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import type {
   ActorTurnResult,
   EscalationNotice,

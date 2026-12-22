@@ -39,7 +39,7 @@ import {
   type DeliveryReceipt,
   type EndpointCapabilities,
   type MessageRef,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 
 /**
  * Adapter phase plus `awaiting_assist`: the account is starting and its login flow waits for a

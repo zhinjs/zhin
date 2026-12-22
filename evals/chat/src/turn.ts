@@ -16,11 +16,12 @@ import {
 import { loadBootstrapFiles, buildStableBootstrapSection } from '../../../packages/im/agent/src/bootstrap.js';
 import { DEFAULT_CONFIG } from '../../../packages/im/agent/src/config/index.js';
 import { buildRichSystemPrompt } from '../../../packages/im/agent/src/prompt/system-prompt.js';
-import { joinSystemPrompt } from '../../../packages/im/agent/src/prompt/assembly.js';
+import { appendScene, joinSystemPrompt } from '../../../packages/im/agent/src/prompt/assembly.js';
 import {
   AMBIENT_ENGAGEMENT_METADATA_KEY,
   buildTurnContextBlocks,
   scenePromptPartsForTurn,
+  sessionGuidanceForTurn,
   type TurnContextView,
 } from '../../../packages/im/agent/src/context/turn-envelope.js';
 import { appendRuntimeContext, appendTurnContextBlocks } from '../../../packages/im/agent/src/context/turn-user-message.js';
@@ -59,9 +60,13 @@ export async function buildSystemPrompt(workspaceDir: string, nickname: string |
     timeZone: scenarioTime(time).timeZone,
     ...(nickname ? { agentNickname: nickname } : {}),
   });
-  // Mirror production: only the bound identity belongs to the session-stable system tail.
-  return joinSystemPrompt({ stable: `${prompt}\n\n${structuredReplyInstruction()}`,
-    scene: scenePromptPartsForTurn(turn)?.identity ?? '' }).text;
+  // Mirror production: the bound identity and session guidance form the session-stable system tail.
+  return joinSystemPrompt(sceneTexts(turn).reduce(appendScene,
+    { stable: `${prompt}\n\n${structuredReplyInstruction()}`, scene: '' })).text;
+}
+
+function sceneTexts(turn: TurnContextView): string[] {
+  return [scenePromptPartsForTurn(turn)?.identity, sessionGuidanceForTurn(turn)].filter(text => text !== undefined);
 }
 
 export function scenarioTurn(scenario: Scenario): TurnContextView {
@@ -103,7 +108,7 @@ function scenarioTime(time: string | undefined): { observedAt: number; timeZone?
 
 /** Runtime timezone is stable per scenario; wall-clock changes do not invalidate system text. */
 export function scenarioPromptKey(scenario: Scenario): string {
-  return JSON.stringify([scenePromptPartsForTurn(scenarioTurn(scenario))?.identity,
+  return JSON.stringify([sceneTexts(scenarioTurn(scenario)),
     scenario.addressed, scenarioTime(scenario.time).timeZone ?? 'host']);
 }
 

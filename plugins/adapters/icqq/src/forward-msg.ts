@@ -3,7 +3,7 @@ import {
   type IcqqMessageElement,
 } from "./icqq-inbound.js";
 import { toCanonicalSegments } from '@zhin.js/core';
-import type { ForwardEntry, Segment } from '@zhin.js/im-contract';
+import type { ForwardEntry, Segment } from '@zhin.js/im';
 
 const RESID_IN_XML_RE =
   /(?:m_resid|resid|fileid|res_id)=["']?([A-Za-z0-9+/=_.-]{8,})/i;

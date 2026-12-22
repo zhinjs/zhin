@@ -6,7 +6,7 @@ import {
   type CapabilityId,
   type RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import { EndpointDeliveryError, type ConversationRef, type DeliveryReceipt, type DeliveryPart, type EndpointSendPart, type EndpointSendResult, type Segment, type TextSegment } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef, type DeliveryReceipt, type DeliveryPart, type EndpointSendPart, type EndpointSendResult, type Segment, type TextSegment } from '@zhin.js/im';
 import { isCanonicalSegment } from '../../built/segment-contract/assert.js';
 import { projectHistorySegment } from '../../built/segment-contract/history-projection.js';
 import { formatCompact, getLogger } from '@zhin.js/logger';

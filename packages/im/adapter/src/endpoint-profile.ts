@@ -9,7 +9,7 @@ import {
   type SelfProfileWriteRequest,
   type SelfProfileWriteResult,
   type SelfProfilePort,
-} from '@zhin.js/im-contract';
+} from '@zhin.js/im';
 import { createEndpointOperation } from './endpoint-operation.js';
 import { AdapterManagementError } from './adapter-types.js';
 import { isDeepStrictEqual } from 'node:util';
@@ -17,8 +17,8 @@ import { isDeepStrictEqual } from 'node:util';
 export type {
   SelfProfile, SelfProfileField, SelfProfileChange, SelfProfileReadRequest, SelfProfileWriteRequest,
   SelfProfileWriteResult, SelfProfileSnapshot, SelfProfilePort,
-} from '@zhin.js/im-contract';
-export { SELF_PROFILE_FIELDS } from '@zhin.js/im-contract';
+} from '@zhin.js/im';
+export { SELF_PROFILE_FIELDS } from '@zhin.js/im';
 
 /** Native semantic port. Adapters normalize SDK facts and preserve platform error meaning. */
 export interface EndpointProfile {

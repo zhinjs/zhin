@@ -5,7 +5,7 @@ import { AdapterIndex, adapterFeatureId, endpointEventGatewayToken } from '@zhin
 import { createCapabilitySlot, createSnapshotView, SnapshotStore, rootPluginId, projectLocaleToken, type SnapshotState } from 'zhin.js';
 import { ImRuntime, type RuntimeMessageEvent } from '@zhin.js/core/runtime';
 import { OUTBOUND_SEGMENT_CATALOG } from '@zhin.js/core';
-import { MemoryConversationEventStore } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore } from '@zhin.js/im';
 import { httpHostToken } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
 import sandboxAdapter from '../adapters/sandbox/index.js';

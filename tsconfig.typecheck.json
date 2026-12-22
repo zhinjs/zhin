@@ -14,8 +14,8 @@
       "@zhin.js/a2a/runtime": [
         "./packages/host/a2a/src/runtime.ts"
       ],
-      "@zhin.js/adapter-onebot-events": [
-        "./packages/im/adapter-onebot-events/src/index.ts"
+      "@zhin.js/adapter/onebot": [
+        "./packages/im/adapter/src/onebot/index.ts"
       ],
       "@zhin.js/adapter": [
         "./packages/im/adapter/src/index.ts"
@@ -260,14 +260,14 @@
       "@zhin.js/http/contract": [
         "./packages/host/http/src/contract/index.ts"
       ],
-      "@zhin.js/html-renderer": [
-        "./packages/toolkit/html-renderer/src/index.ts"
+      "@zhin.js/components/html": [
+        "./packages/toolkit/components/src/html/index.ts"
       ],
-      "@zhin.js/im-contract": [
-        "./packages/im/im-contract/src/index.ts"
+      "@zhin.js/im": [
+        "./packages/im/im/src/index.ts"
       ],
-      "@zhin.js/im-contract/interaction": [
-        "./packages/im/im-contract/src/interaction.ts"
+      "@zhin.js/im/interaction": [
+        "./packages/im/im/src/interaction.ts"
       ],
       "@zhin.js/kernel": [
         "./packages/im/kernel/src/index.ts"
@@ -308,8 +308,8 @@
       "@zhin.js/runtime/isolate": [
         "./packages/im/runtime/src/isolate/index.ts"
       ],
-      "@zhin.js/scaffold-wizard": [
-        "./packages/toolkit/scaffold-wizard/src/index.ts"
+      "create-zhin-app/wizard": [
+        "./packages/toolkit/create-zhin/src/wizard/index.ts"
       ],
       "@zhin.js/schedule": [
         "./basic/schedule/src/index.ts"
@@ -488,8 +488,8 @@
       "@zhin.js/ui/cn": [
         "./packages/console/ui/client/cn.ts"
       ],
-      "@zhin.js/tailwind": [
-        "./packages/toolkit/tailwind/src/index.ts"
+      "@zhin.js/components/tailwind": [
+        "./packages/toolkit/components/src/tailwind/index.ts"
       ],
       "@zhin.js/adapter-github/gh-client": [
         "./plugins/adapters/github/src/gh-client.ts"
@@ -604,7 +604,7 @@
     "packages/im/kernel/src/**/*",
     "packages/im/harness/src/**/*",
     "packages/im/core/src/**/*",
-    "packages/im/adapter-onebot-events/src/**/*",
+    "packages/im/adapter/src/onebot/**/*",
     "packages/im/core/tests/public-events.test-d.ts",
     "basic/schedule/tests/types.smoke.test-d.ts",
     "packages/im/agent/src/**/*",

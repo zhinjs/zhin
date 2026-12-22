@@ -5,7 +5,7 @@ import {
   inferDefaultModelInput,
   inferModelCapabilities,
 } from '../../src/providers/index.js';
-import { materializeAIPlan } from '../../../../toolkit/scaffold-wizard/src/ai.js';
+import { materializeAIPlan } from '../../../../toolkit/create-zhin/src/wizard/ai.js';
 
 describe('ModelCapabilityCatalog & applyModelCapabilityDefaults', () => {
   it('exposes a non-empty frozen catalog of model capability baselines', () => {

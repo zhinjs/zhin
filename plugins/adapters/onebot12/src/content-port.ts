@@ -1,5 +1,5 @@
 import type { EndpointContentPort, EndpointContentResolveContext, PendingRpcRequest } from 'zhin.js/adapter';
-import type { ConversationMessage, ConversationReference } from '@zhin.js/im-contract';
+import type { ConversationMessage, ConversationReference } from '@zhin.js/im';
 
 type CallApi = (request: PendingRpcRequest) => Promise<unknown>;
 

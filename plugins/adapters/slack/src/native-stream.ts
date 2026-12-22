@@ -5,7 +5,7 @@ import {
   type ChatAppendStreamArguments,
 } from '@slack/web-api';
 import { createEndpointOperation } from 'zhin.js/adapter';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { slackDeliveryError } from './web-client.js';
 
 type StreamContent = Pick<ChatAppendStreamArguments, 'markdown_text' | 'chunks'>;
@@ -14,7 +14,7 @@ type StreamClient = Pick<WebClient['chat'], 'startStream' | 'appendStream' | 'st
 
 /** Slack's native stream always uses one content mode and one confirmed message identity. */
 export function createSlackNativeStream(chat: StreamClient, target: StreamTarget, signal?: AbortSignal) {
-  const operation = createEndpointOperation({ signal });
+  const operation = createEndpointOperation({ signal, singleAttempt: true });
   let ts: string | undefined;
   let mode: 'markdown_text' | 'chunks' | undefined;
   let stopped = false;

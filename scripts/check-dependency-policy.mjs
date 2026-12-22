@@ -20,7 +20,6 @@ function walk(dir, files = []) {
 }
 
 const sourceRoots = [
-  'packages/toolkit/scaffold-wizard/src',
   'packages/toolkit/create-zhin/src',
   'basic/cli/src',
   'packages/host/gateway/src',
@@ -38,7 +37,7 @@ for (const sourceRoot of sourceRoots) {
 
 // The old publish-time snapshot was replaced by stack-version-ranges (#857); keep it gone.
 for (const removed of [
-  'packages/toolkit/scaffold-wizard/src/stack-versions.generated.json',
+  'packages/toolkit/create-zhin/src/wizard/stack-versions.generated.json',
   'scripts/sync-scaffold-deps.mjs',
 ]) {
   if (fs.existsSync(path.join(root, removed))) {
@@ -97,9 +96,9 @@ for (const workspaceRoot of ['basic', 'packages', 'plugins', 'examples']) {
 }
 
 const policyFiles = [
-  'packages/toolkit/scaffold-wizard/src/project-deps.ts',
-  'packages/toolkit/scaffold-wizard/src/zhin-stack-deps.ts',
-  'packages/toolkit/scaffold-wizard/src/optional-peers.ts',
+  'packages/toolkit/create-zhin/src/wizard/project-deps.ts',
+  'packages/toolkit/create-zhin/src/wizard/zhin-stack-deps.ts',
+  'packages/toolkit/create-zhin/src/wizard/optional-peers.ts',
   'packages/toolkit/create-zhin/src/workspace.ts',
 ];
 
@@ -113,7 +112,7 @@ for (const rel of policyFiles) {
 // Scaffolds write release ranges, not `latest` (#857): every package.json write path resolves them.
 const scaffoldWritePaths = [
   'packages/toolkit/create-zhin/src/workspace.ts',
-  'packages/toolkit/scaffold-wizard/src/apply.ts',
+  'packages/toolkit/create-zhin/src/wizard/apply.ts',
   'basic/cli/src/utils/global-home-init.ts',
   'basic/cli/src/commands/doctor.ts',
 ];

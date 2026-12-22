@@ -6,7 +6,7 @@
  * yes/no answers such as `no` or `不` stay answers of the prompt. Kept apart from
  * `user-interaction.ts` so it never becomes public API.
  */
-import type { UserInteractionRequest } from '@zhin.js/im-contract';
+import type { UserInteractionRequest } from '@zhin.js/im';
 import { isCancelWord } from './confirm-words.js';
 
 /**

@@ -185,7 +185,7 @@ Zhin 提供两种卡片写法，用途不同，也可以在同一条回复中搭
 | 对比维度 | 1. 平台原生消息段（`<card>`、`<button>` 等） | 2. 可视化图片卡片（`<html><Card>...</Card></html>`） |
 | --- | --- | --- |
 | 标签写法 | 小写内置标签：`<text>`、`<image>`、`<mention>`（或 `<at>` 语义）、`<face>`、`<card title="..." />`、`<button onClick={...}>` | `<html>` 包裹 `@zhin.js/components` 的大写组件：`<html><Card>...</Card></html>` |
-| 渲染方式 | 直接映射为各平台的原生消息段（原生卡片、原生按钮；纯文本平台对 `<button onClick>` 自动降级为编号回复） | 通过 `@zhin.js/components` + `@zhin.js/html-renderer` 渲染为 PNG 图片（HTML 平台直出 HTML，无渲染器时降级为纯文本） |
+| 渲染方式 | 直接映射为各平台的原生消息段（原生卡片、原生按钮；纯文本平台对 `<button onClick>` 自动降级为编号回复） | 通过 `@zhin.js/components` + `@zhin.js/components/html` 渲染为 PNG 图片（HTML 平台直出 HTML，无渲染器时降级为纯文本） |
 | 适用场景 | 需要原生点击交互、@ 提醒、轻量通知 | 排行榜、状态面板、数据报表等需要统一视觉排版的多行卡片 |
 
 对比与组合示例（安装组件库 `pnpm add @zhin.js/components`）：
@@ -200,7 +200,7 @@ export default command({
     <>
       {/* 1. 平台原生消息段 + 交互按钮 */}
       <card title="部署通知" content="v1.1.0 已准备就绪" />
-      {/* 2. 可视化 HTML 样式卡片（通过 @zhin.js/html-renderer 渲染为 PNG） */}
+      {/* 2. 可视化 HTML 样式卡片（通过 @zhin.js/components/html 渲染为 PNG） */}
       <html><Card>
         <CardHeader title={<strong>服务状态</strong>} badge={<Badge>在线</Badge>} />
         <p>运行正常</p>
@@ -213,7 +213,7 @@ export default command({
 });
 ```
 
-`<html>` 里的内容会被渲染成 HTML；在不能直接显示 HTML 的平台上，安装了 `@zhin.js/html-renderer` 就转成图片，否则降级为文字。见下文 [不同平台上的效果](#不同平台上的效果)。
+`<html>` 里的内容会被渲染成 HTML；在不能直接显示 HTML 的平台上，安装了 `@zhin.js/components` 与 `@pixel.js/shotium` 就转成图片，否则降级为文字。见下文 [不同平台上的效果](#不同平台上的效果)。
 
 组件库不依赖 React 或截图引擎。主题通过 `ThemeProvider` 统一设置（配色、字体、圆角、阴影等），局部用 `custom.style`、`custom.text` 覆盖。完整组件列表见 [组件库说明](https://github.com/zhinjs/zhin/blob/main/packages/toolkit/components/README.md)。
 
@@ -246,11 +246,11 @@ const snippet = <CodeBlock language="typescript" title={<strong>plugin.ts</stron
 ### Tailwind 工具类
 
 ```bash
-pnpm add @zhin.js/tailwind
+pnpm add @zhin.js/components
 ```
 
 ```tsx
-import { createTailwindStyle } from '@zhin.js/tailwind';
+import { createTailwindStyle } from '@zhin.js/components/tailwind';
 import { Card } from '@zhin.js/components';
 
 const tw = await createTailwindStyle({
@@ -355,7 +355,7 @@ export default component<{ city: string }>({
 
 ## 不同平台上的效果
 
-| 内容 | 平台能直接显示 HTML（如 Sandbox、Email） | 安装了 `@zhin.js/html-renderer` | 都没有 |
+| 内容 | 平台能直接显示 HTML（如 Sandbox、Email） | 安装了 `@zhin.js/components` 与 `@pixel.js/shotium` | 都没有 |
 | --- | --- | --- | --- |
 | `<html>` 里的卡片 | 原样显示 HTML | 渲染成 PNG 图片 | 降级为文字 |
 | 图片、@、按钮等消息元素 | 按平台能力发送 | 同左 | 同左 |
@@ -378,7 +378,7 @@ return segment.html({ html: await renderToHtml(node), width: 640, text: '服务�
 小写标签对应消息段类型，属性对应消息段数据，带有类型提示：`text`、`image`、`mention`、`face`、`audio`、`video`、`file`、`record`、`voice`、`reply`、`forward`、`share`、`dice`、`rps`、`card`、`keyboard`、`action`、`markdown`、`link`、`qrcode`、`tts`，以及带回调的 `button` 和 HTML 边界 `html`。
 
 - `<image src={...}>` 接受 URL、路径、base64 或 `MediaRef`，也可以直接传 `<image media={...} />`。
-- `<card {...payload} />` 是平台原生卡片，交给适配器处理；它**不是**组件库里的 `Card`。
+- `<card title="…">` 里放子节点时是跨平台布局：标题、可选的 `content` 和子节点（文字、图片、按钮）按顺序组成一条消息，除 `title`、`content` 外不接受其他属性。不带子节点的 `<card {...payload} />` 是平台原生卡片，交给适配器处理。两种都**不是**组件库里的 `Card`。
 - `<markdown>` 输出 Markdown 消息段；它**不是**组件库里的 `MarkdownView`。
 
 ### 中间件上下文

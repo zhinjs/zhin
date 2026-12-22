@@ -166,7 +166,7 @@ done < names.txt
 
 ## 包清单
 
-以下 104 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
+以下 100 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
 
 ### `basic/`（5）
 
@@ -196,10 +196,9 @@ done < names.txt
 - [ ] `@zhin.js/http` — `packages/host/http`
 - [ ] `@zhin.js/mcp` — `packages/host/mcp`
 
-### `packages/im/`（22）
+### `packages/im/`（21）
 
 - [ ] `@zhin.js/adapter` — `packages/im/adapter`
-- [ ] `@zhin.js/adapter-onebot-events` — `packages/im/adapter-onebot-events`
 - [ ] `@zhin.js/agent` — `packages/im/agent`
 - [ ] `@zhin.js/agent-feature` — `packages/im/agent-feature`
 - [ ] `@zhin.js/ai` — `packages/im/ai`
@@ -208,7 +207,7 @@ done < names.txt
 - [ ] `@zhin.js/core` — `packages/im/core`
 - [ ] `@zhin.js/handler` — `packages/im/handler`
 - [ ] `@zhin.js/harness` — `packages/im/harness`
-- [ ] `@zhin.js/im-contract` — `packages/im/im-contract`
+- [ ] `@zhin.js/im` — `packages/im/im`
 - [ ] `@zhin.js/jsx` — `packages/im/jsx`
 - [ ] `@zhin.js/kernel` — `packages/im/kernel`
 - [ ] `@zhin.js/mcp-feature` — `packages/im/mcp-feature`
@@ -221,14 +220,11 @@ done < names.txt
 - [ ] `@zhin.js/tool` — `packages/im/tool`
 - [ ] `zhin.js` — `packages/im/zhin`
 
-### `packages/toolkit/`（8）
+### `packages/toolkit/`（5）
 
 - [ ] `@zhin.js/components` — `packages/toolkit/components`
 - [ ] `create-zhin-app` — `packages/toolkit/create-zhin`
-- [ ] `@zhin.js/html-renderer` — `packages/toolkit/html-renderer`
-- [ ] `@zhin.js/scaffold-wizard` — `packages/toolkit/scaffold-wizard`
 - [ ] `@zhin.js/speech` — `packages/toolkit/speech`
-- [ ] `@zhin.js/tailwind` — `packages/toolkit/tailwind`
 - [ ] `@zhin.js/testing` — `packages/toolkit/testing`
 - [ ] `zhin` — `packages/toolkit/zhin-shim`
 

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readSourcePluginOrder } from '@zhin.js/runtime';
-import { applyDatabaseToConfig } from '@zhin.js/scaffold-wizard';
+import { applyDatabaseToConfig } from 'create-zhin-app/wizard';
 import { prepareConfigSave, readConfig, saveConfig } from '../../src/project/config-file.js';
 
 const roots: string[] = [];

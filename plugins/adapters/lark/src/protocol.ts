@@ -7,7 +7,7 @@ import { validateLarkWebApiProxy } from './web-api-proxy.js';
  */
 
 import { createDecipheriv, createHash, timingSafeEqual } from 'node:crypto';
-import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 import { formatLarkCard } from './cards.js';

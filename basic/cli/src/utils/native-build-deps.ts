@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import chalk from 'chalk';
 import { Document, isMap, isScalar, isSeq, parseDocument } from 'yaml';
-import { GATEWAY_NATIVE_BUILD_DEPENDENCIES } from '@zhin.js/scaffold-wizard';
+import { GATEWAY_NATIVE_BUILD_DEPENDENCIES } from 'create-zhin-app/wizard';
 
 export { GATEWAY_NATIVE_BUILD_DEPENDENCIES };
 

@@ -92,6 +92,19 @@ describe('Feature provider kit', () => {
     expect(slots[0]?.definition()).toBe('hello');
   });
 
+  it('names the file and the Plugin instance of a capability that fails to load or validate', async () => {
+    const broken: DiscoveryHost = { ...host, async loadModule<T>() { return 'not a function' as T; } };
+    const root = rootPluginId();
+    await expect(new FeatureDiscovery(broken).discover(provider, [{ owner: root, packageRoot: '/plugin' }]))
+      .rejects.toMatchObject({ name: 'TypeError', message: 'hello.ts: Expected function', source: '/plugin/hello.ts' });
+    await expect(new FeatureDiscovery(broken).discover(provider, [{ owner: childPluginId(root, 'demo'), packageRoot: '/demo' }]))
+      .rejects.toThrow('hello.ts (root/demo): Expected function');
+    // A message that names the file already stays as it is.
+    const syntax: DiscoveryHost = { ...host, async loadModule<T>(): Promise<T> { throw new SyntaxError('/plugin/hello.ts:3 Unexpected token'); } };
+    await expect(new FeatureDiscovery(syntax).discover(provider, [{ owner: root, packageRoot: '/plugin' }]))
+      .rejects.toMatchObject({ message: '/plugin/hello.ts:3 Unexpected token', source: '/plugin/hello.ts' });
+  });
+
   it('rejects different providers claiming the same FeatureId', () => {
     const catalog = new FeatureCatalog();
     catalog.add(provider);

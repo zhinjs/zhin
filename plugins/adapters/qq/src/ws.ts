@@ -10,7 +10,7 @@ import {
   type Sendable,
 } from 'qq-official-bot';
 import { publicAvatarUrl, type EndpointTransportState } from 'zhin.js/adapter';
-import type { MediaRef, Segment } from '@zhin.js/im-contract';
+import type { MediaRef, Segment } from '@zhin.js/im';
 import type { QqOutboundMessage } from './outbound.js';
 import type { QqReplySource } from './passive-reply.js';
 

@@ -2,7 +2,7 @@ import { runtimeSceneTaskSessionKey } from '@zhin.js/agent/runtime';
 import { describe, expect, it, vi } from 'vitest';
 import type { TurnRequest } from '@zhin.js/agent';
 import { personalSessionIdentity } from '@zhin.js/agent/personal-session';
-import { MemoryConversationEventStore, type ConversationEvent, type ConversationRef } from '@zhin.js/im-contract';
+import { MemoryConversationEventStore, type ConversationEvent, type ConversationRef } from '@zhin.js/im';
 import { createMemoryContextRepository, isEventMessage, type EventMessage } from '@zhin.js/ai';
 import { sceneEventToStateMessage } from '@zhin.js/agent/runtime';
 import { readSceneEventLines } from '@zhin.js/agent/runtime';

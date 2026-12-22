@@ -1,5 +1,5 @@
 import type { Locale } from '@zhin.js/kernel';
-import { wizardText } from '@zhin.js/scaffold-wizard';
+import { wizardText } from './wizard/index.js';
 import { randomBytes } from 'node:crypto';
 
 // 项目名称只能包含字母、数字、横线和下划线

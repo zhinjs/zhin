@@ -91,6 +91,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `database` | object | no | — | Database Host and dialect connection options. |
 | `database.dialect` | string | no | — | 数据库方言。 |
 | `database.filename` | string | no | — | SQLite 文件路径。 |
+| `database.historyRetentionDays` | integer \| string | no | — | 聊天历史保留天数，正整数；不写则一直保留。启动时与之后每小时删除更早的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要，删除后不能恢复（SQLite、MySQL、PostgreSQL）。原来没有 database 配置的项目要同时写 filename: .zhin/data.sqlite。 |
 | `database.mode` | string | no | — | SQLite 兼容模式字段。 |
 | `database.host` | string | no | — | 数据库主机。 |
 | `database.port` | number \| string | no | — | 网络数据库端口。 |

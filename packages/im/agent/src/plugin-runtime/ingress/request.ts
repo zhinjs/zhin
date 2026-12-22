@@ -18,7 +18,7 @@ import {
   type TurnIntentResolver,
 } from '../turn-intent-resolver.js';
 import type { PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
-import type { ConversationReference, ConversationResolution } from '@zhin.js/im-contract';
+import type { ConversationReference, ConversationResolution } from '@zhin.js/im';
 import {
   adapterLiveEndpointId,
   capabilityLocalName,
@@ -133,7 +133,7 @@ export interface RuntimeTurnExecutionOptions {
     signal: AbortSignal,
   ) => Promise<ConversationResolution>;
   readonly readConversationContext?: (consumer: string, signal: AbortSignal) => Promise<Readonly<{
-    blocks: readonly import('@zhin.js/im-contract').ConversationContextBlock[];
+    blocks: readonly import('@zhin.js/im').ConversationContextBlock[];
     cursor: number;
   }>>;
   readonly commitConversationContext?: (consumer: string, cursor: number) => Promise<void>;

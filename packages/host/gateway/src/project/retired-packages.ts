@@ -66,6 +66,14 @@ function noDirectReplacement(name: string): string {
 /** Retired `@zhin.js/*` packages, sorted by name. */
 export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freeze([
   {
+    // The package regrouping (2026-12): the OneBot-family side event mapping became a subpath.
+    name: '@zhin.js/adapter-onebot-events',
+    status: 'merged',
+    replacement: '@zhin.js/adapter',
+    imports: [{ from: '@zhin.js/adapter-onebot-events', to: '@zhin.js/adapter/onebot', symbols: [] }],
+    action: '已并入 @zhin.js/adapter：把 import 从 @zhin.js/adapter-onebot-events 改成 @zhin.js/adapter/onebot，依赖改成 @zhin.js/adapter，然后删除 @zhin.js/adapter-onebot-events 依赖',
+  },
+  {
     // 9bf2bf4dc8: plugins/adapters/process → plugins/adapters/sandbox, renamed @zhin.js/adapter-sandbox.
     name: '@zhin.js/adapter-process',
     status: 'renamed',
@@ -213,6 +221,14 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已删除：HTTP 服务由 zhin start 装配的 @zhin.js/http 提供；删除 @zhin.js/host-router 依赖及其插件配置',
   },
   {
+    // The package regrouping (2026-12): the HTML renderer became a subpath with an optional engine peer.
+    name: '@zhin.js/html-renderer',
+    status: 'merged',
+    replacement: '@zhin.js/components',
+    imports: [{ from: '@zhin.js/html-renderer', to: '@zhin.js/components/html', symbols: [] }],
+    action: '已并入 @zhin.js/components：依赖改成 @zhin.js/components 与 @pixel.js/shotium（渲染引擎，不装时 HTML 消息降级为文字），把 import 从 @zhin.js/html-renderer 改成 @zhin.js/components/html，然后删除 @zhin.js/html-renderer 依赖',
+  },
+  {
     // 90d9efd682: split into @zhin.js/host-router and @zhin.js/host-api, both deleted in 3e925d0e9d.
     name: '@zhin.js/http-host',
     status: 'removed',
@@ -220,11 +236,19 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已删除（拆进 @zhin.js/host-router 与 @zhin.js/host-api，两者也已删除）：HTTP 服务由 zhin start 装配的 @zhin.js/http 提供；删除 @zhin.js/http-host 依赖',
   },
   {
+    // The package regrouping (2026-12): the IM transport contracts are published as @zhin.js/im.
+    name: '@zhin.js/im-contract',
+    status: 'renamed',
+    replacement: '@zhin.js/im',
+    imports: [{ from: '@zhin.js/im-contract', to: '@zhin.js/im', symbols: [], subpaths: ['interaction'] }],
+    action: '已改名为 @zhin.js/im（导出与 /interaction 子路径不变）：把 import 从 @zhin.js/im-contract 改成 @zhin.js/im（declare module 也改），然后删除 @zhin.js/im-contract 依赖',
+  },
+  {
     name: '@zhin.js/interaction',
     status: 'merged',
-    replacement: '@zhin.js/im-contract',
-    imports: [{ from: '@zhin.js/interaction', to: '@zhin.js/im-contract/interaction', symbols: [] }],
-    action: '已并入 @zhin.js/im-contract：把 import 从 @zhin.js/interaction 改成 @zhin.js/im-contract/interaction，然后删除 @zhin.js/interaction 依赖',
+    replacement: '@zhin.js/im',
+    imports: [{ from: '@zhin.js/interaction', to: '@zhin.js/im/interaction', symbols: [] }],
+    action: '已并入 @zhin.js/im：把 import 从 @zhin.js/interaction 改成 @zhin.js/im/interaction，然后删除 @zhin.js/interaction 依赖',
   },
   {
     name: '@zhin.js/isolate',
@@ -242,12 +266,12 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已改为 GitHub 适配器 @zhin.js/adapter-github（Webhook 通知是它的一部分）：改为依赖 @zhin.js/adapter-github 并按它的文档配置，然后删除 @zhin.js/plugin-github-notify 依赖',
   },
   {
-    // 20519bbfa5: capabilities live in @zhin.js/html-renderer.
+    // 20519bbfa5: capabilities live in @zhin.js/html-renderer, now @zhin.js/components/html.
     name: '@zhin.js/plugin-html-renderer',
     status: 'removed',
-    replacement: '@zhin.js/html-renderer',
+    replacement: '@zhin.js/components',
     imports: [],
-    action: '已删除，HTML 渲染由 @zhin.js/html-renderer 提供：改为依赖 @zhin.js/html-renderer，然后删除 @zhin.js/plugin-html-renderer 依赖及其插件配置',
+    action: '已删除，HTML 渲染由 @zhin.js/components/html 提供：改为依赖 @zhin.js/components 与 @pixel.js/shotium，然后删除 @zhin.js/plugin-html-renderer 依赖及其插件配置',
   },
   {
     // The Plugin Runtime merge (2026-12): plugin-runtime became @zhin.js/kernel.
@@ -275,13 +299,21 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
   },
   { name: '@zhin.js/queue-runtime', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/queue-runtime') },
   {
-    // 4308350e68: raster rendering consolidated on @pixel.js/shotium in @zhin.js/html-renderer; the
-    // Satori image toolkit was removed.
+    // 4308350e68: raster rendering consolidated on @pixel.js/shotium in @zhin.js/html-renderer
+    // (now @zhin.js/components/html); the Satori image toolkit was removed.
     name: '@zhin.js/satori',
     status: 'removed',
-    replacement: '@zhin.js/html-renderer',
+    replacement: '@zhin.js/components',
     imports: [],
-    action: '已删除，栅格渲染统一由 @zhin.js/html-renderer 提供：改用 @zhin.js/html-renderer，然后删除 @zhin.js/satori 依赖',
+    action: '已删除，栅格渲染统一由 @zhin.js/components/html 提供：改为依赖 @zhin.js/components 与 @pixel.js/shotium，然后删除 @zhin.js/satori 依赖',
+  },
+  {
+    // The package regrouping (2026-12): the shared setup wizard ships with create-zhin-app.
+    name: '@zhin.js/scaffold-wizard',
+    status: 'merged',
+    replacement: 'create-zhin-app',
+    imports: [{ from: '@zhin.js/scaffold-wizard', to: 'create-zhin-app/wizard', symbols: [] }],
+    action: '已并入 create-zhin-app：把 import 从 @zhin.js/scaffold-wizard 改成 create-zhin-app/wizard，依赖改成 create-zhin-app，然后删除 @zhin.js/scaffold-wizard 依赖',
   },
   {
     // 20519bbfa5: replaced by the content-moderation hooks of @zhin.js/plugin-content-moderation
@@ -293,6 +325,14 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已删除，内容过滤由 @zhin.js/plugin-content-moderation 提供：改为依赖并配置 @zhin.js/plugin-content-moderation，然后删除 @zhin.js/sensitive-filter 依赖及其插件配置',
   },
   { name: '@zhin.js/storage-port', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/storage-port') },
+  {
+    // The package regrouping (2026-12): the Tailwind utilities became a subpath of the components.
+    name: '@zhin.js/tailwind',
+    status: 'merged',
+    replacement: '@zhin.js/components',
+    imports: [{ from: '@zhin.js/tailwind', to: '@zhin.js/components/tailwind', symbols: [] }],
+    action: '已并入 @zhin.js/components：把 import 从 @zhin.js/tailwind 改成 @zhin.js/components/tailwind，依赖改成 @zhin.js/components，然后删除 @zhin.js/tailwind 依赖',
+  },
   { name: '@zhin.js/types', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/types') },
   {
     name: '@zhin.js/workroom',

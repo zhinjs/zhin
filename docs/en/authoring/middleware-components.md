@@ -175,7 +175,7 @@ Zhin supports two ways to build cards, and you can combine both in a single repl
 | Dimension | 1. Native IM segments (`<card>`, `<button>`, etc.) | 2. Visual image cards (`<html><Card>...</Card></html>`) |
 | --- | --- | --- |
 | Tag syntax | Lowercase built-in tags: `<text>`, `<image>`, `<mention>` (or `<at>` semantics), `<face>`, `<card title="..." />`, `<button onClick={...}>` | `<html>` wrapping PascalCase components from `@zhin.js/components`: `<html><Card>...</Card></html>` |
-| How it renders | Maps directly to each platform's native segments (native cards, native buttons; text-only platforms automatically degrade `<button onClick>` to numbered replies) | Rendered to a PNG image via `@zhin.js/components` + `@zhin.js/html-renderer` (HTML platforms display HTML directly; falls back to text when no renderer is installed) |
+| How it renders | Maps directly to each platform's native segments (native cards, native buttons; text-only platforms automatically degrade `<button onClick>` to numbered replies) | Rendered to a PNG image via `@zhin.js/components` + `@zhin.js/components/html` (HTML platforms display HTML directly; falls back to text when no renderer is installed) |
 | Best for | Native click interactions, mentions, lightweight notices | Dashboards, leaderboards, and multi-row reports with a consistent visual layout |
 
 Side-by-side example (install the component library with `pnpm add @zhin.js/components`):
@@ -190,7 +190,7 @@ export default command({
     <>
       {/* 1. Platform-native segments + interactive button */}
       <card title="Deployment Notice" content="v1.1.0 is ready" />
-      {/* 2. Visual HTML card (rendered to PNG via @zhin.js/html-renderer) */}
+      {/* 2. Visual HTML card (rendered to PNG via @zhin.js/components/html) */}
       <html><Card>
         <CardHeader title={<strong>Service status</strong>} badge={<Badge>online</Badge>} />
         <p>All good</p>
@@ -203,7 +203,7 @@ export default command({
 });
 ```
 
-Content inside `<html>` is rendered as HTML. On platforms that can't show HTML directly it becomes an image when `@zhin.js/html-renderer` is installed, or text otherwise — see [How it looks on each platform](#how-it-looks-on-each-platform).
+Content inside `<html>` is rendered as HTML. On platforms that can't show HTML directly it becomes an image when `@zhin.js/components` and `@pixel.js/shotium` are installed, or text otherwise — see [How it looks on each platform](#how-it-looks-on-each-platform).
 
 The library needs neither React nor a screenshot engine. Set a theme once with `ThemeProvider` (colors, fonts, radius, shadows…) and override locally with `custom.style` / `custom.text`. Full component list: [components README](https://github.com/zhinjs/zhin/blob/main/packages/toolkit/components/README.md).
 
@@ -236,11 +236,11 @@ const snippet = <CodeBlock language="typescript" title={<strong>plugin.ts</stron
 ### Tailwind utilities
 
 ```bash
-pnpm add @zhin.js/tailwind
+pnpm add @zhin.js/components
 ```
 
 ```tsx
-import { createTailwindStyle } from '@zhin.js/tailwind';
+import { createTailwindStyle } from '@zhin.js/components/tailwind';
 import { Card } from '@zhin.js/components';
 
 const tw = await createTailwindStyle({
@@ -345,7 +345,7 @@ export default component<{ city: string }>({
 
 ## How it looks on each platform
 
-| Content | Platform shows HTML directly (e.g. Sandbox, Email) | `@zhin.js/html-renderer` installed | Neither |
+| Content | Platform shows HTML directly (e.g. Sandbox, Email) | `@zhin.js/components` and `@pixel.js/shotium` installed | Neither |
 | --- | --- | --- | --- |
 | Cards inside `<html>` | Shown as HTML | Rendered to a PNG image | Falls back to text |
 | Images, mentions, buttons… | Sent per platform capability | Same | Same |
@@ -368,7 +368,7 @@ return segment.html({ html: await renderToHtml(node), width: 640, text: 'Service
 Lowercase tags map to segment types and their attributes to segment data, with type hints: `text`, `image`, `mention`, `face`, `audio`, `video`, `file`, `record`, `voice`, `reply`, `forward`, `share`, `dice`, `rps`, `card`, `keyboard`, `action`, `markdown`, `link`, `qrcode`, `tts`, plus `button` with callbacks and the `html` boundary.
 
 - `<image src={...}>` takes a URL, path, base64 or `MediaRef`; `<image media={...} />` also works.
-- `<card {...payload} />` is a platform-native card handled by the adapter — **not** the library's `Card`.
+- `<card title="…">` with children is a cross-platform layout: the title, an optional `content` and the children (text, images, buttons) form one message in order, and no other attribute is accepted. `<card {...payload} />` without children is a platform-native card handled by the adapter. Neither is the library's `Card`.
 - `<markdown>` outputs a Markdown segment — **not** the library's `MarkdownView`.
 
 ### Middleware context

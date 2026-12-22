@@ -1,4 +1,4 @@
-import type { PlatformStanding, SelfStandingRequest } from '@zhin.js/im-contract';
+import type { PlatformStanding, SelfStandingRequest } from '@zhin.js/im';
 import { isEndpoint, endpointRuntimeOf } from './endpoint-specification.js';
 
 export interface EndpointFriend {
@@ -184,6 +184,7 @@ export interface EndpointManagement {
   removeGroupBlacklist?(request: EndpointGroupBlacklistChangeRequest): Promise<EndpointGroupBlacklistChangeResult>;
 }
 
+export { endpointUnreachableError } from './connection-failure.js';
 export { createEndpointOperation } from './endpoint-operation.js';
 export type { EndpointOperation, EndpointOperationOptions } from './endpoint-operation.js';
 

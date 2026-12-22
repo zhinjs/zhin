@@ -9,7 +9,7 @@
 - [HTTP Host](./packages/host/http/) - Node HTTP/WebSocket、Bearer、CORS、OpenAPI 与 Console transport。
 - [Protocol Hosts](./packages/host/mcp/) / [A2A](./packages/host/a2a/) - 建立在最小 HTTP route contract 之上的 MCP 与 Agent-to-Agent 协议。
 - [PageManager](./packages/console/pagemanager/CONTEXT.md) - 负责控制台页面目录、PageManager、入口注册和浏览器插件启动。
-- [Toolkit Runtime](./packages/toolkit/CONTEXT.md) - 可选 peer：`@zhin.js/speech`、`@zhin.js/html-renderer`、脚手架与 Satori HTML；由 `zhin.js` setup 按配置注册，非 IM 核心。
+- [Toolkit Runtime](./packages/toolkit/CONTEXT.md) - 可选 peer：`@zhin.js/speech`、`@zhin.js/components/html`（引擎 `@pixel.js/shotium`）与脚手架；由 `zhin.js` setup 按配置注册，非 IM 核心。
 
 ## 关系
 
@@ -20,4 +20,4 @@
 - **Console Runtime -> Core IM Runtime**：ConsoleTopology 从 Page/Layout Feature projection 派生；适配器插件继续拥有平台相关的数据路由。
 - **Console Runtime -> Agent Runtime**：面向 Agent 的控制台页面可以查看或操作 Agent Runtime 状态，但页面注册仍归 Console Runtime 管。
 - **Toolkit Runtime -> Core IM Runtime**：composition root 将 HtmlRenderer Host 安装为 generation resource；Core 的统一出站规范化链路按 Endpoint 媒体能力渲染或降级 HTML，不在 Core 维护 optional peer loader。
-- **Scaffold Wizard -> 用户项目**：`zhin setup` / `create-zhin-app` 写入配置并诊断 AI / speech / html-renderer 依赖，逻辑不在 CLI 内重复实现。
+- **Scaffold Wizard -> 用户项目**：`zhin setup` / `create-zhin-app` 写入配置并诊断 AI / speech / HTML 渲染依赖，逻辑不在 CLI 内重复实现。

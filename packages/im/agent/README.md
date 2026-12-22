@@ -233,7 +233,7 @@ pnpm add @ai-sdk/openai   # 示例：按厂商安装 provider SDK
 | ZhinAgent | `ZhinAgent`，以及 config / exec-policy / file-policy / `@zhin.js/agent/tool` / prompt 等 |
 | 安全策略 | `OwnerApprovalRuntime`；`checkExecPolicy`, `applyExecPolicyToTools`, `isDangerousCommand`, `stripEnvVarPrefix`, `stripSafeWrappers`, `splitCompoundCommand`, `extractCommandName`, `ExecPolicyResult`, `checkFileAccess`, `classifyBashCommand`, `isBlockedDevicePath` |
 | 提示词构建 | `buildRichSystemPrompt`, `buildRichSystemPromptParts`, `buildUserMessageWithHistory`, `PromptSegmentRegistry` |
-| 上下文与记忆 | `ContextRepository`, `AgentSessionStore`（`@zhin.js/ai`）；`ConversationEventStore`（`@zhin.js/im-contract`） |
+| 上下文与记忆 | `ContextRepository`, `AgentSessionStore`（`@zhin.js/ai`）；`ConversationEventStore`（`@zhin.js/im`） |
 | 定时 | `ScheduleManager`, `createScheduleTools` |
 | 压缩与 Bootstrap | `@zhin.js/agent/memory` 导出实例级 `AgentCompactionRuntime`（IM `/compact` 经 `ZhinAgent.compactSession`）；`loadBootstrapFiles`, `loadSoulPersona`, `loadToolsGuide`, `loadAgentsMemory` |
 | Hook | `AgentResourceHub`、`HookRegistry`、`aiHookRuntimeBus` |

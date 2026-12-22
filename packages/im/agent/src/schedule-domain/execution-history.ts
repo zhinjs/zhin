@@ -1,4 +1,4 @@
-import type { MessageRef } from '@zhin.js/im-contract';
+import type { MessageRef } from '@zhin.js/im';
 import type { ScheduleJob } from '../assistant/types.js';
 import type { ScheduleAuditRecord } from './audit-logger.js';
 import type { ScheduleActivityEvent } from './activity.js';

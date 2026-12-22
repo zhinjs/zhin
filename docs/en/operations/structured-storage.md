@@ -53,6 +53,8 @@ Usage tables contain no chat body, prompt, reasoning text, tool arguments/result
 - `agent_schedule_jobs`: schedule, creator, target, status and execution result as columns. Variable lists and event/schedule extensions remain explicitly named `*_json` fields.
 - Reminder/RSS owner-scoped tables separate tasks, operation receipts, seen article IDs and pending summary items. `*_book` rows hold revisions and migration markers, not a JSON task book. All rows and claims commit in one transaction. Unknown deliveries are never automatically resent; RSS baseline/resume and pause behavior is unchanged.
 
+These message tables are kept forever by default; to delete old messages automatically, see [`database.historyRetentionDays`](../configuration/index.md#history-retention).
+
 Identity columns use reversible `k1:` encoding (`%` → `%25`, NUL → `%00`) because canonical endpoint IDs may contain NUL, which PostgreSQL text rejects. Use `encodeStorageIdentity` / `decodeStorageIdentity` from `zhin.js/plugin-runtime`. Null and empty string remain distinct. Task free text uses the same encoding; provider/model and status fields remain plain text.
 
 ## Upgrade

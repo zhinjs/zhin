@@ -31,7 +31,7 @@ flowchart BT
         database["@zhin.js/database"]
     end
     subgraph runtime["Runtime base"]
-        imc["@zhin.js/im-contract<br/>IM transport & interaction contract"]
+        imc["@zhin.js/im<br/>IM transport & interaction contract"]
         rt["@zhin.js/runtime<br/>RootRuntime / ProjectGraph / HMR"]
     end
     subgraph kernel["Kernel"]
@@ -72,7 +72,7 @@ flowchart BT
 
 Dependencies are defined by each package's `package.json`. Read the diagram from the bottom up:
 
-The foundation consists of two independent packages: `@zhin.js/kernel` owns generation, snapshots, disposal, and tokens, the registration, discovery, and projection mechanism for Feature providers, and shared primitives (scheduling, errors, redaction, network), depending only on the basic layer; `@zhin.js/im-contract` (including `/interaction`) is a zero-dependency contract for transport-neutral identities, segments, conversation events, delivery semantics, and typed user-interaction requests and conclusions. Feature-layer packages (adapter / command / component / middleware / handler / tool / skill / ...) depend only on these two and do not depend on each other.
+The foundation consists of two independent packages: `@zhin.js/kernel` owns generation, snapshots, disposal, and tokens, the registration, discovery, and projection mechanism for Feature providers, and shared primitives (scheduling, errors, redaction, network), depending only on the basic layer; `@zhin.js/im` (including `/interaction`) is a zero-dependency contract for transport-neutral identities, segments, conversation events, delivery semantics, and typed user-interaction requests and conclusions. Feature-layer packages (adapter / command / component / middleware / handler / tool / skill / ...) depend only on these two and do not depend on each other.
 
 Moving further up, `@zhin.js/core` assembles the adapter / command / component / middleware Features together with the kernel into the IM layer (Plugin, Adapter, Endpoint, message send/receive). The facade package `zhin.js` re-exports core packages as a unified entry -- plugin authors only need `import { ... } from 'zhin.js'`. `@zhin.js/agent`, `@zhin.js/ai`, etc. are optional peer dependencies, so the default installation contains only the IM core, with AI added on demand.
 
@@ -82,7 +82,7 @@ Moving further up, `@zhin.js/core` assembles the adapter / command / component /
 |-------|---------|---------------|
 | Foundation | `basic/logger` `schema` `schedule` `database` | Logging, config validation, calendar scheduling, database -- zero/near-zero dependencies |
 | Kernel | `@zhin.js/kernel` (imported from `zhin.js`) | Generation transactions, snapshot leases, handoff, explicit capability graphs (`definePluginCapabilityGraph`), Host contracts; Feature provider declaration and convention discovery; errors, the schedule engine, redaction, and network primitives -- depends on no IM layer |
-| IM contract | `@zhin.js/im-contract` (including `/interaction`) | Endpoint, conversation, segment, and structured user-interaction contracts |
+| IM contract | `@zhin.js/im` (including `/interaction`) | Endpoint, conversation, segment, and structured user-interaction contracts |
 | Feature layer | `@zhin.js/adapter` `command` `component` `middleware` ... | Contract for a capability type (e.g. `defineAdapter`) + projection index (e.g. `AdapterIndex`) |
 | AI engine | `@zhin.js/ai` (including provider-auth & model-registry) | Provider, auth, model registry, agentLoop, sessions, memory -- no IM concepts |
 | Agent Harness | `@zhin.js/harness` | Multi-agent collaboration microkernel: per-actor serial Mailbox, Authority attenuation, conserved BudgetLedger, deterministic GuardKernel, shared Blackboard, and single-authority `engagement_events` Journal |
@@ -100,9 +100,9 @@ A running Zhin project is made of four public packages working together ([ADR 00
 
 | Package | What it is | Dependency boundary |
 | --- | --- | --- |
-| `create-zhin-app` | Creates a project; asks only for language, project name and bootstrap token (ADR 0053) | Depends only on `@zhin.js/scaffold-wizard` |
+| `create-zhin-app` | Creates a project; asks only for language, project name and bootstrap token (ADR 0053) | Its `/wizard` subpath is the config wizard shared with `zhin setup` and the gateway; depends only on `kernel` and `runtime` |
 | `@zhin.js/cli` (the `zhin` command) | Manages the project: `start / stop / restart / status / logs`, `install / uninstall / update`, `console init / user`, `setup`, plugin tooling | Depends on `@zhin.js/gateway`, **never on `zhin.js` or IM layers** |
-| `@zhin.js/gateway` | The management gateway process: HTTP server, authentication and permissions, setup and onboarding, instance supervision, dependency transactions, terminal, logs, local control socket | Depends on `@zhin.js/http`, `database`, `@zhin.js/console`, `runtime` (config and project-file tools only), `scaffold-wizard`; **never on `zhin.js` or IM layers, and loads no plugins** |
+| `@zhin.js/gateway` | The management gateway process: HTTP server, authentication and permissions, setup and onboarding, instance supervision, dependency transactions, terminal, logs, local control socket | Depends on `@zhin.js/http`, `database`, `@zhin.js/console`, `runtime` (config and project-file tools only), `create-zhin-app/wizard`; **never on `zhin.js` or IM layers, and loads no plugins** |
 | `zhin.js` | The Zhin instance: IM Runtime, plugins, adapters, Agent; instance composition root `zhin.js/instance` | The IM layers; HTTP only through `BridgedHttpHost` (`@zhin.js/http/bridge`) |
 
 New projects depend on `zhin.js`, `@zhin.js/gateway` and `@zhin.js/cli`. `pnpm check:architecture` enforces that the CLI and the gateway import no IM layer.
@@ -212,7 +212,7 @@ When writing a Feature (a new capability type), depend only on `kernel` -- do no
   <button onClick={async () => 'Release triggered'}>Deploy to Production</button>
 </card>
 
-// 2. HTML subtree (rendered into an image segment via @zhin.js/html-renderer)
+// 2. HTML subtree (rendered into an image segment via @zhin.js/components/html)
 <html>
   <div style={{ padding: '24px', background: '#0f172a', color: '#f8fafc' }}>Status Board</div>
 </html>

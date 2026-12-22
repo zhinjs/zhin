@@ -25,7 +25,7 @@ const lookup: AgentTool = { name: 'lookup', description: 'Read a member', parame
 
 function replyStream() {
   const snapshots: ReplyStreamSnapshot[] = [];
-  let receipt: import('@zhin.js/im-contract').DeliveryReceipt = { status: 'suppressed' };
+  let receipt: import('@zhin.js/im').DeliveryReceipt = { status: 'suppressed' };
   let acknowledge!: () => void;
   const updated = new Promise<void>(resolve => { acknowledge = resolve; });
   const stream: CoreReplyStream = {

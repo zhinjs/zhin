@@ -33,7 +33,7 @@
     "test-type": "tsc --noEmit -p tests/tsconfig.json"
   },
   "dependencies": {
-    "@zhin.js/im-contract": "workspace:*"
+    "@zhin.js/im": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import type { Locale } from 'zhin.js/i18n';
 import searchCommand from '../commands/点歌/[keyword]/index.js';
 import loginCommand from '../commands/login/[platform]/index.js';

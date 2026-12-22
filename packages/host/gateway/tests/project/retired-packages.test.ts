@@ -111,8 +111,9 @@ describe('retired @zhin.js packages (#1250 retired-package-not-flagged)', () => 
       if (entry.status !== 'removed') expect(entry.replacement, entry.name).toBeDefined();
       if (entry.replacement) expect(workspace.has(entry.replacement), `${entry.replacement} missing`).toBe(true);
       for (const rule of entry.imports) {
-        const [scope, base, ...rest] = rule.to.split('/');
-        const target = workspace.get(`${scope}/${base}`);
+        const segments = rule.to.split('/');
+        const rest = segments.splice(rule.to.startsWith('@') ? 2 : 1);
+        const target = workspace.get(segments.join('/'));
         expect(target, rule.to).toBeDefined();
         const subpath = rest.length ? `./${rest.join('/')}` : '.';
         expect(Object.keys(target!.manifest.exports ?? {}), rule.to).toContain(subpath);
@@ -208,6 +209,22 @@ describe('retired @zhin.js packages (#1250 retired-package-not-flagged)', () => 
     ]);
     expect(findRetiredZhinPackage('@zhin.js/console')).toBeUndefined();
     expect(findRetiredZhinPackage('@zhin.js/ui')).toBeUndefined();
+  });
+
+  it('maps the IM contracts from @zhin.js/im-contract to @zhin.js/im', () => {
+    const source = [
+      "import type { ConversationRef } from '@zhin.js/im-contract';",
+      "import type { InteractionRequest } from '@zhin.js/im-contract/interaction';",
+      "declare module '@zhin.js/im-contract' {}",
+      "import { conversationRefKey } from '@zhin.js/im';",
+    ].join('\n');
+    expect(findRetiredImports(source).map(use => [use.line, use.specifier, use.replacement])).toEqual([
+      [1, '@zhin.js/im-contract', '@zhin.js/im'],
+      [2, '@zhin.js/im-contract/interaction', '@zhin.js/im/interaction'],
+      [3, '@zhin.js/im-contract', '@zhin.js/im'],
+    ]);
+    expect(findRetiredZhinPackage('@zhin.js/im-contract')?.status).toBe('renamed');
+    expect(findRetiredZhinPackage('@zhin.js/im')).toBeUndefined();
   });
 
   it('ignores specifiers in line and block comments and inside other strings', () => {

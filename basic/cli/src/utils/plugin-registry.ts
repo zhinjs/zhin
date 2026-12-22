@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import {
   findAdapterByPackage,
   type AdapterDefinition,
-} from '@zhin.js/scaffold-wizard';
+} from 'create-zhin-app/wizard';
 import {
   informativeKeywords,
   normalizePluginCategory,

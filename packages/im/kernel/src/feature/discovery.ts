@@ -1,4 +1,5 @@
-import { capabilityId, type CapabilityId, type PluginId } from '../identity.js';
+import { relative, sep } from 'node:path';
+import { capabilityId, rootPluginId, type CapabilityId, type PluginId } from '../identity.js';
 import { createCapabilitySlot, type CapabilitySlot } from '../capability.js';
 import type {
   DiscoveredSource,
@@ -21,6 +22,22 @@ export class DiscoveryConflictError extends Error {
     super(`Duplicate capability ${localName} discovered from ${source}`);
     this.name = 'DiscoveryConflictError';
   }
+}
+
+/**
+ * Puts the capability file (and the Plugin instance, unless it is the Root) in front of a load or
+ * validation error, and on `error.source`: 「must default-export command(...)」 alone names no file.
+ */
+function namingSource(error: unknown, source: string, root: CapabilityRoot): unknown {
+  if (!(error instanceof Error) || !Object.isExtensible(error) || 'source' in error) return error;
+  const file = relative(root.packageRoot, source).split(sep).join('/');
+  try {
+    Object.defineProperty(error, 'source', { value: source, configurable: true, enumerable: false });
+    if (!error.message.includes(file) && !error.message.includes(source)) {
+      error.message = `${file}${root.owner === rootPluginId() ? '' : ` (${root.owner})`}: ${error.message}`;
+    }
+  } catch { /* a read-only message: the original error still says what is wrong */ }
+  return error;
 }
 
 export class FeatureDiscovery {
@@ -93,7 +110,7 @@ export class FeatureDiscovery {
           });
         } catch (error) {
           failed = true;
-          throw error;
+          throw namingSource(error, item.discovered.source, item.context);
         }
       }
     };

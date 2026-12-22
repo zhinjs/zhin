@@ -1,6 +1,6 @@
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import { isMediaBlockRef } from '@zhin.js/ai';
-import type { Segment } from '@zhin.js/im-contract';
+import type { Segment } from '@zhin.js/im';
 import type { ToolCallRecord } from '../core/tool-calls-user-format.js';
 import { stripFrameworkPlaceholdersInOutput } from './inline-binary.js';
 

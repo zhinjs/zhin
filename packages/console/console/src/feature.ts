@@ -64,7 +64,7 @@ export type ConsoleFeatureOverrideLevel = Exclude<ConsoleFeatureLevel, 'global'>
 /** The highest upper level whose switch is off; every level below it is locked (ADR 0050 §4 / 0055 §4). */
 export type ConsoleFeatureLock = 'global' | 'adapter' | 'endpoint';
 
-/** Mirrors `ConversationKind` of `@zhin.js/im-contract`. */
+/** Mirrors `ConversationKind` of `@zhin.js/im`. */
 export type ConsoleFeatureConversationKind = 'group' | 'private' | 'channel';
 export const CONSOLE_FEATURE_CONVERSATION_KINDS: readonly ConsoleFeatureConversationKind[] = Object.freeze(['group', 'private', 'channel']);
 

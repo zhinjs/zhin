@@ -16,6 +16,7 @@ import {
   List, ListItem, MarkdownView, CodeBlock,
   DonutChart, Callout, Timeline, StepTracker, ComparisonBar, StatusGrid, HeatmapGrid,
 } from '../lib/index.js';
+import { createTailwindStyle } from '../lib/tailwind/index.js';
 
 const INLINE_AVATAR_SVG = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient></defs><rect width="64" height="64" rx="32" fill="url(#g)"/><text x="32" y="40" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-size="24" font-weight="700">Z</text></svg>'
@@ -24,17 +25,7 @@ const INLINE_WATERMARK_SVG = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80"><circle cx="90" cy="40" r="32" fill="#3b82f6" fill-opacity="0.18"/><path d="M20 65 L50 35 L75 50 L105 18" stroke="#6366f1" stroke-width="5" fill="none" stroke-linecap="round"/></svg>'
 )}`;
 
-let tw;
-let tailwindUrl;
-try {
-  tailwindUrl = import.meta.resolve('@zhin.js/tailwind');
-} catch (error) {
-  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-}
-if (tailwindUrl) {
-  const { createTailwindStyle } = await import(tailwindUrl);
-  tw = await createTailwindStyle({ theme: { '--color-brand': '#2563eb' } });
-}
+const tw = await createTailwindStyle({ theme: { '--color-brand': '#2563eb' } });
 
 const args = process.argv.slice(2).filter(arg => arg !== '--');
 const serveMode = args.includes('--serve');

@@ -1,4 +1,4 @@
-import { EndpointDeliveryError, type ConversationRef, type PlatformStanding, type SelfStandingRequest } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef, type PlatformStanding, type SelfStandingRequest } from '@zhin.js/im';
 /**
  * KookEndpoint — lifecycle, outbound, admit, OpenAPI helpers for agent tools.
  */
@@ -240,7 +240,7 @@ export class KookWebsocketEndpoint extends RuntimeKookClient implements Endpoint
   }
 
   #requireClient(): KookClientTransport {
-    if (!this.#started) throw new Error('KOOK client not connected');
+    if (!this.#started) throw new EndpointDeliveryError('endpoint_disconnected', 'KOOK client not connected', 'not_sent');
     return this;
   }
 }
@@ -431,7 +431,7 @@ export class KookWebhookEndpoint extends RuntimeKookClient implements Endpoint {
   forgetSn(sn: number): void { this.#processedSn.delete(sn); }
 
   #requireClient(): KookClientTransport {
-    if (!this.#started) throw new Error('KOOK client not initialized');
+    if (!this.#started) throw new EndpointDeliveryError('endpoint_disconnected', 'KOOK client not initialized', 'not_sent');
     return this;
   }
 }

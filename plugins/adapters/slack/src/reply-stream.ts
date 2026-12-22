@@ -1,6 +1,6 @@
 import type { WebClient } from '@slack/web-api';
 import type { EndpointMessageStream, EndpointStreamRequest, EndpointStreamAcknowledgement } from 'zhin.js/adapter';
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 import { createSlackNativeStream } from './native-stream.js';
 import { formatOutboundWire } from './protocol.js';
 import { formatSlackMessageRef, parseSlackMessageRef } from './slack-message-ref.js';

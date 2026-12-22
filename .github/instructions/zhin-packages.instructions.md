@@ -9,7 +9,7 @@ applyTo: "basic/**,packages/**"
 ## 分层边界
 
 - 以 `docs/concepts/architecture.md` 和各包 `package.json` 为准；运行 `pnpm check:architecture` 验证。
-- `kernel → Feature packages`；`im-contract` 供 adapter/core/agent 使用；`core → zhin`，`core + ai → agent`。
+- `kernel → Feature packages`；`@zhin.js/im` 供 adapter/core/agent 使用；`core → zhin`，`core + ai → agent`。
 - kernel 和 ai 不应引入 IM 概念，如 Adapter、Endpoint、Message。
 
 ## 目录语义

@@ -2,7 +2,7 @@
  * declarations as the CLI's headless Host. It never constructs an alias directory. */
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, join } from 'node:path';
-import { loadProjectConfig } from '../../../packages/toolkit/scaffold-wizard/src/project-config-plan.js';
+import { loadProjectConfig } from '../../../packages/toolkit/create-zhin/src/wizard/project-config-plan.js';
 import { normalizeDatabaseHostConfig } from '../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { openHeadlessInferenceHost } from '../../../packages/im/agent/src/plugin-runtime/index.js';
 import { createProfileReference, type InferenceOperationScope, type JsonObject } from '../../../packages/im/ai/src/provider/index.js';

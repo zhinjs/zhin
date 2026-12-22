@@ -1,4 +1,4 @@
-import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { EndpointDeliveryError } from '@zhin.js/im';
 
 /** Discord response evidence; request URLs, authorization headers and submitted bodies are excluded. */
 export class DiscordRestRequestError extends EndpointDeliveryError {

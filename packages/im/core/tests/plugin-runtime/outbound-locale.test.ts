@@ -9,7 +9,7 @@ import { MiddlewareIndex, middlewareFeatureId, defineMiddleware } from '@zhin.js
 import { ImRuntime, type Message, type SendContent, type OutboundEnvelope } from '../../src/plugin-runtime/im/index.js';
 import { createOutboundHost } from '../../src/plugin-runtime/im/host/outbound-host-installer.js';
 import { createRuntimeProactiveOutbound } from '../../../agent/src/plugin-runtime/host/runtime-factory.js';
-import { EndpointDeliveryError, type DeliveryReceipt } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type DeliveryReceipt } from '@zhin.js/im';
 import { createNotificationRouter, createTaskExecutor, TimerScheduler, ScheduleJobStore } from '../../../agent/src/index.js';
 import { createScheduleAuditRecord } from '../../../agent/src/schedule-domain/audit-logger.js';
 import type { ScheduleJob } from '../../../agent/src/assistant/types.js';

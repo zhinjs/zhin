@@ -1,5 +1,5 @@
 import type { RuntimeSnapshot } from '@zhin.js/kernel';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { projectOutboundPayload } from '../../src/plugin-runtime/im/outbound-renderer.js';
 import {
   OUTBOUND_SEGMENT_CATALOG,

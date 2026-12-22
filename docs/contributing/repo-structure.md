@@ -11,10 +11,10 @@ title: 仓库结构
 | 目录 | 内容 |
 | --- | --- |
 | `basic/` | 基础层：`cli`、`database`、`logger`、`schedule`、`schema`（日志、数据库、配置校验、命令行） |
-| `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im-contract`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
+| `packages/im/` | IM 核心层：`adapter`、`agent`、`ai`、`command`、`component`、`core`、`harness`、`im`、`kernel`（插件模型、Feature provider 与通用原语）、`mcp-feature`、`middleware`、`runtime`（含 `config-file`、`isolate` 与 `host/` 通用安装器）、`skill`、`tool`、`zhin` 等 |
 | `packages/console/` | Remote Console 支撑包（`client`、`console`（契约：主入口 wire 协议，`/plugin`、`/entries` 子路径）、`layout`、`page`、`pagemanager`，以及 Console 与插件页面共用的组件库 `ui`（`@zhin.js/ui`，ADR 0063））。Host 提供 Server-Driven Blueprints 与 API，UI 在独立仓库 [zhin-console](https://github.com/zhinjs/console)（console.zhin.dev） |
 | `packages/host/` | Host 运行时：`http`（`@zhin.js/http`）、`mcp`（MCP Server）、`a2a`（A2A Server）、`gateway`（`@zhin.js/gateway`，管理网关，ADR 0054） |
-| `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`）、`scaffold-wizard`（配置向导）、`components`（纯 JSX 样式）、`tailwind`（静态工具类）、`html-renderer`（Shotium）、`speech` |
+| `packages/toolkit/` | `create-zhin`（`pnpm create zhin-app`，`src/wizard/` 是共享配置向导）、`components`（纯 JSX 样式；`/tailwind` 静态工具类、`/html` 用 Shotium 出图）、`speech` |
 | `packages/game-kit/` | 游戏开发套件（供 `plugins/games/` 使用） |
 | `plugins/adapters/` | 平台适配器：sandbox、qq、icqq、napcat、onebot11/12、discord、telegram、slack、kook、dingtalk、lark、line、wecom、email、github、satori 等 |
 | `plugins/features/` | 功能插件（如 `process-monitor`） |
@@ -38,7 +38,7 @@ title: 仓库结构
 ```mermaid
 flowchart BT
   basic["logger · schema · schedule · database"] --> kernel["kernel"]
-  contract["im-contract · interaction"] --> features
+  contract["im · interaction"] --> features
   kernel --> features["adapter · command · component · middleware · handler"]
   features --> core["core"]
   kernel --> core
@@ -55,7 +55,7 @@ flowchart BT
 
 `packages/im/harness`（`@zhin.js/harness`）是 ADR 0048 的多 Agent 协作微内核（Mailbox、Authority、预算账本、Guard Kernel、Engagement Journal），不含 IM 概念；`packages/im/agent/src/collaboration/` 把它接到 Agent 运行时并提供协作工具，多 Bot 协作场所（Venue）在 `packages/im/core/src/venue/`。
 
-`kernel` 是底座（插件模型、Feature provider 与通用原语），`im-contract` 与 `interaction` 是 IM 契约；Feature 包在其上描述单一能力，
+`kernel` 是底座（插件模型、Feature provider 与通用原语），`@zhin.js/im` 与 `interaction` 是 IM 契约；Feature 包在其上描述单一能力，
 `core` 负责组装 IM 链路。`kernel` 与 `ai` 不依赖任何 IM 层。唯一跨层装配点是
 `packages/im/zhin/src/instance/`（`zhin.js/instance`，ADR 0054 §0），在这里组合 IM、Agent 与 Console Host。
 `@zhin.js/gateway`（`packages/host/gateway`：Console 账号与权限、终端、项目配置与依赖事务）与
@@ -109,7 +109,7 @@ CODEOWNERS 负责请求审查；是否要求审查通过由 GitHub 分支保护�
 | HTTP / Console | `packages/host/http/src/http-host.ts`、`packages/console/console/`、`packages/console/pagemanager/src/shell/page-renderer.ts` | Host 拥有监听与路由；wire 与 Blueprint 契约在 `console/`；Console 外壳与 Blueprint 渲染在 `pagemanager/` | Host/RPC 测试、`check:console-protocol-boundaries`、`check:console-contract` |
 | 实例装配根 | `packages/im/zhin/src/instance/start-command.ts` | `zhin.js/instance` 组合 IM、Agent 与 Console Host；运行时侧 Console 后端在 `instance/console/` | 装配与 Console 测试、`check:architecture` |
 | 管理网关 | `packages/host/gateway/src/` | Console 账号与权限（`iam/`）、终端（`terminal/`）、项目配置（`config/`、`project/`）、依赖事务（`plugin-management/`）、实例监管；不依赖 `zhin.js` 与 IM 层 | 网关测试、`check:architecture` |
-| CLI / 脚手架 | `basic/cli/src/commands/`、`packages/toolkit/scaffold-wizard/src/` | CLI 只管理项目、不依赖 IM 层，需要实例代码时按项目解析 `zhin.js/instance`；向导提供配置机制，用户配置文件不由模板覆盖 | CLI/向导测试、`check:created-project` |
+| CLI / 脚手架 | `basic/cli/src/commands/`、`packages/toolkit/create-zhin/src/wizard/` | CLI 只管理项目、不依赖 IM 层，需要实例代码时按项目解析 `zhin.js/instance`；向导提供配置机制，用户配置文件不由模板覆盖 | CLI/向导测试、`check:created-project` |
 
 修改前先确认状态归属、公开入口和实际调用方。拆分大型文件时，以可独立变化的规则、
 状态所有权和 IO 为边界，保留对外入口；不要同时引入新的能力或配置格式。

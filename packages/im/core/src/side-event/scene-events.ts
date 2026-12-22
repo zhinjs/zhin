@@ -5,7 +5,7 @@
  * - 高优先：禁言/解禁、入群申请、成员进出、公告变更、戳 Bot —— 可独立唤醒回合；
  * - 低优先：表情回应、名片/头衔/备注变更、人与人之间的戳一戳 —— 只挂到下一轮的 `[Scene events]` 摘要。
  */
-import type { ActorRef, ConversationEvent } from '@zhin.js/im-contract';
+import type { ActorRef, ConversationEvent } from '@zhin.js/im';
 
 export type SceneEventPriority = 'high' | 'low';
 

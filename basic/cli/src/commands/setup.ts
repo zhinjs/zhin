@@ -35,7 +35,7 @@ import {
   ADAPTERS,
   validateProjectLocale,
   type InitOptions,
-} from '@zhin.js/scaffold-wizard';
+} from 'create-zhin-app/wizard';
 
 import { botInstructionsFile } from '../utils/bot-bootstrap.js';
 

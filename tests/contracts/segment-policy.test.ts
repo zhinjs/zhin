@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AdapterDefinition } from '@zhin.js/adapter';
-import { QQ_FACE_REACTIONS } from '../../packages/im/adapter-onebot-events/src/reactions.js';
+import { QQ_FACE_REACTIONS } from '../../packages/im/adapter/src/onebot/reactions.js';
 import defineDingTalkAdapter from '../../plugins/adapters/dingtalk/adapters/dingtalk/index.js';
 import defineDiscordAdapter from '../../plugins/adapters/discord/adapters/discord/index.js';
 import defineEmailAdapter from '../../plugins/adapters/email/adapters/email/index.js';

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import { DEFAULT_CREATE_BOT_HTTP_PORT, scaffoldDependencyRange, type InitOptions } from '@zhin.js/scaffold-wizard';
+import { DEFAULT_CREATE_BOT_HTTP_PORT, scaffoldDependencyRange, type InitOptions } from 'create-zhin-app/wizard';
 import { parseCreateArgs } from '../src/args.js';
 import {
   buildConsoleSetupLink,
@@ -115,7 +115,7 @@ describe('resolveCreateOptions', () => {
     expect(name).toBe('chat-bot');
     expect(options).toMatchObject({ httpToken: 'chosen', template: 'default', config: 'yaml', devSkills: false });
     expect(options.database).toBeUndefined();
-    expect(options.adapters).toBeUndefined();
+    expect(options.adapters?.instances.map(({ instanceKey }) => instanceKey)).toEqual(['sandbox']);
     expect(options.ai).toBeUndefined();
     expect(deps.configureDatabase).not.toHaveBeenCalled();
     expect(deps.configureAdapters).not.toHaveBeenCalled();
@@ -130,13 +130,13 @@ describe('resolveCreateOptions', () => {
     expect(options.httpToken).toBe('generated-token');
   });
 
-  it('-y confirms the defaults without asking and installs no adapters or AI', async () => {
+  it('-y confirms the defaults without asking: the Sandbox, no chat platform, no AI', async () => {
     const { deps, questions } = recordingDeps();
     const { name, options } = await resolveCreateOptions(parseCreateArgs(['-y']), 'zh-CN', deps);
     expect(questions).toEqual([]);
     expect(name).toBe('my-zhin-bot');
     expect(options).toMatchObject({ yes: true, httpToken: 'generated-token', template: 'default', config: 'yaml', devSkills: false });
-    expect(options.adapters).toBeUndefined();
+    expect(options.adapters?.plugins).toEqual(['@zhin.js/adapter-sandbox']);
     expect(options.ai).toBeUndefined();
     expect(options.database).toBeUndefined();
   });
@@ -186,27 +186,28 @@ describe('resolveCreateOptions', () => {
 });
 
 describe('generated minimal project', () => {
-  it('contains IM core and Console features only, with a valid default config', async () => {
+  it('contains IM core, Console features and the Sandbox, with a valid default config', async () => {
     const { options } = await resolveCreateOptions(parseCreateArgs(['-y']), 'zh-CN', recordingDeps().deps);
     const projectPath = await generate(options);
     const pkg = await fs.readJson(path.join(projectPath, 'package.json'));
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
-      '@zhin.js/cli', '@zhin.js/components', '@zhin.js/console', '@zhin.js/gateway', '@zhin.js/layout', '@zhin.js/page', '@zhin.js/skill', 'typescript', 'zhin.js',
+      '@zhin.js/adapter-sandbox', '@zhin.js/cli', '@zhin.js/components', '@zhin.js/console', '@zhin.js/gateway', '@zhin.js/layout', '@zhin.js/page', '@zhin.js/skill', 'typescript', 'zhin.js',
     ]);
     expect(pkg.dependencies['zhin.js']).toBe(scaffoldDependencyRange('zhin.js'));
     expect(Object.keys(pkg.dependencies)).toContain('@zhin.js/cli');
     expect(Object.keys(pkg.devDependencies)).not.toContain('@zhin.js/cli');
 
     const config = parse(await fs.readFile(path.join(projectPath, 'zhin.config.yml'), 'utf8'));
-    expect(config.plugins).toEqual({});
+    expect(config.plugins).toEqual({ sandbox: '@zhin.js/adapter-sandbox' });
+    expect(config.sandbox).toEqual({ commandPrefix: '/', endpoints: [{ id: 'sandbox-bot', owner: 'sandbox-user' }] });
     expect(config.database).toBeUndefined();
     expect(config.http).toEqual({
       token: '${HTTP_TOKEN}', port: DEFAULT_CREATE_BOT_HTTP_PORT, base: '/api', corsOrigins: ['https://console.zhin.dev'],
     });
     expect(config.http.tokens).toBeUndefined();
-    const { configVersion, plugins, ...hostConfig } = config;
+    const { configVersion, plugins, sandbox: _sandbox, ...hostConfig } = config;
     expect(configVersion).toBe(2);
-    expect(plugins).toEqual({});
+    expect(Object.keys(plugins)).toEqual(['sandbox']);
     const validate = configurationValidator().compile(HOST_CONFIG_SCHEMA);
     expect(validate(hostConfig), JSON.stringify(validate.errors)).toBe(true);
 

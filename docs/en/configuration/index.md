@@ -292,6 +292,33 @@ database:
 - SQLite, MongoDB, Redis and memory ignore the block. The instance's SQLite connection always refuses `ATTACH` (not configurable).
 - Console accounts are not in the project database but in `.zhin/gateway.db`; see the [upgrade notes](../migrations/gateway-storage.md).
 
+### Chat history retention (`database.historyRetentionDays`) {#history-retention}
+
+Chat history is kept forever by default, so the database grows with every message. To limit it, set the
+number of days to keep:
+
+```yaml
+database:
+  dialect: sqlite
+  filename: .zhin/data.sqlite   # the file used when `database` was omitted; keep your own filename if you had one
+  historyRetentionDays: 90      # positive integer; omit to keep everything
+```
+
+::: warning Projects that had no `database` block
+Write `filename: .zhin/data.sqlite` as well. With a `database` block but no `filename`, SQLite uses
+`./data/bot.db` instead, which looks as if all history were gone (the original file is still there).
+:::
+
+- At startup and then hourly, older message events, inbox messages and reactions, and Agent session
+  messages and summaries are deleted in batches. Deleted content disappears from Console chat and from the
+  bot's conversation context (a session summary written within the period may still restate older
+  content), and **cannot be restored**; back up the database before turning this on.
+- Sessions themselves, friend and group requests, notices, scheduled tasks, usage statistics and long-term
+  memory are not affected.
+- Applies to SQLite, MySQL and PostgreSQL. A SQLite file does not shrink; new messages reuse the freed
+  space. To shrink it, stop Zhin and run `VACUUM` once.
+- Restart after changing it. Startup fails when the value is not a positive integer.
+
 ### Other dialects
 
 The CLI database selector shows both the currently supported, live-tested server version and the driver version generated for the project:

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConversationRef, Segment } from '@zhin.js/im-contract';
+import type { ConversationRef, Segment } from '@zhin.js/im';
 import { createConsoleEventHub } from '@zhin.js/http';
 import {
   MAX_SAFE_DATA_AUDIO_CHARS,

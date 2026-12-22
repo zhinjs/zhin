@@ -7,7 +7,7 @@
  */
 import { isTrustedSimulationAdapterPackage, simulatedConsoleSpeakerToken, type SimulatedConsoleSpeakerHost } from '@zhin.js/adapter';
 import { ChatRoleService, chatRolesToken, chatScopeAdapter, createChatRoleReader, type ChatIdentitySighting, type ChatRoleReader } from '@zhin.js/core';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import type { GatewayToInstanceMessage } from '@zhin.js/http/bridge';
 import { principalAllows, type ConsoleAuditEntry, type ConsolePrincipal } from '@zhin.js/http';
 import { getLogger } from '@zhin.js/logger';

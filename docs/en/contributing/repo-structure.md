@@ -11,10 +11,10 @@ Cloning this repo for the first time, the 20-odd top-level directories can feel 
 | Directory | Contents |
 | --- | --- |
 | `basic/` | Foundation layer: `cli`, `database`, `logger`, `schedule`, `schema` (logging, database, config validation, CLI) |
-| `packages/im/` | IM core layer: `adapter`, `agent`, `ai`, `command`, `component`, `core`, `handler`, `im-contract`, `kernel` (plugin model, Feature providers and shared primitives), `mcp-feature`, `middleware`, `runtime` (including `config-file` and `isolate`), `skill`, `tool`, `zhin`, etc. |
+| `packages/im/` | IM core layer: `adapter`, `agent`, `ai`, `command`, `component`, `core`, `handler`, `im`, `kernel` (plugin model, Feature providers and shared primitives), `mcp-feature`, `middleware`, `runtime` (including `config-file` and `isolate`), `skill`, `tool`, `zhin`, etc. |
 | `packages/console/` | Remote Console support packages (`client`, `console`, `layout`, `page`, `pagemanager`, `ui`). The Host only provides the API; the UI lives in a separate repo [zhin-console](https://github.com/zhinjs/console) (console.zhin.dev) |
 | `packages/host/` | Host runtime: `http` (`@zhin.js/http`), `mcp` (MCP Server), `a2a` (A2A Server), `gateway` (`@zhin.js/gateway`, management gateway, ADR 0054) |
-| `packages/toolkit/` | `create-zhin` (`pnpm create zhin-app`), `scaffold-wizard` (config wizard), `components` (pure JSX visuals), `satori`, `html-renderer`, `speech` |
+| `packages/toolkit/` | `create-zhin` (`pnpm create zhin-app`; `src/wizard/` is the shared config wizard), `components` (pure JSX visuals; `/tailwind` static utilities, `/html` renders images with Shotium), `speech` |
 | `packages/game-kit/` | Game development kit (used by `plugins/games/`) |
 | `plugins/adapters/` | Platform adapters: sandbox, qq, icqq, napcat, onebot11/12, discord, telegram, slack, kook, dingtalk, lark, line, wecom, email, github, satori, etc. |
 | `plugins/features/` | Feature plugins (e.g. `process-monitor`) |
@@ -38,7 +38,7 @@ Dependencies between core packages are strictly unidirectional, enforced by `pnp
 ```mermaid
 flowchart BT
   basic["logger · schema · schedule · database"] --> kernel["kernel"]
-  contract["im-contract · interaction"] --> features
+  contract["im · interaction"] --> features
   kernel --> features["adapter · command · component · middleware · handler"]
   features --> core["core"]
   kernel --> core
@@ -53,7 +53,7 @@ flowchart BT
   gateway --> cli["@zhin.js/cli"]
 ```
 
-`kernel` is the foundation (plugin model, Feature providers and shared primitives); `im-contract` and `interaction` are the IM contracts. Feature packages describe one capability above them, while `core` assembles the IM path. `kernel` and `ai` depend on no IM layer. The only cross-layer assembly point is `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0), which composes IM, Agent, and Console Host. `@zhin.js/gateway` (`packages/host/gateway`: Console accounts and permissions, terminal, project configuration and package transactions) and `@zhin.js/cli` do not depend on `zhin.js` or IM layers.
+`kernel` is the foundation (plugin model, Feature providers and shared primitives); `@zhin.js/im` and `interaction` are the IM contracts. Feature packages describe one capability above them, while `core` assembles the IM path. `kernel` and `ai` depend on no IM layer. The only cross-layer assembly point is `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0), which composes IM, Agent, and Console Host. `@zhin.js/gateway` (`packages/host/gateway`: Console accounts and permissions, terminal, project configuration and package transactions) and `@zhin.js/cli` do not depend on `zhin.js` or IM layers.
 
 ## Four packages and two processes
 

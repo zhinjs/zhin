@@ -60,7 +60,7 @@ describe('setup Feature registration', () => {
       [registration],
       new Map([[feature, provider]]),
       new Map([[feature, [{ owner, packageRoot: '/project' }]]]),
-    )).toThrow('Duplicate Capability Slot');
+    )).toThrow('"hello" (root): declared twice in ');
   });
 
   it('rejects registrations for a Feature not mounted by the owner', () => {
@@ -103,7 +103,7 @@ describe('setup Feature registration', () => {
       localName: 'same',
       source: '/project/commands/same/index.ts',
       definition: {},
-    })).toThrow('Duplicate Capability Slot');
+    })).toThrow('"same" (root): declared in /project/plugin.ts and /project/commands/same/index.ts');
   });
 
   it('derives setup shortcuts from providers and rejects alias collisions', () => {

@@ -46,5 +46,7 @@ export { createPendingRpc } from './pending-rpc.js';
 export type { PendingRpc, PendingRpcOptions, PendingRpcRequest, PendingRpcEnvelope, PendingRpcTransport } from './pending-rpc.js';
 
 export { promoteInboundMessagePayload, extractReplyIdFromSegment, extractMentionTargetFromSegment } from './inbound-promotion.js';
+/** @public Canonical side event name parts, shared by Core and platform event mappings. */
+export { composeSideEventName, parseSideEventName, senderFromId, sideEventConversation, type SideEventParts } from './side-event-parts.js';
 export { InboundDeduper, InboundMessageDeduper, type InboundDeduperOptions, type InboundMessageDeduperOptions } from './inbound-deduper.js';
 export { TtlLookupCache, type TtlLookupCacheOptions } from './ttl-lookup-cache.js';

@@ -84,7 +84,7 @@ export function createNapCatContentPort(
 
 import { toCanonicalSegments } from '@zhin.js/core';
 import type { PendingRpcRequest, EndpointContentPort, EndpointContentResolveContext } from 'zhin.js/adapter';
-import type { ConversationMessage, ConversationReference, ForwardEntry } from '@zhin.js/im-contract';
+import type { ConversationMessage, ConversationReference, ForwardEntry } from '@zhin.js/im';
 
 function canonicalSegments(content: Array<{ type: string; data?: Record<string, unknown> }>) {
   return Object.freeze(toCanonicalSegments(content).map((segment) => Object.freeze({

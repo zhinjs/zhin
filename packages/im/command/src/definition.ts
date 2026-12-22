@@ -19,7 +19,7 @@ import {
 } from '@zhin.js/kernel';
 import { assertPermitSyntax } from '@zhin.js/permission';
 import { validateArgumentSchemas } from './arguments.js';
-import type { UserInteraction } from '@zhin.js/im-contract';
+import type { UserInteraction } from '@zhin.js/im';
 import { normalizeExecutionPolicy, type CommandExecutionPolicy } from './execution-policy.js';
 export type { CommandExecutionPolicy, CommandExecutionLimit } from './execution-policy.js';
 
@@ -190,7 +190,7 @@ export interface CommandSender {
 }
 
 /**
- * 命令侧入站会话契约（结构对齐 `@zhin.js/im-contract` 的 ConversationRef；
+ * 命令侧入站会话契约（结构对齐 `@zhin.js/im` 的 ConversationRef；
  * command 为 Feature 层，不能 import core / IM 契约包，故独立声明）。
  */
 export interface CommandConversation {
@@ -806,14 +806,18 @@ export function bindCommandParameter<
   return Object.freeze({ ...definition, $parameter: Object.freeze({ ...parameter }) });
 }
 
+function invalidCommandModule(): TypeError {
+  return new TypeError("Command module must default-export a command: export default command(() => 'hi'), without a name (the directory is the name)");
+}
+
 /** @internal Runtime validation for convention-discovered modules. */
 export function parseCommandDefinition(value: unknown): CommandDefinition {
   if (!value || typeof value !== 'object') {
-    throw new TypeError('Command module must default-export defineCommand(...)');
+    throw invalidCommandModule();
   }
   const definition = value as Partial<CommandDefinition>;
   if (definition.$feature !== commandBrand || typeof definition.execute !== 'function') {
-    throw new TypeError('Command module must default-export defineCommand(...)');
+    throw invalidCommandModule();
   }
   validateAdapterName(definition.adapter);
   normalizeExecutionPolicy(definition.execution);

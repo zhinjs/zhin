@@ -10,7 +10,7 @@ import {
   type PluginId,
   type RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { Fragment, jsx } from '@zhin.js/jsx';
 import { describeCommandDenial } from '@zhin.js/permission';
 import { formatCompact, getLogger } from '@zhin.js/logger';

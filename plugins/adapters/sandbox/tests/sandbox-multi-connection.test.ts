@@ -4,7 +4,7 @@ import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createHttpHost } from '@zhin.js/http/node';
 import type { EndpointEvent } from 'zhin.js/adapter';
 import { endpointRuntimeOf } from '../../../../packages/im/adapter/src/endpoint-specification.js';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import { createEndpointHarness, createTestEndpointEventGateway } from '../../test-utils/endpoint.js';
 import { SandboxWsEndpoint } from '../src/endpoint.js';
 import { SandboxClient, type SandboxClientConnection } from '../src/client.js';
@@ -66,6 +66,19 @@ async function fixture() {
 }
 
 describe('Sandbox scoped multi-connection transport', () => {
+  it('attributes a message id to the connection that used it first', async () => {
+    const { endpoint, receive, connect } = await fixture();
+    const first = await connect(), second = await connect();
+    const scene: Scene = { type: 'group', id: 'shared-id-room' };
+    for (const [index, { client }] of [first, second].entries()) {
+      client.send(JSON.stringify({ ...scene, messageId: 'same-id', senderId: 'alice', content: [{ type: 'text', data: { text: 'hi' } }], timestamp: 1 }));
+      await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(index + 1));
+    }
+    const adapter = endpoint.endpoint as SandboxWsEndpoint;
+    expect(adapter.authorOfMessage(String(first.ready.connectionId), 'same-id')).toBe('~sim:alice');
+    expect(adapter.authorOfMessage(String(second.ready.connectionId), 'same-id')).toBeUndefined();
+  });
+
   it('streams one versioned Markdown message to every subscriber without another agent input', async () => {
     const { endpoint, receive, connect } = await fixture();
     const first = await connect(), second = await connect(), other = await connect();

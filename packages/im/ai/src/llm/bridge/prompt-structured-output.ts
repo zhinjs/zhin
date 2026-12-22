@@ -9,6 +9,7 @@
 import type { Context } from '../types/context.js';
 import type { Model } from '../types/model.js';
 import { parseLenientJsonObject } from './lenient-json.js';
+import { splitSystemPrompt } from '../prompt-cache.js';
 
 export type StructuredOutputMode = 'native' | 'prompt';
 
@@ -35,7 +36,14 @@ export function withStructuredOutputInstruction(context: Context, schema: Record
     'Respond with only a JSON object that matches this JSON Schema: no prose before or after it and no Markdown fence.',
     JSON.stringify(schema),
   ].join('\n');
-  return { ...context, systemPrompt: context.systemPrompt ? `${context.systemPrompt}\n\n${instruction}` : instruction };
+  const { systemPrompt, systemPromptCacheBreakpoint: at } = context;
+  if (!systemPrompt) return { ...context, systemPrompt: instruction };
+  // Before the scene part, so the instruction stays inside the prefix every conversation shares.
+  if (at !== undefined && splitSystemPrompt(systemPrompt, at)) {
+    const head = `${instruction}\n\n---\n\n`;
+    return { ...context, systemPrompt: `${systemPrompt.slice(0, at)}${head}${systemPrompt.slice(at)}`, systemPromptCacheBreakpoint: at + head.length };
+  }
+  return { ...context, systemPrompt: `${systemPrompt}\n\n${instruction}` };
 }
 
 /** The canonical JSON of the object the model wrote, or the text unchanged when it wrote none. */

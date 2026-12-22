@@ -47,7 +47,7 @@ import {
   type ImRuntime,
   type MemberWelcomeOwner,
 } from '@zhin.js/core/runtime';
-import type { ConversationRef } from '@zhin.js/im-contract';
+import type { ConversationRef } from '@zhin.js/im';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import {
   LocalImageAssetStore,
@@ -109,6 +109,8 @@ const MAX_BOOTSTRAP_CHARS = 12_000;
 export interface InstallAgentHostOptions {
   /** Process-owned trace archive; reuse the generation's existing persistence maintenance. */
   readonly pruneTraces?: () => Promise<unknown>;
+  /** `database.historyRetentionDays`; absent keeps Agent messages forever. */
+  readonly historyRetentionDays?: number;
   /** Process-owned 群聊插话 / 技能助手 Console status (#970). */
   readonly assistantStatus?: import('../console/assistant-status.js').AssistantStatus;
   /** Process-owned Console surface for self-change approval (ADR 0040 §4). */
@@ -420,7 +422,7 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
       mcp: { entries: mcpEntries, status: mcpStatus },
     });
 
-    installAgentPersistence({ resources, handoff, lifecycle, admission }, agentFoundation, aiConfig, options.pruneTraces);
+    installAgentPersistence({ resources, handoff, lifecycle, admission }, agentFoundation, aiConfig, options.pruneTraces, options.historyRetentionDays);
     const binding = service.getBindingRegistry().requireZhinBinding();
 
     const ingressRoute = new AgentTurnIngressRoute({

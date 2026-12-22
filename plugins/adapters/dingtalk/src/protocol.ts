@@ -8,7 +8,7 @@ import type { Locale } from 'zhin.js/i18n';
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.js/im';
 
 /** One endpoint config after AdapterIndex expands `plugins.<instanceKey>.endpoints`. */
 export interface DingTalkEndpointConfig extends EndpointProfileConfiguration {

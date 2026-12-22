@@ -1,6 +1,8 @@
-import type { ConversationRef, EndpointRef } from '@zhin.js/im-contract';
-import { normalizePlatformStanding } from '@zhin.js/im-contract';
+import type { ConversationRef, EndpointRef } from '@zhin.js/im';
+import { normalizePlatformStanding } from '@zhin.js/im';
 import type { ConversationAddress, MessageSenderRef } from '../plugin-runtime/im/contracts.js';
+
+export { composeSideEventName, parseSideEventName, sideEventConversation } from '@zhin.js/adapter';
 
 /** Shared Endpoint event data, with no assumption about chat or participants. */
 export interface IncomingEndpointEvent {
@@ -101,10 +103,6 @@ function freezeSender(sender?: MessageSenderRef): MessageSenderRef | undefined {
   });
 }
 
-export function composeSideEventName(type: string, sceneType?: string, subType?: string): string {
-  return [type, sceneType, subType].filter(Boolean).join('.');
-}
-
 /** The full semantic event name is the only event-name authority. */
 export function formatSideEventName(event: Pick<IncomingEndpointEvent, 'name'>): string {
   return event.name;
@@ -112,20 +110,6 @@ export function formatSideEventName(event: Pick<IncomingEndpointEvent, 'name'>):
 
 export function matchesSideEventName(event: Pick<IncomingEndpointEvent, 'name'>, fullName: string): boolean {
   return event.name === fullName;
-}
-
-export function parseSideEventName(fullName: string): { type: string; scene_type?: string; sub_type?: string } {
-  const parts = fullName.split('.');
-  return { type: parts[0] ?? '', scene_type: parts[1], sub_type: parts.slice(2).join('.') || undefined };
-}
-
-/** Map known platform scene domains; non-conversation events have no send target. */
-export function sideEventConversation(sceneType: string | undefined, id: string): ConversationAddress | undefined {
-  if (!id) return undefined;
-  const kind = sceneType === 'friend' ? 'private' : sceneType;
-  return kind === 'private' || kind === 'group' || kind === 'channel'
-    ? Object.freeze({ kind, id })
-    : undefined;
 }
 
 export function sideEventSendChannel(event: Pick<IncomingSideEvent, 'conversation'>):

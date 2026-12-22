@@ -23,7 +23,7 @@
  */
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { OutboundMediaFetcher } from '@zhin.js/core';
-import { EndpointDeliveryError, isMediaRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, isMediaRef } from '@zhin.js/im';
 import type { QqWireSegment } from './protocol.js';
 import { probeImageSize, type QqImageSize } from './image-size.js';
 import { QQ_AT_EVERYONE, parseQqTuwenContent, qqAtUserMarkup, type QqTuwenContent } from './qq-v2.js';

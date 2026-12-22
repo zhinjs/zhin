@@ -9,8 +9,8 @@ import os from 'node:os';
 import path from 'node:path';
 import yaml from 'yaml';
 
-vi.mock('@zhin.js/scaffold-wizard', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@zhin.js/scaffold-wizard')>();
+vi.mock('create-zhin-app/wizard', async (importOriginal) => {
+  const original = await importOriginal<typeof import('create-zhin-app/wizard')>();
   return {
     ...original,
     configureDatabaseOptions: async () => ({
@@ -29,7 +29,7 @@ vi.mock('../src/utils/interactive.js', async (importOriginal) => {
 });
 
 import { setupCommand } from '../src/commands/setup.js';
-import * as wizard from '@zhin.js/scaffold-wizard';
+import * as wizard from 'create-zhin-app/wizard';
 
 let tmp: string;
 let prevCwd: string;

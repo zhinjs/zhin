@@ -519,7 +519,7 @@ qq:
       commandPrefix: '' # override for a single account
 ```
 
-The Sandbox created by `npm create zhin-app --adapter sandbox` is set to `/`.
+The Sandbox that `npm create zhin-app` sets up uses `/`.
 
 ### Browse loaded commands
 
@@ -553,7 +553,7 @@ commandSuggestion: false            # disable
 # commandSuggestion: { maxDistance: 2, limit: 5 }
 ```
 
-With `@zhin.js/html-renderer` installed, the menu emits a styled HTML card through the unified outbound pipeline. Image-capable platforms receive a menu image; native HTML platforms follow their declared HTML policy. If rendering fails or the platform requires text or cannot accept the generated image, the original text menu is preserved. Without a renderer, it remains plain text. Browsing, prefixes and custom keywords are unchanged.
+With `@zhin.js/components` and `@pixel.js/shotium` installed, the menu emits a styled HTML card through the unified outbound pipeline. Image-capable platforms receive a menu image; native HTML platforms follow their declared HTML policy. If rendering fails or the platform requires text or cannot accept the generated image, the original text menu is preserved. Without a renderer, it remains plain text. Browsing, prefixes and custom keywords are unchanged.
 
 Each page contains at most **30 entries**, counting commands and child plugins together. The menu shows totals, the current page and explicit previous/next messages, using the current prefix and keyword. Text fallback uses the same page; it never sends every page at once. Page numbers must be positive integers; out-of-range requests report the actual page count. Long names and descriptions in the image are limited to two lines; command help retains the full declaration.
 

@@ -16,7 +16,7 @@ import {
   type UserLocalePreferences,
 } from '@zhin.js/kernel';
 import type { HandlerDispatchOptions } from '@zhin.js/handler';
-import type { ConversationRef, DeliveryReceipt, UserInteraction, UserInteractionFactory } from '@zhin.js/im-contract';
+import type { ConversationRef, DeliveryReceipt, UserInteraction, UserInteractionFactory } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { userFacingErrorText, userFacingRefusalReason } from '@zhin.js/command';
 import {
@@ -162,7 +162,7 @@ export interface GroupRuleViolationReport {
   /** 违规者在本会话的 zhin 聊天角色（ADR 0056；`owner` 按群规豁免）。 */
   readonly memberChatRole?: 'owner' | 'admin' | 'trusted';
   /** 违规者的平台身份（ADR 0056 §1；群主 / 管理员按群规豁免）。 */
-  readonly memberPlatform?: import('@zhin.js/im-contract').PlatformStanding;
+  readonly memberPlatform?: import('@zhin.js/im').PlatformStanding;
   readonly trigger: GroupRuleViolationTrigger;
   /** 原消息发出时间（毫秒）。 */
   readonly sentAt: number;

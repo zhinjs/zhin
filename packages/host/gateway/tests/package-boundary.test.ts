@@ -15,7 +15,7 @@ import * as local from '../src/local.js';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 // ADR 0054 §0: the gateway never loads zhin.js or IM layers (`@zhin.js/kernel` is the shared base, not an IM layer).
-const IM_SPECIFIER = /(?:from\s+|import\(\s*)'(zhin\.js|@zhin\.js\/(?:ai|core|agent|harness|adapter|command|component|middleware|handler|tool|skill|agent-feature|mcp-feature|prompt-section|schedule-feature|permission|im-contract|jsx|mcp|a2a|cli))(?:\/[^']*)?'/u;
+const IM_SPECIFIER = /(?:from\s+|import\(\s*)'(zhin\.js|@zhin\.js\/(?:ai|core|agent|harness|adapter|command|component|middleware|handler|tool|skill|agent-feature|mcp-feature|prompt-section|schedule-feature|permission|im|jsx|mcp|a2a|cli))(?:\/[^']*)?'/u;
 
 async function sources(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });

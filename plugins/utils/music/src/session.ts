@@ -1,5 +1,5 @@
 import type { Locale } from 'zhin.js/i18n';
-import { conversationRefKey, type ConversationRef } from '@zhin.js/im-contract';
+import { conversationRefKey, type ConversationRef } from '@zhin.js/im';
 import type { MusicInfo, MusicSource } from './types.js';
 
 export interface PendingSearch {

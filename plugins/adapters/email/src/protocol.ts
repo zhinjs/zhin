@@ -12,7 +12,7 @@ import {
   outboundMediaNotice,
   type OutboundMediaFetcher,
 } from '@zhin.js/core';
-import { EndpointDeliveryError, isMediaRef, type MediaRef, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, isMediaRef, type MediaRef, type ConversationRef } from '@zhin.js/im';
 import { randomUUID } from 'node:crypto';
 import { escapeMailHtml, renderMailMarkdown } from './rich-mail.js';
 import type { Segment } from '@zhin.js/core/runtime';

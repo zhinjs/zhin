@@ -56,12 +56,12 @@ manifest 动态装配。Feature definition 校验失败时不会提交候选 gen
 三步（无需平台账号与模型 Key）：
 
 ```bash
-npm create zhin-app my-bot -- -y --adapter sandbox
+npm create zhin-app my-bot -- -y
 cd my-bot
 pnpm dev          # zhin start --foreground：管理网关 + 实例，热重载
 ```
 
-打开终端打印的 Console 链接（`https://console.zhin.dev/?apiBaseUrl=http%3A%2F%2F127.0.0.1%3A8068#token=…`）→ 初始化向导（保持默认 SQLite，创建所有者）→「会话 → 沙盒」发 `/hello`。
+打开终端打印的 Console 链接（`https://console.zhin.dev/?apiBaseUrl=http%3A%2F%2F127.0.0.1%3A8068#token=…`）→ 初始化向导（保持默认 SQLite，创建所有者）→侧栏「会话」发 `/hello`。
 
 想看「一个 `plugin.ts` 就是 bot」：仓库 [`examples/single-file-bot`](../../../examples/single-file-bot/)。完整安装与路径说明：[快速开始](https://zhin.js.org/getting-started/)。
 

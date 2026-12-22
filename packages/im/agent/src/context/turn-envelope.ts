@@ -7,7 +7,7 @@ import { SCENE_WAKE_METADATA_KEY } from '../scene-events.js';
 import { formatReplyLanguageLine, userSetReplyLocale } from '../prompt/rules/reply-language.js';
 import { formatMergedTurnBlock } from '../turn/merged-turn-context.js';
 import { formatLiveDanmakuBlock } from '../turn/live-turn-context.js';
-import { SELF_PROFILE_FIELDS, type SelfProfileSnapshot } from '@zhin.js/im-contract';
+import { SELF_PROFILE_FIELDS, type SelfProfileSnapshot } from '@zhin.js/im';
 
 export const TURN_CONTEXT_BEGIN = '[Turn context]';
 export const TURN_CONTEXT_END = '[/Turn context]';
@@ -34,7 +34,6 @@ export interface TurnContextEnvelopeInput {
   /** 状态感知 `[Scene events]` 段（#996），与会话画像同块、ephemeral。 */
   sceneEvents?: string;
   toneHint?: string;
-  deferredStats?: string;
   activeSkillsContext?: string;
   activeSkillBlocks?: readonly TextContentBlock[];
   quoteSystemHint?: string;
@@ -107,6 +106,24 @@ export function scenePromptPartsForTurn(
   };
 }
 
+/**
+ * Facts that hold for the whole session, for the scene part of the system prompt. Nothing that
+ * follows the sender's role or language belongs here: a change invalidates the cached history behind it
+ * (the dated memory path does so once a day, a Sandbox run with its own working directory when it changes).
+ */
+export function sessionGuidanceForTurn(turn: TurnContextView | undefined): string | undefined {
+  if (!turn) return undefined;
+  const lines: string[] = [];
+  const prefix = turn.input?.commandPrefix;
+  if (typeof prefix === 'string') {
+    lines.push(`Chat command prefix: ${JSON.stringify(prefix)}. Include it exactly once when showing a known command; do not infer it from history or invent command names.`);
+  }
+  const filesystem = turn.policy?.filesystem;
+  if (filesystem) lines.push(`Workspace: ${filesystem.workingDirectory ?? filesystem.workspaceRoot}`);
+  if (turn.origin.kind === 'im') lines.push(`Memory paths: ${formatMemoryPathsHint(turn.origin.platform, turn.session.key)}`);
+  return lines.length ? lines.join('\n') : undefined;
+}
+
 export function buildTurnContextEnvelope(input: TurnContextEnvelopeInput): string | null {
   return buildTurnContextBlocks(input).map(block => block.text).join('\n');
 }
@@ -127,7 +144,6 @@ function accountProfileData(profile: SelfProfileSnapshot, readError?: 'lookup_fa
 
 export function buildTurnContextBlocks(input: TurnContextEnvelopeInput): TextContentBlock[] {
   const blocks: TextContentBlock[] = [];
-  const stable: string[] = [];
   const current: string[] = [];
   if (input.gitStatus?.trim()) current.push(input.gitStatus.trim());
 
@@ -171,12 +187,10 @@ export function buildTurnContextBlocks(input: TurnContextEnvelopeInput): TextCon
       };
       current.push(`Your account data: ${JSON.stringify(accountProfileData(account, self?.profileError))}`);
     }
-    if (typeof display?.commandPrefix === 'string') {
-      stable.push(`Chat command prefix: ${JSON.stringify(display.commandPrefix)}. Include it exactly once when showing a known command; do not infer it from history or invent command names.`);
-      if (display.commandMenu) {
-        // #1250: there is no command lookup tool; point to the menu rather than guessing a name.
-        stable.push(`Command menu invocation: ${JSON.stringify(display.commandMenu)}. When you are not sure a command exists or what it is called, tell the user to send this menu instead of naming a command.`);
-      }
+    if (typeof display?.commandPrefix === 'string' && display.commandMenu) {
+      // #1250: there is no command lookup tool; point to the menu rather than guessing a name.
+      // The menu word follows the sender's language, so it stays out of the session-stable system part.
+      current.push(`Command menu invocation: ${JSON.stringify(display.commandMenu)}. When you are not sure a command exists or what it is called, tell the user to send this menu instead of naming a command.`);
     }
     const merged = formatMergedTurnBlock(display?.mergedSenders);
     if (merged) current.push(merged);
@@ -185,16 +199,9 @@ export function buildTurnContextBlocks(input: TurnContextEnvelopeInput): TextCon
     if (display?.metadata?.[SCENE_WAKE_METADATA_KEY] === true) current.push(SCENE_WAKE_ENGAGEMENT_LINE);
     else if (display?.metadata?.[AMBIENT_ENGAGEMENT_METADATA_KEY] === 'ambient') current.push(AMBIENT_ENGAGEMENT_LINE);
     if (input.turn.policy?.filesystem) {
-      const filesystem = input.turn.policy.filesystem;
-      stable.push(`Workspace: ${filesystem.workingDirectory ?? filesystem.workspaceRoot}`);
-      current.push(`Workspace access: ${filesystem.access ?? 'workspace-write'}`);
-    }
-    if (origin.kind === 'im') {
-      const memoryPaths = formatMemoryPathsHint(origin.platform, input.turn.session.key);
-      if (memoryPaths) stable.push(`Memory paths: ${memoryPaths}`);
+      current.push(`Workspace access: ${input.turn.policy.filesystem.access ?? 'workspace-write'}`);
     }
   }
-  if (stable.length) blocks.push(createPromptContextBlock('session-guidance', stable.join('\n')));
   if (input.agentsContext?.trim()) blocks.push(createPromptContextBlock('workspace-rules', input.agentsContext.trim()));
 
   if (input.turn?.origin.kind === 'im') {
@@ -215,7 +222,6 @@ export function buildTurnContextBlocks(input: TurnContextEnvelopeInput): TextCon
   }
   if (input.activeSkillBlocks?.length) blocks.push(...input.activeSkillBlocks);
   else if (input.activeSkillsContext?.trim()) blocks.push(createPromptContextBlock('active-skills', input.activeSkillsContext.trim()));
-  if (input.deferredStats?.trim()) blocks.push(createPromptContextBlock('deferred-catalog-summary', `Deferred catalog: ${input.deferredStats.trim()}`));
   if (input.quoteSystemHint?.trim()) blocks.push(createPromptContextBlock('quote-guidance', input.quoteSystemHint.trim()));
   if (input.toneHint?.trim()) current.push(`[Tone hint] ${input.toneHint.trim()}`);
   if (input.toldLedgerBlocks) blocks.push(...input.toldLedgerBlocks);

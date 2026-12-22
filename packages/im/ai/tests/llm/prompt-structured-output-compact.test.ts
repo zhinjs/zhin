@@ -17,4 +17,14 @@ describe('prompt-mode structured output text', () => {
     expect(context.systemPrompt).not.toContain('"required"');
     expect(registered).toEqual(schema);
   });
+
+  it('puts the instruction before the scene part, inside the prefix conversations share', () => {
+    const stable = 'rules\n\n---\n\n';
+    const [a, b] = ['[scene_id:a;]', '[scene_id:b;]'].map(scene => withStructuredOutputInstruction(
+      { systemPrompt: stable + scene, systemPromptCacheBreakpoint: stable.length, messages: [] }, schema));
+    const prefix = a!.systemPrompt.slice(0, a!.systemPromptCacheBreakpoint);
+    expect(prefix).toContain(JSON.stringify(schema));
+    expect(b!.systemPrompt.slice(0, b!.systemPromptCacheBreakpoint)).toBe(prefix);
+    expect(a!.systemPrompt.slice(a!.systemPromptCacheBreakpoint)).toBe('[scene_id:a;]');
+  });
 });

@@ -8,13 +8,13 @@ tier: Experimental
 本页由 [`plugins/adapters/satori/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/satori/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=27c021e97b1e4100 -->
+<!-- sync-adapter-docs:sha256=19458b0a93de3dc0 -->
 
 # @zhin.js/adapter-satori
 
 Zhin.js [Satori](https://satori.chat/zh-CN/introduction.html) **聊天协议**适配器（Plugin Runtime）。支持 **WebSocket 正向客户端**（`connection: ws`）与 **Webhook 入站**（`connection: webhook`，经 `httpHostToken` POST 路由）。
 
-> Satori 是聊天协议；图片渲染统一使用 `@zhin.js/html-renderer`（`@pixel.js/shotium`），与本适配器无关。
+> Satori 是聊天协议；图片渲染统一使用 `@zhin.js/components/html`（`@pixel.js/shotium`），与本适配器无关。
 
 ## 功能特性
 

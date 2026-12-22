@@ -62,6 +62,17 @@ describe('quietOutcomeNotice', () => {
     expect(quietOutcomeNotice(outcome({ outcome: 'feature_disabled', reason: undefined }))).toBe(`${outcome().text}（feature_disabled）`);
   });
 
+  it('reports a reply that failed to arrive', () => {
+    expect(quietOutcomeNotice(outcome({ outcome: 'delivery_failed', reason: 'outbound_payload_rejected', reply: 'throttled', text: '回复已经生成，但发到平台时失败了。' })))
+      .toBe('回复已经生成，但发到平台时失败了。（delivery_failed · outbound_payload_rejected）');
+  });
+
+  it('points at the command menu when nothing recognised the message', () => {
+    expect(quietOutcomeNotice(outcome({ reason: 'prefix_mismatch', text: 'x' }), 'zh-CN', '/菜单')).toBe('x（not_addressed · prefix_mismatch）发送 /菜单 可以查看能用的指令。');
+    expect(quietOutcomeNotice(outcome({ reason: 'no_command', text: 'x' }), 'en', '/menu')).toBe('x (not_addressed · no_command) Send /menu to see the available commands.');
+    expect(quietOutcomeNotice(outcome({ reason: 'clear_command', text: 'x' }), 'en', '/menu')).toBe('x (not_addressed · clear_command)');
+  });
+
   it('says nothing when the bot replied, was throttled, or nothing is known', () => {
     expect(quietOutcomeNotice(outcome({ reply: 'yes', outcome: 'refused', reason: 'simulated-sender' }))).toBeNull();
     expect(quietOutcomeNotice(outcome({ reply: 'throttled' }))).toBeNull();

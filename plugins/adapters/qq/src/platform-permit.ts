@@ -1,7 +1,7 @@
 /**
  * QQ 官方频道 platform permit（guild/channel，非 QQ 群 group_*）
  */
-import type { PlatformStanding } from '@zhin.js/im-contract';
+import type { PlatformStanding } from '@zhin.js/im';
 
 
 export function platformPermit(perm: string): string {

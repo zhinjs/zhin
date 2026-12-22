@@ -21,7 +21,7 @@ import {
   type AdapterSetupResult,
   type DatabaseConfig,
   type InitOptions,
-} from '@zhin.js/scaffold-wizard';
+} from './wizard/index.js';
 import { createConfigFile, generateDatabaseEnvVars } from './config.js';
 import { CREATE_NODE_REQUIREMENT } from './node-requirement.js';
 import { CREATE_BOT_SCRIPTS } from './scripts.js';
@@ -86,7 +86,7 @@ const PM2_SCRIPTS: Readonly<Record<string, string>> = {
 export async function createWorkspace(projectPath: string, projectName: string, options: InitOptions, extras: WorkspaceExtras = {}): Promise<void> {
   const locale = options.locale;
   const configFilename = getConfigFilename(options.config);
-  // ADR 0053: adapters are installed only when requested; the Console onboarding adds them later.
+  // ADR 0053: `resolveCreateOptions` picks the adapters (the Sandbox by default); the Console onboarding adds real platforms later.
   const adapters = options.adapters;
   const aiEnabled = options.ai?.enabled === true;
 

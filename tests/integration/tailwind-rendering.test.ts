@@ -1,5 +1,5 @@
 import { jsx, renderToHtml } from '../../packages/im/jsx/src/index.js';
-import { createTailwindStyle } from '../../packages/toolkit/tailwind/src/index.js';
+import { createTailwindStyle } from '../../packages/toolkit/components/src/tailwind/index.js';
 import { Card, ThemeProvider } from '../../packages/toolkit/components/src/index.js';
 import { renderImage, colorBox } from '../../packages/toolkit/components/tests/render-image.js';
 
