@@ -118,11 +118,12 @@ export class ToolIndex {
     }
     const operation = operationFactory?.create({ owner: entry.owner, signal: invocation.signal });
     try {
-      const capability = createCapabilityContext({ snapshot: operationSnapshot, ownerId: entry.owner, signal: invocation.signal, operation });
+      const resolvedLocale = isLocale(invocation.locale) ? invocation.locale
+        : resolveLocale(operationSnapshot.resources.get(entry.owner)?.get(projectLocaleToken.id));
+      const capability = createCapabilityContext({ snapshot: operationSnapshot, ownerId: entry.owner, signal: invocation.signal, operation, locale: resolvedLocale });
       const context = {
         ...capability,
-        locale: isLocale(invocation.locale) ? invocation.locale
-          : resolveLocale(operationSnapshot.resources.get(entry.owner)?.get(projectLocaleToken.id)),
+        locale: resolvedLocale,
         signal: capability.signal,
         traceId: invocation.traceId,
         turnId: invocation.turnId,

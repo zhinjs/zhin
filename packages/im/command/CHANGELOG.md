@@ -1,5 +1,16 @@
 # @zhin.js/command
 
+## 1.5.12
+
+### Patch Changes
+
+- 685715d: Promote `locales/<locale>.json` into a built-in Core Feature (`localeFeature` / `zhin.locale`, ADR 0071 Phase 2) with automatic runtime mounting, HMR reload, strict proximity lookup (`current plugin -> parent plugin -> ... -> root`), programmatic `context.addLocale(locale, messages)`, and automatic `context.t` / `context.useTranslator` injection across capability contexts.
+- Updated dependencies [685715d]
+- Updated dependencies [02669c6]
+- Updated dependencies [b2d50f9]
+  - @zhin.js/kernel@1.8.2
+  - @zhin.js/permission@1.3.12
+
 ## 1.5.11
 
 ### Patch Changes
