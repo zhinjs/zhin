@@ -1,5 +1,13 @@
 # @zhin.js/kernel
 
+## 1.8.2
+
+### Patch Changes
+
+- 685715d: Promote `locales/<locale>.json` into a built-in Core Feature (`localeFeature` / `zhin.locale`, ADR 0071 Phase 2) with automatic runtime mounting, HMR reload, strict proximity lookup (`current plugin -> parent plugin -> ... -> root`), programmatic `context.addLocale(locale, messages)`, and automatic `context.t` / `context.useTranslator` injection across capability contexts.
+- 02669c6: Keep `createMessages` (`zhin.js/i18n`) and `useLocale` / `detectLocale` / `translate` (`@zhin.js/client`) as deprecated compatibility APIs so third-party plugins written against them keep working after the ADR 0071 i18n migration; docs now teach `createTranslator` / `useTranslations`.
+- b2d50f9: Harden the built-in `locales/` Feature: a locale file with invalid JSON, or a second file for the same language (`zh_CN.json` next to `zh-CN.json`), is skipped and non-string values (numbers, arrays, `null`) are ignored, each with a warning, instead of failing the whole generation; `addLocale` may repeat a language or add to one `locales/` already provides (merged: later `addLocale` keys win, a `locales/` file keeps its own keys) and canonicalizes the tag (`zh_CN` → `zh-CN`); inbound Middleware and Component `context.t` now follow the operation's language; the FakePlugin fallback translator keeps the namespace prefix.
+
 ## 1.8.1
 
 ### Patch Changes

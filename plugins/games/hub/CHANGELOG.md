@@ -1,5 +1,15 @@
 # @zhin.js/plugin-game-hub
 
+## 1.1.58
+
+### Patch Changes
+
+- Updated dependencies [685715d]
+  - @zhin.js/tool@1.1.37
+  - @zhin.js/page@1.3.12
+  - @zhin.js/game-kit@1.2.22
+  - @zhin.js/skill@1.1.32
+
 ## 1.1.57
 
 ### Patch Changes
