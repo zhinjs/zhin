@@ -131,3 +131,30 @@ export function formatDateTime(value: number | Date, locale?: Locale, options: F
   const clock = `${parts.hour === '24' ? '00' : parts.hour}:${parts.minute}:${parts.second}`;
   return options.part === 'date' ? date : options.part === 'time' ? clock : `${date} ${clock}`;
 }
+
+/**
+ * @deprecated Use {@link createTranslator} with per-locale message trees (ADR 0071).
+ * Kept so third-party plugins written against the bilingual catalog API keep working:
+ * every entry must give `zh-CN` and `en` with the same placeholders; Chinese locales
+ * (`zh-*`) read `zh-CN`, every other locale reads `en`.
+ */
+export function createMessages<const T extends MessageCatalog>(catalog: T) {
+  const placeholders = (text: string) =>
+    [...new Set([...text.matchAll(/\{([a-zA-Z][\w]*)\}/gu)].map((match) => match[1]!))].sort();
+  const entries = Object.freeze(Object.fromEntries(Object.entries(catalog).map(([key, value]) => {
+    if (typeof value['zh-CN'] !== 'string' || typeof value.en !== 'string'
+      || JSON.stringify(placeholders(value['zh-CN'])) !== JSON.stringify(placeholders(value.en))) {
+      throw new TypeError(`Invalid bilingual message catalog entry: ${key}`);
+    }
+    return [key, Object.freeze({ ...value })];
+  }))) as T;
+  return (locale: Locale | undefined, key: keyof T & string, values: MessageValues = {}): string => {
+    const entry = entries[key];
+    if (!Object.hasOwn(entries, key) || !entry) throw new TypeError(`Unknown message catalog entry: ${key}`);
+    const text = resolveLocale(locale).toLowerCase().startsWith('zh') ? entry['zh-CN']! : entry.en!;
+    return text.replace(/\{([a-zA-Z][\w]*)\}/gu, (_match, name: string) => {
+      if (!Object.hasOwn(values, name)) throw new TypeError(`Missing message value: ${name}`);
+      return String(values[name]);
+    });
+  };
+}

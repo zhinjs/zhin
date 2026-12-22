@@ -1,5 +1,17 @@
 # @zhin.js/mcp
 
+## 1.1.45
+
+### Patch Changes
+
+- 2d968b3: `@zhin.js/host-http` is published as `@zhin.js/http`, and `@zhin.js/host-http-contract` is merged into it as the `@zhin.js/http/contract` subpath. The API is unchanged: replace `@zhin.js/host-http` with `@zhin.js/http` (the `/node` and `/bridge` subpaths stay) and `@zhin.js/host-http-contract` with `@zhin.js/http/contract`, then drop the old dependencies. `@zhin.js/http/contract` still imports nothing outside itself, so protocol hosts and adapter webhooks can use it without loading the HTTP Host. `zhin doctor` and `zhin migrate` list both old packages and point at each import and `declare module` to rewrite.
+- Updated dependencies [e549854]
+- Updated dependencies [f781ef9]
+- Updated dependencies [2d968b3]
+- Updated dependencies [8f326b6]
+  - @zhin.js/http@1.9.0
+  - @zhin.js/tool@1.1.36
+
 ## 1.1.44
 
 ### Patch Changes

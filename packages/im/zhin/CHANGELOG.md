@@ -1,5 +1,50 @@
 # zhin.js
 
+## 1.11.21
+
+### Patch Changes
+
+- e549854: `@zhin.js/console-protocol`, `@zhin.js/console-contract` and `@zhin.js/contract` are merged into `@zhin.js/console` (3.1.0; the name's 3.0.x releases were an early Console service plugin): the wire contract is the main entry, the plugin Page / Layout contract is `@zhin.js/console/plugin`, and the browser entry registration types are `@zhin.js/console/entries` (the `SIDE_EVENT_*`, `INBOX_RPC` and `ENDPOINT_RPC` re-exports are gone; import them from `@zhin.js/console`). `@zhin.js/console-ui` is published as `@zhin.js/ui` with the same API and subpaths; change plugin `peerDependencies` too. The remote Console updates separately from projects: the UI library registers itself under both `@zhin.js/ui` and the old `@zhin.js/console-ui` shared-module id, and newly built plugin pages fall back to the old id on a Console that has not updated yet. Plugin page sources must import `@zhin.js/ui` and `@zhin.js/console/plugin` to build with this `@zhin.js/pagemanager`. `zhin doctor` and `zhin migrate` list the four old packages and point at each import to rewrite.
+- f781ef9: Add `gateway.alerts`: the gateway notifies the person who runs a deployment when the instance crashes (recovered, stuck in `crashed`, or not back within `downAfter`), when a bot account stays offline, when `gateway.memoryAlert` fires, and when things recover. Channels: webhooks sent by the gateway itself (generic JSON, WeCom, DingTalk, Feishu, ServerChan, Bark, Slack, Discord) and `type: bot` channels sent by another account of the running instance through the outbound send chain. The instance reports account state to the gateway over the control channel (`endpoints`) and answers `alert.send`. `zhin alert test` sends a test notification to every channel.
+- 2d968b3: `@zhin.js/host-http` is published as `@zhin.js/http`, and `@zhin.js/host-http-contract` is merged into it as the `@zhin.js/http/contract` subpath. The API is unchanged: replace `@zhin.js/host-http` with `@zhin.js/http` (the `/node` and `/bridge` subpaths stay) and `@zhin.js/host-http-contract` with `@zhin.js/http/contract`, then drop the old dependencies. `@zhin.js/http/contract` still imports nothing outside itself, so protocol hosts and adapter webhooks can use it without loading the HTTP Host. `zhin doctor` and `zhin migrate` list both old packages and point at each import and `declare module` to rewrite.
+- 9d62ed9: Implement zero-dependency isomorphic `next-intl`-style multi-language i18n across Node and Browser (ADR 0071):
+
+  - Open BCP-47 `Locale` (`BuiltInLocale | (string & {})`) with deterministic fallback chains (`zh-HK → zh-TW → zh-CN → en`, `ja-JP → ja → zh-CN → en`, etc.)
+  - Nested JSON namespaces, lightweight single-pass ICU `{var}` / `plural` / `select` formatting, and native `Intl` formatters (`createTranslator`, `createFormatter`, `formatMessage`)
+  - React `IntlProvider`, `useTranslations` (static + lazy per-locale loaders), `useCurrentLocale`, and `useFormatter` in `@zhin.js/client`
+  - Full zero-legacy migration of all server `createMessages` and browser `useLocale` call sites across the entire monorepo and removal of both legacy APIs
+
+- 6c864a9: 统一单文件和约定目录的能力写法：两处用同一个函数。单文件 `plugin.ts` 里 `command('hello', fn, opts)`；挪到 `commands/hello/index.ts` 时去掉名字并默认导出 `export default command(fn, opts)`。`handler`、`middleware`、`component`、`schedule` 同理。
+
+  - `plugin.ts` 同时 `export default definePlugin(...)` 时，顶层 `command('hello', ...)` 和带能力品牌的命名导出现在也会注册（以前会被静默忽略）；同一个定义在 `setup` 里再 `addCommand` 一次不会重复注册，同名不同定义会启动报错。
+  - `command(fn, opts)`、`middleware(fn, opts)` 新增不带名字的形式；`defineCommand(execute, options)` 同步支持。
+  - `command.withConfig<Config>()` 等与 `defineX.withConfig` 相同；`zhin.js/command`、`/handler`、`/middleware`、`/schedule` 子路径也导出短名。文档、示例和 `zhin new` / `zhin create` 模板统一改用短名，`defineX` / `addX` 留作底层 API。
+  - `zhin.js/handler` 的 `defineHandler` 支持 `(event, handle)` 简写。
+  - 入口的命名导出也能声明已挂载 Feature 的其他能力（如 `defineAgentTool`）。
+  - 行为变更：`plugin.ts` 有 `export default definePlugin` 时，只为复用或测试而导出的能力定义会按导出名注册；请改为不导出或放到别的模块。
+
+- Updated dependencies [e549854]
+- Updated dependencies [f781ef9]
+- Updated dependencies [43ce5b6]
+- Updated dependencies [4871da2]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+- Updated dependencies [eb31ec9]
+- Updated dependencies [e0b49db]
+- Updated dependencies [8f326b6]
+- Updated dependencies [6c864a9]
+  - @zhin.js/console@3.1.0
+  - @zhin.js/http@1.9.0
+  - @zhin.js/kernel@1.8.1
+  - @zhin.js/adapter@1.6.19
+  - @zhin.js/command@1.5.11
+  - @zhin.js/core@1.15.20
+  - @zhin.js/permission@1.3.11
+  - @zhin.js/schedule-feature@1.1.30
+  - @zhin.js/component@1.2.11
+  - @zhin.js/middleware@1.1.33
+  - @zhin.js/prompt-section@1.1.30
+
 ## 1.11.20
 
 ### Patch Changes

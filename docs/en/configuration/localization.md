@@ -65,21 +65,20 @@ Read `context.locale` in commands and Agent tools, or `message.locale` for inbou
 
 ```ts
 import { command } from 'zhin.js/command';
-import { createMessages } from 'zhin.js/i18n';
+import { createTranslator } from 'zhin.js/i18n';
 
-const t = createMessages({
-  done: { 'zh-CN': '完成；查看详情：{command}', en: 'Done. View details: {command}' },
-  unavailable: { 'zh-CN': '已完成。', en: 'Done.' },
+const messages = createTranslator({
+  'zh-CN': { done: '完成；查看详情：{command}', unavailable: '已完成。' },
+  en: { done: 'Done. View details: {command}', unavailable: 'Done.' },
 });
 
 export default command({
   description: '完成任务',
   descriptionI18n: { en: 'Complete the task' },
   execute(context) {
-    const command = context.formatCommand('status');
-    return command === undefined
-      ? t(context.locale, 'unavailable')
-      : t(context.locale, 'done', { command });
+    const t = messages(context.locale);
+    const status = context.formatCommand('status');
+    return status === undefined ? t('unavailable') : t('done', { command: status });
   },
 });
 ```
@@ -95,7 +94,9 @@ preferredAliasI18n: { en: 'earthquake subscribe' },
 
 The preferred alias must exist in `alias`. Menus, help, and command references use the same index; translation does not create a second routing system.
 
-Every `createMessages()` key requires both languages with matching placeholder names. Substitution is single-pass, and returns plain text; JSX/renderers remain responsible for HTML escaping.
+`createTranslator()` takes one catalog per locale (nested namespaces allowed; `messages(locale, 'ns')` scopes to a subtree), looks missing keys up along the fallback chain (for example `zh-HK → zh-TW → zh-CN → en`), and supports `{var}`, `plural` and `select` (ADR 0071). Substitution is single-pass, and returns plain text; JSX/renderers remain responsible for HTML escaping.
+
+The older `createMessages({ key: { 'zh-CN', en } })` form is deprecated but still works: `zh-*` locales read Chinese and every other locale reads English. Use `createTranslator()` in new code.
 
 To list several items, use `formatList(locale, items)` from `zhin.js/i18n` instead of a hand-written separator: Chinese uses `、` and English `, `, so `formatList('en', ['a', 'b'])` is `a, b`. Pass `{ separator: 'comma' }` for longer phrases (`，` / `, `) and `{ separator: 'semicolon' }` for clauses (`；` / `; `). It only joins: no `and` in English, no escaping or sorting.
 

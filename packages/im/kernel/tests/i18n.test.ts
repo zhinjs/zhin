@@ -173,3 +173,17 @@ describe('projectLocale (#1250 batch 77)', () => {
     expect(projectLocale(snapshot(undefined, undefined))).toBe('zh-CN');
   });
 });
+
+describe('createMessages (deprecated bilingual catalog)', () => {
+  it('keeps the bilingual catalog API working on the open locale set', async () => {
+    const { createMessages } = await import('../src/i18n.js');
+    const t = createMessages({ hi: { 'zh-CN': '你好，{name}', en: 'Hi, {name}' } });
+    expect(t('zh-CN', 'hi', { name: 'A' })).toBe('你好，A');
+    expect(t('zh-TW', 'hi', { name: 'A' })).toBe('你好，A');
+    expect(t('en', 'hi', { name: 'A' })).toBe('Hi, A');
+    expect(t('ja', 'hi', { name: 'A' })).toBe('Hi, A');
+    expect(t(undefined, 'hi', { name: 'A' })).toBe('你好，A');
+    expect(() => t('en', 'hi')).toThrow(/Missing message value: name/);
+    expect(() => createMessages({ bad: { 'zh-CN': '{a}', en: '{b}' } })).toThrow(/Invalid bilingual/);
+  });
+});

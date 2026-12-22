@@ -1,5 +1,16 @@
 # @zhin.js/ai
 
+## 1.9.20
+
+### Patch Changes
+
+- 108ab92: codex-app-server: the test seam (process spawning and timing) is passed to `createCodexAppServerProvider(hooks)` / `createCodexAppServerExecution(input, hooks)` instead of being held as module-level state, so the provider passes `check:llm-runtime-boundaries` again.
+- 7e08a4f: 新增 `codex-app-server` 模型服务驱动：通过官方 Codex CLI（`codex app-server`）使用机主自己的 ChatGPT 登录，仅限个人使用；zhin 工具通过 Codex 动态工具交还给 Agent 循环执行。
+- Updated dependencies [e549854]
+- Updated dependencies [2d968b3]
+- Updated dependencies [9d62ed9]
+  - @zhin.js/kernel@1.8.1
+
 ## 1.9.19
 
 ### Patch Changes

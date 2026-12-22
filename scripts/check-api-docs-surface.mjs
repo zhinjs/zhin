@@ -13,7 +13,7 @@ const expectedSurface = new Map([
     'Locale', 'LocaleMessagesMap', 'MessageCatalog', 'MessageTree', 'MessageValue',
     'MessageValues', 'NamespaceKeyOf', 'NestedKeyOf', 'SUPPORTED_LOCALES', 'SubtreeAt',
     'Translator', 'UserLocalePreferences', 'canonicalizeLocale', 'createFormatter',
-    'createTranslator', 'formatDateTime', 'formatList', 'formatMessage', 'isLocale',
+    'createMessages', 'createTranslator', 'formatDateTime', 'formatList', 'formatMessage', 'isLocale',
     'lookupMessage', 'projectLocale', 'projectLocaleToken', 'queryLocale', 'resolveLocale',
     'resolveLocaleChain', 'userLocalePreferencesToken',
   ]],
