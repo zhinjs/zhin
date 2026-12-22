@@ -106,7 +106,8 @@ function checkReferencesAreDeclared(parsed: PackageJson, problems: PluginCheckPr
     ...parsed.zhin.plugins.map((reference) => ({ field: 'plugins', name: reference.package })),
   ];
   for (const reference of references) {
-    if (reference.name.startsWith('./')) continue;
+    // `./` local plugins and references to the package's own named Feature providers need no declaration.
+    if (reference.name.startsWith('./') || reference.name === parsed.name) continue;
     if (!declared.has(reference.name)) {
       problems.errors.push(`zhin.${reference.field} 引用了 ${reference.name}，但未在 dependencies / peerDependencies 中声明（Runtime 会拒绝加载）`);
     }

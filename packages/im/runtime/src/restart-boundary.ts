@@ -5,6 +5,7 @@ import type { ProcessInvalidationPlan } from './invalidation-planner.js';
 import type { ResolvedPackage } from './package-resolver.js';
 import type { ProjectGraph } from './project-graph.js';
 import { graphNodes } from './topology-transaction.js';
+import { featureReferenceLabel } from './feature-requirement.js';
 
 /** Decides which manifest changes cannot remain inside a generation transaction. */
 export class RestartBoundaryPlanner {
@@ -40,6 +41,13 @@ export class RestartBoundaryPlanner {
       ) reasons.add(`Plugin execution runtime changed: ${pkg.name}`);
     }
 
+    // Named providers carry their own featureApi: a change is a contract change like the package's.
+    const previousProviders = providerFeatureApis(previous);
+    for (const [key, provider] of providerFeatureApis(next)) {
+      const old = previousProviders.get(key);
+      if (old && old.featureApi !== provider.featureApi) reasons.add(`Feature API contract changed: ${provider.label}`);
+    }
+
     const oldRoot = previous.root.package;
     const nextRoot = next.root.package;
     const oldRootManifest = oldRoot.packageJson.zhin as ZhinPluginManifest;
@@ -57,6 +65,20 @@ export class RestartBoundaryPlanner {
       reasons: Object.freeze([...reasons]),
     });
   }
+}
+
+function providerFeatureApis(graph: ProjectGraph): ReadonlyMap<string, { readonly featureApi?: string; readonly label: string }> {
+  const providers = new Map<string, { readonly featureApi?: string; readonly label: string }>();
+  for (const node of graphNodes(graph).values()) {
+    for (const feature of node.features) {
+      if (feature.provider.feature === undefined) continue;
+      providers.set(feature.key, {
+        featureApi: feature.provider.featureApi,
+        label: featureReferenceLabel({ package: feature.package.name, feature: feature.provider.feature }),
+      });
+    }
+  }
+  return providers;
 }
 
 function mountedPackages(graph: ProjectGraph): ReadonlyMap<string, ResolvedPackage> {

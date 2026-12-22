@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { featureReferenceLabel } from '../feature-requirement.js';
 import { findConfigFile } from '../config-file/index.js';
 import {
   createConfigDocument,
@@ -281,7 +282,7 @@ function describeNode(node: PluginGraphNode): unknown {
     id: node.id,
     package: node.package.name,
     source: node.package.source,
-    features: node.features.map((feature) => feature.package.name),
+    features: node.features.map((feature) => featureReferenceLabel({ package: feature.package.name, feature: feature.provider.feature })),
     children: node.children.map(describeNode),
   };
 }

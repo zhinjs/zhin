@@ -101,6 +101,10 @@ export class NodePackageResolver implements PackageResolver {
     //    目录即声明——跳过依赖声明检查，也不入 node_modules。
     if (request.startsWith('./')) return this.#resolveLocal(request, from);
 
+    // A package may reference its own named Feature providers (`{ package: <self>, feature }`):
+    // it resolves to itself without declaring itself as a dependency.
+    if (request === from.name) return from;
+
     // 2. 声明检查（仅包名引用），按声明位置分级：
     //    - dependencies / optionalDependencies：硬要求，引用必须能在此声明；
     //    - peerDependencies：宽松声明——允许未安装，解析失败由引用方 optional 容错；

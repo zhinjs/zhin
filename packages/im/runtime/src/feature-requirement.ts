@@ -22,12 +22,6 @@ export function featureProviderKey(packageRoot: string, feature?: string): strin
   return feature === undefined ? root : `${root}#${feature}`;
 }
 
-/** The package root of a {@link featureProviderKey}. */
-export function featureProviderPackageRoot(key: string): string {
-  const hash = key.lastIndexOf('#');
-  return hash < 0 ? key : key.slice(0, hash);
-}
-
 /** `@zhin.js/core` or `@zhin.js/core#schedule`, for messages. */
 export function featureReferenceLabel(reference: Pick<PackageReference, 'package' | 'feature'>): string {
   return reference.feature === undefined ? reference.package : `${reference.package}#${reference.feature}`;
@@ -51,7 +45,10 @@ export function selectFeatureProvider(
     }
     return Object.freeze({ entry: manifest.entry, ...(manifest.featureApi !== undefined ? { featureApi: manifest.featureApi } : {}) });
   }
-  const named: ZhinFeatureProviderEntry | undefined = manifest.providers?.[reference.feature];
+  const providers = manifest.providers;
+  const named: ZhinFeatureProviderEntry | undefined = providers !== undefined && Object.hasOwn(providers, reference.feature)
+    ? providers[reference.feature]
+    : undefined;
   if (!named) return `${pkg.name} has no Feature provider "${reference.feature}" (zhin.providers)`;
   const featureApi = named.featureApi ?? (manifest.type === 'feature' ? manifest.featureApi : undefined);
   return Object.freeze({
