@@ -114,6 +114,8 @@ export interface PendingUserInteraction {
 }
 
 const ASK_ACTION_PREFIX = 'zhin:ask:';
+/** Stands in for a number that belongs to another keyboard; no option label or answer word equals it. */
+const OTHERS_NUMBER = `${ASK_ACTION_PREFIX}other-keyboard`;
 /** Claim subject of a prompt that anyone in the conversation may answer (`answeredBy: 'anyone'`). */
 const ANYONE_SUBJECT = '\u0000anyone';
 
@@ -362,10 +364,10 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     // A typed number that labels another live keyboard: a prompt without options reads it as typed. A prompt
     // with options must neither take that keyboard's payload nor guess that its own 「1」 was meant, because
     // that could confirm or approve something: it stays unanswered and is asked again.
-    const othersNumber = payload !== undefined && !payload.startsWith(ASK_ACTION_PREFIX)
+    const othersNumber = payload !== undefined && !explicit && !claim.actions.has(payload)
       && claim.actions.size > 0 && /^\d+$/u.test(stripInteractiveCommandText(message.content));
     const plain = payload?.startsWith(ASK_ACTION_PREFIX) ? payload : message.content;
-    const text = othersNumber ? '' : message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
+    const text = othersNumber ? OTHERS_NUMBER : message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
     // An answer already taken (waiting for the prompt's delivery) is never displaced by a later message.
     if (!askAction && !claim.hasBuffered() && this.#escapes(message, text, classify, options)) {
       // An `anyone` prompt is not the sender's own: the message passes through and the prompt stays.
@@ -374,7 +376,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       return Object.freeze({ answerLike: false, escaped: true, notify: this.#takeExitNotice(this.#conversationKey(message)),
         ...(claim.owner ? { owner: claim.owner } : {}) });
     }
-    if (payload?.startsWith(ASK_ACTION_PREFIX)) {
+    if (!othersNumber && payload?.startsWith(ASK_ACTION_PREFIX)) {
       const answer = claim.actions.get(payload);
       if (answer !== undefined) return taken(answer, true);
       // Native stale callbacks never answer a new question. Plain text remains

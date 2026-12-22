@@ -72,7 +72,7 @@ function boldHeadings(markdown: string): string {
   let fenced = false;
   return markdown.split('\n').map(line => {
     if (/^\s*```/.test(line)) fenced = !fenced;
-    const heading = fenced ? undefined : /^#{1,6}\s+(.+)$/.exec(line)?.[1];
+    const heading = fenced ? undefined : /^#{1,6}[ \t]+(\S.*)$/.exec(line)?.[1];
     return heading ? `**${heading.replaceAll('**', '')}**` : line;
   }).join('\n');
 }

@@ -124,8 +124,8 @@ describe('UserInteraction via ImRuntime', () => {
       const message = new Message({ conversation, content, mentioned, sender: { id: 'alice' } }, { generation: 1, reply });
       const abort = new AbortController();
       try {
-        // An AI quick reply and a game cell: neither payload nor position may answer the prompt.
-        router.rememberFallback(conversation, 1, { '1': 'ttt:s1:0', '2': '确认' });
+        // An AI quick reply and another member's prompt: neither payload nor position may answer the prompt.
+        router.rememberFallback(conversation, 1, { '1': 'zhin:ask:other:0', '2': '确认' });
         const settled = vi.fn();
         interactions.create(message).ask({ ...request, signal: abort.signal } as never).then(settled, () => {});
         await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
