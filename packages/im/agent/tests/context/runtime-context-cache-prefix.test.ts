@@ -102,3 +102,14 @@ describe('current-message runtime context keeps the history prefix cacheable', (
     expect(restored.content[0]).toMatchObject({ presentation: 'user-input', text: 'plain question' });
   });
 });
+
+describe('a turn without runtime context', () => {
+  it('still marks the owned body and renders the quote, without an empty context marker', () => {
+    const quote = { block: '[Quoted message]\nearlier text' };
+    const [message] = appendTurnContextBlocks([createUserMessage('hello')], [], { quote } as never) as UserMessage[];
+    expect(message!.content).toHaveLength(1);
+    expect(message!.content[0]).toMatchObject({ presentation: 'user-input' });
+    expect(message!.content[0]!.text).toContain('earlier text');
+    expect(message!.content[0]!.text).toMatch(/hello$/u);
+  });
+});
