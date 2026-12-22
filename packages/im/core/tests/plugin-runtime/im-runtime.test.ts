@@ -5451,6 +5451,24 @@ describe('IM Runtime inbound origin routing', () => {
       } finally { await close(f); }
     });
 
+    it('a Room takes the number of a quick reply only from the person it answered', async () => {
+      const { f, ids, seen, msg } = await room();
+      const contents: string[] = [];
+      installRoute(f, async (m) => {
+        if (m.content === 'ask') await m.$reply(keyboard('go on') as never);
+        else { contents.push(m.content); seen.push({ id: m.conversation.endpoint.id }); }
+        return true;
+      });
+      try {
+        const [a, b] = ids;
+        await receive(f.im, msg(b!, 'qr-1', { content: 'ask', segments: [{ type: 'mention', data: { target: 'bot-b' } }, { type: 'text', data: { text: 'ask' } }], mentioned: true }));
+        await Promise.all([a!, b!].map((id) => receive(f.im, msg(id, 'qr-2', { content: '1', sender: { id: 'bob' } }))));
+        await Promise.all([a!, b!].map((id) => receive(f.im, msg(id, 'qr-3', { content: '1' }))));
+        expect(contents).toEqual(['1', 'go on']);
+        expect(seen.map(({ id }) => id)).toEqual([a, b]);
+      } finally { await close(f); }
+    });
+
     it('a live keyboard on B: answering with the button label routes to B and is consumed once', async () => {
       const { f, ids, seen, clicks, msg, sendKeyboard } = await room();
       try {
@@ -6228,6 +6246,10 @@ describe('quick replies picked by number', () => {
       await t.say('1', 'bob');
       expect(t.executed).not.toHaveBeenCalled();
       expect(t.routed.at(-1)).toMatchObject({ content: '1' });
+      // Alice addressing someone else is no pick either.
+      await t.say('@carol 1', 'alice', { segments: [{ type: 'mention', data: { target: 'carol' } }, { type: 'text', data: { text: ' 1' } }] });
+      await t.say('1', 'alice', { replyTo: { id: 'message-of-carol' } });
+      expect(t.executed).not.toHaveBeenCalled();
       await t.say('@bot 1', 'bob', { mentioned: true, segments: [{ type: 'mention', data: { target: 'bot' } }, { type: 'text', data: { text: ' 1' } }] });
       expect(t.executed).toHaveBeenCalledTimes(1);
       await t.say('1', 'alice', { segments: [{ type: 'text', data: { text: '1' } }, { type: 'image', data: { url: 'https://example.com/a.png' } }] });

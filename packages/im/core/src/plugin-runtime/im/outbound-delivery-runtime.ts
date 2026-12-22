@@ -191,8 +191,9 @@ export class OutboundDeliveryRuntime {
                 replaced = await this.#renderer.render(replacement as SendContent, renderItemOptions);
               }
             }
-            const quickReplies = collectQuickReplies(replaced, request.incoming?.sender?.id ?? execution?.askedBy);
-            this.context.releaseQuickReplyNumbers?.(request.conversation, replaced);
+            const items = Array.isArray(replaced) ? flattenOutboundArray(replaced) : replaced;
+            const quickReplies = collectQuickReplies(items, request.incoming?.sender?.id ?? execution?.askedBy);
+            this.context.releaseQuickReplyNumbers?.(request.conversation, items);
             projection = await projectOutboundPayload(replaced, request.conversation, snapshot, {
               presentation, signal: renderOptions.signal,
               ...(request.locale ? { locale: request.locale } : {}),

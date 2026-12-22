@@ -540,7 +540,7 @@ export class InboundRuntime {
           const interactionFactory = (value: unknown) =>
             this.context.interactions.createFromUnknown(value);
           // Only here, after every pending prompt had its turn: a quick reply never answers one.
-          const quickReply = this.#quickReplyText(message, lease.value);
+          const quickReply = this.#quickReplyText(message, lease.value, input.mentioned === true);
           if (quickReply !== undefined) ledger.markAddressed(true);
           const routed = quickReply === undefined ? message : createMessage({
             content: quickReply,
@@ -708,10 +708,11 @@ export class InboundRuntime {
   }
 
   /** The quick reply this message picks by its number (see `RuntimeInteractiveRouter.resolveQuickReply`). */
-  #quickReplyText(message: Message, snapshot: RuntimeSnapshot): string | undefined {
-    const repliesToBot = message.replyTo !== undefined
-      && this.context.resolveReplyTarget?.(message.conversation, message.replyTo.id) !== undefined;
-    const text = this.context.interactions.resolveQuickReply?.(message, snapshot, repliesToBot);
+  #quickReplyText(message: Message, snapshot: RuntimeSnapshot, platformMentioned: boolean): string | undefined {
+    // `message.mentioned` is also set by Room routing; only what the platform reports counts here.
+    const addressed = platformMentioned || (message.replyTo !== undefined
+      && this.context.resolveReplyTarget?.(message.conversation, message.replyTo.id) === message.conversation.endpoint.id);
+    const text = this.context.interactions.resolveQuickReply?.(message, snapshot, addressed);
     // The model writes this text: one that carries a one-time secret is not run (the guard saw only the number).
     return text === undefined || this.#matchSecret({ conversation: message.conversation, content: text }, snapshot) ? undefined : text;
   }

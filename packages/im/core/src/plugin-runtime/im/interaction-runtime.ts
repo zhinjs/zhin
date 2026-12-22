@@ -452,7 +452,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       && (!claim?.isLiveFor(generation, snapshot) || !claim.actions.has(explicit))) return false;
     if (claim?.isLiveFor(generation, snapshot)
       && (!explicit || claim.actions.has(explicit))) return true;
-    return input !== undefined && this.#router.resolvesLiveFallback(conversation, generation, input, snapshot);
+    return input !== undefined && this.#router.resolvesLiveFallback(conversation, generation, input, snapshot, senderId);
   }
 
   /** Read-only current prompt; never re-delivers, renews its deadline or accepts an answer. */
