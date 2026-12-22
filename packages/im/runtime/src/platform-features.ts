@@ -21,9 +21,9 @@ export const PLATFORM_FEATURE_FACADE = 'zhin.js';
 export const AGENT_PLATFORM_FEATURES: readonly PackageReference[] = Object.freeze([
   Object.freeze({ package: '@zhin.js/tool', api: '^1.0.0' }),
   Object.freeze({ package: '@zhin.js/skill', api: '^1.0.0' }),
-  Object.freeze({ package: '@zhin.js/agent-feature', api: '^1.0.0' }),
-  Object.freeze({ package: '@zhin.js/mcp-feature', api: '^1.0.0' }),
-  Object.freeze({ package: '@zhin.js/prompt-section', api: '^1.0.0' }),
+  Object.freeze({ package: '@zhin.js/agent', feature: 'agent', api: '^1.0.0' }),
+  Object.freeze({ package: '@zhin.js/agent', feature: 'mcp', api: '^1.0.0' }),
+  Object.freeze({ package: '@zhin.js/agent', feature: 'prompt-section', api: '^1.0.0' }),
 ]);
 
 /**

@@ -25,7 +25,7 @@ pnpm dev
 向导会问你用哪个模型服务：云模型的 API Key 写入 `.env`；选 Ollama 可以用本地模型，不需要任何密钥。
 
 ::: tip 用向导，不要只装 `@zhin.js/agent`
-向导除了模型 SDK，还会挂载 `@zhin.js/tool`（负责发现 `tools/` 目录）和 `@zhin.js/prompt-section`（负责发现 `prompt-sections/` 目录）这两个功能插件。只手动安装 `@zhin.js/agent` 时，后面两步写的文件不会被加载。
+向导除了模型 SDK，还会在 `zhin.features` 里挂载 `@zhin.js/tool`（负责发现 `tools/` 目录）和 `@zhin.js/agent` 的 `prompt-section` Feature（负责发现 `prompt-sections/` 目录）。只手动安装 `@zhin.js/agent`、不声明这两项时，后面两步写的文件不会被加载。
 :::
 
 ## 2. 看一眼生成的模型配置
@@ -102,7 +102,7 @@ export default defineAgentTool<{ city: string }>({
 创建 `prompt-sections/product-language/index.ts`：
 
 ```ts
-import { defineAgentPromptSection } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection } from 'zhin.js/agent';
 
 export default defineAgentPromptSection({
   title: 'Product language',

@@ -9,7 +9,7 @@ import {
 } from '@zhin.js/ai';
 import { COLLABORATION_TOOL_SOURCE } from '../collaboration/tools.js';
 import { currentMailTurn } from '../collaboration/mail-turn-context.js';
-import type { AgentDescriptor } from '@zhin.js/agent-feature';
+import type { AgentDescriptor } from '../feature/agent/index.js';
 import {
   toolInputSchemaToParameters,
   type ToolInvocationContext,

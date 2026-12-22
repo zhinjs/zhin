@@ -509,17 +509,17 @@ Zhin 内部把每个版本称为一个 generation，详见 [Generation 生命周
 | `handlers/` | `@zhin.js/handler` |
 | `schedules/` | `@zhin.js/core`（`feature: 'schedule'`） |
 | `tools/` | `@zhin.js/tool` |
-| `prompt-sections/` | `@zhin.js/prompt-section` |
-| `mcps/` | `@zhin.js/mcp-feature` |
+| `prompt-sections/` | `@zhin.js/agent`（`feature: 'prompt-section'`，可选） |
+| `mcps/` | `@zhin.js/agent`（`feature: 'mcp'`，可选） |
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
-| `agents/` | `@zhin.js/agent-feature` |
+| `agents/` | `@zhin.js/agent`（`feature: 'agent'`，可选） |
 
 `hooks/` 不在表中：目前没有 Feature 包加载它，这个目录既不会推断出依赖，其中的 `defineHook()` 也不会执行。
 
-这张表在 `@zhin.js/runtime` 里只有一份（`CONVENTION_FEATURE_PACKAGES`），`zhin plugin check`、`zhin create` 与仓库检查脚本都读它。
+这张表在 `@zhin.js/runtime` 里只有一份（`CONVENTION_FEATURE_PACKAGES`，具名 provider 另见 `CONVENTION_FEATURES`），`zhin plugin check`、`zhin create` 与仓库检查脚本都读它。带 `feature` 的行引用的是该包 `zhin.providers` 里的具名 provider，推断结果写成 `{ package, feature }`。
 
-- **省略 `features`**：每个存在的目录都要求对应的 Feature 包。推断出的引用不带 `api` 范围，接受已安装的版本；包仍然要写进 `dependencies` / `peerDependencies`，找不到时与显式声明缺失一样报 `PackageResolutionError`，并在信息里写明是哪个目录推断出来的。
+- **省略 `features`**：每个存在的目录都要求对应的 Feature 包。推断出的引用不带 `api` 范围，接受已安装的版本；包仍然要写进 `dependencies` / `peerDependencies`，找不到时与显式声明缺失一样报 `PackageResolutionError`，并在信息里写明是哪个目录推断出来的。例外是标“可选”的三个目录：它们的 provider 在可选安装档位 `@zhin.js/agent` 里，推断出的引用带 `optional`，项目没装 Agent 时跳过该目录（插件通常把 `@zhin.js/agent` 写成可选 peer）。
 - **写了 `features`**（哪怕是 `[]`）：列表就是全部，不做推断，行为与以前完全一致。列表里的条目原样生效（保留 `api` 与 `optional`），没列出的目录不会挂载对应 Feature（`zhin plugin check` 会警告）。
 - Root 从 `zhin.js` / `@zhin.js/core` 继承的 Stable Features 优先于推断；`platformFeatures` 的语义不变。
 - `runtime: "isolated"` 的插件不做推断（隔离插件不能挂载 Host Feature）。

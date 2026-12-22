@@ -12,7 +12,7 @@ import agentFeature, {
   agentFeatureId,
   parseAgentPackage,
   type AgentPackageSource,
-} from '../src/index.js';
+} from '../../../src/feature/agent/index.js';
 
 describe('Agent Feature', () => {
   it('discovers only complete agents/<name>/agent.json packages', async () => {

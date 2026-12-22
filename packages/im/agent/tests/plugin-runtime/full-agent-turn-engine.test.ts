@@ -11,7 +11,7 @@ import { AgentEventBus } from '../../src/event/ai-event-bus.js';
 import { ZhinAgentEventEmitter } from '../../src/event/event-emitter.js';
 import { DEFAULT_CONFIG, SECTION_SEP } from '../../src/config/index.js';
 import { buildAgentPathSystemPrompt, type PromptRuntimeOverrides } from '../../src/prompt/assembly.js';
-import { defineAgentPromptSection } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection } from '../../src/feature/prompt-section/index.js';
 import { deliveredMessageContextRef, deliveredReplyContextRef, deliveredTextDigest } from '../../src/session/context-provenance.js';
 
 function selection() {

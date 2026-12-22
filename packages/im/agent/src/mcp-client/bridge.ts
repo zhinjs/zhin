@@ -6,7 +6,7 @@
 
 import type { AgentTool, JsonSchema } from '@zhin.js/ai';
 import { formatMcpQualifiedToolName } from '@zhin.js/ai/mcp-qualified-name';
-import { mcpToolHintsFromAnnotations, type McpToolHints } from '@zhin.js/mcp-feature';
+import { mcpToolHintsFromAnnotations, type McpToolHints } from '../feature/mcp/index.js';
 import type { McpResource, McpPrompt } from '../resource-hub/types.js';
 
 export interface McpToolDefinition {

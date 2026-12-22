@@ -24,7 +24,7 @@ const expectedSurface = new Map([
     'WsHandle', 'AuthScope', 'HttpHandler', 'ListedRoute', 'OpenApiParameter',
     'RouteMeta', 'HttpRouteRegistration', 'httpHostToken', 'RouteContext', 'WsRouteOptions',
   ]],
-  ['@zhin.js/prompt-section', [
+  ['@zhin.js/agent/feature/prompt-section', [
     'AgentPromptSectionDefinition', 'AgentPromptSectionInput', 'PromptProfile',
     'PromptSectionLayer', 'PromptSectionRetention', 'defineAgentPromptSection',
   ]],

@@ -18,7 +18,7 @@ const publicModules = [
   { source: 'packages/im/handler/src/definition.ts', module: 'zhin.js/handler' },
   { source: 'packages/im/tool/src/definition.ts', module: '@zhin.js/tool' },
   { source: 'packages/im/skill/src/definition.ts', module: '@zhin.js/skill' },
-  { source: 'packages/im/prompt-section/src/definition.ts', module: '@zhin.js/prompt-section' },
+  { source: 'packages/im/agent/src/feature/prompt-section/definition.ts', module: '@zhin.js/agent/feature/prompt-section' },
   { source: 'packages/im/core/src/plugin-runtime/im/public-api.ts', module: 'zhin.js/core/runtime' },
   { source: 'packages/im/agent/src/resource-hub/public-api.ts', module: 'zhin.js/agent' },
   { source: 'packages/host/http/src/public-api.ts', module: '@zhin.js/http' },

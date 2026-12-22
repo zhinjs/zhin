@@ -371,9 +371,6 @@ importers:
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../packages/console/page
-      '@zhin.js/prompt-section':
-        specifier: workspace:*
-        version: link:../../packages/im/prompt-section
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../packages/im/skill
@@ -488,9 +485,6 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../packages/im/agent
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../packages/im/agent-feature
       '@zhin.js/cli':
         specifier: workspace:*
         version: link:../../basic/cli
@@ -739,9 +733,6 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../packages/im/agent
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../packages/im/agent-feature
       '@zhin.js/cli':
         specifier: workspace:*
         version: link:../../basic/cli
@@ -757,9 +748,6 @@ importers:
       '@zhin.js/mcp':
         specifier: workspace:*
         version: link:../../packages/host/mcp
-      '@zhin.js/mcp-feature':
-        specifier: workspace:*
-        version: link:../../packages/im/mcp-feature
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../packages/console/page
@@ -1212,9 +1200,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../agent-feature
       '@zhin.js/agent-media':
         specifier: ^0.2.0
         version: 0.2.0(zod@4.6.7)
@@ -1239,15 +1224,9 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/mcp-feature':
-        specifier: workspace:*
-        version: link:../mcp-feature
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/prompt-section':
-        specifier: workspace:*
-        version: link:../prompt-section
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../skill
@@ -1294,19 +1273,6 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
-
-  packages/im/agent-feature:
-    dependencies:
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
 
   packages/im/ai:
     dependencies:
@@ -1513,19 +1479,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/im/mcp-feature:
-    dependencies:
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
   packages/im/middleware:
     dependencies:
       '@zhin.js/kernel':
@@ -1543,19 +1496,6 @@ importers:
         version: 6.0.3
 
   packages/im/permission:
-    dependencies:
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/im/prompt-section:
     dependencies:
       '@zhin.js/kernel':
         specifier: workspace:*
@@ -1595,9 +1535,9 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../adapter
-      '@zhin.js/agent-feature':
+      '@zhin.js/agent':
         specifier: workspace:*
-        version: link:../agent-feature
+        version: link:../agent
       '@zhin.js/command':
         specifier: workspace:*
         version: link:../command
@@ -1610,18 +1550,12 @@ importers:
       '@zhin.js/layout':
         specifier: workspace:*
         version: link:../../console/layout
-      '@zhin.js/mcp-feature':
-        specifier: workspace:*
-        version: link:../mcp-feature
       '@zhin.js/middleware':
         specifier: workspace:*
         version: link:../middleware
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../console/page
-      '@zhin.js/prompt-section':
-        specifier: workspace:*
-        version: link:../prompt-section
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../skill
@@ -1717,9 +1651,6 @@ importers:
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../permission
-      '@zhin.js/prompt-section':
-        specifier: workspace:*
-        version: link:../prompt-section
       '@zhin.js/schedule':
         specifier: workspace:*
         version: link:../../../basic/schedule
@@ -2007,9 +1938,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2065,6 +1993,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
@@ -2092,9 +2023,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2150,6 +2078,9 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
@@ -2317,9 +2248,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2369,9 +2297,6 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../../packages/im/agent
-      '@zhin.js/prompt-section':
-        specifier: workspace:*
-        version: link:../../../packages/im/prompt-section
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2387,9 +2312,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2439,9 +2361,6 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../../packages/im/agent
-      '@zhin.js/prompt-section':
-        specifier: workspace:*
-        version: link:../../../packages/im/prompt-section
       '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
@@ -2561,9 +2480,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2622,6 +2538,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
@@ -2649,9 +2568,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2707,6 +2623,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
@@ -2737,9 +2656,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2789,6 +2705,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.4
         version: 19.2.4(@types/react@19.2.18)
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
@@ -2895,9 +2814,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -2956,6 +2872,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
@@ -2986,9 +2905,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -3050,6 +2966,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
@@ -3156,9 +3075,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -3211,6 +3127,9 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui
@@ -3393,9 +3312,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -3451,6 +3367,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
@@ -3481,9 +3400,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -3536,6 +3452,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.4
         version: 19.2.4(@types/react@19.2.18)
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
@@ -3633,9 +3552,6 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/agent-feature':
-        specifier: workspace:*
-        version: link:../../../packages/im/agent-feature
       '@zhin.js/client':
         specifier: workspace:*
         version: link:../../../packages/console/client
@@ -3685,6 +3601,9 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
+      '@zhin.js/agent':
+        specifier: workspace:*
+        version: link:../../../packages/im/agent
       '@zhin.js/ui':
         specifier: workspace:*
         version: link:../../../packages/console/ui

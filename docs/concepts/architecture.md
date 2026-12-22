@@ -42,7 +42,7 @@ flowchart BT
         cmd["@zhin.js/command"]
         comp["@zhin.js/component"]
         mw["@zhin.js/middleware"]
-        tool["@zhin.js/tool · skill · agent-feature · mcp-feature"]
+        tool["@zhin.js/tool · skill"]
     end
     subgraph im["IM 与 AI"]
         ai["@zhin.js/ai"]

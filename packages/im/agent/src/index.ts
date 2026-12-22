@@ -4,7 +4,7 @@ export { LocalImageAssetStore, localImageAssetsToken } from './media/local-image
  *
  * Agent Tools are owned by `@zhin.js/tool` and published through the
  * generation ToolIndex. AgentResourceHub owns skills, subagents, and hooks;
- * MCP connections are generation-owned by `@zhin.js/mcp-feature`.
+ * MCP connections are generation-owned by the `mcp` Feature provider (`@zhin.js/agent/feature/mcp`).
  * @module @zhin.js/agent
  */
 
@@ -177,7 +177,7 @@ export {
   isPromptSectionIndex,
   PromptSectionIndex,
   promptSectionFeatureId,
-} from '@zhin.js/prompt-section';
+} from './feature/prompt-section/index.js';
 export type {
   AgentPromptSectionDefinition,
   AgentPromptSectionInput,
@@ -185,7 +185,7 @@ export type {
   PromptSectionDescriptor,
   PromptSectionLayer,
   PromptSectionRetention,
-} from '@zhin.js/prompt-section';
+} from './feature/prompt-section/index.js';
 export {
   buildAgentsEnvelopeContext,
   collectAgentsInstructionChain,

@@ -16,7 +16,7 @@ import {
   type AgentDefinition,
   type AgentPackageSource,
   type AgentResource,
-} from '@zhin.js/agent-feature';
+} from '../feature/agent/index.js';
 import { workspaceRoot } from './utils.js';
 
 export type AgentEffortLevel = 'low' | 'medium' | 'high' | 'max';

@@ -28,13 +28,16 @@ for (const workspaceRoot of workspaceRoots) {
       if (manifest.private !== true && !manifest.files?.includes('agents')) {
         violations.push(`${relative(packageJson)}: files must include agents`);
       }
-      if (manifest.dependencies?.['@zhin.js/agent-feature'] !== 'workspace:*') {
-        violations.push(`${relative(packageJson)}: must depend on @zhin.js/agent-feature`);
+      // agents/ is discovered by the `agent` provider of @zhin.js/agent (an optional install tier):
+      // declare it (usually as an optional peer) so the Runtime can resolve it when it is installed.
+      if (!manifest.dependencies?.['@zhin.js/agent'] && !manifest.peerDependencies?.['@zhin.js/agent']) {
+        violations.push(`${relative(packageJson)}: must declare @zhin.js/agent in dependencies or peerDependencies`);
       }
       // Mounted explicitly in zhin.features, or inferred from the package-root convention directory.
-      if (!manifest.zhin?.features?.some((feature) => feature.package === '@zhin.js/agent-feature')
-        && !inferConventionFeatureReferences(packageRoot, manifest.zhin).some((feature) => feature.package === '@zhin.js/agent-feature')) {
-        violations.push(`${relative(packageJson)}: must mount the @zhin.js/agent-feature Feature`);
+      const isAgentFeature = (feature) => feature?.package === '@zhin.js/agent' && feature.feature === 'agent';
+      if (!manifest.zhin?.features?.some(isAgentFeature)
+        && !inferConventionFeatureReferences(packageRoot, manifest.zhin).some(isAgentFeature)) {
+        violations.push(`${relative(packageJson)}: must mount the agent Feature ({ package: '@zhin.js/agent', feature: 'agent' })`);
       }
     }
     if (fs.existsSync(path.join(packageRoot, 'AGENTS.md'))

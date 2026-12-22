@@ -1,8 +1,8 @@
 import { commandFeatureId, isCommandIndex } from '@zhin.js/command';
 import { componentFeatureId, isComponentIndex } from '@zhin.js/component';
 import { isMiddlewareIndex, middlewareFeatureId } from '@zhin.js/middleware';
-import { isPromptSectionIndex, promptSectionFeatureId } from '@zhin.js/prompt-section';
-import { normalizeDeliveryTarget, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
+import type { PromptSectionIndex } from '@zhin.js/agent/feature/prompt-section';
+import { featureId, normalizeDeliveryTarget, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 import { component, OutboundRenderer } from '@zhin.js/core/runtime';
 import type { ConsoleIntrospectionOwner } from '@zhin.js/console';
 import { displayConsolePath } from './display-path.js';
@@ -139,6 +139,18 @@ export function listGenerationTools(
     }
   }
   return [...tools.values()];
+}
+
+/**
+ * The Prompt Section Feature ships with the optional `@zhin.js/agent`, so the instance must not
+ * import its runtime values: it reads the projection by the provider's Feature id and brand
+ * (`promptSectionFeatureId` / `isPromptSectionIndex` in `@zhin.js/agent/feature/prompt-section`).
+ */
+const promptSectionFeatureId = featureId('zhin.agent-prompt-section');
+
+function isPromptSectionIndex(value: unknown): value is PromptSectionIndex {
+  return !!value && typeof value === 'object'
+    && (value as { readonly $projection?: unknown }).$projection === 'zhin.prompt-section-index/1';
 }
 
 /** Content-free Prompt Section catalog; prompt text never crosses this seam. */

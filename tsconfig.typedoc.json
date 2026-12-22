@@ -68,8 +68,14 @@
       "@zhin.js/http/contract": [
         "./packages/host/http/src/contract/index.ts"
       ],
-      "@zhin.js/agent-feature": [
-        "./packages/im/agent-feature/src/index.ts"
+      "@zhin.js/agent/feature/agent": [
+        "./packages/im/agent/src/feature/agent/index.ts"
+      ],
+      "@zhin.js/agent/feature/mcp": [
+        "./packages/im/agent/src/feature/mcp/index.ts"
+      ],
+      "@zhin.js/agent/feature/prompt-section": [
+        "./packages/im/agent/src/feature/prompt-section/index.ts"
       ],
       "@zhin.js/command": [
         "./packages/im/command/src/index.ts"
@@ -79,9 +85,6 @@
       ],
       "@zhin.js/core/runtime": [
         "./packages/im/core/src/plugin-runtime/im/index.ts"
-      ],
-      "@zhin.js/mcp-feature": [
-        "./packages/im/mcp-feature/src/index.ts"
       ],
       "@zhin.js/middleware": [
         "./packages/im/middleware/src/index.ts"
@@ -187,9 +190,6 @@
       ],
       "@zhin.js/jsx/jsx-runtime": [
         "./packages/im/jsx/src/jsx-runtime.ts"
-      ],
-      "@zhin.js/prompt-section": [
-        "./packages/im/prompt-section/src/index.ts"
       ]
     }
   },
@@ -202,7 +202,6 @@
     "packages/im/handler/src/**/*.ts",
     "packages/im/tool/src/**/*.ts",
     "packages/im/skill/src/**/*.ts",
-    "packages/im/prompt-section/src/**/*.ts",
     "packages/im/ai/src/**/*.ts",
     "packages/im/core/src/**/*.ts",
     "packages/im/agent/src/**/*.ts",

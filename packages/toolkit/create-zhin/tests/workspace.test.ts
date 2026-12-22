@@ -330,7 +330,7 @@ describe('createWorkspace', () => {
     expect(pkg.dependencies).not.toHaveProperty('@modelcontextprotocol/sdk')
     expect(pkg.dependencies['@ai-sdk/openai-compatible']).toBe(scaffoldDependencyRange('@ai-sdk/openai-compatible'))
     expect(pkg.dependencies['@zhin.js/tool']).toBe(scaffoldDependencyRange('@zhin.js/tool'))
-    expect(pkg.dependencies['@zhin.js/prompt-section']).toBe(scaffoldDependencyRange('@zhin.js/prompt-section'))
+    expect(pkg.dependencies).not.toHaveProperty('@zhin.js/prompt-section')
     expect(pkg.dependencies.zod).toBe(scaffoldDependencyRange('zod'))
     expect(pkg.dependencies.ai).toBe(scaffoldDependencyRange('ai'))
     expect(pkg.zhin.features).toEqual([
@@ -338,7 +338,7 @@ describe('createWorkspace', () => {
       { package: '@zhin.js/layout', api: '^1.0.0' },
       { package: '@zhin.js/skill', api: '^1.0.0' },
       { package: '@zhin.js/tool', api: '^1.1.0' },
-      { package: '@zhin.js/prompt-section', api: '^1.0.0' },
+      { package: '@zhin.js/agent', feature: 'prompt-section', api: '^1.0.0' },
     ])
     expect(await fs.pathExists(path.join(projectPath, 'tools', 'echo', 'index.ts'))).toBe(true)
     expect(await fs.pathExists(path.join(projectPath, 'SOUL.md'))).toBe(true)

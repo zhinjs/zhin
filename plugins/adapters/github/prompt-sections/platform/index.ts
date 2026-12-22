@@ -1,4 +1,4 @@
-import { defineAgentPromptSection } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection } from '@zhin.js/agent';
 
 export default defineAgentPromptSection({
   title: 'GitHub',

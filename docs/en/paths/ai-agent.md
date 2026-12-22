@@ -25,7 +25,7 @@ pnpm dev
 The wizard asks which model service to use. Cloud API keys go into `.env`; choose Ollama to run a local model with no keys at all.
 
 ::: tip Use the wizard, not just `@zhin.js/agent`
-Besides the model SDK, the wizard mounts two feature plugins: `@zhin.js/tool` (discovers the `tools/` directory) and `@zhin.js/prompt-section` (discovers `prompt-sections/`). If you only install `@zhin.js/agent` by hand, the files from the next steps are never loaded.
+Besides the model SDK, the wizard mounts two Features in `zhin.features`: `@zhin.js/tool` (discovers the `tools/` directory) and the `prompt-section` Feature of `@zhin.js/agent` (discovers `prompt-sections/`). If you only install `@zhin.js/agent` by hand without declaring them, the files from the next steps are never loaded.
 :::
 
 ## 2. Look at the generated model config
@@ -102,7 +102,7 @@ See [Agent Tools and Skills](../authoring/agent-tools.md) for more.
 Create `prompt-sections/product-language/index.ts`:
 
 ```ts
-import { defineAgentPromptSection } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection } from 'zhin.js/agent';
 
 export default defineAgentPromptSection({
   title: 'Product language',

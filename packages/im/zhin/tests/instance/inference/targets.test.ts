@@ -209,7 +209,7 @@ it('takes binding names from configured ai.agents only, as the runtime does (#12
 });
 
 it('lists sub-agents with their qualified names and whether the bare name is usable (#1270)', async () => {
-  // `zhin.agent-index/1` projection, keyed by the Agent feature id (`@zhin.js/agent-feature`).
+  // `zhin.agent-index/1` projection, keyed by the Agent feature id (`agent` provider of `@zhin.js/agent`).
   const agentFeatureId = 'zhin.agent' as never;
   const { agentHostToken, readAgentPurposeTargets } = await import('@zhin.js/agent/runtime');
   const base = snapshot();

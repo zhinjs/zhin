@@ -18,7 +18,7 @@ import {
   PromptSectionIndex,
   defineAgentPromptSection,
   promptSectionFeatureId,
-} from '@zhin.js/prompt-section';
+} from '@zhin.js/agent/feature/prompt-section';
 import { commandFeatureId } from '@zhin.js/command';
 import { middlewareFeatureId } from '@zhin.js/middleware';
 import {

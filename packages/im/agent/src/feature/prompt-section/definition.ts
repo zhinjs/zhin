@@ -1,6 +1,6 @@
 /**
- * Prompt Section authoring API consumed from `@zhin.js/prompt-section`.
- * @module @zhin.js/prompt-section
+ * Prompt Section authoring API consumed from `@zhin.js/agent/feature/prompt-section` (also re-exported by `@zhin.js/agent`).
+ * @module @zhin.js/agent/feature/prompt-section
  */
 const promptSectionBrand = 'zhin.agent-prompt-section/1' as const;
 

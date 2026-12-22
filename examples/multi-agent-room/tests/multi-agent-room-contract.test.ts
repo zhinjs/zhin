@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { rootPluginId } from 'zhin.js';
-import { agentFeatureId, parseAgentPackage } from '@zhin.js/agent-feature';
+import { agentFeatureId, parseAgentPackage } from '@zhin.js/agent/feature/agent';
 import { parse } from 'yaml';
 import { validateModelRuntimeConfig } from '../../../packages/im/agent/src/config/index.js';
 import { resolveAgentHostVenues } from '../../../packages/im/agent/src/plugin-runtime/host/config.js';
@@ -52,8 +52,8 @@ describe('examples/multi-agent-room contract (ADR 0048 ai.venues + collaboration
     expect(parsed.zhin).toMatchObject({
       protocol: 1, type: 'plugin', entry: './plugin.ts', engine: '^1.0.0', runtime: 'trusted', plugins: [],
     });
-    expect(parsed.zhin && 'features' in parsed.zhin ? parsed.zhin.features.map(feature => feature.package) : [])
-      .toEqual(['@zhin.js/agent-feature']);
+    expect(parsed.zhin && 'features' in parsed.zhin ? parsed.zhin.features.map(({ package: name, feature }) => ({ name, feature })) : [])
+      .toEqual([{ name: '@zhin.js/agent', feature: 'agent' }]);
     expect(parsed.scripts?.dev).toBe('zhin start --foreground --watch source config');
   });
 

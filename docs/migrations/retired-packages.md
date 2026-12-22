@@ -11,6 +11,7 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | --- | --- | --- | --- |
 | `@zhin.js/adapter-onebot-events` | 并入 `@zhin.js/adapter` | `@zhin.js/adapter/onebot` | 改写 import，依赖改成 `@zhin.js/adapter` |
 | `@zhin.js/adapter-process` | 改名为 `@zhin.js/adapter-sandbox` | `@zhin.js/adapter-sandbox` | 改依赖、按它的文档调整插件配置后删除旧依赖 |
+| `@zhin.js/agent-feature` | 并入 `@zhin.js/agent` | `@zhin.js/agent/feature/agent`；`zhin.features` 里改写成 `{ package: '@zhin.js/agent', feature: 'agent' }`（插件加 `optional: true`，`@zhin.js/agent` 写成可选 peer） | 改写 import 与清单后删除依赖 |
 | `@zhin.js/ai-provider` | 并入 `@zhin.js/ai` | `@zhin.js/ai/provider` | 改写 import 后删除依赖 |
 | `@zhin.js/config-file` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime`（或 `@zhin.js/runtime/config-file`）：`YamlConfigDocument`、`JsonConfigDocument`、`createConfigDocument` | 改写 import 后删除依赖 |
 | `@zhin.js/config-yaml` | 停更，并入 `@zhin.js/runtime` | `import { YamlConfigDocument } from '@zhin.js/runtime'`；`YamlConfigDocumentError` 改名为 `ConfigFileDocumentError`，`ConfigDocumentParseError`、`ConfigDocumentConflictError` 改为继承 `ConfigFileDocumentError`（`ConfigDocumentParseError` 的构造参数多了 `format`） | 改写 import 与 `instanceof` 判断后删除依赖 |
@@ -35,11 +36,13 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/im-contract` | 改名为 `@zhin.js/im` | `@zhin.js/im`，`/interaction` 子路径照旧（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/interaction` | 并入 `@zhin.js/im` | `@zhin.js/im/interaction` | 改写 import 后删除依赖 |
 | `@zhin.js/isolate` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | 改写 import 后删除依赖 |
+| `@zhin.js/mcp-feature` | 并入 `@zhin.js/agent` | `@zhin.js/agent/feature/mcp`；`zhin.features` 里改写成 `{ package: '@zhin.js/agent', feature: 'mcp' }`（插件加 `optional: true`，`@zhin.js/agent` 写成可选 peer） | 改写 import 与清单后删除依赖 |
 | `@zhin.js/plugin-github-notify` | 改为 GitHub 适配器 | `@zhin.js/adapter-github`（Webhook 通知是它的一部分） | 改依赖、按它的文档配置后删除旧依赖 |
 | `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/components/html` | 依赖改成 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除旧依赖及其插件配置 |
 | `@zhin.js/plugin-runtime` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`，`@zhin.js/plugin-runtime/js-runtime` 改成 `@zhin.js/kernel/js-runtime`（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-test-kit` | 改名为 `@zhin.js/testing` | `@zhin.js/testing`（API 与 `PluginTestKit` 不变） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-voice` | 已删除 | `@zhin.js/speech`，配置键 `voice:` 改为 `speech:` | 改依赖与配置后删除旧依赖 |
+| `@zhin.js/prompt-section` | 并入 `@zhin.js/agent` | `@zhin.js/agent/feature/prompt-section`；`zhin.features` 里改写成 `{ package: '@zhin.js/agent', feature: 'prompt-section' }`（插件加 `optional: true`，`@zhin.js/agent` 写成可选 peer） | 改写 import 与清单后删除依赖 |
 | `@zhin.js/queue-runtime` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
 | `@zhin.js/satori` | 已删除 | 栅格渲染统一由 `@zhin.js/components/html` 提供 | 改用 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除依赖 |
 | `@zhin.js/scaffold-wizard` | 并入 `create-zhin-app` | `create-zhin-app/wizard` | 改写 import，依赖改成 `create-zhin-app`；`pnpm-workspace.yaml` 用 `@zhin.js/*` 豁免发布冷却的，再加上 `create-zhin-app` |

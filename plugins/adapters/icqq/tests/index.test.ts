@@ -19,11 +19,14 @@ describe('@zhin.js/adapter-icqq package', () => {
     expect(pkg.dependencies['@zhin.js/adapter']).toBe('workspace:*');
     expect(pkg.dependencies['@zhin.js/tool']).toBe('workspace:*');
     expect(pkg.dependencies['@zhin.js/skill']).toBe('workspace:*');
-    expect(pkg.dependencies['@zhin.js/agent-feature']).toBe('workspace:*');
+    // agents/ needs the optional Agent tier: an optional peer, never a hard dependency.
+    expect(pkg.dependencies['@zhin.js/agent']).toBeUndefined();
+    expect(pkg.peerDependencies['@zhin.js/agent']).toBe('workspace:^');
+    expect(pkg.peerDependenciesMeta['@zhin.js/agent']).toEqual({ optional: true });
     expect(pkg.dependencies['@zhin.js/http']).toBeUndefined();
     expect(pkg.zhin.features.map((f: { package: string }) => f.package)).toContain('@zhin.js/tool');
     expect(pkg.zhin.features.map((f: { package: string }) => f.package)).toContain('@zhin.js/skill');
-    expect(pkg.zhin.features.map((f: { package: string }) => f.package)).toContain('@zhin.js/agent-feature');
+    expect(pkg.zhin.features).toContainEqual({ package: '@zhin.js/agent', feature: 'agent', api: '^1.0.0', optional: true });
     expect(pkg.files).toContain('agents');
     expect(pkg.files).not.toContain('skills');
     expect(pkg.files).not.toContain('tools');

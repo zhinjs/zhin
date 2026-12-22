@@ -13,8 +13,6 @@ packages/
     middleware/
     tool/
     skill/
-    agent-feature/
-    mcp-feature/
     runtime/         # Root control plane、配置合成、发现与 HMR
     kernel/          # 内核：Plugin tree / Scope / generation、Feature provider、通用原语
     ai/
@@ -53,7 +51,7 @@ Feature 包，不再存在第二套 PluginBase / 可变 Feature registry。
 |----|------|
 | [`im/kernel`](im/kernel/README.md) | Plugin tree、Scope、RuntimeSnapshot、generation 与 RootController；Feature provider、约定发现；调度、错误、脱敏等通用原语 |
 | [`im/adapter`](im/adapter/README.md) · [`command`](im/command/README.md) · [`component`](im/component/README.md) · [`middleware`](im/middleware/README.md) | IM 领域 Feature npm 包 |
-| [`im/tool`](im/tool/README.md) · [`skill`](im/skill/README.md) · [`agent-feature`](im/agent-feature/README.md) · [`mcp-feature`](im/mcp-feature/README.md) | Agent 领域 Feature npm 包 |
+| [`im/tool`](im/tool/README.md) · [`skill`](im/skill/README.md) | Agent 领域 Feature npm 包（`agents/`、`mcps/`、`prompt-sections/` 的 provider 在 [`im/agent`](im/agent/README.md#feature-providersagentsmcpsprompt-sections) 里） |
 | [`im/ai`](im/ai/README.md) | Provider、`agentLoop`、`ModelRegistry` + `getModel` 白名单、`ContextRepository` |
 | [`im/core`](im/core/README.md) | canonical IM Runtime、消息/侧事件契约与出站渲染 |
 | [`im/agent`](im/agent/README.md) | ZhinAgent、`AIService`、工具与安全策略、模型 `/v1/models` 发现 |

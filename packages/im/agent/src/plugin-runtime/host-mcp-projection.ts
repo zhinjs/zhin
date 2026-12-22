@@ -1,4 +1,4 @@
-import { defineMcp, mcpFeatureId, mcpToolHintsFromAnnotations, type McpDefinition } from '@zhin.js/mcp-feature';
+import { defineMcp, mcpFeatureId, mcpToolHintsFromAnnotations, type McpDefinition } from '../feature/mcp/index.js';
 import { McpClientConnection } from '../mcp-client/index.js';
 import type { McpToolDefinition } from '../mcp-client/bridge.js';
 import { classifyMcpFailure, McpConnectionError } from '../mcp-client/failure.js';

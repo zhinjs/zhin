@@ -1,4 +1,4 @@
-import { defineAgentPromptSection } from '@zhin.js/prompt-section';
+import { defineAgentPromptSection } from 'zhin.js/agent';
 
 /**
  * full-bot 自定义提示词节点示例。

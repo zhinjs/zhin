@@ -6,12 +6,12 @@ import { definePlugin, rootPluginId, type RuntimeSnapshot } from '@zhin.js/kerne
 import agentFeature, {
   AgentIndex,
   agentFeatureId,
-} from '@zhin.js/agent-feature';
+} from '@zhin.js/agent/feature/agent';
 import mcpFeature, {
   McpIndex,
   defineMcp,
   mcpFeatureId,
-} from '@zhin.js/mcp-feature';
+} from '@zhin.js/agent/feature/mcp';
 import skillFeature, {
   SkillIndex,
   skillFeatureId,
@@ -25,7 +25,7 @@ import promptSectionFeature, {
   PromptSectionIndex,
   defineAgentPromptSection,
   promptSectionFeatureId,
-} from '@zhin.js/prompt-section';
+} from '@zhin.js/agent/feature/prompt-section';
 import { RootRuntime, type ModuleRuntime } from '../src/index.js';
 
 const temporary: string[] = [];

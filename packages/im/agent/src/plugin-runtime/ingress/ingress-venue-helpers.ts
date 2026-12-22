@@ -8,7 +8,7 @@ import {
   type VenueRegistry,
   type VenueRouteResult,
 } from '@zhin.js/core';
-import { agentFeatureId, isAgentIndex } from '@zhin.js/agent-feature';
+import { agentFeatureId, isAgentIndex } from '../../feature/agent/index.js';
 import {
   adapterDeclaresLiveDanmaku,
   reportInboundOutcome,

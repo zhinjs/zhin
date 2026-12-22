@@ -44,9 +44,21 @@
     "export * from './reactions.js';",
     "export type{OneBotLikeNotice,OneBotLikeRequest,OneBotLikeSystemEvent}from './events.js';"
   ],
-  "agent-feature": [
+  "agent/feature/agent": [
     "export * from './agent-index.js';",
     "export * from './definition.js';",
+    "export * from './provider.js';",
+    "export{default}from './provider.js';"
+  ],
+  "agent/feature/mcp": [
+    "export * from './definition.js';",
+    "export * from './mcp-index.js';",
+    "export * from './provider.js';",
+    "export{default}from './provider.js';"
+  ],
+  "agent/feature/prompt-section": [
+    "export * from './definition.js';",
+    "export * from './prompt-section-index.js';",
     "export * from './provider.js';",
     "export{default}from './provider.js';"
   ],
@@ -218,6 +230,12 @@
     "export * from './navigation.js';",
     "export * from './page.js';",
     "export * from './topology.js';"
+  ],
+  "core/feature/schedule": [
+    "export type{ScheduleDefinition,ScheduleContext,ScheduleShorthandOptions,ScheduleDefiner}from './definition.js';",
+    "export{ScheduleIndex}from './schedule-index.js';",
+    "export{default,scheduleFeatureId}from './provider.js';",
+    "export{defineSchedule,parseScheduleDefinition}from './definition.js';"
   ],
   "core/runtime": [
     "export * from '../../notice.js';",
@@ -451,12 +469,6 @@
     "export * from './provider.js';",
     "export{default}from './provider.js';"
   ],
-  "mcp-feature": [
-    "export * from './definition.js';",
-    "export * from './mcp-index.js';",
-    "export * from './provider.js';",
-    "export{default}from './provider.js';"
-  ],
   "middleware": [
     "export * from './definition.js';",
     "export * from './middleware-index.js';",
@@ -490,12 +502,6 @@
     "export{type PermissionDefinition,definePermission,}from './define.js';",
     "export{type PermissionSubject,type PermissionScene,type PermissionSender,type PermissionPlatformStanding,type PermissionChatRoleLevel,type PermissionChatRoleLevels,toPermissionSubject,normalizePermissionStanding,normalizePermissionChatRoleLevels,}from './subject.js';",
     "export{type PermitKind,type PermitChatRole,type PermitChatRoleLevel,type ParsedPermit,parsePermitName,isBuiltinPermit,permitsNeedBotStanding,BOT_PERMIT_KINDS,removedPermitReplacement,assertPermitSyntax,checkBuiltinPermit,checkBuiltinPermitList,}from './builtin.js';"
-  ],
-  "prompt-section": [
-    "export * from './definition.js';",
-    "export * from './prompt-section-index.js';",
-    "export * from './provider.js';",
-    "export{default}from './provider.js';"
   ],
   "runtime": [
     "export * from './application-plugin-declaration.js';",

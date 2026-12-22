@@ -285,11 +285,10 @@ describe('collectWizardDependencies / collectWizardFeatures', () => {
     expect(deps['@zhin.js/agent']).not.toBe('latest');
     expect(deps['@zhin.js/tool']).toBe(scaffoldDependencyRange('@zhin.js/tool'));
     expect(deps['@zhin.js/tool']).not.toBe('latest');
-    expect(deps['@zhin.js/prompt-section']).toBe(scaffoldDependencyRange('@zhin.js/prompt-section'));
-    expect(deps['@zhin.js/prompt-section']).not.toBe('latest');
+    expect(deps).not.toHaveProperty('@zhin.js/prompt-section');
     expect(collectWizardFeatures({ ai })).toEqual([
       { package: '@zhin.js/tool', api: '^1.1.0' },
-      { package: '@zhin.js/prompt-section', api: '^1.0.0' },
+      { package: '@zhin.js/agent', feature: 'prompt-section', api: '^1.0.0' },
     ]);
   });
 

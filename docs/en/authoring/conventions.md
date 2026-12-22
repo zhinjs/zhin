@@ -241,7 +241,7 @@ tools:
 ---
 ```
 
-`agents/<name>/` defines a sub-agent and must contain `agent.json`, `system.md`, `boundaries.md` and `conventions.md`; optional `workflows/`, `tools/`, `skills/`, `hooks/` and `knowledge/` hold scenario flows, private tools, private Skills, private hooks (not loaded yet) and a knowledge base. The main Agent's rules live in the plugin root's `AGENTS.md`; a sub-agent's `conventions.md` may only extend them. See [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md).
+`agents/<name>/` defines a sub-agent and must contain `agent.json`, `system.md`, `boundaries.md` and `conventions.md`; optional `workflows/`, `tools/`, `skills/`, `hooks/` and `knowledge/` hold scenario flows, private tools, private Skills, private hooks (not loaded yet) and a knowledge base. The main Agent's rules live in the plugin root's `AGENTS.md`; a sub-agent's `conventions.md` may only extend them. See the [folder-based sub-agent notes of `@zhin.js/agent`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent/README.md#目录化子-agentagents).
 
 ### pages/: Console pages
 
@@ -316,10 +316,10 @@ A capability's full id is `owner\0feature\0localName` (`\0`-separated). `target:
 | `adapters/` | `<name>/index.ts` | named folder | server | `@zhin.js/adapter` | `zhin.adapter` | `defineAdapter(...)` |
 | `tools/` | `<name>/index.ts` | named folder | server | `@zhin.js/tool` | `zhin.agent-tool` | `defineAgentTool(...)` |
 | `hooks/` | `<name>/index.ts` | named folder | server | none (not loaded yet) | — | `defineHook(...)` (`@zhin.js/agent/hooks`) |
-| `prompt-sections/<name>/` | `index.ts` | yes | server | `@zhin.js/prompt-section` | `zhin.agent-prompt-section` | `defineAgentPromptSection(...)` |
+| `prompt-sections/<name>/` | `index.ts` | yes | server | `@zhin.js/agent` (`feature: 'prompt-section'`) | `zhin.agent-prompt-section` | `defineAgentPromptSection(...)` |
 | `skills/` | subfolder + `SKILL.md` | one level | server | `@zhin.js/skill` | `zhin.skill` | Markdown text |
-| `agents/` | `<name>/agent.json` + 3 core Markdown files | one level | server | `@zhin.js/agent-feature` | `zhin.agent` | folder-based Agent definition |
-| `mcps/` | `<name>/index.ts` | named folder | server | `@zhin.js/mcp-feature` | `zhin.mcp` | `defineMcp(...)` |
+| `agents/` | `<name>/agent.json` + 3 core Markdown files | one level | server | `@zhin.js/agent` (`feature: 'agent'`) | `zhin.agent` | folder-based Agent definition |
+| `mcps/` | `<name>/index.ts` | named folder | server | `@zhin.js/agent` (`feature: 'mcp'`) | `zhin.mcp` | `defineMcp(...)` |
 | `schedules/` | `<name>/index.ts` | named folder | server | `@zhin.js/core` (`feature: 'schedule'`) | `zhin.schedule` | `schedule(...)` |
 | `pages/` | `<name>/index.ts(x)`; `nav` / `footer` are layout slots | named folder | client | `@zhin.js/page` / `@zhin.js/layout` | `zhin.page` / `zhin.layout` | page artifacts |
 

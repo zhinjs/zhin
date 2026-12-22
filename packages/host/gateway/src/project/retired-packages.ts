@@ -82,6 +82,13 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已改名为 @zhin.js/adapter-sandbox：改为依赖 @zhin.js/adapter-sandbox（按它的文档调整插件配置），然后删除 @zhin.js/adapter-process 依赖',
   },
   {
+    name: '@zhin.js/agent-feature',
+    status: 'merged',
+    replacement: '@zhin.js/agent',
+    imports: [{ from: '@zhin.js/agent-feature', to: '@zhin.js/agent/feature/agent', symbols: [] }],
+    action: '已并入 @zhin.js/agent：把 import 从 @zhin.js/agent-feature 改成 @zhin.js/agent/feature/agent；zhin.features 里的 { package: "@zhin.js/agent-feature" } 改成 { package: "@zhin.js/agent", feature: "agent" }（插件建议加 optional: true，并把 @zhin.js/agent 写成可选 peerDependency），然后删除 @zhin.js/agent-feature 依赖',
+  },
+  {
     name: '@zhin.js/ai-provider',
     status: 'merged',
     replacement: '@zhin.js/ai',
@@ -258,6 +265,13 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已并入 @zhin.js/runtime：把 import 从 @zhin.js/isolate 改成 @zhin.js/runtime/isolate，然后删除 @zhin.js/isolate 依赖',
   },
   {
+    name: '@zhin.js/mcp-feature',
+    status: 'merged',
+    replacement: '@zhin.js/agent',
+    imports: [{ from: '@zhin.js/mcp-feature', to: '@zhin.js/agent/feature/mcp', symbols: [] }],
+    action: '已并入 @zhin.js/agent：把 import 从 @zhin.js/mcp-feature 改成 @zhin.js/agent/feature/mcp；zhin.features 里的 { package: "@zhin.js/mcp-feature" } 改成 { package: "@zhin.js/agent", feature: "mcp" }（插件建议加 optional: true，并把 @zhin.js/agent 写成可选 peerDependency），然后删除 @zhin.js/mcp-feature 依赖',
+  },
+  {
     // 6d94111b9a: plugins/services/github-notify → plugins/adapters/github (@zhin.js/adapter-github).
     name: '@zhin.js/plugin-github-notify',
     status: 'renamed',
@@ -296,6 +310,13 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     replacement: '@zhin.js/speech',
     imports: [],
     action: '已删除，语音能力由 @zhin.js/speech 提供：改为依赖 @zhin.js/speech，配置键 voice: 改为 speech:，然后删除 @zhin.js/plugin-voice 依赖',
+  },
+  {
+    name: '@zhin.js/prompt-section',
+    status: 'merged',
+    replacement: '@zhin.js/agent',
+    imports: [{ from: '@zhin.js/prompt-section', to: '@zhin.js/agent/feature/prompt-section', symbols: [] }],
+    action: '已并入 @zhin.js/agent：把 import 从 @zhin.js/prompt-section 改成 @zhin.js/agent/feature/prompt-section；zhin.features 里的 { package: "@zhin.js/prompt-section" } 改成 { package: "@zhin.js/agent", feature: "prompt-section" }（插件建议加 optional: true，并把 @zhin.js/agent 写成可选 peerDependency），然后删除 @zhin.js/prompt-section 依赖',
   },
   { name: '@zhin.js/queue-runtime', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/queue-runtime') },
   {

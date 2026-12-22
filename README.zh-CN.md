@@ -228,7 +228,7 @@ npx zhin setup --ai   # 选择模型服务预设（OpenAI、DeepSeek、通义千
 pnpm install && pnpm dev
 ```
 
-向导会自动安装 `@zhin.js/agent` 以及 `@zhin.js/tool`、`@zhin.js/prompt-section` 等 Feature，在 `zhin.config.yml` 开启 `ai.enabled: true`，并生成 `ai.plan.yml`（API Key 存入 `.env`），首次启动时自动导入运行时目录：
+向导会自动安装 `@zhin.js/agent` 与 `@zhin.js/tool`，并声明 `@zhin.js/agent` 的 `prompt-section` 等 Feature，在 `zhin.config.yml` 开启 `ai.enabled: true`，并生成 `ai.plan.yml`（API Key 存入 `.env`），首次启动时自动导入运行时目录：
 
 ```yaml
 # zhin.config.yml

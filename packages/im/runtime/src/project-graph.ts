@@ -164,6 +164,7 @@ export class ProjectGraphService {
       featureRefs = mergeFeatureReferences(featureRefs, inferred.map((reference) => Object.freeze({
         package: reference.package,
         ...(reference.feature !== undefined ? { feature: reference.feature } : {}),
+        ...(reference.optional ? { optional: true } : {}),
       })));
     }
 

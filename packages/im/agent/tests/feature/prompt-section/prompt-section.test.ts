@@ -13,7 +13,7 @@ import promptSectionFeature, {
   defineAgentPromptSection,
   isPromptSectionIndex,
   promptSectionFeatureId,
-} from '../src/index.js';
+} from '../../../src/feature/prompt-section/index.js';
 
 describe('Prompt Section Feature', () => {
   it('recognizes the public projection contract across package boundaries', () => {

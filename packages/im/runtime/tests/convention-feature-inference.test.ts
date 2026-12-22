@@ -114,6 +114,21 @@ describe('Project Graph with inferred Features', () => {
     expect(graph.root.features).toEqual([]);
   });
 
+  it('skips agents/ when the optional Agent tier is not installed and mounts its named provider when it is', async () => {
+    const without = await project({}, ['agents/helper']);
+    expect((await inspect(without)).root.features).toEqual([]);
+
+    const withAgent = await project({ dependencies: { '@zhin.js/agent': 'workspace:*' } }, ['agents/helper']);
+    await writeJson(join(withAgent, 'packages/agent/package.json'), {
+      name: '@zhin.js/agent',
+      zhin: { protocol: 1, type: 'feature', featureApi: '1.0.0', providers: { agent: { entry: './agent.ts' } } },
+    });
+    const graph = await inspect(withAgent);
+    expect(graph.root.features.map((item) => [item.package.name, item.inferredFrom, item.reference, item.provider.entry])).toEqual([
+      ['@zhin.js/agent', 'agents', { package: '@zhin.js/agent', feature: 'agent', optional: true }, './agent.ts'],
+    ]);
+  });
+
   it('keeps loading as before when features is listed and the directory Feature is not installed', async () => {
     const root = await project({ features: [] }, ['commands/demo']);
     const graph = await inspect(root);

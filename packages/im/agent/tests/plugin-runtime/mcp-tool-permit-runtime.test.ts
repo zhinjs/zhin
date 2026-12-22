@@ -11,7 +11,7 @@ import {
   rootPluginId,
   type SnapshotState,
 } from '@zhin.js/kernel';
-import { McpIndex, defineMcp, mcpFeatureId, type McpToolDescriptor } from '@zhin.js/mcp-feature';
+import { McpIndex, defineMcp, mcpFeatureId, type McpToolDescriptor } from '../../src/feature/mcp/index.js';
 import { PermissionHost, permissionHostToken, type PermissionSenderRoles } from '@zhin.js/permission';
 import {
   AgentRuntime,

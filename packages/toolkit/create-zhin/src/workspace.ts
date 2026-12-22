@@ -114,7 +114,6 @@ export async function createWorkspace(projectPath: string, projectName: string, 
   const aiDeps: Record<string, string> = { ...getAIDependencies(options.ai) };
   if (aiEnabled) {
     aiDeps['@zhin.js/tool'] = ZHIN_STACK_VERSIONS['@zhin.js/tool'];
-    aiDeps['@zhin.js/prompt-section'] = ZHIN_STACK_VERSIONS['@zhin.js/prompt-section'];
   }
   // 脚手架默认生成统一 JSX 卡片组件示例
   const cardDeps = {
@@ -171,7 +170,8 @@ export async function createWorkspace(projectPath: string, projectName: string, 
         { package: '@zhin.js/layout', api: '^1.0.0' },
         { package: '@zhin.js/skill', api: '^1.0.0' },
         ...(aiEnabled ? [{ package: '@zhin.js/tool', api: '^1.1.0' }] : []),
-        ...(aiEnabled ? [{ package: '@zhin.js/prompt-section', api: '^1.0.0' }] : []),
+        // prompt-sections/ is discovered by the `prompt-section` provider of @zhin.js/agent (an AI dependency).
+        ...(aiEnabled ? [{ package: '@zhin.js/agent', feature: 'prompt-section', api: '^1.0.0' }] : []),
       ],
       plugins: [],
     }

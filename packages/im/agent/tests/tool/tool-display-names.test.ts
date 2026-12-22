@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { childPluginId, rootPluginId } from '@zhin.js/kernel';
-import type { AgentDescriptor } from '@zhin.js/agent-feature';
+import type { AgentDescriptor } from '../../src/feature/agent/index.js';
 import type { SkillDescriptor } from '@zhin.js/skill';
 import type { DeferredToolSessionSnapshot } from '@zhin.js/ai';
 import {

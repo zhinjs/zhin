@@ -24,6 +24,12 @@
       "type": "minor",
       "version": "1.16.0",
       "reason": "所有者已批准（项目线程「梳理核心包职责并重新划分」，2026-12-20 定「按新版全做」，最多 minor）：@zhin.js/schedule-feature 并入 @zhin.js/core，新增 /feature/schedule 子路径与具名 Feature provider schedule"
+    },
+    {
+      "package": "@zhin.js/agent",
+      "type": "minor",
+      "version": "1.12.0",
+      "reason": "所有者已批准（项目线程「梳理核心包职责并重新划分」，2026-12-20 定「按新版全做」，最多 minor）：@zhin.js/agent-feature、@zhin.js/mcp-feature、@zhin.js/prompt-section 并入 @zhin.js/agent，新增 /feature/* 子路径与具名 Feature provider"
     }
   ]
 }
