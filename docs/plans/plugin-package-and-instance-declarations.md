@@ -244,10 +244,10 @@ pnpm exec vitest run basic/cli/tests/plugin-management.test.ts basic/cli/tests/p
 pnpm exec vitest run basic/cli/tests/plugin-runtime
 
 # P6：用户创建/向导与发布消费路径
-pnpm --filter @zhin.js/scaffold-wizard test
+pnpm --filter create-zhin-app test
 pnpm --filter create-zhin-app test
 pnpm exec vitest run basic/cli/tests/new-integration.test.ts basic/cli/tests/setup-save.test.ts tests/docs/first-plugin-runtime.test.ts
-pnpm --filter @zhin.js/scaffold-wizard build
+pnpm --filter create-zhin-app build
 pnpm check:plugin-scaffold
 pnpm check:created-project
 
