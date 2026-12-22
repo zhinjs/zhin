@@ -534,3 +534,31 @@ it('cancels a retained Slack control owner while leaving native account state us
     finish({ ok: true } as never); expect(endpoint.transportState).toBe('open');
   } finally { finish({ ok: true } as never); await endpoint.stop(); await recalling; }
 });
+
+it('delivers a clicked quick reply as the text the user would have typed', async () => {
+  const receive = vi.fn(async () => Object.freeze({ matched: true }));
+  const socket = mockSocket();
+  const endpoint = await slackFixture({ id: capabilityId(rootPluginId(), adapterFeature, 'slack'), config: socketConfig, createSocket: () => socket },
+    () => mockClient(), { receive, send: vi.fn(async () => 'sent') }, undefined);
+  await endpoint.start(); endpoint.open();
+  try {
+    const [row] = formatOutboundWire([{ type: 'keyboard', data: { rows: [[
+      { id: 'reply-1', label: '帮助', payload: '/help', mode: 'command', command: { enter: true } },
+      { id: 'again', label: '再来一局', payload: 'ttt:s1:new', mode: 'command' },
+      { id: 'plain', label: '投票', payload: 'vote' },
+    ]] } }]).blocks as Array<{ elements: Array<{ action_id: string; value: string }> }>;
+    for (const [index, button] of row!.elements.entries()) {
+      await socket.emit('interactive', { type: 'block_actions', user: { id: 'U1' }, channel: { id: 'C1' }, message: { ts: 'source' },
+        actions: [{ type: 'button', block_id: 'row', action_ts: `${index}`, ...button }] });
+    }
+    await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(3));
+    const [quick, game, callback] = receive.mock.calls.map(call => (call as unknown[])[0]);
+    // The action segment stays: a click never answers a pending confirmation or approval by its text.
+    expect(quick).toMatchObject({ content: '/help', mentioned: true, metadata: { actionId: 'reply-1' },
+      segments: [{ type: 'action', data: { payload: '/help' } }, { type: 'text', data: { text: '/help' } }] });
+    expect(game).toMatchObject({ content: '[action: again 再来一局]', segments: [{ type: 'action', data: { payload: 'ttt:s1:new' } }] });
+    expect(game).not.toHaveProperty('mentioned');
+    expect(callback).toMatchObject({ content: '[action: plain 投票]' });
+    expect(callback).not.toHaveProperty('mentioned');
+  } finally { await endpoint.stop(); }
+});

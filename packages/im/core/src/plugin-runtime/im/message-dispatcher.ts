@@ -245,9 +245,11 @@ export function normalizeCommandInputText(message: Pick<Message, 'content' | 'se
 }
 
 function stripCommandPrefix(
-  segments: readonly Readonly<CommandSegment>[],
+  input: readonly Readonly<CommandSegment>[],
   prefix: string,
 ): CommandMatchInput | undefined {
+  // A clicked quick reply carries its action segment next to the text its user would have typed.
+  const segments = input.some(segment => segment.type === 'text') ? input.filter(segment => segment.type !== 'action') : input;
   let pendingPrefix = prefix;
   let atStart = true;
   let trimLeading = true;
