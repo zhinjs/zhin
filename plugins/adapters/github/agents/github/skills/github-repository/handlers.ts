@@ -3,7 +3,7 @@ import { createTranslator, resolveLocale, type Locale } from 'zhin.js/i18n';
  * GitHub App Bot workflow handlers (Installation Token identity).
  */
 import type { Message } from 'zhin.js';
-import { getCurrentCommMessage } from '@zhin.js/agent/security';
+import { currentCommMessage } from '../../../../src/current-comm-message.js';
 import {
   formatChannelContext,
   parseMessageChannel,
@@ -21,8 +21,8 @@ function requireBotGh(client: GithubEndpoint, locale?: Locale) {
   return gh;
 }
 
-function resolveCommMessage(commMessage?: Message, locale?: Locale): Message {
-  const msg = commMessage ?? getCurrentCommMessage();
+async function resolveCommMessage(commMessage?: Message, locale?: Locale): Promise<Message> {
+  const msg = commMessage ?? await currentCommMessage();
   if (!msg) throw new Error(t(locale)('contextRequired'));
   return msg;
 }
@@ -42,7 +42,7 @@ export async function executeGithubPrepareWorkspace(
   commMessage?: Message,
   preference?: Locale,
 ) {
-  const msg = resolveCommMessage(commMessage, preference);
+  const msg = await resolveCommMessage(commMessage, preference);
   const locale = resolveLocale(preference ?? msg.locale);
   const ctx = resolveChannel(msg, args.repo, locale);
   const gh = requireBotGh(client, locale);
@@ -63,7 +63,7 @@ export async function executeGithubPatchFile(
   commMessage?: Message,
   preference?: Locale,
 ) {
-  const msg = resolveCommMessage(commMessage, preference);
+  const msg = await resolveCommMessage(commMessage, preference);
   const locale = resolveLocale(preference ?? msg.locale);
   const ctx = resolveChannel(msg, args.repo, locale);
   const gh = requireBotGh(client, locale);
@@ -93,7 +93,7 @@ export async function executeGithubPushBranch(
   commMessage?: Message,
   preference?: Locale,
 ) {
-  const msg = resolveCommMessage(commMessage, preference);
+  const msg = await resolveCommMessage(commMessage, preference);
   const locale = resolveLocale(preference ?? msg.locale);
   const ctx = resolveChannel(msg, args.repo, locale);
   const gh = requireBotGh(client, locale);
@@ -109,7 +109,7 @@ export async function executeGithubCreatePr(
   commMessage?: Message,
   preference?: Locale,
 ) {
-  const msg = resolveCommMessage(commMessage, preference);
+  const msg = await resolveCommMessage(commMessage, preference);
   const locale = resolveLocale(preference ?? msg.locale);
   const ctx = resolveChannel(msg, args.repo, locale);
   const gh = requireBotGh(client, locale);

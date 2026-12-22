@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-/** Ensure published plugins ship every package-root capability directory. */
+/**
+ * Ensure published plugins ship every package-root capability directory, and that plugins with
+ * `@zhin.js/agent` as an optional peer never import it statically.
+ */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findOptionalAgentImports } from './lib/optional-agent-imports.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoots = [
@@ -64,5 +68,8 @@ function checkPlugin(pluginRoot) {
   }
   if (manifest.dependencies?.['@zhin.js/agent']) {
     violations.push(`${relative}: @zhin.js/agent must be an optional peer and dev dependency`);
+  }
+  for (const location of findOptionalAgentImports(pluginRoot, manifest)) {
+    violations.push(`${relative}/${location}: @zhin.js/agent is an optional peer; use \`import type\` or a dynamic import()`);
   }
 }
