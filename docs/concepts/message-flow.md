@@ -160,7 +160,7 @@ Core 会在 `$reply`、Agent 结构化输出和 Console IM 视图中保留它，
 `segments.interactive: native` 的 Adapter（如 QQ）编码为原生按钮；其他 Adapter 在 Core
 中降级为编号列表，点击按钮和手动回复最终进入同一文本解析入口。按钮数量上限由 Adapter 在
 能力画像里声明（`segments.interactiveLimits.maxButtons`，如 QQ 官方 25）：超出时前 N 项保留按钮，
-其余选项在 Core 中改为紧挨按钮的编号列表。选择提示只写「回复序号或选项名称」，不承诺一定有按钮。
+其余选项在 Core 中改为紧挨按钮的编号列表。账号配置或会话状态使按钮更少时，端点用 `EndpointHooks.interactiveLimits` 按会话进一步收窄（如钉钉未配置卡片模板时整体降级为文本）。选择提示只写「回复序号或选项名称」，不承诺一定有按钮。
 多选直接使用列表。
 
 `ImRuntime` 把交互职责委托给实例私有的 `RuntimeInteractionCoordinator`：它统一拥有待回复

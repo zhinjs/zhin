@@ -12,6 +12,7 @@ export class DingTalkEndpoint extends DingTalkClient implements Endpoint {
       start: (signal: AbortSignal) => this.#startFramework(signal),
       open: () => this.openInput(), close: () => this.closeInput(), stop: () => this.disconnectTransport(),
       send: (request: import('zhin.js/adapter').EndpointSendRequest) => this.sendPayload(request),
+      interactiveLimits: (conversation: import('zhin.js/adapter').EndpointSendRequest['conversation']) => this.interactiveLimits(conversation),
       name: this.configName(),
     };
     Object.defineProperty(hooks, 'transportState', { get: () => this.transportState });

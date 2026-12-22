@@ -169,6 +169,8 @@ export class DingTalkClient extends EventEmitter {
     this.#logger.debug(formatCompact({ op: 'disconnect' }));
   }
 
+  protected interactiveLimits(conversation: EndpointSendRequest['conversation']) { return this.#cards.limits(this.config, conversation); }
+
   protected async sendPayload({ conversation, payload, locale, signal }: EndpointSendRequest): Promise<string> {
     try {
       const card = this.#cards.prepare(this.config, conversation, payload, locale);

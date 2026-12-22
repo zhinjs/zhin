@@ -6,6 +6,7 @@ import type { LarkSendBody, LarkWireSegment } from './protocol.js';
 /** Feishu JSON card v1: ordered native rich text, link and button components. */
 export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: Locale): LarkSendBody {
   const elements: unknown[] = [];
+  const hasActions = items.some(item => typeof item !== 'string' && ['share', 'keyboard'].includes(item.type));
   let replyTo: string | undefined;
   for (const item of items) {
     if (typeof item === 'string') { elements.push({ tag: 'div', text: { tag: 'plain_text', content: item } }); continue; }
@@ -13,7 +14,7 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
     switch (item.type) {
       case 'reply': replyTo = String(data.message_id ?? '') || undefined; break;
       case 'text': elements.push({ tag: 'div', text: { tag: 'plain_text', content: String(data.text ?? data.content ?? '') } }); break;
-      case 'markdown': elements.push({ tag: 'div', text: { tag: 'lark_md', content: String(data.content ?? data.text ?? '') } }); break;
+      case 'markdown': elements.push({ tag: 'div', text: { tag: 'lark_md', content: hasActions ? boldHeadings(String(data.content ?? data.text ?? '')) : String(data.content ?? data.text ?? '') } }); break;
       case 'at':
       case 'mention': {
         const target = String(data.target ?? data.id ?? '').trim();
@@ -34,13 +35,14 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
         elements.push({ tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: t(locale)('openLink') }, url }] }); break;
       }
       case 'keyboard': {
-        const rows = data.rows as Array<Array<{ id?: string; label?: string; payload?: string; url?: string }>> | undefined;
+        const rows = data.rows as Array<Array<{ id?: string; label?: string; payload?: string; url?: string; disabled?: boolean }>> | undefined;
         if (!Array.isArray(rows) || rows.length === 0) throw unsupported();
         for (const row of rows) {
           if (!Array.isArray(row) || !row.length || row.length > 5) throw unsupported();
           const actions = row.map(button => {
             if (!button.label || (!button.payload && !button.url)) throw unsupported();
             return { tag: 'button', text: { tag: 'plain_text', content: button.label },
+              ...(button.disabled ? { disabled: true } : {}),
               ...(button.url ? { url: button.url } : { value: { zhin_payload: button.payload, zhin_button_id: button.id } }) };
           });
           elements.push({ tag: 'action', actions });
@@ -51,11 +53,10 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
     }
   }
   // JSON 1.0 lark_md does not render inline code. Use the SDK's JSON 2.0
-  // markdown component for Markdown cards; keep validated v1 action cards.
+  // markdown component for Markdown cards; keep validated v1 action cards, where Markdown
+  // stays lark_md (headings become bold lines).
   const hasMarkdown = items.some(item => typeof item !== 'string' && item.type === 'markdown');
-  const hasActions = items.some(item => typeof item !== 'string' && ['share', 'keyboard'].includes(item.type));
-  if (hasMarkdown && hasActions) throw new EndpointDeliveryError('unsupported_operation', 'Mixed Markdown and action cards require JSON 2.0 action support', 'not_sent');
-  if (hasMarkdown) {
+  if (hasMarkdown && !hasActions) {
     const bodyElements = elements.map(element => {
       const row = element as { tag: string; text?: { tag: string; content: string } };
       if (row.tag !== 'div') return element;
@@ -65,6 +66,15 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
     return { msg_type: 'interactive', content: JSON.stringify({ schema: '2.0', body: { elements: bodyElements } }), ...(replyTo ? { replyTo } : {}) };
   }
   return { msg_type: 'interactive', content: JSON.stringify({ config: { wide_screen_mode: true }, elements }), ...(replyTo ? { replyTo } : {}) };
+}
+/** lark_md has no headings; outside code fences a heading line reads as a bold line instead. */
+function boldHeadings(markdown: string): string {
+  let fenced = false;
+  return markdown.split('\n').map(line => {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    const heading = fenced ? undefined : /^#{1,6}\s+(.+)$/.exec(line)?.[1];
+    return heading ? `**${heading.replaceAll('**', '')}**` : line;
+  }).join('\n');
 }
 function unsupported() { return new EndpointDeliveryError('unsupported_operation', 'Unsupported or malformed Lark card segment', 'not_sent'); }
 

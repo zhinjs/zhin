@@ -2,6 +2,7 @@ import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
 import { randomUUID } from 'node:crypto';
 import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import type { EndpointInteractiveLimits } from 'zhin.js/adapter';
 import type { DingTalkMessage, ResolvedDingTalkConfig } from './protocol.js';
 
 export interface DingTalkCardCallback { outTrackId?: string; spaceType?: string; spaceId?: string; userId?: string; userIdType?: number; corpId?: string; content?: string }
@@ -16,14 +17,21 @@ export class DingTalkCards {
     while (this.#contexts.size > 1024) this.#contexts.delete(this.#contexts.keys().next().value!);
   }
   clear(): void { this.#epoch++; this.#records.clear(); this.#contexts.clear(); }
+  /** What Core may leave as native buttons here; the rest is degraded to numbered text before `prepare`. */
+  limits(config: ResolvedDingTalkConfig, conversation: ConversationRef): EndpointInteractiveLimits {
+    const context = this.#contexts.get(conversation.id);
+    const deliverable = config.mode === 'stream' && !!config.cardTemplateId && !!context
+      && (conversation.kind === 'group' || (conversation.kind === 'private' && !!context.senderStaffId));
+    // The fixed template has label / payload / visible variables per button, but no disabled state.
+    return deliverable ? { maxButtons: config.cardButtonCount ?? 2, disabledButtons: false } : { native: false };
+  }
   prepare(config: ResolvedDingTalkConfig, conversation: ConversationRef, payload: unknown, locale?: Locale) {
     const segments = Array.isArray(payload) ? payload : [payload];
     const keyboard = segments.filter(item => item && typeof item === 'object' && item.type === 'keyboard');
     if (!keyboard.length) return undefined;
     if (config.mode !== 'stream' || !config.cardTemplateId) throw new EndpointDeliveryError('card_template_required', 'DingTalk callbacks require a configured Stream card template', 'not_sent');
-    if (keyboard.length !== 1) throw new EndpointDeliveryError('invalid_payload', 'DingTalk supports one keyboard per card', 'not_sent');
-    const rows = keyboard[0].data?.rows;
-    if (!Array.isArray(rows) || rows.some(row => !Array.isArray(row))) throw new EndpointDeliveryError('invalid_payload', 'DingTalk keyboard requires button rows', 'not_sent');
+    const rows = keyboard.flatMap(item => Array.isArray(item.data?.rows) ? item.data.rows : [undefined]);
+    if (rows.some(row => !Array.isArray(row))) throw new EndpointDeliveryError('invalid_payload', 'DingTalk keyboard requires button rows', 'not_sent');
     const buttons = rows.flat();
     const count = config.cardButtonCount ?? 2;
     if (!buttons.length || buttons.length > count || buttons.some((button: any) => typeof button.label !== 'string' || typeof button.payload !== 'string' || !button.payload || button.disabled)) throw new EndpointDeliveryError('invalid_payload', 'DingTalk keyboard exceeds the fixed template or contains invalid/disabled buttons', 'not_sent');
@@ -36,7 +44,7 @@ export class DingTalkCards {
       if (typeof item === 'string') return item;
       if (item?.type === 'text' || item?.type === 'markdown') return String(item.data?.text ?? item.data?.content ?? '');
       throw new EndpointDeliveryError('invalid_payload', 'DingTalk interactive cards accept text/markdown and keyboard only', 'not_sent');
-    }).join('');
+    }).filter(Boolean).join('\n\n');
     const cardParamMap: Record<string, string> = { title: t(locale)('message'), text };
     for (let i = 0; i < count; i++) { cardParamMap[`button${i}_label`] = buttons[i]?.label ?? ''; cardParamMap[`button${i}_payload`] = buttons[i]?.payload ?? ''; cardParamMap[`button${i}_visible`] = buttons[i] ? 'true' : 'false'; }
     const id = randomUUID();

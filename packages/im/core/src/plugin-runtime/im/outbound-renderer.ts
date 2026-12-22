@@ -36,6 +36,7 @@ import type { OutboundFallbackReason, RuntimeMessageRendering } from './message-
 import {
   applyOutboundInteractivePolicy,
   applyOutboundButtonLimit,
+  resolveEndpointInteractiveLimits,
   resolveOutboundMaxButtons,
   applyOutboundMarkdownPolicy,
   normalizeOutboundPayload,
@@ -158,7 +159,8 @@ export async function projectOutboundPayload(
   }
   if (!options.deferInteractive) {
     payload = applyOutboundInteractivePolicy(payload, interactive, options.rememberFallback);
-    if (interactive === 'native') payload = applyOutboundButtonLimit(payload, resolveOutboundMaxButtons(adapter, snapshot, conversation), options.rememberFallback);
+    if (interactive === 'native') payload = applyOutboundButtonLimit(payload, resolveOutboundMaxButtons(adapter, snapshot, conversation), options.rememberFallback,
+      { disabledButtons: resolveEndpointInteractiveLimits(adapter, snapshot, conversation)?.disabledButtons });
   }
   if (Array.isArray(payload)) {
     payload = payload.filter(item => !(item?.type === 'text' && item.data?.text === ''));

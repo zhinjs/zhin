@@ -22,6 +22,8 @@ export * from './endpoint-management.js';
 export * from './endpoint-control.js';
 export * from './endpoint-content.js';
 export * from './endpoint-inbound-media.js';
+/** @public Per-conversation narrowing of native buttons declared by an Endpoint. */
+export type { EndpointInteractiveLimits, EndpointInteractiveLimitsResolver } from './endpoint-interactive.js';
 export * from './endpoint-stream.js';
 export * from './endpoint-profile.js';
 /** @public Sender / conversation avatar address helpers. */

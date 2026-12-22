@@ -69,3 +69,13 @@ it('webhook buttons await admission and route private clicks to the user rather 
   expect(receive.mock.calls[0]![0]).toMatchObject({ conversation: { kind: 'private', id: 'actor' }, sender: { id: 'actor' } });
   complete(); await pending; await endpoint.stop();
 });
+
+it('sends disabled buttons as event-less buttons and splits rows wider than an action-group', async () => {
+  const sendChannelMsg = vi.fn(async () => ({ msg_id: 'sent-card' }));
+  const buttons = Array.from({ length: 5 }, (_, index) => ({ label: `${index + 1}`, payload: `ttt:s1:${index}`, disabled: index === 0, style: 'primary' }));
+  await sendKookOutbound({ sendChannelMsg } as unknown as KookClientTransport, { conversation, payload: [{ type: 'keyboard', data: { rows: [buttons] } }] });
+  const [, card] = sendChannelMsg.mock.calls[0]! as unknown as [string, { modules: { type: string; elements: unknown[] }[] }];
+  expect(card.modules.map(module => [module.type, module.elements.length])).toEqual([['action-group', 4], ['action-group', 1]]);
+  expect(card.modules[0]!.elements[0]).toEqual({ type: 'button', theme: 'secondary', value: '', click: '', text: { type: 'plain-text', content: '1' } });
+  expect(card.modules[0]!.elements[1]).toMatchObject({ value: 'ttt:s1:1', click: 'return-val' });
+});

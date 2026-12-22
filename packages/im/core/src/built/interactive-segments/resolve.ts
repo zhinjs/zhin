@@ -3,6 +3,7 @@ import { segment } from '../../utils.js';
 import { KeyboardSegment } from './keyboard-segment.js';
 import {
   KEYBOARD_SEGMENT_TYPE,
+  type ButtonData,
   type InteractivePolicy,
   type KeyboardSegmentData,
   isKeyboardSegment,
@@ -60,6 +61,11 @@ export function collectKeyboardFallbackMaps(
   return maps;
 }
 
+/** A disabled button on an endpoint that cannot draw it as one. */
+export function disabledButtonText(button: ButtonData): string {
+  return `— ${button.label} (不可用)`;
+}
+
 /** keyboard 段 → 编号文本（'text' 策略端点的中央降级渲染）。 */
 export function renderKeyboardAsText(data: KeyboardSegmentData, allocatedMap?: Readonly<Record<string, string>>): string {
   const lines: string[] = [];
@@ -71,7 +77,7 @@ export function renderKeyboardAsText(data: KeyboardSegmentData, allocatedMap?: R
       const label = flat.find((b) => !b.disabled && b.payload === payload)?.label.trim() ?? '·';
       return `${key}. ${label}`;
     }).join('  '));
-    for (const button of flat) if (button.disabled) lines.push(`— ${button.label} (不可用)`);
+    for (const button of flat) if (button.disabled) lines.push(disabledButtonText(button));
     return lines.join('\n');
   }
   if (!entries.length) {
@@ -86,7 +92,7 @@ export function renderKeyboardAsText(data: KeyboardSegmentData, allocatedMap?: R
     const label = btn?.label ?? '·';
     lines.push(`${key}. ${label}`);
   }
-  for (const button of flat) if (button.disabled) lines.push(`— ${button.label} (不可用)`);
+  for (const button of flat) if (button.disabled) lines.push(disabledButtonText(button));
   return lines.join('\n');
 }
 

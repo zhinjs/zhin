@@ -66,3 +66,19 @@ it('uses JSON 2.0 native markdown for inline code rather than v1 lark_md', () =>
   const body = formatOutboundBody([{ type: 'markdown', data: { content: '**bold** `acceptance` & < >' } }]);
   expect(JSON.parse(body.content)).toEqual({ schema: '2.0', body: { elements: [{ tag: 'markdown', content: '**bold** `acceptance` & < >' }] } });
 });
+
+it('sends a Markdown prompt with buttons as one action card and disables disabled buttons', () => {
+  const body = formatOutboundBody([
+    { type: 'markdown', data: { content: '### **确认**操作\n\n```sh\n# comment\n```' } },
+    { type: 'keyboard', data: { rows: [[{ id: 'a', label: '确认', payload: 'yes' }, { id: 'b', label: '取消', payload: 'no', disabled: true }]] } },
+  ]);
+  const card = JSON.parse(body.content);
+  expect(card.schema).toBeUndefined();
+  expect(card.elements).toEqual([
+    { tag: 'div', text: { tag: 'lark_md', content: '**确认操作**\n\n```sh\n# comment\n```' } },
+    { tag: 'action', actions: [
+      { tag: 'button', text: { tag: 'plain_text', content: '确认' }, value: { zhin_payload: 'yes', zhin_button_id: 'a' } },
+      { tag: 'button', text: { tag: 'plain_text', content: '取消' }, disabled: true, value: { zhin_payload: 'no', zhin_button_id: 'b' } },
+    ] },
+  ]);
+});

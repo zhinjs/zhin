@@ -75,6 +75,7 @@
 | API | 稳定性 | 作者 import | 一句话 |
 |-----|--------|-------------|--------|
 | `EndpointInboundMediaPort`（`roots()` / `origins()`）/ `EndpointHooks.inboundMedia` / `EndpointRuntime.inboundMedia` | `experimental` | `zhin.js/adapter` | 端点声明自己下载入站媒体的目录；Agent 只读这些目录内（解析符号链接后）且通过文件策略敏感检查的入站本机路径（#1250）。只声明 Endpoint 自己写入的目录。`origins()`（#1250 第 48 批）声明 Endpoint 配置的协议端地址，入站媒体和平台语音地址只在完全同源时保留非默认端口 |
+| `EndpointInteractiveLimits` / `EndpointInteractiveLimitsResolver` / `EndpointHooks.interactiveLimits` / `EndpointRuntime.interactiveLimits` | `experimental` | `zhin.js/adapter` | 端点按会话收窄静态画像的原生按钮能力（`native: false`、`maxButtons`、`disabledButtons: false`），例如钉钉未配置卡片模板；Core 把多出的按钮降级为编号文本。只能收窄，不能放宽 |
 | `fetchOutboundMedia()` / `createOutboundMediaFetcher()` / `OutboundMediaFetchError`（`refused`）/ `isOutboundMediaRefused()` / `outboundMediaNotice()` | `experimental` | `@zhin.js/core` | 适配器在本机下载出站媒体 URL 的唯一入口：只连公网 HTTPS、按校验过的地址连接、逐跳校验重定向、限大小与超时（含 DNS 与排队），本机最多 8 个并发（`maxConcurrent`），`probe` 用于尺寸探测；被拒时把该媒体换成 `outboundMediaNotice()` 的说明文字，消息照常发出（#1250 第 46 批）。平台服务端自己下载的 URL 不经过它 |
 
 ### Removed Legacy Hooks

@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/dingtalk/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/dingtalk/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=30f2f878a4cb79f1 -->
+<!-- sync-adapter-docs:sha256=85f01b82afc44d78 -->
 
 # @zhin.js/adapter-dingtalk
 
@@ -151,7 +151,7 @@ HTTP 回调在验签、解析通过并把事件交给 Runtime 后立即返回 20
 
 canonical `share` 编码为原生 `link` 卡片，映射 `url/title/description/image` 到 `messageUrl/title/text/picUrl`。必须实测卡片展示和链接点击；单次消息只支持一个链接卡片。
 
-钉钉原生按钮通过配置关联应用的互动卡片模板实现，使用 Stream 卡片回调；传统 `actionCard` URL 导航不作为按钮业务回调。固定模板字段、数量配置、权限、会话/actor 校验及重启边界见 [模板配置指南](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/dingtalk/CARD-TEMPLATE.md)。未配置模板时返回 `card_template_required`，而不是声明平台不支持。
+钉钉原生按钮通过配置关联应用的互动卡片模板实现，使用 Stream 卡片回调；传统 `actionCard` URL 导航不作为按钮业务回调。固定模板字段、数量配置、权限、会话/actor 校验及重启边界见 [模板配置指南](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/dingtalk/CARD-TEMPLATE.md)。未配置模板、非 Stream 模式或会话还没有入站消息时，按钮由 Core 降级为编号文本（回复序号即可选择）；有模板时，超出 `cardButtonCount` 的按钮和禁用按钮写成文字，其余仍是按钮。
 # Stream 可控断线验收
 
 可选 `streamProxy: { port: 18443, serverName: "实际网关域名" }` 只将 WSS 的 TCP 连接转发到 `127.0.0.1:18443`。原始 HTTPS discovery 仍直连；真实 WSS URL、HTTP Host、ticket、TLS SNI 与证书校验保持原值，不修改系统网络，也不需要账号 B。此入口使用 [ws 的 createConnection 契约](https://github.com/websockets/ws/blob/master/doc/ws.md)，不关闭 TLS 校验。网关主机变化时明确拒绝连接，只记录安全 hostname，绝不回退直连或输出 ticket。

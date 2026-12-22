@@ -1,7 +1,10 @@
 import { EventEmitter } from 'node:events';
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { DingTalkCards } from '../src/cards.js';
-import { resolveDingTalkConfig } from '../src/protocol.js';
+import { formatOutboundBody, resolveDingTalkConfig } from '../src/protocol.js';
+import { adapterFeatureId } from '@zhin.js/adapter';
+import { projectOutboundPayload } from '../../../../packages/im/core/src/plugin-runtime/im/outbound-renderer.js';
+import adapter from '../adapters/dingtalk/index.js';
 const config = resolveDingTalkConfig({ id: 'bot', appKey: 'key', appSecret: 'secret', mode: 'stream', cardTemplateId: 'template.schema', cardButtonCount: 2 });
 const conversation = { endpoint: { id: 'bot', adapter: 'root/ding' }, kind: 'private' as const, id: 'private-conversation' };
 const payload = [{ type: 'text', data: { text: 'question' } }, { type: 'keyboard', data: { rows: [[{ label: 'Yes', payload: 'answer' }]] } }];
@@ -80,4 +83,62 @@ it.each([
     expect(log).toContain('dingtalk_card_delivery_failed'); expect(log).toContain(stage); expect(log).toContain(String(status)); expect(log).toContain(platformCode);
     expect(log).not.toContain('SECRET-TOKEN'); expect(log).not.toContain('credential.example'); expect(log).not.toContain('cardTemplateId');
   } finally { warn.mockRestore(); await endpoint.stop(); }
+});
+
+describe('keyboards the card cannot carry (projected by Core, then encoded)', () => {
+  const id = 'root/ding';
+  const target = { ...conversation, endpoint: { id, adapter: 'dingtalk' } };
+  const board = (disabled: number[]) => [{ type: 'text', data: { text: '轮到你' } }, { type: 'keyboard', data: { rows: [0, 1, 2].map(row => [0, 1, 2].map(col => {
+    const index = row * 3 + col;
+    return { id: `c${index}`, label: disabled.includes(index) ? '✕' : '·', payload: `ttt:s1:${index}`, disabled: disabled.includes(index) };
+  })) } }];
+  async function project(input: unknown, override: Partial<typeof config>, withContext = true) {
+    const cards = new DingTalkCards();
+    if (withContext) cards.remember(target, { senderStaffId: 'staff' });
+    const effective = { ...config, ...override };
+    const snapshot = {
+      root: 'root', tree: new Map(), resources: new Map([['root', new Map()]]),
+      capabilities: new Map([[id, { id, definition: adapter }]]),
+      projections: new Map([[adapterFeatureId, { $projection: 'zhin.adapter-index/1', interactiveLimits: () => cards.limits(effective, target) }]]),
+    } as never;
+    const remembered: Record<string, string>[] = [];
+    const { payload: projected } = await projectOutboundPayload(input, target as never, snapshot, { rememberFallback: map => { remembered.push(map); } });
+    return { projected: projected as { type: string; data: any }[], remembered, card: cards.prepare(effective, target, projected) };
+  }
+
+  it('sends a board as numbered text without a template or an inbound conversation', async () => {
+    for (const [override, withContext] of [[{ cardTemplateId: undefined }, true], [{ mode: 'webhook' as const }, true], [{}, false]] as const) {
+      const { projected, remembered, card } = await project(board([0]), override, withContext);
+      expect(card).toBeUndefined();
+      const body = JSON.stringify(formatOutboundBody(projected));
+      expect(body).toContain('2. ·');
+      expect(body).toContain('— ✕ (不可用)');
+      expect(remembered[0]).toMatchObject({ 2: 'ttt:s1:1' });
+      expect(remembered[0]).not.toHaveProperty('1');
+    }
+  });
+
+  it('starts the numbered options below a Markdown prompt', async () => {
+    const { projected } = await project([{ type: 'markdown', data: { content: '### 确认' } }, { type: 'keyboard', data: { rows: [[{ id: 'y', label: '是', payload: 'yes' }]] } }], { cardTemplateId: undefined });
+    expect(formatOutboundBody(projected).markdown?.text).toBe('### 确认\n\n请选择（回复数字）：\n1. 是');
+  });
+
+  it('keeps enabled buttons up to the template size and writes the rest as text', async () => {
+    const { card, remembered } = await project(board([0]), {});
+    const params = card!.body.cardData.cardParamMap;
+    expect([params.button0_payload, params.button1_payload]).toEqual(['ttt:s1:1', 'ttt:s1:2']);
+    expect(params.text).toMatch(/^轮到你\n\n更多选项/u);
+    expect(params.text).toContain('9. ·');
+    expect(params.text).toContain('— ✕ (不可用)');
+    expect(remembered).toHaveLength(1);
+  });
+
+  it('merges one-button keyboards of a menu into one card', async () => {
+    const single = (label: string, disabled = false) => ({ type: 'keyboard', data: { rows: [[{ id: label, label, payload: label, disabled }]] } });
+    const both = await project([single('prev'), single('next')], {});
+    expect(both.card!.body.cardData.cardParamMap).toMatchObject({ button0_label: 'prev', button1_label: 'next' });
+    const first = await project([single('prev', true), single('next')], {});
+    expect(first.card!.body.cardData.cardParamMap).toMatchObject({ text: '— prev (不可用)', button0_label: 'next', button1_visible: 'false' });
+    expect(first.remembered).toEqual([]);
+  });
 });

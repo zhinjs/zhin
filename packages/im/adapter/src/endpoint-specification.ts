@@ -4,6 +4,7 @@ import { EndpointRuntime, bindEndpoint, isEndpointRuntime, type EndpointEventSin
 import type { EndpointHandoff, EndpointIncomingMessage } from './endpoint-contract.js';
 import type { EndpointContentPort } from './endpoint-content.js';
 import type { EndpointInboundMediaPort } from './endpoint-inbound-media.js';
+import type { EndpointInteractiveLimitsResolver } from './endpoint-interactive.js';
 import type { EndpointControl } from './endpoint-control.js';
 import type { EndpointManagement } from './endpoint-management.js';
 import type { EndpointStreaming } from './endpoint-stream.js';
@@ -38,6 +39,8 @@ export interface EndpointHooks {
   readonly content?: EndpointContentPort;
   /** #1250: directories this Endpoint downloads inbound media into; see `EndpointInboundMediaPort`. */
   readonly inboundMedia?: EndpointInboundMediaPort;
+  /** Narrows native buttons for one conversation; see `EndpointInteractiveLimits`. */
+  readonly interactiveLimits?: EndpointInteractiveLimitsResolver;
   readonly streaming?: EndpointStreaming;
   readonly profile?: EndpointProfile;
   /** ADR 0058: login control hooks; declare support with `defineAdapter({ login })`. */
@@ -56,6 +59,7 @@ class NativeEndpointRuntime extends EndpointRuntime<object> {
     this.control = hooks.control;
     this.profile = hooks.profile;
     this.login = hooks.login;
+    this.interactiveLimits = hooks.interactiveLimits;
     Object.defineProperty(this, 'content', { get: () => hooks.content });
     Object.defineProperty(this, 'inboundMedia', { get: () => hooks.inboundMedia });
     Object.defineProperty(this, 'streaming', { get: () => hooks.streaming });
@@ -67,6 +71,7 @@ class NativeEndpointRuntime extends EndpointRuntime<object> {
   override readonly control?: EndpointControl;
   override readonly profile?: EndpointProfile;
   override readonly login?: EndpointLoginControl;
+  override readonly interactiveLimits?: EndpointInteractiveLimitsResolver;
   start(signal: AbortSignal): void | Promise<void> { return this.#hooks.start(signal); }
   open(): void { this.resumeIngress(); this.#hooks.open(); }
   async close(): Promise<void> {

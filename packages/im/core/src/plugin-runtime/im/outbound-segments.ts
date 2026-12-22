@@ -3,13 +3,14 @@ import type {
   HtmlRendererHost,
   RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import { activeCapabilityKinds, resolveStaticCapabilities, type AdapterCapabilityProfile } from '@zhin.js/adapter';
+import { activeCapabilityKinds, adapterFeatureId, isAdapterIndex, resolveStaticCapabilities, type AdapterCapabilityProfile, type EndpointInteractiveLimits } from '@zhin.js/adapter';
 import type { ConversationKind, ConversationRef } from '@zhin.js/im-contract';
 import { htmlToFallbackText } from '../../built/html-to-text.js';
 import { flattenOutboundArray } from '../../built/outbound-content-arrays.js';
 import { toCanonicalSegments } from '../../built/generic-segment-mapper.js';
 import {
   effectiveKeyboardFallbackMap,
+  disabledButtonText,
   renderKeyboardAsText,
 } from '../../built/interactive-segments/resolve.js';
 import {
@@ -174,6 +175,20 @@ export function isOutboundSegment(value: unknown): value is OutboundSegment {
 }
 
 /**
+ * Native-button limits the concrete Endpoint reports for this conversation (its own configuration and
+ * state), on top of the Adapter's static declaration. Needs the whole conversation reference.
+ */
+export function resolveEndpointInteractiveLimits(
+  adapter: CapabilityId,
+  snapshot: RuntimeSnapshot,
+  conversation?: OutboundConversationScope,
+): EndpointInteractiveLimits | undefined {
+  if (!conversation || !('id' in conversation) || !('endpoint' in conversation)) return undefined;
+  const index = snapshot.projections?.get(adapterFeatureId);
+  return isAdapterIndex(index) ? index.interactiveLimits?.(adapter, conversation as ConversationRef) : undefined;
+}
+
+/**
  * 解析端点的出站 interactive 策略：优先读 adapter definition 上声明的
  * `segments.interactive`（ADR 0044：原生按钮由 adapter 自己声明，core 不认平台名），否则回退 'text'。
  */
@@ -182,6 +197,7 @@ export function resolveOutboundInteractivePolicy(
   snapshot: RuntimeSnapshot,
   conversation?: OutboundConversationScope,
 ): InteractivePolicy {
+  if (resolveEndpointInteractiveLimits(adapter, snapshot, conversation)?.native === false) return 'text';
   const declared = readDeclaredInteractivePolicy(resolveDeclaredSegments(adapter, snapshot, conversation));
   if (declared) return declared;
   return DEFAULT_INTERACTIVE_POLICY;
@@ -346,8 +362,10 @@ export function resolveOutboundMaxButtons(
   // ADR 0064 F1: read through the same per-conversation declaration as the interactive policy, so
   // a kind section that declares its own `segments` (QQ channels) supplies its own limit.
   const segments = resolveDeclaredSegments(adapter, snapshot, conversation) as Partial<OutboundSegmentsPolicy> | undefined;
-  const max = segments?.interactiveLimits?.maxButtons;
-  return typeof max === 'number' && Number.isInteger(max) && max >= 1 ? max : undefined;
+  const limits = [segments?.interactiveLimits?.maxButtons,
+    resolveEndpointInteractiveLimits(adapter, snapshot, conversation)?.maxButtons]
+    .filter((max): max is number => typeof max === 'number' && Number.isInteger(max) && max >= 1);
+  return limits.length > 0 ? Math.min(...limits) : undefined;
 }
 
 /**
@@ -360,28 +378,40 @@ export function applyOutboundButtonLimit(
   payload: unknown,
   maxButtons: number | undefined,
   remember?: (map: Record<string, string>) => Record<string, string> | void,
+  options: { readonly disabledButtons?: boolean } = {},
 ): unknown {
-  if (maxButtons === undefined || !Array.isArray(payload)) return payload;
+  const disabledAsText = options.disabledButtons === false;
+  if ((maxButtons === undefined && !disabledAsText) || !Array.isArray(payload)) return payload;
+  // The limit counts the whole message: a menu may send one keyboard per button.
+  let left = maxButtons ?? Number.POSITIVE_INFINITY;
   return payload.flatMap((item) => {
     if (!isKeyboardSegment(item)) return [item];
     const data = item.data as KeyboardSegmentData;
     const flat = data.rows.flat();
-    if (flat.length <= maxButtons) return [item];
-    const kept = new Set(flat.slice(0, maxButtons));
+    const candidates = disabledAsText ? flat.filter(button => !button.disabled) : flat;
+    const kept = new Set(candidates.slice(0, left));
+    left -= kept.size;
+    if (kept.size === flat.length) return [item];
     const rows = data.rows.map(row => row.filter(button => kept.has(button))).filter(row => row.length > 0);
     const keptPayloads = new Set([...kept].map(button => button.payload));
     // Remember the whole keyboard, not just the overflow: the runtime renumbers digit labels from
     // the conversation's next free number, so registering only options 11–12 would publish them
     // as 「1」「2」 and a reply 「1」 would pick option 11 instead of the first button (#1250).
     const full = effectiveKeyboardFallbackMap(data);
-    const remembered = remember?.(full);
+    const overflows = Object.values(full).some(value => !keptPayloads.has(value));
+    const remembered = overflows ? remember?.(full) : undefined;
     const map = remembered && typeof remembered === 'object' && !Array.isArray(remembered) ? remembered : full;
-    const lines = Object.entries(map).filter(([, value]) => !keptPayloads.has(value))
+    const options = Object.entries(map).filter(([, value]) => !keptPayloads.has(value))
       .sort(([a], [b]) => Number(a) - Number(b)).map(([key, value]) =>
         `${key}. ${flat.find(button => !button.disabled && button.payload === value)?.label ?? '·'}`);
-    const keyboard = { ...item, data: { ...data, rows } };
-    if (lines.length === 0) return [keyboard];
-    return [{ type: 'text', data: { text: `${MORE_OPTIONS_HINT}\n${lines.join('\n')}` } }, keyboard];
+    const lines = [
+      ...(options.length > 0 ? [MORE_OPTIONS_HINT, ...options] : []),
+      ...(disabledAsText ? flat.filter(button => button.disabled).map(disabledButtonText) : []),
+    ];
+    return [
+      ...(lines.length > 0 ? [{ type: 'text', data: { text: lines.join('\n') } }] : []),
+      ...(kept.size > 0 ? [{ ...item, data: { ...data, rows } }] : []),
+    ];
   });
 }
 
