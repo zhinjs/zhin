@@ -1,4 +1,4 @@
-import { channelKey } from '@zhin.js/game-kit';
+import { channelKey } from '@zhin.js/plugin-game-hub/kit';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   QUEUE_TTL_MS,

@@ -3,7 +3,7 @@ import {
   SessionRevisionConflictError,
   createInMemoryGameDb,
   type GamePlayer,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import {
   SessionService,
   stateFromSession,

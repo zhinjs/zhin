@@ -1,4 +1,4 @@
-import { gameCommandAction, gameCommandFeedback, gameCommandMatch, gamePlayerFromInput, replyGameOperation } from '@zhin.js/game-kit';
+import { gameCommandAction, gameCommandFeedback, gameCommandMatch, gamePlayerFromInput, replyGameOperation } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { resolveRouletteFlow } from '../../../src/runtime.js';
 import { getRouletteHelp, normalizeRouletteAction, ROULETTE_ACTION_WORDS } from '../../../src/roulette-actions.js';

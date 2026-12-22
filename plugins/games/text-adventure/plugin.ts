@@ -1,4 +1,4 @@
-import { defineGamePlugin, type InMemoryGameDb } from '@zhin.js/game-kit';
+import { defineGamePlugin, type InMemoryGameDb } from '@zhin.js/plugin-game-hub/kit';
 import { defineHostTables } from './src/models.js';
 import { gameServicesToken } from './src/runtime-store.js';
 import {

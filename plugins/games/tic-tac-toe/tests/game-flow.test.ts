@@ -5,7 +5,7 @@ import {
   startBotGame,
   startPvpGame,
 } from '../src/game-flow.js';
-import { channelKey, createMemoryGameServices } from '@zhin.js/game-kit';
+import { channelKey, createMemoryGameServices } from '@zhin.js/plugin-game-hub/kit';
 import { createServices, type SessionServices } from '../src/session-service.js';
 
 let services: SessionServices;

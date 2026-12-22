@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeChainAction } from '@zhin.js/game-kit';
+import { normalizeChainAction } from '@zhin.js/plugin-game-hub/kit';
 import { CHAIN_QUICK_START, chainStartAction, getChainHelp } from '../src/chain-command.js';
 
 describe('idiom chain Chinese mode words (#1250)', () => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import middleware from '../middlewares/adv-choice/index.ts';
 import { startAdventure } from '../src/game-flow.js';
-import { createMemoryGameServices } from '@zhin.js/game-kit';
+import { createMemoryGameServices } from '@zhin.js/plugin-game-hub/kit';
 import { createServices, type GameServices } from '../src/session-service.js';
 
 const replies: string[] = [];

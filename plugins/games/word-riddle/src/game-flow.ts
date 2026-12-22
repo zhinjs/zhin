@@ -1,5 +1,5 @@
 import { createTranslator, formatList, resolveLocale } from 'zhin.js/i18n';
-import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import {
   answersFor,
   checkAnswer,

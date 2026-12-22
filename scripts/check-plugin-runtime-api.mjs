@@ -7,7 +7,7 @@ const repoRoot = path.resolve(import.meta.dirname, '..');
 const snapshotPath = path.join(repoRoot, 'tests/snapshots/plugin-runtime-api.json');
 const migratedRoots = [
   ['kernel', 'packages/im/kernel/src'],
-  ['game-kit', 'packages/game-kit/src'],
+  ['game-kit', 'plugins/games/hub/src/kit'],
   ['permission', 'packages/im/permission/src'],
   ['adapter', 'packages/im/adapter/src'],
   ['command', 'packages/im/command/src'],

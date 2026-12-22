@@ -1,4 +1,4 @@
-import { replyGameOperation, channelKey, gamePlayerFromInput, matchesGameTextFallback, parseChoicePayload, resolveGameTextPayload } from '@zhin.js/game-kit';
+import { replyGameOperation, channelKey, gamePlayerFromInput, matchesGameTextFallback, parseChoicePayload, resolveGameTextPayload } from '@zhin.js/plugin-game-hub/kit';
 import { defineMiddleware } from 'zhin.js/middleware';
 import type { Message } from '@zhin.js/core/runtime';
 import { resolveGameServices } from '../../src/runtime-store.js';

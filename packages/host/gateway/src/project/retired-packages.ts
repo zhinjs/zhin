@@ -184,12 +184,19 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已并入 @zhin.js/kernel：把 import 和 declare module 从 @zhin.js/feature-kit 改成 @zhin.js/kernel，然后删除 @zhin.js/feature-kit 依赖',
   },
   {
-    // cc5c94dd72: plugins/games/shared → packages/game-kit, renamed @zhin.js/game-kit.
+    name: '@zhin.js/game-kit',
+    status: 'merged',
+    replacement: '@zhin.js/plugin-game-hub',
+    imports: [{ from: '@zhin.js/game-kit', to: '@zhin.js/plugin-game-hub/kit', symbols: [] }],
+    action: '已并入 @zhin.js/plugin-game-hub：把 import 从 @zhin.js/game-kit 改成 @zhin.js/plugin-game-hub/kit；zhin.features 里的 { package: "@zhin.js/game-kit" } 改成 { package: "@zhin.js/plugin-game-hub", feature: "game" }，依赖改成 @zhin.js/plugin-game-hub，然后删除 @zhin.js/game-kit 依赖',
+  },
+  {
+    // cc5c94dd72: plugins/games/shared → packages/game-kit, now the /kit subpath of the game hub.
     name: '@zhin.js/game-shared',
-    status: 'renamed',
-    replacement: '@zhin.js/game-kit',
+    status: 'merged',
+    replacement: '@zhin.js/plugin-game-hub',
     imports: [],
-    action: '已改名为 @zhin.js/game-kit：改为依赖 @zhin.js/game-kit 并按它的当前导出改写 import，然后删除 @zhin.js/game-shared 依赖',
+    action: '已并入 @zhin.js/plugin-game-hub：改为依赖它，并按 @zhin.js/plugin-game-hub/kit 的当前导出改写 import，然后删除 @zhin.js/game-shared 依赖',
   },
   { name: '@zhin.js/hmr', status: 'removed', imports: [], action: noDirectReplacement('@zhin.js/hmr') },
   {

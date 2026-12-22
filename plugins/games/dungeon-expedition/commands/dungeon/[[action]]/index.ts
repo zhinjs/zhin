@@ -1,4 +1,4 @@
-import { replyGameOperation, gamePlayerFromInput } from '@zhin.js/game-kit';
+import { replyGameOperation, gamePlayerFromInput } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import {
   getDungeonHelp,

@@ -1,21 +1,27 @@
-# @zhin.js/game-kit
+# @zhin.js/plugin-game-hub/kit
 
 Zhin.js Plugin Runtime 游戏工具包。它提供交互键盘、游戏会话、战绩、Runtime 游戏大厅、
-DatabaseHost 适配和文本 fallback，不依赖 `zhin.js` facade。
+DatabaseHost 适配和文本 fallback，不依赖 `zhin.js` facade。它是游戏大厅插件包的子路径：依赖这个包只会用到工具包，不会启用大厅插件。
 
 ## 安装
 
 ```bash
-pnpm add @zhin.js/game-kit @zhin.js/command @zhin.js/middleware
+pnpm add @zhin.js/plugin-game-hub @zhin.js/command @zhin.js/middleware
 ```
 
 ## Runtime 插件
 
+`package.json` 里把工具包提供的 Game Feature 写进 `zhin.features`：
+
+```json
+{ "package": "@zhin.js/plugin-game-hub", "feature": "game", "api": "^1.0.0" }
+```
+
 游戏包通过 `defineGamePlugin()` 声明数据库表、服务和大厅元数据。数据库双轨、
-服务发布、跨游戏会话协调、超时 cron 与 HMR 清理由 game-kit 统一装配：
+服务发布、跨游戏会话协调、超时 cron 与 HMR 清理由工具包统一装配：
 
 ```ts
-import { defineGamePlugin } from '@zhin.js/game-kit';
+import { defineGamePlugin } from '@zhin.js/plugin-game-hub/kit';
 
 export default defineGamePlugin({
   name: 'my-game',
@@ -102,12 +108,12 @@ const result = await sessions.mutateSession(sessionId, {
   大规模确定性模拟；密钥等安全场景仍必须使用 `secureRandomInt()`。
 
 完整参考实现见
-[`plugins/games/dungeon-expedition`](../../plugins/games/dungeon-expedition/)。
+[`plugins/games/dungeon-expedition`](../../../dungeon-expedition/)。
 
 ## 交互消息
 
 ```ts
-import { buildChoiceKeyboard, buildGridKeyboard } from '@zhin.js/game-kit';
+import { buildChoiceKeyboard, buildGridKeyboard } from '@zhin.js/plugin-game-hub/kit';
 
 const menu = buildChoiceKeyboard({
   gamePrefix: 'adv',
@@ -144,7 +150,7 @@ const board = buildGridKeyboard({
 - `createHostGameDb()`：把 generation-owned `DatabaseHost` 转成 SessionService 所需接口。
 - `GameRecordStore`：每个游戏实例显式持有自己的战绩库，并作为 `GameRecordPort`
   随 Game capability 投影给大厅；不存在全局当前数据库。
-- `channelKey({ target })` 使用框架目标 codec 保存完整账号、会话、父场景与线程；`gameTargetFromKey()` 用于恢复延迟投递目标。历史别名键的迁移方案见 [数据迁移提案](../../docs/plans/adapter-operation-data-migration.md)，尚未自动迁移。
+- `channelKey({ target })` 使用框架目标 codec 保存完整账号、会话、父场景与线程；`gameTargetFromKey()` 用于恢复延迟投递目标。历史别名键的迁移方案见 [数据迁移提案](../../../../../docs/plans/adapter-operation-data-migration.md)，尚未自动迁移。
 - `generateSessionId()`：生成单次游戏的身份。
 
 游戏包应优先使用 `databaseHostToken`，缺失时为每个插件实例创建独立内存库。数据库、
@@ -153,7 +159,7 @@ SessionService、cron 闭包都属于同一个 owner generation；热更卸载�
 ## 验证
 
 ```bash
-pnpm --filter @zhin.js/game-kit build
+pnpm --filter @zhin.js/plugin-game-hub build
 pnpm vitest run plugins/games/*/tests
 ```
 

@@ -206,8 +206,8 @@
       "@zhin.js/database": [
         "./basic/database/src/index.ts"
       ],
-      "@zhin.js/game-kit": [
-        "./packages/game-kit/src/index.ts"
+      "@zhin.js/plugin-game-hub/kit": [
+        "./plugins/games/hub/src/kit/index.ts"
       ],
       "@zhin.js/gateway": [
         "./packages/host/gateway/src/index.ts"

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDatabaseHost } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { PluginDatabaseHost, rootPluginId, qualifyPluginResourceName } from 'zhin.js/plugin-runtime';
-import { createHostGameDb } from '@zhin.js/game-kit';
+import { createHostGameDb } from '@zhin.js/plugin-game-hub/kit';
 import { defineHostTables } from '../src/models.js';
 import { createServices } from '../src/session-service.js';
 import { handleMove } from '../src/game-flow.js';

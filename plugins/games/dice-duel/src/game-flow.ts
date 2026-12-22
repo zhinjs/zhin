@@ -1,5 +1,5 @@
 import { createTranslator, resolveLocale } from 'zhin.js/i18n';
-import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { channelKey, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import type { DiceSessionRow } from './models.js';
 import { compareRolls, DICE_PREFIX, rollD6, WIN_TARGET } from './engine.js';
 import type { SessionService } from './session-service.js';

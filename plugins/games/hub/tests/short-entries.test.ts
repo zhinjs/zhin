@@ -1,5 +1,5 @@
 import { childPluginId, createCapabilitySlot, rootPluginId, type CapabilitySlot, type RuntimeSnapshot } from 'zhin.js';
-import { gameActionWords, gameCommandAction } from '@zhin.js/game-kit';
+import { gameActionWords, gameCommandAction } from '../src/kit/index.js';
 import { CommandIndex, commandFeatureId, type CommandDefinition } from '@zhin.js/command';
 // The real dispatcher (hub has no @zhin.js/core dependency of its own).
 import { MessageDispatcher } from '../../../../packages/im/core/src/plugin-runtime/im/message-dispatcher.js';

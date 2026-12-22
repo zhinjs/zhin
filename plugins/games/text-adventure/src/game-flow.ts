@@ -1,5 +1,5 @@
 import {  createTranslator, resolveLocale } from 'zhin.js/i18n';
-import { channelKey, gameCommandHint, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { channelKey, gameCommandHint, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import { regionLabel, endingLabel } from './story-catalog.js';
 import { itemLabel } from './story-items.js';
 import type { AdvProfileRow, AdvSessionRow } from './models.js';

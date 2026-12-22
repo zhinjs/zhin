@@ -3,7 +3,7 @@ import {
   channelKey,
   createMemoryGameServices,
   plainTextFromSendContent,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { handleChoice, processIdiomText, startGame } from '../src/game-flow.js';
 import { createServices, type SessionService } from '../src/session-service.js';
 

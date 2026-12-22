@@ -7,12 +7,12 @@ import {
   gamePlayerFromInput,
   plainTextFromSendContent,
   type GameReply,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { createServices, type SessionService } from '../src/session-service.js';
 import gameCommand from '../commands/chain/[[action]]/index.ts';
 import { CHAIN_SHORT_ENTRY } from '../src/command-entry.js';
 import { CHAIN_HELP } from '../src/chain-command.js';
-import { invokeGameCommand } from '../../../../packages/game-kit/tests/command-operation-fixture.js';
+import { invokeGameCommand } from '../../hub/tests/kit/command-operation-fixture.js';
 
 const replies: string[] = [];
 let nextCalls = 0;

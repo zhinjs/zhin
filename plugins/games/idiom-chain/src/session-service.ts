@@ -4,7 +4,7 @@ import {
   generateSessionId,
   type GamePlayer,
   type GameSessionDatabase,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import type { MatchMode } from './engine.js';
 import type { ChainSessionRow } from './models.js';
 

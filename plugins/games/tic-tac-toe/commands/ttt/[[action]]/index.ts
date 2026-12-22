@@ -1,4 +1,4 @@
-import { replyGameOperation, gamePlayerFromInput, normalizeTttAction } from '@zhin.js/game-kit';
+import { replyGameOperation, gamePlayerFromInput, normalizeTttAction } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { getTttHelp, runTttCommand } from '../../../src/ttt-command.js';
 import { resolveGameServices } from '../../../src/runtime-store.js';

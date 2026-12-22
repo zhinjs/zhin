@@ -166,6 +166,16 @@ describe('check-pack-imports layout', () => {
       .toEqual(['zhin.entry -> ./plugin.ts is not JavaScript']);
   });
 
+  it('requires each zhin.providers entry to be packed JavaScript', async () => {
+    const manifest = { zhin: { providers: { schedule: { entry: './lib/schedule.js' }, raw: { entry: './src/raw.ts' } } } };
+    expect((await layout({ 'lib/index.js': '' }, manifest)).errors).toEqual([
+      'zhin.providers.schedule.entry -> ./lib/schedule.js is not in the tarball',
+      'zhin.providers.raw.entry -> ./src/raw.ts is not JavaScript',
+    ]);
+    expect((await layout({ 'lib/schedule.js': '' }, { zhin: { providers: { schedule: { entry: './lib/schedule.js' } } } })).errors)
+      .toEqual([]);
+  });
+
   it('rejects packed tests but not a command that happens to be called test', async () => {
     const result = await layout({
       'src/mime.test.ts': '',

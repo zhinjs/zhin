@@ -1,5 +1,5 @@
 import { outboundHostToken, type OutboundHost } from 'zhin.js';
-import { gameTargetFromKey, sendGameSessionMessage } from '@zhin.js/game-kit';
+import { gameTargetFromKey, sendGameSessionMessage } from '@zhin.js/plugin-game-hub/kit';
 import { expireOverdueSessions, type ExpiredSessionNotice } from './game-flow.js';
 import { resolveRouletteFlow, rouletteFeatureGateStore, type RouletteCapabilityContext, type RouletteFeatureGate } from './runtime.js';
 

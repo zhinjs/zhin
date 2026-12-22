@@ -1,7 +1,7 @@
 import {
   defineGamePlugin,
   type InMemoryGameDb,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { defineHostTables } from './src/models.js';
 import { gameServicesToken } from './src/runtime-store.js';
 import { createTranslator } from 'zhin.js/i18n';

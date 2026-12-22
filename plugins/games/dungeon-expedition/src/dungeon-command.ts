@@ -1,5 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
-import { gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import {
   continueDungeon,
   handleDungeonChoice,

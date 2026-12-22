@@ -1,4 +1,4 @@
-import { gameCommandAction, replyGameOperation, gamePlayerFromInput, normalizeRiddleAction } from '@zhin.js/game-kit';
+import { gameCommandAction, replyGameOperation, gamePlayerFromInput, normalizeRiddleAction } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { RIDDLE_SHORT_ENTRY } from '../../../src/command-entry.js';
 import { getRiddleHelp, runRiddleCommand } from '../../../src/riddle-command.js';

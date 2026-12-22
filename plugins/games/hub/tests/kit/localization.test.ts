@@ -1,10 +1,10 @@
-import { channelKey } from '../src/board-sender.js';
+import { channelKey } from '../../src/kit/board-sender.js';
 import { DisposeStack, outboundHostToken, projectLocaleToken, scheduleHostToken, createToken } from '@zhin.js/kernel';
-import { defineGamePlugin } from '../src/define-game-plugin.js';
-import { GameEventBus } from '../src/game-events.js';
-import { GameSessionConflictError } from '../src/session-coordinator.js';
+import { defineGamePlugin } from '../../src/kit/define-game-plugin.js';
+import { GameEventBus } from '../../src/kit/game-events.js';
+import { GameSessionConflictError } from '../../src/kit/session-coordinator.js';
 import { isUserFacingError, userFacingErrorText } from '@zhin.js/core/feature/command';
-import type { BaseGameSessionRow } from '../src/base-session-service.js';
+import type { BaseGameSessionRow } from '../../src/kit/base-session-service.js';
 
 it('localizes a session conflict only at the presentation boundary', () => {
   const error = new GameSessionConflictError('next', 'active', 'session', 'user');

@@ -1,4 +1,4 @@
-import { secureShuffleInPlace } from '@zhin.js/game-kit';
+import { secureShuffleInPlace } from '@zhin.js/plugin-game-hub/kit';
 
 export const BJ_PREFIX = 'bj';
 export const TARGET = 21;
