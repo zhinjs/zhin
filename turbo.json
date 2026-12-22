@@ -4,15 +4,11 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": [
-        "src/**",
-        "client/**",
-        "bin/**",
-        "shared/**",
-        "scripts/**",
+        "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/bundle-package.mjs",
-        "package.json",
-        "tsconfig*.json",
-        "vite.config.*"
+        "!tests/**",
+        "!README.md",
+        "!CHANGELOG.md"
       ],
       "outputs": ["lib/**", "dist/**", ".vitepress/dist/**"],
       "env": ["NODE_OPTIONS"]

@@ -51,6 +51,7 @@ export function createConsoleHostModules(projectRoot: string, watch: boolean): C
     outDir: clientOutDir,
     publicBase: clientPublicBase,
     consoleBasePath: '/',
+    ...(watch ? {} : { cacheDir: join(projectRoot, '.zhin', 'cache', 'console-pages') }),
   });
   return Object.freeze({
     modules: new ClientBuildModuleRuntime(server, client),

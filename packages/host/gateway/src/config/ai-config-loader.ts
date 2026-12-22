@@ -20,6 +20,9 @@ const MODULE_ID = '@zhin.js/agent/config';
 const requireFromCli = createRequire(import.meta.url);
 
 async function loadMonorepoDevUtils(): Promise<AiConfigUtils | null> {
+  // The built gateway requires the agent's built config; importing the sources there would only
+  // keep Node's type stripper resident in the gateway and the instance.
+  if (!import.meta.url.endsWith('.ts')) return null;
   try {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const repoRoot = path.resolve(here, '../../../../../');

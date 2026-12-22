@@ -42,6 +42,9 @@ export function stripEnvVarPrefix(command: string): string {
   return rest.trim();
 }
 
+/** Environment assignments that cannot redirect which binary or helper gets executed. */
+export const BENIGN_ENV_ASSIGNMENT = /^(LC_[A-Z_]+|LANG|LANGUAGE|TZ|NO_COLOR|TERM|COLUMNS|LINES)=/;
+
 // ── Safe wrapper 剥离──────────────
 
 /**
@@ -369,21 +372,21 @@ export function extractCommandName(command: string): string {
   return unquoteToken(name);
 }
 
-/** 去除 token 外层的引号与转义（POSIX 风格：单引号字面、双引号内 \\ 仅转义 " \ $ `）。 */
-function unquoteToken(token: string): string {
+/** 去除 token 外层的引号与转义（POSIX 风格：单引号字面、双引号内 \\ 仅转义 " \ $ `）。`mapQuoted` 可替换被引号或转义保护的字符。 */
+export function unquoteToken(token: string, mapQuoted: (char: string) => string = char => char): string {
   let out = '';
   let quote: 'single' | 'double' | null = null;
   for (let i = 0; i < token.length; i++) {
     const ch = token[i]!;
     if (quote === 'single') {
       if (ch === "'") quote = null;
-      else out += ch;
+      else out += mapQuoted(ch);
       continue;
     }
     if (quote === 'double') {
       if (ch === '"') quote = null;
-      else if (ch === '\\' && i + 1 < token.length && '"\\$`'.includes(token[i + 1]!)) out += token[++i];
-      else out += ch;
+      else if (ch === '\\' && i + 1 < token.length && '"\\$`'.includes(token[i + 1]!)) out += mapQuoted(token[++i]!);
+      else out += mapQuoted(ch);
       continue;
     }
     if (ch === "'") {
@@ -395,7 +398,7 @@ function unquoteToken(token: string): string {
       continue;
     }
     if (ch === '\\' && i + 1 < token.length) {
-      out += token[++i];
+      out += mapQuoted(token[++i]!);
       continue;
     }
     out += ch;

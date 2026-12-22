@@ -3,17 +3,14 @@ import { join, relative, resolve } from 'node:path';
 import { Command } from 'commander';
 import { FilePublishJournalStore } from '../plugin-runtime/publish-journal.js';
 import { NodeProcessRunner, ProjectCommands } from '../plugin-runtime/project-commands.js';
-import { isSupervisedInstanceProcess } from '@zhin.js/gateway/supervisor';
 import {
   createConfigDocument,
   findConfigFile,
   formatStartOptionHelp,
-  parseStartOptions,
   readApplicationPluginDeclaration,
 } from '@zhin.js/runtime/config';
-import { runProjectInstance } from './runtime-instance.js';
+import { runRuntimeStart } from './runtime-start.js';
 import { output } from '../utils/output.js';
-import { missingConfigMessage, requireProjectRoot } from '../utils/project-root.js';
 import {
   describeBuildPlan,
   describePublishPlan,
@@ -84,34 +81,7 @@ runtimeCommand.command('start')
   .allowUnknownOption(true)
   .allowExcessArguments(true)
   .action(async (_options, command) => {
-    // Process supervision belongs to the executable, not the reusable startup API.
-    // #1250: nothing (no `.zhin/`, no port) outside a project root.
-    const project = isSupervisedInstanceProcess() ? undefined : requireProjectRoot(process.cwd(), { command: ['zhin', 'runtime', 'start', ...command.args] });
-    if (project && !project.ok) {
-      process.stderr.write(`zhin: ${project.message}\n`);
-      process.exitCode = 1;
-      return;
-    }
-    const root = resolve(process.cwd());
-    const parsed = parseStartOptions(command.args);
-    const missingConfig = isSupervisedInstanceProcess() ? undefined : missingConfigMessage(root);
-    if (missingConfig) {
-      process.stderr.write(`zhin: ${missingConfig}\n`);
-      process.exitCode = 1;
-      return;
-    }
-    if (!isSupervisedInstanceProcess() && !parsed.standalone) {
-      // Parent: the long-lived gateway (HTTP server on `http.port`, local control socket,
-      // supervisor) spawns this command again as the instance and forwards HTTP to it over the
-      // control channel (ADR 0054 §1 / §3). `--daemon` only marks a background run.
-      const { runGateway } = await import('@zhin.js/gateway/server');
-      const instanceArgs = command.args.filter((argument: string) => argument !== '--daemon' && argument !== '-d');
-      process.exitCode = await runGateway({ root, options: parsed, args: ['runtime', 'start', ...instanceArgs] });
-      return;
-    }
-    // The supervised instance child normally takes the fast path in `cli.ts`; this covers
-    // `--standalone` and any other way of reaching the command.
-    await runProjectInstance(command.args);
+    await runRuntimeStart(command.args);
   });
 
 runtimeCommand.command('migrate [phase]')

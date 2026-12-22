@@ -1,6 +1,6 @@
 import type { DeliveryTarget, TargetMigrationScopes } from 'zhin.js/plugin-runtime';
 import type { Locale } from 'zhin.js/i18n';
-import { definePluginStore } from 'zhin.js';
+import { definePluginStore, type DeliveryRetryQueue } from 'zhin.js';
 import type { RssConfig } from './feed.js';
 import type { RssMemoryDb } from './memory-store.js';
 import type { ChannelInfo } from './channel.js';
@@ -46,6 +46,8 @@ export interface RssRuntime {
   readonly db: RssMemoryDb;
   readonly config: Readonly<RssConfig>;
   readonly outbound: RssOutboundPush | null;
+  /** Holds pushes whose account is offline; absent in bare test runtimes (then they fail like any other). */
+  readonly retry?: DeliveryRetryQueue;
   /** Fetch and delivery outcomes for the Console page; absent in bare test runtimes. */
   readonly health?: RssHealthBook;
 }

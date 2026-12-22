@@ -1,3 +1,4 @@
+import { withRequestTimeout } from './fetch-timeout.js';
 import { CalendarError } from './errors.js';
 /**
  * OAuth authorization-code + PKCE helpers for the one-time auth CLI.
@@ -116,7 +117,7 @@ export async function exchangeAuthorizationCode(
           options.tenant?.trim() || "common"
         }/oauth2/v2.0/token`;
 
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = withRequestTimeout(options.fetchImpl);
   const response = await fetchImpl(url, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },

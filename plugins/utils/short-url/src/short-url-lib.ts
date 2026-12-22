@@ -13,6 +13,12 @@ export function isValidUrl(input: string): boolean {
   }
 }
 
+/** Failure text for a reply: a timeout reads as one instead of the runtime's abort message. */
+export function failureDetail(error: unknown, locale?: Locale): string {
+  if (error instanceof Error && error.name === 'TimeoutError') return t(locale)('timeout');
+  return error instanceof Error ? error.message : String(error);
+}
+
 export async function shortenUrl(url: string, locale?: Locale): Promise<string> {
   const api = `https://is.gd/create.php?format=json&url=${encodeURIComponent(url)}`;
   const res = await fetch(api, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });

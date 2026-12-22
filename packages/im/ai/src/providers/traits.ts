@@ -1,5 +1,6 @@
 import type { ModelDefinition, JsonObject } from '../provider/types.js';
 import type { ProviderExecutionTraits } from '../provider/driver.js';
+import { acceptsToolChoiceNone } from '../llm/tool-choice-none.js';
 import { isLocalEndpoint } from '../llm/mid-conversation-system.js';
 import type { StandardModelParameters, StandardServiceOptions } from './schema.js';
 import type { SdkFamily } from './sdk-family.js';
@@ -17,7 +18,8 @@ export function executionTraits(input: Readonly<{
   return { promptFamily: family, midConversationSystem,
     executionPolicy: { ...(policy.maxRetries !== undefined ? { maxRetries: policy.maxRetries } : {}),
       ...(policy.requestTimeoutMs !== undefined ? { requestTimeoutMs: policy.requestTimeoutMs } : {}) },
-    nativeDeferredTools: input.nativeDeferredTools === true && model.toolCalling === true };
+    nativeDeferredTools: input.nativeDeferredTools === true && model.toolCalling === true,
+    ...(model.toolCalling === true && service.compat?.structuredOutput !== 'native' && acceptsToolChoiceNone(family, service.baseUrl) ? { toolChoiceNone: true } : {}) };
 }
 
 /** Routing/authentication identity only; protocol rendering and cache tuning do not change it. */

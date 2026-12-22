@@ -10,7 +10,7 @@ import {
   type EndpointManagement,
   type EndpointSendRequest,
 } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
+import type { HttpHost, HttpRouteRegistration, RouteContext } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { verifyMilkyAccessToken } from './milky-auth.js';
@@ -90,6 +90,14 @@ export class MilkyWebhookEndpoint extends MilkyClient implements Endpoint {
   async #start(): Promise<void> {
     if (this.#started) return;
     this.#started = true;
+    if (!this.#options.config.access_token) {
+      this.#logger.warn(formatCompact({
+        endpoint: this.#options.config.id,
+        mode: 'webhook',
+        ok: false,
+        error: 'missing access_token; only direct loopback callbacks are accepted',
+      }));
+    }
     this.#setupRoutes();
     this.#logger.info(formatCompact({
       op: 'listen',
@@ -192,13 +200,13 @@ export class MilkyWebhookEndpoint extends MilkyClient implements Endpoint {
   #setupRoutes(): void {
     const path = this.#options.config.path;
     this.#routeReleases.push(
-      this.#options.http.route('POST', path, (request) => this.#handleWebhook(request), { summary: 'Milky webhook callback', tags: ['milky'] }),
+      this.#options.http.route('POST', path, (request, context) => this.#handleWebhook(request, context), { summary: 'Milky webhook callback', tags: ['milky'] }),
     );
   }
 
-  async #handleWebhook(request: Request): Promise<Response> {
+  async #handleWebhook(request: Request, context: Pick<RouteContext, 'url' | 'remoteAddress'>): Promise<Response> {
     try {
-      if (!verifyMilkyAccessToken(this.#options.config.access_token, request)) {
+      if (!verifyMilkyAccessToken(this.#options.config.access_token, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress })) {
         return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
       }
       if (!this.#open) {

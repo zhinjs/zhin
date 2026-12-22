@@ -140,8 +140,13 @@ export function buildLlmToolsForProvider(input: BuildLlmToolsOptions): LlmTool[]
     ...apiByName.keys(),
   ]);
   const hasDeferred = catalog.some((item) => item.source !== 'meta' && !eagerNames.has(item.name));
+  // Request order is the cached prefix: `apiTools` order first (residents by name, then loaded tools in
+  // load order), so loading a tool only appends. Catalog order would put it in front of the meta tools.
+  const apiRank = new Map([...apiByName.keys()].map((name, index) => [name, index]));
+  const rank = (item: ToolCatalogItem) => apiRank.get(item.name) ?? apiRank.size;
+  const ordered = [...catalog].sort((left, right) => rank(left) - rank(right));
   const out: LlmTool[] = [];
-  for (const item of catalog) {
+  for (const item of ordered) {
     if (item.source === 'meta') {
       if (TOOL_SEARCH_FALLBACK_NAMES.has(item.name)) {
         if (hasDeferred) {

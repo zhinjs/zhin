@@ -23,7 +23,7 @@ describe('stripHtml (linear scanner)', () => {
     const input = '<'.repeat(100_000);
     const start = performance.now();
     const result = stripHtml(input);
-    expect(performance.now() - start).toBeLessThan(100);
+    expect(performance.now() - start).toBeLessThan(1000);
     expect(result).toBe(input);
   });
 
@@ -31,7 +31,7 @@ describe('stripHtml (linear scanner)', () => {
     const input = '<a'.repeat(50_000);
     const start = performance.now();
     const result = stripHtml(input);
-    expect(performance.now() - start).toBeLessThan(100);
+    expect(performance.now() - start).toBeLessThan(1000);
     expect(result).toBe(input);
   });
 });

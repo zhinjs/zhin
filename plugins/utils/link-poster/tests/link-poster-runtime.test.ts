@@ -109,6 +109,31 @@ describe('link host allow-list', () => {
   });
 });
 
+describe('link metadata', () => {
+  it('resolves a b23.tv short link through its redirect', async () => {
+    const { detectAndParse } = await import('../src/platforms.js');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('https://b23.tv/')) return new Response(null, { status: 302, headers: { location: 'https://www.bilibili.com/video/BV1xx411c7mD?share=1' } });
+      if (url.startsWith('https://www.bilibili.com/')) return new Response('<html></html>');
+      return new Response(JSON.stringify({ code: 0, data: { title: '短链视频', desc: '', owner: { name: 'UP' }, stat: {} } }));
+    });
+    try {
+      expect(await detectAndParse('看 https://b23.tv/abc')).toMatchObject({ platform: 'bilibili', title: '短链视频' });
+      expect(fetchSpy.mock.calls.map(call => String(call[0]))).toContain('https://api.bilibili.com/x/web-interface/view?bvid=BV1xx411c7mD');
+    } finally { fetchSpy.mockRestore(); }
+  });
+
+  it('decodes HTML entities and keeps apostrophes in page metadata', async () => {
+    const { detectAndParse } = await import('../src/platforms.js');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(
+      `<meta property="og:title" content="Tom's &amp; Jerry &#x1F600;"><meta content='A "b" &unknown;' property="og:description">`));
+    try {
+      expect(await detectAndParse('https://www.xiaohongshu.com/explore/1')).toMatchObject({ title: "Tom's & Jerry \u{1F600}", description: 'A "b" &unknown;' });
+    } finally { fetchSpy.mockRestore(); }
+  });
+});
+
 describe('redirect and image host checks', () => {
   it('does not follow a redirect from a supported host to an internal one', async () => {
     const { detectAndParse } = await import('../src/platforms.js');

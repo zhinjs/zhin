@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { DeliveryRetryQueue } from 'zhin.js';
 import { extractChannelInfo, subscriptionScope } from '../src/channel.js';
 import { BiliApiError } from '../src/api.js';
 import { getBiliState, getBiliSubs } from '../src/store.js';
@@ -62,6 +63,40 @@ describe('BilibiliWatcher', () => {
     expect(h.pushes).toHaveLength(1);
     expect(h.pushes[0]!.content).toContain('【开播】UP1 开播啦！');
     expect(h.pushes[0]!.content).toContain('https://live.bilibili.com/91');
+  });
+
+  it('keeps a live notice while the account is offline and delivers it once it is back', async () => {
+    vi.useFakeTimers();
+    const retry = new DeliveryRetryQueue({ name: 'bilibili-test' });
+    let online = false;
+    try {
+      const h = harness({}, true, retry, () => { if (!online) throw Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }); });
+      await subscribe(h, '1', 'live');
+      h.client.liveStatus.set('1', live('1', 0)); await h.watcher.tick();
+      h.client.liveStatus.set('1', live('1', 1, 2000));
+      expect((await h.watcher.tick()).pushed).toBe(0);
+      expect(retry.pending).toBe(1);
+      online = true;
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(h.pushes).toHaveLength(1);
+      expect(h.pushes[0]!.content).toContain('【开播】');
+    } finally { retry.stop(); vi.useRealTimers(); }
+  });
+
+  it('drops a waiting notice after unsubscribing', async () => {
+    vi.useFakeTimers();
+    const retry = new DeliveryRetryQueue({ name: 'bilibili-test' });
+    let attempts = 0;
+    try {
+      const h = harness({}, true, retry, () => { attempts += 1; throw Object.assign(new Error('offline'), { code: 'endpoint_disconnected', disposition: 'not_sent' }); });
+      await subscribe(h, '1', 'live');
+      h.client.liveStatus.set('1', live('1', 0)); await h.watcher.tick();
+      h.client.liveStatus.set('1', live('1', 1, 2000)); await h.watcher.tick();
+      await getBiliSubs(h.db)!.delete().where({ uid: '1' });
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(attempts).toBe(1);
+      expect(retry.pending).toBe(0);
+    } finally { retry.stop(); vi.useRealTimers(); }
   });
 
   it('detects a new live session even if the offline gap was missed', async () => {

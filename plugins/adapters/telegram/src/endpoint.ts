@@ -45,7 +45,7 @@ import {
   type TelegramOutboundUpload,
   type TelegramUpdate,
 } from './protocol.js';
-import { registerTelegramWebhookRoutes } from './webhook.js';
+import { registerTelegramWebhookRoutes, telegramWebhookSecret } from './webhook.js';
 import { createTelegramSelfProfile } from './self-profile.js';
 
 const CHAT_MEMBER_CACHE_TTL_MS = 60_000;
@@ -239,20 +239,11 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
           }
           routes.push(...registerTelegramWebhookRoutes(this.#options.http, this));
           const webhook = this.#options.config.webhook!;
-          if (!webhook.secretToken) {
-            // 未配 secretToken 时 webhook 无鉴权：任何人知道 path 即可注入假 update。
-            this.#logger.warn(formatCompact({
-              op: 'webhook_no_secret',
-              endpoint: this.#options.config.id,
-              path: webhook.path,
-              hint: 'set webhook.secretToken to authenticate Telegram callbacks',
-            }));
-          }
           const url = buildWebhookUrl(webhook);
           await this.callApi('setWebhook', {
             url,
             allowed_updates: this.#options.config.allowedUpdates,
-            ...(webhook.secretToken ? { secret_token: webhook.secretToken } : {}),
+            secret_token: telegramWebhookSecret(this.#options.config),
           }, abort.signal);
           if (abort.signal.aborted) return;
           this.#logger.info(formatCompact({

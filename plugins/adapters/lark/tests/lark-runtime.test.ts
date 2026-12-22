@@ -412,7 +412,7 @@ describe('lark plugin runtime adapter', () => {
         fetch: mockFetchOk(),
       }), { gateway: createTestEventGateway({ receive: vi.fn(async () => Object.freeze({ matched: false })), send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
       await endpoint.start();
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('unauthenticated'));
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('remote webhook callbacks are rejected'));
       await endpoint.stop();
     } finally {
       warnSpy.mockRestore();

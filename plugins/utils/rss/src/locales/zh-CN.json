@@ -43,7 +43,8 @@
     "atLeast": "至少",
     "source": "来源：{url}",
     "untitled": "未命名文章",
-    "summaryMore": "仅展示 {count} 条短明细，其余请查看源站；计数基于有界轮询窗口。"
+    "summaryMore": "仅展示 {count} 条短明细，其余请查看源站；计数基于有界轮询窗口。",
+    "deliveryQueued": "账号离线，恢复后自动补发"
   },
   "admin": {
     "invalidTarget": "请提供完整有效的目标账号、会话、父容器和线程",
@@ -95,6 +96,7 @@
     "quietFields": "静默时区、开始和结束时间须全部填写；三项全部留空关闭静默",
     "quietZoneOffset": "请填写有效 IANA 时区，如 Asia/Shanghai；不能使用 +08:00 等偏移",
     "quietZone": "请填写有效 IANA 时区，如 Asia/Shanghai",
-    "quietClock": "静默时间须为 HH:mm（24 小时制），开始和结束不能相同"
+    "quietClock": "静默时间须为 HH:mm（24 小时制），开始和结束不能相同",
+    "offline": "账号暂时离线，本次未发出；下轮轮询自动重试"
   }
 }
