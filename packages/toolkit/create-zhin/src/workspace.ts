@@ -123,9 +123,8 @@ export async function createWorkspace(projectPath: string, projectName: string, 
   // owned by the optional Console Host, so the IM project itself adds no
   // browser compiler or UI runtime dependency.
   const consoleFeatureDeps = {
+    // Ships the `page` and `layout` Feature providers (zhin.providers of @zhin.js/console).
     '@zhin.js/console': ZHIN_STACK_VERSIONS['@zhin.js/console'],
-    '@zhin.js/layout': ZHIN_STACK_VERSIONS['@zhin.js/layout'],
-    '@zhin.js/page': ZHIN_STACK_VERSIONS['@zhin.js/page'],
   };
 
   // package.json：zhin 清单是 Plugin Runtime 拓扑 SSOT（features + plugins）
@@ -166,8 +165,8 @@ export async function createWorkspace(projectPath: string, projectName: string, 
       runtime: 'trusted',
       // Stable Features（adapter/command/component/middleware）由 @zhin.js/core 的 package.json#zhin.features 继承
       features: [
-        { package: '@zhin.js/page', api: '^1.0.0' },
-        { package: '@zhin.js/layout', api: '^1.0.0' },
+        { package: '@zhin.js/console', feature: 'page', api: '^1.0.0' },
+        { package: '@zhin.js/console', feature: 'layout', api: '^1.0.0' },
         { package: '@zhin.js/skill', api: '^1.0.0' },
         ...(aiEnabled ? [{ package: '@zhin.js/tool', api: '^1.1.0' }] : []),
         // prompt-sections/ is discovered by the `prompt-section` provider of @zhin.js/agent (an AI dependency).

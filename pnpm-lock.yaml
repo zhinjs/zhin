@@ -368,9 +368,6 @@ importers:
       '@zhin.js/mcp':
         specifier: workspace:*
         version: link:../../packages/host/mcp
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../packages/im/skill
@@ -739,6 +736,9 @@ importers:
       '@zhin.js/components':
         specifier: workspace:*
         version: link:../../packages/toolkit/components
+      '@zhin.js/console':
+        specifier: workspace:*
+        version: link:../../packages/console/console
       '@zhin.js/gateway':
         specifier: workspace:*
         version: link:../../packages/host/gateway
@@ -748,9 +748,6 @@ importers:
       '@zhin.js/mcp':
         specifier: workspace:*
         version: link:../../packages/host/mcp
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../packages/console/page
       '@zhin.js/plugin-60s':
         specifier: workspace:*
         version: link:../../plugins/utils/60s
@@ -885,6 +882,9 @@ importers:
 
   packages/console/console:
     dependencies:
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../im/kernel
       react:
         specifier: '>=18'
         version: 19.2.8
@@ -899,38 +899,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/console/layout:
-    dependencies:
-      '@zhin.js/console':
-        specifier: workspace:*
-        version: link:../console
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../../im/kernel
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
-  packages/console/page:
-    dependencies:
-      '@zhin.js/console':
-        specifier: workspace:*
-        version: link:../console
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../../im/kernel
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-
   packages/console/pagemanager:
     dependencies:
       '@zhin.js/console':
@@ -939,12 +907,6 @@ importers:
       '@zhin.js/kernel':
         specifier: workspace:*
         version: link:../../im/kernel
-      '@zhin.js/layout':
-        specifier: workspace:*
-        version: link:../layout
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../page
       '@zhin.js/runtime':
         specifier: workspace:*
         version: link:../../im/runtime
@@ -1525,18 +1487,15 @@ importers:
       '@zhin.js/component':
         specifier: workspace:*
         version: link:../component
+      '@zhin.js/console':
+        specifier: workspace:*
+        version: link:../../console/console
       '@zhin.js/handler':
         specifier: workspace:*
         version: link:../handler
-      '@zhin.js/layout':
-        specifier: workspace:*
-        version: link:../../console/layout
       '@zhin.js/middleware':
         specifier: workspace:*
         version: link:../middleware
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../skill
@@ -1836,9 +1795,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1879,9 +1835,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1943,9 +1896,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:^
         version: link:../../../packages/im/permission
@@ -2028,9 +1978,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../../packages/im/permission
@@ -2110,9 +2057,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -2168,9 +2112,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       imap:
         specifier: ^0.8.19
         version: 0.8.19
@@ -2253,9 +2194,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -2314,9 +2252,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../../packages/im/permission
@@ -2378,9 +2313,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       lucide-react:
         specifier: ^1.16.0
         version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
@@ -2436,9 +2368,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -2485,9 +2414,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../../packages/im/permission
@@ -2573,9 +2499,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:^
         version: link:../../../packages/im/permission
@@ -2661,9 +2584,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -2743,9 +2663,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       imhelper:
         specifier: 1.0.10
         version: 1.0.10
@@ -2819,9 +2736,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../../packages/im/permission
@@ -2910,9 +2824,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../../packages/im/permission
@@ -3004,9 +2915,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       imhelper:
         specifier: 1.0.10
         version: 1.0.10
@@ -3083,9 +2991,6 @@ importers:
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../../packages/im/permission
@@ -3156,9 +3061,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       lucide-react:
         specifier: ^0.525.0
         version: 0.525.0(react@19.2.8)
@@ -3235,9 +3137,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       imhelper:
         specifier: 1.0.10
         version: 1.0.10
@@ -3317,9 +3216,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:^
         version: link:../../../packages/im/permission
@@ -3405,9 +3301,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:^
         version: link:../../../packages/im/permission
@@ -3490,9 +3383,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       axios:
         specifier: ^1.20.0
         version: 1.20.0
@@ -3557,9 +3447,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:^
         version: link:../../../packages/im/permission
@@ -3630,9 +3517,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -3670,9 +3554,6 @@ importers:
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -3828,9 +3709,6 @@ importers:
       '@zhin.js/middleware':
         specifier: workspace:*
         version: link:../../../packages/im/middleware
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4018,9 +3896,6 @@ importers:
       '@zhin.js/logger':
         specifier: workspace:*
         version: link:../../../basic/logger
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
@@ -4161,9 +4036,6 @@ importers:
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4198,9 +4070,6 @@ importers:
       '@zhin.js/http':
         specifier: workspace:*
         version: link:../../../packages/host/http
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4284,9 +4153,6 @@ importers:
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/permission':
         specifier: workspace:*
         version: link:../../../packages/im/permission
@@ -4333,9 +4199,6 @@ importers:
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4385,9 +4248,6 @@ importers:
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4413,9 +4273,6 @@ importers:
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4478,9 +4335,6 @@ importers:
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4542,9 +4396,6 @@ importers:
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4598,9 +4449,6 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4632,9 +4480,6 @@ importers:
       '@zhin.js/im':
         specifier: workspace:*
         version: link:../../../packages/im/im
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4691,9 +4536,6 @@ importers:
       '@zhin.js/im':
         specifier: workspace:*
         version: link:../../../packages/im/im
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4725,9 +4567,6 @@ importers:
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
-      '@zhin.js/page':
-        specifier: workspace:*
-        version: link:../../../packages/console/page
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill

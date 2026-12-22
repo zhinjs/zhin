@@ -64,7 +64,7 @@ describe('Console contract', () => {
     expect(() => definePage({ route: '/custom' } as never)).toThrow('Unknown Page metadata: route');
   });
 
-  it('accepts the same presentation keys as @zhin.js/page', () => {
+  it('accepts the same presentation keys as the page Feature provider', () => {
     const result = definePage({
       title: 'Status', description: 'Live status', group: 'ops', parent: '/ops', fullWidth: true,
     });

@@ -109,7 +109,7 @@ skills/reminder/          # Agent 技能与 reminder_create / list / cancel 工�
 
 ## Console 概览页与 RPC
 
-启用 `@zhin.js/page` Feature 后，插件通过 `pages/index/index.ts` 与 `pluginConsoleRpcToken` 提供只读状态页（需要 `reminder:read` 权限），展示当前实例的活跃提醒数量、显示时区、单用户配额上限及活跃提醒列表摘要。
+启用 `@zhin.js/console` 的 `page` Feature 后，插件通过 `pages/index/index.ts` 与 `pluginConsoleRpcToken` 提供只读状态页（需要 `reminder:read` 权限），展示当前实例的活跃提醒数量、显示时区、单用户配额上限及活跃提醒列表摘要。
 
 ## Agent 工具与技能
 

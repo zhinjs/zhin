@@ -21,7 +21,7 @@ import pageFeature, {
   pageIndexProjection,
   pageKeywordsFor,
   parsePageArtifact,
-} from '../src/index.js';
+} from '../../../src/feature/page/index.js';
 
 describe('Page Feature', () => {
   it('re-exports definePage and supports extended PageMetadata fields', () => {

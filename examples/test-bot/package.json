@@ -48,7 +48,6 @@
     "@zhin.js/components": "workspace:*",
     "@zhin.js/jsx": "workspace:*",
     "@zhin.js/mcp": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/plugin-60s": "workspace:*",
     "@zhin.js/plugin-blackjack": "workspace:*",
     "@zhin.js/plugin-code-runner": "workspace:*",
@@ -80,7 +79,8 @@
     "tsx": "^4.23.1",
     "zhin.js": "workspace:*",
     "zod": "^4.4.3",
-    "@zhin.js/gateway": "workspace:*"
+    "@zhin.js/gateway": "workspace:*",
+    "@zhin.js/console": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",

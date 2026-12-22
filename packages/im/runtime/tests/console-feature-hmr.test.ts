@@ -10,11 +10,11 @@ import { definePlugin, type RuntimeSnapshot, type ClientModuleRequest } from '@z
 import layoutFeature, {
   LayoutIndex,
   layoutFeatureId,
-} from '@zhin.js/layout';
+} from '@zhin.js/console/feature/layout';
 import pageFeature, {
   PageIndex,
   pageFeatureId,
-} from '@zhin.js/page';
+} from '@zhin.js/console/feature/page';
 import {
   RootRuntime,
   type ModuleRuntime,

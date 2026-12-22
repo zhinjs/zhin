@@ -1,7 +1,7 @@
 import {
   pageRoute,
   type PageManifest,
-} from '@zhin.js/console/plugin';
+} from '../../plugin/index.js';
 import { type CapabilitySlot, type PluginId, type RuntimeSnapshot, OwnerCapabilityIndex } from '@zhin.js/kernel';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

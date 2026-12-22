@@ -331,5 +331,5 @@ describe('Console review RPC', () => {
 it('ships the Console page with the page feature', () => {
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   expect(manifest.files).toContain('pages');
-  expect(manifest.zhin.features).toContainEqual({ package: '@zhin.js/page', api: '^1.0.0' });
+  expect(manifest.zhin.features).toContainEqual({ package: '@zhin.js/console', feature: 'page', api: '^1.0.0' });
 });

@@ -57,7 +57,6 @@
     "@zhin.js/http": "workspace:*",
     "@zhin.js/im": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "imhelper": "1.0.10",
     "lucide-react": "^0.525.0",
     "ws": "^8.21.1"
@@ -131,7 +130,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

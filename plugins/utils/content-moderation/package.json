@@ -47,7 +47,6 @@
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/permission": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
@@ -103,7 +102,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],
@@ -123,7 +123,6 @@
   },
   "peerDependencies": {
     "@zhin.js/middleware": "workspace:^",
-    "@zhin.js/page": "workspace:^",
     "@zhin.js/skill": "workspace:^",
     "@zhin.js/tool": "workspace:^",
     "@zhin.js/ui": "workspace:^",
@@ -132,9 +131,6 @@
   },
   "peerDependenciesMeta": {
     "@zhin.js/middleware": {
-      "optional": true
-    },
-    "@zhin.js/page": {
       "optional": true
     },
     "@zhin.js/skill": {

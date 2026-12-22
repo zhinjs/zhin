@@ -3,7 +3,7 @@ import {
   definePageBlueprint,
   type ConsolePageBlueprint,
   type DeclarativePageComponentProps,
-} from '@zhin.js/page';
+} from '@zhin.js/console/plugin';
 
 export type { ConsolePageBlueprint, DeclarativePageComponentProps };
 

@@ -321,7 +321,7 @@ A capability's full id is `owner\0feature\0localName` (`\0`-separated). `target:
 | `agents/` | `<name>/agent.json` + 3 core Markdown files | one level | server | `@zhin.js/agent` (`feature: 'agent'`) | `zhin.agent` | folder-based Agent definition |
 | `mcps/` | `<name>/index.ts` | named folder | server | `@zhin.js/agent` (`feature: 'mcp'`) | `zhin.mcp` | `defineMcp(...)` |
 | `schedules/` | `<name>/index.ts` | named folder | server | `@zhin.js/core` (`feature: 'schedule'`) | `zhin.schedule` | `schedule(...)` |
-| `pages/` | `<name>/index.ts(x)`; `nav` / `footer` are layout slots | named folder | client | `@zhin.js/page` / `@zhin.js/layout` | `zhin.page` / `zhin.layout` | page artifacts |
+| `pages/` | `<name>/index.ts(x)`; `nav` / `footer` are layout slots | named folder | client | `@zhin.js/console` (`feature: 'page'` / `'layout'`) | `zhin.page` / `zhin.layout` | page artifacts |
 
 Apps depending on `zhin.js` import `define*` from facade subpaths: `zhin.js/command`, `zhin.js/middleware`, `zhin.js/handler`, `zhin.js/adapter`, `zhin.js/component`, plus `definePlugin` from `zhin.js`.
 :::

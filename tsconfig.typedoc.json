@@ -107,11 +107,11 @@
       "@zhin.js/console/entries": [
         "./packages/console/console/src/entries/index.ts"
       ],
-      "@zhin.js/layout": [
-        "./packages/console/layout/src/index.ts"
+      "@zhin.js/console/feature/layout": [
+        "./packages/console/console/src/feature/layout/index.ts"
       ],
-      "@zhin.js/page": [
-        "./packages/console/page/src/index.ts"
+      "@zhin.js/console/feature/page": [
+        "./packages/console/console/src/feature/page/index.ts"
       ],
       "@zhin.js/console/plugin": [
         "./packages/console/console/src/plugin/index.ts"

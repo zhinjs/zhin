@@ -513,11 +513,11 @@ describe('douyin-live console workbench', () => {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
       files: string[];
       dependencies: Record<string, string>;
-      zhin: { features: Array<{ package: string }> };
+      zhin: { features: Array<{ package: string; feature?: string }> };
     };
     expect(pkg.files).toContain('pages');
-    expect(pkg.dependencies['@zhin.js/page']).toBeDefined();
-    expect(pkg.zhin.features.some((f) => f.package === '@zhin.js/page')).toBe(true);
+    expect(pkg.dependencies['@zhin.js/console']).toBeDefined();
+    expect(pkg.zhin.features.some((f) => f.package === '@zhin.js/console' && f.feature === 'page')).toBe(true);
 
     const { classifyClassList } = (await import(tailwindClassesPath)) as {
       classifyClassList: (raw: string) => unknown[];

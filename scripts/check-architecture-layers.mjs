@@ -73,9 +73,12 @@ export const layers = {
   'packages/im/tool': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/skill': { level: 1, allowedImports: providerLayerAllowed },
   // Named Feature providers shipped inside a higher package (zhin.providers) stay provider-layer code:
-  // @zhin.js/agent/feature/{agent,mcp,prompt-section} and @zhin.js/core/feature/schedule.
+  // @zhin.js/agent/feature/{agent,mcp,prompt-section}, @zhin.js/core/feature/schedule and
+  // @zhin.js/console/feature/{page,layout}.
   'packages/im/agent/src/feature': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/core/src/feature/schedule': { level: 1, allowedImports: providerLayerAllowed },
+  // @zhin.js/console/feature/{page,layout}: Node-side Feature providers inside the zero-dependency Console contract.
+  'packages/console/console/src/feature': { level: 1, allowedImports: providerLayerAllowed },
   'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill'] },
   // ADR 0054: the management gateway never loads zhin.js, IM layers or plugin code.
   'packages/host/gateway': { level: 1, allowedImports: managementAllowed(['packages/console/console']) },
@@ -452,11 +455,16 @@ for (const layerPath of layerPathsBySpecificity) {
 }
 
 // Import scanning cannot see a manifest dependency before source starts using
-// it. These wire contracts must remain safe for their independent consumers.
+// it. These wire contracts must remain safe for their independent consumers
+// (an `allowed` dependency is reachable only from a non-contract subpath).
 const zeroRuntimeDependencyContracts = [
   {
     directory: 'packages/console/console',
     packageName: '@zhin.js/console',
+    // The Node-side page / layout Feature providers (src/feature/, @zhin.js/console/feature/*)
+    // need the kernel; the wire contracts (root, /plugin, /entries) still import nothing, which
+    // the layer rule for packages/console/console enforces.
+    allowed: ['@zhin.js/kernel'],
   },
 ];
 for (const contract of zeroRuntimeDependencyContracts) {
@@ -467,6 +475,7 @@ for (const contract of zeroRuntimeDependencyContracts) {
   ));
   for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
     for (const dependency of Object.keys(manifest[section] ?? {})) {
+      if (section === 'dependencies' && contract.allowed?.includes(dependency)) continue;
       // An optional peer used only for types (react for the /entries types) is never installed by it.
       if (section === 'peerDependencies' && manifest.peerDependenciesMeta?.[dependency]?.optional === true) continue;
       violations.push({

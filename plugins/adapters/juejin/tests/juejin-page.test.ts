@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
-import { pageFeatureId } from '@zhin.js/page';
+import { pageFeatureId } from '@zhin.js/console/feature/page';
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pageSource = join(packageRoot, 'pages/index/index.ts');

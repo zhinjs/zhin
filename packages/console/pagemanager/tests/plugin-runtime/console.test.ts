@@ -12,12 +12,12 @@ import {
   LayoutIndex,
   layoutFeatureId,
   type LayoutDefinition,
-} from '@zhin.js/layout';
+} from '@zhin.js/console/feature/layout';
 import {
   PageIndex,
   pageFeatureId,
   type PageDefinition,
-} from '@zhin.js/page';
+} from '@zhin.js/console/feature/page';
 import { ConsoleRuntime } from '../../src/plugin-runtime/index.js';
 
 describe('Console Runtime', () => {

@@ -93,7 +93,7 @@ ledger:
 
 ## Console 页面与 RPC
 
-启用 `@zhin.js/page` Feature 后，插件暴露声明式页面 `pages/index/index.ts` 与 Console RPC：
+启用 `@zhin.js/console` 的 `page` Feature 后，插件暴露声明式页面 `pages/index/index.ts` 与 Console RPC：
 
 - `status`（`ledger:read`）：返回日报订阅人数、订阅状态摘要（`ownerKey`、`reportLocale`、`lastReportDate`）与运行配置，不暴露个人消费明细或金额。
 - `run-daily-reports`（`ledger:write`）：立即触发一次当日日报检查与投递。

@@ -464,7 +464,6 @@ async function tryExtractPureBlueprint(
       const localRequire = (specifier: string): unknown => {
         if (
           specifier === '@zhin.js/console/plugin' ||
-          specifier === '@zhin.js/page' ||
           specifier === 'zhin.js/page'
         ) {
           importMap[specifier] = '@zhin.js/console/plugin';
@@ -553,7 +552,7 @@ function synthesizePureBlueprintModule(
     `const __zhin_modules__ = {\n${moduleEntries.join(',\n')}\n};`,
     'const __zhin_cache__ = {};',
     'function __zhin_require__(id) {',
-    '  if (id === "@zhin.js/console/plugin" || id === "@zhin.js/page" || id === "zhin.js/page") {',
+    '  if (id === "@zhin.js/console/plugin" || id === "zhin.js/page") {',
     '    return __zhin_contract__;',
     '  }',
     '  if (__zhin_cache__[id]) return __zhin_cache__[id];',

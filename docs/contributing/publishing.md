@@ -166,7 +166,7 @@ done < names.txt
 
 ## 包清单
 
-以下 95 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
+以下 93 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
 
 ### `basic/`（5）
 
@@ -176,12 +176,10 @@ done < names.txt
 - [ ] `@zhin.js/schedule` — `basic/schedule`
 - [ ] `@zhin.js/schema` — `basic/schema`
 
-### `packages/console/`（6）
+### `packages/console/`（4）
 
 - [ ] `@zhin.js/client` — `packages/console/client`
 - [ ] `@zhin.js/console` — `packages/console/console`
-- [ ] `@zhin.js/layout` — `packages/console/layout`
-- [ ] `@zhin.js/page` — `packages/console/page`
 - [ ] `@zhin.js/pagemanager` — `packages/console/pagemanager`
 - [ ] `@zhin.js/ui` — `packages/console/ui`
 

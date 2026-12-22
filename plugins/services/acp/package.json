@@ -52,13 +52,11 @@
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "lucide-react": "^0.525.0"
   },
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",
-    "@zhin.js/page": "workspace:^",
     "@zhin.js/tool": "workspace:^",
     "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
@@ -66,9 +64,6 @@
   },
   "peerDependenciesMeta": {
     "@zhin.js/command": {
-      "optional": true
-    },
-    "@zhin.js/page": {
       "optional": true
     },
     "@zhin.js/tool": {
@@ -126,7 +121,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

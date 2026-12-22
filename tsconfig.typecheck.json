@@ -452,8 +452,8 @@
       "@zhin.js/jsx/jsx-dev-runtime": [
         "./packages/im/jsx/src/jsx-dev-runtime.ts"
       ],
-      "@zhin.js/page": [
-        "./packages/console/page/src/index.ts"
+      "@zhin.js/console/feature/page": [
+        "./packages/console/console/src/feature/page/index.ts"
       ],
       "@zhin.js/pagemanager": [
         "./packages/console/pagemanager/src/node/index.ts"
@@ -476,8 +476,8 @@
       "@zhin.js/client": [
         "./packages/console/client/client/index.ts"
       ],
-      "@zhin.js/layout": [
-        "./packages/console/layout/src/index.ts"
+      "@zhin.js/console/feature/layout": [
+        "./packages/console/console/src/feature/layout/index.ts"
       ],
       "@zhin.js/pagemanager/shell": [
         "./packages/console/pagemanager/src/shell/page-renderer.ts"

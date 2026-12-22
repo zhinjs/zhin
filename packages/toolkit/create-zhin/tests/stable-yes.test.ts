@@ -117,8 +117,8 @@ describe('create-zhin -y 默认值（ADR 0053：最小项目）', () => {
     expect(pkg.dependencies.esbuild).toBeUndefined();
     expect(pkg.dependencies.react).toBeUndefined();
     expect(pkg.zhin.features).toEqual([
-      { package: '@zhin.js/page', api: '^1.0.0' },
-      { package: '@zhin.js/layout', api: '^1.0.0' },
+      { package: '@zhin.js/console', feature: 'page', api: '^1.0.0' },
+      { package: '@zhin.js/console', feature: 'layout', api: '^1.0.0' },
       { package: '@zhin.js/skill', api: '^1.0.0' },
     ]);
     expect(pkg.zhin.plugins).toEqual([]);

@@ -143,7 +143,7 @@ describe('zhin create: convention files and manifest features', () => {
     writePlugin(root, pluginManifest({
       private: true, peerDependencies: undefined, peerDependenciesMeta: undefined,
       dependencies: { 'zhin.js': '^1.0.0' }, devDependencies: {},
-      zhin: { ...(pluginManifest().zhin as object), features: [{ package: '@zhin.js/page', api: '^1.0.0' }] },
+      zhin: { ...(pluginManifest().zhin as object), features: [{ package: '@zhin.js/console', feature: 'page', api: '^1.0.0' }] },
     }));
     fs.writeFileSync(path.join(root, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
     const before = fs.readFileSync(path.join(root, 'package.json'), 'utf8');
@@ -157,7 +157,7 @@ describe('zhin create: convention files and manifest features', () => {
     expect(manifest.dependencies['@zhin.js/tool']).toMatch(/^\^\d+\.\d+\.\d+/u);
     expect(manifest.devDependencies).toEqual({});
     expect(manifest.peerDependencies).toBeUndefined();
-    expect(manifest.zhin.features.map((entry: { package: string }) => entry.package)).toEqual(['@zhin.js/page', '@zhin.js/tool']);
+    expect(manifest.zhin.features.map((entry: { package: string }) => entry.package)).toEqual(['@zhin.js/console', '@zhin.js/tool']);
   });
 
   it('finds the plugin package from a nested directory', () => {
