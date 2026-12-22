@@ -9,6 +9,7 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 
 | 包 | 现状 | 替代 import 或替代包 | 操作 |
 | --- | --- | --- | --- |
+| `@zhin.js/adapter-onebot-events` | 并入 `@zhin.js/adapter` | `@zhin.js/adapter/onebot` | 改写 import，依赖改成 `@zhin.js/adapter` |
 | `@zhin.js/adapter-process` | 改名为 `@zhin.js/adapter-sandbox` | `@zhin.js/adapter-sandbox` | 改依赖、按它的文档调整插件配置后删除旧依赖 |
 | `@zhin.js/ai-provider` | 并入 `@zhin.js/ai` | `@zhin.js/ai/provider` | 改写 import 后删除依赖 |
 | `@zhin.js/config-file` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime`（或 `@zhin.js/runtime/config-file`）：`YamlConfigDocument`、`JsonConfigDocument`、`createConfigDocument` | 改写 import 后删除依赖 |

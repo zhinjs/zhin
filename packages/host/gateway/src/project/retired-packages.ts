@@ -66,6 +66,14 @@ function noDirectReplacement(name: string): string {
 /** Retired `@zhin.js/*` packages, sorted by name. */
 export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freeze([
   {
+    // The package regrouping (2026-12): the OneBot-family side event mapping became a subpath.
+    name: '@zhin.js/adapter-onebot-events',
+    status: 'merged',
+    replacement: '@zhin.js/adapter',
+    imports: [{ from: '@zhin.js/adapter-onebot-events', to: '@zhin.js/adapter/onebot', symbols: [] }],
+    action: '已并入 @zhin.js/adapter：把 import 从 @zhin.js/adapter-onebot-events 改成 @zhin.js/adapter/onebot，依赖改成 @zhin.js/adapter，然后删除 @zhin.js/adapter-onebot-events 依赖',
+  },
+  {
     // 9bf2bf4dc8: plugins/adapters/process → plugins/adapters/sandbox, renamed @zhin.js/adapter-sandbox.
     name: '@zhin.js/adapter-process',
     status: 'renamed',

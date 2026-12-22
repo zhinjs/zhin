@@ -229,6 +229,42 @@ Adapter 还提供端点的 `id`、`endpointId` 和 `name`。这些值属于 owne
 `TypeError`，不会悄悄读取旧代投影。需要跨 Feature 的业务执行放在 command、handler、
 middleware 或 tool 中，通过它们当前 operation 的上下文解析。
 
+## OneBot 系侧事件（`@zhin.js/adapter/onebot`）
+
+OneBot v11 / v12、NapCat、icqq、QQ 等适配器共用的侧事件（notice / request / meta）归一化：把平台原始事件映射成标准的
+`scene_type` + `sub_type`，并通过 Endpoint 的 `emit` 发出 notice / request / system 事件。只在写 OneBot 系适配器时需要。
+
+```ts
+import type { EndpointEventEmitter } from '@zhin.js/adapter';
+import { receiveOneBotLikeSideEvent } from '@zhin.js/adapter/onebot';
+
+async function onRawEvent(emit: EndpointEventEmitter, raw: Record<string, unknown>) {
+  const kind = await receiveOneBotLikeSideEvent(emit, {
+    adapter: 'onebot11',      // 适配器名
+    endpointKey: 'my-bot',    // 当前 Endpoint
+    platform: 'onebot',       // 'onebot' | 'napcat' | 'icqq'，默认 'onebot'
+    raw,
+    // 仅 request 事件需要：让上层可以同意 / 拒绝加好友、加群请求
+    approve: async (flag, remark) => { /* 调用平台 API */ },
+    reject: async (flag, reason) => { /* 调用平台 API */ },
+  });
+  if (kind === null) {
+    // 不是 notice / request / meta 事件，继续按普通消息处理
+  }
+}
+```
+
+| 导出 | 作用 |
+| --- | --- |
+| `receiveOneBotLikeSideEvent(emit, input)` | 归一化并派发一条侧事件，返回 `'notice' \| 'request' \| 'system' \| null` |
+| `mapNoticeParts(platform, raw, options?)`、`mapRequestParts(platform, raw, subType?)` | 原始 `notice_type` / `request_type` → `{ scene_type, sub_type }` |
+| `resolveSideEventDedupeKey(raw, kind)` | 为没有稳定 id 的 notice / request 生成去重键（有 `flag` 时优先用 `flag`） |
+| `ONEBOT_NOTICE_PARTS_MAP`、`ICQQ_NOTICE_OVERRIDES`、`NOTICE_OVERRIDES_BY_FLAVOR` | 标准映射表与各协议的差异覆盖表 |
+| `QQ_FACE_REACTIONS`、`QQ_FACE_REACTION_IDS` | 常用作消息回应的 QQ 系统表情 |
+
+icqq 把 `group_increase` 拆成 `notice_type=group` + `sub_type=increase`；传 `platform: 'icqq'` 后先按 `group.increase`
+查覆盖表，查不到再回退到标准映射。没有登记覆盖表的协议名按标准 OneBot 处理。
+
 ## API compatibility cutover
 
 The first planned API-2 batch uses npm patch versions: Adapter `1.1.26`, Core `1.1.54`,

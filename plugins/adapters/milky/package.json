@@ -51,7 +51,6 @@
   "dependencies": {
     "@imhelper/milky-v1": "1.0.10",
     "@zhin.js/adapter": "workspace:*",
-    "@zhin.js/adapter-onebot-events": "workspace:*",
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",

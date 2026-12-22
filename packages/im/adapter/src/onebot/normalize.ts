@@ -1,4 +1,4 @@
-import { parseSideEventName, type SideEventParts } from '@zhin.js/core';
+import { parseSideEventName, type SideEventParts } from '../side-event-parts.js';
 import { NOTICE_OVERRIDES_BY_FLAVOR, ONEBOT_NOTICE_PARTS_MAP } from './maps.js';
 
 /** `onebot` / `napcat` / `icqq`；其他字符串按标准 OneBot 处理。 */

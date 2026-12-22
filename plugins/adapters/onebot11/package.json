@@ -53,7 +53,6 @@
   "dependencies": {
     "@imhelper/onebot-v11": "1.0.10",
     "@zhin.js/adapter": "workspace:*",
-    "@zhin.js/adapter-onebot-events": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
     "@zhin.js/client": "workspace:*",
     "@zhin.js/console": "workspace:*",

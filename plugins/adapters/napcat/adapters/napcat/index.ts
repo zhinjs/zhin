@@ -1,7 +1,7 @@
 /**
  * Convention entry: discover `adapters/napcat/index.ts` → defineAdapter.
  */
-import { QQ_FACE_REACTION_IDS, QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
+import { QQ_FACE_REACTION_IDS, QQ_FACE_REACTIONS } from '@zhin.js/adapter/onebot';
 import { defineAdapter } from 'zhin.js/adapter';
 import { NapcatAdapter } from '../../src/adapter.js';
 import type { NapCatEndpointConfig } from '../../src/protocol.js';

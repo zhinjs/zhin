@@ -9,6 +9,7 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 
 | Package | Status | Replacement import or package | What to do |
 | --- | --- | --- | --- |
+| `@zhin.js/adapter-onebot-events` | merged into `@zhin.js/adapter` | `@zhin.js/adapter/onebot` | rewrite the imports, depend on `@zhin.js/adapter` |
 | `@zhin.js/adapter-process` | renamed `@zhin.js/adapter-sandbox` | `@zhin.js/adapter-sandbox` | depend on it, adjust the plugin configuration per its docs, remove the old dependency |
 | `@zhin.js/ai-provider` | merged into `@zhin.js/ai` | `@zhin.js/ai/provider` | rewrite imports, remove the dependency |
 | `@zhin.js/config-file` | merged into `@zhin.js/runtime` | `@zhin.js/runtime` (or `@zhin.js/runtime/config-file`): `YamlConfigDocument`, `JsonConfigDocument`, `createConfigDocument` | rewrite imports, remove the dependency |

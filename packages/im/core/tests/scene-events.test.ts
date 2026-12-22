@@ -12,7 +12,7 @@ import {
 } from '../src/side-event/scene-events.js';
 
 // Canonical (already adapter-mapped) events. Raw-protocol → canonical mapping is covered in
-// @zhin.js/adapter-onebot-events; core only consumes the canonical shape.
+// @zhin.js/adapter/onebot; core only consumes the canonical shape.
 const context = {
   endpoint: Object.freeze({ id: 'bot\u0000bot', adapter: 'test' }),
   generation: 1,
