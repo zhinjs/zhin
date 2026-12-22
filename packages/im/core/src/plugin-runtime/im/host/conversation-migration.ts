@@ -1,4 +1,4 @@
-import { INBOX_MESSAGE_QUERY_COLUMNS, INBOX_TABLE_MESSAGE, encodeStorageIdentity } from '@zhin.js/kernel';
+import { INBOX_MESSAGE_QUERY_COLUMNS, INBOX_TABLE_MESSAGE, INBOX_TABLE_REACTION, encodeStorageIdentity } from '@zhin.js/kernel';
 import { ensureDatabaseColumns, ensureDatabaseIndex, type StructuredDatabase } from '@zhin.js/database';
 import { CONVERSATION_EVENT_QUERY_MODEL, conversationEventQueryFields, readStoredConversationEvent } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
@@ -109,4 +109,10 @@ export async function migrateInboxColumns(database: StructuredDatabase): Promise
     }
   }
   await ensureDatabaseIndex(database, INBOX_TABLE_MESSAGE, 'inbox_message_direction_time', [{ name: 'direction', text: true }, { name: 'created_at' }]);
+  // Console chat: one page of a conversation, the messages its replies quote, and its reactions.
+  await ensureDatabaseIndex(database, INBOX_TABLE_MESSAGE, 'inbox_message_channel_time', [{ name: 'channel_id', text: true }, { name: 'created_at' }]);
+  await ensureDatabaseIndex(database, INBOX_TABLE_MESSAGE, 'inbox_message_platform_id', [{ name: 'platform_message_id', text: true }]);
+  if (database.models.has(INBOX_TABLE_REACTION)) {
+    await ensureDatabaseIndex(database, INBOX_TABLE_REACTION, 'inbox_reaction_channel_time', [{ name: 'channel_id', text: true }, { name: 'created_at' }]);
+  }
 }

@@ -167,9 +167,14 @@ export async function listInboxMessages(
     where.channel_parent_type = parent.type;
     where.channel_parent_id = parent.id;
   }
-  const { rows, enabled } = await readInboxRows(ctx, TABLE_MESSAGE, where, {
-    // before_ts/before_id 过滤保留在内存（涉及双字段比较），排序下推 DB 侧
+  // 只读这一页：会话历史没有上限，整段读出会随消息量变慢。下面的内存过滤 / 排序 / 截断是无下推能力模型的兜底。
+  const { rows, enabled } = await readInboxRows(ctx, TABLE_MESSAGE, {
+    ...where,
+    ...(beforeTs == null ? {} : { created_at: { $lt: beforeTs } }),
+    ...(beforeId == null ? {} : { id: { $lt: beforeId } }),
+  }, {
     orderBy: { field: 'created_at', direction: 'DESC' },
+    limit,
   });
   const rawMessages = rows
     .filter((row) => (beforeTs == null || Number(row.created_at ?? 0) < beforeTs)
@@ -266,7 +271,8 @@ interface ReplyContextSummary {
 }
 
 const MAX_REPLY_ENRICH_SUMMARY_CHARS = 200;
-const MAX_REPLY_ENRICH_DB_LOOKUPS = 20;
+/** One page holds at most 100 messages. */
+const MAX_REPLY_ENRICH_DB_LOOKUPS = 100;
 
 function extractReplySummaryFromRow(row: Record<string, unknown>): ReplyContextSummary {
   const rawSenderName = row.sender_name != null ? String(row.sender_name).trim() : '';
@@ -344,11 +350,14 @@ async function enrichReplySegments(
   const missingIds = [...neededIds].filter((id) => !index.has(id)).slice(0, MAX_REPLY_ENRICH_DB_LOOKUPS);
   if (missingIds.length > 0) {
     await Promise.all(missingIds.map(async (replyId) => {
-      const { rows } = await readInboxRows(ctx, TABLE_MESSAGE, {
+      const lookup = async (condition: Record<string, unknown>) => (await readInboxRows(ctx, TABLE_MESSAGE, {
         ...conversationWhere,
-        platform_message_id: replyId,
-      }, { limit: 1 });
-      const matched = rows[0];
+        ...condition,
+      }, { limit: 1 })).rows[0];
+      const rowId = /^[1-9]\d*$/u.test(replyId) ? Number(replyId) : undefined;
+      // A reply may also name the inbox row itself, as `indexReplySummaries` allows.
+      const matched = await lookup({ platform_message_id: replyId })
+        ?? (Number.isSafeInteger(rowId) ? await lookup({ id: rowId }) : undefined);
       if (!matched) return;
       const info = extractReplySummaryFromRow(matched);
       if (info.senderName || info.summary) {
