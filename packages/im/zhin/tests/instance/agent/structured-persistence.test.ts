@@ -332,6 +332,47 @@ describe.each(dialects)('Agent structured persistence without Workroom (%s)', di
     await expect(cleanup.dispose()).resolves.toBeUndefined();
   });
 
+  it('deletes Agent messages past database.historyRetentionDays and keeps a session in use working', async () => {
+    const DAY = 86_400_000;
+    const resources = new Scope(rootPluginId()), handoff = new GenerationHandoffStack();
+    resources.provide(databaseRootHostToken, host); handoff.add({ activateNext: () => host.start() });
+    const agent: Record<string, unknown> = { configure: vi.fn(), upgradeProfilesToDatabase: vi.fn(), markMemoryPersistenceReady: vi.fn() };
+    const foundation = { agent, service: {}, semanticMemory: null, schedule: { store: new ScheduleJobStore({ dataDir: join(dir, 'data-history') }), start: vi.fn(async () => {}),
+      history: new ScheduleExecutionHistory({ repository: new FileScheduleHistoryRepository(join(dir, 'data-history', 'schedule-executions')) }) } };
+    let publish!: () => void;
+    installAgentPersistence({ resources, handoff, lifecycle: cleanup, admission: { onActivate: (listener: () => void) => { publish = listener; return () => {}; } } as never },
+      foundation as never, {} as never, undefined, 30);
+    cleanup.seal(); handoff.seal();
+    await handoff.activateNext(new AbortController().signal);
+    const raw = host.getRawDatabase() as StructuredDatabase;
+    const sessions = new AgentSessionStore(raw.models.get('agent_sessions') as never);
+    const repository = new DatabaseContextRepository(raw.models.get('agent_messages') as never, raw.models.get('agent_summaries') as never, sessions);
+    agent.contextRepository = repository;
+    const say = (text: string, daysAgo: number) => ({ role: 'user' as const, content: [{ type: 'text' as const, text }], timestamp: Date.now() - daysAgo * DAY });
+    const texts = async (id: string) => (await repository.loadContext(id)).messages.map(message => (message.content as { text: string }[])[0]!.text);
+    const { session_id: used } = await sessions.getOrCreateActive({ session_key: 'used' });
+    const { session_id: idle } = await sessions.getOrCreateActive({ session_key: 'idle' });
+    await repository.appendMessages(used, [say('expired', 40), say('covered', 35)]);
+    await repository.saveSummary(used, 'old summary');
+    await host.models.get('agent_summaries')!.update({ created_at: Date.now() - 34 * DAY }).where({ session_id: used });
+    await repository.appendMessages(idle, [say('idle', 50)]);
+    await repository.appendMessages(used, [say('kept', 2), say('latest', 1)]);
+    expect(await texts(used)).toHaveLength(5);
+
+    publish();
+    await vi.waitFor(async () => expect(await host.models.get('agent_messages')!.select('id')).toHaveLength(2), { timeout: 5_000 });
+    expect(await host.models.get('agent_summaries')!.select('session_id')).toEqual([]);
+    expect(await texts(used)).toEqual(['kept', 'latest']);
+    expect(await texts(idle)).toEqual([]);
+    // Both sessions go on: new messages append and a compaction still saves.
+    await repository.appendMessages(idle, [say('back again', 0)]);
+    expect(await texts(idle)).toEqual(['back again']);
+    await repository.appendMessages(used, [say('next', 0)]);
+    const loaded = (await repository.loadContext(used)).messages;
+    expect(await repository.saveCompactionSummary(used, 'new summary', loaded.slice(0, 2))).toBe(true);
+    expect(await texts(used)).toEqual([expect.stringContaining('new summary'), 'next']);
+  });
+
   it('stores root/child numeric usage with explicit zero and unknown, preserves exact address and prunes independently', async () => {
     const { store } = await activate();
     const collector = new AgentUsageCollector('root', request, { provider: 'p', model: 'm' });

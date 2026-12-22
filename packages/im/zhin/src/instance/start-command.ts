@@ -40,6 +40,7 @@ import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, ty
 import { setLevel, getLogger, formatCompact, type LogLevelInput } from '@zhin.js/logger';
 import { describeHmrFailureLog, describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from './hmr-log.js';
 import { CommandConflictLog } from './command-conflict-log.js';
+import { HistoryRetention, resolveHistoryRetentionDays } from './history-retention.js';
 import {
   ConfigValidationError,
   createConfigDocument,
@@ -282,6 +283,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     ?? await createStandaloneHttpHost([primaryHttpListener, ...additionalHttpListeners]);
   const databaseConfig = await resolveDatabaseConfig(options.root, hostConfig);
   const databaseHost = createDatabaseHost(databaseConfig);
+  const historyRetentionDays = resolveHistoryRetentionDays(hostConfig);
+  const historyRetention = new HistoryRetention(databaseHost, historyRetentionDays);
   // Agent is an optional install tier. Do not resolve its module from the
   // IM-only startup graph unless the project actually configures Agent state.
   // ADR 0060 P3: the Agent Host reads personal inference owners from the person ↔ Console links,
@@ -557,6 +560,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
           selfChanges,
           selfChangeApply,
           projectRoot: options.root,
+          ...(historyRetentionDays === undefined ? {} : { historyRetentionDays }),
           resolveEndpointOwner: featureHost.resolveEndpointOwner,
           resolveConfiguredEndpointKeys: () => {
             const candidate = context.readCandidateSnapshot?.();
@@ -788,6 +792,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
           await stage('schedule', () => scheduleHost.stop());
         } finally {
           try {
+            await stage('history-retention', () => historyRetention.dispose());
             await stage('system-log', () => systemLogStore.dispose());
           } finally {
             try {
@@ -825,6 +830,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     // The constructor-time prune ran before the database host started and was skipped;
     // without this a frequently restarted process would never prune (next tick is hours away).
     void systemLogStore.prune();
+    historyRetention.start();
   } catch (error) {
     // #742: HTTP listens before the first generation is committed, so a
     // Console restart or a signal can request stop while host.start() is

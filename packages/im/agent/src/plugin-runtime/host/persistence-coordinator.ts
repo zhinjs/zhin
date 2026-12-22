@@ -2,6 +2,7 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import { ensureDatabaseColumns, ensureDatabaseIndex, type StructuredDatabase } from '@zhin.js/database';
 import {
   databaseRootHostToken,
+  pruneRowsByAge,
   retryRelationalOperation,
   type DatabaseHost,
   type RootResourceInstaller,
@@ -70,7 +71,7 @@ export async function ensureScheduleHistoryIndexes(database: StructuredDatabase)
 
 /** Agent owns its storage and engagement journal retention. */
 export function installAgentPersistence(context: Pick<Context, 'resources' | 'handoff' | 'lifecycle' | 'admission'>,
-  foundation: AgentRuntimeFoundation, config: AgentHostAIConfig, pruneTraces?: () => Promise<unknown>): void {
+  foundation: AgentRuntimeFoundation, config: AgentHostAIConfig, pruneTraces?: () => Promise<unknown>, historyRetentionDays?: number): void {
   const { resources, handoff, lifecycle, admission } = context;
   const database = resources.has(databaseRootHostToken) ? resources.use(databaseRootHostToken) : undefined;
   const sessionsInDatabase = config.sessions?.useDatabase !== false;
@@ -120,11 +121,31 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
   let pendingStart: Promise<void> | undefined;
   let pendingIdMigration: Promise<void> | undefined;
   const idMigrationAbort = new AbortController();
+  const historyAbort = new AbortController();
   let timer: ReturnType<typeof setInterval> | undefined;
   let off = () => {};
   const pruneTraceArchive = async () => {
     try { await pruneTraces?.(); }
     catch { getLogger('agent').warn(formatCompact({ op: 'trace_prune', status: 'failed', detail: '轨迹保留期清理失败' })); }
+  };
+  // `database.historyRetentionDays`: messages by their own time, so a session in use keeps its recent ones.
+  const pruneHistory = async () => {
+    if (historyRetentionDays === undefined || !sql || !sessionsInDatabase) return;
+    const before = Date.now() - historyRetentionDays * 86_400_000;
+    try {
+      const messages = database.models.get('agent_messages'), summaries = database.models.get('agent_summaries');
+      if (!messages || !summaries) return;
+      const forget = (rows: readonly Record<string, unknown>[]) => {
+        for (const id of new Set(rows.map(row => String(row.session_id)))) foundation.agent.contextRepository?.forgetSession?.(id);
+      };
+      // A summary this old only covers messages older still. Rows without a time (0) are kept.
+      const expired = { created_at: { $gt: 0, $lt: before } };
+      const summarized = await summaries.select('session_id').where(expired);
+      if (summarized.length > 0) await summaries.delete().where(expired);
+      forget(summarized);
+      const rows = await pruneRowsByAge(messages, { timeField: 'timestamp', before, fields: ['session_id'], signal: historyAbort.signal, onDeleted: forget });
+      if (rows > 0) getLogger('agent').info(formatCompact({ op: 'history_prune', table: 'agent_messages', rows, days: historyRetentionDays }));
+    } catch { getLogger('agent').warn(formatCompact({ op: 'history_prune', status: 'failed', detail: 'Agent 消息保留期清理失败' })); }
   };
   const pruneEngagementJournal = async () => {
     try { await foundation.engagementJournal?.prune(Date.now()); }
@@ -136,6 +157,7 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
     stopSceneFactPruning();
     if (timer) clearInterval(timer);
     idMigrationAbort.abort();
+    historyAbort.abort();
     await pendingIdMigration;
     await pendingStart;
     await pendingPrune;
@@ -205,8 +227,9 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
       pendingPrune = Promise.all([
         pruneTraceArchive(),
         pruneEngagementJournal(),
+        pruneHistory(),
       ]).then(() => undefined).finally(() => { pendingPrune = undefined; });
-      if (usage || decisions() || pruneTraces || foundation.engagementJournal || foundation.agent.getGroupRules?.()?.persistent || foundation.schedule.history || foundation.agent.usageQuota) {
+      if (usage || decisions() || pruneTraces || historyRetentionDays !== undefined || foundation.engagementJournal || foundation.agent.getGroupRules?.()?.persistent || foundation.schedule.history || foundation.agent.usageQuota) {
         timer = setInterval(() => {
           if (stopped) return;
           foundation.schedule.history.housekeeping();
@@ -221,6 +244,7 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
             decisions()?.prune(auditRetentionDays),
             pruneTraceArchive(),
             pruneEngagementJournal(),
+            pruneHistory(),
             pruneGroupRules(),
             foundation.agent.turnCheckpoints?.prune(),
           ]).then(() => undefined).finally(() => { pendingPrune = undefined; });
