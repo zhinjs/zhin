@@ -510,11 +510,12 @@ A plugin truly requires only two fields; the minimal manifest is `"zhin": { "pro
 | `schedules/` | `@zhin.js/schedule-feature` |
 | `tools/` | `@zhin.js/tool` |
 | `prompt-sections/` | `@zhin.js/prompt-section` |
-| `hooks/` | `@zhin.js/hook-feature` |
 | `mcps/` | `@zhin.js/mcp-feature` |
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
 | `agents/` | `@zhin.js/agent-feature` |
+
+`hooks/` is not in the table: no Feature package loads it yet, so the folder neither implies a dependency nor runs its `defineHook()` modules.
 
 The table exists once, in `@zhin.js/runtime` (`CONVENTION_FEATURE_PACKAGES`); `zhin plugin check`, `zhin create` and the repository checks all read it.
 

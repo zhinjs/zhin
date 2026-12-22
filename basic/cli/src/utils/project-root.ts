@@ -145,6 +145,14 @@ export function conflictingConfigMessage(root: string): string | undefined {
     : undefined;
 }
 
+/** Message when the project root has no Root config file: an instance cannot start without one. */
+export function missingConfigMessage(root: string): string | undefined {
+  return rootConfigFilesIn(root).length === 0
+    ? `${root} 没有 zhin.config.yml，实例无法启动。`
+      + `在已有项目里生成配置：npx zhin setup；从头开始：${CREATE_PROJECT_COMMAND} my-bot（把 plugin.ts 里的内容放进新项目的 plugin.ts）。`
+    : undefined;
+}
+
 /**
  * Checks that `cwd` is (or, with `from: 'nearest'`, is inside) a Zhin project (see the module
  * comment) with a single Root config file. Reads files only; never creates anything.

@@ -510,11 +510,12 @@ Zhin 内部把每个版本称为一个 generation，详见 [Generation 生命周
 | `schedules/` | `@zhin.js/schedule-feature` |
 | `tools/` | `@zhin.js/tool` |
 | `prompt-sections/` | `@zhin.js/prompt-section` |
-| `hooks/` | `@zhin.js/hook-feature` |
 | `mcps/` | `@zhin.js/mcp-feature` |
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
 | `agents/` | `@zhin.js/agent-feature` |
+
+`hooks/` 不在表中：目前没有 Feature 包加载它，这个目录既不会推断出依赖，其中的 `defineHook()` 也不会执行。
 
 这张表在 `@zhin.js/runtime` 里只有一份（`CONVENTION_FEATURE_PACKAGES`），`zhin plugin check`、`zhin create` 与仓库检查脚本都读它。
 

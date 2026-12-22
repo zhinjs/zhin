@@ -169,6 +169,9 @@ describe('Console SQL on SQLite: separate store', () => {
 });
 
 describe('database.console in the instance config', () => {
+  it('keeps historyRetentionDays away from the driver', () => {
+    expect(normalizeDatabaseHostConfig({ dialect: 'mysql', host: 'h', historyRetentionDays: 90 })).toEqual(normalizeDatabaseHostConfig({ dialect: 'mysql', host: 'h' }));
+  });
   it('validates the block for PostgreSQL / MySQL and treats unset variables as no account', () => {
     expect(normalizeDatabaseHostConfig({ dialect: 'pg', user: 'zhin', console: { user: ' zhin_console_x ', password: 'p' } }))
       .toMatchObject({ console: { user: 'zhin_console_x', password: 'p' } });

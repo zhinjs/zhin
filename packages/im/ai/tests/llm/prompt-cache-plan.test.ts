@@ -394,7 +394,7 @@ describe('CachePlanEmitter (emitCachePlan)', () => {
       expect(uncached.body.systemInstruction).toEqual({ parts: [{ text: SYSTEM_G1 }] });
       expect(uncached.body.contents).toEqual([{ role: 'user', parts: [{ text: 'hi' }] }]);
 
-      // With outputSchema + tools + systemPromptCacheBreakpoint, stable systemInstruction stays cached while structured instruction goes with dynamic contents.
+      // With outputSchema + tools + systemPromptCacheBreakpoint, the structured instruction joins the stable systemInstruction and only the scene goes with the contents.
       const schema = { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'] };
       const structured = encodeNativeRequest(
         'google',
@@ -410,10 +410,11 @@ describe('CachePlanEmitter (emitCachePlan)', () => {
         false,
       );
       expect(structured.promptStructured).toBe(true);
-      expect(structured.body.systemInstruction).toEqual({ parts: [{ text: STABLE_PREFIX }] });
+      const systemText = (structured.body.systemInstruction as any).parts[0].text as string;
+      expect(systemText.startsWith(STABLE_PREFIX)).toBe(true);
+      expect(systemText).toContain(JSON.stringify(schema));
       const firstContentText = (structured.body.contents as any[])[0].parts[0].text as string;
-      expect(firstContentText).toContain(SCENE_GROUP_1);
-      expect(firstContentText).toContain(JSON.stringify(schema));
+      expect(firstContentText).toBe(SCENE_GROUP_1);
     });
   });
 

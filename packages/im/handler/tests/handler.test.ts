@@ -72,18 +72,18 @@ describe('parseHandlerDefinition', () => {
   });
 
   it('rejects non-objects', () => {
-    expect(() => parseHandlerDefinition(null)).toThrow(/default-export defineHandler/);
-    expect(() => parseHandlerDefinition(42)).toThrow(/default-export defineHandler/);
+    expect(() => parseHandlerDefinition(null)).toThrow(/export default handler/);
+    expect(() => parseHandlerDefinition(42)).toThrow(/export default handler/);
   });
 
   it('rejects wrong brand', () => {
     expect(() => parseHandlerDefinition({ $feature: 'wrong', handle() {} }))
-      .toThrow(/default-export defineHandler/);
+      .toThrow(/export default handler/);
   });
 
   it('rejects missing handle', () => {
     expect(() => parseHandlerDefinition({ $feature: 'zhin.handler/1' }))
-      .toThrow(/default-export defineHandler/);
+      .toThrow(/export default handler/);
   });
 });
 
@@ -383,7 +383,7 @@ describe('handlerFeature', () => {
       feature: handlerFeatureId,
       localName: 'test',
       source: '/test.ts',
-    })).toThrow(/default-export defineHandler/);
+    })).toThrow(/export default handler/);
   });
 
   it('project returns a HandlerIndex', () => {

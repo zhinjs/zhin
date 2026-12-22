@@ -67,7 +67,7 @@ command('hello', () => 'Hello', { description: 'Say hello' });
 | `prompt-sections/` | Background knowledge for the AI | `defineAgentPromptSection()` | [Agent tools](./agent-tools.md) |
 | `skills/` | Playbooks the AI loads on demand | `SKILL.md` | [Agent tools](./agent-tools.md) |
 | `agents/` | Sub-agent definitions | `agent.json` + Markdown | [Agent tools](./agent-tools.md) |
-| `hooks/` | Hooks into Agent turns | `defineHook()` | [Agent deep dive](../ai/agent.md) |
+| `hooks/` | Reserved for Agent turn hooks; **not loaded yet** | `defineHook()` | — |
 | `mcps/` | MCP server declarations | `defineMcp()` | [AI overview](../ai/index.md) |
 
 `commands/`, `middlewares/`, `handlers/`, `components/`, `schedules/` and `adapters/` work out of the box for your bot. The AI folders (`tools/`, `prompt-sections/`…) need AI enabled first (`npx zhin setup --ai` declares them). A child plugin must declare the folders it uses in its own `package.json` — see [How it works](#how-it-works).
@@ -241,7 +241,7 @@ tools:
 ---
 ```
 
-`agents/<name>/` defines a sub-agent and must contain `agent.json`, `system.md`, `boundaries.md` and `conventions.md`; optional `workflows/`, `tools/`, `skills/`, `hooks/` and `knowledge/` hold scenario flows, private tools, private Skills, private hooks and a knowledge base. The main Agent's rules live in the plugin root's `AGENTS.md`; a sub-agent's `conventions.md` may only extend them. See [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md).
+`agents/<name>/` defines a sub-agent and must contain `agent.json`, `system.md`, `boundaries.md` and `conventions.md`; optional `workflows/`, `tools/`, `skills/`, `hooks/` and `knowledge/` hold scenario flows, private tools, private Skills, private hooks (not loaded yet) and a knowledge base. The main Agent's rules live in the plugin root's `AGENTS.md`; a sub-agent's `conventions.md` may only extend them. See [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md).
 
 ### pages/: Console pages
 
@@ -263,7 +263,7 @@ tools:
 | `components/` | One named folder level | `components/share-music/index.ts` → `share-music` |
 | `adapters/` | Same | `adapters/napcat/index.ts` → `napcat` |
 | `tools/` | `<name>/index.ts`; ASCII kebab or snake | `tools/music-search/index.ts` → `music-search`; `tools/send_user_like/index.ts` → `send_user_like` |
-| `hooks/` | `<name>/index.ts`; private hooks may live inside an Agent or Skill | `hooks/audit/index.ts` → `audit` |
+| `hooks/` (not loaded yet) | `<name>/index.ts`; private hooks may live inside an Agent or Skill | `hooks/audit/index.ts` → `audit` |
 | `prompt-sections/` | One named folder level | `prompt-sections/project-rules/index.ts` → `project-rules` |
 | `skills/` | First-level folder name; only `SKILL.md` inside is recognized | `skills/memory-consolidate/SKILL.md` → `memory-consolidate` |
 | `agents/` | First-level folder name; only folders with `agent.json` | `agents/planner/agent.json` → `planner` |
@@ -315,7 +315,7 @@ A capability's full id is `owner\0feature\0localName` (`\0`-separated). `target:
 | `components/` | `<name>/index.ts` / `index.tsx` | named folder | server | `@zhin.js/component` | `zhin.component` | `component(...)` |
 | `adapters/` | `<name>/index.ts` | named folder | server | `@zhin.js/adapter` | `zhin.adapter` | `defineAdapter(...)` |
 | `tools/` | `<name>/index.ts` | named folder | server | `@zhin.js/tool` | `zhin.agent-tool` | `defineAgentTool(...)` |
-| `hooks/` | `<name>/index.ts` | named folder | server | `zhin.js/agent` | Agent Hook | `defineHook(...)` |
+| `hooks/` | `<name>/index.ts` | named folder | server | none (not loaded yet) | — | `defineHook(...)` (`@zhin.js/agent/hooks`) |
 | `prompt-sections/<name>/` | `index.ts` | yes | server | `@zhin.js/prompt-section` | `zhin.agent-prompt-section` | `defineAgentPromptSection(...)` |
 | `skills/` | subfolder + `SKILL.md` | one level | server | `@zhin.js/skill` | `zhin.skill` | Markdown text |
 | `agents/` | `<name>/agent.json` + 3 core Markdown files | one level | server | `@zhin.js/agent-feature` | `zhin.agent` | folder-based Agent definition |

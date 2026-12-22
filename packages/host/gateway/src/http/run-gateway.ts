@@ -14,12 +14,13 @@ import { currentRuntime } from '@zhin.js/kernel/js-runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { instanceStatus } from '../packages/rpc.js';
 import { createLocalRpcHandler } from '../local/handler.js';
-import { LocalControlServer, LocalSocketError, probeLocalSocket } from '../local/local-socket.js';
+import { LocalControlServer, LocalSocketError, inUseMessage, probeLocalSocket } from '../local/local-socket.js';
 import { gatewayInfoFile, gatewaySocketPath, isNamedPipe } from '../local/paths.js';
 import type { LocalGatewayInfo, LocalGatewayInfoResult } from '../local/protocol.js';
 import { readGatewayInfo, removeGatewayInfo, writeGatewayInfo } from '../local/state-file.js';
 import { InstanceSupervisor, type InstanceRestartPolicy, type InstanceStatus } from '../supervisor/instance-supervisor.js';
 import { defaultInstanceLogFile, supervisedChildCommand, type RunSupervisedInstanceOptions } from '../supervisor/run-instance.js';
+import { SourceWatch } from '../supervisor/source-watch.js';
 import { captureTerminalState, isForegroundProcessGroup } from '../supervisor/terminal-state.js';
 import { gatewayVersion } from './gateway-version.js';
 import { loadGatewayHttpConfig, startGateway, type RunningGateway } from './start-gateway.js';
@@ -88,7 +89,7 @@ async function localEndpoint(root: string, platform: NodeJS.Platform = process.p
   if (platform !== 'win32') return gatewaySocketPath(root, { platform });
   const recorded = await readGatewayInfo(root);
   if (recorded && isNamedPipe(recorded.socket) && await probeLocalSocket(recorded.socket).catch(() => 'live' as const) === 'live') {
-    throw new LocalSocketError('in_use', `另一个网关正在使用 ${recorded.socket}`);
+    throw new LocalSocketError('in_use', inUseMessage(recorded.socket));
   }
   return gatewaySocketPath(root, { platform, nonce: randomBytes(8).toString('hex') });
 }
@@ -120,7 +121,25 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
   const shareTerminal = foregroundStdin(daemon);
   // The instance may leave the shared terminal raw / without echo when it exits or crashes.
   const terminal = shareTerminal ? captureTerminalState() : undefined;
+  // Development (`--watch source`): a start that fails repeats the same way until a file changes, so
+  // the instance waits for a save instead of retrying into the restart storm limit.
+  const sources = !daemon && !options.once && options.watch.includes('source')
+    ? new SourceWatch({
+      root,
+      onChange: (file) => {
+        if (gateway?.ownsInstanceLifecycle()) {
+          // A transaction writes files itself and starts the instance; look again from here.
+          sources!.baseline();
+          sources!.arm();
+          return;
+        }
+        logger.info(`${file} 有修改，重新启动实例`);
+        void Promise.resolve(gateway?.refreshSettings()).then(() => supervisor.start()).catch(() => undefined);
+      },
+    })
+    : undefined;
   // gateway.readyTimeout: startGateway re-reads it before every start, restart and transaction.
+  let gateway!: RunningGateway;
   const supervisor = new InstanceSupervisor({
     spawn: {
       ...supervisedChildCommand(entry, args),
@@ -137,7 +156,7 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
     input: shareTerminal ? 'inherit' : 'ignore',
     logs: { ...input.logs, file: logFile },
     // The gateway outlives the instance (ADR 0054 §5); `--once` is a single check run.
-    restart: { onCrash: !options.once, onRequest: !options.once, ...input.restart },
+    restart: { onCrash: !options.once, onRequest: !options.once, ...(sources ? { onStartFailure: false } : {}), ...input.restart },
   });
   if (echo) {
     supervisor.on('log', (line) => {
@@ -151,6 +170,15 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
   supervisor.on('failure', (failure) => {
     logger.warn(formatCompact({ op: 'instance_failure', reason: failure.reason, message: failure.message }));
   });
+  if (sources) {
+    supervisor.on('state', ({ state }: InstanceStatus) => {
+      if (state === 'starting') sources.baseline();
+      else if (state === 'crashed') {
+        if (!gateway?.ownsInstanceLifecycle()) logger.warn('实例没有运行，原因见上面的错误。改好并保存文件后会自动重新启动。');
+        sources.arm();
+      } else sources.disarm();
+    });
+  }
   // gateway.memoryAlert (#1250): a warning in the gateway log; the instance keeps running.
   const megabytes = (bytes: number): number => Math.round(bytes / 1024 / 1024);
   supervisor.on('memory-alert', (alert) => {
@@ -173,7 +201,6 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
     }).catch((error: unknown) => { supervisor.dispose(); throw error; })
     : undefined;
 
-  let gateway: RunningGateway;
   try {
     gateway = await startGateway({
       projectRoot: root,
@@ -181,6 +208,7 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
       ...(input.http ? { http: input.http } : {}),
       supervisor,
       transport: () => supervisor.transport,
+      ...(sources ? { crashedWaitsForChange: true } : {}),
       // `--once` is a single check run: nobody needs to be paged about it.
       ...(options.once ? { alerts: false as const } : {}),
     });
@@ -250,7 +278,21 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
     const setupLink = interactive && !gateway.http.tokenRegistry.initialized()
       ? await consoleSetupLink(root, origin, options.environment)
       : undefined;
-    if (setupLink) process.stdout.write(`Console 尚未初始化，打开此链接完成初始化（令牌在 # 之后，不会发给 console.zhin.dev）：\n  ${setupLink}\n`);
+    if (setupLink) {
+      const print = (): void => {
+        if (gateway.http.tokenRegistry.initialized()) return;
+        process.stdout.write(`\nConsole 尚未初始化，打开此链接完成初始化（令牌在 # 之后，不会发给 console.zhin.dev）：\n  ${setupLink}\n\n`);
+      };
+      // Last, below the instance's own start-up lines, whether it came up or failed.
+      const settled = (state: InstanceStatus['state']): boolean => state !== 'starting' && state !== 'stopping';
+      const onState = ({ state }: InstanceStatus): void => {
+        if (!settled(state)) return;
+        supervisor.off('state', onState);
+        setTimeout(print, 200).unref();
+      };
+      if (settled(supervisor.status().state)) print();
+      else supervisor.on('state', onState);
+    }
   }
 
   let interrupted = 0;
@@ -262,6 +304,7 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
   };
   const onSighup = (): void => { if (!daemon) onSignal('SIGHUP'); };
   const onExit = (): void => {
+    sources?.disarm();
     supervisor.dispose();
     terminal?.restore();
     removePidFile();
@@ -296,6 +339,7 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
   try {
     return await ended;
   } finally {
+    sources?.disarm();
     await gateway.close().catch((error: unknown) => {
       logger.warn(formatCompact({ op: 'gateway_close_failed', error: error instanceof Error ? error.message : String(error) }));
     });

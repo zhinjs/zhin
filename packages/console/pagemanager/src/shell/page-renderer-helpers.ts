@@ -111,12 +111,11 @@ if (tokenClear && tokenInput) {
 
 /**
  * What the standalone sandbox page needs to connect (#1250). Shown while it is not connected; the
- * bootstrap HTTP_TOKEN only works before the Console has an owner.
+ * bootstrap HTTP_TOKEN is not offered: under the gateway it only completes the Console setup.
  */
 export const SANDBOX_AUTH_HELP = '连接需要有「操作账号」（endpoint.operate）权限的 Console API 令牌：'
   + '在 Console 顶栏用户名 →「个人设置」（/account）签发，粘贴到右上角后点「保存 Token 并重连」。'
-  + 'Console 初始化之前也可以用 .env 中的 HTTP_TOKEN（初始化后失效）。'
-  + '不想配置令牌时，直接在 Console 的「会话 → 沙盒」里发送。';
+  + '不想配置令牌时，直接在 Console 的侧栏「会话」里发送。';
 
 /** Placeholder of the token box on standalone pages: an API token, not the bootstrap token (#1250). */
 export const STANDALONE_TOKEN_PLACEHOLDER = 'Console API 令牌';

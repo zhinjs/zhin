@@ -40,6 +40,7 @@ import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, ty
 import { setLevel, getLogger, formatCompact, type LogLevelInput } from '@zhin.js/logger';
 import { describeHmrFailureLog, describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from './hmr-log.js';
 import { CommandConflictLog } from './command-conflict-log.js';
+import { HistoryRetention, resolveHistoryRetentionDays } from './history-retention.js';
 import {
   ConfigValidationError,
   createConfigDocument,
@@ -282,6 +283,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     ?? await createStandaloneHttpHost([primaryHttpListener, ...additionalHttpListeners]);
   const databaseConfig = await resolveDatabaseConfig(options.root, hostConfig);
   const databaseHost = createDatabaseHost(databaseConfig);
+  const historyRetentionDays = resolveHistoryRetentionDays(hostConfig);
+  const historyRetention = new HistoryRetention(databaseHost, historyRetentionDays);
   // Agent is an optional install tier. Do not resolve its module from the
   // IM-only startup graph unless the project actually configures Agent state.
   // ADR 0060 P3: the Agent Host reads personal inference owners from the person ↔ Console links,
@@ -557,6 +560,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
           selfChanges,
           selfChangeApply,
           projectRoot: options.root,
+          ...(historyRetentionDays === undefined ? {} : { historyRetentionDays }),
           resolveEndpointOwner: featureHost.resolveEndpointOwner,
           resolveConfiguredEndpointKeys: () => {
             const candidate = context.readCandidateSnapshot?.();
@@ -583,7 +587,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     async onRestartRequired(plan) {
       // #1250: one structured line says which file changed and why this is a restart, not a reload.
       getLogger('runtime').info(formatCompact(describeRestartLog(options.root, plan)));
-      options.writeError(`${JSON.stringify({ restartRequired: plan }, null, 2)}\n`);
+      // The machine-readable plan is for captured output; a person at the terminal has the line above.
+      if (!interactiveTerminal()) options.writeError(`${JSON.stringify({ restartRequired: plan }, null, 2)}\n`);
       // 插件管理操作进行中时不在此重启：依赖/声明变更由插件管理流程的
       // 「应用/重启」步骤统一显式触发，避免在安装与应用之间意外重启。
       if (pluginManagementActivity.active) {
@@ -788,6 +793,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
           await stage('schedule', () => scheduleHost.stop());
         } finally {
           try {
+            await stage('history-retention', () => historyRetention.dispose());
             await stage('system-log', () => systemLogStore.dispose());
           } finally {
             try {
@@ -825,6 +831,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     // The constructor-time prune ran before the database host started and was skipped;
     // without this a frequently restarted process would never prune (next tick is hours away).
     void systemLogStore.prune();
+    historyRetention.start();
   } catch (error) {
     // #742: HTTP listens before the first generation is committed, so a
     // Console restart or a signal can request stop while host.start() is
@@ -846,8 +853,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     throw error;
   }
   // TTY 交互启动：统一走 logger；裸 JSON 留给 --once / 管道（stable-path、脚本）
-  // The gateway pipes the instance's output and echoes it to its terminal (ADR 0054 §3).
-  const interactiveOutput = process.stdout.isTTY || process.env.ZHIN_INSTANCE_INTERACTIVE === '1';
+  const interactiveOutput = interactiveTerminal();
   if (interactiveOutput && !parsed.once) {
     // Ready no longer waits for account logins: report who is still starting or failed.
     const endpoints = im.endpoints.list();
@@ -1233,7 +1239,7 @@ function printFirstRunGuidance(httpOrigin: string, tokenConfigured: boolean): vo
   const startup = getLogger('setup');
   const consoleUrl = createRemoteConsoleUrl(httpOrigin);
   startup.info(`Remote Console: ${consoleUrl}${tokenConfigured ? chalk.dim(' (token required — 见 .env 中的 HTTP_TOKEN)') : ''}`);
-  startup.info(`Local Sandbox:  ${httpOrigin}/sandbox${tokenConfigured ? chalk.dim(' (Console 初始化前可在页面顶部输入 HTTP_TOKEN；初始化后改填 Console API 令牌，或在 Console「会话 → 沙盒」里聊天)') : ''}`);
+  startup.info(`Local Sandbox:  ${httpOrigin}/sandbox${tokenConfigured ? chalk.dim(' (Console 初始化前可在页面顶部输入 HTTP_TOKEN；初始化后改填 Console API 令牌，或在 Console侧栏「会话」里聊天)') : ''}`);
 }
 
 /**
@@ -1516,6 +1522,11 @@ async function readConfigDocumentValue(
       : snapshot;
   }
   return config;
+}
+
+/** Output a person reads: this process's own TTY, or a gateway echoing to its terminal (ADR 0054 §3). */
+function interactiveTerminal(): boolean {
+  return process.stdout.isTTY === true || process.env.ZHIN_INSTANCE_INTERACTIVE === '1';
 }
 
 async function loadProjectConfig(

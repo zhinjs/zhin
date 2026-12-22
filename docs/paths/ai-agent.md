@@ -76,7 +76,7 @@ import { defineAgentTool } from '@zhin.js/tool';
 
 export default defineAgentTool<{ city: string }>({
   description: '查询城市实时天气',
-  parameters: Schema.object({
+  inputSchema: Schema.object({
     city: Schema.string().required().description('城市名称，如上海'),
   }),
   requiresApproval: 'never',

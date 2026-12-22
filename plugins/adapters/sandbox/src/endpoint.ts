@@ -264,6 +264,8 @@ interface SandboxConnection {
   readonly consoleUser?: SandboxConsoleUser;
 }
 
+const MAX_SENT_MESSAGES = 1000;
+
 type ShellIsolationStatus = Readonly<{
   available: boolean;
   provider: 'docker';
@@ -432,6 +434,8 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
   readonly #options: SandboxEndpointOptions;
   readonly #locale: Locale;
   readonly #readiness = createSandboxReadinessGate(probeShellIsolation);
+  /** Message id → who sent it, for the latest messages; see {@link SandboxWsEndpoint.authorOfMessage}. */
+  readonly #sentMessages = new Map<string, { readonly connectionId: string; readonly senderId: string }>();
   #wsHandleRelease?: () => void;
   #wsPathRelease?: () => void;
   /** Every path this endpoint serves (its own `/sandbox/<id>`, plus `/sandbox` for the first one). */
@@ -837,6 +841,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
           focusSandboxScene(subscription, scene, false);
           this.#noteGroup(scene);
           const messageId = parsed.messageId ?? randomUUID();
+          this.#rememberSent(subscription.connectionId, messageId, senderId);
           this.#broadcast(this.#subscribers(scene, true), JSON.stringify({
             ...scene, conversation: scene, direction: 'inbound', senderId,
             displaySenderId: speaker.identity ? speaker.identity.userId : clientSenderId,
@@ -1000,6 +1005,22 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     try {
       return this.#options.chatRoles?.consoleSpeaker?.(conversation, user.userId, { canManageGlobal: user.canManageGlobal })?.userId;
     } catch { return undefined; }
+  }
+
+  /**
+   * The first sender of an id keeps it: ids are chosen by the page and broadcast to everyone in the
+   * scene, so another connection could otherwise reuse one to read the original message's outcome.
+   */
+  #rememberSent(connectionId: string, messageId: string, senderId: string): void {
+    if (this.#sentMessages.has(messageId)) return;
+    this.#sentMessages.set(messageId, { connectionId, senderId });
+    if (this.#sentMessages.size > MAX_SENT_MESSAGES) this.#sentMessages.delete(this.#sentMessages.keys().next().value!);
+  }
+
+  /** The sender id the Runtime saw for message `messageId`, when live connection `connectionId` sent it. */
+  authorOfMessage(connectionId: string, messageId: string): string | undefined {
+    const sent = this.#sentMessages.get(messageId);
+    return sent?.connectionId === connectionId && this.connectionRecords.has(connectionId) ? sent.senderId : undefined;
   }
 
   /**
