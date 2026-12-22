@@ -1,3 +1,4 @@
+import { stripInteractiveCommandText } from '../../built/interactive-segments/action.js';
 import { projectLocale, resolveLocale, type RuntimeSnapshot, type Locale } from '@zhin.js/kernel';
 import { interactionMessages as t } from '../../built/interaction-messages.js';
 import {
@@ -358,9 +359,13 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     };
     const askAction = payload?.startsWith(ASK_ACTION_PREFIX) === true && claim.actions.has(payload);
     // "@bot 2" in a group answers the prompt: the mention itself is not part of the answer.
-    // A typed number the prompt itself did not register belongs to an older keyboard; the prompt reads it as typed.
+    // A typed number that labels another live keyboard: a prompt without options reads it as typed. A prompt
+    // with options must neither take that keyboard's payload nor guess that its own 「1」 was meant, because
+    // that could confirm or approve something: it stays unanswered and is asked again.
+    const othersNumber = payload !== undefined && !payload.startsWith(ASK_ACTION_PREFIX)
+      && claim.actions.size > 0 && /^\d+$/u.test(stripInteractiveCommandText(message.content));
     const plain = payload?.startsWith(ASK_ACTION_PREFIX) ? payload : message.content;
-    const text = message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
+    const text = othersNumber ? '' : message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
     // An answer already taken (waiting for the prompt's delivery) is never displaced by a later message.
     if (!askAction && !claim.hasBuffered() && this.#escapes(message, text, classify, options)) {
       // An `anyone` prompt is not the sender's own: the message passes through and the prompt stays.
