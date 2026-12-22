@@ -121,6 +121,8 @@ jobs:
       # Later jobs of this run, and later pushes to the same PR, restore this cache.
       - name: drop turbo cache entries of other trees
         if: steps.turbo.outputs.cache-hit != 'true'
+        # Only saves space: an uncleaned cache is still a correct one.
+        continue-on-error: true
         run: node scripts/ci/prune-turbo-cache.mjs
       - name: save turbo build cache
         if: steps.turbo.outputs.cache-hit != 'true'
@@ -279,6 +281,9 @@ jobs:
       - uses: ./.github/actions/prepare-workspace
         with:
           npm-token: ${{ secrets.PERSONAL_TOKEN }}
+      # The unfiltered rebuild above skips node-pty, which the Console terminal test needs.
+      - name: build native modules of the gateway
+        run: pnpm --filter minimal-bot... rebuild
       - name: run the gateway end-to-end suite
         run: pnpm test:e2e:gateway
 

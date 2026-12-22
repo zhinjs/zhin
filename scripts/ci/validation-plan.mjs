@@ -75,6 +75,8 @@ export async function successfulTreeRun({ repository, tree, token, now = Date.no
       || !source?.id || source.repository_id !== source.head_repository_id) continue;
     const run = await read(`runs/${source.id}`);
     if (run.repository?.full_name === repository && run.head_repository?.full_name === repository
+      // Re-running failed jobs uploads a new artifact beside results of the first attempt.
+      && now - Date.parse(run.created_at) < TREE_EVIDENCE_MAX_AGE_MS
       && run.path === '.github/workflows/ci.yml' && run.event === 'pull_request'
       && run.status === 'completed' && run.conclusion === 'success') return run;
   }

@@ -456,6 +456,8 @@ jobs:
 
       - name: drop turbo cache entries of other trees
         if: ${{ runner.os != 'Windows' }}
+        # Only saves space: an uncleaned cache is still a correct one.
+        continue-on-error: true
         run: node scripts/ci/prune-turbo-cache.mjs
 
       - name: run tests with coverage

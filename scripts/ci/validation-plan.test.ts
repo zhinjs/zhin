@@ -85,7 +85,7 @@ describe('validation reuse boundaries', () => {
     const tree = 'd'.repeat(40), now = Date.parse('2026-12-22T12:00:00Z');
     const artifact = { name: treeEvidenceName(tree), expired: false, created_at: '2026-12-22T11:00:00Z',
       workflow_run: { id: 7, repository_id: 1, head_repository_id: 1 } };
-    const run = { id: 7, path: '.github/workflows/ci.yml', event: 'pull_request', status: 'completed', conclusion: 'success',
+    const run = { id: 7, created_at: '2026-12-22T10:30:00Z', path: '.github/workflows/ci.yml', event: 'pull_request', status: 'completed', conclusion: 'success',
       repository: { full_name: repo }, head_repository: { full_name: repo } };
     const find = (artifactPatch = {}, runPatch = {}) => successfulTreeRun({ repository: repo, tree, token: 'synthetic', now,
       fetcher: async (url: URL) => ({ ok: true, json: async () => url.pathname.endsWith('/artifacts')
@@ -93,7 +93,7 @@ describe('validation reuse boundaries', () => {
     await expect(find()).resolves.toMatchObject({ id: 7 });
     for (const patch of [{ expired: true }, { created_at: '2026-12-21T11:00:00Z' }, { created_at: 'invalid' }, { name: treeEvidenceName(sha) },
       { workflow_run: { id: 7, repository_id: 1, head_repository_id: 2 } }]) await expect(find(patch)).resolves.toBeUndefined();
-    for (const patch of [{ conclusion: 'failure' }, { status: 'in_progress', conclusion: null }, { event: 'workflow_dispatch' },
+    for (const patch of [{ created_at: '2026-12-19T10:30:00Z' }, { conclusion: 'failure' }, { status: 'in_progress', conclusion: null }, { event: 'workflow_dispatch' },
       { path: '.github/workflows/other.yml' }, { head_repository: { full_name: 'fork/zhin' } }]) await expect(find({}, patch)).resolves.toBeUndefined();
     await expect(successfulTreeRun({ repository: repo, tree, token: 'synthetic', now, fetcher: async () => ({ ok: false, status: 403 }) })).rejects.toThrow('403');
   });
@@ -298,6 +298,8 @@ describe('affected PR scope', () => {
       { name: '@zhin.js/kernel', dir: 'packages/im/kernel', dependencies: [] },
       { name: 'zhin.js', dir: 'packages/im/zhin', dependencies: ['@zhin.js/kernel'] },
       { name: 'minimal-bot', dir: 'examples/minimal-bot', dependencies: ['zhin.js'] },
+      { name: '@zhin.js/cli', dir: 'basic/cli', dependencies: ['@zhin.js/kernel'] },
+      { name: '@zhin.js/adapter-sandbox', dir: 'plugins/adapters/sandbox', dependencies: ['zhin.js'] },
       { name: 'leaf', dir: 'plugins/utils/leaf', dependencies: ['zhin.js'] },
     ];
     const pick = (file: string) => {
@@ -307,6 +309,10 @@ describe('affected PR scope', () => {
     expect(pick('packages/im/kernel/src/index.ts')).toEqual({ packageVerify: true, consoleContract: false, gatewayE2e: true });
     expect(pick('plugins/utils/leaf/src/index.ts')).toEqual({ packageVerify: false, consoleContract: false, gatewayE2e: false });
     expect(pick('packages/console/client/client/index.ts')).toMatchObject({ consoleContract: true });
+    expect(pick('basic/cli/src/cli.ts')).toMatchObject({ packageVerify: true });
+    expect(pick('plugins/adapters/sandbox/src/index.ts')).toEqual({ packageVerify: false, consoleContract: false, gatewayE2e: true });
+    // The jobs' own definitions are tried on the change that edits them.
+    expect(pick('.github/workflows/ci.yml')).toMatchObject({ packageVerify: true, gatewayE2e: true });
     expect(pick('scripts/check-created-project.mjs')).toMatchObject({ packageVerify: true });
     expect(pick('tests/e2e-gateway/helpers.ts')).toMatchObject({ gatewayE2e: true });
   });
