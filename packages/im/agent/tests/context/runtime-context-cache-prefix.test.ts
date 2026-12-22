@@ -112,4 +112,11 @@ describe('a turn without runtime context', () => {
     expect(message!.content[0]!.text).toContain('earlier text');
     expect(message!.content[0]!.text).toMatch(/hello$/u);
   });
+
+  it.each([[[]], [[createPromptContextBlock('scene', 'x')]]])('renders the quote once when the body is empty (%#)', blocks => {
+    const quote = { block: '[Quoted message]\nearlier text' };
+    const rendered = createUserMessage(`${quote.block}\n\n[Current message - respond to this]\n`);
+    const [message] = appendTurnContextBlocks([rendered], blocks, { quote } as never) as UserMessage[];
+    expect(message!.content[0]!.text.split('earlier text')).toHaveLength(2);
+  });
 });
