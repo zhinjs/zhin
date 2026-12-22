@@ -75,6 +75,7 @@ export function checkZhinManifest(
 /**
  * With `zhin.features` omitted, every convention directory requires its Feature package
  * (inferred by the Runtime); it must be a declared dependency like an explicit reference.
+ * Optional inferred references (`agents/`, `mcps/`, `prompt-sections/`) only warn: the Runtime skips them.
  */
 function checkInferredFeaturesAreDeclared(
   pluginDirectory: string,
@@ -88,6 +89,13 @@ function checkInferredFeaturesAreDeclared(
   ]);
   for (const reference of inferConventionFeatureReferences(pluginDirectory, parsed.zhin)) {
     if (declared.has(reference.package)) continue;
+    if (reference.optional) {
+      // Optional tiers (the Agent Feature providers) are skipped, not refused, so the directory silently does nothing.
+      problems.warnings.push(
+        `约定目录 ${reference.directory}/ 推断出可选 Feature ${reference.package}，但它未在 dependencies / peerDependencies 中声明：Runtime 会跳过这个目录。需要时把 ${reference.package} 加为（可选）peerDependency`,
+      );
+      continue;
+    }
     problems.errors.push(
       `约定目录 ${reference.directory}/ 推断出 Feature ${reference.package}，但它未在 dependencies / peerDependencies 中声明（Runtime 会拒绝加载）`,
     );

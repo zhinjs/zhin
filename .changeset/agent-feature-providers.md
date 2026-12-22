@@ -1,8 +1,6 @@
 ---
 '@zhin.js/agent': minor
 '@zhin.js/runtime': patch
-'@zhin.js/kernel': patch
-'@zhin.js/cli': patch
 '@zhin.js/gateway': patch
 'zhin.js': patch
 'create-zhin-app': patch
