@@ -806,14 +806,18 @@ export function bindCommandParameter<
   return Object.freeze({ ...definition, $parameter: Object.freeze({ ...parameter }) });
 }
 
+function invalidCommandModule(): TypeError {
+  return new TypeError("Command module must default-export a command: export default command(() => 'hi'), without a name (the directory is the name)");
+}
+
 /** @internal Runtime validation for convention-discovered modules. */
 export function parseCommandDefinition(value: unknown): CommandDefinition {
   if (!value || typeof value !== 'object') {
-    throw new TypeError('Command module must default-export defineCommand(...)');
+    throw invalidCommandModule();
   }
   const definition = value as Partial<CommandDefinition>;
   if (definition.$feature !== commandBrand || typeof definition.execute !== 'function') {
-    throw new TypeError('Command module must default-export defineCommand(...)');
+    throw invalidCommandModule();
   }
   validateAdapterName(definition.adapter);
   normalizeExecutionPolicy(definition.execution);

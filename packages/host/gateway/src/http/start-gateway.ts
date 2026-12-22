@@ -337,7 +337,7 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     assertNotOpenOnNetwork(http, server.tokenRegistry);
     // Settings for the first instance start, read before listening so it starts right away.
     if (options.startInstance !== false) await refreshSettings();
-    await server.listen();
+    await server.listen().catch((error: unknown) => { throw describeListenError(error); });
   } catch (error) {
     clearInterval(alertRefreshTimer);
     alerts?.dispose();
@@ -435,6 +435,17 @@ export class OpenHostOnNetworkError extends Error {
 export function assertNotOpenOnNetwork(http: ResolvedHttpConfig, registry: TokenRegistry): void {
   if (registry.hasAnyToken() || isLoopbackHost(http.host)) return;
   throw new OpenHostOnNetworkError(http.host ?? '');
+}
+
+/** `listen EADDRINUSE …` in words, with what to do about it; any other error as it is. */
+export function describeListenError(error: unknown): unknown {
+  const { code, port, address } = (error ?? {}) as { code?: unknown; port?: unknown; address?: unknown };
+  if (typeof port !== 'number' || (code !== 'EADDRINUSE' && code !== 'EACCES')) return error;
+  const listener = `${typeof address === 'string' && address ? `${address}:` : ''}${port}`;
+  const problem = code === 'EADDRINUSE'
+    ? `端口 ${listener} 已被其他程序占用（可能是另一个 Zhin 项目）`
+    : `没有权限监听端口 ${listener}`;
+  return Object.assign(new Error(`${problem}：停掉占用它的程序，或在 zhin.config.yml 里把 http.port 改成别的端口`, { cause: error }), { code });
 }
 
 /** Waits for `promise` at most `ms` (the gateway listens anyway; the work continues). */

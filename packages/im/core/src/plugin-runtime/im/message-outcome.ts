@@ -221,6 +221,12 @@ const REASON_TEMPLATES: Readonly<Partial<Record<MessageOutcome, Readonly<Record<
       '管理命令 {command} 未执行：Host 拒绝了不是本实例分发交出的租约（{reason}）。', 'Management command {command} not run: the Host refused a lease its own dispatch did not hand out ({reason}).'),
   }),
   not_addressed: Object.freeze({
+    prefix_mismatch: tpl('这条消息没有带指令前缀，这里也没有别的功能接它，所以没有回复。', 'It does not start with the command prefix and nothing else here handles it, so there was no reply.',
+      '没有带指令前缀，也没有其他功能处理（{reason}）。', 'No command prefix and nothing else handled it ({reason}).'),
+    empty_input: tpl('只收到了指令前缀，没有指令名，所以没有回复。', 'It has a command prefix but no command name, so there was no reply.',
+      '只有指令前缀，没有指令名（{reason}）。', 'Command prefix without a command name ({reason}).'),
+    no_command: tpl('没有找到对应的指令，这里也没有别的功能接它，所以没有回复。', 'No command matches it and nothing else here handles it, so there was no reply.',
+      '未匹配指令，也没有其他功能处理（{reason}）。', 'No command matched and nothing else handled it ({reason}).'),
     clear_command: tpl('清空指令只在我会回复你的地方生效（群里要 @ 我），这次没有清空。',
       'The clear command only works where I answer you (mention me in a group); nothing was cleared.',
       '清空指令未生效：此处 AI 不回复该发送者或未点名（{reason}）。', 'Clear command not applied: not addressed or the AI does not answer the sender here ({reason}).'),

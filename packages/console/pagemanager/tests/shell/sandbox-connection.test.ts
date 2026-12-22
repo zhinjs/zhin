@@ -102,7 +102,7 @@ describe('standalone sandbox page while not connected (#1250)', () => {
     expect(notice.textContent).toContain('未连接到 /sandbox');
     expect(notice.textContent).toContain('API 令牌');
     expect(notice.textContent).toContain('/account');
-    expect(notice.textContent).toContain('会话 → 沙盒');
+    expect(notice.textContent).toContain('侧栏「会话」');
   });
 
   it('keeps the text and says it was not sent when Enter is pressed while disconnected', () => {
@@ -140,6 +140,6 @@ describe('token box copy (#1250)', () => {
       expect(html).toContain('placeholder="Console API 令牌"');
       expect(html).not.toContain('placeholder="HTTP_TOKEN');
     }
-    expect(SANDBOX_AUTH_HELP).toContain('初始化后失效');
+    expect(SANDBOX_AUTH_HELP).not.toContain('HTTP_TOKEN');
   });
 });

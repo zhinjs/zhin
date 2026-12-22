@@ -29,6 +29,9 @@ if (
   } catch (error) {
     console.error(`zhin: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
+    // A start that failed half-way may leave handles open (a terminal adapter reading the shared TTY):
+    // the gateway would wait for `ready` until its timeout instead of reporting this failure.
+    setTimeout(() => process.exit(), 500).unref();
   }
 } else {
   await import('./program.js');

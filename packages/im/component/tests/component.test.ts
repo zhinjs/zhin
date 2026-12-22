@@ -39,7 +39,7 @@ describe('Component Feature', () => {
   it('brands pure render definitions without a module registry', () => {
     const component = defineComponent({ render: (props: { text: string }) => props.text });
     expect(parseComponentDefinition(component)).toBe(component);
-    expect(() => parseComponentDefinition({ render() {} })).toThrow('defineComponent');
+    expect(() => parseComponentDefinition({ render() {} })).toThrow('export default component(');
   });
 
   it('publishes only author opted-in preview parameters in component descriptors', () => {

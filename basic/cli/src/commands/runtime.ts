@@ -13,7 +13,7 @@ import {
 } from '@zhin.js/runtime/config';
 import { runProjectInstance } from './runtime-instance.js';
 import { output } from '../utils/output.js';
-import { requireProjectRoot } from '../utils/project-root.js';
+import { missingConfigMessage, requireProjectRoot } from '../utils/project-root.js';
 import {
   describeBuildPlan,
   describePublishPlan,
@@ -94,6 +94,12 @@ runtimeCommand.command('start')
     }
     const root = resolve(process.cwd());
     const parsed = parseStartOptions(command.args);
+    const missingConfig = isSupervisedInstanceProcess() ? undefined : missingConfigMessage(root);
+    if (missingConfig) {
+      process.stderr.write(`zhin: ${missingConfig}\n`);
+      process.exitCode = 1;
+      return;
+    }
     if (!isSupervisedInstanceProcess() && !parsed.standalone) {
       // Parent: the long-lived gateway (HTTP server on `http.port`, local control socket,
       // supervisor) spawns this command again as the instance and forwards HTTP to it over the

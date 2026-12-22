@@ -19,6 +19,7 @@ const nativeMessage: PublicContent = <>
   <mention target="123" /><face id={42} />
   <share title="海阔天空" url="https://music.163.com/#/song?id=387717" config={{ appid: 100495085 }} />
   <card header={{ title: 'platform card' }} />
+  <card title="layout card"><text>pick one</text><button label="yes" onClick={(message) => `${message.sender?.name}: yes`} /></card>
   <markdown>**hello**</markdown>
   <button onClick={(message) => <text>{message.sender?.name ?? 'clicked'}</text>}>click</button>
   <audio media={{ kind: 'url', value: 'https://example.com/audio.mp3' }} />
@@ -70,6 +71,6 @@ const mixedHtml = <html html="<b>raw</b>"><b>child</b></html>;
 const audioName = <audio media={{ kind: 'url', value: 'https://example.com/a.mp3' }} name="a" />;
 // @ts-expect-error File accepts name, not duration.
 const fileDuration = <file media={{ kind: 'path', value: 'a.txt' }} duration={10} />;
-// @ts-expect-error Card payload is opaque data, not a JSX layout container.
-const cardChildren = <card><b>child</b></card>;
+// @ts-expect-error A card with children is a layout: it takes no native payload fields.
+const cardChildren = <card header={{ title: 'native' }}><text>child</text></card>;
 void [mixedHtml, audioName, fileDuration, cardChildren];

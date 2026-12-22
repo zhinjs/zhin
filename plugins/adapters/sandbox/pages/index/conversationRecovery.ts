@@ -1,4 +1,5 @@
 import type { MessageSegment, ConsoleLocale } from '@zhin.js/client';
+import { sandboxText } from './messages.js';
 import { captureSandboxRequestContext, resolveSandboxApiUrl, sandboxApiFetch, type SandboxRequestContext } from './sandboxTransport.js';
 
 /** `SANDBOX_SIMULATED_PREFIX` of `src/protocol.ts` (a Node module the page cannot import); a test keeps them equal. */
@@ -146,17 +147,21 @@ export async function readMessageOutcome(connectionId: string, sessionKey: strin
   return body.data.outcomes?.[0];
 }
 
-/**
- * The notice for a message nobody answered: only outcomes with no chat reply by design
- * (`reply: 'no'`), with the code and reason so the run log and the trace can be matched.
- */
-export function quietOutcomeNotice(outcome: ConversationOutcome | null | undefined, locale: ConsoleLocale = 'zh-CN'): string | null {
-  if (!outcome || outcome.reply !== 'no') return null;
-  const code = `${outcome.outcome}${outcome.reason ? ` · ${outcome.reason}` : ''}`;
-  return locale === 'en' ? `${outcome.text} (${code})` : `${outcome.text}（${code}）`;
-}
-
 const FAILED_OUTCOMES: ReadonlySet<string> = new Set(['internal_error', 'delivery_failed', 'unrecorded', 'model_error', 'model_timeout']);
+/** Nothing recognised the message: the command menu is the way forward. */
+const UNRECOGNISED_REASONS: ReadonlySet<string> = new Set(['prefix_mismatch', 'empty_input', 'no_command', 'no_command_not_ambient']);
+
+/**
+ * The notice for a message without an answer: outcomes with no chat reply by design (`reply: 'no'`)
+ * and failed ones, with the code and reason so the run log and the trace can be matched. `menu` is
+ * the endpoint's menu command, offered when nothing recognised the message.
+ */
+export function quietOutcomeNotice(outcome: ConversationOutcome | null | undefined, locale: ConsoleLocale = 'zh-CN', menu?: string): string | null {
+  if (!outcome || (outcome.reply !== 'no' && !(outcome.reply === 'throttled' && FAILED_OUTCOMES.has(outcome.outcome)))) return null;
+  const code = `${outcome.outcome}${outcome.reason ? ` · ${outcome.reason}` : ''}`;
+  const hint = menu && outcome.reason && UNRECOGNISED_REASONS.has(outcome.reason) ? sandboxText(locale, "发送 {0} 可以查看能用的指令。", [menu]) : '';
+  return locale === 'en' ? `${outcome.text} (${code})${hint && ` ${hint}`}` : `${outcome.text}（${code}）${hint}`;
+}
 
 /**
  * #1250 `sandbox-submitted-without-feedback`: what to show next to a clicked card once the click's

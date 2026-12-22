@@ -55,7 +55,7 @@ describe('commands/hello', () => {
     const result = await hello.execute({
       params: {},
       args: [],
-      input: { $content: 'hello' },
+      input: { content: 'hello' },
       config: {},
     } as never);
     expect(result).toBe('Hello!');

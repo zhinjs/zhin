@@ -48,18 +48,19 @@ async function until<T>(probe: () => Promise<T | undefined>, timeoutMs = 20_000)
   }
 }
 
-async function start(crash = false): Promise<{ root: string; origin: string; exit: Promise<number>; ready: Promise<RunningGatewayProcess> }> {
+async function start(crash: false | '1' | 'source' = false): Promise<{ root: string; origin: string; exit: Promise<number>; ready: Promise<RunningGatewayProcess> }> {
   const root = await mkdtemp(join(tmpdir(), 'zgw-run-'));
   dirs.push(root);
   const port = await freePort();
   await writeFile(join(root, 'zhin.config.yml'), `http:\n  host: 127.0.0.1\n  port: ${port}\n`);
   process.env.NODE_OPTIONS = `--conditions=development --import=${tsx}`;
-  if (crash) process.env.FAKE_CRASH = '1';
+  if (crash) process.env.FAKE_CRASH = crash;
+  if (crash === 'source') await writeFile(join(root, 'plugin.ts'), 'broken');
   let onReady!: (value: RunningGatewayProcess) => void;
   const ready = new Promise<RunningGatewayProcess>((resolve) => { onReady = resolve; });
   const args = ['runtime', 'start'];
   const exit = runGateway({
-    root, options: parseStartOptions([]), entry: fixture, args, echo: false, signals: false,
+    root, options: parseStartOptions(crash === 'source' ? ['--watch', 'source', 'config'] : []), entry: fixture, args, echo: false, signals: false,
     restart: { maxRestarts: 2, delayMs: 20 },
     onReady,
   });
@@ -142,7 +143,7 @@ describe.runIf(process.platform !== 'win32')('runGateway (long-lived gateway)', 
   }, 60_000);
 
   it('stays up with the instance crashed after a restart storm', async () => {
-    const { root, origin, exit, ready } = await start(true);
+    const { root, origin, exit, ready } = await start('1');
     await ready;
     const local = await client(root);
     const crashed = await until(async () => {
@@ -160,5 +161,34 @@ describe.runIf(process.platform !== 'win32')('runGateway (long-lived gateway)', 
     await local.request(LOCAL_GATEWAY_RPC.SHUTDOWN);
     local.close();
     expect(await exit).toBe(0);
+  }, 60_000);
+
+  it('in development, a failed start waits for a save and then starts again', async () => {
+    const { root, exit, ready } = await start('source');
+    await ready;
+    const local = await client(root);
+    const failed = await until(async () => {
+      const status: LocalGatewayInfoResult = await local.info();
+      return status.instance.state === 'crashed' ? status : undefined;
+    });
+    // One attempt: the same source would fail the same way again.
+    expect(failed.instance).toMatchObject({ recentRestarts: 0, lastFailure: { reason: 'exit' } });
+    await writeFile(join(root, 'plugin.ts'), 'fixed now');
+    await until(async () => ((await local.info()).instance.state === 'running' ? true : undefined));
+    await local.request(LOCAL_GATEWAY_RPC.SHUTDOWN);
+    local.close();
+    expect(await exit).toBe(0);
+  }, 60_000);
+
+  it('names the port and http.port when the port is taken', async () => {
+    const blocker = createServer();
+    const port = await new Promise<number>((resolve) => { blocker.listen(0, '127.0.0.1', () => { resolve((blocker.address() as { port: number }).port); }); });
+    const root = await mkdtemp(join(tmpdir(), 'zgw-run-'));
+    dirs.push(root);
+    await writeFile(join(root, 'zhin.config.yml'), `http:\n  host: 127.0.0.1\n  port: ${port}\n`);
+    try {
+      await expect(runGateway({ root, options: parseStartOptions([]), entry: fixture, args: ['runtime', 'start'], echo: false, signals: false }))
+        .rejects.toThrow(new RegExp(`端口 127\\.0\\.0\\.1:${port} 已被其他程序占用.*http\\.port`, 'u'));
+    } finally { blocker.close(); }
   }, 60_000);
 });

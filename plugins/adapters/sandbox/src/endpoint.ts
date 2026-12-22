@@ -260,8 +260,19 @@ interface SandboxConnection {
   readonly placeholder?: boolean;
   /** {@link sandboxPrincipalOwner} of the socket's principal (#1250 b114 L1). */
   readonly principalOwner?: string | null;
+  /** Message id → the sender id the Runtime saw, for the latest messages this socket sent. */
+  readonly sentMessages?: Map<string, string>;
   /** The signed-in Console user behind the socket, if any (never exposed by {@link SandboxClient.connections}). */
   readonly consoleUser?: SandboxConsoleUser;
+}
+
+const MAX_SENT_MESSAGES = 200;
+
+function rememberSentMessage(connection: SandboxConnection, messageId: string, senderId: string): void {
+  const sent = connection.sentMessages;
+  if (!sent) return;
+  sent.set(messageId, senderId);
+  if (sent.size > MAX_SENT_MESSAGES) sent.delete(sent.keys().next().value!);
 }
 
 type ShellIsolationStatus = Readonly<{
@@ -725,6 +736,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
       connectionId, target, owner, socket, canExecute, scoped: false, subscribed: false,
       principalOwner: sandboxPrincipalOwner(connection.principal), ...(consoleUser ? { consoleUser } : {}),
       conversation: { type: 'private', id: owner },
+      sentMessages: new Map(),
       release: () => release(),
     };
     const placeholder = this.connectionRecords.get(this.#options.defaults.id);
@@ -837,6 +849,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
           focusSandboxScene(subscription, scene, false);
           this.#noteGroup(scene);
           const messageId = parsed.messageId ?? randomUUID();
+          rememberSentMessage(subscription, messageId, senderId);
           this.#broadcast(this.#subscribers(scene, true), JSON.stringify({
             ...scene, conversation: scene, direction: 'inbound', senderId,
             displaySenderId: speaker.identity ? speaker.identity.userId : clientSenderId,
@@ -1000,6 +1013,11 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     try {
       return this.#options.chatRoles?.consoleSpeaker?.(conversation, user.userId, { canManageGlobal: user.canManageGlobal })?.userId;
     } catch { return undefined; }
+  }
+
+  /** The sender id the Runtime saw for message `messageId`, when live connection `connectionId` sent it. */
+  authorOfMessage(connectionId: string, messageId: string): string | undefined {
+    return this.connectionRecords.get(connectionId)?.sentMessages?.get(messageId);
   }
 
   /**

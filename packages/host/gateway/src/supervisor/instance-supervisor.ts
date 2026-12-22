@@ -78,6 +78,8 @@ export interface InstanceSpawnSpec {
 export interface InstanceRestartPolicy {
   /** Restart crashed instances automatically. Default true. */
   readonly onCrash?: boolean;
+  /** Restart an instance that failed before it was ever `ready`; default: as `onCrash`. */
+  readonly onStartFailure?: boolean;
   /** Honour `restart-request` from the instance. Default true. */
   readonly onRequest?: boolean;
   /** Automatic restarts allowed per window before the instance stays `crashed`. Default 10. */
@@ -594,7 +596,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     this.emit('exit', exit);
     if (child.failure) {
       const failure = { ...child.failure, exitCode: code, signal };
-      this.#afterFailedChild(Object.freeze(failure), child.failure.reason === 'ready-timeout');
+      this.#afterFailedChild(Object.freeze(failure), child.failure.reason === 'ready-timeout' && this.#retries(child));
       child.settleStart?.(new InstanceStartError(failure));
     } else if (child.restartIntent !== undefined && child.restartIntent === this.#stopIntent) {
       child.resolveExited(exit);
@@ -606,7 +608,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       child.settleStart?.(new InstanceStartError(this.#failure('exit', 'Instance exited before it was ready', code, signal)));
     } else {
       const failure = this.#failure('exit', `Instance exited unexpectedly (code ${code ?? 'none'}${signal ? `, signal ${signal}` : ''})`, code, signal);
-      this.#afterFailedChild(failure, true);
+      this.#afterFailedChild(failure, this.#retries(child));
       child.settleStart?.(new InstanceStartError(failure));
     }
     child.resolveExited(exit);
@@ -659,6 +661,10 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       escalate();
     }
     return child.exited;
+  }
+
+  #retries(child: ChildRecord): boolean {
+    return child.ready || this.#options.restart?.onStartFailure !== false;
   }
 
   #admitRestart(now = Date.now()): boolean {

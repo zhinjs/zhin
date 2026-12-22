@@ -182,7 +182,7 @@ describe.skipIf(!canRunReal)('self-change trial runtime (built runner, minimal-b
       deletes: [],
     });
     expect(broken.status).toBe('failed');
-    expect(broken.message).toMatch(/defineCommand/u);
+    expect(broken.message).toContain('commands/ping/index.ts: Command module must default-export');
     expect(readdirSync(tmpRoot)).toEqual([]);
     expect(existsSync(join(example, 'commands', 'ping'))).toBe(false);
   }, 60_000);
