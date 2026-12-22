@@ -45,7 +45,6 @@
   "dependencies": {
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "zod": "^4.6.7"
@@ -57,7 +56,6 @@
   },
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",
-    "@zhin.js/page": "workspace:^",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -104,7 +102,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

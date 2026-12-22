@@ -147,14 +147,14 @@ The Sandbox adapter (`plugins/adapters/sandbox`) provides both an adapter and a 
     "runtime": "trusted",
     "features": [
       { "package": "@zhin.js/adapter", "api": "^2.0.0" },
-      { "package": "@zhin.js/page", "api": "^1.0.0" }
+      { "package": "@zhin.js/console", "feature": "page", "api": "^1.0.0" }
     ]
   }
 }
 ```
 
 - `@zhin.js/adapter` discovers the adapter under `adapters/`, providing the WebSocket `/sandbox` connection.
-- `@zhin.js/page` discovers `pages/index/index.tsx`, which is why Console shows a `/sandbox` chat page.
+- The `page` Feature of `@zhin.js/console` discovers `pages/index/index.tsx`, which is why Console shows a `/sandbox` chat page.
 
 The page's `SandboxChat` component connects to `/sandbox` over WebSocket (address and token in `pages/sandboxTransport.ts`). Sending a message in the page is equivalent to a real platform receiving one: it goes through middleware, command matching and the AI. So you can fully debug commands, component rendering and the Agent without any real platform. Sandbox displays outbound HTML directly instead of converting it to an image or text — see [Middleware & components](./middleware-components.md#how-it-looks-on-each-platform).
 

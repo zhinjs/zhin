@@ -111,7 +111,7 @@ Remote Console **浏览器侧共享类型与常量**，供 `@zhin.js/client`、`
 | `ConsoleClientEntry`、`ConsoleEntriesResponse`、`ConsoleEntry` | `GET /entries` 的返回形状 |
 | `DEFAULT_CONSOLE_BASE_PATH`、`CONSOLE_HOST_REACT_NAMESPACE_KEY`、`CONSOLE_SHARED_MODULES_KEY` | 路径与宿主共享模块的全局键 |
 
-页面元数据（`definePage`、`definePageBlueprint`）不在这个入口，请从 `@zhin.js/console/plugin`（或 `@zhin.js/page` / `zhin.js/page`）导入。
+页面元数据（`definePage`、`definePageBlueprint`）不在这个入口，请从 `@zhin.js/console/plugin`（或 `zhin.js/page`）导入。
 
 `react` 是可选 peer：仅类型声明引用 `ReactNode`。
 
@@ -120,3 +120,60 @@ Remote Console **浏览器侧共享类型与常量**，供 `@zhin.js/client`、`
 ```bash
 pnpm --filter @zhin.js/console build
 ```
+
+## Feature providers（`pages/`）
+
+`package.json#zhin.providers` 带两个具名 Feature provider（只在 Node 端加载，依赖 `@zhin.js/kernel`；浏览器入口不受影响）：
+
+| provider | 发现的目录 | 子路径 |
+| --- | --- | --- |
+| `page` | `pages/<name>/index.ts(x)` | `@zhin.js/console/feature/page`（`definePage`、`PageIndex` 等） |
+| `layout` | `pages/nav/`、`pages/footer/` | `@zhin.js/console/feature/layout` |
+
+插件在 `zhin.features` 里写 `{ "package": "@zhin.js/console", "feature": "page" }`（Layout 同理）。
+
+### Page
+
+标准 Page Feature provider。它把插件或项目根的平面 `pages/*/index.ts|tsx` 发现为 owner-bound Page manifest，并从 Plugin path 确定性生成 route；未加 `$` 的文件不会被加载为页面。
+
+#### Convention
+
+- `pages/status.tsx` -> localName `status`。
+- Root route 为 `/p-status`；`root/a/b` 的 route 为 `/a/b/p-status`。
+- 首版不递归，不支持 `index`、`[param]` 或 route metadata override。
+- `pages/nav/`、`pages/footer/` 由 Layout Feature 处理，不属于普通 Page。
+
+#### Client Boundary
+
+Page TS/TSX 是浏览器模块，provider 从不调用 `loadModule()`。Discovery 必须由 `ModuleRuntime.loadClientModule()` 提供已经静态提取的 `{ module, hash, metadata }` artifact；缺少 adapter 会明确失败。
+
+生产 adapter 应读取预构建 `pages.manifest.json` 与 chunks。开发 adapter 可使用 TypeScript AST transform，并为 module URL 提供 HMR。编译器不是本包依赖。
+
+#### Projection
+
+`PageIndex` 是 generation-scoped immutable projection，提供 `list()`、`ownedBy()` 和 `route()`。Page source、route record、导航 leaf 都使用同一个 Capability identity。
+
+#### HMR
+
+单个 Page 文件变化只替换对应 slot，再原子发布新 `PageIndex`。编译失败时 generation 不提交，旧页面继续有效；服务端 Plugin setup 不重跑。
+
+### Layout
+
+Console Shell Layout slot 的标准 Feature provider。Layout 与 Page 共用 `pages/`，但只发现两个保留目录：`nav/` 和 `footer/`。
+
+#### Semantics
+
+- `pages/nav/index.tsx` / `index.ts` -> slot `nav`。
+- `pages/footer/index.tsx` / `index.ts` -> slot `footer`。
+- slot 按当前 route owner 向最近祖先继承。
+- `LayoutIndex.chain()` 返回从最近 override 到 Root override 的完整回退链，供 Shell Error Boundary 逐级回退。
+
+Layout renderer 只控制 Shell 分配的 semantic region，不拥有 Router、权限模型、Navigation tree 或 Content Outlet。
+
+#### Client Boundary
+
+Layout TSX 不在 Node 运行。Client Module adapter 提供 `{ module, hash }` artifact；本包不依赖 React、bundler 或编译器。
+
+#### HMR
+
+slot 文件变化只替换该 Layout Capability。当前 route 和 Page state 由 Console Shell 保留；新 renderer 失败时 Shell 可沿 `chain()` 回退到祖先或内置 renderer。

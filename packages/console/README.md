@@ -8,7 +8,7 @@ Zhin **Remote Console 栈**（与 `packages/im`、`packages/host` 并列）。Ho
 @zhin.js/console   wire 协议（RPC 名、事件信封、SSE 帧）
 @zhin.js/console/plugin   零依赖 Page/Layout 契约（definePage、definePageBlueprint、route）
         ↓
-@zhin.js/page / @zhin.js/layout   约定式 Feature provider（发现 pages/<name>/index.ts|tsx）
+@zhin.js/console/feature/{page,layout}   约定式 Feature provider（发现 pages/<name>/index.ts|tsx）
         ↓
 @zhin.js/pagemanager        Node：ConsoleRuntime、页面外壳、客户端构建
         ↓
@@ -23,9 +23,7 @@ zhin-console（独立仓库）    壳层 UI、登录、内置页；依赖 @zhin.
 
 | 目录 | npm 包 | 职责 |
 |------|--------|------|
-| [console](./console/) | `@zhin.js/console` | Console 契约：主入口是 RPC / 事件 wire 协议与权限表，`/plugin` 是零依赖的 Page/Layout、route 与 Navigation 契约，`/entries` 是浏览器侧共享类型与常量（`PluginRegisterHostApi`、`ConsoleClientEntry`） |
-| [page](./page/) | `@zhin.js/page` | `pages/*/index.ts|tsx` 约定式 Feature provider |
-| [layout](./layout/) | `@zhin.js/layout` | `pages/nav/index.tsx` / `pages/footer/index.tsx` Layout Feature provider |
+| [console](./console/) | `@zhin.js/console` | Console 契约：主入口是 RPC / 事件 wire 协议与权限表，`/plugin` 是零依赖的 Page/Layout、route 与 Navigation 契约，`/entries` 是浏览器侧共享类型与常量（`PluginRegisterHostApi`、`ConsoleClientEntry`）；具名 Feature provider `page`（`pages/*/index.ts|tsx`）与 `layout`（`pages/nav`、`pages/footer`）在 `/feature/*`，只在 Node 侧用 |
 | [pagemanager](./pagemanager/) | `@zhin.js/pagemanager` | 服务端 `ConsoleRuntime`、页面外壳（`renderPageShell` / `renderConsoleIndex`）与客户端构建 |
 | [client](./client/) | `@zhin.js/client` | Remote Console 客户端 SDK（无 UI） |
 | [ui](./ui/) | `@zhin.js/ui` | Console 与插件页面共用的组件库、页面外壳与设计令牌，带编译好的 `styles.css`（ADR 0063，只给浏览器用） |
@@ -57,7 +55,7 @@ export default definePageBlueprint({
 ```
 
 - `pages/index/index.tsx` 映射到插件路径本身，其余页面映射为 `/p-<name>`；route 由目录推导，`definePage` 不能覆盖。
-- `pages/nav/index.tsx` 与 `pages/footer/index.tsx` 是布局（`@zhin.js/layout`）。
+- `pages/nav/index.tsx` 与 `pages/footer/index.tsx` 是布局（`@zhin.js/console` 的 `layout` Feature）。
 - Remote UI 经 `GET /entries` 拉取页面入口，由 `@zhin.js/client` 的 `loadConsoleEntries` 动态 `import` 并挂载。
 
 完整写法见 [Console 页面与布局](../../docs/authoring/console-pages.md)；领域术语见 [pagemanager/CONTEXT.md](./pagemanager/CONTEXT.md)。

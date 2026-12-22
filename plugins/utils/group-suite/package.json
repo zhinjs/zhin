@@ -51,7 +51,6 @@
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/jsx": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*"
   },
@@ -63,7 +62,6 @@
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",
     "@zhin.js/middleware": "workspace:^",
-    "@zhin.js/page": "workspace:^",
     "zhin.js": "workspace:^",
     "@zhin.js/handler": "workspace:^"
   },
@@ -72,9 +70,6 @@
       "optional": true
     },
     "@zhin.js/middleware": {
-      "optional": true
-    },
-    "@zhin.js/page": {
       "optional": true
     },
     "@zhin.js/handler": {
@@ -133,7 +128,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

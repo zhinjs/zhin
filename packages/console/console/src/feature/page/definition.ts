@@ -56,7 +56,7 @@ import {
   type BlueprintImSegment,
   type BlueprintImCardProjection,
   type BlueprintCliPanelOptions,
-} from '@zhin.js/console/plugin';
+} from '../../plugin/index.js';
 
 export {
   CONSOLE_PAGE_SECTIONS,

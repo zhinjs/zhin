@@ -1,4 +1,4 @@
-import type { LayoutManifest, LayoutSlot } from '@zhin.js/console/plugin';
+import type { LayoutManifest, LayoutSlot } from '../../plugin/index.js';
 import {
   type CapabilitySlot,
   type PluginId,

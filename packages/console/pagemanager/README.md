@@ -37,7 +37,7 @@ pnpm add @zhin.js/pagemanager
 失效，避免浏览器模块 URL 跨 generation 逃逸。
 
 该子路径不引入 React、Router 或客户端编译器。Page 与 Layout 的约定式发现分别由
-`@zhin.js/page`、`@zhin.js/layout` 提供，wire types 来自零依赖
+`@zhin.js/console` 的具名 Feature `page`、`layout` 提供，wire types 来自零依赖
 `@zhin.js/console/plugin`。
 
 ## Client Build

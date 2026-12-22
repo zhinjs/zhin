@@ -58,7 +58,6 @@
     "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/permission": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
@@ -154,7 +153,8 @@
         "optional": true
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

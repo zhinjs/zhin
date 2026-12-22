@@ -26,8 +26,6 @@ export const ZHIN_STACK_VERSIONS = {
   '@zhin.js/component': 'latest',
   '@zhin.js/console': 'latest',
   '@zhin.js/core': 'latest',
-  '@zhin.js/layout': 'latest',
-  '@zhin.js/page': 'latest',
   '@zhin.js/skill': 'latest',
   '@zhin.js/tool': 'latest',
   '@zhin.js/client': 'latest',

@@ -57,7 +57,7 @@ const PURE_BLUEPRINT_CALL_RE =
   /\b(?:definePageBlueprint|createDeclarativePage|defineAdapterPage|createAdapterConsolePage|defineCommentReviewPage|createCommentReviewPage)\s*\(/u;
 const FORBIDDEN_BROWSER_IMPORT_RE =
   /from\s+['"](?:react|react-dom|@zhin\.js\/client)(?:\/[^'"]*)?['"]/u;
-const CONTRACT_SPECIFIERS = new Set(['@zhin.js/console/plugin', '@zhin.js/page', 'zhin.js/page']);
+const CONTRACT_SPECIFIERS = new Set(['@zhin.js/console/plugin', 'zhin.js/page']);
 
 const temporary: string[] = [];
 afterEach(async () => {

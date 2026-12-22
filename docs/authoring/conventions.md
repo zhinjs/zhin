@@ -321,7 +321,7 @@ flowchart LR
 | `agents/` | `<name>/agent.json` + 3 个核心 Markdown | 一层 | server | `@zhin.js/agent`（`feature: 'agent'`） | `zhin.agent` | 目录化 Agent 定义 |
 | `mcps/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/agent`（`feature: 'mcp'`） | `zhin.mcp` | `defineMcp(...)` |
 | `schedules/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/core`（`feature: 'schedule'`） | `zhin.schedule` | `schedule(...)` |
-| `pages/` | `<name>/index.ts(x)`；`nav` / `footer` 为布局槽 | 命名目录 | client | `@zhin.js/page` / `@zhin.js/layout` | `zhin.page` / `zhin.layout` | 页面构件 |
+| `pages/` | `<name>/index.ts(x)`；`nav` / `footer` 为布局槽 | 命名目录 | client | `@zhin.js/console`（`feature: 'page'` / `'layout'`） | `zhin.page` / `zhin.layout` | 页面构件 |
 
 依赖 `zhin.js` 的应用可从门面子路径导入 `define*`：`zhin.js/command`、`zhin.js/middleware`、`zhin.js/handler`、`zhin.js/adapter`、`zhin.js/component`，以及主入口 `zhin.js` 的 `definePlugin`。
 :::

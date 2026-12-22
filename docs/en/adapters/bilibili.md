@@ -200,7 +200,7 @@ Without `notify`, drafts only show on the Console page and in logs (`bilibili_dr
 | Log `bilibili_dynamic_unresolved` | Dynamic detail returned an error (deleted / hidden); skipped |
 | Startup error `lost precision` | A dynamic id in `dynamics` is unquoted; make it a string |
 | AI replies don't show up on Bilibili | Expected: only drafts are created (`bilibili_draft_queued`); press Send on the Console page or run `bili-draft send <id>` |
-| No "Comment review" in the Console | Make sure the Console (`@zhin.js/page`) is installed and the token has `bilibili:read` |
+| No "Comment review" in the Console | Make sure the Console (`@zhin.js/console`) is installed and the token has `bilibili:read` |
 | Page buttons say you lack permission | The token lacks `bilibili:review` / `bilibili:login` |
 | `bili-draft send` says it is too soon | `minSendIntervalSec` has not passed; try again later, the draft is kept |
 | `bili-draft` reports no permission | The sender does not hold the chat role `owner`; grant it in the **Roles** tab of the Console object pages. Writing the removed `master` field again does not grant the role |

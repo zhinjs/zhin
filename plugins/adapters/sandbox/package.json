@@ -55,7 +55,6 @@
     "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "lucide-react": "^0.525.0",
     "qrcode": "^1.5.4"
   },
@@ -78,7 +77,6 @@
     "@zhin.js/console": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/http": "workspace:^",
-    "@zhin.js/page": "workspace:^",
     "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
     "zhin.js": "workspace:^"
@@ -113,7 +111,8 @@
         "api": "^2.1.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

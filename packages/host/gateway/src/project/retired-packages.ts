@@ -272,11 +272,25 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已并入 @zhin.js/runtime：把 import 从 @zhin.js/isolate 改成 @zhin.js/runtime/isolate，然后删除 @zhin.js/isolate 依赖',
   },
   {
+    name: '@zhin.js/layout',
+    status: 'merged',
+    replacement: '@zhin.js/console',
+    imports: [{ from: '@zhin.js/layout', to: '@zhin.js/console/feature/layout', symbols: [] }],
+    action: '已并入 @zhin.js/console：把 import 从 @zhin.js/layout 改成 @zhin.js/console/feature/layout（definePage 等页面元数据从 @zhin.js/console/plugin 导入）；zhin.features 里的 { package: "@zhin.js/layout" } 改成 { package: "@zhin.js/console", feature: "layout" }，然后删除 @zhin.js/layout 依赖、改为依赖 @zhin.js/console',
+  },
+  {
     name: '@zhin.js/mcp-feature',
     status: 'merged',
     replacement: '@zhin.js/agent',
     imports: [{ from: '@zhin.js/mcp-feature', to: '@zhin.js/agent/feature/mcp', symbols: [] }],
     action: '已并入 @zhin.js/agent：把 import 从 @zhin.js/mcp-feature 改成 @zhin.js/agent/feature/mcp；zhin.features 里的 { package: "@zhin.js/mcp-feature" } 改成 { package: "@zhin.js/agent", feature: "mcp" }（插件建议加 optional: true，并把 @zhin.js/agent 写成可选 peerDependency），然后删除 @zhin.js/mcp-feature 依赖',
+  },
+  {
+    name: '@zhin.js/page',
+    status: 'merged',
+    replacement: '@zhin.js/console',
+    imports: [{ from: '@zhin.js/page', to: '@zhin.js/console/feature/page', symbols: [] }],
+    action: '已并入 @zhin.js/console：把 import 从 @zhin.js/page 改成 @zhin.js/console/feature/page（definePage 等页面元数据从 @zhin.js/console/plugin 导入）；zhin.features 里的 { package: "@zhin.js/page" } 改成 { package: "@zhin.js/console", feature: "page" }，然后删除 @zhin.js/page 依赖、改为依赖 @zhin.js/console',
   },
   {
     // 6d94111b9a: plugins/services/github-notify → plugins/adapters/github (@zhin.js/adapter-github).

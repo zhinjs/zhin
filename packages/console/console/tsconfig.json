@@ -1,6 +1,7 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
+    "types": ["node"],
     "outDir": "./lib",
     "rootDir": "./src",
     "ignoreDeprecations": "6.0"

@@ -16,7 +16,7 @@ import {
 import commandFeature, { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
 import middlewareFeature, { MiddlewareIndex, defineMiddleware, middlewareFeatureId } from '@zhin.js/middleware';
 import toolFeature, { ToolIndex, defineAgentTool, toolFeatureId } from '@zhin.js/tool';
-import pageFeature, { PageIndex, pageFeatureId } from '@zhin.js/page';
+import pageFeature, { PageIndex, pageFeatureId } from '@zhin.js/console/feature/page';
 import { ManifestValidationError, parsePackageJson, RootRuntime, type ModuleRuntime, type ZhinPluginManifest } from '../src/index.js';
 
 /**

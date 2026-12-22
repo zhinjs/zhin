@@ -85,11 +85,11 @@ describe('Client build adapter', () => {
     expect(persisted).toMatchObject({ protocol: 1, entries: [expect.objectContaining({ hash: artifact?.hash })] });
   });
 
-  it('accepts definePage imported from @zhin.js/page or zhin.js/page and forwards all metadata fields', async () => {
+  it('accepts definePage imported from zhin.js/page and forwards all metadata fields', async () => {
     const root = await temp();
     const source = join(root, 'pages/ops.tsx');
     await writeSource(source, [
-      "import { definePage } from '@zhin.js/page';",
+      "import { definePage } from 'zhin.js/page';",
       "export const meta = definePage({ title: 'Ops', group: 'system', order: 5, parent: 'root', fullWidth: true, section: 'ops', requiredPermissions: ['ops:read'] });",
       'export default function OpsPage() { return <section>Ops</section>; }',
     ].join('\n'));

@@ -163,7 +163,7 @@ export interface PageManifest extends NormalizedPageMetadata {
 }
 
 export function definePage(metadata: PageMetadata = {}): Readonly<PageMetadata> {
-  // Same optional keys as `@zhin.js/page`; anything else is still rejected below.
+  // Same optional keys as the `page` Feature provider; anything else is still rejected below.
   const { description, group, parent, fullWidth, section: rawSection, keywords: rawKeywords, ...base } = requireRecord(metadata, 'Page metadata');
   const section = optionalPageSection(rawSection);
   const keywords = optionalPageKeywords(rawKeywords);

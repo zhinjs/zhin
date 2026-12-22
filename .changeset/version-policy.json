@@ -30,6 +30,12 @@
       "type": "minor",
       "version": "1.12.0",
       "reason": "所有者已批准（项目线程「梳理核心包职责并重新划分」，2026-12-20 定「按新版全做」，最多 minor）：@zhin.js/agent-feature、@zhin.js/mcp-feature、@zhin.js/prompt-section 并入 @zhin.js/agent，新增 /feature/* 子路径与具名 Feature provider"
+    },
+    {
+      "package": "@zhin.js/console",
+      "type": "minor",
+      "version": "3.2.0",
+      "reason": "所有者已批准（项目线程「梳理核心包职责并重新划分」，2026-12-20 定「按新版全做」，最多 minor）：@zhin.js/page、@zhin.js/layout 并入 @zhin.js/console，新增 /feature/page、/feature/layout 子路径与具名 Feature provider"
     }
   ]
 }

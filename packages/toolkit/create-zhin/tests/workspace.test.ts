@@ -138,8 +138,8 @@ describe('createWorkspace', () => {
     expect(pkg.dependencies['@zhin.js/adapter-sandbox']).toBe(scaffoldDependencyRange('@zhin.js/adapter-sandbox'))
     expect(pkg.dependencies['@zhin.js/components']).toBe(scaffoldDependencyRange('@zhin.js/components'))
     expect(pkg.dependencies['@zhin.js/console']).toBe(scaffoldDependencyRange('@zhin.js/console'))
-    expect(pkg.dependencies['@zhin.js/page']).toBe(scaffoldDependencyRange('@zhin.js/page'))
-    expect(pkg.dependencies['@zhin.js/layout']).toBe(scaffoldDependencyRange('@zhin.js/layout'))
+    expect(pkg.dependencies).not.toHaveProperty('@zhin.js/page')
+    expect(pkg.dependencies).not.toHaveProperty('@zhin.js/layout')
     expect(pkg.dependencies['@zhin.js/skill']).toBe(scaffoldDependencyRange('@zhin.js/skill'))
     expect(pkg.dependencies).not.toHaveProperty('@zhin.js/agent')
     expect(pkg.dependencies).not.toHaveProperty('@zhin.js/client')
@@ -167,8 +167,8 @@ describe('createWorkspace', () => {
     expect(pkg.zhin.type).toBe('plugin')
     expect(pkg.zhin.entry).toBe('./plugin.ts')
     expect(pkg.zhin.features).toEqual([
-      { package: '@zhin.js/page', api: '^1.0.0' },
-      { package: '@zhin.js/layout', api: '^1.0.0' },
+      { package: '@zhin.js/console', feature: 'page', api: '^1.0.0' },
+      { package: '@zhin.js/console', feature: 'layout', api: '^1.0.0' },
       { package: '@zhin.js/skill', api: '^1.0.0' },
     ])
     expect(pkg.zhin.plugins).toEqual([])
@@ -334,8 +334,8 @@ describe('createWorkspace', () => {
     expect(pkg.dependencies.zod).toBe(scaffoldDependencyRange('zod'))
     expect(pkg.dependencies.ai).toBe(scaffoldDependencyRange('ai'))
     expect(pkg.zhin.features).toEqual([
-      { package: '@zhin.js/page', api: '^1.0.0' },
-      { package: '@zhin.js/layout', api: '^1.0.0' },
+      { package: '@zhin.js/console', feature: 'page', api: '^1.0.0' },
+      { package: '@zhin.js/console', feature: 'layout', api: '^1.0.0' },
       { package: '@zhin.js/skill', api: '^1.0.0' },
       { package: '@zhin.js/tool', api: '^1.1.0' },
       { package: '@zhin.js/agent', feature: 'prompt-section', api: '^1.0.0' },
