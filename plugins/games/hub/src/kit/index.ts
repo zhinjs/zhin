@@ -1,5 +1,5 @@
 /**
- * @zhin.js/game-kit - 通用游戏工具包
+ * @zhin.js/plugin-game-hub/kit - 通用游戏工具包
  *
  * 提供网格棋盘、会话管理、消息发送等通用抽象
  */

@@ -235,7 +235,8 @@
         "no-sender": "The sender cannot be identified: the adapter reported no sender id, so your role cannot be checked. Use the Console \"Features\" or \"Chat roles\" page instead.",
         "simulated-sender": "You are speaking as a simulated sender (a sender typed in the Sandbox); simulated senders hold no zhin role and cannot manage features or roles. Turn on \"Speak as me\" in the Sandbox (link a sandbox identity under My chat identity first), or use the Console \"Features\" / \"Chat roles\" page.",
         "invalid-sender": "The sender cannot be identified: the sender id the adapter reported cannot be a chat identity (control characters or over 256 characters). Use the Console \"Features\" or \"Chat roles\" page instead.",
-        "unkeyed-conversation": "Settings cannot be stored for this conversation: the adapter reported no usable conversation kind or id (or the account id cannot carry conversations). Use \"Accounts and conversations\" in the Console, or add the level \"endpoint\" / \"adapter\" to the command."
+        "unkeyed-conversation": "Settings cannot be stored for this conversation: the adapter reported no usable conversation kind or id (or the account id cannot carry conversations). Use \"Accounts and conversations\" in the Console, or add the level \"endpoint\" / \"adapter\" to the command.",
+        "quick-reply": "For your safety this command does not run from a button. Type it yourself if you meant to send it."
       },
       "messages": {
         "description": "Manage feature switches and settings for this conversation (and scopes you administer)",

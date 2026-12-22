@@ -1,6 +1,6 @@
 import {  beforeEach, describe, expect, it } from 'vitest';
 import { handleChoice, startAdventure } from '../src/game-flow.js';
-import { channelKey, createMemoryGameServices } from '@zhin.js/game-kit';
+import { channelKey, createMemoryGameServices } from '@zhin.js/plugin-game-hub/kit';
 import { createServices, type GameServices } from '../src/session-service.js';
 
 let services: GameServices;

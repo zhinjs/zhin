@@ -640,6 +640,14 @@ describe('Sandbox group conversation (#1250 self-service-unknown-conversation-op
     expect(resolved).toMatchObject({ ok: true, actor: { identity: { adapter: 'qq', userId: 'sandbox-user' }, conversationKey: 'qq/bot-1/group:测试群' } });
   });
 
+  it('refuses 功能 / 角色 / 绑定 / 认领 from a clicked quick reply, not from a framework menu button', () => {
+    const action = { type: 'action', data: { id: 'reply-1', payload: '/role' } };
+    const click = resolveFeatureChatActor(snapshot(), sandboxGroup({ id: 'boss' }, { segments: [action, { type: 'text', data: { text: '/role' } }] }));
+    expect(click).toEqual({ ok: false, reason: 'quick-reply' });
+    expect(featureChatActorFailureText('quick-reply', 'zh-CN')).toContain('请手动输入');
+    expect(resolveFeatureChatActor(snapshot(), sandboxGroup({ id: 'boss' }, { segments: [action] }))).toMatchObject({ ok: true });
+  });
+
   it('replies to 功能 / 角色 from a simulated sender with the reason and the next step, and refuses with that reason', async () => {
     const { deps } = await harness();
     const reason = resolveFeatureChatActor(snapshot(), sandboxGroup({ id: '~sim:dev-user' }));

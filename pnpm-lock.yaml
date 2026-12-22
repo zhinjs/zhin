@@ -1011,25 +1011,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/game-kit:
-    dependencies:
-      '@zhin.js/core':
-        specifier: workspace:*
-        version: link:../im/core
-      '@zhin.js/kernel':
-        specifier: workspace:*
-        version: link:../im/kernel
-      '@zhin.js/middleware':
-        specifier: workspace:*
-        version: link:../im/middleware
-    devDependencies:
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      zhin.js:
-        specifier: workspace:*
-        version: link:../im/zhin
-
   packages/host/a2a:
     dependencies:
       '@a2a-js/sdk':
@@ -3738,12 +3719,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3763,12 +3744,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3788,12 +3769,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3813,12 +3794,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3838,9 +3819,15 @@ importers:
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
-      '@zhin.js/game-kit':
+      '@zhin.js/core':
         specifier: workspace:*
-        version: link:../../../packages/game-kit
+        version: link:../../../packages/im/core
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
+      '@zhin.js/middleware':
+        specifier: workspace:*
+        version: link:../../../packages/im/middleware
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page
@@ -3850,9 +3837,6 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3872,12 +3856,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
       chinese-idiom-chengyu:
         specifier: ^1.1.0
         version: 1.1.0
@@ -3900,12 +3884,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       '@zhin.js/testing':
         specifier: workspace:*
@@ -3928,12 +3912,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3953,12 +3937,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3978,12 +3962,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -4003,12 +3987,12 @@ importers:
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
-      '@zhin.js/game-kit':
-        specifier: workspace:*
-        version: link:../../../packages/game-kit
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
+      '@zhin.js/plugin-game-hub':
+        specifier: workspace:*
+        version: link:../hub
       chinese-idiom-chengyu:
         specifier: ^1.1.0
         version: 1.1.0

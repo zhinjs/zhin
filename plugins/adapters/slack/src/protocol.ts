@@ -228,6 +228,20 @@ export function formatInboundContent(event: SlackMessageEvent | SlackEvent): str
   return '';
 }
 
+/**
+ * Marks the `action_id` of a quick-reply button (`mode: 'command'`): a click is delivered as the text
+ * its user would have typed. An interactive payload (`prefix:session:id`) has its own handler and
+ * stays an ordinary callback.
+ */
+const COMMAND_ACTION_PREFIX = 'zhin-command:';
+const INTERACTIVE_PAYLOAD = /^[a-z0-9_]+:[^:\s]+:[a-z0-9_-]+$/i;
+
+/** The clicked button's own id, and the text to deliver when it is a quick reply. */
+export function readInteractionAction(action: SlackBlockAction): { readonly actionId: string; readonly command?: string } {
+  if (!action.action_id.startsWith(COMMAND_ACTION_PREFIX)) return { actionId: action.action_id };
+  return { actionId: action.action_id.slice(COMMAND_ACTION_PREFIX.length), ...(action.value ? { command: action.value } : {}) };
+}
+
 export function formatInteractionContent(payload: SlackInteractionPayload): string {
   const action = payload.actions?.[0];
   if (!action) return '[action]';
@@ -349,6 +363,11 @@ export function formatOutboundWire(payload: unknown): {
   return { text, blocks, attachments, files, ...(replyTo ? { replyTo } : {}) };
 }
 
+function isQuickReply(button: Record<string, unknown>): boolean {
+  return button.mode === 'command' && typeof button.payload === 'string' && button.payload.trim() !== ''
+    && !INTERACTIVE_PAYLOAD.test(button.payload);
+}
+
 export function keyboardToBlockKitBlocks(data: Record<string, unknown>): SlackBlock[] {
   const rows = data.rows as Array<Array<Record<string, unknown>>> | undefined;
   if (!rows?.length) return [];
@@ -358,7 +377,7 @@ export function keyboardToBlockKitBlocks(data: Record<string, unknown>): SlackBl
     const elements = row.slice(0, 5).map((btn, index) => ({
       type: 'button',
       text: { type: 'plain_text', text: String(btn.label ?? btn.text ?? 'button').slice(0, 75) },
-      action_id: String(btn.id ?? btn.action_id ?? `btn_${blocks.length}_${index}`),
+      action_id: `${isQuickReply(btn) ? COMMAND_ACTION_PREFIX : ''}${String(btn.id ?? btn.action_id ?? `btn_${blocks.length}_${index}`)}`,
       ...(btn.payload != null || btn.value != null ? { value: String(btn.payload ?? btn.value) } : {}),
       ...(btn.style === 'primary' ? { style: 'primary' } : {}),
       ...(btn.style === 'danger' ? { style: 'danger' } : {}),

@@ -3,7 +3,7 @@ import {
   channelKey,
   createMemoryGameServices,
   plainTextFromSendContent,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { HINTS_PER_ROUND, handleChoice, processAnswerText, startGame } from '../src/game-flow.js';
 import { cleanRiddleText, riddlesByType } from '../src/riddle-provider.js';
 import { getRiddleById } from '../src/engine.js';

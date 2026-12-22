@@ -1,4 +1,4 @@
-import { channelKey, formatGameHelp, gameCommandFeedback, gameCommandHint, normalizeBjAction, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
+import { channelKey, formatGameHelp, gameCommandFeedback, gameCommandHint, normalizeBjAction, type GamePlayer, type GameReply } from '@zhin.js/plugin-game-hub/kit';
 import { continueGame, handleChoice, startGame } from './game-flow.js';
 import type { SessionService } from './session-service.js';
 

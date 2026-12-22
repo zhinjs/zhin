@@ -1,5 +1,5 @@
 import type { Message } from '@zhin.js/core/runtime';
-import { channelKey, gamePlayerFromInput, replyGameOperation } from '@zhin.js/game-kit';
+import { channelKey, gamePlayerFromInput, replyGameOperation } from '@zhin.js/plugin-game-hub/kit';
 import { defineMiddleware } from 'zhin.js/middleware';
 import { runRouletteCommand } from '../../src/roulette-command.js';
 import { rouletteServicesToken } from '../../src/runtime.js';

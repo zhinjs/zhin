@@ -1,4 +1,4 @@
-import { gameCommandAction, replyGameOperation, gamePlayerFromInput, normalizeChainAction } from '@zhin.js/game-kit';
+import { gameCommandAction, replyGameOperation, gamePlayerFromInput, normalizeChainAction } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { CHAIN_SHORT_ENTRY } from '../../../src/command-entry.js';
 import { getChainHelp, runChainCommand } from '../../../src/chain-command.js';

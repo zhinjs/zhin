@@ -5,7 +5,7 @@ import {
   parseGridPayload,
   parseCellButtonId,
   type GridCell,
-} from '../src/grid-keyboard.js';
+} from '../../src/kit/grid-keyboard.js';
 
 describe('grid-keyboard', () => {
   describe('parseGridPayload', () => {

@@ -410,7 +410,7 @@ return segment.html({ html: await renderToHtml(node), width: 640, text: '服务�
 
 ### 案例：游戏插件的按钮与数字双模式
 
-游戏插件（`plugins/games/*` + `@zhin.js/game-kit`）展示了"内容只写一遍，按平台能力选择呈现"：支持按钮的平台显示键盘，不支持的平台显示 ASCII 棋盘和"回复数字 1-9"的提示。
+游戏插件（`plugins/games/*` + `@zhin.js/plugin-game-hub/kit`）展示了"内容只写一遍，按平台能力选择呈现"：支持按钮的平台显示键盘，不支持的平台显示 ASCII 棋盘和"回复数字 1-9"的提示。
 
 ```ts
 // plugins/games/tic-tac-toe/src/board-view.ts（节选）

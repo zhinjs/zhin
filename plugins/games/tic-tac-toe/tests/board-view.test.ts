@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseCellButtonId, parseTttPayload, buildBoardInteractive, TTT_PREFIX } from '../src/board-view.js';
 import { resolveKeyboardSegments } from '@zhin.js/core';
-import { buildGridFallbackMap } from '@zhin.js/game-kit';
+import { buildGridFallbackMap } from '@zhin.js/plugin-game-hub/kit';
 import { emptyBoard, EMPTY } from '../src/engine.js';
 
 describe('board-view', () => {

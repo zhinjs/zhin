@@ -8,7 +8,7 @@ import {
   type InMemoryGameDb,
   type InMemoryGameModel,
   type SessionMutationResult,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import type { TttModelName, TttSessionRow, TttSessionStatus } from './models.js';
 import { BOT_ID } from './player-label.js';
 

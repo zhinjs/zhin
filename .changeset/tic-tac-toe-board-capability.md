@@ -1,6 +1,6 @@
 ---
 "@zhin.js/core": patch
-"@zhin.js/game-kit": patch
+"@zhin.js/plugin-game-hub": patch
 "@zhin.js/plugin-tic-tac-toe": patch
 ---
 

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import middleware from '../middlewares/riddle-text/index.ts';
 import { startGame } from '../src/game-flow.js';
-import { channelKey, createMemoryGameServices, gamePlayerFromInput } from '@zhin.js/game-kit';
+import { channelKey, createMemoryGameServices, gamePlayerFromInput } from '@zhin.js/plugin-game-hub/kit';
 import { createServices, type SessionService } from '../src/session-service.js';
 import gameCommand from '../commands/riddle/[[action]]/index.ts';
 import { RIDDLE_SHORT_ENTRY } from '../src/command-entry.js';
 import { RIDDLE_HELP } from '../src/riddle-command.js';
-import { invokeGameCommand } from '../../../../packages/game-kit/tests/command-operation-fixture.js';
+import { invokeGameCommand } from '../../hub/tests/kit/command-operation-fixture.js';
 
 const replies: string[] = [];
 const rawReplies: unknown[] = [];

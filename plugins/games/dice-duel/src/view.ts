@@ -1,5 +1,5 @@
 import { createTranslator } from 'zhin.js/i18n';
-import { buildChoiceKeyboard } from '@zhin.js/game-kit';
+import { buildChoiceKeyboard } from '@zhin.js/plugin-game-hub/kit';
 import type { SendContent } from '@zhin.js/core/runtime';
 import type { DiceSessionRow } from './models.js';
 import { DICE_PREFIX, diceEmoji, WIN_TARGET } from './engine.js';

@@ -15,7 +15,7 @@ import {
   type GameIndex,
   type LeaderboardEntry,
   type UserGameStats,
-} from '@zhin.js/game-kit';
+} from './kit/index.js';
 import {
   resolveGameIndex,
   toGameCatalogEntry,

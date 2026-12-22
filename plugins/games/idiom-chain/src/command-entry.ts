@@ -1,4 +1,4 @@
-import { gameActionWords, gameCommandMatch } from '@zhin.js/game-kit';
+import { gameActionWords, gameCommandMatch } from '@zhin.js/plugin-game-hub/kit';
 
 /** The chain command's short entry (`接龙`, `接龙 继续`): its `defineCommand({ match })` (#1250 第 82 批). */
 export const CHAIN_SHORT_ENTRY = gameCommandMatch(['接龙'], gameActionWords('chain'));

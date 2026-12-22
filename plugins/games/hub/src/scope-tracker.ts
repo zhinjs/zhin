@@ -4,7 +4,7 @@ import {
   type DeliveryTarget,
   type PluginStateStore,
 } from 'zhin.js';
-import { channelKey } from '@zhin.js/game-kit';
+import { channelKey } from './kit/index.js';
 
 const SCOPE_STATE_KEY = 'known-scopes';
 const MAX_KNOWN_CHANNELS = 50;

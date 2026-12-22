@@ -1,4 +1,4 @@
-import { gameActionWords, gameCommandAction, gameCommandMatch, normalizeBjAction, replyGameOperation, gamePlayerFromInput } from '@zhin.js/game-kit';
+import { gameActionWords, gameCommandAction, gameCommandMatch, normalizeBjAction, replyGameOperation, gamePlayerFromInput } from '@zhin.js/plugin-game-hub/kit';
 import { defineCommand } from 'zhin.js/command';
 import { getBjHelp, runBjCommand } from '../../../src/bj-command.js';
 import { resolveGameServices } from '../../../src/runtime-store.js';

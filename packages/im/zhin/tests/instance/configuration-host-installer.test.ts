@@ -90,11 +90,11 @@ async function fixture(options: { locale?: 'zh-CN' | 'en'; commands?: boolean; g
   const other = rows.find(item => item.owner === 'root/other')!;
   const client = index.clientById<Client>(row.id), otherClient = index.clientById<Client>(other.id);
   const secondClient = second ? index.clientById<Client>(second.id) : undefined;
-  const receive = async (text: string, input: { sender?: string; kind?: 'private' | 'group' | 'channel'; other?: boolean; second?: boolean; metadata?: Record<string, unknown> } = {}) => {
+  const receive = async (text: string, input: { sender?: string; kind?: 'private' | 'group' | 'channel'; other?: boolean; second?: boolean; metadata?: Record<string, unknown>; segments?: readonly { type: string; data: Record<string, unknown> }[] } = {}) => {
     const selected = input.other ? other : input.second ? second! : row;
     const endpoint = input.other ? otherClient : input.second ? secondClient! : client;
     return endpoint[endpointSpec].events.message({ conversation: { endpoint: { id: selected.id, adapter: 'platform' }, kind: input.kind ?? 'private', id: 'conversation' },
-      content: text, sender: { id: input.sender ?? 'alice' }, metadata: input.metadata });
+      content: text, sender: { id: input.sender ?? 'alice' }, metadata: input.metadata, ...(input.segments ? { segments: input.segments } : {}) });
   };
   return { project, runtime, im, realStore, store, document: config, client, otherClient, secondClient, index, row, receive, setups,
     close: async () => { await runtime.stop(); await rm(project, { recursive: true, force: true }); } };
@@ -129,6 +129,18 @@ it('allows an exact declared safe leaf after the first 256 displayed fields', as
     await f.receive('!!config set bot.field256 -- 2');
     expect(lastReply(f.client)).toContain('Configuration saved.');
     expect((await f.document.read()).document.bot).toMatchObject({ field256: 2 });
+  } finally { await f.close(); }
+});
+
+it('never writes configuration from a clicked quick reply', async () => {
+  const f = await fixture({ extraFields: { size: 1 } });
+  try {
+    const text = '!!config set bot.size -- 2';
+    await f.receive(text, { segments: [{ type: 'action', data: { id: 'reply-1', payload: text } }, { type: 'text', data: { text } }] });
+    expect(lastReply(f.client)).toMatch(/Type it yourself|请手动输入/u);
+    expect((await f.document.read()).document.bot).toMatchObject({ size: 1 });
+    await f.receive(text);
+    expect((await f.document.read()).document.bot).toMatchObject({ size: 2 });
   } finally { await f.close(); }
 });
 

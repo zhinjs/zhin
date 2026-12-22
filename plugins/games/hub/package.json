@@ -22,6 +22,11 @@
       "development": "./src/index.ts",
       "import": "./lib/index.js"
     },
+    "./kit": {
+      "types": "./lib/kit/index.d.ts",
+      "development": "./src/kit/index.ts",
+      "import": "./lib/kit/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -45,11 +50,12 @@
   "license": "MIT",
   "dependencies": {
     "@zhin.js/console": "workspace:*",
-    "@zhin.js/game-kit": "workspace:*",
+    "@zhin.js/core": "workspace:*",
+    "@zhin.js/kernel": "workspace:*",
+    "@zhin.js/middleware": "workspace:*",
     "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
-    "@zhin.js/tool": "workspace:*",
-    "zod": "^4.6.7"
+    "@zhin.js/tool": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
@@ -69,6 +75,10 @@
         "types": "./lib/index.d.ts",
         "import": "./lib/index.js"
       },
+      "./kit": {
+        "types": "./lib/kit/index.d.ts",
+        "import": "./lib/kit/index.js"
+      },
       "./package.json": "./package.json"
     }
   },
@@ -87,7 +97,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/game-kit",
+        "package": "@zhin.js/plugin-game-hub",
+        "feature": "game",
         "api": "^1.0.0"
       },
       {
@@ -104,6 +115,12 @@
       }
     ],
     "plugins": [],
+    "providers": {
+      "game": {
+        "entry": "./lib/kit/provider.js",
+        "featureApi": "1.0.0"
+      }
+    },
     "metadata": {
       "displayName": "Game Hub",
       "displayNameI18n": {

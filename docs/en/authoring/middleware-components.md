@@ -400,7 +400,7 @@ Lowercase tags map to segment types and their attributes to segment data, with t
 
 ### Case study: games with buttons and numbers
 
-Game plugins (`plugins/games/*` + `@zhin.js/game-kit`) show "write content once, present it per platform capability": button-capable platforms get a keyboard, others get an ASCII board with a "reply 1-9" hint.
+Game plugins (`plugins/games/*` + `@zhin.js/plugin-game-hub/kit`) show "write content once, present it per platform capability": button-capable platforms get a keyboard, others get an ASCII board with a "reply 1-9" hint.
 
 ```ts
 // plugins/games/tic-tac-toe/src/board-view.ts (excerpt)

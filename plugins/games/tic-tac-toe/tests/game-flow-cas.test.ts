@@ -1,4 +1,4 @@
-import { createInMemoryGameDb, SessionRevisionConflictError } from '@zhin.js/game-kit';
+import { createInMemoryGameDb, SessionRevisionConflictError } from '@zhin.js/plugin-game-hub/kit';
 import { createServices } from '../src/session-service.js';
 import { handleMove } from '../src/game-flow.js';
 

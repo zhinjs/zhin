@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildChoiceKeyboard } from '../src/choice-keyboard.js';
+import { buildChoiceKeyboard } from '../../src/kit/choice-keyboard.js';
 
 describe('buildChoiceKeyboard interactionProfile', () => {
   it('menu profile sets command mode on buttons', () => {

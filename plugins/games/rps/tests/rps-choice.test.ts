@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import middleware from '../middlewares/rps-choice/index.ts';
-import { createMemoryGameServices } from '@zhin.js/game-kit';
+import { createMemoryGameServices } from '@zhin.js/plugin-game-hub/kit';
 import { createServices, type SessionService } from '../src/session-service.js';
 
 const replies: string[] = [];

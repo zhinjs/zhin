@@ -3,7 +3,7 @@ import type { SendContent } from '@zhin.js/core/runtime';
 import {
   buildChoiceKeyboard,
   type ChoiceOption,
-} from '@zhin.js/game-kit';
+} from '@zhin.js/plugin-game-hub/kit';
 import { activePlayer, type DungeonState } from './engine.js';
 import type { DungeonSessionRow } from './models.js';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
