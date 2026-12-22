@@ -27,17 +27,46 @@ export function isLoopbackHost(host: string | undefined): boolean {
   return bare.toLowerCase() === 'localhost' || isLoopbackAddress(bare);
 }
 
+/** Whether a `Host` header value or URL authority names this machine (`localhost`, `*.localhost`, loopback IP). */
+export function isLoopbackAuthority(authority: string): boolean {
+  try {
+    const { hostname } = new URL(`http://${authority}`);
+    return hostname.endsWith('.localhost') || isLoopbackHost(hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether an `Origin` header names a page served from this machine. `null` (opaque) never does. */
+export function isLoopbackOrigin(origin: string): boolean {
+  const match = /^https?:\/\/([^/]+)$/iu.exec(origin);
+  return match !== null && isLoopbackAuthority(match[1]!);
+}
+
+/**
+ * Browsers send `Origin` on WebSocket upgrades and non-GET requests. A page from another site runs
+ * on this machine but is not a local caller, so peer-address trust must not extend to it.
+ */
+function isForeignPage(headers: Headers): boolean {
+  const origin = headers.get('origin');
+  return origin !== null && !isLoopbackOrigin(origin);
+}
+
 /**
  * Access check for a plugin socket mounted with `ws(path, { auth: 'protocol' })` (adapter
  * reverse WebSockets: OneBot, NapCat, Milky…) or a protocol webhook. With an access token the
  * peer must present it as `Authorization: Bearer <token>` or `?access_token=<token>`
  * (constant-time compare); without one only loopback peers are admitted, so an unconfigured
  * socket is never public. Proxied traffic (`X-Forwarded-For` / `Forwarded` present) never counts
- * as loopback: a same-host reverse proxy would otherwise make every client local. A {@link WsConnection} can be passed directly; for an HTTP route pass
+ * as loopback: a same-host reverse proxy would otherwise make every client local. Neither does a
+ * browser page from another origin. A {@link WsConnection} can be passed directly; for an HTTP route pass
  * `{ headers: request.headers, url: context.url, remoteAddress: context.remoteAddress }`.
  */
 export function verifyProtocolAccessToken(accessToken: string | undefined, request: ProtocolAuthRequest): boolean {
-  if (!accessToken) return isLoopbackAddress(request.remoteAddress) && !hasForwardingHeaders(request.headers);
+  if (!accessToken) {
+    return isLoopbackAddress(request.remoteAddress)
+      && !hasForwardingHeaders(request.headers) && !isForeignPage(request.headers);
+  }
   const header = request.headers.get('authorization');
   if (typeof header === 'string' && header.startsWith('Bearer ')
     && timingSafeEqualString(header.slice(7).trim(), accessToken)) return true;
