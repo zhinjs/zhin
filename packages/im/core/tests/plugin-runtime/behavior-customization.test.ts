@@ -20,7 +20,7 @@ it.each(['root', 'unselected-child'] as const)('runs the documentation behavior 
     dependencies: { 'zhin.js': '*', '@zhin.js/command': '*' },
     zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts' } });
   try {
-    for (const name of ['adapter', 'command', 'component', 'middleware', 'handler', 'schedule-feature',
+    for (const name of ['adapter', 'command', 'component', 'middleware', 'handler',
       'kernel', 'core', 'permission', 'im', 'runtime', 'tool', 'skill', 'zhin']) {
       const destination = join(project, 'node_modules', name === 'zhin' ? 'zhin.js' : `@zhin.js/${name}`);
       await mkdir(dirname(destination), { recursive: true });

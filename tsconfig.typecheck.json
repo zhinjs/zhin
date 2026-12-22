@@ -371,8 +371,8 @@
       "zhin.js/schedule": [
         "./packages/im/zhin/src/schedule.ts"
       ],
-      "@zhin.js/schedule-feature": [
-        "./packages/im/schedule-feature/src/index.ts"
+      "@zhin.js/core/feature/schedule": [
+        "./packages/im/core/src/feature/schedule/index.ts"
       ],
       "@zhin.js/jsx": [
         "./packages/im/jsx/src/index.ts"
@@ -650,7 +650,7 @@
     "packages/toolkit/testing/tests/types/public.ts",
     "packages/toolkit/testing/tests/test-module-runtime.test.ts",
     "packages/console/pagemanager/tests/client-build/client-build.test.ts",
-    "packages/im/schedule-feature/tests/types/config.ts",
+    "packages/im/core/tests/feature/schedule/types-config.ts",
     "packages/im/kernel/tests/feature/construction-types.fixture.ts",
     "packages/im/agent/tests/types/ai-completion-contract.ts",
     "tests/fixtures/database-types/third-party.ts",

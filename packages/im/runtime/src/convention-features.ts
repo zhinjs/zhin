@@ -11,8 +11,20 @@
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The Feature provider a convention directory needs: a package, plus a `zhin.providers` name for a named one. */
+export interface ConventionFeature {
+  readonly package: string;
+  readonly feature?: string;
+}
+
+/** Convention directories whose provider is a named one (`zhin.providers.<feature>` of the package). */
+export const CONVENTION_FEATURES: Readonly<Record<string, ConventionFeature>> = Object.freeze({
+  schedules: Object.freeze({ package: '@zhin.js/core', feature: 'schedule' }),
+});
+
 /**
- * Feature package that discovers each convention directory at a Plugin package root.
+ * Package that ships the Feature provider of each convention directory (the dependency a Plugin
+ * declares). Directories missing from {@link CONVENTION_FEATURES} use the package's own provider.
  *
  * Only directories with a real provider belong here: an entry makes the package a required Feature.
  * `hooks/` has none yet (`defineHook()` modules are not loaded), so it must not infer anything.
@@ -22,7 +34,7 @@ export const CONVENTION_FEATURE_PACKAGES: Readonly<Record<string, string>> = Obj
   components: '@zhin.js/component',
   middlewares: '@zhin.js/middleware',
   handlers: '@zhin.js/handler',
-  schedules: '@zhin.js/schedule-feature',
+  schedules: '@zhin.js/core',
   tools: '@zhin.js/tool',
   'prompt-sections': '@zhin.js/prompt-section',
   mcps: '@zhin.js/mcp-feature',
@@ -34,6 +46,8 @@ export const CONVENTION_FEATURE_PACKAGES: Readonly<Record<string, string>> = Obj
 /** A Feature reference implied by a convention directory rather than written in `zhin.features`. */
 export interface InferredFeatureReference {
   readonly package: string;
+  /** `zhin.providers` name when the directory's provider is a named one. */
+  readonly feature?: string;
   /** The convention directory (relative to the package root) that implied the reference. */
   readonly directory: string;
 }
@@ -69,10 +83,19 @@ export function inferConventionFeatureReferences(
     return [];
   }
   const inferred: InferredFeatureReference[] = [];
-  for (const [directory, featurePackage] of Object.entries(CONVENTION_FEATURE_PACKAGES)) {
-    if (isDirectory(join(packageRoot, directory))) inferred.push(Object.freeze({ package: featurePackage, directory }));
+  for (const directory of Object.keys(CONVENTION_FEATURE_PACKAGES)) {
+    if (isDirectory(join(packageRoot, directory))) inferred.push(Object.freeze({ ...conventionFeature(directory), directory }));
   }
   return Object.freeze(inferred);
+}
+
+/** The Feature provider reference a convention directory implies. */
+export function conventionFeature(directory: string): ConventionFeature {
+  const named = CONVENTION_FEATURES[directory];
+  if (named) return named;
+  const featurePackage = CONVENTION_FEATURE_PACKAGES[directory];
+  if (!featurePackage) throw new TypeError(`Unknown convention directory: ${directory}`);
+  return Object.freeze({ package: featurePackage });
 }
 
 function isDirectory(path: string): boolean {

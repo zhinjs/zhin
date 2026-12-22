@@ -188,7 +188,7 @@ Console **Operations → Scheduled tasks** reads these optional fields: `title` 
 
 When a capability in a convention folder needs a strongly typed plugin config `TConfig`, alongside `command.withConfig<TConfig>()`, `middleware.withConfig<TConfig>()`, `component.withConfig<TConfig>()` and `defineAgentTool.withConfig<TConfig>()`, handlers, schedules and MCP servers also provide `handler.withConfig<TConfig>()`, `schedule.withConfig<TConfig>()` and `defineMcp.withConfig<TConfig>()`.
 
-A job has no incoming message to reply to; send messages with proactive delivery (see [definePlugin · Send messages proactively](./define-plugin.md)). Data that must survive restarts belongs in persistent storage such as the database — never cache `ctx` or client objects. Full examples: [Schedule Feature](https://github.com/zhinjs/zhin/blob/main/packages/im/schedule-feature/README.md) and the [persistent reminder plugin](https://github.com/zhinjs/zhin/blob/main/plugins/utils/reminder/README.md).
+A job has no incoming message to reply to; send messages with proactive delivery (see [definePlugin · Send messages proactively](./define-plugin.md)). Data that must survive restarts belongs in persistent storage such as the database — never cache `ctx` or client objects. Full example: the [persistent reminder plugin](https://github.com/zhinjs/zhin/blob/main/plugins/utils/reminder/README.md).
 
 ### adapters/: connecting a new platform
 
@@ -320,7 +320,7 @@ A capability's full id is `owner\0feature\0localName` (`\0`-separated). `target:
 | `skills/` | subfolder + `SKILL.md` | one level | server | `@zhin.js/skill` | `zhin.skill` | Markdown text |
 | `agents/` | `<name>/agent.json` + 3 core Markdown files | one level | server | `@zhin.js/agent-feature` | `zhin.agent` | folder-based Agent definition |
 | `mcps/` | `<name>/index.ts` | named folder | server | `@zhin.js/mcp-feature` | `zhin.mcp` | `defineMcp(...)` |
-| `schedules/` | `<name>/index.ts` | named folder | server | `@zhin.js/schedule-feature` | `zhin.schedule` | `schedule(...)` |
+| `schedules/` | `<name>/index.ts` | named folder | server | `@zhin.js/core` (`feature: 'schedule'`) | `zhin.schedule` | `schedule(...)` |
 | `pages/` | `<name>/index.ts(x)`; `nav` / `footer` are layout slots | named folder | client | `@zhin.js/page` / `@zhin.js/layout` | `zhin.page` / `zhin.layout` | page artifacts |
 
 Apps depending on `zhin.js` import `define*` from facade subpaths: `zhin.js/command`, `zhin.js/middleware`, `zhin.js/handler`, `zhin.js/adapter`, `zhin.js/component`, plus `definePlugin` from `zhin.js`.

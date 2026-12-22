@@ -5,7 +5,7 @@
 ## 安装
 
 ```bash
-pnpm add @zhin.js/command @zhin.js/schedule-feature
+pnpm add @zhin.js/command @zhin.js/core
 zhin install @zhin.js/plugin-ledger
 ```
 
@@ -13,7 +13,6 @@ zhin install @zhin.js/plugin-ledger
 
 ```json
 {
-  "features": [{ "package": "@zhin.js/schedule-feature" }],
   "plugins": [
     { "package": "@zhin.js/plugin-ledger", "instanceKey": "ledger" }
   ]

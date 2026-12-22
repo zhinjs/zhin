@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   CONVENTION_FEATURE_PACKAGES,
+  conventionFeature,
   inferConventionFeatureReferences,
   NodePackageResolver,
   PackageResolutionError,
@@ -39,6 +40,16 @@ describe('convention Feature inference', () => {
       }
     }
     expect(Object.values(CONVENTION_FEATURE_PACKAGES).filter((name) => !names.has(name))).toEqual([]);
+  });
+
+  it('maps schedules/ to the named schedule provider of @zhin.js/core', async () => {
+    const root = await directoryWith(['schedules/daily']);
+    expect(inferConventionFeatureReferences(root, { type: 'plugin' })).toEqual([
+      { package: '@zhin.js/core', feature: 'schedule', directory: 'schedules' },
+    ]);
+    expect(CONVENTION_FEATURE_PACKAGES.schedules).toBe('@zhin.js/core');
+    expect(conventionFeature('schedules')).toEqual({ package: '@zhin.js/core', feature: 'schedule' });
+    expect(conventionFeature('commands')).toEqual({ package: '@zhin.js/command' });
   });
 
   it('does not infer when features is listed, even as an empty list', async () => {

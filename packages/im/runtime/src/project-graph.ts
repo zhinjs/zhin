@@ -158,10 +158,13 @@ export class ProjectGraphService {
     // Root already inherits it from the platform carrier (which keeps its api range).
     const inferredFrom = new Map<string, string>();
     const inferred = inferConventionFeatureReferences(pkg.root, manifest)
-      .filter((reference) => !featureRefs.some((item) => item.package === reference.package));
-    for (const reference of inferred) inferredFrom.set(reference.package, reference.directory);
+      .filter((reference) => !featureRefs.some((item) => featureReferenceLabel(item) === featureReferenceLabel(reference)));
+    for (const reference of inferred) inferredFrom.set(featureReferenceLabel(reference), reference.directory);
     if (inferred.length > 0) {
-      featureRefs = mergeFeatureReferences(featureRefs, inferred.map((reference) => Object.freeze({ package: reference.package })));
+      featureRefs = mergeFeatureReferences(featureRefs, inferred.map((reference) => Object.freeze({
+        package: reference.package,
+        ...(reference.feature !== undefined ? { feature: reference.feature } : {}),
+      })));
     }
 
     const featureLabels = new Set<string>();
@@ -174,14 +177,14 @@ export class ProjectGraphService {
           );
         }
         featureLabels.add(label);
-        const directory = inferredFrom.get(reference.package);
+        const directory = inferredFrom.get(label);
         let resolved: ResolvedPackage | undefined;
         try {
           resolved = await this.#resolveFeatureReference(pkg, reference, featureCarrier);
         } catch (error) {
           if (directory === undefined || !(error instanceof PackageResolutionError)) throw error;
           throw new PackageResolutionError(
-            `${error.message} (Feature ${reference.package} is inferred from the convention directory ${directory}/ `
+            `${error.message} (Feature ${label} is inferred from the convention directory ${directory}/ `
             + `of ${pkg.name}; install it and declare it as a dependency, or remove ${directory}/)`,
             error.request ?? reference.package,
           );

@@ -1841,7 +1841,7 @@
         "zhin.js": "^1.11.20",
         "@zhin.js/command": "^1.5.10",
         "@zhin.js/middleware": "^1.1.32",
-        "@zhin.js/schedule-feature": "^1.1.29"
+        "@zhin.js/core/feature/schedule": "^1.1.29"
       }
     },
     {
@@ -2097,7 +2097,7 @@
         "@zhin.js/command": "^1.5.10",
         "@zhin.js/handler": "^1.1.31",
         "@zhin.js/middleware": "^1.1.32",
-        "@zhin.js/schedule-feature": "^1.1.29"
+        "@zhin.js/core/feature/schedule": "^1.1.29"
       }
     },
     {
@@ -2141,7 +2141,7 @@
         "@zhin.js/tool": "^1.1.35",
         "@zhin.js/skill": "^1.1.30",
         "@zhin.js/command": "^1.5.10",
-        "@zhin.js/schedule-feature": "^1.1.29"
+        "@zhin.js/core/feature/schedule": "^1.1.29"
       }
     },
     {
@@ -2349,7 +2349,7 @@
         "@zhin.js/tool": "^1.1.35",
         "@zhin.js/skill": "^1.1.30",
         "@zhin.js/command": "^1.5.10",
-        "@zhin.js/schedule-feature": "^1.1.29"
+        "@zhin.js/core/feature/schedule": "^1.1.29"
       }
     },
     {

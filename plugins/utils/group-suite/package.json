@@ -65,8 +65,7 @@
     "@zhin.js/middleware": "workspace:^",
     "@zhin.js/page": "workspace:^",
     "zhin.js": "workspace:^",
-    "@zhin.js/handler": "workspace:^",
-    "@zhin.js/schedule-feature": "workspace:^"
+    "@zhin.js/handler": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@zhin.js/command": {
@@ -79,9 +78,6 @@
       "optional": true
     },
     "@zhin.js/handler": {
-      "optional": true
-    },
-    "@zhin.js/schedule-feature": {
       "optional": true
     }
   },
@@ -132,7 +128,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/schedule-feature",
+        "package": "@zhin.js/core",
+        "feature": "schedule",
         "api": "^1.0.0"
       },
       {

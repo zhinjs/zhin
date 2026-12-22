@@ -44,6 +44,7 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/queue-runtime` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/satori` | removed | raster rendering now comes from `@zhin.js/components/html` | depend on `@zhin.js/components` and `@pixel.js/shotium`, remove the dependency |
 | `@zhin.js/scaffold-wizard` | merged into `create-zhin-app` | `create-zhin-app/wizard` | rewrite the imports, depend on `create-zhin-app`; if `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` lists `@zhin.js/*`, add `create-zhin-app` |
+| `@zhin.js/schedule-feature` | merged into `@zhin.js/core` | `@zhin.js/core/feature/schedule`; in `zhin.features` write `{ package: '@zhin.js/core', feature: 'schedule' }` (or omit `features` and let `schedules/` infer it) | rewrite imports and the manifest, remove the dependency |
 | `@zhin.js/sensitive-filter` | removed | `@zhin.js/plugin-content-moderation` | depend on and configure it, remove the old dependency and its plugin configuration |
 | `@zhin.js/storage-port` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/tailwind` | merged into `@zhin.js/components` | `@zhin.js/components/tailwind` | rewrite the imports, depend on `@zhin.js/components` |

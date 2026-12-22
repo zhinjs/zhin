@@ -1,4 +1,4 @@
-import { defineSchedule } from '@zhin.js/schedule-feature';
+import { defineSchedule } from '@zhin.js/core/feature/schedule';
 import { DEADLINE_CRON, runDeadlineSweep } from '../../src/deadline-job.js';
 
 export default defineSchedule({

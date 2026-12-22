@@ -192,7 +192,7 @@ done < names.txt
 - [ ] `@zhin.js/http` — `packages/host/http`
 - [ ] `@zhin.js/mcp` — `packages/host/mcp`
 
-### `packages/im/`（21）
+### `packages/im/`（20）
 
 - [ ] `@zhin.js/adapter` — `packages/im/adapter`
 - [ ] `@zhin.js/agent` — `packages/im/agent`
@@ -211,7 +211,6 @@ done < names.txt
 - [ ] `@zhin.js/permission` — `packages/im/permission`
 - [ ] `@zhin.js/prompt-section` — `packages/im/prompt-section`
 - [ ] `@zhin.js/runtime` — `packages/im/runtime`
-- [ ] `@zhin.js/schedule-feature` — `packages/im/schedule-feature`
 - [ ] `@zhin.js/skill` — `packages/im/skill`
 - [ ] `@zhin.js/tool` — `packages/im/tool`
 - [ ] `zhin.js` — `packages/im/zhin`

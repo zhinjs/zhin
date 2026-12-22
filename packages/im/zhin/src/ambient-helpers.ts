@@ -60,7 +60,7 @@ import {
   type ScheduleDefiner,
   type ScheduleDefinition,
   type ScheduleShorthandOptions,
-} from '@zhin.js/schedule-feature';
+} from '@zhin.js/core/feature/schedule';
 import {
   component as coreComponent,
   type ComponentCall,

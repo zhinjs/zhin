@@ -9,6 +9,7 @@ import { deriveEntrylessPluginName, EntrylessPluginNameError, zhinExportTarget }
 import {
   CONVENTION_ASSET_DIRECTORIES,
   CONVENTION_FEATURE_PACKAGES,
+  conventionFeature,
   CONVENTION_SOURCE_DIRECTORIES,
 } from '../commands/new-plugin-manifest.js';
 import { filesWhitelistIncludes } from './files-whitelist.js';
@@ -225,7 +226,8 @@ function checkCapabilityFeatures(
       if (typeof item === 'string') {
         declaredFeatures.add(item);
       } else if (item && typeof item === 'object' && typeof (item as { package?: unknown }).package === 'string') {
-        declaredFeatures.add((item as { package: string }).package);
+        const reference = item as { package: string; feature?: unknown };
+        declaredFeatures.add(typeof reference.feature === 'string' ? `${reference.package}#${reference.feature}` : reference.package);
       }
     }
   }
@@ -237,9 +239,12 @@ function checkCapabilityFeatures(
     if (asset.includes('/')) activeDirectories.add(asset.split('/')[0]!);
   }
   for (const directory of activeDirectories) {
-    const featurePackage = CONVENTION_FEATURE_PACKAGES[directory];
-    if (featurePackage && !declaredFeatures.has(featurePackage)) {
-      problems.warnings.push(`约定目录 ${directory}/ 存在能力源码，但 zhin.features 未声明 ${featurePackage}（写了 features 时不做推断：声明它，或省略 features 交给约定目录推断）`);
+    if (!CONVENTION_FEATURE_PACKAGES[directory]) continue;
+    const feature = conventionFeature(directory);
+    const label = feature.feature === undefined ? feature.package : `${feature.package}#${feature.feature}`;
+    if (!declaredFeatures.has(label)) {
+      const reference = feature.feature === undefined ? feature.package : `{ package: ${feature.package}, feature: ${feature.feature} }`;
+      problems.warnings.push(`约定目录 ${directory}/ 存在能力源码，但 zhin.features 未声明 ${reference}（写了 features 时不做推断：声明它，或省略 features 交给约定目录推断）`);
     }
   }
 }

@@ -652,7 +652,7 @@ describe('check-architecture-layers.mjs wiring', () => {
     expect(source).toMatch(/findUndeclaredWorkspaceImports\(/u);
     expect(source).toContain("'packages/im/harness'");
     expect(source).toContain("'packages/im/permission'");
-    expect(source).toContain("'packages/im/schedule-feature'");
+    expect(source).not.toContain("'packages/im/schedule-feature'");
     expect(layers['packages/im/harness']).toBeDefined();
     expect(layers['packages/im/workroom']).toBeUndefined();
     expect(packageNameToPath['@zhin.js/harness']).toBe('packages/im/harness');
