@@ -268,7 +268,8 @@ async function ensureAgentTurnIndexes(database: StructuredDatabase): Promise<voi
   await ensureDatabaseIndex(database, 'agent_sessions', 'agent_sessions_session', [{ name: 'session_id', text: true }]);
   // `agent_messages_session_time` cannot serve "latest row id of a session" without sorting it.
   await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_session_id', [{ name: 'session_id', text: true }, { name: 'id' }]);
-  await ensureDatabaseIndex(database, 'agent_summaries', 'agent_summaries_session_time', [{ name: 'session_id', text: true }, { name: 'created_at' }]);
+  // Not on created_at: reading it backwards would flip summaries saved in the same millisecond (the table has no id).
+  await ensureDatabaseIndex(database, 'agent_summaries', 'agent_summaries_session', [{ name: 'session_id', text: true }]);
   await ensureDatabaseIndex(database, 'ai_user_profiles', 'ai_user_profiles_user', [{ name: 'user_id', text: true }]);
   await ensureDatabaseIndex(database, 'ai_user_relations', 'ai_user_relations_user', [{ name: 'user_id', text: true }, { name: 'platform', text: true }]);
   await ensureDatabaseIndex(database, 'ai_session_profiles', 'ai_session_profiles_scene', [{ name: 'scene_key', text: true }, { name: 'platform', text: true }]);

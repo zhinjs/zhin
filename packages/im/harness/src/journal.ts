@@ -709,8 +709,9 @@ export class DatabaseEngagementJournal implements EngagementJournal {
   readonly #serial = new KeyedSerializer();
   /**
    * Next seq of engagements this instance is appending to, so only an engagement's first append
-   * reads the table. Only touched inside `#serial`. A stale value (another process appended) hits
-   * the unique key and is re-read.
+   * reads the table. Only touched inside `#serial`. If another process appended, the insert hits
+   * the unique key and the seq is re-read. Engagement ids are run-scoped, so only one process
+   * appends to an engagement in practice.
    */
   readonly #knownNextSeq = new Map<EngagementId, number>();
 
