@@ -5,8 +5,8 @@ layout: home
 <ZhinHero tagline="用 TypeScript 写一次，让你的 Bot 同时跑在 QQ、微信、飞书、钉钉、Discord、Telegram 等 20+ 平台。文件即能力、跨平台 JSX 互动卡片、Generation 热重载、按需 AI Agent —— 浏览器里一站管理。" />
 
 <ZhinTerminal>
-<b>$</b> npm create zhin-app my-bot -y && cd my-bot && pnpm dev<br>
-<span>✔ Bot 已启动 —— 打开 http://127.0.0.1:8068/sandbox 立即开聊（无需平台账号或模型 Key）</span>
+<b>$</b> npm create zhin-app my-bot -- -y && cd my-bot && pnpm dev<br>
+<span>✔ Bot 已启动 —— 打开终端里的 Console 链接即可在沙盒开聊（无需平台账号或模型 Key）</span>
 </ZhinTerminal>
 
 <ZhinRolePaths heading="从眼下的需求开始" intro="不用先学完整套概念，挑一个目标直接动手。" :items="[
@@ -32,8 +32,8 @@ export default command({
   execute: ({ params }) => (
     <card title={`📊 ${params.topic}`}>
       <text>点击按钮（或回复对应序号）：</text>
-      <button label="👍 赞成" onClick={(m) => `${m.$sender.name} 投了赞成`} />
-      <button label="🤔 再议" onClick={(m) => `${m.$sender.name} 投了再议`} />
+      <button label="👍 赞成" onClick={(m) => `${m.sender?.name} 投了赞成`} />
+      <button label="🤔 再议" onClick={(m) => `${m.sender?.name} 投了再议`} />
     </card>
   ),
 });
@@ -56,12 +56,12 @@ my-bot/
 **3 步跑通本地开发**（无需任何平台账号或模型 Key）：
 
 ```bash
-npm create zhin-app my-bot -y
+npm create zhin-app my-bot -- -y
 cd my-bot && pnpm dev
 ```
 
-1. **直接开聊**：打开 `http://127.0.0.1:8068/sandbox` 发送 `/hello`
-2. **完整后台**：或打开 [console.zhin.dev](https://console.zhin.dev)，填入 `http://127.0.0.1:8068`，第一次用 `.env` 中的 `HTTP_TOKEN`（初始化令牌）创建所有者账号，之后用账号登录
+1. **创建账号**：打开终端打印的 Console 链接，保持默认数据库，创建所有者账号
+2. **直接开聊**：在 Console 打开侧栏「会话」，发送 `/hello`
 3. **热重载扩展**：修改 `commands/` 下的文件并保存，无需重启即刻生效
 
 **接下来读哪里**

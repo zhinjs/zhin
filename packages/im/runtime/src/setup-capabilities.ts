@@ -45,8 +45,12 @@ export function addCapabilitySlot(
   capabilities: Map<CapabilityId, CapabilitySlot>,
   slot: Readonly<CapabilitySlot>,
 ): void {
-  if (capabilities.has(slot.id)) {
-    throw new Error(`Duplicate Capability Slot: ${slot.id}`);
+  const existing = capabilities.get(slot.id);
+  if (existing) {
+    const sources = existing.source === slot.source ? `twice in ${slot.source}` : `in ${existing.source} and ${slot.source}`;
+    throw new Error(
+      `Duplicate ${slot.feature.replace(/^zhin\./u, '')} "${slot.localName}" (${slot.owner}): declared ${sources}; rename or remove one of them`,
+    );
   }
   capabilities.set(slot.id, slot);
 }

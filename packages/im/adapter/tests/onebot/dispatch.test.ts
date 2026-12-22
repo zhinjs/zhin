@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { EndpointEventEmitter } from '@zhin.js/adapter';
-import type { IncomingRequest } from '@zhin.js/core';
-import { receiveOneBotLikeSideEvent } from '../src/dispatch.js';
+import type { EndpointEventEmitter } from '../../src/index.js';
+import type { OneBotLikeRequest } from '../../src/onebot/index.js';
+import { receiveOneBotLikeSideEvent } from '../../src/onebot/dispatch.js';
 
 describe('receiveOneBotLikeSideEvent gateway', () => {
   it('expires request action ports when gateway dispatch settles', async () => {
-    let captured: IncomingRequest | undefined;
+    let captured: OneBotLikeRequest | undefined;
     const approve = vi.fn(async () => undefined);
     const emit: EndpointEventEmitter = async (name, payload) => {
-      if (name === 'request.receive') captured = payload as IncomingRequest;
+      if (name === 'request.receive') captured = payload as OneBotLikeRequest;
     };
     await receiveOneBotLikeSideEvent(emit, {
       adapter: 'onebot11',
@@ -23,12 +23,12 @@ describe('receiveOneBotLikeSideEvent gateway', () => {
   it('keeps request dispatch alive until fire-and-forget actions settle', async () => {
     let release!: () => void;
     const action = new Promise<void>((resolve) => { release = resolve; });
-    let captured: IncomingRequest | undefined;
+    let captured: OneBotLikeRequest | undefined;
     const approve = vi.fn(() => action);
     let dispatchSettled = false;
     const emit: EndpointEventEmitter = async (name, payload) => {
       if (name !== 'request.receive') return;
-      const request = payload as IncomingRequest;
+      const request = payload as OneBotLikeRequest;
       captured = request;
       void request.$approve();
     };

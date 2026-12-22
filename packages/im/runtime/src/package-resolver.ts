@@ -127,7 +127,7 @@ export class NodePackageResolver implements PackageResolver {
     throw new PackageResolutionError(
       specification.startsWith('workspace:')
         ? `Workspace dependency ${request} declared by ${from.name} is missing`
-        : `Cannot resolve ${request} from ${from.name}`,
+        : `Cannot resolve ${request} from ${from.name}: it is declared but not installed; run pnpm install`,
       request,
     );
   }
@@ -211,7 +211,7 @@ function declaredDependency(request: string, pkg: PackageJson): string {
   );
   if (!specification) {
     throw new PackageResolutionError(
-      `${pkg.name} references ${request} in zhin manifest but does not declare it as a package dependency`,
+      `${pkg.name} references ${request} in zhin manifest but does not declare it as a package dependency; run pnpm add ${request}`,
       request,
     );
   }

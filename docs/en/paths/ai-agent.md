@@ -76,7 +76,7 @@ import { defineAgentTool } from '@zhin.js/tool';
 
 export default defineAgentTool<{ city: string }>({
   description: 'Get current weather for a city',
-  parameters: Schema.object({
+  inputSchema: Schema.object({
     city: Schema.string().required().description('City name, e.g. Shanghai'),
   }),
   requiresApproval: 'never',

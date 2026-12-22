@@ -68,6 +68,17 @@ describe.each(['memory', 'sqlite'] as const)('%s compaction checkpoint provenanc
     expect(JSON.stringify(rows.at(-1)!.payload)).toContain('[Session snapshot]');
   });
 
+  it('recovers when stored rows were deleted behind a context held in memory', async () => {
+    if (kind !== 'sqlite') return;
+    await repo.loadContext(sessionId);
+    const [oldest] = await repo.loadMessageRows(sessionId);
+    await db!.models.get('agent_messages')!.delete().where({ id: oldest!.id });
+    const stale = (await repo.loadContext(sessionId)).messages;
+    expect(await repo.saveCompactionSummary(sessionId, 'refused', stale.slice(0, 1))).toBe(false);
+    const fresh = (await repo.loadContext(sessionId)).messages;
+    expect(await repo.saveCompactionSummary(sessionId, 'saved', fresh.slice(0, 1))).toBe(true);
+  });
+
   it('does not cut off a retained branch summary from its raw anchor', async () => {
     const rows = await repo.loadMessageRows(sessionId);
     await repo.saveSummary(sessionId, 'branch', { branchAnchorMessageId: rows[2]!.id });

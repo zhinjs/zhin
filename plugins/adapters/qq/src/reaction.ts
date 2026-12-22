@@ -1,4 +1,4 @@
-import { QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
+import { QQ_FACE_REACTIONS } from '@zhin.js/adapter/onebot';
 import { buildNotice, composeSideEventName, senderFromId, type IncomingNotice } from '@zhin.js/core';
 
 /**

@@ -46,7 +46,7 @@ import {
 } from '../utils/log-filter.js';
 import { previewUpdate, renderUpdatePreview } from '../utils/update-preview.js';
 import { projectReleaseCheck } from '../utils/release-shortfalls.js';
-import { requireProjectRoot } from '../utils/project-root.js';
+import { missingConfigMessage, requireProjectRoot } from '../utils/project-root.js';
 import { runRuntimeStart, splitStartArguments } from './runtime-start.js';
 
 export { splitStartArguments };
@@ -121,6 +121,8 @@ export const startCommand = new Command('start')
         process.stdout.write(`网关已在运行。\n${renderStatus(running, Date.now(), { setupToken }).join('\n')}\n`);
         return;
       }
+      const missingConfig = missingConfigMessage(root);
+      if (missingConfig) throw new Error(missingConfig);
       const started = await startGatewayDaemon({ root, args: rest });
       const setupToken = await setupTokenFor(root, started.status, parsed.environment);
       process.stdout.write(`✓ 网关已在后台启动（pid ${started.pid}）\n${renderStatus(started.status, Date.now(), { setupToken }).join('\n')}\n`);

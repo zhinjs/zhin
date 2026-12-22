@@ -371,7 +371,7 @@ export function parseMiddlewareDefinition(value: unknown): MiddlewareDefinition 
 }
 
 function invalidMiddleware(): TypeError {
-  return new TypeError('Middleware module must default-export defineMiddleware(...)');
+  return new TypeError('Middleware module must default-export a middleware: export default middleware(async (context, next) => { … }), without a name');
 }
 
 function validAdapterName(adapter: unknown): boolean {

@@ -152,7 +152,7 @@ plugins:
   my-plugin: ./plugins/my-plugin
 ```
 
-Then `pnpm dev`. Editing files in convention directories such as `commands/` or `tools/` reloads that capability (log `hmr_reload | scope: capability`). Editing a shared `src/` helper logs `restartRequired`, and dev mode restarts the process. If the plugin's zhin versions differ from the bot's, pnpm installs two copies and `zhin doctor` reports it; align the versions first.
+Then `pnpm dev`. Editing files in convention directories such as `commands/` or `tools/` reloads that capability (log `hmr_reload | scope: capability`). Editing a shared `src/` helper makes dev mode restart the instance. If the plugin's zhin versions differ from the bot's, pnpm installs two copies and `zhin doctor` reports it; align the versions first.
 
 Afterwards remove the `plugins/my-plugin` link and the `plugins` entry, then run `pnpm install`.
 
@@ -181,7 +181,7 @@ Notes:
 - Neither side's `package.json` or lockfile changes, and no `pnpm install` runs;
 - running `pnpm install` in the plugin restores its own dependencies; run `zhin dev link` again afterwards (idempotent);
 - keep the bot's zhin versions inside the plugin's `peerDependencies` ranges; while linked, the plugin's unit tests also use the bot's copies;
-- editing a shared `src/` module restarts the runtime (`restartRequired`); editing a convention file reloads just that capability;
+- editing a shared `src/` module restarts the instance; editing a convention file reloads just that capability;
 - temp, swap, lock and backup files that editors write while saving never trigger a reload: `.!<digits>!*` (e.g. `.!97910!index.ts`), `*.swp` / `*.swo` / `*.swx`, Vim's `4913` probe file, `*~`, Emacs `.#*`, `*.tmp`, and JetBrains `*___jb_tmp___` / `*___jb_old___`. Only the file name is checked, so ordinary sources such as `tmp.ts` or `foo.tmp.ts` still reload.
 
 ## 6. Ports and clean exit

@@ -28,12 +28,20 @@
     "export type{PendingRpc,PendingRpcOptions,PendingRpcRequest,PendingRpcEnvelope,PendingRpcTransport}from './pending-rpc.js';",
     "export{InboundDeduper,InboundMessageDeduper,type InboundDeduperOptions,type InboundMessageDeduperOptions}from './inbound-deduper.js';",
     "export{TtlLookupCache,type TtlLookupCacheOptions}from './ttl-lookup-cache.js';",
+    "export{composeSideEventName,parseSideEventName,senderFromId,sideEventConversation,type SideEventParts}from './side-event-parts.js';",
     "export{consoleAccountTarget,ownedConsoleAdapter,mutateConsoleAdapter,prepareConsoleAdapterMutation,type AdapterConsoleMutation,type AdapterConsoleConfigAction}from './adapter-runtime-console.js';",
     "export{createPendingRpc}from './pending-rpc.js';",
     "export{default}from './provider.js';",
     "export{endpointEventGatewayToken}from './endpoint.js';",
     "export{endpointSpec,createEndpointSpecification,isEndpoint}from './endpoint-specification.js';",
     "export{promoteInboundMessagePayload,extractReplyIdFromSegment,extractMentionTargetFromSegment}from './inbound-promotion.js';"
+  ],
+  "adapter/onebot": [
+    "export * from './dispatch.js';",
+    "export * from './maps.js';",
+    "export * from './normalize.js';",
+    "export * from './reactions.js';",
+    "export type{OneBotLikeNotice,OneBotLikeRequest,OneBotLikeSystemEvent}from './events.js';"
   ],
   "agent-feature": [
     "export * from './agent-index.js';",
@@ -384,6 +392,7 @@
     "export * from './root-config-document.js';",
     "export * from './root-config-file.js';",
     "export * from './root-controller.js';",
+    "export * from './row-retention.js';",
     "export * from './schedule-host.js';",
     "export * from './shared-lifetime.js';",
     "export * from './snapshot.js';",

@@ -6,12 +6,12 @@ This page takes you from zero to a running Zhin Bot, then shows how to drop para
 
 ## Start in 10 lines {#start-simple}
 
-Just testing an idea? One `plugin.ts` is enough — no config file, database, or API key ([full example](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
+Commands can all live in one `plugin.ts`, with no database or API key ([full example](https://github.com/zhinjs/zhin/tree/main/examples/single-file-bot)). Create a project as in [step 1](#_1-create-and-start), then put these lines into its `plugin.ts`:
 
 ```ts
 import { command } from 'zhin.js';
 
-command('hello', () => 'Hello from single-file-bot! 👋', { description: 'Say hello' });
+command('hi', () => 'Hello from Zhin! 👋', { description: 'Say hello' });
 command(
   'greet',
   async ({ prompt }) => {
@@ -22,7 +22,7 @@ command(
 );
 ```
 
-When you split into folders later, move it to `commands/hello/index.ts` as `export default command(() => ..., { description: 'Say hello' })` — the same call without the name (see [Single-file style](../authoring/conventions.md#single-file)).
+When you split into folders later, move it to `commands/hi/index.ts` as `export default command(() => ..., { description: 'Say hello' })` — the same call without the name (see [Single-file style](../authoring/conventions.md#single-file)).
 
 Grow only when you need to:
 - **More commands & platforms** → `npm create zhin-app` below (`<10MB` IM core · [IM Bot path](../paths/im-bot.md))
@@ -42,7 +42,7 @@ cd my-bot
 pnpm dev
 ```
 
-The terminal asks three things only: project language, project name, and the bootstrap token (random by default; press Enter to accept). You get a minimal project — IM core plus the Console Host, with no database driver, adapter or AI dependencies; the database, platforms and AI are configured in the Console. Creation ends with the start command and a Console link:
+The terminal asks three things only: project language, project name, and the bootstrap token (random by default; press Enter to accept). You get a minimal project: the IM core, the Console Host and Sandbox (a simulated chat window in the browser, no platform account needed). The database, chat platforms and AI are configured in the Console. Creation ends with the start command and a Console link:
 
 ```text
 ✔ Project created: my-bot
@@ -55,8 +55,8 @@ The token sits after `#`, so it is never sent to console.zhin.dev's server. `-y`
 
 `pnpm dev` is `zhin start --foreground --watch source config`: it starts the **management gateway** in the foreground, and the gateway launches the **Zhin instance** (your Bot). The gateway listens on the HTTP port and handles Console sign-in and setup; the instance runs plugins and adapters and hot-reloads your code. Ctrl+C stops both. To keep the terminal free, run `npx zhin start` (background) and manage it with `npx zhin status`, `npx zhin logs -f` and `npx zhin stop`, see [zhin start](../cli/runtime.md).
 
-::: tip Skip the adapter step in the Console
-For scripts, or to chat right away, install Sandbox (a simulated chat window in the browser) at creation time: `npm create zhin-app my-bot -- -y --adapter sandbox`. See the [create-zhin-app README](https://github.com/zhinjs/zhin/tree/main/packages/toolkit/create-zhin) for `--database`, `--adapter`, `--ai` and the other flags.
+::: tip Choose the database, platforms or AI at creation time
+Scripts can set everything up at once with `--database`, `--adapter`, `--ai` and the other flags, see the [create-zhin-app README](https://github.com/zhinjs/zhin/tree/main/packages/toolkit/create-zhin). `--adapter` installs only the adapters you list; to keep Sandbox as well, write `--adapter sandbox,qq`.
 :::
 
 ## 2. Finish setup in the Console
@@ -65,18 +65,16 @@ Once `pnpm dev` is running, open the link above (lost it? Open [console.zhin.dev
 
 1. **Database**: keep the default SQLite (stored in `.zhin/data.sqlite`).
 2. **Owner account**: choose a username and password and sign in; the bootstrap token stops working after this, and you sign in with the account from then on.
-3. **AI**: skip it for now; enable it later from the Console or with `npx zhin setup --ai`.
-4. **Chat platforms**: pick **Sandbox** — no platform account needed.
-5. **Finish**: a summary, then Home.
+3. **Getting started**: once signed in you see three things to do: try a chat, connect an AI model, connect a chat platform. Do the first one now; the others can be skipped.
 
-Every step can be skipped: set up AI later under **AI & models**, and connect chat platforms from **Connect platform account** in **Accounts and conversations**. The credential and permissions each step needs are described in [Console setup and onboarding](../console/onboarding.md).
+You can come back to them any time: AI with `npx zhin setup --ai` or the Console's AI page, chat platforms with `npx zhin setup --adapters` or the plugin marketplace. The credential and permissions each step needs are described in [Console setup and onboarding](../console/onboarding.md).
 
 ## 3. Send `/hello` to verify
 
 Pick either way:
 
 - **Option A: Console Sandbox (recommended)**
-  In the Console you signed in to in the previous step, open **Conversations → Sandbox** in the sidebar and send `/hello`.
+  In the Console you signed in to in the previous step, open **Conversations** in the sidebar and send `/hello`.
 - **Option B: Standalone Sandbox page**
   Open `http://127.0.0.1:8068/sandbox` in your browser. This page does not use the Console sign-in: once setup created the owner, the `HTTP_TOKEN` in `.env` is refused, so it needs a Console API token — issue one under your user name → **Personal settings** (`/account`) in the Console, paste it into the box at the top right and click save; when the status reads `connected`, send `/hello`. While it is not connected the send button is disabled and the page says why.
 
@@ -140,8 +138,8 @@ export default command({
   execute: () => (
     <card title="⚡ Daily Check-in">
       <text>How is your energy today?</text>
-      <button label="🔥 Fully charged" onClick={(msg) => `${msg.$sender.name} checked in: Fully charged!`} />
-      <button label="☕ Need coffee" onClick={(msg) => `${msg.$sender.name} is refueling on coffee…`} />
+      <button label="🔥 Fully charged" onClick={(msg) => `${msg.sender?.name} checked in: Fully charged!`} />
+      <button label="☕ Need coffee" onClick={(msg) => `${msg.sender?.name} is refueling on coffee…`} />
     </card>
   ),
 });
@@ -158,7 +156,7 @@ import { defineAgentTool } from '@zhin.js/tool';
 
 export default defineAgentTool<{ city: string }>({
   description: 'Get live weather for a city',
-  parameters: Schema.object({
+  inputSchema: Schema.object({
     city: Schema.string().required().description('City name, e.g. Shanghai'),
   }),
   requiresApproval: 'never',

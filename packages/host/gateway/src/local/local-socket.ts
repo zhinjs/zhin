@@ -21,6 +21,11 @@ import {
 
 export type LocalSocketErrorCode = 'in_use' | 'not_owner' | 'insecure_dir' | 'not_socket' | 'insecure_socket';
 
+/** The project's own gateway is already running (`path` is its control endpoint). */
+export function inUseMessage(path: string): string {
+  return `这个项目已经在运行（网关控制套接字 ${path}）：zhin status 查看地址与状态，zhin stop 停止后再启动`;
+}
+
 export class LocalSocketError extends Error {
   constructor(readonly code: LocalSocketErrorCode, message: string, options?: ErrorOptions) {
     super(message, options);
@@ -80,7 +85,7 @@ export function probeLocalSocket(path: string, timeoutMs = 1_000): Promise<'live
 export async function prepareLocalSocketPath(path: string, options: LocalSocketSecurityOptions = {}): Promise<{ readonly removedStale: boolean }> {
   const probe = (): Promise<'live' | 'dead'> => probeLocalSocket(path, options.probeTimeoutMs);
   if (isNamedPipe(path)) {
-    if (await probe() === 'live') throw new LocalSocketError('in_use', `另一个网关正在使用 ${path}`);
+    if (await probe() === 'live') throw new LocalSocketError('in_use', inUseMessage(path));
     return { removedStale: false };
   }
   const uid = (options.uid ?? defaultUid)();
@@ -106,7 +111,7 @@ export async function prepareLocalSocketPath(path: string, options: LocalSocketS
   if (uid !== undefined && existing.uid !== uid) {
     throw new LocalSocketError('not_owner', `${path} 属于其他用户（uid ${existing.uid}）；请以启动网关的用户运行`);
   }
-  if (await probe() === 'live') throw new LocalSocketError('in_use', `另一个网关正在使用 ${path}`);
+  if (await probe() === 'live') throw new LocalSocketError('in_use', inUseMessage(path));
   await rm(path, { force: true });
   return { removedStale: true };
 }

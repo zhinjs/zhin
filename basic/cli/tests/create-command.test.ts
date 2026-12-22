@@ -139,6 +139,27 @@ describe('zhin create: convention files and manifest features', () => {
     expect(manifest.devDependencies['@zhin.js/middleware']).toBe(manifest.peerDependencies['@zhin.js/middleware']);
   });
 
+  it('in an app, leaves inherited features alone and makes a tool a production dependency', () => {
+    writePlugin(root, pluginManifest({
+      private: true, peerDependencies: undefined, peerDependenciesMeta: undefined,
+      dependencies: { 'zhin.js': '^1.0.0' }, devDependencies: {},
+      zhin: { ...(pluginManifest().zhin as object), features: [{ package: '@zhin.js/page', api: '^1.0.0' }] },
+    }));
+    fs.writeFileSync(path.join(root, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
+    const before = fs.readFileSync(path.join(root, 'package.json'), 'utf8');
+    for (const [kind, name] of [['command', 'hi'], ['middleware', 'audit'], ['handler', 'message/receive'], ['component', 'status']]) {
+      expect(createConvention({ kind: kind!, name: name!, cwd: root }).manifestChanges).toEqual([]);
+    }
+    expect(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).toBe(before);
+
+    createConvention({ kind: 'tool', name: 'lookup', cwd: root });
+    const manifest = readManifest();
+    expect(manifest.dependencies['@zhin.js/tool']).toMatch(/^\^\d+\.\d+\.\d+/u);
+    expect(manifest.devDependencies).toEqual({});
+    expect(manifest.peerDependencies).toBeUndefined();
+    expect(manifest.zhin.features.map((entry: { package: string }) => entry.package)).toEqual(['@zhin.js/page', '@zhin.js/tool']);
+  });
+
   it('finds the plugin package from a nested directory', () => {
     const nested = path.join(root, 'src', 'deep');
     fs.mkdirSync(nested, { recursive: true });

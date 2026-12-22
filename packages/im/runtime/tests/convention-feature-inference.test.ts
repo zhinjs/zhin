@@ -93,7 +93,7 @@ describe('Project Graph with inferred Features', () => {
     const failure = inspect(root);
     await expect(failure).rejects.toBeInstanceOf(PackageResolutionError);
     await expect(failure).rejects.toThrow(
-      /references @zhin\.js\/command in zhin manifest but does not declare it as a package dependency.*inferred from the convention directory commands\//,
+      /references @zhin\.js\/command in zhin manifest but does not declare it as a package dependency; run pnpm add @zhin\.js\/command.*inferred from the convention directory commands\//,
     );
   });
 

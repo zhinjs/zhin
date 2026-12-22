@@ -4,8 +4,9 @@
  * "muted here", "feature disabled", …) instead of leaving the sender waiting. Reads the process-local
  * outcome log only: no message body is kept or returned, nothing is replayed or sent.
  *
- * Like the task results route, only the live connection owner's messages are listed: a record whose
- * sender is neither the owner nor the owner's simulated id (ADR 0060 §5.4) is never returned.
+ * Only the live connection's own messages are listed: a record whose sender is neither the owner, the
+ * owner's simulated id (ADR 0060 §5.4) nor the Console user's chat identity is never returned, except
+ * a message id this very connection sent (the page may speak under any simulated id it types).
  */
 import { invalidLocaleResponse, jsonResponse, type HttpHost } from '@zhin.js/http';
 import { formatMessageOutcome, type MessageOutcomeReader, type MessageOutcomeRecord } from '@zhin.js/core/runtime';
@@ -65,7 +66,7 @@ export function registerConversationOutcomeRoutes(options: Readonly<{
     }
     const outcomes = options.outcomes;
     try {
-      return await withSandboxWorkspaceScope(options.snapshots, { connectionId, principal }, async scope => {
+      return await withSandboxWorkspaceScope(options.snapshots, { connectionId, principal }, async (scope, _snapshot, live) => {
         const session = parseBoundSandboxSession(scope, sessionKey);
         if (session.status === 'scope_mismatch') {
           return jsonResponse(403, { success: false, code: 'outcome_scope_mismatch', error: '会话不属于当前 Sandbox 账号' });
@@ -74,8 +75,11 @@ export function registerConversationOutcomeRoutes(options: Readonly<{
           return jsonResponse(400, { success: false, code: 'invalid_outcome_query', error: '请提供当前连接和有效的 Sandbox 会话' });
         }
         const conversation = { endpoint: scope.endpoint, kind: session.kind, id: session.id };
-        // Newest first across the owner's sender ids; another principal's messages are not listed.
-        const records = ownerSenderIds(scope.ownerId)
+        const senderIds = new Set(ownerSenderIds(scope.ownerId));
+        const speaker = messageId === null ? live.chatIdentityOf(conversation) : live.authorOfMessage(messageId);
+        if (speaker) senderIds.add(speaker);
+        // Newest first across the caller's sender ids; another principal's messages are not listed.
+        const records = [...senderIds]
           .flatMap(senderId => outcomes.list({ conversation, senderId, ...(messageId !== null ? { messageId } : {}), limit: LIMIT }))
           .sort((a, b) => b.settledAt - a.settledAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
           .slice(0, LIMIT);

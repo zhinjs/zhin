@@ -1,9 +1,10 @@
-// Instance for the long-lived gateway tests: logs a line, can crash on start (FAKE_CRASH=1)
+// Instance for the long-lived gateway tests: logs a line, can crash on start (FAKE_CRASH=1; `source`: while plugin.ts says 'broken')
 // or on request (POST /crash), and stops on the gateway's `shutdown`.
+import { readFileSync } from 'node:fs';
 import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/http/bridge';
 
 console.log(`fake instance up ${process.pid}`);
-if (process.env.FAKE_CRASH === '1') {
+if (process.env.FAKE_CRASH === '1' || (process.env.FAKE_CRASH === 'source' && readFileSync('plugin.ts', 'utf8').includes('broken'))) {
   console.error('fake instance crashing');
   process.exit(1);
 }

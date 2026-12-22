@@ -23,7 +23,7 @@ flowchart LR
 演示站点用一个**单独的项目**，不要在生产 Bot 上开演示账号：只读账号能看到状态、日志、账号列表、会话与收件箱、功能配置（机密字段以掩码返回）、数据库内容与项目文件。
 
 ```bash
-npm create zhin-app zhin-demo -- -y --adapter sandbox
+npm create zhin-app zhin-demo -- -y
 cd zhin-demo
 ```
 

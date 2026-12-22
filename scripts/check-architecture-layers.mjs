@@ -84,8 +84,6 @@ export const layers = {
   'packages/im/core': { level: 3, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/permission', 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler'] },
   'packages/im/agent': { level: 4, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/permission', 'packages/im/adapter', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/skill', 'packages/im/tool'] },
   // define-plugin.ts 是 @zhin.js/kernel 的门面 re-export（zhin.js/plugin-runtime 子路径），允许。
-  // ADR 0044 §3: shared OneBot-family raw event → canonical side event mapping; adapters depend on it, core never does.
-  'packages/im/adapter-onebot-events': { level: 4, allowedImports: ['basic', 'packages/im/core', 'packages/im/adapter', 'packages/im/im-contract'] },
   // ADR 0054 §0: the instance composition root (moved from basic/cli). The
   // packages/host/gateway edge is temporary (IAM / terminal installers and shared
   // project-file services) until the gateway process owns them (B1.4).
@@ -115,7 +113,6 @@ export const packageNameToPath = {
   '@zhin.js/ai': 'packages/im/ai',
   '@zhin.js/core': 'packages/im/core',
   '@zhin.js/agent': 'packages/im/agent',
-  '@zhin.js/adapter-onebot-events': 'packages/im/adapter-onebot-events',
   'zhin.js': 'packages/im/zhin',
   '@zhin.js/http': 'packages/host/http',
   '@zhin.js/gateway': 'packages/host/gateway',
