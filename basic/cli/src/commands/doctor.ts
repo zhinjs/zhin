@@ -15,6 +15,8 @@ import {
   mergeDependenciesIntoPackageJson,
   packagesNeedingAiStackFix,
   diagnoseOptionalPeers,
+  optionalPeerProblems,
+  optionalPeersToDeclare,
   formatOptionalPeerFixCommand,
   diagnoseUpgradeToL4,
   diagnoseZhinStackDependencies,
@@ -164,9 +166,9 @@ export const doctorCommand = new Command('doctor')
           await mergeManifestDependencies(cwd, deps);
         }
         for (const peer of [upgrade.optionalPeers.speech, upgrade.optionalPeers.htmlRenderer]) {
-          if (peer && peer.missingFromPackageJson.length > 0) {
+          if (peer && optionalPeersToDeclare(peer).length > 0) {
             await mergeManifestDependencies(cwd, Object.fromEntries(
-              peer.missingFromPackageJson.map((name) => [name, scaffoldDependencyRange(name)]),
+              optionalPeersToDeclare(peer).map((name) => [name, scaffoldDependencyRange(name)]),
             ));
           }
         }
@@ -562,7 +564,7 @@ export const doctorCommand = new Command('doctor')
           ['HTML Renderer (@zhin.js/components/html)', peerDiagnosis.htmlRenderer],
         ] as const) {
           if (!peer?.required) continue;
-          const missing = [...new Set([...peer.missingFromPackageJson, ...peer.notInstalled])];
+          const missing = optionalPeerProblems(peer);
           if (missing.length === 0) {
             results.push({
               name: label,
@@ -575,12 +577,12 @@ export const doctorCommand = new Command('doctor')
           results.push({
             name: label,
             status: 'warn',
-            message: `需要 ${peer.packageNames.join(' 与 ')}（${peer.reason}），缺少: ${missing.join(', ')}`,
+            message: `需要 ${peer.packageNames.join(' 与 ')}（${peer.reason}），缺少: ${missing.map((name) => peer.outdated.includes(name) ? `${name}（已装版本太旧）` : name).join(', ')}`,
             fix: options.fix ? '将写入 package.json' : fixCmd,
           });
-          if (options.fix && peer.missingFromPackageJson.length > 0) {
+          if (options.fix && optionalPeersToDeclare(peer).length > 0) {
             await mergeManifestDependencies(cwd, Object.fromEntries(
-              peer.missingFromPackageJson.map((name) => [name, scaffoldDependencyRange(name)]),
+              optionalPeersToDeclare(peer).map((name) => [name, scaffoldDependencyRange(name)]),
             ));
           }
         }

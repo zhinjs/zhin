@@ -104,6 +104,8 @@ export {
   HTML_RENDERER_PACKAGES,
   ADAPTERS_PREFER_HTML_IMAGE,
   diagnoseOptionalPeers,
+  optionalPeerProblems,
+  optionalPeersToDeclare,
   formatOptionalPeerFixCommand,
   getOptionalPeerDependencies,
 } from './optional-peers.js';

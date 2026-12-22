@@ -41,7 +41,10 @@ export async function prepareHtmlRendererHost(config?: unknown): Promise<HtmlRen
     }));
     if (retiredHtmlRendererInstalled()) {
       logger.warn(`${RETIRED_HTML_RENDERER_PACKAGE} 已并入 @zhin.js/components，不再被加载，HTML 消息会降级为文字：`
-        + `安装 @zhin.js/components 与 ${HTML_RENDERER_ENGINE}，然后删除 ${RETIRED_HTML_RENDERER_PACKAGE} 依赖`);
+        + `安装最新的 @zhin.js/components 与 ${HTML_RENDERER_ENGINE}，然后删除 ${RETIRED_HTML_RENDERER_PACKAGE} 依赖`);
+    } else if ([...applicationRoots()].some(engineWithoutRenderer)) {
+      logger.warn(`已安装渲染引擎 ${HTML_RENDERER_ENGINE}，但没有带 /html 的 ${HTML_RENDERER_PACKAGE}（未安装或版本太旧），`
+        + `HTML 消息会降级为文字：运行 pnpm add ${HTML_RENDERER_PACKAGE}@latest`);
     }
     return undefined;
   }
@@ -108,6 +111,11 @@ function packageInstalledFor(file: string, packageName: string): boolean {
 function retiredHtmlRendererInstalled(): boolean {
   return [...applicationRoots()].some(root =>
     packageInstalledFor(join(root, 'package.json'), RETIRED_HTML_RENDERER_PACKAGE));
+}
+
+/** The project installed the engine itself, so it wants images, yet no usable renderer was found. */
+function engineWithoutRenderer(root: string): boolean {
+  return existsSync(join(root, 'node_modules', HTML_RENDERER_ENGINE, 'package.json'));
 }
 
 /** 优先从应用根（ZHIN_PROJECT_ROOT / cwd）解析 optional peer 入口 URL，不触发模块加载。 */

@@ -34,12 +34,12 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/interaction` | 并入 `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | 改写 import 后删除依赖 |
 | `@zhin.js/isolate` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-github-notify` | 改为 GitHub 适配器 | `@zhin.js/adapter-github`（Webhook 通知是它的一部分） | 改依赖、按它的文档配置后删除旧依赖 |
-| `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/components/html` | 改依赖后删除旧依赖及其插件配置 |
+| `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/components/html` | 依赖改成 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除旧依赖及其插件配置 |
 | `@zhin.js/plugin-runtime` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`，`@zhin.js/plugin-runtime/js-runtime` 改成 `@zhin.js/kernel/js-runtime`（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-test-kit` | 改名为 `@zhin.js/testing` | `@zhin.js/testing`（API 与 `PluginTestKit` 不变） | 改写 import 后删除依赖 |
 | `@zhin.js/plugin-voice` | 已删除 | `@zhin.js/speech`，配置键 `voice:` 改为 `speech:` | 改依赖与配置后删除旧依赖 |
 | `@zhin.js/queue-runtime` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |
-| `@zhin.js/satori` | 已删除 | 栅格渲染统一由 `@zhin.js/components/html` 提供 | 改用替代包后删除依赖 |
+| `@zhin.js/satori` | 已删除 | 栅格渲染统一由 `@zhin.js/components/html` 提供 | 改用 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除依赖 |
 | `@zhin.js/scaffold-wizard` | 并入 `create-zhin-app` | `create-zhin-app/wizard` | 改写 import，依赖改成 `create-zhin-app` |
 | `@zhin.js/sensitive-filter` | 已删除 | `@zhin.js/plugin-content-moderation` | 改依赖并配置后删除旧依赖及其插件配置 |
 | `@zhin.js/storage-port` | 已停更 | 无直接替代 | 确认不再使用后删除依赖 |

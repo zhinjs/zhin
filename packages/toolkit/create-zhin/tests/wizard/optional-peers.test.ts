@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { diagnoseOptionalPeers, formatOptionalPeerFixCommand, ADAPTERS_PREFER_HTML_IMAGE } from '../../src/wizard/optional-peers.js';
+import { diagnoseOptionalPeers, optionalPeersToDeclare, formatOptionalPeerFixCommand, ADAPTERS_PREFER_HTML_IMAGE } from '../../src/wizard/optional-peers.js';
 import { diagnoseUpgradeToL4 } from '../../src/wizard/upgrade-l4.js';
 
 describe('diagnoseOptionalPeers', () => {
@@ -31,6 +34,28 @@ describe('diagnoseOptionalPeers', () => {
       dependencies: { '@zhin.js/components': '^1.2.5' },
     });
     expect(result.htmlRenderer?.missingFromPackageJson).toEqual(['@pixel.js/shotium']);
+  });
+
+  it.each([
+    ['a release without /html', { '.': './lib/index.js' }, ['@zhin.js/components']],
+    ['a release with /html', { '.': './lib/index.js', './html': './lib/html/index.js', './package.json': './package.json' }, []],
+  ])('checks that the installed component package can render: %s', (_name, exports, outdated) => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-optional-peers-'));
+    try {
+      for (const [name, manifest] of Object.entries({ '@zhin.js/components': { exports }, '@pixel.js/shotium': {} })) {
+        const directory = path.join(cwd, 'node_modules', name);
+        fs.mkdirSync(directory, { recursive: true });
+        fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: '1.2.5', ...manifest }));
+      }
+      const pkg = { dependencies: { '@zhin.js/components': '^1.2.5', '@pixel.js/shotium': '^0.12.1' } };
+      fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify(pkg));
+      const { htmlRenderer } = diagnoseOptionalPeers(cwd, { configVersion: 2, htmlRenderer: {} }, pkg);
+      expect(htmlRenderer?.outdated).toEqual(outdated);
+      expect(optionalPeersToDeclare(htmlRenderer!)).toEqual(outdated);
+      expect(formatOptionalPeerFixCommand(htmlRenderer!)).toBe(outdated.length > 0 ? 'pnpm add @zhin.js/components@latest' : 'pnpm install');
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
   });
 
   it('does not require the HTML renderer for plugins map without html-image adapters', () => {

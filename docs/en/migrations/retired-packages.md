@@ -34,12 +34,12 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/interaction` | merged into `@zhin.js/im-contract` | `@zhin.js/im-contract/interaction` | rewrite imports, remove the dependency |
 | `@zhin.js/isolate` | merged into `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-github-notify` | became the GitHub adapter | `@zhin.js/adapter-github` (webhook notifications are part of it) | depend on it, configure it per its docs, remove the old dependency |
-| `@zhin.js/plugin-html-renderer` | removed | `@zhin.js/components/html` | switch the dependency, remove the old one and its plugin configuration |
+| `@zhin.js/plugin-html-renderer` | removed | `@zhin.js/components/html` | depend on `@zhin.js/components` and `@pixel.js/shotium`, remove the old one and its plugin configuration |
 | `@zhin.js/plugin-runtime` | merged into `@zhin.js/kernel` | `@zhin.js/kernel`; `@zhin.js/plugin-runtime/js-runtime` becomes `@zhin.js/kernel/js-runtime` (also for `declare module`) | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-test-kit` | renamed `@zhin.js/testing` | `@zhin.js/testing` (same API, same `PluginTestKit`) | rewrite imports, remove the dependency |
 | `@zhin.js/plugin-voice` | removed | `@zhin.js/speech`; the config key `voice:` becomes `speech:` | switch the dependency and configuration, remove the old dependency |
 | `@zhin.js/queue-runtime` | retired | no direct replacement | remove the dependency once nothing uses it |
-| `@zhin.js/satori` | removed | raster rendering now comes from `@zhin.js/components/html` | switch to it, remove the dependency |
+| `@zhin.js/satori` | removed | raster rendering now comes from `@zhin.js/components/html` | depend on `@zhin.js/components` and `@pixel.js/shotium`, remove the dependency |
 | `@zhin.js/scaffold-wizard` | merged into `create-zhin-app` | `create-zhin-app/wizard` | rewrite the imports, depend on `create-zhin-app` |
 | `@zhin.js/sensitive-filter` | removed | `@zhin.js/plugin-content-moderation` | depend on and configure it, remove the old dependency and its plugin configuration |
 | `@zhin.js/storage-port` | retired | no direct replacement | remove the dependency once nothing uses it |

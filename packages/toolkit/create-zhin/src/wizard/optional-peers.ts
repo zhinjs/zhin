@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { wizardText } from './messages.js';
 import fs from 'fs-extra';
 import path from 'node:path';
@@ -23,6 +24,8 @@ export interface OptionalPeerDiagnosis {
   reason: string;
   missingFromPackageJson: string[];
   notInstalled: string[];
+  /** Installed, but too old to have the subpath that is needed: its range has to be rewritten. */
+  outdated: string[];
 }
 
 export interface OptionalPeersDiagnosis {
@@ -59,6 +62,27 @@ function configUsesHtmlImageAdapter(config: Record<string, unknown>): boolean {
   return false;
 }
 
+/** Releases of `@zhin.js/components` before the renderer moved in still satisfy a project's `^1.2.x` range. */
+function componentsLackHtml(cwd: string): boolean {
+  try {
+    const manifest = createRequire(path.join(cwd, 'package.json'))('@zhin.js/components/package.json') as { exports?: Record<string, unknown> };
+    return manifest.exports?.['./html'] === undefined;
+  } catch (error) {
+    // Those releases do not export their package.json either.
+    return (error as NodeJS.ErrnoException).code === 'ERR_PACKAGE_PATH_NOT_EXPORTED';
+  }
+}
+
+/** Packages whose range has to be written to package.json (absent, or installed too old). */
+export function optionalPeersToDeclare(diagnosis: OptionalPeerDiagnosis): string[] {
+  return [...new Set([...diagnosis.missingFromPackageJson, ...diagnosis.outdated])];
+}
+
+/** Everything that keeps the peer from working. */
+export function optionalPeerProblems(diagnosis: OptionalPeerDiagnosis): string[] {
+  return [...new Set([...optionalPeersToDeclare(diagnosis), ...diagnosis.notInstalled])];
+}
+
 function diagnosePeer(
   cwd: string,
   pkg: PackageJsonLike,
@@ -77,6 +101,8 @@ function diagnosePeer(
     reason,
     missingFromPackageJson,
     notInstalled,
+    outdated: declared.includes('@zhin.js/components') && !notInstalled.includes('@zhin.js/components')
+      && componentsLackHtml(cwd) ? ['@zhin.js/components'] : [],
   };
 }
 
@@ -128,11 +154,7 @@ export function diagnoseOptionalPeers(
 }
 
 export function formatOptionalPeerFixCommand(diagnosis: OptionalPeerDiagnosis): string {
-  const missing = [
-    ...diagnosis.missingFromPackageJson,
-    ...diagnosis.notInstalled.filter((n) => !diagnosis.missingFromPackageJson.includes(n)),
-  ];
-  const unique = [...new Set(missing)];
+  const unique = optionalPeerProblems(diagnosis);
   if (unique.length === 0) return 'pnpm install';
   // The engine is a 0.x third-party package: install the range the renderer declares, not `latest`.
   // Double quotes, because an unquoted `^` is an escape character in cmd.exe.
