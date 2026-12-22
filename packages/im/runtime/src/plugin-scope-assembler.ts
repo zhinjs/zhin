@@ -21,6 +21,7 @@ import {
   outboundHostToken,
   outboundRootHostToken,
   featureId,
+  localeFeatureId,
   rootPluginId,
   scheduleHostToken,
   scheduleRootHostToken,
@@ -317,8 +318,9 @@ export class PluginScopeAssembler {
       for (const [method, feature] of this.#setupFeatureAliases) {
         const normalize = this.#setupFeatureNormalizers.get(method);
         setupContext[method] = (name: string, ...args: unknown[]) => {
+          const localName = feature === localeFeatureId ? name.toLowerCase() : name;
           const value = normalize ? normalize(...args) : args[0];
-          register(feature, name, value);
+          register(feature, localName, value);
         };
       }
       const returned = await definition.setup?.(
