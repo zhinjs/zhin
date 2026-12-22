@@ -111,7 +111,7 @@ Remote Console **浏览器侧共享类型与常量**，供 `@zhin.js/client`、`
 | `ConsoleClientEntry`、`ConsoleEntriesResponse`、`ConsoleEntry` | `GET /entries` 的返回形状 |
 | `DEFAULT_CONSOLE_BASE_PATH`、`CONSOLE_HOST_REACT_NAMESPACE_KEY`、`CONSOLE_SHARED_MODULES_KEY` | 路径与宿主共享模块的全局键 |
 
-页面元数据（`definePage`、`definePageBlueprint`）不在这个入口，请从 `@zhin.js/console/plugin`（或 `zhin.js/page`）导入。
+页面元数据（`definePage`、`definePageBlueprint`）不在这个入口，请从 `@zhin.js/console/plugin` 导入。
 
 `react` 是可选 peer：仅类型声明引用 `ReactNode`。
 
@@ -127,7 +127,7 @@ pnpm --filter @zhin.js/console build
 
 | provider | 发现的目录 | 子路径 |
 | --- | --- | --- |
-| `page` | `pages/<name>/index.ts(x)` | `@zhin.js/console/feature/page`（`definePage`、`PageIndex` 等） |
+| `page` | `pages/<name>/index.ts(x)` | `@zhin.js/console/feature/page`（`PageIndex` 等 Provider 内部 API，仅限 Node；`definePage` 在 `/plugin`） |
 | `layout` | `pages/nav/`、`pages/footer/` | `@zhin.js/console/feature/layout` |
 
 插件在 `zhin.features` 里写 `{ "package": "@zhin.js/console", "feature": "page" }`（Layout 同理）。

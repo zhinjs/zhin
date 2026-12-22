@@ -276,7 +276,7 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     status: 'merged',
     replacement: '@zhin.js/console',
     imports: [{ from: '@zhin.js/layout', to: '@zhin.js/console/feature/layout', symbols: [] }],
-    action: '已并入 @zhin.js/console：把 import 从 @zhin.js/layout 改成 @zhin.js/console/feature/layout（definePage 等页面元数据从 @zhin.js/console/plugin 导入）；zhin.features 里的 { package: "@zhin.js/layout" } 改成 { package: "@zhin.js/console", feature: "layout" }，然后删除 @zhin.js/layout 依赖、改为依赖 @zhin.js/console',
+    action: '已并入 @zhin.js/console：把 import 从 @zhin.js/layout 改成仅限 Node 的 @zhin.js/console/feature/layout；zhin.features 里的 { package: "@zhin.js/layout" } 改成 { package: "@zhin.js/console", feature: "layout" }，然后删除 @zhin.js/layout 依赖、改为依赖 @zhin.js/console',
   },
   {
     name: '@zhin.js/mcp-feature',
@@ -289,8 +289,8 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     name: '@zhin.js/page',
     status: 'merged',
     replacement: '@zhin.js/console',
-    imports: [{ from: '@zhin.js/page', to: '@zhin.js/console/feature/page', symbols: [] }],
-    action: '已并入 @zhin.js/console：把 import 从 @zhin.js/page 改成 @zhin.js/console/feature/page（definePage 等页面元数据从 @zhin.js/console/plugin 导入）；zhin.features 里的 { package: "@zhin.js/page" } 改成 { package: "@zhin.js/console", feature: "page" }，然后删除 @zhin.js/page 依赖、改为依赖 @zhin.js/console',
+    imports: [{ from: '@zhin.js/page', to: '@zhin.js/console/plugin', symbols: [] }],
+    action: '已并入 @zhin.js/console：页面模块里的 definePage 等 import 从 @zhin.js/page 改成 @zhin.js/console/plugin（PageIndex、parsePageArtifact 等 Provider 内部 API 在仅限 Node 的 @zhin.js/console/feature/page）；zhin.features 里的 { package: "@zhin.js/page" } 改成 { package: "@zhin.js/console", feature: "page" }，然后删除 @zhin.js/page 依赖、改为依赖 @zhin.js/console',
   },
   {
     // 6d94111b9a: plugins/services/github-notify → plugins/adapters/github (@zhin.js/adapter-github).
