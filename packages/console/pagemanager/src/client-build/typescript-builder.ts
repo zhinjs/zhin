@@ -31,6 +31,7 @@ import {
   type ConsolePageBlueprint,
 } from '@zhin.js/console/plugin';
 import { type ClientModuleRequest, rootPluginId, type Locale } from '@zhin.js/kernel';
+import { ArtifactInputs, ClientArtifactCache } from './artifact-cache.js';
 import { readClientMetadata } from './metadata-worker.js';
 import {
   ALLOWED_ESM_CANONICAL,
@@ -296,6 +297,7 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
   /** Console public base for rewritten bare imports (`/esm/…`); defaults to `/`. */
   readonly #consoleBasePath: string;
   readonly #manifestFile: string;
+  readonly #cache: ClientArtifactCache | undefined;
 
   constructor(options: TypeScriptClientBuilderOptions) {
     this.#outDir = resolve(options.outDir);
@@ -303,18 +305,40 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
     this.#publicBase = `/${trimSlashes(options.publicBase ?? '@zhin/client')}`;
     this.#consoleBasePath = options.consoleBasePath ?? '/';
     this.#manifestFile = resolve(options.manifestFile ?? join(this.#outDir, 'pages.manifest.json'));
+    this.#cache = options.cacheDir === undefined ? undefined : new ClientArtifactCache({
+      directory: resolve(options.cacheDir),
+      projectRoot: this.#projectRoot,
+      outDir: this.#outDir,
+      settings: [this.#publicBase, this.#consoleBasePath],
+    });
   }
 
   async load<T = unknown>(source: string, request: ClientModuleRequest): Promise<T> {
     const absSource = resolve(source);
-    const text = await readFile(absSource, 'utf8');
-    const metadata = await metadataFor(text, absSource, request);
     const assetPrefix = `${safe(request.owner)}-${safe(request.localName)}-`;
+    const cacheRequest = [String(request.owner), String(request.feature), request.localName];
+    const cached = this.#cache?.read(assetPrefix, absSource, cacheRequest);
+    if (cached) return cached as T;
+    const inputs = new ArtifactInputs();
+    const text = await readFile(absSource, 'utf8');
+    const { fileName, artifact } = await this.#compile(absSource, text, request, assetPrefix, inputs);
+    await this.#cache?.write(assetPrefix, absSource, cacheRequest, { inputs, asset: fileName, artifact });
+    return artifact as T;
+  }
+
+  async #compile(
+    absSource: string,
+    text: string,
+    request: ClientModuleRequest,
+    assetPrefix: string,
+    inputs: ArtifactInputs,
+  ): Promise<{ readonly fileName: string; readonly artifact: ClientModuleArtifact }> {
+    const metadata = await metadataFor(text, absSource, request);
 
     // Prebuilt static client asset (`<name>.bundle.js`) — zero runtime esbuild,
     // zero Node import() of browser code for heavy interactive plugins (e.g. sandbox).
     if (String(request.feature) === pageFeature) {
-      const prebuilt = await tryLoadPrebuiltBundle(absSource);
+      const prebuilt = await tryLoadPrebuiltBundle(absSource, inputs);
       if (prebuilt !== undefined) {
         const code = rewriteBareImportsForBrowser(prebuilt, this.#consoleBasePath, '', sharedModuleRequests(prebuilt, absSource, this.#projectRoot));
         const hash = contentHash(code);
@@ -322,17 +346,16 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
         const output = join(this.#outDir, fileName);
         await atomicWrite(output, code);
         void pruneStaleClientAssets(this.#outDir, assetPrefix, fileName);
-        return Object.freeze({
-          module: `${this.#publicBase}/${fileName}`,
-          hash,
-          metadata,
-        }) as T;
+        return {
+          fileName,
+          artifact: Object.freeze({ module: `${this.#publicBase}/${fileName}`, hash, metadata }) as ClientModuleArtifact,
+        };
       }
     }
 
     const extracted =
       String(request.feature) === pageFeature && !absSource.endsWith('.tsx')
-        ? await tryExtractPureBlueprint(text, absSource)
+        ? await tryExtractPureBlueprint(text, absSource, inputs)
         : undefined;
     const blueprint = extracted?.blueprint;
 
@@ -341,19 +364,22 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
     // non-blueprint pages use `bundlePageEntry`.
     const bundled = extracted
       ? synthesizePureBlueprintModule(absSource, extracted.modules, request, metadata)
-      : await bundlePageEntry(absSource, this.#projectRoot, request, metadata);
+      : await bundlePageEntry(absSource, this.#projectRoot, request, metadata, inputs);
     const code = rewriteBareImportsForBrowser(bundled, this.#consoleBasePath, '', sharedModuleRequests(bundled, absSource, this.#projectRoot));
     const hash = contentHash(code);
     const fileName = `${assetPrefix}${hash}.js`;
     const output = join(this.#outDir, fileName);
     await atomicWrite(output, code);
     void pruneStaleClientAssets(this.#outDir, assetPrefix, fileName);
-    return Object.freeze({
-      module: `${this.#publicBase}/${fileName}`,
-      hash,
-      metadata,
-      ...(blueprint ? { blueprint } : {}),
-    }) as T;
+    return {
+      fileName,
+      artifact: Object.freeze({
+        module: `${this.#publicBase}/${fileName}`,
+        hash,
+        metadata,
+        ...(blueprint ? { blueprint } : {}),
+      }) as ClientModuleArtifact,
+    };
   }
 
   async build(entries: readonly ClientBuildEntry[]): Promise<Readonly<ClientArtifactManifest>> {
@@ -408,6 +434,7 @@ interface ExtractedPureBlueprint {
 async function tryExtractPureBlueprint(
   sourceText: string,
   absSource: string,
+  inputs: ArtifactInputs,
 ): Promise<ExtractedPureBlueprint | undefined> {
   if (!PURE_BLUEPRINT_CALL_RE.test(sourceText) || FORBIDDEN_BROWSER_IMPORT_RE.test(sourceText)) {
     return undefined;
@@ -418,6 +445,7 @@ async function tryExtractPureBlueprint(
       sourceText,
       (text) => !FORBIDDEN_BROWSER_IMPORT_RE.test(text),
     ));
+    for (const file of sources.keys()) inputs.add(file);
     const evaluatedCache = new Map<string, Record<string, unknown>>();
     const modules = new Map<string, TranspiledBlueprintModule>();
     const evalModule = (filePath: string): Record<string, unknown> => {
@@ -545,13 +573,14 @@ function synthesizePureBlueprintModule(
   ].join('\n');
 }
 
-async function tryLoadPrebuiltBundle(absSource: string): Promise<string | undefined> {
+async function tryLoadPrebuiltBundle(absSource: string, inputs: ArtifactInputs): Promise<string | undefined> {
   const dir = dirname(absSource);
   const stem = basename(absSource, extname(absSource));
   const candidates = [
     join(dir, `${stem}.bundle.js`),
     join(dir, 'index.bundle.js'),
   ];
+  for (const candidate of candidates) inputs.add(candidate);
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
       return readFile(candidate, 'utf8');
@@ -616,10 +645,11 @@ async function bundlePageEntry(
   projectRoot: string,
   request: ClientModuleRequest,
   metadata: unknown,
+  inputs: ArtifactInputs,
 ): Promise<string> {
   // Layout modules stay bare components (no Console shell register contract).
   if (String(request.feature) === layoutFeature) {
-    return bundleSource(absSource, projectRoot);
+    return bundleSource(absSource, projectRoot, inputs);
   }
   const meta = (metadata && typeof metadata === 'object' ? metadata : {}) as PageMeta;
   const route = safePageRoute(request.owner, request.localName);
@@ -652,6 +682,7 @@ async function bundlePageEntry(
     },
     bundle: true,
     write: false,
+    metafile: true,
     format: 'esm',
     platform: 'browser',
     target: 'es2022',
@@ -666,16 +697,26 @@ async function bundlePageEntry(
     external: BROWSER_EXTERNALS,
     plugins: [consoleContractStubPlugin(), consoleUiSubpathPlugin()],
   });
+  addBundleInputs(result, projectRoot, inputs);
   const file = result.outputFiles?.[0];
   if (!file) throw new Error(`esbuild produced no output for ${absSource}`);
   return file.text;
 }
 
-async function bundleSource(absSource: string, projectRoot: string): Promise<string> {
+/** Real files of a bundle; modules of the builder's own plugins are covered by its fingerprint. */
+function addBundleInputs(result: BuildResult, projectRoot: string, inputs: ArtifactInputs): void {
+  for (const path of Object.keys(result.metafile?.inputs ?? {})) {
+    if (/^(?:zhin-[\w-]+:|\(disabled\):|<)/u.test(path)) continue;
+    inputs.add(resolve(projectRoot, path));
+  }
+}
+
+async function bundleSource(absSource: string, projectRoot: string, inputs: ArtifactInputs): Promise<string> {
   const result = await runEsbuild({
     entryPoints: [absSource],
     bundle: true,
     write: false,
+    metafile: true,
     format: 'esm',
     platform: 'browser',
     target: 'es2022',
@@ -690,6 +731,7 @@ async function bundleSource(absSource: string, projectRoot: string): Promise<str
     external: BROWSER_EXTERNALS,
     plugins: [consoleContractStubPlugin(), consoleUiSubpathPlugin()],
   });
+  addBundleInputs(result, projectRoot, inputs);
   const file = result.outputFiles?.[0];
   if (!file) throw new Error(`esbuild produced no output for ${absSource}`);
   return file.text;

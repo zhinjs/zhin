@@ -14,8 +14,8 @@ const SUPPORTED_KEYWORDS = new Set([
   'properties', 'required', 'additionalProperties',
   'items', 'minItems', 'maxItems', 'uniqueItems',
   'minLength', 'maxLength', 'pattern',
-  'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum',
-  'allOf', 'anyOf', 'oneOf', 'not',
+  'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
+  'allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else',
   // Zhin UI/annotation metadata keywords
   'x-descriptionZh', 'x-i18n', 'x-keyPlaceholder', 'x-zhin-config', 'x-zhin-secret',
   'label', 'en', 'enumLabels', 'options', 'secret', 'security', 'value',
@@ -29,6 +29,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function canValidateNatively(schema: unknown): boolean {
   if (typeof schema === 'boolean') return true;
   if (!isRecord(schema)) return false;
+  // Ajv's strict mode reports a conditional that can never apply; leave that report to Ajv.
+  const conditional = schema.then !== undefined || schema.else !== undefined;
+  if ((schema.if !== undefined) !== conditional) return false;
   for (const [key, val] of Object.entries(schema)) {
     if (!SUPPORTED_KEYWORDS.has(key)) return false;
     if (key === '$ref' && (typeof val !== 'string' || !val.startsWith('#/'))) return false;
@@ -38,7 +41,8 @@ export function canValidateNatively(schema: unknown): boolean {
           if (!canValidateNatively(sub)) return false;
         }
       }
-    } else if (key === 'additionalProperties' || key === 'items' || key === 'not') {
+    } else if (key === 'additionalProperties' || key === 'items' || key === 'not'
+      || key === 'if' || key === 'then' || key === 'else') {
       if (!canValidateNatively(val)) return false;
     } else if (key === 'allOf' || key === 'anyOf' || key === 'oneOf') {
       if (!Array.isArray(val) || !val.every(canValidateNatively)) return false;
@@ -167,6 +171,9 @@ function validateNode(
     if (typeof schema.exclusiveMaximum === 'number' && value >= schema.exclusiveMaximum) {
       errors.push(makeError(path, 'exclusiveMaximum', `must be < ${schema.exclusiveMaximum}`, { comparison: '<', limit: schema.exclusiveMaximum }));
     }
+    if (typeof schema.multipleOf === 'number' && !Number.isInteger(value / schema.multipleOf)) {
+      errors.push(makeError(path, 'multipleOf', `must be multiple of ${schema.multipleOf}`, { multipleOf: schema.multipleOf }));
+    }
   }
 
   if (Array.isArray(value)) {
@@ -262,6 +269,19 @@ function validateNode(
     validateNode(scope, schema.not, value, path, notErrors, false);
     if (notErrors.length === 0) {
       errors.push(makeError(path, 'not', 'must NOT be valid'));
+    }
+  }
+
+  if (schema.if !== undefined) {
+    const ifErrors: ErrorObject[] = [];
+    validateNode(scope, schema.if, value, path, ifErrors, false);
+    const clause = ifErrors.length === 0 ? 'then' : 'else';
+    if (schema[clause] !== undefined) {
+      const before = errors.length;
+      validateNode(scope, schema[clause], value, path, errors, applyDefaults);
+      if (errors.length > before) {
+        errors.push(makeError(path, 'if', `must match "${clause}" schema`, { failingKeyword: clause }));
+      }
     }
   }
 }

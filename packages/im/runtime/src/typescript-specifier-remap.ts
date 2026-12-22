@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { currentRuntime } from '@zhin.js/kernel/js-runtime';
+import { cachedTranspile, cachedTypeStrip, compilerResolutionBases, isTranspileCacheEnabled } from './transpile-cache.js';
 
 interface ResolveResult {
   readonly url: string;
@@ -105,35 +106,53 @@ function loadSync(
   nextLoad: (url: string, context?: LoadContext) => LoadResult,
 ): LoadResult {
   if (!isImportContext(context)) return nextLoad(url, context);
-  return transpiledJsxModule(url) ?? nextLoad(url, context);
+  return transpiledJsxModule(url) ?? strippedTypeScriptModule(url, context) ?? nextLoad(url, context);
 }
 
 /** The transpiled module for a local `.tsx` / `.jsx` URL, or `undefined` to defer to the next hook. */
 function transpiledJsxModule(url: string): LoadResult | undefined {
-  if (!url.startsWith('file:')) return undefined;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return undefined;
-  }
-  const pathname = parsed.pathname;
-  if (!pathname.endsWith('.tsx') && !pathname.endsWith('.jsx')) return undefined;
-  let filePath: string;
-  try {
-    filePath = fileURLToPath(parsed);
-  } catch {
-    return undefined;
-  }
-  if (filePath.split(/[\\/]/u).includes('node_modules')) return undefined;
+  const filePath = localSourcePath(url, /\.[jt]sx$/u);
+  if (filePath === undefined) return undefined;
   const raw = readFileSync(filePath, 'utf8');
-  const transpiled = transpileJsxSource(filePath, raw, pathname.endsWith('.tsx') ? 'tsx' : 'jsx');
+  const transpiled = transpileJsxSource(filePath, raw, filePath.endsWith('.tsx') ? 'tsx' : 'jsx');
   if (transpiled === undefined) return undefined;
   return {
     format: 'module',
     source: transpiled,
     shortCircuit: true,
   };
+}
+
+/**
+ * A local ES module in `.ts` / `.mts` with its types stripped through the transpile cache, or
+ * `undefined` to let Node load it (cache off, CommonJS, or a syntax error, which Node reports).
+ */
+function strippedTypeScriptModule(url: string, context: LoadContext): LoadResult | undefined {
+  if (!isTranspileCacheEnabled() || context.format !== 'module-typescript') return undefined;
+  const filePath = localSourcePath(url, /\.m?ts$/u);
+  if (filePath === undefined) return undefined;
+  let source: string | undefined;
+  try {
+    const raw = readFileSync(filePath, 'utf8');
+    source = cachedTypeStrip(filePath, raw);
+  } catch {
+    return undefined;
+  }
+  return source === undefined ? undefined : { format: 'module', source, shortCircuit: true };
+}
+
+/** File path of a `file:` URL that matches `extension` and lies outside `node_modules`. */
+function localSourcePath(url: string, extension: RegExp): string | undefined {
+  if (!url.startsWith('file:')) return undefined;
+  let filePath: string;
+  try {
+    const parsed = new URL(url);
+    if (!extension.test(parsed.pathname)) return undefined;
+    filePath = fileURLToPath(parsed);
+  } catch {
+    return undefined;
+  }
+  return filePath.split(/[\\/]/u).includes('node_modules') ? undefined : filePath;
 }
 
 interface EsbuildTransformModule {
@@ -156,7 +175,7 @@ const jsxConfigCache = new Map<string, JsxTranspileConfig>();
 function loadEsbuildFor(filePath: string): EsbuildTransformModule | null {
   if (cachedEsbuild !== undefined) return cachedEsbuild;
   cachedEsbuild = null;
-  const bases = [filePath, join(process.cwd(), 'package.json'), import.meta.url];
+  const bases = [filePath, join(process.cwd(), 'package.json'), import.meta.url, ...compilerResolutionBases()];
   for (const base of bases) {
     try {
       const esbuild = createRequire(base)('esbuild') as Partial<EsbuildTransformModule>;
@@ -230,6 +249,17 @@ function transpileJsxSource(
   loader: 'tsx' | 'jsx',
 ): string | undefined {
   const jsxConfig = resolveJsxConfig(filePath, source);
+  return cachedTranspile(filePath, source, JSON.stringify([loader, jsxConfig]), () => (
+    compileJsxSource(filePath, source, loader, jsxConfig)
+  ));
+}
+
+function compileJsxSource(
+  filePath: string,
+  source: string,
+  loader: 'tsx' | 'jsx',
+  jsxConfig: JsxTranspileConfig,
+): string | undefined {
   const esbuild = loadEsbuildFor(filePath);
   if (esbuild) {
     const result = esbuild.transformSync(source, {

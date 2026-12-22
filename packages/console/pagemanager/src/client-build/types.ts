@@ -26,4 +26,9 @@ export interface TypeScriptClientBuilderOptions {
    */
   readonly consoleBasePath?: string;
   readonly manifestFile?: string;
+  /**
+   * Where build records are kept so an unchanged page is not built again on the next start. Off when
+   * omitted. Keep it out of `outDir`, which is served to browsers.
+   */
+  readonly cacheDir?: string;
 }
