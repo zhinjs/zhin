@@ -33,7 +33,7 @@ describe('full-bot L4 配置契约', () => {
       '@zhin.js/skill',
       '@zhin.js/tool',
       '@zhin.js/agent#prompt-section',
-      '@zhin.js/page',
+      '@zhin.js/console#page',
     ]);
     expect(packageJson.dependencies?.['zhin.js']).toBeDefined();
     expect(packageJson.zhin?.plugins ?? []).toEqual([]);

@@ -37,7 +37,9 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 | `@zhin.js/im-contract` | 改名为 `@zhin.js/im` | `@zhin.js/im`，`/interaction` 子路径照旧（`declare module` 也改成它） | 改写 import 后删除依赖 |
 | `@zhin.js/interaction` | 并入 `@zhin.js/im` | `@zhin.js/im/interaction` | 改写 import 后删除依赖 |
 | `@zhin.js/isolate` | 并入 `@zhin.js/runtime` | `@zhin.js/runtime/isolate` | 改写 import 后删除依赖 |
+| `@zhin.js/layout` | 并入 `@zhin.js/console` | `@zhin.js/console/feature/layout`；`zhin.features` 里改写成 `{ package: '@zhin.js/console', feature: 'layout' }` | 改写 import 与清单后删除依赖，改为依赖 `@zhin.js/console` |
 | `@zhin.js/mcp-feature` | 并入 `@zhin.js/agent` | `@zhin.js/agent/feature/mcp`；`zhin.features` 里改写成 `{ package: '@zhin.js/agent', feature: 'mcp' }`（插件加 `optional: true`，`@zhin.js/agent` 写成可选 peer） | 改写 import 与清单后删除依赖 |
+| `@zhin.js/page` | 并入 `@zhin.js/console` | 页面模块的 `definePage` 等从 `@zhin.js/console/plugin` 导入（Provider 内部 API 在仅限 Node 的 `@zhin.js/console/feature/page`）；`zhin.features` 里改写成 `{ package: '@zhin.js/console', feature: 'page' }` | 改写 import 与清单后删除依赖，改为依赖 `@zhin.js/console` |
 | `@zhin.js/plugin-github-notify` | 改为 GitHub 适配器 | `@zhin.js/adapter-github`（Webhook 通知是它的一部分） | 改依赖、按它的文档配置后删除旧依赖 |
 | `@zhin.js/plugin-html-renderer` | 已删除 | `@zhin.js/components/html` | 依赖改成 `@zhin.js/components` 与 `@pixel.js/shotium` 后删除旧依赖及其插件配置 |
 | `@zhin.js/plugin-runtime` | 并入 `@zhin.js/kernel` | `@zhin.js/kernel`，`@zhin.js/plugin-runtime/js-runtime` 改成 `@zhin.js/kernel/js-runtime`（`declare module` 也改成它） | 改写 import 后删除依赖 |

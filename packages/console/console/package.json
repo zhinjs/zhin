@@ -20,6 +20,16 @@
       "types": "./lib/entries/index.d.ts",
       "development": "./src/entries/index.ts",
       "import": "./lib/entries/index.js"
+    },
+    "./feature/page": {
+      "types": "./lib/feature/page/index.d.ts",
+      "development": "./src/feature/page/index.ts",
+      "import": "./lib/feature/page/index.js"
+    },
+    "./feature/layout": {
+      "types": "./lib/feature/layout/index.d.ts",
+      "development": "./src/feature/layout/index.ts",
+      "import": "./lib/feature/layout/index.js"
     }
   },
   "files": [
@@ -29,6 +39,9 @@
     "build": "tsc -p tsconfig.json",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. packages/console/console/tests"
+  },
+  "dependencies": {
+    "@zhin.js/kernel": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18"
@@ -42,6 +55,20 @@
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "typescript": "^6.0.3"
+  },
+  "zhin": {
+    "protocol": 1,
+    "type": "feature",
+    "engine": "^1.0.0",
+    "featureApi": "1.0.0",
+    "providers": {
+      "page": {
+        "entry": "./lib/feature/page/provider.js"
+      },
+      "layout": {
+        "entry": "./lib/feature/layout/provider.js"
+      }
+    }
   },
   "engines": {
     "node": ">=22.19.0"
@@ -61,6 +88,14 @@
       "./entries": {
         "types": "./lib/entries/index.d.ts",
         "import": "./lib/entries/index.js"
+      },
+      "./feature/page": {
+        "types": "./lib/feature/page/index.d.ts",
+        "import": "./lib/feature/page/index.js"
+      },
+      "./feature/layout": {
+        "types": "./lib/feature/layout/index.d.ts",
+        "import": "./lib/feature/layout/index.js"
       }
     }
   },

@@ -39,7 +39,7 @@ Sandbox needs no external account. Start the project with `zhin start` (the mana
 - `@zhin.js/adapter` — convention-based `adapters/sandbox/index.ts`
 - `@zhin.js/http` — `httpHostToken` provided by Root (WebSocket `/sandbox` + Console HTTP)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
-- `@zhin.js/page` + `pages/index/index.tsx` — ADR 0046 convention page (`definePage`; route `/sandbox`)
+- `@zhin.js/console` (`page` Feature) + `pages/index/index.tsx` — ADR 0046 convention page (`definePage`; route `/sandbox`)
 
 The instance `zhin start` launches loads `@zhin.js/http`, `ConsoleRuntime`, and `ClientBuildModuleRuntime` (the management gateway listens for HTTP and forwards). Open `http://<host>:<port>/console` to browse pages. The Sandbox page (route `/sandbox`, sharing the same path as WebSocket `/sandbox`: GET opens the page, Upgrade goes to WS) has a built-in chat shell.
 

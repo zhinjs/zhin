@@ -10,7 +10,7 @@ import {
 } from '@zhin.js/pagemanager/client-build';
 import { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { definePlugin, type RuntimeSnapshot } from 'zhin.js';
-import pageFeature, { PageIndex, pageFeatureId } from '@zhin.js/page';
+import pageFeature, { PageIndex, pageFeatureId } from '@zhin.js/console/feature/page';
 import { RootRuntime, type ModuleRuntime } from '@zhin.js/runtime';
 import { createHttpHost } from '@zhin.js/http/node';
 

@@ -161,23 +161,23 @@ function createPagesProject(dir) {
     name: 'zhin-memory-fixture',
     private: true,
     type: 'module',
-    dependencies: { 'zhin.js': 'workspace:*', '@zhin.js/page': 'workspace:*' },
+    dependencies: { 'zhin.js': 'workspace:*', '@zhin.js/console': 'workspace:*' },
     zhin: {
       protocol: 1,
       type: 'plugin',
       engine: '^1.0.0',
       runtime: 'trusted',
-      features: [{ package: '@zhin.js/page', api: '^1.0.0' }],
+      features: [{ package: '@zhin.js/console', feature: 'page', api: '^1.0.0' }],
     },
   }, null, 2));
   write('zhin.config.yml', 'configVersion: 2\nplugins: {}\n');
   write('pages/status/index.ts', [
-    "import { definePage, createAdapterConsolePage } from '@zhin.js/page';",
+    "import { definePage, createAdapterConsolePage } from '@zhin.js/console/plugin';",
     "export const meta = definePage({ title: 'Status', icon: 'Activity', order: 1 });",
     "export default createAdapterConsolePage('sandbox');",
   ].join('\n'));
   write('pages/about/index.tsx', [
-    "import { definePage } from '@zhin.js/page';",
+    "import { definePage } from '@zhin.js/console/plugin';",
     "export const meta = definePage({ title: 'About', order: 2 });",
     'export default function About() { return <main>About</main>; }',
   ].join('\n'));

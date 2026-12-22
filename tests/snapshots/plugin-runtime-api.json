@@ -225,6 +225,18 @@
     "export * from './provider.js';",
     "export{default}from './provider.js';"
   ],
+  "console/feature/layout": [
+    "export * from './definition.js';",
+    "export * from './layout-index.js';",
+    "export * from './provider.js';",
+    "export{default}from './provider.js';"
+  ],
+  "console/feature/page": [
+    "export * from './definition.js';",
+    "export * from './page-index.js';",
+    "export * from './provider.js';",
+    "export{default}from './provider.js';"
+  ],
   "console/plugin": [
     "export * from './layout.js';",
     "export * from './navigation.js';",
@@ -463,21 +475,9 @@
     "export{BUN_VERSION_RANGE,bunGlobal,bunRuntime,type BunGlobal}from './adapters/bun.js';",
     "export{isNodeVersionSupported,NODE_VERSION_RANGE,nodeRuntime,type NodeModuleApi}from './adapters/node.js';"
   ],
-  "layout": [
-    "export * from './definition.js';",
-    "export * from './layout-index.js';",
-    "export * from './provider.js';",
-    "export{default}from './provider.js';"
-  ],
   "middleware": [
     "export * from './definition.js';",
     "export * from './middleware-index.js';",
-    "export * from './provider.js';",
-    "export{default}from './provider.js';"
-  ],
-  "page": [
-    "export * from './definition.js';",
-    "export * from './page-index.js';",
     "export * from './provider.js';",
     "export{default}from './provider.js';"
   ],

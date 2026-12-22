@@ -577,6 +577,18 @@ describe('relative imports are resolved to their package', () => {
     expect(checkImport('packages/im/zhin', 'packages/im/zhin/src/index.ts', './instance/start-command.js')).toEqual({ valid: true });
   });
 
+  it('keeps named Feature provider directories at the provider layer and the Console contracts import-free', () => {
+    expect(layerForRelativePath('packages/console/console/src/feature/page/provider.ts')).toBe('packages/console/console/src/feature');
+    expect(layerForRelativePath('packages/im/agent/src/feature/mcp/provider.ts')).toBe('packages/im/agent/src/feature');
+    expect(layerForRelativePath('packages/im/core/src/feature/schedule/provider.ts')).toBe('packages/im/core/src/feature/schedule');
+    expect(checkImport('packages/console/console/src/feature', 'packages/console/console/src/feature/page/provider.ts', '@zhin.js/kernel'))
+      .toEqual({ valid: true });
+    expect(checkImport('packages/console/console', 'packages/console/console/src/index.ts', '@zhin.js/kernel'))
+      .toMatchObject({ valid: false });
+    expect(checkImport('packages/im/agent/src/feature', 'packages/im/agent/src/feature/agent/provider.ts', '@zhin.js/core'))
+      .toMatchObject({ valid: false });
+  });
+
   it('resolves the target package and layer', () => {
     expect(resolveRelativeImport('packages/im/core/src/message.ts', '../../agent/src/index.js')).toMatchObject({
       target: 'packages/im/agent/src/index.js',

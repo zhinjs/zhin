@@ -37,7 +37,7 @@ describe('test-bot zhin.config.example.yml', () => {
     const features = parsed.zhin && 'features' in parsed.zhin
       ? parsed.zhin.features.map(feature => feature.feature === undefined ? feature.package : `${feature.package}#${feature.feature}`)
       : [];
-    for (const [feature, directory] of [['@zhin.js/page', 'pages'], ['@zhin.js/skill', 'skills'], ['@zhin.js/agent#agent', 'agents']] as const) {
+    for (const [feature, directory] of [['@zhin.js/console#page', 'pages'], ['@zhin.js/skill', 'skills'], ['@zhin.js/agent#agent', 'agents']] as const) {
       expect(features.includes(feature), feature).toBe(fs.existsSync(path.join(botRoot, directory)));
     }
     expect(fs.existsSync(path.join(botRoot, 'client'))).toBe(false);

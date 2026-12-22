@@ -47,7 +47,7 @@ it('discovers the published plugin entry and protects localized review commands 
   };
   await write(join(directory, 'package.json'), { name: '@test/root', dependencies: {
     '@zhin.js/adapter-bilibili': 'workspace:*', '@zhin.js/adapter': 'workspace:*', '@zhin.js/command': 'workspace:*',
-    '@zhin.js/page': 'workspace:*',
+    '@zhin.js/console': 'workspace:*',
   }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts' } });
   await write(join(directory, 'plugin.ts'), '');
   modules.values.set(join(directory, 'plugin.ts'), { default: definePlugin({ name: 'root' }) });
@@ -62,9 +62,11 @@ it('discovers the published plugin entry and protects localized review commands 
   const syntheticPage = defineFeatureProvider({ protocol: 1, id: featureId('zhin.page'),
     authoring: { conventions: [], validate(value) { return value; } }, runtime: { project() { return { value: undefined }; } } });
   const adapterManifest = JSON.parse(await readFile(new URL('../../../../packages/im/adapter/package.json', import.meta.url), 'utf8'));
-  for (const [name, definition] of [['adapter', adapterFeature], ['command', commandFeature], ['page', syntheticPage]] as const) {
+  for (const [name, definition] of [['adapter', adapterFeature], ['command', commandFeature], ['console', syntheticPage]] as const) {
+    // @zhin.js/console carries the page Feature as its named provider `page`.
+    const provider = name === 'console' ? { providers: { page: { entry: './index.ts', featureApi: '1.0.0' } } } : { entry: './index.ts' };
     await write(join(directory, `packages/${name}/package.json`), { name: `@zhin.js/${name}`, zhin: { protocol: 1, type: 'feature',
-      featureApi: name === 'adapter' ? adapterManifest.zhin.featureApi : '1.0.0', entry: './index.ts' } });
+      featureApi: name === 'adapter' ? adapterManifest.zhin.featureApi : '1.0.0', ...provider } });
     await write(join(directory, `packages/${name}/index.ts`), '');
     modules.values.set(join(directory, `packages/${name}/index.ts`), { default: definition });
   }

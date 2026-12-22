@@ -46,7 +46,6 @@
   "dependencies": {
     "@zhin.js/console": "workspace:*",
     "@zhin.js/im": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "rss-parser": "^3.13.0",
@@ -59,7 +58,6 @@
   },
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",
-    "@zhin.js/page": "workspace:^",
     "@zhin.js/skill": "workspace:^",
     "@zhin.js/tool": "workspace:^",
     "zhin.js": "workspace:^"
@@ -108,7 +106,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

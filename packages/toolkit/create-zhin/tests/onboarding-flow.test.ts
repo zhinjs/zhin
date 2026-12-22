@@ -191,7 +191,7 @@ describe('generated minimal project', () => {
     const projectPath = await generate(options);
     const pkg = await fs.readJson(path.join(projectPath, 'package.json'));
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
-      '@zhin.js/adapter-sandbox', '@zhin.js/cli', '@zhin.js/components', '@zhin.js/console', '@zhin.js/gateway', '@zhin.js/layout', '@zhin.js/page', '@zhin.js/skill', 'typescript', 'zhin.js',
+      '@zhin.js/adapter-sandbox', '@zhin.js/cli', '@zhin.js/components', '@zhin.js/console', '@zhin.js/gateway', '@zhin.js/skill', 'typescript', 'zhin.js',
     ]);
     expect(pkg.dependencies['zhin.js']).toBe(scaffoldDependencyRange('zhin.js'));
     expect(Object.keys(pkg.dependencies)).toContain('@zhin.js/cli');

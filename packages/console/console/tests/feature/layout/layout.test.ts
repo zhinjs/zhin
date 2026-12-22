@@ -7,7 +7,7 @@ import {
   FeatureDiscovery,
   type DiscoveryHost,
 } from '@zhin.js/kernel';
-import layoutFeature, { LayoutIndex, isLayoutIndex, layoutIndexProjection } from '../src/index.js';
+import layoutFeature, { LayoutIndex, isLayoutIndex, layoutIndexProjection } from '../../../src/feature/layout/index.js';
 
 describe('Layout Feature', () => {
   it('recognizes LayoutIndex by its projection brand rather than prototype identity', () => {

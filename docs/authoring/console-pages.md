@@ -146,14 +146,14 @@ Sandbox 适配器（`plugins/adapters/sandbox`）同时提供了一个适配器�
     "runtime": "trusted",
     "features": [
       { "package": "@zhin.js/adapter", "api": "^2.0.0" },
-      { "package": "@zhin.js/page", "api": "^1.0.0" }
+      { "package": "@zhin.js/console", "feature": "page", "api": "^1.0.0" }
     ]
   }
 }
 ```
 
 - `@zhin.js/adapter` 发现 `adapters/` 下的适配器，提供 WebSocket `/sandbox` 连接。
-- `@zhin.js/page` 发现 `pages/index/index.tsx`，Console 里因此出现 `/sandbox` 聊天页。
+- `@zhin.js/console` 的 `page` Feature 发现 `pages/index/index.tsx`，Console 里因此出现 `/sandbox` 聊天页。
 
 页面里的 `SandboxChat` 组件通过 WebSocket 连接 `/sandbox`（地址与 token 见 `pages/sandboxTransport.ts`）。在页面里发一条消息，等价于真实平台收到一条消息：同样会经过中间件、命令匹配和 AI。所以不接任何真实平台也能完整调试命令、组件渲染和 Agent。Sandbox 会直接显示出站的 HTML 内容，不转成图片或文字，见 [中间件与组件](./middleware-components.md#不同平台上的效果)。
 

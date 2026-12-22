@@ -33,7 +33,6 @@ export function extractPageMetadata(source: string, fileName: string): unknown {
 export const DEFINE_PAGE_PACKAGE = '@zhin.js/console/plugin';
 export const DEFINE_PAGE_PACKAGES = new Set([
   '@zhin.js/console/plugin',
-  '@zhin.js/page',
   'zhin.js/page',
 ]);
 
@@ -50,7 +49,7 @@ function assertDefinePageImport(file: ts.SourceFile, node: ts.Node): void {
   if (!found) fail(
     file,
     node,
-    'Page meta requires a named definePage import from @zhin.js/console/plugin, @zhin.js/page, or zhin.js/page',
+    'Page meta requires a named definePage import from @zhin.js/console/plugin or zhin.js/page',
   );
 }
 

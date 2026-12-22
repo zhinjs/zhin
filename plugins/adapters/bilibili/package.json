@@ -43,15 +43,13 @@
     "@zhin.js/core": "workspace:*",
     "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
-    "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*"
+    "@zhin.js/logger": "workspace:*"
   },
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "zhin.js": "workspace:^",
-    "@zhin.js/command": "workspace:^",
-    "@zhin.js/page": "workspace:^"
+    "@zhin.js/command": "workspace:^"
   },
   "peerDependenciesMeta": {
     "zhin.js": {
@@ -108,7 +106,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

@@ -52,7 +52,6 @@
     "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "zod": "^4.6.7"
@@ -64,7 +63,6 @@
     "@zhin.js/console": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/http": "workspace:^",
-    "@zhin.js/page": "workspace:^",
     "@zhin.js/ui": "workspace:^",
     "react": "^19.0.0",
     "zhin.js": "workspace:^"
@@ -77,9 +75,6 @@
       "optional": true
     },
     "@zhin.js/console": {
-      "optional": true
-    },
-    "@zhin.js/page": {
       "optional": true
     },
     "@zhin.js/ui": {
@@ -160,7 +155,8 @@
         "optional": true
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       },
       {

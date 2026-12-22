@@ -95,14 +95,14 @@ describe('adapter Console pages', () => {
       const manifest = JSON.parse(fs.readFileSync(packagePath, 'utf8')) as {
         files?: string[];
         dependencies?: Record<string, string>;
-        zhin?: { features?: { package?: string }[] };
+        zhin?: { features?: { package?: string; feature?: string }[] };
       };
       const source = pageSource(directory);
       expect(source, `${directory} should have pages/index/index.ts(x)`).toBeTypeOf('string');
       expect(source).toContain('definePage');
       expect(source).toContain('@zhin.js/console/plugin');
-      expect(manifest.zhin?.features?.some((feature) => feature.package === '@zhin.js/page')).toBe(true);
-      expect(manifest.dependencies?.['@zhin.js/page']).toBeTypeOf('string');
+      expect(manifest.zhin?.features?.some((feature) => feature.package === '@zhin.js/console' && feature.feature === 'page')).toBe(true);
+      expect(manifest.dependencies?.['@zhin.js/console']).toBeTypeOf('string');
       expect(manifest.files).toContain('pages');
     }
   });

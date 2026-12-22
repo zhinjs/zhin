@@ -21,7 +21,6 @@
     "@zhin.js/console": "workspace:*",
     "@zhin.js/jsx": "workspace:*",
     "@zhin.js/mcp": "workspace:*",
-    "@zhin.js/page": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "ai": "^7.0.44",
@@ -59,7 +58,8 @@
         "api": "^1.0.0"
       },
       {
-        "package": "@zhin.js/page",
+        "package": "@zhin.js/console",
+        "feature": "page",
         "api": "^1.0.0"
       }
     ],

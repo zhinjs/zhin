@@ -196,7 +196,7 @@ bilibili:
 | 日志 `bilibili_dynamic_unresolved` | 动态详情返回错误（动态已删除 / 不可见），已跳过 |
 | 启动报 `lost precision` | `dynamics` 里的动态 id 没加引号，改成字符串 |
 | AI 回复没出现在 B 站 | 预期行为：只生成草稿（`bilibili_draft_queued`），需要在 Console 页点「发送」或 `bili-draft send <id>` |
-| Console 里没有「评论审批」 | 确认装了 Console（`@zhin.js/page`），并且令牌有 `bilibili:read` 权限 |
+| Console 里没有「评论审批」 | 确认装了 Console（`@zhin.js/console`），并且令牌有 `bilibili:read` 权限 |
 | 页面按钮提示「没有操作权限」 | 令牌缺少 `bilibili:review` / `bilibili:login` |
 | `bili-draft send` 说「发得太快了」 | 未到 `minSendIntervalSec`，稍后再发；草稿保留 |
 | `bili-draft` 提示没有权限 | 当前发送者没有聊天角色 `owner`；在 Console 对象页「角色」页签授予。再写已删除的 `master` 不会授予角色 |
