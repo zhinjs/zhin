@@ -79,17 +79,17 @@ describe.each(dialects)('chat history retention (%s)', dialect => {
     await retention.dispose();
   });
 
-  it('works through a backlog larger than one batch', async () => {
+  it('works through a backlog larger than one batch, past a row stored out of time order', async () => {
     const model = host.models.get('unified_inbox_reaction')!;
     const raw = host.getRawDatabase() as StructuredDatabase;
     const row = { adapter: 'a', endpoint_id: 'bot', channel_id: 'room', channel_type: 'group', reaction: 'x', operation: 'added' };
     const columns = [...Object.keys(row), 'platform_message_id', 'created_at'];
     const quote = (name: string) => dialect === 'mysql' ? `\`${name}\`` : `"${name}"`;
     const values = Array.from({ length: 1_203 }, (_, index) =>
-      `(${[...Object.values(row).map(value => `'${value}'`), `'m${index}'`, now - (index < 1_201 ? 40 : 1) * DAY].join(',')})`);
+      `(${[...Object.values(row).map(value => `'${value}'`), `'m${index}'`, now - (index > 0 && index < 1_201 ? 40 : 1) * DAY].join(',')})`);
     await raw.query(`INSERT INTO ${quote('unified_inbox_reaction')} (${columns.map(quote).join(',')}) VALUES ${values.join(',')}`);
     await new HistoryRetention(host, 30, () => now).prune();
-    expect((await model.select('platform_message_id')).map(entry => entry.platform_message_id)).toEqual(['m1201', 'm1202']);
+    expect((await model.select('platform_message_id')).map(entry => entry.platform_message_id)).toEqual(['m0', 'm1201', 'm1202']);
   });
 
   it('keeps everything when it is not configured', async () => {

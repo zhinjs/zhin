@@ -19,9 +19,8 @@ export interface PruneRowsOptions<Row extends Record<string, unknown> = Record<s
 
 /**
  * Deletes a history table's expired rows, oldest `id` first, in small batches. For append-only
- * tables with an auto-increment `id`: it stops at the first batch that holds a row still in range,
- * so a run with little to delete reads one batch and never scans the table. Rows stored out of time
- * order go once the rows before them are gone.
+ * tables with an auto-increment `id`: it stops at the first batch without an expired row, so a run
+ * with little to delete reads a batch or two and never scans the table. Rows without a time (0) are kept.
  */
 export async function pruneRowsByAge(
   model: Pick<DatabaseHostModel, 'select' | 'delete'>,
@@ -29,14 +28,17 @@ export async function pruneRowsByAge(
 ): Promise<number> {
   const { timeField, before, signal, batchSize = ROW_RETENTION_BATCH } = options;
   let deleted = 0;
+  let after = 0;
   while (!signal?.aborted) {
-    const rows = await model.select(...['id', timeField, ...(options.fields ?? [])]).where({}).orderBy('id', 'ASC').limit(batchSize);
-    const expired = rows.filter(row => Number(row[timeField]) < before);
+    const rows = await model.select(...['id', timeField, ...(options.fields ?? [])]).where({ id: { $gt: after } }).orderBy('id', 'ASC').limit(batchSize);
+    const expired = rows.filter(row => Number(row[timeField]) > 0 && Number(row[timeField]) < before);
     if (expired.length === 0) break;
-    await model.delete().where({ id: { $lte: Number(expired.at(-1)!.id) }, [timeField]: { $lt: before } });
+    const last = Number(rows.at(-1)!.id);
+    await model.delete().where({ id: { $gt: after, $lte: last }, [timeField]: { $gt: 0, $lt: before } });
+    after = last;
     deleted += expired.length;
     options.onDeleted?.(expired);
-    if (expired.length < rows.length || rows.length < batchSize) break;
+    if (rows.length < batchSize) break;
     await new Promise(resolve => { setTimeout(resolve, ROW_RETENTION_PAUSE_MS); });
   }
   return deleted;

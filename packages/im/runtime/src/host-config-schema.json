@@ -893,7 +893,7 @@
             "string"
           ],
           "minimum": 1,
-          "description": "聊天历史保留天数，正整数；不写则一直保留。启动时与之后每小时删除更早的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要，删除后不能恢复（SQLite、MySQL、PostgreSQL）。"
+          "description": "聊天历史保留天数，正整数；不写则一直保留。启动时与之后每小时删除更早的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要，删除后不能恢复（SQLite、MySQL、PostgreSQL）。原来没有 database 配置的项目要同时写 filename: .zhin/data.sqlite。"
         },
         "mode": {
           "type": "string",

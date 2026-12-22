@@ -91,7 +91,7 @@ outline: [2, 3]
 | `database` | object | 否 | — | Database Host 与方言连接参数。 |
 | `database.dialect` | string | 否 | — | 数据库方言。 |
 | `database.filename` | string | 否 | — | SQLite 文件路径。 |
-| `database.historyRetentionDays` | integer \| string | 否 | — | 聊天历史保留天数，正整数；不写则一直保留。启动时与之后每小时删除更早的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要，删除后不能恢复（SQLite、MySQL、PostgreSQL）。 |
+| `database.historyRetentionDays` | integer \| string | 否 | — | 聊天历史保留天数，正整数；不写则一直保留。启动时与之后每小时删除更早的消息事件、收件箱消息与表情回应、Agent 会话消息与摘要，删除后不能恢复（SQLite、MySQL、PostgreSQL）。原来没有 database 配置的项目要同时写 filename: .zhin/data.sqlite。 |
 | `database.mode` | string | 否 | — | SQLite 兼容模式字段。 |
 | `database.host` | string | 否 | — | 数据库主机。 |
 | `database.port` | number \| string | 否 | — | 网络数据库端口。 |
