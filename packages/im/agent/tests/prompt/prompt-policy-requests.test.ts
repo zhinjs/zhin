@@ -119,6 +119,9 @@ it.each(CASES)('captures actual %s requests with immutable evidence and disjoint
       if (name !== 'schedule') expect(request.system.split(REPLY_LANGUAGE_RULE)).toHaveLength(2);
     }
   }
+  // IM turns name their session's memory paths once, in the system prompt; an actor's own session has none to read.
+  if (name === 'delegated') expect(JSON.stringify(llm.requests[0])).not.toContain('Memory paths:');
+  if (name === 'lite') expect(llm.requests[0]!.system.split('Memory paths:')).toHaveLength(2);
   if (name === 'http' || name === 'delegated') {
     const system = llm.requests[0]!.system;
     expect(system).toContain('For code or workspace-editing tasks, follow this sequence internally');

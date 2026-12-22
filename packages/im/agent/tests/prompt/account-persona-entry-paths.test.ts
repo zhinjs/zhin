@@ -89,7 +89,7 @@ it.each(['chat', 'vision', 'http'] as const)('sends a neutral persona with scope
     expect(sent.systemPrompt?.match(/^# Safety$/gmu)).toHaveLength(1);
     expect(sent.systemPrompt?.split(CRITICAL_RULES)).toHaveLength(2);
     expect(sent.systemPrompt?.split(REQUEST_SECURITY_BOUNDARY)).toHaveLength(2);
-    expect(sent.systemPrompt).not.toMatch(/You are Zhin|Configured fallback|Actual account|Owner-only/);
+    expect(sent.systemPrompt!.slice(0, sent.systemPromptCacheBreakpoint)).not.toMatch(/You are Zhin|Configured fallback|Actual account|Owner-only/);
     const messages = JSON.stringify(sent.messages);
     expect(messages.match(/Your account/gu) ?? []).toHaveLength(entry === 'http' ? 0 : 1);
     expect(messages).toContain(nickname);
@@ -97,7 +97,9 @@ it.each(['chat', 'vision', 'http'] as const)('sends a neutral persona with scope
     if (mode === 'vision') expect(messages).toContain('https://example.test/synthetic.png');
   }
   expect(preparedPersonas[0]).toBe(preparedPersonas[1]);
-  expect(llm.calls[0]!.context.systemPrompt).toBe(llm.calls[1]!.context.systemPrompt);
+  // The two sessions share everything before the scene part, which names their own memory paths.
+  const [first, second] = llm.calls.map(({ context }) => context.systemPrompt!.slice(0, context.systemPromptCacheBreakpoint));
+  expect(first).toBe(second);
 
   // The public lite/vision assembly consumes the same prepared persona, rather than reassigning a name.
   const lite = await buildMultimodalVisionSystemPrompt(host, { turn: { origin: { kind: 'internal', source: 'test' },

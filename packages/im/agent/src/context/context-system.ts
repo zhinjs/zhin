@@ -90,7 +90,7 @@ export class ContextSystem {
 
   /** 生产 turn 路径：envelope 经 pipeline 收集，再组装 user 消息与模型候选。 */
   async buildTextTurnContext(input: TextTurnContextInput): Promise<TextTurnContextOutput> {
-    const { host, turn, content, turnUser, deferredStats, prebuiltMessages } = input;
+    const { host, turn, content, turnUser, prebuiltMessages } = input;
     const mode = input.mode ?? 'chat';
     const isScheduleTurn = turn.origin.kind === 'schedule';
     const envelopeParts: Partial<TurnEnvelopeParts> = {};
@@ -141,7 +141,6 @@ export class ContextSystem {
       sessionSummary: envelopeParts.sessionSummary,
       sceneEvents: envelopeParts.sceneEvents,
       toneHint: envelopeParts.toneHint,
-      deferredStats,
       activeSkillsContext: (input.activeSkillsContext ?? host.getTurnActiveSkills()) || undefined,
       activeSkillBlocks: input.activeSkillBlocks,
       quoteSystemHint: input.quoteSystemHint,
@@ -185,7 +184,6 @@ export interface TextTurnContextInput {
     userMessageExtra?: import('@zhin.js/ai').AgentMessageExtra;
     promptMessages: import('@zhin.js/ai').UserMessage[];
   };
-  deferredStats?: string;
   /** The bootstrap text the system prompt of this turn actually carries (host `## <file>` sections). */
   systemBootstrap?: string;
   contextFiles?: readonly ContextFile[];

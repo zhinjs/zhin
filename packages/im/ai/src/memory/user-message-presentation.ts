@@ -75,6 +75,8 @@ function stripKnownQuoteContext(text: string, quote?: AgentMessageQuoteExtra): s
   const block = quote?.block.trim();
   if (!block) return text;
   const prefix = `${block}\n\n${CURRENT_USER_MESSAGE_MARKER}\n`;
+  // An empty body loses the prefix's trailing newline once the message text is trimmed.
+  if (text === prefix.trimEnd()) return '';
   return text.startsWith(prefix) ? text.slice(prefix.length) : text;
 }
 

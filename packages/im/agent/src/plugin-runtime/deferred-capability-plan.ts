@@ -514,14 +514,35 @@ function projectSessionSnapshot(
   };
 }
 
+/**
+ * Model-facing parameters per declared schema object. A tool keeps its schema object for as long as it is
+ * registered, while every turn rebuilds the whole catalog, so converting once is enough. Frozen because
+ * turns share it.
+ */
+const modelParametersBySchema = new WeakMap<object, AgentTool['parameters']>();
+
+function modelParametersOf(schema: ToolCapability['inputSchema']): AgentTool['parameters'] {
+  const cached = schema && modelParametersBySchema.get(schema);
+  if (cached) return cached;
+  const parameters = deepFreeze(structuredClone(toolInputSchemaToParameters(schema)) as AgentTool['parameters']);
+  if (schema) modelParametersBySchema.set(schema, parameters);
+  return parameters;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+}
+
 export function capabilityAsAgentTool(tool: ToolCapability): AgentTool {
-  const parameters = toolInputSchemaToParameters(tool.inputSchema);
-  const modelParameters = structuredClone(parameters) as AgentTool['parameters'];
   return Object.freeze({
     name: tool.name,
     description: tool.description,
     ...(tool.minimalDescription ? { minimalDescription: tool.minimalDescription } : {}),
-    parameters: modelParameters,
+    parameters: modelParametersOf(tool.inputSchema),
     source: tool.source,
     permissions: tool.permissions,
     tags: tool.tags ? [...tool.tags] : undefined,
