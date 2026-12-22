@@ -258,6 +258,8 @@ jobs:
         run: pnpm check:console-contract
         env:
           ZHIN_CONSOLE_DIR: .tmp/console
+          # Only the release validation requires zhinjs/console main itself to be healthy.
+          ZHIN_CONSOLE_TOLERATE_BROKEN_BASELINE: '1'
       - name: verify clean generated project against candidate packages
         if: ${{ !cancelled() }}
         run: pnpm check:created-project

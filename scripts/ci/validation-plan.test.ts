@@ -209,6 +209,11 @@ describe('workflow routing contracts', () => {
     expect(JSON.stringify(ci)).not.toMatch(/--coverage|windows-latest/);
     // Release-only acceptance runs early, but only for changes that can reach what users install.
     expect(ci.jobs['package-verify'].if).toContain("needs.plan.outputs.package_verify == 'true'");
+    // A Console main that is broken on its own must not block PRs, but must block a release.
+    const contractEnv = (definition: { jobs: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> }) => Object.values(definition.jobs)
+      .flatMap(job => job.steps ?? []).filter(step => step.run?.includes('check:console-contract')).map(step => step.env?.ZHIN_CONSOLE_TOLERATE_BROKEN_BASELINE);
+    expect(contractEnv(ci)).toEqual(['1']);
+    expect(contractEnv(workflow('full-validation'))).toEqual([undefined]);
     expect(ci.jobs['gateway-e2e'].if).toContain("needs.plan.outputs.gateway_e2e == 'true'");
     for (const variable of ['PACKAGE_VERIFY', 'GATEWAY_E2E']) expect(aggregate.run).toContain(`test "$${variable}" = success`);
     const full = workflow('full-validation');
