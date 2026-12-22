@@ -528,11 +528,14 @@ const COMPACTABLE_EVENT_TYPES = new Set<string>([
   'turn_started',
 ]);
 
+/** Engagements with at most this many events are kept as they are. */
+const COMPACT_KEEP_EVENTS = 20;
+
 function compactRecordList(
   engagementId: EngagementId,
   records: readonly EngagementEvent[],
 ): readonly EngagementEvent[] | undefined {
-  if (records.length <= 20) return undefined;
+  if (records.length <= COMPACT_KEEP_EVENTS) return undefined;
   let closedRecord: EngagementEvent | undefined;
   for (const record of records) {
     const type = recordType(record);
@@ -696,11 +699,21 @@ export interface DatabaseJournalOptions extends JournalOptions {
   readonly maxConflictRetries?: number;
 }
 
+/** Open engagements whose next seq is kept in memory; the least recently appended is dropped first. */
+const MAX_KNOWN_NEXT_SEQ = 1024;
+
 export class DatabaseEngagementJournal implements EngagementJournal {
   readonly #db: EngagementJournalDatabase;
   readonly #retention: JournalRetention;
   readonly #maxRetries: number;
   readonly #serial = new KeyedSerializer();
+  /**
+   * Next seq of engagements this instance is appending to, so only an engagement's first append
+   * reads the table. Only touched inside `#serial`. If another process appended, the insert hits
+   * the unique key and the seq is re-read. Engagement ids are run-scoped, so only one process
+   * appends to an engagement in practice.
+   */
+  readonly #knownNextSeq = new Map<EngagementId, number>();
 
   constructor(database: EngagementJournalDatabase, options: DatabaseJournalOptions = {}) {
     this.#db = database;
@@ -720,7 +733,7 @@ export class DatabaseEngagementJournal implements EngagementJournal {
       const json = JSON.stringify(data);
       let lastError: unknown;
       for (let attempt = 0; attempt <= this.#maxRetries; attempt++) {
-        const seq = await this.#nextSeq(input.engagementId);
+        const seq = this.#knownNextSeq.get(input.engagementId) ?? await this.#nextSeq(input.engagementId);
         if (seq >= this.#retention.maxEventsPerEngagement) {
           throw new JournalFullError(input.engagementId, this.#retention.maxEventsPerEngagement);
         }
@@ -733,9 +746,11 @@ export class DatabaseEngagementJournal implements EngagementJournal {
             type: input.type,
             data: json,
           });
+          this.#rememberNextSeq(input.engagementId, seq + 1);
           return buildEvent(input, seq, JSON.parse(json) as Record<string, unknown>);
         } catch (error) {
           lastError = error;
+          this.#knownNextSeq.delete(input.engagementId);
           // A unique-key conflict means another writer took this seq: re-read and retry.
           // If the max seq did not advance, the failure was something else.
           if ((await this.#nextSeq(input.engagementId)) <= seq) throw error;
@@ -765,21 +780,20 @@ export class DatabaseEngagementJournal implements EngagementJournal {
 
   async prune(now: number): Promise<number> {
     const cutoff = now - this.#retention.maxAgeMs;
-    const rows = await this.#db
-      .select(ENGAGEMENT_EVENTS_TABLE, ['engagement_id', 'at'])
-      .where({});
-    const lastAt = new Map<string, number>();
-    for (const row of rows) {
-      const id = String(row.engagement_id);
-      lastAt.set(id, Math.max(lastAt.get(id) ?? -Infinity, Number(row.at)));
-    }
+    // Only engagements with an expired row are candidates; one with a newer row as well is kept.
+    const expired = await this.#db
+      .select(ENGAGEMENT_EVENTS_TABLE, ['engagement_id'])
+      .where({ at: { $lt: cutoff } });
     let removed = 0;
-    for (const [id, last] of lastAt) {
-      if (last >= cutoff) continue;
-      await this.#serial.run(id, async () => {
+    for (const id of new Set(expired.map(row => String(row.engagement_id)))) {
+      const pruned = await this.#serial.run(id, async () => {
+        const rows = await this.#db.select(ENGAGEMENT_EVENTS_TABLE, ['at']).where({ engagement_id: id });
+        if (rows.length === 0 || rows.some(row => Number(row.at) >= cutoff)) return false;
+        this.#knownNextSeq.delete(id);
         await this.#db.delete(ENGAGEMENT_EVENTS_TABLE, { engagement_id: id });
+        return true;
       });
-      removed++;
+      if (pruned) removed++;
     }
     return removed;
   }
@@ -816,6 +830,10 @@ export class DatabaseEngagementJournal implements EngagementJournal {
 
   async compact(engagementId: EngagementId): Promise<void> {
     await this.#serial.run(engagementId, async () => {
+      // A known next seq bounds the event count: a short engagement needs no read to be left alone.
+      const known = this.#knownNextSeq.get(engagementId);
+      this.#knownNextSeq.delete(engagementId);
+      if (known !== undefined && known <= COMPACT_KEEP_EVENTS) return;
       const records = await this.read(engagementId);
       const compacted = compactRecordList(engagementId, records);
       if (!compacted) return;
@@ -831,6 +849,14 @@ export class DatabaseEngagementJournal implements EngagementJournal {
         });
       }
     });
+  }
+
+  #rememberNextSeq(engagementId: EngagementId, next: number): void {
+    this.#knownNextSeq.delete(engagementId);
+    this.#knownNextSeq.set(engagementId, next);
+    if (this.#knownNextSeq.size > MAX_KNOWN_NEXT_SEQ) {
+      this.#knownNextSeq.delete(this.#knownNextSeq.keys().next().value!);
+    }
   }
 
   async #nextSeq(engagementId: EngagementId): Promise<number> {

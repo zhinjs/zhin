@@ -35,6 +35,26 @@ describe('AgentSessionRepository identity', () => {
     } finally { await db.stop(); }
   });
 
+  it('archives idle epochs and reuses the newest active one with a single read', async () => {
+    const db = Registry.create('sqlite', { filename: ':memory:' });
+    db.define('agent_sessions', AGENT_SESSION_MODEL);
+    await db.start();
+    try {
+      const model = db.model('agent_sessions');
+      const now = Date.now();
+      for (const [id, updated] of [['idle', now - 5_000], ['older', now - 500], ['newest', now]] as const) {
+        await model.create({ session_id: id, session_key: 'k', model: '', status: 'active', created_at: 0, updated_at: updated });
+      }
+      const select = vi.spyOn(model, 'select');
+      const store = new AgentSessionStore(model, { sessionIdleArchiveMs: 2_000 });
+      expect((await store.getOrCreateActive({ session_key: 'k' })).session_id).toBe('newest');
+      expect(select).toHaveBeenCalledTimes(1);
+      const rows = await model.select('session_id', 'status').where({ session_key: 'k' });
+      expect(Object.fromEntries(rows.map((row: Record<string, unknown>) => [row.session_id, row.status])))
+        .toEqual({ idle: 'archived', older: 'active', newest: 'active' });
+    } finally { await db.stop(); }
+  });
+
   it('keeps other keys independent and releases a failed creation before the same-key retry', async () => {
     const rows: Record<string, unknown>[] = [];
     let release!: () => void;

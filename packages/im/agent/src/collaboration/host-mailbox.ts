@@ -308,7 +308,6 @@ export class HostMailbox {
       },
       onEngagementClosed: (engagement) => {
         this.#venueHopsSeen.delete(engagement.id);
-        void this.#journal.compact(engagement.id).catch(() => undefined);
         const binding = this.#bindings.get(engagement.id);
         if (binding && this.#bindings.delete(engagement.id)) {
           closeBinding(binding);
