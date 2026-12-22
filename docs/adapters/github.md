@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/github/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/github/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=0317c4176d37a99e -->
+<!-- sync-adapter-docs:sha256=7cfd6662d7623bd4 -->
 
 # @zhin.js/adapter-github
 
