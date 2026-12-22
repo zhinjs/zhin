@@ -1,5 +1,6 @@
 import {
-  childPluginId, createCapabilitySlot, rootPluginId, htmlRendererToken, projectLocaleToken,
+  childPluginId, createCapabilitySlot, defineLocale, localeFeatureId, LocaleIndex,
+  rootPluginId, htmlRendererToken, projectLocaleToken,
   type CapabilitySlot, type Locale, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand, type CommandDefinition } from '../src/index.js';
@@ -162,6 +163,72 @@ describe('operation-scoped command localization', () => {
     expect(html.data.html).not.toContain('指令指南');
     expect(html.data.text).toBe(response.menu?.text);
     expect(renderCommandMenu('root', [], [], undefined, '', { locale: 'en', appearance: { title: '自定义标题' } }).data.html).toContain('自定义标题');
+  });
+
+  it('injects proximity-resolved context.t and context.useTranslator bound to the operation locale', async () => {
+    const slots = [
+      command('greet', defineCommand({
+        execute: (ctx) => ({
+          own: ctx.t('greeting', { name: 'Zhin' }),
+          inherited: ctx.t('common.ok'),
+          scoped: ctx.useTranslator('common')('cancel'),
+          forcedZh: ctx.useTranslator(undefined, 'zh-CN')('greeting', { name: 'Zhin' }),
+        }),
+      })),
+    ];
+    const base = snapshot(slots, 'zh-CN');
+    const localeSlots = [
+      createCapabilitySlot({
+        owner: root,
+        feature: localeFeatureId,
+        localName: 'zh-cn',
+        source: '/project/locales/zh-CN.json',
+        definition: defineLocale('zh-CN', { common: { ok: '确定', cancel: '取消' }, greeting: '根问候 {name}' }),
+      }),
+      createCapabilitySlot({
+        owner: root,
+        feature: localeFeatureId,
+        localName: 'en',
+        source: '/project/locales/en.json',
+        definition: defineLocale('en', { common: { ok: 'OK', cancel: 'Cancel' }, greeting: 'Root hello {name}' }),
+      }),
+      createCapabilitySlot({
+        owner: reminders,
+        feature: localeFeatureId,
+        localName: 'zh-cn',
+        source: '/project/reminders/locales/zh-CN.json',
+        definition: defineLocale('zh-CN', { greeting: '提醒插件你好 {name}' }),
+      }),
+      createCapabilitySlot({
+        owner: reminders,
+        feature: localeFeatureId,
+        localName: 'en',
+        source: '/project/reminders/locales/en.json',
+        definition: defineLocale('en', { greeting: 'Reminders hello {name}' }),
+      }),
+    ];
+    const localeIndex = new LocaleIndex(localeSlots, base);
+    const state: RuntimeSnapshot = {
+      ...base,
+      projections: new Map([[localeFeatureId, localeIndex]]),
+    };
+    const index = new CommandIndex(slots, state, {});
+
+    const enRes = await index.dispatch({ input: 'daily greet', source: message('en') });
+    expect(enRes.value).toEqual({
+      own: 'Reminders hello Zhin',
+      inherited: 'OK',
+      scoped: 'Cancel',
+      forcedZh: '提醒插件你好 Zhin',
+    });
+
+    const zhRes = await index.dispatch({ input: 'daily greet', source: message('zh-CN') });
+    expect(zhRes.value).toEqual({
+      own: '提醒插件你好 Zhin',
+      inherited: '确定',
+      scoped: '取消',
+      forcedZh: '提醒插件你好 Zhin',
+    });
   });
 });
 

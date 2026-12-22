@@ -53,6 +53,17 @@ describe('Middleware Feature', () => {
     expect(values).toEqual([session, undefined]);
   });
 
+  it('binds context.t to the language of the input it handles', async () => {
+    const root = rootPluginId();
+    const seen: string[] = [];
+    const definition = defineMiddleware({ async handle(context, next) { seen.push(String(context.t.locale)); await next(); } });
+    const slot = createCapabilitySlot({ owner: root, feature: middlewareFeatureId, localName: 'locale', source: '/middlewares/locale/index.ts', definition });
+    const index = new MiddlewareIndex([slot], snapshot(root, undefined, [slot]));
+    await index.run({ locale: 'en' });
+    await index.run({ locale: 'ja' });
+    expect(seen).toEqual(['en', 'ja']);
+  });
+
   it('skips an inbound middleware whose permit is unmet and continues the chain (ADR 0056 §5)', async () => {
     const root = rootPluginId();
     const ran: string[] = [];

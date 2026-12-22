@@ -1,5 +1,13 @@
 # @zhin.js/plugin-rps
 
+## 1.1.58
+
+### Patch Changes
+
+- Updated dependencies [b2d50f9]
+  - @zhin.js/core@1.15.21
+  - @zhin.js/game-kit@1.2.22
+
 ## 1.1.57
 
 ### Patch Changes
