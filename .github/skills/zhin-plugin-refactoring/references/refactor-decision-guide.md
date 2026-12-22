@@ -36,7 +36,7 @@
 
 - 命令放 `commands/`
 - 中间件放 `middlewares/`
-- 事件处理放 `handlers/<name>/index.ts`，发送前等扩展点放 `hooks/<name>/index.ts`
+- 事件处理放 `handlers/<name>/index.ts`；`hooks/` 目前不会被加载，不要把逻辑放进去
 - 周期能力放 `schedules/<name>/index.ts`；需要 Host 持久调度时在 `plugin.ts` 通过 `scheduleHostToken` 注册
 - 数据访问和外部 SDK 放 `services/`
 - 模型定义放 `models/`

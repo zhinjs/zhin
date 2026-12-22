@@ -11,7 +11,12 @@
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Feature package that discovers each convention directory at a Plugin package root. */
+/**
+ * Feature package that discovers each convention directory at a Plugin package root.
+ *
+ * Only directories with a real provider belong here: an entry makes the package a required Feature.
+ * `hooks/` has none yet (`defineHook()` modules are not loaded), so it must not infer anything.
+ */
 export const CONVENTION_FEATURE_PACKAGES: Readonly<Record<string, string>> = Object.freeze({
   commands: '@zhin.js/command',
   components: '@zhin.js/component',
@@ -20,7 +25,6 @@ export const CONVENTION_FEATURE_PACKAGES: Readonly<Record<string, string>> = Obj
   schedules: '@zhin.js/schedule-feature',
   tools: '@zhin.js/tool',
   'prompt-sections': '@zhin.js/prompt-section',
-  hooks: '@zhin.js/hook-feature',
   mcps: '@zhin.js/mcp-feature',
   adapters: '@zhin.js/adapter',
   skills: '@zhin.js/skill',

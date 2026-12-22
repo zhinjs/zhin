@@ -67,7 +67,7 @@ command('hello', () => '你好', { description: '打招呼' });
 | `prompt-sections/` | 给 AI 的背景知识 | `defineAgentPromptSection()` | [Agent 工具](./agent-tools.md) |
 | `skills/` | AI 按需加载的操作手册 | `SKILL.md` | [Agent 工具](./agent-tools.md) |
 | `agents/` | 子 Agent 定义 | `agent.json` + Markdown | [Agent 工具](./agent-tools.md) |
-| `hooks/` | Agent 回合的钩子 | `defineHook()` | [Agent 深入](../ai/agent.md) |
+| `hooks/` | 为 Agent 回合钩子预留，**目前不会被加载** | `defineHook()` | — |
 | `mcps/` | 声明 MCP 服务 | `defineMcp()` | [AI 总览](../ai/index.md) |
 
 `commands/`、`middlewares/`、`handlers/`、`components/`、`schedules/`、`adapters/` 对你的 Bot 默认可用。`tools/`、`prompt-sections/` 等 AI 目录需要先启用 AI（`npx zhin setup --ai` 会自动声明）；子插件要用哪个目录，需在自己的 `package.json` 里声明，见下文 [它是怎么工作的](#它是怎么工作的)。
@@ -241,7 +241,7 @@ tools:
 ---
 ```
 
-`agents/<name>/` 定义一个子 Agent，必须包含 `agent.json`、`system.md`、`boundaries.md`、`conventions.md`；可选的 `workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 分别放场景流程、私有工具、私有 Skill、私有钩子和知识库。主 Agent 的规则写在插件根目录的 `AGENTS.md`，子 Agent 的 `conventions.md` 只能在此基础上延伸。详见 [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md)。
+`agents/<name>/` 定义一个子 Agent，必须包含 `agent.json`、`system.md`、`boundaries.md`、`conventions.md`；可选的 `workflows/`、`tools/`、`skills/`、`hooks/`、`knowledge/` 分别放场景流程、私有工具、私有 Skill、私有钩子（目前不会被加载）和知识库。主 Agent 的规则写在插件根目录的 `AGENTS.md`，子 Agent 的 `conventions.md` 只能在此基础上延伸。详见 [`@zhin.js/agent-feature`](https://github.com/zhinjs/zhin/blob/main/packages/im/agent-feature/README.md)。
 
 ### pages/：Console 页面
 
@@ -263,7 +263,7 @@ tools:
 | `components/` | 一级命名目录 | `components/share-music/index.ts` → `share-music` |
 | `adapters/` | 同上 | `adapters/napcat/index.ts` → `napcat` |
 | `tools/` | `<name>/index.ts`；ASCII kebab 或 snake | `tools/music-search/index.ts` → `music-search`；`tools/send_user_like/index.ts` → `send_user_like` |
-| `hooks/` | `<name>/index.ts`；私有 Hook 可嵌入 Agent 或 Skill | `hooks/audit/index.ts` → `audit` |
+| `hooks/`（目前不会被加载） | `<name>/index.ts`；私有 Hook 可嵌入 Agent 或 Skill | `hooks/audit/index.ts` → `audit` |
 | `prompt-sections/` | 一级命名目录 | `prompt-sections/project-rules/index.ts` → `project-rules` |
 | `skills/` | 一级子目录名；只识别其中的 `SKILL.md` | `skills/memory-consolidate/SKILL.md` → `memory-consolidate` |
 | `agents/` | 一级目录名；只识别含 `agent.json` 的目录 | `agents/planner/agent.json` → `planner` |
@@ -315,7 +315,7 @@ flowchart LR
 | `components/` | `<name>/index.ts` / `index.tsx` | 命名目录 | server | `@zhin.js/component` | `zhin.component` | `component(...)` |
 | `adapters/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/adapter` | `zhin.adapter` | `defineAdapter(...)` |
 | `tools/` | `<name>/index.ts` | 命名目录 | server | `@zhin.js/tool` | `zhin.agent-tool` | `defineAgentTool(...)` |
-| `hooks/` | `<name>/index.ts` | 命名目录 | server | `zhin.js/agent` | Agent Hook | `defineHook(...)` |
+| `hooks/` | `<name>/index.ts` | 命名目录 | server | 无（目前不会被加载） | — | `defineHook(...)`（`@zhin.js/agent/hooks`） |
 | `prompt-sections/<name>/` | `index.ts` | 是 | server | `@zhin.js/prompt-section` | `zhin.agent-prompt-section` | `defineAgentPromptSection(...)` |
 | `skills/` | 子目录 + `SKILL.md` | 一层 | server | `@zhin.js/skill` | `zhin.skill` | Markdown 文本 |
 | `agents/` | `<name>/agent.json` + 3 个核心 Markdown | 一层 | server | `@zhin.js/agent-feature` | `zhin.agent` | 目录化 Agent 定义 |
