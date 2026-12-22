@@ -6,6 +6,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import inquirer from 'inquirer';
 import { execSync } from 'node:child_process';
+import { createConfigDocument, findConfigFile, readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 import {
   createPluginManifest,
   createPluginTsconfigs,
@@ -153,14 +154,17 @@ export const newCommand = new Command('new')
       }
 
       // 自动添加到 app/package.json 并提示挂载方式
-      await addPluginToApp(name, packageName, options.skipInstall);
+      const declared = await addPluginToApp(name, packageName, options.skipInstall);
 
       logger.success(`✓ 插件包 ${name} 创建成功！`);
       output.line();
       output.line('📝 下一步操作：');
-      output.line('  1. 在 app 主配置的 plugins 映射中添加：');
-      output.line(`     ${name}: "${packageName}"`);
-      output.line('  2. pnpm dev  # 即 zhin start --foreground（网关 + 实例，热重载）');
+      const steps = [
+        ...(declared ? [] : [`在 app 主配置（zhin.config.yml）的 plugins 下添加一行：${name}: "${packageName}"`]),
+        'pnpm dev（已在运行时会自动加载新插件）',
+        ...(resolvedType === 'normal' ? [`在聊天里发送 ${name}（沙盒里带前缀：/${name}）`] : []),
+      ];
+      steps.forEach((step, index) => { output.line(`  ${index + 1}. ${step}`); });
       output.line();
       output.line('📦 发布到 npm（在项目根）：');
       output.line(`  pnpm exec zhin pub ${name}`);
@@ -771,14 +775,40 @@ describe('${packageName}', () => {
   logger.success('✓ 测试文件已生成');
 }
 
-async function addPluginToApp(pluginName: string, packageName: string, skipInstall?: boolean) {
+/**
+ * Mounts the installed plugin under `plugins.<name>` of the app configuration. False when the user
+ * has to do it: no configuration, not installed (a running dev instance would fail to resolve it),
+ * or a name the configuration cannot take.
+ */
+export async function declarePluginInApp(root: string, pluginName: string, packageName: string): Promise<boolean> {
+  const file = findConfigFile(root);
+  if (!file || !fs.existsSync(path.join(root, 'node_modules', ...packageName.split('/'), 'package.json'))) return false;
+  try {
+    const document = createConfigDocument(path.join(root, file));
+    const current = await document.read();
+    const existing = readApplicationPluginDeclaration(current.document, file).instances.find((item) => item.instanceKey === pluginName);
+    if (existing) return existing.package === packageName;
+    const plugins = { ...(current.document.plugins as Record<string, unknown> | undefined), [pluginName]: packageName };
+    // The name may be a reserved configuration key; checked before anything is written.
+    readApplicationPluginDeclaration({ ...current.document, plugins }, file);
+    await (await document.prepare(current, [{ op: 'set', path: ['plugins', pluginName], value: packageName }])).commit();
+    logger.success(`✓ 已在 ${file} 的 plugins 下挂载 ${pluginName}`);
+    return true;
+  } catch (error) {
+    logger.warn(`没有自动改 ${file}：${error instanceof Error ? error.message : String(error)}`);
+    return false;
+  }
+}
+
+/** Adds the workspace dependency, installs it and mounts the plugin; resolves with whether it is mounted. */
+async function addPluginToApp(pluginName: string, packageName: string, skipInstall?: boolean): Promise<boolean> {
   try {
     const rootPackageJsonPath = path.resolve(process.cwd(), 'package.json');
 
     // 检查根 package.json 是否存在
     if (!fs.existsSync(rootPackageJsonPath)) {
       logger.warn(formatCompact( { cmd: 'new', op: 'skip_deps', reason: 'no package.json' }));
-      return;
+      return false;
     }
 
     const packageJson = await fs.readJson(rootPackageJsonPath);
@@ -795,13 +825,10 @@ async function addPluginToApp(pluginName: string, packageName: string, skipInsta
     await fs.writeJson(rootPackageJsonPath, packageJson, { spaces: 2 });
 
     logger.success(`✓ 已将 ${packageName} 添加到 app 的 dependencies`);
-    output.line('  挂载方式：在 app 主配置的 plugins 映射中添加：');
-    output.line(`    ${pluginName}: "${packageName}"`);
-    output.line('  （主配置需 configVersion: 2；业务配置写顶层同名块）');
 
     if (skipInstall) {
       output.line('  已跳过依赖安装，稍后在项目根运行 pnpm install');
-      return;
+      return false;
     }
 
     // 重新安装依赖
@@ -812,6 +839,7 @@ async function addPluginToApp(pluginName: string, packageName: string, skipInsta
         stdio: 'inherit'
       });
       logger.success('✓ 依赖更新成功');
+      return await declarePluginInApp(process.cwd(), pluginName, packageName);
     } catch (error) {
       logger.warn(formatCompact( { cmd: 'new', op: 'update_deps_failed', hint: 'pnpm install' }));
     }
@@ -819,4 +847,5 @@ async function addPluginToApp(pluginName: string, packageName: string, skipInsta
       const errorMessage = error instanceof Error ? error.message : String(error);
       logger.warn(formatCompact( { cmd: 'new', op: 'add_deps_failed', error: errorMessage }));
     }
+  return false;
 }

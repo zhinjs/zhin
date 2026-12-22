@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { StructuredDatabase } from '@zhin.js/database';
+import { ensureDatabaseIndex, type StructuredDatabase } from '@zhin.js/database';
 // Composition-root integration: real SQLite and public Agent storage ports, no model/platform calls.
 import { mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { SCHEDULE_JOB_MODEL, SCHEDULE_JOB_MIGRATION_MODEL, DatabaseScheduleJobSt
   ScheduleExecutionHistory, FileScheduleHistoryRepository } from '@zhin.js/agent/runtime';
 import { ScheduleJobStore, type TurnRequest } from '@zhin.js/agent';
 import { createScopedTraceJournal } from '@zhin.js/agent/trace';
-import { AGENT_MESSAGE_MODEL, AGENT_SESSION_MODEL, AGENT_SUMMARY_MODEL, parseAgentMessageRow } from '@zhin.js/ai';
+import { AgentSessionStore, DatabaseContextRepository, AGENT_MESSAGE_MODEL, AGENT_SESSION_MODEL, AGENT_SUMMARY_MODEL, parseAgentMessageRow } from '@zhin.js/ai';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { installAgentPersistence } from '@zhin.js/agent/runtime';
 import { defineEngagementEventModel, ENGAGEMENT_EVENT_MIGRATIONS_TABLE } from '@zhin.js/harness';
@@ -220,6 +220,57 @@ describe.each(dialects)('Agent structured persistence without Workroom (%s)', di
     await seed.stop();
   }
 
+  it('indexes the lookups every AI turn makes', async () => {
+    await activate();
+    const raw = host.getRawDatabase() as StructuredDatabase;
+    const expected: Record<string, string> = {
+      engagement_events: 'engagement_events_engagement_seq', agent_sessions: 'agent_sessions_session',
+      agent_messages: 'agent_messages_session_id', agent_summaries: 'agent_summaries_session',
+      ai_user_profiles: 'ai_user_profiles_user', ai_user_relations: 'ai_user_relations_user', ai_session_profiles: 'ai_session_profiles_scene',
+    };
+    for (const [table, index] of Object.entries(expected)) {
+      const rows = await raw.query<Record<string, unknown>[]>(dialect === 'sqlite' ? `PRAGMA index_list("${table}")`
+        : dialect === 'mysql' ? `SHOW INDEX FROM \`${table}\`` : `SELECT indexname AS name FROM pg_indexes WHERE tablename = '${table}'`);
+      expect(rows.map(row => row.name ?? row.Key_name), table).toContain(index);
+    }
+    if (dialect !== 'sqlite') return;
+    for (const sql of [
+      'SELECT "seq" FROM "engagement_events" WHERE "engagement_id" = ?',
+      'SELECT * FROM "agent_sessions" WHERE "session_id" = ?',
+      'SELECT "id" FROM "agent_messages" WHERE "session_id" = ? ORDER BY "id" DESC LIMIT 1',
+      'SELECT * FROM "agent_summaries" WHERE "session_id" = ?',
+      'SELECT * FROM "ai_user_profiles" WHERE "user_id" = ?',
+      'SELECT * FROM "ai_user_relations" WHERE "platform" = ? AND "user_id" = ?',
+      'SELECT * FROM "ai_session_profiles" WHERE "platform" = ? AND "scene_key" = ?',
+    ]) {
+      const plan = await raw.query<Record<string, unknown>[]>(`EXPLAIN QUERY PLAN ${sql}`, Array(sql.split('?').length - 1).fill('x'));
+      expect(plan.map(row => String(row.detail)).join('; '), sql).toMatch(/^SEARCH (?!.*TEMP B-TREE)/);
+    }
+  });
+
+  it('keeps the later of two summaries saved in the same millisecond', async () => {
+    if (dialect !== 'sqlite') return; // Other databases leave the order of equal timestamps open.
+    await activate();
+    const summaries = host.models.get('agent_summaries')!;
+    for (const summary of ['first', 'second']) {
+      await summaries.insert({ session_id: 's', summary, anchor_message_id: null, branch_anchor_message_id: null, created_at: 1 });
+    }
+    const raw = host.getRawDatabase() as StructuredDatabase;
+    const repository = new DatabaseContextRepository(raw.models.get('agent_messages') as never, raw.models.get('agent_summaries') as never,
+      new AgentSessionStore(raw.models.get('agent_sessions') as never));
+    expect(JSON.stringify((await repository.loadContext('s')).messages)).toContain('second');
+  });
+
+  it('accepts an index another instance creates at the same time', async () => {
+    if (dialect === 'sqlite') return;
+    await host.start();
+    const raw = host.getRawDatabase() as StructuredDatabase;
+    await raw.query('CREATE TABLE index_race (a INTEGER)');
+    try {
+      await Promise.all(Array.from({ length: 3 }, () => ensureDatabaseIndex(raw, 'index_race', 'index_race_a', [{ name: 'a' }])));
+    } finally { await raw.query('DROP TABLE index_race'); }
+  });
+
   type Journal = { listEngagements(): Promise<readonly string[]>; read(id: string): Promise<readonly { type: string; data: Record<string, unknown> }[]> };
 
   it('splits engagements merged under reused pre-b35 ids once after activation (#1250 b35)', async () => {
@@ -279,6 +330,47 @@ describe.each(dialects)('Agent structured persistence without Workroom (%s)', di
     publish();
     expect(foundation.schedule.start).toHaveBeenCalledOnce();
     await expect(cleanup.dispose()).resolves.toBeUndefined();
+  });
+
+  it('deletes Agent messages past database.historyRetentionDays and keeps a session in use working', async () => {
+    const DAY = 86_400_000;
+    const resources = new Scope(rootPluginId()), handoff = new GenerationHandoffStack();
+    resources.provide(databaseRootHostToken, host); handoff.add({ activateNext: () => host.start() });
+    const agent: Record<string, unknown> = { configure: vi.fn(), upgradeProfilesToDatabase: vi.fn(), markMemoryPersistenceReady: vi.fn() };
+    const foundation = { agent, service: {}, semanticMemory: null, schedule: { store: new ScheduleJobStore({ dataDir: join(dir, 'data-history') }), start: vi.fn(async () => {}),
+      history: new ScheduleExecutionHistory({ repository: new FileScheduleHistoryRepository(join(dir, 'data-history', 'schedule-executions')) }) } };
+    let publish!: () => void;
+    installAgentPersistence({ resources, handoff, lifecycle: cleanup, admission: { onActivate: (listener: () => void) => { publish = listener; return () => {}; } } as never },
+      foundation as never, {} as never, undefined, 30);
+    cleanup.seal(); handoff.seal();
+    await handoff.activateNext(new AbortController().signal);
+    const raw = host.getRawDatabase() as StructuredDatabase;
+    const sessions = new AgentSessionStore(raw.models.get('agent_sessions') as never);
+    const repository = new DatabaseContextRepository(raw.models.get('agent_messages') as never, raw.models.get('agent_summaries') as never, sessions);
+    agent.contextRepository = repository;
+    const say = (text: string, daysAgo: number) => ({ role: 'user' as const, content: [{ type: 'text' as const, text }], timestamp: Date.now() - daysAgo * DAY });
+    const texts = async (id: string) => (await repository.loadContext(id)).messages.map(message => (message.content as { text: string }[])[0]!.text);
+    const { session_id: used } = await sessions.getOrCreateActive({ session_key: 'used' });
+    const { session_id: idle } = await sessions.getOrCreateActive({ session_key: 'idle' });
+    await repository.appendMessages(used, [say('expired', 40), say('covered', 35)]);
+    await repository.saveSummary(used, 'old summary');
+    await host.models.get('agent_summaries')!.update({ created_at: Date.now() - 34 * DAY }).where({ session_id: used });
+    await repository.appendMessages(idle, [say('idle', 50)]);
+    await repository.appendMessages(used, [say('kept', 2), say('latest', 1)]);
+    expect(await texts(used)).toHaveLength(5);
+
+    publish();
+    await vi.waitFor(async () => expect(await host.models.get('agent_messages')!.select('id')).toHaveLength(2), { timeout: 5_000 });
+    expect(await host.models.get('agent_summaries')!.select('session_id')).toEqual([]);
+    expect(await texts(used)).toEqual(['kept', 'latest']);
+    expect(await texts(idle)).toEqual([]);
+    // Both sessions go on: new messages append and a compaction still saves.
+    await repository.appendMessages(idle, [say('back again', 0)]);
+    expect(await texts(idle)).toEqual(['back again']);
+    await repository.appendMessages(used, [say('next', 0)]);
+    const loaded = (await repository.loadContext(used)).messages;
+    expect(await repository.saveCompactionSummary(used, 'new summary', loaded.slice(0, 2))).toBe(true);
+    expect(await texts(used)).toEqual([expect.stringContaining('new summary'), 'next']);
   });
 
   it('stores root/child numeric usage with explicit zero and unknown, preserves exact address and prunes independently', async () => {

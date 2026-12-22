@@ -21,6 +21,8 @@ export interface LarkLongConnectionOptions {
 }
 export type LarkLongConnectionFactory = (options: LarkLongConnectionOptions) => LarkLongConnection;
 
+const PONG_TIMEOUT_SECONDS = 30;
+
 /** The SDK owns wire framing / acknowledgements / ping; Zhin owns reconnect. */
 export const createLarkLongConnection: LarkLongConnectionFactory = ({ config, receive, cardAction, reaction, disconnected }) => {
   let cancelled = false;
@@ -46,6 +48,8 @@ export const createLarkLongConnection: LarkLongConnectionFactory = ({ config, re
     agent,
     domain: config.isFeishu ? lark.Domain.Feishu : lark.Domain.Lark,
     autoReconnect: false,
+    // Off by default in the SDK: without it a half-open link looks connected while events are lost.
+    wsConfig: { pingTimeout: PONG_TIMEOUT_SECONDS },
     loggerLevel: toLarkLoggerLevel(sdkLogLevel),
     logger: sdkLogger,
     onReady: () => {

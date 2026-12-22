@@ -336,7 +336,7 @@ zhin new [plugin-name] [--standalone] [--type normal|service|adapter] [--package
 **这是创建插件的唯一官方入口。** 插件名须匹配 `/^[a-z][a-z0-9-]*$/`；不传参数时进入交互式问答。非交互环境（CI、脚本、无 TTY）不会提问，必须同时给出插件名称和 `--type`，否则立即报错退出。普通插件模板的示例命令是 `commands/<name>/index.ts`（`<name>`）和它的子命令 `commands/<name>/echo/[text]/index.ts`（`<name> echo <文本>`）。
 
 - **独立插件（要发布到 npm 的外部插件）**：`npx @zhin.js/cli new my-plugin --standalone`，在当前目录下生成 `./my-plugin/`，不需要事先有 Bot 项目，也不会修改任何 `package.json`。生成物包含 `package.json#zhin` 清单、默认导出 `definePlugin()` 的 `plugin.ts`、约定目录、`tests/`、`README.md`，开箱可 `pnpm test` / `pnpm typecheck` / `pnpm publish`。
-- **项目内本地插件**：在 Bot 项目根执行 `zhin new my-plugin`（不加 `--standalone`），生成到 `plugins/<name>/` 并把它加进根 `package.json` 的 `dependencies`。
+- **项目内本地插件**：在 Bot 项目根执行 `zhin new my-plugin`（不加 `--standalone`），生成到 `plugins/<name>/`，把它加进根 `package.json` 的 `dependencies` 并安装，再在主配置的 `plugins` 下挂载，发送 `/<name>` 就能试。加了 `--skip-install`、安装失败或改不了配置时，命令会打印要手工添加的那一行。
 
 - 包名默认是 `zhin.js-<name>`；也可以用 `--package-name` 指定自己的名字或 scope（如 `@me/zhin-plugin-x`）。`@zhin.js/` 作用域只留给官方插件（`--is-official`）。
 - `zhin.js` 与能力包（`@zhin.js/command`、`@zhin.js/skill` 等）写成 peerDependencies，版本是从已安装版本推导出的 `^x.y.z`；同样的版本也写进 devDependencies，供本地测试和类型检查使用。
@@ -375,7 +375,7 @@ zhin create tool lookup
 
 - 名称每段需匹配 `/^[a-z][a-z0-9-]*$/`。`command` 与 `handler` 可以用 `/` 分段；`command` 的最后一段可以是必填参数目录 `[name]`（`[[name]]`、`[...name]` 请手动创建，见[命令](../authoring/commands.md)）。
 - 模板是能通过类型检查的最小默认导出，按需修改即可。
-- `package.json`：`zhin.features` 里没有对应 Feature 包时追加 `{ package, api }`；插件还没有依赖它时，按 `zhin new` 的规则写进 `peerDependencies`（`optional`）和 `devDependencies`，版本跟随插件自己的 `zhin.js` 写法（`workspace:` 仍用 workspace 链接，否则用发布版本 `^x.y.z`）。已有的条目不会重复添加，其余字段与格式（2 空格缩进、末尾换行）保持不变。依赖有变化时会提示运行 `pnpm install`。
+- `package.json`：`zhin.features` 里没有对应 Feature 包时追加 `{ package, api }`；插件还没有依赖它时，按 `zhin new` 的规则写进 `peerDependencies`（`optional`）和 `devDependencies`，版本跟随插件自己的 `zhin.js` 写法（`workspace:` 仍用 workspace 链接，否则用发布版本 `^x.y.z`）。在 Bot 项目根生成时，`zhin.js` 自带的四种能力（command、middleware、handler、component）不需要改 `package.json`；`tool` 会把 `@zhin.js/tool` 加进 `dependencies`。已有的条目不会重复添加，其余字段与格式（2 空格缩进、末尾换行）保持不变。依赖有变化时会提示运行 `pnpm install`。
 - 目标文件已存在时报错退出（退出码 1），加 `--force` 覆盖。
 - `zhin add <包名>` 是 `zhin install` 的旧写法，仍可用（会提示改用 `zhin install`）；创建插件用 `zhin new`。
 

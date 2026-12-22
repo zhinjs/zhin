@@ -200,3 +200,21 @@ describe('BilibiliLiveEndpoint', () => {
     await endpoint.stop();
   });
 });
+
+describe('bilibili live half-open connection', () => {
+  it('reconnects after the watchdog trips although the global WebSocket never emits close', async () => {
+    vi.useFakeTimers();
+    try {
+      const { endpoint, sockets } = await connected();
+      sockets[0]!.close = () => undefined; // what the global WebSocket does when the peer is gone
+      await vi.advanceTimersByTimeAsync(4 * 30_000);
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(sockets).toHaveLength(2);
+      expect(endpoint.index.describe()[0]?.transportState).toBe('open');
+      // A close that arrives in the end belongs to the old socket.
+      sockets[0]!.fire('close', { code: 1006 });
+      expect(endpoint.index.describe()[0]?.transportState).toBe('open');
+      await endpoint.stop();
+    } finally { vi.useRealTimers(); }
+  });
+});

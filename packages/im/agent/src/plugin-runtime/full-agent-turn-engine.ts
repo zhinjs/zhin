@@ -239,7 +239,6 @@ async function* runInteractiveTurn(
     turn: context.turn,
     content: prep.turnUser.rawContent,
     turnUser: prep.turnUser,
-    deferredStats: plan.deferredStats,
     mode: context.turn.input.media?.some((item) => item.kind === 'image') ? 'vision' : undefined,
     activeSkillsContext,
     activeSkillBlocks: plan.controller.loadedSkillBlocks(),

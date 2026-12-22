@@ -268,5 +268,5 @@ export function parseHandlerDefinition(value: unknown): HandlerDefinition {
 }
 
 function invalidHandler(): TypeError {
-  return new TypeError('Handler module must default-export defineHandler(...)');
+  return new TypeError('Handler module must default-export a handler: export default handler((event) => { … }), without a name (the directory is the event)');
 }

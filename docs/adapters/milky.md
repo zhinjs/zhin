@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/milky/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/milky/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=876ef8ce0b9ba689 -->
+<!-- sync-adapter-docs:sha256=9a6ac09e3ee99630 -->
 
 # @zhin.js/adapter-milky
 
@@ -64,7 +64,7 @@ plugins:
 milky:
   connection: ws
   reconnect_interval: 5000
-  heartbeat_interval: 30000
+  heartbeat_interval: 30000 # 连续 2 次心跳无任何应答即断开重连
   endpoints:
     - id: milky-bot
       baseUrl: "http://127.0.0.1:8080"

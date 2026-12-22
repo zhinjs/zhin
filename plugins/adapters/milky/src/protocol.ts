@@ -197,6 +197,10 @@ export interface MilkyApiRequest extends MilkyApiClientOptions {
   readonly action: string;
   readonly params?: Record<string, unknown>;
 }
+const HTTP_TIMEOUT_MS = 30_000;
+/** Sends and uploads carry media inline (or make the server fetch it) before the reply comes. */
+const MEDIA_HTTP_TIMEOUT_MS = 120_000;
+
 export async function callApi<T = unknown>(
   { action: apiName, params = {}, ...options }: MilkyApiRequest,
 ): Promise<MilkyApiResponse<T>> {
@@ -207,17 +211,21 @@ export async function callApi<T = unknown>(
 
   if (options.signal?.aborted) throw new EndpointDeliveryError('endpoint_inactive', 'Milky request ended before submission', 'not_sent', { cause: options.signal.reason });
   const payload = JSON.stringify(Object.keys(params).length ? params : {});
+  // A server that accepts the request and never answers must not hold the caller (undici waits 300s).
+  const timeout = AbortSignal.timeout(/^(send|upload)_/.test(apiName) ? MEDIA_HTTP_TIMEOUT_MS : HTTP_TIMEOUT_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   let res: Response;
+  let text: string;
   try {
     res = await fetch(url.toString(), {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(access_token) },
-      body: payload, signal: options.signal,
+      body: payload, signal,
     });
+    text = await res.text();
   } catch (cause) {
     throw new EndpointDeliveryError('delivery_unconfirmed', 'Milky HTTP request outcome is unknown', 'unknown', { cause });
   }
 
-  const text = await res.text();
   let body: MilkyApiResponse<T>;
   try {
     body = JSON.parse(text) as MilkyApiResponse<T>;

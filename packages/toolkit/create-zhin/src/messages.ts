@@ -37,8 +37,8 @@ const CREATE_MESSAGES = {
     en: '  The bootstrap token only creates the first owner account and stops working afterwards; it is stored as HTTP_TOKEN in .env.',
   },
   'create.done.consoleSteps': {
-    'zh-CN': '  Console 引导会带你完成：数据库 → 所有者账号 → AI → 适配器（每一步都可以跳过）。',
-    en: '  The Console walks you through: database → owner account → AI → adapters (each step can be skipped).',
+    'zh-CN': '  Console 会带你完成：数据库 → 所有者账号 → 在沙盒发第一条消息 → AI → 接入聊天平台。',
+    en: '  The Console walks you through: database → owner account → first Sandbox message → AI → chat platforms.',
   },
   'create.done.doctor': {
     'zh-CN': '  连不上？运行 {v0}',
@@ -69,7 +69,7 @@ const CREATE_MESSAGES = {
       '  --template <default|life-assistant>  选择项目模板（默认 default）',
       '  --config-format <yaml|json>     配置文件格式（默认 yaml）',
       '  --database [dialect]            配置数据库（不带值进入向导；支持 sqlite|pg|mysql|mongodb|redis|memory）',
-      '  --adapter <name[,name...]>      预装并配置指定适配器（逗号分隔，可重复）',
+      '  --adapter <name[,name...]>      预装并配置指定适配器（逗号分隔，可重复；默认 sandbox）',
       '  --adapters [name[,name...]]     选择适配器（不带值进入向导）',
       '  --ai                            运行 AI 配置向导',
       '  --with <pm2>                    附加可选进程管理配置（支持 pm2）',
@@ -88,7 +88,7 @@ const CREATE_MESSAGES = {
       '  --template <default|life-assistant>  Project template (default: default)',
       '  --config-format <yaml|json>     Configuration file format (default: yaml)',
       '  --database [dialect]            Configure database (bare flag opens wizard; sqlite|pg|mysql|mongodb|redis|memory)',
-      '  --adapter <name[,name...]>      Install and configure adapters (comma-separated, repeatable)',
+      '  --adapter <name[,name...]>      Install and configure adapters (comma-separated, repeatable; default: sandbox)',
       '  --adapters [name[,name...]]     Select adapters (bare flag opens wizard)',
       '  --ai                            Run the AI setup wizard',
       '  --with <pm2>                    Include optional extras (pm2)',

@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { rootPluginId } from '@zhin.js/kernel';
 import type { DeferredToolSessionSnapshot } from '@zhin.js/ai';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import {
+  capabilityAsAgentTool,
   createDeferredCapabilityPlan,
   DISCOVER_SCHEMA_LIMIT,
   type DeferredCapabilityPlan,
@@ -91,6 +92,21 @@ async function run(plan: DeferredCapabilityPlan, name: string, input: unknown): 
 }
 
 const resolvedNames = (plan: DeferredCapabilityPlan) => plan.resolvedTools.map(entry => entry.name);
+
+describe('capabilityAsAgentTool', () => {
+  it('converts a schema object once and never hands out something a turn could change', () => {
+    const toJSONSchema = vi.fn(() => ({ type: 'object', properties: { city: { type: 'string' } } }));
+    const inputSchema = { safeParse: (data: unknown) => ({ success: true as const, data }), toJSONSchema };
+    const capability = { ...tool('weather'), inputSchema } as ToolCapability;
+    const first = capabilityAsAgentTool(capability);
+    const second = capabilityAsAgentTool({ ...capability });
+    expect(second.parameters).toBe(first.parameters);
+    expect(toJSONSchema).toHaveBeenCalledTimes(1);
+    expect(Object.isFrozen((first.parameters.properties as Record<string, object>).city)).toBe(true);
+    expect(capabilityAsAgentTool({ ...capability, inputSchema: { ...inputSchema } } as ToolCapability).parameters).toEqual(first.parameters);
+    expect(toJSONSchema).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('resolveToolTier', () => {
   const imTurn = (scope: string, roles: string[]) => ({

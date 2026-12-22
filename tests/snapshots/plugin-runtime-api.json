@@ -384,6 +384,7 @@
     "export * from './root-config-document.js';",
     "export * from './root-config-file.js';",
     "export * from './root-controller.js';",
+    "export * from './row-retention.js';",
     "export * from './schedule-host.js';",
     "export * from './shared-lifetime.js';",
     "export * from './snapshot.js';",
@@ -521,6 +522,7 @@
     "export * from './topology-transaction.js';",
     "export * from './typescript-specifier-remap.js';",
     "export * from '@zhin.js/kernel';",
+    "export{configureSourceTranspiler,type SourceTranspilerOptions}from './transpile-cache.js';",
     "export{readPluginConfigSchema}from './plugin-config-schema.js';"
   ],
   "runtime/config-file": [

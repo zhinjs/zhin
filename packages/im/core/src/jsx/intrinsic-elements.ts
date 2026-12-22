@@ -1,4 +1,4 @@
-import type { JSX as BaseJSX, JSXAttributes, HtmlProps } from '@zhin.js/jsx';
+import type { JSX as BaseJSX, JSXAttributes, JSXRenderable, HtmlProps } from '@zhin.js/jsx';
 import type { MediaRef, ForwardSegment, ShareSegment } from '@zhin.js/im';
 import type { ButtonProps, ImageProps, MentionProps, FaceProps, TextProps, MarkdownProps } from './message-tags.js';
 import type { AudioSegment, VideoSegment, FileSegment } from '../built/segment-contract/types.js';
@@ -9,6 +9,15 @@ type HtmlInputProps = Omit<HtmlProps, 'children'> & (
   | { readonly html: string; readonly children?: never }
   | { readonly children?: HtmlProps['children']; readonly html?: never }
 );
+
+/**
+ * `<card title="…">children</card>` lays the title, optional content and children (text, images,
+ * buttons) out in order on every platform; `<card {...payload} />` without children is the
+ * platform's own card payload, passed through to the adapter.
+ */
+type CardTagProps =
+  | (Readonly<Record<string, unknown>> & { readonly children?: never })
+  | { readonly title?: string; readonly content?: string; readonly children: JSXRenderable };
 
 /** Lowercase tags mirror Segment.type and its data fields, with typed creation helpers. */
 export interface MessageTagProps {
@@ -26,7 +35,7 @@ export interface MessageTagProps {
   share: ShareSegment['data'];
   dice: { readonly result?: number };
   rps: { readonly result?: number };
-  card: Readonly<Record<string, unknown>> & { readonly children?: never };
+  card: CardTagProps;
   button: ButtonProps;
   keyboard: KeyboardSegmentData;
   action: ActionSegmentData;

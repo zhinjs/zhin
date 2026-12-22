@@ -148,6 +148,11 @@ export class BilibiliLiveEndpoint extends BilibiliLiveClient implements Endpoint
     this.#socket = socket;
     handle.onForceClose(() => {
       try { socket.close(); } catch { /* ignore */ }
+      if (this.#socket !== socket) return; // the close event already ran
+      // The global WebSocket has no terminate(): on a half-open peer it never emits close, and the
+      // lifecycle would wait for it forever. Retire the socket here so the reconnect is armed.
+      this.#socket = undefined;
+      handle.notifyClosed(new Error('bilibili live socket force-closed'));
     });
     await new Promise<void>((resolve, reject) => {
       let settled = false;

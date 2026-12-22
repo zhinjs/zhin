@@ -23,10 +23,21 @@ export async function ensureDatabaseIndex(database: StructuredDatabase, table: s
   const dialect = database.dialectName;
   if (!['sqlite', 'mysql', 'pg'].includes(dialect)) return;
   const quote = (value: string) => dialect === 'mysql' ? `\`${value.replaceAll('`', '``')}\`` : `"${value.replaceAll('"', '""')}"`;
-  if (dialect === 'mysql') {
-    const rows = await database.query<Record<string, unknown>[]>(`SHOW INDEX FROM ${quote(table)} WHERE Key_name = ?`, [name]);
-    if (rows.length) return;
-  }
+  if (dialect === 'mysql' && await indexExists(database, table, name)) return;
   const fields = columns.map(column => quote(column.name) + (dialect === 'mysql' && column.text ? '(128)' : '')).join(', ');
-  await database.query(`CREATE INDEX ${dialect === 'mysql' ? '' : 'IF NOT EXISTS '}${quote(name)} ON ${quote(table)} (${fields})`);
+  try {
+    await database.query(`CREATE INDEX ${dialect === 'mysql' ? '' : 'IF NOT EXISTS '}${quote(name)} ON ${quote(table)} (${fields})`);
+  } catch (error) {
+    // Another instance sharing the database may have created it meanwhile; PostgreSQL's
+    // IF NOT EXISTS does not cover that race either.
+    if (dialect === 'sqlite' || !await indexExists(database, table, name).catch(() => false)) throw error;
+  }
+}
+
+async function indexExists(database: StructuredDatabase, table: string, name: string): Promise<boolean> {
+  const rows = database.dialectName === 'mysql'
+    ? await database.query<Record<string, unknown>[]>(`SHOW INDEX FROM \`${table.replaceAll('`', '``')}\` WHERE Key_name = ?`, [name])
+    : await database.query<Record<string, unknown>[]>(
+      'SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = $1 AND indexname = $2', [table, name]);
+  return rows.length > 0;
 }

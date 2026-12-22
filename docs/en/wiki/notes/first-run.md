@@ -11,12 +11,12 @@ This check is for a newly created IM project. It needs no platform account or mo
 ## Start from an empty directory
 
 ```bash
-npm create zhin-app my-bot -- -y --adapter sandbox
+npm create zhin-app my-bot -- -y
 cd my-bot
 pnpm dev
 ```
 
-`--adapter sandbox` installs Sandbox at creation time; without it the project has no adapter and you pick Sandbox in the Console onboarding's adapter step. Creation ends with a Console link (`?apiBaseUrl=` points at the Host, the bootstrap token sits after `#token=`). New projects currently default to port `8068`, but use the terminal output or `zhin.config.yml` for your project.
+New projects include Sandbox, a simulated chat window in the browser; with `--adapter` only the adapters you list are installed. Creation ends with a Console link (`?apiBaseUrl=` points at the Host, the bootstrap token sits after `#token=`). New projects currently default to port `8068`, but use the terminal output or `zhin.config.yml` for your project.
 
 Open the link, keep the default database, create the owner account, then open a Sandbox conversation and send `/hello`. Lost the link? At [console.zhin.dev](https://console.zhin.dev), enter the API Base and the `HTTP_TOKEN` from the project's `.env`.
 

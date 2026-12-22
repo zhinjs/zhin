@@ -15,7 +15,7 @@
 | Tool | `tools/<name>/index.ts` + `defineAgentTool()` | 插件对外披露的结构化 Agent 能力 |
 | Skill | `skills/<name>/SKILL.md` | 按需加载的领域指令与私有能力 |
 | Agent | `agents/<name>/agent.json` + 3 个核心 Markdown | 具名子 Agent 的身份、边界和规范 |
-| Hook | `hooks/<name>/index.ts` + `defineHook()` | Agent 生命周期 Hook |
+| Hook | `hooks/<name>/index.ts` + `defineHook()` | Agent 生命周期 Hook（预留，目前不会被加载） |
 
 ## 配置、资源与生命周期
 

@@ -1,5 +1,6 @@
-import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -26,6 +27,18 @@ describe('convention Feature inference', () => {
       { package: '@zhin.js/skill', directory: 'skills' },
     ]);
     expect(CONVENTION_FEATURE_PACKAGES.middlewares).toBe('@zhin.js/middleware');
+  });
+
+  it('only maps directories to packages that exist in this workspace', async () => {
+    const packagesRoot = fileURLToPath(new URL('../../..', import.meta.url));
+    const names = new Set<string>();
+    for (const group of await readdir(packagesRoot)) {
+      for (const directory of await readdir(join(packagesRoot, group)).catch(() => [])) {
+        const source = await readFile(join(packagesRoot, group, directory, 'package.json'), 'utf8').catch(() => undefined);
+        if (source) names.add((JSON.parse(source) as { name: string }).name);
+      }
+    }
+    expect(Object.values(CONVENTION_FEATURE_PACKAGES).filter((name) => !names.has(name))).toEqual([]);
   });
 
   it('does not infer when features is listed, even as an empty list', async () => {
@@ -58,6 +71,12 @@ describe('Project Graph with inferred Features', () => {
     ]);
   });
 
+  it('loads a Plugin with a hooks directory, which has no Feature provider', async () => {
+    const root = await project({}, ['hooks/audit']);
+    const graph = await inspect(root);
+    expect(graph.root.features).toEqual([]);
+  });
+
   it('uses an explicit features entry with its api range instead of inferring the package', async () => {
     const root = await project({
       dependencies: { '@zhin.js/command': 'workspace:*' },
@@ -74,7 +93,7 @@ describe('Project Graph with inferred Features', () => {
     const failure = inspect(root);
     await expect(failure).rejects.toBeInstanceOf(PackageResolutionError);
     await expect(failure).rejects.toThrow(
-      /references @zhin\.js\/command in zhin manifest but does not declare it as a package dependency.*inferred from the convention directory commands\//,
+      /references @zhin\.js\/command in zhin manifest but does not declare it as a package dependency; run pnpm add @zhin\.js\/command.*inferred from the convention directory commands\//,
     );
   });
 

@@ -37,6 +37,8 @@ export interface SandboxWorkspaceRequest {
 export interface SandboxWorkspaceLive {
   /** The chat identity this connection speaks as with 「以我的聊天身份发言」 in `conversation`. */
   chatIdentityOf(conversation: ConversationRef): string | undefined;
+  /** The sender id of `messageId` when this connection sent it. */
+  authorOfMessage(messageId: string): string | undefined;
 }
 
 /**
@@ -78,15 +80,19 @@ export async function withSandboxWorkspaceScope<T>(
         connectionById?: (id: string) => { target: string; owner: string; placeholder: boolean; socket: { readyState: number };
           principalOwner?: string | null } | undefined;
         chatIdentityOf?: (connectionId: string, conversation: ConversationRef) => string | undefined;
+        authorOfMessage?: (connectionId: string, messageId: string) => string | undefined;
       }>(row.id);
       const connection = client.connectionById?.(connectionId);
       if (!connection || connection.placeholder || connection.socket.readyState !== 1) continue;
       if (connection.principalOwner !== undefined && connection.principalOwner !== principalOwner(request.principal)) {
         throw new SandboxWorkspaceForbiddenError();
       }
-      const live: SandboxWorkspaceLive = Object.freeze({ chatIdentityOf: (conversation: ConversationRef) => {
-        try { return client.chatIdentityOf?.(connectionId, conversation); } catch { return undefined; }
-      } });
+      const live: SandboxWorkspaceLive = Object.freeze({
+        chatIdentityOf: (conversation: ConversationRef) => {
+          try { return client.chatIdentityOf?.(connectionId, conversation); } catch { return undefined; }
+        },
+        authorOfMessage: (messageId: string) => client.authorOfMessage?.(connectionId, messageId),
+      });
       return await operation({ endpoint: { adapter: index.clientAdapter(row.id), id: String(row.id) }, endpointKey: connection.target,
         ownerId: connection.owner, connectionId }, lease.value, live);
     }

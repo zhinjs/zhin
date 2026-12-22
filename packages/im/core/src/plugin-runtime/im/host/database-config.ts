@@ -109,6 +109,8 @@ export function normalizeDatabaseHostConfig(input: DatabaseHostConfig): Database
   const config: Record<string, unknown> = { ...input, dialect };
   // Only PostgreSQL / MySQL use a restricted Console account.
   if (dialect !== 'pg' && dialect !== 'mysql') delete config.console;
+  // Read by the instance (`resolveHistoryRetentionDays`); not a driver option.
+  delete config.historyRetentionDays;
   switch (dialect) {
     case 'mysql':
       normalizeOptionalText(config, 'host', 'database.host', 'DB_HOST=127.0.0.1');

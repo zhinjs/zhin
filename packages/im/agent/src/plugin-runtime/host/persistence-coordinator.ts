@@ -2,12 +2,14 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import { ensureDatabaseColumns, ensureDatabaseIndex, type StructuredDatabase } from '@zhin.js/database';
 import {
   databaseRootHostToken,
+  pruneRowsByAge,
   retryRelationalOperation,
   type DatabaseHost,
   type RootResourceInstaller,
 } from '@zhin.js/kernel';
 import {
   DatabaseEngagementJournal,
+  ENGAGEMENT_EVENTS_TABLE,
   defineEngagementEventMigrationModel,
   defineEngagementEventModel,
   migrateEngagementEventIds,
@@ -69,7 +71,7 @@ export async function ensureScheduleHistoryIndexes(database: StructuredDatabase)
 
 /** Agent owns its storage and engagement journal retention. */
 export function installAgentPersistence(context: Pick<Context, 'resources' | 'handoff' | 'lifecycle' | 'admission'>,
-  foundation: AgentRuntimeFoundation, config: AgentHostAIConfig, pruneTraces?: () => Promise<unknown>): void {
+  foundation: AgentRuntimeFoundation, config: AgentHostAIConfig, pruneTraces?: () => Promise<unknown>, historyRetentionDays?: number): void {
   const { resources, handoff, lifecycle, admission } = context;
   const database = resources.has(databaseRootHostToken) ? resources.use(databaseRootHostToken) : undefined;
   const sessionsInDatabase = config.sessions?.useDatabase !== false;
@@ -119,11 +121,31 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
   let pendingStart: Promise<void> | undefined;
   let pendingIdMigration: Promise<void> | undefined;
   const idMigrationAbort = new AbortController();
+  const historyAbort = new AbortController();
   let timer: ReturnType<typeof setInterval> | undefined;
   let off = () => {};
   const pruneTraceArchive = async () => {
     try { await pruneTraces?.(); }
     catch { getLogger('agent').warn(formatCompact({ op: 'trace_prune', status: 'failed', detail: '轨迹保留期清理失败' })); }
+  };
+  // `database.historyRetentionDays`: messages by their own time, so a session in use keeps its recent ones.
+  const pruneHistory = async () => {
+    if (historyRetentionDays === undefined || !sql || !sessionsInDatabase) return;
+    const before = Date.now() - historyRetentionDays * 86_400_000;
+    try {
+      const messages = database.models.get('agent_messages'), summaries = database.models.get('agent_summaries');
+      if (!messages || !summaries) return;
+      const forget = (rows: readonly Record<string, unknown>[]) => {
+        for (const id of new Set(rows.map(row => String(row.session_id)))) foundation.agent.contextRepository?.forgetSession?.(id);
+      };
+      // A summary this old only covers messages older still. Rows without a time (0) are kept.
+      const expired = { created_at: { $gt: 0, $lt: before } };
+      const summarized = await summaries.select('session_id').where(expired);
+      if (summarized.length > 0) await summaries.delete().where(expired);
+      forget(summarized);
+      const rows = await pruneRowsByAge(messages, { timeField: 'timestamp', before, fields: ['session_id'], signal: historyAbort.signal, onDeleted: forget });
+      if (rows > 0) getLogger('agent').info(formatCompact({ op: 'history_prune', table: 'agent_messages', rows, days: historyRetentionDays }));
+    } catch { getLogger('agent').warn(formatCompact({ op: 'history_prune', status: 'failed', detail: 'Agent 消息保留期清理失败' })); }
   };
   const pruneEngagementJournal = async () => {
     try { await foundation.engagementJournal?.prune(Date.now()); }
@@ -135,6 +157,7 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
     stopSceneFactPruning();
     if (timer) clearInterval(timer);
     idMigrationAbort.abort();
+    historyAbort.abort();
     await pendingIdMigration;
     await pendingStart;
     await pendingPrune;
@@ -144,11 +167,19 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
     const raw = database?.getRawDatabase() as StructuredDatabase | undefined;
     if (sessionsInDatabase) {
       if (!raw) throw new Error('Agent persistence requires an active database connection');
-      if (sql) await migrateAgentQueryColumns(raw);
+      if (sql) {
+        await migrateAgentQueryColumns(raw);
+        await ensureAgentTurnIndexes(raw);
+      }
       await activateAiDatabaseStorage(raw, { aiService: foundation.service, zhinAgent: foundation.agent }, config, foundation.semanticMemory);
       foundation.agent.markMemoryPersistenceReady();
     }
     if (sql) {
+      // Every AI turn appends to and reads back one engagement; the table keeps 30 days of them.
+      if (raw) {
+        await ensureDatabaseIndex(raw, ENGAGEMENT_EVENTS_TABLE, 'engagement_events_engagement_seq',
+          [{ name: 'engagement_id', text: true }, { name: 'seq' }]);
+      }
       foundation.setEngagementJournal?.(
         new DatabaseEngagementJournal(createHostEngagementJournalDatabase(database)),
       );
@@ -196,8 +227,9 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
       pendingPrune = Promise.all([
         pruneTraceArchive(),
         pruneEngagementJournal(),
+        pruneHistory(),
       ]).then(() => undefined).finally(() => { pendingPrune = undefined; });
-      if (usage || decisions() || pruneTraces || foundation.engagementJournal || foundation.agent.getGroupRules?.()?.persistent || foundation.schedule.history || foundation.agent.usageQuota) {
+      if (usage || decisions() || pruneTraces || historyRetentionDays !== undefined || foundation.engagementJournal || foundation.agent.getGroupRules?.()?.persistent || foundation.schedule.history || foundation.agent.usageQuota) {
         timer = setInterval(() => {
           if (stopped) return;
           foundation.schedule.history.housekeeping();
@@ -212,6 +244,7 @@ export function installAgentPersistence(context: Pick<Context, 'resources' | 'ha
             decisions()?.prune(auditRetentionDays),
             pruneTraceArchive(),
             pruneEngagementJournal(),
+            pruneHistory(),
             pruneGroupRules(),
             foundation.agent.turnCheckpoints?.prune(),
           ]).then(() => undefined).finally(() => { pendingPrune = undefined; });
@@ -252,4 +285,16 @@ async function migrateAgentQueryColumns(database: StructuredDatabase): Promise<v
   await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_actor_time', [{ name: 'actor_id', text: true }, { name: 'timestamp' }]);
   await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_conversation_event', [{ name: 'conversation_event_id' }]);
   await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_message_key', [{ name: 'message_key', text: true }]);
+}
+
+/** Lookups every AI turn makes; without these each one scans the whole table. */
+async function ensureAgentTurnIndexes(database: StructuredDatabase): Promise<void> {
+  await ensureDatabaseIndex(database, 'agent_sessions', 'agent_sessions_session', [{ name: 'session_id', text: true }]);
+  // `agent_messages_session_time` cannot serve "latest row id of a session" without sorting it.
+  await ensureDatabaseIndex(database, 'agent_messages', 'agent_messages_session_id', [{ name: 'session_id', text: true }, { name: 'id' }]);
+  // Not on created_at: reading it backwards would flip summaries saved in the same millisecond (the table has no id).
+  await ensureDatabaseIndex(database, 'agent_summaries', 'agent_summaries_session', [{ name: 'session_id', text: true }]);
+  await ensureDatabaseIndex(database, 'ai_user_profiles', 'ai_user_profiles_user', [{ name: 'user_id', text: true }]);
+  await ensureDatabaseIndex(database, 'ai_user_relations', 'ai_user_relations_user', [{ name: 'user_id', text: true }, { name: 'platform', text: true }]);
+  await ensureDatabaseIndex(database, 'ai_session_profiles', 'ai_session_profiles_scene', [{ name: 'scene_key', text: true }, { name: 'platform', text: true }]);
 }

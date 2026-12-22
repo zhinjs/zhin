@@ -12,12 +12,14 @@ import {
   rootPluginId,
   PluginDatabaseHost,
   createRelationalStateStore,
+  defineInboxTables,
   encodeTaskTarget,
   encodeStorageIdentity,
   type RelationalStateCodec,
   type DatabaseHostModel,
 } from '@zhin.js/kernel';
 import { migrateConversationColumns, migrateInboxColumns } from '@zhin.js/core/runtime';
+import { dispatchExtendedConsoleRpc } from '@zhin.js/http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -253,6 +255,57 @@ describe.each(dialects)('transactional relational state (%s)', mode => {
     const events = new DatabaseConversationEventStore(host.models.get('conversation_events')! as never, host.models.get('conversation_event_cursors')! as never);
     const fresh = { ...event, eventId: 'new' };
     await events.append(fresh); expect(await events.getMessage(event.message.ref)).toEqual(event.message);
+  });
+
+  it('reads one page of a Console conversation through the channel index', async () => {
+    defineInboxTables(host);
+    await host.start();
+    const raw = host.getRawDatabase() as StructuredDatabase;
+    await migrateInboxColumns(raw);
+    const messages = host.models.get(INBOX_TABLE_MESSAGE)!;
+    const segments = (reply?: string) => JSON.stringify({ $console: 'zhin.message-observation/1', direction: 'inbound',
+      segments: [...(reply ? [{ type: 'reply', data: { message_id: reply } }] : []), { type: 'text', data: { text: 'x' } }] });
+    // A platform id seen twice in the conversation resolves to its newest message.
+    await messages.insert({ adapter: 'icqq', endpoint_id: 'bot', platform_message_id: 'm1', channel_id: 'g', channel_type: 'group',
+      sender_id: 'u', sender_name: 'older', sender_payload: '{}', content: 'older', raw: segments(), created_at: 1 });
+    const replies: Record<number, string> = { 28: 'm1', 29: '3' };
+    for (let index = 1; index <= 30; index += 1) {
+      await messages.insert({ adapter: 'icqq', endpoint_id: 'bot', platform_message_id: `m${index}`, channel_id: 'g', channel_type: 'group',
+        sender_id: 'u', sender_name: `user ${index}`, sender_payload: '{}', content: `text ${index}`, raw: segments(replies[index]), created_at: index * 1000 });
+    }
+    // Records how many rows each select returns.
+    const read: number[] = [];
+    const watch = (selection: any): any => new Proxy(selection, { get(target, key) {
+      if (key === 'then') return (done: any, failed: any) => Promise.resolve(target).then(rows => { read.push(rows.length); return rows; }).then(done, failed);
+      const value = target[key];
+      return typeof value === 'function' ? (...args: unknown[]) => watch(value.apply(target, args)) : value;
+    } });
+    const databaseHost = { started: true, models: { get: (name: string) => ({ select: () => watch(host.models.get(name)!.select()) }) } };
+    const page = async (extra: Record<string, unknown> = {}) => {
+      const result = await dispatchExtendedConsoleRpc('inbox.messages',
+        { adapter: 'icqq', endpointKey: 'bot', channelId: 'g', channelType: 'group', limit: 3, ...extra }, { databaseHost } as never);
+      return (result as { data: { messages: { id: number; segments: { data: Record<string, unknown> }[] }[] } }).data.messages;
+    };
+    const latest = await page();
+    expect(latest.map(row => row.id)).toEqual([31, 30, 29]);
+    // Quoted messages outside the page are looked up, by platform id or by inbox row id.
+    expect(latest[1]!.segments[0]!.data).toMatchObject({ senderName: 'user 2', summary: 'text 2' });
+    expect(latest[2]!.segments[0]!.data).toMatchObject({ senderName: 'user 1', summary: 'text 1' });
+    expect((await page({ beforeTs: 28_000, beforeId: 29 })).map(row => row.id)).toEqual([28, 27, 26]);
+    // Cursors outside an INTEGER column's range or with a fraction still page.
+    expect((await page({ beforeId: Number.MAX_SAFE_INTEGER })).map(row => row.id)).toEqual([31, 30, 29]);
+    expect((await page({ beforeId: 2.5, beforeTs: 2000.5 })).map(row => row.id)).toEqual([2, 1]);
+    expect(read.length).toBeGreaterThan(4);
+    expect(Math.max(...read)).toBe(3);
+    if (dialect !== 'sqlite') return;
+    for (const [sql, index] of [
+      [`SELECT * FROM "${INBOX_TABLE_MESSAGE}" WHERE "adapter" = ? AND "channel_id" = ? ORDER BY "created_at" DESC LIMIT 3`, 'inbox_message_channel_time'],
+      [`SELECT * FROM "${INBOX_TABLE_MESSAGE}" WHERE "channel_id" = ? AND "platform_message_id" = ? ORDER BY "created_at" DESC LIMIT 1`, 'inbox_message_platform_id'],
+      ['SELECT * FROM "unified_inbox_reaction" WHERE "channel_id" = ? ORDER BY "created_at" DESC LIMIT 5000', 'inbox_reaction_channel_time'],
+    ] as const) {
+      const plan = (await raw.query<Record<string, unknown>[]>(`EXPLAIN QUERY PLAN ${sql}`, Array(sql.split('?').length - 1).fill('x'))).map(row => String(row.detail)).join('; ');
+      expect(plan).toContain(`SEARCH`); expect(plan).toContain(index); expect(plan).not.toContain('TEMP B-TREE');
+    }
   });
 
 });

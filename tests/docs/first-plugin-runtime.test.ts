@@ -129,7 +129,7 @@ await dispatch({ configVersion: 2, plugins: { 'ping-pong': './plugins/ping-pong'
 // npm's optional peer flag does not make the runtime Feature optional.
 const hostCommand = join(projectRoot, 'node_modules/@zhin.js/command');
 await rm(hostCommand);
-await dispatch({}, undefined, undefined, 'Cannot resolve @zhin.js/command from ping-pong');
+await dispatch({}, undefined, undefined, 'Cannot resolve @zhin.js/command from ping-pong: it is declared but not installed; run pnpm install');
 await symlink(commandRoot, hostCommand, 'junction');
 
 // A second physical provider is invalid even if its version and Feature API match.

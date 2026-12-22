@@ -32,7 +32,8 @@ sidebar: false
 ```
 
 - 模板、配置格式、开发技能等保留为命令行参数（`--template`、`--config-format`、`--dev-skills`），不再交互提问，取默认值。
-- 自动化场景保留非交互参数：`--database`、`--adapter`、`--ai` 等原有参数仍然生效，传了就按原逻辑写入；不传就留给 Console。`-y` 只确认默认值，不再预装适配器 / AI。
+- 自动化场景保留非交互参数：`--database`、`--adapter`、`--ai` 等原有参数仍然生效，传了就按原逻辑写入；不传就留给 Console。`-y` 只确认默认值，不再预装平台适配器 / AI。
+- 修订（2026-12-22）：不传 `--adapter` 时默认带 `@zhin.js/adapter-sandbox`，否则引导第一步「先试聊」打开的是不存在的页面；传了 `--adapter` 就只装列出的适配器。
 - 链接沿用 Console 现有格式（`?apiBaseUrl=` + `#token=`）：令牌放在 `#` 之后，不会发送到 console.zhin.dev 的服务器，Console 读取后立即从地址栏移除；未知 Host 先让用户确认。端口取自生成的配置（默认 8068）；`apiBaseUrl` 不含 `/api`，Console 自己拼接。完整链接只在终端（TTY）里打印，非 TTY（CI 日志）只打印不带令牌的链接并提示令牌在 `.env` 的 `HTTP_TOKEN`。
 
 ### 2. Console 引导（onboarding）

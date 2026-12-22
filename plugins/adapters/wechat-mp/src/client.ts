@@ -56,6 +56,9 @@ export interface WeChatMpEndpointOptions {
   readonly fetchMedia?: OutboundMediaFetcher;
 }
 
+/** Covers media uploads (up to 10 MB) as well as plain calls. */
+const HTTP_TIMEOUT_MS = 60_000;
+
 function defaultFetch(
   url: string,
   init?: { readonly method?: string; readonly body?: unknown; readonly headers?: Record<string, string>; readonly signal?: AbortSignal },
@@ -65,7 +68,8 @@ function defaultFetch(
     method: (init?.method ?? 'GET') as 'GET' | 'POST',
     data: init?.body,
     headers: init?.headers,
-    signal: init?.signal,
+    // axios has no timeout by default.
+    signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(HTTP_TIMEOUT_MS)]) : AbortSignal.timeout(HTTP_TIMEOUT_MS),
   }).then((response) => ({ data: response.data }));
 }
 

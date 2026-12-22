@@ -94,6 +94,21 @@ describe('project root resolution', () => {
   });
 });
 
+describe('start without a configuration file', () => {
+  it('is refused before a gateway runs, naming zhin setup and the scaffold', async () => {
+    const { runtimeCommand } = await import('../src/commands/runtime.js');
+    const dir = await tempDir();
+    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'lone', dependencies: { 'zhin.js': '^1.0.0' } }));
+    const io = inDirectory(dir);
+    await runtimeCommand.parseAsync(['start'], { from: 'user' });
+    expect(process.exitCode).toBe(1);
+    expect(io.stderr()).toContain('没有 zhin.config.yml');
+    expect(io.stderr()).toContain('npx zhin setup');
+    expect(gateway.runGateway).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(dir, '.zhin'))).toBe(false);
+  });
+});
+
 describe('project root resolution: parents, workspaces, package.json (#1250 review)', () => {
   const zhinPackage = (name: string, field = 'dependencies'): string => JSON.stringify({ name, private: true, [field]: { 'zhin.js': '^1.0.0' } });
 
