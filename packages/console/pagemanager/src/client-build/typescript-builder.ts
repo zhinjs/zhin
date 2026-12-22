@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -340,7 +340,7 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
     if (String(request.feature) === pageFeature) {
       const prebuilt = await tryLoadPrebuiltBundle(absSource, inputs);
       if (prebuilt !== undefined) {
-        const code = rewriteBareImportsForBrowser(prebuilt, this.#consoleBasePath, '', sharedModuleRequests(prebuilt, absSource, this.#projectRoot));
+        const code = rewriteBareImportsForBrowser(prebuilt, this.#consoleBasePath, '', sharedModuleRequests(prebuilt, absSource, this.#projectRoot, inputs));
         const hash = contentHash(code);
         const fileName = `${assetPrefix}${hash}.js`;
         const output = join(this.#outDir, fileName);
@@ -365,7 +365,7 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
     const bundled = extracted
       ? synthesizePureBlueprintModule(absSource, extracted.modules, request, metadata)
       : await bundlePageEntry(absSource, this.#projectRoot, request, metadata, inputs);
-    const code = rewriteBareImportsForBrowser(bundled, this.#consoleBasePath, '', sharedModuleRequests(bundled, absSource, this.#projectRoot));
+    const code = rewriteBareImportsForBrowser(bundled, this.#consoleBasePath, '', sharedModuleRequests(bundled, absSource, this.#projectRoot, inputs));
     const hash = contentHash(code);
     const fileName = `${assetPrefix}${hash}.js`;
     const output = join(this.#outDir, fileName);
@@ -673,11 +673,12 @@ async function bundlePageEntry(
     requiredPermissions: meta.requiredPermissions,
     requiredRoles: meta.requiredRoles,
   });
+  const wrapperName = `${request.localName}.register.tsx`;
   const result = await runEsbuild({
     stdin: {
       contents: wrapperSource,
       resolveDir: dirname(absSource),
-      sourcefile: `${request.localName}.register.tsx`,
+      sourcefile: wrapperName,
       loader: 'tsx',
     },
     bundle: true,
@@ -697,17 +698,22 @@ async function bundlePageEntry(
     external: BROWSER_EXTERNALS,
     plugins: [consoleContractStubPlugin(), consoleUiSubpathPlugin()],
   });
-  addBundleInputs(result, projectRoot, inputs);
+  addBundleInputs(result, projectRoot, inputs, wrapperName);
   const file = result.outputFiles?.[0];
   if (!file) throw new Error(`esbuild produced no output for ${absSource}`);
   return file.text;
 }
 
 /** Real files of a bundle; modules of the builder's own plugins are covered by its fingerprint. */
-function addBundleInputs(result: BuildResult, projectRoot: string, inputs: ArtifactInputs): void {
+function addBundleInputs(result: BuildResult, projectRoot: string, inputs: ArtifactInputs, wrapperName?: string): void {
+  // esbuild names inputs relative to the real path of its working directory.
+  const base = realpathSync(projectRoot);
   for (const path of Object.keys(result.metafile?.inputs ?? {})) {
     if (/^(?:zhin-[\w-]+:|\(disabled\):|<)/u.test(path)) continue;
-    inputs.add(resolve(projectRoot, path));
+    const file = resolve(base, path);
+    // The generated entry has a name next to the page but is never written.
+    if (basename(file) === wrapperName && !existsSync(file)) continue;
+    inputs.addExisting(file);
   }
 }
 
@@ -1046,11 +1052,22 @@ function consoleUiSubpathPlugin(): EsbuildPlugin {
   };
 }
 
+function resolveFrom(file: string, specifier: string): string | undefined {
+  try {
+    return createRequire(file).resolve(specifier);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Peer range, consumer and named imports of every versioned shared module the bundle imports. */
-function sharedModuleRequests(code: string, absSource: string, projectRoot: string): RewriteBareImportsOptions {
+function sharedModuleRequests(code: string, absSource: string, projectRoot: string, inputs: ArtifactInputs): RewriteBareImportsOptions {
   const sharedModules: Record<string, SharedModuleRequest> = {};
   for (const moduleId of VERSIONED_SHARED_MODULES) {
     if (!code.includes(`"${moduleId}"`) && !code.includes(`'${moduleId}'`)) continue;
+    // `workspace:^` ranges take the version of the linked package, which no lock file records.
+    const manifest = resolveFrom(absSource, `${moduleId}/package.json`);
+    if (manifest) inputs.add(manifest);
     const { range, consumer } = peerRangeForPage(absSource, moduleId, projectRoot);
     const imports = importedNames(code, moduleId);
     sharedModules[moduleId] = {

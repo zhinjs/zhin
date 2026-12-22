@@ -57,6 +57,39 @@ describe('lite config validator', () => {
     }
   });
 
+  it('evaluates conditionals before sibling defaults, as Ajv does', () => {
+    const object = (rest: Record<string, unknown>) => ({ type: 'object', ...rest });
+    const token = { properties: { mode: { type: 'string', default: 'token' }, token: { type: 'string' } } };
+    const schemas = [
+      object({ ...token, if: object({ properties: { mode: { const: 'token' } }, required: ['mode'] }), then: object({ properties: { token: {} }, required: ['token'] }) }),
+      object({ properties: { tls: { type: 'boolean', default: true }, reason: { type: 'string' } }, if: object({ properties: { tls: {} }, required: ['tls'] }), else: object({ properties: { reason: {} }, required: ['reason'] }) }),
+      object({ properties: { a: { type: 'number' }, b: { type: 'number', default: 2 } }, if: object({ properties: { a: { const: 1 } } }), then: object({ properties: { a: { default: 'x' }, b: { default: 1 } } }) }),
+      object({ ...token, allOf: [{ if: object({ properties: { mode: {} }, required: ['mode'] }), then: object({ properties: { token: {} }, required: ['token'] }) }] }),
+    ];
+    for (const schema of schemas) {
+      expect(canValidateNatively(schema)).toBe(true);
+      for (const input of [{}, { mode: 'token' }, { mode: 'x' }, { tls: false }, { a: 1 }, { a: 2 }]) compare(schema, input);
+    }
+  });
+
+  it('keeps applying defaults before anyOf when a schema has no conditional', () => {
+    const schema = { type: 'object', properties: { a: { default: 1 } }, anyOf: [{ required: ['a'] }] };
+    expect(validateConfigNatively(schema, {})).toEqual([]);
+  });
+
+  it('reports why each branch of anyOf / oneOf failed', () => {
+    const branches = [{ type: 'boolean' }, { type: 'integer', minimum: 0 }, { type: 'number', maximum: 5 }];
+    for (const value of [-5, 9.5, 'x', 3]) {
+      compare({ type: 'object', properties: { v: { anyOf: branches } } }, { v: value });
+      compare({ type: 'object', properties: { v: { oneOf: branches } } }, { v: value });
+    }
+  });
+
+  it('leaves invalid divisors and ignored defaults to Ajv', () => {
+    for (const multipleOf of [0, -1, '2']) expect(canValidateNatively({ type: 'number', multipleOf })).toBe(false);
+    expect(canValidateNatively({ if: { properties: { a: { default: 1 } } }, then: {} })).toBe(false);
+  });
+
   it('leaves conditionals without a branch or a condition to Ajv', () => {
     expect(canValidateNatively({ if: { type: 'object' } })).toBe(false);
     expect(canValidateNatively({ then: { type: 'object' } })).toBe(false);

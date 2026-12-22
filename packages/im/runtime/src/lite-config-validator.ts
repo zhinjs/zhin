@@ -25,6 +25,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** The schemas directly inside `schema` (not the targets of its `$ref`). */
+function subschemas(schema: Record<string, unknown>): unknown[] {
+  const found: unknown[] = [];
+  for (const [key, val] of Object.entries(schema)) {
+    if (key === 'properties' || key === '$defs' || key === 'definitions') {
+      if (isRecord(val)) found.push(...Object.values(val));
+    } else if (key === 'additionalProperties' || key === 'items' || key === 'not'
+      || key === 'if' || key === 'then' || key === 'else') {
+      found.push(val);
+    } else if ((key === 'allOf' || key === 'anyOf' || key === 'oneOf') && Array.isArray(val)) {
+      found.push(...val as unknown[]);
+    }
+  }
+  return found;
+}
+
+function someSchema(schema: unknown, test: (schema: Record<string, unknown>) => boolean): boolean {
+  return isRecord(schema) && (test(schema) || subschemas(schema).some((sub) => someSchema(sub, test)));
+}
+
 /** Returns true if the schema tree uses only keywords supported by the zero-dep validator. */
 export function canValidateNatively(schema: unknown): boolean {
   if (typeof schema === 'boolean') return true;
@@ -32,23 +52,16 @@ export function canValidateNatively(schema: unknown): boolean {
   // Ajv's strict mode reports a conditional that can never apply; leave that report to Ajv.
   const conditional = schema.then !== undefined || schema.else !== undefined;
   if ((schema.if !== undefined) !== conditional) return false;
+  // Ajv also reports these at compile time: a default that would be ignored, a meaningless divisor.
+  if (someSchema(schema.if, (sub) => sub.default !== undefined)) return false;
+  if (schema.multipleOf !== undefined
+    && !(typeof schema.multipleOf === 'number' && Number.isFinite(schema.multipleOf) && schema.multipleOf > 0)) return false;
   for (const [key, val] of Object.entries(schema)) {
     if (!SUPPORTED_KEYWORDS.has(key)) return false;
     if (key === '$ref' && (typeof val !== 'string' || !val.startsWith('#/'))) return false;
-    if (key === 'properties' || key === '$defs' || key === 'definitions') {
-      if (isRecord(val)) {
-        for (const sub of Object.values(val)) {
-          if (!canValidateNatively(sub)) return false;
-        }
-      }
-    } else if (key === 'additionalProperties' || key === 'items' || key === 'not'
-      || key === 'if' || key === 'then' || key === 'else') {
-      if (!canValidateNatively(val)) return false;
-    } else if (key === 'allOf' || key === 'anyOf' || key === 'oneOf') {
-      if (!Array.isArray(val) || !val.every(canValidateNatively)) return false;
-    }
+    if ((key === 'allOf' || key === 'anyOf' || key === 'oneOf') && !Array.isArray(val)) return false;
   }
-  return true;
+  return subschemas(schema).every(canValidateNatively);
 }
 
 function escapePointer(segment: string): string {
@@ -102,6 +115,7 @@ function validateNode(
   path: string,
   errors: ErrorObject[],
   applyDefaults: boolean,
+  ajvOrder: boolean,
 ): void {
   if (schema === false) {
     errors.push(makeError(path, 'false schema', 'boolean schema is false'));
@@ -115,7 +129,7 @@ function validateNode(
     if (target === undefined) {
       errors.push(makeError(path, '$ref', `cannot resolve reference "${schema.$ref}"`, { ref: schema.$ref }));
     } else {
-      validateNode(scope, target, value, path, errors, applyDefaults);
+      validateNode(scope, target, value, path, errors, applyDefaults, ajvOrder);
     }
   }
 
@@ -134,6 +148,9 @@ function validateNode(
       return;
     }
   }
+
+  // Ajv applies the defaults of `properties` / `items` only after these keywords.
+  if (ajvOrder) validateComposition(scope, schema, value, path, errors, applyDefaults, ajvOrder);
 
   if (typeof value === 'string') {
     const cpLength = typeof schema.minLength === 'number' || typeof schema.maxLength === 'number'
@@ -195,7 +212,7 @@ function validateNode(
     }
     if (schema.items !== undefined) {
       for (let i = 0; i < value.length; i += 1) {
-        validateNode(scope, schema.items, value[i], `${path}/${i}`, errors, applyDefaults);
+        validateNode(scope, schema.items, value[i], `${path}/${i}`, errors, applyDefaults, ajvOrder);
       }
     }
   }
@@ -219,7 +236,7 @@ function validateNode(
     if (props) {
       for (const [key, propSchema] of Object.entries(props)) {
         if (Object.hasOwn(value, key) && value[key] !== undefined) {
-          validateNode(scope, propSchema, value[key], `${path}/${escapePointer(key)}`, errors, applyDefaults);
+          validateNode(scope, propSchema, value[key], `${path}/${escapePointer(key)}`, errors, applyDefaults, ajvOrder);
         }
       }
     }
@@ -229,56 +246,66 @@ function validateNode(
         if (schema.additionalProperties === false) {
           errors.push(makeError(path, 'additionalProperties', 'must NOT have additional properties', { additionalProperty: key }));
         } else {
-          validateNode(scope, schema.additionalProperties, value[key], `${path}/${escapePointer(key)}`, errors, applyDefaults);
+          validateNode(scope, schema.additionalProperties, value[key], `${path}/${escapePointer(key)}`, errors, applyDefaults, ajvOrder);
         }
       }
     }
   }
 
-  if (Array.isArray(schema.allOf)) {
-    for (const branch of schema.allOf) {
-      validateNode(scope, branch, value, path, errors, applyDefaults);
-    }
-  }
+  if (!ajvOrder) validateComposition(scope, schema, value, path, errors, applyDefaults, ajvOrder);
+}
 
-  if (Array.isArray(schema.anyOf)) {
-    const matched = schema.anyOf.some((branch) => {
-      const branchErrors: ErrorObject[] = [];
-      validateNode(scope, branch, value, path, branchErrors, false);
-      return branchErrors.length === 0;
-    });
-    if (!matched) {
-      errors.push(makeError(path, 'anyOf', 'must match a schema in anyOf'));
-    }
-  }
-
-  if (Array.isArray(schema.oneOf)) {
-    let matches = 0;
-    for (const branch of schema.oneOf) {
-      const branchErrors: ErrorObject[] = [];
-      validateNode(scope, branch, value, path, branchErrors, false);
-      if (branchErrors.length === 0) matches += 1;
-    }
-    if (matches !== 1) {
-      errors.push(makeError(path, 'oneOf', 'must match exactly one schema in oneOf'));
-    }
-  }
-
+/** `not`, `anyOf`, `oneOf`, `allOf` and `if`, in the order Ajv evaluates them. */
+function validateComposition(
+  scope: LiteConfigSchema,
+  schema: Record<string, unknown>,
+  value: unknown,
+  path: string,
+  errors: ErrorObject[],
+  applyDefaults: boolean,
+  ajvOrder: boolean,
+): void {
   if (schema.not !== undefined) {
     const notErrors: ErrorObject[] = [];
-    validateNode(scope, schema.not, value, path, notErrors, false);
+    validateNode(scope, schema.not, value, path, notErrors, false, ajvOrder);
     if (notErrors.length === 0) {
       errors.push(makeError(path, 'not', 'must NOT be valid'));
     }
   }
 
+  // A failed anyOf / oneOf also reports why each branch failed; the summary alone names no cause.
+  for (const [keyword, message] of [
+    ['anyOf', 'must match a schema in anyOf'],
+    ['oneOf', 'must match exactly one schema in oneOf'],
+  ] as const) {
+    const branches = schema[keyword];
+    if (!Array.isArray(branches)) continue;
+    const reasons: ErrorObject[] = [];
+    const matches: number[] = [];
+    for (const [index, branch] of (branches as unknown[]).entries()) {
+      const branchErrors: ErrorObject[] = [];
+      validateNode(scope, branch, value, path, branchErrors, false, ajvOrder);
+      if (branchErrors.length === 0) matches.push(index);
+      reasons.push(...branchErrors);
+    }
+    if (keyword === 'anyOf' ? matches.length > 0 : matches.length === 1) continue;
+    const params = keyword === 'oneOf' ? { passingSchemas: matches.length > 0 ? matches.slice(0, 2) : null } : {};
+    errors.push(...reasons, makeError(path, keyword, message, params));
+  }
+
+  if (Array.isArray(schema.allOf)) {
+    for (const branch of schema.allOf) {
+      validateNode(scope, branch, value, path, errors, applyDefaults, ajvOrder);
+    }
+  }
+
   if (schema.if !== undefined) {
     const ifErrors: ErrorObject[] = [];
-    validateNode(scope, schema.if, value, path, ifErrors, false);
+    validateNode(scope, schema.if, value, path, ifErrors, false, ajvOrder);
     const clause = ifErrors.length === 0 ? 'then' : 'else';
     if (schema[clause] !== undefined) {
       const before = errors.length;
-      validateNode(scope, schema[clause], value, path, errors, applyDefaults);
+      validateNode(scope, schema[clause], value, path, errors, applyDefaults, ajvOrder);
       if (errors.length > before) {
         errors.push(makeError(path, 'if', `must match "${clause}" schema`, { failingKeyword: clause }));
       }
@@ -289,6 +316,9 @@ function validateNode(
 /** Validates `data` in-place (applying defaults) against `schema` with zero external dependencies. */
 export function validateConfigNatively(schema: LiteConfigSchema, data: unknown): ErrorObject[] {
   const errors: ErrorObject[] = [];
-  validateNode(schema, schema, data, '', errors, true);
+  // Schemas without conditionals keep the order this validator always had for them: composition sees
+  // sibling defaults. Conditionals depend on Ajv's order, which validated them before.
+  const ajvOrder = someSchema(schema, (sub) => sub.if !== undefined);
+  validateNode(schema, schema, data, '', errors, true, ajvOrder);
   return errors;
 }

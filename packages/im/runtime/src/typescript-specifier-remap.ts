@@ -175,8 +175,7 @@ const jsxConfigCache = new Map<string, JsxTranspileConfig>();
 function loadEsbuildFor(filePath: string): EsbuildTransformModule | null {
   if (cachedEsbuild !== undefined) return cachedEsbuild;
   cachedEsbuild = null;
-  const bases = [filePath, join(process.cwd(), 'package.json'), import.meta.url, ...compilerResolutionBases()];
-  for (const base of bases) {
+  for (const base of esbuildResolutionBases(filePath)) {
     try {
       const esbuild = createRequire(base)('esbuild') as Partial<EsbuildTransformModule>;
       if (typeof esbuild.transformSync === 'function') {
@@ -188,6 +187,33 @@ function loadEsbuildFor(filePath: string): EsbuildTransformModule | null {
     }
   }
   return cachedEsbuild;
+}
+
+function esbuildResolutionBases(filePath: string): readonly string[] {
+  return [filePath, join(process.cwd(), 'package.json'), import.meta.url, ...compilerResolutionBases()];
+}
+
+let cachedCompilerIdentity: string | undefined;
+
+/** Name and version of the compiler {@link compileJsxSource} would use, without loading it. */
+function jsxCompilerIdentity(filePath: string): string {
+  if (!isTranspileCacheEnabled()) return '';
+  if (cachedCompilerIdentity !== undefined) return cachedCompilerIdentity;
+  const candidates = [
+    ...esbuildResolutionBases(filePath).map((base) => ['esbuild', base] as const),
+    ['typescript', filePath] as const,
+  ];
+  cachedCompilerIdentity = '';
+  for (const [name, base] of candidates) {
+    try {
+      const manifest = createRequire(base).resolve(`${name}/package.json`);
+      cachedCompilerIdentity = `${name}@${(JSON.parse(readFileSync(manifest, 'utf8')) as { version: string }).version}`;
+      break;
+    } catch {
+      // Try the next one.
+    }
+  }
+  return cachedCompilerIdentity;
 }
 
 function resolveJsxConfig(filePath: string, source: string): JsxTranspileConfig {
@@ -249,7 +275,7 @@ function transpileJsxSource(
   loader: 'tsx' | 'jsx',
 ): string | undefined {
   const jsxConfig = resolveJsxConfig(filePath, source);
-  return cachedTranspile(filePath, source, JSON.stringify([loader, jsxConfig]), () => (
+  return cachedTranspile(filePath, source, JSON.stringify([loader, jsxConfig, jsxCompilerIdentity(filePath)]), () => (
     compileJsxSource(filePath, source, loader, jsxConfig)
   ));
 }

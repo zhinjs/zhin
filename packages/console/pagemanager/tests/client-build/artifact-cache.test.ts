@@ -150,6 +150,42 @@ describe('Console page build cache', () => {
     await expectBuilds(1, () => load(join(link, 'index.tsx')));
   });
 
+  it('builds again when a linked workspace package points its exports elsewhere', async () => {
+    const manifest = (entry: string) => JSON.stringify({ name: 'lib', type: 'module', exports: entry });
+    await edit('packages/lib/a.js', "export const label = 'a';\n");
+    await edit('packages/lib/b.js', "export const label = 'b';\n");
+    await edit('packages/lib/package.json', manifest('./a.js'));
+    await mkdir(join(root, 'node_modules'));
+    await symlink(join(root, 'packages/lib'), join(root, 'node_modules/lib'), 'junction');
+    await edit('pages/hello/index.tsx', PAGE.replace('./label.js', 'lib'));
+    await load();
+    await expectBuilds(0, load);
+    await edit('packages/lib/package.json', manifest('./b.js'));
+    await expectBuilds(1, load);
+  });
+
+  it('notices changes outside a project root that is a link', async () => {
+    const outer = root;
+    try {
+      await edit('deep/er/app/package.json', '{"name":"app","type":"module"}');
+      await edit('deep/er/app/pnpm-lock.yaml', 'lockfileVersion: 9\n');
+      await edit('deep/er/shared.ts', "export const label = 'one';\n");
+      await edit('deep/er/app/pages/hello/index.tsx', PAGE.replace('./label.js', '../../../shared.js'));
+      await symlink(join(outer, 'deep/er/app'), join(outer, 'link'), 'junction');
+      await settle();
+      root = join(outer, 'link');
+      const source = join(root, 'pages/hello/index.tsx');
+      await load(source);
+      await expectBuilds(0, () => load(source));
+      root = outer;
+      await edit('deep/er/shared.ts', "export const label = 'two';\n");
+      root = join(outer, 'link');
+      await expectBuilds(1, () => load(source));
+    } finally {
+      root = outer;
+    }
+  });
+
   it('never caches a project without a lockfile', async () => {
     await unlink(join(root, 'pnpm-lock.yaml'));
     await load();

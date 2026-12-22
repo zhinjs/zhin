@@ -39,7 +39,8 @@ describe('transpile cache', () => {
     const transpile = vi.fn(() => 'code');
     cachedTranspile('/app/a.ts', 'one', 'strip', transpile);
     const file = join(cacheDir, (await readdir(cacheDir))[0]!);
-    for (const content of ['', (await readFile(file, 'utf8')).slice(0, 20), '//other\ncode']) {
+    const complete = await readFile(file, 'utf8');
+    for (const content of ['', complete.slice(0, 20), complete.slice(0, -1), complete.slice(0, -4), '//other\ncode']) {
       await writeFile(file, content);
       transpile.mockClear();
       expect(cachedTranspile('/app/a.ts', 'one', 'strip', transpile)).toBe('code');

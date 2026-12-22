@@ -48,6 +48,12 @@ export class ArtifactInputs {
   readonly files = new Set<string>();
   /** A file the build read, or looked for. */
   add(path: string): void { this.files.add(resolve(path)); }
+  readonly required = new Set<string>();
+  /** A file that certainly went into the build: without it on disk there is nothing to record. */
+  addExisting(path: string): void {
+    this.add(path);
+    this.required.add(resolve(path));
+  }
 }
 
 const hashes = new Map<string, { readonly stamp: string; readonly hash: string }>();
@@ -94,6 +100,14 @@ function addTsconfigs(directory: string, files: Set<string>): void {
       addExtendedTsconfigs(candidate, files);
       return;
     }
+  }
+}
+
+function addNearestManifest(directory: string, files: Set<string>): void {
+  for (const parent of ancestors(directory)) {
+    const manifest = join(parent, 'package.json');
+    files.add(manifest);
+    if (fileHash(manifest) !== null) return;
   }
 }
 
@@ -185,12 +199,10 @@ export class ClientArtifactCache {
         if (directories.has(directory) || isInstalled(relative(this.#options.projectRoot, file))) continue;
         directories.add(directory);
         addTsconfigs(directory, files);
+        // Also of linked workspace packages: their `exports` decide which file an import means.
+        addNearestManifest(directory, files);
       }
-      for (const directory of ancestors(dirname(source))) {
-        const manifest = join(directory, 'package.json');
-        files.add(manifest);
-        if (fileHash(manifest) !== null) break;
-      }
+      if ([...build.inputs.required].some((file) => fileHash(file) === null)) return;
       const record: ArtifactRecord = {
         version: RECORD_VERSION,
         key: this.#key(source, request),

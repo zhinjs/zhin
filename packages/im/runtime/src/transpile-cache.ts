@@ -4,13 +4,14 @@
  * SWC) nor the TypeScript compiler, both of which stay in memory once used.
  *
  * One file per source, replaced when the source changes. The first line names what the code was
- * made from; anything else than an exact match is a miss.
+ * made from and the hash of the code itself; anything else than an exact match is a miss.
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { currentRuntime } from '@zhin.js/kernel/js-runtime';
 
+/** Raise it when this package transpiles the same input differently. */
 const FORMAT = 1;
 
 export interface SourceTranspilerOptions {
@@ -48,11 +49,13 @@ export function cachedTranspile(
 ): string | undefined {
   const { cacheDir } = options;
   if (cacheDir === undefined) return transpile();
-  const header = `//${digest(String(FORMAT), currentRuntime().version, filePath, settings, source)}\n`;
+  const header = `//${digest(String(FORMAT), currentRuntime().version, filePath, settings, source)} `;
   const file = join(cacheDir, `${digest(filePath).slice(0, 32)}.js`);
   try {
     const cached = readFileSync(file, 'utf8');
-    if (cached.startsWith(header)) return cached.slice(header.length);
+    const start = cached.indexOf('\n') + 1;
+    const code = cached.slice(start);
+    if (start > 0 && cached.slice(0, start) === `${header}${digest(code)}\n`) return code;
   } catch {
     // Not cached yet.
   }
@@ -61,7 +64,7 @@ export function cachedTranspile(
   const temporary = `${file}.${process.pid}.tmp`;
   try {
     mkdirSync(cacheDir, { recursive: true });
-    writeFileSync(temporary, `${header}${code}`);
+    writeFileSync(temporary, `${header}${digest(code)}\n${code}`);
     renameSync(temporary, file);
   } catch {
     // Best effort: an unwritable cache only costs the next start.

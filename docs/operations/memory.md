@@ -122,14 +122,14 @@ V8 把只含 Latin-1 字符的源码存成单字节字符串，只要出现一�
 - `modules/`：项目自己的 `.ts` / `.tsx` 转换后的 JavaScript。命中时实例不加载 Node 的类型剥离器（SWC 的 WebAssembly）和 TypeScript 编译器，两者一旦加载就会常驻到进程结束。
 - `console-pages/`：Console 页面上次构建读过的全部文件的哈希，以及构建结果。都没变时不再启动 esbuild 子进程和 TypeScript worker。只在关闭监听（`--no-watch`）时启用；项目里没有任何包管理器锁文件时不缓存，因为那样发现不了依赖升级。
 
-源码、依赖锁文件、`tsconfig.json` 或框架版本变化时，对应的条目会自动失效，不用手动清理；整个目录随时可以删除，代价是下一次启动慢一些。容器部署要让 `.zhin/` 落在持久卷上，否则每次启动都是第一次。
+源码、`tsconfig.json` 的 JSX 设置、Node.js 或编译器版本变化时 `modules/` 的条目会失效；`console-pages/` 还会检查依赖锁文件、`package.json` 和构建器自身的代码。不用手动清理；整个目录随时可以删除，代价是下一次启动慢一些。容器部署要让 `.zhin/` 落在持久卷上，否则每次启动都是第一次。
 
 本机（4 核，Node.js 22.24，`zhin start --foreground --mode production --no-watch`）的前后对比，「之前」是没有这些缓存、网关还加载整棵 CLI 命令树的版本：
 
 | | 启动到就绪 | 网关 RSS | 实例 RSS | 两者 PSS 合计 |
 | --- | --- | --- | --- | --- |
 | minimal-bot，之前 | 约 1.5 秒 | 99–103MB | 151–153MB | 186–189MB |
-| minimal-bot，之后 | 约 0.8 秒 | 78–88MB | 95MB | 115–125MB |
+| minimal-bot，之后 | 约 0.8 秒 | 78–88MB | 95–99MB | 115–128MB |
 | test-bot，之前 | 2.5–2.7 秒 | 102–138MB | 178–179MB | 215–252MB |
 | test-bot，之后 | 1.4–1.5 秒 | 75–82MB | 139–141MB | 156–164MB |
 
