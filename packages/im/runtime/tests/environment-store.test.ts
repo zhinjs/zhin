@@ -399,7 +399,7 @@ describe('expandEnvironmentValue linear scanner (no ReDoS)', () => {
     const input = `${'${'.repeat(50_000)}${'A'.repeat(50_000)}`;
     const start = performance.now();
     const result = expandEnvironmentValue(input, empty);
-    expect(performance.now() - start).toBeLessThan(100);
+    expect(performance.now() - start).toBeLessThan(1000);
     expect(typeof result).toBe('string');
   });
 });

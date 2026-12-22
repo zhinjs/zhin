@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build the official Console against packed workspace artifacts.
+ * Typecheck and build the official Console against packed workspace artifacts.
  *
  * This deliberately crosses the publish seam: the Console never sees workspace
  * source or a manually replaced node_modules directory.
@@ -76,6 +76,40 @@ async function readPackedPackages() {
   return result;
 }
 
+async function copyConsole(target) {
+  await cp(consoleSource, target, {
+    recursive: true,
+    filter(source) {
+      const relative = path.relative(consoleSource, source);
+      if (!relative) return true;
+      const first = relative.split(path.sep)[0];
+      return !['.git', '.claude', '.codegraph', 'node_modules', 'dist'].includes(first);
+    },
+  });
+}
+
+/** The bundler ignores imports that a package no longer exports, so types are checked first. */
+function verifyConsole(dir) {
+  pnpm(['typecheck'], dir);
+  pnpm(['build'], dir);
+}
+
+/** Whether the Console fails with its own locked dependencies, without this candidate. */
+async function consoleAlreadyBroken() {
+  const baselineDir = path.join(tempRoot, 'console-baseline');
+  await copyConsole(baselineDir);
+  // Only a failed typecheck or build counts: an install that fails says nothing about the Console.
+  pnpm(['install', '--frozen-lockfile'], baselineDir);
+  try {
+    verifyConsole(baselineDir);
+    return false;
+  } catch (error) {
+    // Killed (out of memory, timeout) is not a verdict on the Console.
+    if (error.signal || error.status == null) throw error;
+    return true;
+  }
+}
+
 try {
   await mkdir(packDir, { recursive: true });
   const workspacePackages = await listWorkspacePackages();
@@ -90,15 +124,7 @@ try {
     pnpm(['pack', '--pack-destination', packDir], entry.dir);
   }
 
-  await cp(consoleSource, consoleDir, {
-    recursive: true,
-    filter(source) {
-      const relative = path.relative(consoleSource, source);
-      if (!relative) return true;
-      const first = relative.split(path.sep)[0];
-      return !['.git', '.claude', '.codegraph', 'node_modules', 'dist'].includes(first);
-    },
-  });
+  await copyConsole(consoleDir);
 
   const packedPackages = await readPackedPackages();
   const protocolPack = packedPackages.get('@zhin.js/console');
@@ -145,8 +171,22 @@ try {
     'add', '--save-prod', '--save-exact',
     ...packClosure.map(({ name }) => `file:${packedPackages.get(name).tarball}`),
   ], consoleDir);
-  pnpm(['build'], consoleDir);
-  console.log('Console publish-contract check passed.');
+  let verifyError;
+  try {
+    verifyConsole(consoleDir);
+  } catch (error) {
+    verifyError = error;
+  }
+  if (!verifyError) {
+    console.log('Console publish-contract check passed.');
+  } else {
+    // The Console is another repository: PR CI does not blame a candidate for a Console main that
+    // is broken on its own. Releases never set this, so they still require a working Console.
+    const tolerated = process.env.ZHIN_CONSOLE_TOLERATE_BROKEN_BASELINE === '1' && await consoleAlreadyBroken();
+    if (!tolerated) throw verifyError;
+    console.log('::warning::zhinjs/console main does not typecheck and build with its own locked dependencies either; '
+      + 'its contract with this change was not verified. Fix zhinjs/console before the next release.');
+  }
 } finally {
   if (process.env.KEEP_CONSOLE_CONTRACT_TEMP === '1') {
     console.log(`Preserved contract workspace: ${tempRoot}`);

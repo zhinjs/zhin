@@ -173,19 +173,46 @@ function readVersionTags() {
   return { existingTags, tagToCommit, tagDates };
 }
 
-function readWorkspacePackagesWithVersionTags({ packages, existingTags, tagToCommit }, plannedPackages, approvedMinors) {
+function isMergeCommit(commit) {
+  return spawnSync('git', ['rev-parse', '--quiet', '--verify', `${commit}^2`], { cwd: root }).status === 0;
+}
+
+/** The tree of `base` with `commit` merged in and nothing else (conflicts keep their markers). */
+function mergedTree(base, commit) {
+  const result = spawnSync('git', ['merge-tree', '--write-tree', '--no-messages', '--name-only', base, commit], { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0 && result.status !== 1) {
+    process.stderr.write(result.stderr ?? '');
+    process.exit(1);
+  }
+  return result.stdout.split('\n')[0];
+}
+
+function readWorkspacePackagesWithVersionTags({ packages, existingTags, tagToCommit }, plannedPackages, approvedMinors, candidateRange) {
   const evidenceCache = new Map();
   const versionedBaselines = new Map();
   for (const pkg of packages) {
-    if (plannedPackages.has(pkg.name) || existingTags.has(`${pkg.name}@${pkg.version}`)) continue;
-    const baseline = findVersionedReleaseBaseline({
+    if (existingTags.has(`${pkg.name}@${pkg.version}`)) continue;
+    // A pending changeset covers the package repository-wide, but candidate coverage ignores
+    // changesets of the base branch: a version PR queued behind a PR that adds one still needs
+    // its version commit recognised. Only packages the candidate touched are worth the lookup.
+    if (plannedPackages.has(pkg.name)
+      && !candidateRange?.changedFiles.some((file) => file.startsWith(`${pkg.directory}/`))) continue;
+    const find = (ref) => findVersionedReleaseBaseline({
       root,
       directory: pkg.directory,
       name: pkg.name,
       version: pkg.version,
       evidenceCache,
       approvedMinors,
+      ref,
     });
+    let baseline = find('HEAD');
+    // When both sides edited package.json, the merge commit itself carries the bump. As a baseline
+    // it would hide everything else it merged, so follow the merged branch to the version commit
+    // (none there: no baseline, and the bump counts as an uncovered change).
+    while (candidateRange && baseline && isMergeCommit(baseline)) {
+      baseline = find(`${baseline}^2`);
+    }
     if (baseline) versionedBaselines.set(pkg.name, baseline);
   }
   const missingTags = findMissingVersionTags({
@@ -209,7 +236,7 @@ function readWorkspacePackagesWithVersionTags({ packages, existingTags, tagToCom
       if (!allChanged) {
         const diff = spawnSync(
           'git',
-          ['diff', '--name-only', `${baselineCommit}..HEAD`],
+          ['diff', '-z', '--name-only', `${baselineCommit}..HEAD`],
           { cwd: root, encoding: 'utf8' },
         );
         if (diff.status !== 0) {
@@ -217,7 +244,7 @@ function readWorkspacePackagesWithVersionTags({ packages, existingTags, tagToCom
           process.stderr.write(diff.stderr);
           process.exit(diff.status ?? 1);
         }
-        allChanged = diff.stdout.trim().split('\n').filter(Boolean);
+        allChanged = diff.stdout.split('\0').filter(Boolean);
         diffByBaseline.set(baselineCommit, allChanged);
       }
       const directory = pkg.directory;
@@ -242,6 +269,11 @@ function gitOutput(args) {
   return result.stdout.trim();
 }
 
+/** Paths from `git diff --name-only`. `-z`: otherwise git quotes non-ASCII paths (`commands/地震/`) and no prefix matches. */
+function changedPaths(args) {
+  return gitOutput(['diff', '-z', '--name-only', ...args]).split('\0').filter(Boolean);
+}
+
 /**
  * CI passes the candidate's comparison base (`PR_SCOPE_BASE`: the PR base, the merge group base
  * or the commit before a push). Coverage then only looks at what this candidate itself changed,
@@ -258,9 +290,8 @@ function readCandidateRange() {
     process.exit(1);
   }
   const mergeBase = gitOutput(['merge-base', base, 'HEAD']);
-  const changedFiles = gitOutput(['diff', '--name-only', `${mergeBase}..HEAD`]).split('\n').filter(Boolean);
-  const ownChangesets = gitOutput(['diff', '--name-only', '--diff-filter=d', `${mergeBase}..HEAD`, '--', '.changeset'])
-    .split('\n')
+  const changedFiles = changedPaths(['--no-renames', `${mergeBase}..HEAD`]);
+  const ownChangesets = changedPaths(['--diff-filter=d', `${mergeBase}..HEAD`, '--', '.changeset'])
     .filter((file) => /^\.changeset\/[^/]+\.md$/u.test(file) && !/^\.changeset\/README\.md$/iu.test(file));
   return { base, mergeBase, changedFiles, ownChangesets };
 }
@@ -278,16 +309,18 @@ function readCandidatePlannedPackages(range) {
 
 /**
  * Per package: files the candidate changed. When the package's release baseline (its version tag,
- * or the version commit awaiting a tag) is in the candidate's own commits (`mergeBase..HEAD`), only files also
- * changed after it count, so a version PR's bump (alone or in a merge group) is not an unreleased
- * change. A baseline at or before the merge base filters nothing: a PR that reverts a file main
- * changed after the tag still changes the package.
+ * or the version commit awaiting a tag) is in the candidate's own commits (`mergeBase..HEAD`), only
+ * files that differ from the merge base with just that baseline merged in count: a version PR's
+ * bump (alone or in a merge group) is not an unreleased change, whatever main changed meanwhile,
+ * and anything added to the candidate after or beside it is. A baseline at or before the merge base filters nothing:
+ * a PR that reverts a file main changed after the tag still changes the package.
  */
 function readCandidateCoveragePackages({ packages, tagToCommit, versionedBaselines }, range) {
   const diffByBaseline = new Map();
   const changedSince = (baselineCommit) => {
     if (!diffByBaseline.has(baselineCommit)) {
-      diffByBaseline.set(baselineCommit, new Set(gitOutput(['diff', '--name-only', `${baselineCommit}..HEAD`]).split('\n').filter(Boolean)));
+      const expected = mergedTree(range.mergeBase, baselineCommit);
+      diffByBaseline.set(baselineCommit, new Set(changedPaths(['--no-renames', expected, 'HEAD'])));
     }
     return diffByBaseline.get(baselineCommit);
   };
@@ -509,12 +542,13 @@ try {
     process.exit(1);
   }
 
+  const candidateRange = readCandidateRange();
   const coverage = readWorkspacePackagesWithVersionTags(
     { packages: workspacePackages, existingTags, tagToCommit },
     plannedPackages,
     approvedMinors,
+    candidateRange,
   );
-  const candidateRange = readCandidateRange();
   const uncovered = candidateRange
     ? findUncoveredPackageChanges({
       packages: readCandidateCoveragePackages(
