@@ -13,7 +13,7 @@ import {
   packagesNeedingZhinStackFix,
   formatZhinStackFixCommand,
   resolvesThroughZhin,
-} from '../src/zhin-stack-deps.js';
+} from '../../src/wizard/zhin-stack-deps.js';
 
 describe('zhin-stack-deps', () => {
   it('uses latest for scaffolded user project dependencies', () => {
@@ -97,7 +97,7 @@ describe('zhin-stack-deps', () => {
   it('allows exactly the packages of the gateway dependency tree that run install scripts (#1250)', () => {
     // Read the real manifests instead of a hand-kept list: node-pty and ssh2 are gateway
     // optionalDependencies, cpu-features is an optional dependency of ssh2.
-    const requireFromGateway = createRequire(new URL('../../../host/gateway/package.json', import.meta.url));
+    const requireFromGateway = createRequire(new URL('../../../../host/gateway/package.json', import.meta.url));
     const gateway = requireFromGateway('./package.json') as { optionalDependencies?: Record<string, string> };
     const withInstallScripts = (name: string, from: NodeJS.Require): string[] => {
       const manifest = from(`${name}/package.json`) as { scripts?: Record<string, string>; optionalDependencies?: Record<string, string> };

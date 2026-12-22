@@ -186,7 +186,7 @@ gateway:
 | 官方包发布时打包，并输出 ASCII 转义的源码 | 1081 / 2498 个文件是双字节源码；转义后源码字符串约 26MB 降到 16.5MB；打包本身每个模块再省模块记录 | 源码字符串约 −37%，模块记录与 ScopeInfo 随模块数下降 | ADR 0068（提议中）P1 / P2 |
 | 约定目录能力按清单惰性加载 | test-bot 里约定目录文件只有 104 个、0.1MB 源码；42 个插件的生产项目约 900 个 | 与插件数成正比；对官方包占大头的项目收益有限 | ADR 0068（提议中）P3–P6 |
 | `.tsx` 不注册全局 tsx 加载器 | minimal-bot 多一个 15.6MB 的 esbuild 子进程，tsx 缓存索引随缓存目录增长 | 约 15MB 以上 | [#1250](https://github.com/zhinjs/zhin/issues/1250) |
-| 实例不加载 CLI 侧代码与重型可选依赖 | 两个项目都加载了 `@zhin.js/scaffold-wizard` 22 个文件；test-bot 经 `@zhin.js/components` 的代码块组件加载了 shiki | 每项 1–3MB | [#1250](https://github.com/zhinjs/zhin/issues/1250) |
+| 实例不加载 CLI 侧代码与重型可选依赖 | 两个项目都加载了 `create-zhin-app/wizard` 22 个文件；test-bot 经 `@zhin.js/components` 的代码块组件加载了 shiki | 每项 1–3MB | [#1250](https://github.com/zhinjs/zhin/issues/1250) |
 
 ## 相关页面
 

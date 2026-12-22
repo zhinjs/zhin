@@ -428,7 +428,7 @@ function summarize(sample, previous) {
       typescript: count(/\/typescript\/lib\//u),
       'zhin-cli': count(/\/basic\/cli\/|\/@zhin\.js\/cli\//u),
       'zhin-cli-commands': count(/\/basic\/cli\/(?:src|lib)\/commands\/|\/@zhin\.js\/cli\/lib\/commands\//u),
-      'scaffold-wizard': count(/scaffold-wizard\//u),
+      'scaffold-wizard': count(/\/create-zhin(?:-app)?\/(?:src|lib)\/wizard\//u),
       inquirer: count(/\/(?:@inquirer|inquirer)\//u),
       'puppeteer-core': count(/\/puppeteer-core\//u),
       'es-module-lexer': count(/\/es-module-lexer\//u),

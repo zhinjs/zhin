@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * prepack: write lib/stack-version-ranges.json from the monorepo so the published scaffold
+ * prepack: write lib/wizard/stack-version-ranges.json from the monorepo so the published scaffold
  * writes the versions released together with it (instead of `latest`). postpack: --clean.
  */
 import { rm, writeFile } from 'node:fs/promises';
@@ -10,10 +10,10 @@ import {
   collectStackVersionRanges,
   findZhinWorkspaceRoot,
   STACK_VERSION_RANGES_FILE,
-} from '../lib/stack-version-ranges.js';
+} from '../lib/wizard/stack-version-ranges.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outputFile = path.join(packageRoot, 'lib', STACK_VERSION_RANGES_FILE);
+const outputFile = path.join(packageRoot, 'lib', 'wizard', STACK_VERSION_RANGES_FILE);
 
 if (process.argv.includes('--clean')) {
   await rm(outputFile, { force: true });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateAIConfigJSON, generateAIConfigYaml, generateAIEnvVars, PROVIDER_DEFAULT_BASE_URLS, providerSdkFor, RECOMMENDED_AI_DEFAULTS, materializeAIPlan, type AISetupConfig } from '../src/ai';
+import { generateAIConfigJSON, generateAIConfigYaml, generateAIEnvVars, PROVIDER_DEFAULT_BASE_URLS, providerSdkFor, RECOMMENDED_AI_DEFAULTS, materializeAIPlan, type AISetupConfig } from '../../src/wizard/ai';
 
 const aiConfig: AISetupConfig = {
   enabled: true,

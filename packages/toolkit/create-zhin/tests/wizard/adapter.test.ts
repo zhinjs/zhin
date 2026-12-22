@@ -12,13 +12,13 @@ import {
   type AdapterDefinition,
   type AdapterSetupResult,
   sandboxSeedConfig,
-} from '../src/adapter.js';
+} from '../../src/wizard/adapter.js';
 import {
   configureMilkyBot,
   configureNapcatBot,
   configureOneBot12Bot,
   configureSatoriBot,
-} from '../src/adapter-configurers.js';
+} from '../../src/wizard/adapter-configurers.js';
 
 /** 按 question name 应答的 inquirer.prompt mock */
 function mockPrompt(answers: Record<string, unknown>) {

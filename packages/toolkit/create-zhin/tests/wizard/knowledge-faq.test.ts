@@ -1,4 +1,4 @@
-import { wizardText } from '../src/messages.js';
+import { wizardText } from '../../src/wizard/messages.js';
 
 describe('life-assistant knowledge/faq.md (#1250)', () => {
   it.each(['zh-CN', 'en'] as const)('names both model entry points and the real precedence (%s)', (locale) => {

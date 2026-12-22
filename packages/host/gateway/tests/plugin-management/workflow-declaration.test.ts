@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sandboxSeedConfig } from '@zhin.js/scaffold-wizard';
+import { sandboxSeedConfig } from 'create-zhin-app/wizard';
 import { PluginDeclarationError, PluginManagementWorkflow } from '../../src/plugin-management/workflow.js';
 import { PluginNotInstalledError } from '../../src/plugin-management/not-installed.js';
 import { installSavesExact, isRegistryPackageRequest, projectPinsExactZhinVersions } from '../../src/plugin-management/exact-pins.js';

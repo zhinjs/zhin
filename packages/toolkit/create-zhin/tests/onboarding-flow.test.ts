@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import { DEFAULT_CREATE_BOT_HTTP_PORT, scaffoldDependencyRange, type InitOptions } from '@zhin.js/scaffold-wizard';
+import { DEFAULT_CREATE_BOT_HTTP_PORT, scaffoldDependencyRange, type InitOptions } from 'create-zhin-app/wizard';
 import { parseCreateArgs } from '../src/args.js';
 import {
   buildConsoleSetupLink,

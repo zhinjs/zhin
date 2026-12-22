@@ -30,14 +30,14 @@ import {
   type RegistryReleaseLookup,
   type ReleaseCheckItem,
   type ReleaseShortfall,
-} from '@zhin.js/scaffold-wizard';
+} from 'create-zhin-app/wizard';
 import { semver } from '../plugin-check/semver.js';
 import { projectDisplayLocale } from './cli-locale.js';
 import { isExactVersionSpecifier, isNonRegistrySpecifier } from './dependency-specifiers.js';
 import { detectPnpmVersion, isZhinPackage, readInstalledPackageVersion } from './installed-versions.js';
 import { listWorkspacePackageDirs } from './workspace-packages.js';
 
-export type { ReleaseShortfall } from '@zhin.js/scaffold-wizard';
+export type { ReleaseShortfall } from 'create-zhin-app/wizard';
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'] as const;
 const DIST_TAG = /^[A-Za-z][\w.-]*$/u;

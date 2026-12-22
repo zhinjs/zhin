@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { diagnoseOptionalPeers, ADAPTERS_PREFER_HTML_IMAGE } from '../src/optional-peers.js';
-import { diagnoseUpgradeToL4 } from '../src/upgrade-l4.js';
+import { diagnoseOptionalPeers, ADAPTERS_PREFER_HTML_IMAGE } from '../../src/wizard/optional-peers.js';
+import { diagnoseUpgradeToL4 } from '../../src/wizard/upgrade-l4.js';
 
 describe('diagnoseOptionalPeers', () => {
   it('requires speech when transcribe strategy is set', () => {

@@ -8,7 +8,7 @@ import {
   loadProjectConfig,
   packageToInstanceKey,
   renderProjectConfigPatch,
-} from '../src/project-config-plan.js';
+} from '../../src/wizard/project-config-plan.js';
 
 const tmpRoots: string[] = [];
 

@@ -5,7 +5,7 @@ import {
   AI_STACK_VERSIONS,
   DATABASE_DIALECT_DEFINITIONS,
   ZHIN_STACK_VERSIONS,
-} from '@zhin.js/scaffold-wizard';
+} from 'create-zhin-app/wizard';
 import { OnboardingError } from './errors.js';
 
 /** Where an allowlisted package comes from (ADR 0053 §3). */

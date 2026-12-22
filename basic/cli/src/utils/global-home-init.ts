@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { withScaffoldVersionRanges } from '@zhin.js/scaffold-wizard';
+import { withScaffoldVersionRanges } from 'create-zhin-app/wizard';
 import { globalZhinHome } from './zhin-home.js';
 import { NODE_ENGINES_HINT } from '@zhin.js/gateway/project';
 
@@ -16,7 +16,7 @@ const GLOBAL_PACKAGE_JSON = {
     dev: 'zhin start --foreground',
     start: 'zhin start --foreground --mode production --no-watch',
   },
-  // `latest` is only the fallback: written as the release ranges @zhin.js/scaffold-wizard shipped with (#857).
+  // `latest` is only the fallback: written as the release ranges create-zhin-app/wizard shipped with (#857).
   dependencies: withScaffoldVersionRanges({
     'zhin.js': 'latest',
     '@zhin.js/adapter-sandbox': 'latest',

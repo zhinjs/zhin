@@ -39,6 +39,7 @@ The `@zhin.js` packages below were merged into another package, renamed or remov
 | `@zhin.js/plugin-voice` | removed | `@zhin.js/speech`; the config key `voice:` becomes `speech:` | switch the dependency and configuration, remove the old dependency |
 | `@zhin.js/queue-runtime` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/satori` | removed | raster rendering now comes from `@zhin.js/html-renderer` | switch to it, remove the dependency |
+| `@zhin.js/scaffold-wizard` | merged into `create-zhin-app` | `create-zhin-app/wizard` | rewrite the imports, depend on `create-zhin-app` |
 | `@zhin.js/sensitive-filter` | removed | `@zhin.js/plugin-content-moderation` | depend on and configure it, remove the old dependency and its plugin configuration |
 | `@zhin.js/storage-port` | retired | no direct replacement | remove the dependency once nothing uses it |
 | `@zhin.js/types` | retired | no direct replacement | remove the dependency once nothing uses it |

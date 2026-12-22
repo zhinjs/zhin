@@ -1,9 +1,9 @@
 import { resolveLocale, type Locale } from '@zhin.js/kernel';
-import { wizardText } from '@zhin.js/scaffold-wizard';
+import { wizardText } from './wizard/index.js';
 
 /**
  * Strings owned by create-zhin (ADR 0053 onboarding flow). Shared wizard
- * strings stay in @zhin.js/scaffold-wizard and are reached through the fallback.
+ * strings stay in ./wizard and are reached through the fallback.
  */
 const CREATE_MESSAGES = {
   'create.prompt.projectName': { 'zh-CN': '项目名称:', en: 'Project name:' },

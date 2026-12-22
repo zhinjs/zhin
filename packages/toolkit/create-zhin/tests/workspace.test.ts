@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { BASE_SKILL_NAMES, DEV_SKILL_NAMES, createWorkspace } from '../src/workspace'
 import { CREATE_BOT_SCRIPTS } from '../src/scripts'
 import type { InitOptions } from '../src/types'
-import { scaffoldDependencyRange } from '@zhin.js/scaffold-wizard'
+import { scaffoldDependencyRange } from 'create-zhin-app/wizard'
 import { definePage } from '../../../console/console/src/plugin/index.js'
 import { extractPageMetadata } from '../../../console/pagemanager/src/client-build/index.js'
 import {

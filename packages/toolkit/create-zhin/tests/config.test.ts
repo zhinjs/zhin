@@ -3,7 +3,7 @@ import fs from 'fs-extra'
 import os from 'node:os'
 import path from 'node:path'
 import { createConfigFile, generateDatabaseEnvVars } from '../src/config'
-import { RECOMMENDED_AI_DEFAULTS, materializeDatabaseConfig, type DatabaseConfig, type InitOptions } from '@zhin.js/scaffold-wizard';
+import { RECOMMENDED_AI_DEFAULTS, materializeDatabaseConfig, type DatabaseConfig, type InitOptions } from 'create-zhin-app/wizard';
 
 describe('create-zhin config', () => {
   describe('generateDatabaseEnvVars', () => {

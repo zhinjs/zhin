@@ -111,8 +111,9 @@ describe('retired @zhin.js packages (#1250 retired-package-not-flagged)', () => 
       if (entry.status !== 'removed') expect(entry.replacement, entry.name).toBeDefined();
       if (entry.replacement) expect(workspace.has(entry.replacement), `${entry.replacement} missing`).toBe(true);
       for (const rule of entry.imports) {
-        const [scope, base, ...rest] = rule.to.split('/');
-        const target = workspace.get(`${scope}/${base}`);
+        const segments = rule.to.split('/');
+        const rest = segments.splice(rule.to.startsWith('@') ? 2 : 1);
+        const target = workspace.get(segments.join('/'));
         expect(target, rule.to).toBeDefined();
         const subpath = rest.length ? `./${rest.join('/')}` : '.';
         expect(Object.keys(target!.manifest.exports ?? {}), rule.to).toContain(subpath);

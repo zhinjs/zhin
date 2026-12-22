@@ -284,6 +284,14 @@ export const RETIRED_ZHIN_PACKAGES: readonly RetiredZhinPackage[] = Object.freez
     action: '已删除，栅格渲染统一由 @zhin.js/html-renderer 提供：改用 @zhin.js/html-renderer，然后删除 @zhin.js/satori 依赖',
   },
   {
+    // The package regrouping (2026-12): the shared setup wizard ships with create-zhin-app.
+    name: '@zhin.js/scaffold-wizard',
+    status: 'merged',
+    replacement: 'create-zhin-app',
+    imports: [{ from: '@zhin.js/scaffold-wizard', to: 'create-zhin-app/wizard', symbols: [] }],
+    action: '已并入 create-zhin-app：把 import 从 @zhin.js/scaffold-wizard 改成 create-zhin-app/wizard，依赖改成 create-zhin-app，然后删除 @zhin.js/scaffold-wizard 依赖',
+  },
+  {
     // 20519bbfa5: replaced by the content-moderation hooks of @zhin.js/plugin-content-moderation
     // (see that plugin's README).
     name: '@zhin.js/sensitive-filter',

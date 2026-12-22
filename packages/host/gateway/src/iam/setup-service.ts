@@ -7,7 +7,7 @@ import {
   type ProbeDialect,
 } from '@zhin.js/database';
 import { expandEnvironmentValue, isWholeEnvironmentReference } from '@zhin.js/kernel';
-import type { DatabaseDialectDefinition } from '@zhin.js/scaffold-wizard';
+import type { DatabaseDialectDefinition } from 'create-zhin-app/wizard';
 import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/http';
 import { ConfigCommitRefusedError } from '../config/configuration.js';
 import { loadScaffoldWizard } from '../scaffold-wizard-loader.js';

@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { vi } from 'vitest';
 import inquirer from 'inquirer';
-import { applyTypeSafeDecisionsToConfig, configureTypeSafeDecisions, diagnoseDecisionConfig, saveTypeSafeSetupDependencies, TYPESAFE_DECISION_PACKAGE } from '../src/decisions.js';
+import { applyTypeSafeDecisionsToConfig, configureTypeSafeDecisions, diagnoseDecisionConfig, saveTypeSafeSetupDependencies, TYPESAFE_DECISION_PACKAGE } from '../../src/wizard/decisions.js';
 
 const setup = { instanceKey: 'typesafe', apiKey: 'private-key', model: 'jev-latest', mode: 'shadow' } as const;
 function aiConfig(): Record<string, unknown> {

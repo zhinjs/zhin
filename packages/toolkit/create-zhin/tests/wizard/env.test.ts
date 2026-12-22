@@ -4,7 +4,7 @@ import {
   generateDatabaseEnvExample,
   generateDatabaseEnvVars,
   mergeEnvText,
-} from '../src/env.js';
+} from '../../src/wizard/env.js';
 
 describe('formatEnvValue', () => {
   it('keeps simple values unquoted', () => {
