@@ -43,7 +43,7 @@ CLI 将可选 renderer 装配为 generation Resource，Core 的统一出站链�
 
 ## 运行环境与字体
 
-本包按 npm 已发布的 Shotium 0.12.1 接口使用同步 `start()` 与 `releaseMemory()`，不会依赖 GitHub 主分支尚未发布的接口。SDK 导入时不启动引擎，首次渲染时加载对应平台的原生包；安装时需要保留 `@pixel.js/shotium` 的 optional dependencies。支持 Windows、macOS，以及 glibc／musl 的 Linux，均有 x64 和 arm64 构建。
+本包按 npm 已发布的 Shotium 0.15.0 接口使用同步 `start()` 与 `releaseMemory()`，不会依赖 GitHub 主分支尚未发布的接口。SDK 导入时不启动引擎，首次渲染时加载对应平台的原生包；安装时需要保留 `@pixel.js/shotium` 的 optional dependencies。支持 Windows、macOS，以及 glibc／musl 的 Linux，均有 x64 和 arm64 构建。
 
 默认 `mode: inprocess` 使用进程内共享的 Blink 引擎；其缓存目录与 User-Agent 在进程内固定，不能在热重载时改为另一套配置。SDK 拒绝不一致配置时，本包也会保留该错误。`mode: daemon` 将引擎放在独立进程中，由 SDK 按配置定位服务。
 

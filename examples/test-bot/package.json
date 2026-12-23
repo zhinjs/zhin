@@ -17,7 +17,7 @@
     "stop": "停止后台运行的网关（zhin stop）"
   },
   "dependencies": {
-    "@pixel.js/shotium": "^0.12.1",
+    "@pixel.js/shotium": "^0.15.0",
     "@ai-sdk/anthropic": "^4.0.25",
     "@ai-sdk/deepseek": "^3.0.17",
     "@ai-sdk/google": "^4.0.29",
