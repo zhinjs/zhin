@@ -44,31 +44,32 @@ export function readMenuAppearance(value: unknown): CommandMenuAppearance {
       const url = new URL(input.backgroundImage);
       if (url.protocol === 'https:' || url.protocol === 'http:'
         || /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/u.test(url.href)) result.backgroundImage = url.href;
-    } catch { /* Invalid optional artwork falls back to the bundled illustration. */ }
+    } catch { /* Invalid optional artwork falls back to the bundled aurora mesh. */ }
   }
   return result;
 }
 
-// Self-contained artwork: no network requests or extra asset/package dependency.
-const landscape = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1400" viewBox="0 0 1080 1400">
-<defs><linearGradient id="sky" x2=".8" y2="1"><stop stop-color="#162635"/><stop offset=".48" stop-color="#344b57"/><stop offset="1" stop-color="#70837c"/></linearGradient><radialGradient id="glow"><stop stop-color="#eddbc0" stop-opacity=".3"/><stop offset="1" stop-color="#d6d7c3" stop-opacity="0"/></radialGradient><linearGradient id="hill" x2="0" y2="1"><stop stop-color="#b2c2b5" stop-opacity=".34"/><stop offset="1" stop-color="#213e45" stop-opacity=".1"/></linearGradient></defs>
-<path fill="url(#sky)" d="M0 0h1080v1400H0z"/><circle cx="820" cy="184" r="290" fill="url(#glow)"/><circle cx="823" cy="167" r="92" fill="#e3dfc9"/><circle cx="802" cy="146" r="10" fill="#cbcdbb" opacity=".3"/><circle cx="854" cy="194" r="19" fill="#cbcdbb" opacity=".3"/>
-<g fill="#e7d5ac" opacity=".7"><circle cx="113" cy="72" r="1.5"/><circle cx="360" cy="104" r="1"/><circle cx="624" cy="55" r="2"/><circle cx="713" cy="265" r="1.2"/><circle cx="982" cy="332" r="2"/><circle cx="463" cy="43" r="1.4"/><circle cx="540" cy="202" r="1.4"/><circle cx="96" cy="410" r="2"/></g>
-<g fill="none" stroke="#abac8a" stroke-width="2" opacity=".6"><path d="M1080 0Q959 77 902 267M1012 45Q916 92 866 106M984 78Q1016 164 1004 229M946 146Q866 156 838 204M917 217Q947 257 945 311"/></g>
-<g fill="#d1bc93" opacity=".7"><ellipse cx="916" cy="84" rx="8" ry="21" transform="rotate(60 916 84)"/><ellipse cx="975" cy="115" rx="8" ry="20" transform="rotate(-25 975 115)"/><ellipse cx="876" cy="172" rx="8" ry="20" transform="rotate(58 876 172)"/><ellipse cx="1006" cy="208" rx="8" ry="20"/><ellipse cx="932" cy="270" rx="8" ry="20" transform="rotate(-25 932 270)"/></g>
-<path d="M0 615 171 375 293 517 441 315 619 564 796 417 1080 651V1400H0Z" fill="url(#hill)"/><path d="m0 867 263-305 194 263 173-167 216 142 234-183v783H0Z" fill="#243e48" opacity=".46"/><path d="M0 1155q260-270 540-160t540-125v530H0Z" fill="#17343d" opacity=".65"/>
-<g fill="none" stroke="#b1c1b2" stroke-opacity=".14"><path d="M0 455q210-85 424-12t656-4M0 474q210-85 424-12t656-4M0 1095q310-83 600-9t480-30M0 1124q310-83 600-9t480-30"/></g></svg>`;
+const ICON_GRADIENTS = [
+  ['#06b6d4', '#6366f1'],
+  ['#22d3ee', '#a78bfa'],
+  ['#6366f1', '#ec4899'],
+  ['#0f766e', '#06b6d4'],
+  ['#f59e0b', '#ec4899'],
+] as const;
 
-const symbols = [
-  '<path d="m16 3 4 9 9 4-9 4-4 9-4-9-9-4 9-4Z"/><path d="m16 10 2 6-2 6-2-6Z"/>',
-  '<circle cx="16" cy="16" r="11"/><path d="m10 19 6-12 6 12-6-3Z"/>',
-  '<path d="m16 3 12 7v12l-12 7-12-7V10Z"/><path d="m4 10 12 7 12-7M16 17v12"/>',
-  '<circle cx="16" cy="16" r="5"/><path d="m16 2 3 7 8-3-3 8 7 2-7 3 3 8-8-3-3 7-3-7-8 3 3-8-7-3 7-2-3-8 8 3Z"/>',
-];
+const SYMBOLS = [
+  '<path d="m12 3 2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5Z"/>',
+  '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 12h6M12 9v6"/>',
+  '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
+  '<circle cx="12" cy="12" r="8"/><path d="m9 12 2 2 4-4"/>',
+] as const;
 
-function icon(name: string, plugin = false): string {
-  const hash = [...name].reduce((value, char) => (value + (char.codePointAt(0) ?? 0)) % symbols.length, 0);
-  return `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15">${plugin ? symbols[2] : symbols[hash]}</svg>`;
+function icon(name: string, plugin = false, idx = 0): string {
+  const hash = [...name].reduce((value, char) => (value + (char.codePointAt(0) ?? 0)) % SYMBOLS.length, 0);
+  const [c1, c2] = ICON_GRADIENTS[(hash + idx) % ICON_GRADIENTS.length]!;
+  const gid = `zg${plugin ? 'p' : 'c'}${idx}`;
+  const path = plugin ? SYMBOLS[2] : SYMBOLS[hash]!;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="url(#${gid})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="${gid}" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>${path}</svg>`;
 }
 
 /** Presentation only: the unified outbound pipeline owns image rendering and fallback. */
@@ -82,40 +83,57 @@ export function renderCommandMenu(
 ): CommandMenuSegment {
   const locale = options.locale ?? 'zh-CN';
   const appearance = options.appearance ?? {};
-  const background = appearance.backgroundImage ?? `data:image/svg+xml,${encodeURIComponent(landscape)}`;
-  // CSS string escaping additionally prevents an artwork URL from closing <style>.
-  const cssUrl = JSON.stringify(background).replace(/</gu, '\\3c ').replace(/>/gu, '\\3e ');
-  const entries = (items: readonly CommandMenuEntry[], plugin: boolean) => items.map(item =>
-    `<div class="entry"><div class="icon">${icon(item.name, plugin)}</div><div class="copy"><div class="name">${escape(item.name)}</div>${item.description
+  // CSS string escaping prevents an artwork URL from closing <style>.
+  const customBg = appearance.backgroundImage
+    ? `linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.34)), url(${JSON.stringify(appearance.backgroundImage).replace(/</gu, '\\3c ').replace(/>/gu, '\\3e ')}) center/cover no-repeat`
+    : 'radial-gradient(circle at 10% 8%, rgba(34,211,238,0.34), transparent 46%), radial-gradient(circle at 88% 14%, rgba(167,139,250,0.32), transparent 46%), radial-gradient(circle at 84% 88%, rgba(244,114,182,0.30), transparent 48%), radial-gradient(circle at 14% 86%, rgba(251,191,36,0.22), transparent 46%), linear-gradient(155deg, #e0f7fa 0%, #ede9fe 52%, #fce7f3 100%)';
+
+  const entries = (items: readonly CommandMenuEntry[], plugin: boolean) => items.map((item, idx) =>
+    `<div class="entry"><div class="icon">${icon(item.name, plugin, idx)}</div><div class="copy"><div class="name">${escape(item.name)}</div>${item.description
       ? `<div class="description">${escape(item.description)}</div>` : ''}</div></div>`).join('');
   const section = (label: string, items: readonly CommandMenuEntry[], total: number, plugin = false) => items.length === 0 ? ''
-    : `<section><div class="section-head"><h2>${label}</h2><span>${items.length} / ${total}</span></div><div class="grid">${entries(items, plugin)}</div></section>`;
+    : `<section><div class="section-head"><h2>${label}</h2><span class="count-pill">${items.length} / ${total}</span></div><div class="grid">${entries(items, plugin)}</div></section>`;
   const page = options.page ?? 1;
   const pages = options.pages ?? 1;
+  const accent = appearance.accentColor ?? '#6366f1';
 
   return {
     type: 'html',
     data: {
-      width: 1080, fileName: 'command-menu.png', text,
+      width: 560, fileName: 'command-menu.png', text,
       html: `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><style>
-*{box-sizing:border-box}body{margin:0;background:#1b2d36;color:#f4f0e6;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;font-size:18px;line-height:1.5;-webkit-font-smoothing:antialiased;--accent:${appearance.accentColor ?? '#e7c993'}}
-main{padding:42px 28px 24px;background-image:linear-gradient(180deg,#0c202a14,#0c202a66),url(${cssUrl});background-size:cover;background-position:center top}
-header{min-height:210px;padding:10px 22px 30px;position:relative}.eyebrow{font-size:12px;letter-spacing:5px;color:#f4e4c4;margin:0 0 17px}
-h1{margin:0 0 10px;font-family:"Songti SC","Noto Serif CJK SC",serif;font-size:55px;font-weight:800;letter-spacing:3px;text-shadow:0 2px 16px #0c202a66;max-width:760px;line-height:1.2}
-.subtitle{font-size:17px;color:#e0e6e0;letter-spacing:2px;max-width:700px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary{margin:18px 0 0;display:flex;align-items:center;gap:16px;font-size:13px;letter-spacing:1px;color:#e0dfcf;font-variant-numeric:tabular-nums}.summary i{width:22px;height:1px;background:var(--accent)}
-section{margin:0 0 20px;padding:5px;background:#dbe9e518;border:1px solid #f0e2c726;border-radius:19px;box-shadow:0 12px 32px #08192324;backdrop-filter:blur(8px)}.section-head{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;background:#142a34e0;border-radius:13px 13px 0 0}
-h2{margin:0;font-size:20px;font-weight:700;letter-spacing:1px;color:var(--accent)}.section-head span{font-size:12px;letter-spacing:2px;color:#b7c7c5;font-variant-numeric:tabular-nums}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#20363fd6;border-radius:0 0 13px 13px;overflow:hidden}
-.entry{display:flex;align-items:center;gap:12px;padding:19px 17px;min-width:0;min-height:106px;border-top:1px solid #e7e6d616;border-right:1px solid #e7e6d616;background:linear-gradient(120deg,#ffffff0a,#ffffff00)}.entry:nth-child(3n){border-right:0}
-.icon{width:35px;height:35px;flex:0 0 35px;color:var(--accent);filter:drop-shadow(0 1px 6px #d9ba7c28)}.icon svg{display:block;width:100%;height:100%}.copy{min-width:0}.name{font-size:18px;font-weight:700;color:var(--accent)}.description{margin:4px 0 0;color:#e1e8e5;font-size:15px;line-height:1.45}
-.name{overflow-wrap:anywhere;white-space:pre-wrap}.description,h1{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap}
-@media (max-width:860px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.entry:nth-child(3n){border-right:1px solid #e7e6d616}.entry:nth-child(2n){border-right:0}}
-@media (max-width:560px){body{font-size:15px}main{padding:18px 10px 14px}header{min-height:0;padding:6px 8px 16px}h1{font-size:30px;letter-spacing:1px}.subtitle{font-size:14px;letter-spacing:0;white-space:normal}.summary{flex-wrap:wrap;gap:6px 10px;margin-top:10px}
-.grid{grid-template-columns:minmax(0,1fr)}.entry,.entry:nth-child(3n),.entry:nth-child(2n){border-right:0;min-height:0;padding:12px 12px}.name{font-size:16px;overflow-wrap:break-word}.description{font-size:13px}.section-head{padding:10px 12px}footer{flex-wrap:wrap;gap:8px}}
-footer{margin:6px 5px 0;padding:15px 18px;display:flex;align-items:center;justify-content:space-between;gap:22px;background:#142a34e0;border:1px solid #f0e2c722;border-radius:13px;backdrop-filter:blur(8px)}.hint{font-size:14px;color:#cfdbd7;white-space:pre-wrap;overflow-wrap:anywhere}.page{font-size:20px;color:var(--accent);white-space:nowrap;font-family:Georgia,serif;font-variant-numeric:tabular-nums}.signature{margin:16px 0 0;text-align:center;font-size:10px;letter-spacing:4px;color:#c4d0c899}.empty{margin:0 0 20px;padding:28px;background:#142a34e0;border-radius:16px;color:#dbe4de}
-</style></head><body><main><header><div class="eyebrow">ZHIN / COMMAND ATLAS</div><h1>${escape(appearance.title || commandMessages(locale)('guideTitle', { title }))}</h1><div class="subtitle">${escape(appearance.subtitle ?? commandMessages(locale)('guideSubtitle'))}</div><div class="summary"><i></i>${escape(commandMessages(locale)('commandCount', { count: options.commandTotal ?? commands.length }))}<span>·</span>${escape(commandMessages(locale)('pluginCount', { count: options.pluginTotal ?? children.length }))}<span>·</span>${escape(title)}</div></header>
+*{box-sizing:border-box}
+body{margin:0;background:#eae8f3;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased;--accent:${accent}}
+main{padding:16px;background:${customBg}}
+.shell{background:rgba(255,255,255,0.30);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(255,255,255,0.58);border-radius:20px;padding:18px;box-shadow:0 24px 56px -14px rgba(99,102,241,0.18),0 12px 28px -10px rgba(236,72,153,0.12),0 4px 12px -2px rgba(15,23,42,0.06),inset 0 1px 0 rgba(255,255,255,0.75);display:flex;flex-direction:column;gap:14px}
+header{background:radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%),radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%),radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%),rgba(255,255,255,0.36);backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(255,255,255,0.62);border-radius:14px;box-shadow:0 2px 8px rgba(15,23,42,0.06),0 6px 16px -6px rgba(99,102,241,0.10),inset 0 1px 0 rgba(255,255,255,0.65);overflow:hidden}
+.head-inner{padding:16px 18px 14px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.head-rule{height:1px;width:100%;background:linear-gradient(90deg, transparent 0%, rgba(34,211,238,0.42) 18%, rgba(129,140,248,0.42) 50%, rgba(244,114,182,0.38) 82%, transparent 100%)}
+h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-0.02em;color:#0f172a;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.subtitle{margin:4px 0 0;font-size:12px;color:#5b6875;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex-shrink:0}
+.pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.68);border:1px solid rgba(255,255,255,0.75);color:#334155;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill.accent{color:var(--accent)}
+section{display:flex;flex-direction:column;gap:8px}
+.section-head{display:flex;justify-content:space-between;align-items:center;padding:0 2px}
+h2{margin:0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#5b6875}
+.count-pill{font-size:11px;font-weight:600;color:#5b6875;background:rgba(255,255,255,0.45);border:1px solid rgba(255,255,255,0.58);padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.entry{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;min-width:0;background:rgba(255,255,255,0.44);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);border:1px solid rgba(255,255,255,0.58);border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,0.05),0 6px 14px -6px rgba(99,102,241,0.09),inset 0 1px 0 rgba(255,255,255,0.65)}
+.icon{width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:rgba(255,255,255,0.68);border:1px solid rgba(255,255,255,0.75);display:flex;align-items:center;justify-content:center;padding:5px}
+.icon svg{display:block;width:100%;height:100%}
+.copy{min-width:0;flex:1}
+.name{font-size:13.5px;font-weight:700;color:#0f172a;overflow-wrap:break-word;white-space:pre-wrap;line-height:1.3}
+.description{margin:3px 0 0;color:#475569;font-size:11.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap}
+footer{padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(90deg, rgba(34,211,238,0.07) 0%, rgba(167,139,250,0.06) 50%, rgba(244,114,182,0.07) 100%),rgba(255,255,255,0.34);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);border:1px solid rgba(255,255,255,0.56);border-radius:12px}
+.hint{font-size:11.5px;color:#475569;white-space:pre-wrap;overflow-wrap:anywhere}
+.page{font-size:12px;font-weight:700;color:var(--accent);background:rgba(255,255,255,0.72);border:1px solid rgba(255,255,255,0.78);padding:3px 9px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.signature{text-align:center;font-size:10px;letter-spacing:2px;color:#64748b}
+.empty{margin:0;padding:20px;background:rgba(255,255,255,0.42);border:1px solid rgba(255,255,255,0.58);border-radius:12px;color:#475569;text-align:center}
+@media (max-width:440px){main{padding:10px}.shell{padding:12px}.head-inner{flex-direction:column;align-items:flex-start}.grid{grid-template-columns:minmax(0,1fr)}.name{font-size:14px;overflow-wrap:break-word}}
+</style></head><body><main><div class="shell"><header><div class="head-inner"><div style="min-width:0;flex:1"><h1>${escape(appearance.title || commandMessages(locale)('guideTitle', { title }))}</h1><div class="subtitle">${escape(appearance.subtitle ?? commandMessages(locale)('guideSubtitle'))}</div></div><div class="pills"><span class="pill accent">${escape(commandMessages(locale)('commandCount', { count: options.commandTotal ?? commands.length }))}</span><span class="pill">${escape(commandMessages(locale)('pluginCount', { count: options.pluginTotal ?? children.length }))}</span></div></div><div class="head-rule"></div></header>
 ${section(commandMessages(locale)('commandIndex'), commands, options.commandTotal ?? commands.length)}${section(commandMessages(locale)('pluginIndex'), children, options.pluginTotal ?? children.length, true)}${commands.length || children.length ? '' : `<p class="empty">${commandMessages(locale)('guideEmpty')}</p>`}
-<footer><div class="hint">${escape(hint ?? commandMessages(locale)('genericHelpHint'))}</div><div class="page">${String(page).padStart(2, '0')} / ${String(pages).padStart(2, '0')}</div></footer><div class="signature">${escape(appearance.signature || 'ZHIN · MAKE EVERY MESSAGE MATTER')}</div></main></body></html>`,
+<footer><div class="hint">${escape(hint ?? commandMessages(locale)('genericHelpHint'))}</div><div class="page">${String(page).padStart(2, '0')} / ${String(pages).padStart(2, '0')}</div></footer>${appearance.signature ? `<div class="signature">${escape(appearance.signature)}</div>` : ''}</div></main></body></html>`,
     },
   };
 }
