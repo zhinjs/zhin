@@ -410,7 +410,10 @@ function registerLogsRoutes(
           ? (await selection.limit(offset + pageSize)).slice(offset, offset + pageSize)
           : (await selection).slice(offset, offset + pageSize);
     // Source counts match level/q, but exclude the selected source and page window.
-    const sources = await readSources(LogModel, cacheLevelKey, query, baseWhere, matchesQuery);
+    // Without a source filter a search has already loaded and masked exactly the rows to count.
+    const sources = queriedRows && !source
+      ? aggregateSources(queriedRows)
+      : await readSources(LogModel, cacheLevelKey, query, baseWhere, matchesQuery);
     return jsonResponse(200, {
       success: true,
       data: (queriedRows ? logs : logs.map(maskLogRow)).map((log) => ({

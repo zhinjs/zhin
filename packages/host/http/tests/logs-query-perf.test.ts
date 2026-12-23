@@ -237,6 +237,15 @@ describe('GET /logs performance guards (limit-without-offset & sources column pr
     tracker.selectCalls.length = 0;
     const searched = await readJson(await fetch(`${base}/api/logs?q=needle&pageSize=10`));
     expect(searched.total).toBe(5); // indices 0, 5, 10, 15, 20
+    // The rows the search loaded also give the source counts: no second scan.
+    expect(tracker.selectCalls).toEqual([[]]);
+    const sources = searched.sources as Array<{ source: string; count: number }>;
+    expect(sources.reduce((sum, item) => sum + item.count, 0)).toBe(5);
+
+    // With a source filter the counts still cover every source, so they need their own query.
+    tracker.selectCalls.length = 0;
+    const filtered = await readJson(await fetch(`${base}/api/logs?q=needle&source=alpha&pageSize=10`));
+    expect(filtered.sources).toEqual(sources);
     expect(tracker.selectCalls).toEqual([
       [],
       ['source', 'name', 'message'],
