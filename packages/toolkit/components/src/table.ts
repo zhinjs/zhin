@@ -46,13 +46,24 @@ export function Table(props: TableProps): JSXElement {
     ),
     children,
   ];
+  const isFrosted =
+    palette.card === DEFAULT_CARD_THEME.card || palette.card === DARK_CARD_THEME.card;
+  const isDark = theme.code.theme.includes("dark");
+  const tableBorder = isFrosted
+    ? isDark
+      ? "rgba(255,255,255,0.12)"
+      : "rgba(255,255,255,0.55)"
+    : palette.border;
+  const tableBackdrop = isFrosted
+    ? "backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);"
+    : "";
   const table = themedColumn(
     theme,
     content,
     `width:100%;margin:${theme.spacing.xs}px 0;background:${
       palette.card
-    };border:${cssLength(theme.border.width)} ${theme.border.style} ${
-      palette.border
+    };${tableBackdrop}border:${cssLength(theme.border.width)} ${theme.border.style} ${
+      tableBorder
     };border-radius:${cssLength(theme.radii.surface)};overflow:hidden;color:${
       palette.textSecondary
     }`

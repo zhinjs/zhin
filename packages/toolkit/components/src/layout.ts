@@ -32,8 +32,11 @@ export function CardCanvas(props: CardCanvasProps): JSXElement {
     props.backgroundColor === undefined &&
     (backgroundColor === DEFAULT_CARD_THEME.canvas ||
       backgroundColor === DARK_CARD_THEME.canvas);
+  const isDarkCanvas = backgroundColor === DARK_CARD_THEME.canvas;
   const canvasBg = useAuroraWash
-    ? `radial-gradient(circle at 12% 6%, rgba(34,211,238,0.11), transparent 44%), radial-gradient(circle at 88% 10%, rgba(244,114,182,0.10), transparent 44%), ${backgroundColor}`
+    ? isDarkCanvas
+      ? `radial-gradient(circle at 12% 10%, rgba(34,211,238,0.28), transparent 46%), radial-gradient(circle at 88% 16%, rgba(167,139,250,0.26), transparent 46%), radial-gradient(circle at 80% 88%, rgba(244,114,182,0.24), transparent 48%), radial-gradient(circle at 18% 85%, rgba(52,211,153,0.20), transparent 46%), linear-gradient(155deg, #0d1620 0%, #141428 52%, #181220 100%)`
+      : `radial-gradient(circle at 10% 8%, rgba(34,211,238,0.34), transparent 46%), radial-gradient(circle at 88% 14%, rgba(167,139,250,0.32), transparent 46%), radial-gradient(circle at 84% 88%, rgba(244,114,182,0.30), transparent 48%), radial-gradient(circle at 14% 86%, rgba(251,191,36,0.22), transparent 46%), linear-gradient(155deg, #e0f7fa 0%, #ede9fe 52%, #fce7f3 100%)`
     : backgroundColor;
 
   return customizeRoot(
@@ -53,15 +56,26 @@ export function Card(props: CardProps): JSXElement {
   const { children } = displayProps(props);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
+  const isFrosted =
+    T.card === DEFAULT_CARD_THEME.card || T.card === DARK_CARD_THEME.card;
+  const isDark = theme.code.theme.includes("dark");
+  const glassBorder = isFrosted
+    ? isDark
+      ? "rgba(255,255,255,0.14)"
+      : "rgba(255,255,255,0.58)"
+    : T.border;
+  const backdrop = isFrosted
+    ? "backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);"
+    : "";
 
   return customizeRoot(
     column(
       children,
       `width:100%;padding:${
         theme.spacing.cardPadding ?? `${theme.spacing.xl}px`
-      };background:${T.card};border:${cssLength(theme.border.width)} ${
+      };background:${T.card};${backdrop}border:${cssLength(theme.border.width)} ${
         theme.border.style
-      } ${T.border};border-radius:${cssLength(theme.radii.card)};box-shadow:${
+      } ${glassBorder};border-radius:${cssLength(theme.radii.card)};box-shadow:${
         T.shadowLg
       };color:${T.textSecondary};font-family:${theme.typography.fontFamily};overflow:hidden`
     ),
@@ -82,13 +96,24 @@ export function Surface(props: SurfaceProps): JSXElement {
   } = displayProps(props);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
+  const isFrosted =
+    T.surface === DEFAULT_CARD_THEME.surface || T.surface === DARK_CARD_THEME.surface;
+  const isDark = theme.code.theme.includes("dark");
+  const glassBorder = isFrosted
+    ? isDark
+      ? "rgba(255,255,255,0.12)"
+      : "rgba(255,255,255,0.55)"
+    : T.border;
+  const backdrop = isFrosted
+    ? "backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);"
+    : "";
 
   return customizeRoot(
     column(
       children,
-      `background:${T.surface};border:${cssLength(theme.border.width)} ${
+      `background:${T.surface};${backdrop}border:${cssLength(theme.border.width)} ${
         theme.border.style
-      } ${T.border};border-radius:${cssLength(
+      } ${glassBorder};border-radius:${cssLength(
         theme.radii.surface
       )};box-shadow:${shadow === "md" ? T.shadowMd : T.shadowSm};${
         padding ? `padding:${padding};` : ""
@@ -223,15 +248,16 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
 
   if (isAurora) {
     const auroraBg = isDarkTheme
-      ? "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 48%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 52%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 46%), linear-gradient(135deg, #15252b 0%, #1a2130 52%, #221d28 100%)"
-      : "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.22), transparent 48%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.20), transparent 52%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.20), transparent 46%), linear-gradient(135deg, #f0fdfc 0%, #f5f3ff 52%, #fdf4f8 100%)";
+      ? "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.07)"
+      : "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.36)";
+    const headerBorder = isDarkTheme ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.6)";
     return customizeRoot(
       column(
         [
           div(`padding:${theme.spacing.lg}px ${theme.spacing.lg}px`, content),
           div(`height:1px;width:100%;background:${AURORA_HAIRLINE}`),
         ],
-        `background:${auroraBg};border-radius:${cssLength(theme.radii.surface)};margin:${theme.spacing.sm}px 0;overflow:hidden`
+        `background:${auroraBg};backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid ${headerBorder};border-radius:${cssLength(theme.radii.surface)};box-shadow:${T.shadowSm};margin:${theme.spacing.sm}px 0;overflow:hidden`
       ),
       props,
       theme,
@@ -261,9 +287,15 @@ export function CardFooter(props: CardFooterProps): JSXElement {
   const leftContent = left ?? theme.brand?.name;
   const rightContent = right ?? theme.brand?.tagline;
 
+  const isDark = theme.code.theme.includes("dark");
+  const footerBg = isDark
+    ? "linear-gradient(90deg, rgba(34,211,238,0.08) 0%, rgba(167,139,250,0.07) 50%, rgba(244,114,182,0.08) 100%), rgba(255,255,255,0.05)"
+    : "linear-gradient(90deg, rgba(34,211,238,0.07) 0%, rgba(167,139,250,0.06) 50%, rgba(244,114,182,0.07) 100%), rgba(255,255,255,0.3)";
+  const footerBorder = isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.52)";
+
   return customizeRoot(
     div(
-      `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px;margin:${theme.spacing.sm}px 0;padding:${theme.spacing.md}px ${theme.spacing.lg}px;border-radius:${cssLength(theme.radii.surface)};background:linear-gradient(90deg, rgba(34,211,238,0.06) 0%, rgba(167,139,250,0.05) 50%, rgba(244,114,182,0.06) 100%);border-top:${cssLength(theme.border.width)} ${theme.border.style} ${T.divider};font-size:${theme.typography.sizes.caption}px;color:${T.textMuted};letter-spacing:0.04em`,
+      `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px;margin:${theme.spacing.sm}px 0;padding:${theme.spacing.md}px ${theme.spacing.lg}px;border-radius:${cssLength(theme.radii.surface)};background:${footerBg};backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);border:${cssLength(theme.border.width)} ${theme.border.style} ${footerBorder};font-size:${theme.typography.sizes.caption}px;color:${T.textMuted};letter-spacing:0.04em`,
       children ?? [
         leftContent != null
           ? div(`font-weight:${theme.typography.weights.strong};color:${T.accentDisk}`, leftContent)
@@ -374,13 +406,24 @@ export function Section(props: SectionProps): JSXElement {
       : titleNode;
 
   if (isPanel) {
+    const isFrosted =
+      T.surface === DEFAULT_CARD_THEME.surface || T.surface === DARK_CARD_THEME.surface;
+    const isDark = theme.code.theme.includes("dark");
+    const panelBorder = isFrosted
+      ? isDark
+        ? "rgba(255,255,255,0.12)"
+        : "rgba(255,255,255,0.55)"
+      : T.border;
+    const panelBackdrop = isFrosted
+      ? "backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);"
+      : "";
     return customizeRoot(
       column(
         [
           headerNode,
           column(children, `gap:${theme.spacing.md}px`),
         ],
-        `background:${T.surface};border:${cssLength(theme.border.width)} ${theme.border.style} ${T.border};border-radius:${cssLength(theme.radii.surface)};padding:${theme.spacing.lg}px;margin:${theme.spacing.sm}px 0;gap:${theme.spacing.md}px;box-shadow:${T.shadowSm}`
+        `background:${T.surface};${panelBackdrop}border:${cssLength(theme.border.width)} ${theme.border.style} ${panelBorder};border-radius:${cssLength(theme.radii.surface)};padding:${theme.spacing.lg}px;margin:${theme.spacing.sm}px 0;gap:${theme.spacing.md}px;box-shadow:${T.shadowSm}`
       ),
       props,
       theme,

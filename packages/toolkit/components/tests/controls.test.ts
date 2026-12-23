@@ -25,7 +25,7 @@ describe("display controls", () => {
       expect(checked).toContain('aria-hidden="true"');
       expect(checked).toContain("#06b6d4");
       expect(disabled).toContain("opacity: 0.55");
-      expect(disabled).toContain("color: #68767d");
+      expect(disabled).toContain("color: #5b6875");
       expect(checked).not.toBe(unchecked);
       expect(disabled).not.toMatch(/<(?:input|button)\b|\bon\w+=|\btabindex=/);
       if (Component === Checkbox) {
@@ -142,7 +142,7 @@ describe("display controls", () => {
       jsx(Button, { variant: "danger", disabled: true, children: "删除" })
     );
     expect(primary).toContain("background: #06b6d4");
-    expect(secondary).toContain("background: #f8f6f2");
+    expect(secondary).toContain("background: rgba(255,255,255,0.42)");
     expect(danger).toContain("background: #ec4899");
     expect(danger).toContain("opacity: 0.55");
     const sizes = await Promise.all(

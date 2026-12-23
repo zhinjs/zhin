@@ -91,7 +91,7 @@ describe("safe Markdown JSX", () => {
     expect(html).toContain("text-align: right");
     expect(html).toMatch(/<strong[^>]*>A<\/strong>/);
     expect(html).not.toMatch(/<(?:ul|ol|li|input|table)\b/);
-    expect(html).toContain("rgba(28,37,41,0.05)");
+    expect(html).toContain("rgba(15,23,42,0.07)");
   });
 
   it("uses scoped theme and local root style without rewriting parser input", async () => {
