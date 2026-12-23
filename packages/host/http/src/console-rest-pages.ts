@@ -9,6 +9,7 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { maskLogSecrets } from '@zhin.js/logger';
 import type { HttpHost } from './http-host.js';
 import { readJsonBody } from './json-body.js';
 import { invalidLocaleResponse } from './locale-response.js';
@@ -178,6 +179,15 @@ type LogRow = {
   timestamp?: string | Date;
 };
 
+/**
+ * Rows stored before the transport masked them (or by another writer) may hold secrets, so every row
+ * is masked again on its way out. Masking is idempotent.
+ */
+function maskLogRow(row: LogRow): LogRow {
+  const mask = (value: string | undefined): string | undefined => (typeof value === 'string' ? maskLogSecrets(value) : value);
+  return { ...row, name: mask(row.name), message: mask(row.message), source: mask(row.source) };
+}
+
 const PLUGINS_CACHE_TTL = 5 * 60 * 1000;
 const PACKAGE_DETAIL_CACHE_TTL = 5 * 60 * 1000;
 const PACKAGE_DETAIL_CACHE_MAX_ENTRIES = 64;
@@ -271,7 +281,7 @@ function registerLogsRoutes(
   ): readonly LogSourceCount[] => {
     const counts = new Map<string, number>();
     for (const row of rows) {
-      const name = row.source;
+      const name = row.source ? maskLogSecrets(row.source) : row.source;
       if (!name || (filter && !filter(row))) continue;
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
@@ -321,7 +331,7 @@ function registerLogsRoutes(
   ): Promise<readonly LogSourceCount[]> => {
     if (query) {
       const sourceRows = await LogModel.select('source', 'name', 'message').where(baseWhere);
-      return aggregateSources(sourceRows, matchesQuery);
+      return aggregateSources(sourceRows.map(maskLogRow), matchesQuery);
     }
     if (!cacheLevelKey) {
       const sourceRows = await LogModel.select('source').where(baseWhere);
@@ -381,10 +391,11 @@ function registerLogsRoutes(
     }
     // Database $like has no portable ESCAPE contract. Keep q literal (including
     // %/_ and Unicode) and filter actual retained rows on the Host, not wildcard SQL.
+    // Match the masked text: matching the stored one would let a viewer guess a secret piece by piece.
     const matchesQuery = (row: LogRow): boolean => !query || ['message', 'name', 'source']
       .some(field => String(row[field as keyof LogRow] ?? '').toLowerCase().includes(query.toLowerCase()));
     const selection = LogModel.select().where(where).orderBy('timestamp', 'DESC').orderBy('id', 'DESC');
-    const queriedRows = query ? (await selection).filter(matchesQuery) : undefined;
+    const queriedRows = query ? (await selection).map(maskLogRow).filter(matchesQuery) : undefined;
     const total = queriedRows?.length ?? (typeof LogModel.count === 'function'
       ? await LogModel.count(where)
       : (await LogModel.select('id').where(where)).length);
@@ -399,10 +410,13 @@ function registerLogsRoutes(
           ? (await selection.limit(offset + pageSize)).slice(offset, offset + pageSize)
           : (await selection).slice(offset, offset + pageSize);
     // Source counts match level/q, but exclude the selected source and page window.
-    const sources = await readSources(LogModel, cacheLevelKey, query, baseWhere, matchesQuery);
+    // Without a source filter a search has already loaded and masked exactly the rows to count.
+    const sources = queriedRows && !source
+      ? aggregateSources(queriedRows)
+      : await readSources(LogModel, cacheLevelKey, query, baseWhere, matchesQuery);
     return jsonResponse(200, {
       success: true,
-      data: logs.map((log) => ({
+      data: (queriedRows ? logs : logs.map(maskLogRow)).map((log) => ({
         id: log.id,
         level: log.level,
         name: log.name,

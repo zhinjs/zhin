@@ -92,6 +92,30 @@ describe('SystemLogDatabaseTransport', () => {
     expect(rows.every(row => row.source === 'fixture' && row.message === 'actual formatter\nsecond line')).toBe(true);
   });
 
+  it('masks secrets in the message and the name before storing them', async () => {
+    const { host, rows } = fakeDatabaseHost();
+    const transport = new SystemLogDatabaseTransport(host);
+    const formatter = new DefaultFormatter(undefined, { date: true });
+    const log = (message: string, name = 'fixture') => transport.write(
+      formatter.format({ level: LogLevel.WARN, name, message, timestamp: new Date(), args: [] }),
+    );
+    log('request failed: https://api.example.com/cgi-bin/token?appid=wx1&secret=SUPERSECRET123');
+    log("config\n{\n  appSecret: 'SUPERSECRET456',\n  token: 'T0KENVALUE789',\n  retries: 3\n}");
+    log('sent header Authorization: Bearer abcdef0123456789');
+    log('ordinary message', 'fixture:token=NAMESECRET1');
+    // An older line format takes the other parse branch.
+    transport.write('[07-22 02:03:44] [INF] [runtime]: login token=OLDFORMAT1 ok');
+    await transport.flush();
+    expect(rows.map(row => row.message)).toEqual([
+      'request failed: https://api.example.com/cgi-bin/token?appid=wx1&secret=[redacted]',
+      "config\n{\n  appSecret: '[redacted]',\n  token: '[redacted]',\n  retries: 3\n}",
+      'sent header Authorization: Bearer [redacted]',
+      'ordinary message',
+      'login token=[redacted] ok',
+    ]);
+    expect(rows[3]).toMatchObject({ name: 'fixture:token=[redacted]', source: 'fixture' });
+  });
+
   it('host 未 started 时静默丢弃', async () => {
     const { host, rows } = fakeDatabaseHost(false);
     const transport = new SystemLogDatabaseTransport(host);
