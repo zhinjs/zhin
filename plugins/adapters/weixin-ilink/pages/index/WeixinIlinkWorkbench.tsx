@@ -1620,7 +1620,7 @@ export function WeixinIlinkWorkbench() {
               : []),
             {
               key: 'probe',
-              label: probeBusy ? msg.actionProbing : msg.actionProbe,
+              label: probeBusy ? msg.actionTesting : msg.actionTest,
               disabled: probeBusy,
               onSelect: () => {
                 setSelectedId(account.id);
@@ -1632,7 +1632,7 @@ export function WeixinIlinkWorkbench() {
               ? [
                   {
                     key: 'delete',
-                    label: msg.actionRemove,
+                    label: msg.actionDelete,
                     variant: 'danger' as const,
                     disabled: toggleBusy,
                     onSelect: () => setDeleteTarget(account),
@@ -1689,7 +1689,7 @@ export function WeixinIlinkWorkbench() {
                     }
                   : cardState === 'online'
                     ? {
-                        label: msg.actionChat,
+                        label: msg.actionOpenChat,
                         variant: 'secondary',
                         onClick: () => {
                           setSelectedId(account.id);
