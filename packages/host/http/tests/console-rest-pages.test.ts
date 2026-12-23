@@ -163,6 +163,29 @@ describe('console-rest-pages logs', () => {
     expect(wrongSource.sources).toEqual([{ source: 'Other', count: 1 }]);
   });
 
+  it('masks secrets in rows stored before the transport masked them, also for search', async () => {
+    const model = fakeLogModel([
+      { ...sampleLogs[0]!, id: 1, message: 'GET https://api.example.com/token?appid=wx1&secret=SUPERSECRET123' },
+      { ...sampleLogs[0]!, id: 2, message: "{ appSecret: 'SUPERSECRET456', id: 3 }", name: 'App:token=NAMESECRET1' },
+      { ...sampleLogs[0]!, id: 3, message: 'plain', source: 'token=SOURCESECRET1' },
+    ]);
+    const base = await startHost(baseCtx({ databaseHost: fakeDatabaseHost(model) }));
+    const all = await json(await fetch(`${base}/api/logs`));
+    expect(JSON.stringify(all)).not.toContain('SECRET');
+    expect(all.data).toMatchObject([
+      { id: 3, source: 'token=[redacted]' },
+      { id: 2, message: "{ appSecret: '[redacted]', id: 3 }", name: 'App:token=[redacted]' },
+      { id: 1, message: 'GET https://api.example.com/token?appid=wx1&secret=[redacted]' },
+    ]);
+    // Search sees the masked text only, so it cannot be used to guess a secret.
+    for (const guess of ['SUPERSECRET', 'NAMESECRET', 'SOURCESECRET']) {
+      expect(await json(await fetch(`${base}/api/logs?q=${guess}`))).toMatchObject({ total: 0, data: [], sources: [] });
+    }
+    const found = await json(await fetch(`${base}/api/logs?q=appid`));
+    expect(found).toMatchObject({ total: 1, data: [{ id: 1 }], sources: [{ source: 'App', count: 1 }] });
+    expect(JSON.stringify(found)).not.toContain('SECRET');
+  });
+
   it('GET /api/logs 返回 legacy 形状并支持 level 过滤', async () => {
     const base = await startHost(baseCtx({ databaseHost: fakeDatabaseHost(fakeLogModel(sampleLogs)) }));
     const all = await json(await fetch(`${base}/api/logs`));

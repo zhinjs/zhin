@@ -1,5 +1,5 @@
 import { AsyncResource } from 'node:async_hooks';
-import { addTransport, parseLogLine, removeTransport, type LogTransport } from '@zhin.js/logger';
+import { addTransport, maskLogSecrets, parseLogLine, removeTransport, type LogTransport } from '@zhin.js/logger';
 import {
   defineSystemLogTable,
   insertSystemLogRow,
@@ -17,6 +17,8 @@ import {
  * - 表在 host.start() 前 define（见 start-command）；
  * - write 只解析格式化行并放进缓冲，攒一小段时间后在一个事务里批量写库（每条消息都会
  *   产生日志，逐行自动提交的写库开销最大）；host 未 started 时静默丢弃；
+ * - 入库前用 `maskLogSecrets` 打码（与网关收集实例输出同一套规则）：表里的行对 `status.view`
+ *   用户可读，插件误打的令牌、密钥不能原样落库；
  * - 写库失败静默降级，绝不阻塞/炸掉日志路径。
  */
 
@@ -101,11 +103,11 @@ export class SystemLogDatabaseTransport implements LogTransport {
       ? (current.level === 'silent' ? undefined : current.level)
       : mapFormattedLevel(legacy![1] ?? '');
     if (!level) return; // OFF / 未识别级别不落库
-    const name = current ? current.category ?? '' : legacy![2] ?? '';
+    const name = maskLogSecrets(current ? current.category ?? '' : legacy![2] ?? '');
     const row = {
       level,
       name,
-      message: (current ? current.message : legacy![3] ?? '').trim(),
+      message: maskLogSecrets((current ? current.message : legacy![3] ?? '').trim()),
       source: name.split(':')[0] ?? name,
       timestamp: new Date(),
     };

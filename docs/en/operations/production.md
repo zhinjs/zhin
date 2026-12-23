@@ -341,6 +341,8 @@ The gateway captures instance logs line by line, so PEM blocks are masked differ
 
 `key` is masked only as a whole key name (`key=…`) or in compounds such as `apiKey` / `api_key` / `appKey` / `secret_key`; text such as `monkey: banana42`, `cacheKey` or `max_tokens` is left alone. Masked values become `[redacted]`. The rules come from `maskLogSecrets()` in `@zhin.js/logger`; transports with `maskSensitive` enabled (such as `FileTransport`) use the same rules, and `ConsoleTransport` still does not mask by default.
 
+Rows the instance writes to the `SystemLog` table of the project database (the Console log page, `GET /api/logs`) are masked with the same rules before they are stored. They are masked again when read, so rows stored before the upgrade do not show their original values on the log page either, and keyword search matches the masked text only. Those older rows stay unmasked in the database until `log.maxDays` (7 days by default) removes them, or until you clear the logs on that page.
+
 Masking is a safety net: it matches common forms and cannot recognize a secret in an arbitrary format (for example a bare string without a key name), and log paths outside the gateway (`--standalone`, an external collector reading the process output directly) do not pass through it. Plugins still **must not** write secrets, tokens or user credentials to logs. The deprecated `runSupervisedInstance` foreground inherit mode (the instance writes straight to the terminal), `--standalone` mode, and any `instance.log.*` written before the upgrade are not masked.
 
 ## 7. Release and rollback

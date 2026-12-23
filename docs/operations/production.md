@@ -341,6 +341,8 @@ curl -H "Authorization: Bearer $ZHIN_CONSOLE_TOKEN" http://127.0.0.1:8068/api/ga
 
 `key` 只在作为完整键名（`key=…`）或 `apiKey` / `api_key` / `appKey` / `secret_key` 这类组合时才打码，`monkey: banana42`、`cacheKey`、`max_tokens` 这类不受影响。被打码的值替换为 `[redacted]`。规则由 `@zhin.js/logger` 的 `maskLogSecrets()` 提供，`FileTransport` 等开启 `maskSensitive` 的输出器也用同一套规则；`ConsoleTransport` 默认仍不打码。
 
+实例写进项目数据库 `SystemLog` 表的日志（Console 日志页，`GET /api/logs`）入库前也用这套规则打码；读取时再打码一次，所以升级前已入库的行在 Console 日志页里同样不会露出原值，按关键词搜索也只匹配打码后的文字。这些旧行在数据库里仍是原文，到 `log.maxDays`（默认 7 天）后清理，也可以在日志页清空。
+
 打码只是兜底：它按常见写法匹配，认不出任意格式里的密钥（例如不带键名的裸字符串），网关之外的日志去向（独立运行 `--standalone`、外部收集器直接读进程输出）也不经过它。插件仍然**不应该**把密钥、令牌或用户凭据写进日志。已弃用的 `runSupervisedInstance` 前台 inherit 模式（实例直接继承终端输出）、`--standalone` 模式，以及升级前已经写下的 `instance.log.*` 都不会经过打码。
 
 Runtime Process Host 在启动和运行期间记录 `unhandledRejection`，避免未观察的后台 Promise 拒绝按 Node 默认策略直接结束整个进程；操作恢复仍由对应适配器负责，例如 ICQQ 心跳超时走网络断线与重连流程。启动、命令和消息发送中被调用方观察到的拒绝仍按原链路报错。停止 Runtime 时移除该监听器，不接管 `uncaughtException`；显式配置 Node `--unhandled-rejections=strict` 时仍遵循该严格退出策略。
