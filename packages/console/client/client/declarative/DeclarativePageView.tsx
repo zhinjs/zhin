@@ -127,6 +127,10 @@ type Tone = 'info' | 'success' | 'warning' | 'danger';
 const contentTone = (tone: BadgeTone | 'primary' | 'default' | undefined): ContentTone =>
   tone === 'danger' || tone === 'warning' || tone === 'success' || tone === 'primary' ? tone : 'neutral';
 
+/** Phones show dialogs as bottom drawers of the full width; below the cap the drawer fills the screen. */
+const actionDialogStyle = (hasConversation: boolean): React.CSSProperties =>
+  ({ maxWidth: hasConversation ? '42rem' : '32rem', marginInline: 'auto' });
+
 const GLASS_CARD_CLASS = 'console-glass-card rounded-[var(--console-radius-3)] border border-border overflow-hidden';
 const GLASS_PANEL_CLASS = 'console-glass-card rounded-[var(--console-radius-3)] border border-border p-4 sm:p-5 overflow-hidden';
 const GLASS_TABLE_CONTAINER_CLASS =
@@ -1247,7 +1251,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
       >
         <DialogContent
           data-action-dialog={activeModalAction.name}
-          style={{ maxWidth: hasConversation ? 'min(42rem, calc(100vw - 2rem))' : 'min(32rem, calc(100vw - 2rem))' }}
+          style={actionDialogStyle(hasConversation)}
         >
           <DialogHeader>
             <DialogTitle>{pickText(activeModalAction.label, locale, t)}</DialogTitle>
@@ -1287,7 +1291,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
             <ActionButton
               label={pickText(activeModalAction.label, locale, t)}
               icon={activeModalAction.icon}
-              variant={activeModalAction.variant}
+              variant={isDangerVariant(activeModalAction.variant) ? activeModalAction.variant : 'primary'}
               fallbackVariant="primary"
               locale={locale}
               confirm={activeModalAction.confirm ? pickText(activeModalAction.confirm, locale, t) : undefined}
@@ -1312,7 +1316,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
       <Dialog open onOpenChange={(open) => { if (!open && !isBusy) setRowForm(undefined); }}>
         <DialogContent
           data-row-action-dialog={action.name}
-          style={{ maxWidth: hasConversation ? 'min(42rem, calc(100vw - 2rem))' : 'min(32rem, calc(100vw - 2rem))' }}
+          style={actionDialogStyle(hasConversation)}
         >
           <DialogHeader>
             <DialogTitle>{label}</DialogTitle>

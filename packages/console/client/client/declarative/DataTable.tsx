@@ -258,6 +258,9 @@ export function tableView<TRow extends Record<string, unknown>>(
   return { query, rows: sorted, total: sorted.length, totalPages, page, paged: sorted.slice((page - 1) * pageSize, page * pageSize), offset: (page - 1) * pageSize };
 }
 
+/** A sortable header reads like every other header: same text, same left edge as the cells below. */
+const SORT_BUTTON_STYLE: React.CSSProperties = { height: 'auto', padding: 0, color: 'inherit', font: 'inherit' };
+
 const nextSort = (current: SortState, key: string): SortState =>
   !current || current.key !== key ? { key, dir: 'asc' } : current.dir === 'asc' ? { key, dir: 'desc' } : undefined;
 
@@ -426,7 +429,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
               >
                 {canSort ? (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setSort(current => nextSort(current, column.key))} title={t('点击排序')}>
+                  <Button type="button" variant="ghost" size="sm" style={SORT_BUTTON_STYLE} onClick={() => setSort(current => nextSort(current, column.key))} title={t('点击排序')}>
                     {column.icon}{label(column)}{sorted ? <span aria-hidden="true">{sorted === 'asc' ? '↑' : '↓'}</span> : null}
                   </Button>
                 ) : <>{column.icon}{label(column)}</>}

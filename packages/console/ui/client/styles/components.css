@@ -210,6 +210,10 @@
     cursor: pointer;
     transition: background-color var(--console-motion-fast) var(--console-ease-fast), box-shadow var(--console-motion-fast) var(--console-ease-fast), color var(--console-motion-fast) var(--console-ease-fast), transform var(--console-motion-fast) var(--console-ease-fast);
   }
+  /* Red text with a neutral ring: the brand-coloured hairline is for the neutral outline button. */
+  .console-button[data-variant="destructive-outline"] {
+    --console-hairline-ring: inset 0 0 0 var(--console-border-hairline) hsl(var(--console-line));
+  }
   .console-button:hover:not(:disabled, [aria-busy="true"]) {
     background-image: linear-gradient(hsl(var(--console-ink) / 0.04), hsl(var(--console-ink) / 0.04));
   }

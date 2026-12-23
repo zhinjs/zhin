@@ -648,6 +648,12 @@ export const sandboxStyles = `
 @media (width >= 64rem) {
   .zhin-sandbox .agent-playground-mobilebar { display: none; }
 }
+/* Desktop: the page fills the content area edge to edge, so it keeps the shell's gap around its panels itself,
+   and the panels use the page panel radius. */
+@media (width >= 64rem) {
+  .console-route-view .zhin-sandbox.agent-playground-shell { box-sizing: border-box; padding: var(--console-space-3); }
+  .zhin-sandbox .agent-playground-sessions, .zhin-sandbox .agent-playground-main { border-radius: var(--console-card-radius); }
+}
 /* Below 64rem (Console lg) the conversation list is a drawer (workspace styles); the bar holds its toggle. */
 @media (width < 64rem) {
   .zhin-sandbox .agent-playground-mobilebar { display: flex; align-items: center; justify-content: space-between; gap: var(--console-space-2); padding: var(--console-space-2) var(--console-space-3); border: 1px solid var(--sb-hairline); border-bottom: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-3) var(--console-radius-3) 0 0; background: var(--sb-surface-header); }

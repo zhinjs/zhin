@@ -323,17 +323,10 @@
     background: var(--console-surface-hover);
   }
   .console-wb-rail-item[data-selected="true"] {
-    background: hsl(var(--console-tint-4));
+    background: hsl(var(--console-primary-soft));
   }
-  .console-wb-rail-item[data-selected="true"]::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    width: 0.1875rem;
-    border-radius: var(--console-pill-radius);
-    background: hsl(var(--console-accent-4));
+  .console-wb-rail-item[data-selected="true"] .console-wb-rail-item-title {
+    color: hsl(var(--console-brand-text));
   }
   .console-wb-rail-item[data-disabled="true"] {
     opacity: 0.4;
