@@ -1,0 +1,87 @@
+name: Backfill release tags
+
+# Recovery for a publish run that put packages on npm but stopped before
+# `push tags and create GitHub releases` (e.g. a partial `changeset publish`
+# whose retry only reported the packages it published itself). Tags the given
+# commit with `<name>@<version>` and creates the GitHub releases, exactly like
+# the publish job (scripts/create-github-releases.mjs). Every package must
+# already be on npm at that version, and the commit's manifests must carry it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Full SHA of the version commit the packages were published from'
+        required: true
+      packages:
+        description: 'JSON array of {"name","version"} that are on npm but have no tag'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backfill-release-tags
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: setup pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v4
+        with:
+          version: 9.0.2
+
+      - name: setup node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+
+      - name: check inputs
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "commit must be a full SHA" >&2
+            exit 1
+          fi
+
+      - name: checkout the version commit
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4.2.2
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+
+      - name: require every package on npm
+        env:
+          PUBLISHED_PACKAGES: ${{ inputs.packages }}
+        run: |
+          node --input-type=module -e '
+            import { execFileSync } from "node:child_process";
+            const packages = JSON.parse(process.env.PUBLISHED_PACKAGES);
+            const missing = packages.filter(({ name, version }) => {
+              try {
+                return execFileSync("npm", ["view", `${name}@${version}`, "version"], { encoding: "utf8" }).trim() !== version;
+              } catch {
+                return true;
+              }
+            });
+            if (missing.length > 0) {
+              console.error("Not on npm:", missing.map(({ name, version }) => `${name}@${version}`).join(", "));
+              process.exit(1);
+            }
+            console.log(`All ${packages.length} packages are on npm.`);
+          '
+
+      - name: push tags and create GitHub releases
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/create-github-releases.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISHED_PACKAGES: ${{ inputs.packages }}

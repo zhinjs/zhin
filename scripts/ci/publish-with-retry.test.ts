@@ -55,6 +55,20 @@ describe('publish-with-retry', () => {
     expect(isRetryablePublishError([block('E500'), block('E403')].join('\n'))).toBe(false);
   });
 
+  it('retries a prepack / prepublishOnly rebuild that raced a parallel dependency rebuild', () => {
+    const lifecycle = (pkg: string, hook: string) =>
+      [
+        `🦋  error an error occurred while publishing ${pkg}: ELIFECYCLE ${pkg}@1.1.59 ${hook}: \`pnpm run build\``,
+        '🦋  error Exit status 1 ',
+      ].join('\n');
+    expect(isRetryablePublishError(lifecycle('@zhin.js/plugin-rps', 'prepublishOnly'))).toBe(true);
+    expect(isRetryablePublishError(lifecycle('@zhin.js/plugin-roulette', 'prepack'))).toBe(true);
+    expect(isRetryablePublishError(lifecycle('@zhin.js/plugin-rps', 'postpack'))).toBe(false);
+    expect(
+      isRetryablePublishError([lifecycle('@zhin.js/plugin-rps', 'prepack'), 'an error occurred while publishing @zhin.js/b: E403 undefined'].join('\n')),
+    ).toBe(false);
+  });
+
   it('retries transient failures with linear backoff and succeeds once remaining packages publish', async () => {
     const delays: number[] = [];
     const logs: string[] = [];

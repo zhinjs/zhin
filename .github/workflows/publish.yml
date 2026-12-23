@@ -276,6 +276,10 @@ jobs:
           createGithubReleases: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # `build packages` already bundled everything; the prepack / prepublishOnly rebuilds that
+          # changeset publish runs in parallel must not delete a dependency's lib/ under a
+          # dependent's tsc (scripts/bundle-package.mjs).
+          ZHIN_PUBLISH_PREBUILT: '1'
           # Authentication (see docs/contributing/publishing.md):
           # - pnpm 11 first tries trusted publishing (OIDC) for each package. That
           #   works for every package with a trusted publisher on npmjs.com and

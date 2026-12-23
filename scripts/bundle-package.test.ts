@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bundleEntries, bundleOptions } from './bundle-package.mjs';
 
@@ -54,6 +55,22 @@ describe('bundle-package', () => {
       source: 'src/feature/schedule/provider.ts',
       importTarget: './lib/feature/schedule/provider.js',
     });
+  });
+
+  it('keeps an existing lib/ untouched when ZHIN_PUBLISH_PREBUILT=1 (parallel publish rebuilds)', async () => {
+    const root = await fixture(
+      { '.': { types: './lib/index.d.ts', import: './lib/index.js' } },
+      { 'src/index.ts': 'export const a = 1;\n', 'lib/index.js': 'prebuilt\n', 'lib/index.d.ts': 'export declare const a: 1;\n' },
+    );
+    const script = fileURLToPath(new URL('./bundle-package.mjs', import.meta.url));
+    const output = execFileSync(process.execPath, [script], {
+      cwd: root,
+      env: { ...process.env, ZHIN_PUBLISH_PREBUILT: '1' },
+      encoding: 'utf8',
+    });
+    expect(output).toContain('kept the bundle');
+    expect(await readFile(join(root, 'lib/index.js'), 'utf8')).toBe('prebuilt\n');
+    expect(await readFile(join(root, 'lib/index.d.ts'), 'utf8')).toBe('export declare const a: 1;\n');
   });
 
   it('refuses an exports target without a source file', async () => {
