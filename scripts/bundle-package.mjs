@@ -231,11 +231,28 @@ function parseArgs(argv) {
   return { copies, extraEntries };
 }
 
+/**
+ * The publish job builds every package once (`pnpm build`) before `changeset publish`, which then
+ * runs each package's `prepack` / `prepublishOnly` build again, many packages at a time. Rebuilding
+ * there removes `lib/` while dependents' `tsc --emitDeclarationOnly` reads its declarations (the
+ * 2026-12-23 release lost eight game plugins that way while `@zhin.js/plugin-game-hub` re-bundled).
+ * With `ZHIN_PUBLISH_PREBUILT=1` an existing bundle is kept as is.
+ */
+function keepPrebuiltBundle(packageDir, entries) {
+  if (process.env.ZHIN_PUBLISH_PREBUILT !== '1') return false;
+  const outDir = path.join(packageDir, BUNDLE_OUT_DIR);
+  return entries.length > 0 && fs.existsSync(outDir) && fs.readdirSync(outDir).length > 0;
+}
+
 async function main() {
   const packageDir = process.cwd();
   const { copies, extraEntries } = parseArgs(process.argv.slice(2));
   const { name, entries } = bundleEntries(packageDir);
   const allEntries = [...entries, ...parseExtraEntries(packageDir, extraEntries)];
+  if (keepPrebuiltBundle(packageDir, allEntries)) {
+    console.log(`${name}: kept the bundle from the earlier build (ZHIN_PUBLISH_PREBUILT=1)`);
+    return;
+  }
   const esbuild = await loadEsbuild(packageDir);
 
   fs.rmSync(path.join(packageDir, BUNDLE_OUT_DIR), { recursive: true, force: true });
