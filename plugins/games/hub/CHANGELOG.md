@@ -1,5 +1,38 @@
 # @zhin.js/plugin-game-hub
 
+## 1.1.59
+
+### Patch Changes
+
+- b9c4e0c: `@zhin.js/page` and `@zhin.js/layout` are merged into `@zhin.js/console` and removed. Their providers are now the named providers `page` and `layout` of `@zhin.js/console` (subpaths `@zhin.js/console/feature/page` and `@zhin.js/console/feature/layout`, Node only): reference them as `{ "package": "@zhin.js/console", "feature": "page" }` in `zhin.features`, and import `definePage` from `@zhin.js/console/plugin` (`zhin doctor` / `zhin migrate` rewrite `@zhin.js/page` imports there). The wire-contract entries (`@zhin.js/console`, `/plugin`, `/entries`) still import nothing; only the `/feature/*` subpaths use `@zhin.js/kernel`, now the package's single dependency.
+
+  Official plugins and adapters with Console pages depend on `@zhin.js/console` instead of the two removed packages, and new projects from `create-zhin-app` no longer install them.
+
+- bc2523f: `@zhin.js/game-kit` 并入 `@zhin.js/plugin-game-hub`，旧包不再发布。游戏工具包改从 `@zhin.js/plugin-game-hub/kit` 导入；`zhin.features` 里的 `{ "package": "@zhin.js/game-kit" }` 改成 `{ "package": "@zhin.js/plugin-game-hub", "feature": "game" }`。依赖这个包不会自动启用大厅插件。升级时请把 `zhin.js` 和所有游戏插件一起升级：新版游戏需要同批发布的运行时，也不能和仍依赖 `@zhin.js/game-kit` 的旧版或第三方游戏同时启用（启动会报 `Conflicting Feature provider: zhin.game`）。`zhin doctor` 会提示仍在使用旧包的项目。
+- cb23d26: Tic-tac-toe no longer checks the platform name to decide whether to draw the text board. The board is now the text fallback of its keyboard (new optional `fallback.text` on keyboard segments): it appears wherever buttons go out as text, and is left out wherever the buttons themselves show the board.
+- Updated dependencies [f7b2ca2]
+- Updated dependencies [45f7170]
+- Updated dependencies [9cf4313]
+- Updated dependencies [8246bb4]
+- Updated dependencies [b9c4e0c]
+- Updated dependencies [a0b9ba5]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+- Updated dependencies [14027f4]
+- Updated dependencies [f8f7a0a]
+- Updated dependencies [cb23d26]
+  - @zhin.js/core@1.16.0
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/console@3.2.0
+  - @zhin.js/tool@1.1.38
+  - @zhin.js/middleware@1.1.35
+  - @zhin.js/skill@1.1.33
+
 ## 1.1.58
 
 ### Patch Changes

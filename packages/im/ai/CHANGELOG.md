@@ -1,5 +1,26 @@
 # @zhin.js/ai
 
+## 1.9.22
+
+### Patch Changes
+
+- 4dd97a6: Make the per-turn database work of the Agent independent of how much history is stored: the tables each AI turn looks up (`engagement_events`, `agent_sessions`, `agent_messages`, `agent_summaries`, `ai_user_profiles`, `ai_user_relations`, `ai_session_profiles`) get the missing indexes at startup, and the engagement journal and session store no longer repeat reads they already have the answer to.
+
+  Several instances sharing one PostgreSQL / MySQL database can now start at the same time while an index is still missing. A custom `AgentSessionRepository` must refresh `updated_at` in `setActiveLeafMessageId`, as the built-in ones do.
+
+- fb3cc86: Keep the prompt cache prefix intact in two places that broke it. The answer request after `prepare_reply` (streaming endpoints) now keeps the same tool list and sends `tool_choice: none` on the official DeepSeek endpoint instead of dropping the tools, and a newly loaded tool is appended after the tools already sent instead of being placed in front of the built-in ones. Other endpoints still get the answer request without tools.
+- 69de0ad: Add `database.historyRetentionDays`: when set, chat history (message events, inbox messages and reactions, Agent messages and summaries) older than that many days is deleted at startup and hourly. Not set by default, which keeps everything as before.
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- 6e27b87: Send fewer uncached prompt tokens per turn: the command prefix, workspace and memory paths move from the per-turn context to the session part of the system prompt, the redundant deferred-tool count is dropped, and the prompt-mode JSON instruction sits before the scene so every conversation shares it.
+- 4ef1136: A turn that carries no runtime context keeps its marked user body and the quoted message, and a reply with an empty body no longer shows the quoted message twice.
+- Updated dependencies [9cf4313]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+  - @zhin.js/kernel@1.8.3
+
 ## 1.9.21
 
 ### Patch Changes

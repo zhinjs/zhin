@@ -1,5 +1,60 @@
 # zhin.js
 
+## 1.11.23
+
+### Patch Changes
+
+- 9f62aca: `@zhin.js/agent-feature`, `@zhin.js/mcp-feature` and `@zhin.js/prompt-section` are merged into `@zhin.js/agent` and removed. Their APIs now come from `@zhin.js/agent/feature/agent`, `@zhin.js/agent/feature/mcp` and `@zhin.js/agent/feature/prompt-section` (`defineAgentPromptSection` is also exported by `@zhin.js/agent` and `zhin.js/agent`), and the providers are the named providers `agent`, `mcp` and `prompt-section` of `@zhin.js/agent`: reference them as `{ "package": "@zhin.js/agent", "feature": "<name>" }` in `zhin.features`.
+
+  `@zhin.js/agent` stays an optional install tier: the official adapters list it as an optional peer and mount the `agent` Feature with `"optional": true`, and the references inferred from `agents/`, `mcps/` and `prompt-sections/` are optional, so a project without the Agent loads those plugins and skips the directories. The AI setup wizard declares `{ package: '@zhin.js/agent', feature: 'prompt-section' }` instead of installing `@zhin.js/prompt-section`, and the Console's Prompt Section listing no longer imports the Agent at all.
+
+- 9cf4313: `@zhin.js/html-renderer` and `@zhin.js/tailwind` are merged into `@zhin.js/components` as the `/html` and `/tailwind` subpaths, with unchanged exports.
+
+  **Action needed if you installed `@zhin.js/html-renderer`:** the native engine `@pixel.js/shotium` is now an optional peer of `@zhin.js/components`. Replace the old dependency with `pnpm add @zhin.js/components@latest @pixel.js/shotium` (earlier `@zhin.js/components` releases have no `/html`); without the engine, outbound HTML falls back to text. The instance logs a warning at startup when it still finds the old package, `zhin doctor` asks for the two new packages (`--fix` writes them), and `zhin doctor` / `zhin migrate` list both old packages with the imports to rewrite.
+
+- a0b9ba5: `@zhin.js/schedule-feature` is merged into `@zhin.js/core` and removed. `defineSchedule` and the rest of its exports now come from `@zhin.js/core/feature/schedule` (`zhin.js/schedule` is unchanged), and the schedule Feature provider is the named provider `schedule` of `@zhin.js/core`: reference it as `{ "package": "@zhin.js/core", "feature": "schedule" }` in `zhin.features`, or omit `features` and let a `schedules/` directory infer it. Convention inference, `zhin create`, `zhin plugin check` and `zhin doctor` / `zhin migrate` (retired-package list) follow the new reference.
+
+  A plugin with a `schedules/` directory and no `zhin.features` list now needs `@zhin.js/core` as a dependency (or optional peer) instead of `@zhin.js/schedule-feature`; a plugin that still depends only on the removed package fails to load with a missing-dependency error, and `zhin doctor` names the fix. Root apps need nothing: they get the schedule provider through `zhin.js`.
+
+- 38b1085: Start faster and stay smaller. The gateway (`zhin start`) no longer loads the whole CLI command tree. The host config schema validates without Ajv again (`if` / `then` / `else` and `multipleOf` are now supported natively). From the second start on, unchanged project `.ts` / `.tsx` files and (with `--no-watch`) unchanged Console pages come from `.zhin/cache/`, so the instance keeps neither the TypeScript compiler nor Node's type stripper in memory and starts no esbuild process. Measured on minimal-bot: ready in 0.8 s instead of 1.5 s, gateway plus instance about 115–136 MB instead of 186–189 MB. Container deployments should keep `.zhin/` on a persistent volume, otherwise every start is a first start.
+- 69de0ad: Add `database.historyRetentionDays`: when set, chat history (message events, inbox messages and reactions, Agent messages and summaries) older than that many days is deleted at startup and hourly. Not set by default, which keeps everything as before.
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- d14eaf0: `pnpm dev` (`zhin start --foreground --watch source`) no longer retries a bot that cannot start: it names the problem once, waits, and starts again when a source or configuration file is saved. The Console setup link is printed last, a taken port and a stale control socket say what to do, and internal JSON lines no longer appear in interactive terminals.
+- d14eaf0: The Sandbox says why a message got no reply (no command prefix, unknown command, a failed handler) and points to the command menu. Enter sends a command that is typed in full, the emoji list is only fetched when the picker opens, and the standalone page no longer suggests the bootstrap token, which it never accepts.
+- ece0786: Make the official plugins survive offline accounts and stalled services. Proactive pushes that find their account offline are kept and delivered once it is back (`DeliveryRetryQueue` and `isOfflineDeliveryError`, new in `@zhin.js/kernel` / `zhin.js`); reminders and administrator RSS tasks stay scheduled instead of failing. Calendar, lottery and process-monitor requests are bounded in time. `b23.tv` links produce posters again, clean restarts are no longer counted as crashes, the repeater and keyword replies no longer swallow commands, and 60s failures tell the user the reason.
+- 14027f4: Clicking a quick reply of an AI answer on Slack or Discord now does what the button says: its text is handled as if the user had sent it to the bot. Before, such a click did nothing in a channel, and in a private chat the AI received an internal `[action: …]` text. A click never answers a pending confirmation, and approval commands (`approve`, `rule approve`) and the `bind`, `claim`, `role`, `feature` and `config set` / `config unset` commands have to be typed: a button that contains one does not run it. On Discord, a quick reply too long for a button is written as text instead of being cut. With an empty command prefix, a clicked quick reply now also matches commands.
+- Updated dependencies [f7b2ca2]
+- Updated dependencies [4dd97a6]
+- Updated dependencies [45f7170]
+- Updated dependencies [9cf4313]
+- Updated dependencies [8246bb4]
+- Updated dependencies [b9c4e0c]
+- Updated dependencies [a0b9ba5]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [461fefd]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [2bd3c96]
+- Updated dependencies [4c38c63]
+- Updated dependencies [14027f4]
+- Updated dependencies [f8f7a0a]
+- Updated dependencies [cb23d26]
+  - @zhin.js/adapter@1.6.21
+  - @zhin.js/core@1.16.0
+  - @zhin.js/database@1.2.11
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/command@1.5.13
+  - @zhin.js/http@1.9.2
+  - @zhin.js/console@3.2.0
+  - @zhin.js/im@1.3.6
+  - @zhin.js/middleware@1.1.35
+  - @zhin.js/component@1.2.13
+  - @zhin.js/permission@1.3.13
+
 ## 1.11.22
 
 ### Patch Changes

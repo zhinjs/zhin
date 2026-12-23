@@ -1,5 +1,20 @@
 # @zhin.js/handler
 
+## 1.1.34
+
+### Patch Changes
+
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- d14eaf0: Loading errors name the file they come from and say how to fix it: missing or wrong default exports, two capabilities with the same name (both files are listed), Feature packages that are declared but not installed, and commands run outside a project.
+- Updated dependencies [9cf4313]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/im@1.3.6
+
 ## 1.1.33
 
 ### Patch Changes

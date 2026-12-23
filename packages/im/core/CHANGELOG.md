@@ -1,5 +1,50 @@
 # @zhin.js/core
 
+## 1.16.0
+
+### Minor Changes
+
+- a0b9ba5: `@zhin.js/schedule-feature` is merged into `@zhin.js/core` and removed. `defineSchedule` and the rest of its exports now come from `@zhin.js/core/feature/schedule` (`zhin.js/schedule` is unchanged), and the schedule Feature provider is the named provider `schedule` of `@zhin.js/core`: reference it as `{ "package": "@zhin.js/core", "feature": "schedule" }` in `zhin.features`, or omit `features` and let a `schedules/` directory infer it. Convention inference, `zhin create`, `zhin plugin check` and `zhin doctor` / `zhin migrate` (retired-package list) follow the new reference.
+
+  A plugin with a `schedules/` directory and no `zhin.features` list now needs `@zhin.js/core` as a dependency (or optional peer) instead of `@zhin.js/schedule-feature`; a plugin that still depends only on the removed package fails to load with a missing-dependency error, and `zhin doctor` names the fix. Root apps need nothing: they get the schedule provider through `zhin.js`.
+
+### Patch Changes
+
+- f7b2ca2: `@zhin.js/adapter-onebot-events` is merged into `@zhin.js/adapter` as the `@zhin.js/adapter/onebot` subpath. The exports are unchanged and no longer pull in `@zhin.js/core`: replace the import and drop the old dependency. `composeSideEventName`, `parseSideEventName`, `sideEventConversation` and `senderFromId` now live in `@zhin.js/adapter`; `@zhin.js/core` keeps re-exporting them. `zhin doctor` and `zhin migrate` list the old package and point at each import to rewrite.
+- 45f7170: Messages with buttons a platform cannot show are no longer refused as a whole. KOOK sends disabled buttons as buttons without an event and splits rows wider than four. DingTalk without a card template (or without an inbound message yet) sends buttons as numbered text, and with a template writes disabled and extra buttons as text. Lark sends Markdown prompts together with their buttons and disables disabled buttons; rows wider than five are split. KOOK, Telegram, Lark and DingTalk write quick replies of an AI answer as numbered text. A number that labels an older keyboard no longer answers a confirmation or selection prompt; the prompt is asked again. Endpoints can narrow native buttons per conversation with `EndpointHooks.interactiveLimits`.
+- 9cf4313: `@zhin.js/html-renderer` and `@zhin.js/tailwind` are merged into `@zhin.js/components` as the `/html` and `/tailwind` subpaths, with unchanged exports.
+
+  **Action needed if you installed `@zhin.js/html-renderer`:** the native engine `@pixel.js/shotium` is now an optional peer of `@zhin.js/components`. Replace the old dependency with `pnpm add @zhin.js/components@latest @pixel.js/shotium` (earlier `@zhin.js/components` releases have no `/html`); without the engine, outbound HTML falls back to text. The instance logs a warning at startup when it still finds the old package, `zhin doctor` asks for the two new packages (`--fix` writes them), and `zhin doctor` / `zhin migrate` list both old packages with the imports to rewrite.
+
+- 8246bb4: Console chat reads only the requested page of a conversation instead of its whole stored history, and the inbox tables get the indexes for it, so opening a chat no longer slows down as messages accumulate.
+- 69de0ad: Add `database.historyRetentionDays`: when set, chat history (message events, inbox messages and reactions, Agent messages and summaries) older than that many days is deleted at startup and hourly. Not set by default, which keeps everything as before.
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- d14eaf0: `<card>` accepts text, buttons and other message elements as children (`title` is shown above them), as the README and the getting-started guide describe; adapter-native card fields keep working on a `<card>` without children.
+- d14eaf0: The Sandbox says why a message got no reply (no command prefix, unknown command, a failed handler) and points to the command menu. Enter sends a command that is typed in full, the emoji list is only fetched when the picker opens, and the standalone page no longer suggests the bootstrap token, which it never accepts.
+- 14027f4: Clicking a quick reply of an AI answer on Slack or Discord now does what the button says: its text is handled as if the user had sent it to the bot. Before, such a click did nothing in a channel, and in a private chat the AI received an internal `[action: …]` text. A click never answers a pending confirmation, and approval commands (`approve`, `rule approve`) and the `bind`, `claim`, `role`, `feature` and `config set` / `config unset` commands have to be typed: a button that contains one does not run it. On Discord, a quick reply too long for a button is written as text instead of being cut. With an empty command prefix, a clicked quick reply now also matches commands.
+- f8f7a0a: Replying with the number of a quick reply now does what the button says on platforms that show AI quick replies as a numbered list: its text is handled as if the user had sent it to the bot. Before, commands and the AI only saw the number itself. In a group, a bare number counts only from the person the reply answered; others mention the bot or quote its message. A number is given up once a later message lists the same number, and it never answers a pending confirmation or runs a command that has to be typed (approvals, `bind`, `claim`, `role`, `feature`, `config set`).
+- cb23d26: Tic-tac-toe no longer checks the platform name to decide whether to draw the text board. The board is now the text fallback of its keyboard (new optional `fallback.text` on keyboard segments): it appears wherever buttons go out as text, and is left out wherever the buttons themselves show the board.
+- Updated dependencies [f7b2ca2]
+- Updated dependencies [4dd97a6]
+- Updated dependencies [45f7170]
+- Updated dependencies [9cf4313]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [2bd3c96]
+- Updated dependencies [4c38c63]
+  - @zhin.js/adapter@1.6.21
+  - @zhin.js/database@1.2.11
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/command@1.5.13
+  - @zhin.js/handler@1.1.34
+  - @zhin.js/im@1.3.6
+  - @zhin.js/jsx@1.1.22
+  - @zhin.js/middleware@1.1.35
+  - @zhin.js/component@1.2.13
+  - @zhin.js/permission@1.3.13
+
 ## 1.15.21
 
 ### Patch Changes

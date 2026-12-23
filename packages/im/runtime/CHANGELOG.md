@@ -1,5 +1,39 @@
 # @zhin.js/runtime
 
+## 1.9.0
+
+### Minor Changes
+
+- eceb86d: A package can ship several named Feature providers: `zhin.providers` lists each provider's `entry` (and an optional `featureApi`, defaulting to the package's), and a Plugin references one as `{ "package": "...", "feature": "<name>" }` in `zhin.features`. A Feature package with only named providers may omit `entry`, and a Plugin package may ship named providers next to its own entry. The Runtime keys providers by package root plus provider name (`FeatureRequirementNode.key`), so each loads, hot-reloads and mounts on its own; `selectFeatureProvider` / `featureProviderKey` are exported for tooling. Existing single-entry Feature packages are unchanged.
+
+  A package may reference its own named providers without listing itself as a dependency (also accepted by `zhin plugin check`), and a change to a named provider's `featureApi` restarts the process like a package-level `featureApi` change.
+
+### Patch Changes
+
+- 9f62aca: `@zhin.js/agent-feature`, `@zhin.js/mcp-feature` and `@zhin.js/prompt-section` are merged into `@zhin.js/agent` and removed. Their APIs now come from `@zhin.js/agent/feature/agent`, `@zhin.js/agent/feature/mcp` and `@zhin.js/agent/feature/prompt-section` (`defineAgentPromptSection` is also exported by `@zhin.js/agent` and `zhin.js/agent`), and the providers are the named providers `agent`, `mcp` and `prompt-section` of `@zhin.js/agent`: reference them as `{ "package": "@zhin.js/agent", "feature": "<name>" }` in `zhin.features`.
+
+  `@zhin.js/agent` stays an optional install tier: the official adapters list it as an optional peer and mount the `agent` Feature with `"optional": true`, and the references inferred from `agents/`, `mcps/` and `prompt-sections/` are optional, so a project without the Agent loads those plugins and skips the directories. The AI setup wizard declares `{ package: '@zhin.js/agent', feature: 'prompt-section' }` instead of installing `@zhin.js/prompt-section`, and the Console's Prompt Section listing no longer imports the Agent at all.
+
+- b9c4e0c: `@zhin.js/page` and `@zhin.js/layout` are merged into `@zhin.js/console` and removed. Their providers are now the named providers `page` and `layout` of `@zhin.js/console` (subpaths `@zhin.js/console/feature/page` and `@zhin.js/console/feature/layout`, Node only): reference them as `{ "package": "@zhin.js/console", "feature": "page" }` in `zhin.features`, and import `definePage` from `@zhin.js/console/plugin` (`zhin doctor` / `zhin migrate` rewrite `@zhin.js/page` imports there). The wire-contract entries (`@zhin.js/console`, `/plugin`, `/entries`) still import nothing; only the `/feature/*` subpaths use `@zhin.js/kernel`, now the package's single dependency.
+
+  Official plugins and adapters with Console pages depend on `@zhin.js/console` instead of the two removed packages, and new projects from `create-zhin-app` no longer install them.
+
+- a0b9ba5: `@zhin.js/schedule-feature` is merged into `@zhin.js/core` and removed. `defineSchedule` and the rest of its exports now come from `@zhin.js/core/feature/schedule` (`zhin.js/schedule` is unchanged), and the schedule Feature provider is the named provider `schedule` of `@zhin.js/core`: reference it as `{ "package": "@zhin.js/core", "feature": "schedule" }` in `zhin.features`, or omit `features` and let a `schedules/` directory infer it. Convention inference, `zhin create`, `zhin plugin check` and `zhin doctor` / `zhin migrate` (retired-package list) follow the new reference.
+
+  A plugin with a `schedules/` directory and no `zhin.features` list now needs `@zhin.js/core` as a dependency (or optional peer) instead of `@zhin.js/schedule-feature`; a plugin that still depends only on the removed package fails to load with a missing-dependency error, and `zhin doctor` names the fix. Root apps need nothing: they get the schedule provider through `zhin.js`.
+
+- 38b1085: Start faster and stay smaller. The gateway (`zhin start`) no longer loads the whole CLI command tree. The host config schema validates without Ajv again (`if` / `then` / `else` and `multipleOf` are now supported natively). From the second start on, unchanged project `.ts` / `.tsx` files and (with `--no-watch`) unchanged Console pages come from `.zhin/cache/`, so the instance keeps neither the TypeScript compiler nor Node's type stripper in memory and starts no esbuild process. Measured on minimal-bot: ready in 0.8 s instead of 1.5 s, gateway plus instance about 115–136 MB instead of 186–189 MB. Container deployments should keep `.zhin/` on a persistent volume, otherwise every start is a first start.
+- 69de0ad: Add `database.historyRetentionDays`: when set, chat history (message events, inbox messages and reactions, Agent messages and summaries) older than that many days is deleted at startup and hourly. Not set by default, which keeps everything as before.
+- 0a440bc: Fix plugins with a `hooks/` directory and no `zhin.features` failing to load with `PackageResolutionError`: the directory no longer infers the non-existent `@zhin.js/hook-feature` package. `zhin plugin check` now warns that `hooks/` (at the root or inside a Skill / Agent) is not loaded yet.
+- d14eaf0: Loading errors name the file they come from and say how to fix it: missing or wrong default exports, two capabilities with the same name (both files are listed), Feature packages that are declared but not installed, and commands run outside a project.
+- Updated dependencies [9cf4313]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+  - @zhin.js/kernel@1.8.3
+
 ## 1.8.12
 
 ### Patch Changes

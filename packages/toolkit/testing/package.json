@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/testing",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "Real Plugin Runtime integration fixtures with synthetic IM endpoints",
   "type": "module",
   "main": "./lib/index.js",

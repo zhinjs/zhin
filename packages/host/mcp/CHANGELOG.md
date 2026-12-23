@@ -1,5 +1,17 @@
 # @zhin.js/mcp
 
+## 1.1.47
+
+### Patch Changes
+
+- 461fefd: Credential-free local access no longer extends to web pages from other origins: before the first owner exists, the Host also checks the request's `Origin` and `Host` (local names and `http.corsOrigins` are accepted), and adapter sockets check `Origin`, and MCP and A2A check both. Login throttling counts password checks that are still running.
+- Updated dependencies [8246bb4]
+- Updated dependencies [3fb6992]
+- Updated dependencies [461fefd]
+- Updated dependencies [4c38c63]
+  - @zhin.js/http@1.9.2
+  - @zhin.js/tool@1.1.38
+
 ## 1.1.46
 
 ### Patch Changes

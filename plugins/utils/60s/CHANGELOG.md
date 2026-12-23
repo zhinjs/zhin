@@ -1,5 +1,14 @@
 # @zhin.js/plugin-60s
 
+## 1.1.40
+
+### Patch Changes
+
+- ece0786: Make the official plugins survive offline accounts and stalled services. Proactive pushes that find their account offline are kept and delivered once it is back (`DeliveryRetryQueue` and `isOfflineDeliveryError`, new in `@zhin.js/kernel` / `zhin.js`); reminders and administrator RSS tasks stay scheduled instead of failing. Calendar, lottery and process-monitor requests are bounded in time. `b23.tv` links produce posters again, clean restarts are no longer counted as crashes, the repeater and keyword replies no longer swallow commands, and 60s failures tell the user the reason.
+- Updated dependencies [3fb6992]
+  - @zhin.js/tool@1.1.38
+  - @zhin.js/skill@1.1.33
+
 ## 1.1.39
 
 ### Patch Changes
