@@ -1517,7 +1517,7 @@ export function QqWorkbench({
             : []),
           {
             key: 'probe',
-            label: probing ? msg.actionProbing : msg.actionProbe,
+            label: probing ? msg.actionTesting : msg.actionTest,
             disabled: probing,
             onSelect: () => {
               setSelectedKey(key);
@@ -1529,7 +1529,7 @@ export function QqWorkbench({
             ? [
                 {
                   key: 'delete',
-                  label: msg.actionRemove,
+                  label: msg.actionDelete,
                   variant: 'danger' as const,
                   disabled: busy,
                   onSelect: () => setDeleteTarget(account),
@@ -1577,7 +1577,7 @@ export function QqWorkbench({
             primaryAction={
               cardState === 'online'
                 ? {
-                    label: msg.actionChat,
+                    label: msg.actionOpenChat,
                     variant: 'secondary',
                     onClick: () => {
                       setSelectedKey(key);
