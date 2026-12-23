@@ -7,6 +7,7 @@ import { resolveGroupSuiteRuntime } from '../../src/runtime-state.js';
 import { flushStatsBuffer, queryStats, resolveGroupId } from '../../src/stats-lib.js';
 import { buildStatsRankReportData } from '../../src/stats-data.js';
 import { buildStatsRankHtml, STATS_REPORT_CANVAS } from '../../src/stats-card.js';
+import { CARD_WIDTH } from '../../src/card-layout.js';
 import { todayStr, resolveSender } from '../../src/shared-runtime.js';
 
 export default defineCommand<GroupSuiteConfig, SendContent, Message>({
@@ -21,7 +22,11 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
     const stats = await queryStats(resolveGroupId(context.input), todayStr(), runtime);
     const data = buildStatsRankReportData(stats, t(context.locale)('statsTodayGroup'),
       groupSuiteConfigFor(context, context.input).rankSize, resolveSender(context.input).id);
-    return segment.html({ html: await buildStatsRankHtml(data, context.locale), width: 540,
-      backgroundColor: STATS_REPORT_CANVAS, fileName: 'group-stats.png' });
+    return segment.html({
+      html: await buildStatsRankHtml(data, context.locale),
+      width: CARD_WIDTH,
+      backgroundColor: STATS_REPORT_CANVAS,
+      fileName: 'group-stats.png',
+    });
   },
 });

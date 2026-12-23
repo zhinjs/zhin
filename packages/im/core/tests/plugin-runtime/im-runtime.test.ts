@@ -197,7 +197,7 @@ describe('IM Runtime', () => {
     const sent: unknown[] = [];
     const outbound = vi.fn(async (_input: OutboundEnvelope, next: () => Promise<void>) => next());
     const fixture = await createFixture(events, sent, undefined, undefined, undefined, {
-      menuCommands: 31, commandOwner: childPluginId(rootPluginId(), 'music'),
+      menuCommands: 51, commandOwner: childPluginId(rootPluginId(), 'music'),
       adapterSegments: { interactive: 'native', markdown: 'native' },
       componentResult: () => jsx('text', { children: 'Root 品牌组件' }),
       outboundMiddleware: outbound,
@@ -213,7 +213,7 @@ describe('IM Runtime', () => {
     try {
       await receive(fixture.im, input);
       expect(JSON.stringify(sent[0])).toContain('Root 品牌组件');
-      expect(JSON.stringify(sent[0])).toContain('定制菜单 1/2 · 30 项');
+      expect(JSON.stringify(sent[0])).toContain('定制菜单 1/2 · 50 项');
       const payload = (sent[0] as { payload: Array<{ type: string; data: { rows?: Array<Array<{ payload: string; disabled: boolean }>> } }> }).payload;
       const buttons = payload.find(segment => segment.type === 'keyboard')!.data.rows![0];
       expect(buttons.map(button => button.disabled)).toEqual([true, false]);
@@ -259,7 +259,7 @@ describe('IM Runtime', () => {
   it('records a native-button menu page as readable history, never as serialized JSX (#1250)', async () => {
     const sent: unknown[] = [];
     const fixture = await createFixture([], sent, undefined, undefined, undefined, {
-      middleware: false, menuCommands: 60,
+      middleware: false, menuCommands: 105,
       adapterSegments: { interactive: 'native', markdown: 'native' },
     });
     const input = fixtureInput(fixture, '/菜单');
@@ -278,7 +278,7 @@ describe('IM Runtime', () => {
   it('navigates menu pages through scoped native callbacks and disables boundary buttons', async () => {
     const sent: unknown[] = [];
     const fixture = await createFixture([], sent, undefined, undefined, undefined, {
-      middleware: false, menuCommands: 60,
+      middleware: false, menuCommands: 105,
       adapterSegments: { interactive: 'native', markdown: 'native' },
     });
     const input = fixtureInput(fixture, '/菜单');
@@ -338,7 +338,7 @@ describe('IM Runtime', () => {
   it.each(['available', 'failed'] as const)('keeps pagination buttons with an %s HTML renderer', async state => {
     const sent: unknown[] = [];
     const fixture = await createFixture([], sent, undefined, undefined, undefined, {
-      middleware: false, menuCommands: 60,
+      middleware: false, menuCommands: 105,
       adapterSegments: { interactive: 'native', markdown: 'native', outboundMedia: ['base64'] },
     });
     const render = vi.fn(async () => {
@@ -376,7 +376,7 @@ describe('IM Runtime', () => {
   it('retains custom keywords and nested plugin targets when a pagination button is clicked', async () => {
     const sent: unknown[] = [];
     const fixture = await createFixture([], sent, undefined, undefined, undefined, {
-      middleware: false, menuCommands: 60, menuKeyword: '帮助', commandOwner: childPluginId(rootPluginId(), 'music'),
+      middleware: false, menuCommands: 105, menuKeyword: '帮助', commandOwner: childPluginId(rootPluginId(), 'music'),
       adapterSegments: { interactive: 'native', markdown: 'native' },
     });
     try {

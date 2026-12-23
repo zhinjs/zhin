@@ -36,7 +36,7 @@ it.each(['root', 'unselected-child'] as const)('runs the documentation behavior 
     }
     await put(join(project, 'commands/restricted/index.ts'), `import { defineCommand } from 'zhin.js/command';
 export default defineCommand({ permit: ['role(admin)'], execute: () => 'admitted' });`);
-    for (let index = 0; index < 31; index++) {
+    for (let index = 0; index < 51; index++) {
       await put(join(project, `commands/item-${String(index).padStart(2, '0')}/index.ts`),
         "import { defineCommand } from 'zhin.js/command'; export default defineCommand({ execute: () => 'item' });");
     }
