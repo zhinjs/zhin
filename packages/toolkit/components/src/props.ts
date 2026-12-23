@@ -6,6 +6,8 @@ export interface CardCanvasProps extends ComponentProps {
   width?: number;
   backgroundColor?: string;
   padding?: string;
+  /** Optional decorative gradient strip at the bottom of the canvas (`true` uses a multi-tone accent gradient, or pass a CSS background). */
+  accentBar?: boolean | string;
 }
 
 export interface CardProps extends ComponentProps {
@@ -23,6 +25,10 @@ export interface CardHeaderProps extends ComponentProps {
   title: JSXRenderable;
   subtitle?: JSXRenderable;
   badge?: JSXRenderable;
+  /** Optional avatar image URL or custom JSX node displayed to the left of the title. */
+  avatar?: string | JSXRenderable;
+  /** Optional status indicator dot inside the badge pill (`true` uses `accentCpu`, or pass a color). */
+  statusDot?: boolean | string;
 }
 
 export interface CardFooterProps extends ComponentProps {
@@ -56,6 +62,30 @@ export interface DividerProps extends ComponentProps {
 export interface SectionProps extends ComponentProps {
   title: JSXRenderable;
   children?: JSXRenderable;
+  /** `"plain"` (default divider section) or `"panel"` (elevated glass/surface card panel). */
+  variant?: "plain" | "panel";
+  /** Optional colored dot displayed before the section title. */
+  dotColor?: string;
+  /** Optional right-aligned extra node in the section header (e.g. a rate badge like `4/min`). */
+  extra?: JSXRenderable;
+}
+
+export interface KvGridItem {
+  readonly label: JSXRenderable;
+  readonly value: JSXRenderable;
+  /** Optional accent color for the right-aligned value. */
+  readonly accent?: string;
+  readonly bold?: boolean;
+}
+
+export interface KvGridProps extends ComponentProps {
+  items: readonly KvGridItem[];
+  /** Number of symmetric columns (default `2`). */
+  columns?: 2 | 3;
+  /** Gap between columns in px (default `24`). */
+  columnGap?: number;
+  /** Gap between rows in px (default `8`). */
+  rowGap?: number;
 }
 
 export interface KvRowProps extends ComponentProps {
@@ -73,6 +103,10 @@ export interface KvTableProps extends ComponentProps {
 export interface UsageBarProps extends ComponentProps {
   percent?: number;
   accent?: string;
+  /** Optional `[startColor, endColor]` gradient fill for the progress bar. */
+  gradient?: readonly [string, string];
+  /** Override progress bar height in px. */
+  height?: number;
   showLabel?: boolean;
   /** 覆盖右侧百分比文案 */
   label?: JSXRenderable;
@@ -83,6 +117,14 @@ export interface MetricBlockProps extends ComponentProps {
   value?: JSXRenderable;
   percent?: number;
   accent?: string;
+  /** `"inline"` (default horizontal) or `"stacked"` (label + value row, gradient bar, optional bottom details). */
+  layout?: "inline" | "stacked";
+  /** Optional `[startColor, endColor]` gradient fill when rendering the progress bar. */
+  gradient?: readonly [string, string];
+  /** Bottom-left detail text in `"stacked"` layout (e.g. `"17.05 GB"` or `"Apple M4 · 10 核"`). */
+  detailLeft?: JSXRenderable;
+  /** Bottom-right detail text in `"stacked"` layout (e.g. `"17.18 GB"`). */
+  detailRight?: JSXRenderable;
   labelWidth?: number;
 }
 
@@ -101,6 +143,10 @@ export interface StatChipProps extends ComponentProps {
   label: JSXRenderable;
   value: JSXRenderable;
   accent?: string;
+  /** Text alignment inside the chip (default `"left"`). */
+  align?: "left" | "center";
+  /** Render the large metric value above the label when `true`. */
+  valueFirst?: boolean;
 }
 
 export interface BarRowProps extends ComponentProps {

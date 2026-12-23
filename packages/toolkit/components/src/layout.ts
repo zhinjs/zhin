@@ -24,13 +24,28 @@ export function CardCanvas(props: CardCanvasProps): JSXElement {
     width = theme.layout.cardWidth,
     backgroundColor = T.canvas,
     padding = theme.spacing.canvasPadding ?? `${theme.spacing.lg}px`,
+    accentBar,
   } = displayProps(props);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
+  const barBg =
+    typeof accentBar === "string"
+      ? accentBar
+      : accentBar
+      ? `linear-gradient(90deg, ${T.accentMem}, ${T.accentDisk}, ${T.accentSwap})`
+      : undefined;
 
   return customizeRoot(
     column(
-      children,
+      barBg
+        ? [
+            children,
+            themedDiv(
+              theme,
+              `height:4px;width:100%;border-radius:999px;background:${barBg};margin:${theme.spacing.sm}px 0;opacity:0.9`
+            ),
+          ]
+        : children,
       `width:${width}px;padding:${padding};background:${backgroundColor};font-family:${theme.typography.fontFamily}`
     ),
     props,
@@ -96,11 +111,29 @@ export function Surface(props: SurfaceProps): JSXElement {
 export function CardHeader(props: CardHeaderProps): JSXElement {
   const theme = themeOf(props);
   const T = theme.palette;
-  const { title, subtitle, badge } = displayProps(props);
+  const { title, subtitle, badge, avatar, statusDot } = displayProps(props);
   const div = (style: string, children?: JSXRenderable) =>
     themedDiv(theme, style, children);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
+
+  const avatarNode =
+    avatar == null
+      ? null
+      : typeof avatar === "string"
+      ? jsx("img", {
+          src: avatar,
+          alt: "",
+          style: {
+            width: 48,
+            height: 48,
+            borderRadius: "50%",
+            objectFit: "cover",
+            flexShrink: 0,
+            border: `2px solid ${tint(theme.brand?.accent ?? T.accentMem, 0.55)}`,
+          },
+        })
+      : div(`flex-shrink:0;display:flex;align-items:center`, avatar);
 
   const heading = column(
     [
@@ -117,19 +150,32 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
     ],
     `flex:1;min-width:0;gap:${theme.spacing.xs}px`
   );
-  const accent = theme.brand?.accent ?? T.accentMem;
+  const leftSide = avatarNode
+    ? div(`display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.md}px;flex:1;min-width:0`, [
+        avatarNode,
+        heading,
+      ])
+    : heading;
+
+  const dotColor = typeof statusDot === "string" ? statusDot : statusDot ? T.accentCpu : undefined;
+  const accent = dotColor ?? theme.brand?.accent ?? T.accentMem;
   const badgeNode =
     typeof badge === "string" || typeof badge === "number"
       ? div(
-          `display:inline-flex;align-items:center;padding:${theme.spacing.xs}px ${theme.spacing.md}px;border-radius:999px;background:${tint(accent, 0.1)};border:1px solid ${tint(accent, 0.22)};color:${accent};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};white-space:nowrap`,
-          badge
+          `display:inline-flex;align-items:center;gap:${theme.spacing.xs}px;padding:${theme.spacing.xs}px ${theme.spacing.md}px;border-radius:999px;background:${tint(accent, 0.14)};border:1px solid ${tint(accent, 0.3)};color:${accent};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};white-space:nowrap`,
+          dotColor
+            ? [
+                div(`width:6px;height:6px;border-radius:50%;background:${dotColor};flex-shrink:0`),
+                badge,
+              ]
+            : badge
         )
       : badge;
   return customizeRoot(
-    badge != null
+    badge != null || avatarNode != null
       ? div(
           `display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:${theme.spacing.sm}px 0;gap:${theme.spacing.md}px`,
-          [heading, badgeNode]
+          [leftSide, badge != null ? badgeNode : null]
         )
       : column(heading, `margin:${theme.spacing.sm}px 0`),
     props,
@@ -232,19 +278,51 @@ export function Divider(props: DividerProps): JSXElement {
 export function Section(props: SectionProps): JSXElement {
   const theme = themeOf(props);
   const T = theme.palette;
-  const { title, children } = displayProps(props);
+  const { title, children, variant = "plain", dotColor, extra } = displayProps(props);
   const div = (style: string, children?: JSXRenderable) =>
     themedDiv(theme, style, children);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
 
+  const isPanel = variant === "panel";
+  const titleNode = div(
+    isPanel
+      ? `${dotColor ? `display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.sm}px;` : ""}color:${T.text};font-size:${theme.typography.sizes.body + 2}px;font-weight:${theme.typography.weights.heading};letter-spacing:0.01em`
+      : `${dotColor ? `display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.sm}px;` : ""}color:${T.textMuted};font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};letter-spacing:0.1em;text-transform:uppercase;margin:${theme.spacing.xs}px 0`,
+    dotColor
+      ? [
+          div(`width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0`),
+          title,
+        ]
+      : title
+  );
+  const headerNode =
+    extra != null
+      ? div(
+          `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.sm}px;margin:${isPanel ? `0 0` : `${theme.spacing.xs}px 0`}`,
+          [titleNode, extra]
+        )
+      : titleNode;
+
+  if (isPanel) {
+    return customizeRoot(
+      column(
+        [
+          headerNode,
+          column(children, `gap:${theme.spacing.md}px`),
+        ],
+        `background:${T.surface};border:${cssLength(theme.border.width)} ${theme.border.style} ${T.border};border-radius:${cssLength(theme.radii.surface)};padding:${theme.spacing.lg}px;margin:${theme.spacing.sm}px 0;gap:${theme.spacing.md}px;box-shadow:${T.shadowSm}`
+      ),
+      props,
+      theme,
+      "Section"
+    );
+  }
+
   return customizeRoot(
     column(
       [
-        div(
-          `color:${T.textMuted};font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};letter-spacing:0.1em;text-transform:uppercase;margin:${theme.spacing.xs}px 0`,
-          title
-        ),
+        headerNode,
         column(
           children,
           `margin:${theme.spacing.sectionGap ?? theme.spacing.xs}px 0`

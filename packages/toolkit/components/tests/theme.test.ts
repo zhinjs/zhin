@@ -10,9 +10,13 @@ import {
   createCardTheme,
   DARK_THEME,
   EmptyState,
+  KvGrid,
+  MetricBlock,
+  MIDNIGHT_THEME,
   QuoteCard,
   RadarChart,
   Section,
+  StatChip,
   ThemeProvider,
   UsageBar,
 } from "../src/index.js";
@@ -332,5 +336,55 @@ describe("component theme scopes", () => {
     // Invalid hex falls back safely without throwing
     const safe = createCardTheme({ accent: "not-a-color" });
     expect(safe.palette.accentMem).toBe("#3b82f6");
+  });
+
+  it("renders midnight preset and high-density C-end primitives (KvGrid, panel Section, stacked MetricBlock, avatar CardHeader, accentBar)", async () => {
+    const midnight = createCardTheme({ mode: "midnight" });
+    expect(midnight.palette.canvas).toBe(MIDNIGHT_THEME.palette.canvas);
+
+    const html = await renderToHtml(
+      withTheme(
+        midnight,
+        jsx(CardCanvas, {
+          accentBar: true,
+          children: [
+            jsx(CardHeader, {
+              title: "Zhin Bot",
+              subtitle: "8596238",
+              avatar: "https://example.com/avatar.png",
+              badge: "在线",
+              statusDot: true,
+            }),
+            jsx(StatChip, { value: "578", label: "好友", align: "center", valueFirst: true }),
+            jsx(Section, {
+              title: "消息活动",
+              variant: "panel",
+              dotColor: "#22d3ee",
+              extra: jsx(Badge, { accent: "#22d3ee", children: "4/min" }),
+              children: jsx(KvGrid, {
+                items: [
+                  { label: "接收", value: "5,884", accent: "#34d399" },
+                  { label: "丢包", value: "0", accent: "#fb7185" },
+                ],
+              }),
+            }),
+            jsx(MetricBlock, {
+              layout: "stacked",
+              label: "CPU 使用率",
+              percent: 24,
+              gradient: ["#22d3ee", "#34d399"],
+              detailLeft: "Apple M4",
+              detailRight: "10 核",
+            }),
+          ],
+        })
+      )
+    );
+    expect(html).toContain("https://example.com/avatar.png");
+    expect(html).toContain("grid-template-columns: repeat(2,minmax(0,1fr))");
+    expect(html).toContain("linear-gradient(90deg, #22d3ee, #34d399)");
+    expect(html).toContain("Apple M4");
+    expect(html).toContain("10 核");
+    expect(html).toContain("4/min");
   });
 });

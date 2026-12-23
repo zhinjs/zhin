@@ -57,6 +57,30 @@ export const DARK_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]:
   shadowFloor: "rgba(0,0,0,0.32)",
 } as const;
 
+export const MIDNIGHT_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]: string } = {
+  canvas: "#14162c",
+  card: "#1b1d36",
+  surface: "rgba(32,35,62,0.78)",
+  border: "rgba(148,163,184,0.16)",
+  text: "#f8fafc",
+  textSecondary: "#cbd5e1",
+  textMuted: "#8b95b3",
+  onAccent: "#ffffff",
+  barTrack: "rgba(148,163,184,0.16)",
+  barWarn: "#fbbf24",
+  barCrit: "#fb7185",
+  accentCpu: "#34d399",
+  accentMem: "#22d3ee",
+  accentDisk: "#c084fc",
+  accentSwap: "#f472b6",
+  accentRank: "#fbbf24",
+  divider: "rgba(148,163,184,0.12)",
+  shadowLg: "0 24px 56px -12px rgba(4,6,18,0.65), 0 4px 16px rgba(4,6,18,0.38)",
+  shadowMd: "0 8px 24px -4px rgba(4,6,18,0.42)",
+  shadowSm: "0 2px 8px rgba(4,6,18,0.3)",
+  shadowFloor: "rgba(4,6,18,0.36)",
+} as const;
+
 export type ComponentName =
   | "CardCanvas"
   | "Card"
@@ -69,6 +93,7 @@ export type ComponentName =
   | "Section"
   | "KvRow"
   | "KvTable"
+  | "KvGrid"
   | "UsageBar"
   | "MetricBlock"
   | "DualSection"
@@ -275,9 +300,15 @@ export const DARK_THEME: ComponentTheme = {
   },
 };
 
+export const MIDNIGHT_THEME: ComponentTheme = {
+  ...DARK_THEME,
+  palette: MIDNIGHT_CARD_THEME,
+  radii: { card: 20, surface: 16, bar: 999, chart: 4 },
+};
+
 export interface CardThemeOptions {
-  /** Color mode: `"light"` (default) or `"dark"`. */
-  readonly mode?: "light" | "dark";
+  /** Color mode: `"light"` (default), `"dark"`, or `"midnight"` (deep indigo glass). */
+  readonly mode?: "light" | "dark" | "midnight";
   /** Brand primary accent color (6-digit hex, e.g. `"#2563eb"` or `"#0d9488"`). */
   readonly accent?: string;
   /** Optional brand display name shown in `CardFooter` when omitted locally. */
@@ -315,7 +346,7 @@ function mixHex(baseHex: string, tintHex: string, weight: number): string {
  */
 export function createCardTheme(options: CardThemeOptions = {}): ComponentTheme {
   const mode = options.mode ?? "light";
-  const base = mode === "dark" ? DARK_THEME : DEFAULT_THEME;
+  const base = mode === "midnight" ? MIDNIGHT_THEME : mode === "dark" ? DARK_THEME : DEFAULT_THEME;
   const validAccent = options.accent && HEX_COLOR.test(options.accent.trim())
     ? options.accent.trim()
     : undefined;
@@ -324,7 +355,9 @@ export function createCardTheme(options: CardThemeOptions = {}): ComponentTheme 
         ...(mode === "light" ? { text: "#0f172a", textMuted: "#64748b" } : {}),
         accentMem: validAccent,
         canvas:
-          mode === "dark"
+          mode === "midnight"
+            ? mixHex("#14162c", validAccent, 0.14)
+            : mode === "dark"
             ? mixHex("#0f172a", validAccent, 0.14)
             : mixHex("#eef1f6", validAccent, 0.10),
       }

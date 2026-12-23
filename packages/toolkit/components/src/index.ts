@@ -1,8 +1,10 @@
 export {
   DEFAULT_CARD_THEME,
   DARK_CARD_THEME,
+  MIDNIGHT_CARD_THEME,
   DEFAULT_THEME,
   DARK_THEME,
+  MIDNIGHT_THEME,
   createCardTheme,
   ThemeProvider,
 } from "./theme.js";
