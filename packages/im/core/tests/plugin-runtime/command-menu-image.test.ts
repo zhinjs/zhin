@@ -63,7 +63,7 @@ it('renders the real command menu through the outbound pipeline and escapes meta
   const { index, snapshot, conversation } = fixture(renderer);
   const result = await index.dispatch({ input: '帮助', commandPrefix: '/' });
   expect(result.value).toMatchObject({ type: 'html', data: {
-    fileName: 'command-menu.png', width: 1080, html: expect.stringContaining('/ping'),
+    fileName: 'command-menu.png', width: 780, html: expect.stringContaining('/ping'),
     text: expect.stringContaining('=== 指令菜单 ==='),
   } });
   const projected = await projectOutboundPayload(result.value, conversation, snapshot);
@@ -136,15 +136,17 @@ function largeFixture(commandCount: number, pluginCount: number, renderer?: Html
 it.each([[95, 100], [0, 100], [100, 0]])('paginates %i commands and %i plugins without omission or duplication', async (commandCount, pluginCount) => {
   const { index } = largeFixture(commandCount, pluginCount);
   const found: string[] = [];
-  const pages = Math.ceil((commandCount + pluginCount) / 30);
+  const pages = Math.max(1, Math.ceil(commandCount / 50), Math.ceil(pluginCount / 50));
   for (let page = 1; page <= pages; page++) {
     const { value } = await index.dispatch({ input: `帮助 --page ${page}`, commandPrefix: '/' });
     expect(typeof value).toBe('string');
     const text = String(value);
     expect(text).toContain(`第 ${page}/${pages} 页`);
-    const entries = text.split('\n').filter(line => /^ {2}(?:\/cmd-|plugin-)\d{3}/u.test(line));
-    expect(entries.length).toBeLessThanOrEqual(30);
-    found.push(...entries.map(line => line.trim().split(/[ (]/u)[0]!));
+    const cmdEntries = text.split('\n').filter(line => /^ {2}\/cmd-\d{3}/u.test(line));
+    const pluginEntries = text.split('\n').filter(line => /^ {2}plugin-\d{3}/u.test(line));
+    expect(cmdEntries.length).toBeLessThanOrEqual(50);
+    expect(pluginEntries.length).toBeLessThanOrEqual(50);
+    found.push(...[...cmdEntries, ...pluginEntries].map(line => line.trim().split(/[ (]/u)[0]!));
     if (page > 1) expect(text).toContain(`上一页：/帮助 --page ${page - 1}`);
     if (page < pages) expect(text).toContain(`下一页：/帮助 --page ${page + 1}`);
   }
@@ -155,21 +157,21 @@ it.each([[95, 100], [0, 100], [100, 0]])('paginates %i commands and %i plugins w
 it('keeps the image page and failed-render text page identical for a large catalog', async () => {
   const renderer = rendererFixture();
   const { index, snapshot, conversation, resources } = largeFixture(95, 100, renderer);
-  const { value } = await index.dispatch({ input: '帮助 --page 4', commandPrefix: '#' });
+  const { value } = await index.dispatch({ input: '帮助 --page 2', commandPrefix: '#' });
   renderer.render.mockRejectedValueOnce(new Error('renderer failed'));
   const payload = await projectOutboundPayload(value, conversation, snapshot);
   const html = renderer.render.mock.calls[0]![0];
-  expect(html.match(/class="entry"/gu)).toHaveLength(30);
-  expect(html).toContain('04 / 07');
+  expect(html.match(/class="entry"/gu)).toHaveLength(95);
+  expect(html).toContain('02 / 02');
   expect(html).toContain('95 条指令');
   expect(html).toContain('100 个子插件');
   resources.delete(htmlRendererToken.id);
-  const plain = await index.dispatch({ input: '帮助 --page 4', commandPrefix: '#' });
+  const plain = await index.dispatch({ input: '帮助 --page 2', commandPrefix: '#' });
   expect(payload.payload).toEqual([{ type: 'text', data: { text: plain.value } }]);
 });
 
 it('preserves the plugin path and custom prefix in page navigation', async () => {
-  const base = largeFixture(80, 0);
+  const base = largeFixture(110, 0);
   const child = childPluginId(base.snapshot.root, 'music');
   const slots = [...base.snapshot.capabilities.values()].filter(slot => slot.feature === commandFeatureId)
     .map(slot => createCapabilitySlot({ ...slot, owner: child, definition: slot.definition as ReturnType<typeof defineCommand> }));
@@ -190,7 +192,7 @@ it.each(['0', '-1', '1.5', 'NaN', '9007199254740992', ''])('rejects invalid page
 });
 
 it('reports the actual page count when the requested page is out of range', async () => {
-  const { index } = largeFixture(80, 0);
+  const { index } = largeFixture(110, 0);
   expect((await index.dispatch({ input: '帮助 --page 4' })).value).toContain('共 3 页');
 });
 
@@ -217,17 +219,17 @@ it('applies safe appearance settings from root configuration without changing te
 });
 
 it('uses copied page data for an asynchronous Root presenter without executing catalog commands', async () => {
-  const { index, snapshot, conversation, resources } = largeFixture(35, 2);
+  const { index, snapshot, conversation, resources } = largeFixture(55, 52);
   const presenter = vi.fn<CommandMenuPresenter>(async ({ page }) => jsx('text', {
     children: `${page.title}: ${page.commands.map(command => command.name).join(',')}`,
   }));
   resources.set(commandMenuPresentationToken.id, presenter);
   const result = await index.dispatch({ input: '帮助 --page 2', commandPrefix: '/', snapshot: snapshot });
   const reply = await commandMenuReply(result, { commands: index, snapshot: snapshot, conversation: conversation, prefix: '/' });
-  expect(reply).toEqual(jsx('text', { children: '指令菜单: /cmd-030,/cmd-031,/cmd-032,/cmd-033,/cmd-034' }));
+  expect(reply).toEqual(jsx('text', { children: '指令菜单: /cmd-050,/cmd-051,/cmd-052,/cmd-053,/cmd-054' }));
   const { page } = presenter.mock.calls[0]![0];
-  expect(page).toMatchObject({ page: 2, pages: 2, commandTotal: 35, pluginTotal: 2,
-    plugins: [{ name: 'plugin-000' }, { name: 'plugin-001' }] });
+  expect(page).toMatchObject({ page: 2, pages: 2, commandTotal: 55, pluginTotal: 52,
+    plugins: [{ name: 'plugin-050' }, { name: 'plugin-051' }] });
   expect(page.commands).toHaveLength(5);
   expect(page.commands[0]).not.toHaveProperty('execute');
   expect(result.owner).toBe(snapshot.root);
@@ -277,7 +279,7 @@ it.each(['undefined', 'throw', 'mutate'] as const)('retains the built-in menu af
 });
 
 it('preserves menuStyle and pagination when no presenter is selected', async () => {
-  const { index, snapshot, conversation } = largeFixture(40, 0, rendererFixture());
+  const { index, snapshot, conversation } = largeFixture(60, 0, rendererFixture());
   const current = { ...snapshot, config: new Map([[snapshot.root, {
     menuStyle: { title: '项目帮助', subtitle: '所有功能', accentColor: '#123456' },
   }]]) };
