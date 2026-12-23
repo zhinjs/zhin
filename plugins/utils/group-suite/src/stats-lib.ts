@@ -1,8 +1,11 @@
 import { messages as t } from './i18n.js';
-import type { SendContent } from '@zhin.js/core/runtime';
+import { segment } from 'zhin.js';
+import { isUntrustedContent, type SendContent } from '@zhin.js/core/runtime';
 import { conversationKey, requireConversation, type ConversationInput } from './conversation-scope.js';
 import type { GroupSuiteConfig } from './config.js';
 import { getStatsModel } from './db-store.js';
+import { CARD_WIDTH } from './card-layout.js';
+import { buildMyStatsHtml, buildStatsRankHtml, STATS_REPORT_CANVAS } from './stats-card.js';
 import {
   resolveSender,
   todayStr,
@@ -167,6 +170,79 @@ export async function statsRankText(
   const { id: userId } = resolveSender(input);
   const data = buildStatsRankReportData(stats, title, cfg.rankSize, userId);
   return formatRankText(data, input.locale);
+}
+
+function toPlainFallback(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map(toPlainFallback).join('');
+  if (isUntrustedContent(content)) return toPlainFallback(content.content);
+  const text = (content as { data?: { text?: unknown } } | null)?.data?.text;
+  return typeof text === 'string' ? text : '';
+}
+
+export async function statsRankCard(
+  input: MessageInput,
+  cfg: GroupSuiteConfig,
+  fromDate: string,
+  title: string,
+  runtime: GroupSuiteRuntime,
+  fileName = 'group-stats.png',
+): Promise<SendContent> {
+  await flushStatsBuffer(runtime);
+  const groupId = resolveGroupId(input);
+  const stats = await queryStats(groupId, fromDate, runtime);
+  const { id: userId } = resolveSender(input);
+  const data = buildStatsRankReportData(stats, title, cfg.rankSize, userId);
+  return segment.html({
+    html: await buildStatsRankHtml(data, input.locale),
+    text: toPlainFallback(formatRankText(data, input.locale)),
+    width: CARD_WIDTH,
+    backgroundColor: STATS_REPORT_CANVAS,
+    fileName,
+  });
+}
+
+export async function myStatsCard(input: MessageInput, runtime: GroupSuiteRuntime): Promise<SendContent> {
+  await flushStatsBuffer(runtime);
+  const M = getStatsModel(runtime.db);
+  if (!M) return t(input.locale)('statsDb');
+  const { id: userId, name: userName } = resolveSender(input);
+  if (!userId) return t(input.locale)('senderMissing');
+  const groupId = resolveGroupId(input);
+  const rows = (groupId
+    ? await M.select().where({ user_id: userId, group_id: groupId })
+    : await M.select().where({ user_id: userId })) as Record<string, unknown>[];
+  if (rows.length === 0) return t(input.locale)('myStatsEmpty');
+  const today = todayStr();
+  const weekStart = weekStartStr();
+  const monthStart = monthStartStr();
+  let todayCount = 0;
+  let weekCount = 0;
+  let monthCount = 0;
+  let totalCount = 0;
+  for (const row of rows) {
+    const c = Number(row.count || 0);
+    totalCount += c;
+    if (String(row.date) >= monthStart) monthCount += c;
+    if (String(row.date) >= weekStart) weekCount += c;
+    if (row.date === today) todayCount += c;
+  }
+  const data: MyStatsReportData = {
+    userName: userName || t(input.locale)('you'),
+    scope: groupId ? t(input.locale)('thisGroup') : t(input.locale)('global'),
+    todayCount,
+    weekCount,
+    monthCount,
+    totalCount,
+    activeDays: rows.length,
+  };
+  return segment.html({
+    html: await buildMyStatsHtml(data, input.locale),
+    text: toPlainFallback(formatMyStatsText(data, input.locale)),
+    width: CARD_WIDTH,
+    backgroundColor: STATS_REPORT_CANVAS,
+    fileName: 'my-stats.png',
+  });
 }
 
 export async function myStatsText(input: MessageInput, runtime: GroupSuiteRuntime): Promise<SendContent> {

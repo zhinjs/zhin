@@ -48,7 +48,16 @@ export async function prepareHtmlRendererHost(config?: unknown): Promise<HtmlRen
     }
     return undefined;
   }
-  const normalizedConfig = config && typeof config === 'object' ? config as Record<string, unknown> : {};
+  const rawConfig = config && typeof config === 'object' ? config as Record<string, unknown> : {};
+  const nestedConfig = rawConfig.htmlRenderer && typeof rawConfig.htmlRenderer === 'object'
+    ? rawConfig.htmlRenderer as Record<string, unknown>
+    : undefined;
+  const hasExplicitScale = typeof rawConfig.scale === 'number' || typeof nestedConfig?.scale === 'number';
+  const normalizedConfig: Record<string, unknown> = hasExplicitScale
+    ? rawConfig
+    : nestedConfig
+    ? { ...rawConfig, htmlRenderer: { scale: 2, ...nestedConfig } }
+    : { scale: 2, ...rawConfig };
   let loadedHost: Promise<HtmlRendererHost> | undefined;
   const loadHost = (): Promise<HtmlRendererHost> => {
     if (!loadedHost) {

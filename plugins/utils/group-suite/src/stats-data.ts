@@ -54,7 +54,7 @@ export function buildStatsRankReportData(
   const entries: StatsRankEntry[] = top.map(([userId, v], i) => ({
     rank: i + 1,
     userId,
-    name: v.name,
+    name: v.name.trim() || userId,
     count: v.count,
     percent: Math.max(4, Math.round((v.count / topCount) * 100)),
   }));

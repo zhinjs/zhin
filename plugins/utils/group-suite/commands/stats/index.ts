@@ -3,7 +3,7 @@ import { defineCommand } from 'zhin.js/command';
 import type { Message, SendContent } from '@zhin.js/core/runtime';
 import { groupSuiteConfigFor, type GroupSuiteConfig } from '../../src/config.js';
 import { todayStr } from '../../src/shared-runtime.js';
-import { resolveGroupId, statsRankText } from '../../src/stats-lib.js';
+import { resolveGroupId, statsRankCard } from '../../src/stats-lib.js';
 import { resolveGroupSuiteRuntime } from '../../src/runtime-state.js';
 
 export default defineCommand<GroupSuiteConfig, SendContent, Message>({
@@ -11,7 +11,7 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
   execute({ config, input, owner, use, has, locale }) {
     const groupId = resolveGroupId({ ...input, locale });
     const title = groupId ? t(locale)('statsTodayGroup') : t(locale)('statsTodayAll');
-    return statsRankText(
+    return statsRankCard(
       { ...input, locale },
       groupSuiteConfigFor({ config, has, use }, input),
       todayStr(),
