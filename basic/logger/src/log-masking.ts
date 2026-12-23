@@ -108,10 +108,13 @@ const KEY_SEPARATOR = new RegExp(
 const FLAG_SEPARATOR = /(?<![A-Za-z0-9_-])--(?!no-)([A-Za-z][A-Za-z0-9_-]{0,63})[ \t]{1,8}(?=[^\s\u0080-\uffff])/g;
 
 /** What follows a flag that is not its value: another flag, a placeholder, or prose (`--token is …`). */
-const FLAG_NO_VALUE = /[-<[{(|]|(?:a|an|and|are|as|at|before|but|by|can|cannot|did|does|flag|flags|for|from|has|if|in|instead|into|is|it|must|not|on|option|options|or|argument|parameter|required|requires|should|so|the|then|to|value|via|was|were|when|which|will|with|without)(?![A-Za-z0-9_.~+/=@#$%^&*!-])/iy;
+const FLAG_NO_VALUE = /[-<[{(|]|(?:a|an|and|are|as|at|before|but|by|can|cannot|did|does|flag|flags|for|from|has|if|in|instead|into|is|it|must|not|on|option|options|or|argument|parameter|required|requires|should|so|the|then|to|value|via|all|through|was|were|when|which|will|with|without)(?![A-Za-z0-9_.~+/=@#$%^&*!-]|[:,;][^\s])/iy;
 
-/** A YAML block scalar indicator ending the line (`password: |`, `>-`, `!!binary |`). */
-const BLOCK_SCALAR = /(?:^|[ \t])[|>][0-9+-]{0,2}$/u;
+/** A YAML block scalar indicator ending the line (`password: |`, `>-`, `!!binary |`, `| # comment`). */
+const BLOCK_SCALAR = /(?:![^\s]{0,40}[ \t]{1,8})?[|>][0-9+-]{0,2}[ \t]{0,8}(?:#[^\r\n]{0,200})?(?=[\r\n]|$)/y;
+
+/** What `util.inspect` prints in front of an object: `Creds {`, `Map(2) {`, `<ref *1> {`, `[Object: null prototype] {`. */
+const INSPECT_PREFIX = /(?:<ref \*\d{1,6}> (?=[{[])|(?:<ref \*\d{1,6}> )?(?:[A-Za-z_$][\w$]{0,63} (?=\{)|(?:[A-Za-z_$][\w$]{0,63})?(?:\(\d{1,9}\) ?)?\[[^\]\r\n]{1,80}\] (?=[{[])|[A-Za-z_$][\w$]{0,63}\(\d{1,9}\) (?=[{[])))/y;
 
 /**
  * Bare `Bearer <credential>` outside a key/value pair. The credential has no `=` except base64
@@ -327,7 +330,8 @@ function quotedSpan(text: string, contentStart: number, quote: string, escaped: 
       continue;
     }
     if (char === '\\') {
-      end += 2;
+      // A backslash at the line end does not carry the string over it: lines may come one by one.
+      end += isLineEnd(text, end + 1) ? 1 : 2;
       continue;
     }
     if (char === quote) return { start: contentStart, end, resume: end + 1 };
@@ -335,7 +339,8 @@ function quotedSpan(text: string, contentStart: number, quote: string, escaped: 
   }
   end = Math.min(end, text.length);
   // `message: 'bad password:',` — the quote after the colon closes a string, nothing goes on.
-  const closing = /^[ \t]*(?:[,;)}\]+]|$)/u.test(text.slice(contentStart, Math.min(end, contentStart + 16)));
+  // Nor after an already masked value.
+  const closing = text.startsWith(LOG_MASK, contentStart) || /^[ \t]*(?:[,;)}\]+]|$)/u.test(text.slice(contentStart, Math.min(end, contentStart + 16)));
   return { start: contentStart, end: trimValueEnd(text, contentStart, end), resume: end, open: !closing };
 }
 
@@ -354,7 +359,7 @@ function structureSpan(text: string, start: number): ValueSpan {
     const code = text.charCodeAt(index);
     if (code === 0x0a || code === 0x0d) break;
     if (quote) {
-      if (char === '\\') index += 1;
+      if (char === '\\' && !isLineEnd(text, index + 1)) index += 1;
       else if (char === quote) quote = '';
     } else if (char === '"' || char === "'" || char === '`') {
       quote = char;
@@ -383,7 +388,15 @@ function valueSpan(text: string, at: number, mode: BareMode): ValueSpan | undefi
     return quotedSpan(text, start + 2, text[start + 1]!, true);
   }
   if (first === '"' || first === "'" || first === '`') return quotedSpan(text, start + 1, first, false);
-  if ((first === '{' || first === '[') && mode !== 'query') return structureSpan(text, start);
+  if (mode !== 'query') {
+    const prefix = matchesAt(INSPECT_PREFIX, text, start);
+    if (prefix > 0) {
+      const inner = structureSpan(text, start + prefix);
+      // The prefix is masked too: `password: hunter2 {` looks the same.
+      return { ...inner, start, end: inner.end > inner.start ? inner.end : trimValueEnd(text, start, start + prefix) };
+    }
+    if (first === '{' || first === '[') return structureSpan(text, start);
+  }
   const raw = bareEnd(text, start, mode);
   const end = mode === 'line' || mode === 'rest' ? trimValueEnd(text, start, raw) : raw;
   return { start, end, resume: raw };
@@ -458,7 +471,13 @@ function isOpenValue(text: string, keyIndex: number, name: string, separator: st
   }
   // `'first line\n' +` (how `util.inspect` prints a multi-line string).
   if (text[next] === '+') return span.resume > span.end && isLineEnd(text, indentEnd(text, next + 1));
-  return isLineEnd(text, next) && BLOCK_SCALAR.test(text.slice(Math.max(span.start, span.end - 8), span.end));
+  return matchesAt(BLOCK_SCALAR, text, span.start) > 0;
+}
+
+/** Length of a sticky pattern's match at `index` (0: none). */
+function matchesAt(pattern: RegExp, text: string, index: number): number {
+  pattern.lastIndex = index;
+  return pattern.exec(text)?.[0].length ?? 0;
 }
 
 function isLineEnd(text: string, index: number): boolean {
@@ -603,10 +622,11 @@ export function maskLogChunk(text: string, openIndent?: number): MaskedLogChunk 
       result = parts.join('');
     }
   }
-  if (result.includes('--')) result = maskFlagValues(result);
   if (/bearer/iu.test(result)) {
     result = result.replace(BARE_BEARER, (match: string, scheme: string, space: string, value: string) =>
       isBearerCredential(value) ? `${scheme}${space}${LOG_MASK}` : match);
   }
+  // After the bearer pass, so a flag never hides a `Bearer` that follows it.
+  if (result.includes('--')) result = maskFlagValues(result);
   return openAtEnd === undefined ? { text: result } : { text: result, openIndent: openAtEnd };
 }
