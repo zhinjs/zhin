@@ -258,8 +258,9 @@ export function tableView<TRow extends Record<string, unknown>>(
   return { query, rows: sorted, total: sorted.length, totalPages, page, paged: sorted.slice((page - 1) * pageSize, page * pageSize), offset: (page - 1) * pageSize };
 }
 
-/** A sortable header reads like every other header: same text, same left edge as the cells below. */
-const SORT_BUTTON_STYLE: React.CSSProperties = { height: 'auto', padding: 0, color: 'inherit', font: 'inherit' };
+/** A sortable header reads like every other header: same text, same left edge as the cells below.
+ * The block padding keeps a header-high click area without making the row taller. */
+const SORT_BUTTON_STYLE: React.CSSProperties = { height: 'auto', padding: '0.5rem 0', margin: '-0.5rem 0', color: 'inherit', font: 'inherit' };
 
 const nextSort = (current: SortState, key: string): SortState =>
   !current || current.key !== key ? { key, dir: 'asc' } : current.dir === 'asc' ? { key, dir: 'desc' } : undefined;

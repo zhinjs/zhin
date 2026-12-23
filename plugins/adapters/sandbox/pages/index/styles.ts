@@ -677,7 +677,7 @@ export const sandboxStyles = `
 }
 @media (width >= 90rem) {
   .zhin-sandbox.agent-playground-shell.has-inspector { grid-template-columns: 240px minmax(0,1fr) 330px; }
-  .zhin-sandbox .agent-playground-inspector { position: static; width: auto; border-radius: var(--console-radius-3); box-shadow: var(--console-elevation-1); }
+  .zhin-sandbox .agent-playground-inspector { position: static; width: auto; border-radius: var(--console-card-radius); box-shadow: var(--console-elevation-1); }
 }
 @media (width < 90rem) {
   .zhin-sandbox .agent-playground-inspector-overlay { display: block; position: absolute; inset: 0; z-index: 25; background: var(--sb-overlay); }

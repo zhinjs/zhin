@@ -1291,7 +1291,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
             <ActionButton
               label={pickText(activeModalAction.label, locale, t)}
               icon={activeModalAction.icon}
-              variant={isDangerVariant(activeModalAction.variant) ? activeModalAction.variant : 'primary'}
+              variant={isDangerVariant(activeModalAction.variant) ? activeModalAction.variant : undefined}
               fallbackVariant="primary"
               locale={locale}
               confirm={activeModalAction.confirm ? pickText(activeModalAction.confirm, locale, t) : undefined}
@@ -1340,7 +1340,7 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
             </Button>
             <ActionButton
               label={action.submitLabel ? pickText(action.submitLabel, locale, t) : t('保存')}
-              variant={action.variant === 'danger' ? 'danger' : 'primary'}
+              variant={isDangerVariant(action.variant) ? action.variant : undefined}
               fallbackVariant="primary"
               locale={locale}
               confirm={action.confirm ? pickText(action.confirm, locale, t) : undefined}
