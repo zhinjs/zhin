@@ -374,7 +374,7 @@ export function QuoteCard(props: QuoteCardProps): JSXElement {
   return customizeRoot(
     jsx(Surface, {
       padding: `${theme.spacing.sm}px ${theme.spacing.md}px`,
-      style: `gap:${theme.spacing.xs}px;margin:${theme.spacing.xs}px 0`,
+      style: `gap:${theme.spacing.xs}px;margin:${theme.spacing.xs}px 0;background:linear-gradient(135deg, ${tint(T.accentMem, 0.06)}, ${tint(T.accentDisk, 0.05)})`,
       children: [
         index != null
           ? div(
@@ -432,7 +432,7 @@ export function ProfileRow(props: ProfileRowProps): JSXElement {
                 ),
                 badge != null
                   ? div(
-                      `font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};color:${T.accentSwap}`,
+                      `font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};color:${T.accentSwap};background:${tint(T.accentSwap, 0.1)};padding:${theme.spacing.xs}px ${theme.spacing.sm}px;border-radius:999px;line-height:1.2`,
                       badge
                     )
                   : null,
@@ -524,7 +524,7 @@ export function Callout(props: CalloutProps): JSXElement {
   return customizeRoot(
     jsx(Surface, {
       padding: `${theme.spacing.sm}px ${theme.spacing.md}px`,
-      style: `margin:${theme.spacing.xs}px 0;border:2px solid ${resolvedAccent}`,
+      style: `margin:${theme.spacing.xs}px 0;background:${tint(resolvedAccent, 0.08)};border:1px solid ${tint(resolvedAccent, 0.22)}`,
       children: column(
         [
           title != null
@@ -571,7 +571,7 @@ export function TimelineItem(props: TimelineItemProps): JSXElement {
       style: `margin:${theme.spacing.xs}px 0`,
       children: [
         div(
-          `width:${theme.spacing.sm}px;height:${theme.spacing.sm}px;border-radius:50%;background:${accent};margin:${theme.spacing.xs}px 0;flex-shrink:0`
+          `width:${theme.spacing.sm}px;height:${theme.spacing.sm}px;border-radius:50%;background:${accent};box-shadow:0 0 0 3px ${tint(accent, 0.18)};margin:${theme.spacing.xs}px 0;flex-shrink:0`
         ),
         column(
           [
@@ -590,7 +590,7 @@ export function TimelineItem(props: TimelineItemProps): JSXElement {
                     ),
                     badge != null
                       ? div(
-                          `font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};color:${accent}`,
+                          `font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};color:${accent};background:${tint(accent, 0.1)};padding:${theme.spacing.xs}px ${theme.spacing.sm}px;border-radius:999px;line-height:1.2`,
                           badge
                         )
                       : null,
@@ -723,7 +723,7 @@ export function StatusGrid(props: StatusGridProps): JSXElement {
             gap: theme.spacing.sm,
             children: [
               div(
-                `width:${theme.spacing.sm}px;height:${theme.spacing.sm}px;border-radius:50%;background:${dotColor};flex-shrink:0`
+                `width:${theme.spacing.sm}px;height:${theme.spacing.sm}px;border-radius:50%;background:${dotColor};box-shadow:0 0 0 3px ${tint(dotColor, 0.18)};flex-shrink:0`
               ),
               div(
                 `font-size:${theme.typography.sizes.small}px;color:${T.textSecondary}`,
@@ -732,7 +732,7 @@ export function StatusGrid(props: StatusGridProps): JSXElement {
             ],
           }),
           div(
-            `font-size:${theme.typography.sizes.body}px;font-weight:${theme.typography.weights.strong};color:${T.text}`,
+            `font-size:${theme.typography.sizes.body}px;font-weight:${theme.typography.weights.strong};color:${T.text};font-variant-numeric:tabular-nums`,
             item.value
           ),
         ],

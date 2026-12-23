@@ -1,6 +1,7 @@
 import { jsx, type JSXElement } from "@zhin.js/jsx";
 import { cssLength, customizeRoot, themedColumn } from "./styles.js";
-import { displayProps, themeOf } from "./theme.js";
+import { displayProps, themeOf, DEFAULT_CARD_THEME, DARK_CARD_THEME } from "./theme.js";
+import { tint } from "./utilities.js";
 import type {
   TableProps,
   TableRowProps,
@@ -86,7 +87,14 @@ export function TableRow(props: TableRowProps): JSXElement {
         margin: 0,
         gap: 0,
         borderTop: border,
-        background: header || selected ? palette.surface : palette.card,
+        background:
+          header &&
+          (palette.surface === DEFAULT_CARD_THEME.surface ||
+            palette.surface === DARK_CARD_THEME.surface)
+            ? `linear-gradient(90deg, ${tint(palette.accentMem, 0.07)}, ${tint(palette.accentDisk, 0.06)}, ${tint(palette.accentSwap, 0.06)})`
+            : header || selected
+            ? palette.surface
+            : palette.card,
         color: header ? palette.text : palette.textSecondary,
         fontWeight: header
           ? theme.typography.weights.strong

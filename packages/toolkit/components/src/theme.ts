@@ -246,7 +246,7 @@ export const DEFAULT_THEME: ComponentTheme = {
     rowGap: 0,
   },
   layout: {
-    cardWidth: 540,
+    cardWidth: 480,
     labelWidth: 88,
     compactLabelWidth: 56,
     progressHeight: 7,
