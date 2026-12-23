@@ -410,7 +410,7 @@ export const sandboxStyles = `
 .zhin-sandbox .editor-md-bold { font-weight: var(--console-weight-strong, 600); color: var(--sb-fg); }
 .zhin-sandbox .editor-md-italic { font-style: italic; color: var(--sb-fg); }
 .zhin-sandbox .editor-md-strike { text-decoration: line-through; color: var(--sb-muted-fg); }
-.zhin-sandbox .editor-md-code { padding: var(--console-border-hairline) var(--console-space-1); border: 1px solid var(--sb-primary-line); border-radius: var(--console-radius-1); background: var(--sb-primary-soft); color: var(--sb-primary); font-family: var(--sb-mono); font-size: var(--console-text-label); }
+.zhin-sandbox .editor-md-code { padding: var(--console-border-hairline) var(--console-space-1); border: 1px solid var(--sb-primary-line); border-radius: var(--console-radius-1); background: var(--sb-primary-soft); color: var(--sb-primary-text); font-family: var(--sb-mono); font-size: var(--console-text-label); }
 .zhin-sandbox .editor-md-heading { display: inline-block; font-weight: var(--console-weight-strong, 600); font-size: var(--console-text-section); line-height: 1.4; letter-spacing: -.01em; color: var(--sb-fg); }
 .zhin-sandbox .editor-md-heading[data-md-prefix="# "] { font-size: var(--console-text-title); }
 .zhin-sandbox .editor-md-quote { display: inline-block; padding: var(--console-border-hairline) var(--console-space-3); border-left: 3px solid var(--sb-primary); border-radius: 0 var(--console-radius-1) var(--console-radius-1) 0; background: var(--sb-surface-hover); color: var(--sb-muted-fg); }
@@ -431,7 +431,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-command-popover-count { font-variant-numeric: tabular-nums; }
 .zhin-sandbox .sandbox-command-popover-list { max-height: 260px; overflow-y: auto; padding: var(--console-space-1); scrollbar-width: thin; }
 .zhin-sandbox .sandbox-command-item { display: flex; align-items: center; gap: var(--console-space-3); width: 100%; padding: var(--console-space-2) var(--console-space-3); border-radius: var(--console-radius-2); text-align: left; transition: background-color .14s ease, color .14s ease; }
-.zhin-sandbox .sandbox-command-item:hover, .zhin-sandbox .sandbox-command-item.is-active { background: var(--sb-primary-soft); color: var(--sb-primary); }
+.zhin-sandbox .sandbox-command-item:hover, .zhin-sandbox .sandbox-command-item.is-active { background: var(--sb-primary-soft); color: var(--sb-primary-text); }
 .zhin-sandbox .sandbox-command-item > svg { flex-shrink: 0; color: var(--sb-muted-fg); }
 .zhin-sandbox .sandbox-command-item:hover > svg, .zhin-sandbox .sandbox-command-item.is-active > svg { color: var(--sb-primary); }
 .zhin-sandbox .sandbox-command-item-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -555,7 +555,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-inspector-diagnostics-links { display: flex; flex-wrap: wrap; gap: var(--console-space-1); }
 .zhin-sandbox .sandbox-diagnostic-link { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: var(--console-space-1); min-height: 30px; padding: var(--console-space-1) var(--console-space-3); border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-full); background: var(--sb-surface-card); color: var(--sb-fg); font-size: var(--console-text-label); font-weight: var(--console-weight-medium); line-height: 1.3; text-decoration: none; white-space: nowrap; transition: border-color .16s ease, background-color .16s ease, color .16s ease; }
 .zhin-sandbox .sandbox-diagnostic-link > svg { flex-shrink: 0; color: var(--sb-primary); }
-.zhin-sandbox .sandbox-diagnostic-link:hover { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary); }
+.zhin-sandbox .sandbox-diagnostic-link:hover { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary-text); }
 
 /* ---------- Animations ---------- */
 @keyframes sandbox-spin { to { transform: rotate(360deg); } }
@@ -589,11 +589,11 @@ export const sandboxStyles = `
 /* ---------- Simulated sender, quick commands and rich cards ---------- */
 .zhin-sandbox .sandbox-role-switcher { display: inline-flex; flex-wrap: wrap; gap: var(--console-space-1); }
 .zhin-sandbox .sandbox-role-switcher > .sandbox-role-option { min-height: 32px; padding: var(--console-space-1) var(--console-space-3); border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-1); background: var(--sb-surface-card); color: inherit; font-size: var(--console-text-label); transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
-.zhin-sandbox .sandbox-role-switcher > .sandbox-role-option.active { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary); font-weight: var(--console-weight-strong); }
+.zhin-sandbox .sandbox-role-switcher > .sandbox-role-option.active { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary-text); font-weight: var(--console-weight-strong); }
 .zhin-sandbox .sandbox-sender-presets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-2); }
 .zhin-sandbox .sandbox-quick-commands { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-1); margin-left: var(--console-space-2); }
 .zhin-sandbox .sandbox-quick-commands > .sandbox-command-chip { min-height: 28px; gap: var(--console-space-1); padding: 0 var(--console-space-3); border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-full); background: var(--sb-surface-hover); color: inherit; font-size: var(--console-text-label); transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
-.zhin-sandbox .sandbox-quick-commands > .sandbox-command-chip:hover:not(:disabled) { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary); }
+.zhin-sandbox .sandbox-quick-commands > .sandbox-command-chip:hover:not(:disabled) { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary-text); }
 .zhin-sandbox .sandbox-rich-card { max-width: 440px; margin-top: var(--console-space-2); overflow: hidden; border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-2); background: var(--sb-surface-panel); }
 .zhin-sandbox .sandbox-rich-card-image { display: block; width: 100%; max-height: 200px; object-fit: cover; }
 .zhin-sandbox .sandbox-rich-card-body { display: flex; flex-direction: column; gap: var(--console-space-2); padding: var(--console-space-3) var(--console-space-3); }
