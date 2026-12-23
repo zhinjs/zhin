@@ -72,6 +72,14 @@ describe('Sandbox page styles (ADR 0063 D13)', () => {
     expect(css).not.toMatch(/@apply|@tailwind|theme\(|--tw-/u);
   });
 
+  it('takes its primary and selected colours from the Console theme in light and dark', () => {
+    for (const token of ['--sb-primary', '--sb-primary-hover', '--sb-primary-fg', '--sb-primary-soft', '--sb-primary-text']) {
+      const values = [...sandboxStyles.matchAll(new RegExp(`${token}: ([^;]+);`, 'gu'))].map((match) => match[1]);
+      expect(values, token).toHaveLength(2);
+      for (const value of values) expect(value, token).toMatch(/^hsl\(var\(--console-/u);
+    }
+  });
+
   it('injects the moved workspace styles before its own rules, as the Console cascade had them', async () => {
     const source = await pageSource();
     const injected = source.indexOf('${workspaceStyles}');

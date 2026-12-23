@@ -18,12 +18,13 @@ export const sandboxStyles = `
   --sb-border-soft: rgba(226, 235, 240, 0.78);
   --sb-input: #CBD8E0;
   --sb-sidebar: #FFFFFF;
-  --sb-primary: #0891B2;
-  --sb-primary-hover: #0E7490;
-  --sb-primary-fg: #FFFFFF;
-  --sb-primary-soft: #ECFEFF;
+  --sb-primary: hsl(var(--console-primary, 187 85% 30%));
+  --sb-primary-hover: hsl(var(--console-primary-hover, 187 88% 25%));
+  --sb-primary-fg: hsl(var(--console-on-primary, 0 0% 100%));
+  --sb-primary-soft: hsl(var(--console-primary-soft, 186 85% 94%));
+  --sb-primary-text: hsl(var(--console-brand-text, 187 88% 26%));
   --sb-primary-line: rgba(8, 145, 178, 0.30);
-  --sb-ring: #0891B2;
+  --sb-ring: var(--sb-primary);
   --sb-danger: #E11D48;
   --sb-danger-fg: #FFFFFF;
   --sb-danger-soft: rgba(225, 29, 72, 0.10);
@@ -51,9 +52,9 @@ export const sandboxStyles = `
   --sb-surface-hover: rgba(15, 23, 42, 0.04);
   --sb-hairline: #E2EBF0;
   --sb-hairline-subtle: #E2EBF0;
-  --sb-user-bubble: #0891B2;
+  --sb-user-bubble: var(--sb-primary);
   --sb-user-fg: #FFFFFF;
-  --sb-user-border: #0891B2;
+  --sb-user-border: var(--sb-primary);
   --sb-mono: 'Geist Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC', monospace;
   color: var(--sb-fg);
   font-family: 'Geist', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', system-ui, sans-serif;
@@ -71,12 +72,13 @@ export const sandboxStyles = `
   --sb-border-soft: rgba(255, 255, 255, 0.06);
   --sb-input: rgba(255, 255, 255, 0.14);
   --sb-sidebar: #111922;
-  --sb-primary: #06B6D4;
-  --sb-primary-hover: #22D3EE;
-  --sb-primary-fg: #FFFFFF;
-  --sb-primary-soft: rgba(6, 182, 212, 0.16);
+  --sb-primary: hsl(var(--console-primary, 189 94% 48%));
+  --sb-primary-hover: hsl(var(--console-primary-hover, 189 95% 56%));
+  --sb-primary-fg: hsl(var(--console-on-primary, 210 38% 7%));
+  --sb-primary-soft: hsl(var(--console-primary-soft, 192 52% 16%));
+  --sb-primary-text: hsl(var(--console-brand-text, 187 92% 62%));
   --sb-primary-line: rgba(6, 182, 212, 0.36);
-  --sb-ring: #06B6D4;
+  --sb-ring: var(--sb-primary);
   --sb-danger: #FB7185;
   --sb-danger-fg: #FFFFFF;
   --sb-danger-soft: rgba(251, 113, 133, 0.14);
@@ -134,7 +136,7 @@ export const sandboxStyles = `
 .zhin-sandbox .agent-playground-inspector-overlay, .zhin-sandbox .channel-overlay { display: none; }
 
 /* ---------- Sessions sidebar ---------- */
-.zhin-sandbox .agent-playground-sessions { min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--sb-surface-rail); border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-3); box-shadow: var(--console-elevation-1); }
+.zhin-sandbox .agent-playground-sessions { min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--sb-surface-rail); border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-3); box-shadow: var(--console-card-elevation); }
 .zhin-sandbox .agent-playground-brand { padding: var(--console-space-3) var(--console-space-4); border-bottom: 1px solid var(--sb-hairline-subtle); }
 .zhin-sandbox .agent-playground-brand > div { display: flex; align-items: center; justify-content: space-between; gap: var(--console-space-2); }
 .zhin-sandbox .agent-playground-brand > div > div { display: flex; align-items: center; gap: var(--console-space-2); min-width: 0; }
@@ -153,24 +155,25 @@ export const sandboxStyles = `
 .zhin-sandbox .agent-playground-session-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--console-space-2); scrollbar-width: thin; }
 .zhin-sandbox .agent-playground-session { position: relative; width: 100%; justify-content: flex-start; gap: var(--console-space-3); margin: calc(var(--console-space-1) / 2) 0; padding: var(--console-space-2) var(--console-space-3); border: 1px solid transparent; border-radius: var(--console-radius-2); background: transparent; text-align: left; transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease; }
 .zhin-sandbox .agent-playground-session:hover:not(:disabled) { background: var(--sb-surface-hover); }
-.zhin-sandbox .agent-playground-session.active { background: var(--sb-surface-active); border-color: var(--sb-hairline); box-shadow: var(--console-elevation-1); }
+.zhin-sandbox .agent-playground-session.active { background: var(--sb-primary-soft); border-color: var(--sb-primary-line); box-shadow: none; }
+.zhin-sandbox .agent-playground-session.active .agent-playground-session-title { color: var(--sb-primary-text); }
 .zhin-sandbox .agent-playground-session-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: var(--console-radius-2); background: var(--sb-surface-hover); color: var(--sb-muted-fg); }
-.zhin-sandbox .agent-playground-session.active .agent-playground-session-icon { background: var(--sb-primary-soft); color: var(--sb-primary); }
+.zhin-sandbox .agent-playground-session.active .agent-playground-session-icon { background: var(--sb-surface-card); color: var(--sb-primary); }
 .zhin-sandbox .agent-playground-session-copy { flex: 1; min-width: 0; }
 .zhin-sandbox .agent-playground-session-title { font-size: var(--console-text-label); font-weight: var(--console-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zhin-sandbox .agent-playground-session-scope { margin-top: calc(var(--console-space-1) / 2); font-size: var(--console-text-xs); color: var(--sb-muted-fg); opacity: .82; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zhin-sandbox .agent-playground-session-scope { margin-top: calc(var(--console-space-1) / 2); font-size: var(--console-text-xs); color: var(--sb-muted-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zhin-sandbox .agent-playground-unread { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 20px; height: 20px; padding: 0 var(--console-space-2); border-radius: var(--console-radius-full); background: var(--sb-danger); color: var(--sb-danger-fg); font-size: var(--console-text-label); font-weight: var(--console-weight-strong); font-variant-numeric: tabular-nums; }
 .zhin-sandbox .agent-playground-new-session { flex-shrink: 0; padding: var(--console-space-2) var(--console-space-3); border-bottom: 1px solid var(--sb-hairline-subtle); background: var(--sb-surface-panel); }
 .zhin-sandbox .agent-playground-new-form { display: grid; gap: var(--console-space-2); }
 .zhin-sandbox .agent-playground-scope-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--console-space-1); padding: var(--console-space-1); border-radius: var(--console-radius-2); background: var(--sb-surface-hover); }
 .zhin-sandbox .agent-playground-scope-picker button:where(:not(.console-control, [data-state])) { min-height: 30px; padding: var(--console-space-1); border: 0; border-radius: var(--console-radius-1); background: transparent; color: var(--sb-muted-fg); font-size: var(--console-text-label); }
-.zhin-sandbox .agent-playground-scope-picker button.active:where(:not(.console-control, [data-state])) { background: var(--sb-surface-active); color: var(--sb-fg); box-shadow: var(--console-elevation-1); }
+.zhin-sandbox .agent-playground-scope-picker button.active:where(:not(.console-control, [data-state])) { background: var(--sb-primary-soft); color: var(--sb-primary-text); box-shadow: none; }
 .zhin-sandbox .agent-playground-new-actions { display: flex; justify-content: flex-end; gap: var(--console-space-2); }
 .zhin-sandbox .agent-playground-endpoint { display: flex; flex-shrink: 0; align-items: center; justify-content: flex-start; gap: var(--console-space-2); min-width: 0; min-height: 40px; padding: var(--console-space-2) var(--console-space-4); border-top: 1px solid var(--sb-hairline-subtle); font-size: var(--console-text-label); color: var(--sb-muted-fg); }
 .zhin-sandbox .agent-playground-endpoint strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sb-mono); font-size: var(--console-text-label); font-weight: var(--console-weight-medium); color: var(--sb-fg); }
 
 /* ---------- Main column: run bar ---------- */
-.zhin-sandbox .agent-playground-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-3); background: var(--sb-surface-stage); box-shadow: var(--console-elevation-1); }
+.zhin-sandbox .agent-playground-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-3); background: var(--sb-surface-stage); box-shadow: var(--console-card-elevation); }
 .zhin-sandbox .agent-playground-runbar { display: flex; flex-shrink: 0; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--console-space-3); min-height: 52px; padding: var(--console-space-2) var(--console-space-4); border-bottom: 1px solid var(--sb-hairline-subtle); background: var(--sb-surface-header); }
 .zhin-sandbox .agent-playground-run-identity { display: flex; flex: 1 1 auto; align-items: center; gap: var(--console-space-3); min-width: 0; }
 .zhin-sandbox .agent-playground-run-identity > div { flex: 1; min-width: 0; }
@@ -374,7 +377,7 @@ export const sandboxStyles = `
 /* ---------- Composer (unified modern card) ---------- */
 .zhin-sandbox .agent-playground-composer { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--console-space-2); margin: 0 var(--console-space-4) var(--console-space-3); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .zhin-sandbox .sandbox-composer-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-3); background: var(--sb-surface-composer); box-shadow: var(--console-elevation-1); transition: border-color .16s ease, box-shadow .16s ease; }
-.zhin-sandbox .sandbox-composer-card:focus-within { border-color: var(--sb-primary); box-shadow: var(--console-elevation-1); outline: 3px solid var(--sb-primary-soft); outline-offset: 0; }
+/* One focus frame: the editor draws its own ring, so the card around it adds none. */
 .zhin-sandbox .sandbox-composer-card.is-drag-active { border-color: var(--sb-ring); outline: 2px dashed var(--sb-ring); outline-offset: 2px; }
 .zhin-sandbox .sandbox-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: var(--console-space-2); min-width: 0; padding: var(--console-space-2) var(--console-space-3); border-top: 1px solid var(--sb-hairline-subtle); }
 .zhin-sandbox .sandbox-toolbar-tools { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: var(--console-space-1); min-width: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
@@ -398,7 +401,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-editor-row { display: flex; align-items: flex-start; gap: var(--console-space-2); }
 .zhin-sandbox .sandbox-editor-wrap { position: relative; flex: 1; min-width: 0; }
 .zhin-sandbox [contenteditable="true"] { min-height: 44px; padding: var(--console-space-3) var(--console-space-4) var(--console-space-2); background: transparent; border: 0; border-radius: var(--console-radius-3) var(--console-radius-3) 0 0; line-height: 1.6; overflow-y: auto; outline: none; }
-.zhin-sandbox [contenteditable="true"]:focus-visible { outline: 2px solid var(--sb-primary); outline-offset: -2px; }
+.zhin-sandbox [contenteditable="true"]:focus-visible { outline: 2px solid var(--sb-primary); outline-offset: -2px; border-radius: var(--console-radius-3); }
 .zhin-sandbox [contenteditable="true"]:empty::before { content: attr(data-placeholder); color: var(--sb-muted-fg); pointer-events: none; }
 .zhin-sandbox .editor-face { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
 .zhin-sandbox .editor-image { max-width: 100%; max-height: 100px; display: inline-block; vertical-align: middle; border-radius: var(--console-radius-1); }
@@ -407,7 +410,7 @@ export const sandboxStyles = `
 .zhin-sandbox .editor-md-bold { font-weight: var(--console-weight-strong, 600); color: var(--sb-fg); }
 .zhin-sandbox .editor-md-italic { font-style: italic; color: var(--sb-fg); }
 .zhin-sandbox .editor-md-strike { text-decoration: line-through; color: var(--sb-muted-fg); }
-.zhin-sandbox .editor-md-code { padding: var(--console-border-hairline) var(--console-space-1); border: 1px solid var(--sb-primary-line); border-radius: var(--console-radius-1); background: var(--sb-primary-soft); color: var(--sb-primary); font-family: var(--sb-mono); font-size: var(--console-text-label); }
+.zhin-sandbox .editor-md-code { padding: var(--console-border-hairline) var(--console-space-1); border: 1px solid var(--sb-primary-line); border-radius: var(--console-radius-1); background: var(--sb-primary-soft); color: var(--sb-primary-text); font-family: var(--sb-mono); font-size: var(--console-text-label); }
 .zhin-sandbox .editor-md-heading { display: inline-block; font-weight: var(--console-weight-strong, 600); font-size: var(--console-text-section); line-height: 1.4; letter-spacing: -.01em; color: var(--sb-fg); }
 .zhin-sandbox .editor-md-heading[data-md-prefix="# "] { font-size: var(--console-text-title); }
 .zhin-sandbox .editor-md-quote { display: inline-block; padding: var(--console-border-hairline) var(--console-space-3); border-left: 3px solid var(--sb-primary); border-radius: 0 var(--console-radius-1) var(--console-radius-1) 0; background: var(--sb-surface-hover); color: var(--sb-muted-fg); }
@@ -428,7 +431,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-command-popover-count { font-variant-numeric: tabular-nums; }
 .zhin-sandbox .sandbox-command-popover-list { max-height: 260px; overflow-y: auto; padding: var(--console-space-1); scrollbar-width: thin; }
 .zhin-sandbox .sandbox-command-item { display: flex; align-items: center; gap: var(--console-space-3); width: 100%; padding: var(--console-space-2) var(--console-space-3); border-radius: var(--console-radius-2); text-align: left; transition: background-color .14s ease, color .14s ease; }
-.zhin-sandbox .sandbox-command-item:hover, .zhin-sandbox .sandbox-command-item.is-active { background: var(--sb-primary-soft); color: var(--sb-primary); }
+.zhin-sandbox .sandbox-command-item:hover, .zhin-sandbox .sandbox-command-item.is-active { background: var(--sb-primary-soft); color: var(--sb-primary-text); }
 .zhin-sandbox .sandbox-command-item > svg { flex-shrink: 0; color: var(--sb-muted-fg); }
 .zhin-sandbox .sandbox-command-item:hover > svg, .zhin-sandbox .sandbox-command-item.is-active > svg { color: var(--sb-primary); }
 .zhin-sandbox .sandbox-command-item-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -440,10 +443,10 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-at-item > svg { flex-shrink: 0; color: var(--sb-muted-fg); }
 .zhin-sandbox .sandbox-at-name { font-size: var(--console-text-label); font-weight: var(--console-weight-strong); }
 .zhin-sandbox .sandbox-at-id { font-size: var(--console-text-label); color: var(--sb-muted-fg); }
-.zhin-sandbox .sandbox-hints { padding: var(--console-space-1) var(--console-space-1) var(--console-space-2); font-size: var(--console-text-xs); line-height: 1.6; color: var(--sb-muted-fg); opacity: .82; }
+.zhin-sandbox .sandbox-hints { padding: var(--console-space-1) var(--console-space-1) var(--console-space-2); font-size: var(--console-text-xs); line-height: 1.6; color: var(--sb-muted-fg); }
 .zhin-sandbox .sandbox-hints > summary { display: inline-flex; align-items: center; gap: var(--console-space-1); cursor: pointer; user-select: none; list-style: none; }
 .zhin-sandbox .sandbox-hints > summary::-webkit-details-marker { display: none; }
-.zhin-sandbox .sandbox-hints > summary:hover { color: var(--sb-fg); opacity: 1; }
+.zhin-sandbox .sandbox-hints > summary:hover { color: var(--sb-fg); }
 .zhin-sandbox .sandbox-hints > ul { display: flex; flex-wrap: wrap; gap: var(--console-space-1) var(--console-space-3); margin: var(--console-space-1) 0 0; padding: 0; list-style: none; }
 .zhin-sandbox .sandbox-hints li { display: inline-flex; align-items: center; gap: var(--console-space-1); white-space: nowrap; }
 .zhin-sandbox .sandbox-inspector-card { display: grid; gap: var(--console-space-3); padding: var(--console-space-3); border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-2); background: var(--sb-surface-card); box-shadow: var(--console-elevation-1); }
@@ -552,7 +555,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-inspector-diagnostics-links { display: flex; flex-wrap: wrap; gap: var(--console-space-1); }
 .zhin-sandbox .sandbox-diagnostic-link { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: var(--console-space-1); min-height: 30px; padding: var(--console-space-1) var(--console-space-3); border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-full); background: var(--sb-surface-card); color: var(--sb-fg); font-size: var(--console-text-label); font-weight: var(--console-weight-medium); line-height: 1.3; text-decoration: none; white-space: nowrap; transition: border-color .16s ease, background-color .16s ease, color .16s ease; }
 .zhin-sandbox .sandbox-diagnostic-link > svg { flex-shrink: 0; color: var(--sb-primary); }
-.zhin-sandbox .sandbox-diagnostic-link:hover { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary); }
+.zhin-sandbox .sandbox-diagnostic-link:hover { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary-text); }
 
 /* ---------- Animations ---------- */
 @keyframes sandbox-spin { to { transform: rotate(360deg); } }
@@ -586,11 +589,11 @@ export const sandboxStyles = `
 /* ---------- Simulated sender, quick commands and rich cards ---------- */
 .zhin-sandbox .sandbox-role-switcher { display: inline-flex; flex-wrap: wrap; gap: var(--console-space-1); }
 .zhin-sandbox .sandbox-role-switcher > .sandbox-role-option { min-height: 32px; padding: var(--console-space-1) var(--console-space-3); border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-1); background: var(--sb-surface-card); color: inherit; font-size: var(--console-text-label); transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
-.zhin-sandbox .sandbox-role-switcher > .sandbox-role-option.active { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary); font-weight: var(--console-weight-strong); }
+.zhin-sandbox .sandbox-role-switcher > .sandbox-role-option.active { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary-text); font-weight: var(--console-weight-strong); }
 .zhin-sandbox .sandbox-sender-presets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-2); }
 .zhin-sandbox .sandbox-quick-commands { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-1); margin-left: var(--console-space-2); }
 .zhin-sandbox .sandbox-quick-commands > .sandbox-command-chip { min-height: 28px; gap: var(--console-space-1); padding: 0 var(--console-space-3); border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-full); background: var(--sb-surface-hover); color: inherit; font-size: var(--console-text-label); transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
-.zhin-sandbox .sandbox-quick-commands > .sandbox-command-chip:hover:not(:disabled) { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary); }
+.zhin-sandbox .sandbox-quick-commands > .sandbox-command-chip:hover:not(:disabled) { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary-text); }
 .zhin-sandbox .sandbox-rich-card { max-width: 440px; margin-top: var(--console-space-2); overflow: hidden; border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-2); background: var(--sb-surface-panel); }
 .zhin-sandbox .sandbox-rich-card-image { display: block; width: 100%; max-height: 200px; object-fit: cover; }
 .zhin-sandbox .sandbox-rich-card-body { display: flex; flex-direction: column; gap: var(--console-space-2); padding: var(--console-space-3) var(--console-space-3); }
@@ -648,12 +651,20 @@ export const sandboxStyles = `
 @media (width >= 64rem) {
   .zhin-sandbox .agent-playground-mobilebar { display: none; }
 }
+/* Tablet and up: the page fills the content area edge to edge, so it keeps the shell's gap around its panels itself,
+   and the panels use the page panel radius. */
+@media (width >= 48rem) {
+  .console-route-view .zhin-sandbox.agent-playground-shell { box-sizing: border-box; padding: var(--console-space-3); }
+}
+@media (width >= 64rem) {
+  .zhin-sandbox .agent-playground-sessions, .zhin-sandbox .agent-playground-main { border-radius: var(--console-card-radius); }
+}
 /* Below 64rem (Console lg) the conversation list is a drawer (workspace styles); the bar holds its toggle. */
 @media (width < 64rem) {
-  .zhin-sandbox .agent-playground-mobilebar { display: flex; align-items: center; justify-content: space-between; gap: var(--console-space-2); padding: var(--console-space-2) var(--console-space-3); border: 1px solid var(--sb-hairline); border-bottom: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-3) var(--console-radius-3) 0 0; background: var(--sb-surface-header); }
+  .zhin-sandbox .agent-playground-mobilebar { display: flex; align-items: center; justify-content: space-between; gap: var(--console-space-2); padding: var(--console-space-2) var(--console-space-3); border: 1px solid var(--sb-hairline); border-bottom: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-card-radius) var(--console-card-radius) 0 0; background: var(--sb-surface-header); }
   /* One column: the list is a drawer and the inspector an overlay (the workspace styles place the bar and main). */
   .zhin-sandbox.agent-playground-shell, .zhin-sandbox.agent-playground-shell.has-inspector { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 0; }
-  .zhin-sandbox.agent-playground-shell:has(> .agent-playground-mobilebar) .agent-playground-main { border-top: 0; border-radius: 0 0 var(--console-radius-3) var(--console-radius-3); }
+  .zhin-sandbox.agent-playground-shell:has(> .agent-playground-mobilebar) .agent-playground-main { border-top: 0; border-radius: 0 0 var(--console-card-radius) var(--console-card-radius); }
   /* The drawer stays inside the workbench and never covers the Console shell (D19). */
   .zhin-sandbox .agent-playground-sessions.channel-sidebar { position: absolute; z-index: 40; height: auto; border-radius: 0 var(--console-radius-3) var(--console-radius-3) 0; }
   .zhin-sandbox .channel-overlay { position: absolute; z-index: 35; }
@@ -671,7 +682,7 @@ export const sandboxStyles = `
 }
 @media (width >= 90rem) {
   .zhin-sandbox.agent-playground-shell.has-inspector { grid-template-columns: 240px minmax(0,1fr) 330px; }
-  .zhin-sandbox .agent-playground-inspector { position: static; width: auto; border-radius: var(--console-radius-3); box-shadow: var(--console-elevation-1); }
+  .zhin-sandbox .agent-playground-inspector { position: static; width: auto; border-radius: var(--console-card-radius); box-shadow: var(--console-card-elevation); }
 }
 @media (width < 90rem) {
   .zhin-sandbox .agent-playground-inspector-overlay { display: block; position: absolute; inset: 0; z-index: 25; background: var(--sb-overlay); }
@@ -726,6 +737,8 @@ export const sandboxStyles = `
   .zhin-sandbox .agent-playground-scope-picker button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-section-label button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-inline-run-actions button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-inline-run footer button:where(:not(.console-control, [data-state])), .zhin-sandbox .zhin-code-actions button:where(:not(.console-control, [data-state])), .zhin-sandbox .zhin-code-expand, .zhin-sandbox .agent-playground-history-navigation button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-inspector-head button:where(:not(.console-control, [data-state])) { min-height: 44px; min-width: 44px; }
 }
 @media (width < 40rem) {
+  /* The tools scroll sideways: fade the cut edge so a half icon reads as "more", not as a glitch. */
+  .zhin-sandbox .sandbox-toolbar-tools { padding-right: var(--console-space-5); mask-image: linear-gradient(to right, #000 calc(100% - var(--console-space-6)), transparent); }
   .zhin-sandbox .sandbox-runbar-icon-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
   .zhin-sandbox .sandbox-toolbar { gap: var(--console-space-1); }
   .zhin-sandbox .sandbox-toolbar-tools { gap: var(--console-space-1); }

@@ -539,6 +539,8 @@ describe('DeclarativePageView upgrades (Fresh Airy, shell dedup, modal forms, im
     env.rerender();
 
     const submit = allNodes(allNodes(env.tree()).find(node => node.props?.['data-action-dialog'] === 'create')!).find(node => isComponent(node, 'ActionButton'))!;
+    expect(submit.props!.variant).toBeUndefined();
+    expect(submit.props!.fallbackVariant).toBe('primary');
     await (submit.props!.onRun as () => Promise<void>)();
     await env.settle();
     expect(calls.some(call => call.type === 'plugin.root/demo.create')).toBe(true);
@@ -706,7 +708,9 @@ describe('plugin page management upgrades (row edit forms, 「更多」 menu, em
     view.env.rerender();
     const submitButton = allNodes(dialog()!).find(node => isComponent(node, 'ActionButton'))!;
     expect(submitButton.props?.label).toBe('保存');
-    expect(submitButton.props?.variant).toBe('primary');
+    // `primary` as a declared variant is the soft button; the solid one comes from the fallback.
+    expect(submitButton.props!.variant).toBeUndefined();
+    expect(submitButton.props!.fallbackVariant).toBe('primary');
     const submit = () => allNodes(dialog()!).find(node => isComponent(node, 'ActionButton'))!.props!.onRun as () => Promise<void>;
     await submit()();
     await view.env.settle();
