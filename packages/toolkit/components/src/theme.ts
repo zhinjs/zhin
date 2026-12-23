@@ -10,15 +10,15 @@ import {
 import { mergeStyles } from "./styles.js";
 
 export const DEFAULT_CARD_THEME = {
-  canvas: "#d8dce3",
+  canvas: "#e2e7f0",
   card: "#ffffff",
   surface: "#f8f9fb",
-  border: "rgba(0,0,0,0.05)",
+  border: "rgba(15,23,42,0.08)",
   text: "#111111",
-  textSecondary: "#3f3f46",
+  textSecondary: "#334155",
   textMuted: "#a1a1aa",
   onAccent: "#ffffff",
-  barTrack: "rgba(0,0,0,0.06)",
+  barTrack: "rgba(15,23,42,0.07)",
   barWarn: "#f59e0b",
   barCrit: "#ef4444",
   accentCpu: "#10b981",
@@ -27,10 +27,34 @@ export const DEFAULT_CARD_THEME = {
   accentSwap: "#ec4899",
   accentRank: "#d97706",
   divider: "rgba(0,0,0,0.06)",
-  shadowLg: "0 16px 40px rgba(15,23,42,0.14)",
-  shadowMd: "0 8px 22px rgba(15,23,42,0.10)",
-  shadowSm: "0 2px 8px rgba(15,23,42,0.07)",
-  shadowFloor: "rgba(15,23,42,0.07)",
+  shadowLg: "0 20px 48px -12px rgba(15,23,42,0.14), 0 4px 14px -2px rgba(15,23,42,0.05)",
+  shadowMd: "0 6px 18px -4px rgba(15,23,42,0.08), 0 1px 3px rgba(15,23,42,0.04)",
+  shadowSm: "0 2px 8px rgba(15,23,42,0.06)",
+  shadowFloor: "rgba(15,23,42,0.06)",
+} as const;
+
+export const DARK_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]: string } = {
+  canvas: "#0f172a",
+  card: "#161f32",
+  surface: "#1e293b",
+  border: "rgba(148,163,184,0.16)",
+  text: "#f8fafc",
+  textSecondary: "#cbd5e1",
+  textMuted: "#94a3b8",
+  onAccent: "#ffffff",
+  barTrack: "rgba(148,163,184,0.16)",
+  barWarn: "#fbbf24",
+  barCrit: "#f87171",
+  accentCpu: "#34d399",
+  accentMem: "#60a5fa",
+  accentDisk: "#a78bfa",
+  accentSwap: "#f472b6",
+  accentRank: "#fbbf24",
+  divider: "rgba(148,163,184,0.14)",
+  shadowLg: "0 24px 56px -12px rgba(0,0,0,0.55), 0 4px 16px rgba(0,0,0,0.32)",
+  shadowMd: "0 8px 22px -4px rgba(0,0,0,0.38)",
+  shadowSm: "0 1px 3px rgba(0,0,0,0.28)",
+  shadowFloor: "rgba(0,0,0,0.32)",
 } as const;
 
 export type ComponentName =
@@ -38,6 +62,7 @@ export type ComponentName =
   | "Card"
   | "Surface"
   | "CardHeader"
+  | "CardFooter"
   | "Row"
   | "Col"
   | "Divider"
@@ -143,6 +168,12 @@ export interface ComponentTheme {
     readonly codeTitle: JSXRenderable;
     readonly chartTicks: readonly [JSXRenderable, JSXRenderable, JSXRenderable];
   };
+  /** Optional white-label brand metadata (used by Card accent strip & CardFooter). */
+  readonly brand?: {
+    readonly name?: string;
+    readonly tagline?: string;
+    readonly accent?: string;
+  };
   /** Global root defaults; a component's own layout remains authoritative. */
   readonly style: JSXStyle;
   /** Project-wide component root overrides, applied after component defaults. */
@@ -188,13 +219,17 @@ export interface ComponentProps {
 export const DEFAULT_THEME: ComponentTheme = {
   palette: DEFAULT_CARD_THEME,
   typography: {
-    fontFamily: "sans-serif",
+    fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
     lineHeight: 4 / 3,
     sizes: { tiny: 9, caption: 10, small: 11, body: 12, title: 20, metric: 24 },
     weights: { normal: 500, strong: 600, heading: 700 },
   },
-  radii: { card: 18, surface: 12, bar: 3, chart: 2 },
-  code: { theme: "github-light", fontFamily: "monospace", fontSize: 12 },
+  radii: { card: 20, surface: 12, bar: 999, chart: 4 },
+  code: {
+    theme: "github-light",
+    fontFamily: '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace',
+    fontSize: 12,
+  },
   border: { width: 1, style: "solid" },
   spacing: {
     scale: 1,
@@ -209,7 +244,7 @@ export const DEFAULT_THEME: ComponentTheme = {
     cardWidth: 540,
     labelWidth: 88,
     compactLabelWidth: 56,
-    progressHeight: 6,
+    progressHeight: 7,
     barChartHeight: 56,
     radarSize: 200,
     sparklineWidth: 120,
@@ -230,6 +265,86 @@ export const DEFAULT_THEME: ComponentTheme = {
   style: {},
   components: {},
 };
+
+export const DARK_THEME: ComponentTheme = {
+  ...DEFAULT_THEME,
+  palette: DARK_CARD_THEME,
+  code: {
+    ...DEFAULT_THEME.code,
+    theme: "github-dark",
+  },
+};
+
+export interface CardThemeOptions {
+  /** Color mode: `"light"` (default) or `"dark"`. */
+  readonly mode?: "light" | "dark";
+  /** Brand primary accent color (6-digit hex, e.g. `"#2563eb"` or `"#0d9488"`). */
+  readonly accent?: string;
+  /** Optional brand display name shown in `CardFooter` when omitted locally. */
+  readonly brandName?: string;
+  /** Optional brand tagline shown on the right of `CardFooter`. */
+  readonly brandTagline?: string;
+  /** Additional fine-grained theme overrides merged on top. */
+  readonly overrides?: ThemeOverrides;
+}
+
+const HEX_COLOR = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
+
+function parseHex(hex: string): [number, number, number] {
+  const short = hex.slice(1);
+  const raw = short.length === 3
+    ? [...short].map((digit) => digit + digit).join("")
+    : short;
+  return [
+    parseInt(raw.slice(0, 2), 16),
+    parseInt(raw.slice(2, 4), 16),
+    parseInt(raw.slice(4, 6), 16),
+  ];
+}
+
+function mixHex(baseHex: string, tintHex: string, weight: number): string {
+  const [br, bg, bb] = parseHex(baseHex);
+  const [tr, tg, tb] = parseHex(tintHex);
+  const mix = (a: number, b: number) => Math.round(a * (1 - weight) + b * weight).toString(16).padStart(2, "0");
+  return `#${mix(br, tr)}${mix(bg, tg)}${mix(bb, tb)}`;
+}
+
+/**
+ * Create a cohesive C-end / white-label card theme from a single brand accent color and mode.
+ * Works out of the box with `<ThemeProvider theme={createCardTheme({ accent: '#0d9488' })}>`.
+ */
+export function createCardTheme(options: CardThemeOptions = {}): ComponentTheme {
+  const mode = options.mode ?? "light";
+  const base = mode === "dark" ? DARK_THEME : DEFAULT_THEME;
+  const validAccent = options.accent && HEX_COLOR.test(options.accent.trim())
+    ? options.accent.trim()
+    : undefined;
+  const paletteOverride = validAccent
+    ? {
+        ...(mode === "light" ? { text: "#0f172a", textMuted: "#64748b" } : {}),
+        accentMem: validAccent,
+        canvas:
+          mode === "dark"
+            ? mixHex("#0f172a", validAccent, 0.14)
+            : mixHex("#eef1f6", validAccent, 0.10),
+      }
+    : mode === "light"
+    ? { text: "#0f172a", textMuted: "#64748b" }
+    : undefined;
+  const brand =
+    validAccent || options.brandName || options.brandTagline
+      ? {
+          ...(options.brandName ? { name: options.brandName } : {}),
+          ...(options.brandTagline ? { tagline: options.brandTagline } : {}),
+          ...(validAccent ? { accent: validAccent } : {}),
+        }
+      : undefined;
+  const themed = mergeTheme(base, {
+    ...(paletteOverride ? { palette: paletteOverride } : {}),
+    ...(brand ? { brand } : {}),
+  });
+  return options.overrides ? mergeTheme(themed, options.overrides) : themed;
+}
 
 /** Private symbols carry a tree's scope and never become HTML attributes. */
 const themeContext = Symbol("zhin.components.theme");
@@ -285,6 +400,9 @@ export function mergeTheme(
     spacing: { ...parent.spacing, ...override.spacing },
     layout: { ...parent.layout, ...override.layout },
     text: { ...parent.text, ...override.text },
+    ...(parent.brand || override.brand
+      ? { brand: { ...parent.brand, ...override.brand } }
+      : {}),
     style: mergeStyles(parent.style, override.style),
     components: Object.fromEntries(
       [

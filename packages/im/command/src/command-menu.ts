@@ -11,6 +11,7 @@ export interface CommandMenuAppearance {
   readonly subtitle?: string;
   readonly accentColor?: string;
   readonly backgroundImage?: string;
+  readonly signature?: string;
 }
 
 export interface CommandMenuSegment {
@@ -33,10 +34,11 @@ const escape = (value: string) => value.replace(/[&<>"']/gu, char => ({
 export function readMenuAppearance(value: unknown): CommandMenuAppearance {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const input = value as Record<string, unknown>;
-  const result: { title?: string; subtitle?: string; accentColor?: string; backgroundImage?: string } = {};
+  const result: { title?: string; subtitle?: string; accentColor?: string; backgroundImage?: string; signature?: string } = {};
   if (typeof input.title === 'string') result.title = input.title.slice(0, 100);
   if (typeof input.subtitle === 'string') result.subtitle = input.subtitle.slice(0, 160);
   if (typeof input.accentColor === 'string' && /^#[\da-f]{6}$/iu.test(input.accentColor)) result.accentColor = input.accentColor;
+  if (typeof input.signature === 'string') result.signature = input.signature.slice(0, 100);
   if (typeof input.backgroundImage === 'string') {
     try {
       const url = new URL(input.backgroundImage);
@@ -96,24 +98,24 @@ export function renderCommandMenu(
     data: {
       width: 1080, fileName: 'command-menu.png', text,
       html: `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><style>
-*{box-sizing:border-box}body{margin:0;background:#253b46;color:#f4f0e6;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:18px;line-height:1.5;--accent:${appearance.accentColor ?? '#e7c993'}}
-main{padding:42px 28px 24px;background-image:linear-gradient(180deg,#0c202a0a,#0c202a55),url(${cssUrl});background-size:cover;background-position:center top}
+*{box-sizing:border-box}body{margin:0;background:#1b2d36;color:#f4f0e6;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;font-size:18px;line-height:1.5;-webkit-font-smoothing:antialiased;--accent:${appearance.accentColor ?? '#e7c993'}}
+main{padding:42px 28px 24px;background-image:linear-gradient(180deg,#0c202a14,#0c202a66),url(${cssUrl});background-size:cover;background-position:center top}
 header{min-height:210px;padding:10px 22px 30px;position:relative}.eyebrow{font-size:12px;letter-spacing:5px;color:#f4e4c4;margin:0 0 17px}
 h1{margin:0 0 10px;font-family:"Songti SC","Noto Serif CJK SC",serif;font-size:55px;font-weight:800;letter-spacing:3px;text-shadow:0 2px 16px #0c202a66;max-width:760px;line-height:1.2}
-.subtitle{font-size:17px;color:#e0e6e0;letter-spacing:2px;max-width:700px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary{margin:18px 0 0;display:flex;align-items:center;gap:16px;font-size:13px;letter-spacing:1px;color:#e0dfcf}.summary i{width:22px;height:1px;background:var(--accent)}
-section{margin:0 0 20px;padding:5px;background:#dbe9e516;border:1px solid #f0e2c722;border-radius:19px;box-shadow:0 8px 25px #08192312}.section-head{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;background:#142a34db;border-radius:13px 13px 0 0}
-h2{margin:0;font-size:20px;font-weight:700;letter-spacing:1px;color:var(--accent)}.section-head span{font-size:12px;letter-spacing:2px;color:#b7c7c5}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#20363fdb;border-radius:0 0 13px 13px;overflow:hidden}
-.entry{display:flex;align-items:center;gap:12px;padding:19px 17px;min-width:0;min-height:106px;border-top:1px solid #e7e6d614;border-right:1px solid #e7e6d614;background:linear-gradient(120deg,#ffffff08,#ffffff00)}.entry:nth-child(3n){border-right:0}
-.icon{width:35px;height:35px;flex:0 0 35px;color:var(--accent);filter:drop-shadow(0 1px 6px #d9ba7c22)}.icon svg{display:block;width:100%;height:100%}.copy{min-width:0}.name{font-size:18px;font-weight:700;color:var(--accent)}.description{margin:4px 0 0;color:#e1e8e5;font-size:15px;line-height:1.45}
+.subtitle{font-size:17px;color:#e0e6e0;letter-spacing:2px;max-width:700px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary{margin:18px 0 0;display:flex;align-items:center;gap:16px;font-size:13px;letter-spacing:1px;color:#e0dfcf;font-variant-numeric:tabular-nums}.summary i{width:22px;height:1px;background:var(--accent)}
+section{margin:0 0 20px;padding:5px;background:#dbe9e518;border:1px solid #f0e2c726;border-radius:19px;box-shadow:0 12px 32px #08192324;backdrop-filter:blur(8px)}.section-head{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;background:#142a34e0;border-radius:13px 13px 0 0}
+h2{margin:0;font-size:20px;font-weight:700;letter-spacing:1px;color:var(--accent)}.section-head span{font-size:12px;letter-spacing:2px;color:#b7c7c5;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#20363fd6;border-radius:0 0 13px 13px;overflow:hidden}
+.entry{display:flex;align-items:center;gap:12px;padding:19px 17px;min-width:0;min-height:106px;border-top:1px solid #e7e6d616;border-right:1px solid #e7e6d616;background:linear-gradient(120deg,#ffffff0a,#ffffff00)}.entry:nth-child(3n){border-right:0}
+.icon{width:35px;height:35px;flex:0 0 35px;color:var(--accent);filter:drop-shadow(0 1px 6px #d9ba7c28)}.icon svg{display:block;width:100%;height:100%}.copy{min-width:0}.name{font-size:18px;font-weight:700;color:var(--accent)}.description{margin:4px 0 0;color:#e1e8e5;font-size:15px;line-height:1.45}
 .name{overflow-wrap:anywhere;white-space:pre-wrap}.description,h1{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap}
-@media (max-width:860px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.entry:nth-child(3n){border-right:1px solid #e7e6d614}.entry:nth-child(2n){border-right:0}}
+@media (max-width:860px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.entry:nth-child(3n){border-right:1px solid #e7e6d616}.entry:nth-child(2n){border-right:0}}
 @media (max-width:560px){body{font-size:15px}main{padding:18px 10px 14px}header{min-height:0;padding:6px 8px 16px}h1{font-size:30px;letter-spacing:1px}.subtitle{font-size:14px;letter-spacing:0;white-space:normal}.summary{flex-wrap:wrap;gap:6px 10px;margin-top:10px}
 .grid{grid-template-columns:minmax(0,1fr)}.entry,.entry:nth-child(3n),.entry:nth-child(2n){border-right:0;min-height:0;padding:12px 12px}.name{font-size:16px;overflow-wrap:break-word}.description{font-size:13px}.section-head{padding:10px 12px}footer{flex-wrap:wrap;gap:8px}}
-footer{margin:6px 5px 0;padding:15px 18px;display:flex;align-items:center;justify-content:space-between;gap:22px;background:#142a34da;border:1px solid #f0e2c71c;border-radius:13px}.hint{font-size:14px;color:#cfdbd7;white-space:pre-wrap;overflow-wrap:anywhere}.page{font-size:20px;color:var(--accent);white-space:nowrap;font-family:Georgia,serif}.signature{margin:16px 0 0;text-align:center;font-size:10px;letter-spacing:4px;color:#c4d0c899}.empty{margin:0 0 20px;padding:28px;background:#142a34da;border-radius:16px;color:#dbe4de}
+footer{margin:6px 5px 0;padding:15px 18px;display:flex;align-items:center;justify-content:space-between;gap:22px;background:#142a34e0;border:1px solid #f0e2c722;border-radius:13px;backdrop-filter:blur(8px)}.hint{font-size:14px;color:#cfdbd7;white-space:pre-wrap;overflow-wrap:anywhere}.page{font-size:20px;color:var(--accent);white-space:nowrap;font-family:Georgia,serif;font-variant-numeric:tabular-nums}.signature{margin:16px 0 0;text-align:center;font-size:10px;letter-spacing:4px;color:#c4d0c899}.empty{margin:0 0 20px;padding:28px;background:#142a34e0;border-radius:16px;color:#dbe4de}
 </style></head><body><main><header><div class="eyebrow">ZHIN / COMMAND ATLAS</div><h1>${escape(appearance.title || commandMessages(locale)('guideTitle', { title }))}</h1><div class="subtitle">${escape(appearance.subtitle ?? commandMessages(locale)('guideSubtitle'))}</div><div class="summary"><i></i>${escape(commandMessages(locale)('commandCount', { count: options.commandTotal ?? commands.length }))}<span>·</span>${escape(commandMessages(locale)('pluginCount', { count: options.pluginTotal ?? children.length }))}<span>·</span>${escape(title)}</div></header>
 ${section(commandMessages(locale)('commandIndex'), commands, options.commandTotal ?? commands.length)}${section(commandMessages(locale)('pluginIndex'), children, options.pluginTotal ?? children.length, true)}${commands.length || children.length ? '' : `<p class="empty">${commandMessages(locale)('guideEmpty')}</p>`}
-<footer><div class="hint">${escape(hint ?? commandMessages(locale)('genericHelpHint'))}</div><div class="page">${String(page).padStart(2, '0')} / ${String(pages).padStart(2, '0')}</div></footer><div class="signature">ZHIN · MAKE EVERY MESSAGE MATTER</div></main></body></html>`,
+<footer><div class="hint">${escape(hint ?? commandMessages(locale)('genericHelpHint'))}</div><div class="page">${String(page).padStart(2, '0')} / ${String(pages).padStart(2, '0')}</div></footer><div class="signature">${escape(appearance.signature || 'ZHIN · MAKE EVERY MESSAGE MATTER')}</div></main></body></html>`,
     },
   };
 }

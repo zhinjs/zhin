@@ -5,7 +5,10 @@ import {
   BarRow,
   Card,
   CardCanvas,
+  CardFooter,
   CardHeader,
+  createCardTheme,
+  DARK_THEME,
   EmptyState,
   QuoteCard,
   RadarChart,
@@ -301,5 +304,33 @@ describe("component theme scopes", () => {
     await expect(
       renderToHtml(withTheme({}, jsx(loop, {})), { maxDepth: 20 })
     ).rejects.toThrow(/depth/);
+  });
+
+  it("builds light, dark, and white-label brand themes via createCardTheme and renders CardFooter", async () => {
+    const dark = createCardTheme({ mode: "dark", accent: "#38bdf8", brandName: "Zhin Cloud", brandTagline: "Dark" });
+    expect(dark.palette.card).toBe(DARK_THEME.palette.card);
+    expect(dark.palette.accentMem).toBe("#38bdf8");
+    expect(dark.code.theme).toBe("github-dark");
+    expect(dark.brand).toEqual({ name: "Zhin Cloud", tagline: "Dark", accent: "#38bdf8" });
+
+    const brand = createCardTheme({ mode: "light", accent: "#0d9488", brandName: "ACME Bot", brandTagline: "v1" });
+    const html = await renderToHtml(
+      withTheme(
+        brand,
+        jsx(Card, {
+          children: [
+            jsx(CardHeader, { title: "状态", badge: "在线" }),
+            jsx(CardFooter, {}),
+          ],
+        })
+      )
+    );
+    expect(html).toContain("#0d9488");
+    expect(html).toContain("ACME Bot");
+    expect(html).toContain("v1");
+
+    // Invalid hex falls back safely without throwing
+    const safe = createCardTheme({ accent: "not-a-color" });
+    expect(safe.palette.accentMem).toBe("#3b82f6");
   });
 });

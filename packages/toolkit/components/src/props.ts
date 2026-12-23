@@ -25,6 +25,14 @@ export interface CardHeaderProps extends ComponentProps {
   badge?: JSXRenderable;
 }
 
+export interface CardFooterProps extends ComponentProps {
+  /** Left-aligned brand label or footnote (falls back to `theme.brand?.name`). */
+  left?: JSXRenderable;
+  /** Right-aligned tagline, timestamp or page indicator (falls back to `theme.brand?.tagline`). */
+  right?: JSXRenderable;
+  children?: JSXRenderable;
+}
+
 export interface RowProps extends ComponentProps {
   children?: JSXRenderable;
   gap?: number;

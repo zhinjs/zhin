@@ -1,11 +1,13 @@
 import { jsx, type JSXRenderable, type JSXElement } from "@zhin.js/jsx";
 import { themeOf, displayProps } from "./theme.js";
 import { cssLength, customizeRoot, themedDiv, themedColumn } from "./styles.js";
+import { tint } from "./utilities.js";
 import type {
   CardCanvasProps,
   CardProps,
   SurfaceProps,
   CardHeaderProps,
+  CardFooterProps,
   RowProps,
   ColProps,
   DividerProps,
@@ -43,6 +45,7 @@ export function Card(props: CardProps): JSXElement {
   const { children } = displayProps(props);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
+  const accent = theme.brand?.accent ?? T.accentMem;
 
   return customizeRoot(
     column(
@@ -51,9 +54,9 @@ export function Card(props: CardProps): JSXElement {
         theme.spacing.cardPadding ?? `${theme.spacing.xl}px`
       };background:${T.card};border:${cssLength(theme.border.width)} ${
         theme.border.style
-      } ${T.border};border-radius:${cssLength(theme.radii.card)};box-shadow:${
+      } ${T.border};border-radius:${cssLength(theme.radii.card)};box-shadow:inset 0 3px 0 ${accent},${
         T.shadowLg
-      };color:${T.textSecondary};font-family:${theme.typography.fontFamily}`
+      };color:${T.textSecondary};font-family:${theme.typography.fontFamily};overflow:hidden`
     ),
     props,
     theme,
@@ -114,25 +117,51 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
     ],
     `flex:1;min-width:0;gap:${theme.spacing.xs}px`
   );
+  const accent = theme.brand?.accent ?? T.accentMem;
+  const badgeNode =
+    typeof badge === "string" || typeof badge === "number"
+      ? div(
+          `display:inline-flex;align-items:center;padding:${theme.spacing.xs}px ${theme.spacing.md}px;border-radius:999px;background:${tint(accent, 0.1)};border:1px solid ${tint(accent, 0.22)};color:${accent};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};white-space:nowrap`,
+          badge
+        )
+      : badge;
   return customizeRoot(
     badge != null
       ? div(
           `display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:${theme.spacing.sm}px 0;gap:${theme.spacing.md}px`,
-          [
-            heading,
-            jsx(Surface, {
-              padding: `${theme.spacing.sm}px ${theme.spacing.md}px`,
-              children: div(
-                `color:${T.textSecondary};font-size:${theme.typography.sizes.body}px;font-weight:${theme.typography.weights.strong}`,
-                badge
-              ),
-            }),
-          ]
+          [heading, badgeNode]
         )
       : column(heading, `margin:${theme.spacing.sm}px 0`),
     props,
     theme,
     "CardHeader"
+  );
+}
+
+export function CardFooter(props: CardFooterProps): JSXElement {
+  const theme = themeOf(props);
+  const T = theme.palette;
+  const { left, right, children } = displayProps(props);
+  const div = (style: string, content?: JSXRenderable) =>
+    themedDiv(theme, style, content);
+  const leftContent = left ?? theme.brand?.name;
+  const rightContent = right ?? theme.brand?.tagline;
+
+  return customizeRoot(
+    div(
+      `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px;margin:${theme.spacing.sm}px 0;padding:${theme.spacing.md}px 0;border-top:${cssLength(theme.border.width)} ${theme.border.style} ${T.divider};font-size:${theme.typography.sizes.caption}px;color:${T.textMuted};letter-spacing:0.02em`,
+      children ?? [
+        leftContent != null
+          ? div(`font-weight:${theme.typography.weights.strong};color:${T.textMuted}`, leftContent)
+          : null,
+        rightContent != null
+          ? div(`color:${T.textMuted};margin-left:auto`, rightContent)
+          : null,
+      ]
+    ),
+    props,
+    theme,
+    "CardFooter"
   );
 }
 

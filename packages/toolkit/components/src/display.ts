@@ -26,7 +26,7 @@ import type {
   StatusGridProps,
 } from "./props.js";
 import { Surface, Row } from "./layout.js";
-import { barTone, rankAccent } from "./utilities.js";
+import { barTone, rankAccent, tint } from "./utilities.js";
 
 export function KvRow(props: KvRowProps): JSXElement {
   const theme = themeOf(props);
@@ -191,16 +191,16 @@ export function StatChip(props: StatChipProps): JSXElement {
 
   return customizeRoot(
     jsx(Surface, {
-      shadow: "md",
+      shadow: "sm",
       padding: `${theme.spacing.md}px ${theme.spacing.lg}px`,
-      style: `flex:1;gap:${theme.spacing.sm}px`,
+      style: `flex:1;gap:${theme.spacing.xs}px`,
       children: [
         div(
-          `color:${T.textMuted};font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};letter-spacing:0.06em;text-transform:uppercase`,
+          `color:${T.textMuted};font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};letter-spacing:0.05em;text-transform:uppercase`,
           label
         ),
         div(
-          `color:${accent};font-size:${theme.typography.sizes.metric}px;font-weight:${theme.typography.weights.heading};line-height:${theme.typography.lineHeight};letter-spacing:-0.02em`,
+          `color:${accent};font-size:${theme.typography.sizes.metric}px;font-weight:${theme.typography.weights.heading};line-height:1.2;letter-spacing:-0.02em;font-variant-numeric:tabular-nums`,
           value
         ),
       ],
@@ -371,7 +371,7 @@ export function Badge(props: BadgeProps): JSXElement {
 
   return customizeRoot(
     div(
-      `display:flex;font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};color:${accent}`,
+      `display:inline-flex;align-items:center;width:fit-content;padding:${theme.spacing.xs}px ${theme.spacing.sm}px;border-radius:999px;background:${tint(accent, 0.12)};border:1px solid ${tint(accent, 0.24)};font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};line-height:1.35;color:${accent};white-space:nowrap`,
       text === undefined ? children : text
     ),
     props,

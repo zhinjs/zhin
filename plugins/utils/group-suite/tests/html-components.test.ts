@@ -18,7 +18,7 @@ import {
 
 describe("HTML components (zt-report 对齐)", () => {
   it("DEFAULT_CARD_THEME 与 zt-report 一致", () => {
-    expect(DEFAULT_CARD_THEME.canvas).toBe("#d8dce3");
+    expect(DEFAULT_CARD_THEME.canvas).toBe("#e2e7f0");
     expect(DEFAULT_CARD_THEME.card).toBe("#ffffff");
     expect(DEFAULT_CARD_THEME.surface).toBe("#f8f9fb");
     expect(DEFAULT_CARD_THEME.accentMem).toBe("#3b82f6");

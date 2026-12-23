@@ -122,6 +122,9 @@ class MarkdownTree {
               fontSize: theme.code.fontSize,
               background: theme.palette.surface,
               color: theme.palette.text,
+              padding: "0 4px",
+              borderRadius: 4,
+              border: `1px solid ${theme.palette.border}`,
             },
             children: (token as Tokens.Codespan).text,
           });
