@@ -24,6 +24,11 @@ const TRANSIENT_PATTERNS = [
   /\b(?:ETIMEDOUT|ECONNRESET|EAI_AGAIN|socket hang up)\b/i,
   // pnpm 11 fetches with undici: socket / connect failures surface as UND_ERR_* codes.
   /an error occurred while publishing \S+: (?:UND_ERR_(?:SOCKET|CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CLOSED)|ECONNREFUSED)\b/i,
+  // Every package was already built by the publish job's `build packages` step, so a
+  // prepack / prepublishOnly rebuild that fails here raced a dependency's parallel rebuild
+  // (its `tsc` rewriting declarations another package was reading). A retry skips the
+  // packages already on npm, so the dependency is no longer rebuilt.
+  /an error occurred while publishing \S+: ELIFECYCLE \S+ (?:prepack|prepublishOnly):/i,
 ];
 
 const FATAL_PATTERNS = [

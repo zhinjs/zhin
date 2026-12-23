@@ -240,8 +240,8 @@ function parseArgs(argv) {
  */
 function keepPrebuiltBundle(packageDir, entries) {
   if (process.env.ZHIN_PUBLISH_PREBUILT !== '1') return false;
-  const outDir = path.join(packageDir, BUNDLE_OUT_DIR);
-  return entries.length > 0 && fs.existsSync(outDir) && fs.readdirSync(outDir).length > 0;
+  return entries.length > 0
+    && entries.every((entry) => fs.existsSync(path.join(packageDir, BUNDLE_OUT_DIR, `${entry.out}.js`)));
 }
 
 async function main() {
