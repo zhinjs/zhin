@@ -1,5 +1,6 @@
+import { inspect } from 'node:util'
 import { describe, expect, it } from 'vitest'
-import { isSensitiveLogKey, keyWords, LOG_MASK, maskLogSecrets } from '../src/log-masking.js'
+import { isSensitiveLogKey, keyWords, LOG_MASK, maskLogChunk, maskLogSecrets } from '../src/log-masking.js'
 import * as logger from '../src/index.js'
 
 describe('maskLogSecrets', () => {
@@ -89,6 +90,143 @@ describe('maskLogSecrets', () => {
     expect(maskLogSecrets(input)).toBe(input)
   })
 
+  // `structureSpan` used to give up on a bracket at the line end, and only `token`-like members were masked.
+  describe('values that go on after their line', () => {
+    const inspected = inspect({
+      user: 'bot',
+      headers: { 'set-cookie': ['SESSDATA=S3CRET-1; Path=/; Domain=.example.com; Expires=Wed', 'bili_jct=S3CRET-2; Path=/; Domain=.example.com'], server: 'nginx/1.27 on a host with a long name' },
+      credentials: { x: 'S3CRET-3 '.repeat(5), nested: { y: ['S3CRET-4 '.repeat(6), 'S3CRET-5 '.repeat(6)] } },
+      retries: 3,
+    }, { depth: null })
+
+    it('masks multi-line arrays and objects of util.inspect and pretty JSON', () => {
+      expect(inspected).toMatch(/'set-cookie': \[\n/u)
+      const masked = maskLogSecrets(`response ${inspected}`)
+      expect(masked).not.toContain('S3CRET')
+      expect(masked).toContain("    'set-cookie': [\n      [redacted]\n      [redacted]\n    ],\n    server: 'nginx/1.27 on a host with a long name'")
+      expect(masked).toContain("  user: 'bot',")
+      expect(masked).toMatch(/\n {2}\},\n {2}retries: 3\n\}$/u)
+
+      const json = JSON.stringify({ credentials: { x: 'S3CRET' }, cookies: ['S3CRET'], name: 'bot' }, null, 2)
+      expect(maskLogSecrets(json)).toBe('{\n  "credentials": {\n    [redacted]\n  },\n  "cookies": [\n    [redacted]\n  ],\n  "name": "bot"\n}')
+    })
+
+    it('masks objects printed with a class, collection or reference prefix', () => {
+      class Creds { a = 'S3CRET '.repeat(8); b = 'S3CRET '.repeat(8) }
+      class List extends Array<string> {}
+      const circular: Record<string, unknown> = { a: 'S3CRET '.repeat(12) }
+      circular.self = circular
+      const long = 'S3CRET '.repeat(8)
+      for (const credentials of [
+        new Creds(), Object.assign(Object.create(null), { a: long, b: long }), circular,
+        new Map([['a', long], ['b', long]]), new Set([long, long]), List.from([long, long]),
+        Object.assign(Object.create(null), { a: 'S3CRET' }), new Map([['a', 'S3CRET']]),
+      ]) {
+        const masked = maskLogSecrets(inspect({ credentials, name: 'bot' }))
+        expect(masked).not.toContain('S3CRET')
+        expect(masked).toContain("name: 'bot'")
+        expect(maskLogSecrets(masked)).toBe(masked)
+      }
+    })
+
+    it('is idempotent when a string ends in a key word', () => {
+      const once = maskLogSecrets("{\n  message: 'Invalid token: ' +\n    'detail'\n}")
+      expect(once).toContain("\n    'detail'\n}")
+      expect(maskLogSecrets(once)).toBe(once)
+    })
+
+    it('masks coloured inspect output', () => {
+      const masked = maskLogSecrets(inspect({ cookies: ['S3CRET '.repeat(8), 'S3CRET '.repeat(8)], name: 'bot' }, { colors: true }))
+      expect(masked).not.toContain('S3CRET')
+      expect(masked).toContain("name: \x1b[32m'bot'\x1b[39m")
+    })
+
+    it.each([
+      ['password: |\n  S3CRET one\n\n  S3CRET two\nuser: bob', 'password: [redacted]\n  [redacted]\n\n  [redacted]\nuser: bob'],
+      ['- password: >-\n    S3CRET\n  user: bob', '- password: [redacted]\n    [redacted]\n  user: bob'],
+      ['credentials:\n  sess: S3CRET\r\n  other: S3CRET\r\nuser: bob', 'credentials:\n  [redacted]\r\n  [redacted]\r\nuser: bob'],
+      ["{\n  password: 'S3CRET\\n' +\n    'S3CRET',\n  user: 'bob'\n}", "{\n  password: '[redacted]' +\n    [redacted]\n  user: 'bob'\n}"],
+      ["credentials: { a: 'S3CRET',\n  b: 'S3CRET' }\nuser: bob", 'credentials: [redacted]\n  [redacted]\nuser: bob'],
+      ['login password: hunter2 {\n  S3CRET\n}', 'login password: [redacted] {\n  [redacted]\n}'],
+      ['password: | # old password: S3CRET\n  S3CRET', 'password: [redacted]\n  [redacted]'],
+      ['DB_PASSWORD=abc {x} S3CRET', 'DB_PASSWORD=[redacted]'],
+      ['Set-Cookie: a {}; S3CRET', 'Set-Cookie: [redacted]'],
+      ["credentials: Map(1) { a: 'S3CRET' }, name: 'bot'", "credentials: [redacted], name: 'bot'"],
+      ["{ credentials: T [Tag] { a: 'S3CRET' } }", '{ credentials: [redacted] }'],
+      ['password: &a |\n  S3CRET', 'password: [redacted]\n  [redacted]'],
+      ['export TOKEN="abc\\\nS3CRET"', 'export TOKEN="[redacted]"'],
+      ['password: | # note\n  S3CRET\nuser: bob', 'password: [redacted]\n  [redacted]\nuser: bob'],
+    ])('masks %j', (input, expected) => {
+      expect(maskLogSecrets(input)).toBe(expected)
+      expect(maskLogSecrets(expected)).toBe(expected)
+    })
+
+    it.each([
+      'SyntaxError: bad token:\n    at JSON.parse (<anonymous>)\n    at load (/app/a.js:1:2)',
+      'config {\n  retries: [\n    1,\n    2\n  ],\n  max_tokens: {\n    chat: 100\n  }\n}',
+      'token: null\n  next line',
+      'auth:\n  method: api-key\n  source: env://X',
+      'token: ""\n  next line',
+      'expired token\n  retrying in 5s',
+    ])('leaves %j alone', (input) => {
+      expect(maskLogSecrets(input)).toBe(input)
+    })
+
+    it('does not go on after a string that ends in a key word', () => {
+      expect(maskLogSecrets("{\n  message: 'bad password:',\n    code: 1\n}")).toContain('\n    code: 1\n}')
+    })
+
+    it('stops at a stack trace after a cut-off value', () => {
+      expect(maskLogSecrets('bad body {"token":"S3CR\n    at load (/app/a.js:1:2)\n    at run (/app/b.js:3:4)'))
+        .toBe('bad body {"token":"[redacted]\n    at load (/app/a.js:1:2)\n    at run (/app/b.js:3:4)')
+    })
+
+    it('gives the same result line by line with maskLogChunk', () => {
+      for (const text of [`response ${inspected}\nplain`, 'password: |\n  S3CRET\n\n  S3CRET\nuser: bob']) {
+        let open: number | undefined
+        const lines = text.split('\n').map((line) => {
+          const chunk = maskLogChunk(line, open)
+          open = chunk.openIndent
+          return chunk.text
+        })
+        expect(lines.join('\n')).toBe(maskLogSecrets(text))
+        expect(open).toBeUndefined()
+      }
+    })
+  })
+
+  it.each([
+    ['verify EncodingAESKey=abc123 ok', 'verify EncodingAESKey=[redacted] ok'],
+    ["{ encodingAESKey: 'abc', encrypt_key: 'def', encryptKey: 'ghi' }", "{ encodingAESKey: '[redacted]', encrypt_key: '[redacted]', encryptKey: '[redacted]' }"],
+    ['ENCODING_AES_KEY=abc', 'ENCODING_AES_KEY=[redacted]'],
+    ['encrypt_key=abc123', 'encrypt_key=[redacted]'],
+  ])('masks callback key %s', (input, expected) => {
+    expect(maskLogSecrets(input)).toBe(expected)
+  })
+
+  it.each([
+    ['run cli --token SECRET --verbose', 'run cli --token [redacted] --verbose'],
+    ['spawn x --app-secret "a b" --port 80', 'spawn x --app-secret "[redacted]" --port 80'],
+    ["cmd: 'x --password hunter2'", "cmd: 'x --password [redacted]'"],
+    ['x --password a:S3CRET', 'x --password [redacted]'],
+    ['x --token is0123', 'x --token [redacted]'],
+  ])('masks flag value %s', (input, expected) => {
+    expect(maskLogSecrets(input)).toBe(expected)
+    expect(maskLogSecrets(expected)).toBe(expected)
+  })
+
+  it.each([
+    'use --token to sign in, --password is required',
+    'usage: x --token <token> --password [value] --secret',
+    'x --token --verbose',
+    '--pass through all args, --sign all commits',
+    'x --token-file /run/secrets/bot --no-auth now --port 80',
+    '请用 --token 参数登录',
+    'pnpm --filter foo --key-count 3 -- vitest',
+  ])('leaves flags in %j alone', (input) => {
+    expect(maskLogSecrets(input)).toBe(input)
+  })
+
   it('classifies key names', () => {
     for (const name of ['token', 'TOKEN', 'access_token', 'accessToken', 'accesstoken', 'appSecret', 'client-secret', 'apiKey', 'api_key', 'API-KEY', 'APIKey', 'x-api-key', 'key', 'sign', 'password', 'db_password', 'Authorization']) {
       expect(isSensitiveLogKey(name), name).toBe(true)
@@ -110,6 +248,12 @@ describe('maskLogSecrets', () => {
       'Bearer '.repeat(9_000),
       '-'.repeat(64 * 1024),
       'k:'.repeat(32_000),
+      'token: {\n'.repeat(7_000),
+      'token:\n '.repeat(8_000),
+      `token: [\n${'  x\n'.repeat(16_000)}`,
+      '--token '.repeat(8_000),
+      'token: "'.repeat(20_000),
+      '--token x '.repeat(6_000),
     ]
     const started = performance.now()
     for (const input of inputs) maskLogSecrets(input)

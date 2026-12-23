@@ -162,6 +162,31 @@ describe('InstanceLogCollector masking', () => {
     collector.close();
   });
 
+  it('masks the lines of a multi-line secret value, per stream', () => {
+    const collector = new InstanceLogCollector({ file: false });
+    collector.write('stdout', "[INFO] headers {\n  'set-cookie': [\n    'SESSDATA=S3CRET; Path=/'\n");
+    collector.write('stderr', '  ordinary: indented\n');
+    collector.write('stdout', "  ],\n  server: 'nginx'\n}\npassword: |\n  S3CRET\n[INFO] next\n  detail\n");
+    expect(collector.tail().map((line) => line.line)).toEqual([
+      '[INFO] headers {', "  'set-cookie': [", '    [redacted]', '  ordinary: indented', '  ],', "  server: 'nginx'", '}',
+      'password: [redacted]', '  [redacted]', '[INFO] next', '  detail',
+    ]);
+    // An over-long line inside the value, and the line after it.
+    collector.write('stdout', `credentials: {\n  a: '${'S3CRET '.repeat(20_000)}',\n  b: 'S3CRET'\n}\nafter --token S3CRET ok\n`);
+    const text = collector.tail().map((line) => line.line).join('\n');
+    expect(text).not.toContain('S3CRET');
+    expect(text.endsWith('  [redacted]\n}\nafter --token [redacted] ok')).toBe(true);
+    collector.close();
+  });
+
+  it('keeps a space-separated flag value masked when a long line is cut before it', () => {
+    const collector = new InstanceLogCollector({ file: false });
+    collector.write('stdout', `${'x '.repeat((64 * 1024 - 8) / 2)}--token S3CRETVALUE\nnext\n`);
+    expect(collector.tail().map((line) => line.line).join('\n')).not.toContain('S3CRETVALUE');
+    expect(collector.tail(1)[0]!.line).toBe('next');
+    collector.close();
+  });
+
   it('does not re-mask lines the logger transport already masked', () => {
     const collector = new InstanceLogCollector({ file: false });
     collector.write('stdout', 'Authorization: Bearer [redacted]\n{"token":"[redacted]"}\n');
