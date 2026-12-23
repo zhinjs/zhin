@@ -129,11 +129,10 @@ describe('maskLogSecrets', () => {
       }
     })
 
-    it('is idempotent when a string ends in a key word, and line by line after a trailing backslash', () => {
+    it('is idempotent when a string ends in a key word', () => {
       const once = maskLogSecrets("{\n  message: 'Invalid token: ' +\n    'detail'\n}")
       expect(once).toContain("\n    'detail'\n}")
       expect(maskLogSecrets(once)).toBe(once)
-      expect(maskLogSecrets('password: "a\\\nplain"')).toBe('password: "[redacted]\nplain"')
     })
 
     it('masks coloured inspect output', () => {
@@ -149,6 +148,13 @@ describe('maskLogSecrets', () => {
       ["{\n  password: 'S3CRET\\n' +\n    'S3CRET',\n  user: 'bob'\n}", "{\n  password: '[redacted]' +\n    [redacted]\n  user: 'bob'\n}"],
       ["credentials: { a: 'S3CRET',\n  b: 'S3CRET' }\nuser: bob", 'credentials: [redacted]\n  [redacted]\nuser: bob'],
       ['login password: hunter2 {\n  S3CRET\n}', 'login password: [redacted] {\n  [redacted]\n}'],
+      ['password: | # old password: S3CRET\n  S3CRET', 'password: [redacted]\n  [redacted]'],
+      ['DB_PASSWORD=abc {x} S3CRET', 'DB_PASSWORD=[redacted]'],
+      ['Set-Cookie: a {}; S3CRET', 'Set-Cookie: [redacted]'],
+      ["credentials: Map(1) { a: 'S3CRET' }, name: 'bot'", "credentials: [redacted], name: 'bot'"],
+      ["{ credentials: T [Tag] { a: 'S3CRET' } }", '{ credentials: [redacted] }'],
+      ['password: &a |\n  S3CRET', 'password: [redacted]\n  [redacted]'],
+      ['export TOKEN="abc\\\nS3CRET"', 'export TOKEN="[redacted]"'],
       ['password: | # note\n  S3CRET\nuser: bob', 'password: [redacted]\n  [redacted]\nuser: bob'],
     ])('masks %j', (input, expected) => {
       expect(maskLogSecrets(input)).toBe(expected)

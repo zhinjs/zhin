@@ -111,10 +111,10 @@ const FLAG_SEPARATOR = /(?<![A-Za-z0-9_-])--(?!no-)([A-Za-z][A-Za-z0-9_-]{0,63})
 const FLAG_NO_VALUE = /[-<[{(|]|(?:a|an|and|are|as|at|before|but|by|can|cannot|did|does|flag|flags|for|from|has|if|in|instead|into|is|it|must|not|on|option|options|or|argument|parameter|required|requires|should|so|the|then|to|value|via|all|through|was|were|when|which|will|with|without)(?![A-Za-z0-9_.~+/=@#$%^&*!-]|[:,;][^\s])/iy;
 
 /** A YAML block scalar indicator ending the line (`password: |`, `>-`, `!!binary |`, `| # comment`). */
-const BLOCK_SCALAR = /(?:![^\s]{0,40}[ \t]{1,8})?[|>][0-9+-]{0,2}[ \t]{0,8}(?:#[^\r\n]{0,200})?(?=[\r\n]|$)/y;
+const BLOCK_SCALAR = /(?:[!&][^\s]{0,40}[ \t]{1,8})?[|>][0-9+-]{0,2}[ \t]{0,8}(?:#[^\r\n]{0,200})?(?=[\r\n]|$)/y;
 
 /** What `util.inspect` prints in front of an object: `Creds {`, `Map(2) {`, `<ref *1> {`, `[Object: null prototype] {`. */
-const INSPECT_PREFIX = /(?:<ref \*\d{1,6}> (?=[{[])|(?:<ref \*\d{1,6}> )?(?:[A-Za-z_$][\w$]{0,63} (?=\{)|(?:[A-Za-z_$][\w$]{0,63})?(?:\(\d{1,9}\) ?)?\[[^\]\r\n]{1,80}\] (?=[{[])|[A-Za-z_$][\w$]{0,63}\(\d{1,9}\) (?=[{[])))/y;
+const INSPECT_PREFIX = /(?:<ref \*\d{1,6}> (?=[{[])|(?:<ref \*\d{1,6}> )?(?:[A-Za-z_$][\w$]{0,63} (?:\[[^\]\r\n]{1,60}\] )?(?=\{)|(?:[A-Za-z_$][\w$]{0,63})?(?:\(\d{1,9}\) ?)?\[[^\]\r\n]{1,80}\] (?=[{[])|[A-Za-z_$][\w$]{0,63}\(\d{1,9}\) (?=[{[])))/y;
 
 /**
  * Bare `Bearer <credential>` outside a key/value pair. The credential has no `=` except base64
@@ -330,8 +330,7 @@ function quotedSpan(text: string, contentStart: number, quote: string, escaped: 
       continue;
     }
     if (char === '\\') {
-      // A backslash at the line end does not carry the string over it: lines may come one by one.
-      end += isLineEnd(text, end + 1) ? 1 : 2;
+      end += 2;
       continue;
     }
     if (char === quote) return { start: contentStart, end, resume: end + 1 };
@@ -359,7 +358,7 @@ function structureSpan(text: string, start: number): ValueSpan {
     const code = text.charCodeAt(index);
     if (code === 0x0a || code === 0x0d) break;
     if (quote) {
-      if (char === '\\' && !isLineEnd(text, index + 1)) index += 1;
+      if (char === '\\') index += 1;
       else if (char === quote) quote = '';
     } else if (char === '"' || char === "'" || char === '`') {
       quote = char;
@@ -376,6 +375,13 @@ function structureSpan(text: string, start: number): ValueSpan {
   return { start, end: trimValueEnd(text, start, end), resume: end, open: true };
 }
 
+/** Skips `,`, closing brackets and blanks. */
+function skipClosers(text: string, index: number): number {
+  let cursor = index;
+  while (cursor < text.length && ' \t,)}]'.includes(text[cursor]!)) cursor += 1;
+  return cursor;
+}
+
 /** Locates the value that follows a sensitive key's separator. */
 function valueSpan(text: string, at: number, mode: BareMode): ValueSpan | undefined {
   const start = skipAnsi(text, at);
@@ -389,11 +395,22 @@ function valueSpan(text: string, at: number, mode: BareMode): ValueSpan | undefi
   }
   if (first === '"' || first === "'" || first === '`') return quotedSpan(text, start + 1, first, false);
   if (mode !== 'query') {
+    if (matchesAt(BLOCK_SCALAR, text, start) > 0) {
+      const lineEnd = lineEndFrom(text, start);
+      return { start, end: trimValueEnd(text, start, lineEnd), resume: lineEnd, open: true };
+    }
     const prefix = matchesAt(INSPECT_PREFIX, text, start);
     if (prefix > 0) {
       const inner = structureSpan(text, start + prefix);
       // The prefix is masked too: `password: hunter2 {` looks the same.
-      return { ...inner, start, end: inner.end > inner.start ? inner.end : trimValueEnd(text, start, start + prefix) };
+      let end = inner.end > inner.start ? inner.end : trimValueEnd(text, start, start + prefix);
+      let resume = inner.resume;
+      if (!inner.open && (mode === 'line' || mode === 'rest') && !isLineEnd(text, skipClosers(text, resume))) {
+        // `PASSWORD=abc {x} rest`: not an object, the value runs on as usual.
+        resume = bareEnd(text, resume, mode);
+        end = trimValueEnd(text, start, resume);
+      }
+      return { start, end, resume, open: inner.open };
     }
     if (first === '{' || first === '[') return structureSpan(text, start);
   }
@@ -470,8 +487,7 @@ function isOpenValue(text: string, keyIndex: number, name: string, separator: st
       && !GENERIC_HEADING.test(name) && startsOwnLine(text, keyIndex);
   }
   // `'first line\n' +` (how `util.inspect` prints a multi-line string).
-  if (text[next] === '+') return span.resume > span.end && isLineEnd(text, indentEnd(text, next + 1));
-  return matchesAt(BLOCK_SCALAR, text, span.start) > 0;
+  return text[next] === '+' && span.resume > span.end && isLineEnd(text, indentEnd(text, next + 1));
 }
 
 /** Length of a sticky pattern's match at `index` (0: none). */
