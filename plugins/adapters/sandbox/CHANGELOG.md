@@ -1,5 +1,19 @@
 # @zhin.js/adapter-process
 
+## 1.3.30
+
+### Patch Changes
+
+- Updated dependencies [240a9df]
+- Updated dependencies [237625f]
+  - @zhin.js/logger@1.3.3
+  - @zhin.js/core@1.16.2
+  - @zhin.js/http@1.9.3
+  - @zhin.js/adapter@1.6.22
+  - @zhin.js/kernel@1.8.4
+  - @zhin.js/console@3.2.1
+  - @zhin.js/client@1.5.21
+
 ## 1.3.29
 
 ### Patch Changes

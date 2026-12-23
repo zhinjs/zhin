@@ -1,5 +1,13 @@
 # @zhin.js/adapter
 
+## 1.6.22
+
+### Patch Changes
+
+- Updated dependencies [240a9df]
+  - @zhin.js/logger@1.3.3
+  - @zhin.js/kernel@1.8.4
+
 ## 1.6.21
 
 ### Patch Changes

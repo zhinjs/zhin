@@ -1,5 +1,29 @@
 # zhin.js
 
+## 1.11.25
+
+### Patch Changes
+
+- de2fbeb: - Default `prepareHtmlRendererHost` to `scale: 2` (2x Retina clarity) when not explicitly configured, making all production IM cards crisp on mobile screens.
+  - Redesign `renderCommandMenu` (help card) into a high-density 3-column frosted-glass Aurora layout (`780px` width) matching `@zhin.js/components`, with rainbow gradient icons and responsive mobile breakpoints.
+  - Fix `stats-card` right-side blank margin by aligning `width` with `CARD_WIDTH` (`480px`), add text fallback, sanitize blank nicknames in stats leaderboards, and render frosted-glass cards (with text fallback) for `stats`, `stats rank`, `stats week`, and `mystats`.
+- 237625f: Mask tokens and secrets in system logs. Log rows are masked with `maskLogSecrets()` before they are stored in the `SystemLog` table, and `GET /api/logs` masks them again when reading (including keyword search), so rows stored before this version are covered too.
+- Updated dependencies [de2fbeb]
+- Updated dependencies [240a9df]
+- Updated dependencies [237625f]
+  - @zhin.js/command@1.5.15
+  - @zhin.js/logger@1.3.3
+  - @zhin.js/core@1.16.2
+  - @zhin.js/http@1.9.3
+  - @zhin.js/adapter@1.6.22
+  - @zhin.js/database@1.2.12
+  - @zhin.js/kernel@1.8.4
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/console@3.2.1
+  - @zhin.js/component@1.2.14
+  - @zhin.js/middleware@1.1.36
+  - @zhin.js/permission@1.3.14
+
 ## 1.11.24
 
 ### Patch Changes

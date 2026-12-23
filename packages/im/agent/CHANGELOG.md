@@ -1,5 +1,21 @@
 # @zhin.js/agent
 
+## 1.12.2
+
+### Patch Changes
+
+- Updated dependencies [240a9df]
+  - @zhin.js/logger@1.3.3
+  - @zhin.js/core@1.16.2
+  - @zhin.js/adapter@1.6.22
+  - @zhin.js/database@1.2.12
+  - @zhin.js/ai@1.9.23
+  - @zhin.js/kernel@1.8.4
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/permission@1.3.14
+  - @zhin.js/skill@1.1.34
+  - @zhin.js/tool@1.1.39
+
 ## 1.12.1
 
 ### Patch Changes

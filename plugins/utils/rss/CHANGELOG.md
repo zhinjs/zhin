@@ -1,5 +1,13 @@
 # @zhin.js/plugin-rss
 
+## 1.1.42
+
+### Patch Changes
+
+- @zhin.js/console@3.2.1
+- @zhin.js/skill@1.1.34
+- @zhin.js/tool@1.1.39
+
 ## 1.1.41
 
 ### Patch Changes

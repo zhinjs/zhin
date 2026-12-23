@@ -1,5 +1,13 @@
 # @zhin.js/plugin-roulette
 
+## 0.1.50
+
+### Patch Changes
+
+- Updated dependencies [240a9df]
+  - @zhin.js/core@1.16.2
+  - @zhin.js/plugin-game-hub@1.1.61
+
 ## 0.1.49
 
 ### Patch Changes

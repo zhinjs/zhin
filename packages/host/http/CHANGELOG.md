@@ -1,5 +1,15 @@
 # @zhin.js/host-http
 
+## 1.9.3
+
+### Patch Changes
+
+- 237625f: Mask tokens and secrets in system logs. Log rows are masked with `maskLogSecrets()` before they are stored in the `SystemLog` table, and `GET /api/logs` masks them again when reading (including keyword search), so rows stored before this version are covered too.
+- Updated dependencies [240a9df]
+  - @zhin.js/logger@1.3.3
+  - @zhin.js/kernel@1.8.4
+  - @zhin.js/console@3.2.1
+
 ## 1.9.2
 
 ### Patch Changes

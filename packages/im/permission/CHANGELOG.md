@@ -1,5 +1,11 @@
 # @zhin.js/permission
 
+## 1.3.14
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.4
+
 ## 1.3.13
 
 ### Patch Changes
