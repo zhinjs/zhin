@@ -1033,12 +1033,16 @@ export class CommandIndex {
       ? available
       : directCommands;
 
-    const pages = Math.max(1, Math.ceil((effectiveCommands.length + children.length) / MENU_PAGE_SIZE));
+    const pages = Math.max(
+      1,
+      Math.ceil(effectiveCommands.length / MENU_PAGE_SIZE),
+      Math.ceil(children.length / MENU_PAGE_SIZE),
+    );
     const invocation = `${commandPrefix}${keyword}${pluginKey ? ` ${pluginKey}` : ''}`;
     if (page > pages) return { value: commandMessages(locale)('pageOutOfRange', { pages, command: invocation }) };
     const offset = (page - 1) * MENU_PAGE_SIZE;
     const pageCommands = effectiveCommands.slice(offset, offset + MENU_PAGE_SIZE);
-    const pageChildren = children.slice(Math.max(0, offset - effectiveCommands.length), Math.max(0, offset + MENU_PAGE_SIZE - effectiveCommands.length));
+    const pageChildren = children.slice(offset, offset + MENU_PAGE_SIZE);
 
     // The Root's internal instance key ("root") is not a name: use the project's display name, else a plain title.
     const rootName = targetId === root ? node.metadata?.displayName : undefined;
