@@ -42,7 +42,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@pixel.js/shotium": "^0.12.1",
+    "@pixel.js/shotium": "^0.15.0",
     "@zhin.js/components": "workspace:*",
     "@zhin.js/core": "workspace:*"
   },
