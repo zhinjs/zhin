@@ -329,17 +329,20 @@ curl -H "Authorization: Bearer $ZHIN_CONSOLE_TOKEN" http://127.0.0.1:8068/api/ga
 
 网关在收集实例 stdout / stderr 时逐行统一打码，再写入内存缓冲、`.zhin/logs/instance.log`、前台回显和 Console（`gateway.instance.logs`，持有 `status.view` 的用户可读），对插件透明。覆盖的写法（键名不区分大小写，下划线、连字符、驼峰都识别）：
 
-- `token=…`、`token: …`、`--token=…`、`BOT_TOKEN="…"`；
+- `token=…`、`token: …`、`--token=…`、`--token …`、`BOT_TOKEN="…"`；
 - JSON / 对象键：`{"token":"…"}`、`{"appSecret":"…"}`、`{"apiKey":"…"}`、`{"access_token":"…"}`，以及转义过的 `{\"token\":\"…\"}`；
 - `Authorization: Bearer|Basic|Token …`（保留认证方案，只隐藏凭据）、`X-Api-Key: …`、单独出现的 `Bearer …`、整条 `Cookie: …`；
 - URL 查询参数：`?access_token=…`、`&key=…`、`&secret=…`、`&sign=…`、`&signature=…`；
 - 独占一行的键值对（YAML、`.env`、`APP_SECRET = abc def`）的值取到行尾；值是对象或数组时整段替换；
+- 值跨多行时（`credentials: {`、`'set-cookie': [`、YAML 的 `password: |`、独占一行的 `credentials:`、`'…' +` 续接的字符串），后面缩进比键更深的行逐行替换为 `[redacted]`；
 - 中文键名（`密码`、`口令`、`令牌`、`密钥`、`秘钥`、`私钥`、`验证码`）与全角冒号 `：`；
 - 与 `redactSecretText()` 相同的无键名形态：URL 中的口令（`postgres://admin:…@db`）、JWT、`sk-…` / `ghp_…` / `AKIA…` / `AIza…`、PEM 块、Telegram `/bot<id>:<token>`。
 
 网关按行捕获实例日志，所以 PEM 块在这里的遮盖与 `redactSecretText()` 不同（后者对一段文字里任何标签的多行 PEM 块都整体遮盖）：同一行里完整出现的 PEM 块连正文遮盖；跨多行输出时只有 `… PRIVATE KEY` 私钥块的后续行会被遮盖，证书等其他 PEM 块的正文行原样保留。
 
-`key` 只在作为完整键名（`key=…`）或 `apiKey` / `api_key` / `appKey` / `secret_key` 这类组合时才打码，`monkey: banana42`、`cacheKey`、`max_tokens` 这类不受影响。被打码的值替换为 `[redacted]`。规则由 `@zhin.js/logger` 的 `maskLogSecrets()` 提供，`FileTransport` 等开启 `maskSensitive` 的输出器也用同一套规则；`ConsoleTransport` 默认仍不打码。
+`key` 只在作为完整键名（`key=…`）或 `apiKey` / `api_key` / `appKey` / `secret_key` / `EncodingAESKey` / `encrypt_key` 这类组合时才打码，`monkey: banana42`、`cacheKey`、`max_tokens` 这类不受影响。被打码的值替换为 `[redacted]`。规则由 `@zhin.js/logger` 的 `maskLogSecrets()` 提供，`FileTransport` 等开启 `maskSensitive` 的输出器也用同一套规则；`ConsoleTransport` 默认仍不打码。
+
+Console 数据库页的表浏览（`db:select`，有 `ops.database.read` 权限即可）读 `SystemLog` 时也按这套规则打码，不改动库里已有的行；按 `message` / `name` / `source` 筛选或排序时，仍含未打码密钥的旧行不会出现在结果和计数里，避免靠筛选猜出原值。能执行原始 SQL 的账号（`ops.database.schema`）读到的仍是库里的原文。
 
 打码只是兜底：它按常见写法匹配，认不出任意格式里的密钥（例如不带键名的裸字符串），网关之外的日志去向（独立运行 `--standalone`、外部收集器直接读进程输出）也不经过它。插件仍然**不应该**把密钥、令牌或用户凭据写进日志。已弃用的 `runSupervisedInstance` 前台 inherit 模式（实例直接继承终端输出）、`--standalone` 模式，以及升级前已经写下的 `instance.log.*` 都不会经过打码。
 

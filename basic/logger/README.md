@@ -197,7 +197,7 @@ const logger = getLogger('StreamApp', {
 })
 ```
 
-`maskSensitive` 使用 `maskLogSecrets()` 的规则（网关收集实例日志时也用它）：`token=…` / `token: …`、JSON 键（`"token"`、`"appSecret"`、`"apiKey"`、`"access_token"` 等，大小写与命名风格不限）、`Authorization: Bearer|Basic|Token …`、URL 查询参数（`access_token`、`key`、`sign` 等），值替换为 `[redacted]`。`key` 只作为完整键名或 `apiKey` 这类组合时匹配。也可直接调用：
+`maskSensitive` 使用 `maskLogSecrets()` 的规则（网关收集实例日志时也用它）：`token=…` / `token: …` / `--token …`、JSON 键（`"token"`、`"appSecret"`、`"apiKey"`、`"access_token"` 等，大小写与命名风格不限）、`Authorization: Bearer|Basic|Token …`、URL 查询参数（`access_token`、`key`、`sign` 等），值替换为 `[redacted]`。`key` 只作为完整键名或 `apiKey` 这类组合时匹配；跨多行的值（对象、数组、YAML `|`）逐行替换。逐行处理日志时用 `maskLogChunk(line, openIndent)`，把上一行返回的 `openIndent` 传给下一行。也可直接调用：
 
 ```typescript
 import { maskLogSecrets } from '@zhin.js/logger'

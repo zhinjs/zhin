@@ -8,7 +8,7 @@
  * a plugin that logs a token by mistake does not expose it to `status.view` Console users or the
  * file on disk (#1250). Plugins still must not log secrets: masking is a safety net, not a contract.
  *
- * Two things span more than one recorded line, and the collector handles them itself:
+ * Three things span more than one recorded line, and the collector handles them itself:
  *
  * - A line longer than {@link MAX_PENDING_LINE} is recorded in pieces. Each cut is moved back to the
  *   last whitespace or `, ; & } ]` in the piece's final 4 KiB (and in front of a trailing
@@ -18,12 +18,14 @@
  *   `[redacted]`: over-masking a pathological line beats leaking the tail of a secret.
  * - A multi-line PEM private key: the lines after `-----BEGIN … PRIVATE KEY-----` are masked up to
  *   and including the matching `-----END …-----` line.
+ * - A secret value that goes on after its line (`credentials: {`, `password: |`): the following
+ *   lines indented deeper than its key are masked (`maskLogChunk`).
  */
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import type { Readable } from 'node:stream';
-import { LOG_MASK, maskLogSecrets } from '@zhin.js/logger';
+import { LOG_MASK, maskLogChunk, maskLogSecrets } from '@zhin.js/logger';
 
 export type InstanceLogStream = 'stdout' | 'stderr';
 
@@ -94,6 +96,8 @@ export class InstanceLogCollector {
   readonly #maskRest: Record<InstanceLogStream, boolean> = { stdout: false, stderr: false };
   /** Inside a multi-line PEM private key block. */
   readonly #inPem: Record<InstanceLogStream, boolean> = { stdout: false, stderr: false };
+  /** Inside a multi-line secret value: the indentation of its key. */
+  readonly #openIndent: Record<InstanceLogStream, number | undefined> = { stdout: undefined, stderr: undefined };
   #seq = 0;
   #fd: number | undefined;
   #size = 0;
@@ -185,7 +189,10 @@ export class InstanceLogCollector {
       this.#record(stream, LOG_MASK);
       return;
     }
-    const probed = maskLogSecrets(`${raw}${CONTINUATION_PROBE}`);
+    // Only the first piece of a line can still be inside a value opened on an earlier line.
+    const chunk = maskLogChunk(`${raw}${CONTINUATION_PROBE}`, this.#openIndent[stream]);
+    this.#openIndent[stream] = chunk.openIndent;
+    const probed = chunk.text;
     if (probed.endsWith(CONTINUATION_PROBE) && !hard) {
       this.#record(stream, probed.slice(0, -CONTINUATION_PROBE.length));
       return;
@@ -204,7 +211,9 @@ export class InstanceLogCollector {
     }
     const begin = PEM_PRIVATE_BEGIN.exec(raw);
     if (begin && !PEM_END.test(raw.slice(begin.index))) this.#inPem[stream] = true;
-    return maskLogSecrets(raw);
+    const chunk = maskLogChunk(raw, this.#openIndent[stream]);
+    this.#openIndent[stream] = chunk.openIndent;
+    return chunk.text;
   }
 
   #record(stream: InstanceLogStream, line: string): void {

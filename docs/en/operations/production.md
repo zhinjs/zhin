@@ -329,17 +329,20 @@ In the foreground the instance logs go to stdout and `.zhin/logs/instance.log`; 
 
 The gateway masks every instance stdout / stderr line as it captures it, before the line reaches the in-memory buffer, `.zhin/logs/instance.log`, the foreground echo and the Console (`gateway.instance.logs`, readable with `status.view`). Plugins need no changes. Covered forms (key names are case-insensitive; snake_case, kebab-case and camelCase are all recognized):
 
-- `token=…`, `token: …`, `--token=…`, `BOT_TOKEN="…"`;
+- `token=…`, `token: …`, `--token=…`, `--token …`, `BOT_TOKEN="…"`;
 - JSON / object keys: `{"token":"…"}`, `{"appSecret":"…"}`, `{"apiKey":"…"}`, `{"access_token":"…"}`, and escaped `{\"token\":\"…\"}`;
 - `Authorization: Bearer|Basic|Token …` (the scheme is kept, only the credential is hidden), `X-Api-Key: …`, a bare `Bearer …`, and a whole `Cookie: …` header;
 - URL query parameters: `?access_token=…`, `&key=…`, `&secret=…`, `&sign=…`, `&signature=…`;
 - a key/value pair alone on its line (YAML, `.env`, `APP_SECRET = abc def`): the value runs to the end of the line; an object or array value is replaced whole;
+- a value that spans lines (`credentials: {`, `'set-cookie': [`, a YAML `password: |`, `credentials:` alone on its line, a string continued with `'…' +`): each following line indented deeper than the key becomes `[redacted]`;
 - Chinese key names (`密码`, `口令`, `令牌`, `密钥`, `秘钥`, `私钥`, `验证码`) and the full-width colon `：`;
 - the key-independent shapes `redactSecretText()` masks: URL userinfo passwords (`postgres://admin:…@db`), JWTs, `sk-…` / `ghp_…` / `AKIA…` / `AIza…`, PEM blocks and Telegram `/bot<id>:<token>` paths.
 
 The gateway captures instance logs line by line, so PEM blocks are masked differently here than by `redactSecretText()` (which masks a multi-line PEM block of any label within one text whole): a block that is whole on one line is masked with its body; across lines only the lines of a `… PRIVATE KEY` block are masked, while the body lines of other PEM blocks such as certificates are kept as is.
 
-`key` is masked only as a whole key name (`key=…`) or in compounds such as `apiKey` / `api_key` / `appKey` / `secret_key`; text such as `monkey: banana42`, `cacheKey` or `max_tokens` is left alone. Masked values become `[redacted]`. The rules come from `maskLogSecrets()` in `@zhin.js/logger`; transports with `maskSensitive` enabled (such as `FileTransport`) use the same rules, and `ConsoleTransport` still does not mask by default.
+`key` is masked only as a whole key name (`key=…`) or in compounds such as `apiKey` / `api_key` / `appKey` / `secret_key` / `EncodingAESKey` / `encrypt_key`; text such as `monkey: banana42`, `cacheKey` or `max_tokens` is left alone. Masked values become `[redacted]`. The rules come from `maskLogSecrets()` in `@zhin.js/logger`; transports with `maskSensitive` enabled (such as `FileTransport`) use the same rules, and `ConsoleTransport` still does not mask by default.
+
+Browsing the `SystemLog` table on the Console database page (`db:select`, which needs only `ops.database.read`) applies the same rules without changing the stored rows. When you filter or sort by `message` / `name` / `source`, older rows that still hold an unmasked secret are left out of the results and the count, so a filter cannot be used to guess the value. Accounts that can run raw SQL (`ops.database.schema`) still read the stored text.
 
 Masking is a safety net: it matches common forms and cannot recognize a secret in an arbitrary format (for example a bare string without a key name), and log paths outside the gateway (`--standalone`, an external collector reading the process output directly) do not pass through it. Plugins still **must not** write secrets, tokens or user credentials to logs. The deprecated `runSupervisedInstance` foreground inherit mode (the instance writes straight to the terminal), `--standalone` mode, and any `instance.log.*` written before the upgrade are not masked.
 

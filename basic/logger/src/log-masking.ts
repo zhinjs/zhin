@@ -13,16 +13,21 @@
  * all count; Chinese key words `密码` / `口令` / `令牌` / `密钥` / `秘钥` / `私钥` / `验证码` too):
  *
  * - `token=…`, `token: …`, `token：…`, `token = "…"`, `--token=…`, `//registry/:_authToken=…`
+ * - command-line flags with a space: `--token …`, `--app-secret "…"` (not `--no-token`, `--token <t>`
+ *   or prose such as `use --token to …`)
  * - JSON / JS object keys: `{"token":"…"}`, `{\"appSecret\":\"…\"}`, `{ password: '…' }`; an
  *   object or array value (`"credentials": {…}`) is replaced as a whole
  * - a key/value pair alone on its line (`db_password: my secret pass`, `export APP_SECRET = a b`,
  *   `- password: p@ss#1`): the value runs to the end of the line
+ * - a value that goes on after its line (an object / array or a quote still open at the line end, a
+ *   YAML block scalar `password: |`, a bare `credentials:` on its own line, a `'…' +` string): every
+ *   following line indented deeper than the key is replaced, its indentation kept
  * - URL query parameters: `?access_token=…`, `&key=…`, `&sign=…`
  * - `Authorization: Bearer|Basic|Token|Digest …` (the scheme is kept), and a bare `Bearer …`
  * - URL userinfo, JWT, `sk-…` / `ghp_…` / `AKIA…` / `AIza…` / `npm_…`, PEM blocks, `/bot<id>:<token>`
  *
  * `key` only counts as a whole key name (`key=…`) or in a compound such as `apiKey` / `api_key` /
- * `X-Api-Key` / `appKey` / `secret_key`; words like `monkey`, `primaryKey` or `cacheKey` are left
+ * `X-Api-Key` / `appKey` / `secret_key` / `EncodingAESKey` / `encrypt_key`; words like `monkey`, `primaryKey` or `cacheKey` are left
  * alone, as are counters and metadata such as `max_tokens` / `tokenCount` / `token_type` /
  * `secretName`.
  *
@@ -59,12 +64,12 @@ const SUFFIX_WORDS = ['token', 'secret', 'password', 'passwd', 'passphrase', 'cr
 const SECRET_NAMES = new Set([
   'key', 'auth', 'sign', 'signature', 'sessionid', 'sessid', 'sid',
   'apikey', 'appkey', 'accesskey', 'secretkey', 'privatekey', 'clientkey', 'signkey', 'signingkey',
-  'encryptionkey', 'masterkey', 'authkey', 'licensekey', 'subscriptionkey',
+  'encryptionkey', 'encryptkey', 'aeskey', 'encodingaeskey', 'masterkey', 'authkey', 'licensekey', 'subscriptionkey',
 ]);
 
 /** A `key` word is secret after one of these words (`api_key`, `X-Api-Key`, `appKey`). */
 const KEY_PREFIX_WORDS = new Set([
-  'api', 'app', 'access', 'secret', 'private', 'client', 'sign', 'signing', 'encryption', 'master', 'auth',
+  'api', 'app', 'access', 'secret', 'private', 'client', 'sign', 'signing', 'encryption', 'encrypt', 'aes', 'master', 'auth',
   'license', 'subscription', 'session',
 ]);
 
@@ -98,6 +103,15 @@ const KEY_SEPARATOR = new RegExp(
   `(?:(?<![A-Za-z0-9_/${CJK}])|(?<=\\x1b\\[[0-9;]{0,16}m))(\\\\?["']|)(_{0,4}[A-Za-z][A-Za-z0-9_-]{0,63}|[${CJK}]{1,16})${ANSI}\\1${ANSI}[ \\t]{0,8}([:=\\uff1a])[ \\t]{0,8}${ANSI}`,
   'g',
 );
+
+/** `--name value`; `--no-…` switches take no value. */
+const FLAG_SEPARATOR = /(?<![A-Za-z0-9_-])--(?!no-)([A-Za-z][A-Za-z0-9_-]{0,63})[ \t]{1,8}(?=[^\s\u0080-\uffff])/g;
+
+/** What follows a flag that is not its value: another flag, a placeholder, or prose (`--token is …`). */
+const FLAG_NO_VALUE = /[-<[{(|]|(?:a|an|and|are|as|at|before|but|by|can|cannot|did|does|flag|flags|for|from|has|if|in|instead|into|is|it|must|not|on|option|options|or|argument|parameter|required|requires|should|so|the|then|to|value|via|was|were|when|which|will|with|without)(?![A-Za-z0-9_.~+/=@#$%^&*!-])/iy;
+
+/** A YAML block scalar indicator ending the line (`password: |`, `>-`, `!!binary |`). */
+const BLOCK_SCALAR = /(?:^|[ \t])[|>][0-9+-]{0,2}$/u;
 
 /**
  * Bare `Bearer <credential>` outside a key/value pair. The credential has no `=` except base64
@@ -296,6 +310,8 @@ interface ValueSpan {
   readonly end: number;
   /** Where scanning resumes. */
   readonly resume: number;
+  /** The value is not finished at the end of its line. */
+  readonly open?: boolean;
 }
 
 /** A quoted value: up to the closing quote, or (unterminated) to the end of the line. */
@@ -318,16 +334,18 @@ function quotedSpan(text: string, contentStart: number, quote: string, escaped: 
     end += 1;
   }
   end = Math.min(end, text.length);
-  return { start: contentStart, end: trimValueEnd(text, contentStart, end), resume: end };
+  // `message: 'bad password:',` — the quote after the colon closes a string, nothing goes on.
+  const closing = /^[ \t]*(?:[,;)}\]+]|$)/u.test(text.slice(contentStart, Math.min(end, contentStart + 16)));
+  return { start: contentStart, end: trimValueEnd(text, contentStart, end), resume: end, open: !closing };
 }
 
 /**
  * An object / array value (`{…}` / `[…]`), bracket-matched with strings skipped. Returns the whole
  * structure; one that does not close within {@link MAX_STRUCTURE_LENGTH} characters on its line is
- * masked to the end of the line. An opening bracket with nothing after it on the line (a
- * multi-line literal) returns `undefined`: its secret members are masked line by line.
+ * masked to the end of the line and reported `open`, so the lines of a multi-line literal are masked
+ * too. An opening bracket with nothing after it on the line stays: its span is empty.
  */
-function structureSpan(text: string, start: number): ValueSpan | undefined {
+function structureSpan(text: string, start: number): ValueSpan {
   const stack: string[] = [];
   let index = start;
   let quote = '';
@@ -349,14 +367,14 @@ function structureSpan(text: string, start: number): ValueSpan | undefined {
     index += 1;
   }
   const end = lineEndFrom(text, index);
-  if (text.slice(start + 1, end).trim() === '') return undefined;
-  return { start, end: trimValueEnd(text, start, end), resume: end };
+  if (text.slice(start + 1, end).trim() === '') return { start, end: start, resume: end, open: true };
+  return { start, end: trimValueEnd(text, start, end), resume: end, open: true };
 }
 
 /** Locates the value that follows a sensitive key's separator. */
 function valueSpan(text: string, at: number, mode: BareMode): ValueSpan | undefined {
   const start = skipAnsi(text, at);
-  if (start >= text.length) return undefined;
+  if (start >= text.length) return { start, end: start, resume: start };
   // Already masked (the logger transport and the gateway may both mask one line).
   if (text.startsWith(LOG_MASK, start)) return undefined;
   const first = text[start]!;
@@ -405,13 +423,139 @@ function startsOwnLine(text: string, index: number): boolean {
   return /^[ \t]*(?:-[ \t]+)?(?:export[ \t]+)?$/u.test(window.slice(newline + 1));
 }
 
+/** Start of the text of the line at `lineStart`: after a leading colour code and the indentation. */
+function indentEnd(text: string, lineStart: number): number {
+  let index = skipAnsi(text, lineStart);
+  while (text[index] === ' ' || text[index] === '\t') index += 1;
+  return index;
+}
+
+function indentWidth(text: string, lineStart: number): number {
+  return indentEnd(text, lineStart) - skipAnsi(text, lineStart);
+}
+
+/** Indentation of the key at `keyIndex`: of its line, or past the dashes of a YAML `- key: …`. */
+function keyIndent(text: string, keyIndex: number): number {
+  let lineStart = keyIndex;
+  while (lineStart > 0 && text.charCodeAt(lineStart - 1) !== 0x0a && text.charCodeAt(lineStart - 1) !== 0x0d) lineStart -= 1;
+  let index = indentEnd(text, lineStart);
+  while (index < keyIndex && text[index] === '-' && (text[index + 1] === ' ' || text[index + 1] === '\t')) {
+    index = indentEnd(text, index + 1);
+  }
+  return index === keyIndex ? index - skipAnsi(text, lineStart) : indentWidth(text, lineStart);
+}
+
+/** Bare `auth:` / `key:` / `sign:` lines head ordinary settings (`method: …`), not one secret. */
+const GENERIC_HEADING = /^(?:auth|key|sign)$/iu;
+
+/** Whether the value read as `span` goes on after the end of its line. Looks only at the next word, so it stays linear. */
+function isOpenValue(text: string, keyIndex: number, name: string, separator: string, span: ValueSpan): boolean {
+  if (span.open) return true;
+  const next = indentEnd(text, span.resume);
+  if (span.end <= span.start) {
+    return isLineEnd(text, next) && span.start === span.resume && separator !== '='
+      && !GENERIC_HEADING.test(name) && startsOwnLine(text, keyIndex);
+  }
+  // `'first line\n' +` (how `util.inspect` prints a multi-line string).
+  if (text[next] === '+') return span.resume > span.end && isLineEnd(text, indentEnd(text, next + 1));
+  return isLineEnd(text, next) && BLOCK_SCALAR.test(text.slice(Math.max(span.start, span.end - 8), span.end));
+}
+
+function isLineEnd(text: string, index: number): boolean {
+  return index >= text.length || text.charCodeAt(index) === 0x0a || text.charCodeAt(index) === 0x0d;
+}
+
+/** `at fn (file:1:2)`: an error's stack after a cut-off value is not part of the value. */
+function isStackFrame(text: string, start: number, end: number): boolean {
+  return text.startsWith('at ', start) && /(?::\d+:\d+\)?|\(<anonymous>\))$/u.test(text.slice(Math.max(start, end - 40), end));
+}
+
+/**
+ * Masks the lines from `at` (a line start) that belong to a value whose key is indented by
+ * `indent`: lines indented deeper (blank ones are skipped), up to a stack trace. Multi-line
+ * objects, block scalars and concatenated strings are printed that way; the next log line is not.
+ */
+function maskIndentedLines(parts: string[], text: string, at: number, cursor: number, indent: number): { cursor: number; at: number; open: boolean } {
+  let lineStart = at;
+  let copied = cursor;
+  while (lineStart < text.length) {
+    const end = lineEndFrom(text, lineStart);
+    const content = indentEnd(text, lineStart);
+    if (content < end) {
+      if (content - skipAnsi(text, lineStart) <= indent || isStackFrame(text, content, end)) return { cursor: copied, at: lineStart, open: false };
+      parts.push(text.slice(copied, content), LOG_MASK);
+      copied = end;
+    }
+    lineStart = nextLineStart(text, end);
+  }
+  return { cursor: copied, at: text.length, open: true };
+}
+
+/** Start of the line after the line break at `lineEnd` (`\r\n` counts once). */
+function nextLineStart(text: string, lineEnd: number): number {
+  return lineEnd + (text.charCodeAt(lineEnd) === 0x0d && text.charCodeAt(lineEnd + 1) === 0x0a ? 2 : 1);
+}
+
+/** Masks the values of `--token SECRET` flags. */
+function maskFlagValues(text: string): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  const pattern = FLAG_SEPARATOR;
+  pattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const at = match.index + match[0].length;
+    if (!isSensitiveLogKey(match[1]!)) continue;
+    FLAG_NO_VALUE.lastIndex = at;
+    if (FLAG_NO_VALUE.test(text)) continue;
+    const span = valueSpan(text, at, 'plain');
+    if (!span || span.end <= span.start) continue;
+    const masked = maskSpan(parts, text, span, cursor, 'plain');
+    cursor = masked.cursor;
+    pattern.lastIndex = Math.max(at, masked.resume);
+  }
+  if (parts.length === 0) return text;
+  parts.push(text.slice(cursor));
+  return parts.join('');
+}
+
+/** What {@link maskLogChunk} returns. */
+export interface MaskedLogChunk {
+  readonly text: string;
+  /**
+   * Set when a secret value goes on after the chunk: the indentation of its key. Pass it with the
+   * next chunk.
+   */
+  readonly openIndent?: number;
+}
+
 /**
  * Masks secrets in one log line (or any log text). Text without secrets comes back unchanged
  * (the same string). Idempotent, and safe for long lines and high volume: linear time, no
  * catastrophic backtracking.
  */
 export function maskLogSecrets(text: string): string {
-  if (typeof text !== 'string' || text.length === 0) return text;
+  return maskLogChunk(text).text;
+}
+
+/**
+ * {@link maskLogSecrets} for text that arrives line by line: pass the `openIndent` of the previous
+ * chunk, so the lines of a multi-line secret value are masked although the key is not in the chunk.
+ * A chunk must start at a line start.
+ */
+export function maskLogChunk(text: string, openIndent?: number): MaskedLogChunk {
+  if (typeof text !== 'string') return { text };
+  if (openIndent !== undefined) {
+    const parts: string[] = [];
+    const lines = maskIndentedLines(parts, text, 0, 0, openIndent);
+    if (lines.open) return { text: parts.join('') + text.slice(lines.cursor), openIndent };
+    if (lines.at > 0) {
+      const rest = maskLogChunk(text.slice(lines.at));
+      return { ...rest, text: parts.join('') + text.slice(lines.cursor, lines.at) + rest.text };
+    }
+  }
+  if (text.length === 0) return { text };
+  let openAtEnd: number | undefined;
   // Key-independent shapes first, so a PEM body or a JWT is replaced whole before key scanning.
   let result = maskSecretShapes(text);
   const source = result;
@@ -437,22 +581,32 @@ export function maskLogSecrets(text: string): string {
           : !quotedKey && startsOwnLine(source, match.index) ? 'line'
             : 'plain';
       const span = valueSpan(source, afterSeparator, mode);
-      if (!span || span.end <= span.start) {
-        pattern.lastIndex = Math.max(afterSeparator, span?.resume ?? afterSeparator);
-        continue;
+      let resume = afterSeparator;
+      if (span && span.end > span.start) {
+        const masked = maskSpan(parts, source, span, cursor, mode);
+        cursor = masked.cursor;
+        resume = Math.max(resume, masked.resume);
+      } else if (span) {
+        resume = Math.max(resume, span.resume);
       }
-      const masked = maskSpan(parts, source, span, cursor, mode);
-      cursor = masked.cursor;
-      pattern.lastIndex = Math.max(afterSeparator, masked.resume);
+      if (span && isOpenValue(source, match.index, name, match[3]!, span)) {
+        const indent = keyIndent(source, match.index);
+        const lines = maskIndentedLines(parts, source, nextLineStart(source, lineEndFrom(source, resume)), cursor, indent);
+        cursor = lines.cursor;
+        resume = lines.at;
+        if (lines.open) openAtEnd = indent;
+      }
+      pattern.lastIndex = resume;
     }
     if (parts.length > 0) {
       parts.push(source.slice(cursor));
       result = parts.join('');
     }
   }
+  if (result.includes('--')) result = maskFlagValues(result);
   if (/bearer/iu.test(result)) {
     result = result.replace(BARE_BEARER, (match: string, scheme: string, space: string, value: string) =>
       isBearerCredential(value) ? `${scheme}${space}${LOG_MASK}` : match);
   }
-  return result;
+  return openAtEnd === undefined ? { text: result } : { text: result, openIndent: openAtEnd };
 }

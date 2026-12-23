@@ -93,7 +93,8 @@ export type { LogLevelInput, Log4jsLevel, LogLevelName } from './log-level.js'
 export { createErrorId, ERROR_ID_PATTERN } from './error-id.js'
 
 export { redactSecretText } from './secret-text.js'
-export { maskLogSecrets, isSensitiveLogKey, LOG_MASK } from './log-masking.js'
+export { maskLogSecrets, maskLogChunk, isSensitiveLogKey, LOG_MASK } from './log-masking.js'
+export type { MaskedLogChunk } from './log-masking.js'
 
 // 导入默认logger和便捷方法
 import defaultLogger from './logger.js'

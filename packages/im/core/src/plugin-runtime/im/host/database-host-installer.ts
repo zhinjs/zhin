@@ -14,13 +14,14 @@ import {
   refreshConsoleGrants,
   splitMysqlAccount,
   type Column, type StructuredDatabase, type TransactionContext } from '@zhin.js/database';
-import { formatCompact, getLogger } from '@zhin.js/logger';
+import { formatCompact, getLogger, maskLogSecrets } from '@zhin.js/logger';
 import {
   guardTransactionModel,
   databaseHostToken,
   databaseRootHostToken,
   PluginDatabaseHost,
   rootPluginId,
+  SYSTEM_LOG_TABLE,
   type DatabaseHost,
   type DatabaseHostConsole,
   type DatabaseHostConsoleCapabilities,
@@ -865,6 +866,18 @@ function createDatabaseConsole(
       const columns = type === 'related' ? await columnsOf(table) : undefined;
       validateWhere(filter, columns, 0);
       const order = orderBy ? validateOrderBy(orderBy, columns) : undefined;
+      const systemLog = isSystemLogTable(table);
+      if (systemLog && (filterUsesLogText(filter) || (order && !SYSTEM_LOG_PLAIN_COLUMNS.has(order.column)))) {
+        // The database compares the stored text, so whether (or where) a row with an unmasked secret
+        // matches would let the reader guess the secret: such rows are left out, also of the count.
+        let matching = model.select() as unknown as { where(query: Record<string, unknown>): typeof matching; orderBy(field: string, direction: 'ASC' | 'DESC'): typeof matching } & PromiseLike<unknown[]>;
+        if (Object.keys(filter).length > 0) matching = matching.where(filter);
+        if (order) matching = matching.orderBy(order.column, order.direction === 'desc' ? 'DESC' : 'ASC');
+        if (order && order.column !== 'id') matching = matching.orderBy('id', 'ASC');
+        const visible = (await matching).filter(row => maskSystemLogRow(row) === row);
+        const start = (page - 1) * pageSize;
+        return { rows: visible.slice(start, start + pageSize), total: visible.length, page, pageSize, ...(order ? { orderBy: order } : {}) };
+      }
       let total: number;
       try {
         const counted = await db.aggregate(table).count('*', 'total').where(filter);
@@ -891,7 +904,7 @@ function createDatabaseConsole(
         if (tieBreaker && tieBreaker !== order.column) selection = selection.orderBy(tieBreaker, 'ASC');
       }
       const rows = await selection.limit(pageSize).offset((page - 1) * pageSize);
-      return { rows, total, page, pageSize, ...(order ? { orderBy: order } : {}) };
+      return { rows: systemLog ? rows.map(maskSystemLogRow) : rows, total, page, pageSize, ...(order ? { orderBy: order } : {}) };
     },
     async insert(table, row) {
       const model = requireWritableModel(table);
@@ -1086,6 +1099,39 @@ function validateOrderBy(orderBy: DatabaseHostOrderBy, columns: readonly string[
 
 function isScalar(value: unknown): boolean {
   return value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
+}
+
+/** `SystemLog` columns that never hold log text. */
+const SYSTEM_LOG_PLAIN_COLUMNS: ReadonlySet<string> = new Set(['id', '_id', 'level', 'timestamp']);
+
+/** MySQL may report the table in lower case (`lower_case_table_names`). */
+function isSystemLogTable(table: string): boolean {
+  return table.toLowerCase() === SYSTEM_LOG_TABLE.toLowerCase();
+}
+
+/** Whether a validated filter compares a column that holds log text. */
+function filterUsesLogText(where: Record<string, unknown>): boolean {
+  return Object.entries(where).some(([key, value]) => {
+    if (key === '$and' || key === '$or') return (value as Record<string, unknown>[]).some(filterUsesLogText);
+    if (key === '$not') return filterUsesLogText(value as Record<string, unknown>);
+    return !SYSTEM_LOG_PLAIN_COLUMNS.has(key);
+  });
+}
+
+/**
+ * Masks the log text of a `SystemLog` row: rows stored before the instance masked them may hold
+ * tokens, and `db:select` only needs `ops.database.read`. The stored row is not changed; a row
+ * without secrets is returned as is.
+ */
+function maskSystemLogRow(row: unknown): unknown {
+  if (!row || typeof row !== 'object') return row;
+  let masked: Record<string, unknown> | undefined;
+  for (const [column, value] of Object.entries(row)) {
+    if (typeof value !== 'string' || SYSTEM_LOG_PLAIN_COLUMNS.has(column)) continue;
+    const text = maskLogSecrets(value);
+    if (text !== value) (masked ??= { ...row })[column] = text;
+  }
+  return masked ?? row;
 }
 
 /**
