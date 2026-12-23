@@ -1,5 +1,13 @@
 # @zhin.js/core
 
+## 1.16.1
+
+### Patch Changes
+
+- Updated dependencies [17a7797]
+  - @zhin.js/command@1.5.14
+  - @zhin.js/adapter@1.6.21
+
 ## 1.16.0
 
 ### Minor Changes

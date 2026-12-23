@@ -1,5 +1,12 @@
 # @zhin.js/agent
 
+## 1.12.1
+
+### Patch Changes
+
+- @zhin.js/adapter@1.6.21
+- @zhin.js/core@1.16.1
+
 ## 1.12.0
 
 ### Minor Changes

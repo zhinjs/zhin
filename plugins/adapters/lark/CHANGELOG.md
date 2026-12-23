@@ -1,5 +1,14 @@
 # @zhin.js/adapter-lark
 
+## 1.1.63
+
+### Patch Changes
+
+- Updated dependencies [e788819]
+  - @zhin.js/client@1.5.20
+  - @zhin.js/adapter@1.6.21
+  - @zhin.js/core@1.16.1
+
 ## 1.1.62
 
 ### Patch Changes

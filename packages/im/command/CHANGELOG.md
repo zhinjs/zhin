@@ -1,5 +1,11 @@
 # @zhin.js/command
 
+## 1.5.14
+
+### Patch Changes
+
+- 17a7797: Upgrade C-end card visual design with Zhin's original Aurora light/dark themes (`AURORA_LIGHT_THEME`, `AURORA_DARK_THEME`), `DARK_THEME`, `createCardTheme`, pastel cyber-neon `CardHeader` (`variant="aurora"`, rainbow-ring account `avatar`, `statusDot`, `right` slot), `CardFooter`, `KvGrid`, panel `Section` (`icon` / `dotColor` / `extra`), centered `StatChip`, and stacked gradient `MetricBlock`, plus polished command help cards.
+
 ## 1.5.13
 
 ### Patch Changes
