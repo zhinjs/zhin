@@ -80,7 +80,7 @@ describe("component theme scopes", () => {
     expect(blue).toContain("color: blue");
     expect(blue).toContain("color: skyblue");
     expect(blue).not.toContain("salmon");
-    expect(await renderToHtml(shared)).toContain("color: #111111");
+    expect(await renderToHtml(shared)).toContain("color: #0f172a");
   });
 
   it("themes children produced by async user components and evaluates each once", async () => {
@@ -336,7 +336,7 @@ describe("component theme scopes", () => {
 
     // Invalid hex falls back safely without throwing
     const safe = createCardTheme({ accent: "not-a-color" });
-    expect(safe.palette.accentMem).toBe("#3b82f6");
+    expect(safe.palette.accentMem).toBe("#06b6d4");
   });
 
   it("renders Aurora light/dark presets and C-end primitives (aurora CardHeader with rainbow avatar, icon Section, KvGrid, stacked MetricBlock)", async () => {

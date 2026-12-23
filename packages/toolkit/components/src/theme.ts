@@ -10,63 +10,15 @@ import {
 import { mergeStyles } from "./styles.js";
 
 export const DEFAULT_CARD_THEME = {
-  canvas: "#e2e7f0",
-  card: "#ffffff",
-  surface: "#f8f9fb",
-  border: "rgba(15,23,42,0.08)",
-  text: "#111111",
-  textSecondary: "#334155",
-  textMuted: "#a1a1aa",
-  onAccent: "#ffffff",
-  barTrack: "rgba(15,23,42,0.07)",
-  barWarn: "#f59e0b",
-  barCrit: "#ef4444",
-  accentCpu: "#10b981",
-  accentMem: "#3b82f6",
-  accentDisk: "#8b5cf6",
-  accentSwap: "#ec4899",
-  accentRank: "#d97706",
-  divider: "rgba(0,0,0,0.06)",
-  shadowLg: "0 20px 48px -12px rgba(15,23,42,0.14), 0 4px 14px -2px rgba(15,23,42,0.05)",
-  shadowMd: "0 6px 18px -4px rgba(15,23,42,0.08), 0 1px 3px rgba(15,23,42,0.04)",
-  shadowSm: "0 2px 8px rgba(15,23,42,0.06)",
-  shadowFloor: "rgba(15,23,42,0.06)",
-} as const;
-
-export const DARK_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]: string } = {
-  canvas: "#0f172a",
-  card: "#161f32",
-  surface: "#1e293b",
-  border: "rgba(148,163,184,0.16)",
-  text: "#f8fafc",
-  textSecondary: "#cbd5e1",
-  textMuted: "#94a3b8",
-  onAccent: "#ffffff",
-  barTrack: "rgba(148,163,184,0.16)",
-  barWarn: "#fbbf24",
-  barCrit: "#f87171",
-  accentCpu: "#34d399",
-  accentMem: "#60a5fa",
-  accentDisk: "#a78bfa",
-  accentSwap: "#f472b6",
-  accentRank: "#fbbf24",
-  divider: "rgba(148,163,184,0.14)",
-  shadowLg: "0 24px 56px -12px rgba(0,0,0,0.55), 0 4px 16px rgba(0,0,0,0.32)",
-  shadowMd: "0 8px 22px -4px rgba(0,0,0,0.38)",
-  shadowSm: "0 1px 3px rgba(0,0,0,0.28)",
-  shadowFloor: "rgba(0,0,0,0.32)",
-} as const;
-
-export const AURORA_LIGHT_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]: string } = {
   canvas: "#f0eee9",
   card: "#fffdf9",
-  surface: "#f7f5f0",
-  border: "rgba(28,37,41,0.05)",
+  surface: "#f8f6f2",
+  border: "rgba(15,23,42,0.07)",
   text: "#0f172a",
   textSecondary: "#27343a",
-  textMuted: "#647176",
+  textMuted: "#68767d",
   onAccent: "#ffffff",
-  barTrack: "rgba(28,37,41,0.08)",
+  barTrack: "rgba(28,37,41,0.06)",
   barWarn: "#f59e0b",
   barCrit: "#ec4899",
   accentCpu: "#0f766e",
@@ -75,22 +27,22 @@ export const AURORA_LIGHT_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD
   accentSwap: "#ec4899",
   accentRank: "#f59e0b",
   divider: "rgba(28,37,41,0.05)",
-  shadowLg: "0 18px 42px -16px rgba(30,41,59,0.14)",
-  shadowMd: "0 6px 18px -4px rgba(30,41,59,0.08)",
-  shadowSm: "0 2px 8px rgba(30,41,59,0.05)",
-  shadowFloor: "rgba(30,41,59,0.06)",
+  shadowLg: "0 18px 44px -18px rgba(30,41,59,0.13)",
+  shadowMd: "0 6px 18px -4px rgba(30,41,59,0.07)",
+  shadowSm: "0 2px 8px rgba(15,23,42,0.06)",
+  shadowFloor: "rgba(30,41,59,0.05)",
 } as const;
 
-export const AURORA_DARK_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]: string } = {
+export const DARK_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]: string } = {
   canvas: "#0d1317",
   card: "#131e23",
   surface: "#19272d",
-  border: "rgba(255,255,255,0.06)",
+  border: "rgba(255,255,255,0.055)",
   text: "#f8fafc",
   textSecondary: "#e7e2d7",
   textMuted: "#94a3b8",
   onAccent: "#ffffff",
-  barTrack: "rgba(255,255,255,0.09)",
+  barTrack: "rgba(255,255,255,0.07)",
   barWarn: "#fbbf24",
   barCrit: "#f472b6",
   accentCpu: "#34d399",
@@ -98,12 +50,16 @@ export const AURORA_DARK_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_
   accentDisk: "#a78bfa",
   accentSwap: "#f472b6",
   accentRank: "#fbbf24",
-  divider: "rgba(255,255,255,0.05)",
+  divider: "rgba(255,255,255,0.055)",
   shadowLg: "0 20px 44px -16px rgba(0,0,0,0.58)",
   shadowMd: "0 8px 22px -4px rgba(0,0,0,0.42)",
   shadowSm: "0 2px 8px rgba(0,0,0,0.28)",
   shadowFloor: "rgba(0,0,0,0.36)",
 } as const;
+
+export const AURORA_LIGHT_CARD_THEME = DEFAULT_CARD_THEME;
+
+export const AURORA_DARK_CARD_THEME = DARK_CARD_THEME;
 
 export type ComponentName =
   | "CardCanvas"
@@ -324,17 +280,9 @@ export const DARK_THEME: ComponentTheme = {
   },
 };
 
-export const AURORA_LIGHT_THEME: ComponentTheme = {
-  ...DEFAULT_THEME,
-  palette: AURORA_LIGHT_CARD_THEME,
-  radii: { card: 18, surface: 14, bar: 999, chart: 4 },
-};
+export const AURORA_LIGHT_THEME: ComponentTheme = DEFAULT_THEME;
 
-export const AURORA_DARK_THEME: ComponentTheme = {
-  ...DARK_THEME,
-  palette: AURORA_DARK_CARD_THEME,
-  radii: { card: 18, surface: 14, bar: 999, chart: 4 },
-};
+export const AURORA_DARK_THEME: ComponentTheme = DARK_THEME;
 
 export interface CardThemeOptions {
   /** Color mode: `"light"` (default), `"dark"`, `"aurora"` (pastel cyber-neon light), or `"aurora-dark"`. */
@@ -376,32 +324,18 @@ function mixHex(baseHex: string, tintHex: string, weight: number): string {
  */
 export function createCardTheme(options: CardThemeOptions = {}): ComponentTheme {
   const mode = options.mode ?? "light";
-  const base =
-    mode === "aurora"
-      ? AURORA_LIGHT_THEME
-      : mode === "aurora-dark"
-      ? AURORA_DARK_THEME
-      : mode === "dark"
-      ? DARK_THEME
-      : DEFAULT_THEME;
+  const isDark = mode === "dark" || mode === "aurora-dark";
+  const base = isDark ? DARK_THEME : DEFAULT_THEME;
   const validAccent = options.accent && HEX_COLOR.test(options.accent.trim())
     ? options.accent.trim()
     : undefined;
   const paletteOverride = validAccent
     ? {
-        ...(mode === "light" ? { text: "#0f172a", textMuted: "#64748b" } : {}),
         accentMem: validAccent,
-        canvas:
-          mode === "aurora-dark"
-            ? mixHex("#0d1317", validAccent, 0.12)
-            : mode === "aurora"
-            ? mixHex("#f0eee9", validAccent, 0.08)
-            : mode === "dark"
-            ? mixHex("#0f172a", validAccent, 0.14)
-            : mixHex("#eef1f6", validAccent, 0.10),
+        canvas: isDark
+          ? mixHex("#0d1317", validAccent, 0.12)
+          : mixHex("#f0eee9", validAccent, 0.08),
       }
-    : mode === "light"
-    ? { text: "#0f172a", textMuted: "#64748b" }
     : undefined;
   const brand =
     validAccent || options.brandName || options.brandTagline

@@ -1,5 +1,5 @@
 import { jsx, type JSXRenderable, type JSXElement } from "@zhin.js/jsx";
-import { themeOf, displayProps } from "./theme.js";
+import { themeOf, displayProps, DEFAULT_CARD_THEME, DARK_CARD_THEME } from "./theme.js";
 import { cssLength, customizeRoot, themedDiv, themedColumn } from "./styles.js";
 import { tint } from "./utilities.js";
 import type {
@@ -28,10 +28,18 @@ export function CardCanvas(props: CardCanvasProps): JSXElement {
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
 
+  const useAuroraWash =
+    props.backgroundColor === undefined &&
+    (backgroundColor === DEFAULT_CARD_THEME.canvas ||
+      backgroundColor === DARK_CARD_THEME.canvas);
+  const canvasBg = useAuroraWash
+    ? `radial-gradient(circle at 12% 6%, rgba(34,211,238,0.11), transparent 44%), radial-gradient(circle at 88% 10%, rgba(244,114,182,0.10), transparent 44%), ${backgroundColor}`
+    : backgroundColor;
+
   return customizeRoot(
     column(
       children,
-      `width:${width}px;padding:${padding};background:${backgroundColor};font-family:${theme.typography.fontFamily}`
+      `width:${width}px;padding:${padding};background:${canvasBg};font-family:${theme.typography.fontFamily}`
     ),
     props,
     theme,
@@ -45,7 +53,6 @@ export function Card(props: CardProps): JSXElement {
   const { children } = displayProps(props);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
-  const accent = theme.brand?.accent ?? T.accentMem;
 
   return customizeRoot(
     column(
@@ -54,7 +61,7 @@ export function Card(props: CardProps): JSXElement {
         theme.spacing.cardPadding ?? `${theme.spacing.xl}px`
       };background:${T.card};border:${cssLength(theme.border.width)} ${
         theme.border.style
-      } ${T.border};border-radius:${cssLength(theme.radii.card)};box-shadow:inset 0 3px 0 ${accent},${
+      } ${T.border};border-radius:${cssLength(theme.radii.card)};box-shadow:${
         T.shadowLg
       };color:${T.textSecondary};font-family:${theme.typography.fontFamily};overflow:hidden`
     ),
@@ -105,7 +112,7 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
     badge,
     avatar,
     avatarRing,
-    variant = "plain",
+    variant = "aurora",
     statusDot,
     right,
   } = displayProps(props);
@@ -256,10 +263,10 @@ export function CardFooter(props: CardFooterProps): JSXElement {
 
   return customizeRoot(
     div(
-      `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px;margin:${theme.spacing.sm}px 0;padding:${theme.spacing.md}px 0;border-top:${cssLength(theme.border.width)} ${theme.border.style} ${T.divider};font-size:${theme.typography.sizes.caption}px;color:${T.textMuted};letter-spacing:0.02em`,
+      `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px;margin:${theme.spacing.sm}px 0;padding:${theme.spacing.md}px ${theme.spacing.lg}px;border-radius:${cssLength(theme.radii.surface)};background:linear-gradient(90deg, rgba(34,211,238,0.06) 0%, rgba(167,139,250,0.05) 50%, rgba(244,114,182,0.06) 100%);border-top:${cssLength(theme.border.width)} ${theme.border.style} ${T.divider};font-size:${theme.typography.sizes.caption}px;color:${T.textMuted};letter-spacing:0.04em`,
       children ?? [
         leftContent != null
-          ? div(`font-weight:${theme.typography.weights.strong};color:${T.textMuted}`, leftContent)
+          ? div(`font-weight:${theme.typography.weights.strong};color:${T.accentDisk}`, leftContent)
           : null,
         rightContent != null
           ? div(`color:${T.textMuted};margin-left:auto`, rightContent)
@@ -326,9 +333,9 @@ export function Divider(props: DividerProps): JSXElement {
 
   return customizeRoot(
     div(
-      `display:flex;height:${cssLength(theme.border.width)};background:${
+      `display:flex;height:${cssLength(theme.border.width)};background:linear-gradient(90deg, transparent, ${
         T.divider
-      };margin:${margin}`
+      }, transparent);margin:${margin}`
     ),
     props,
     theme,

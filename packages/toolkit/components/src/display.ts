@@ -99,7 +99,7 @@ export function KvGrid(props: KvGridProps): JSXElement {
       `display:grid;grid-template-columns:repeat(${columns},minmax(0,1fr));column-gap:${columnGap}px;row-gap:${rowGap}px;width:100%`,
       items.map((item) =>
         div(
-          `display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:${theme.spacing.sm}px;min-width:0`,
+          `display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:${theme.spacing.sm}px;min-width:0;padding:${theme.spacing.xs}px 0;border-bottom:${cssLength(theme.border.width)} ${theme.border.style} ${T.divider}`,
           [
             div(
               `color:${T.textMuted};font-size:${theme.typography.sizes.body}px;line-height:${theme.typography.lineHeight};white-space:nowrap`,
@@ -155,9 +155,7 @@ export function UsageBar(props: UsageBarProps): JSXElement {
           ),
           `flex:1;min-width:0;height:${height}px;background:${T.barTrack};border-radius:${cssLength(
             theme.radii.bar
-          )};overflow:hidden;border:${cssLength(theme.border.width)} ${
-            theme.border.style
-          } ${T.border}`
+          )};overflow:hidden`
         ),
         showLabel
           ? div(

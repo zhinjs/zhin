@@ -23,9 +23,9 @@ describe("display controls", () => {
       if (Component !== Radio) expect(checked).toContain('aria-readonly="true"');
       expect(disabled).toContain('aria-disabled="true"');
       expect(checked).toContain('aria-hidden="true"');
-      expect(checked).toContain("#3b82f6");
+      expect(checked).toContain("#06b6d4");
       expect(disabled).toContain("opacity: 0.55");
-      expect(disabled).toContain("color: #a1a1aa");
+      expect(disabled).toContain("color: #68767d");
       expect(checked).not.toBe(unchecked);
       expect(disabled).not.toMatch(/<(?:input|button)\b|\bon\w+=|\btabindex=/);
       if (Component === Checkbox) {
@@ -50,7 +50,7 @@ describe("display controls", () => {
     }
     const html = await renderToHtml(jsx(Component, { checked: true }));
     const image = await renderImage(html, 120);
-    expect(colorBox(image, "#3b82f6").pixels).toBeGreaterThan(20);
+    expect(colorBox(image, "#06b6d4").pixels).toBeGreaterThan(20);
   });
 
   it.each(controls)("names %s with primitive content or explicit rich/async labels", async (Component) => {
@@ -141,9 +141,9 @@ describe("display controls", () => {
     const danger = await renderToHtml(
       jsx(Button, { variant: "danger", disabled: true, children: "删除" })
     );
-    expect(primary).toContain("background: #3b82f6");
-    expect(secondary).toContain("background: #f8f9fb");
-    expect(danger).toContain("background: #ef4444");
+    expect(primary).toContain("background: #06b6d4");
+    expect(secondary).toContain("background: #f8f6f2");
+    expect(danger).toContain("background: #ec4899");
     expect(danger).toContain("opacity: 0.55");
     const sizes = await Promise.all(
       (["sm", "md", "lg"] as const).map((size) =>
@@ -217,8 +217,8 @@ describe("display controls", () => {
     );
     const image = await renderImage(html, 360);
     expect(image.height).toBeGreaterThan(400);
-    expect(colorBox(image, "#3b82f6").pixels).toBeGreaterThan(100);
-    expect(colorBox(image, "#ef4444").pixels).toBeGreaterThan(100);
+    expect(colorBox(image, "#06b6d4").pixels).toBeGreaterThan(100);
+    expect(colorBox(image, "#ec4899").pixels).toBeGreaterThan(100);
 
   });
 });

@@ -27,7 +27,7 @@ export interface CardHeaderProps extends ComponentProps {
   avatar?: string | JSXRenderable;
   /** Avatar border style (`"accent"` default, or `"rainbow"` for iridescent cyber-neon ring; defaults to `"rainbow"` in `"aurora"` variant). */
   avatarRing?: "accent" | "rainbow";
-  /** Header visual style: `"plain"` (default) or `"aurora"` (pastel cyber-neon header wash with iridescent bottom hairline). */
+  /** Header visual style: `"aurora"` (default, pastel cyber-neon wash with soft fading hairline) or `"plain"`. */
   variant?: "plain" | "aurora";
   /** Optional status indicator dot inside the badge pill (`true` uses `accentCpu`, or pass a color). */
   statusDot?: boolean | string;

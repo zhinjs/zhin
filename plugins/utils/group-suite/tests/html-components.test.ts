@@ -18,10 +18,10 @@ import {
 
 describe("HTML components (zt-report 对齐)", () => {
   it("DEFAULT_CARD_THEME 与 zt-report 一致", () => {
-    expect(DEFAULT_CARD_THEME.canvas).toBe("#e2e7f0");
-    expect(DEFAULT_CARD_THEME.card).toBe("#ffffff");
-    expect(DEFAULT_CARD_THEME.surface).toBe("#f8f9fb");
-    expect(DEFAULT_CARD_THEME.accentMem).toBe("#3b82f6");
+    expect(DEFAULT_CARD_THEME.canvas).toBe("#f0eee9");
+    expect(DEFAULT_CARD_THEME.card).toBe("#fffdf9");
+    expect(DEFAULT_CARD_THEME.surface).toBe("#f8f6f2");
+    expect(DEFAULT_CARD_THEME.accentMem).toBe("#06b6d4");
   });
 
   it("composeCard 可通过 Shotium 渲染", async () => {
