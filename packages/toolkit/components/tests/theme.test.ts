@@ -1,5 +1,7 @@
 import { jsx, renderToHtml, type JSXElement, type JSXNode } from "@zhin.js/jsx";
 import {
+  AURORA_DARK_THEME,
+  AURORA_LIGHT_THEME,
   Badge,
   BarChart,
   BarRow,
@@ -12,7 +14,6 @@ import {
   EmptyState,
   KvGrid,
   MetricBlock,
-  MIDNIGHT_THEME,
   QuoteCard,
   RadarChart,
   Section,
@@ -338,33 +339,36 @@ describe("component theme scopes", () => {
     expect(safe.palette.accentMem).toBe("#3b82f6");
   });
 
-  it("renders midnight preset and high-density C-end primitives (KvGrid, panel Section, stacked MetricBlock, avatar CardHeader, accentBar)", async () => {
-    const midnight = createCardTheme({ mode: "midnight" });
-    expect(midnight.palette.canvas).toBe(MIDNIGHT_THEME.palette.canvas);
+  it("renders Aurora light/dark presets and C-end primitives (aurora CardHeader with rainbow avatar, icon Section, KvGrid, stacked MetricBlock)", async () => {
+    const aurora = createCardTheme({ mode: "aurora" });
+    const auroraDark = createCardTheme({ mode: "aurora-dark" });
+    expect(aurora.palette.canvas).toBe(AURORA_LIGHT_THEME.palette.canvas);
+    expect(auroraDark.palette.canvas).toBe(AURORA_DARK_THEME.palette.canvas);
 
     const html = await renderToHtml(
       withTheme(
-        midnight,
+        aurora,
         jsx(CardCanvas, {
-          accentBar: true,
           children: [
             jsx(CardHeader, {
-              title: "Zhin Bot",
-              subtitle: "8596238",
+              variant: "aurora",
+              title: "知音工作台",
+              subtitle: "ICQQ · 8596238",
               avatar: "https://example.com/avatar.png",
-              badge: "在线",
+              badge: "10/10 在线",
               statusDot: true,
+              right: "18h 40m",
             }),
             jsx(StatChip, { value: "578", label: "好友", align: "center", valueFirst: true }),
             jsx(Section, {
               title: "消息活动",
               variant: "panel",
-              dotColor: "#22d3ee",
-              extra: jsx(Badge, { accent: "#22d3ee", children: "4/min" }),
+              icon: jsx("span", { children: "⚡" }),
+              extra: jsx(Badge, { accent: "#06b6d4", children: "+4.2/min" }),
               children: jsx(KvGrid, {
                 items: [
-                  { label: "接收", value: "5,884", accent: "#34d399" },
-                  { label: "丢包", value: "0", accent: "#fb7185" },
+                  { label: "接收", value: "5,884", accent: "#0f766e" },
+                  { label: "丢包", value: "0", accent: "#ec4899" },
                 ],
               }),
             }),
@@ -372,7 +376,7 @@ describe("component theme scopes", () => {
               layout: "stacked",
               label: "CPU 使用率",
               percent: 24,
-              gradient: ["#22d3ee", "#34d399"],
+              gradient: ["#06b6d4", "#6366f1"],
               detailLeft: "Apple M4",
               detailRight: "10 核",
             }),
@@ -381,10 +385,12 @@ describe("component theme scopes", () => {
       )
     );
     expect(html).toContain("https://example.com/avatar.png");
+    expect(html).toContain("18h 40m");
+    expect(html).toContain("⚡");
     expect(html).toContain("grid-template-columns: repeat(2,minmax(0,1fr))");
-    expect(html).toContain("linear-gradient(90deg, #22d3ee, #34d399)");
+    expect(html).toContain("linear-gradient(90deg, #06b6d4, #6366f1)");
     expect(html).toContain("Apple M4");
     expect(html).toContain("10 核");
-    expect(html).toContain("4/min");
+    expect(html).toContain("+4.2/min");
   });
 });

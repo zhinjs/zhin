@@ -6,8 +6,6 @@ export interface CardCanvasProps extends ComponentProps {
   width?: number;
   backgroundColor?: string;
   padding?: string;
-  /** Optional decorative gradient strip at the bottom of the canvas (`true` uses a multi-tone accent gradient, or pass a CSS background). */
-  accentBar?: boolean | string;
 }
 
 export interface CardProps extends ComponentProps {
@@ -25,10 +23,16 @@ export interface CardHeaderProps extends ComponentProps {
   title: JSXRenderable;
   subtitle?: JSXRenderable;
   badge?: JSXRenderable;
-  /** Optional avatar image URL or custom JSX node displayed to the left of the title. */
+  /** Optional account avatar image URL or custom JSX node displayed to the left of the title. */
   avatar?: string | JSXRenderable;
+  /** Avatar border style (`"accent"` default, or `"rainbow"` for iridescent cyber-neon ring; defaults to `"rainbow"` in `"aurora"` variant). */
+  avatarRing?: "accent" | "rainbow";
+  /** Header visual style: `"plain"` (default) or `"aurora"` (pastel cyber-neon header wash with iridescent bottom hairline). */
+  variant?: "plain" | "aurora";
   /** Optional status indicator dot inside the badge pill (`true` uses `accentCpu`, or pass a color). */
   statusDot?: boolean | string;
+  /** Optional right-aligned summary node (e.g. uptime counter), rendered opposite the title/avatar. */
+  right?: JSXRenderable;
 }
 
 export interface CardFooterProps extends ComponentProps {
@@ -62,10 +66,12 @@ export interface DividerProps extends ComponentProps {
 export interface SectionProps extends ComponentProps {
   title: JSXRenderable;
   children?: JSXRenderable;
-  /** `"plain"` (default divider section) or `"panel"` (elevated glass/surface card panel). */
+  /** `"plain"` (default divider section) or `"panel"` (elevated surface card panel). */
   variant?: "plain" | "panel";
   /** Optional colored dot displayed before the section title. */
   dotColor?: string;
+  /** Optional custom icon node (e.g. rainbow SVG) displayed before the section title. */
+  icon?: JSXRenderable;
   /** Optional right-aligned extra node in the section header (e.g. a rate badge like `4/min`). */
   extra?: JSXRenderable;
 }

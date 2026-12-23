@@ -24,28 +24,13 @@ export function CardCanvas(props: CardCanvasProps): JSXElement {
     width = theme.layout.cardWidth,
     backgroundColor = T.canvas,
     padding = theme.spacing.canvasPadding ?? `${theme.spacing.lg}px`,
-    accentBar,
   } = displayProps(props);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
-  const barBg =
-    typeof accentBar === "string"
-      ? accentBar
-      : accentBar
-      ? `linear-gradient(90deg, ${T.accentMem}, ${T.accentDisk}, ${T.accentSwap})`
-      : undefined;
 
   return customizeRoot(
     column(
-      barBg
-        ? [
-            children,
-            themedDiv(
-              theme,
-              `height:4px;width:100%;border-radius:999px;background:${barBg};margin:${theme.spacing.sm}px 0;opacity:0.9`
-            ),
-          ]
-        : children,
+      children,
       `width:${width}px;padding:${padding};background:${backgroundColor};font-family:${theme.typography.fontFamily}`
     ),
     props,
@@ -108,39 +93,102 @@ export function Surface(props: SurfaceProps): JSXElement {
   );
 }
 
+const RAINBOW_GRADIENT = "linear-gradient(135deg, rgba(34,211,238,0.68) 0%, rgba(129,140,248,0.68) 38%, rgba(244,114,182,0.65) 72%, rgba(251,191,36,0.58) 100%)";
+const AURORA_HAIRLINE = "linear-gradient(90deg, transparent 0%, rgba(34,211,238,0.42) 18%, rgba(129,140,248,0.42) 50%, rgba(244,114,182,0.38) 82%, transparent 100%)";
+
 export function CardHeader(props: CardHeaderProps): JSXElement {
   const theme = themeOf(props);
   const T = theme.palette;
-  const { title, subtitle, badge, avatar, statusDot } = displayProps(props);
+  const {
+    title,
+    subtitle,
+    badge,
+    avatar,
+    avatarRing,
+    variant = "plain",
+    statusDot,
+    right,
+  } = displayProps(props);
   const div = (style: string, children?: JSXRenderable) =>
     themedDiv(theme, style, children);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
 
+  const isAurora = variant === "aurora";
+  const isDarkTheme = theme.code.theme.includes("dark");
+  const useRainbowRing = (avatarRing ?? (isAurora ? "rainbow" : "accent")) === "rainbow";
+
   const avatarNode =
     avatar == null
       ? null
       : typeof avatar === "string"
-      ? jsx("img", {
-          src: avatar,
-          alt: "",
-          style: {
-            width: 48,
-            height: 48,
-            borderRadius: "50%",
-            objectFit: "cover",
-            flexShrink: 0,
-            border: `2px solid ${tint(theme.brand?.accent ?? T.accentMem, 0.55)}`,
-          },
-        })
+      ? useRainbowRing
+        ? div(
+            `width:48px;height:48px;padding:2px;border-radius:14px;background:${RAINBOW_GRADIENT};flex-shrink:0;display:flex;align-items:center;justify-content:center`,
+            jsx("img", {
+              src: avatar,
+              alt: "",
+              style: {
+                width: "100%",
+                height: "100%",
+                borderRadius: 12,
+                objectFit: "cover",
+                display: "block",
+                background: T.card,
+              },
+            })
+          )
+        : jsx("img", {
+            src: avatar,
+            alt: "",
+            style: {
+              width: 48,
+              height: 48,
+              borderRadius: "50%",
+              objectFit: "cover",
+              flexShrink: 0,
+              border: `2px solid ${tint(theme.brand?.accent ?? T.accentMem, 0.55)}`,
+            },
+          })
       : div(`flex-shrink:0;display:flex;align-items:center`, avatar);
+
+  const dotColor = typeof statusDot === "string" ? statusDot : statusDot ? T.accentCpu : undefined;
+  const accent = dotColor ?? theme.brand?.accent ?? T.accentMem;
+  const badgeNode =
+    typeof badge === "string" || typeof badge === "number"
+      ? div(
+          `display:inline-flex;align-items:center;gap:${theme.spacing.xs}px;padding:${theme.spacing.xs}px ${theme.spacing.md}px;border-radius:999px;background:${
+            isAurora && !isDarkTheme ? "rgba(255,255,255,0.82)" : tint(accent, 0.14)
+          };border:1px solid ${tint(accent, 0.3)};color:${accent};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};white-space:nowrap`,
+          dotColor
+            ? [
+                div(`width:6px;height:6px;border-radius:50%;background:${dotColor};flex-shrink:0`),
+                badge,
+              ]
+            : badge
+        )
+      : badge;
+
+  const inlineBadge = right != null && badge != null;
+  const titleRow = inlineBadge
+    ? div(
+        `display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.sm}px;flex-wrap:wrap`,
+        [
+          div(
+            `font-size:${theme.typography.sizes.title}px;font-weight:${theme.typography.weights.heading};color:${T.text};letter-spacing:-0.03em`,
+            title
+          ),
+          badgeNode,
+        ]
+      )
+    : div(
+        `font-size:${theme.typography.sizes.title}px;font-weight:${theme.typography.weights.heading};color:${T.text};letter-spacing:-0.03em`,
+        title
+      );
 
   const heading = column(
     [
-      div(
-        `font-size:${theme.typography.sizes.title}px;font-weight:${theme.typography.weights.heading};color:${T.text};letter-spacing:-0.03em`,
-        title
-      ),
+      titleRow,
       subtitle != null
         ? div(
             `font-size:${theme.typography.sizes.small}px;color:${T.textMuted};letter-spacing:0.02em`,
@@ -157,25 +205,38 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
       ])
     : heading;
 
-  const dotColor = typeof statusDot === "string" ? statusDot : statusDot ? T.accentCpu : undefined;
-  const accent = dotColor ?? theme.brand?.accent ?? T.accentMem;
-  const badgeNode =
-    typeof badge === "string" || typeof badge === "number"
+  const rightNode = right ?? (!inlineBadge && badge != null ? badgeNode : null);
+  const content =
+    rightNode != null || avatarNode != null
       ? div(
-          `display:inline-flex;align-items:center;gap:${theme.spacing.xs}px;padding:${theme.spacing.xs}px ${theme.spacing.md}px;border-radius:999px;background:${tint(accent, 0.14)};border:1px solid ${tint(accent, 0.3)};color:${accent};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};white-space:nowrap`,
-          dotColor
-            ? [
-                div(`width:6px;height:6px;border-radius:50%;background:${dotColor};flex-shrink:0`),
-                badge,
-              ]
-            : badge
+          `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px`,
+          [leftSide, rightNode]
         )
-      : badge;
+      : heading;
+
+  if (isAurora) {
+    const auroraBg = isDarkTheme
+      ? "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 48%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 52%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 46%), linear-gradient(135deg, #15252b 0%, #1a2130 52%, #221d28 100%)"
+      : "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.22), transparent 48%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.20), transparent 52%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.20), transparent 46%), linear-gradient(135deg, #f0fdfc 0%, #f5f3ff 52%, #fdf4f8 100%)";
+    return customizeRoot(
+      column(
+        [
+          div(`padding:${theme.spacing.lg}px ${theme.spacing.lg}px`, content),
+          div(`height:1px;width:100%;background:${AURORA_HAIRLINE}`),
+        ],
+        `background:${auroraBg};border-radius:${cssLength(theme.radii.surface)};margin:${theme.spacing.sm}px 0;overflow:hidden`
+      ),
+      props,
+      theme,
+      "CardHeader"
+    );
+  }
+
   return customizeRoot(
-    badge != null || avatarNode != null
+    rightNode != null || avatarNode != null
       ? div(
           `display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:${theme.spacing.sm}px 0;gap:${theme.spacing.md}px`,
-          [leftSide, badge != null ? badgeNode : null]
+          [leftSide, rightNode]
         )
       : column(heading, `margin:${theme.spacing.sm}px 0`),
     props,
@@ -278,23 +339,24 @@ export function Divider(props: DividerProps): JSXElement {
 export function Section(props: SectionProps): JSXElement {
   const theme = themeOf(props);
   const T = theme.palette;
-  const { title, children, variant = "plain", dotColor, extra } = displayProps(props);
+  const { title, children, variant = "plain", dotColor, icon, extra } = displayProps(props);
   const div = (style: string, children?: JSXRenderable) =>
     themedDiv(theme, style, children);
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
 
   const isPanel = variant === "panel";
+  const prefixNode =
+    icon != null
+      ? div(`display:inline-flex;align-items:center;flex-shrink:0`, icon)
+      : dotColor
+      ? div(`width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0`)
+      : null;
   const titleNode = div(
     isPanel
-      ? `${dotColor ? `display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.sm}px;` : ""}color:${T.text};font-size:${theme.typography.sizes.body + 2}px;font-weight:${theme.typography.weights.heading};letter-spacing:0.01em`
-      : `${dotColor ? `display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.sm}px;` : ""}color:${T.textMuted};font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};letter-spacing:0.1em;text-transform:uppercase;margin:${theme.spacing.xs}px 0`,
-    dotColor
-      ? [
-          div(`width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0`),
-          title,
-        ]
-      : title
+      ? `${prefixNode ? `display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.sm}px;` : ""}color:${T.text};font-size:${theme.typography.sizes.body + 2}px;font-weight:${theme.typography.weights.heading};letter-spacing:0.01em`
+      : `${prefixNode ? `display:flex;flex-direction:row;align-items:center;gap:${theme.spacing.sm}px;` : ""}color:${T.textMuted};font-size:${theme.typography.sizes.caption}px;font-weight:${theme.typography.weights.strong};letter-spacing:0.1em;text-transform:uppercase;margin:${theme.spacing.xs}px 0`,
+    prefixNode ? [prefixNode, title] : title
   );
   const headerNode =
     extra != null
