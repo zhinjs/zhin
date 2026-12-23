@@ -4,7 +4,7 @@ import {
   type CapabilitySlot, type Locale, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand, type CommandDefinition } from '../src/index.js';
-import { renderCommandMenu } from '../src/command-menu.js';
+import { MENU_PAGE_SIZE, renderCommandMenu } from '../src/command-menu.js';
 
 const root = rootPluginId();
 const reminders = childPluginId(root, 'reminders');
@@ -77,7 +77,7 @@ describe('operation-scoped command localization', () => {
   });
 
   it('preserves explicit menu keywords and pins a navigation operation to its original locale', async () => {
-    const slots = Array.from({ length: 31 }, (_, index) => command(`item${index}`, defineCommand({ execute() {} }), root));
+    const slots = Array.from({ length: MENU_PAGE_SIZE + 1 }, (_, index) => command(`item${index}`, defineCommand({ execute() {} }), root));
     const state = snapshot(slots);
     const index = new CommandIndex(slots, state, {});
     const first = await index.dispatch({ input: 'menu', source: message('en'), commandPrefix: '#' });
