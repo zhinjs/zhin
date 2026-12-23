@@ -377,7 +377,7 @@ export const sandboxStyles = `
 /* ---------- Composer (unified modern card) ---------- */
 .zhin-sandbox .agent-playground-composer { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--console-space-2); margin: 0 var(--console-space-4) var(--console-space-3); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .zhin-sandbox .sandbox-composer-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-3); background: var(--sb-surface-composer); box-shadow: var(--console-elevation-1); transition: border-color .16s ease, box-shadow .16s ease; }
-.zhin-sandbox .sandbox-composer-card:focus-within { border-color: var(--sb-primary); box-shadow: var(--console-elevation-1); outline: 3px solid var(--sb-primary-soft); outline-offset: 0; }
+/* One focus frame: the editor draws its own ring, so the card around it adds none. */
 .zhin-sandbox .sandbox-composer-card.is-drag-active { border-color: var(--sb-ring); outline: 2px dashed var(--sb-ring); outline-offset: 2px; }
 .zhin-sandbox .sandbox-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: var(--console-space-2); min-width: 0; padding: var(--console-space-2) var(--console-space-3); border-top: 1px solid var(--sb-hairline-subtle); }
 .zhin-sandbox .sandbox-toolbar-tools { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: var(--console-space-1); min-width: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
@@ -401,7 +401,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-editor-row { display: flex; align-items: flex-start; gap: var(--console-space-2); }
 .zhin-sandbox .sandbox-editor-wrap { position: relative; flex: 1; min-width: 0; }
 .zhin-sandbox [contenteditable="true"] { min-height: 44px; padding: var(--console-space-3) var(--console-space-4) var(--console-space-2); background: transparent; border: 0; border-radius: var(--console-radius-3) var(--console-radius-3) 0 0; line-height: 1.6; overflow-y: auto; outline: none; }
-.zhin-sandbox [contenteditable="true"]:focus-visible { outline: none; } /* the composer card draws the focus ring */
+.zhin-sandbox [contenteditable="true"]:focus-visible { outline: 2px solid var(--sb-primary); outline-offset: -2px; border-radius: var(--console-radius-3); }
 .zhin-sandbox [contenteditable="true"]:empty::before { content: attr(data-placeholder); color: var(--sb-muted-fg); pointer-events: none; }
 .zhin-sandbox .editor-face { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
 .zhin-sandbox .editor-image { max-width: 100%; max-height: 100px; display: inline-block; vertical-align: middle; border-radius: var(--console-radius-1); }
