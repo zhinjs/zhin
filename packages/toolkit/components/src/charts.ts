@@ -59,9 +59,15 @@ export function BarChart(props: BarChartProps): JSXElement {
             4,
             Math.round((count / max) * 100)
           )}%;min-height:${count > 0 ? 4 : 2}px;background:${
-            peak ? peakAccent : accent
+            peak
+              ? peakAccent.startsWith("#")
+                ? `linear-gradient(180deg, ${accent}, ${T.accentDisk}, ${peakAccent})`
+                : peakAccent
+              : accent.startsWith("#")
+              ? `linear-gradient(180deg, ${tint(accent, 0.48)}, ${tint(T.accentDisk, 0.24)})`
+              : accent
           };opacity:${
-            count > 0 ? (peak ? 1 : 0.55) : 0.2
+            count > 0 ? (peak || accent.startsWith("#") ? 1 : 0.55) : 0.2
           };border-radius:${cssLength(theme.radii.chart)}`
         ),
       ],
@@ -395,7 +401,7 @@ export function DonutChart(props: DonutChartProps): JSXElement {
                 : icon != null && typeof icon !== "boolean"
                 ? div(`color:${accent}`, icon)
                 : div(
-                    `font-size:${theme.typography.sizes.body}px;font-weight:${theme.typography.weights.heading};color:${T.text}`,
+                    `font-size:${Math.max(theme.typography.sizes.body, Math.round(size * 0.19))}px;font-weight:${theme.typography.weights.heading};color:${T.text};font-variant-numeric:tabular-nums`,
                     centerDisplay
                   ),
             ],
@@ -453,17 +459,17 @@ export function ComparisonBar(props: ComparisonBarProps): JSXElement {
           style: `margin:${theme.spacing.xs}px 0`,
           children: [
             div(
-              `font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};color:${leftAccent}`,
+              `font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};color:${leftAccent};font-variant-numeric:tabular-nums`,
               [leftLabel, " ", leftText !== undefined ? leftText : `${leftPct}%`]
             ),
             div(
-              `font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};color:${rightAccent}`,
+              `font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};color:${rightAccent};font-variant-numeric:tabular-nums`,
               [rightText !== undefined ? rightText : `${rightPct}%`, " ", rightLabel]
             ),
           ],
         }),
         div(
-          `display:flex;flex-direction:row;width:100%;height:${theme.spacing.sm}px;border-radius:${cssLength(theme.radii.bar)};overflow:hidden;background:${T.barTrack}`,
+          `display:flex;flex-direction:row;gap:2px;width:100%;height:${theme.spacing.sm}px;border-radius:${cssLength(theme.radii.bar)};overflow:hidden;background:${T.barTrack}`,
           [
             div(`width:${leftPct}%;height:100%;background:${leftAccent}`),
             div(`width:${rightPct}%;height:100%;background:${rightAccent}`),

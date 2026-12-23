@@ -1,6 +1,7 @@
 import { jsx, type JSXElement } from "@zhin.js/jsx";
 import { cssLength, customizeRoot, themedColumn } from "./styles.js";
-import { displayProps, themeOf } from "./theme.js";
+import { displayProps, themeOf, DEFAULT_CARD_THEME, DARK_CARD_THEME } from "./theme.js";
+import { tint } from "./utilities.js";
 import type {
   TableProps,
   TableRowProps,
@@ -45,13 +46,24 @@ export function Table(props: TableProps): JSXElement {
     ),
     children,
   ];
+  const isFrosted =
+    palette.card === DEFAULT_CARD_THEME.card || palette.card === DARK_CARD_THEME.card;
+  const isDark = theme.code.theme.includes("dark");
+  const tableBorder = isFrosted
+    ? isDark
+      ? "rgba(255,255,255,0.12)"
+      : "rgba(255,255,255,0.55)"
+    : palette.border;
+  const tableBackdrop = isFrosted
+    ? "backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);"
+    : "";
   const table = themedColumn(
     theme,
     content,
     `width:100%;margin:${theme.spacing.xs}px 0;background:${
       palette.card
-    };border:${cssLength(theme.border.width)} ${theme.border.style} ${
-      palette.border
+    };${tableBackdrop}border:${cssLength(theme.border.width)} ${theme.border.style} ${
+      tableBorder
     };border-radius:${cssLength(theme.radii.surface)};overflow:hidden;color:${
       palette.textSecondary
     }`
@@ -86,7 +98,14 @@ export function TableRow(props: TableRowProps): JSXElement {
         margin: 0,
         gap: 0,
         borderTop: border,
-        background: header || selected ? palette.surface : palette.card,
+        background:
+          header &&
+          (palette.surface === DEFAULT_CARD_THEME.surface ||
+            palette.surface === DARK_CARD_THEME.surface)
+            ? `linear-gradient(90deg, ${tint(palette.accentMem, 0.07)}, ${tint(palette.accentDisk, 0.06)}, ${tint(palette.accentSwap, 0.06)})`
+            : header || selected
+            ? palette.surface
+            : palette.card,
         color: header ? palette.text : palette.textSecondary,
         fontWeight: header
           ? theme.typography.weights.strong

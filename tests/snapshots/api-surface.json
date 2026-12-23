@@ -245,8 +245,8 @@
     "export type * from \"./markdown-props.js\";",
     "export type * from \"./props.js\";",
     "export type * from \"./table-props.js\";",
-    "export type{ComponentName,ComponentTheme,ThemeOverrides,ComponentProps,ComponentCustomization,DisplayOverrides,ThemeProviderProps,}from \"./theme.js\";",
-    "export{DEFAULT_CARD_THEME,DEFAULT_THEME,ThemeProvider}from \"./theme.js\";",
+    "export type{CardThemeOptions,ComponentName,ComponentTheme,ThemeOverrides,ComponentProps,ComponentCustomization,DisplayOverrides,ThemeProviderProps,}from \"./theme.js\";",
+    "export{DEFAULT_CARD_THEME,DARK_CARD_THEME,AURORA_LIGHT_CARD_THEME,AURORA_DARK_CARD_THEME,DEFAULT_THEME,DARK_THEME,AURORA_LIGHT_THEME,AURORA_DARK_THEME,createCardTheme,ThemeProvider,}from \"./theme.js\";",
     "export{LABEL_W,LABEL_W_HALF,formatCount,barTone,tint,}from \"./utilities.js\";"
   ]
 }

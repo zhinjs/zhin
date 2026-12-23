@@ -10,40 +10,70 @@ import {
 import { mergeStyles } from "./styles.js";
 
 export const DEFAULT_CARD_THEME = {
-  canvas: "#d8dce3",
-  card: "#ffffff",
-  surface: "#f8f9fb",
-  border: "rgba(0,0,0,0.05)",
-  text: "#111111",
-  textSecondary: "#3f3f46",
-  textMuted: "#a1a1aa",
+  canvas: "#eae8f3",
+  card: "rgba(255,255,255,0.3)",
+  surface: "rgba(255,255,255,0.42)",
+  border: "rgba(15,23,42,0.08)",
+  text: "#0f172a",
+  textSecondary: "#1e293b",
+  textMuted: "#5b6875",
   onAccent: "#ffffff",
-  barTrack: "rgba(0,0,0,0.06)",
+  barTrack: "rgba(15,23,42,0.07)",
   barWarn: "#f59e0b",
-  barCrit: "#ef4444",
-  accentCpu: "#10b981",
-  accentMem: "#3b82f6",
-  accentDisk: "#8b5cf6",
+  barCrit: "#ec4899",
+  accentCpu: "#0f766e",
+  accentMem: "#06b6d4",
+  accentDisk: "#6366f1",
   accentSwap: "#ec4899",
-  accentRank: "#d97706",
-  divider: "rgba(0,0,0,0.06)",
-  shadowLg: "0 16px 40px rgba(15,23,42,0.14)",
-  shadowMd: "0 8px 22px rgba(15,23,42,0.10)",
-  shadowSm: "0 2px 8px rgba(15,23,42,0.07)",
-  shadowFloor: "rgba(15,23,42,0.07)",
+  accentRank: "#f59e0b",
+  divider: "rgba(15,23,42,0.07)",
+  shadowLg: "0 24px 56px -14px rgba(99,102,241,0.18), 0 12px 28px -10px rgba(236,72,153,0.12), 0 4px 12px -2px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.75)",
+  shadowMd: "0 12px 28px -8px rgba(99,102,241,0.12), 0 4px 12px -4px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.65)",
+  shadowSm: "0 2px 8px rgba(15,23,42,0.06), 0 6px 16px -6px rgba(99,102,241,0.10), inset 0 1px 0 rgba(255,255,255,0.6)",
+  shadowFloor: "rgba(30,41,59,0.06)",
 } as const;
+
+export const DARK_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME]: string } = {
+  canvas: "#0c1219",
+  card: "rgba(19,30,39,0.3)",
+  surface: "rgba(255,255,255,0.07)",
+  border: "rgba(255,255,255,0.12)",
+  text: "#f8fafc",
+  textSecondary: "#e2e8f0",
+  textMuted: "#94a3b8",
+  onAccent: "#ffffff",
+  barTrack: "rgba(255,255,255,0.10)",
+  barWarn: "#fbbf24",
+  barCrit: "#f472b6",
+  accentCpu: "#34d399",
+  accentMem: "#22d3ee",
+  accentDisk: "#a78bfa",
+  accentSwap: "#f472b6",
+  accentRank: "#fbbf24",
+  divider: "rgba(255,255,255,0.08)",
+  shadowLg: "0 26px 60px -14px rgba(0,0,0,0.65), 0 12px 32px -12px rgba(34,211,238,0.16), inset 0 1px 0 rgba(255,255,255,0.18)",
+  shadowMd: "0 12px 28px -8px rgba(0,0,0,0.48), 0 4px 16px -6px rgba(167,139,250,0.14), inset 0 1px 0 rgba(255,255,255,0.14)",
+  shadowSm: "0 4px 12px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.10)",
+  shadowFloor: "rgba(0,0,0,0.36)",
+} as const;
+
+export const AURORA_LIGHT_CARD_THEME = DEFAULT_CARD_THEME;
+
+export const AURORA_DARK_CARD_THEME = DARK_CARD_THEME;
 
 export type ComponentName =
   | "CardCanvas"
   | "Card"
   | "Surface"
   | "CardHeader"
+  | "CardFooter"
   | "Row"
   | "Col"
   | "Divider"
   | "Section"
   | "KvRow"
   | "KvTable"
+  | "KvGrid"
   | "UsageBar"
   | "MetricBlock"
   | "DualSection"
@@ -143,6 +173,12 @@ export interface ComponentTheme {
     readonly codeTitle: JSXRenderable;
     readonly chartTicks: readonly [JSXRenderable, JSXRenderable, JSXRenderable];
   };
+  /** Optional white-label brand metadata (used by Card accent strip & CardFooter). */
+  readonly brand?: {
+    readonly name?: string;
+    readonly tagline?: string;
+    readonly accent?: string;
+  };
   /** Global root defaults; a component's own layout remains authoritative. */
   readonly style: JSXStyle;
   /** Project-wide component root overrides, applied after component defaults. */
@@ -188,13 +224,17 @@ export interface ComponentProps {
 export const DEFAULT_THEME: ComponentTheme = {
   palette: DEFAULT_CARD_THEME,
   typography: {
-    fontFamily: "sans-serif",
+    fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
     lineHeight: 4 / 3,
     sizes: { tiny: 9, caption: 10, small: 11, body: 12, title: 20, metric: 24 },
     weights: { normal: 500, strong: 600, heading: 700 },
   },
-  radii: { card: 18, surface: 12, bar: 3, chart: 2 },
-  code: { theme: "github-light", fontFamily: "monospace", fontSize: 12 },
+  radii: { card: 20, surface: 12, bar: 999, chart: 4 },
+  code: {
+    theme: "github-light",
+    fontFamily: '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace',
+    fontSize: 12,
+  },
   border: { width: 1, style: "solid" },
   spacing: {
     scale: 1,
@@ -206,10 +246,10 @@ export const DEFAULT_THEME: ComponentTheme = {
     rowGap: 0,
   },
   layout: {
-    cardWidth: 540,
+    cardWidth: 480,
     labelWidth: 88,
     compactLabelWidth: 56,
-    progressHeight: 6,
+    progressHeight: 7,
     barChartHeight: 56,
     radarSize: 200,
     sparklineWidth: 120,
@@ -230,6 +270,87 @@ export const DEFAULT_THEME: ComponentTheme = {
   style: {},
   components: {},
 };
+
+export const DARK_THEME: ComponentTheme = {
+  ...DEFAULT_THEME,
+  palette: DARK_CARD_THEME,
+  code: {
+    ...DEFAULT_THEME.code,
+    theme: "github-dark",
+  },
+};
+
+export const AURORA_LIGHT_THEME: ComponentTheme = DEFAULT_THEME;
+
+export const AURORA_DARK_THEME: ComponentTheme = DARK_THEME;
+
+export interface CardThemeOptions {
+  /** Color mode: `"light"` (default), `"dark"`, `"aurora"` (pastel cyber-neon light), or `"aurora-dark"`. */
+  readonly mode?: "light" | "dark" | "aurora" | "aurora-dark";
+  /** Brand primary accent color (6-digit hex, e.g. `"#2563eb"` or `"#0d9488"`). */
+  readonly accent?: string;
+  /** Optional brand display name shown in `CardFooter` when omitted locally. */
+  readonly brandName?: string;
+  /** Optional brand tagline shown on the right of `CardFooter`. */
+  readonly brandTagline?: string;
+  /** Additional fine-grained theme overrides merged on top. */
+  readonly overrides?: ThemeOverrides;
+}
+
+const HEX_COLOR = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
+
+function parseHex(hex: string): [number, number, number] {
+  const short = hex.slice(1);
+  const raw = short.length === 3
+    ? [...short].map((digit) => digit + digit).join("")
+    : short;
+  return [
+    parseInt(raw.slice(0, 2), 16),
+    parseInt(raw.slice(2, 4), 16),
+    parseInt(raw.slice(4, 6), 16),
+  ];
+}
+
+function mixHex(baseHex: string, tintHex: string, weight: number): string {
+  const [br, bg, bb] = parseHex(baseHex);
+  const [tr, tg, tb] = parseHex(tintHex);
+  const mix = (a: number, b: number) => Math.round(a * (1 - weight) + b * weight).toString(16).padStart(2, "0");
+  return `#${mix(br, tr)}${mix(bg, tg)}${mix(bb, tb)}`;
+}
+
+/**
+ * Create a cohesive C-end / white-label card theme from a single brand accent color and mode.
+ * Works out of the box with `<ThemeProvider theme={createCardTheme({ accent: '#0d9488' })}>`.
+ */
+export function createCardTheme(options: CardThemeOptions = {}): ComponentTheme {
+  const mode = options.mode ?? "light";
+  const isDark = mode === "dark" || mode === "aurora-dark";
+  const base = isDark ? DARK_THEME : DEFAULT_THEME;
+  const validAccent = options.accent && HEX_COLOR.test(options.accent.trim())
+    ? options.accent.trim()
+    : undefined;
+  const paletteOverride = validAccent
+    ? {
+        accentMem: validAccent,
+        canvas: isDark
+          ? mixHex("#0d1317", validAccent, 0.12)
+          : mixHex("#f0eee9", validAccent, 0.08),
+      }
+    : undefined;
+  const brand =
+    validAccent || options.brandName || options.brandTagline
+      ? {
+          ...(options.brandName ? { name: options.brandName } : {}),
+          ...(options.brandTagline ? { tagline: options.brandTagline } : {}),
+          ...(validAccent ? { accent: validAccent } : {}),
+        }
+      : undefined;
+  const themed = mergeTheme(base, {
+    ...(paletteOverride ? { palette: paletteOverride } : {}),
+    ...(brand ? { brand } : {}),
+  });
+  return options.overrides ? mergeTheme(themed, options.overrides) : themed;
+}
 
 /** Private symbols carry a tree's scope and never become HTML attributes. */
 const themeContext = Symbol("zhin.components.theme");
@@ -285,6 +406,9 @@ export function mergeTheme(
     spacing: { ...parent.spacing, ...override.spacing },
     layout: { ...parent.layout, ...override.layout },
     text: { ...parent.text, ...override.text },
+    ...(parent.brand || override.brand
+      ? { brand: { ...parent.brand, ...override.brand } }
+      : {}),
     style: mergeStyles(parent.style, override.style),
     components: Object.fromEntries(
       [

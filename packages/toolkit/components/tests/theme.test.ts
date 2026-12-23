@@ -1,15 +1,23 @@
 import { jsx, renderToHtml, type JSXElement, type JSXNode } from "@zhin.js/jsx";
 import {
+  AURORA_DARK_THEME,
+  AURORA_LIGHT_THEME,
   Badge,
   BarChart,
   BarRow,
   Card,
   CardCanvas,
+  CardFooter,
   CardHeader,
+  createCardTheme,
+  DARK_THEME,
   EmptyState,
+  KvGrid,
+  MetricBlock,
   QuoteCard,
   RadarChart,
   Section,
+  StatChip,
   ThemeProvider,
   UsageBar,
 } from "../src/index.js";
@@ -72,7 +80,7 @@ describe("component theme scopes", () => {
     expect(blue).toContain("color: blue");
     expect(blue).toContain("color: skyblue");
     expect(blue).not.toContain("salmon");
-    expect(await renderToHtml(shared)).toContain("color: #111111");
+    expect(await renderToHtml(shared)).toContain("color: #0f172a");
   });
 
   it("themes children produced by async user components and evaluates each once", async () => {
@@ -301,5 +309,88 @@ describe("component theme scopes", () => {
     await expect(
       renderToHtml(withTheme({}, jsx(loop, {})), { maxDepth: 20 })
     ).rejects.toThrow(/depth/);
+  });
+
+  it("builds light, dark, and white-label brand themes via createCardTheme and renders CardFooter", async () => {
+    const dark = createCardTheme({ mode: "dark", accent: "#38bdf8", brandName: "Zhin Cloud", brandTagline: "Dark" });
+    expect(dark.palette.card).toBe(DARK_THEME.palette.card);
+    expect(dark.palette.accentMem).toBe("#38bdf8");
+    expect(dark.code.theme).toBe("github-dark");
+    expect(dark.brand).toEqual({ name: "Zhin Cloud", tagline: "Dark", accent: "#38bdf8" });
+
+    const brand = createCardTheme({ mode: "light", accent: "#0d9488", brandName: "ACME Bot", brandTagline: "v1" });
+    const html = await renderToHtml(
+      withTheme(
+        brand,
+        jsx(Card, {
+          children: [
+            jsx(CardHeader, { title: "状态", badge: "在线" }),
+            jsx(CardFooter, {}),
+          ],
+        })
+      )
+    );
+    expect(html).toContain("#0d9488");
+    expect(html).toContain("ACME Bot");
+    expect(html).toContain("v1");
+
+    // Invalid hex falls back safely without throwing
+    const safe = createCardTheme({ accent: "not-a-color" });
+    expect(safe.palette.accentMem).toBe("#06b6d4");
+  });
+
+  it("renders Aurora light/dark presets and C-end primitives (aurora CardHeader with rainbow avatar, icon Section, KvGrid, stacked MetricBlock)", async () => {
+    const aurora = createCardTheme({ mode: "aurora" });
+    const auroraDark = createCardTheme({ mode: "aurora-dark" });
+    expect(aurora.palette.canvas).toBe(AURORA_LIGHT_THEME.palette.canvas);
+    expect(auroraDark.palette.canvas).toBe(AURORA_DARK_THEME.palette.canvas);
+
+    const html = await renderToHtml(
+      withTheme(
+        aurora,
+        jsx(CardCanvas, {
+          children: [
+            jsx(CardHeader, {
+              variant: "aurora",
+              title: "知音工作台",
+              subtitle: "ICQQ · 8596238",
+              avatar: "https://example.com/avatar.png",
+              badge: "10/10 在线",
+              statusDot: true,
+              right: "18h 40m",
+            }),
+            jsx(StatChip, { value: "578", label: "好友", align: "center", valueFirst: true }),
+            jsx(Section, {
+              title: "消息活动",
+              variant: "panel",
+              icon: jsx("span", { children: "⚡" }),
+              extra: jsx(Badge, { accent: "#06b6d4", children: "+4.2/min" }),
+              children: jsx(KvGrid, {
+                items: [
+                  { label: "接收", value: "5,884", accent: "#0f766e" },
+                  { label: "丢包", value: "0", accent: "#ec4899" },
+                ],
+              }),
+            }),
+            jsx(MetricBlock, {
+              layout: "stacked",
+              label: "CPU 使用率",
+              percent: 24,
+              gradient: ["#06b6d4", "#6366f1"],
+              detailLeft: "Apple M4",
+              detailRight: "10 核",
+            }),
+          ],
+        })
+      )
+    );
+    expect(html).toContain("https://example.com/avatar.png");
+    expect(html).toContain("18h 40m");
+    expect(html).toContain("⚡");
+    expect(html).toContain("grid-template-columns: repeat(2,minmax(0,1fr))");
+    expect(html).toContain("linear-gradient(90deg, #06b6d4, #6366f1)");
+    expect(html).toContain("Apple M4");
+    expect(html).toContain("10 核");
+    expect(html).toContain("+4.2/min");
   });
 });

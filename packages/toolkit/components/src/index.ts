@@ -1,5 +1,17 @@
-export { DEFAULT_CARD_THEME, DEFAULT_THEME, ThemeProvider } from "./theme.js";
+export {
+  DEFAULT_CARD_THEME,
+  DARK_CARD_THEME,
+  AURORA_LIGHT_CARD_THEME,
+  AURORA_DARK_CARD_THEME,
+  DEFAULT_THEME,
+  DARK_THEME,
+  AURORA_LIGHT_THEME,
+  AURORA_DARK_THEME,
+  createCardTheme,
+  ThemeProvider,
+} from "./theme.js";
 export type {
+  CardThemeOptions,
   ComponentName,
   ComponentTheme,
   ThemeOverrides,

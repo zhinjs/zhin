@@ -35,7 +35,7 @@ describe('component review regressions', () => {
     for (const [x, y] of points) { expect(x).toBeGreaterThanOrEqual(2); expect(x).toBeLessThanOrEqual(118); expect(y).toBeGreaterThanOrEqual(2); expect(y).toBeLessThanOrEqual(30); }
     if (new Set(values).size === 1) expect(points.map(point => point[1])).toEqual(values.map(() => 16));
     const image = await renderImage(html, 120);
-    const line = colorBox(image, '#3b82f6');
+    const line = colorBox(image, '#06b6d4');
     expect(line.x).toBeGreaterThanOrEqual(0);
     expect(line.x + line.width).toBeLessThanOrEqual(120);
     expect(line.height).toBeLessThanOrEqual(32);
@@ -101,6 +101,6 @@ describe('component review regressions', () => {
   it('supports bold rows through KvTable and both DualSection columns', async () => {
     const rows = [{ label: 'Bold', value: 'value', bold: true }];
     const html = await renderToHtml([jsx(KvTable, { rows }), jsx(DualSection, { left: { title: 'L', rows }, right: { title: 'R', rows } })]);
-    expect(html.match(/color: #111111; font-size: 12px; line-height: [^;]+; font-weight: 600/g)).toHaveLength(3);
+    expect(html.match(/color: #0f172a; font-size: 12px; line-height: [^;]+; font-weight: 600/g)).toHaveLength(3);
   });
 });

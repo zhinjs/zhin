@@ -91,7 +91,7 @@ describe("safe Markdown JSX", () => {
     expect(html).toContain("text-align: right");
     expect(html).toMatch(/<strong[^>]*>A<\/strong>/);
     expect(html).not.toMatch(/<(?:ul|ol|li|input|table)\b/);
-    expect(html).toContain("background: rgba(0,0,0,0.06)");
+    expect(html).toContain("rgba(15,23,42,0.07)");
   });
 
   it("uses scoped theme and local root style without rewriting parser input", async () => {
@@ -147,7 +147,7 @@ describe("safe Markdown JSX", () => {
     const image = await renderImage(html, 540);
     expect(image.height).toBeGreaterThan(200);
     expect(colorBox(image, "#D73A49").pixels).toBeGreaterThan(5);
-    expect(colorBox(image, "#3b82f6").pixels).toBeGreaterThan(5);
+    expect(colorBox(image, "#06b6d4").pixels).toBeGreaterThan(5);
 
   });
 

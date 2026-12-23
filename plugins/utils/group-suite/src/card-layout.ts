@@ -16,6 +16,6 @@ export function elevatedCard(inner: JSXRenderable) {
   return jsx(Card, { children: inner });
 }
 
-export function cardShell(inner: JSXRenderable, width = 540) {
-  return jsx(CardCanvas, { children: inner, width });
+export function cardShell(inner: JSXRenderable, width?: number) {
+  return jsx(CardCanvas, { children: inner, ...(width !== undefined ? { width } : {}) });
 }

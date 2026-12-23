@@ -7,6 +7,7 @@ import { List, ListItem } from "./list.js";
 import { Table, TableCell, TableRow } from "./table.js";
 import { themeOf, type ComponentTheme } from "./theme.js";
 import { cssLength, customizeRoot, themedDiv } from "./styles.js";
+import { tint } from "./utilities.js";
 import type { MarkdownViewProps } from "./markdown-props.js";
 
 const MAX_SOURCE_LENGTH = 100_000;
@@ -122,6 +123,9 @@ class MarkdownTree {
               fontSize: theme.code.fontSize,
               background: theme.palette.surface,
               color: theme.palette.text,
+              padding: "0 4px",
+              borderRadius: 4,
+              border: `1px solid ${theme.palette.border}`,
             },
             children: (token as Tokens.Codespan).text,
           });
@@ -221,11 +225,11 @@ class MarkdownTree {
               theme.spacing.xs
             }px 0;padding:${theme.spacing.sm}px ${
               theme.spacing.md
-            }px;border-left:${cssLength(theme.border.width)} ${
+            }px;border-left:3px ${
               theme.border.style
-            } ${theme.palette.accentMem};background:${
-              theme.palette.surface
-            };border-radius:${cssLength(theme.radii.chart)}`,
+            } ${tint(theme.palette.accentMem, 0.55)};background:${
+              tint(theme.palette.accentMem, 0.08)
+            };backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);border-radius:${cssLength(theme.radii.surface)}`,
             this.blocks((token as Tokens.Blockquote).tokens, depth + 1)
           );
         case "hr":
@@ -233,7 +237,7 @@ class MarkdownTree {
             theme,
             `display:flex;height:${cssLength(
               theme.border.width
-            )};width:100%;background:${theme.palette.divider};margin:${
+            )};width:100%;background:linear-gradient(90deg, transparent, ${theme.palette.divider}, transparent);margin:${
               theme.spacing.sm
             }px 0`
           );

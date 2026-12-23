@@ -98,6 +98,12 @@ export async function buildAnalysisReportHtml(
           value: formatCount(stats.participantCount),
           accent: T.accentPeople,
         }),
+      ],
+      gap: 10,
+      style: "margin-bottom:10px",
+    }),
+    jsx(Row, {
+      children: [
         jsx(StatChip, {
           label: t(locale)('characters'),
           value: formatCount(stats.totalChars),
