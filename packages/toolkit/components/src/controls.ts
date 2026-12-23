@@ -231,7 +231,7 @@ export function Button(input: ButtonProps): JSXElement {
         theme.border.style
       } ${border};border-radius:${cssLength(
         theme.radii.surface
-      )};font-size:${fontSize}px;font-weight:${
+      )};box-shadow:${theme.palette.shadowSm};font-size:${fontSize}px;font-weight:${
         theme.typography.weights.strong
       };opacity:${props.disabled ? 0.55 : 1}`,
       buttonContent

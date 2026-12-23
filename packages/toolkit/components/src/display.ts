@@ -234,7 +234,7 @@ export function MetricBlock(props: MetricBlockProps): JSXRenderable {
               )
             : null,
         ],
-        `width:100%;gap:${theme.spacing.xs}px`
+        `width:100%;gap:${theme.spacing.xs}px;margin:${theme.spacing.xs}px 0`
       ),
       props,
       theme,
@@ -287,15 +287,15 @@ export function StatChip(props: StatChipProps): JSXElement {
     label
   );
   const valueEl = div(
-    `color:${accent};font-size:${theme.typography.sizes.metric}px;font-weight:${theme.typography.weights.heading};line-height:1.2;letter-spacing:-0.02em;font-variant-numeric:tabular-nums`,
+    `color:${accent};font-size:${theme.typography.sizes.metric}px;font-weight:${theme.typography.weights.heading};line-height:1.2;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;white-space:nowrap`,
     value
   );
 
   return customizeRoot(
     jsx(Surface, {
       shadow: "sm",
-      padding: `${theme.spacing.md}px ${theme.spacing.lg}px`,
-      style: `flex:1;gap:${theme.spacing.xs}px;${align === "center" ? "align-items:center;text-align:center;" : ""}`,
+      padding: `${theme.spacing.md}px`,
+      style: `flex:1;min-width:0;gap:${theme.spacing.xs}px;${align === "center" ? "align-items:center;text-align:center;" : ""}`,
       children: valueFirst ? [valueEl, labelEl] : [labelEl, valueEl],
     }),
     props,
@@ -308,13 +308,26 @@ export function BarRow(props: BarRowProps): JSXElement {
   const theme = themeOf(props);
   const T = theme.palette;
   const { rank, label, value, percent, accent } = displayProps(props);
+  const barAccent = rank != null ? rankAccent(rank, T) : accent ?? T.accentMem;
+  const rankGradient: readonly [string, string] | undefined =
+    rank === 1
+      ? ["#fbbf24", T.accentRank]
+      : rank === 2
+      ? ["#818cf8", T.accentDisk]
+      : rank === 3
+      ? ["#34d399", T.accentCpu]
+      : barAccent.startsWith("#")
+      ? [tint(barAccent, 0.78), barAccent]
+      : undefined;
 
   return customizeRoot(
     jsx(MetricBlock, {
+      layout: "stacked",
       label: rank != null ? [rank, theme.text.rankSeparator, label] : label,
       value,
       percent,
-      accent: rank != null ? rankAccent(rank, T) : accent ?? T.accentMem,
+      accent: barAccent,
+      ...(rankGradient ? { gradient: rankGradient } : {}),
     }),
     props,
     theme,
@@ -338,7 +351,7 @@ export function TopicItem(props: TopicItemProps): JSXElement {
       align: "flex-start",
       children: [
         div(
-          `display:flex;width:22px;min-width:22px;color:${T.textMuted};font-size:${theme.typography.sizes.body}px;line-height:${theme.typography.lineHeight};text-align:right;flex-shrink:0`,
+          `display:flex;align-items:center;justify-content:center;width:22px;height:22px;min-width:22px;border-radius:999px;background:${tint(T.accentMem, 0.12)};color:${T.accentMem};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.heading};flex-shrink:0;font-variant-numeric:tabular-nums`,
           index
         ),
         column(
@@ -415,7 +428,7 @@ export function ProfileRow(props: ProfileRowProps): JSXElement {
       children: [
         index != null
           ? div(
-              `display:flex;width:28px;min-width:28px;color:${T.textMuted};font-size:${theme.typography.sizes.body}px;line-height:${theme.typography.lineHeight};text-align:right;flex-shrink:0`,
+              `display:flex;align-items:center;justify-content:center;width:24px;height:24px;min-width:24px;border-radius:999px;background:${tint(T.accentDisk, 0.12)};color:${T.accentDisk};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.heading};flex-shrink:0;font-variant-numeric:tabular-nums`,
               index
             )
           : null,
