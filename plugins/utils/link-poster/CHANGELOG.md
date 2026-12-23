@@ -1,5 +1,15 @@
 # @zhin.js/plugin-link-poster
 
+## 1.1.60
+
+### Patch Changes
+
+- 066631e: Upgrade `@pixel.js/shotium` peer/dev dependency to `^0.15.0` (single-file embedded resource packs, concurrent raster/encode pipeline, native HEIC/HEIF decoding, and clean shutdown without empty `locales/` directories).
+- Updated dependencies [17a7797]
+- Updated dependencies [066631e]
+  - @zhin.js/components@1.2.7
+  - @zhin.js/core@1.16.1
+
 ## 1.1.59
 
 ### Patch Changes

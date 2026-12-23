@@ -1,5 +1,14 @@
 # @zhin.js/adapter-ipad-wechat
 
+## 0.0.30
+
+### Patch Changes
+
+- Updated dependencies [e788819]
+  - @zhin.js/client@1.5.20
+  - @zhin.js/adapter@1.6.21
+  - @zhin.js/core@1.16.1
+
 ## 0.0.29
 
 ### Patch Changes

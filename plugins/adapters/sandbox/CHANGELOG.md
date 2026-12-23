@@ -1,5 +1,15 @@
 # @zhin.js/adapter-process
 
+## 1.3.29
+
+### Patch Changes
+
+- e788819: Plugin pages in the Console match the shell more closely. Sortable table headers line up with their cells and use the same text as other headers; a selected rail item uses the Console's one selected state; the submit button of an action dialog is solid (dangerous actions keep the red outline button), and on phones the dialog no longer leaves a gap on the right. The sandbox conversation page keeps a gap to the sidebar and top bar and uses the page panel radius. It now also follows the Console's own primary and selected colours (the send button keeps readable contrast in dark mode), and its message box shows a single focus frame instead of two.
+- Updated dependencies [e788819]
+  - @zhin.js/client@1.5.20
+  - @zhin.js/adapter@1.6.21
+  - @zhin.js/core@1.16.1
+
 ## 1.3.28
 
 ### Patch Changes

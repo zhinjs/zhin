@@ -1,5 +1,12 @@
 # @zhin.js/plugin-text-adventure
 
+## 1.1.60
+
+### Patch Changes
+
+- @zhin.js/core@1.16.1
+- @zhin.js/plugin-game-hub@1.1.60
+
 ## 1.1.59
 
 ### Patch Changes
