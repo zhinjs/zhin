@@ -1,5 +1,12 @@
 # @zhin.js/kernel
 
+## 1.8.4
+
+### Patch Changes
+
+- Updated dependencies [240a9df]
+  - @zhin.js/logger@1.3.3
+
 ## 1.8.3
 
 ### Patch Changes

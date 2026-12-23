@@ -1,5 +1,12 @@
 # create-zhin-app
 
+## 1.3.23
+
+### Patch Changes
+
+- @zhin.js/runtime@1.9.1
+- @zhin.js/kernel@1.8.4
+
 ## 1.3.22
 
 ### Patch Changes

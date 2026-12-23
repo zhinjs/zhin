@@ -1,5 +1,11 @@
 # @zhin.js/runtime
 
+## 1.9.1
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.4
+
 ## 1.9.0
 
 ### Minor Changes

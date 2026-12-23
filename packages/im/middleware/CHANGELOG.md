@@ -1,5 +1,12 @@
 # @zhin.js/middleware
 
+## 1.1.36
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.4
+- @zhin.js/permission@1.3.14
+
 ## 1.1.35
 
 ### Patch Changes

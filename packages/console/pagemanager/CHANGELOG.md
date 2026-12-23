@@ -1,5 +1,13 @@
 # @zhin.js/pagemanager
 
+## 1.3.21
+
+### Patch Changes
+
+- @zhin.js/runtime@1.9.1
+- @zhin.js/kernel@1.8.4
+- @zhin.js/console@3.2.1
+
 ## 1.3.20
 
 ### Patch Changes

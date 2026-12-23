@@ -1,5 +1,22 @@
 # @zhin.js/core
 
+## 1.16.2
+
+### Patch Changes
+
+- 240a9df: Mask more secrets in logs: values that span several lines (objects and arrays printed by `util.inspect`, YAML block scalars), also when the gateway captures them line by line; `EncodingAESKey` / `encrypt_key`; and `--token SECRET`. Browsing the `SystemLog` table with `db:select` masks rows stored before masking existed, and filters or sorts on log text leave those rows out so they cannot be used to guess a secret. `@zhin.js/logger` adds `maskLogChunk()` for line-by-line input.
+- Updated dependencies [de2fbeb]
+- Updated dependencies [240a9df]
+  - @zhin.js/command@1.5.15
+  - @zhin.js/logger@1.3.3
+  - @zhin.js/adapter@1.6.22
+  - @zhin.js/database@1.2.12
+  - @zhin.js/kernel@1.8.4
+  - @zhin.js/component@1.2.14
+  - @zhin.js/handler@1.1.35
+  - @zhin.js/middleware@1.1.36
+  - @zhin.js/permission@1.3.14
+
 ## 1.16.1
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @zhin.js/cli
 
+## 1.10.23
+
+### Patch Changes
+
+- Updated dependencies [240a9df]
+- Updated dependencies [237625f]
+  - @zhin.js/logger@1.3.3
+  - @zhin.js/gateway@1.9.23
+  - @zhin.js/http@1.9.3
+  - @zhin.js/runtime@1.9.1
+  - @zhin.js/kernel@1.8.4
+  - @zhin.js/console@3.2.1
+  - @zhin.js/pagemanager@1.3.21
+  - create-zhin-app@1.3.23
+
 ## 1.10.22
 
 ### Patch Changes

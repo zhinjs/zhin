@@ -1,5 +1,14 @@
 # @zhin.js/plugin-lottery
 
+## 1.1.49
+
+### Patch Changes
+
+- @zhin.js/console@3.2.1
+- @zhin.js/skill@1.1.34
+- @zhin.js/tool@1.1.39
+- @zhin.js/client@1.5.21
+
 ## 1.1.48
 
 ### Patch Changes
