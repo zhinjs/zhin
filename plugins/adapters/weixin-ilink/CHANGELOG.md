@@ -1,5 +1,11 @@
 # @zhin.js/adapter-weixin-ilink
 
+## 1.2.27
+
+### Patch Changes
+
+- d811d43: fix(adapters): fix undefined message keys causing blank menu items and action buttons in QQ and Weixin iLink account cards
+
 ## 1.2.26
 
 ### Patch Changes
