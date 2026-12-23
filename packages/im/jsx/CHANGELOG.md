@@ -1,5 +1,13 @@
 # @zhin.js/jsx
 
+## 1.1.22
+
+### Patch Changes
+
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- Updated dependencies [3fb6992]
+  - @zhin.js/im@1.3.6
+
 ## 1.1.21
 
 ### Patch Changes

@@ -1,5 +1,41 @@
 # create-zhin-app
 
+## 1.3.22
+
+### Patch Changes
+
+- 9f62aca: `@zhin.js/agent-feature`, `@zhin.js/mcp-feature` and `@zhin.js/prompt-section` are merged into `@zhin.js/agent` and removed. Their APIs now come from `@zhin.js/agent/feature/agent`, `@zhin.js/agent/feature/mcp` and `@zhin.js/agent/feature/prompt-section` (`defineAgentPromptSection` is also exported by `@zhin.js/agent` and `zhin.js/agent`), and the providers are the named providers `agent`, `mcp` and `prompt-section` of `@zhin.js/agent`: reference them as `{ "package": "@zhin.js/agent", "feature": "<name>" }` in `zhin.features`.
+
+  `@zhin.js/agent` stays an optional install tier: the official adapters list it as an optional peer and mount the `agent` Feature with `"optional": true`, and the references inferred from `agents/`, `mcps/` and `prompt-sections/` are optional, so a project without the Agent loads those plugins and skips the directories. The AI setup wizard declares `{ package: '@zhin.js/agent', feature: 'prompt-section' }` instead of installing `@zhin.js/prompt-section`, and the Console's Prompt Section listing no longer imports the Agent at all.
+
+- 9cf4313: `@zhin.js/html-renderer` and `@zhin.js/tailwind` are merged into `@zhin.js/components` as the `/html` and `/tailwind` subpaths, with unchanged exports.
+
+  **Action needed if you installed `@zhin.js/html-renderer`:** the native engine `@pixel.js/shotium` is now an optional peer of `@zhin.js/components`. Replace the old dependency with `pnpm add @zhin.js/components@latest @pixel.js/shotium` (earlier `@zhin.js/components` releases have no `/html`); without the engine, outbound HTML falls back to text. The instance logs a warning at startup when it still finds the old package, `zhin doctor` asks for the two new packages (`--fix` writes them), and `zhin doctor` / `zhin migrate` list both old packages with the imports to rewrite.
+
+- b9c4e0c: `@zhin.js/page` and `@zhin.js/layout` are merged into `@zhin.js/console` and removed. Their providers are now the named providers `page` and `layout` of `@zhin.js/console` (subpaths `@zhin.js/console/feature/page` and `@zhin.js/console/feature/layout`, Node only): reference them as `{ "package": "@zhin.js/console", "feature": "page" }` in `zhin.features`, and import `definePage` from `@zhin.js/console/plugin` (`zhin doctor` / `zhin migrate` rewrite `@zhin.js/page` imports there). The wire-contract entries (`@zhin.js/console`, `/plugin`, `/entries`) still import nothing; only the `/feature/*` subpaths use `@zhin.js/kernel`, now the package's single dependency.
+
+  Official plugins and adapters with Console pages depend on `@zhin.js/console` instead of the two removed packages, and new projects from `create-zhin-app` no longer install them.
+
+- d14eaf0: New projects include the Sandbox adapter unless `--adapter` lists others, so the first onboarding step ("try a chat") opens a working chat. `zhin new` mounts the created plugin in the project configuration, and `zhin create` run in a bot project only changes `package.json` when the capability is not built into `zhin.js` (tools go to `dependencies`).
+- 76fe303: `@zhin.js/scaffold-wizard` is merged into `create-zhin-app` as the `create-zhin-app/wizard` subpath. The exports are unchanged: replace the import and drop the old dependency. `create-zhin-app` now packs the release version ranges it writes into new projects itself. `zhin doctor` and `zhin migrate` list the old package and point at each import to rewrite.
+
+  If `pnpm-workspace.yaml` sets `minimumReleaseAge` and exempts Zhin with `minimumReleaseAgeExclude: ['zhin.js', '@zhin.js/*']`, add `create-zhin-app` to that list: the CLI and the gateway now depend on it, and the `@zhin.js/*` pattern does not cover it.
+
+- Updated dependencies [9f62aca]
+- Updated dependencies [9cf4313]
+- Updated dependencies [b9c4e0c]
+- Updated dependencies [a0b9ba5]
+- Updated dependencies [38b1085]
+- Updated dependencies [69de0ad]
+- Updated dependencies [0a440bc]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+- Updated dependencies [eceb86d]
+  - @zhin.js/runtime@1.9.0
+  - @zhin.js/kernel@1.8.3
+
 ## 1.3.21
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @zhin.js/host-http
 
+## 1.9.2
+
+### Patch Changes
+
+- 8246bb4: Console chat reads only the requested page of a conversation instead of its whole stored history, and the inbox tables get the indexes for it, so opening a chat no longer slows down as messages accumulate.
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- 461fefd: Credential-free local access no longer extends to web pages from other origins: before the first owner exists, the Host also checks the request's `Origin` and `Host` (local names and `http.corsOrigins` are accepted), and adapter sockets check `Origin`, and MCP and A2A check both. Login throttling counts password checks that are still running.
+- 4c38c63: The Console media proxy and scheduled webhook actions connect only to the addresses their SSRF check approved, through the new `pinnedFetch` in `@zhin.js/kernel`, instead of resolving the host name again.
+- Updated dependencies [9cf4313]
+- Updated dependencies [b9c4e0c]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/console@3.2.0
+
 ## 1.9.1
 
 ### Patch Changes

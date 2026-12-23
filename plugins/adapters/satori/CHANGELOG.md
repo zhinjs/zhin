@@ -1,5 +1,49 @@
 # @zhin.js/adapter-satori
 
+## 1.1.63
+
+### Patch Changes
+
+- 8766337: Adapters no longer stay silently offline. Milky, OneBot 12, Bilibili Live and Lark long connections detect a link that died without a close and reconnect; WebSocket handshakes give up after 30 s instead of blocking the reconnect loop. Personal WeChat (iLink) receives messages again right after a new QR login instead of up to an hour later. Email decodes 8bit and split multi-byte text correctly and recovers from a dead IMAP link. Milky, Satori, WeChat MP and Lark upload requests now time out.
+- 9cf4313: `@zhin.js/html-renderer` and `@zhin.js/tailwind` are merged into `@zhin.js/components` as the `/html` and `/tailwind` subpaths, with unchanged exports.
+
+  **Action needed if you installed `@zhin.js/html-renderer`:** the native engine `@pixel.js/shotium` is now an optional peer of `@zhin.js/components`. Replace the old dependency with `pnpm add @zhin.js/components@latest @pixel.js/shotium` (earlier `@zhin.js/components` releases have no `/html`); without the engine, outbound HTML falls back to text. The instance logs a warning at startup when it still finds the old package, `zhin doctor` asks for the two new packages (`--fix` writes them), and `zhin doctor` / `zhin migrate` list both old packages with the imports to rewrite.
+
+- b9c4e0c: `@zhin.js/page` and `@zhin.js/layout` are merged into `@zhin.js/console` and removed. Their providers are now the named providers `page` and `layout` of `@zhin.js/console` (subpaths `@zhin.js/console/feature/page` and `@zhin.js/console/feature/layout`, Node only): reference them as `{ "package": "@zhin.js/console", "feature": "page" }` in `zhin.features`, and import `definePage` from `@zhin.js/console/plugin` (`zhin doctor` / `zhin migrate` rewrite `@zhin.js/page` imports there). The wire-contract entries (`@zhin.js/console`, `/plugin`, `/entries`) still import nothing; only the `/feature/*` subpaths use `@zhin.js/kernel`, now the package's single dependency.
+
+  Official plugins and adapters with Console pages depend on `@zhin.js/console` instead of the two removed packages, and new projects from `create-zhin-app` no longer install them.
+
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- 2158537: **Behaviour change on upgrade:** OneBot12, Milky, NapCat, Satori and Lark webhooks refuse callbacks from other hosts, containers or reverse proxies until a credential is configured. Set `access_token` (OneBot12, Milky, NapCat), `token` (Satori), or `verificationToken` / `encryptKey` (Lark) and enter the same value on the platform; without one, only direct loopback callbacks are accepted, as the reverse WebSocket modes already do.
+
+  NapCat's signed HTTP reports are accepted. Telegram registers a secret derived from the bot token when `webhook.secretToken` is omitted. WeChat MP rejects unencrypted messages in secure mode, and every callback while `encodingAESKey` is missing there.
+
+- Updated dependencies [f7b2ca2]
+- Updated dependencies [45f7170]
+- Updated dependencies [9cf4313]
+- Updated dependencies [8246bb4]
+- Updated dependencies [b9c4e0c]
+- Updated dependencies [a0b9ba5]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [461fefd]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [2bd3c96]
+- Updated dependencies [4c38c63]
+- Updated dependencies [14027f4]
+- Updated dependencies [f8f7a0a]
+- Updated dependencies [cb23d26]
+  - @zhin.js/adapter@1.6.21
+  - @zhin.js/core@1.16.0
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/http@1.9.2
+  - @zhin.js/console@3.2.0
+  - @zhin.js/im@1.3.6
+  - @zhin.js/client@1.5.19
+
 ## 1.1.62
 
 ### Patch Changes

@@ -1,5 +1,29 @@
 # @zhin.js/plugin-link-poster
 
+## 1.1.59
+
+### Patch Changes
+
+- 9cf4313: `@zhin.js/html-renderer` and `@zhin.js/tailwind` are merged into `@zhin.js/components` as the `/html` and `/tailwind` subpaths, with unchanged exports.
+
+  **Action needed if you installed `@zhin.js/html-renderer`:** the native engine `@pixel.js/shotium` is now an optional peer of `@zhin.js/components`. Replace the old dependency with `pnpm add @zhin.js/components@latest @pixel.js/shotium` (earlier `@zhin.js/components` releases have no `/html`); without the engine, outbound HTML falls back to text. The instance logs a warning at startup when it still finds the old package, `zhin doctor` asks for the two new packages (`--fix` writes them), and `zhin doctor` / `zhin migrate` list both old packages with the imports to rewrite.
+
+- ece0786: Make the official plugins survive offline accounts and stalled services. Proactive pushes that find their account offline are kept and delivered once it is back (`DeliveryRetryQueue` and `isOfflineDeliveryError`, new in `@zhin.js/kernel` / `zhin.js`); reminders and administrator RSS tasks stay scheduled instead of failing. Calendar, lottery and process-monitor requests are bounded in time. `b23.tv` links produce posters again, clean restarts are no longer counted as crashes, the repeater and keyword replies no longer swallow commands, and 60s failures tell the user the reason.
+- Updated dependencies [f7b2ca2]
+- Updated dependencies [45f7170]
+- Updated dependencies [9cf4313]
+- Updated dependencies [8246bb4]
+- Updated dependencies [a0b9ba5]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [14027f4]
+- Updated dependencies [f8f7a0a]
+- Updated dependencies [cb23d26]
+  - @zhin.js/core@1.16.0
+  - @zhin.js/components@1.2.6
+
 ## 1.1.58
 
 ### Patch Changes

@@ -1,5 +1,60 @@
 # @zhin.js/agent
 
+## 1.12.0
+
+### Minor Changes
+
+- 9f62aca: `@zhin.js/agent-feature`, `@zhin.js/mcp-feature` and `@zhin.js/prompt-section` are merged into `@zhin.js/agent` and removed. Their APIs now come from `@zhin.js/agent/feature/agent`, `@zhin.js/agent/feature/mcp` and `@zhin.js/agent/feature/prompt-section` (`defineAgentPromptSection` is also exported by `@zhin.js/agent` and `zhin.js/agent`), and the providers are the named providers `agent`, `mcp` and `prompt-section` of `@zhin.js/agent`: reference them as `{ "package": "@zhin.js/agent", "feature": "<name>" }` in `zhin.features`.
+
+  `@zhin.js/agent` stays an optional install tier: the official adapters list it as an optional peer and mount the `agent` Feature with `"optional": true`, and the references inferred from `agents/`, `mcps/` and `prompt-sections/` are optional, so a project without the Agent loads those plugins and skips the directories. The AI setup wizard declares `{ package: '@zhin.js/agent', feature: 'prompt-section' }` instead of installing `@zhin.js/prompt-section`, and the Console's Prompt Section listing no longer imports the Agent at all.
+
+### Patch Changes
+
+- 4dd97a6: Make the per-turn database work of the Agent independent of how much history is stored: the tables each AI turn looks up (`engagement_events`, `agent_sessions`, `agent_messages`, `agent_summaries`, `ai_user_profiles`, `ai_user_relations`, `ai_session_profiles`) get the missing indexes at startup, and the engagement journal and session store no longer repeat reads they already have the answer to.
+
+  Several instances sharing one PostgreSQL / MySQL database can now start at the same time while an index is still missing. A custom `AgentSessionRepository` must refresh `updated_at` in `setActiveLeafMessageId`, as the built-in ones do.
+
+- fb3cc86: Keep the prompt cache prefix intact in two places that broke it. The answer request after `prepare_reply` (streaming endpoints) now keeps the same tool list and sends `tool_choice: none` on the official DeepSeek endpoint instead of dropping the tools, and a newly loaded tool is appended after the tools already sent instead of being placed in front of the built-in ones. Other endpoints still get the answer request without tools.
+- 40d57ba: Shell checks for the Agent's `bash` tool cover more spellings: `curl` / `wget` / `dig` options whose target or file reads the URL check cannot see are refused, a sensitive path still needs confirmation when written with quotes, escapes, braces or globs, and dumping the process environment through `/proc`, `jq` or `awk` is refused like `printenv`. Ordinary requests and reads need no extra confirmation.
+- 69de0ad: Add `database.historyRetentionDays`: when set, chat history (message events, inbox messages and reactions, Agent messages and summaries) older than that many days is deleted at startup and hourly. Not set by default, which keeps everything as before.
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- 4c38c63: The Console media proxy and scheduled webhook actions connect only to the addresses their SSRF check approved, through the new `pinnedFetch` in `@zhin.js/kernel`, instead of resolving the host name again.
+- 14027f4: Clicking a quick reply of an AI answer on Slack or Discord now does what the button says: its text is handled as if the user had sent it to the bot. Before, such a click did nothing in a channel, and in a private chat the AI received an internal `[action: …]` text. A click never answers a pending confirmation, and approval commands (`approve`, `rule approve`) and the `bind`, `claim`, `role`, `feature` and `config set` / `config unset` commands have to be typed: a button that contains one does not run it. On Discord, a quick reply too long for a button is written as text instead of being cut. With an empty command prefix, a clicked quick reply now also matches commands.
+- a6781a9: A plugin's sensitive command rule stays in force when a hot reload of that plugin is rolled back.
+- 6e27b87: Send fewer uncached prompt tokens per turn: the command prefix, workspace and memory paths move from the per-turn context to the session part of the system prompt, the redundant deferred-tool count is dropped, and the prompt-mode JSON instruction sits before the scene so every conversation shares it.
+- 4ef1136: A turn that carries no runtime context keeps its marked user body and the quoted message, and a reply with an empty body no longer shows the quoted message twice.
+- d47ee5f: Start the first model request of a turn a little sooner: tool parameter schemas are converted once per declared schema instead of every turn, and a project directory that is not a git repository is re-checked at most once a minute.
+- Updated dependencies [f7b2ca2]
+- Updated dependencies [4dd97a6]
+- Updated dependencies [fb3cc86]
+- Updated dependencies [45f7170]
+- Updated dependencies [9cf4313]
+- Updated dependencies [8246bb4]
+- Updated dependencies [a0b9ba5]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [2bd3c96]
+- Updated dependencies [4c38c63]
+- Updated dependencies [14027f4]
+- Updated dependencies [f8f7a0a]
+- Updated dependencies [6e27b87]
+- Updated dependencies [cb23d26]
+- Updated dependencies [4ef1136]
+  - @zhin.js/adapter@1.6.21
+  - @zhin.js/core@1.16.0
+  - @zhin.js/database@1.2.11
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/ai@1.9.22
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/im@1.3.6
+  - @zhin.js/tool@1.1.38
+  - @zhin.js/permission@1.3.13
+  - @zhin.js/skill@1.1.33
+
 ## 1.11.23
 
 ### Patch Changes

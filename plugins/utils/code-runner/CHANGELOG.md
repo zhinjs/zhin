@@ -1,5 +1,13 @@
 # @zhin.js/plugin-code-runner
 
+## 1.2.18
+
+### Patch Changes
+
+- Updated dependencies [3fb6992]
+  - @zhin.js/tool@1.1.38
+  - @zhin.js/skill@1.1.33
+
 ## 1.2.17
 
 ### Patch Changes

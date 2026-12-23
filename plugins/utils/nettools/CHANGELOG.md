@@ -1,5 +1,13 @@
 # @zhin.js/plugin-nettools
 
+## 0.2.14
+
+### Patch Changes
+
+- Updated dependencies [3fb6992]
+  - @zhin.js/tool@1.1.38
+  - @zhin.js/skill@1.1.33
+
 ## 0.2.13
 
 ### Patch Changes

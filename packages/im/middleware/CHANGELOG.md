@@ -1,5 +1,19 @@
 # @zhin.js/middleware
 
+## 1.1.35
+
+### Patch Changes
+
+- d14eaf0: Loading errors name the file they come from and say how to fix it: missing or wrong default exports, two capabilities with the same name (both files are listed), Feature packages that are declared but not installed, and commands run outside a project.
+- Updated dependencies [9cf4313]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/permission@1.3.13
+
 ## 1.1.34
 
 ### Patch Changes

@@ -1,5 +1,60 @@
 # @zhin.js/cli
 
+## 1.10.22
+
+### Patch Changes
+
+- 9cf4313: `@zhin.js/html-renderer` and `@zhin.js/tailwind` are merged into `@zhin.js/components` as the `/html` and `/tailwind` subpaths, with unchanged exports.
+
+  **Action needed if you installed `@zhin.js/html-renderer`:** the native engine `@pixel.js/shotium` is now an optional peer of `@zhin.js/components`. Replace the old dependency with `pnpm add @zhin.js/components@latest @pixel.js/shotium` (earlier `@zhin.js/components` releases have no `/html`); without the engine, outbound HTML falls back to text. The instance logs a warning at startup when it still finds the old package, `zhin doctor` asks for the two new packages (`--fix` writes them), and `zhin doctor` / `zhin migrate` list both old packages with the imports to rewrite.
+
+- a0b9ba5: `@zhin.js/schedule-feature` is merged into `@zhin.js/core` and removed. `defineSchedule` and the rest of its exports now come from `@zhin.js/core/feature/schedule` (`zhin.js/schedule` is unchanged), and the schedule Feature provider is the named provider `schedule` of `@zhin.js/core`: reference it as `{ "package": "@zhin.js/core", "feature": "schedule" }` in `zhin.features`, or omit `features` and let a `schedules/` directory infer it. Convention inference, `zhin create`, `zhin plugin check` and `zhin doctor` / `zhin migrate` (retired-package list) follow the new reference.
+
+  A plugin with a `schedules/` directory and no `zhin.features` list now needs `@zhin.js/core` as a dependency (or optional peer) instead of `@zhin.js/schedule-feature`; a plugin that still depends only on the removed package fails to load with a missing-dependency error, and `zhin doctor` names the fix. Root apps need nothing: they get the schedule provider through `zhin.js`.
+
+- 38b1085: Start faster and stay smaller. The gateway (`zhin start`) no longer loads the whole CLI command tree. The host config schema validates without Ajv again (`if` / `then` / `else` and `multipleOf` are now supported natively). From the second start on, unchanged project `.ts` / `.tsx` files and (with `--no-watch`) unchanged Console pages come from `.zhin/cache/`, so the instance keeps neither the TypeScript compiler nor Node's type stripper in memory and starts no esbuild process. Measured on minimal-bot: ready in 0.8 s instead of 1.5 s, gateway plus instance about 115–136 MB instead of 186–189 MB. Container deployments should keep `.zhin/` on a persistent volume, otherwise every start is a first start.
+- bc2523f: `@zhin.js/game-kit` 并入 `@zhin.js/plugin-game-hub`，旧包不再发布。游戏工具包改从 `@zhin.js/plugin-game-hub/kit` 导入；`zhin.features` 里的 `{ "package": "@zhin.js/game-kit" }` 改成 `{ "package": "@zhin.js/plugin-game-hub", "feature": "game" }`。依赖这个包不会自动启用大厅插件。升级时请把 `zhin.js` 和所有游戏插件一起升级：新版游戏需要同批发布的运行时，也不能和仍依赖 `@zhin.js/game-kit` 的旧版或第三方游戏同时启用（启动会报 `Conflicting Feature provider: zhin.game`）。`zhin doctor` 会提示仍在使用旧包的项目。
+- 0a440bc: Fix plugins with a `hooks/` directory and no `zhin.features` failing to load with `PackageResolutionError`: the directory no longer infers the non-existent `@zhin.js/hook-feature` package. `zhin plugin check` now warns that `hooks/` (at the root or inside a Skill / Agent) is not loaded yet.
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- d14eaf0: New projects include the Sandbox adapter unless `--adapter` lists others, so the first onboarding step ("try a chat") opens a working chat. `zhin new` mounts the created plugin in the project configuration, and `zhin create` run in a bot project only changes `package.json` when the capability is not built into `zhin.js` (tools go to `dependencies`).
+- d14eaf0: `pnpm dev` (`zhin start --foreground --watch source`) no longer retries a bot that cannot start: it names the problem once, waits, and starts again when a source or configuration file is saved. The Console setup link is printed last, a taken port and a stale control socket say what to do, and internal JSON lines no longer appear in interactive terminals.
+- d14eaf0: Loading errors name the file they come from and say how to fix it: missing or wrong default exports, two capabilities with the same name (both files are listed), Feature packages that are declared but not installed, and commands run outside a project.
+- eceb86d: A package can ship several named Feature providers: `zhin.providers` lists each provider's `entry` (and an optional `featureApi`, defaulting to the package's), and a Plugin references one as `{ "package": "...", "feature": "<name>" }` in `zhin.features`. A Feature package with only named providers may omit `entry`, and a Plugin package may ship named providers next to its own entry. The Runtime keys providers by package root plus provider name (`FeatureRequirementNode.key`), so each loads, hot-reloads and mounts on its own; `selectFeatureProvider` / `featureProviderKey` are exported for tooling. Existing single-entry Feature packages are unchanged.
+
+  A package may reference its own named providers without listing itself as a dependency (also accepted by `zhin plugin check`), and a change to a named provider's `featureApi` restarts the process like a package-level `featureApi` change.
+
+- 76fe303: `@zhin.js/scaffold-wizard` is merged into `create-zhin-app` as the `create-zhin-app/wizard` subpath. The exports are unchanged: replace the import and drop the old dependency. `create-zhin-app` now packs the release version ranges it writes into new projects itself. `zhin doctor` and `zhin migrate` list the old package and point at each import to rewrite.
+
+  If `pnpm-workspace.yaml` sets `minimumReleaseAge` and exempts Zhin with `minimumReleaseAgeExclude: ['zhin.js', '@zhin.js/*']`, add `create-zhin-app` to that list: the CLI and the gateway now depend on it, and the `@zhin.js/*` pattern does not cover it.
+
+- Updated dependencies [f7b2ca2]
+- Updated dependencies [9f62aca]
+- Updated dependencies [9cf4313]
+- Updated dependencies [8246bb4]
+- Updated dependencies [b9c4e0c]
+- Updated dependencies [a0b9ba5]
+- Updated dependencies [38b1085]
+- Updated dependencies [bc2523f]
+- Updated dependencies [69de0ad]
+- Updated dependencies [0a440bc]
+- Updated dependencies [3fb6992]
+- Updated dependencies [461fefd]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+- Updated dependencies [eceb86d]
+- Updated dependencies [76fe303]
+  - @zhin.js/gateway@1.9.22
+  - @zhin.js/runtime@1.9.0
+  - create-zhin-app@1.3.22
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/http@1.9.2
+  - @zhin.js/console@3.2.0
+  - @zhin.js/pagemanager@1.3.20
+
 ## 1.10.21
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # @zhin.js/adapter
 
+## 1.6.21
+
+### Patch Changes
+
+- f7b2ca2: `@zhin.js/adapter-onebot-events` is merged into `@zhin.js/adapter` as the `@zhin.js/adapter/onebot` subpath. The exports are unchanged and no longer pull in `@zhin.js/core`: replace the import and drop the old dependency. `composeSideEventName`, `parseSideEventName`, `sideEventConversation` and `senderFromId` now live in `@zhin.js/adapter`; `@zhin.js/core` keeps re-exporting them. `zhin doctor` and `zhin migrate` list the old package and point at each import to rewrite.
+- 45f7170: Messages with buttons a platform cannot show are no longer refused as a whole. KOOK sends disabled buttons as buttons without an event and splits rows wider than four. DingTalk without a card template (or without an inbound message yet) sends buttons as numbered text, and with a template writes disabled and extra buttons as text. Lark sends Markdown prompts together with their buttons and disables disabled buttons; rows wider than five are split. KOOK, Telegram, Lark and DingTalk write quick replies of an AI answer as numbered text. A number that labels an older keyboard no longer answers a confirmation or selection prompt; the prompt is asked again. Endpoints can narrow native buttons per conversation with `EndpointHooks.interactiveLimits`.
+- 3fb6992: Rename `@zhin.js/im-contract` to `@zhin.js/im` (package regrouping: core packages carry one-word names). The exports and the `/interaction` subpath are unchanged; the old package is removed from the repository with no re-export shell. `zhin doctor` / `zhin migrate` list `@zhin.js/im-contract` as renamed and rewrite its imports (`docs/migrations/retired-packages.md`). Dependents only switch the dependency and their imports.
+- 2bd3c96: Discord、KOOK、Slack 的平台接口连不上时（DNS 解析失败、连接被拒绝、网络不可达），发送失败现在报告为「离线、确定没发出」（`endpoint_disconnected` / `not_sent`），官方插件的掉线补发因此对它们生效；请求可能已经发出的失败，以及分不清是连接还是响应阶段的请求超时，仍然是「结果不明」，不会补发。`@zhin.js/adapter` 新增 `createEndpointOperation({ singleAttempt })` 和 `endpointUnreachableError`，供单次请求、不自动重试的适配器使用。
+- Updated dependencies [9cf4313]
+- Updated dependencies [69de0ad]
+- Updated dependencies [3fb6992]
+- Updated dependencies [d14eaf0]
+- Updated dependencies [ece0786]
+- Updated dependencies [4c38c63]
+  - @zhin.js/kernel@1.8.3
+  - @zhin.js/im@1.3.6
+
 ## 1.6.20
 
 ### Patch Changes
