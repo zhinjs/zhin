@@ -199,7 +199,7 @@ describe('release and pin', () => {
     await put('package.json', manifest);
     const plan = readZhinOverrides(root);
     expect(plan.entries.map(entry => [entry.key, entry.line])).toEqual([['zhin.js', 11]]);
-    expect(pinZhinOverrides(root, plan).then(result => result.manual)).resolves.toEqual([expect.stringContaining('请手动修改 package.json:11')]);
+    await expect(pinZhinOverrides(root, plan).then(result => result.manual)).resolves.toEqual([expect.stringContaining('请手动修改 package.json:11')]);
   });
 
   it('leaves a block-scalar value for a manual edit and cuts nothing else (#1250 第 56 批)', async () => {

@@ -25,7 +25,9 @@ export type PluginStackRanges = Record<PluginStackPackage, string>;
 export const PLUGIN_TOOLING_RANGES = {
   '@types/node': '^26.1.2',
   typescript: '^6.0.3',
-  vitest: '^4.1.12',
+  vitest: '^5.1.2',
+  // Vitest's required peer: package managers that do not install peers would leave it out.
+  vite: '^6.4.6',
   rimraf: '^6.1.4',
 } as const;
 
