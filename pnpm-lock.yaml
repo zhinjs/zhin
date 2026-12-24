@@ -1185,6 +1185,9 @@ importers:
       js-yaml:
         specifier: ^5.4.1
         version: 5.5.0
+      undici:
+        specifier: ^8.12.2
+        version: 8.12.3
     devDependencies:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.0

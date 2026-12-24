@@ -37,6 +37,7 @@ import { DatabaseInferenceRepository } from './repository.js';
 import { InferenceCredentialStore, type EnvironmentExpressionSource, type OAuthExchangeFailure } from './credentials.js';
 import { HostAccountRuntime } from './account-runtime.js';
 import { createProviderNetwork, matchesProviderTarget } from './network.js';
+import { createHostModelTransport } from './host-proxy.js';
 import { InferenceManagementService, InferenceManagementError, inferencePurposeEffects, type AmbientDeploymentView, type InferencePurposeEffect } from './management.js';
 import type { AccountStatusView } from './account-runtime-helpers.js';
 import { pruneInferenceFailures, type InferenceFailureJournal } from './failure-journal.js';
@@ -156,6 +157,7 @@ export class HostInference {
   readonly #resources = new ProviderBindingResourceOwner(() =>
     getLogger('inference').warn('Provider state cleanup failed')
   );
+  readonly #hostTransport = createHostModelTransport();
   constructor(private readonly options: HostInferenceOptions) {
     this.rootId = resolve(options.projectRoot);
     this.hostOwnerId = hostModelOwnerId(options.projectRoot);
@@ -196,6 +198,7 @@ export class HostInference {
             service,
             definition,
             hostOwnerId: this.hostOwnerId,
+            hostFetch: this.#hostTransport.fetch,
             purpose: purpose ?? 'authentication',
             retainTransportState,
           }),
@@ -436,6 +439,7 @@ export class HostInference {
                 service,
                 definition: execution.driver,
                 hostOwnerId: this.hostOwnerId,
+                hostFetch: this.#hostTransport.fetch,
                 purpose: 'inference',
                 beforeSubmit: submit,
                 retainTransportState,
@@ -576,6 +580,7 @@ export class HostInference {
                 service,
                 definition: driver,
                 hostOwnerId: this.hostOwnerId,
+                hostFetch: this.#hostTransport.fetch,
                 purpose: 'discovery',
                 beforeSubmit,
                 retainTransportState,
@@ -699,6 +704,10 @@ export class HostInference {
   }
   async close(): Promise<void> {
     this.#resources.retire();
-    await this.accounts.close();
+    try {
+      await this.accounts.close();
+    } finally {
+      await this.#hostTransport.close();
+    }
   }
 }
