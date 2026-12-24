@@ -94,6 +94,15 @@ describe("safe Markdown JSX", () => {
     expect(html).toContain("rgba(15,23,42,0.07)");
   });
 
+  it.each([
+    ["tight", "- [x] done\n- [ ] waiting"],
+    ["loose", "- [x] done\n\n- [ ] waiting"],
+  ])("draws one checkbox per item in a %s task list", async (_, source) => {
+    const html = await htmlOf(source);
+    expect(htmlTextContent(html)).not.toMatch(/\[[ x]\]/);
+    expect(html.match(/stroke-linecap="round"/g)).toHaveLength(1);
+  });
+
   it("uses scoped theme and local root style without rewriting parser input", async () => {
     const html = await renderToHtml(
       jsx(ThemeProvider, {
@@ -135,6 +144,13 @@ describe("safe Markdown JSX", () => {
     await expect(htmlOf("paragraph\n\n".repeat(5_001))).rejects.toThrow(
       "maximum token count"
     );
+  });
+
+  it.each([
+    ["blank lines", "# h\n\n", 3_500],
+    ["checkboxes", "- [x] t\n", 3_000],
+  ])("does not count %s against the token limit", async (_, line, count) => {
+    await expect(htmlOf(line.repeat(count))).resolves.toContain("<div");
   });
 
   it("renders a nested document including fenced code through real Chromium PNG", async () => {

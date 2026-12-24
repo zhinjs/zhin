@@ -94,7 +94,7 @@
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/runtime": "workspace:*",
     "create-zhin-app": "workspace:*",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.10",
     "fs-extra": "^11.4.0",
     "semver": "^7.8.6",
     "tsx": "^4.23.1",

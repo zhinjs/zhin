@@ -58,7 +58,7 @@
     "@zhin.js/im": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "imhelper": "1.0.10",
-    "lucide-react": "^0.525.0",
+    "lucide-react": "^1.16.0",
     "ws": "^8.21.1"
   },
   "devDependencies": {

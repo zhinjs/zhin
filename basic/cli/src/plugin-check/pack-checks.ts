@@ -9,7 +9,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { currentRuntime, type ChildCommand } from '@zhin.js/kernel/js-runtime';
 import { pathToFileURL } from 'node:url';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import {
   findBrokenPackImports,
   findPackLayoutProblems,

@@ -71,6 +71,12 @@ function safeHref(source: string): string | undefined {
   return href;
 }
 
+/** Tokens without output; they do not count against {@link MAX_TOKEN_COUNT}. */
+function rendersNothing(token: Token): boolean {
+  // A list item draws its own checkbox marker.
+  return token.type === "space" || token.type === "def" || token.type === "checkbox";
+}
+
 class MarkdownTree {
   private remaining = MAX_TOKEN_COUNT;
   constructor(private readonly theme: ComponentTheme) {}
@@ -88,6 +94,7 @@ class MarkdownTree {
 
   private inline(tokens: readonly Token[], depth: number): JSXRenderable[] {
     return tokens.map((token) => {
+      if (rendersNothing(token)) return null;
       this.check(depth);
       const theme = this.theme;
       switch (token.type) {
@@ -167,12 +174,10 @@ class MarkdownTree {
 
   blocks(tokens: readonly Token[], depth = 0, tight = false): JSXRenderable[] {
     return tokens.map((token) => {
+      if (rendersNothing(token)) return null;
       this.check(depth);
       const theme = this.theme;
       switch (token.type) {
-        case "space":
-        case "def":
-          return null;
         case "paragraph":
           return this.textBlock(
             this.inline((token as Tokens.Paragraph).tokens, depth + 1),

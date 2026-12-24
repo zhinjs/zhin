@@ -29,7 +29,7 @@
   "dependencies": {
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/runtime": "workspace:*",
-    "chalk": "^5.6.2",
+    "chalk": "^6.0.1",
     "fs-extra": "^11.4.0",
     "inquirer": "^14.0.2",
     "qrcode": "^1.5.4",

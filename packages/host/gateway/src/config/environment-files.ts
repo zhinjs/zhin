@@ -37,7 +37,7 @@ export async function writeEnvFile(projectRoot: string, filename: string, conten
 // ---------------------------------------------------------------------------------------------
 // Parsing. The process reads `.env` with dotenv's `parse`, so the Console's view of the file must be
 // exactly dotenv's: the same assignments, with the same values. `DOTENV_LINE` is dotenv's own line
-// pattern (dotenv 17, `lib/main.js` `LINE`) with two extra capture groups (the separator and the
+// pattern (dotenv, `LINE`) with two extra capture groups (the separator and the
 // value) and match indices; `scanEnv` runs it the way `parse` does (`\r\n` / `\r` read as `\n`) and
 // maps every match back to the bytes of the file. Anything dotenv does not read as an assignment is
 // text (comments, blank and stray lines). The tests compare this scan with `parse` itself.
@@ -67,7 +67,7 @@ interface EnvScan {
   readonly texts: readonly { readonly start: number; readonly end: number }[];
 }
 
-/** dotenv's value rules, applied to the captured value (see `parse` in dotenv's `lib/main.js`). */
+/** dotenv's value rules, applied to the captured value (see dotenv's `parse`). */
 function dotenvValue(captured: string): string {
   let value = captured.trim();
   const maybeQuote = value[0];
