@@ -23,7 +23,9 @@ function trackedDispatcher(open: OpenSocket): SlackDispatcher {
   const connecting = new Set<Socket>();
   const sockets = new Set<Socket>();
   let connectError: Error | undefined;
-  const dispatcher = new Agent({ connect(target, callback) {
+  // Without `allowH2: false` the pool holds back requests until the first connection shows whether the host
+  // speaks HTTP/2, and would send them on new connections after `destroy()`.
+  const dispatcher = new Agent({ allowH2: false, connect(target, callback) {
     connectError = undefined;
     const opening = open(target, (...[error, socket]) => {
       if (opening) connecting.delete(opening);

@@ -9,7 +9,7 @@ async function silentServer() {
   const server = net.createServer(socket => { accepted.push(socket); socket.on('error', () => {}); socket.resume(); });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return { accepted, server, port: (server.address() as AddressInfo).port,
+  return { accepted, port: (server.address() as AddressInfo).port,
     async close() { for (const socket of accepted) socket.destroy(); server.close(); await once(server, 'close'); } };
 }
 
@@ -17,17 +17,17 @@ it.each([
   ['direct', (port: number) => ({ stream: createDirectDispatcher(), url: `https://127.0.0.1:${port}/` })],
   ['loopback', (port: number) => ({
     stream: createLoopbackDispatcher({ hostname: 'slack.test', port, reject: host => new Error(host) }), url: 'https://slack.test/' })],
-])('%s dispatcher: destroy() closes a connection that is still in its handshake and fails its request', async (_name, create) => {
+])('%s dispatcher: destroy() closes connections that are still in their handshake and fails every request', async (_name, create) => {
   const silent = await silentServer();
   const { stream, url } = create(silent.port);
   try {
-    const connected = once(silent.server, 'connection');
-    const request = fetch(url, { dispatcher: stream.dispatcher }).then(() => undefined, error => error as Error);
-    await connected;
-    const closed = once(silent.accepted[0]!, 'close');
+    const requests = [1, 2, 3].map(() =>
+      fetch(url, { dispatcher: stream.dispatcher }).then(() => undefined, error => error as Error));
+    await vi.waitFor(() => expect(silent.accepted).toHaveLength(3));
     stream.destroy();
-    await closed;
-    expect((await request)?.cause).toMatchObject({ message: 'Slack connection closed' });
+    for (const error of await Promise.all(requests)) expect(error?.cause).toMatchObject({ message: 'Slack connection closed' });
+    await vi.waitFor(() => expect(silent.accepted.every(socket => socket.closed)).toBe(true));
+    expect(silent.accepted).toHaveLength(3);
   } finally {
     stream.destroy();
     await silent.close();
