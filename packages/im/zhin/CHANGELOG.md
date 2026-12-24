@@ -1,5 +1,24 @@
 # zhin.js
 
+## 1.11.26
+
+### Patch Changes
+
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/database@1.2.13
+  - @zhin.js/http@1.9.4
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/console@3.2.2
+  - @zhin.js/command@1.5.16
+  - @zhin.js/component@1.2.15
+  - @zhin.js/middleware@1.1.37
+  - @zhin.js/permission@1.3.15
+
 ## 1.11.25
 
 ### Patch Changes

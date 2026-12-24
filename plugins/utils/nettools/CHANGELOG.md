@@ -1,5 +1,13 @@
 # @zhin.js/plugin-nettools
 
+## 0.2.16
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+
 ## 0.2.15
 
 ### Patch Changes

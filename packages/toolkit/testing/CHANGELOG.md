@@ -1,5 +1,11 @@
 # @zhin.js/plugin-test-kit
 
+## 1.0.18
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+
 ## 1.0.17
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @zhin.js/adapter-email
 
+## 1.1.64
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+  - @zhin.js/client@1.5.22
+
 ## 1.1.63
 
 ### Patch Changes

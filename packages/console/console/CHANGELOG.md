@@ -1,5 +1,11 @@
 # @zhin.js/console
 
+## 3.2.2
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+
 ## 3.2.1
 
 ### Patch Changes

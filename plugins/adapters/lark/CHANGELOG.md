@@ -1,5 +1,23 @@
 # @zhin.js/adapter-lark
 
+## 1.1.65
+
+### Patch Changes
+
+- 734d8da: chore(deps): upgrade the Lark adapter's Undici to 8 and generate new plugins with Vitest 5
+- 8e24984: fix(adapters): refuse Lark `webApiProxy` and Discord `restApiProxy` on runtimes without Undici dispatchers (Bun) instead of silently connecting to the real host
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/http@1.9.4
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+  - @zhin.js/client@1.5.22
+
 ## 1.1.64
 
 ### Patch Changes

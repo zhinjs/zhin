@@ -1,5 +1,14 @@
 # @zhin.js/plugin-link-poster
 
+## 1.1.62
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/components@1.2.8
+  - @zhin.js/core@1.16.3
+
 ## 1.1.61
 
 ### Patch Changes

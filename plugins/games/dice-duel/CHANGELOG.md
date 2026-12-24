@@ -1,5 +1,14 @@
 # @zhin.js/plugin-dice-duel
 
+## 1.1.62
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [9255720]
+  - @zhin.js/plugin-game-hub@1.1.62
+  - @zhin.js/core@1.16.3
+
 ## 1.1.61
 
 ### Patch Changes

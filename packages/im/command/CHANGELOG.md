@@ -1,5 +1,12 @@
 # @zhin.js/command
 
+## 1.5.16
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+- @zhin.js/permission@1.3.15
+
 ## 1.5.15
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @zhin.js/plugin-roulette
 
+## 0.1.51
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [9255720]
+  - @zhin.js/plugin-game-hub@1.1.62
+  - @zhin.js/core@1.16.3
+
 ## 0.1.50
 
 ### Patch Changes

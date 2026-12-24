@@ -1,5 +1,11 @@
 # @zhin.js/handler
 
+## 1.1.36
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+
 ## 1.1.35
 
 ### Patch Changes
