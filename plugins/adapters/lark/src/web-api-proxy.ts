@@ -1,5 +1,6 @@
 import { Agent, fetch as dispatcherFetch } from 'undici';
 import tls from 'node:tls';
+import { AdapterManagementError } from 'zhin.js/adapter';
 import type { LarkFetch } from './endpoint.js';
 
 export interface LarkWebApiProxy { readonly port: number }
@@ -15,9 +16,9 @@ export function validateLarkWebApiProxy(value: LarkWebApiProxy): void {
 export function createLarkWebApiTransport(proxy: LarkWebApiProxy) {
   validateLarkWebApiProxy(proxy);
   // Some runtimes (Bun) replace `undici` with a stub whose Agent never calls `connect`: requests would
-  // silently go to the real host. Refuse instead.
+  // silently go to the real host. Refuse instead; `unsupported` also stops the start retries.
   if (typeof Agent.prototype.dispatch !== 'function') {
-    throw new Error('Lark webApiProxy needs Undici dispatchers, which this JavaScript runtime does not support; run Zhin on Node.js');
+    throw new AdapterManagementError('unsupported', 'Lark webApiProxy needs Undici dispatchers, which this JavaScript runtime does not support; run Zhin on Node.js');
   }
   const port = proxy.port;
   const sockets = new Set<tls.TLSSocket>();
