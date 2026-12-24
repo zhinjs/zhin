@@ -181,6 +181,19 @@ zhin ai account test <账号 id>
 
 这些命令只经本机网关执行，写入 Console 审计（只记录账号 id 与变量名），不回显值。`rename-env` 也接受全局 owner 的 Console 会话（同样受 `_API_KEY` 规则约束）。
 
+### 通过 HTTP 代理访问模型服务 {#model-proxy}
+
+启动 Zhin 的进程环境里设置了 `HTTPS_PROXY` / `HTTP_PROXY`（大小写均可）时，Host 账号的模型请求、登录授权和模型目录刷新都走该代理；`https` 目标在只有 `HTTP_PROXY` 时也用它。支持 `http`、`https` 和 `socks5` 代理地址，修改后需重启。
+
+```bash
+HTTPS_PROXY=http://127.0.0.1:7890 zhin start
+```
+
+- 本机、局域网 IP、不带点的主机名（如 Docker 里的 `ollama`）以及 `.local`、`.internal` 结尾的主机始终直连；其他要直连的主机写进 `NO_PROXY`，如 `NO_PROXY=llm.example.com`。
+- 写在项目 `.env` 里的代理变量不生效，它们必须在进程环境里。
+- 非 Host 所有者的个人账号不走代理：这些连接固定到通过安全检查的公网地址。
+- 用 Bun 运行时由 Bun 自己读取这些变量：以上直连规则不适用，本地模型服务请写进 `NO_PROXY`；只设 `HTTP_PROXY` 时 `https` 目标直连，不支持 socks 代理。
+
 ### 账号状态与测试连接
 
 - 引用 `env://` 的 Host 账号在首次实际调用前还没有凭据记录，状态显示「环境变量就绪（待首次使用）」或「环境变量未设置」，而不是「未授权」。
