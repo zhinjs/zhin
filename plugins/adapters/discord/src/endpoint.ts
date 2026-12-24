@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import nodePath from 'node:path';
+import { fetch as dispatcherFetch } from 'undici';
 import { createDiscordRestApiAgent } from './rest-api-proxy.js';
 import { createDiscordSelfProfile, createDiscordRestSelfProfile } from './self-profile.js';
 import { DiscordRestRequestError } from './rest-request-error.js';
@@ -119,7 +120,7 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
       options.config.gatewayFaultProxyUrl, options.restApiAgent ? { agent: options.restApiAgent } : {}));
     this.#logger = getAdapterLogger('discord', options.config.id);
     this.#options = options;
-    this.#fetch = options.fetch ?? globalThis.fetch;
+    this.#fetch = options.fetch ?? (options.restApiAgent ? fetchThrough(options.restApiAgent) : globalThis.fetch);
     const hooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
@@ -743,6 +744,12 @@ export class DiscordInteractionsEndpoint extends DiscordRestClient implements En
       }));
     });
   }
+}
+
+/** `fetch` over the endpoint's REST proxy agent; uses the Undici that made the agent, since Node's bundled one may not accept it. */
+function fetchThrough(dispatcher: NonNullable<DiscordEndpointOptions['restApiAgent']>): typeof globalThis.fetch {
+  return ((input: string | URL, init?: RequestInit) =>
+    dispatcherFetch(input, { ...init, dispatcher } as Parameters<typeof dispatcherFetch>[1])) as unknown as typeof globalThis.fetch;
 }
 
 async function resolveDiscordContent(
