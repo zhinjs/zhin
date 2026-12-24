@@ -174,7 +174,7 @@ Markdown 单独卡片使用 JSON 2.0，以支持行内代码；v1 `lark_md` 的�
 
 ### 飞书出站 API 受控故障代理（默认关闭）
 
-可选 `webApiProxy: { port: 18094 }` 仅改变出站 API 的 TCP 连接地址为 `127.0.0.1`。API URL、HTTP Host 和 TLS SNI 仍为 `open.feishu.cn`，始终验证证书链与该域名；不支持配置 hostname、CA 或关闭 TLS 校验。仅允许官方 `https://open.feishu.cn/open-apis`，不改变 `apiBaseUrl`，不兼容 Larksuite origin。与长连接 `streamProxy` 独立。Endpoint 停止会销毁自身 dispatcher/连接，重启可建立新连接；没有自动发送重试。
+可选 `webApiProxy: { port: 18094 }` 仅改变出站 API 的 TCP 连接地址为 `127.0.0.1`。API URL、HTTP Host 和 TLS SNI 仍为 `open.feishu.cn`，始终验证证书链与该域名；不支持配置 hostname、CA 或关闭 TLS 校验。仅允许官方 `https://open.feishu.cn/open-apis`，不改变 `apiBaseUrl`，不兼容 Larksuite origin。与长连接 `streamProxy` 独立。依赖 Undici Dispatcher，只支持 Node.js；在 Bun 上配置后 Endpoint 会报错并拒绝启动，不会改走直连。Endpoint 停止会销毁自身 dispatcher/连接，重启可建立新连接；没有自动发送重试。
 
 隔离验收启动方式（不改 `.env`）：
 

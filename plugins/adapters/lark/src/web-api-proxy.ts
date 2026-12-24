@@ -14,6 +14,11 @@ export function validateLarkWebApiProxy(value: LarkWebApiProxy): void {
 /** Per-endpoint fetch dispatcher; URL/Host/SNI remain the official Feishu identity. */
 export function createLarkWebApiTransport(proxy: LarkWebApiProxy) {
   validateLarkWebApiProxy(proxy);
+  // Some runtimes (Bun) replace `undici` with a stub whose Agent never calls `connect`: requests would
+  // silently go to the real host. Refuse instead.
+  if (typeof Agent.prototype.dispatch !== 'function') {
+    throw new Error('Lark webApiProxy needs Undici dispatchers, which this JavaScript runtime does not support; run Zhin on Node.js');
+  }
   const port = proxy.port;
   const sockets = new Set<tls.TLSSocket>();
   let active = true;

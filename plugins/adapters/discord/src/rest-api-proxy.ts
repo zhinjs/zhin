@@ -5,6 +5,11 @@ export interface DiscordRestApiProxy { readonly port: number }
 
 /** JSON REST only, fixed Discord TLS identity and loopback TCP route. */
 export function createDiscordRestApiAgent(proxy: DiscordRestApiProxy): Agent & { destroyProxy(): Promise<void> } {
+  // Some runtimes (Bun) replace `undici` with a stub whose Agent never calls `connect`: requests would
+  // silently go to the real host. Refuse instead.
+  if (typeof Agent.prototype.dispatch !== 'function') {
+    throw new Error('Discord restApiProxy needs Undici dispatchers, which this JavaScript runtime does not support; run Zhin on Node.js');
+  }
   const pending = new Set<() => void>();
   let closed = false;
   const agent = new Agent({ connect(options, callback) {
