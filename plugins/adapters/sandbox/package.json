@@ -55,7 +55,7 @@
     "@zhin.js/im": "workspace:*",
     "@zhin.js/kernel": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "lucide-react": "^0.525.0",
+    "lucide-react": "^1.16.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

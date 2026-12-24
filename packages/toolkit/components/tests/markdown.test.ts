@@ -94,6 +94,15 @@ describe("safe Markdown JSX", () => {
     expect(html).toContain("rgba(15,23,42,0.07)");
   });
 
+  it.each([
+    ["tight", "- [x] done\n- [ ] waiting"],
+    ["loose", "- [x] done\n\n- [ ] waiting"],
+  ])("draws one checkbox per item in a %s task list", async (_, source) => {
+    const html = await htmlOf(source);
+    expect(htmlTextContent(html)).not.toMatch(/\[[ x]\]/);
+    expect(html.match(/stroke-linecap="round"/g)).toHaveLength(1);
+  });
+
   it("uses scoped theme and local root style without rewriting parser input", async () => {
     const html = await renderToHtml(
       jsx(ThemeProvider, {

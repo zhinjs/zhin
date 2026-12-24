@@ -4,7 +4,7 @@
 import fs from "fs-extra";
 import path from "path";
 import * as esbuild from "esbuild";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import { formatCompact } from '@zhin.js/logger';
 import { logger } from "../utils/logger.js";
 
@@ -166,7 +166,7 @@ async function intrinsicBuildServer(cwd: string, production: boolean): Promise<v
     logger.warn(formatCompact( { cmd: "build", op: "skip_tsc", reason: "no tsconfig" }));
     return;
   }
-  const r = spawn.sync("npx", ["tsc", "-p", tsconfig, "--emitDeclarationOnly"], {
+  const r = spawnSync("npx", ["tsc", "-p", tsconfig, "--emitDeclarationOnly"], {
     cwd,
     stdio: "inherit",
     shell: false,
@@ -228,7 +228,7 @@ function runPackageBuildScript(cwd: string): void {
   const lockPnpm = fs.existsSync(path.join(cwd, "pnpm-lock.yaml"));
   const lockYarn = fs.existsSync(path.join(cwd, "yarn.lock"));
   const cmd = lockPnpm ? "pnpm" : lockYarn ? "yarn" : "npm";
-  const r = spawn.sync(cmd, ["run", "build"], { cwd, stdio: "inherit", shell: false });
+  const r = spawnSync(cmd, ["run", "build"], { cwd, stdio: "inherit", shell: false });
   if (r.status !== 0) {
     throw new Error(`${cmd} run build 失败`);
   }

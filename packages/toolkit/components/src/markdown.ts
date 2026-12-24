@@ -129,6 +129,9 @@ class MarkdownTree {
             },
             children: (token as Tokens.Codespan).text,
           });
+        case "checkbox":
+          // The list item renders its own marker.
+          return null;
         case "br":
           return "\n";
         case "link": {
@@ -172,6 +175,7 @@ class MarkdownTree {
       switch (token.type) {
         case "space":
         case "def":
+        case "checkbox": // The list item renders its own marker.
           return null;
         case "paragraph":
           return this.textBlock(

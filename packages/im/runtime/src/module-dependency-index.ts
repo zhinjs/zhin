@@ -245,7 +245,9 @@ export class ModuleDependencyIndex {
     const specifiers = commonJs ? commonJsSpecifiers(text) : [];
     try {
       const [imports] = this.#lexerParse!(text, source);
-      specifiers.push(...imports.flatMap((imported) => imported.n ? [imported.n] : []));
+      specifiers.push(...imports.flatMap((imported) =>
+        // A template-literal `import()` is reported as a glob, not as a loadable specifier.
+        imported.specifier && !(imported.type === 'dynamic' && imported.glob) ? [imported.specifier] : []));
     } catch {
       // Import analysis is an HMR optimization. Module loading remains the
       // authority for syntax diagnostics and must not be hidden by the index.

@@ -2,7 +2,7 @@
  * Bing 搜索结果 HTML 解析（参考 claude-code-best/claude-code WebSearchTool bingAdapter）
  * https://github.com/claude-code-best/claude-code/blob/main/packages/builtin-tools/src/tools/WebSearchTool/adapters/bingAdapter.ts
  */
-import he from 'he';
+import { decode } from 'he';
 import { htmlToPlainText } from '@zhin.js/core';
 import { acceptLanguageForMarket, DEFAULT_WEB_SEARCH_MARKET } from './web-search-locale.js';
 
@@ -12,10 +12,10 @@ export interface BingSearchResultRow {
   snippet?: string;
 }
 
-export const decodeHtmlEntities = (s: string): string => he.decode(s);
+export const decodeHtmlEntities = (s: string): string => decode(s);
 
 export function htmlToPlainSearchText(html: string): string {
-  return he.decode(htmlToPlainText(html));
+  return decode(htmlToPlainText(html));
 }
 
 /**
