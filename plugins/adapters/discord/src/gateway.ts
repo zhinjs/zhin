@@ -227,10 +227,11 @@ export async function toMessageCreateOptions(
 async function registerSlashCommands(
   config: ResolvedDiscordGatewayConfig,
   applicationId: string,
+  agent: REST['agent'],
   guildIds: readonly string[] = [],
 ): Promise<void> {
   if (!config.slashCommands?.length) return;
-  const rest = new REST({ version: '10' }).setToken(config.token);
+  const rest = new REST({ version: '10', agent }).setToken(config.token);
   if (config.globalCommands) {
     await rest.put(Routes.applicationCommands(applicationId), {
       body: config.slashCommands,
@@ -466,7 +467,7 @@ export async function connectDiscordGatewayClient(
           }
           if (config.enableSlashCommands && config.slashCommands?.length && client.user) {
             const guildIds = [...client.guilds.cache.values()].map((guild) => guild.id);
-            await registerSlashCommands(config, client.user.id, guildIds);
+            await registerSlashCommands(config, client.user.id, client.rest.agent, guildIds);
           }
           if (!settled) {
             settled = true;
