@@ -146,6 +146,13 @@ describe("safe Markdown JSX", () => {
     );
   });
 
+  it.each([
+    ["blank lines", "# h\n\n", 3_500],
+    ["checkboxes", "- [x] t\n", 3_000],
+  ])("does not count %s against the token limit", async (_, line, count) => {
+    await expect(htmlOf(line.repeat(count))).resolves.toContain("<div");
+  });
+
   it("renders a nested document including fenced code through real Chromium PNG", async () => {
     const source =
       '# Release\n\n**Ready** with *checks*, ~~old~~ and `const n = 0`. [Docs](https://example.com/docs)\n\n> Summary\n>\n> ```ts\n> const ready = true;\n> console.log("<safe>");\n> ```\n\n1. Verify\n   - [x] Build\n   - [ ] Publish\n\n| Check | Result |\n| --- | ---: |\n| Smoke | **Pass** |\n\n![No download](https://untrusted.example/image.png)';

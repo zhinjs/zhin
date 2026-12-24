@@ -3,7 +3,6 @@
 "@zhin.js/logger": patch
 "@zhin.js/gateway": patch
 "@zhin.js/agent": patch
-"@zhin.js/runtime": patch
 "zhin.js": patch
 "@zhin.js/components": patch
 "create-zhin-app": patch
@@ -22,4 +21,4 @@
 "@zhin.js/plugin-lottery": patch
 ---
 
-chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, es-module-lexer 3, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
