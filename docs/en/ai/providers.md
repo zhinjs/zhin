@@ -178,13 +178,14 @@ zhin ai account test <account id>
 
 ### Reaching model services through an HTTP proxy {#model-proxy}
 
-When `HTTPS_PROXY` / `HTTP_PROXY` (either case) is set in the environment of the process that starts Zhin, model requests, sign-in and model list refreshes of Host accounts go through that proxy; `https` targets also use `HTTP_PROXY` when it is the only one set. `http`, `https` and `socks5` proxy URLs are supported. Restart after a change.
+When `HTTPS_PROXY` / `HTTP_PROXY` (either case) is set in the environment of the process that starts Zhin, model requests, sign-in and model list refreshes of Host accounts go through that proxy; `https` targets also use `HTTP_PROXY` when it is the only one set. `http`, `https` and `socks5` proxy URLs are supported. After a change, run `zhin stop` and then `zhin start` (`zhin restart` only restarts the instance, which keeps the old environment). An unsupported proxy URL logs a warning and requests connect directly; socks5 user names and passwords cannot contain characters that need escaping.
 
 ```bash
 HTTPS_PROXY=http://127.0.0.1:7890 zhin start
 ```
 
 - This machine, LAN IP addresses, host names without a dot (such as `ollama` in Docker) and hosts ending in `.local` or `.internal` are always reached directly. List any other direct host in `NO_PROXY`, for example `NO_PROXY=llm.example.com`.
+- With `NODE_USE_ENV_PROXY=1` also set, Node decides by `NO_PROXY` whether the hosts above are reached directly.
 - Proxy variables in the project's `.env` have no effect; they must be in the process environment.
 - Personal accounts of other owners do not use the proxy: their connections are pinned to the public address that passed the security check.
 - On Bun, Bun itself reads these variables: the direct-connection rules above do not apply, so list local model servers in `NO_PROXY`; with only `HTTP_PROXY` set, `https` targets are reached directly, and socks proxies are not supported.

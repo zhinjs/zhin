@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -362,4 +364,20 @@ it('uses the official Command and Tool contexts through the real OpenAI SDK, Hos
     }
     expect(lease.active).toBe(true);
   } finally { lease.release(); await f.close(); }
+});
+
+it('sends model requests of Host accounts through HTTPS_PROXY', async () => {
+  const connects: string[] = [];
+  const proxy = createServer().on('connect', (request, socket) => {
+    connects.push(request.url!); socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+  });
+  await new Promise<void>(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  vi.stubEnv('HTTPS_PROXY', `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`);
+  const f = await fixture(), lease = f.snapshots.acquire();
+  try {
+    const view = f.ports.im.open({ lease, snapshots: f.snapshots, message: f.message, owner: f.root, signal: f.signal })!;
+    await expect(view.use(aiInferenceClientToken).generateImage({ request: { prompt: 'proxied' } })).rejects.toMatchObject({ code: 'transport' });
+    expect(connects).toEqual(['synthetic.test:443']); expect(f.requests).not.toHaveBeenCalled();
+    await view.close();
+  } finally { vi.unstubAllEnvs(); lease.release(); await f.close(); proxy.closeAllConnections(); await new Promise(resolve => proxy.close(resolve)); }
 });

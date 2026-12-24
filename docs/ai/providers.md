@@ -183,13 +183,14 @@ zhin ai account test <账号 id>
 
 ### 通过 HTTP 代理访问模型服务 {#model-proxy}
 
-启动 Zhin 的进程环境里设置了 `HTTPS_PROXY` / `HTTP_PROXY`（大小写均可）时，Host 账号的模型请求、登录授权和模型目录刷新都走该代理；`https` 目标在只有 `HTTP_PROXY` 时也用它。支持 `http`、`https` 和 `socks5` 代理地址，修改后需重启。
+启动 Zhin 的进程环境里设置了 `HTTPS_PROXY` / `HTTP_PROXY`（大小写均可）时，Host 账号的模型请求、登录授权和模型目录刷新都走该代理；`https` 目标在只有 `HTTP_PROXY` 时也用它。支持 `http`、`https` 和 `socks5` 代理地址，修改后用 `zhin stop` 再 `zhin start` 重启（`zhin restart` 只重启实例，仍用旧的环境变量）。不支持的代理地址会记一条警告并直连；socks5 的用户名和密码不能含需要转义的字符。
 
 ```bash
 HTTPS_PROXY=http://127.0.0.1:7890 zhin start
 ```
 
 - 本机、局域网 IP、不带点的主机名（如 Docker 里的 `ollama`）以及 `.local`、`.internal` 结尾的主机始终直连；其他要直连的主机写进 `NO_PROXY`，如 `NO_PROXY=llm.example.com`。
+- 同时设置了 `NODE_USE_ENV_PROXY=1` 时，上面这些主机是否直连由 Node 按 `NO_PROXY` 决定。
 - 写在项目 `.env` 里的代理变量不生效，它们必须在进程环境里。
 - 非 Host 所有者的个人账号不走代理：这些连接固定到通过安全检查的公网地址。
 - 用 Bun 运行时由 Bun 自己读取这些变量：以上直连规则不适用，本地模型服务请写进 `NO_PROXY`；只设 `HTTP_PROXY` 时 `https` 目标直连，不支持 socks 代理。

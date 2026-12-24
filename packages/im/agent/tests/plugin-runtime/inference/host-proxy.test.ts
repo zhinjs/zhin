@@ -88,6 +88,7 @@ describe('Host model transport', () => {
   it.each([
     ['no proxy variable', {}, 'node'],
     ['an unsupported proxy URL', { HTTPS_PROXY: 'ftp://proxy.example.test' }, 'node'],
+    ['proxy credentials that do not decode', { HTTPS_PROXY: 'http://user:p%zz@proxy.example.test' }, 'node'],
     ['Bun, whose fetch reads the variables itself', { HTTPS_PROXY: 'http://proxy.example.test' }, 'bun'],
   ])('uses the runtime fetch with %s', async (_name, environment, runtime) => {
     const { fetch } = open(environment, runtime);

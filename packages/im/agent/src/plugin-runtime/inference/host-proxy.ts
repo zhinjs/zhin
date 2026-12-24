@@ -14,7 +14,14 @@ function proxyUrl(environment: Environment, name: string): string {
   if (!value) return '';
   // Like curl, `host:port` without a scheme means an HTTP proxy.
   const url = value.includes('://') ? value : `http://${value}`;
-  if (URL.canParse(url) && PROXY_PROTOCOLS.has(new URL(url).protocol)) return url;
+  try {
+    const { protocol, username, password } = new URL(url);
+    // undici decodes the credentials and throws on a stray `%`.
+    decodeURIComponent(`${username}:${password}`);
+    if (PROXY_PROTOCOLS.has(protocol)) return url;
+  } catch {
+    // Reported below, without the parser's message.
+  }
   getLogger('inference').warn(
     `${name} is not a supported proxy URL (http, https or socks5); model requests ignore it`
   );
@@ -30,6 +37,19 @@ function isLocalHost(hostname: string): boolean {
   // isBlockedIpAddress() answers `true` for anything that is not an IP address.
   if (isIP(name)) return isBlockedIpAddress(name);
   return !name.includes('.') || /\.(?:localhost|local|internal)$/u.test(name);
+}
+
+/**
+ * Importing undici replaces the dispatcher behind Node's own `fetch` (`undici.globalDispatcher.1`),
+ * which would turn off NODE_USE_ENV_PROXY=1 for every other request of the process: put it back.
+ */
+async function importUndici(): Promise<typeof import('undici')> {
+  const key = Symbol.for('undici.globalDispatcher.1');
+  const globals = globalThis as unknown as Record<symbol, unknown>;
+  const dispatcher = globals[key];
+  const undici = await import('undici');
+  if (globals[key] !== dispatcher) globals[key] = dispatcher;
+  return undici;
 }
 
 export interface HostModelTransport {
@@ -60,7 +80,7 @@ export function createHostModelTransport(
     | undefined;
   // undici is loaded on the first proxied request, so a Host without one never pays for it.
   const load = () =>
-    (loading ??= import('undici').then(({ EnvHttpProxyAgent, fetch }) => ({
+    (loading ??= importUndici().then(({ EnvHttpProxyAgent, fetch }) => ({
       // HTTP/1.1 like Node's own fetch; undici 8 would otherwise negotiate HTTP/2.
       agent: new EnvHttpProxyAgent({ httpProxy, httpsProxy, noProxy, allowH2: false }),
       fetch,
