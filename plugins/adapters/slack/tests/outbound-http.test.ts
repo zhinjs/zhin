@@ -26,7 +26,11 @@ it.each(['lost', '500', '429', 'denied'] as const)('actual Slack SDK sends one P
 
 it('reports a refused connection as not sent, but not once an earlier upload was accepted', async () => {
   const logger = { debug() {}, info() {}, warn() {}, error() {}, setLevel() {}, getLevel() { return 'error'; }, setName() {} } as never;
-  const client = createSlackWebClient('fixture-only', { slackApiUrl: 'http://127.0.0.1:1/api/', logger });
+  // A port that was just closed: `fetch` refuses well-known ports such as 1 without connecting.
+  const closed = http.createServer().listen(0, '127.0.0.1'); await once(closed, 'listening');
+  const { port } = closed.address() as { port: number };
+  await new Promise<void>(resolve => closed.close(() => resolve()));
+  const client = createSlackWebClient('fixture-only', { slackApiUrl: `http://127.0.0.1:${port}/api/`, logger });
   const send = (content: unknown, chatClient: Parameters<typeof sendSlackContent>[0] = client) =>
     sendSlackContent(chatClient, { channel: 'fixture', content, logger }).catch(error => slackDeliveryError(error));
   await expect(send('fixture')).resolves.toMatchObject({ code: 'endpoint_disconnected', disposition: 'not_sent' });

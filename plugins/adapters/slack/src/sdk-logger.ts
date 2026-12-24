@@ -55,6 +55,8 @@ export function redactSlackLogText(text: string, secrets: readonly (string | und
     if (secret && secret.length >= 4) out = out.split(secret).join('[redacted]');
   }
   out = out.replace(/\b(?:xox[abpr]|xapp)-[A-Za-z0-9-]{8,}\b/gu, '[redacted]');
+  // Socket Mode gateway URLs carry a one-time ticket.
+  out = out.replace(/([?&]ticket=)[^&\s'"]+/gu, '$1[redacted]');
   return redactSecretText(out);
 }
 

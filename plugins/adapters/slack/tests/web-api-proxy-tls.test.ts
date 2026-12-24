@@ -5,7 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createSlackWebApiAgent } from '../src/web-api-proxy.js';
+import { Agent, fetch as undiciFetch } from 'undici';
+import type { FetchFunction } from '@slack/web-api';
+import { createSlackWebApiTransport } from '../src/web-api-proxy.js';
 import { createSlackWebClient, slackDeliveryError } from '../src/web-client.js';
 import { createTcpFaultProxy } from '../../../../scripts/platform-acceptance/tcp-fault-proxy.mjs';
 import { resolveSlackConfig } from '../src/protocol.js';
@@ -27,27 +29,28 @@ it('actual Slack SDK keeps TLS identity, has one POST after cut, and manual reco
   const proxy = await createTcpFaultProxy({ upstreamHost: '127.0.0.1', upstreamPort: port, port: 0, controlPort: 0 });
   const original = tls.connect.bind(tls);
   const connect = vi.spyOn(tls, 'connect').mockImplementation(options => original({ ...options as tls.ConnectionOptions, ca }));
-  const agent = createSlackWebApiAgent({ port: proxy.port });
-  const client = createSlackWebClient('fixture-only', { agent, logger: logger as never });
+  const transport = createSlackWebApiTransport({ port: proxy.port });
+  const client = createSlackWebClient('fixture-only', { fetch: transport.fetch, logger: logger as never });
   try {
     const error = await client.chat.postMessage({ channel: 'fixture', text: 'fixture' }).catch(error => error);
     expect(slackDeliveryError(error)).toMatchObject({ disposition: 'unknown' });
     expect(calls).toBe(1);
-    expect(connect).toHaveBeenCalledWith(expect.objectContaining({ host: '127.0.0.1', port: proxy.port, servername: 'slack.com', rejectUnauthorized: true, path: undefined }));
+    expect(connect).toHaveBeenCalledWith(expect.objectContaining({ host: '127.0.0.1', port: proxy.port, servername: 'slack.com', rejectUnauthorized: true }));
     cutting = false; proxy.recover(); await new Promise(resolve => setTimeout(resolve, 50)); expect(calls).toBe(1);
     await expect(client.chat.postMessage({ channel: 'fixture', text: 'new-sample' })).resolves.toMatchObject({ ts: 'real-fixture-ts' }); expect(calls).toBe(2);
     const before = connect.mock.calls.length;
-    const mismatch = createSlackWebClient('fixture-only', { agent, slackApiUrl: 'https://unexpected.invalid/api/', logger: logger as never });
-    await expect(mismatch.chat.postMessage({ channel: 'fixture', text: 'fixture' })).rejects.toThrow('rejected destination identity');
+    const mismatch = createSlackWebClient('fixture-only', { fetch: transport.fetch, slackApiUrl: 'https://unexpected.invalid/api/', logger: logger as never });
+    await expect(mismatch.chat.postMessage({ channel: 'fixture', text: 'fixture' })).rejects.toMatchObject({ original: { cause: { message: expect.stringContaining('rejected destination identity') } } });
     expect(connect).toHaveBeenCalledTimes(before); expect(calls).toBe(2);
-    // Default client has no fault agent: normal HTTPS with a fixture CA remains direct.
-    const directAgent = new https.Agent({ ca });
+    // Default client has no fault proxy: normal HTTPS with a fixture CA remains direct.
+    const directAgent = new Agent({ connect: { ca } });
+    const directFetch = ((url, init) => undiciFetch(url as string, { ...init, dispatcher: directAgent } as never)) as FetchFunction;
     try {
-      const direct = createSlackWebClient('fixture-only', { agent: directAgent, slackApiUrl: `https://127.0.0.1:${port}/api/`, logger: logger as never });
+      const direct = createSlackWebClient('fixture-only', { fetch: directFetch, slackApiUrl: `https://127.0.0.1:${port}/api/`, logger: logger as never });
       await expect(direct.chat.postMessage({ channel: 'fixture', text: 'direct' })).resolves.toMatchObject({ ts: 'real-fixture-ts' });
       expect(proxy.status().connections).toBe(2); expect(calls).toBe(3);
-    } finally { directAgent.destroy(); }
-  } finally { agent.destroy(); connect.mockRestore(); await proxy.close(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(dir, { recursive: true, force: true }); }
+    } finally { await directAgent.destroy(); }
+  } finally { transport.destroy(); connect.mockRestore(); await proxy.close(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(dir, { recursive: true, force: true }); }
 });
 
 it.each([0, -1, 65536, 1.5, '18400'])('rejects invalid dedicated Web API proxy port %j', port => {
@@ -73,11 +76,11 @@ it('rejects a trusted-CA certificate whose SAN is not slack.com before sending H
   const proxy = await createTcpFaultProxy({ upstreamHost: '127.0.0.1', upstreamPort: (server.address() as { port: number }).port, port: 0, controlPort: 0 });
   const original = tls.connect.bind(tls);
   const connect = vi.spyOn(tls, 'connect').mockImplementation(options => original({ ...options as tls.ConnectionOptions, ca: readFileSync(join(dir, 'ca.pem')) }));
-  const agent = createSlackWebApiAgent({ port: proxy.port });
+  const transport = createSlackWebApiTransport({ port: proxy.port });
   try {
-    const client = createSlackWebClient('fixture-only', { agent, logger: logger as never });
-    await expect(client.chat.postMessage({ channel: 'fixture', text: 'fixture' })).rejects.toThrow(/Hostname\/IP does not match certificate/);
+    const client = createSlackWebClient('fixture-only', { fetch: transport.fetch, logger: logger as never });
+    await expect(client.chat.postMessage({ channel: 'fixture', text: 'fixture' })).rejects.toMatchObject({ original: { cause: { message: expect.stringMatching(/Hostname\/IP does not match certificate/) } } });
     expect(calls).toBe(0);
     expect(connect).toHaveBeenCalledWith(expect.objectContaining({ servername: 'slack.com', rejectUnauthorized: true }));
-  } finally { agent.destroy(); connect.mockRestore(); await proxy.close(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(dir, { recursive: true, force: true }); }
+  } finally { transport.destroy(); connect.mockRestore(); await proxy.close(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(dir, { recursive: true, force: true }); }
 });

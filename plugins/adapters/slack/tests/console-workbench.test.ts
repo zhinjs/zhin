@@ -123,14 +123,7 @@ function findDuplicateVisibleTexts(html: string): Array<[string, number]> {
 class MockProbeSlackAdapter extends SlackAdapter {
   constructor(context: ConstructorParameters<typeof SlackAdapter>[0]) {
     super(context, {
-      adapter: async (request) => ({
-        config: request,
-        data: { ok: true, team_id: 'T_TEAM1', user_id: 'U_BOT1' },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        request: { path: '/api/auth.test' },
-      }),
+      fetch: async () => Response.json({ ok: true, team_id: 'T_TEAM1', user_id: 'U_BOT1' }),
     });
   }
 }

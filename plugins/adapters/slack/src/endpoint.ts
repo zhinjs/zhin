@@ -4,8 +4,8 @@
 import { WebClient, type Logger, type WebClientOptions } from '@slack/web-api';
 import { SocketModeClient } from '@slack/socket-mode';
 import { EndpointDeliveryError } from '@zhin.js/im';
-import { createSlackWebApiAgent } from './web-api-proxy.js';
-import { createSlackStreamAgent } from './stream-proxy.js';
+import type { SlackWebApiTransport } from './web-api-proxy.js';
+import { createSlackStreamDispatcher } from './stream-proxy.js';
 import { slackSocketConnectionError } from './socket-error.js';
 import { createSlackSelfProfile, readSlackSenderProfile } from './self-profile.js';
 import { slackWebClientOptions, slackDeliveryError } from './web-client.js';
@@ -72,7 +72,7 @@ export interface SlackEndpointOptions {
   readonly id: CapabilityId;
   readonly config: ResolvedSlackConfig;
   readonly http?: HttpHost;
-  readonly webApiAgent?: ReturnType<typeof createSlackWebApiAgent>;
+  readonly webApiTransport?: SlackWebApiTransport;
   readonly webOptions?: WebClientOptions;
   /** Override fetch for authenticated inbound media downloads (tests). */
   readonly inboundMediaFetch?: SlackInboundMediaFetch;
@@ -138,7 +138,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
     super(options.config.token, slackWebClientOptions({
       ...options.webOptions,
       logger: sdkLogger,
-      ...(options.webApiAgent ? { agent: options.webApiAgent } : {}),
+      ...(options.webApiTransport ? { fetch: options.webApiTransport.fetch } : {}),
     }));
     this.#logger = targetLogger;
     this.#options = options;
@@ -219,7 +219,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
   }
 
   async #stopFramework(): Promise<void> {
-    this.#options.webApiAgent?.destroy();
+    this.#options.webApiTransport?.destroy();
     await this.#lifecycle.stop();
     if (this.#socket) {
       try {
@@ -473,7 +473,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
     await this.#lifecycle.start(async handle => {
       let active = true;
       let connectionError: Error | undefined;
-      const agent = config.streamProxy ? createSlackStreamAgent(config.streamProxy) : undefined;
+      const stream = createSlackStreamDispatcher(config.streamProxy);
       const sdkLogger = this.#options.webOptions?.logger
         ?? bridgeSlackSdkLogger(
           this.#logger,
@@ -482,12 +482,14 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
         );
       const socket = this.#options.createSocket?.({ appToken: config.appToken!, clientPingTimeout: config.clientPingTimeout, autoReconnectEnabled: false, logger: sdkLogger })
         ?? new SocketModeClient({ appToken: config.appToken!, clientPingTimeout: config.clientPingTimeout,
-          autoReconnectEnabled: false, logger: sdkLogger, ...(agent ? { clientOptions: { agent } } : {}) }) as unknown as SlackSocketLike;
+          autoReconnectEnabled: false, logger: sdkLogger, 
+          // An explicit `fetch` keeps the dispatcher off `apps.connections.open`, which goes to slack.com directly.
+          dispatcher: stream.dispatcher, clientOptions: { fetch: globalThis.fetch } }) as unknown as SlackSocketLike;
       this.#socket = socket;
-      const release = () => { if (!active) return; active = false; if (this.#socket === socket) this.#socket = undefined; agent?.destroy(); void socket.disconnect().catch(() => {}); };
+      const release = () => { if (!active) return; active = false; if (this.#socket === socket) this.#socket = undefined; void socket.disconnect().catch(() => {}).finally(() => stream.destroy()); };
       handle.onForceClose(release);
       socket.on('disconnected', () => { if (!active) return; release(); handle.notifyClosed('Slack socket disconnected'); });
-      socket.on('error', error => { connectionError = slackSocketConnectionError(error); if (!active) return; release(); handle.notifyClosed('Slack socket error'); });
+      socket.on('error', error => { connectionError = slackSocketConnectionError(stream.connectError ?? error); if (!active) return; release(); handle.notifyClosed('Slack socket error'); });
       socket.on('slack_event', ({ ack, body }) => {
         if (!active || this.#socket !== socket) return;
         void this[endpointSpec].events.run(async () => {

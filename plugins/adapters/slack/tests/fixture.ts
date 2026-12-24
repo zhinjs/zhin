@@ -25,7 +25,7 @@ export async function slackFixture(options: SlackEndpointOptions, api: () => obj
   name = 'slack') {
   const fixture = await createEndpointHarness(() => {
     const endpoint = new SlackEndpoint({ ...options, webOptions: { ...options.webOptions,
-      adapter: async () => { throw new Error('Unexpected unmocked Slack transport'); } } });
+      fetch: async () => { throw new Error('Unexpected unmocked Slack transport'); } } });
     stubMethods(endpoint, api());
     return endpoint;
   }, { name, capabilities: ['inbound', 'outbound'], operations: ['recall', 'edit', 'reaction'],
