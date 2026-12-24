@@ -1,5 +1,14 @@
 # @zhin.js/host-http
 
+## 1.9.4
+
+### Patch Changes
+
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+
 ## 1.9.3
 
 ### Patch Changes

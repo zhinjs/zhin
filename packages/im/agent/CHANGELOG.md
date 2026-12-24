@@ -1,5 +1,26 @@
 # @zhin.js/agent
 
+## 1.12.3
+
+### Patch Changes
+
+- 311dd5b: fix(agent): model requests, sign-in and model discovery of Host accounts use `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` again on Node.js; since the operation-owned provider runtime they connected directly unless Node ran with `NODE_USE_ENV_PROXY=1`. Local model servers (loopback, private IPs, host names without a dot, `.local`, `.internal`) are still reached directly
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [28dc4a9]
+- Updated dependencies [8a98271]
+- Updated dependencies [9255720]
+  - @zhin.js/ai@1.9.24
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/database@1.2.13
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/permission@1.3.15
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+
 ## 1.12.2
 
 ### Patch Changes

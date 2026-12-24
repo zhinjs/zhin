@@ -1,5 +1,11 @@
 # @zhin.js/component
 
+## 1.2.15
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+
 ## 1.2.14
 
 ### Patch Changes

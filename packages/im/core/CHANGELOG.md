@@ -1,5 +1,20 @@
 # @zhin.js/core
 
+## 1.16.3
+
+### Patch Changes
+
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/database@1.2.13
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/command@1.5.16
+  - @zhin.js/component@1.2.15
+  - @zhin.js/handler@1.1.36
+  - @zhin.js/middleware@1.1.37
+  - @zhin.js/permission@1.3.15
+
 ## 1.16.2
 
 ### Patch Changes

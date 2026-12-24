@@ -1,5 +1,16 @@
 # @zhin.js/service-activity-feedback
 
+## 1.1.67
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [311dd5b]
+- Updated dependencies [8a98271]
+- Updated dependencies [9255720]
+  - @zhin.js/agent@1.12.3
+  - @zhin.js/logger@1.3.4
+
 ## 1.1.66
 
 ### Patch Changes

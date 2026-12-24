@@ -1,5 +1,24 @@
 # @zhin.js/adapter-discord
 
+## 1.1.66
+
+### Patch Changes
+
+- 9e39382: fix(adapter-discord): send slash-command registration and quoted-message lookup through `restApiProxy` instead of connecting to discord.com directly
+- 8e24984: fix(adapters): refuse Lark `webApiProxy` and Discord `restApiProxy` on runtimes without Undici dispatchers (Bun) instead of silently connecting to the real host
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/http@1.9.4
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+  - @zhin.js/permission@1.3.15
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+  - @zhin.js/client@1.5.22
+
 ## 1.1.65
 
 ### Patch Changes

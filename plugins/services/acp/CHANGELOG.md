@@ -1,5 +1,17 @@
 # @zhin.js/acp
 
+## 0.1.6
+
+### Patch Changes
+
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/console@3.2.2
+  - @zhin.js/tool@1.1.40
+  - @zhin.js/client@1.5.22
+
 ## 0.1.5
 
 ### Patch Changes

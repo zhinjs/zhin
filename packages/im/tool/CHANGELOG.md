@@ -1,5 +1,12 @@
 # @zhin.js/tool
 
+## 1.1.40
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+- @zhin.js/permission@1.3.15
+
 ## 1.1.39
 
 ### Patch Changes

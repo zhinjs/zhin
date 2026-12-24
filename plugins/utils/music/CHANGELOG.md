@@ -1,5 +1,15 @@
 # @zhin.js/plugin-music
 
+## 1.1.62
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+  - @zhin.js/core@1.16.3
+  - @zhin.js/console@3.2.2
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+
 ## 1.1.61
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @zhin.js/ai
 
+## 1.9.24
+
+### Patch Changes
+
+- 28dc4a9: fix(ai): make `AiHttpTransport` use its proxy on Bun; requests ignored the configured proxy and `dispose()` threw a TypeError. Bun still connects directly to hosts listed in `NO_PROXY`
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/kernel@1.8.5
+
 ## 1.9.23
 
 ### Patch Changes

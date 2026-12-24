@@ -1,5 +1,13 @@
 # create-zhin-app
 
+## 1.3.24
+
+### Patch Changes
+
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+  - @zhin.js/runtime@1.9.2
+  - @zhin.js/kernel@1.8.5
+
 ## 1.3.23
 
 ### Patch Changes

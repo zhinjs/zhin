@@ -1,5 +1,11 @@
 # @zhin.js/client
 
+## 1.5.22
+
+### Patch Changes
+
+- @zhin.js/console@3.2.2
+
 ## 1.5.21
 
 ### Patch Changes

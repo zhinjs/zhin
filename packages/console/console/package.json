@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/console",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "description": "Zhin Console contracts: RPC names, payloads and permission map (root), plugin Page / Layout / navigation contract (/plugin), browser entry registration types (/entries)",
   "type": "module",
   "main": "./lib/index.js",

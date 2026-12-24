@@ -1,5 +1,13 @@
 # @zhin.js/plugin-code-runner
 
+## 1.2.20
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+
 ## 1.2.19
 
 ### Patch Changes

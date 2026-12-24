@@ -1,5 +1,11 @@
 # @zhin.js/skill
 
+## 1.1.35
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+
 ## 1.1.34
 
 ### Patch Changes

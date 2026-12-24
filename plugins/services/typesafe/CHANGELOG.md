@@ -1,5 +1,14 @@
 # @zhin.js/service-typesafe
 
+## 1.0.53
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [28dc4a9]
+- Updated dependencies [9255720]
+  - @zhin.js/ai@1.9.24
+
 ## 1.0.52
 
 ### Patch Changes
