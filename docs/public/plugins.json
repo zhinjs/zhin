@@ -15,19 +15,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.2.27",
+      "version": "1.2.32",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-icqq",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/icqq",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "icqq",
         "qq",
         "tencent"
       ],
-      "lastUpdate": "2026-12-21T06:16:25.462Z",
+      "lastUpdate": "2026-12-23T08:17:14.328Z",
       "downloads": {
-        "weekly": 4123,
-        "monthly": 8748
+        "weekly": 3886,
+        "monthly": 9868
       },
       "readme": "ICQQ Plugin Runtime 适配器 — 进程内直接使用 @icqqjs/icqq Client\n- 群聊 / 私聊 / 群临时会话 / QQ 频道消息\n- 入站：ICQQ Client 原始事件经 endpoint[endpointSpec].events 唯一入口上送；文本与图片 / 语音 / 视频 / 文件统一归一为 canonical Segment + MediaRef\n- 出",
       "license": "MIT",
@@ -36,14 +36,13 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
         "@icqqjs/icqq": "^1.12.2",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/agent": "^1.11.21",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/prompt-section": "^1.1.29"
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -61,34 +60,35 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-lark",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/lark",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "lark",
         "feishu",
         "飞书"
       ],
-      "lastUpdate": "2026-12-21T06:15:13.482Z",
+      "lastUpdate": "2026-12-23T08:18:07.406Z",
       "downloads": {
-        "weekly": 4290,
-        "monthly": 8158
+        "weekly": 3412,
+        "monthly": 9085
       },
-      "readme": "Zhin.js 飞书 / Lark 适配器（Plugin Runtime），通过 Runtime Host HTTP Webhook 收发消息。\n- Webhook 事件接收（httpHostToken POST + 可选 verificationToken / encryptKey 签名）；配置 encryptKey 后自动解密 {\"encrypt\": ...} 事件体（AES-256-CBC）",
+      "readme": "Zhin.js 飞书 / Lark 适配器（Plugin Runtime），通过 Runtime Host HTTP Webhook 收发消息。\n- Webhook 事件接收（httpHostToken POST + verificationToken / encryptKey 校验，至少配一个）；配置 encryptKey 后自动解密 {\"encrypt\": ...} 事件体（AES-256-C",
       "license": "MIT",
       "engines": {
         "node": ">=22.19.0"
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/permission": "^1.3.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/permission": "^1.3.14"
       }
     },
     {
@@ -106,19 +106,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-onebot11",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/onebot11",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "onebot",
         "onebot11",
         "qq"
       ],
-      "lastUpdate": "2026-12-21T06:15:40.769Z",
+      "lastUpdate": "2026-12-23T08:20:40.227Z",
       "downloads": {
-        "weekly": 4245,
-        "monthly": 7514
+        "weekly": 3128,
+        "monthly": 8660
       },
       "readme": "Zhin.js OneBot 11 适配器（Plugin Runtime）。生产路径为正向 WebSocket 客户端（connection: ws）；亦支持反向 WS（connection: wss，经 httpHostToken）。\n账号由 Onebot11Adapter 管理。Endpoint 直接继承实际 OneBotV11Client，保留原生方法与事件；框架生命周期、规范入站与发送经 ",
       "license": "MIT",
@@ -127,12 +127,13 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
         "react-dom": "^19.0.0",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -150,78 +151,35 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.65",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-qq",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/qq",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "qq",
         "qq-official",
         "tencent"
       ],
-      "lastUpdate": "2026-12-21T06:15:20.940Z",
+      "lastUpdate": "2026-12-23T11:51:33.066Z",
       "downloads": {
-        "weekly": 4071,
-        "monthly": 7510
+        "weekly": 3332,
+        "monthly": 8618
       },
-      "readme": "Zhin.js QQ 官方机器人适配器（Plugin Runtime），默认通过 WebSocket Gateway（qq-official-bot）收发消息（无需 host-router / host-http）。\n- WebSocket Gateway 入站（默认；无需公网 HTTPS / host）\n- 解析私聊 / 群 / 频道消息\n- 出站 send({ conversation, pa",
+      "readme": "Zhin.js QQ 官方机器人适配器（Plugin Runtime），默认通过 WebSocket Gateway（qq-official-bot）收发消息（无需 @zhin.js/http）。\n- WebSocket Gateway 入站（默认；无需公网 HTTPS / host）\n- 解析私聊 / 群 / 频道消息\n- 出站 send({ conversation, payload }) →",
       "license": "MIT",
       "engines": {
         "node": ">=22.19.0"
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/middleware": "^1.1.32",
-        "@zhin.js/console-contract": "^1.5.3"
-      }
-    },
-    {
-      "name": "@zhin.js/adapter-discord",
-      "displayName": "Discord Gateway Adapter",
-      "displayNameI18n": {
-        "zh-CN": "Discord 适配器",
-        "en": "Discord Gateway Adapter"
-      },
-      "descriptionI18n": {
-        "zh-CN": "Discord 适配器：通过 Gateway WebSocket 收发私聊、群组与服务器频道消息，无需公网地址。",
-        "en": "Discord adapter: direct messages, groups and guild channels over the Gateway WebSocket, no public URL needed."
-      },
-      "description": "Discord adapter: direct messages, groups and guild channels over the Gateway WebSocket, no public URL needed.",
-      "author": "lc-cn",
-      "isOfficial": true,
-      "category": "adapter",
-      "version": "1.1.60",
-      "npm": "https://www.npmjs.com/package/@zhin.js/adapter-discord",
-      "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/discord",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
-      "tags": [
-        "discord",
-        "gateway",
-        "websocket"
-      ],
-      "lastUpdate": "2026-12-21T06:15:17.993Z",
-      "downloads": {
-        "weekly": 4140,
-        "monthly": 7419
-      },
-      "readme": "Zhin.js Discord 适配器（Plugin Runtime），默认通过 Gateway WebSocket（discord.js）收发消息（无需 host-router / host-http）。\n- Gateway WebSocket 入站（默认；无需公网 HTTPS / host）\n- 解析 text / mention / attachment / embed / sticker ",
-      "license": "MIT",
-      "engines": {
-        "node": ">=22.19.0"
-      },
-      "peerDependencies": {
-        "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/console": "^3.2.1",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -239,20 +197,20 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-kook",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/kook",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "kook",
         "开黑啦",
         "websocket",
         "webhook"
       ],
-      "lastUpdate": "2026-12-21T06:15:27.459Z",
+      "lastUpdate": "2026-12-23T08:16:34.775Z",
       "downloads": {
-        "weekly": 4095,
-        "monthly": 7347
+        "weekly": 3342,
+        "monthly": 8475
       },
       "readme": "Zhin.js KOOK（开黑啦）适配器（Plugin Runtime），默认通过 WebSocket Gateway（kook-client）收发消息；可选 Webhook 模式经 httpHostToken 接收平台 POST 推送。\n- WebSocket Gateway 入站（默认；无需公网 HTTPS / host）\n- Webhook 入站（connection: webhook + ",
       "license": "MIT",
@@ -261,11 +219,56 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
+      }
+    },
+    {
+      "name": "@zhin.js/adapter-discord",
+      "displayName": "Discord Gateway Adapter",
+      "displayNameI18n": {
+        "zh-CN": "Discord 适配器",
+        "en": "Discord Gateway Adapter"
+      },
+      "descriptionI18n": {
+        "zh-CN": "Discord 适配器：通过 Gateway WebSocket 收发私聊、群组与服务器频道消息，无需公网地址。",
+        "en": "Discord adapter: direct messages, groups and guild channels over the Gateway WebSocket, no public URL needed."
+      },
+      "description": "Discord adapter: direct messages, groups and guild channels over the Gateway WebSocket, no public URL needed.",
+      "author": "lc-cn",
+      "isOfficial": true,
+      "category": "adapter",
+      "version": "1.1.65",
+      "npm": "https://www.npmjs.com/package/@zhin.js/adapter-discord",
+      "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/discord",
+      "homepage": "",
+      "tags": [
+        "discord",
+        "gateway",
+        "websocket"
+      ],
+      "lastUpdate": "2026-12-23T08:16:14.542Z",
+      "downloads": {
+        "weekly": 3290,
+        "monthly": 8404
+      },
+      "readme": "Zhin.js Discord 适配器（Plugin Runtime），默认通过 Gateway WebSocket（discord.js）收发消息（无需 @zhin.js/http）。\n- Gateway WebSocket 入站（默认；无需公网 HTTPS / host）\n- 解析 text / mention / attachment / embed / sticker / button\n-",
+      "license": "MIT",
+      "engines": {
+        "node": ">=22.19.0"
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -283,19 +286,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-dingtalk",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/dingtalk",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "dingtalk",
         "钉钉",
         "webhook"
       ],
-      "lastUpdate": "2026-12-21T06:17:11.747Z",
+      "lastUpdate": "2026-12-23T08:17:28.761Z",
       "downloads": {
-        "weekly": 4131,
-        "monthly": 7275
+        "weekly": 3316,
+        "monthly": 8250
       },
       "readme": "Zhin.js 钉钉适配器（Plugin Runtime），通过 Runtime Host HTTP Webhook 收发消息。\n- Webhook 事件接收（httpHostToken POST + HMAC-SHA256 签名验证）\n- Access Token 自动刷新\n- Session Webhook 优先回复 / /robot/send 主动发送\n- canonical markdow",
       "license": "MIT",
@@ -304,13 +307,14 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/permission": "^1.3.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/permission": "^1.3.14"
       }
     },
     {
@@ -328,19 +332,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.3.25",
+      "version": "1.3.30",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-sandbox",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/sandbox",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "sandbox",
         "testing",
         "development"
       ],
-      "lastUpdate": "2026-12-21T06:14:57.521Z",
+      "lastUpdate": "2026-12-23T08:18:38.087Z",
       "downloads": {
-        "weekly": 4029,
-        "monthly": 7137
+        "weekly": 3182,
+        "monthly": 8171
       },
       "readme": "Zhin.js Sandbox 适配器，为 Remote Console 提供会话工作区。Host 承载 WebSocket、真实聊天记录和执行状态，Console 提供聊天与工作界面。\n账号由 SandboxAdapter 管理。Endpoint 直接继承实际 SandboxClient，保留原生方法与事件；框架生命周期、规范入站与发送经 endpointSpec 和 AdapterIndex ",
       "license": "MIT",
@@ -349,13 +353,12 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/console-contract": "^1.5.3"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -373,19 +376,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-onebot12",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/onebot12",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "onebot",
         "onebot12",
         "websocket"
       ],
-      "lastUpdate": "2026-12-21T06:14:53.353Z",
+      "lastUpdate": "2026-12-23T08:17:07.418Z",
       "downloads": {
-        "weekly": 3810,
-        "monthly": 6831
+        "weekly": 2797,
+        "monthly": 7805
       },
       "readme": "Zhin.js OneBot 12 适配器（Plugin Runtime）。默认 正向 WebSocket 客户端（connection: ws）；亦支持 HTTP Webhook 与 反向 WS（经 httpHostToken 注册路由）。\n账号由 Onebot12Adapter 管理。Endpoint 直接继承实际 OneBotV12Client，保留原生方法与事件；框架生命周期、规范入站与发",
       "license": "MIT",
@@ -394,57 +397,12 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
         "react-dom": "^19.0.0",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
-      }
-    },
-    {
-      "name": "@zhin.js/adapter-milky",
-      "displayName": "Milky Adapter",
-      "displayNameI18n": {
-        "zh-CN": "Milky 适配器",
-        "en": "Milky Adapter"
-      },
-      "descriptionI18n": {
-        "zh-CN": "Milky 协议适配器：默认正向 WebSocket，也支持 Webhook、反向 WS 与 SSE，接入兼容 Milky 的 QQ 实现。",
-        "en": "Milky protocol adapter: forward WebSocket by default, plus webhook, reverse WS and SSE, for Milky-compatible QQ implementations."
-      },
-      "description": "Milky protocol adapter: forward WebSocket by default, plus webhook, reverse WS and SSE, for Milky-compatible QQ implementations.",
-      "author": "lc-cn",
-      "isOfficial": true,
-      "category": "adapter",
-      "version": "1.1.59",
-      "npm": "https://www.npmjs.com/package/@zhin.js/adapter-milky",
-      "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/milky",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
-      "tags": [
-        "milky",
-        "qq",
-        "websocket"
-      ],
-      "lastUpdate": "2026-12-21T06:16:04.694Z",
-      "downloads": {
-        "weekly": 3774,
-        "monthly": 6551
-      },
-      "readme": "Zhin.js Milky 协议适配器（Plugin Runtime）。默认 正向 WebSocket 客户端（connection: ws）；亦支持 Webhook、反向 WS（经 httpHostToken）与 SSE（HTTP GET /event，fetch 解析 text/event-stream）。\n账号由 MilkyAdapter 管理。Endpoint 直接继承实际 MilkyV1",
-      "license": "MIT",
-      "engines": {
-        "node": ">=22.19.0"
-      },
-      "peerDependencies": {
-        "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/console-contract": "^1.5.3"
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -462,19 +420,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.58",
+      "version": "1.1.63",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-email",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/email",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "email",
         "smtp",
         "imap"
       ],
-      "lastUpdate": "2026-12-21T06:14:42.605Z",
+      "lastUpdate": "2026-12-23T08:17:03.759Z",
       "downloads": {
-        "weekly": 3695,
-        "monthly": 6518
+        "weekly": 3149,
+        "monthly": 7511
       },
       "readme": "Zhin.js 邮件适配器（Plugin Runtime），通过 SMTP 发送和 IMAP 接收邮件，将邮箱作为聊天通道接入。\n- SMTP 邮件发送（基于 nodemailer）\n- IMAP 邮件接收（基于 imap + mailparser）\n- 定时轮询未读邮件\n- TLS/SSL 加密连接\n- 约定式 defineAdapter / definePlugin（无需 usePlugin）",
       "license": "MIT",
@@ -483,11 +441,55 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
         "react-dom": "^19.0.0",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/console-ui": "^1.3.2"
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22"
+      }
+    },
+    {
+      "name": "@zhin.js/adapter-milky",
+      "displayName": "Milky Adapter",
+      "displayNameI18n": {
+        "zh-CN": "Milky 适配器",
+        "en": "Milky Adapter"
+      },
+      "descriptionI18n": {
+        "zh-CN": "Milky 协议适配器：默认正向 WebSocket，也支持 Webhook、反向 WS 与 SSE，接入兼容 Milky 的 QQ 实现。",
+        "en": "Milky protocol adapter: forward WebSocket by default, plus webhook, reverse WS and SSE, for Milky-compatible QQ implementations."
+      },
+      "description": "Milky protocol adapter: forward WebSocket by default, plus webhook, reverse WS and SSE, for Milky-compatible QQ implementations.",
+      "author": "lc-cn",
+      "isOfficial": true,
+      "category": "adapter",
+      "version": "1.1.64",
+      "npm": "https://www.npmjs.com/package/@zhin.js/adapter-milky",
+      "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/milky",
+      "homepage": "",
+      "tags": [
+        "milky",
+        "qq",
+        "websocket"
+      ],
+      "lastUpdate": "2026-12-23T08:17:27.272Z",
+      "downloads": {
+        "weekly": 2993,
+        "monthly": 7478
+      },
+      "readme": "Zhin.js Milky 协议适配器（Plugin Runtime）。默认 正向 WebSocket 客户端（connection: ws）；亦支持 Webhook、反向 WS（经 httpHostToken）与 SSE（HTTP GET /event，fetch 解析 text/event-stream）。\n账号由 MilkyAdapter 管理。Endpoint 直接继承实际 MilkyV1",
+      "license": "MIT",
+      "engines": {
+        "node": ">=22.19.0"
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -505,19 +507,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-napcat",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/napcat",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "napcat",
         "onebot11",
         "qq"
       ],
-      "lastUpdate": "2026-12-21T06:15:43.000Z",
+      "lastUpdate": "2026-12-23T08:18:38.737Z",
       "downloads": {
-        "weekly": 3650,
-        "monthly": 6435
+        "weekly": 2801,
+        "monthly": 7441
       },
       "readme": "Zhin.js NapCatQQ 适配器（Plugin Runtime，OneBot 11 + NapCat 扩展）。默认 正向 WebSocket 客户端（connection: ws）；亦支持 反向 WS 与 HTTP POST 上报（经 httpHostToken）。\n账号由 NapcatAdapter 管理。Endpoint 直接继承实际 NapcatClient，保留原生方法与事件；框架",
       "license": "MIT",
@@ -526,12 +528,13 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
         "react-dom": "^19.0.0",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -549,20 +552,20 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-github",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/github",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "github",
         "issues",
         "pull-requests",
         "webhook"
       ],
-      "lastUpdate": "2026-12-21T06:14:46.671Z",
+      "lastUpdate": "2026-12-23T08:16:36.575Z",
       "downloads": {
-        "weekly": 3463,
-        "monthly": 6324
+        "weekly": 2903,
+        "monthly": 7295
       },
       "readme": "GitHub Plugin Runtime 适配器 — Issue/PR 评论区即聊天通道，GitHub App 认证，Webhook 入站经 httpHostToken。\n- 聊天通道：Issue/PR 评论区映射为群聊，支持收发消息\n- Webhook 入站：HMAC-SHA256 验签 → endpointSpec.events\n- 出站：send({ conversation, paylo",
       "license": "MIT",
@@ -571,16 +574,14 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/agent": "^1.11.21",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/prompt-section": "^1.1.29",
-        "@zhin.js/console-contract": "^1.5.3"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -598,34 +599,33 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.60",
+      "version": "1.1.65",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-satori",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/satori",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "satori",
         "websocket",
         "webhook"
       ],
-      "lastUpdate": "2026-12-21T06:15:01.010Z",
+      "lastUpdate": "2026-12-23T08:25:47.834Z",
       "downloads": {
-        "weekly": 3269,
-        "monthly": 5996
+        "weekly": 2781,
+        "monthly": 7012
       },
-      "readme": "Zhin.js Satori 聊天协议适配器（Plugin Runtime）。支持 WebSocket 正向客户端（connection: ws）与 Webhook 入站（connection: webhook，经 httpHostToken POST 路由）。\n> Satori 是聊天协议；图片渲染统一使用 @zhin.js/html-renderer（@pixel.js/shotium），与本",
+      "readme": "Zhin.js Satori 聊天协议适配器（Plugin Runtime）。支持 WebSocket 正向客户端（connection: ws）与 Webhook 入站（connection: webhook，经 httpHostToken POST 路由）。\n> Satori 是聊天协议；图片渲染统一使用 @zhin.js/components/html（@pixel.js/shotium），",
       "license": "MIT",
       "engines": {
         "node": ">=22.19.0"
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/console-contract": "^1.5.3"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -643,19 +643,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-line",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/line",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "line",
         "messaging-api",
         "webhook"
       ],
-      "lastUpdate": "2026-12-21T06:14:43.574Z",
+      "lastUpdate": "2026-12-23T08:17:59.623Z",
       "downloads": {
-        "weekly": 3346,
-        "monthly": 5514
+        "weekly": 2803,
+        "monthly": 6520
       },
       "readme": "Zhin.js LINE Messaging API 适配器（Plugin Runtime），通过 Runtime Host HTTP Webhook 收发消息。\n- Webhook 事件接收（httpHostToken POST + HMAC-SHA256 签名验证）\n- 解析 text / image / video / audio / file / location / sticker\n- ",
       "license": "MIT",
@@ -664,58 +664,14 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
         "react-dom": "^19.0.0",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2"
-      }
-    },
-    {
-      "name": "@zhin.js/adapter-telegram",
-      "displayName": "Telegram Bot API Adapter",
-      "displayNameI18n": {
-        "zh-CN": "Telegram 适配器",
-        "en": "Telegram Bot API Adapter"
-      },
-      "descriptionI18n": {
-        "zh-CN": "Telegram Bot API 适配器：默认长轮询 getUpdates 收发私聊与群组消息，无需公网地址。",
-        "en": "Telegram Bot API adapter: private and group messages via long-polling getUpdates, no public URL needed."
-      },
-      "description": "Telegram Bot API adapter: private and group messages via long-polling getUpdates, no public URL needed.",
-      "author": "lc-cn",
-      "isOfficial": true,
-      "category": "adapter",
-      "version": "1.1.59",
-      "npm": "https://www.npmjs.com/package/@zhin.js/adapter-telegram",
-      "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/telegram",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
-      "tags": [
-        "telegram",
-        "bot-api",
-        "long-polling"
-      ],
-      "lastUpdate": "2026-12-21T06:15:31.012Z",
-      "downloads": {
-        "weekly": 1444,
-        "monthly": 4748
-      },
-      "readme": "Zhin.js Telegram Bot API 适配器（Plugin Runtime），默认通过 长轮询 getUpdates 收发消息（无需 host）。\n- 长轮询 getUpdates 入站（默认；无需公网 IP / host-http）\n- 解析 text / image / video / audio / voice / document / sticker / location / ",
-      "license": "MIT",
-      "engines": {
-        "node": ">=22.19.0"
-      },
-      "peerDependencies": {
-        "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "react-dom": "^19.0.0",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/permission": "^1.3.10"
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -733,19 +689,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "0.1.37",
+      "version": "0.1.42",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-douyin-live",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/douyin-live",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "douyin",
         "live-streaming",
         "danmaku"
       ],
-      "lastUpdate": "2026-12-21T06:14:18.005Z",
+      "lastUpdate": "2026-12-23T08:16:27.660Z",
       "downloads": {
-        "weekly": 2903,
-        "monthly": 4725
+        "weekly": 2545,
+        "monthly": 5701
       },
       "readme": "> Experimental · 非官方协议 — 基于抖音直播网页端 非官方、未公开 的弹幕 WebSocket（webcast/im/push/v2）与页面数据，随时可能因平台改版、签名升级或风控而失效；不进 stable smoke，接口与配置可能不兼容变更。使用前请自行确认符合抖音用户协议，仅用于你自己的直播间。\n> 🚧 当前只听不说：sendMode 默认 off。sendMode: d",
       "license": "MIT",
@@ -754,12 +710,11 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/console-contract": "^1.5.3"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -777,19 +732,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "0.1.41",
+      "version": "0.1.46",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-bilibili-live",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/bilibili-live",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "bilibili",
         "live-streaming",
         "danmaku"
       ],
-      "lastUpdate": "2026-12-21T06:17:06.385Z",
+      "lastUpdate": "2026-12-23T08:16:04.019Z",
       "downloads": {
-        "weekly": 2814,
-        "monthly": 4721
+        "weekly": 2564,
+        "monthly": 5630
       },
       "readme": "> Experimental — 基于 B 站直播 非官方 Web 接口（弹幕 WebSocket、msg/send），随时可能因平台改版失效；不进 stable smoke，接口与配置可能不兼容变更。\n账号由 BilibiliLiveAdapter 管理。Endpoint 直接继承实际 BilibiliLiveClient，保留原生方法与事件；框架生命周期、规范入站与发送经 endpointSp",
       "license": "MIT",
@@ -798,12 +753,11 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/console-contract": "^1.5.3"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -821,20 +775,20 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "0.1.36",
+      "version": "0.1.41",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-juejin",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/juejin",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "juejin",
         "掘金",
         "comments",
         "review"
       ],
-      "lastUpdate": "2026-12-21T06:15:45.561Z",
+      "lastUpdate": "2026-12-23T08:16:14.822Z",
       "downloads": {
-        "weekly": 2736,
-        "monthly": 4346
+        "weekly": 2548,
+        "monthly": 5377
       },
       "readme": "> Experimental — 基于掘金 非官方 Web 接口，随时可能因平台改版失效；不进 stable smoke，接口与配置可能不兼容变更。真实发送（回复评论）的请求在纯 HTTP 下未经实测验证，见下方「人工验证清单」。\n账号由 JuejinAdapter 管理。Endpoint 直接继承 JuejinEndpoint；框架生命周期、规范入站与发送经 endpointSpec 和 Ada",
       "license": "MIT",
@@ -842,11 +796,10 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -864,20 +817,20 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "0.1.40",
+      "version": "0.1.45",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-bilibili",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/bilibili",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "bilibili",
         "comments",
         "qr-login",
         "review"
       ],
-      "lastUpdate": "2026-12-21T06:15:01.965Z",
+      "lastUpdate": "2026-12-23T08:16:04.811Z",
       "downloads": {
-        "weekly": 2660,
-        "monthly": 4326
+        "weekly": 2496,
+        "monthly": 5340
       },
       "readme": "> Experimental — 基于 B 站 非官方 Web 接口（含扫码登录接口），随时可能因平台改版失效；不进 stable smoke，接口与配置可能不兼容变更。\n账号由 BilibiliAdapter 管理。Endpoint 直接继承实际 BilibiliClient，保留原生方法与事件；框架生命周期、规范入站与发送经 endpointSpec 和 AdapterIndex 接入，不占用",
       "license": "MIT",
@@ -885,11 +838,10 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -907,19 +859,19 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "0.0.26",
+      "version": "0.0.31",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-ipad-wechat",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/ipad-wechat",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "wechat",
         "weixin",
         "ipad"
       ],
-      "lastUpdate": "2026-12-21T06:15:13.672Z",
+      "lastUpdate": "2026-12-23T08:16:15.366Z",
       "downloads": {
-        "weekly": 2681,
-        "monthly": 4281
+        "weekly": 2539,
+        "monthly": 5304
       },
       "readme": "通过 @wchats/ipad SDK（iPad 协议，本地签名模块 @wchats/ipad-sign）接入个人微信：私聊、群聊的文本、图片与群 @。Plugin Runtime 约定式 defineAdapter，SDK 在进程内运行，无需额外的协议服务。\n| 项 | ipad-wechat | weixin-ilink | wechat-mp |\n|---|---|---|---|\n| 账号",
       "license": "MIT",
@@ -928,12 +880,58 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
         "@wchats/ipad": "0.0.1",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@wchats/ipad-sign": "0.0.1",
-        "@zhin.js/console-ui": "^1.3.2"
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@wchats/ipad-sign": "0.0.1"
+      }
+    },
+    {
+      "name": "@zhin.js/adapter-telegram",
+      "displayName": "Telegram Bot API Adapter",
+      "displayNameI18n": {
+        "zh-CN": "Telegram 适配器",
+        "en": "Telegram Bot API Adapter"
+      },
+      "descriptionI18n": {
+        "zh-CN": "Telegram Bot API 适配器：默认长轮询 getUpdates 收发私聊与群组消息，无需公网地址。",
+        "en": "Telegram Bot API adapter: private and group messages via long-polling getUpdates, no public URL needed."
+      },
+      "description": "Telegram Bot API adapter: private and group messages via long-polling getUpdates, no public URL needed.",
+      "author": "lc-cn",
+      "isOfficial": true,
+      "category": "adapter",
+      "version": "1.1.64",
+      "npm": "https://www.npmjs.com/package/@zhin.js/adapter-telegram",
+      "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/telegram",
+      "homepage": "",
+      "tags": [
+        "telegram",
+        "bot-api",
+        "long-polling"
+      ],
+      "lastUpdate": "2026-12-23T08:17:55.238Z",
+      "downloads": {
+        "weekly": 1444,
+        "monthly": 4748
+      },
+      "readme": "Zhin.js Telegram Bot API 适配器（Plugin Runtime），默认通过 长轮询 getUpdates 收发消息（无需 host）。\n- 长轮询 getUpdates 入站（默认；无需公网 IP / @zhin.js/http）\n- 解析 text / image / video / audio / voice / document / sticker / locatio",
+      "license": "MIT",
+      "engines": {
+        "node": ">=22.19.0"
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+        "zhin.js": "^1.11.25",
+        "react-dom": "^19.0.0",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/permission": "^1.3.14"
       }
     },
     {
@@ -951,16 +949,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-slack",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/slack",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "slack",
         "socket-mode",
         "events-api"
       ],
-      "lastUpdate": "2026-12-21T06:15:58.172Z",
+      "lastUpdate": "2026-12-23T08:19:00.805Z",
       "downloads": {
         "weekly": 1307,
         "monthly": 4247
@@ -972,14 +970,15 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
+        "zhin.js": "^1.11.25",
         "react-dom": "^19.0.0",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/permission": "^1.3.10"
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/permission": "^1.3.14"
       }
     },
     {
@@ -997,16 +996,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-wechat-mp",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/wechat-mp",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "wechat",
         "微信",
         "official-account"
       ],
-      "lastUpdate": "2026-12-21T06:15:59.636Z",
+      "lastUpdate": "2026-12-23T08:20:00.627Z",
       "downloads": {
         "weekly": 991,
         "monthly": 3696
@@ -1018,14 +1017,13 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/console-contract": "^1.5.3"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -1043,17 +1041,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.2.21",
+      "version": "1.2.27",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-weixin-ilink",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/weixin-ilink",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "wechat",
         "weixin",
         "ilink",
         "clawbot"
       ],
-      "lastUpdate": "2026-12-21T06:15:38.831Z",
+      "lastUpdate": "2026-12-23T11:47:30.870Z",
       "downloads": {
         "weekly": 939,
         "monthly": 3476
@@ -1065,13 +1063,12 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/console-contract": "^1.5.3"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/console": "^3.2.1"
       }
     },
     {
@@ -1089,16 +1086,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-qrcode",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/qrcode",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "qrcode",
         "qr",
         "二维码"
       ],
-      "lastUpdate": "2026-12-21T06:16:18.786Z",
+      "lastUpdate": "2026-12-23T08:18:30.186Z",
       "downloads": {
         "weekly": 1126,
         "monthly": 3431
@@ -1109,9 +1106,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1129,16 +1125,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "adapter",
-      "version": "1.1.59",
+      "version": "1.1.64",
       "npm": "https://www.npmjs.com/package/@zhin.js/adapter-wecom",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/adapters/wecom",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "wecom",
         "企业微信",
         "wechat-work"
       ],
-      "lastUpdate": "2026-12-21T06:16:05.323Z",
+      "lastUpdate": "2026-12-23T08:17:38.771Z",
       "downloads": {
         "weekly": 876,
         "monthly": 3352
@@ -1150,13 +1146,14 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/core": "^1.15.19",
-        "@zhin.js/adapter": "^1.6.18",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/host-http": "^1.8.19",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/permission": "^1.3.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/http": "^1.9.3",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/adapter": "^1.6.22",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/permission": "^1.3.14"
       }
     },
     {
@@ -1174,16 +1171,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "service",
-      "version": "1.1.61",
+      "version": "1.1.66",
       "npm": "https://www.npmjs.com/package/@zhin.js/service-activity-feedback",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/services/activity-feedback",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "typing-indicator",
         "reactions",
         "ai-status"
       ],
-      "lastUpdate": "2026-12-21T06:15:44.071Z",
+      "lastUpdate": "2026-12-23T08:23:44.859Z",
       "downloads": {
         "weekly": 814,
         "monthly": 3153
@@ -1194,8 +1191,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/agent": "^1.11.21"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/agent": "^1.12.2"
       }
     },
     {
@@ -1213,16 +1210,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-text-adventure",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/text-adventure",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "text-adventure",
         "interactive-fiction",
         "文字冒险"
       ],
-      "lastUpdate": "2026-12-21T06:15:37.764Z",
+      "lastUpdate": "2026-12-23T08:19:33.824Z",
       "downloads": {
         "weekly": 843,
         "monthly": 3065
@@ -1233,9 +1230,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1253,16 +1250,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-word-riddle",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/word-riddle",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "riddle",
         "word-game",
         "猜谜"
       ],
-      "lastUpdate": "2026-12-21T06:16:37.254Z",
+      "lastUpdate": "2026-12-23T08:18:41.613Z",
       "downloads": {
         "weekly": 810,
         "monthly": 3045
@@ -1273,9 +1270,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1293,16 +1290,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-idiom-chain",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/idiom-chain",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "idiom",
         "word-chain",
         "成语接龙"
       ],
-      "lastUpdate": "2026-12-21T06:15:29.145Z",
+      "lastUpdate": "2026-12-23T08:18:25.356Z",
       "downloads": {
         "weekly": 825,
         "monthly": 3040
@@ -1313,9 +1310,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1333,16 +1330,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-blackjack",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/blackjack",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "blackjack",
         "card-game",
         "21点"
       ],
-      "lastUpdate": "2026-12-21T06:16:06.470Z",
+      "lastUpdate": "2026-12-23T08:17:14.647Z",
       "downloads": {
         "weekly": 800,
         "monthly": 3029
@@ -1353,9 +1350,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1373,16 +1370,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-dice-duel",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/dice-duel",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "dice",
         "duel",
         "骰子"
       ],
-      "lastUpdate": "2026-12-21T06:15:37.328Z",
+      "lastUpdate": "2026-12-23T08:18:04.068Z",
       "downloads": {
         "weekly": 830,
         "monthly": 3026
@@ -1393,9 +1390,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1413,17 +1410,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-game-hub",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/hub",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "game-hub",
         "leaderboard",
         "stats",
         "游戏大厅"
       ],
-      "lastUpdate": "2026-12-21T06:15:30.886Z",
+      "lastUpdate": "2026-12-23T08:18:26.658Z",
       "downloads": {
         "weekly": 847,
         "monthly": 3024
@@ -1434,11 +1431,10 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/tool": "^1.1.35",
-        "@zhin.js/skill": "^1.1.30",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/tool": "^1.1.39",
+        "@zhin.js/skill": "^1.1.34",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1456,16 +1452,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-tic-tac-toe",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/tic-tac-toe",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "tic-tac-toe",
         "board-game",
         "井字棋"
       ],
-      "lastUpdate": "2026-12-21T06:15:40.820Z",
+      "lastUpdate": "2026-12-23T08:20:37.089Z",
       "downloads": {
         "weekly": 817,
         "monthly": 3014
@@ -1476,9 +1472,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1496,30 +1492,30 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-dungeon-expedition",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/dungeon-expedition",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "dungeon",
         "multiplayer",
         "roguelike",
         "地牢"
       ],
-      "lastUpdate": "2026-12-21T06:16:13.933Z",
+      "lastUpdate": "2026-12-23T08:17:40.813Z",
       "downloads": {
         "weekly": 787,
         "monthly": 2970
       },
-      "readme": "多人、可恢复、确定性回放的 Zhin.js 地牢远征游戏。这个插件既是可玩的\n1-4 人回合游戏，也是 @zhin.js/game-kit 的稳定性验收样本。\nbash\npnpm add @zhin.js/plugin-dungeon-expedition\n将插件加入 Zhin 配置后，可通过 地牢、地牢远征 或 dungeon 进入（不带指令前缀的写法；适配器配置了 commandPrefix，",
+      "readme": "多人、可恢复、确定性回放的 Zhin.js 地牢远征游戏。这个插件既是可玩的\n1-4 人回合游戏，也是 @zhin.js/plugin-game-hub/kit 的稳定性验收样本。\nbash\npnpm add @zhin.js/plugin-dungeon-expedition\n将插件加入 Zhin 配置后，可通过 地牢、地牢远征 或 dungeon 进入（不带指令前缀的写法；适配器配置了 com",
       "license": "MIT",
       "engines": {
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1537,16 +1533,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-guess-number",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/guess-number",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "guess-number",
         "puzzle",
         "猜数字"
       ],
-      "lastUpdate": "2026-12-21T06:15:44.281Z",
+      "lastUpdate": "2026-12-23T08:20:12.039Z",
       "downloads": {
         "weekly": 822,
         "monthly": 2950
@@ -1557,9 +1553,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1577,16 +1573,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-rps",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/rps",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "rock-paper-scissors",
         "rps",
         "猜拳"
       ],
-      "lastUpdate": "2026-12-21T06:15:37.726Z",
+      "lastUpdate": "2026-12-23T08:19:29.840Z",
       "downloads": {
         "weekly": 763,
         "monthly": 2923
@@ -1597,9 +1593,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1617,16 +1613,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "ai",
-      "version": "1.0.48",
+      "version": "1.0.52",
       "npm": "https://www.npmjs.com/package/@zhin.js/service-typesafe",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/services/typesafe",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "typesafe",
         "decision-model",
         "inference"
       ],
-      "lastUpdate": "2026-12-21T06:15:45.399Z",
+      "lastUpdate": "2026-12-23T08:18:06.115Z",
       "downloads": {
         "weekly": 653,
         "monthly": 2870
@@ -1637,7 +1633,7 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20"
+        "zhin.js": "^1.11.25"
       }
     },
     {
@@ -1655,17 +1651,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "information",
-      "version": "1.1.37",
+      "version": "1.1.41",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-60s",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/60s",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "60s",
         "news",
         "weather",
         "hot-search"
       ],
-      "lastUpdate": "2026-12-21T06:15:46.998Z",
+      "lastUpdate": "2026-12-23T08:19:53.029Z",
       "downloads": {
         "weekly": 687,
         "monthly": 2745
@@ -1676,8 +1672,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1695,17 +1691,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "1.2.15",
+      "version": "1.2.19",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-code-runner",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/code-runner",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "code-runner",
         "sandbox",
         "javascript",
         "python"
       ],
-      "lastUpdate": "2026-12-21T06:16:18.399Z",
+      "lastUpdate": "2026-12-23T08:19:57.741Z",
       "downloads": {
         "weekly": 973,
         "monthly": 2656
@@ -1716,8 +1712,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1735,16 +1731,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "entertainment",
-      "version": "0.0.45",
+      "version": "0.0.50",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-answers",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/answers",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "book-of-answers",
         "quiz",
         "fun"
       ],
-      "lastUpdate": "2026-12-21T06:17:12.481Z",
+      "lastUpdate": "2026-12-23T08:18:52.951Z",
       "downloads": {
         "weekly": 799,
         "monthly": 2602
@@ -1755,9 +1751,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1775,17 +1771,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "admin",
-      "version": "1.1.42",
+      "version": "1.1.47",
       "npm": "https://www.npmjs.com/package/@zhin.js/process-monitor",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/features/process-monitor",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "monitoring",
         "process",
         "uptime",
         "restart"
       ],
-      "lastUpdate": "2026-12-21T06:15:16.124Z",
+      "lastUpdate": "2026-12-23T08:19:08.014Z",
       "downloads": {
         "weekly": 617,
         "monthly": 2586
@@ -1797,10 +1793,9 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1818,16 +1813,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "game",
-      "version": "0.1.45",
+      "version": "0.1.50",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-roulette",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/games/roulette",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "roulette",
         "party-game",
         "俄罗斯轮盘"
       ],
-      "lastUpdate": "2026-12-21T06:16:24.007Z",
+      "lastUpdate": "2026-12-23T08:20:27.468Z",
       "downloads": {
         "weekly": 737,
         "monthly": 2523
@@ -1838,10 +1833,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32",
-        "@zhin.js/core/feature/schedule": "^1.1.29"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -1859,17 +1853,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "service",
-      "version": "0.1.0",
+      "version": "0.1.5",
       "npm": "https://www.npmjs.com/package/@zhin.js/acp",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/services/acp",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "acp",
         "agent-client-protocol",
         "coding-agent",
         "collaborator"
       ],
-      "lastUpdate": "2026-12-21T08:54:37.110Z",
+      "lastUpdate": "2026-12-23T08:18:36.362Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -1881,11 +1875,10 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/ui": "^1.3.2",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/tool": "^1.1.35",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/tool": "^1.1.39",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1903,16 +1896,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "information",
-      "version": "0.2.11",
+      "version": "0.2.15",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-bilibili",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/bilibili",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "bilibili",
         "subscription",
         "live-alert"
       ],
-      "lastUpdate": "2026-12-21T06:16:42.730Z",
+      "lastUpdate": "2026-12-23T08:18:01.184Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -1923,8 +1916,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1942,17 +1935,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "0.1.47",
+      "version": "0.1.52",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-calendar",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/calendar",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "calendar",
         "caldav",
         "google-calendar",
         "outlook"
       ],
-      "lastUpdate": "2026-12-21T06:16:21.876Z",
+      "lastUpdate": "2026-12-23T08:18:28.164Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -1964,12 +1957,11 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/tool": "^1.1.35",
-        "@zhin.js/skill": "^1.1.30",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/tool": "^1.1.39",
+        "@zhin.js/skill": "^1.1.34",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -1987,16 +1979,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "moderation",
-      "version": "1.1.57",
+      "version": "1.1.62",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-content-moderation",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/content-moderation",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "moderation",
         "content-safety",
         "filter"
       ],
-      "lastUpdate": "2026-12-21T06:16:25.741Z",
+      "lastUpdate": "2026-12-23T08:19:05.431Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2008,12 +2000,11 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/tool": "^1.1.35",
-        "@zhin.js/skill": "^1.1.30",
-        "@zhin.js/console-ui": "^1.3.2",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/tool": "^1.1.39",
+        "@zhin.js/skill": "^1.1.34",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -2031,17 +2022,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "information",
-      "version": "0.2.11",
+      "version": "0.2.15",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-earthquake",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/earthquake",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "earthquake",
         "cenc",
         "usgs",
         "地震"
       ],
-      "lastUpdate": "2026-12-21T06:16:05.498Z",
+      "lastUpdate": "2026-12-23T08:18:37.794Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2052,8 +2043,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -2071,17 +2062,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "community",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-group-suite",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/group-suite",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "group",
         "check-in",
         "statistics",
         "welcome"
       ],
-      "lastUpdate": "2026-12-21T06:16:28.055Z",
+      "lastUpdate": "2026-12-23T08:18:40.210Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2092,12 +2083,10 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/handler": "^1.1.31",
-        "@zhin.js/middleware": "^1.1.32",
-        "@zhin.js/core/feature/schedule": "^1.1.29"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/handler": "^1.1.35",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -2115,33 +2104,32 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "1.0.25",
+      "version": "1.0.29",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-ledger",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/ledger",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "ledger",
         "expense",
         "bookkeeping",
         "记账"
       ],
-      "lastUpdate": "2026-12-21T06:17:29.889Z",
+      "lastUpdate": "2026-12-23T08:19:10.985Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
       },
-      "readme": "@zhin.js/plugin-ledger 是个人消费账本：按用户隔离保存每笔消费，按今日、本周、本月汇总并给出分类明细；群聊中不显示金额；可订阅每日私信日报。不依赖 AI。\nbash\npnpm add @zhin.js/command @zhin.js/schedule-feature\nzhin install @zhin.js/plugin-ledger\n在项目根 package.json#",
+      "readme": "@zhin.js/plugin-ledger 是个人消费账本：按用户隔离保存每笔消费，按今日、本周、本月汇总并给出分类明细；群聊中不显示金额；可订阅每日私信日报。不依赖 AI。\nbash\npnpm add @zhin.js/command @zhin.js/core\nzhin install @zhin.js/plugin-ledger\n在项目根 package.json#zhin 合并以下挂载（",
       "license": "MIT",
       "engines": {
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/tool": "^1.1.35",
-        "@zhin.js/skill": "^1.1.30",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/core/feature/schedule": "^1.1.29"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/tool": "^1.1.39",
+        "@zhin.js/skill": "^1.1.34",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -2159,17 +2147,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-link-poster",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/link-poster",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "link-preview",
         "bilibili",
         "github",
         "xiaohongshu"
       ],
-      "lastUpdate": "2026-12-21T06:16:29.965Z",
+      "lastUpdate": "2026-12-23T08:18:19.794Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2180,8 +2168,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -2199,17 +2187,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "information",
-      "version": "1.1.44",
+      "version": "1.1.49",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-lottery",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/lottery",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "lottery",
         "彩票",
         "ssq",
         "dlt"
       ],
-      "lastUpdate": "2026-12-21T06:16:36.965Z",
+      "lastUpdate": "2026-12-23T08:18:33.306Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2221,11 +2209,10 @@
       },
       "peerDependencies": {
         "react": "^19.0.0",
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/agent": "^1.11.21",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/console-ui": "^1.3.2"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/ui": "^1.3.4",
+        "@zhin.js/agent": "^1.12.2",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -2243,16 +2230,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "entertainment",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-music",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/music",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "music",
         "qq-music",
         "netease-music"
       ],
-      "lastUpdate": "2026-12-21T06:16:34.474Z",
+      "lastUpdate": "2026-12-23T08:18:50.648Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2263,10 +2250,10 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/component": "^1.2.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/component": "^1.2.14",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -2284,17 +2271,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "0.2.11",
+      "version": "0.2.15",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-nettools",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/nettools",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "ping",
         "whois",
         "dns",
         "domain"
       ],
-      "lastUpdate": "2026-12-21T06:16:16.344Z",
+      "lastUpdate": "2026-12-23T08:18:30.926Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2305,8 +2292,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -2324,32 +2311,31 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "1.0.35",
+      "version": "1.0.39",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-reminder",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/reminder",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "reminder",
         "schedule",
         "提醒"
       ],
-      "lastUpdate": "2026-12-21T06:16:42.445Z",
+      "lastUpdate": "2026-12-23T08:19:25.792Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
       },
-      "readme": "使用 Plugin Runtime、持久状态与精确 DeliveryTarget 的个人提醒插件。任务绑定创建者和原会话；群聊其他用户、其他 Endpoint、频道父级或线程不能查看和取消。\nbash\npnpm add @zhin.js/command @zhin.js/schedule-feature\nzhin install @zhin.js/plugin-reminder\n在项目根 pack",
+      "readme": "使用 Plugin Runtime、持久状态与精确 DeliveryTarget 的个人提醒插件。任务绑定创建者和原会话；群聊其他用户、其他 Endpoint、频道父级或线程不能查看和取消。\nbash\npnpm add @zhin.js/command @zhin.js/core\nzhin install @zhin.js/plugin-reminder\n在项目根 package.json#zhi",
       "license": "MIT",
       "engines": {
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/tool": "^1.1.35",
-        "@zhin.js/skill": "^1.1.30",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/core/feature/schedule": "^1.1.29"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/core": "^1.16.2",
+        "@zhin.js/tool": "^1.1.39",
+        "@zhin.js/skill": "^1.1.34",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -2367,16 +2353,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "entertainment",
-      "version": "1.1.56",
+      "version": "1.1.61",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-repeater",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/repeater",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "repeater",
         "echo",
         "复读机"
       ],
-      "lastUpdate": "2026-12-21T06:16:42.094Z",
+      "lastUpdate": "2026-12-23T08:18:34.612Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2387,9 +2373,9 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/command": "^1.5.10",
-        "@zhin.js/middleware": "^1.1.32"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15",
+        "@zhin.js/middleware": "^1.1.36"
       }
     },
     {
@@ -2407,17 +2393,17 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "information",
-      "version": "1.1.38",
+      "version": "1.1.42",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-rss",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/rss",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "rss",
         "atom",
         "feed",
         "subscription"
       ],
-      "lastUpdate": "2026-12-21T06:16:21.879Z",
+      "lastUpdate": "2026-12-23T08:18:57.347Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2428,11 +2414,10 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/tool": "^1.1.35",
-        "@zhin.js/skill": "^1.1.30",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/tool": "^1.1.39",
+        "@zhin.js/skill": "^1.1.34",
+        "@zhin.js/command": "^1.5.15"
       }
     },
     {
@@ -2450,16 +2435,16 @@
       "author": "lc-cn",
       "isOfficial": true,
       "category": "utility",
-      "version": "1.1.38",
+      "version": "1.1.42",
       "npm": "https://www.npmjs.com/package/@zhin.js/plugin-short-url",
       "github": "https://github.com/zhinjs/zhin/tree/main/plugins/utils/short-url",
-      "homepage": "https://github.com/zhinjs/zhin#readme",
+      "homepage": "",
       "tags": [
         "short-url",
         "url-shortener",
         "短链接"
       ],
-      "lastUpdate": "2026-12-21T06:19:13.771Z",
+      "lastUpdate": "2026-12-23T08:21:29.918Z",
       "downloads": {
         "weekly": 0,
         "monthly": 0
@@ -2470,9 +2455,8 @@
         "node": ">=22.19.0"
       },
       "peerDependencies": {
-        "zhin.js": "^1.11.20",
-        "@zhin.js/page": "^1.3.10",
-        "@zhin.js/command": "^1.5.10"
+        "zhin.js": "^1.11.25",
+        "@zhin.js/command": "^1.5.15"
       }
     }
   ],
@@ -2493,5 +2477,5 @@
       "utility": 8
     }
   },
-  "updatedAt": "2026-12-21T13:41:37.011Z"
+  "updatedAt": "2026-12-24T12:53:44.708Z"
 }
