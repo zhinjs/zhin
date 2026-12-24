@@ -1,27 +1,22 @@
-import { once } from 'node:events';
-import { Agent } from 'node:https';
-import { Socket } from 'node:net';
-import WebSocket from 'ws';
 import tls from 'node:tls';
-import { createSlackStreamAgent } from '../src/stream-proxy.js';
+import { SocketModeClient } from '@slack/socket-mode';
+import { slackSocketConnectionError } from '../src/socket-error.js';
+import { createSlackStreamDispatcher } from '../src/stream-proxy.js';
 
-it.each(['changed.gateway.test', 'slack.com'])('rejects unmatched real WebSocket destination %s without direct TLS bypass', async hostname => {
+const logger = { debug() {}, info() {}, warn() {}, error() {}, setLevel() {}, getLevel() { return 'error'; }, setName() {} };
+
+it.each(['changed.gateway.test', 'slack.com'])('rejects unmatched real Socket Mode destination %s without direct TLS bypass', async hostname => {
   const connector = vi.spyOn(tls, 'connect');
-  const agent = createSlackStreamAgent({ port: 18443, serverName: 'gateway.test' });
-  const socket = new WebSocket(`wss://${hostname}/socket?ticket=fixture`, { agent });
+  const stream = createSlackStreamDispatcher({ port: 18443, serverName: 'gateway.test' });
+  const client = new SocketModeClient({ appToken: 'xapp-fixture', autoReconnectEnabled: false, logger: logger as never,
+    dispatcher: stream.dispatcher });
+  vi.spyOn(client as unknown as { retrieveWSSURL(): Promise<string> }, 'retrieveWSSURL')
+    .mockResolvedValue(`wss://${hostname}/socket?ticket=fixture`);
+  const failed = new Promise(resolve => client.on('error', resolve));
   try {
-    expect((await once(socket, 'error'))[0].message).toContain('identity changed');
+    await client.start().catch(() => {});
+    await failed;
+    expect(slackSocketConnectionError(stream.connectError).message).toContain('fault proxy refused');
     expect(connector).not.toHaveBeenCalled();
-  } finally { socket.terminate(); agent.destroy(); connector.mockRestore(); }
-});
-
-it('keeps SDK discovery host on the standard HTTPS Agent TLS path', () => {
-  const socket = new Socket();
-  const direct = vi.spyOn(Agent.prototype, 'createConnection').mockReturnValue(socket);
-  try {
-    const agent = createSlackStreamAgent({ port: 18443, serverName: 'gateway.test' });
-    agent.createConnection({ host: 'slack.com', port: 443 });
-    expect(direct).toHaveBeenCalledWith(expect.objectContaining({ host: 'slack.com', port: 443 }), undefined);
-    agent.destroy();
-  } finally { direct.mockRestore(); socket.destroy(); }
+  } finally { stream.destroy(); connector.mockRestore(); }
 });

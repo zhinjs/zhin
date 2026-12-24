@@ -47,33 +47,46 @@ interface SlackErrorLike {
   readonly status?: unknown;
   readonly statusCode?: unknown;
   readonly data?: { readonly error?: unknown };
-  readonly original?: SlackErrorLike;
+  readonly original?: unknown;
+  readonly cause?: unknown;
 }
 
-function extractSafeApiError(source: SlackErrorLike | undefined): string | undefined {
-  if (!source) return undefined;
-  const candidates = [
-    source.original?.data?.error,
-    source.data?.error,
-  ];
-  for (const candidate of candidates) {
+const MAX_CAUSE_DEPTH = 6;
+
+/** The errors wrapped by the SDK (`original`) and by `fetch` (`cause`), innermost first. */
+function errorChain(value: unknown): SlackErrorLike[] {
+  const chain: SlackErrorLike[] = [];
+  let current = value;
+  while (current && typeof current === 'object' && chain.length < MAX_CAUSE_DEPTH) {
+    const error = current as SlackErrorLike;
+    if (chain.includes(error)) break;
+    chain.unshift(error);
+    current = error.original ?? error.cause;
+  }
+  return chain;
+}
+
+function extractSafeApiError(chain: readonly SlackErrorLike[]): string | undefined {
+  for (const { data } of chain) {
+    const candidate = data?.error;
     if (typeof candidate === 'string' && SAFE_API_ERROR_RE.test(candidate.trim())) {
       return candidate.trim().toLowerCase();
     }
   }
-  for (const msg of [source.original?.message, source.message]) {
-    if (typeof msg !== 'string') continue;
-    const match = API_ERROR_MESSAGE_RE.exec(msg);
+  for (const { message } of chain) {
+    if (typeof message !== 'string') continue;
+    const match = API_ERROR_MESSAGE_RE.exec(message);
     if (match?.[1]) return match[1].toLowerCase();
   }
   return undefined;
 }
 
-function extractHttpStatus(source: SlackErrorLike | undefined): number | undefined {
-  if (!source) return undefined;
-  for (const candidate of [source.original?.statusCode, source.original?.status, source.statusCode, source.status]) {
-    if (typeof candidate === 'number' && Number.isInteger(candidate) && candidate >= 100 && candidate <= 599) {
-      return candidate;
+function extractHttpStatus(chain: readonly SlackErrorLike[]): number | undefined {
+  for (const { statusCode, status } of chain) {
+    for (const candidate of [statusCode, status]) {
+      if (typeof candidate === 'number' && Number.isInteger(candidate) && candidate >= 100 && candidate <= 599) {
+        return candidate;
+      }
     }
   }
   return undefined;
@@ -81,12 +94,12 @@ function extractHttpStatus(source: SlackErrorLike | undefined): number | undefin
 
 export function slackSocketConnectionError(value: unknown): Error {
   const proxyReason = 'Slack Stream proxy gateway identity changed; update fixed upstream before retrying';
-  const source = value && typeof value === 'object' ? (value as SlackErrorLike) : undefined;
-  if (source?.message === proxyReason || source?.original?.message === proxyReason) {
+  const chain = errorChain(value);
+  if (chain.some(({ message }) => message === proxyReason)) {
     return new Error('Slack Socket Mode gateway identity changed; fault proxy refused the connection');
   }
 
-  const apiError = extractSafeApiError(source);
+  const apiError = extractSafeApiError(chain);
   if (apiError) {
     if (AUTH_API_ERRORS.has(apiError)) {
       return new Error(`Slack Socket Mode auth failed (${apiError}): verify Bot Token / App-Level Token (401)`);
@@ -94,7 +107,7 @@ export function slackSocketConnectionError(value: unknown): Error {
     return new Error(`Slack Socket Mode API error (${apiError})`);
   }
 
-  const httpStatus = extractHttpStatus(source);
+  const httpStatus = extractHttpStatus(chain);
   if (httpStatus === 401 || httpStatus === 403) {
     return new Error(`Slack Socket Mode auth failed (HTTP ${httpStatus}): verify token`);
   }
@@ -102,8 +115,9 @@ export function slackSocketConnectionError(value: unknown): Error {
     return new Error('Slack Socket Mode rate limited (HTTP 429)');
   }
 
-  const code = source?.original?.code ?? source?.code;
-  if (typeof code === 'string' && (SAFE_NETWORK_CODES.has(code) || SAFE_SDK_CODES.has(code))) {
+  const code = chain.map((error) => error.code).find((candidate): candidate is string =>
+    typeof candidate === 'string' && (SAFE_NETWORK_CODES.has(candidate) || SAFE_SDK_CODES.has(candidate)));
+  if (code) {
     return new Error(`Slack Socket Mode connection failed (${code})`);
   }
 

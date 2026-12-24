@@ -4,7 +4,7 @@ import { WebClient, type WebClientOptions } from '@slack/web-api';
 import { getAdapterLogger } from '@zhin.js/logger';
 import { SlackEndpoint } from './endpoint.js';
 import { slackWebClientOptions } from './web-client.js';
-import { createSlackWebApiAgent } from './web-api-proxy.js';
+import { createSlackWebApiTransport } from './web-api-proxy.js';
 import { resolveSlackConfig, type SlackEndpointConfig } from './protocol.js';
 import { bridgeSlackSdkLogger, DEFAULT_SLACK_SDK_LOG_LEVEL } from './sdk-logger.js';
 import type { SlackClientEventMap } from './client.js';
@@ -21,26 +21,31 @@ export class SlackAdapter extends Adapter<SlackEndpoint, SlackEndpointConfig, Sl
     // Neither the app-level token nor the callback signing secret has a readonly identity API.
     if (changedFields.some(field => field !== 'token')) return undefined;
     const config = resolveSlackConfig(input);
-    const agent = config.webApiProxy ? createSlackWebApiAgent(config.webApiProxy) : undefined;
+    const transport = config.webApiProxy ? createSlackWebApiTransport(config.webApiProxy) : undefined;
     const logger = this.webOptions.logger ?? bridgeSlackSdkLogger(
       getAdapterLogger('slack', config.id),
       config.logLevel ?? DEFAULT_SLACK_SDK_LOG_LEVEL,
       [config.token, config.appToken, config.signingSecret],
     );
-    const client = new WebClient(config.token, slackWebClientOptions({ ...this.webOptions, logger, ...(agent ? { agent } : {}),
-      requestInterceptor: request => { request.signal = signal; return request; } }));
+    const send = transport?.fetch ?? this.webOptions.fetch ?? globalThis.fetch;
+    const client = new WebClient(config.token, slackWebClientOptions({ ...this.webOptions, logger,
+      // The SDK has no per-call cancellation, so the transport carries this probe's signal.
+      fetch: (url, init) => {
+        signal.throwIfAborted();
+        return send(url, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal });
+      } }));
     try {
       const me = await client.auth.test();
       if (typeof me.team_id !== 'string' || !me.team_id.trim()
         || typeof me.user_id !== 'string' || !me.user_id.trim()) throw new Error('Slack identity response is incomplete');
       return JSON.stringify(['slack', me.team_id, me.user_id]);
-    } finally { agent?.destroy(); }
+    } finally { transport?.destroy(); }
   }
   protected createEndpoint(input: SlackEndpointConfig, execution: EndpointCreationContext): SlackEndpoint {
     const config = resolveSlackConfig(input);
-    const webApiAgent = config.webApiProxy ? createSlackWebApiAgent(config.webApiProxy) : undefined;
-    try { return new SlackEndpoint({ id: execution.canonicalId, config, webApiAgent, webOptions: this.webOptions,
+    const webApiTransport = config.webApiProxy ? createSlackWebApiTransport(config.webApiProxy) : undefined;
+    try { return new SlackEndpoint({ id: execution.canonicalId, config, webApiTransport, webOptions: this.webOptions,
       ...(config.mode === 'http' ? { http: this.context.use(httpHostToken) } : {}) }); }
-    catch (error) { webApiAgent?.destroy(); throw error; }
+    catch (error) { webApiTransport?.destroy(); throw error; }
   }
 }

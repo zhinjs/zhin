@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { addTransport, getAdapterLogger, getLevel, LogLevel as ZhinLogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import {
   bridgeSlackSdkLogger,
+  redactSlackLogText,
   DEFAULT_SLACK_SDK_LOG_LEVEL,
   isBridgedSlackSdkLogger,
   SLACK_SDK_LOG_LEVELS,
@@ -40,6 +41,11 @@ describe('Slack SDK logger bridge', () => {
     expect(sdk.getLevel()).toBe(LogLevel.DEBUG);
     sdk.debug('visible debug');
     expect(zhin.debug).toHaveBeenCalledWith('[web-api:test] visible debug');
+  });
+
+  it('redacts the one-time ticket of a Socket Mode gateway URL', () => {
+    expect(redactSlackLogText("WebSocket connection to 'wss://wss-primary.slack.com/link/?ticket=one-time&app_id=A1' failed"))
+      .toBe("WebSocket connection to 'wss://wss-primary.slack.com/link/?ticket=[redacted]&app_id=A1' failed");
   });
 
   it('redacts xoxb/xapp tokens, signingSecret, and URL credentials', () => {

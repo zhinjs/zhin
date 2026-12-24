@@ -13,7 +13,7 @@ async function probe(response: object) {
   const requests: Array<{ url?: string; signal?: unknown }> = [];
   let adapter!: ProbeAdapter;
   const fixture = await createAdapterHarness(defineAdapter({ capabilities: ['inbound'], createAdapter: context => adapter = new ProbeAdapter(context, {
-    adapter: async request => { requests.push(request); return { config: request, data: response, status: 200, statusText: 'OK', headers: {}, request: { path: '/api/auth.test' } }; },
+    fetch: async (url, init) => { requests.push({ url: String(url), signal: init?.signal }); return Response.json(response); },
   }) }), {}, { repository: new MemoryDesiredRepository() });
   return { adapter, fixture, requests };
 }
@@ -22,7 +22,8 @@ it('uses actual SDK auth.test to bind team plus bot user, without creating a Soc
   const abort = new AbortController();
   try {
     expect(await adapter.prove(config, abort.signal, ['token'])).toBe(JSON.stringify(['slack', 'T1', 'U1']));
-    expect(requests).toHaveLength(1); expect(requests[0]).toMatchObject({ url: 'https://slack.com/api/auth.test', signal: abort.signal });
+    expect(requests).toHaveLength(1); expect(requests[0]!.url).toBe('https://slack.com/api/auth.test');
+    abort.abort(); expect((requests[0]!.signal as AbortSignal).aborted).toBe(true);
     expect(adapter.list().every(row => adapter.getEndpoint(row.instanceId) === undefined)).toBe(true);
   } finally { await fixture.stop(); }
 });

@@ -1,4 +1,5 @@
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
+import { createServer } from 'node:net';
 import { slackFixture } from './fixture.js';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { SlackEndpoint, type SlackSocketLike, type SlackWebClientLike } from '../src/endpoint.js';
@@ -57,9 +58,28 @@ it('normalizes an undefined SDK startup rejection, cleans resources and permits 
   } finally { await endpoint.stop(); }
 });
 
+it.each([
+  ['the default connection', undefined, 'ECONNREFUSED'],
+  ['a stream proxy for another gateway', { port: 18443, serverName: 'gateway.test' }, 'fault proxy refused'],
+])('asks slack.com for the gateway with plain fetch and reports why %s failed', async (_, streamProxy, reason) => {
+  const closed = createServer().listen(0, '127.0.0.1'); await once(closed, 'listening');
+  const { port } = closed.address() as { port: number };
+  await new Promise<void>(resolve => closed.close(() => resolve()));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ ok: true, url: `wss://127.0.0.1:${port}/?ticket=private` }));
+  const endpoint = await slackFixture({
+    id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'slack'),
+    config: resolveSlackConfig({ id: 'fixture', token: 'xoxb-fixture', appToken: 'xapp-fixture', streamProxy }),
+  }, () => ({ auth: { test: async () => ({ user_id: 'BOT' }) } }) as SlackWebClientLike, { receive: vi.fn(async () => {}), send: vi.fn(async () => 'fixture') });
+  try {
+    await expect(endpoint.start()).rejects.toThrow(reason);
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(['https://slack.com/api/apps.connections.open']);
+  } finally { await endpoint.stop(); fetch.mockRestore(); }
+});
+
 it('retains only allowlisted connection reasons and never logs raw SDK URLs or tokens', () => {
   expect(slackSocketConnectionError({ message: 'wss://secret/?token=private', original: { code: 'ECONNREFUSED' } }).message).toBe('Slack Socket Mode connection failed (ECONNREFUSED)');
   expect(slackSocketConnectionError(new Error('wss://secret/?token=private')).message).not.toContain('private');
+  expect(slackSocketConnectionError({ code: 'slack_webapi_request_error', original: { message: 'fetch failed', cause: { code: 'ENOTFOUND' } } }).message).toBe('Slack Socket Mode connection failed (ENOTFOUND)');
   expect(slackSocketConnectionError({ original: { message: 'Slack Stream proxy gateway identity changed; update fixed upstream before retrying' } }).message).toContain('fault proxy refused');
 });
 
