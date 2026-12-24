@@ -32,6 +32,7 @@ export class AiHttpTransport {
     if (currentRuntime().id === 'bun') {
       // Bun replaces `undici` with a stub: its ProxyAgent ignores the proxy URL and has no `close()`.
       // Bun's own fetch takes the proxy per request, and there is no agent to close.
+      // Unlike undici's ProxyAgent it also honours NO_PROXY: hosts listed there are reached directly.
       this.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
         globalThis.fetch(input, { ...init, proxy: proxyUrl } as RequestInit)) as typeof globalThis.fetch;
       return;
