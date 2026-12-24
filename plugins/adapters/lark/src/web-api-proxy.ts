@@ -1,4 +1,4 @@
-import { Agent, fetch as dispatcherFetch } from 'undici';
+import { Agent, fetch as dispatcherFetch, FormData as DispatcherFormData } from 'undici';
 import tls from 'node:tls';
 import { AdapterManagementError } from 'zhin.js/adapter';
 import type { LarkFetch } from './endpoint.js';
@@ -10,6 +10,14 @@ export function validateLarkWebApiProxy(value: LarkWebApiProxy): void {
     || !Number.isInteger(value.port) || value.port < 1 || value.port > 65535) {
     throw new TypeError('Invalid Lark webApiProxy: only a loopback port is allowed');
   }
+}
+
+/** Undici only encodes its own FormData class, while uploads build their body with the global one. */
+function dispatcherBody(body: unknown): unknown {
+  if (!(body instanceof globalThis.FormData)) return body;
+  const form = new DispatcherFormData();
+  for (const [name, value] of body) form.append(name, value);
+  return form;
 }
 
 /** Per-endpoint fetch dispatcher; URL/Host/SNI remain the official Feishu identity. */
@@ -31,7 +39,8 @@ export function createLarkWebApiTransport(proxy: LarkWebApiProxy) {
       throw new TypeError('Lark Web API proxy rejected destination identity');
     }
     if (!active) throw new Error('Lark Web API proxy transport is stopped');
-    dispatcher ??= new Agent({ connect(options, callback) {
+    // HTTP/1.1 only: otherwise the pool holds back requests until the first connection shows whether the host speaks HTTP/2.
+    dispatcher ??= new Agent({ allowH2: false, connect(options, callback) {
       if (options.hostname !== 'open.feishu.cn' || options.protocol !== 'https:' || Number(options.port || 443) !== 443) {
         callback(new Error('Lark Web API proxy rejected destination identity'), null);
         return;
@@ -46,8 +55,8 @@ export function createLarkWebApiTransport(proxy: LarkWebApiProxy) {
       socket.once('secureConnect', () => { socket.setTimeout(0); socket.removeListener('error', failed); callback(null, socket); });
     } });
     // Pair fetch and its dispatcher from the same Undici version; Node's bundled
-    // handler protocol may differ (notably Node 26 versus Undici 6).
-    return dispatcherFetch(url, { ...init, redirect: 'error', dispatcher } as Parameters<typeof dispatcherFetch>[1]);
+    // handler protocol may differ (Node 22 and 24 bundle older Undici majors).
+    return dispatcherFetch(url, { ...init, body: dispatcherBody(init?.body), redirect: 'error', dispatcher } as Parameters<typeof dispatcherFetch>[1]);
   };
   return {
     fetch,

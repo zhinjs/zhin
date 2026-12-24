@@ -91,6 +91,28 @@ it('rejects a trusted certificate with the wrong SAN before any HTTP request', a
   } finally { await transport.close(); connect.mockRestore(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(cert.dir, { recursive: true, force: true }); }
 });
 
+it('sends a global FormData upload as multipart through the proxy', async () => {
+  const cert = certificate('open.feishu.cn'); const received: { type?: string; body: string }[] = [];
+  const server = https.createServer(cert, (request, response) => {
+    const chunks: Buffer[] = [];
+    request.on('data', chunk => chunks.push(chunk));
+    request.once('end', () => { received.push({ type: request.headers['content-type'], body: Buffer.concat(chunks).toString() }); response.end('{}'); });
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const original = tls.connect.bind(tls);
+  const connect = vi.spyOn(tls, 'connect').mockImplementation(options => original({ ...options as tls.ConnectionOptions, ca: cert.cert }));
+  const transport = createLarkWebApiTransport({ port: (server.address() as { port: number }).port });
+  const form = new FormData();
+  form.append('file_type', 'file');
+  form.append('file', new Blob(['file-content']), 'note.txt');
+  try {
+    await transport.fetch('https://open.feishu.cn/open-apis/im/v1/files', { method: 'POST', body: form });
+    expect(received[0]?.type).toMatch(/^multipart\/form-data; boundary=/);
+    expect(received[0]?.body).toContain('name="file_type"\r\n\r\nfile\r\n');
+    expect(received[0]?.body).toMatch(/name="file"; filename="note\.txt"[\s\S]*file-content/);
+  } finally { await transport.close(); connect.mockRestore(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(cert.dir, { recursive: true, force: true }); }
+});
+
 it('defaults to direct fetch and rejects proxy origin/host/TLS configuration expansion', () => {
   const base = { id: 'fixture', appId: 'fixture', appSecret: 'fixture' };
   expect(resolveLarkConfig(base).webApiProxy).toBeUndefined();

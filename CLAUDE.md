@@ -174,7 +174,7 @@ All packages extend `tsconfig.base.json`（根目录，相对路径按包深度�
 
 ## Testing
 
-**Vitest 4.x** with globals enabled (no need to import `describe`, `it`, `expect`).
+**Vitest 5.x** with globals enabled (no need to import `describe`, `it`, `expect`).
 
 Key config (`vitest.config.ts`):
 - Environment: `node`

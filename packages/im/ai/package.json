@@ -114,7 +114,7 @@
     "@zhin.js/database": "workspace:*",
     "ai": "^7.0.44",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.10",
+    "vitest": "^5.1.2",
     "zod": "^4.4.3"
   },
   "repository": {
