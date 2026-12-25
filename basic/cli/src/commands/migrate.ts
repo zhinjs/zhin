@@ -974,9 +974,13 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
     //     在升级之前做，新依赖随下面一起升级。
     //     锁定的旧版 zhin.js 仍要用旧包，这时不改。
     const rootManifest = fs.readJsonSync(pkgPath);
-    const consolePackages = !supportsConsoleFeatures(zhinVersionAfterUpgrade(cwd, rootManifest, !!options.includePinned, lookup)) ? keepConsolePackages() : migrateConsolePackages(cwd, {
+    const zhinVersion = zhinVersionAfterUpgrade(cwd, rootManifest, !!options.includePinned, lookup);
+    const consolePackages = !supportsConsoleFeatures(zhinVersion) ? keepConsolePackages() : migrateConsolePackages(cwd, {
       dryRun,
       consoleRange: () => {
+        // A zhin.js that stays where it is pins its own console: any other version would be a second copy.
+        const pinned = zhinVersion === lookup(CORE_PACKAGE)?.version ? undefined : lookup(CORE_PACKAGE, zhinVersion)?.dependencies?.['@zhin.js/console'];
+        if (pinned) return pinned;
         const release = lookup('@zhin.js/console');
         return release ? `^${release.version}` : withScaffoldVersionRanges({ '@zhin.js/console': 'latest' })['@zhin.js/console']!;
       },

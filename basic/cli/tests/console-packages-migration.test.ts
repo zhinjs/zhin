@@ -62,6 +62,14 @@ describe('migrateConsolePackages', () => {
     expect(result.json('tools/bar/package.json')).toEqual(manifest);
   });
 
+  it('leaves sources alone when their package.json cannot be read, and survives odd features', () => {
+    const source = "import { definePage } from '@zhin.js/page';\n";
+    const broken = migrate({ 'package.json': '\uFEFF{"dependencies":{"@zhin.js/page":"^1.0.0"}}', 'a.ts': source });
+    expect(broken.read('a.ts')).toBe(source);
+    expect(migrate({ 'package.json': { devDependencies: { '@zhin.js/page': '^1.0.0' }, zhin: { features: {} } } }).json().devDependencies)
+      .toEqual({ '@zhin.js/console': '^3.3.0' });
+  });
+
   it('rewrites module specifiers only', () => {
     const { read } = migrate({
       'package.json': { name: 'bot' },

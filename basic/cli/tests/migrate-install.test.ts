@@ -22,7 +22,9 @@ function installEverything(version = '9.4.2', overrides: Record<string, string> 
 vi.mock('child_process', () => ({ execSync }));
 vi.mock('../src/utils/registry-version.js', async importOriginal => ({
   ...await importOriginal<typeof import('../src/utils/registry-version.js')>(),
-  npmRegistryLookup: (name: string) => ({ version: name === '@zhin.js/cli' ? cliRelease.latest : '9.4.2', dependencies: {} }),
+  npmRegistryLookup: (name: string, spec?: string) => name === 'zhin.js' && spec === '1.11.24'
+    ? { version: spec, dependencies: { '@zhin.js/console': '3.2.0' } }
+    : { version: name === '@zhin.js/cli' ? cliRelease.latest : '9.4.2', dependencies: {} },
 }));
 
 let directory: string;
@@ -213,6 +215,14 @@ describe('migrate says whether the project can start', () => {
     expect(manifest.zhin.features[0]).toEqual({ package: '@zhin.js/page', api: '^1.0.0' });
     expect(readFileSync(join(directory, 'pages/index/index.tsx'), 'utf8')).toBe(page);
     expect(process.exitCode).toBe(0);
+  });
+
+  it('takes the console a locked zhin.js brings, not the latest', async () => {
+    scaffold({ 'zhin.js': '1.11.24' });
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin', '--no-install']);
+    expect(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).dependencies)
+      .toMatchObject({ 'zhin.js': '1.11.24', '@zhin.js/console': '3.2.0' });
   });
 
   it('is not done while the configuration is still v1', async () => {

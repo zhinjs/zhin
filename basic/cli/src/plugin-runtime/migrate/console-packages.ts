@@ -47,6 +47,15 @@ function importsOnlyPageAuthoring(source: string): boolean {
     .every(name => name === '' || PAGE_AUTHORING_EXPORTS.has(name)));
 }
 
+function readManifest(file: string): Manifest | undefined {
+  try {
+    const manifest: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return manifest && typeof manifest === 'object' && !Array.isArray(manifest) ? manifest : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function rewriteFeatures(manifest: Manifest): string[] {
   const features: unknown = manifest.zhin?.features;
   if (!Array.isArray(features)) return [];
@@ -103,7 +112,7 @@ function replaceDependencies(manifest: Manifest, names: readonly string[], range
   for (const name of names) if (meta) delete meta[name];
   // `zhin.features` names it now, also when an import left to the user keeps an old package.
   if (!['dependencies', 'optionalDependencies', 'peerDependencies'].some(field => manifest[field]?.[CONSOLE_PACKAGE])
-    && (manifest.zhin?.features as Manifest[] | undefined)?.some(entry => entry?.package === CONSOLE_PACKAGE)) {
+    && Array.isArray(manifest.zhin?.features) && manifest.zhin.features.some((entry: Manifest) => entry?.package === CONSOLE_PACKAGE)) {
     (manifest.dependencies ??= {})[CONSOLE_PACKAGE] = range();
     changes.push(`dependencies: + ${CONSOLE_PACKAGE}`);
   }
@@ -140,9 +149,12 @@ export function migrateConsolePackages(root: string, options: { readonly dryRun:
     return { changes: [], handlesImport: () => false, handlesDependency: () => false };
   }
   const directories = [root, ...members.filter(dir => path.resolve(dir) !== path.resolve(root) && !isSymbolicLink(path.join(dir, 'package.json')))];
-  const packages = directories.map(dir => {
+  const packages = directories.flatMap(dir => {
     const relative = workspaceRelative(root, dir);
-    return { prefix: relative && relative !== '.' ? `${relative}/` : '', file: path.join(dir, 'package.json') };
+    const file = path.join(dir, 'package.json');
+    // An unreadable manifest cannot be migrated, so its sources are left alone too.
+    const manifest = readManifest(file);
+    return manifest ? [{ prefix: relative && relative !== '.' ? `${relative}/` : '', file, manifest }] : [];
   });
   const scan = scanProjectRetiredImports(root);
   /** Prefix of the innermost package a project-relative file belongs to, a workspace member or not. */
@@ -178,9 +190,7 @@ export function migrateConsolePackages(root: string, options: { readonly dryRun:
     if (next !== source && !options.dryRun) fs.writeFileSync(path.join(root, file), next);
   }
 
-  for (const { prefix, file } of packages) {
-    let manifest: Manifest;
-    try { manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as Manifest; } catch { continue; }
+  for (const { prefix, file, manifest } of packages) {
     const edits = rewriteFeatures(manifest);
     // Still imported (or not known, when the scan stopped early): the dependency has to stay.
     const replaced = MERGED_PACKAGES.filter(name => DEPENDENCY_FIELDS.some(field => typeof manifest[field]?.[name] === 'string')
