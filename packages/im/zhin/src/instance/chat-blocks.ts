@@ -170,12 +170,17 @@ export class ChatBlockStore {
   }
 }
 
-/** The highest role `identity` holds at any scope a block at `scope` would touch (above, at or below it). */
-export function roleTouchedByBlock(roles: InstanceChatRoleService, identity: ChatIdentity, scope: string): ChatRole | undefined {
+/** The roles `identity` holds at any scope a block at `scope` would touch (above, at or below it). */
+export function grantsTouchedByBlock(roles: InstanceChatRoleService, identity: ChatIdentity, scope: string) {
   // A global block covers the person's identities on every adapter, so their roles there count too.
   const principal = scope === '' ? roles.store.principalOf(identity)?.id : undefined;
-  const held = (principal ? roles.store.grantsOf(principal) : roles.heldBy(identity))
+  return (principal ? roles.store.grantsOf(principal) : roles.heldBy(identity))
     .filter(entry => chatScopeCovers(entry.key, scope) || chatScopeCovers(scope, entry.key));
+}
+
+/** The highest of {@link grantsTouchedByBlock}. */
+export function roleTouchedByBlock(roles: InstanceChatRoleService, identity: ChatIdentity, scope: string): ChatRole | undefined {
+  const held = grantsTouchedByBlock(roles, identity, scope);
   return (['owner', 'admin', 'trusted'] as const).find(role => held.some(entry => chatRoleIncludes(entry.role, role)));
 }
 

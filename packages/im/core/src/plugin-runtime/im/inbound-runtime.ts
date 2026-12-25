@@ -469,6 +469,10 @@ export class InboundRuntime {
         let result: MessageDispatchResult = Object.freeze({ matched: false });
         let reply: InboundOutcome['reply'];
         ledger.markAddressed(isAddressedMessage(message));
+        const blocked = this.#isBlocked(conversation, enrichedSender, lease.value);
+        // Kept for the Console, never replayed to the Agent as background. Also for the copies other
+        // bots in the room record: each Endpoint has its own history.
+        if (blocked && input.message) this.context.markInteractionAnswer?.(input.message);
         if (recordOnly === 'duplicate') {
           ledger.report({ outcome: 'dropped_duplicate', reason: 'duplicate', stage: 'ingress' });
           this.context.diagnostics?.route('duplicate');
@@ -515,10 +519,8 @@ export class InboundRuntime {
           });
           return result;
         }
-        if (this.#isBlocked(conversation, enrichedSender, lease.value)) {
+        if (blocked) {
           await this.#discardSecret(secret);
-          // Kept for the Console, never replayed to the Agent as background.
-          if (input.message) this.context.markInteractionAnswer?.(input.message);
           ledger.report({ outcome: 'filtered_by_policy', reason: 'sender_blocked', stage: 'ingress' });
           this.context.publish({
             direction: 'inbound',

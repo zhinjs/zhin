@@ -377,6 +377,8 @@ export interface CommandDefinition<
   readonly $feature: typeof commandBrand;
   /** @internal Convention-derived parameter metadata. */
   readonly $parameter?: CommandParameterDefinition;
+  /** @internal Host built-in: its aliases give way to every other command, the project's own included. */
+  readonly $builtin?: true;
   readonly description?: string;
   readonly descriptionI18n?: Readonly<Partial<Record<Locale, string>>>;
   /** Restrict this command to one adapter and infer `context.$client`. */

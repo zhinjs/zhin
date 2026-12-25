@@ -91,16 +91,18 @@ Feature switches and subscriptions are zhin functions, so a platform group owner
 
 ## Blocking someone {#block}
 
-The bot handles nothing a blocked person sends: no command, plugin or AI turn, and no reply; their pokes and reactions are ignored too. The messages are still recorded and visible in the Console, but the AI never sees them as group background.
+The bot handles nothing a blocked person sends: no command, plugin or AI turn, and no reply; their pokes and reactions are ignored too. The messages are still recorded and visible in the Console, but the AI does not see messages sent after the block as group background. Moderation plugins no longer check them either (banned words, flooding); join requests and other events are handled as before.
 
-- Chat: `block <@someone|user id> [conversation|endpoint|adapter|global]` / `拉黑 …`, `unblock <@someone|user id>` / `取消拉黑 …`, and a bare `block` lists who is blocked. In-chat self-service does not have to be on.
-- Console: the blocklist on the **Chat members** page (`chat-blocks.list|add|remove`, needs `iam.manage` covering the scope).
+- Chat: `block <@someone|user id> [conversation|endpoint|adapter|global]` / `拉黑 …`, `unblock <@someone|user id>` / `取消拉黑 …`, and a bare `block` lists who is blocked. In-chat self-service does not have to be on. Pick the person from the mention list: some platforms deliver a typed `@name` as plain text, which names nobody, and the bot then asks for a user id.
+- The commands are really called `chat-block` / `chat-unblock`. When the project or a plugin already has its own `block`, `拉黑`, etc., that one keeps the name and this feature stays reachable by its real name.
+- Console: the blocklist on the **Chat members** page (`chat-blocks.list|add|remove`, needs `iam.manage` covering the scope, and for an admin also the scope their admin role is held at).
 
 Rules:
 
 - Blocking in chat needs the `admin` or `owner` role at that scope. Without one named, the widest scope you manage is used: globally for an owner, this group only for a zhin admin of the group.
-- You cannot block yourself or an owner; blocking an admin takes an owner. Someone granted `owner` after being blocked is answered again.
+- You cannot block yourself or an owner; blocking an admin takes an owner. Someone granted `owner` after being blocked is answered again; being granted `admin` does not lift a block.
 - A global block covers the person's identities on every platform; other scopes cover only identities on that adapter.
+- With several bots in one group, each message is handled by one of them. A block at one endpoint or conversation leaves the messages routed to that bot unanswered; block at the adapter or globally to make every bot behave alike.
 - Scheduled tasks they created earlier keep running; disable those separately if needed.
 - Blocks are saved in a relational project database (sqlite / mysql / pg); otherwise the reply says "Not saved".
 

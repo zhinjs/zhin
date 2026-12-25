@@ -6,6 +6,8 @@
  * - An owner is never blocked, an admin only by an owner, and nobody blocks themselves.
  * - `unblock` lifts every block covering the person here that the actor's role reaches.
  * - A sender without the role is refused silently in a group (`unauthorizedCommandReply`).
+ * - The routes are `chat-block` / `chat-unblock`; the names people type are aliases that give way to
+ *   a project's own commands (`$builtin`).
  */
 import { commandFeatureId, defineCommand, type CommandContext } from '@zhin.js/command';
 import { chatRoleIncludes, chatScopeChain, isChatIdentity, type ChatIdentity } from '@zhin.js/core';
@@ -59,9 +61,29 @@ function readTarget(token: FeatureChatToken | undefined, actor: FeatureChatActor
     }
     return person.identities.find(identity => identity.adapter === actor.identity.adapter) ?? refuse('person-no-identity', t('personNoIdentity'));
   }
-  const userId = typeof token === 'object' ? ('user' in token ? token.user : token.text) : token;
-  const identity = { adapter: actor.identity.adapter, userId: userId ?? '' };
+  const at = (userId: string | undefined): ChatIdentity => ({ adapter: actor.identity.adapter, userId: userId ?? '' });
+  const typed = typeof token === 'object' ? undefined : at(token);
+  // Someone who has spoken is known by exactly this id, whatever it looks like.
+  const identity = typeof token === 'object' ? at('user' in token ? token.user : token.text)
+    : typed && isChatIdentity(typed) && deps.roles.store.principals.identity(typed) ? typed : at(mentionedId(token));
   return isChatIdentity(identity) ? identity : refuse('usage', t('userMissing'));
+}
+
+/** Mention markup some platforms leave in the text: `<@id>`, `<@!id>`, `<@id|name>`, `(met)id(met)`. */
+const MENTION_MARKUP = /^(?:<@!?([^<>|&\s]+)(?:\|[^<>]*)?>|\(met\)([^()\s]+)\(met\))$/u;
+
+/**
+ * The user id a typed target names; undefined when it is no id. Where a platform sends a mention as plain
+ * text (`@name`), the id is unknown: blocking the text would silence nobody and still say "blocked".
+ */
+function mentionedId(token: string | undefined): string | undefined {
+  if (token === undefined) return undefined;
+  const markup = MENTION_MARKUP.exec(token);
+  const id = markup ? markup[1] ?? markup[2]! : token;
+  const word = id.toLowerCase();
+  // `@name:server` is a complete user id (Matrix style), a bare `@name` is not.
+  if (/^(?:[＠<(]|@(?!.+:.))/u.test(id) || word === 'all' || word === 'here' || LIST_WORDS.has(word) || levelPicker(id) !== null) return undefined;
+  return id;
 }
 
 function samePerson(deps: ChatBlockCommandDeps, left: ChatIdentity, right: ChatIdentity): boolean {
@@ -106,7 +128,8 @@ export async function runBlockChat(input: ChatBlockCommandInput, deps: ChatBlock
   const named = tokens[1] === undefined ? undefined : levelPicker(tokens[1] as string);
   if (named === null) return refuse('usage', t('usage', { command: input.command }));
   const level = named ?? managed[0]!;
-  if (!managed.includes(level)) return refuse('not-admin', t('denied'));
+  // An admin here naming a wider scope is answered in a group too (another reason than `not-admin`).
+  if (!managed.includes(level)) return refuse('scope-denied', t('denied'));
   if (level === 'conversation' && actor.kind === 'private') return refuse('private-conversation', t('privateConversation'));
   const scope = scopeAt(actor, level);
   const audit = auditor(deps, actor);
@@ -120,7 +143,10 @@ export async function runBlockChat(input: ChatBlockCommandInput, deps: ChatBlock
     () => audit('add', target, scope, 'error'), locale);
   audit('add', target, scope, 'ok');
   if (status === 'saved') deps.publishEvent?.('chat-blocks:updated', { level, key: scope });
-  return t(status === 'saved' ? 'blocked' : 'already', { user: show(target), level: levelName(locale, level), command: input.inverse });
+  const reply = t(status === 'saved' ? 'blocked' : 'already', { user: show(target), level: levelName(locale, level), command: input.inverse });
+  // A typed id is not checked against the platform: say so when nobody with it has spoken yet.
+  const typed = typeof first === 'string' && !first.startsWith('#') && !MENTION_MARKUP.test(first);
+  return typed && !deps.roles.store.principals.identity(target) ? `${reply}\n${t('unknownUser', { user: show(target) })}` : reply;
 }
 
 /** Runs `取消拉黑 …`; throws a {@link FeatureChatRefusal} for a refusal. */
@@ -147,16 +173,16 @@ export async function runUnblockChat(input: ChatBlockCommandInput, deps: ChatBlo
     ...(above.length ? [t('stillBlocked', { user: show(target), levels: levels(above) })] : [])].join('\n');
 }
 
-/** Root commands `block` (拉黑) and `unblock` (取消拉黑). */
+/** Root commands `chat-block` (block / 拉黑) and `chat-unblock` (unblock / 取消拉黑). */
 export function installChatBlockCommands(options: ChatBlockCommandDeps & Readonly<{ snapshots: SnapshotReader }>): RootResourceInstaller {
   return context => {
     if (!context.hasFeature?.(commandFeatureId)) return;
-    const run = async (command: CommandContext, execute: typeof runBlockChat, name: 'block' | 'unblock') => {
+    const run = async (command: CommandContext, execute: typeof runBlockChat, name: 'chat-block' | 'chat-unblock') => {
       const lease = options.snapshots.acquire();
       let resolved;
       try { resolved = resolveFeatureChatActor(lease.value, command.input); } finally { lease.release(); }
       const actor = resolved.ok ? resolved.actor : resolved.reason;
-      const other = name === 'block' ? 'unblock' : 'block';
+      const other = name === 'chat-block' ? 'chat-unblock' : 'chat-block';
       try {
         return literalText(await execute({ tokens: featureChatTokens(command), actor, locale: command.locale,
           command: command.formatCommand(name) ?? name, inverse: command.formatCommand(other) ?? other }, options));
@@ -166,15 +192,17 @@ export function installChatBlockCommands(options: ChatBlockCommandDeps & Readonl
           text: error.message, reason: error.reason, command: name });
       }
     };
-    context.addFeature(commandFeatureId, 'block', defineCommand({
+    context.addFeature(commandFeatureId, 'chat-block', defineCommand({
+      $builtin: true,
       description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
-      alias: ['拉黑'], preferredAliasI18n: { 'zh-CN': '拉黑' }, options: {},
-      execute: (command: CommandContext) => run(command, runBlockChat, 'block'),
+      alias: ['block', '拉黑'], preferredAliasI18n: { 'zh-CN': '拉黑', en: 'block' }, options: {},
+      execute: (command: CommandContext) => run(command, runBlockChat, 'chat-block'),
     }));
-    context.addFeature(commandFeatureId, 'unblock', defineCommand({
+    context.addFeature(commandFeatureId, 'chat-unblock', defineCommand({
+      $builtin: true,
       description: messages('zh-CN')('unblockDescription'), descriptionI18n: { en: messages('en')('unblockDescription') },
-      alias: ['取消拉黑', '解除拉黑'], preferredAliasI18n: { 'zh-CN': '取消拉黑' }, options: {},
-      execute: (command: CommandContext) => run(command, runUnblockChat, 'unblock'),
+      alias: ['unblock', '取消拉黑', '解除拉黑'], preferredAliasI18n: { 'zh-CN': '取消拉黑', en: 'unblock' }, options: {},
+      execute: (command: CommandContext) => run(command, runUnblockChat, 'chat-unblock'),
     }));
   };
 }

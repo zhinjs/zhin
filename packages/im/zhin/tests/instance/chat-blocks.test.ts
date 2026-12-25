@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Adapter, AdapterIndex, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type Endpoint } from '@zhin.js/adapter';
-import { createDatabaseHost, ImRuntime, ingressRouteToken, type IngressRoute } from '@zhin.js/core/runtime';
+import { createDatabaseHost, ImRuntime, ingressRouteToken, roomMembershipToken, type IngressRoute } from '@zhin.js/core/runtime';
 import { MemoryConversationEventStore } from '@zhin.js/im';
 import {
   SnapshotStore, childPluginId, createCapabilitySlot, createSnapshotView, rootPluginId,
@@ -33,6 +33,7 @@ async function setup() {
     kind: key.includes('/private:') ? 'private' : 'group', context: { conversationKey: key } });
   const input = (who: string, tokens: ChatBlockCommandInput['tokens'], key?: string): ChatBlockCommandInput =>
     ({ tokens, actor: actor(who, key), locale: 'zh-CN', command: '/拉黑', inverse: '/取消拉黑' });
+  for (const known of ['troll', 'pest', 'a', 'b']) await store.principals.recordSighting(user(known), { at: 1, scopeKey: GROUP });
   const deps = { blocks, roles, audit: (entry: unknown) => { audits.push(entry); } };
   const text = (work: Promise<string>) => work.catch((error: Error) => error.message);
   return { store, roles, blocks, audits,
@@ -51,6 +52,25 @@ describe('拉黑 / 取消拉黑', () => {
     expect(blocks.covers(user('pest'), 'qq/bot/group:other')).toBe(false);
     expect(await block('mod', ['pest', '全局'])).toContain('需要该范围');
     expect(await block('mod', ['pest'])).toBe('pest 已经在黑名单里（会话）。');
+  });
+
+  it('reads mention markup, and refuses text that names nobody instead of claiming a block', async () => {
+    const { block, unblock, blocks, store } = await setup();
+    for (const [token, id] of [['<@U1>', 'U1'], ['<@!2>', '2'], ['<@U3|bob>', 'U3'], ['(met)4(met)', '4'], ['@me:matrix.org', '@me:matrix.org']] as const) {
+      expect(await block('boss', [token])).toContain(`已拉黑 ${id}（`);
+      expect(blocks.covers(user(id), GROUP)).toBe(true);
+    }
+    const count = blocks.list().length;
+    for (const token of ['@troll', '＠troll', '<@&77>', '<@>', 'all', '全局', '列表', '(met)all(met)']) {
+      expect(await block('boss', [token, '会话']), token).toContain('没有认出');
+      expect(await unblock('boss', [token]), token).toContain('没有认出');
+    }
+    expect(blocks.list()).toHaveLength(count);
+    await store.principals.recordSighting(user('@hash'), { at: 1, scopeKey: GROUP });
+    expect(await block('boss', ['@hash'])).toContain('已拉黑 @hash');
+    expect(await block('boss', ['typo'])).toContain('还没见过 id 为 typo 的人');
+    expect(await block('boss', ['pest'])).not.toContain('还没见过');
+    expect(await block('boss', [{ user: 'stranger' }])).not.toContain('还没见过');
   });
 
   it('a global block covers the person on every platform', async () => {
@@ -168,7 +188,7 @@ describe.runIf(sqliteAvailable)('project database', () => {
 
 describe('chat-blocks.* Console RPC', () => {
   it('needs iam.manage at the scope, never blocks an owner, and lists the scope and below', async () => {
-    const { blocks, roles } = await setup();
+    const { blocks, roles, store } = await setup();
     const events: unknown[] = [];
     const call = (type: string, data: Record<string, unknown>, scope = '') => dispatchChatBlocksConsoleRpc({ type, data, requestId: 1 }, {
       blocks, roles, actor: 'user:1', publishEvent: (...event) => { events.push(event); },
@@ -185,6 +205,11 @@ describe('chat-blocks.* Console RPC', () => {
       .toMatchObject({ body: { data: { blocks: [{ level: 'adapter', key: 'qq', userId: 'troll', blockedBy: 'user:1' }] } } });
     expect(await call('chat-blocks.remove', { level: 'adapter', key: 'qq', ...user('troll') })).toMatchObject({ body: { data: { status: 'saved' } } });
     expect(blocks.list().map(entry => entry.level)).toEqual(['global']);
+    // An admin of a conversation elsewhere needs `iam.manage` there too.
+    await store.grant({ level: 'global', key: '', ...user('deputy'), role: 'admin' });
+    expect(await call('chat-blocks.add', { level: 'adapter', key: 'qq', ...user('deputy') }, 'qq')).toMatchObject({ status: 403, body: { code: 'target-admin' } });
+    expect((await call('chat-blocks.add', { level: 'adapter', key: 'qq', ...user('mod') }, 'qq'))?.status).toBe(200);
+    expect((await call('chat-blocks.add', { level: 'adapter', key: 'qq', ...user('deputy') }))?.status).toBe(200);
   });
 });
 
@@ -206,7 +231,9 @@ describe('inbound', () => {
     const root = rootPluginId();
     const qq = childPluginId(root, 'qq');
     const events = new MemoryConversationEventStore();
-    const im = new ImRuntime({ conversationEvents: events, blockedSender: blocks.blockedSender });
+    const append = vi.spyOn(events, 'append');
+    let copy: 'first' | 'duplicate' = 'first';
+    const im = new ImRuntime({ conversationEvents: events, inboundDeduper: { claim: () => copy }, blockedSender: blocks.blockedSender });
     const agent = vi.fn<IngressRoute['route']>(async () => true);
     const adapter = new TestAdapter();
     const slot = createCapabilitySlot({ owner: qq, feature: adapterFeatureId, localName: 'qq', source: '/project/qq/index.ts',
@@ -216,7 +243,7 @@ describe('inbound', () => {
       tree: new Map([[root, { id: root, instanceKey: 'root', packageName: '@test/root', packageRoot: '/project', children: [qq] }],
         [qq, { id: qq, instanceKey: 'qq', packageName: '@test/qq', packageRoot: '/project/qq', parent: root, children: [] }]]) as never,
       config: new Map([[root, {}], [qq, { endpoints: [{ id: 'bot' }] }]]),
-      resources: new Map([[root, new Map<string, unknown>([[endpointEventGatewayToken.id, im.endpointEvents], [ingressRouteToken.id, { route: agent }]])],
+      resources: new Map([[root, new Map<string, unknown>([[endpointEventGatewayToken.id, im.endpointEvents], [ingressRouteToken.id, { route: agent }], [roomMembershipToken.id, { isMember: () => false, hasRoom: () => true }]])],
         [qq, new Map([[endpointEventGatewayToken.id, im.endpointEvents]])]]),
       capabilities: new Map<CapabilityId, CapabilitySlot>([[slot.id, slot]]), projections: new Map(),
     };
@@ -243,6 +270,13 @@ describe('inbound', () => {
     expect(poked).not.toHaveBeenCalled();
     expect(endpoint.sent).toEqual([]);
     expect(im.messageOutcomes.list()).toMatchObject([{ outcome: 'filtered_by_policy', reason: 'sender_blocked' }]);
+    // The copy another bot of the room records is background for nobody either.
+    copy = 'duplicate';
+    await send('troll');
+    await send('alice');
+    copy = 'first';
+    expect(im.messageOutcomes.list().filter(entry => entry.outcome === 'dropped_duplicate')).toHaveLength(2);
+    expect(append.mock.calls.flatMap(([event]) => event.type === 'message.interaction_answered' ? [event.message.id] : [])).toEqual(['m1', 'm3']);
     await send('alice');
     await poke('alice');
     expect(agent).toHaveBeenCalledTimes(1);

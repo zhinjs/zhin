@@ -369,7 +369,10 @@ export class CommandIndex {
     // Two routes of the same plugin colliding is that plugin's own authoring error: it throws, so
     // the plugin's tests catch it. Checked per plugin against its own routes only, so the result
     // never depends on which other plugins are loaded, enabled or gated for an endpoint.
-    assertNoSamePluginOverlap(declared.flatMap((entry) => [entry.primary, ...entry.aliases, ...entry.shortcuts]));
+    // A Host built-in shares the root owner with the project's own commands, so its aliases are left
+    // out: a project that already uses such a name keeps it (pass 4).
+    assertNoSamePluginOverlap(declared.flatMap((entry) =>
+      [entry.primary, ...(entry.slot.definition.$builtin ? [] : entry.aliases), ...entry.shortcuts]));
 
     interface Admitted extends Declared {
       readonly aliasRoutes: { readonly entry: string; readonly segments: readonly string[] }[];
@@ -384,12 +387,13 @@ export class CommandIndex {
     }
     // Pass 2: aliases, after every primary route, so an alias never costs another command its
     // name; a taken alias skips only that alias.
-    for (const entry of admitted) {
+    const claimAliases = (entry: Admitted) => {
       for (const alias of entry.aliases) {
         if (!claim(alias.keys, alias.claimant)) continue;
         entry.aliasRoutes.push({ entry: alias.entry, segments: alias.segments });
       }
-    }
+    };
+    for (const entry of admitted) if (!entry.slot.definition.$builtin) claimAliases(entry);
     // Pass 3: shortcuts; a taken trigger skips only that shortcut.
     for (const entry of admitted) {
       for (const shortcut of entry.shortcuts) {
@@ -397,6 +401,8 @@ export class CommandIndex {
         entry.shortcutEntries.push({ trigger: shortcut.trigger, key: shortcut.key, prefill: shortcut.prefill });
       }
     }
+    // Pass 4: aliases of Host built-ins take only what nobody else declared.
+    for (const entry of admitted) if (entry.slot.definition.$builtin) claimAliases(entry);
 
     for (const { slot, namespace, primarySegments, parameter, name, aliasRoutes, shortcutEntries } of admitted) {
       const alias = aliasRoutes.length > 0 ? Object.freeze(aliasRoutes.map(route => route.entry)) : undefined;

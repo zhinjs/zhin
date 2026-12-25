@@ -4,8 +4,8 @@
  */
 import { isDatabaseBusyError } from '@zhin.js/http';
 import { isConsoleChatBlocksRpcType, type ConsoleChatBlockEntry, type ConsoleChatBlocksRpcType, type ConsoleFeatureLevel } from '@zhin.js/console';
-import { chatRoleEntryAppliesTo, chatScopeCovers, isChatIdentity, normalizeChatRoleScope } from '@zhin.js/core';
-import { ChatBlockStorageUnavailableError, roleTouchedByBlock, type ChatBlockEntry, type ChatBlockStore } from '../chat-blocks.js';
+import { chatRoleEntryAppliesTo, chatRoleIncludes, chatScopeCovers, isChatIdentity, normalizeChatRoleScope } from '@zhin.js/core';
+import { ChatBlockStorageUnavailableError, grantsTouchedByBlock, roleTouchedByBlock, type ChatBlockEntry, type ChatBlockStore } from '../chat-blocks.js';
 import type { InstanceChatRoleService } from '../chat-roles.js';
 import { FeatureRpcError, readScope, type FeatureRpcReply } from './console-feature-rpc.js';
 
@@ -29,9 +29,10 @@ export async function dispatchChatBlocksConsoleRpc(message: Record<string, unkno
     const { level, key } = readScope(input);
     let scope: string;
     try { scope = normalizeChatRoleScope(level, key ?? ''); } catch (error) { throw new FeatureRpcError(400, (error as Error).message); }
-    let allowed = false;
-    try { allowed = context.authorize?.({ type, level, ...(scope ? { key: scope } : {}) }) === true; } catch { /* denied */ }
-    if (!allowed) throw new FeatureRpcError(403, '没有 iam.manage 权限');
+    const allows = (at: ConsoleFeatureLevel, atKey: string) => {
+      try { return context.authorize?.({ type, level: at, ...(atKey ? { key: atKey } : {}) }) === true; } catch { return false; }
+    };
+    if (!allows(level, scope)) throw new FeatureRpcError(403, '没有 iam.manage 权限');
     const { blocks, roles } = context;
     if (!blocks || !roles) throw new FeatureRpcError(503, '黑名单不可用');
     let data: unknown;
@@ -48,6 +49,11 @@ export async function dispatchChatBlocksConsoleRpc(message: Record<string, unkno
       const target = { level, key: scope, ...identity };
       if (type === 'chat-blocks.add' && roleTouchedByBlock(roles, identity, scope) === 'owner') {
         throw new FeatureRpcError(409, '对方是机器人主人，不能拉黑；请先撤销其 owner 角色', { code: 'target-owner' });
+      }
+      // Blocking an admin takes whoever could revoke that role.
+      if (type === 'chat-blocks.add' && grantsTouchedByBlock(roles, identity, scope)
+        .some(entry => chatRoleIncludes(entry.role, 'admin') && !allows(entry.level, entry.key))) {
+        throw new FeatureRpcError(403, '对方是管理员；拉黑需要其 admin 角色所在范围的 iam.manage 权限', { code: 'target-admin' });
       }
       const status = type === 'chat-blocks.add'
         ? await blocks.block({ ...target, ...(context.actor ? { blockedBy: context.actor } : {}) }) : await blocks.unblock(target);
