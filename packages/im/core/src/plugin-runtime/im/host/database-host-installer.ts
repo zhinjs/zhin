@@ -121,6 +121,7 @@ function wrapModel(model: RawModel, db?: RawDatabase, tableName?: string): Datab
       const chain: DatabaseHostAggregation = {
         min(field, alias) { source.min(field, alias); return chain; },
         max(field, alias) { source.max(field, alias); return chain; },
+        sum(field, alias) { source.sum(field, alias); return chain; },
         groupBy(...fields) { source.groupBy(...fields); return chain; },
         where(query) { source.where(query); return chain; },
         then(resolve, reject) { return Promise.resolve(source).then(resolve, reject); },

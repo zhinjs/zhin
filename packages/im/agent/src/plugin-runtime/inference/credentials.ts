@@ -110,10 +110,13 @@ export interface InferencePreparationFailure {
 }
 export class InferenceAuthenticationError extends Error {
   readonly preparation?: InferencePreparationFailure;
-  constructor(readonly code: AuthenticationErrorCode, preparation?: InferencePreparationFailure) {
+  /** Raised instead of a model request: nothing is charged. Absent on the reason that aborts requests in flight. */
+  readonly unsent?: true;
+  constructor(readonly code: AuthenticationErrorCode, preparation?: InferencePreparationFailure, inFlight = false) {
     super(`Inference authentication: ${code}`);
     this.name = 'InferenceAuthenticationError';
     if (preparation) this.preparation = preparation;
+    if (!inFlight) this.unsent = true;
   }
 }
 function object(value: unknown): Record<string, unknown> {

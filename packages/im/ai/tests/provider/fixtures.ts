@@ -35,6 +35,7 @@ export function runtimeFixture(options: {
   release?: () => void | Promise<void>;
   resources?: Parameters<typeof createInferenceRuntime>[0]['resources'];
   generationIdentity?: object;
+  meter?: Parameters<typeof createInferenceRuntime>[0]['meter'];
 } = {}) {
   let graph = options.graph ?? graphFixture();
   const calls = { created: 0, released: 0, credentials: 0, network: 0 };
@@ -54,7 +55,7 @@ export function runtimeFixture(options: {
     credentials: () => { calls.credentials++; return { bindRequest: (input: { request: Request }) => input.request, authorize: async () => ({ headers: {}, revision: '1' }) }; },
     fetch: () => async () => { calls.network++; throw new Error('network must not be called'); },
     canUseProfile: options.canUseProfile, onCleanupError: options.onCleanupError,
-    resources: options.resources, generationIdentity: options.generationIdentity,
+    resources: options.resources, generationIdentity: options.generationIdentity, meter: options.meter,
   });
   return { runtime, calls, setGraph(value: ProviderGraph) { graph = value; } };
 }

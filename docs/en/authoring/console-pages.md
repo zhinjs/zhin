@@ -378,6 +378,10 @@ Rows are kept for 14 days by default; change it with `ai.audit.retentionDays`. E
 - The permission is still `control:read`; the new fields are display names and groupings of data already returned, with no prompt or message content.
 - Only counts, session keys and provider / model / Profile / Agent / account names are returned, never message text. Results are cached in memory for 60 s (at most 32 entries; a different `compare` is a separate entry) and dropped when the generation changes.
 
+### Built-in queries: AI spend per customer
+
+`plugin.root.ai-spend` (permission `control:read`) is read-only and reads the [`ai.budget`](../ai/agent.md#ai-budget) ledger. `from` and `to` are dates in the ledger's time zone (`YYYY-MM-DD`, both included); the default is the running limit period. It returns `{ enabled: false }` without `ai.budget`; otherwise `currency`, `current` (used and limits of the running period), `total`, `customers` (spend, limits and a breakdown by model) and `unassigned` (`sources`: the 20 most expensive chats).
+
 ### Built-in actions: control plane
 
 The control plane on the Bot status (机器人状态) page (ADR 0036 slice D) is also provided by the Host. It is the one place to make the bot go quiet right away.

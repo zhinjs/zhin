@@ -21,6 +21,7 @@ import {
 import { sessionEventActions, sessionEventQueries, type SessionEventsSource } from './session-events-rpc.js';
 import { groupRuleActions, groupRuleQueries, type GroupRulesSource } from './group-rules-rpc.js';
 
+import { aiSpendQueries, type AiSpendSource } from './ai-spend-rpc.js';
 import { UsageStatsService, usageStatsQueries, type UsageEndpointSource, type UsageTraceDirSource } from './usage-stats-rpc.js';
 import type { ProviderDisplayIndex } from '../inference/provider-display.js';
 
@@ -256,6 +257,7 @@ export class AssistantStatus {
   #readUsageTraceDir: UsageTraceDirSource = () => undefined;
   #readProviderDisplay: () => Promise<ProviderDisplayIndex | undefined> = async () => undefined;
   #readUsageEndpoints: UsageEndpointSource = () => undefined;
+  #readAiSpend: AiSpendSource | undefined;
   #readScheduleJobLabels: () => Promise<ReadonlyMap<string, string> | undefined> = async () => undefined;
   readonly #usageStats = new UsageStatsService({
     dir: () => this.#readUsageTraceDir(),
@@ -316,6 +318,8 @@ export class AssistantStatus {
         ...groupRuleQueries(() => this.#readGroupRules()),
         // Read-only token usage charts from the turn trace archive (`control:read`).
         ...usageStatsQueries(() => this.#usageStats),
+        // Spend per customer from the `ai.budget` ledger (`control:read`).
+        ...aiSpendQueries(() => this.#readAiSpend),
       },
       actions: {
         // ADR 0036 slice D: the only writer of the control switches (the model has no tool for them).
@@ -373,6 +377,11 @@ export class AssistantStatus {
   bindProviderDisplay(read: () => Promise<ProviderDisplayIndex | undefined>): void {
     this.#usageStats.dispose();
     this.#readProviderDisplay = read;
+  }
+
+  /** The process's `ai.budget` ledger; unbound without an Agent host. */
+  bindAiSpend(read: AiSpendSource): void {
+    this.#readAiSpend = read;
   }
 
   /** IM accounts (`id` / `name` / `adapter`) for `usage-stats` account labels (#1250 第 58 批); binding drops the result cache. */

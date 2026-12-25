@@ -393,6 +393,26 @@ outline: [2, 3]
 | `ai.trigger.sceneEvents.minIntervalMs` | number \| string | 否 | — | 同一场景两次唤醒的最短间隔（毫秒，默认 15000）；未到时间的批次顺延，不丢 |
 | `ai.usage` | object \| null | 否 | — | 结构化用量存储（SQLite、MySQL、PostgreSQL）；独立于日志级别，不保存正文或工具参数。 |
 | `ai.usage.retentionDays` | integer \| string | 否 | `30` | 用量明细保留天数，正整数，默认 30 天；按回合结束时间清理，子调用与所属回合一起删除。 |
+| `ai.budget` | object \| null | 否 | — | 模型价格、客户划分和花费硬上限，对所有模型请求生效。不配置就不计价、不记录、不限制。需要 SQLite、MySQL 或 PostgreSQL 项目数据库。 |
+| `ai.budget.currency` | string | 否 | `"CNY"` | 价格和上限用的币种，只作标注，不做换算。 |
+| `ai.budget.timeZone` | string | 否 | — | 周期按哪个时区的零点切换（IANA 名称）；默认用进程所在时区。 |
+| `ai.budget.period` | string: `"day"`, `"month"` | 否 | `"month"` | 上限按自然日还是自然月计算。 |
+| `ai.budget.maxCost` | number \| string | 否 | `0` | 整个部署每个周期最多花多少钱，含未归属客户的部分；0 不限。 |
+| `ai.budget.maxTokens` | integer \| string | 否 | `0` | 整个部署每个周期最多用多少 token；0 不限。 |
+| `ai.budget.retentionDays` | integer \| string | 否 | `400` | 每次请求的花费记录保留多少天。 |
+| `ai.budget.prices` | object | 否 | — | 按模型定价：键写 `&lt;服务&gt;/&lt;模型&gt;`、`&lt;模型&gt;` 或 `*`，取最具体的一条。 |
+| `ai.budget.prices.<key>.input` | number \| string | 否 | — | 未命中缓存的输入 token；要和 output 一起填。 |
+| `ai.budget.prices.<key>.output` | number \| string | 否 | — | 输出 token，含思考。 |
+| `ai.budget.prices.<key>.cacheRead` | number \| string | 否 | — | 命中缓存的输入 token；默认同 input。 |
+| `ai.budget.prices.<key>.cacheWrite` | number \| string | 否 | — | 写入缓存的输入 token；默认同 input。 |
+| `ai.budget.prices.<key>.image` | number \| string | 否 | — | 生成一张图片。 |
+| `ai.budget.customers` | array&lt;object&gt; | 否 | — | 花费按哪些客户拆分。 |
+| `ai.budget.customers[].id` | string | 是 | — | 客户标识，花费按它记录，定了就不要再改。 |
+| `ai.budget.customers[].name` | string | 否 | — | 显示名称；默认同 id。 |
+| `ai.budget.customers[].accounts` | array&lt;string&gt; | 否 | — | 只服务这个客户的机器人账号，写成 `&lt;平台&gt;:&lt;账号&gt;`。 |
+| `ai.budget.customers[].conversations` | array&lt;string&gt; | 否 | — | 属于这个客户的群或私聊，写成 `&lt;平台&gt;:&lt;会话 id&gt;` 或 `&lt;平台&gt;:&lt;private\|group\|channel&gt;:&lt;会话 id&gt;`；优先于 accounts。 |
+| `ai.budget.customers[].maxCost` | number \| string | 否 | `0` | 这个客户每个周期最多花多少钱；0 不限。 |
+| `ai.budget.customers[].maxTokens` | integer \| string | 否 | `0` | 这个客户每个周期最多用多少 token；0 不限。 |
 | `ai.audit` | object \| null | 否 | — | 决策审计 ai_decision_events（ADR 0036）：每次进不进模型、说不说话、调不调工具都记一行，在 Console「机器人状态 → 决策回放」查看与导出；不保存正文、提示词或密钥。 |
 | `ai.audit.retentionDays` | integer \| string | 否 | `14` | 决策审计保留天数，正整数，默认 14 天；启动时与之后每小时按事件时间清理过期行。 |
 | `ai.imageStorage` | object | 否 | — | Optional public R2 storage for generated images. Bucket access and lifecycle are managed by the operator. |

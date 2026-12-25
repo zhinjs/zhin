@@ -69,4 +69,5 @@ export * from '../assistant/job-storage.js';
 export * from './ingress/index.js';
 export * from './host/index.js';
 export * from './inference/index.js';
+export { resolveAiBudget, type AiBudgetConfig, type AiSpendReport } from '../spend/index.js';
 export { HostMailbox, type HostMailboxOptions } from '../collaboration/host-mailbox.js';

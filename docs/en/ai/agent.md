@@ -129,6 +129,39 @@ In the `TurnEvent` stream, a user cancel appears as `turn_cancelled` (`code: 'ca
 
 A completed text or IM Agent turn accumulates the provider-reported usage of all responses returned through its completion port: tool selection, the final answer, context compaction, progress and exhausted-turn summaries, and format correction. Responses rejected by reply validation still count. Transport failures that return no usage are not assigned an estimated billing usage. This total is not a provider invoice reconciliation. User and group quotas remain disabled by default.
 
+## Spend per customer and spending limits {#ai-budget}
+
+`usageQuota` throttles users and groups, counts in memory and covers only some requests. To see what each customer costs and to stop at a limit, use `ai.budget`. It counts at the single point every model request passes before it is sent: chat, interjection judging, decision models, image generation, scheduled jobs, memory upkeep and model calls made by plugins, the owner's included. Without `ai.budget` nothing changes.
+
+```yaml
+ai:
+  budget:
+    currency: CNY
+    timeZone: Asia/Shanghai
+    period: month                       # or day; calendar periods
+    maxCost: 300                         # limit of the whole deployment; 0 or absent: none
+    prices:                             # per one million tokens, from your provider's price list
+      DeepSeek/deepseek-chat: { input: 2, cacheRead: 0.2, output: 3 }
+      some-image-model: { image: 0.2 }
+    customers:
+      - id: milk-tea                     # spend is recorded under this id; keep it
+        name: Milk Tea Shop
+        accounts: ["icqq:123456"]         # bot accounts used only for this customer
+        maxCost: 50
+      - id: gym
+        conversations: ["icqq:group:678", "icqq:private:999"]  # single chats; win over accounts
+        maxCost: 20
+```
+
+- **Attribution**: the chat first (`conversations`), then the group or server around it, then the bot account (`accounts`). A scheduled job belongs to the chat it was created in (jobs created before the upgrade have no recorded chat and are unassigned; recreate them). Everything else is "unassigned" and still counts toward the total limit; the Console lists the most expensive unassigned chats with an address you can paste into `conversations`. Plugins using `aiCompletionToken` must pass `onBehalfOf`, or their calls are unassigned.
+- **Limits**: a customer and the whole deployment can each have `maxCost` and `maxTokens`. A request first sets aside its estimated input plus up to 4,096 output tokens; if that does not fit, it is not sent, the chat gets a short "limit reached" reply, and nothing is retried or sent to another model. The reservation is replaced by the actual cost afterwards. Requests may therefore stop one request short of the limit; when several compete for the last bit of room they retry briefly and may still all be refused. A single answer longer than 4,096 tokens can exceed it by its excess. `[ai.budget]` logs a warning at 80% and when the limit is reached.
+- **Models without a price** are refused where a money limit applies, and the log names the missing entry; without a money limit they run and only tokens are counted. The most specific key applies: `service/model`, `model`, `*`, with the service name shown in the Console's spend details. Use `{ input: 0, output: 0 }` for a free model.
+- **Several instances**: rows live in the project database (`ai_spend_calls`; SQLite, MySQL or PostgreSQL) and survive restarts. Instances sharing a database, short-lived ones included, count together; set `timeZone` then, or each instance switches periods in its own zone. When a limit applies and the ledger cannot be read or written, requests are refused.
+- **Estimates**: when a service reports no usage, a request is cancelled midway, the connection drops or the answer is unusable, estimated tokens are charged and marked as such; requests that never reached the service (network down) or that it refused (rate limit, authentication) are not charged. Tiered prices, discounts and per-search fees are not modelled; your provider's invoice is authoritative. Speech recognition, speech synthesis and users' own model accounts are not counted.
+- Rows are kept for 400 days (`retentionDays`, at least 62) and hold counts, cost, model and chat address, never message text.
+
+`ai.budget` is security configuration: the Agent cannot change it. A misspelt key or bad value fails the start or reload instead of running without a limit.
+
 ## On-demand tools
 
 With many tools, putting every tool's parameter schema in the prompt would fill the context. Zhin **loads tools lazily**: a turn keeps only a few meta tools resident, and the model searches and loads others by name when needed.

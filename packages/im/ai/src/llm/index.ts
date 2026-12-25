@@ -103,6 +103,7 @@ export {
   DEFAULT_PROVIDER_RESILIENCE,
   ProviderRequestError,
   classifyProviderError,
+  isUnsentRequestError,
   createResilientCompletionPort,
   describeProviderFailure,
   providerFailureKind,

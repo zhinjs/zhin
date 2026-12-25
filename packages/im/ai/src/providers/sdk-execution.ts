@@ -15,7 +15,7 @@ import { ProviderProtocolError } from './errors.js';
 export { ProviderProtocolError } from './errors.js';
 import { modelParameterShape, type StandardModelParameters, type StandardServiceOptions } from './schema.js';
 import { ProviderResponseError } from '../llm/provider-error-facts.js';
-import { classifyProviderError } from '../llm/provider-resilience.js';
+import { carryChargedEarlier, classifyProviderError } from '../llm/provider-resilience.js';
 import { ProviderStreamError } from '../llm/bridge/stream-error.js';
 import { generateViaNativeLlm, streamViaNativeLlm } from '../llm/native/native-stream.js';
 import { NormalizedProviderError, type WireHook } from '../llm/protocols/types.js';
@@ -178,14 +178,14 @@ function safeSdkError(error: unknown): unknown {
     return error;
   }
   if (isAiSdkError(error) || error instanceof ProviderStreamError || error instanceof NormalizedProviderError) {
-    return new ProviderResponseError(classifyProviderError(error));
+    return carryChargedEarlier(error, new ProviderResponseError(classifyProviderError(error)));
   }
   const classification = classifyProviderError(error);
   if (classification.kind === 'network') {
-    return new ProviderResponseError(classification);
+    return carryChargedEarlier(error, new ProviderResponseError(classification));
   }
   if (error instanceof TypeError) {
-    return new ProviderResponseError({ kind: 'network', retryable: true });
+    return carryChargedEarlier(error, new ProviderResponseError({ kind: 'network', retryable: true }));
   }
   return error;
 }

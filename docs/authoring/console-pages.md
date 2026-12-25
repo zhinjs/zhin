@@ -377,6 +377,10 @@ interface SkillsStatus {
 - 权限仍是 `control:read`，新增字段只是已有数据的显示名与分组，不含提示词或消息内容。
 - 只返回计数、会话键、provider / model / Profile / Agent / 账号的名称，不返回消息文本。结果在内存里缓存 60 秒（最多 32 条，`compare` 不同算不同的条目），换代时清空。
 
+### 内置查询：按客户的 AI 花费
+
+`plugin.root.ai-spend`（权限 `control:read`）只读，数据来自 [`ai.budget`](../ai/agent.md#ai-budget) 的花费账本。参数 `from`、`to` 是账本时区的日期（`YYYY-MM-DD`，两端都含），不填就是当前上限周期。没有配置 `ai.budget` 时返回 `{ enabled: false }`；否则返回 `currency`、`current`（本周期已用与上限）、`total`、`customers`（每个客户的花费、上限和按模型的明细）和 `unassigned`（未归属部分，`sources` 是花费最高的 20 个会话）。
+
 ### 内置操作：控制面 {#builtin-control-plane}
 
 「机器人状态」页的控制面（ADR 0036 切片 D）也由 Host 提供，是让机器人立刻安静的统一止损开关。

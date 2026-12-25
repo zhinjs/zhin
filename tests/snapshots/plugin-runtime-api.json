@@ -122,6 +122,7 @@
     "export{defineAiDatabaseModels}from '../init/define-ai-database-models.js';",
     "export{ensureMcpConnections,ensureMcpConnectionsForBinding,getMcpToolsForBinding,}from '../resource-hub/mcp-lifecycle.js';",
     "export{normalizeAgentDecisionConfig}from '../decision/config.js';",
+    "export{resolveAiBudget,type AiBudgetConfig,type AiSpendReport}from '../spend/index.js';",
     "export{usageSubjectFromTurn}from '../security/usage-subject.js';"
   ],
   "agent/runtime/host": [

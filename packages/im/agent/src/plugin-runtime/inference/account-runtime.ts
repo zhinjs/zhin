@@ -241,7 +241,11 @@ export class HostAccountRuntime {
       const active = AbortSignal.any([init?.signal ?? request.signal, signal, this.#closed.signal]);
       retainTransportState?.(request);
       retainTransportState?.(active);
-      if (active.aborted) return Promise.reject(active.reason);
+      if (active.aborted) {
+        const { reason } = active;
+        // Unlike a request cut off in flight, this one was never sent.
+        return Promise.reject(reason instanceof InferenceAuthenticationError ? new InferenceAuthenticationError(reason.code) : reason);
+      }
       return fetch(request, { signal: active });
     };
   }
@@ -418,7 +422,7 @@ export class HostAccountRuntime {
       this.#signal(input.account);
       this.#accounts
         .get(accountKey(input.account))!
-        .abort(new InferenceAuthenticationError('disconnected'));
+        .abort(new InferenceAuthenticationError('disconnected', undefined, true));
       const starting = this.#loginStarts.get(accountKey(input.account));
       this.#loginStarts.delete(accountKey(input.account));
       starting?.controller.abort();
@@ -555,7 +559,7 @@ export class HostAccountRuntime {
   }
 
   async close(): Promise<void> {
-    this.#closed.abort(new InferenceAuthenticationError('operation-closed'));
+    this.#closed.abort(new InferenceAuthenticationError('operation-closed', undefined, true));
     for (const entry of this.#loginStarts.values()) entry.controller.abort();
     this.#loginStarts.clear();
     const logins = [...this.#logins.values()];
@@ -578,7 +582,7 @@ export class HostAccountRuntime {
   ): Promise<void> {
     for (const account of input.removedAccounts) {
       const key = accountKey(account);
-      this.#accounts.get(key)?.abort(new InferenceAuthenticationError('disconnected'));
+      this.#accounts.get(key)?.abort(new InferenceAuthenticationError('disconnected', undefined, true));
       this.#accounts.delete(key);
       this.#uncertain.delete(key);
       const starting = this.#loginStarts.get(key);

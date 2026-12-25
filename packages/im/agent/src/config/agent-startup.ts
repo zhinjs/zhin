@@ -1,5 +1,6 @@
 import type { AmbientEngagementConfig, SceneEventWakeConfig, ModelHarnessConfig, ProviderResilienceConfig } from '@zhin.js/ai';
 import type { VenueDefinition } from '@zhin.js/core';
+import type { AiBudgetConfig } from '../spend/config.js';
 import type { AgentBindingConfig } from './types.js';
 import type { HighRiskConfirmLevel } from '../security/provenance.js';
 
@@ -14,6 +15,8 @@ export interface AgentStartupConfig {
   usage?: { /** Retention in days, default 30; positive integer. */ retentionDays?: number };
   /** Decision audit (`ai_decision_events`, ADR 0036); independent of log/trace retention. */
   audit?: { /** Retention in days, default 14; positive integer. */ retentionDays?: number };
+  /** Prices, customers and hard spending limits of every model request (see docs/ai/agent.md). */
+  budget?: AiBudgetConfig;
   sessions?: {
     /** 最大历史消息数（数据库模式默认200，内存模式默认100） */
     maxHistory?: number;

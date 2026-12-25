@@ -17,6 +17,7 @@ const PROVIDER_AUTH_MODEL_FAILURES: ReadonlySet<string> = new Set([
   'forbidden',
   'billing',
   'quota_exhausted',
+  'budget_exhausted',
   'non_json_response',
   'provider_error',
   'bad_request',

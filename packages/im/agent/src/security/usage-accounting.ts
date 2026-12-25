@@ -84,7 +84,8 @@ export function beginQuotaUsage(options: QuotaUsageOptions): QuotaUsageTicket {
   };
 }
 
-function semanticPrompt(input: InferenceUsageRequest): string {
+/** The text of a request a token estimate counts; media blocks contribute only their type. */
+export function semanticPrompt(input: InferenceUsageRequest): string {
   if (input.kind === 'image') return input.request.prompt;
   if (input.kind === 'decision') return JSON.stringify({ state: input.state, questions: input.questions });
   const context = input.request.context;

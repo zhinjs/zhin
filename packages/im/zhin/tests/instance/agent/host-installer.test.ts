@@ -583,6 +583,29 @@ describe('installAgentHost', () => {
     }
   });
 
+  it('applies ai.budget on commit, restores the previous one on rollback and refuses a budget that does not parse', async () => {
+    const { spend } = inferenceFor(defaultProjectRoot);
+    const start = async (budget: unknown) => {
+      const handlers: { activateNext(): Promise<void>; deactivateNext(): Promise<void> }[] = [];
+      const resources = new Scope(rootPluginId());
+      await install()({
+        ...(context(resources) as Record<string, unknown>),
+        handoff: { add: (handler: (typeof handlers)[number]) => handlers.push(handler) },
+        config: { get: (key: string) => key === 'ai' ? { enabled: true, sessions: { useDatabase: false }, budget } : undefined },
+      } as never);
+      return handlers[0]!;
+    };
+    await (await start({ maxTokens: 10 })).activateNext();
+    expect(spend.settings?.limit).toEqual({ tokens: 10 });
+    const next = await start({ maxTokens: 20 });
+    expect(spend.settings?.limit).toEqual({ tokens: 10 });
+    await next.activateNext();
+    expect(spend.settings?.limit).toEqual({ tokens: 20 });
+    await next.deactivateNext();
+    expect(spend.settings?.limit).toEqual({ tokens: 10 });
+    await expect(start({ maxCosts: 5 })).rejects.toThrow('maxCosts');
+  });
+
   it('auto-seeds initial inference graph from ai.plan.yml when the database graph is empty', async () => {
     const project = await realpath(await mkdtemp(join(tmpdir(), 'zhin-ai-plan-seed-')));
     try {

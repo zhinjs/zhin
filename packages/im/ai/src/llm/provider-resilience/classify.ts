@@ -25,6 +25,8 @@ export type ProviderErrorKind =
   | "quota_exhausted"
   /** The account is out of credit (402, OpenAI `insufficient_quota`): never retried; other providers only. */
   | "billing"
+  /** `ai.budget` refused the request before it was sent: never retried, no other model is tried. */
+  | "budget_exhausted"
   | "context_overflow"
   | "auth"
   | "bad_request"
@@ -68,6 +70,8 @@ export interface ProviderErrorClassification {
    * one-shot self-healing retry after stripping provider-opaque assistant state.
    */
   readonly invalidReasoningState?: true;
+  /** The service never saw the request (no connection, or stopped on this side). */
+  readonly unsent?: true;
 }
 
 export interface ProviderResilienceConfig {
@@ -163,6 +167,7 @@ const PROVIDER_FAILURE_TEXT: Record<ProviderErrorKind, string> = {
   quota_exhausted:
     "模型服务今天的调用额度已用完，请稍后再试或联系管理员更换模型",
   billing: "模型服务账户余额不足或额度已用完，请联系管理员充值或检查账单",
+  budget_exhausted: "AI 花费已达到上限，请联系管理员",
   context_overflow: "对话内容超出模型上下文长度",
   auth: "模型服务鉴权失败，请检查 API 密钥配置",
   bad_request: "模型服务拒绝了请求",
@@ -254,6 +259,44 @@ const NETWORK_CODES = new Set([
   "UND_ERR_HEADERS_TIMEOUT",
   "UND_ERR_BODY_TIMEOUT",
 ]);
+
+/** Raised before a usable connection exists: DNS, refused or unreachable, TLS (Node and Bun spellings). */
+const CONNECT_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "EPROTO",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_PRX_TLS",
+  "ConnectionRefused",
+  "FailedToOpenSocket",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+]);
+
+/**
+ * Whether the request provably never reached the service. Boundaries that must not leak the
+ * original error set `unsent: true` on their own one.
+ */
+export function isUnsentRequestError(error: unknown, depth = 0): boolean {
+  const rec = record(error);
+  if (!rec || depth > 4) return false;
+  if (rec.unsent === true) return true;
+  // The same codes on `read` or `write` mean an established connection broke; only a TLS handshake fails with `write` + EPROTO.
+  const established = rec.syscall === "read" || (rec.syscall === "write" && rec.code !== "EPROTO");
+  if (typeof rec.code === "string" && !established && (CONNECT_CODES.has(rec.code) || (rec.code === "ETIMEDOUT" && rec.syscall === "connect"))) return true;
+  // Several addresses were tried: unsent only when none of them connected.
+  if (Array.isArray(rec.errors) && rec.errors.length > 0) return rec.errors.every((item) => isUnsentRequestError(item, depth + 1));
+  return isUnsentRequestError(rec.cause, depth + 1);
+}
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object"
@@ -475,6 +518,9 @@ export function classifyProviderError(
 ): ProviderErrorClassification {
   const inner = unwrap(error);
   if (inner instanceof ProviderResponseError) return inner.classification;
+  if (inner instanceof Error && inner.name === "ProviderBudgetError") {
+    return { kind: "budget_exhausted", retryable: false };
+  }
   if (inner instanceof EmptyResponseError) {
     // Empty or nameless replies are re-asked only when a quirk preset opts in; they
     // never switch models, because an empty final answer can be legitimate.
@@ -600,15 +646,16 @@ export function classifyProviderError(
         : causeErrors
             .map((item) => record(item)?.code)
             .find((c): c is string => typeof c === "string" && NETWORK_CODES.has(c));
+  const unsent = isUnsentRequestError(inner) ? { unsent: true as const } : {};
   if (typeof code === "string" && NETWORK_CODES.has(code)) {
-    return { kind: "network", retryable: true };
+    return { kind: "network", retryable: true, ...unsent };
   }
   if (/rate.?limit|too many requests/i.test(message))
     return { kind: "rate_limit", retryable: true };
   if (/timed? ?out/i.test(message)) return { kind: "timeout", retryable: true };
   if (/fetch failed|socket hang up|network/i.test(message))
-    return { kind: "network", retryable: true };
-  return { kind: "unknown", retryable: false, status };
+    return { kind: "network", retryable: true, ...unsent };
+  return { kind: "unknown", retryable: false, status, ...unsent };
 }
 
 /**
@@ -641,4 +688,38 @@ export function inspectReply(
   return hasPayload
     ? undefined
     : new EmptyResponseError("empty_response", message);
+}
+
+/** Failures that prove the service did no work. Anything else may be charged: a connection lost mid-answer, an answer nobody can use. */
+const UNCHARGED: ReadonlySet<ProviderErrorKind> = new Set<ProviderErrorKind>([
+  "rate_limit", "quota_exhausted", "billing", "auth", "bad_request", "context_overflow", "server", "safety_block", "non_json_response", "budget_exhausted",
+]);
+/** Final errors of requests whose earlier attempt may have been charged, whatever the last attempt says. */
+const CHARGED_EARLIER = new WeakSet<object>();
+
+function chargedEarlier(error: unknown): boolean {
+  const rec = record(error);
+  if (!rec) return false;
+  // AI SDK retries (images) keep every attempt's error.
+  return CHARGED_EARLIER.has(rec) || (rec.name === "AI_RetryError" && Array.isArray(rec.errors) && rec.errors.some((item) => providerFailureMayCost(item)));
+}
+
+/** Whether the service may charge for the failed request, including its earlier attempts. */
+export function providerFailureMayCost(error: unknown): boolean {
+  if (chargedEarlier(error)) return true;
+  if (error instanceof ProviderProtocolError && (error.code !== "invalid-response" || error.refused)) return false;
+  const { kind, unsent } = classifyProviderError(error);
+  return !unsent && !UNCHARGED.has(kind);
+}
+
+/** A driver that retries inside one request reports here that an attempt before `error` may have been charged. */
+export function markChargedEarlier(error: unknown): void {
+  const target = record(error);
+  if (target) CHARGED_EARLIER.add(target);
+}
+
+/** Keeps that mark on the safe error that replaces `error` at a boundary. */
+export function carryChargedEarlier<T>(error: unknown, replacement: T): T {
+  if (chargedEarlier(error)) markChargedEarlier(replacement);
+  return replacement;
 }

@@ -674,6 +674,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     },
   };
   const stopRuntimeFailureSync = startRuntimeFailureSync(runtimeFailureSources);
+  if (agentHost) assistantStatus.bindAiSpend(range => agentHost.spendReport(range));
   if (agentHost) assistantStatus.bindProviderDisplay(() => agentHost.providerDisplay());
   // `usage-stats` account labels: only each account's id, name and client adapter are read (#1250 第 58 批).
   // `endpoint.adapter` is what traces record as `origin.platform` (`row.adapter` is the package name).
@@ -997,6 +998,8 @@ interface ConfiguredAgentHost {
   personalPrincipalSeeds(snapshot: import('@zhin.js/kernel').RuntimeSnapshot | undefined): readonly import('./chat-personal-principals.js').PersonalPrincipalSeed[];
   registerHttp(http: import('@zhin.js/http').HttpHost, base: string): void;
   ambientModels(input: Readonly<{ lease: import('@zhin.js/kernel').SnapshotLease; signal: AbortSignal }>): Promise<import('./console/module.js').AmbientJudgeView>;
+  /** Spend per customer from the `ai.budget` ledger. */
+  spendReport(range: Readonly<{ from?: string; to?: string }>): Promise<import('@zhin.js/agent/runtime').AiSpendReport>;
   /** Drops journaled account / model failures that are no longer current (#1270). */
   pruneFailureJournal(): Promise<void>;
   /** Host model accounts that need an operator (#1270). */
@@ -1139,6 +1142,7 @@ async function loadConfiguredAgentHost(options: Readonly<{
         ...(identity ? { identity } : {}), ...(owner.rootId !== inference.rootId ? { foreignRoot: true } : {}) });
     })),
     ambientModels: input => inference.ambientModels(input),
+    spendReport: range => inference.spend.report(range),
     accountAttention: () => inference.accountAttention(),
     pruneFailureJournal: () => inference.pruneFailureJournal(),
     // Only `agents.<key>` effects (the ambient / decision effects of ADR 0066 are in the management view).

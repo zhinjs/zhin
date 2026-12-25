@@ -26,6 +26,7 @@ import {
 
 export { ambientLanguageSource } from './ambient-engagement.js';
 import { DECISION_PARENT_KEY } from '../../decision-events.js';
+import { conversationSpendTarget, runWithSpendTarget } from '../../spend/target.js';
 import type { ColdFieldMonitor } from './cold-field.js';
 import {
   NO_DECISION_AUDIT,
@@ -265,7 +266,7 @@ export async function considerAmbientEngagement(input: Readonly<{
     ...(modelAvailability ? { modelAvailability } : {}),
     ...(trigger?.ambient ? { trigger: trigger.ambient } : {}),
   });
-  const decision = await ambientEngagement.consider({
+  const decision = await runWithSpendTarget(conversationSpendTarget(message.conversation, message.endpointId, platform), () => ambientEngagement.consider({
     key,
     botName,
     signal: lease.stopSignal,
@@ -276,7 +277,7 @@ export async function considerAmbientEngagement(input: Readonly<{
       conversationSequence,
       AMBIENT_CONTEXT_MESSAGES,
     )).blocks.map(block => block.text),
-  });
+  }));
   assistantStatus?.recordAmbient(key, decision);
   auditAmbientDecision(audit, decision);
   // 冷场（ADR 0037 §1.3）：旁听参与清零；判定为不参与（declined / shadow / skipped）计 1。

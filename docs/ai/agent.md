@@ -571,6 +571,39 @@ ai:
       exemptOwner: true
 ```
 
+## 按客户核算与花费上限 {#ai-budget}
+
+`usageQuota` 按用户和群限流，计数在内存里，而且只管一部分请求。要知道每个客户花了多少钱、到上限就停，用 `ai.budget`。它在模型请求发出前的唯一出口计费，对话、插话判断、决策模型、生图、定时任务、记忆整理和插件里的模型调用都算在内，主人也不例外。不配置 `ai.budget` 时什么都不变。
+
+```yaml
+ai:
+  budget:
+    currency: CNY
+    timeZone: Asia/Shanghai
+    period: month                       # 或 day，按自然月 / 自然日
+    maxCost: 300                         # 整个部署的上限，0 或不写表示不限
+    prices:                             # 每一百万 token 的价格，按服务商价目表填
+      DeepSeek/deepseek-chat: { input: 2, cacheRead: 0.2, output: 3 }
+      some-image-model: { image: 0.2 }
+    customers:
+      - id: milk-tea                     # 花费按 id 记录，定了不要改
+        name: 张三奶茶店
+        accounts: ["icqq:123456"]         # 只服务这个客户的机器人账号
+        maxCost: 50
+      - id: gym
+        conversations: ["icqq:group:678", "icqq:private:999"]  # 单个群或私聊，优先于 accounts
+        maxCost: 20
+```
+
+- **归属**：先看群或私聊（`conversations`），再看它所在的群或频道服务器，最后看机器人账号（`accounts`）。定时任务算在创建它的会话上（升级前创建的任务没有记录会话，算未归属，重新创建即可）。都对不上的记为「未归属」，仍计入总上限；Console 会列出花费最高的未归属会话，地址可以直接填进 `conversations`。插件用 `aiCompletionToken` 时要传 `onBehalfOf`，否则只能记为未归属。
+- **上限**：客户和整个部署都可以设 `maxCost`（金额）和 `maxTokens`。每次请求先按估算的输入加最多 4096 个输出 token 预留额度，放不下就不发送，回复「AI 花费已达到上限」一类的提示，不重试，也不换模型；拿到实际用量后改记实际花费。所以可能在离上限还差一次请求时就停；多条请求同时抢最后一点额度时，会短暂重试，仍可能都被拒绝。某一次回答超过 4096 token，最多超出这一次多出来的部分。用到 80% 和用完时各记一条 `[ai.budget]` 警告日志。
+- **没有价格的模型**：受金额上限约束时直接拒绝，日志会写要补哪一条价格；没有金额上限时照常使用，只记 token。价格键取最具体的一条：`服务名/模型`、`模型`、`*`，服务名以 Console 花费明细里显示的为准。免费模型写 `{ input: 0, output: 0 }`。
+- **多实例**：记录在项目数据库的 `ai_spend_calls` 表（SQLite、MySQL、PostgreSQL），重启不清零。多个实例、包括用完即停的短时实例，共用同一个数据库时一起算，不会各花各的；这时请写明 `timeZone`，否则各实例按自己的时区切换周期。有上限而账本读写失败时，请求会被拒绝。
+- **估算**：服务商没有回报用量，请求中途取消、连接断开或返回无法使用的结果时，按估算的 token 计费并标为「估算」；没有送达（如断网）或被服务商明确拒绝（如限流、鉴权失败）的请求不计。阶梯价、折扣、按搜索次数收费等不在内，请以服务商账单为准。语音识别、语音合成和用户自己的模型账号不计。
+- 记录默认保留 400 天（`retentionDays`，至少 62 天），只存数量、金额、模型和会话地址，不存消息内容。
+
+`ai.budget` 属于安全配置，Agent 不能自己修改。写错键名或数值时启动、重载会失败，不会在没有上限的情况下运行。
+
 ## 语义记忆
 
 开启 `ai.memory.semantic.enabled` 后，`memory_upsert` / `memory_search` 把记忆存进数据库的 `memory_entries` 表。每条记忆包含：
@@ -910,6 +943,7 @@ ai:
 - **上下文超长**：重试层与压缩共用同一个判定（`llm/context-overflow.ts`），覆盖 OpenAI、Anthropic "prompt is too long"、Gemini "input token count (N) exceeds the maximum number of tokens allowed" 与 Vertex "input token count is N but model only supports up to M"；超长不重试、不降级，交给压缩后重问一次。
 - **Groq**：每分钟限额（RPM / TPM）的 429 按 `retry-after` 重试；429 消息里写明是按天的限额（`requests per day (RPD)` / `tokens per day (TPD)`）时归为 `quota_exhausted`，不重试，提示今天的调用额度已用完，不切换模型。
 - **余额不足**：402、OpenAI `insufficient_quota`、Anthropic "credit balance is too low"、DeepSeek "Insufficient Balance"、OpenRouter "Insufficient credits" 归为 `billing`：**不重试、不切换模型或 provider**，提示"模型服务账户余额不足或额度已用完，请联系管理员充值或检查账单"。
+- **达到自己设的花费上限**：[`ai.budget`](#ai-budget) 在发送前拒绝的请求归为 `budget_exhausted`：不重试、不切换模型。
 - **工具参数解析失败**：模型给出的参数不是合法 JSON 对象时，保留原文与解析错误（`inputError`），工具结果把原文（最多 500 字符）回给模型，让它重发正确的调用，而不是对着 `{}` 报"缺少字段"。
 - **Gemini**：429 `RESOURCE_EXHAUSTED` 按 `RetryInfo.retryDelay` 重试；按天的配额（`QuotaFailure` 的 `quotaId` 含 `PerDay`）当天重试也没用，不重试，提示"今天的调用额度已用完"，不切换模型。503 `UNAVAILABLE` 在同一模型上退避重试，用尽后反馈错误；504 `DEADLINE_EXCEEDED` 按超时处理。安全拦截（finishReason `SAFETY` / `PROHIBITED_CONTENT` / `BLOCKLIST` / `SPII` / `IMAGE_SAFETY` / `RECITATION`，或提示词的 `blockReason`）**不重试、不降级**，直接给用户一句礼貌的拒答，并记一条 `provider_refused` 日志：同样的内容再问一次结果相同，换模型绕过拒答等于绕过运营方配置的 `safetySettings`，还会把被拦截的内容发给更多模型。
 

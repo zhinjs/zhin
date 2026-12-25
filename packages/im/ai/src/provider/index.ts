@@ -18,5 +18,6 @@ export * from './authoring.js';
 export * from './plugin-resources.js';
 export * from './lazy-client.js';
 export * from './usage.js';
+export * from './meter.js';
 /** Unique declaration-merging entry; re-exported interfaces lose some consumer augmentation. */
 export interface AIProviderRegistry {}

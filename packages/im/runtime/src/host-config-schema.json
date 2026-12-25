@@ -3524,6 +3524,200 @@
             }
           }
         },
+        "budget": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "description": "Prices, customers and hard spending limits of every model request. Absent: nothing is priced, recorded or limited. Needs a SQLite, MySQL or PostgreSQL project database.",
+          "x-descriptionZh": "模型价格、客户划分和花费硬上限，对所有模型请求生效。不配置就不计价、不记录、不限制。需要 SQLite、MySQL 或 PostgreSQL 项目数据库。",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "default": "CNY",
+              "description": "Currency of every price and limit. A label only; nothing is converted.",
+              "x-descriptionZh": "价格和上限用的币种，只作标注，不做换算。"
+            },
+            "timeZone": {
+              "type": "string",
+              "description": "IANA time zone the period starts in. Default: the process time zone.",
+              "x-descriptionZh": "周期按哪个时区的零点切换（IANA 名称）；默认用进程所在时区。"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "day",
+                "month"
+              ],
+              "default": "month",
+              "description": "Calendar period the limits cover.",
+              "x-descriptionZh": "上限按自然日还是自然月计算。"
+            },
+            "maxCost": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "minimum": 0,
+              "maximum": 1000000,
+              "default": 0,
+              "description": "Money the whole deployment may spend per period, chats of no customer included; 0 = unlimited.",
+              "x-descriptionZh": "整个部署每个周期最多花多少钱，含未归属客户的部分；0 不限。"
+            },
+            "maxTokens": {
+              "type": [
+                "integer",
+                "string"
+              ],
+              "minimum": 0,
+              "default": 0,
+              "description": "Tokens the whole deployment may use per period; 0 = unlimited.",
+              "x-descriptionZh": "整个部署每个周期最多用多少 token；0 不限。"
+            },
+            "retentionDays": {
+              "type": [
+                "integer",
+                "string"
+              ],
+              "minimum": 62,
+              "default": 400,
+              "description": "Days the per-request ledger is kept.",
+              "x-descriptionZh": "每次请求的花费记录保留多少天。"
+            },
+            "prices": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Price per one million tokens, and per generated image.",
+                "x-descriptionZh": "每一百万 token 的价格，以及每张图片的价格。",
+                "properties": {
+                  "input": {
+                    "type": [
+                      "number",
+                      "string"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "Uncached input tokens. Needs `output` too.",
+                    "x-descriptionZh": "未命中缓存的输入 token；要和 output 一起填。"
+                  },
+                  "output": {
+                    "type": [
+                      "number",
+                      "string"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "Output tokens, reasoning included.",
+                    "x-descriptionZh": "输出 token，含思考。"
+                  },
+                  "cacheRead": {
+                    "type": [
+                      "number",
+                      "string"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "Input tokens read from the cache. Default: `input`.",
+                    "x-descriptionZh": "命中缓存的输入 token；默认同 input。"
+                  },
+                  "cacheWrite": {
+                    "type": [
+                      "number",
+                      "string"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "Input tokens written to the cache. Default: `input`.",
+                    "x-descriptionZh": "写入缓存的输入 token；默认同 input。"
+                  },
+                  "image": {
+                    "type": [
+                      "number",
+                      "string"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "One generated image.",
+                    "x-descriptionZh": "生成一张图片。"
+                  }
+                }
+              },
+              "description": "Price by model: `<service>/<model>`, `<model>` or `*`; the most specific key applies.",
+              "x-descriptionZh": "按模型定价：键写 `<服务>/<模型>`、`<模型>` 或 `*`，取最具体的一条。"
+            },
+            "customers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id"
+                ],
+                "description": "One customer.",
+                "x-descriptionZh": "一个客户。",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Stable id the spend is recorded under; do not change it later.",
+                    "x-descriptionZh": "客户标识，花费按它记录，定了就不要再改。"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Display name. Default: `id`.",
+                    "x-descriptionZh": "显示名称；默认同 id。"
+                  },
+                  "accounts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Bot accounts used only for this customer: `<platform>:<account id>`.",
+                    "x-descriptionZh": "只服务这个客户的机器人账号，写成 `<平台>:<账号>`。"
+                  },
+                  "conversations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Single chats of this customer: `<platform>:<chat id>` or `<platform>:<private|group|channel>:<chat id>`. Wins over `accounts`.",
+                    "x-descriptionZh": "属于这个客户的群或私聊，写成 `<平台>:<会话 id>` 或 `<平台>:<private|group|channel>:<会话 id>`；优先于 accounts。"
+                  },
+                  "maxCost": {
+                    "type": [
+                      "number",
+                      "string"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "default": 0,
+                    "description": "Money this customer may spend per period; 0 = unlimited.",
+                    "x-descriptionZh": "这个客户每个周期最多花多少钱；0 不限。"
+                  },
+                  "maxTokens": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Tokens this customer may use per period; 0 = unlimited.",
+                    "x-descriptionZh": "这个客户每个周期最多用多少 token；0 不限。"
+                  }
+                }
+              },
+              "description": "Customers the spend is split by.",
+              "x-descriptionZh": "花费按哪些客户拆分。"
+            }
+          },
+          "x-zhin-config": {
+            "security": true
+          }
+        },
         "audit": {
           "type": [
             "object",

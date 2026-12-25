@@ -332,7 +332,7 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
     if (indexedText && (column.length ?? 768) > 768) {
       throw new RangeError(`MySQL indexed text column ${field} exceeds the utf8mb4 index limit of 768 characters`);
     }
-    const collation = indexedText ? ` CHARACTER SET utf8mb4 COLLATE ${this.indexedTextCollation()}` : '';
+    const collation = indexedText || (boundedText && column.exact) ? ` CHARACTER SET utf8mb4 COLLATE ${this.indexedTextCollation()}` : '';
     const type = boundedText ? 'VARCHAR' : this.mapColumnType(column.type);
     const length = boundedText ? `(${column.length ?? 768})` : column.length ? `(${column.length})` : '';
     const nullable = column.nullable === false ? ' NOT NULL' : '';

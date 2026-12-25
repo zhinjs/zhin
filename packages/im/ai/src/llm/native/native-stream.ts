@@ -6,7 +6,7 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import { ProviderProtocolError } from '../../providers/errors.js';
 import type { AssistantStreamEvent, LlmRequestObservation, StreamOptions } from '../llm-api-runtime.js';
 import { projectProviderDiagnostics } from '../provider-diagnostics.js';
-import { classifyProviderError } from '../provider-resilience.js';
+import { classifyProviderError, markChargedEarlier, providerFailureMayCost } from '../provider-resilience.js';
 import { getProtocolDriver, resolveNativeProtocol } from '../protocols/registry.js';
 import {
   NormalizedProviderError,
@@ -256,6 +256,7 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
   const maxRetries = input.options?.maxRetries ?? 0;
   const signal = input.options?.signal;
   let attempt = 0;
+  let chargedEarlier = false;
   let prepared: Awaited<ReturnType<typeof prepareWireCall>>;
   let response: Response;
   let timeoutController: AbortController;
@@ -299,10 +300,12 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
       const info = classifyProviderError(error);
       if (info.retryable && attempt < maxRetries && !signal?.aborted) {
         attempt += 1;
+        chargedEarlier ||= providerFailureMayCost(error);
         const headers = error instanceof NormalizedProviderError ? new Headers(error.responseHeaders) : new Headers();
         await waitRetryDelay(headers, attempt, signal, info.retryAfterMs);
         continue;
       }
+      if (chargedEarlier) markChargedEarlier(error);
       logNativeError(input, error);
       throw error;
     }
@@ -334,6 +337,7 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
     }
     finished = session.finish();
   } catch (error) {
+    if (chargedEarlier) markChargedEarlier(error);
     logNativeError(input, error);
     throw error;
   }
@@ -355,6 +359,7 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
   const signal = input.options?.signal;
   const unwrapPayload = input.endpoint.wireHook?.unwrapPayload;
   let attempt = 0;
+  let chargedEarlier = false;
   let response: Response;
   let finished: ProtocolDecoderResult;
   while (true) {
@@ -412,10 +417,12 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
       const info = classifyProviderError(error);
       if (info.retryable && attempt < maxRetries && !signal?.aborted) {
         attempt += 1;
+        chargedEarlier ||= providerFailureMayCost(error);
         const headers = error instanceof NormalizedProviderError ? new Headers(error.responseHeaders) : new Headers();
         await waitRetryDelay(headers, attempt, signal, info.retryAfterMs);
         continue;
       }
+      if (chargedEarlier) markChargedEarlier(error);
       logNativeError(input, error);
       throw error;
     }
