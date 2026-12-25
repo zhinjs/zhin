@@ -137,6 +137,7 @@ const zhGuideSidebar: DefaultTheme.SidebarItem[] = [
     ]),
   ]),
   sidebarGroup('部署与运维', [
+    { text: '没有服务器怎么办', link: '/operations/without-server' },
     { text: '部署与恢复', link: '/operations/production' },
     { text: '已知限制', link: '/operations/limitations' },
     { text: '常见问题与反直觉行为', link: '/operations/gotchas' },
@@ -150,6 +151,7 @@ const zhGuideSidebar: DefaultTheme.SidebarItem[] = [
     ]),
     sidebarGroup('版本升级与迁移', [
       { text: '迁移指南总览', link: '/migrations/' },
+      { text: '从 Koishi 迁移', link: '/migrations/from-koishi' },
       { text: '版本兼容与迁移', link: '/operations/upgrades' },
       { text: '升级到 Console 访问控制', link: '/migrations/console-access-control' },
       { text: '升级到管理网关', link: '/migrations/management-gateway' },
@@ -357,6 +359,7 @@ const enGuideSidebar: DefaultTheme.SidebarItem[] = [
     ]),
   ]),
   sidebarGroup('Operations & Troubleshooting', [
+    { text: 'No Server?', link: '/en/operations/without-server' },
     { text: 'Deployment and Recovery', link: '/en/operations/production' },
     { text: 'Known Limitations', link: '/en/operations/limitations' },
     { text: 'Gotchas and Counter-intuitive Behavior', link: '/en/operations/gotchas' },
@@ -370,6 +373,7 @@ const enGuideSidebar: DefaultTheme.SidebarItem[] = [
     ]),
     sidebarGroup('Upgrades & Migrations', [
       { text: 'Migration Overview', link: '/en/migrations/' },
+      { text: 'Migrating from Koishi', link: '/en/migrations/from-koishi' },
       { text: 'Compatibility and Migration', link: '/en/operations/upgrades' },
       { text: 'Upgrading to Console Access Control', link: '/en/migrations/console-access-control' },
       { text: 'Upgrading to the Management Gateway', link: '/en/migrations/management-gateway' },

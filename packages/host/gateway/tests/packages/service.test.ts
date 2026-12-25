@@ -243,6 +243,32 @@ describe('GatewayPackageService transactions', () => {
     expect(events).toContainEqual(expect.objectContaining({ type: 'output', stream: 'stderr', chunk: 'ERR_PNPM_FAKE\n' }));
   });
 
+  it('rolls back a project whose lockfile was already older than its package.json', async () => {
+    // `zhin setup --enable-ai --install` declares the dependencies before the gateway installs them.
+    const calls: string[][] = [];
+    const instance = new FakeInstance('running');
+    const fake = fakePackageManager({ calls, fail: args => args[0] === 'add' || args.includes('--frozen-lockfile') });
+    const pm: GatewayPackageManager = async (args, projectRoot, output) => {
+      if (args.includes('--frozen-lockfile')) output('stdout', ' ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with "frozen-lockfile"\n');
+      await fake(args, projectRoot, output);
+    };
+    const result = await service({ instance, pm }).install(['pg'], { principal: owner });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', instance: { after: 'running' } });
+    expect(result.rollbackError).toBeUndefined();
+    expect(calls.map(call => call.join(' '))).toEqual(['add pg@^8.22.0', 'install --frozen-lockfile', 'install --no-frozen-lockfile']);
+  });
+
+  it.runIf(process.platform !== 'win32')('reads the output of the real package-manager process', async () => {
+    const bin = join(root, 'bin');
+    await mkdir(bin);
+    await writeFile(join(bin, 'pnpm'), '#!/bin/sh\necho " ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/pg: Not Found - 404"\nexit 1\n', { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    try {
+      const packages = new GatewayPackageService({ projectRoot: root, hasOwner: () => true });
+      expect((await packages.install(['pg'], { principal: owner })).error).toContain('registry 上找不到这个包（404）：pg');
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('rolls back when the instance never becomes ready after the install', async () => {
     const instance = new FakeInstance('running', attempt => (attempt === 0 ? 'hang' : 'ready'));
     const packages = service({ instance });

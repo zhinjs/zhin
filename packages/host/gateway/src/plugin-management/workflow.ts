@@ -264,6 +264,10 @@ class CachedConfigFileDocument extends ConfigFileDocument {
   }
 }
 
+function featureNotPlugin(packageName: string): string {
+  return `${packageName} is a Feature package, not a Plugin`;
+}
+
 /** One installation authority for CLI and Console. No generation or package parser of its own. */
 export class PluginManagementWorkflow implements PluginManagementPort {
   readonly #root: string;
@@ -624,7 +628,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     return { packageName: spec.name, instanceKey: packageToInstanceKey(spec.name) };
   }
 
-  async #installed(packageName: string) {
+  /** `feature`: a Feature package (`@zhin.js/agent`, `@zhin.js/tool`), a valid dependency that is never declared as a plugin. */
+  async #installed(packageName: string): Promise<{ installed: boolean; plugin: boolean; feature?: true; version: string | null; error: string | undefined; pkg?: ResolvedPackage }> {
     let pkg: ResolvedPackage | undefined;
     let resolutionError: unknown;
     let resolver: NodePackageResolver | undefined;
@@ -634,7 +639,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     } catch (error) { resolutionError = error; }
     if (pkg) {
       try {
-        if (pkg.packageJson.zhin.type !== 'plugin') throw new Error(`${packageName} is a Feature package, not a Plugin`);
+        if (pkg.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version: pkg.packageJson.version ?? null, error: undefined, pkg };
         // An entry-less Plugin has no entry file; its manifest alone makes it a Plugin.
         if (pkg.packageJson.zhin.entry !== undefined) await access(join(pkg.root, pkg.packageJson.zhin.entry));
         return { installed: true, plugin: true, version: pkg.packageJson.version ?? null, error: undefined, pkg };
@@ -653,7 +658,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     try {
       const activeResolver = resolver ?? await this.#getResolver();
       const installedPackage = await this.#loadInstalledDirectory(directory, activeResolver);
-      if (installedPackage.packageJson.zhin.type !== 'plugin') throw new Error(`${packageName} is a Feature package, not a Plugin`);
+      if (installedPackage.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version, error: undefined };
       const entry = installedPackage.packageJson.zhin.entry;
       if (entry !== undefined) await access(join(installedPackage.root, entry));
       const declarationMissing = resolutionError instanceof PackageResolutionError && resolutionError.message.includes('does not declare');
@@ -711,6 +716,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const config = readPluginConfigurationMap(document);
     const revision = source.revision;
     const issues: string[] = installed.error ? [installed.error] : [];
+    if (declared && installed.feature) issues.push(featureNotPlugin(target.packageName));
     if (declared && !installed.installed) issues.push('Declared plugin package is not installed');
     let dependencies: PluginManagementState['dependencies'] = 'unchecked';
     let validation: PluginManagementState['validation'] = null;
@@ -1015,7 +1021,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     if (project.zhin?.plugins?.length) throw new PluginDeclarationError('Legacy package.json zhin.plugins detected; run zhin migrate instances');
     if (!project.dependencies?.[spec.name] && !project.optionalDependencies?.[spec.name]) throw new PluginDeclarationError(`${spec.name} 不是项目的生产依赖，请先安装`);
     const installed = await this.#installed(spec.name);
-    if (!installed.installed || !installed.plugin || installed.error) throw new PluginDeclarationError(installed.error ?? `${spec.name} 未安装或不是 Plugin 包`);
+    if (!installed.installed || !installed.plugin || installed.error) throw new PluginDeclarationError(installed.feature ? featureNotPlugin(spec.name) : installed.error ?? `${spec.name} 未安装或不是 Plugin 包`);
     const target = { packageName: spec.name, instanceKey };
     const candidate = { ...current.document, plugins: { ...entries, [instanceKey]: spec.name } };
     await this.#checkDependencies(target, candidate);

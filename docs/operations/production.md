@@ -5,7 +5,7 @@ description: "把 Bot 部署成可恢复的服务：发布前检查、反向代�
 
 # 把 Zhin 部署成可恢复的服务
 
-这份方案面向单实例 Bot、多 Bot 协作场所和远程 Console。目标是让进程、入口、密钥、状态、监控、备份与恢复都有明确责任人。
+这份方案面向单实例 Bot、多 Bot 协作场所和远程 Console。目标是让进程、入口、密钥、状态、监控、备份与恢复都有明确责任人。还没有机器的，先看[没有服务器怎么办](./without-server.md)。
 
 ## 上线前至少做到这六件事
 
@@ -47,6 +47,53 @@ flowchart LR
 
 反向代理必须保留 Authorization、Webhook 原始请求体、SSE 流式响应与 WebSocket Upgrade。不要缓存 `/api/events`，也不要改写需要平台验签的 body。
 
+把 `bot.example.com` 换成你的域名（先解析到这台服务器）。Caddy 会自动申请证书；nginx 要自己准备证书：
+
+::: code-group
+```text [Caddy]
+# /etc/caddy/Caddyfile
+bot.example.com {
+	reverse_proxy 127.0.0.1:8068
+}
+```
+
+```nginx [nginx]
+# /etc/nginx/conf.d/zhin.conf
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 443 ssl;
+  server_name bot.example.com;
+  ssl_certificate     /etc/ssl/bot.example.com/fullchain.pem;
+  ssl_certificate_key /etc/ssl/bot.example.com/privkey.pem;
+  client_max_body_size 64m;
+
+  location / {
+    proxy_pass http://127.0.0.1:8068;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+  }
+}
+```
+:::
+
+重载代理后检查，返回 200 就说明通了：
+
+```bash
+curl -i https://bot.example.com/pub/health
+```
+
+Console 用 `https://console.zhin.dev/?apiBaseUrl=https%3A%2F%2Fbot.example.com` 打开，再用所有者账号登录。
+
 在反向代理后面运行时设置 `http.trustProxy`，否则登录限流、审计 IP 看到的都是代理地址：
 
 ```yaml
@@ -54,6 +101,8 @@ http:
   host: 127.0.0.1
   trustProxy: [loopback]   # 只信任同机代理；也可写 IP / CIDR 列表、跳数或 true
 ```
+
+Zhin 在容器里、代理在宿主机上时，网关看到的对端是 Docker 网桥地址，改用 `trustProxy: [private]`。
 
 默认关闭：只用 TCP 对端地址，任何客户端自带的 `X-Forwarded-For` / `Forwarded` 都被忽略。开启后只有来自受信任代理的转发头才生效，从代理一侧向客户端逐跳回溯到第一个不受信任的地址。经代理转发的请求（带转发头）永远不算本机连接：未配置 `access_token` 的适配器反向 WebSocket、MCP / A2A 的本机免鉴权都会拒绝它，因此通过同机代理暴露这些端点时必须配置凭据。
 
@@ -136,6 +185,8 @@ printf '%s\n' "$OWNER_PASSWORD" | docker compose exec -T zhin ./node_modules/.bi
 ```
 
 镜像的 `CMD` 是 `pnpm start`，即前台运行的 `zhin start --foreground --mode production --no-watch`：容器主进程是管理网关，实例由网关监管重启。Compose 会将 `.env` 中的 Provider、Adapter 等密钥一并注入容器，并强制要求 `HTTP_TOKEN`。它默认以非 root、只读根文件系统运行，只开放 `data/`、`.zhin/` 与临时目录，并持久化两个命名卷。备份前仍需按数据库类型取得一致性快照。
+
+因为项目目录只读，在 Console 或命令行里改配置、装插件会失败。请在项目里改好，再重新构建镜像；想在线安装插件时用上面的[官方镜像](#official-image)，它的整个项目都在可写的卷里。systemd 模板同样只允许写 `.zhin/` 与 `data/`，改配置和装插件要在服务之外进行。
 
 ::: tip 用了 ICQQ / iPad 微信（私有包）
 模板里的 Dockerfile 只拷贝 `package.json` 和锁文件就安装依赖，构建机上没有私有源令牌时 `@icqqjs/*` / `@wchats/*` 装不上。先在有令牌的机器上运行 [`zhin vendor`](../cli/index.md#vendor) 把它们打包进 `vendor/`，再在 Dockerfile 的 `COPY … package.json pnpm-lock.yaml ./` 后面加一行：
@@ -251,11 +302,39 @@ macOS 使用不带 `--user` 的同一组命令（launchd）。`zhin service inst
 | Runtime 私有状态 | `.zhin/` | 按功能选择；不要通过 Agent 文件工具暴露 |
 | 密钥 | Secret manager / 环境注入 | 单独轮换，不进入普通备份包 |
 
-SQLite 备份应使用数据库快照或停写复制，不要在写入中直接复制单个文件。外部数据库使用对应引擎的备份工具，并定期做恢复演练。
+SQLite 备份应使用数据库快照或停写复制，不要在写入中直接复制单个文件。没有安装 `sqlite3` 命令时，用 Node 做在线备份，不用停机：
+
+```bash
+mkdir -p backup
+for db in data.sqlite gateway.db; do
+  node -e "const{DatabaseSync,backup}=require('node:sqlite');const[,src,dest]=process.argv;backup(new DatabaseSync(src,{readOnly:true}),dest)" ".zhin/$db" "backup/$db"
+done
+```
+
+外部数据库使用对应引擎的备份工具，并定期做恢复演练。
 
 **`.zhin/` 必须持久化**（容器卷、Kubernetes PVC）。项目数据库里的标记表 `zhin_gateway_store` 记着 gateway.db 的 id：gateway.db 丢了，Console 会保持关闭而不是重新开放初始化，需要恢复备份或 `zhin console init --reset-store`；redis / memory 项目没有这个标记，只能靠 `.zhin/` 持久化。丢了 `.zhin/gateway.db` 就丢了全部 Console 账号、会话、令牌与审计，丢了 `.zhin/keys/` 就解不开账号与模型凭据。升级到 ADR 0059 的版本时，网关第一次启动会把旧版存在项目数据库里的 Console 账号表迁入 `gateway.db`，完成前 Console 登录返回 503，见[升级说明](../migrations/gateway-storage.md)；降级前先 `zhin console migrate --revert`。
 
 PostgreSQL / MySQL 部署要用 Console 的 SQL 控制台时，运行 `zhin db console-role` 创建受限账号（托管数据库没有建号权限时用 `--print-sql` 交给 DBA），并在 `pg_hba.conf` / MySQL 账号主机部分只允许实例所在主机登录，见[配置：`database.console`](../configuration/index.md#database-console)。
+
+### 换一台机器 {#move-host}
+
+账号、会话和配置都在项目目录里，整个目录搬过去就行。压缩包里有 `.env` 和 Console 账号，按密钥保管，用完删掉：
+
+```bash
+# 旧机器，在项目目录里
+npx zhin stop
+tar --exclude=node_modules -czf ../my-bot.tgz .
+
+# 新机器，Node 版本要满足上面的要求
+mkdir my-bot && tar -xzf my-bot.tgz -C my-bot && cd my-bot
+pnpm install --frozen-lockfile
+npx zhin start
+```
+
+- 新旧两份不要同时运行，否则同一个平台账号会互相挤下线，数据也会分叉。
+- 用 `zhin service install` 装过开机自启的，旧机器先卸载：Linux 用 `npx zhin service uninstall --user`，macOS 不带 `--user`，Windows 要再运行它打印出来的命令。新机器重新安装。
+- 用了外部数据库的，另外迁移数据库，或让新机器能连上原来的库。
 
 ## 6. 监控与告警
 

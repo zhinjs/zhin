@@ -217,7 +217,7 @@ zhin setup --global        # initialize a global instance in ~/.zhin
 zhin setup --locale en     # set the project language (zh-CN or en); combines with the other options
 ```
 
-The wizard edits the matching parts of [`zhin.config.yml`](../configuration/index.md) and writes secrets to `.env`. Non-interactive flags: `--adapter <name>` (repeatable) adds an adapter, `--enable-ai` enables AI (add model providers later in the Console), `--skip-ai` / `--skip-adapters` skip those onboarding steps, `--install` installs the needed dependencies now (the Console's allowlist), and `-y` asks nothing and runs only the steps given by flags.
+The wizard edits the matching parts of [`zhin.config.yml`](../configuration/index.md) and writes secrets to `.env`. Non-interactive flags: `--adapter <name>` (repeatable) adds an adapter, `--enable-ai` enables AI (add model providers later in the Console; existing `ai` and `database` settings are kept), `--skip-ai` / `--skip-adapters` skip those onboarding steps, `--install` installs the needed dependencies now (the Console's allowlist), and `-y` asks nothing and runs only the steps given by flags.
 
 Without `--locale` the project's existing language is kept; language and time zone are independent. See [Language and Localization](../configuration/localization.md).
 

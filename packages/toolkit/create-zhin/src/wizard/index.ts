@@ -143,7 +143,6 @@ export {
   collectWizardFeatures,
   mergeDependenciesIntoPackageJson,
   mergeFeaturesIntoPackageJson,
-  finalizeWizardOptions,
   applyWizardOptionsToConfig,
   clonePluginConfigurationMap,
   materializeDatabaseConfig,
