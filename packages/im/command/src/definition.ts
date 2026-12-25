@@ -401,6 +401,12 @@ export interface CommandDefinition<
    * 例：`adapter(icqq)`、`owner`、`trusted`、`platform:admin`、`group(123,456)`。
    */
   readonly permit?: readonly string[];
+  /**
+   * Where the built-in menu shows this command; where it can run does not change.
+   * `'private'`: only in private chats, for setup and maintenance that is noise to a group.
+   * `'detail'`: only on the plugin's own page, never among its examples in the overview.
+   */
+  readonly menu?: 'private' | 'detail';
   /** Optional full-operation cooldown, concurrency and one-shot progress feedback. */
   readonly execution?: Readonly<CommandExecutionPolicy>;
   /**

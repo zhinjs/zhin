@@ -18,6 +18,7 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
   descriptionI18n: { en: 'Approve a pending group join request (group owner/admin only)' },
   alias: ['join approve', '同意入群', '批准入群', '入群同意'],
   preferredAliasI18n: { 'zh-CN': '同意入群', en: 'join approve' },
+  menu: 'detail',
   execute(context) {
     const { input, args, config, has, use, owner, locale, signal } = context;
     if (!input) return t(locale)('joinRequestGroupOnly');

@@ -1,7 +1,7 @@
 {
   "instance": {
     "chat-identity-bind": {
-      "description": "Bind your chat identity to a Console account with the code the Console shows (private chat)",
+      "description": "Link this chat account to your Console account with a code from the Console",
       "usage": "Usage: {command} <code> (get it from the Console, \"Bind my chat identity\"; private chat only)",
       "commandWord": "bind",
       "notPrivate": "Binding is accepted in private chats only. If that was a valid code it has been revoked; get a new one in the Console and send it privately.",
@@ -16,7 +16,7 @@
       "failed": "Binding failed: {error}"
     },
     "chat-owner-claim": {
-      "description": "Become the global chat owner with the claim code (private chat, only while there is none)",
+      "description": "Become the bot's owner with the claim code while it has none",
       "usage": "Usage: send 「claim <code>」 to the bot in a private chat (no command prefix needed; zhin status shows the code). A wrong code is answered as wrong and counts as a failed attempt (2 per sender in 10 minutes, then locked for a while).",
       "inactive": "Claims are closed: this bot already has an owner, or claims are not open. Ask the owner to grant you a role in the Console (Chat roles).",
       "notPrivate": "Claims are accepted in private chats only: send 「claim <code>」 to the bot privately. If that was a valid code it has been revoked; zhin status shows the new one.",
@@ -308,7 +308,7 @@
       }
     },
     "restart-host-installer": {
-      "description": "Safely restart the Bot process (needs a confirmation) and report the outcome in this conversation (global Bot owner only)",
+      "description": "Restart the bot (owner only, asks once before it does)",
       "confirmPrompt": "⚠️ This restarts the instance and briefly interrupts every conversation. Reply {command} within {seconds} seconds to confirm.",
       "confirmMissing": "No restart is waiting for confirmation, or it expired. Send {command} again.",
       "usage": "ℹ️ Usage: {command}, then send {confirm} within {seconds} seconds to confirm.",

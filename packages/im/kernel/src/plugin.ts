@@ -3,6 +3,7 @@
  * @module zhin.js
  */
 import type { Locale, MessageTree } from './i18n.js';
+import type { PluginCategory } from './marketplace-metadata.js';
 import type { Dispose, DisposeStack } from './dispose.js';
 import type { GenerationHandoffRegistry } from './handoff.js';
 import type { FeatureId, PluginId } from './identity.js';
@@ -44,6 +45,10 @@ export interface PluginMetadata {
   readonly displayNameI18n?: Readonly<Partial<Record<Locale, string>>>;
   readonly icon?: string;
   readonly order?: number;
+  /** Marketplace category, read from the package manifest (`zhin.metadata.category`); chat menus group by it. */
+  readonly category?: PluginCategory;
+  /** Translated one-line summary, read from the package manifest (`zhin.metadata.descriptionI18n`). */
+  readonly descriptionI18n?: Readonly<Partial<Record<Locale, string>>>;
 }
 
 export interface ConfigView<T> {

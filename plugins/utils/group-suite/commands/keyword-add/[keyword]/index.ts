@@ -7,9 +7,9 @@ import { echoReply } from '../../../src/echo.js';
 
 export default defineCommand<GroupSuiteConfig, SendContent, Message>({
   permit: ['group()', 'trusted'],
-  description: '添加当前群关键词自动回复：消息包含关键词即回复（需开启 keywordReply）；整句问答用 teach', descriptionI18n: { en: "Add a keyword reply in this group: replies when a message contains the keyword (needs keywordReply); use teach for whole-message Q&A" },
-  alias: ['keyword add'],
-  preferredAliasI18n: { 'zh-CN': 'keyword add', en: 'keyword add' },
+  description: '添加关键词回复：消息里带这个词就自动回复（需要管理员先开启关键词回复）', descriptionI18n: { en: "Add a keyword reply in this group: replies when a message contains the keyword (needs keywordReply); use teach for whole-message Q&A" },
+  alias: ['keyword add', '添加关键词'],
+  preferredAliasI18n: { 'zh-CN': '添加关键词', en: 'keyword add' },
   params: { keyword: { type: 'string' } },
   async execute(context) {
     const keyword = String(context.params.keyword ?? '');

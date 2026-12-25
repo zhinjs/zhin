@@ -198,13 +198,13 @@ export function installChatBlockCommands(options: ChatBlockCommandDeps & Readonl
     context.addFeature(commandFeatureId, 'chat-block', defineCommand({
       $builtin: true,
       description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
-      alias: ['block', '拉黑'], preferredAliasI18n: { 'zh-CN': '拉黑', en: 'block' }, options: {},
+      alias: ['block', '拉黑'], preferredAliasI18n: { 'zh-CN': '拉黑', en: 'block' }, menu: 'private', options: {},
       execute: (command: CommandContext) => run(command, runBlockChat, 'chat-block'),
     }));
     context.addFeature(commandFeatureId, 'chat-unblock', defineCommand({
       $builtin: true,
       description: messages('zh-CN')('unblockDescription'), descriptionI18n: { en: messages('en')('unblockDescription') },
-      alias: ['unblock', '取消拉黑', '解除拉黑'], preferredAliasI18n: { 'zh-CN': '取消拉黑', en: 'unblock' }, options: {},
+      alias: ['unblock', '取消拉黑', '解除拉黑'], preferredAliasI18n: { 'zh-CN': '取消拉黑', en: 'unblock' }, menu: 'private', options: {},
       execute: (command: CommandContext) => run(command, runUnblockChat, 'chat-unblock'),
     }));
   };
