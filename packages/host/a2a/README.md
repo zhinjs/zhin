@@ -90,6 +90,13 @@ restarts (if the file cannot be written, a warning is logged and they are kept i
 memory until it can). In production the mailbox refuses to start without a secret unless
 `mailbox.enabled: false`.
 
+An envelope also names the Host it is meant for; any other Host refuses it, even
+one with the same `mailbox.secret`. A receiver that is not named answers `409` with
+its signed id and does not act on the Mail; the sender then signs a new envelope for
+it. That happens on first contact and after the receiver restarts. Older versions
+neither name nor check the receiver but keep interoperating, so upgrade every Host
+that shares a secret; an envelope without a named receiver is logged once.
+
 ## Related
 
 - [ADR 0048](../../../docs/adr/0048-agent-harness.md)
