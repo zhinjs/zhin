@@ -259,6 +259,14 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
     return `CREATE TABLE IF NOT EXISTS ${this.quoteIdentifier(String(tableName))} (${columns.join(', ')})`;
   }
   
+  /**
+   * unique_violation (on the pg_type / pg_class catalogs), duplicate_table and duplicate_object
+   * (the row type): which one the losing session gets depends on how far the winner had come.
+   */
+  override isConcurrentCreateConflict(error: unknown): boolean {
+    return ['23505', '42P07', '42710'].includes(String((error as { code?: unknown } | undefined)?.code));
+  }
+
   formatColumnDefinition(field: string, column: Column<any>): string {
     const name = this.quoteIdentifier(String(field));
     const type = column.type === 'text' && column.length ? 'VARCHAR' : this.mapColumnType(column.type);
