@@ -75,10 +75,22 @@ export async function installDependencies(
   projectPath: string,
   locale: Locale = 'zh-CN',
   run: (command: string, cwd: string) => void = (command, cwd) => { execSync(command, { cwd, stdio: 'inherit' }); },
+  /** Pauses before further attempts when the declared dependencies are not all installed. */
+  retryDelaysMs: readonly number[] = [],
 ): Promise<InstallOutcome> {
   try {
     console.log(chalk.gray(wizardText(locale, "执行: pnpm install")));
-    run('pnpm install', projectPath);
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        run('pnpm install', projectPath);
+        break;
+      } catch (error) {
+        const delay = retryDelaysMs[attempt];
+        if (delay === undefined || areDeclaredDependenciesInstalled(projectPath)) throw error;
+        console.log(chalk.yellow(wizardText(locale, "刚发布的版本可能还没同步完，{v0} 秒后重试安装...", [String(Math.round(delay / 1000))])));
+        await new Promise<void>(resolve => { setTimeout(resolve, delay); });
+      }
+    }
     console.log(chalk.green(wizardText(locale, "✓ 依赖安装成功！")));
     return 'ok';
   } catch (error) {
@@ -185,7 +197,7 @@ const PUBLISHED_LAST = /^@zhin\.js\/(?:cli|agent|adapter-.+)$/u;
  * the rest is there the install fails, or mixes two releases that do not start together. So before
  * the install, wait until npm serves the declared versions of the packages published last. A
  * registry that cannot be reached, or that is still behind after `timeoutMs`, leaves the outcome to
- * pnpm; this never fails the scaffold.
+ * pnpm; this never fails the scaffold. Returns whether a release was in progress.
  */
 export async function waitForScaffoldRelease(
   projectPath: string,
@@ -197,11 +209,12 @@ export async function waitForScaffoldRelease(
     readonly timeoutMs?: number;
     readonly pollMs?: number;
   } = {},
-): Promise<void> {
+): Promise<boolean> {
   const lookup = options.lookup ?? npmRegistryReleaseLookup(projectPath);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); }));
   const pollMs = options.pollMs ?? 15_000;
   const attempts = Math.ceil((options.timeoutMs ?? 20 * 60_000) / pollMs);
+  let waited = false;
   try {
     const { dependencies = {} } = fs.readJsonSync(path.join(projectPath, 'package.json')) as { dependencies?: Record<string, string> };
     let pending = Object.keys(dependencies).filter(name => PUBLISHED_LAST.test(name));
@@ -209,17 +222,22 @@ export async function waitForScaffoldRelease(
       const missing = await Promise.all(pending.map(async (name) => {
         const base = /^\^(\d+\.\d+\.\d+)$/u.exec(dependencies[name]!)?.[1];
         const info = base ? await lookup(name, { timeoutMs: 10_000 }) : undefined;
-        // Behind: `latest` is older than the declared version. Anything else is not a release in progress.
-        return info?.tags.latest !== undefined && (compareReleaseVersions(info.tags.latest, base!) ?? 0) < 0;
+        // No answer: nothing to wait for on the first look, a passing failure once a release was seen.
+        if (!info) return base !== undefined && info === undefined && waited;
+        // Behind: not published yet and `latest` is older. Anything else is not a release in progress.
+        return info.time[base!] === undefined && (compareReleaseVersions(info.tags.latest ?? base!, base!) ?? 0) < 0;
       }));
       pending = pending.filter((_, index) => missing[index]);
-      if (pending.length === 0) return;
-      if (attempt === 0) console.log(chalk.yellow(wizardText(locale, "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...", [pending.join(', ')])));
+      if (pending.length === 0) return waited;
+      if (!waited) console.log(chalk.yellow(wizardText(locale, "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...", [pending.join(', ')])));
+      waited = true;
       if (attempt < attempts) await sleep(pollMs);
     }
+    console.log(chalk.yellow(wizardText(locale, "等了很久，npm 上仍没有 {v0} 的新版本，这次发布可能中断了。下面的安装如果失败，请稍后重试。", [pending.join(', ')])));
   } catch {
     // pnpm reports what is wrong with the project or the registry.
   }
+  return waited;
 }
 
 /**

@@ -71,6 +71,17 @@ describe('installDependencies outcome (#1250)', () => {
     expect(output).not.toContain('依赖安装失败')
   })
 
+  it('retries an install with missing dependencies only as often as asked', async () => {
+    const dir = await project(false, 'allowBuilds:\n  esbuild: true\n')
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    let runs = 0
+    const outcome = await installDependencies(dir, 'zh-CN', () => { runs += 1; if (runs < 3) throw new Error('ETARGET') }, [0, 0])
+    expect([outcome, runs]).toEqual(['ok', 3])
+    runs = -10
+    await expect(installDependencies(dir, 'zh-CN', () => { runs += 1; throw new Error('ETARGET') }, [0])).rejects.toThrow('ETARGET')
+    expect(runs).toBe(-8)
+  })
+
   it('still fails when dependencies are missing', async () => {
     const dir = await project(false, 'allowBuilds:\n  esbuild: true\n')
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -202,6 +213,27 @@ describe('waitForScaffoldRelease', () => {
     expect(log.mock.calls[0]![0]).toContain('新版本正在发布到 npm，还差 @zhin.js/cli。')
   })
 
+  it('keeps waiting when a lookup fails after the release was seen', async () => {
+    const dir = await scaffold()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const cli = [release('1.10.25'), undefined, release('1.10.25'), release('1.10.26')]
+    const sleep = vi.fn(async () => {})
+    const waited = await waitForScaffoldRelease(dir, 'zh-CN', {
+      lookup: async name => (name === '@zhin.js/cli' ? cli.shift() : release('1.3.32')),
+      sleep,
+    })
+    expect(waited).toBe(true)
+    expect(sleep).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not wait for a published version that `latest` was moved back from', async () => {
+    const dir = await scaffold()
+    const time = { '1.10.26': '2026-12-25T07:00:00Z', '1.3.32': '2026-12-25T07:00:00Z' }
+    const sleep = vi.fn(async () => {})
+    expect(await waitForScaffoldRelease(dir, 'zh-CN', { lookup: async () => ({ tags: { latest: '1.0.0' }, time }), sleep })).toBe(false)
+    expect(sleep).not.toHaveBeenCalled()
+  })
+
   it('goes on at once when the release is complete or the registry gives no answer', async () => {
     const dir = await scaffold()
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -212,7 +244,7 @@ describe('waitForScaffoldRelease', () => {
       async () => null,
       async () => { throw new Error('offline') },
     ]
-    for (const lookup of lookups) await waitForScaffoldRelease(dir, 'zh-CN', { lookup, sleep })
+    for (const lookup of lookups) expect(await waitForScaffoldRelease(dir, 'zh-CN', { lookup, sleep })).toBe(false)
     expect(sleep).not.toHaveBeenCalled()
     expect(log).not.toHaveBeenCalled()
   })

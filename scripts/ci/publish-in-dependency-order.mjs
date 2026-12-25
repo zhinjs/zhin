@@ -13,7 +13,8 @@
  * The order is explained in docs/contributing/publishing.md.
  *
  * A failed or timed-out wave stops the release. What is already on npm only depends on versions
- * that are on npm too, so it stays installable; running the workflow again publishes the rest.
+ * that are on npm too, so it stays installable, and "Re-run failed jobs" publishes the rest. Once
+ * create-zhin-app is out that is urgent: new projects wait for the missing packages.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -141,7 +142,7 @@ export async function publishInDependencyOrder({
     while ((missing = await findMissing(missing, check)).length > 0) {
       if (now() - startedAt >= waveTimeoutMs) {
         log(`${label}: npm still does not serve ${missing.map(({ name, version }) => `${name}@${version}`).join(', ')}. `
-          + 'Later waves were not published; run the workflow again once these versions are on npm.');
+          + 'Later waves were not published; use "Re-run failed jobs" on this run once these versions are on npm.');
         return 1;
       }
       await sleep(pollMs);

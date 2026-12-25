@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       skip_unpublished_check:
-        description: 'Skip unpublished-package gate (emergency only; do not use for normal releases)'
+        description: 'Skip unpublished-package gate (emergency only; a new package that cannot be published stops all later waves)'
         type: boolean
         default: false
 
@@ -301,7 +301,8 @@ jobs:
           PNPM_CONFIG_PROVENANCE: 'true'
 
       - name: push tags and create GitHub releases
-        if: steps.changesets.outputs.published == 'true'
+        # Also after a wave failed: a rerun reports only the packages it publishes itself.
+        if: ${{ !cancelled() && steps.changesets.outputs.published == 'true' }}
         run: node scripts/create-github-releases.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

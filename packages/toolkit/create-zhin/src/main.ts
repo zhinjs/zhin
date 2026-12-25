@@ -68,8 +68,9 @@ async function main() {
     
     if (!skipInstall) {
       console.log(chalk.blue(wizardText(locale, "📦 正在安装依赖...")));
-      await waitForScaffoldRelease(projectPath, locale);
-      await installDependencies(projectPath, locale);
+      const releaseInProgress = await waitForScaffoldRelease(projectPath, locale);
+      // Registry caches keep the state before the release for up to 5 minutes.
+      await installDependencies(projectPath, locale, undefined, releaseInProgress ? [30_000, 90_000, 180_000] : []);
       // #1250 release-cooldown-invisible: say which Zhin packages pnpm's release cooldown kept below latest.
       await reportScaffoldReleaseShortfalls(projectPath, locale);
       console.log('');
