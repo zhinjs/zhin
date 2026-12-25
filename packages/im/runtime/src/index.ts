@@ -17,6 +17,7 @@ export * from './manifest.js';
 export * from './feature-requirement.js';
 export * from './manifest-change.js';
 export * from './convention-features.js';
+export * from './convention-diagnostics.js';
 export * from './module-runtime.js';
 export * from './native-development-runtime.js';
 export * from './node-discovery-host.js';

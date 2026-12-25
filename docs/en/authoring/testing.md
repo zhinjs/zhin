@@ -71,7 +71,7 @@ Earlier versions of `runPluginSetup` passed `config` to `setup()` verbatim. If a
 | --- | --- |
 | `fake.context` / `resources` / `lifecycle` / `handoff` / `signal` | The parts passed to `setup` |
 | `fake.database` / `schedule` / `outbound` | The same facades `resources.use(token)` returns |
-| `fake.rows(name)` | Rows of a table the plugin created with `define(name)` (in-memory; `where` is equality only) |
+| `fake.rows(name)` | Rows of a table the plugin created with `define(name)` (in-memory; `where` is equality only; `transaction()` works and is undone when the callback throws) |
 | `fake.sent` | Every proactive send (`send`, `sendTarget`, reactions, recall, edit, typing); `sendTarget` carries the sending plugin |
 | `fake.outboundHost.failNext(error)` | Make the next send reject, to test failure paths |
 | `fake.clock` | `advance(ms)` moves time and runs due jobs in order; `set(time)` changes time without firing |

@@ -2,7 +2,7 @@
  * Agent Tool authoring API consumed from `@zhin.js/tool`.
  * @module @zhin.js/tool
  */
-import { removedPermitReplacement } from '@zhin.js/permission';
+import { assertPermitField, removedPermitReplacement } from '@zhin.js/permission';
 import type {
   AdapterClient,
   CapabilityContext,
@@ -418,6 +418,7 @@ export function defineAgentTool<
   validateStringList('platforms', definition.platforms);
   validateStringList('requiresCapabilities', definition.requiresCapabilities);
   validateStringList('currentConversationBotRoles', definition.currentConversationBotRoles);
+  assertPermitField(definition, 'permissions', 'Agent Tool');
   validateStringList('permissions', definition.permissions);
   for (const [index, permit] of (definition.permissions ?? []).entries()) {
     const replacement = removedPermitReplacement(permit);

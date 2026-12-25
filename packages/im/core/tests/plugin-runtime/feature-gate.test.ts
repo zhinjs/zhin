@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  childPluginId, createCapabilitySlot, featureConversationOverridesToken, featureId, primaryConfigToken, rootPluginId,
+  childPluginId, createCapabilityContext, createCapabilitySlot, featureConversationOverridesToken, featureId, primaryConfigToken, rootPluginId,
   type CapabilitySlot, type PluginId, type PluginNodeSnapshot, type PrimaryConfig, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
@@ -10,7 +10,7 @@ import {
   disabledOwnersOf, featureKeyOf, gatedCommandIndex, gatedHandlerIndex, gatedMiddlewareIndex,
 } from '../../src/plugin-runtime/im/feature-gate.js';
 import { MessageDispatcher } from '../../src/plugin-runtime/im/message-dispatcher.js';
-import { dispatchInboundHandlers, runRuntimeMiddleware } from '../../src/plugin-runtime/im/inbound-spine.js';
+import { dispatchInboundHandlers, runRuntimeMiddleware, withEndpointEventPayload } from '../../src/plugin-runtime/im/inbound-spine.js';
 
 const root = rootPluginId();
 const rss = childPluginId(root, 'rss');
@@ -182,6 +182,12 @@ describe('ADR 0055 conversation-level dispatch gate', () => {
     events.length = 0;
     await runRuntimeMiddleware(snapshot, message('ep:main', 'hi', 'A'), async () => { events.push('terminal'); }, 'inbound');
     expect(events).toEqual(['middleware:weather', 'terminal']);
+    const event = (group: string) => ({ name: 'message.receive', endpoint: { id: 'ep:main', adapter: 'qq' }, payload: message('ep:main', 'hi', group) });
+    for (const [group, ran] of [['A', ['handler:weather']], ['B', ['handler:rss', 'handler:weather']]] as const) {
+      events.length = 0;
+      await gatedHandlerIndex(event(group), snapshot)!.dispatch('message.receive', [event(group)], { snapshot });
+      expect(events).toEqual(ran);
+    }
     rows.delete('rss|qq/main/group:A');
     reader.version = 2;
     expect(await dispatcher.dispatch(message('ep:main', 'rss', 'A'), snapshot)).toMatchObject({ matched: true });
@@ -202,5 +208,40 @@ describe('MessageDispatcher.routesToCommand (#1250 第 84 批)', () => {
     }
     // A trusted human origin is never overridden by metadata.
     expect(dispatcher.routesToCommand(from({ origin: 'human', metadata: { origin: 'peer_bot' } }), snapshot)).toBe(true);
+  });
+});
+
+describe('config of a command, middleware and handler (ADR 0050)', () => {
+  it('is what applies in the conversation of the message, and the global view elsewhere', async () => {
+    const seen: string[] = [];
+    const note = (kind: string, config: unknown) => { seen.push(`${kind}:${JSON.stringify(config)}`); };
+    const { snapshot } = fixture(document, {
+      'rss|qq': { patch: { limits: { day: 2 } } }, 'rss|qq/main/group:A': { patch: { max: 5 } },
+    }, [
+      createCapabilitySlot({ owner: rss, feature: commandFeatureId, localName: 'show', source: '/rss/commands/show/index.ts',
+        definition: defineCommand({ execute({ config }) { note('command', config); } }) }),
+      createCapabilitySlot({ owner: rss, feature: middlewareFeatureId, localName: 'show', source: '/rss/middlewares/show/index.ts',
+        definition: defineMiddleware({ handle({ config }, next) { note('middleware', config); return next(); } }) }),
+      createCapabilitySlot({ owner: rss, feature: handlerFeatureId, localName: 'message/receive', source: '/rss/handlers/show/index.ts',
+        definition: defineHandler({ event: 'message.receive', handle() { note('handler', this.config); } }) }),
+    ]);
+    const global = Object.freeze({ max: 100, limits: { day: 9, hour: 1 } });
+    (snapshot.config as Map<PluginId, unknown>).set(rss, global);
+    const run = async (group: string) => {
+      seen.length = 0;
+      await new MessageDispatcher(() => '').dispatch(message('ep:main', 'show', group), snapshot);
+      await runRuntimeMiddleware(snapshot, message('ep:main', 'hi', group), async () => undefined, 'inbound');
+      // What the inbound runtime passes: the endpoint event around the message.
+      const event = withEndpointEventPayload({ name: 'message.receive', endpoint: { id: 'ep:main', adapter: 'qq' } } as never, message('ep:main', 'hi', group));
+      await gatedHandlerIndex(event, snapshot)!.dispatch('message.receive', [event]);
+      return [...seen];
+    };
+    const inA = JSON.stringify({ max: 5, limits: { day: 2, hour: 1 } });
+    const inB = JSON.stringify({ max: 100, limits: { day: 2, hour: 1 } });
+    expect(await run('A')).toEqual([`command:${inA}`, `middleware:${inA}`, `handler:${inA}`]);
+    expect(await run('B')).toEqual([`command:${inB}`, `middleware:${inB}`, `handler:${inB}`]);
+    expect(createCapabilityContext({ snapshot, ownerId: rss }).config).toBe(global);
+    // An account id that cannot be part of a conversation key has no overrides, and still works.
+    expect(createCapabilityContext({ snapshot, ownerId: rss, input: message('ep:https://x/y', 'hi') }).config).toBe(global);
   });
 });

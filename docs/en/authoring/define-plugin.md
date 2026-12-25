@@ -201,7 +201,7 @@ With an inline `config`, add the same `x-zhin-config.levels` to the root of what
 - Plugins without a config schema still get the three-level enable switch.
 - With a MongoDB, Redis or memory project database the overrides cannot be saved and writes are refused.
 
-**3. Read the effective config in code.** `context.config` stays the global view and never contains `overrides`:
+**3. Read the effective config in code.** Commands, middlewares and message handlers run for a message already receive the effective config of its conversation as `config`; just use it. The `context.config` of `setup` stays the global view and never contains `overrides`; schedules, background polling and Agent tools read the effective config with `configFor`:
 
 ```ts
 setup(context) {
@@ -279,6 +279,10 @@ Each person sending `count` gets "Time number 1", then "Time number 2".
 - **Table names** are private to the plugin; Zhin maps them to non-conflicting physical names, so plugins can't see each other's tables.
 
 `requires` means the plugin cannot work without the database, and startup is refused when it is missing. If the database is optional, drop `requires` and check `context.resources.has(databaseHostToken)` in `setup` first.
+
+**Encode conversation and account ids with `encodeStorageIdentity` (from `zhin.js`) before using them as keys.** Ids such as `conversation.endpoint.id` may contain a NUL character: SQLite stores it but reads the text back cut off there, and PostgreSQL refuses it. Use the encoded value when writing and querying, and restore it with `decodeStorageIdentity` after reading. Writing an unencoded value is reported in the log once per column.
+
+A transaction makes several writes all happen or none, but it is not a queue: on MySQL and PostgreSQL two of them may read the same old value. Where that matters, make the key column `primary` or `unique` and retry on conflict.
 
 #### Add a column to an existing table {#add-column}
 
@@ -556,13 +560,15 @@ A plugin truly requires only two fields; the minimal manifest is `"zhin": { "pro
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
 | `agents/` | `@zhin.js/agent` (`feature: 'agent'`, optional) |
+| `pages/` | `@zhin.js/console` (`feature: 'page'`, optional; `pages/nav` and `pages/footer` use `feature: 'layout'`) |
 
 `hooks/` is not in the table: no Feature package loads it yet, so the folder neither implies a dependency nor runs its `defineHook()` modules.
 
 The table exists once, in `@zhin.js/runtime` (`CONVENTION_FEATURE_PACKAGES`, with named providers in `CONVENTION_FEATURES`); `zhin plugin check`, `zhin create` and the repository checks all read it. A row with `feature` refers to a named provider in that package's `zhin.providers`; the inferred reference is `{ package, feature }`.
 
-- **`features` omitted**: every directory present requires its Feature package. Inferred references carry no `api` range and accept the installed version; the package must still be listed in `dependencies` / `peerDependencies`. A missing one fails with `PackageResolutionError`, like a missing declared Feature, and the message names the directory that implied it. The exception is the three directories marked optional: their providers ship with the optional `@zhin.js/agent` tier, so the inferred reference is `optional` and a project without the Agent skips the directory (plugins usually list `@zhin.js/agent` as an optional peer).
-- **`features` written** (even `[]`): the list is complete and nothing is inferred, exactly as before. Entries apply as written (`api` and `optional` kept); a directory the list does not cover does not mount its Feature (`zhin plugin check` warns).
+- **`features` omitted**: every directory present requires its Feature package. Inferred references carry no `api` range and accept the installed version; the package must still be listed in `dependencies` / `peerDependencies`. A missing one fails with `PackageResolutionError`, like a missing declared Feature, and the message names the directory that implied it. The exception is the directories marked optional: the inferred reference is `optional`, and the directory is skipped when the package cannot be found. The first three have their providers in the optional `@zhin.js/agent` tier (plugins usually list it as an optional peer). For `pages/` a plugin lists `@zhin.js/console` in `peerDependencies`; a project's own `pages/` use the copy `zhin.js` brings and need nothing extra.
+- **`features` written** (even `[]`): the list is complete and nothing is inferred, exactly as before. Entries apply as written (`api` and `optional` kept); a directory the list does not cover does not mount its Feature.
+- When a local plugin has a convention directory that is not loaded, or a file in the wrong place (such as `commands/hello.ts` instead of `commands/hello/index.ts`), startup logs a `ZHIN_CONVENTION_NOT_LOADED` warning and `zhin plugin check` lists it.
 - Stable Features the Root inherits from `zhin.js` / `@zhin.js/core` take precedence over inference; `platformFeatures` is unchanged.
 - Plugins with `runtime: "isolated"` never infer (isolated plugins cannot mount Host Features).
 - Write `features` explicitly to **pin an `api` range**, mark a Feature `optional`, or when the Feature comes from a package other than the one in the table (for example a local workspace Feature).

@@ -569,3 +569,82 @@ export function disabledFeatureOwners(
   for (const owner of owners) if (!isFeatureOwnerEnabled(snapshot, owner, key)) disabled.add(owner);
   return disabled;
 }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object';
+}
+
+interface FeatureInputEndpoint {
+  readonly id: string;
+  readonly endpointId?: string;
+  readonly conversation?: Readonly<{ kind?: unknown; id?: unknown }>;
+}
+
+function endpointOf(value: unknown): FeatureInputEndpoint | undefined {
+  if (!isRecord(value)) return undefined;
+  const conversation = isRecord(value.conversation) ? value.conversation : undefined;
+  const fromConversation = conversation && isRecord(conversation.endpoint) ? conversation.endpoint.id : undefined;
+  const fromEvent = isRecord(value.endpoint) ? value.endpoint.id : undefined;
+  // An endpoint event wraps its message: the message knows the conversation, the wrapper only the endpoint.
+  if (fromConversation === undefined && 'payload' in value) {
+    const wrapped = endpointOf(value.payload);
+    if (wrapped?.conversation && (fromEvent === undefined || fromEvent === wrapped.id)) {
+      return typeof value.endpointId === 'string' ? { endpointId: value.endpointId, ...wrapped } : wrapped;
+    }
+  }
+  const id = typeof fromConversation === 'string' ? fromConversation : typeof fromEvent === 'string' ? fromEvent : undefined;
+  if (id !== undefined) {
+    return { id, ...(typeof value.endpointId === 'string' ? { endpointId: value.endpointId } : {}),
+      // ADR 0055: inputs with a conversation resolve down to the conversation level.
+      ...(typeof fromConversation === 'string' && conversation ? { conversation: { kind: conversation.kind, id: conversation.id } } : {}) };
+  }
+  return 'payload' in value ? endpointOf(value.payload) : undefined;
+}
+
+/**
+ * Resolution key of a message, side event or endpoint event: `<alias>/<endpointId>/<kind>:<id>`
+ * with a conversation, `<alias>/<endpointId>` without one; undefined when unknown.
+ */
+export function featureKeyOf(value: unknown, snapshot: RuntimeSnapshot): string | undefined {
+  const endpoint = endpointOf(value);
+  return endpoint ? resolveEndpointFeatureKey(snapshot, endpoint.id, endpoint.endpointId, endpoint.conversation) : undefined;
+}
+
+interface OperationConfigs {
+  readonly version: number;
+  readonly values: Map<string, unknown>;
+}
+const operationConfigs = new WeakMap<object, OperationConfigs>();
+
+/**
+ * Configuration of `owner` where `input` (a message or an event) happened: its global view with the
+ * adapter, account and conversation overrides applied. The global view itself when nothing overrides it.
+ */
+export function operationPluginConfig(snapshot: RuntimeSnapshot, owner: PluginId, input: unknown): unknown {
+  const global = snapshot.config.get(owner);
+  const reader = readFeatureConversationOverrides(snapshot);
+  if (!reader || owner === snapshot.root) return global;
+  const key = featureKeyOf(input, snapshot);
+  if (key === undefined) return global;
+  let cached = operationConfigs.get(snapshot.config);
+  if (cached?.version !== reader.version) {
+    cached = { version: reader.version, values: new Map() };
+    operationConfigs.set(snapshot.config, cached);
+  }
+  const id = `${owner}\0${key}`;
+  if (cached.values.has(id)) return cached.values.get(id);
+  const plugin = featureInstancePath(owner);
+  const overrides = readStoredFeatureOverrides(reader, plugin, key);
+  let conversation: FeatureOverrideEntry | undefined;
+  try {
+    if (parseFeatureResolutionKey(key).conversation !== undefined) conversation = featureConversationEntry(reader.get(plugin, key));
+  } catch {
+    // An account id that cannot be part of a key (it contains `/`) has no overrides, as for the feature gate.
+    return global;
+  }
+  const value = !overrides.adapters && !overrides.endpoints && !conversation ? global
+    : resolveLayeredConfig({ global, overrides, key, ...(conversation ? { conversation } : {}) }).value;
+  if (cached.values.size >= 20_000) cached.values.clear();
+  cached.values.set(id, value);
+  return value;
+}

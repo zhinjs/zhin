@@ -15,6 +15,7 @@ export * from './environment.js';
 export * from './environment-store.js';
 export * from './manifest.js';
 export * from './convention-features.js';
+export * from './convention-diagnostics.js';
 export * from './package-resolver.js';
 export * from './platform-features.js';
 export * from './primary-config.js';

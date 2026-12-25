@@ -8,7 +8,7 @@ import type {
   CapabilityContext,
   RegisteredAdapterName,
 } from '@zhin.js/kernel';
-import { assertPermitSyntax } from '@zhin.js/permission';
+import { assertPermitField, assertPermitSyntax } from '@zhin.js/permission';
 import type { MiddlewareContinuation } from './continuation.js';
 export type { MiddlewareContinuation } from './continuation.js';
 
@@ -283,6 +283,7 @@ export function defineMiddleware<TInput = unknown, TConfig = unknown>(
   }
   const order = definition.order ?? 0;
   if (!Number.isSafeInteger(order)) throw new TypeError('Middleware order must be a safe integer');
+  assertPermitField(definition, 'permit', 'Middleware');
   const permit = definition.permit;
   if (permit !== undefined) {
     if (!Array.isArray(permit) || !permit.every(item => typeof item === 'string')) throw new TypeError('Middleware permit must be a string array');

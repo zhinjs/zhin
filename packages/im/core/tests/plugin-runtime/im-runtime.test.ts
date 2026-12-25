@@ -403,8 +403,41 @@ describe('IM Runtime', () => {
       expect(JSON.stringify(sent[0])).toContain('已有进行中的「guess」对局');
       failure = new Error('internal: db path /secret');
       await expect(receive(fixture.im, fixtureInput(fixture, '/gh issue list open'))).rejects.toBe(failure);
-      expect(sent).toHaveLength(1);
+      // ADR 0061 decision 4: an addressed message gets the error number, once a minute per conversation.
+      expect(sent).toHaveLength(2);
+      const record = fixture.im.messageOutcomes.list({ limit: 1 })[0]!;
+      expect(record).toMatchObject({ outcome: 'internal_error', command: 'gh issue list', owner: rootPluginId() });
+      expect(JSON.stringify(sent[1])).toContain(`处理时出错了，已记录（错误号 ${record.errorId}）。`);
+      await expect(receive(fixture.im, fixtureInput(fixture, '/gh issue list open'))).rejects.toBe(failure);
+      expect(sent).toHaveLength(2);
+      expect(JSON.stringify(sent)).not.toContain('/secret');
     } finally { await fixture.adapters.stop(); await fixture.store.close(); }
+  });
+
+  it('does not answer a failed group message that did not address the bot', async () => {
+    const sent: unknown[] = [];
+    const fixture = await createFixture([], sent, undefined, undefined, undefined, { inboundMiddleware: () => { throw new Error('boom'); } });
+    try {
+      const input = fixtureInput(fixture, 'hello there');
+      await expect(receive(fixture.im, { ...input, conversation: { ...input.conversation, kind: 'group', id: 'g1' } })).rejects.toThrow('boom');
+      expect(sent).toEqual([]);
+    } finally { await fixture.adapters.stop(); await fixture.store.close(); }
+  });
+
+  it('logs which command threw, with its stack', async () => {
+    const sent: unknown[] = [];
+    const fixture = await createFixture([], sent, undefined, undefined, undefined, {
+      middleware: false, commandResult: () => { throw new Error('boom'); },
+    });
+    const lines: string[] = [];
+    const transport = { write: (line: string) => { lines.push(line); } };
+    addTransport(transport);
+    try {
+      await expect(receive(fixture.im, fixtureInput(fixture, '/gh issue list open'))).rejects.toThrow('boom');
+      const line = lines.find(item => item.includes('inbound_internal_error'))!;
+      expect(line).toContain('gh issue list');
+      expect(line).toContain('im-runtime.test.ts');
+    } finally { removeTransport(transport); await fixture.adapters.stop(); await fixture.store.close(); }
   });
 
   it('replies with a UserFacingError thrown by an inbound middleware; internal middleware failures still propagate (#1250)', async () => {
@@ -419,7 +452,9 @@ describe('IM Runtime', () => {
       expect(sent).toEqual([expect.objectContaining({ payload: '今天的签到次数已用完，明天再来吧。' })]);
       failure = new Error('internal: db path /secret');
       await expect(receive(fixture.im, fixtureInput(fixture, '/gh issue list open'))).rejects.toBe(failure);
-      expect(sent).toHaveLength(1);
+      expect(sent).toHaveLength(2);
+      expect(JSON.stringify(sent[1])).toContain('处理时出错了');
+      expect(JSON.stringify(sent)).not.toContain('/secret');
     } finally { await fixture.adapters.stop(); await fixture.store.close(); }
   });
 
@@ -439,7 +474,7 @@ describe('IM Runtime', () => {
       await receive(fixture.im, fixtureInput(fixture, 'hello again')).catch(() => undefined);
       await vi.waitFor(() => expect(handled).toHaveBeenCalledTimes(2));
       await new Promise(resolve => setTimeout(resolve, 20));
-      expect(sent).toHaveLength(before);
+      expect(sent).toHaveLength(before + 1);
       expect(JSON.stringify(sent)).not.toContain('/secret');
     } finally { await fixture.adapters.stop(); await fixture.store.close(); }
   });
@@ -1019,7 +1054,7 @@ describe('IM Runtime', () => {
       expect(sent).toHaveLength(0);
       release();
       await rejected;
-      expect(sent).toEqual([expect.objectContaining({ payload: 'child explicit' })]);
+      expect(sent).toEqual([expect.objectContaining({ payload: 'child explicit' }), expect.objectContaining({ payload: expect.stringContaining('处理时出错了') })]);
       expect(() => message?.$reply('expired')).toThrow('scope has ended');
     } finally { release(); await fixture.adapters.stop(); await fixture.store.close(); }
   });
@@ -4079,7 +4114,8 @@ describe('per-message operational diagnostics', () => {
       await expect(receive(fixture.im, fixtureInput(fixture, '/gh issue list open'))).rejects.toThrow('PRIVATE-ERROR');
       const record = fixture.im.messageDiagnostics.list()[0];
       expect(record.status).toBe('failed');
-      expect(record.deliveries).toEqual([]);
+      // The only delivery is the error number (ADR 0061 decision 4).
+      expect(record.deliveries).toHaveLength(1);
       expect(record.steps).toContainEqual(expect.objectContaining({ stage: 'dispatch', status: 'started' }));
       expect(JSON.stringify(record)).not.toContain('PRIVATE-ERROR');
     } finally { await fixture.adapters.stop(); await fixture.store.close(); }

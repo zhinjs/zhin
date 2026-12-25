@@ -170,7 +170,7 @@ export class InboundOutcomeLedger implements InboundOutcomeSink {
    * Settles the message once. With `error`, the outcome is `internal_error` (the caller logs and
    * rethrows); without any candidate it is `unrecorded`.
    */
-  settle(input: Readonly<{ error?: Readonly<{ errorId: string; name?: string; message?: string; owner?: string }> }> = {}): MessageOutcomeRecord {
+  settle(input: Readonly<{ error?: Readonly<{ errorId: string; name?: string; message?: string; owner?: string; command?: string }> }> = {}): MessageOutcomeRecord {
     if (this.#settled) return this.#settled;
     const init = this.#init;
     let candidate: MessageOutcomeCandidate = this.#best ?? { outcome: 'unrecorded', reason: 'missing_outcome', stage: this.#lastStage };
@@ -182,6 +182,7 @@ export class InboundOutcomeLedger implements InboundOutcomeSink {
         stage: this.#lastStage,
         errorId: input.error.errorId,
         ...(input.error.owner ? { owner: input.error.owner } : {}),
+        ...(input.error.command ? { command: input.error.command } : {}),
         detail: [input.error.name, input.error.message].filter(Boolean).join(': '),
       };
     }

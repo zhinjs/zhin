@@ -138,7 +138,7 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
   /** Lazy tracking: the in-flight `prepareInvalidation()` pass that brings the graph up to date. */
   #graphReady?: Promise<void>;
   /**
-   * Lazy tracking: committed entries whose import analysis failed. Their imports are unknown, so
+   * Loaded entries whose import analysis failed. Their imports are unknown, so
    * a reload of any other source cannot be planned safely while one of them is loaded.
    */
   readonly #unanalyzedEntries = new Set<string>();
@@ -185,8 +185,14 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
     if (!aotCompiled && isNativeTypeScriptSource(normalized)) assertNativeTypeScriptSupport();
     // Lazy tracking skips the analysis until an explicit reload first needs the graph.
     const dependencies = this.#eagerDependencies ? await this.#dependencyIndex() : this.#dependencies;
-    const analysis = this.#pendingDependencies?.get(normalized)
-      ?? await dependencies?.analyze(normalized);
+    let analysis = this.#pendingDependencies?.get(normalized);
+    let analysisError: unknown;
+    try {
+      analysis ??= await dependencies?.analyze(normalized);
+    } catch (error) {
+      // Loading below is the authority for syntax errors.
+      analysisError = error;
+    }
     const url = pathToFileURL(loadPath);
     if (!this.#entryRevisions.has(normalized)) this.#entryRevisions.set(normalized, this.#revision);
     url.searchParams.set('zhin-generation', String(this.#entryRevisions.get(normalized)));
@@ -215,6 +221,8 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
     }
     rememberModuleAmbientCapabilities(loaded, ambientEntries);
     const revision = this.#entryRevisions.get(normalized) ?? this.#revision;
+    if (analysisError !== undefined) this.#markUnanalyzed(normalized, analysisError);
+    else if (analysis) this.#unanalyzedEntries.delete(normalized);
     if (this.#pendingDependencies) {
       if (analysis) this.#pendingDependencies.set(normalized, analysis);
       this.#pendingRevisions?.set(normalized, revision);
@@ -260,11 +268,7 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
         try {
           analysis = await index.analyze(entry);
         } catch (error) {
-          // Kept as unknown: `requiresProcessRestart` falls back to a restart while it is loaded.
-          if (this.#committedRevisions.has(entry) && !this.#unanalyzedEntries.has(entry)) {
-            this.#unanalyzedEntries.add(entry);
-            emitDependencyAnalysisWarning(entry, error);
-          }
+          if (this.#committedRevisions.has(entry)) this.#markUnanalyzed(entry, error);
           continue;
         }
         this.#unanalyzedEntries.delete(entry);
@@ -272,6 +276,14 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
         if (this.#committedRevisions.has(entry) && !index.hasEntry(entry)) index.commit(entry, analysis);
       }
     }
+  }
+
+  /** Kept as unknown: `requiresProcessRestart` falls back to a restart while it is loaded. */
+  #markUnanalyzed(entry: string, error: unknown): void {
+    this.#dependencies?.forget(entry);
+    if (this.#unanalyzedEntries.has(entry)) return;
+    this.#unanalyzedEntries.add(entry);
+    emitDependencyAnalysisWarning(entry, error);
   }
 
   /** True while a loaded entry other than `source` has imports the graph could not analyze. */
@@ -349,7 +361,7 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
     // The HMR coordinator turns this into a visible process restart reason.
     if (!packageRoot || isNodeModulesSource(packageRoot, normalized)) return true;
     if (packageRoot === this.#projectRoot && basename(normalized).startsWith('.env')) return true;
-    // Lazy tracking: an entry whose analysis failed may import this source; only a restart is safe.
+    // An entry whose analysis failed may import this source; only a restart is safe.
     // Sources no JS import can reach (Markdown, YAML) keep their normal reload decision below.
     if (isModuleImportableSource(normalized) && this.#hasUnanalyzedEntryBesides(normalized)) return true;
     // Native ESM query revisions do not invalidate CommonJS require.cache.
@@ -900,7 +912,7 @@ function isModuleImportableSource(source: string): boolean {
 }
 
 /**
- * Lazy tracking: reports an entry whose import analysis failed, once per failure (#1250). While it
+ * Reports an entry whose import analysis failed, once per failure (#1250). While it
  * stays loaded, every reload of another importable source falls back to a process restart.
  */
 function emitDependencyAnalysisWarning(entry: string, error: unknown): void {

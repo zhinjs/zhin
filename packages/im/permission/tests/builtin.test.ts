@@ -3,6 +3,7 @@ import {
   parsePermitName,
   isBuiltinPermit,
   removedPermitReplacement,
+  assertPermitField,
   assertPermitSyntax,
   checkBuiltinPermit,
   checkBuiltinPermitList,
@@ -207,5 +208,15 @@ describe('checkBuiltinPermitList (AND)', () => {
 
   it('empty list → true', () => {
     expect(checkBuiltinPermitList([], makeSubject())).toBe(true);
+  });
+});
+
+describe('assertPermitField', () => {
+  it('rejects a permission field nothing would read', () => {
+    for (const name of ['permits', 'Permission', 'role']) {
+      expect(() => assertPermitField({ [name]: ['owner'] }, 'permit', 'Command')).toThrow('declare who may use it with "permit"');
+    }
+    expect(() => assertPermitField({ permit: ['owner'], description: 'x', permits: undefined }, 'permit', 'Command')).not.toThrow();
+    expect(() => assertPermitField({ permissions: ['owner'] }, 'permissions', 'Agent Tool')).not.toThrow();
   });
 });

@@ -22,7 +22,8 @@ import {
   declaredPackageDependency,
   mergeFeatureReferences,
 } from './platform-features.js';
-import { inferConventionFeatureReferences } from './convention-features.js';
+import { conventionDiagnostics, type ConventionDiagnosticsNode } from './convention-diagnostics.js';
+import { featuresOmitted, inferConventionFeatureReferences } from './convention-features.js';
 import {
   featureProviderKey,
   featureReferenceLabel,
@@ -197,6 +198,10 @@ export class ProjectGraphService {
         try {
           resolved = merged.resolved.get(reference)
             ?? await this.#resolveFeatureReference(pkg, reference, featureCarrier);
+          // zhin.js brings the Console, so a project's own pages/ need no extra dependency.
+          if (!resolved && directory !== undefined && pluginFacade) {
+            resolved = await resolveReference(this.#resolver, pluginFacade, reference);
+          }
         } catch (error) {
           if (directory === undefined || !(error instanceof PackageResolutionError)) throw error;
           throw new PackageResolutionError(
@@ -220,6 +225,18 @@ export class ProjectGraphService {
         });
       }),
     );
+
+    warnConventionProblems({
+      name: pkg.name,
+      root: pkg.root,
+      runtime: manifest.runtime,
+      inferred: featuresOmitted(manifest),
+      features: new Set([
+        ...features.filter(isDefined).map((item) => featureReferenceLabel(item.reference)),
+        // Declared by the author, just not installed here.
+        ...manifest.features.filter((item) => item.optional).map(featureReferenceLabel),
+      ]),
+    });
 
     const instanceKeys = new Set<string>();
     const children = await Promise.all(
@@ -351,6 +368,17 @@ export function nameFailedPackage(error: unknown, graph: ProjectGraph): void {
     node.id === failure.owner ? node : node.children.map(find).find(isDefined);
   const node = find(graph.root);
   if (node) attributePluginFailure(error, { ...failure, packageName: node.package.name });
+}
+
+const reportedConventionProblems = new Set<string>();
+
+/** Once per process and message: the graph is inspected again on every topology change. */
+function warnConventionProblems(node: ConventionDiagnosticsNode): void {
+  for (const message of conventionDiagnostics(node)) {
+    if (reportedConventionProblems.has(message)) continue;
+    reportedConventionProblems.add(message);
+    process.emitWarning(message, { type: 'ZhinPluginWarning', code: 'ZHIN_CONVENTION_NOT_LOADED' });
+  }
 }
 
 async function tryResolvePlatform(

@@ -16,7 +16,7 @@
     "lib"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "cd ../.. && vitest run basic/schedule/tests",
     "next-runs": "node scripts/next-runs.mjs",

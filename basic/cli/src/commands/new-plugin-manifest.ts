@@ -182,7 +182,7 @@ export const CONVENTION_SOURCE_DIRECTORIES = [
  * The single source of truth lives in `@zhin.js/runtime`, which infers these packages for
  * `zhin.features`; `zhin plugin check` checks them and `zhin create` declares them.
  */
-export { CONVENTION_FEATURE_PACKAGES, conventionFeature } from '@zhin.js/runtime';
+export { CONVENTION_FEATURE_PACKAGES, conventionDirectoryFeatures, conventionFeature, findMisplacedCapabilityFiles } from '@zhin.js/runtime';
 
 /** Feature packages every app gets with `zhin.js` (the ones `@zhin.js/core` declares). */
 const HOST_PROVIDED_FEATURES: ReadonlySet<string> = new Set([

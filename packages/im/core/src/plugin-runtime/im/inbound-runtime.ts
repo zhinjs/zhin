@@ -56,7 +56,8 @@ import {
 } from './inbound-spine.js';
 import type { RuntimeMessageDiagnostics } from './message-diagnostics.js';
 import { InboundOutcomeLedger, type MessageOutcomeLog } from './inbound-outcome-ledger.js';
-import { QUIET_MESSAGE_OUTCOMES, type MessageOutcomeRecord } from './message-outcome.js';
+import { commandFailureOf } from '@zhin.js/command';
+import { formatMessageOutcome, QUIET_MESSAGE_OUTCOMES, type MessageOutcomeRecord } from './message-outcome.js';
 import { defaultCommandPrefixResolver, MessageDispatcher, normalizeCommandInputText } from './message-dispatcher.js';
 import { suggestCommandReply } from './command-suggestion.js';
 import type { OutboundCommandEnvironmentInput } from './outbound-command-environment.js';
@@ -132,6 +133,9 @@ interface InboundRuntimeContext {
 /** Conversations remembered for the per-minute `not_addressed` info line (bounded; cleared when full). */
 const QUIET_LOG_CONVERSATIONS = 2_000;
 
+/** One internal-error reply per conversation and minute. */
+const ERROR_NOTICE_INTERVAL_MS = 60_000;
+
 /** Owns Endpoint ingress normalization, routing, dispatch, and side-event action scopes. */
 export class InboundRuntime {
   readonly #dispatcher: MessageDispatcher;
@@ -141,6 +145,8 @@ export class InboundRuntime {
    * is logged at info (the instance log the Console shows), the rest of that minute at debug.
    */
   readonly #quietLogged = new Map<string, number>();
+  /** When each conversation was last told about an internal error (ADR 0061 decision 4). */
+  readonly #errorNotices = new Map<string, number>();
 
   constructor(
     private readonly context: InboundRuntimeContext,
@@ -206,6 +212,9 @@ export class InboundRuntime {
     });
     let failure: unknown;
     let failed = false;
+    const errorId = createErrorId();
+    /** Set once the message can be answered. */
+    let replyError: (() => Promise<unknown>) | undefined;
     const lease = this.context.acquire();
     let active = true;
     let commandOperation: CommandOperationController | undefined;
@@ -227,7 +236,7 @@ export class InboundRuntime {
         active = false;
         try { endpointLease?.release(); } finally {
           this.context.release(lease);
-          this.#settleOutcome(ledger, failed, failure);
+          this.#settleOutcome(ledger, failed, failure, errorId);
         }
       }
     };
@@ -378,6 +387,7 @@ export class InboundRuntime {
             return receipt;
           });
         };
+      replyError = () => operationReply(literalText(formatMessageOutcome({ outcome: 'internal_error', errorId }, { audience: 'sender', locale })));
       commandOperation = this.context.commandExecution?.openOperation({
         snapshot: lease.value, conversation, senderId: enrichedSender?.id,
         retirementSignal: operationSignal, locale, reply: (owner, text) => operationReply(text, owner),
@@ -651,6 +661,17 @@ export class InboundRuntime {
     } catch (error) {
       failed = true;
       failure = error;
+      // A command may have answered before it threw ("working on it"); anything else that answered has said enough.
+      const unanswered = !ledger.replied() || commandFailureOf(error) !== undefined;
+      if (replyError && ledger.addressed && unanswered && this.#mayNoticeError(errorNoticeKey(source))) {
+        try {
+          await commandOperation?.stopProgress();
+          await replyError();
+        } catch (noticeError) {
+          this.#errorNotices.delete(errorNoticeKey(source));
+          logger.warn(formatCompact({ op: 'inbound_error_notice_failed', errorId, error: logSafeError(noticeError) }));
+        }
+      }
       throw error;
     } finally {
       await close();
@@ -766,18 +787,28 @@ export class InboundRuntime {
     return true;
   }
 
+  /** ADR 0061 decision 4: an addressed message that failed is answered, at most once a minute per conversation. */
+  #mayNoticeError(conversation: string): boolean {
+    const now = Date.now();
+    for (const [key, at] of this.#errorNotices) if (now - at >= ERROR_NOTICE_INTERVAL_MS) this.#errorNotices.delete(key);
+    if (this.#errorNotices.has(conversation)) return false;
+    this.#errorNotices.set(conversation, now);
+    return true;
+  }
+
   /** Settles the ledger once (ADR 0061 §4.1); never throws over the original failure. */
-  #settleOutcome(ledger: InboundOutcomeLedger, failed: boolean, failure: unknown): void {
+  #settleOutcome(ledger: InboundOutcomeLedger, failed: boolean, failure: unknown, errorId: string): void {
     let record: MessageOutcomeRecord;
     try {
       if (failed) {
-        const errorId = createErrorId();
-        record = ledger.settle({ error: { errorId, ...(failure instanceof Error ? { name: failure.name, message: failure.message } : { message: String(failure) }) } });
+        const command = commandFailureOf(failure);
+        record = ledger.settle({ error: { errorId, ...command, ...(failure instanceof Error ? { name: failure.name, message: failure.message } : { message: String(failure) }) } });
         let conv: string;
         try { conv = formatConversationLog(record.conversation); } catch { conv = 'unknown'; }
-        logger.error(formatCompact({ op: 'inbound_internal_error', errorId, conv,
-          messageId: record.messageId, stage: record.stage,
-          error: logSafeError(failure) }));
+        const stack = logSafeStack(failure);
+        logger.error(`${formatCompact({ op: 'inbound_internal_error', errorId, conv,
+          messageId: record.messageId, stage: record.stage, ...command,
+          error: logSafeError(failure) })}${stack ? `\n${stack}` : ''}`);
       } else {
         record = ledger.settle();
       }
@@ -925,12 +956,25 @@ function adapterSender(sender: MessageSenderRef | undefined): MessageSenderRef |
 }
 
 const MAX_LOGGED_ERROR_CHARS = 500;
+const MAX_LOGGED_STACK_FRAMES = 10;
 
 /** Error text for the instance log: secrets masked (decision audit patterns), one line, bounded. */
 function logSafeError(failure: unknown): string {
   const text = redactSecretText(failure instanceof Error ? failure.message : String(failure)).replace(/\p{Cc}+/gu, ' ').trim();
   const chars = [...text];
   return chars.length > MAX_LOGGED_ERROR_CHARS ? `${chars.slice(0, MAX_LOGGED_ERROR_CHARS - 1).join('')}…` : text;
+}
+
+/** Stack for the instance log, secrets masked. Without the message, which can be long: it is logged beside it. */
+function logSafeStack(failure: unknown): string | undefined {
+  if (!(failure instanceof Error) || !failure.stack) return undefined;
+  const frames = failure.stack.split('\n').filter((line) => /^\s+at /u.test(line)).slice(0, MAX_LOGGED_STACK_FRAMES);
+  return frames.length ? redactSecretText(frames.join('\n')) : undefined;
+}
+
+function errorNoticeKey(source: EndpointEvent<IncomingMessage>): string {
+  const { kind, id, threadId } = source.payload.conversation;
+  return JSON.stringify([source.endpoint.id, kind, id, threadId]);
 }
 
 /** Tell a handed-off Endpoint its event was accepted; its callback can never fail the message. */

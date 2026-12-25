@@ -659,7 +659,7 @@ Session 是当前操作的只读视图。账号停止或重连会取消它的 `s
 | `options` | 声明的选项；未设置且无默认值时为 `undefined` |
 | `args` | 匹配命令名之后剩余的词（按空白切分） |
 | `segments` | 剩余的消息段，保留图片、@ 等非文本内容 |
-| `config` | 本插件的配置 |
+| `config` | 本插件在消息所在会话的[有效配置](./define-plugin.md#layered-config) |
 | `input` | 触发命令的消息；由 Host 或程序调用时可能不存在 |
 | `session` | 绑定的单次平台操作视图（含 `adapter`、`endpoint`、`scene`、`sender`、`event`、`reply`） |
 | `$client` | 声明 `adapter` 后，对应平台的强类型原生 Endpoint 客户端 |

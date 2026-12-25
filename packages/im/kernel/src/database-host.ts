@@ -1,3 +1,4 @@
+import { warn } from '@zhin.js/logger';
 import type { PluginId } from './identity.js';
 import {
   OwnerScopedResourceHost,
@@ -301,6 +302,24 @@ export function qualifyPluginResourceName(owner: PluginId, name: string): string
   return formatPluginTableName(owner, name);
 }
 
+const reportedTruncatedColumns = new Set<string>();
+
+/**
+ * Account and conversation ids may contain a NUL character. SQLite stores such a text but reads it
+ * back cut off at the NUL, and PostgreSQL refuses it, so a plugin that uses an id as its own key
+ * silently finds nothing. Said once per column; the value itself is not logged.
+ */
+function warnTruncatedText(owner: PluginId, table: string, row: Record<string, unknown>): void {
+  for (const [column, value] of Object.entries(row)) {
+    if (typeof value !== 'string' || !value.includes('\0')) continue;
+    const key = `${owner}\0${table}\0${column}`;
+    if (reportedTruncatedColumns.has(key)) continue;
+    reportedTruncatedColumns.add(key);
+    warn(`${owner}: a value written to ${table}.${column} contains a NUL character, as account and conversation ids may. `
+      + 'SQLite reads it back cut off there and PostgreSQL refuses it; store encodeStorageIdentity(id) from zhin.js instead.');
+  }
+}
+
 /** Owner-bound persistence facade without Console administration or raw DB access. */
 export class PluginDatabaseHost extends OwnerScopedResourceHost {
   readonly models: { get(name: string): DatabaseHostModel | undefined };
@@ -323,7 +342,7 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
     this.#owned = owned;
     this.models = Object.freeze({ get: (name: string) => this.#operation.setup(() => {
       const model = this.#host.models.get(this.qualify(name));
-      return model ? this.#bindModel(model) : undefined;
+      return model ? this.#bindModel(name, model) : undefined;
     }) });
   }
 
@@ -411,7 +430,7 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
           // Reuse the ordinary facade so qualification and generation checks stay identical.
           const model = transaction.model(this.qualify(name));
           const guarded = guardTransactionModel(model, requireActive);
-          return this.#bindModel(guarded);
+          return this.#bindModel(name, guarded);
         } }));
       } finally { active = false; }
     }));
@@ -447,17 +466,23 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
     return Object.freeze(chain);
   }
 
-  #bindModel(model: DatabaseHostModel): DatabaseHostModel {
+  #bindModel(table: string, model: DatabaseHostModel): DatabaseHostModel {
     const count = model.count?.bind(model), aggregate = model.aggregate?.bind(model);
     return Object.freeze({
       select: <Fields extends string[]>(...fields: SelectFields<Fields>) =>
         this.#operation.setup(() => this.#bindSelection(model.select<Fields>(...fields))),
-      insert: (row) => this.#execute(() => model.insert(row)),
+      insert: (row) => this.#execute(() => {
+        warnTruncatedText(super.owner, table, row);
+        return model.insert(row);
+      }),
       delete: () => this.#operation.setup(() => Object.freeze({
         where: (query: Record<string, unknown>) => this.#execute(() => model.delete().where(query)),
       })),
       update: (patch) => this.#operation.setup(() => Object.freeze({
-        where: (query: Record<string, unknown>) => this.#execute(() => model.update(patch).where(query)),
+        where: (query: Record<string, unknown>) => this.#execute(() => {
+          warnTruncatedText(super.owner, table, patch);
+          return model.update(patch).where(query);
+        }),
       })),
       ...(count ? { count: (query?: Record<string, unknown>) => this.#execute(() => count(query)) } : {}),
       ...(aggregate ? { aggregate: () => this.#operation.setup(() => this.#bindAggregation(aggregate())) } : {}),

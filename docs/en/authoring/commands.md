@@ -657,7 +657,7 @@ Real examples: [QR code](https://github.com/zhinjs/zhin/tree/main/plugins/utils/
 | `options` | Declared options; `undefined` when unset without a default |
 | `args` | Words left after the command name (split on whitespace) |
 | `segments` | Remaining segments, keeping images, mentions and other non-text content |
-| `config` | This plugin's config |
+| `config` | This plugin's [effective config](./define-plugin.md#layered-config) in the message's conversation |
 | `input` | The message that triggered the command; may be absent for Host or programmatic calls |
 | `session` | Bound single-operation platform session (`adapter`, `endpoint`, `scene`, `sender`, `event`, `reply`) |
 | `$client` | Typed platform endpoint client when `adapter` is specified |

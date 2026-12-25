@@ -130,6 +130,19 @@ export function assertPermitSyntax(permits: readonly string[], source?: string):
   }
 }
 
+const PERMIT_FIELD_NAMES: ReadonlySet<string> = new Set(['perm', 'perms', 'permit', 'permits', 'permission', 'permissions', 'role', 'roles']);
+
+/**
+ * Rejects a definition that declares who may use it under another name than `field`: TypeScript does
+ * not report the extra property in every authoring form, and nothing would read it.
+ */
+export function assertPermitField(definition: object, field: 'permit' | 'permissions', what: string): void {
+  for (const [name, value] of Object.entries(definition)) {
+    if (value === undefined || name === field || !PERMIT_FIELD_NAMES.has(name.toLowerCase())) continue;
+    throw new TypeError(`${what} has no field "${name}"; declare who may use it with "${field}"`);
+  }
+}
+
 export function checkBuiltinPermit(name: string, subject: PermissionSubject): boolean {
   const parsed = parsePermitName(name);
   if (!parsed) return false;

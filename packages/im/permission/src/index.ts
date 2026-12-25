@@ -32,6 +32,7 @@ export {
   BOT_PERMIT_KINDS,
   removedPermitReplacement,
   assertPermitSyntax,
+  assertPermitField,
   checkBuiltinPermit,
   checkBuiltinPermitList,
 } from './builtin.js';

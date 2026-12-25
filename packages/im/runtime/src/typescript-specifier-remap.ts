@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -97,7 +97,7 @@ export async function load(
   context: LoadContext,
   nextLoad: (url: string, context: LoadContext) => Promise<LoadResult>,
 ): Promise<LoadResult> {
-  return transpiledJsxModule(url) ?? nextLoad(url, context);
+  return transpiledJsxModule(url) ?? compiledTypeScriptModule(url, context) ?? nextLoad(url, context);
 }
 
 function loadSync(
@@ -106,7 +106,7 @@ function loadSync(
   nextLoad: (url: string, context?: LoadContext) => LoadResult,
 ): LoadResult {
   if (!isImportContext(context)) return nextLoad(url, context);
-  return transpiledJsxModule(url) ?? strippedTypeScriptModule(url, context) ?? nextLoad(url, context);
+  return transpiledJsxModule(url) ?? compiledTypeScriptModule(url, context) ?? strippedTypeScriptModule(url, context) ?? nextLoad(url, context);
 }
 
 /** The transpiled module for a local `.tsx` / `.jsx` URL, or `undefined` to defer to the next hook. */
@@ -139,6 +139,24 @@ function strippedTypeScriptModule(url: string, context: LoadContext): LoadResult
     return undefined;
   }
   return source === undefined ? undefined : { format: 'module', source, shortCircuit: true };
+}
+
+/** TypeScript that stripping types may not load ({@link needsCompiler}): compiled with esbuild if the project has it. */
+function compiledTypeScriptModule(url: string, context: LoadContext): LoadResult | undefined {
+  if (context.format !== 'module-typescript') return undefined;
+  const filePath = localSourcePath(url, /\.m?ts$/u);
+  if (filePath === undefined || !needsCompiler(filePath) || !loadEsbuildFor(filePath)) return undefined;
+  return { format: 'module', source: transpileSource(filePath, readFileSync(filePath, 'utf8'))!, shortCircuit: true };
+}
+
+/** JavaScript of a local source as the load hook serves it, or `undefined` when nothing here can compile it. */
+export function transpileSource(filePath: string, source: string): string | undefined {
+  if (/\.[jt]sx$/u.test(filePath)) return transpileJsxSource(filePath, source, filePath.endsWith('.tsx') ? 'tsx' : 'jsx');
+  const esbuild = needsCompiler(filePath) ? loadEsbuildFor(filePath) : null;
+  if (esbuild === null) return isStripTypesCompatible(filePath) ? cachedTypeStrip(filePath, source) : undefined;
+  return cachedTranspile(filePath, source, JSON.stringify(['ts', jsxCompilerIdentity(filePath)]), () => (
+    esbuild.transformSync(source, { loader: 'ts', format: 'esm', target: 'node22', sourcemap: false, sourcefile: filePath }).code
+  ));
 }
 
 /** File path of a `file:` URL that matches `extension` and lies outside `node_modules`. */
@@ -478,16 +496,19 @@ function inheritGenerationRevision(
     return { ...resolved, url: url.href };
   }
   if (!parentURL) return resolved;
-  let revision: string | null;
-  try {
-    revision = new URL(parentURL).searchParams.get('zhin-generation');
-  } catch {
-    return resolved;
-  }
-  if (revision === null) return resolved;
+  const revision = generationRevision(parentURL);
+  if (revision === undefined) return resolved;
   const url = new URL(resolved.url);
   url.searchParams.set('zhin-generation', revision);
   return { ...resolved, url: url.href };
+}
+
+function generationRevision(url: string): string | undefined {
+  try {
+    return new URL(url).searchParams.get('zhin-generation') ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isLocalSpecifier(specifier: string): boolean {
@@ -504,47 +525,27 @@ function firstExistingTypeScript(
   const resolvedJs = resolveAgainstParent(specifier, parentURL);
   if (!resolvedJs) return undefined;
 
-  const bases = [
-    resolvedJs.replace(/\.jsx$/u, ''),
-    resolvedJs.replace(/\.[cm]?js$/u, ''),
-  ];
-  let tsCandidate: string | undefined;
-  let tsMtimeMs: number | undefined;
-  for (const base of bases) {
-    for (const ext of ['.ts', '.tsx', '.mts', '.cts'] as const) {
-      const candidate = `${base}${ext}`;
-      const mtime = fileMtimeMs(candidate);
-      if (mtime !== undefined) {
-        tsCandidate = candidate;
-        tsMtimeMs = mtime;
-        break;
-      }
-    }
-    if (tsCandidate !== undefined) break;
-  }
-
-  // Prefer compiled lib/ over strip-types (.ts) when lib/ is up to date:
-  // many packages use syntax that Node strip-only mode rejects (parameter properties, enums, etc.).
-  // When the TypeScript source is newer than the compiled lib/ file, prefer the fresh source
-  // so development mode does not silently load stale build artifacts.
+  const tsCandidate = existingSourceOf(resolvedJs);
+  // Prefer a build that is up to date: it needs no compiler, and Node's type stripping rejects some
+  // TypeScript (enums, parameter properties). The choice is made for the whole package, because a
+  // compiled file imports its compiled siblings: an unchanged `index` would bring in a stale `shared`.
   const libCandidate = compiledLibPath(resolvedJs);
-  if (libCandidate) {
-    const libMtimeMs = fileMtimeMs(libCandidate);
-    if (libMtimeMs !== undefined) {
-      if (
-        !isCiEnvironment()
-        && tsCandidate !== undefined
-        && tsMtimeMs !== undefined
-        && tsMtimeMs > libMtimeMs
-        && isStripTypesCompatible(tsCandidate)
-      ) {
-        return pathToFileURL(tsCandidate).href;
-      }
-      return pathToFileURL(libCandidate).href;
+  if (libCandidate && fileMtimeMs(libCandidate) !== undefined
+    && (tsCandidate === undefined
+      || !(usesPackageSource(resolvedJs, tsCandidate, parentURL) || isLoadableChange(tsCandidate, libCandidate)))) {
+    return pathToFileURL(libCandidate).href;
+  }
+  return tsCandidate ? pathToFileURL(tsCandidate).href : undefined;
+}
+
+/** The TypeScript file a missing `.js` / `.jsx` path was written for. */
+function existingSourceOf(jsPath: string): string | undefined {
+  for (const base of [jsPath.replace(/\.jsx$/u, ''), jsPath.replace(/\.[cm]?js$/u, '')]) {
+    for (const extension of ['.ts', '.tsx', '.mts', '.cts'] as const) {
+      if (fileMtimeMs(`${base}${extension}`) !== undefined) return `${base}${extension}`;
     }
   }
-
-  return tsCandidate ? pathToFileURL(tsCandidate).href : undefined;
+  return undefined;
 }
 
 function isCiEnvironment(): boolean {
@@ -552,17 +553,120 @@ function isCiEnvironment(): boolean {
   return Boolean(ci && ci !== 'false' && ci !== '0');
 }
 
+/** Latest decision per `src/` directory, with the module revision it was made for. */
+const packageSourceDecisions = new Map<string, { readonly revision: string; readonly source: boolean }>();
+
+/** Whether a package that has a build loads from `src/`: some source changed after it was compiled. */
+function usesPackageSource(jsPath: string, tsPath: string, parentURL: string | undefined): boolean {
+  if (isCiEnvironment() || jsPath.split(sep).includes('node_modules')) return false;
+  const sourceRoot = jsPath.slice(0, jsPath.lastIndexOf(`${sep}src${sep}`) + `${sep}src`.length);
+  // One reload imports many files at one revision; a later edit comes with a new one.
+  const revision = parentURL === undefined ? undefined : generationRevision(parentURL);
+  const known = packageSourceDecisions.get(sourceRoot);
+  if (known && known.revision === revision) return known.source;
+  const stale = staleSources(sourceRoot);
+  // A package that has a build was written for a compiler, so only one can load all of its sources.
+  // Decorators keep the build: which kind they are, and their metadata, is up to the package's tsconfig.
+  const source = stale.length > 0 && loadEsbuildFor(tsPath) !== null && !sourceFiles(sourceRoot).some(usesDecorators);
+  if (stale.length > 0 && !source) {
+    process.emitWarning(`${stale[0]} is newer than its build; build the package again, or parts of it stay as they were.`,
+      { type: 'ZhinModuleRuntimeWarning', code: 'ZHIN_STALE_PLUGIN_BUILD' });
+  }
+  if (revision !== undefined) packageSourceDecisions.set(sourceRoot, { revision, source });
+  return source;
+}
+
+/** When the package as a whole keeps its build: a changed file that loads on its own. */
+function isLoadableChange(tsPath: string, libPath: string): boolean {
+  if (isCiEnvironment() || tsPath.split(sep).includes('node_modules')) return false;
+  const changed = fileMtimeMs(tsPath);
+  const built = fileMtimeMs(libPath);
+  return changed !== undefined && built !== undefined && changed > built
+    && (isStripTypesCompatible(tsPath) || (!usesDecorators(tsPath) && loadEsbuildFor(tsPath) !== null));
+}
+
+/** Sources changed after the file they were compiled to. */
+function staleSources(sourceRoot: string): readonly string[] {
+  return sourceFiles(sourceRoot).filter((file) => {
+    const compiled = compiledLibPath(file.replace(/\.([cm]?)tsx?$/u, '.$1js'));
+    const built = compiled === undefined ? undefined : fileMtimeMs(compiled);
+    const changed = fileMtimeMs(file);
+    return built !== undefined && changed !== undefined && changed > built;
+  });
+}
+
+function sourceFiles(directory: string): readonly string[] {
+  try {
+    return readdirSync(directory, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && /(?<!\.d)\.[cm]?tsx?$/u.test(entry.name))
+      .map((entry) => join(entry.parentPath, entry.name));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Whether the file goes through the compiler when there is one: its syntax demands it, or its package
+ * has a build. Such a package may import a type without `type`, which only a compiler removes.
+ */
+function needsCompiler(tsPath: string): boolean {
+  if (!isStripTypesCompatible(tsPath)) return true;
+  const index = tsPath.lastIndexOf(`${sep}src${sep}`);
+  if (index < 0) return false;
+  // `/usr/src/app` has a `lib` beside its `src` as well, but is no package.
+  const packageRoot = tsPath.slice(0, index);
+  return fileMtimeMs(join(packageRoot, 'lib')) !== undefined && fileMtimeMs(join(packageRoot, 'package.json')) !== undefined;
+}
+
+function usesDecorators(tsPath: string): boolean {
+  try {
+    return DECORATOR.test(readFileSync(tsPath, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+const DECORATOR = /^[ \t]*@[A-Za-z_$][\w$.]*[ \t]*(?:\(|\r?$|[A-Za-z_$])|\bconstructor\s*\([^{]*?@[A-Za-z_$]/mu;
+
+/** Whether Node can load the file by only stripping its types. */
 function isStripTypesCompatible(tsPath: string): boolean {
-  if (tsPath.endsWith('.tsx') || tsPath.endsWith('.jsx')) return false;
+  if (tsPath.endsWith('.tsx')) return false;
   try {
     const source = readFileSync(tsPath, 'utf8');
     if (/(?:^|[\s;{}])(?:export\s+)?(?:const\s+)?enum\s+[A-Za-z_$]/u.test(source)) return false;
     if (/(?:^|[\s;{}])(?:export\s+)?namespace\s+[A-Za-z_$]/u.test(source)) return false;
-    if (/\bconstructor\s*\([^)]*\b(?:private|protected|public|readonly)\s+/u.test(source)) return false;
+    if (hasParameterProperty(source)) return false;
+    if (DECORATOR.test(source)) return false;
     return true;
   } catch {
     return false;
   }
+}
+
+/** `constructor(private name: string)`: the modifier sits right at the start of one of the parameters. */
+function hasParameterProperty(source: string): boolean {
+  for (const match of source.matchAll(/\bconstructor\s*\(/gu)) {
+    if (/(?:^|,)\s*(?:private|protected|public|readonly|override)\s/u.test(parameterList(source, match.index + match[0].length))) return true;
+  }
+  return false;
+}
+
+/** Text from `start` to the closing parenthesis, without comments, strings and anything nested in brackets. */
+function parameterList(source: string, start: number): string {
+  const token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\s\S]/gu;
+  token.lastIndex = start;
+  let depth = 0;
+  let list = '';
+  for (let match = token.exec(source); match; match = token.exec(source)) {
+    const text = match[0];
+    if (text.length > 1) continue;
+    if (/[([{]/u.test(text)) depth += 1;
+    else if (/[)\]}]/u.test(text)) {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (depth === 0) list += text;
+  }
+  return list;
 }
 
 function compiledLibPath(sourceJsPath: string): string | undefined {
