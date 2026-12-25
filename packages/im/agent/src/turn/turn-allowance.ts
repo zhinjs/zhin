@@ -39,6 +39,7 @@ export class TurnAllowance {
   readonly #spent = { modelCalls: 0, tokens: 0, sideEffects: 0 };
   #heldTokens = 0;
   #refused?: 'modelCalls' | 'tokens';
+  #unanswered = false;
   #closed = false;
 
   constructor(budget: TurnAllowanceBudget) { this.#budget = budget; }
@@ -46,6 +47,11 @@ export class TurnAllowance {
   get spent(): TurnAllowanceUse { return Object.freeze({ ...this.#spent }); }
   /** The key that made the latest model request impossible; cleared once a later request fits. */
   get refused(): 'modelCalls' | 'tokens' | undefined { return this.#refused; }
+
+  /** The request for the turn's real answer was refused, and no later request fitted. */
+  get unanswered(): boolean { return this.#unanswered && this.#refused !== undefined; }
+  /** Called where a failed recovery or continuation request leaves the task unanswered; counts only after a refusal. */
+  noteUnanswered(): void { this.#unanswered = this.#refused !== undefined; }
 
   /** Sets `tokens` aside for one model request, or throws before anything is sent. */
   reserveModelCall(tokens: number): TurnAllowanceHold | undefined {

@@ -23,6 +23,7 @@ import { sanitizeAssistantReply, sanitizeAssistantReplyDetailed } from './text-s
 import { describeToolCallsForUser, type ToolCallRecord } from './tool-calls-user-format.js';
 import { formatUnexecutedNotice, unresolvedSideEffectFailures } from './unexecuted-tool-notice.js';
 import { noteTurnTrace } from '../trace/turn-trace-registry.js';
+import { currentTurnAllowance } from '../turn/turn-allowance.js';
 import { summarizeExhaustedTurn } from './exhausted-turn-reply.js';
 import { decodeLenientStructuredReply, recoverStructuredReply } from './structured-reply-recovery.js';
 import { chatFailureLine, type ChatFailureOptions } from '../outbound/chat-failure.js';
@@ -230,6 +231,8 @@ export function createTurnContextCallbacks(params: {
     },
     schedulePostTurnCompaction: (repo: import('@zhin.js/ai').ContextRepository) => {
       if (!persistentConversation) return;
+      // The summary would run after a delegated turn has reported its use; the next turn compacts within its own budget.
+      if (currentTurnAllowance()) return;
       if (host.config.compaction?.enabled === false || host.config.compaction?.auto === false) return;
       if (typeof compactionRuntime.schedulePostTurnCompaction !== 'function') return;
       // Retain a bounded delegation synchronously before the parent turn's inference scope releases.
@@ -568,6 +571,7 @@ export async function finalizeTurnReplyAndOutput(params: {
     }
     rawReply = summary.reply;
     hostReply = !summary.assistant;
+    if (hostReply) currentTurnAllowance()?.noteUnanswered();
   }
   const structuredReply = imReply && !hostReply;
   // A chat member does not announce how many steps a task took; only non-IM callers get the notice.
@@ -622,6 +626,7 @@ export async function finalizeTurnReplyAndOutput(params: {
           failureText: chatFailureLine('format', { ...chatFailure, random: 0 }),
         });
         output = recovery.output;
+        if (!recovery.assistant) currentTurnAllowance()?.noteUnanswered();
         // History must match what the user saw: the corrected reply, or the failure text. Never the
         // correction prompt (it embeds the rejected raw text) and never the rejected raw reply.
         if (messages && rejected?.role === 'assistant') {

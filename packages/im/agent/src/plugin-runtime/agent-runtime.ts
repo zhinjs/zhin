@@ -805,9 +805,12 @@ export async function expandMcpTools(
   return expanded;
 }
 
-/** A model failure caused by the caller's budget ends the turn as such, not as an error or an apology line. */
+/**
+ * A turn left without an answer by the caller's budget ends as such, not as an error or an apology line.
+ * A refusal alone is not enough: an optional request may be refused while the turn still has a real answer.
+ */
 function allowanceTerminal(event: TurnEvent, allowance: TurnAllowance): TurnEvent {
-  const failed = event.type === 'error' || (event.type === 'turn_end' && event.modelFailure !== undefined);
+  const failed = event.type === 'error' || (event.type === 'turn_end' && (event.modelFailure !== undefined || allowance.unanswered));
   if (!allowance.refused || !failed) return event;
   return { type: 'budget_exceeded', budget: allowance.refused,
     usage: event.type === 'turn_end' ? event.usage : { promptTokens: 0, completionTokens: 0, totalTokens: 0 } };
