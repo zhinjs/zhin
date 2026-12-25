@@ -79,4 +79,28 @@ describe.skipIf(!live).each([
       }
     }
   }, 60_000);
+
+  it('repairs a missing auto increment once and continues after the existing rows', async () => {
+    const [table] = TABLES as [string];
+    for (let round = 0; round < ROUNDS; round += 1) {
+      await dropTables();
+      const legacy = open({});
+      await legacy.start();
+      const quoted = legacy.dialectName === 'mysql' ? `\`${table}\`` : `"${table}"`;
+      await legacy.query(`CREATE TABLE ${quoted} (id INTEGER PRIMARY KEY, name VARCHAR(64) NOT NULL, created_at INTEGER NOT NULL)`);
+      await legacy.query(`INSERT INTO ${quoted} (id, name, created_at) VALUES (7, 'old', 1)`);
+      await legacy.stop();
+      const instances = Array.from({ length: INSTANCES }, () => open({ [table]: COLUMNS }));
+      try {
+        expect(await failuresOf(instances.map(async (instance, index) => {
+          await instance.start();
+          await instance.model(table).insert({ name: `new-${index}`, created_at: 2 });
+        })), `round ${round}`).toEqual([]);
+        const rows = await instances[0]!.model(table).select('id').orderBy('id');
+        expect(rows.map(row => Number(row.id))).toEqual([7, 8, 9, 10, 11, 12, 13]);
+      } finally {
+        await Promise.all(instances.map(instance => instance.isStarted ? instance.stop() : undefined));
+      }
+    }
+  }, 60_000);
 });

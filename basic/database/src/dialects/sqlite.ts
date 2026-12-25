@@ -131,6 +131,21 @@ export function isSqliteBusyError(error: unknown): boolean {
   return typeof errcode === 'number' && (errcode & 0xff) === 5 && errcode !== 517;
 }
 
+/** Repeats `operation` with an async backoff while it reports `SQLITE_BUSY`, for at most `budget` ms. */
+async function retryWhileBusy<T>(operation: () => T | Promise<T>, budget: number, replayable: () => boolean = () => true): Promise<T> {
+  const deadline = Date.now() + budget;
+  let wait = BUSY_RETRY_FIRST_DELAY_MS;
+  for (;;) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isSqliteBusyError(error) || !replayable() || Date.now() + wait > deadline) throw error;
+    }
+    await delay(wait);
+    wait = Math.min(wait * 2, BUSY_RETRY_MAX_DELAY_MS);
+  }
+}
+
 /** Options of {@link SQLiteDialect.queryReadOnlyIsolated}. */
 export interface SqliteIsolatedQueryOptions {
   readonly maxRows: number;
@@ -262,7 +277,9 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
         const busy = this.config.busyTimeoutMs;
         if (busy !== undefined && Number.isSafeInteger(busy) && busy > 0) db.exec(`PRAGMA busy_timeout = ${busy}`);
         if (!isInMemoryFilename(this.config.filename)) {
-          db.exec('PRAGMA journal_mode = WAL');
+          // Switching a new file to WAL needs it exclusively: processes creating the same file
+          // together wait for each other here, whatever `busy_timeout` says about statements.
+          await retryWhileBusy(() => db.exec('PRAGMA journal_mode = WAL'), this.config.busyRetryMs ?? SQLITE_BUSY_RETRY_MS);
           db.exec('PRAGMA synchronous = NORMAL');
           db.exec('PRAGMA cache_size = -8000');
         }
@@ -408,21 +425,14 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
   async query<U = any>(sql: string, params?: any[]): Promise<U> {
     const budget = this.busyRetryBudget();
     if (budget <= 0) return this.execute<U>(sql, params);
-    const deadline = Date.now() + budget;
-    let wait = BUSY_RETRY_FIRST_DELAY_MS;
-    for (;;) {
+    let replayable = true;
+    return retryWhileBusy(() => {
       // A statement inside an open transaction is never replayed here: the transaction's caller
       // owns that retry (BEGIN IMMEDIATE takes the write lock up front, so this is rare).
       // COMMIT is the exception: SQLite documents a busy COMMIT as safe to retry.
-      const replayable = !this.inTransaction() || /^\s*commit\b/i.test(sql);
-      try {
-        return await this.execute<U>(sql, params);
-      } catch (error) {
-        if (!replayable || !isSqliteBusyError(error) || Date.now() + wait > deadline) throw error;
-      }
-      await delay(wait);
-      wait = Math.min(wait * 2, BUSY_RETRY_MAX_DELAY_MS);
-    }
+      replayable = !this.inTransaction() || /^\s*commit\b/i.test(sql);
+      return this.execute<U>(sql, params);
+    }, budget, () => replayable);
   }
 
   /** Async retry budget: only for connections that do not wait synchronously (`busyTimeoutMs`). */
