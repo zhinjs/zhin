@@ -7,6 +7,7 @@ import type {
   ExtendedRpcResult,
   ScheduleJobRow,
 } from './contracts.js';
+import { rpcFailure } from '../database-busy.js';
 import { errorMessage, strField } from './rpc-values.js';
 
 const CRON_NOT_WIRED =
@@ -87,9 +88,9 @@ export function listSchedule(ctx: ConsoleScheduleListCtx, d: Record<string, unkn
     const agents = ctx.resolveScheduleEngine?.()?.listAgents?.();
     return listPersistentJobs(ctx, agents).then((persistent) => ({ data: { memory, persistent,
       ...(agents ? { agents: [...agents] } : {}),
-      capabilities: { persistent: !!ctx.resolveScheduleEngine?.() && ctx.fullScope } } })).catch((error) => ({ error: errorMessage(error) }));
+      capabilities: { persistent: !!ctx.resolveScheduleEngine?.() && ctx.fullScope } } })).catch((error) => rpcFailure(error));
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }
 
@@ -152,7 +153,7 @@ async function listPersistentJobs(
       };
     });
   } catch (error) {
-    throw new Error(`读取持久化任务失败: ${errorMessage(error)}`);
+    throw new Error(`读取持久化任务失败: ${errorMessage(error)}`, { cause: error });
   }
 }
 
@@ -728,6 +729,7 @@ export async function addSchedule(
     const created = await engine.addJob(job);
     return { data: { job: created, success: true } };
   } catch (error) {
+    // Never `database_busy` ("retry"): the job may be stored already, and a retry adds a second one.
     return { error: errorMessage(error) };
   }
 }
@@ -924,7 +926,7 @@ export async function updateSchedule(
     return job ? { data: { job, success: true } } : { error: `任务不存在: ${id}` };
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
-    return { error: errorMessage(error), ...(typeof code === 'string' && code.startsWith('schedule_') ? { data: { code } } : {}) };
+    return { ...rpcFailure(error), ...(typeof code === 'string' && code.startsWith('schedule_') ? { data: { code } } : {}) };
   }
 }
 
@@ -992,7 +994,7 @@ export async function setScheduleAgent(
   } catch (error) {
     // A profile routine (`schedule_agent_profile`) is changed in the Assistant Profile instead.
     const code = (error as { code?: unknown } | null)?.code;
-    return { error: errorMessage(error), ...(typeof code === 'string' && code.startsWith('schedule_agent_') ? { data: { code } } : {}) };
+    return { ...rpcFailure(error), ...(typeof code === 'string' && code.startsWith('schedule_agent_') ? { data: { code } } : {}) };
   }
 }
 
@@ -1023,7 +1025,7 @@ export async function mutateSchedule(
         : await engine.resumeJob(id);
     return ok ? { data: { success: true } } : { error: `任务不存在: ${id}` };
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }
 

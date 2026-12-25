@@ -807,7 +807,8 @@ function createDatabaseConsole(
     }
     const declared = definitions.get(change.table);
     if (!declared) {
-      await refreshDiscovered();
+      // The DDL has committed: a failed re-read must not report the change as failed (as in `execute`).
+      await refreshDiscovered().catch(() => undefined);
       return;
     }
     // Keep the declared definition (its Zhin types) in step with the physical table.
