@@ -17,6 +17,7 @@
  *   in vain. A Console Sandbox identity (`console-<userId>`, its person linked to that Console user)
  *   may hold roles. Revoking stays possible.
  */
+import { isDatabaseBusyError } from '@zhin.js/http';
 import {
   CHAT_ROLES_RPC_PERMISSIONS, isConsoleChatRolesRpcType,
   type ConsoleChatRoleEntry, type ConsoleChatRolesRpcType, type ConsoleFeatureLevel,
@@ -169,6 +170,8 @@ export async function dispatchChatRolesConsoleRpc(message: Record_, context: Cha
     }
     return { status: 200, body: { success: true, data, type, requestId: message.requestId } };
   } catch (error) {
+    // The route answers 503 `database_busy`.
+    if (isDatabaseBusyError(error)) throw error;
     if (error instanceof ChatRoleStorageUnavailableError) {
       return { status: 503, body: { success: false, code: error.code, error: error.message, type, requestId: message.requestId } };
     }
