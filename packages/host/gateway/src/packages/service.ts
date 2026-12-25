@@ -151,6 +151,8 @@ const RUNNING_STATES: ReadonlySet<InstanceState> = new Set(['running', 'starting
 interface TransactionExtras {
   readonly needsConfiguration?: readonly GatewayPluginConfigurationNeed[];
   readonly plugin?: GatewayPluginEnablement;
+  /** The one plugin instance a `declare` adds. */
+  readonly instanceKey?: string;
 }
 
 /** How pnpm, npm (`npm ci`), yarn and bun refuse a frozen install whose lockfile does not match package.json. */
@@ -378,7 +380,9 @@ export class GatewayPackageService {
     try { await workflow.planDeclaration(request.package, config, declareOptions); }
     catch (error) { throw declarationError(error); }
     return this.#transaction('declare', [request.package], options, async (ctx, authorized) => {
-      await ctx.workflow.declare!(authorized[0]!.name, config, declareOptions);
+      const declared = await ctx.workflow.declare!(authorized[0]!.name, config, declareOptions);
+      const instanceKey = declared && typeof declared === 'object' ? (declared as { readonly instanceKey?: unknown }).instanceKey : undefined;
+      return typeof instanceKey === 'string' ? { instanceKey } : undefined;
     });
   }
 
@@ -696,12 +700,12 @@ export class GatewayPackageService {
             await instance!.stop({ reason: `packages:${operation}:hot-fallback` });
             enter('start-instance');
             await this.#startInstance(instance!, logMark);
-            this.#refuseQuarantined(instance!, operation, authorized, quarantinedBefore, logMark);
+            this.#refuseQuarantined(instance!, operation, authorized, extras?.instanceKey ?? extras?.plugin?.instanceKey, quarantinedBefore, logMark);
           } else applyMode = 'hot';
         } else if (startAfter) {
           enter('start-instance');
           await this.#startInstance(instance!, logMark);
-          this.#refuseQuarantined(instance!, operation, authorized, quarantinedBefore, logMark);
+          this.#refuseQuarantined(instance!, operation, authorized, extras?.instanceKey ?? extras?.plugin?.instanceKey, quarantinedBefore, logMark);
         }
       } catch (error) {
         failure = error;
@@ -811,14 +815,16 @@ export class GatewayPackageService {
     instance: PackageTransactionInstance,
     operation: GatewayTransactionOperation,
     authorized: readonly GatewayAuthorizedPackage[],
+    /** The one instance an enable or declare is about; another instance of its package may have been broken before. */
+    instanceKey: string | undefined,
     before: ReadonlySet<string> | undefined,
     logMark: number,
   ): void {
-    const requested = new Set(operation === 'uninstall' || operation === 'disable' ? [] : authorized.map(item => item.name));
-    // Enabling names one instance, which was not quarantined while disabled; a broken sibling of its package may have been.
-    if (operation === 'enable' && before) requested.clear();
+    const bringsUp = operation !== 'uninstall' && operation !== 'disable';
+    const requested = (plugin: { readonly instanceKey: string; readonly packageName: string }): boolean => bringsUp
+      && (instanceKey === undefined ? authorized.some(item => item.name === plugin.packageName) : plugin.instanceKey === instanceKey);
     const broken = (instance.status().quarantined ?? [])
-      .filter(plugin => (before !== undefined && !before.has(plugin.instanceKey)) || requested.has(plugin.packageName));
+      .filter(plugin => (before !== undefined && !before.has(plugin.instanceKey)) || requested(plugin));
     if (broken.length === 0) return;
     throw new InstanceStartFailure(broken.map(plugin => `插件 ${plugin.instanceKey} 启动失败：${plugin.error}`).join('；'),
       Object.freeze((instance.logs?.tail() ?? []).filter(line => line.seq > logMark).slice(-LOG_TAIL_LINES).map(line => line.line)));

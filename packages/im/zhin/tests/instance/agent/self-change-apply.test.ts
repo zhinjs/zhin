@@ -10,6 +10,7 @@ import {
   type SelfChangeOrigin,
   type SelfChangeRecord,
 } from '@zhin.js/agent';
+import { attributePluginFailure, type PluginId } from '@zhin.js/kernel';
 import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console';
 import {
   HostSelfChangeApply,
@@ -146,6 +147,14 @@ describe('HostSelfChangeApply ports', () => {
     const input = { restarted: true, signal: new AbortController().signal };
     expect(await health({ record: patched('game'), ...input })).toMatchObject({ ok: false, error: expect.stringContaining('boom') });
     expect(await health({ record: patched('other'), ...input })).toEqual({ ok: true });
+  });
+
+  it('is unhealthy when any plugin stopped starting since the change, not when it was broken before (ADR 0072)', async () => {
+    const health = new HostSelfChangeApply(hostOptions({ quarantined: () => [{ instanceKey: 'second', error: 'boom' }] })).ports(noGeneration).health;
+    const input = { restarted: true, signal: new AbortController().signal };
+    const applied = (failedPlugins: readonly string[]) => record({ apply: { phase: 'forward', mode: 'process', restarts: 1, failure: null, failedPlugins } });
+    expect(await health({ record: applied([]), ...input })).toMatchObject({ ok: false, error: expect.stringContaining('second') });
+    expect(await health({ record: applied(['second']), ...input })).toEqual({ ok: true });
   });
 
   it('is unhealthy when the plugin owning a changed file is not assembled, or no generation is committed', async () => {
@@ -354,13 +363,13 @@ describe('createSelfChangeGenerationPorts', () => {
 });
 
 describe('approved change through the host ports', () => {
-  it('writes, reloads through the host, verifies and reports to the group', async () => {
+  async function approvedChange(path: string) {
     const store = new SelfChangeStore({
       root: join(project, '.zhin', 'changes'),
       projectRoot: project,
       protectedPaths: await createHostProtectedPaths({ projectRoot: project }),
     });
-    const draft = await store.draft({ origin, files: [{ path: 'commands/ping.ts', content: 'export default "pong";\n' }] });
+    const draft = await store.draft({ origin, files: [{ path, content: 'export default "pong";\n' }] });
     await store.attachPlan(draft.id, draft.contentHash, {
       version: 1, contentHash: draft.contentHash, summary: '加一个 /ping 指令', files: [],
       impact: { kind: 'generation', subtrees: ['app'], slots: [], reasons: [], estimated: false, config: null },
@@ -370,6 +379,38 @@ describe('approved change through the host ports', () => {
     await store.transition(draft.id, 'pending', { actor: 'policy' });
     await store.transition(draft.id, 'approved', { actor: 'operator', actorId: '42', approvedBy: '42' });
 
+    return { store, draft };
+  }
+
+  it('restores a plugin that did not start before the change either, without an emergency stop (ADR 0072)', async () => {
+    const { store, draft } = await approvedChange('commands/ping.ts');
+    let stopped = 0;
+    const reloads: string[][] = [];
+    let owner = 'root/bad';
+    const options = hostOptions({
+      quarantined: () => [{ instanceKey: 'bad', error: 'boom' }],
+      ownership: () => ({ ownersForPath: () => ['root/bad'] }),
+      reload: async (sources) => { reloads.push([...sources]); throw attributePluginFailure(new Error('boom'), { owner: owner as PluginId, stage: 'setup' }); },
+    });
+    const host = new HostSelfChangeApply(options);
+    const ports = () => host.ports({ ...noGeneration, emergencyStop: async () => { stopped += 1; } });
+    host.bind(new SelfChangeApplier({ store, projectRoot: project, ports: ports() }));
+    await host.apply(draft.id);
+    expect(reloads).toHaveLength(2);
+    expect(await store.get(draft.id)).toMatchObject({ status: 'rolled_back', apply: { failedPlugins: ['bad'] } });
+    expect(stopped).toBe(0);
+
+    // Another plugin that fails while restoring is a real problem.
+    owner = 'root/other';
+    const second = await approvedChange('commands/pong.ts');
+    host.bind(new SelfChangeApplier({ store: second.store, projectRoot: project, ports: ports() }));
+    await host.apply(second.draft.id);
+    expect((await second.store.get(second.draft.id))?.status).toBe('failed');
+    expect(stopped).toBe(1);
+  });
+
+  it('writes, reloads through the host, verifies and reports to the group', async () => {
+    const { store, draft } = await approvedChange('commands/ping.ts');
     const options = hostOptions();
     const host = new HostSelfChangeApply(options);
     const sent: string[] = [];

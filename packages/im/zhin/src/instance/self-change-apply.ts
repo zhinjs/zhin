@@ -8,6 +8,7 @@ import type {
   SelfChangeRecord,
 } from '@zhin.js/agent';
 import type { ConsoleConfigApplicationStatus, ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console';
+import { pluginFailureOf } from '@zhin.js/kernel';
 import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS } from '@zhin.js/runtime';
 import { ConfigCommitRefusedError, ConfigPatchScopeError } from './console/module.js';
 
@@ -118,10 +119,11 @@ export class HostSelfChangeApply {
     const config = this.#options.configuration ? createSelfChangeConfigPort(this.#options.configuration) : undefined;
     const ports: SelfChangeApplyPorts = {
       ...(config ? { config } : {}),
-      reload: ({ record, changed, configurationHandled }) => this.#options.reload(this.#sources(record, changed, configurationHandled)),
+      reload: input => this.#reload(input),
       requestRestart: () => this.#options.restart(),
       restartSupported: () => this.restartSupported,
       health: input => this.#health(input),
+      ...(this.#options.quarantined ? { failedPlugins: () => this.#options.quarantined!().map(plugin => plugin.instanceKey) } : {}),
       emergencyStop: generation.emergencyStop,
       report: generation.report,
     };
@@ -205,6 +207,22 @@ export class HostSelfChangeApply {
     return run;
   }
 
+  async #reload({ record, changed, configurationHandled }: Parameters<SelfChangeApplyPorts['reload']>[0]): Promise<'reloaded' | 'restart'> {
+    try {
+      return await this.#options.reload(this.#sources(record, changed, configurationHandled));
+    } catch (error) {
+      // Restoring a plugin that did not start before the change either: it is still left out, as it was.
+      const owner = pluginFailureOf(error)?.owner;
+      if (record.apply?.phase === 'rollback' && owner && this.#failedBefore(record).has(instanceKeyOf(owner))
+        && this.#options.quarantined?.().some(plugin => plugin.instanceKey === instanceKeyOf(owner))) return 'reloaded';
+      throw error;
+    }
+  }
+
+  #failedBefore(record: SelfChangeRecord): ReadonlySet<string> {
+    return new Set(record.apply?.failedPlugins ?? []);
+  }
+
   #sources(record: SelfChangeRecord, changed: readonly string[], configurationHandled = false): string[] {
     const root = path.resolve(this.#options.projectRoot);
     const sources = changed.map(file => path.join(root, ...file.split('/')));
@@ -225,20 +243,28 @@ export class HostSelfChangeApply {
     const errors = this.#errors - baseline;
     if (errors > 0) return { ok: false, error: `${errors} runtime error(s) reported since the change was applied` };
     // A plugin that no longer starts is left out instead of failing the start (ADR 0072).
-    const broken = this.#options.quarantined?.()
-      .find(plugin => record.configPatch?.patches.some(patch => patch.path[0] === plugin.instanceKey));
-    if (broken) return { ok: false, error: `plugin ${broken.instanceKey} does not start with the changed configuration: ${broken.error}` };
+    // One that was left out before counts only against a change meant for it, and never against restoring it.
+    const failedBefore = this.#failedBefore(record);
+    const restoring = record.apply?.phase === 'rollback';
+    const broken = this.#options.quarantined?.().find(plugin => (record.apply?.failedPlugins && !failedBefore.has(plugin.instanceKey))
+      || (!restoring && record.configPatch?.patches.some(patch => patch.path[0] === plugin.instanceKey)));
+    if (broken) return { ok: false, error: `plugin ${broken.instanceKey} does not start since the change: ${broken.error}` };
     const ownership = this.#options.ownership?.();
     if (ownership) {
       const root = path.resolve(this.#options.projectRoot);
       for (const file of record.files) {
         if (file.op !== 'write') continue;
-        const missing = ownership.ownersForPath(path.join(root, ...file.path.split('/'))).filter(owner => !snapshot.tree.has(owner));
+        const missing = ownership.ownersForPath(path.join(root, ...file.path.split('/'))).filter(owner => !snapshot.tree.has(owner)
+          && !(restoring && failedBefore.has(instanceKeyOf(owner))));
         if (missing.length > 0) return { ok: false, error: `plugin ${missing.join(', ')} owning ${file.path} is not assembled` };
       }
     }
     return { ok: true };
   }
+}
+
+function instanceKeyOf(owner: string): string {
+  return owner.split('/')[1] ?? '';
 }
 
 /**

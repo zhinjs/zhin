@@ -909,6 +909,35 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
   });
 });
 
+describe('a second instance of a package whose first one is broken (ADR 0072)', () => {
+  const ADAPTER = '@zhin.js/adapter-telegram';
+  const schema = { type: 'object', properties: {} };
+
+  it.each([['first', true], ['second', false]])('declaring and enabling it while %s fails: ok %s', async (failing, ok) => {
+    class Broken extends FakeInstance {
+      failing: string | undefined;
+      override status(): InstanceStatus {
+        const keys = this.failing && (this.failing === 'first' || this.starts.length > this.quietStarts) ? [this.failing] : [];
+        return { ...super.status(), quarantined: keys.map(key => ({ instanceKey: key, packageName: ADAPTER, stage: 'setup', error: 'boom', at: 0 })) };
+      }
+      quietStarts = 0;
+      fail(key: string): void { this.failing = key; this.quietStarts = this.starts.length; }
+    }
+    const instance = new Broken('running');
+    const subject = new GatewayPackageService({
+      projectRoot: root, instance, packageManager: fakePackageManager({ plugins: { [ADAPTER]: schema } }), hasOwner: () => true, readyTimeoutMs: 200, stableMs: 30,
+    });
+    await subject.install([ADAPTER], { principal: owner });
+    instance.fail(failing);
+    expect(await subject.declare({ package: ADAPTER, config: {}, instanceKey: 'second' }, { principal: owner })).toMatchObject({ ok });
+    instance.failing = undefined;
+    if (!ok) await subject.declare({ package: ADAPTER, config: {}, instanceKey: 'second' }, { principal: owner });
+    await subject.setEnabled({ plugin: 'second' }, false, { principal: owner });
+    instance.fail(failing);
+    expect(await subject.setEnabled({ plugin: 'second' }, true, { principal: owner })).toMatchObject({ ok });
+  });
+});
+
 describe('GatewayPackageService enable / disable', () => {
   const SANDBOX = '@zhin.js/adapter-sandbox';
   // Mirrors the published Sandbox schema (1.1.0+): the install seed sets commandPrefix and endpoint owner.

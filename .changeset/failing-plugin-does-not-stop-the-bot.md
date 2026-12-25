@@ -4,6 +4,7 @@
 "@zhin.js/gateway": patch
 "@zhin.js/console": patch
 "zhin.js": patch
+"@zhin.js/agent": patch
 "@zhin.js/cli": patch
 "@zhin.js/plugin-content-moderation": patch
 ---

@@ -24,8 +24,8 @@ describe('createPluginQuarantine', () => {
     expect(logs[0]).toContain('插件 bad（zhin.js-bad）启动失败，已在没有它的情况下启动：boom');
     expect(logs[0]).toContain('zhin disable bad');
     expect(logs[0]).toContain('plugin-quarantine-reporter.test.ts');
-    quarantine.onChange!([{ ...plugin, error: 'x'.repeat(2000) }]);
-    expect(send).toHaveBeenCalledWith({ type: 'quarantine', payload: { plugins: [{ ...plugin, error: 'x'.repeat(512) }] } });
+    quarantine.onChange!([{ ...plugin, error: 'connect postgres://bot:hunter2@db failed, token=abc123' }]);
+    expect(send).toHaveBeenCalledWith({ type: 'quarantine', payload: { plugins: [{ ...plugin, error: 'connect postgres://***@db failed, token=***' }] } });
   });
 });
 

@@ -114,7 +114,7 @@ import { installProcessRejectionHandler } from './process-rejections.js';
 import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/http/bridge';
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
 import { ALERT_SEND_FEATURE, installAlertSendChannel, startEndpointStateReporter } from './gateway-alert-channel.js';
-import { createPluginQuarantine, undeclaredRequiredPlugins } from './plugin-quarantine-reporter.js';
+import { createPluginQuarantine, reportableQuarantine, undeclaredRequiredPlugins } from './plugin-quarantine-reporter.js';
 import { startupReport } from './startup-report.js';
 import { PluginStartupError, pluginStartupStack } from './plugin-startup-error.js';
 import { createProviderDisplayIndex } from './inference/provider-display.js';
@@ -459,7 +459,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     restart: () => requestProcessRestart('self-change'),
     snapshot: () => host.runtime.snapshot,
     ownership: () => host.runtime.sourceOwnership,
-    quarantined: () => host.runtime.quarantinedPlugins,
+    quarantined: () => reportableQuarantine(host.runtime.quarantinedPlugins),
     configuration: consoleConfigurationStore,
     configFile,
     restartSupported,
@@ -669,7 +669,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     featureStores: featureHost.stores,
     ...(agentHost ? { agentInsights: agentHost } : {}),
     runtimeFailures,
-    quarantinedPlugins: () => host.runtime.quarantinedPlugins,
+    quarantinedPlugins: () => reportableQuarantine(host.runtime.quarantinedPlugins),
     ...(speechHandle ? { speechIssues: () => speechHandle.dependencyIssues() } : {}),
   });
   const runtimeFailureSources = {

@@ -4,7 +4,8 @@
  * a package transaction).
  */
 import { MAX_QUARANTINE_ERROR_LENGTH, PLUGIN_QUARANTINE_ENV, type InstanceToGatewayMessage } from '@zhin.js/http/bridge';
-import { REQUIRED_PLUGINS_KEY, type PluginQuarantineOptions } from '@zhin.js/runtime';
+import { REQUIRED_PLUGINS_KEY, type PluginQuarantineOptions, type QuarantinedPlugin } from '@zhin.js/runtime';
+import { attentionFailureReason } from './console/attention.js';
 import { describeQuarantinedPlugin, pluginFailureStack } from './plugin-startup-error.js';
 
 export interface PluginQuarantineReporterOptions {
@@ -27,11 +28,14 @@ export function createPluginQuarantine(options: PluginQuarantineReporterOptions)
       options.logError(`${describeQuarantinedPlugin(plugin)}${stack ? `\n${stack}` : ''}`);
     },
     onChange: (plugins) => {
-      channel.send({ type: 'quarantine', payload: { plugins: plugins.map(plugin => ({
-        ...plugin, error: plugin.error.slice(0, MAX_QUARANTINE_ERROR_LENGTH),
-      })) } });
+      channel.send({ type: 'quarantine', payload: { plugins: reportableQuarantine(plugins) } });
     },
   };
+}
+
+/** The list as it may leave the log: a Plugin's error can quote its connection string or token. */
+export function reportableQuarantine(plugins: readonly QuarantinedPlugin[]): readonly QuarantinedPlugin[] {
+  return plugins.map(plugin => ({ ...plugin, error: attentionFailureReason(plugin.error).slice(0, MAX_QUARANTINE_ERROR_LENGTH) }));
 }
 
 /** Names in `required_plugins` no Plugin instance has: a typo there would protect nothing. */

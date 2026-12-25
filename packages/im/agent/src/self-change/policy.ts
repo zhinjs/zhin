@@ -254,6 +254,8 @@ export const SELF_CHANGE_SECURITY_CONFIG_KEYS: readonly string[] = Object.freeze
   'console.terminal',
   // 受信任的登录票据签发方：加一个签发方就能不经密码登录 Console
   'console.loginTickets',
+  // 必须在场的守卫插件（ADR 0072）：去掉一个，它启动失败时机器人就会在没有它的情况下运行
+  'required_plugins',
   // 跨进程 A2A Mailbox 传输与签名配置（ADR 0048 §3.6）
   'a2a.mailbox',
   // 主人私域策略
