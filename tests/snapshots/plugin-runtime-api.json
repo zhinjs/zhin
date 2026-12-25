@@ -414,6 +414,7 @@
     "export * from './persistent-state.js';",
     "export * from './plugin-configuration.js';",
     "export * from './plugin-console-rpc.js';",
+    "export * from './plugin-failure.js';",
     "export * from './plugin-tasks.js';",
     "export * from './plugin-verification.js';",
     "export * from './plugin.js';",
