@@ -1,5 +1,11 @@
 # @zhin.js/database
 
+## 1.2.14
+
+### Patch Changes
+
+- d6f6d7c: feat(ai): price every model request, split the spend by customer and refuse requests past `ai.budget` limits; the ledger lives in the project database, so several instances share one limit; scheduled jobs in a SQL database now keep the chat they were created in, so a due run also re-reads the creator's current role as documented
+
 ## 1.2.13
 
 ### Patch Changes

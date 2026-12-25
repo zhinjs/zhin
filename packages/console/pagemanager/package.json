@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/pagemanager",
-  "version": "1.3.23",
+  "version": "1.3.24",
   "description": "Zhin PageManager Host runtime: entries, esbuild pipeline (no UI; contract in @zhin.js/console/entries)",
   "type": "module",
   "exports": {
