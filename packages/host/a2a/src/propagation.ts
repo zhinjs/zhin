@@ -3,15 +3,18 @@
  * authority/budget snapshot attenuation helpers.
  */
 import {
+  ALL,
   BUDGET_KEYS,
   intersectScopes,
   minTrust,
   NONE,
+  only,
   resolveRemoteAuthorityCeiling,
   type AgentCeiling,
   type Authority,
   type BudgetAmounts,
   type EgressScope,
+  type NameScope,
   type RemoteAuthorityCeiling,
 } from '@zhin.js/harness';
 import { ServerCallContext, type ServerCallContextOptions } from '@a2a-js/sdk/server';
@@ -431,7 +434,15 @@ export function resolveMailboxTurnNetworkPolicy(
   return Object.freeze({ enabled: true, httpsOnly: true, allowedDomains: domains });
 }
 
-function sanitizeBudget(input: unknown): Partial<BudgetAmounts> | undefined {
+/** A tool scope received from a caller; anything but a well-formed scope grants no tool. */
+export function resolveInboundToolScope(scope: unknown): NameScope {
+  if (!isPlainRecord(scope)) return NONE;
+  if (scope.kind === 'all') return ALL;
+  if (scope.kind !== 'only' || !Array.isArray(scope.names)) return NONE;
+  return only(scope.names.filter((name): name is string => typeof name === 'string'));
+}
+
+export function sanitizeBudget(input: unknown): Partial<BudgetAmounts> | undefined {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
   const record = input as Record<string, unknown>;
   const out: Partial<Record<keyof BudgetAmounts, number>> = {};
@@ -462,6 +473,11 @@ export function capRemainingBudgetSnapshot(
     else if (bv !== undefined) out[key] = bv;
   }
   return Object.keys(out).length > 0 ? Object.freeze(out) : undefined;
+}
+
+/** Aborts when the granted wall time is over. */
+export function wallTimeSignal(wallMs: number): AbortSignal {
+  return AbortSignal.timeout(Math.min(Math.max(1, Math.ceil(wallMs)), 2_147_483_647));
 }
 
 function parseJsonObjectHeader(raw: string | null): Readonly<Record<string, unknown>> | undefined {
@@ -549,6 +565,7 @@ function mergeAuthorityCeilingSnapshots(
     ...b,
     ...a,
     egress: intersectRawEgress(a.egress, b.egress),
+    tools: intersectScopes(resolveInboundToolScope(a.tools), resolveInboundToolScope(b.tools)),
   });
 }
 

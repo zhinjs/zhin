@@ -43,8 +43,10 @@ export type ProviderBudgetReason =
   /** A cost limit applies but the model has no price, so the limit could not be enforced. */
   | 'unpriced'
   /** The spend ledger cannot be read or written while a limit applies. */
-  | 'ledger-unavailable';
-/** `ai.budget` refused a request before it was sent. `message` is safe to show users; `reason` is for operators. */
+  | 'ledger-unavailable'
+  /** The budget the caller of a delegated turn granted it is used up. */
+  | 'turn-tokens' | 'turn-model-calls';
+/** `ai.budget`, or a delegated turn's own budget, refused a request before it was sent. `message` is safe to show users; `reason` is for operators. */
 export class ProviderBudgetError extends ProviderAdmissionError {
   override name = 'ProviderBudgetError';
   constructor(readonly reason: ProviderBudgetReason, readonly customer?: string, options?: ErrorOptions) {

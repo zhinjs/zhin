@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { agentOperationResourcesToken, createAgentOperationFactory } from './operation-resources.js';
 import { conversationSpendTarget, runWithSpendTarget } from '../spend/target.js';
-import type { TurnEvent } from '../event/turn-event.js';
+import { TurnAllowance, runWithTurnAllowance } from '../turn/turn-allowance.js';
+import { scopeHas } from '@zhin.js/harness';
+import { isTurnTerminalEvent, type TurnEvent } from '../event/turn-event.js';
 import { hostProtectedPathsToken, type HostProtectedPaths } from '../security/host-config-paths.js';
 import { AgentUsageCollector, agentUsageStoreToken, type AgentUsageStore } from '../security/usage-store.js';
 import { escapeLogText, formatCompact, getLogger } from '@zhin.js/logger';
@@ -469,7 +471,9 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     // Work a turn starts on its own operations (memory, reviews) is spent for the same chat.
     const origin = request.origin;
     const chat = origin.kind === 'im' && origin.conversation ? conversationSpendTarget(origin.conversation, origin.endpoint, origin.platform) : undefined;
-    return runWithSpendTarget(chat, () => this.options.coordinator.runIntent(
+    const budget = request.policy.allowance?.budget;
+    const allowance = budget && new TurnAllowance(budget);
+    const run = () => runWithSpendTarget(chat, () => this.options.coordinator.runIntent(
       request.session.key,
       request.signal,
       intent,
@@ -481,8 +485,14 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
         selection,
         observe,
         admit,
+        allowance,
       ),
     ));
+    if (!allowance) return runWithTurnAllowance(undefined, run);
+    try {
+      const outcome = await runWithTurnAllowance(allowance, run);
+      return Object.freeze({ ...outcome, allowanceUse: allowance.spent });
+    } finally { allowance.close(); }
   }
 
   async #executeLeased(
@@ -492,6 +502,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     selection: AgentCapabilitySelection,
     observe?: TurnEventObserver,
     admit: () => void = () => undefined,
+    allowance?: TurnAllowance,
   ): Promise<TurnOutcome> {
     let active = true;
     let models: ModelExecutionScope | undefined;
@@ -548,11 +559,13 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
         permissionHost,
       );
       // #726: the initiator's trust level caps the turn (group members: no shell, writes or outbound).
+      // A delegated turn (A2A) additionally gets no tool its caller did not grant.
+      const grantedTools = request.policy.allowance?.tools;
       const allTools = [
         ...discovered.tools,
         ...(referenceCapability ? [referenceCapability] : []),
         ...mcpAccess.visible,
-      ];
+      ].filter(tool => !grantedTools || scopeHas(grantedTools, tool.name));
       const trust = applyTurnTrust(request, allTools);
       const capabilities = Object.freeze({
         ...discovered,
@@ -611,6 +624,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
           decision,
           admit,
           });
+          let settled = false;
           try {
             while (true) {
               const next = await stream.next();
@@ -618,12 +632,18 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
                 yield { type: 'decision_evaluation', ...observation };
               }
               if (next.done) return next.value;
-              yield next.value;
+              const event = allowance ? allowanceTerminal(next.value, allowance) : next.value;
+              settled ||= isTurnTerminalEvent(event);
+              yield event;
             }
           } catch (error) {
             // A later engine failure must not erase already completed decisions.
             for (const observation of drainAgentTurnDecisionObservations()) {
               yield { type: 'decision_evaluation', ...observation };
+            }
+            if (allowance?.refused && !settled && !turn.signal.aborted) {
+              yield allowanceTerminal({ type: 'error', error: error instanceof Error ? error : new Error(String(error)), recoverable: false }, allowance);
+              return undefined;
             }
             throw error;
           } finally {
@@ -783,6 +803,14 @@ export async function expandMcpTools(
     }
   }
   return expanded;
+}
+
+/** A model failure caused by the caller's budget ends the turn as such, not as an error or an apology line. */
+function allowanceTerminal(event: TurnEvent, allowance: TurnAllowance): TurnEvent {
+  const failed = event.type === 'error' || (event.type === 'turn_end' && event.modelFailure !== undefined);
+  if (!allowance.refused || !failed) return event;
+  return { type: 'budget_exceeded', budget: allowance.refused,
+    usage: event.type === 'turn_end' ? event.usage : { promptTokens: 0, completionTokens: 0, totalTokens: 0 } };
 }
 
 function createIngressTurn(
