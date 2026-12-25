@@ -9,8 +9,9 @@ import { deriveEntrylessPluginName, EntrylessPluginNameError, zhinExportTarget }
 import {
   CONVENTION_ASSET_DIRECTORIES,
   CONVENTION_FEATURE_PACKAGES,
-  conventionFeature,
+  conventionDirectoryFeatures,
   CONVENTION_SOURCE_DIRECTORIES,
+  findMisplacedCapabilityFiles,
 } from '../commands/new-plugin-manifest.js';
 import { filesWhitelistIncludes } from './files-whitelist.js';
 
@@ -217,6 +218,9 @@ function checkCapabilityFeatures(
   if (hooks.length > 0) {
     problems.warnings.push(`约定目录 hooks/ 目前没有官方 Feature 加载，其中的 defineHook() 不会执行：${hooks.join('、')}`);
   }
+  for (const { file, expected } of findMisplacedCapabilityFiles(pluginDirectory)) {
+    problems.warnings.push(`${file} 不会被加载：约定目录只识别 index 文件，请移到 ${expected}`);
+  }
   // With `zhin.features` omitted the Runtime infers every directory's Feature (manifest checks
   // require it to be a dependency); a written list is authoritative and can leave one uncovered.
   if (rawFeatures === undefined) return;
@@ -240,9 +244,9 @@ function checkCapabilityFeatures(
   }
   for (const directory of activeDirectories) {
     if (!CONVENTION_FEATURE_PACKAGES[directory]) continue;
-    const feature = conventionFeature(directory);
-    const label = feature.feature === undefined ? feature.package : `${feature.package}#${feature.feature}`;
-    if (!declaredFeatures.has(label)) {
+    for (const feature of conventionDirectoryFeatures(pluginDirectory, directory)) {
+      const label = feature.feature === undefined ? feature.package : `${feature.package}#${feature.feature}`;
+      if (declaredFeatures.has(label)) continue;
       const reference = feature.feature === undefined ? feature.package : `{ package: ${feature.package}, feature: ${feature.feature} }`;
       problems.warnings.push(`约定目录 ${directory}/ 存在能力源码，但 zhin.features 未声明 ${reference}（写了 features 时不做推断：声明它，或省略 features 交给约定目录推断）`);
     }

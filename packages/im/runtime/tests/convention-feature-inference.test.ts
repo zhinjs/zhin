@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   CONVENTION_FEATURE_PACKAGES,
+  conventionDiagnostics,
   conventionFeature,
+  findMisplacedCapabilityFiles,
   inferConventionFeatureReferences,
   NodePackageResolver,
   PackageResolutionError,
@@ -26,6 +28,7 @@ describe('convention Feature inference', () => {
       { package: '@zhin.js/command', directory: 'commands' },
       { package: '@zhin.js/tool', directory: 'tools' },
       { package: '@zhin.js/skill', directory: 'skills' },
+      { package: '@zhin.js/console', feature: 'page', optional: true, directory: 'pages' },
     ]);
     expect(CONVENTION_FEATURE_PACKAGES.middlewares).toBe('@zhin.js/middleware');
   });
@@ -50,6 +53,14 @@ describe('convention Feature inference', () => {
     expect(CONVENTION_FEATURE_PACKAGES.schedules).toBe('@zhin.js/core');
     expect(conventionFeature('schedules')).toEqual({ package: '@zhin.js/core', feature: 'schedule' });
     expect(conventionFeature('commands')).toEqual({ package: '@zhin.js/command' });
+  });
+
+  it('maps pages/nav and pages/footer to the layout provider of @zhin.js/console', async () => {
+    const page = { package: '@zhin.js/console', feature: 'page', optional: true, directory: 'pages' };
+    const layout = { ...page, feature: 'layout' };
+    expect(inferConventionFeatureReferences(await directoryWith(['pages/nav']), { type: 'plugin' })).toEqual([layout]);
+    expect(inferConventionFeatureReferences(await directoryWith(['pages/nav', 'pages/index']), { type: 'plugin' })).toEqual([page, layout]);
+    expect(inferConventionFeatureReferences(await directoryWith(['pages']), { type: 'plugin' })).toEqual([]);
   });
 
   it('does not infer when features is listed, even as an empty list', async () => {
@@ -133,6 +144,90 @@ describe('Project Graph with inferred Features', () => {
     const root = await project({ features: [] }, ['commands/demo']);
     const graph = await inspect(root);
     expect(graph.root.features).toEqual([]);
+  });
+});
+
+describe('convention diagnostics', () => {
+  const node = { name: 'demo', inferred: true, features: new Set<string>() };
+
+  it('names the directory whose Feature is not mounted and how to mount it', async () => {
+    const root = await directoryWith(['commands/demo', 'pages/index', 'agents/helper']);
+    expect(conventionDiagnostics({ ...node, root, features: new Set(['@zhin.js/command']) })).toEqual([
+      'demo: pages/ is not loaded because @zhin.js/console is not a dependency of the plugin; add it to peerDependencies (and install it).',
+    ]);
+    const listed = conventionDiagnostics({ ...node, root, inferred: false, features: new Set(['@zhin.js/command', '@zhin.js/agent#agent']) });
+    expect(listed).toEqual([expect.stringContaining('does not list { "package": "@zhin.js/console", "feature": "page" }')]);
+  });
+
+  it('says nothing about installed packages, isolated plugins and directories served by a local Feature', async () => {
+    const root = await directoryWith(['node_modules/demo/pages/index', 'pages/index']);
+    expect(conventionDiagnostics({ ...node, root: join(root, 'node_modules/demo') })).toEqual([]);
+    expect(conventionDiagnostics({ ...node, root, runtime: 'isolated' })).toEqual([]);
+    expect(conventionDiagnostics({ ...node, root, features: new Set(['@acme/pages']) })).toEqual([]);
+  });
+
+  it('finds capability files outside the layout and leaves helpers alone', async () => {
+    const root = await directoryWith([]);
+    const files: Record<string, string> = {
+      'commands/loose.ts': 'export default 1;',
+      'commands/other/main.ts': 'const a = 1;\nexport { a as default };',
+      'command/typo/index.ts': 'export default 1;',
+      'tools/index.ts': 'export default 1;',
+      'commands/shared.ts': 'export const helper = 1;',
+      'commands/ok/index.ts': 'export default 1;',
+      'commands/ok/parse.ts': 'export default 1;',
+      'commands/_draft.ts': 'export default 1;',
+      'commands/ok.test.ts': 'export default 1;',
+    };
+    for (const [file, content] of Object.entries(files)) {
+      await mkdir(join(root, file, '..'), { recursive: true });
+      await writeFile(join(root, file), content);
+    }
+    expect(findMisplacedCapabilityFiles(root)).toEqual([
+      { file: 'commands/loose.ts', expected: 'commands/loose/index.ts' },
+      { file: 'commands/other/main.ts', expected: 'commands/other/index.ts' },
+      { file: 'command/typo/index.ts', expected: 'commands/typo/index.ts' },
+      { file: 'tools/index.ts', expected: 'tools/<name>/index.ts' },
+    ]);
+  });
+
+  it('warns once while the project graph is built', async () => {
+    const root = await project({ features: [] }, ['commands/demo']);
+    const warnings: string[] = [];
+    const listener = (warning: Error & { code?: string }) => {
+      if (warning.code === 'ZHIN_CONVENTION_NOT_LOADED') warnings.push(warning.message);
+    };
+    process.on('warning', listener);
+    try {
+      const name = `@test/warned-${Date.now()}`;
+      const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
+      await writeJson(join(root, 'package.json'), { ...manifest, name });
+      await inspect(root);
+      await inspect(root);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(warnings).toEqual([expect.stringContaining(`${name}: commands/ is not loaded`)]);
+    } finally {
+      process.off('warning', listener);
+    }
+  });
+
+  it('loads the pages of a project that only depends on zhin.js', async () => {
+    const root = await directoryWith(['pages/index']);
+    await writeJson(join(root, 'package.json'), {
+      name: '@test/root', dependencies: { 'zhin.js': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin' },
+    });
+    await writeJson(join(root, 'packages/zhin/package.json'), {
+      name: 'zhin.js', dependencies: { '@zhin.js/console': 'workspace:*', '@zhin.js/core': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin' },
+    });
+    await writeJson(join(root, 'packages/core/package.json'), {
+      name: '@zhin.js/core', zhin: { protocol: 1, type: 'plugin', features: [] },
+    });
+    await writeJson(join(root, 'packages/console/package.json'), {
+      name: '@zhin.js/console',
+      zhin: { protocol: 1, type: 'feature', featureApi: '1.0.0', providers: { page: { entry: './page.ts' } } },
+    });
+    const graph = await inspect(await realpath(root));
+    expect(graph.root.features.map((item) => [item.package.name, item.provider.entry])).toEqual([['@zhin.js/console', './page.ts']]);
   });
 });
 

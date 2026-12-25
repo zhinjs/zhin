@@ -386,7 +386,7 @@ return segment.html({ html: await renderToHtml(node), width: 640, text: '服务�
 | 字段 | 说明 |
 | --- | --- |
 | `input` | 入站时是 `Message`；`target: 'outbound'` 时是可 `replace()` 的 `OutboundEnvelope` |
-| `config` | 本插件配置 |
+| `config` | 本插件配置；处理消息时是所在会话的[有效配置](./define-plugin.md#layered-config) |
 | `has(token)` | 检查可选的插件服务或 Host token 是否可用 |
 | `use(token)` | 取用插件服务 |
 | `session` | 入站消息绑定的单次平台操作视图（含 `adapter`、`endpoint`、`scene`、`sender`、`event`、`reply`） |

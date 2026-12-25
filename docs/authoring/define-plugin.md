@@ -201,7 +201,7 @@ export default definePlugin({
 - 没有配置 Schema 的插件也能用三级启停开关。
 - 项目数据库是 MongoDB、Redis 或内存方言时无法保存覆盖，写入会被拒绝。
 
-**3. 在代码里读取有效配置。** `context.config` 仍是全局视图，不含 `overrides`：
+**3. 在代码里读取有效配置。** 由消息触发的命令、中间件和消息处理器，参数里的 `config` 已经是消息所在会话的有效配置，直接用即可。`setup` 的 `context.config` 仍是全局视图，不含 `overrides`；定时任务、后台轮询和 Agent 工具自己用 `configFor` 读取：
 
 ```ts
 setup(context) {
@@ -279,6 +279,10 @@ export default command({
 - **表名**只在本插件内有效，Zhin 会自动映射为不冲突的物理表名，插件之间互不可见。
 
 `requires` 表示插件离开数据库就无法工作，缺失时拒绝启动。数据库可有可无时去掉 `requires`，在 `setup` 里先用 `context.resources.has(databaseHostToken)` 判断。
+
+**用会话或账号的 id 作键时，先用 `encodeStorageIdentity` 编码**（从 `zhin.js` 导入）。`conversation.endpoint.id` 这类 id 里可能有 NUL 字符：SQLite 会存下来，但读回时在 NUL 处截断，PostgreSQL 直接拒绝。写入和查询都用编码后的值，读回后用 `decodeStorageIdentity` 还原。写入未编码的值时，日志会按列提醒一次。
+
+事务保证几项写入要么都生效、要么都不生效，但不等于排队：MySQL 和 PostgreSQL 上两个事务可能同时读到旧值。需要防止时给键列加 `primary` 或 `unique`，冲突后重试。
 
 #### 给已有的表加一列 {#add-column}
 
@@ -556,13 +560,15 @@ Zhin 内部把每个版本称为一个 generation，详见 [Generation 生命周
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
 | `agents/` | `@zhin.js/agent`（`feature: 'agent'`，可选） |
+| `pages/` | `@zhin.js/console`（`feature: 'page'`，可选；`pages/nav`、`pages/footer` 对应 `feature: 'layout'`） |
 
 `hooks/` 不在表中：目前没有 Feature 包加载它，这个目录既不会推断出依赖，其中的 `defineHook()` 也不会执行。
 
 这张表在 `@zhin.js/runtime` 里只有一份（`CONVENTION_FEATURE_PACKAGES`，具名 provider 另见 `CONVENTION_FEATURES`），`zhin plugin check`、`zhin create` 与仓库检查脚本都读它。带 `feature` 的行引用的是该包 `zhin.providers` 里的具名 provider，推断结果写成 `{ package, feature }`。
 
-- **省略 `features`**：每个存在的目录都要求对应的 Feature 包。推断出的引用不带 `api` 范围，接受已安装的版本；包仍然要写进 `dependencies` / `peerDependencies`，找不到时与显式声明缺失一样报 `PackageResolutionError`，并在信息里写明是哪个目录推断出来的。例外是标“可选”的三个目录：它们的 provider 在可选安装档位 `@zhin.js/agent` 里，推断出的引用带 `optional`，项目没装 Agent 时跳过该目录（插件通常把 `@zhin.js/agent` 写成可选 peer）。
-- **写了 `features`**（哪怕是 `[]`）：列表就是全部，不做推断，行为与以前完全一致。列表里的条目原样生效（保留 `api` 与 `optional`），没列出的目录不会挂载对应 Feature（`zhin plugin check` 会警告）。
+- **省略 `features`**：每个存在的目录都要求对应的 Feature 包。推断出的引用不带 `api` 范围，接受已安装的版本；包仍然要写进 `dependencies` / `peerDependencies`，找不到时与显式声明缺失一样报 `PackageResolutionError`，并在信息里写明是哪个目录推断出来的。例外是标“可选”的目录，推断出的引用带 `optional`，找不到包时跳过该目录：前三个的 provider 在可选安装档位 `@zhin.js/agent` 里（插件通常把它写成可选 peer）；`pages/` 需要插件把 `@zhin.js/console` 写进 peerDependencies，项目自己的 `pages/` 用 `zhin.js` 带的那一份，不用另写。
+- **写了 `features`**（哪怕是 `[]`）：列表就是全部，不做推断，行为与以前完全一致。列表里的条目原样生效（保留 `api` 与 `optional`），没列出的目录不会挂载对应 Feature。
+- 本地插件的约定目录没有被加载，或文件放错了位置（例如 `commands/hello.ts`，应为 `commands/hello/index.ts`）时，启动日志会有 `ZHIN_CONVENTION_NOT_LOADED` 警告，`zhin plugin check` 也会列出。
 - Root 从 `zhin.js` / `@zhin.js/core` 继承的 Stable Features 优先于推断；`platformFeatures` 的语义不变。
 - `runtime: "isolated"` 的插件不做推断（隔离插件不能挂载 Host Feature）。
 - 想**固定 `api` 范围**、把某个 Feature 标成 `optional`，或者 Feature 由同名之外的包（如 workspace 里的本地 Feature）提供时，显式写 `features`。

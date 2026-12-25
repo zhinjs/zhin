@@ -71,7 +71,7 @@ await expect(runPluginSetup(plugin, { config: { limit: 0 } }))
 | --- | --- |
 | `fake.context` / `resources` / `lifecycle` / `handoff` / `signal` | 传给 `setup` 的各部分 |
 | `fake.database` / `schedule` / `outbound` | 与 `resources.use(token)` 拿到的是同一个外观 |
-| `fake.rows(name)` | 读取插件 `define(name)` 建的表（内存实现，`where` 只支持等值） |
+| `fake.rows(name)` | 读取插件 `define(name)` 建的表（内存实现，`where` 只支持等值；支持 `transaction()`，回调抛错时撤销） |
 | `fake.sent` | 记录所有主动发送（`send`、`sendTarget`、反应、撤回、编辑、输入中），`sendTarget` 带发送方插件 |
 | `fake.outboundHost.failNext(error)` | 让下一次发送失败，用来测失败路径 |
 | `fake.clock` | `advance(ms)` 推进并按时间顺序执行到期任务；`set(time)` 只改时间不触发 |

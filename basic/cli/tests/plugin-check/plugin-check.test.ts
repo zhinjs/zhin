@@ -49,7 +49,7 @@ function healthyPlugin(manifest: Record<string, unknown> = scaffoldManifest()): 
   return createPluginDirectory({
     'package.json': JSON.stringify(manifest),
     'plugin.ts': "export default {};\n",
-    'commands/hello.ts': "export default {};\n",
+    'commands/hello/index.ts': "export default {};\n",
     'skills/greet/SKILL.md': '# greet\n',
     'src/index.ts': 'export {};\n',
     'tests/plugin.test.ts': '',
@@ -87,6 +87,23 @@ describe('plugin source checks', () => {
 
     expect(problems.errors).toEqual([]);
     expect(result).toEqual({ errors: [], warnings: [] });
+  });
+
+  it('warns about pages/ missing from a written features list and about misplaced files', () => {
+    const manifest = scaffoldManifest();
+    (manifest.zhin as Record<string, unknown>).features = [{ package: '@zhin.js/command' }, { package: '@zhin.js/skill' }];
+    const directory = healthyPlugin(manifest);
+    for (const file of ['pages/index/index.ts', 'commands/loose.ts']) {
+      fs.mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
+      fs.writeFileSync(path.join(directory, file), 'export default {};\n');
+    }
+
+    const result = checkPluginSource(directory, manifest);
+
+    expect(result.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('{ package: @zhin.js/console, feature: page }'),
+      expect.stringContaining('commands/loose.ts 不会被加载'),
+    ]));
   });
 
   it('reports a TypeScript entry, an uncovered entry and an uncovered convention directory', () => {
@@ -249,11 +266,11 @@ describe('pack checks', () => {
 
     const missing = findMissingConventionFiles(directory, ['package.json', 'plugin.js']);
     expect(missing.errors).toEqual([
-      'commands/hello.ts 没有打包对应的 commands/hello.js（prepack 未生成，或 files 未包含）',
+      'commands/hello/index.ts 没有打包对应的 commands/hello/index.js（prepack 未生成，或 files 未包含）',
       expect.stringContaining('skills/greet/SKILL.md'),
     ]);
 
-    const complete = findMissingConventionFiles(directory, ['plugin.js', 'commands/hello.js', 'skills/greet/SKILL.md']);
+    const complete = findMissingConventionFiles(directory, ['plugin.js', 'commands/hello/index.js', 'skills/greet/SKILL.md']);
     expect(complete).toEqual({ errors: [], warnings: [] });
   });
 

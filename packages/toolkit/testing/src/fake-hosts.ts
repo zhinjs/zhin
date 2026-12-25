@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
-  DatabaseHost, DatabaseHostModel, DatabaseHostSelection, DeliveryTarget, JsonValue,
+  DatabaseHost, DatabaseHostModel, DatabaseHostSelection, DatabaseHostTransaction, DeliveryTarget, JsonValue,
   OutboundEditInput, OutboundReactionInput, OutboundRecallInput, OutboundRootHost, OutboundSendInput,
   Locale, OutboundTypingInput, PersistentStatePort, PluginId, StateRecord, StateScope,
 } from 'zhin.js/plugin-runtime';
@@ -9,7 +9,7 @@ type Row = Record<string, unknown>;
 const matches = (row: Row, query: Row): boolean => Object.entries(query).every(([k, v]) => row[k] === v);
 
 class MemoryModel implements DatabaseHostModel {
-  readonly rows: Row[] = [];
+  rows: Row[] = [];
 
   select<Fields extends string[]>(...fields: Fields): DatabaseHostSelection {
     let query: Row = {};
@@ -66,17 +66,37 @@ class MemoryState implements PersistentStatePort {
 /**
  * Process-wide in-memory Database Host. Tables appear on `define()` (plugins define in `setup`);
  * `where` is equality-only, there are no SQL semantics. `state` is a real compare-exchange port, so
- * `PluginStateStore` behaves as in production (TTL uses the real `Date.now()`).
+ * `PluginStateStore` behaves as in production (TTL uses the real `Date.now()`). Transactions run one
+ * after another and restore every table when the callback throws.
  */
 export class FakeDatabaseRootHost implements DatabaseHost {
   readonly dialect = 'memory';
   started = true;
   readonly state: PersistentStatePort = new MemoryState();
   readonly #models = new Map<string, MemoryModel>();
+  #lastTransaction: Promise<unknown> = Promise.resolve();
   readonly models = { get: (name: string): DatabaseHostModel | undefined => this.#models.get(name) };
 
   define(name: string, _definition: Record<string, unknown>): void {
     if (!this.#models.has(name)) this.#models.set(name, new MemoryModel());
+  }
+  transaction<T>(callback: (transaction: DatabaseHostTransaction) => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      const before = [...this.#models.values()].map((model) => [model, model.rows.map(row => ({ ...row }))] as const);
+      try {
+        return await callback({ model: (name) => {
+          const model = this.#models.get(name);
+          if (!model) throw new Error(`Table '${name}' is not registered`);
+          return model;
+        } });
+      } catch (error) {
+        for (const [model, rows] of before) model.rows = rows;
+        throw error;
+      }
+    };
+    const result = this.#lastTransaction.then(run);
+    this.#lastTransaction = result.catch(() => undefined);
+    return result;
   }
   tables(): readonly string[] { return [...this.#models.keys()]; }
   getRawDatabase(): undefined { return undefined; }
