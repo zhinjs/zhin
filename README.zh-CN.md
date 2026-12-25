@@ -223,7 +223,7 @@ pnpm install && pnpm dev
 
 | 档位 | 含义 | 适配器 |
 |------|------|--------|
-| **Stable** | 每次改动都在 CI 里跑通收发 | Sandbox（本地测试用，不连真实平台） |
+| **Stable** | CI 持续验证收发 | Sandbox（本地测试用，不连真实平台） |
 | **Advanced** | 维护者常用，有集成测试；上线前请用自己的账号验收一遍 | QQ 官方、ICQQ、OneBot v11、Discord、Telegram、Slack、KOOK、钉钉、飞书、微信公众号 |
 | **Experimental** | 能否用好取决于你的部署环境，需要自行验证 | NapCat、OneBot v12、Milky、Satori、企业微信、微信 iLink、微信 iPad、LINE、Email、GitHub、Bilibili 评论、Bilibili 直播弹幕、掘金评论、抖音直播弹幕 |
 

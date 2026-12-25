@@ -56,12 +56,12 @@ Creating or starting a project says Node.js >=22.19.0 is required. Earlier scaff
 
 ### Symptom
 
-`zhin start` fails and says port 8068 is already used by another program.
+`zhin start` fails and says port 127.0.0.1:8068 is already used by another program.
 
 ### Cause
 
-- Another Zhin project, or a gateway started earlier for this project, is still running.
-- Another program uses the same port.
+- Another Zhin project is still running.
+- Another program uses the same port, or an old gateway process of this project is still there but no longer answers `zhin status`.
 
 ### Action
 

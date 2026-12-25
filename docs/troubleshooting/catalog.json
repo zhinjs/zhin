@@ -20,10 +20,10 @@
     {
       "id": "port-in-use",
       "title": { "zh": "启动时提示端口已被占用", "en": "Startup says the port is already in use" },
-      "symptom": { "zh": "`zhin start` 失败，提示「端口 8068 已被其他程序占用」。", "en": "`zhin start` fails and says port 8068 is already used by another program." },
+      "symptom": { "zh": "`zhin start` 失败，提示「端口 127.0.0.1:8068 已被其他程序占用」。", "en": "`zhin start` fails and says port 127.0.0.1:8068 is already used by another program." },
       "causes": [
-        { "zh": "另一个 Zhin 项目，或这个项目之前启动的网关，还在运行。", "en": "Another Zhin project, or a gateway started earlier for this project, is still running." },
-        { "zh": "其他程序占用了同一个端口。", "en": "Another program uses the same port." }
+        { "zh": "另一个 Zhin 项目还在运行。", "en": "Another Zhin project is still running." },
+        { "zh": "其他程序占用了同一个端口，也可能是本项目的旧网关进程还在，但已经无法通过 `zhin status` 联系上。", "en": "Another program uses the same port, or an old gateway process of this project is still there but no longer answers `zhin status`." }
       ],
       "actions": [
         { "zh": "在之前启动过的项目目录里运行 `npx zhin status`，需要时用 `npx zhin stop` 停止。", "en": "Run `npx zhin status` in the project you started earlier, and `npx zhin stop` if it is still running." },

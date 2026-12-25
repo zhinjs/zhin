@@ -223,7 +223,7 @@ pnpm install && pnpm dev
 
 | Tier | What it means | Adapters |
 |------|---------------|----------|
-| **Stable** | Send and receive are exercised in CI on every change | Sandbox (local testing, no real platform) |
+| **Stable** | Send and receive are verified continuously in CI | Sandbox (local testing, no real platform) |
 | **Advanced** | Used regularly by the maintainers, with integration tests; verify with your own account before production | QQ Official, ICQQ, OneBot v11, Discord, Telegram, Slack, KOOK, DingTalk, Lark, WeChat MP |
 | **Experimental** | Depends heavily on your deployment; verify it yourself | NapCat, OneBot v12, Milky, Satori, WeCom, WeChat iLink, iPad WeChat, LINE, Email, GitHub, Bilibili comments, Bilibili Live, Juejin comments, Douyin Live |
 

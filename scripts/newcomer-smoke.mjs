@@ -8,8 +8,9 @@
  *
  * 用法：node scripts/newcomer-smoke.mjs [--version=latest] [--json=结果文件]
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -30,12 +31,23 @@ for (const argument of process.argv.slice(2)) {
 if (!/^[\w.-]+$/u.test(options.version)) throw new Error(`版本号不合法：${options.version}`);
 
 const windows = process.platform === 'win32';
-const root = await mkdtemp(path.join(tmpdir(), 'zhin-newcomer-'));
+// Windows 的 TEMP 常是 8.3 短路径（C:\\Users\\RUNNER~1\\…），新人不会在那里建项目，这里展开成真实路径。
+const root = realpathSync.native(await mkdtemp(path.join(tmpdir(), 'zhin-newcomer-')));
 const project = path.join(root, 'my-bot');
 const env = { ...process.env, NO_COLOR: '1' };
 const steps = [];
 let port;
 let session;
+
+/** 超时时连同孙进程（npm → create-zhin → pnpm）一起结束，否则它们会继续写临时目录。 */
+function killTree(child) {
+  if (windows) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* 已经退出 */ }
+  }
+  child.stdout.destroy();
+  child.stderr.destroy();
+}
 
 /** 运行一条命令；退出码非 0 或超时时抛出，并带上输出末尾。 */
 function run(command, args, { cwd = project, timeoutMs = 60_000 } = {}) {
@@ -44,7 +56,7 @@ function run(command, args, { cwd = project, timeoutMs = 60_000 } = {}) {
     const useShell = windows && command !== process.execPath;
     const child = useShell
       ? spawn([command, ...args].join(' '), { cwd, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
-      : spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+      : spawn(command, args, { cwd, env, detached: !windows, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     for (const stream of [child.stdout, child.stderr]) {
       stream.setEncoding('utf8');
@@ -52,7 +64,7 @@ function run(command, args, { cwd = project, timeoutMs = 60_000 } = {}) {
     }
     const label = `${path.basename(command)} ${args.join(' ')}`;
     const timer = setTimeout(() => {
-      child.kill();
+      killTree(child);
       reject(new Error(`${label} 超过 ${timeoutMs / 1000} 秒未结束\n${output.slice(-4000)}`));
     }, timeoutMs);
     child.once('error', (error) => { clearTimeout(timer); reject(error); });

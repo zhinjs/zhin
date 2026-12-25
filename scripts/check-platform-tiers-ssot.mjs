@@ -114,14 +114,23 @@ for (const prefix of ['/adapters/', '/en/adapters/']) {
     }
   }
 }
-for (const rel of ['README.md', 'README.zh-CN.md']) {
+/** English README names where they differ from the SSOT label. */
+const ENGLISH_LABELS = {
+  qq: 'QQ Official', dingtalk: 'DingTalk', lark: 'Lark', 'wechat-mp': 'WeChat MP', wecom: 'WeCom',
+  'weixin-ilink': 'WeChat iLink', 'ipad-wechat': 'iPad WeChat', bilibili: 'Bilibili comments',
+  'bilibili-live': 'Bilibili Live', juejin: 'Juejin comments', 'douyin-live': 'Douyin Live',
+};
+const withoutParentheses = (text) => text.replace(/[（(][^）)]*[）)]/g, '').trim();
+for (const [rel, labels] of [['README.md', ENGLISH_LABELS], ['README.zh-CN.md', {}]]) {
   const readme = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
   for (const tier of ['Stable', 'PlatformStable', 'Advanced', 'Experimental']) {
-    const expected = slugsForTier(tier).length;
+    const expected = slugsForTier(tier).map((slug) => labels[slug] ?? withoutParentheses(ADAPTER_META[slug].label));
     const row = readme.match(new RegExp(`^\\| \\*\\*${tierDisplayName(tier)}\\*\\* \\|[^|]*\\|([^|]*)\\|$`, 'm'));
-    const listed = row ? row[1].replace(/[（(][^）)]*[）)]/g, '').split(/[、,]/).filter((name) => name.trim()).length : 0;
-    if (listed !== expected) {
-      errors.push(`${rel}: ${tierDisplayName(tier)} row lists ${listed} adapters, SSOT has ${expected}`);
+    const listed = row ? withoutParentheses(row[1]).split(/[、,]/).map((name) => name.trim()).filter(Boolean) : [];
+    const missing = expected.filter((name) => !listed.includes(name));
+    const extra = listed.filter((name) => !expected.includes(name));
+    if (missing.length || extra.length) {
+      errors.push(`${rel}: ${tierDisplayName(tier)} row differs from SSOT (missing: ${missing.join(', ') || '-'}; extra: ${extra.join(', ') || '-'})`);
     }
   }
 }
