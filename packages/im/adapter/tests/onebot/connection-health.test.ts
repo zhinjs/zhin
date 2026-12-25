@@ -84,6 +84,37 @@ describe('OneBot connection health', () => {
     expect(asking.health.transportState('open')).toBe('closed');
   });
 
+  it('asks about recovery at once although chat stays busy', async () => {
+    let online = false;
+    const { health } = setup(async () => ({ online }));
+    health.connected();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(health.transportState('open')).toBe('closed');
+    online = true;
+    for (let at = 0; at < 6_000; at += 1_000) { health.observe({ post_type: 'message' }); await vi.advanceTimersByTimeAsync(1_000); }
+    expect(health.transportState('open')).toBe('open');
+  });
+
+  it('assumes a kicked account is still offline after a reconnect until the peer says otherwise', async () => {
+    const answers: Array<() => Promise<unknown>> = [async () => ({ online: true }), async () => { throw new Error('unsupported'); }];
+    for (const answer of answers) {
+      const { health } = setup(answer);
+      health.connected(); health.observe(kicked); health.disconnected();
+      expect(health.issue).toBeUndefined();
+      health.connected();
+      expect(health.transportState('open')).toBe('closed');
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(health.transportState('open')).toBe('open');
+    }
+  });
+
+  it('reports the account named by the events once, and again when it changes', () => {
+    const onAccount = vi.fn();
+    const health = createOneBotConnectionHealth({ peer: 'NapCat', log: vi.fn(), onAccount });
+    for (const self_id of [10001, '10001', 0, undefined, 20002]) health.observe({ ...heartbeat(true), self_id });
+    expect(onAccount.mock.calls).toEqual([['10001'], ['20002']]);
+  });
+
   it('keeps one steady refused state across the reconnect loop of a wrong token', () => {
     const { health, log } = setup();
     for (let round = 0; round < 3; round += 1) {

@@ -138,6 +138,12 @@ function logIdentityFailure(
   }));
 }
 
+/** The platform's own words for the operator (read by shape: it may use another copy of this package). */
+function operatorMessageOf(cause: unknown): string | undefined {
+  const text = cause instanceof Error ? (cause as { operatorMessage?: unknown }).operatorMessage : undefined;
+  return typeof text === 'string' && text ? text : undefined;
+}
+
 /** What the person editing the account can do about each refusal. */
 const IDENTITY_TEXT = Object.freeze({
   nextUnreachable: '用新填的信息连不上，没有保存。请检查填写的内容，并确认对方程序正在运行',
@@ -206,7 +212,7 @@ export async function sameConfigurationIdentity<Config>(input: {
       if (AdapterIdentityUnsupportedError.is(cause)) throw cause;
       logIdentityFailure(input, resolvedSecrets, cause);
       throw new AdapterManagementError('unavailable', 'Account identity verification failed; configuration was not saved',
-        { cause, operatorMessage: IDENTITY_TEXT.nextUnreachable });
+        { cause, operatorMessage: operatorMessageOf(cause) ?? IDENTITY_TEXT.nextUnreachable });
     }
     signal.throwIfAborted();
     if (next === undefined) {

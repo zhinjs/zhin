@@ -711,7 +711,7 @@ export default function Onebot11Workbench(props: Onebot11WorkbenchProps = {}) {
           : card.startPhase === 'failed'
             ? t('启动失败')
             : card.desiredEnabled
-              ? card.mode === 'wss' ? t('等待连接') : t('离线')
+              ? card.mode === 'wss' && !card.failureMessage ? t('等待连接') : t('离线')
               : t('已停止');
     return { tone, word };
   };
@@ -818,7 +818,7 @@ export default function Onebot11Workbench(props: Onebot11WorkbenchProps = {}) {
     ? stats.issues > 0
       ? t('{0} 在线 · {1} 异常', stats.online, stats.issues)
       : t('{0} / {1} 在线', stats.online, accountCards.length)
-    : t('暂无桥接实例');
+    : loading ? t('加载中…') : t('暂无桥接实例');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
     ? {
@@ -1120,9 +1120,9 @@ export default function Onebot11Workbench(props: Onebot11WorkbenchProps = {}) {
         emptyGuide={(
           <AdapterEmptyGuide
             icon={<Bot className="size-5" />}
-            title={t('尚未配置 OneBot 11 桥接实例')}
-            description={t('通过右侧抽屉新增正向 WS 或反向 WS 接入实例，支持多协议端共存。')}
-            actionLabel={runtime?.canManage ? t('添加账号') : undefined}
+            title={loading ? t('加载中…') : t('尚未配置 OneBot 11 桥接实例')}
+            description={loading ? undefined : t('通过右侧抽屉新增正向 WS 或反向 WS 接入实例，支持多协议端共存。')}
+            actionLabel={!loading && runtime?.canManage ? t('添加账号') : undefined}
             onAction={runtime?.canManage ? () => openAddDrawer(previewMode) : undefined}
           />
         )}

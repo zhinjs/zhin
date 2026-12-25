@@ -1,3 +1,4 @@
+import { AdapterManagementError } from '../adapter-types.js';
 import type { EndpointConnectionIssue, EndpointTransportState } from '../endpoint-contract.js';
 
 /**
@@ -13,6 +14,8 @@ export interface OneBotConnectionHealthOptions {
   readonly peer: string;
   /** Read-only status query (`get_status`), used after connecting and while the account is offline. */
   readonly query?: () => Promise<unknown>;
+  /** The peer's events name the logged-in account (`self_id`); called when it is first seen or changes. */
+  readonly onAccount?: (userId: string) => void;
   readonly log: (level: 'info' | 'warn', fields: Readonly<Record<string, string | number | boolean>>) => void;
   readonly now?: () => number;
 }
@@ -44,6 +47,25 @@ const OFFLINE_RECHECK_MS = 30_000;
 /** OneBot 11 authentication retcodes: missing (1401) and wrong (1403) `access_token`. */
 const REFUSED_RETCODES: ReadonlySet<unknown> = new Set([1401, 1403]);
 
+/** A peer's answer to a wrong or missing `access_token` (sent right after accepting the socket). */
+export function isOneBotTokenRefusal(frame: unknown): boolean {
+  if (!frame || typeof frame !== 'object') return false;
+  const { post_type, status, retcode } = frame as Readonly<Record<string, unknown>>;
+  return post_type === undefined && status === 'failed' && REFUSED_RETCODES.has(retcode);
+}
+
+const refusedText = (peer: string) => `${peer} 拒绝了连接：access_token 不对，请填和 ${peer} 里一样的 token`;
+
+/**
+ * Identity probe failure as an operator error: the peer refused the token (answered so, or answered
+ * the upgrade with 401 / 403). Anything else is returned unchanged.
+ */
+export function oneBotProbeError(peer: string, error: unknown, refused: boolean): unknown {
+  const status = error instanceof Error && /^Unexpected server response: 40[13]$/u.test(error.message);
+  if (!refused && !status) return error;
+  return new AdapterManagementError('unavailable', 'OneBot peer refused the access token', { cause: error, operatorMessage: refusedText(peer) });
+}
+
 /** Classifies a peer that failed the check, from what it presented. Never returns the token. */
 export function oneBotPeerRefusal(
   accessToken: string | undefined,
@@ -60,7 +82,7 @@ export function oneBotPeerRefusal(
 }
 
 export function createOneBotConnectionHealth(options: OneBotConnectionHealthOptions): OneBotConnectionHealth {
-  const { peer, query, log } = options;
+  const { peer, query, log, onAccount } = options;
   const now = options.now ?? Date.now;
   let live = false;
   /** Invalidates queries of an earlier connection. */
@@ -69,15 +91,22 @@ export function createOneBotConnectionHealth(options: OneBotConnectionHealthOpti
   let refusal: EndpointConnectionIssue | undefined;
   let lastRefusalLog: { readonly code: string; readonly at: number } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timerDueAt = 0;
+  /** Offline when the last connection ended: assumed until the new one gives evidence. */
+  let offlineBefore: EndpointConnectionIssue | undefined;
+  let assumed = false;
+  let account: string | undefined;
 
   const clearTimer = () => { clearTimeout(timer); timer = undefined; };
   const schedule = (delayMs: number) => {
     if (!query || !live) return;
     clearTimer();
+    timerDueAt = now() + delayMs;
     timer = setTimeout(() => { timer = undefined; void check(); }, delayMs);
     timer.unref?.();
   };
   const setOnline = (online: boolean, detail?: string) => {
+    assumed = false;
     if (online) {
       if (!offline) return;
       offline = undefined;
@@ -102,6 +131,8 @@ export function createOneBotConnectionHealth(options: OneBotConnectionHealthOpti
     if (asked !== epoch || !live) return;
     if (answered) refusal = undefined;
     if (online !== undefined) setOnline(online);
+    // Nobody confirms the state of the earlier connection: do not hold it against this one.
+    else if (assumed) setOnline(true);
     if (offline) schedule(OFFLINE_RECHECK_MS);
   };
   const refuse = (code: string, category: EndpointConnectionIssue['category'], message: string) => {
@@ -127,7 +158,9 @@ export function createOneBotConnectionHealth(options: OneBotConnectionHealthOpti
     connected() {
       epoch += 1;
       live = true;
-      offline = undefined;
+      offline = query ? offlineBefore : undefined;
+      assumed = offline !== undefined;
+      offlineBefore = undefined;
       // An inbound peer that got here passed the check; a peer's own refusal follows the handshake,
       // so it stays until a frame proves otherwise.
       if (refusal?.code !== 'peer_refused_token') refusal = undefined;
@@ -136,6 +169,7 @@ export function createOneBotConnectionHealth(options: OneBotConnectionHealthOpti
     disconnected() {
       epoch += 1;
       live = false;
+      offlineBefore = offline ?? offlineBefore;
       offline = undefined;
       clearTimer();
     },
@@ -143,11 +177,13 @@ export function createOneBotConnectionHealth(options: OneBotConnectionHealthOpti
       if (!frame || typeof frame !== 'object') return false;
       const event = frame as Readonly<Record<string, unknown>>;
       if (event.post_type === undefined) {
-        if (event.status !== 'failed' || !REFUSED_RETCODES.has(event.retcode)) return false;
-        refuse('peer_refused_token', 'auth', `${peer} 拒绝了连接：access_token 不对，请填和 ${peer} 里一样的 token`);
+        if (!isOneBotTokenRefusal(event)) return false;
+        refuse('peer_refused_token', 'auth', refusedText(peer));
         return true;
       }
       refusal = undefined;
+      const self = readAccount(event.self_id);
+      if (self !== undefined && self !== account) { account = self; onAccount?.(self); }
       if (event.post_type === 'meta_event') {
         const online = readOnline(event.status);
         if (online !== undefined) setOnline(online);
@@ -156,7 +192,9 @@ export function createOneBotConnectionHealth(options: OneBotConnectionHealthOpti
         else if (event.notice_type === 'bot_online') setOnline(true);
       } else if (event.post_type === 'message' && offline) {
         // A late message can still be in flight right after a kick: ask when the peer can be asked.
-        if (query) schedule(CONNECT_CHECK_MS); else setOnline(true);
+        // A busy chat must not keep pushing that question back.
+        if (!query) setOnline(true);
+        else if (!timer || timerDueAt - now() > CONNECT_CHECK_MS) schedule(CONNECT_CHECK_MS);
       }
       return false;
     },
@@ -172,6 +210,11 @@ export function createOneBotConnectionHealth(options: OneBotConnectionHealthOpti
       }
     },
   });
+}
+
+function readAccount(value: unknown): string | undefined {
+  const id = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';
+  return /^[1-9]\d*$/u.test(id) ? id : undefined;
 }
 
 function readOnline(status: unknown): boolean | undefined {

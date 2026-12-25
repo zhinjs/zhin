@@ -76,7 +76,7 @@ export function prepareConsoleAdapterMutation(spec: AdapterConsoleSpec, call: Pl
   if (!Object.hasOwn(input, 'expectedRevision') || !(revision === null || (typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0))) {
     throw new PluginConsoleRpcError('invalid_input', '需要 expectedRevision（null 或整数）');
   }
-  if (revision !== adapter.revision) throw new PluginConsoleRpcError('conflict', '账号配置已变化，请刷新清单');
+  if (!adapter.isCurrentRevision(revision as number | null)) throw new PluginConsoleRpcError('conflict', '账号配置已变化，请刷新清单');
   if (adapter.needsMigration) {
     if (!runtime.operator) throw new PluginConsoleRpcError('forbidden', '首次迁移需要管理员确认');
     if (input.confirmMigration !== true) throw new PluginConsoleRpcError('conflict', '请先确认迁移当前账号清单；将保留原身份和历史');

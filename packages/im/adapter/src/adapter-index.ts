@@ -444,7 +444,8 @@ export class AdapterIndex {
         capabilities: record.capabilities,
         operations: record.operations,
         admitted: record.open && !record.stopped,
-        transportState: record.stopped ? 'stopped' : (record.endpoint ? endpointRuntimeOf(record.endpoint).transportState : undefined) ?? 'unknown',
+        // A failed start leaves a stopped Endpoint behind, but nobody switched the account off.
+        transportState: record.stopped ? (record.startPhase ? 'closed' : 'stopped') : (record.endpoint ? endpointRuntimeOf(record.endpoint).transportState : undefined) ?? 'unknown',
         eventDiagnostics: (record.endpoint ? endpointRuntimeOf(record.endpoint).eventDiagnostics : undefined) ?? Object.freeze({ buffered: 0, dropped: 0, dispatchFailures: 0 }),
         connected,
         status: connected ? 'online' as const : 'offline' as const,

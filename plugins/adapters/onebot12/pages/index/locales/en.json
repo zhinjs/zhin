@@ -189,5 +189,7 @@
   "账号启动失败": "The account failed to start",
   "拒绝了 OneBot 程序 的连接：没有设置 access_token 时只接受本机连接，请在两边填上同一个 access_token": "Refused the OneBot program: without an access_token only local connections are accepted. Set the same access_token on both sides",
   "拒绝了 OneBot 程序 的连接：对方没有带 access_token，请把这里的 access_token 填到 OneBot 程序 里": "Refused the OneBot program: it sent no access_token. Enter the access_token from here in the OneBot program",
-  "拒绝了 OneBot 程序 的连接：对方的 access_token 和这里填的不一样": "Refused the OneBot program: its access_token differs from the one entered here"
+  "拒绝了 OneBot 程序 的连接：对方的 access_token 和这里填的不一样": "Refused the OneBot program: its access_token differs from the one entered here",
+  "通道可达": "Channel reachable",
+  "通道不可达": "Channel unreachable"
 }

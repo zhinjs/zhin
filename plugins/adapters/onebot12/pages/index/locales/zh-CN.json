@@ -189,5 +189,7 @@
   "账号启动失败": "账号启动失败",
   "拒绝了 OneBot 程序 的连接：没有设置 access_token 时只接受本机连接，请在两边填上同一个 access_token": "拒绝了 OneBot 程序 的连接：没有设置 access_token 时只接受本机连接，请在两边填上同一个 access_token",
   "拒绝了 OneBot 程序 的连接：对方没有带 access_token，请把这里的 access_token 填到 OneBot 程序 里": "拒绝了 OneBot 程序 的连接：对方没有带 access_token，请把这里的 access_token 填到 OneBot 程序 里",
-  "拒绝了 OneBot 程序 的连接：对方的 access_token 和这里填的不一样": "拒绝了 OneBot 程序 的连接：对方的 access_token 和这里填的不一样"
+  "拒绝了 OneBot 程序 的连接：对方的 access_token 和这里填的不一样": "拒绝了 OneBot 程序 的连接：对方的 access_token 和这里填的不一样",
+  "通道可达": "通道可达",
+  "通道不可达": "通道不可达"
 }

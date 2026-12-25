@@ -746,7 +746,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
           : card.startPhase === 'failed'
             ? t('启动失败')
             : card.desiredEnabled
-              ? card.mode === 'wss' ? t('等待连接') : t('离线')
+              ? card.mode === 'wss' && !card.failureMessage ? t('等待连接') : t('离线')
               : t('已停止');
     return { tone, word };
   };
@@ -887,7 +887,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
     ? stats.issues > 0
       ? t('{0} 在线 · {1} 异常', stats.online, stats.issues)
       : t('{0} / {1} 在线', stats.online, accountCards.length)
-    : t('暂无桥接实例');
+    : loading ? t('加载中…') : t('暂无桥接实例');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
     ? {
@@ -1218,9 +1218,9 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
         emptyGuide={(
           <AdapterEmptyGuide
             icon={<Bot className="size-5" />}
-            title={t('暂无桥接实例')}
-            description={t('请选定所属 platform 与 user_id，通过右上角按钮添加第一个 OneBot 12 桥接。')}
-            actionLabel={runtime?.canManage ? t('添加账号') : undefined}
+            title={loading ? t('加载中…') : t('暂无桥接实例')}
+            description={loading ? undefined : t('请选定所属 platform 与 user_id，通过右上角按钮添加第一个 OneBot 12 桥接。')}
+            actionLabel={!loading && runtime?.canManage ? t('添加账号') : undefined}
             onAction={runtime?.canManage ? () => openAddDrawer(previewMode) : undefined}
           />
         )}

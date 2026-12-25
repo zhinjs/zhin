@@ -75,6 +75,7 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
     this.#options = options;
     this.#health = createOneBotConnectionHealth({
       peer: 'NapCat',
+      onAccount: id => this[endpointSpec].reportSelfUserId(id),
       ...(options.probeLoginInfo ? { query: () => this.requestApi({ action: 'get_status' }) } : {}),
       log: (level, fields) => this.#logger[level](formatCompact({ ...fields, endpoint: options.config.id })),
     });

@@ -249,7 +249,7 @@ export function Onebot11AccountForm({
           }
         >
           <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0" style={{ flex: '1 1 14rem' }}>
               <Input
                 id={`${baseId}-token`}
                 type={showToken ? 'text' : 'password'}

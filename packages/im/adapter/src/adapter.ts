@@ -86,6 +86,8 @@ interface Child<E extends AnyEndpoint> {
   /** Wakes the current retry wait early (stop cancels it, relogin retries immediately). */
   retry?: AbortController;
   start?: StartState;
+  /** Platform account last reported by an Endpoint of this child; survives its stop. */
+  accountId?: string;
 }
 interface MutationRequest<E extends AnyEndpoint> {
   readonly instanceId: string;
@@ -95,6 +97,8 @@ interface MutationRequest<E extends AnyEndpoint> {
 /** A single account change keeps its prepared state and corresponding execution together. */
 interface PreparedAdapterChange<E extends AnyEndpoint> {
   readonly expectedRevision: number | null;
+  /** Records an observed fact only: no execution, and callers holding the previous revision stay valid. */
+  readonly annotation?: boolean;
   /** Evaluated after admission validation, then frozen before the single CAS. */
   readonly next: () => readonly EndpointDesiredRecord[];
   readonly execution: MutationRequest<E> & Readonly<{ run?: () => Promise<void> }>;
@@ -213,6 +217,10 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
   readonly #canonical = new Map<CapabilityId, Child<E>>();
   #options!: AdapterInitialization<E>;
   #revision: number | null = null;
+  /** Oldest revision that differs from the current one only by annotations. */
+  #annotatedFrom?: number;
+  /** The running annotation; a requested change waits for it instead of conflicting. */
+  #annotating?: Promise<unknown>;
   #closed = false;
   readonly #verificationAbort = new AbortController();
   /** Adapter lifetime: background start supervision ends with dispose, never with a transaction. */
@@ -332,7 +340,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     const source = this.#options.configSource;
     if (!source) throw new AdapterManagementError('unsupported', 'Endpoint configuration source is unavailable');
     if (!this.canManage) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable');
-    if (this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
+    if (!this.isCurrentRevision(expectedRevision)) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
     const { start, ...mutation } = options;
     return source.read(this.descriptor.owner, options.signal).then(async document => {
       const seed = configuredEndpointSeeds(document.config, this.descriptor.name, source.resolveIdentifier?.bind(source))
@@ -653,11 +661,11 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       this.#assertOpen();
       if (!this.canManage) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable');
       if (this.#uncertain) throw unknownCommit();
-      if (this.#mutation || this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
+      if ((this.#mutation && !this.#annotating) || !this.isCurrentRevision(expectedRevision)) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
       const signal = options?.signal ? AbortSignal.any([options.signal, this.#verificationAbort.signal]) : this.#verificationAbort.signal;
       const currentEndpoint = target.current && !target.current.retired ? target.current.endpoint : undefined;
       const previousVerifiedIdentity = target.desired.platformUserId?.trim()
-        || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
+        || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined) || target.accountId;
       return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
         ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
         acceptUnknownPrevious: this.acceptsUnknownPreviousIdentity,
@@ -1047,6 +1055,40 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     });
   }
 
+  /** Whether `revision` still describes the current accounts (background annotations do not outdate it). */
+  isCurrentRevision(revision: number | null): boolean {
+    return revision === this.#revision || (revision !== null && this.#revision !== null && this.#annotatedFrom !== undefined
+      && revision >= this.#annotatedFrom && revision < this.#revision);
+  }
+
+  /**
+   * Saves which platform account an account turned out to be. Without it, an account that is offline
+   * after a restart is unknown, and `acceptsUnknownPreviousIdentity` would let another account take its
+   * place. Accounts that still live in `zhin.config.yml` (no snapshot yet) are only remembered in memory.
+   */
+  async #rememberAccount(child: Child<E>, accountId: string): Promise<void> {
+    child.accountId = accountId;
+    if (!this.acceptsUnknownPreviousIdentity) return;
+    const pending = () => !this.#closed && !this.#uncertain && this.#repositoryReady && this.#options.repository !== undefined
+      && this.#revision !== null && this.#children.get(child.desired.instanceId) === child
+      && child.accountId === accountId && child.desired.platformUserId !== accountId;
+    for (let attempt = 0; attempt < 5 && pending(); attempt += 1) {
+      if (this.#mutation) { await this.#mutation.catch(() => undefined); continue; }
+      try {
+        await this.#commit({
+          expectedRevision: this.#revision, annotation: true,
+          next: () => this.#replace(child.desired.instanceId, record => ({ ...record, platformUserId: accountId, revision: record.revision + 1 })),
+          execution: { instanceId: child.desired.instanceId, action: 'update', child },
+        }, { waitForExecution: false });
+      } catch (error) {
+        if (error instanceof AdapterManagementError && error.code === 'conflict') continue;
+        logger.warn(formatCompact({ op: 'endpoint_account_not_saved', endpoint: child.desired.endpointId,
+          reason: error instanceof AdapterManagementError ? error.code : errorName(error) }));
+        return;
+      }
+    }
+  }
+
   #assertOpen(): void {
     if (this.#closed) throw new AdapterManagementError('closed', 'Adapter is closed');
   }
@@ -1168,15 +1210,17 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     });
   }
   #commit(change: PreparedAdapterChange<E>, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
-    const { expectedRevision, next, execution } = change;
+    const { next, execution, annotation } = change;
     const { run: apply, ...request } = execution;
     this.#assertOpen();
     if (this.#uncertain) throw unknownCommit();
     const repository = this.#options.repository;
     if (!repository || !this.#repositoryReady) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable or not activated');
-    if (this.#mutation || this.#revision !== expectedRevision) {
+    if (this.#annotating) return this.#annotating.then(() => this.#commit(change, options), () => this.#commit(change, options));
+    if (this.#mutation || !this.isCurrentRevision(change.expectedRevision)) {
       throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
     }
+    const expectedRevision = this.#revision;
     if (options?.waitForExecution !== false && request.action !== 'start' && request.child?.current?.endpoint && apply) {
       endpointRuntimeOf(request.child.current.endpoint).assertExternalLifecycle('stop');
     }
@@ -1196,6 +1240,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         throw error;
       }
       this.#install(committed);
+      this.#annotatedFrom = annotation && expectedRevision !== null ? this.#annotatedFrom ?? expectedRevision : undefined;
       if (expectedRevision === null && this.#options.initial.length > 0 && this.#options.configSource?.clearImportedEndpoints) {
         const seededIds = this.#options.initial.map(record => record.endpointId);
         void this.#options.configSource.read(this.descriptor.owner, options?.signal)
@@ -1204,8 +1249,16 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       return committed;
     });
     this.#mutation = commit;
+    if (annotation) {
+      const settled = commit.then(() => undefined, () => undefined).then(() => { if (this.#annotating === settled) this.#annotating = undefined; });
+      this.#annotating = settled;
+    }
     const admitted = commit.then(committed => {
       if (this.#mutation === commit) this.#mutation = undefined;
+      if (annotation) {
+        const applied: ExecutionState = { instanceId: request.instanceId, action: request.action, revision: committed.revision, status: 'applied' };
+        return { execution: applied, completion: Promise.resolve(this.#mutationResult(applied)) };
+      }
       return this.#admit(committed, apply, request);
     });
     void admitted.catch(() => {
@@ -1271,6 +1324,9 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       });
       if (!isEndpoint(endpoint)) throw new TypeError('Adapter factory result must implement Endpoint');
       epoch.endpoint = endpoint;
+      endpointRuntimeOf(endpoint).observeAccount?.(accountId => {
+        if (!epoch.retired) void this.#rememberAccount(child, accountId);
+      });
       epoch.operations = this.#options.bind(endpoint, desired, cancellation.signal);
       if (epoch.retired || cancellation.signal.aborted || this.#closed) {
         cancellation.signal.throwIfAborted();

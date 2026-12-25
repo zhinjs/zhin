@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import { isOneBotTokenRefusal, oneBotProbeError } from '@zhin.js/adapter/onebot';
 import { redactSecretText } from '@zhin.js/logger';
 import { buildWsConnectOptions, type OneBot11WsConfig } from './protocol.js';
 import { createOneBot11Rpc } from './ws-transport.js';
@@ -16,7 +17,8 @@ export async function probeOnebot11Identity(config: OneBot11WsConfig, signal: Ab
   let rejectOpen: (error: unknown) => void = () => undefined;
   const abort = () => { rejectOpen(signal.reason); rpc.disconnect(); socket.terminate(); };
   signal.addEventListener('abort', abort, { once: true });
-  socket.on('message', data => rpc.receive(data, () => undefined));
+  let refused = false;
+  socket.on('message', data => rpc.receive(data, frame => { refused ||= isOneBotTokenRefusal(frame); }));
   socket.on('close', () => { rejectOpen(new Error('Identity connection closed')); rpc.disconnect(); });
   try {
     await new Promise<void>((resolve, reject) => { rejectOpen = reject; socket.once('open', resolve); socket.on('error', reject); });
@@ -28,6 +30,8 @@ export async function probeOnebot11Identity(config: OneBot11WsConfig, signal: Ab
     const data: unknown = response.data;
     const id = resolveOnebot11SelfId(data && typeof data === 'object' && 'user_id' in data ? data.user_id : undefined);
     return id === undefined ? undefined : `qq:${id}`;
+  } catch (error) {
+    throw oneBotProbeError('OneBot 程序', error, refused);
   } finally {
     signal.removeEventListener('abort', abort); rpc.dispose(); socket.terminate();
   }
