@@ -59,7 +59,32 @@ purposes:
 
 云端 API Key 保存在 `.env` 并通过 `env://...` 引用，或在 Console 私有密钥表单中输入；Host 的订阅账号通过 OAuth 登录授权。详见[模型服务与订阅账号](./providers.md)和[目标接口升级](./provider-upgrade.md)。
 
-手动安装同样采用按需 AI 分档：`pnpm add @zhin.js/agent zod ai`，并按 Driver 安装对应 `@ai-sdk/*`。默认 IM 安装不引入 AI 引擎或模型 SDK。
+### 手动安装 {#manual-install}
+
+`npx zhin setup --ai` 会替你完成下面的步骤。不用向导时，三步都要做，缺第 2 步会启动失败，报 `Feature zhin.agent-tool is not mounted`：
+
+1. 安装依赖，`@ai-sdk/deepseek` 换成你所用厂商的 SDK。脚手架项目是 pnpm 工作区，要带 `-w`：
+
+   ```bash
+   pnpm add -w @zhin.js/agent @zhin.js/tool zod ai @ai-sdk/deepseek
+   ```
+
+2. 在 `package.json` 的 `zhin.features` 数组里加两项，保留已有的内容：
+
+   ```json
+   { "package": "@zhin.js/tool", "api": "^1.1.0" },
+   { "package": "@zhin.js/agent", "feature": "prompt-section", "api": "^1.0.0" }
+   ```
+
+   第一项让 `tools/` 生效，第二项让 `prompt-sections/` 生效。
+
+3. 在 `zhin.config.yml` 里打开 AI，把上面的 `ai.plan.yml` 放到项目根目录，Key 写进 `.env`，然后重启：
+
+   ```yaml
+   # zhin.config.yml
+   ai:
+     enabled: true
+   ```
 
 ## AI 什么时候会回复
 

@@ -255,7 +255,7 @@ const release = handle.onConnection((connection) => {
 - **没配 `access_token` 时只接受回环地址（127.0.0.1 / ::1）的连接。**
 
 ::: warning 反向代理后面一定要配 `access_token`
-网关不读取 `X-Forwarded-For`，它看到的对端地址是直接连过来的那一跳。反向代理（nginx、Caddy、Cloudflare Tunnel 等）和网关在同一台机器上时，所有经代理进来的连接在网关看来都来自 `127.0.0.1`——没配 `access_token` 的反向 WebSocket 会对整个公网开放。凡是经反向代理暴露的 endpoint，都要配上 `access_token`。
+网关默认不读取 `X-Forwarded-For`，要设置 [`http.trustProxy`](../operations/production.md#_2-网络与鉴权) 才按受信任代理的转发头取客户端地址。带转发头的请求不算本机连接，没配 `access_token` 时会被拒绝；但代理没有加转发头时（例如 TCP 转发、没写 `proxy_set_header` 的 nginx），经它进来的连接看起来就来自 `127.0.0.1`，没配 `access_token` 的反向 WebSocket 会对整个公网开放。凡是经反向代理暴露的 endpoint，都要配上 `access_token`。
 :::
 
 ## 9. `heartbeat_interval` {#heartbeat}

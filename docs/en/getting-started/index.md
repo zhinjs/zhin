@@ -185,3 +185,4 @@ Doctor checks Node, pnpm, ports, `HTTP_TOKEN`, CORS, and the project manifest. W
 2. [First plugin](./first-plugin.md): learn how to extract a reusable sub-plugin package with its own config schema to share across bots or publish to npm.
 3. [Adapters](../adapters/index.md): connect a real platform with `npx zhin setup --adapters`.
 4. [AI overview](../ai/index.md): add an LLM with `npx zhin setup --ai`.
+5. [No server?](../operations/without-server.md): pick a place to keep the bot running.

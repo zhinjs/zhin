@@ -15,7 +15,7 @@ description: "让 Agent 通过 Home Assistant 查询和控制家里的设备：�
 
 1. Home Assistant 已经运行，并且 Zhin 所在机器能访问到它（同一网络）。
 2. 在 HA 中打开 **个人资料 → 长期访问令牌 → 创建令牌**，复制备用。
-3. 项目已安装 `@zhin.js/agent`：`pnpm add @zhin.js/agent`。
+3. 项目已经启用 AI，能和 Bot 对话，见 [启用 AI](../ai/index.md)。
 
 ## 最小配置
 

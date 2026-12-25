@@ -105,7 +105,7 @@ await runHandler(fake, onReceive, createFakeMessage()); // this 即能力上下�
 ```
 
 ::: warning 这不是完整的派发
-`runCommand` 直接调用 `execute()`：不做路由匹配、参数解析、`permit` 校验和准入检查，`params` 需要你自己给出已解析的值。要验证这些，用下面的真实运行时。
+`runCommand` 直接调用 `execute()`：不做路由匹配、`permit` 校验和准入检查。传 `args` 时会按 `params` 声明转换类型并补默认值，但不校验必填和取值范围；也可以直接给出 `params`。要验证这些，用下面的真实运行时。
 :::
 
 给了 `source` 时，`runCommand` 会先用运行时同一套约定路径规则（`zhin.js/command` 的 `bindCommandSource`）检查目录：括号写法、目录隐含的 `params` 声明，以及“只能有一个动态段且必须在最后”。像 `commands/term/[word]/[...definition]` 这种运行时会拒绝加载的布局，在单测里同样报错；不传 `source` 则不检查。`zhin new` 生成的测试默认传了 `source`。

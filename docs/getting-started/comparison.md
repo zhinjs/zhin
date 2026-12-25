@@ -30,7 +30,7 @@ description: Zhin.js 与 Koishi、NoneBot2、AstrBot 的差异、各自适合的
 
 ## Zhin.js 的特点 {#differences}
 
-多账号、跨平台和保存后热重载，Koishi 也有。Zhin.js 更看重下面几点：
+多账号、跨平台和保存后热重载，Koishi 也有；已经有 Koishi 项目的，见[从 Koishi 迁移](../migrations/from-koishi.md)。Zhin.js 更看重下面几点：
 
 - **按账号、按群管理功能。** 插件可以在全局、适配器、账号、群四级分别开关，插件开放的配置项也能按群改；上级关掉的，下级打不开。在 Console 里操作，聊天命令需要先开启。见[功能与分层配置](../console/features.md)。
 - **放一个文件就是一个功能。** 命令、中间件、定时任务、AI 工具都按目录自动发现，不用手写注册；热重载时新代码加载失败，旧版本继续服务。见[约定目录](../authoring/conventions.md)。

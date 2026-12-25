@@ -178,7 +178,7 @@ A ticket is a compact JWT (JWS); any JWT library can sign it:
 
 - Principals are written as `bootstrap`, `user:<id>` or `api-token:<id>`; `detail` records only the RPC type, target and parameter key names — never parameter values or secrets; `env:reveal` / `env:save` also record the file and the variable names involved (`set` / `deleted`).
 - Entries are kept for 180 days and pruned daily.
-- The gateway does not read `X-Forwarded-For`: behind a reverse proxy, the recorded IP is the proxy's.
+- Behind a reverse proxy, set [`http.trustProxy`](../operations/production.md#_2-network-and-authentication) to record the real client IP; without it the recorded IP is the proxy's.
 
 ## Offline rescue {#rescue}
 

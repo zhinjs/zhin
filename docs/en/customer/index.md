@@ -81,7 +81,7 @@ Zhin's rule: **every bot decision is traceable, risky actions need approval, and
 ### Welcomes and group operations
 
 - **Welcome new members**: the group suite's welcome is off by default and only sends once you set a welcome text; you can limit it to selected groups. See [Welcome only selected groups](/en/solutions/group-welcome).
-- **Check-ins, stats, Q&A**: after installing the group suite, members use commands such as `checkin` and `stats`; **only group owners, admins or trusted users** can change keywords and Q&A.
+- **Check-ins, stats, Q&A**: after installing the group suite, members use commands such as `checkin` and `stats`; changing keywords and Q&A needs a zhin chat role (`trusted` or above). Platform group owners and admins do not get one automatically; the bot owner has to [grant it](/en/concepts/chat-roles) first.
 - **Content moderation** scans inbound and outbound messages and blocks or masks them by severity.
 
 ### Announcements: draft → approve → send
