@@ -13,6 +13,7 @@ import {
   parseConventionName,
   type AddKind,
 } from '../src/commands/create.js';
+import { checkZhinManifest } from '../src/plugin-check/manifest-checks.js';
 import { checkPluginSource } from '../src/plugin-check/source-checks.js';
 
 const cliPath = path.resolve(__dirname, '../lib/cli.js');
@@ -81,12 +82,15 @@ describe('zhin create: convention files and manifest features', () => {
     expect(features).toEqual([{ package: feature, api: '^1.0.0' }]);
     // Same policy as `zhin new`: the Runtime rejects features not declared as a dependency.
     expect(manifest.peerDependencies[feature]).toBe('workspace:^');
-    expect(manifest.peerDependenciesMeta[feature]).toEqual({ optional: true });
+    // zhin.js does not bring @zhin.js/tool: as an optional peer nobody would install it.
+    expect(manifest.peerDependenciesMeta[feature]).toEqual(kind === 'tool' ? undefined : { optional: true });
     expect(manifest.devDependencies[feature]).toBe('workspace:*');
 
     // The author-facing check accepts the result (no "feature not declared" warning).
     const problems = checkPluginSource(root, manifest);
     expect(problems.warnings.filter((warning) => warning.includes('zhin.features'))).toEqual([]);
+    checkZhinManifest(root, manifest, problems);
+    expect(problems.errors.filter((error) => error.includes('可选 peer'))).toEqual([]);
   });
 
   it('command reuses the existing feature and leaves package.json byte-for-byte unchanged', () => {

@@ -217,7 +217,7 @@ zhin setup --global        # initialize a global instance in ~/.zhin
 zhin setup --locale en     # set the project language (zh-CN or en); combines with the other options
 ```
 
-The wizard edits the matching parts of [`zhin.config.yml`](../configuration/index.md) and writes secrets to `.env`. Non-interactive flags: `--adapter <name>` (repeatable) adds an adapter, `--enable-ai` enables AI (add model providers later in the Console; existing `ai` and `database` settings are kept), `--skip-ai` / `--skip-adapters` skip those onboarding steps, `--install` installs the needed dependencies now (the Console's allowlist), and `-y` asks nothing and runs only the steps given by flags.
+The wizard edits the matching parts of [`zhin.config.yml`](../configuration/index.md) and writes secrets to `.env`. Non-interactive flags: `--adapter <name>` (repeatable) adds an adapter (with `-y` it asks for no credentials: the ones to fill in are left empty in `.env` and listed, and an adapter that is already configured stays unchanged), `--enable-ai` enables AI (add model providers later in the Console; existing `ai` and `database` settings are kept), `--skip-ai` / `--skip-adapters` skip those onboarding steps, `--install` installs the needed dependencies now (the Console's allowlist), and `-y` asks nothing and runs only the steps given by flags.
 
 Without `--locale` the project's existing language is kept; language and time zone are independent. See [Language and Localization](../configuration/localization.md).
 
@@ -495,7 +495,7 @@ zhin search [keyword] [-c utility|service|game|adapter|admin|ai] [-l 20] [--offi
 zhin info <package>
 ```
 
-Search the plugin marketplace or show one plugin's details. `zhin search` lists only Zhin ecosystem packages (official `@zhin.js/*`, `zhin.js-*` names, or packages with a `zhin.js` / `zhin` / `zhinjs` / `zhin-plugin` / `zhin-package` keyword or a `package.json#zhin` manifest); the generic `plugin` keyword does not count. `zhin info` checks this project's workspace packages and installed packages first (read locally, npm is not queried), then the npm registry. Details include the author (`author`, or `maintainers` when absent); local packages also list their commands, Agent tools and config fields (read statically from the convention directories and `schema.json`; no plugin code runs).
+Search the plugin marketplace or show one plugin's details. `zhin search` reads both the marketplace index (`https://zhin.js.org/plugins.json`) and npm, so localized names and descriptions match too, for example `zhin search 签到`. `zhin search` lists only Zhin ecosystem packages (official `@zhin.js/*`, `zhin.js-*` names, or packages with a `zhin.js` / `zhin` / `zhinjs` / `zhin-plugin` / `zhin-package` keyword or a `package.json#zhin` manifest); the generic `plugin` keyword does not count. `zhin info` checks this project's workspace packages and installed packages first (read locally, npm is not queried), then the npm registry. Details include the author (`author`, or `maintainers` when absent); local packages also list their commands, Agent tools and config fields (read statically from the convention directories and `schema.json`; no plugin code runs).
 
 ### use-cases: Find a Setup Path by Purpose
 

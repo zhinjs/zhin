@@ -632,6 +632,9 @@ export function getAdapterSetupNotes(result: AdapterSetupResult, locale: Locale 
     }
   }
 
+  const missing = Object.entries(result.envVars).filter(([, value]) => value === '').map(([key]) => key);
+  if (missing.length > 0) notes.push(wizardText(locale, "启动前在 .env 中填写：{v0}", [missing.join(', ')]));
+
   if (result.requiresDatabase) {
     notes.push(wizardText(locale, "已选适配器需要 database：没有配置时使用默认的 SQLite"));
   }
@@ -645,9 +648,9 @@ export function getAdapterSetupNotes(result: AdapterSetupResult, locale: Locale 
 /**
  * Non-interactive adapter selection (`create-zhin --adapter`, `zhin setup --adapter`): Sandbox and
  * field-based adapters use their defaults (secrets become `${ENV}` references with empty `.env`
- * values); adapters with a dedicated configurer keep their own credential questions.
+ * values); adapters with a dedicated configurer ask their own credential questions, unless `yes`.
  */
-export async function buildDefaultAdapterSetup(values: readonly string[], locale: Locale = 'zh-CN'): Promise<AdapterSetupResult> {
+export async function buildDefaultAdapterSetup(values: readonly string[], locale: Locale = 'zh-CN', options: { readonly yes?: boolean } = {}): Promise<AdapterSetupResult> {
   const result: AdapterSetupResult = { packages: [], plugins: [], instances: [], envVars: {}, requiresDatabase: false };
   for (const value of values) {
     const adapter = ADAPTERS.find((entry) => entry.value === value);
@@ -665,6 +668,7 @@ export async function buildDefaultAdapterSetup(values: readonly string[], locale
         envVars: result.envVars,
         locale,
         markRequiresDatabase: () => { result.requiresDatabase = true; },
+        ...(options.yes ? { acceptDefaults: true } : {}),
       });
     } else if (adapter.fields.length > 0) {
       const fieldValues: Record<string, unknown> = {};

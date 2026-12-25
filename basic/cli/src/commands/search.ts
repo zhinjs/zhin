@@ -24,6 +24,7 @@ import {
   filterSearchResults,
   formatPackageBadge,
   adapterConfigHintForPackage,
+  marketSearch,
   mergeSearchResults,
   npmSearch,
   npmView,
@@ -51,9 +52,21 @@ export async function runPluginSearch(keyword: string | undefined, options: Sear
       // A text query plus the official scope (#1250): official packages stay findable now that the
       // ecosystem filter no longer accepts the generic `plugin` keyword.
       // One failing query (rate limit, transient registry error) keeps the other's results.
-      const { pages, failed } = runSearchQueries(zhinSearchQueries(keyword, options.official), npmSearch);
-      if (failed.length > 0) logger.warn(`部分 npm 搜索失败（${failed.join('、')}），结果可能不完整`);
-      const results = mergeSearchResults(pages);
+      // The market index comes first: only it has the localized names and descriptions.
+      const market = await marketSearch().catch((error: unknown) => {
+        logger.debug(`market index: ${error instanceof Error ? error.message : String(error)}`);
+        return undefined;
+      });
+      let npm: ReturnType<typeof runSearchQueries>;
+      try {
+        npm = runSearchQueries(zhinSearchQueries(keyword, options.official), npmSearch);
+      } catch (error) {
+        if (!market) throw error;
+        npm = { pages: [], failed: ['npm'] };
+      }
+      if (npm.failed.length > 0) logger.warn(`部分 npm 搜索失败（${npm.failed.join('、')}），结果可能不完整`);
+      if (!market) logger.warn('插件市场索引读取失败，只搜索了 npm：按中文名称可能搜不到');
+      const results = mergeSearchResults([market ?? [], ...npm.pages]);
       const limit = parseInt(String(options.limit) || '20', 10);
       const filteredResults = filterSearchResults(
         options.official ? results.filter((pkg) => classifyPackage(pkg).official) : results,

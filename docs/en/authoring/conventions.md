@@ -316,7 +316,7 @@ flowchart LR
 - `zhin.features` may be omitted: the Feature packages are then inferred from the convention directories present (see [definePlugin · Inferring features](./define-plugin.md#infer-features)). Write it explicitly to pin an `api` range.
 - Every package in `zhin.features` (and, when it is omitted, every inferred package) must also appear in `dependencies`, `peerDependencies` or `optionalDependencies`, or startup fails with `PackageResolutionError`.
 - Child plugins declare Stable Features (command / middleware / component / handler) as **optional peers** provided by the bot — don't add them to their own `dependencies`, or there will be two copies.
-- `@zhin.js/adapter`, `@zhin.js/tool` and similar go in `dependencies` or non-optional peers as needed.
+- `@zhin.js/tool` and `@zhin.js/skill` do not come with `zhin.js`: declare them as **non-optional peers** (or put them in `dependencies`). As optional peers nobody installs them, a bot without them cannot start, and `zhin plugin check` reports an error. The manifests written by `zhin new` and `zhin create` already do this.
 
 ::: details Full folder ↔ Feature table
 A capability's full id is `owner\0feature\0localName` (`\0`-separated). `target: server` modules run in Node; `target: client` pages load in the browser from build output.

@@ -198,6 +198,34 @@ function matchesCategory(pkg: NpmSearchResult, wanted: string): boolean {
   return (pkg.keywords ?? []).some((keyword) => keyword.toLowerCase().includes(wanted.toLowerCase()));
 }
 
+/** The plugin market's index, also behind the Console market. npm search results lack its Chinese names. */
+const MARKET_INDEX_URL = 'https://zhin.js.org/plugins.json';
+
+/** Market entries in the shape of npm search results, so both go through one filter. */
+export function marketSearchResults(index: unknown): NpmSearchResult[] {
+  const plugins = (index as { plugins?: unknown } | null)?.plugins;
+  if (!Array.isArray(plugins)) throw new Error('unexpected market index');
+  return plugins.filter((entry): entry is Record<string, any> => typeof entry?.name === 'string').map(entry => ({
+    name: entry.name,
+    version: entry.version,
+    description: entry.description,
+    author: entry.author,
+    keywords: Array.isArray(entry.tags) ? entry.tags.map(String) : [],
+    date: entry.lastUpdate,
+    downloads: entry.downloads?.weekly,
+    zhin: { metadata: {
+      displayName: entry.displayName, displayNameI18n: entry.displayNameI18n,
+      descriptionI18n: entry.descriptionI18n, category: entry.category,
+    } },
+  }));
+}
+
+export async function marketSearch(): Promise<NpmSearchResult[]> {
+  const response = await fetch(MARKET_INDEX_URL, { signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return marketSearchResults(await response.json());
+}
+
 /** npm search（IO 包装，测试中不直接调用） */
 export function npmSearch(query: string): NpmSearchResult[] {
   const output = execFileSync('npm', ['search', query, '--json'], {

@@ -194,13 +194,17 @@ export async function appendWizardEnvVars(
 ): Promise<void> {
   // AI may start without a model (added later in Console); only a chosen provider yields a plan.
   if (ai?.enabled && Object.keys(ai.providers ?? {}).length) await saveAIPlanProposal(projectDir, materializeAIPlan(ai));
-  const extra =
-    (database ? generateDatabaseEnvVars(database, locale) : '') +
-    (adapters ? generateAdapterEnvVars(adapters, locale) : '') +
-    (ai ? generateAIEnvVars(ai, locale) : '');
-  if (extra.trim()) {
+  const extraFor = (existing: string) => {
+    // An empty credential is a placeholder to fill in: it never blanks a value that is already there.
+    const declared = new Set([...existing.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)=/gmu)].map(match => match[1]));
+    const envVars = Object.fromEntries(Object.entries(adapters?.envVars ?? {}).filter(([key, value]) => value !== '' || !declared.has(key)));
+    return (database ? generateDatabaseEnvVars(database, locale) : '') +
+      (adapters ? generateAdapterEnvVars({ ...adapters, envVars }, locale) : '') +
+      (ai ? generateAIEnvVars(ai, locale) : '');
+  };
+  if (extraFor('').trim()) {
     // 按 KEY 覆盖而非追加：重复运行向导幂等，不产生重复行；加锁原子写，新文件为 0600（ADR 0057）
-    await updateDotenvFile(path.join(projectDir, '.env'), existing => mergeEnvText(existing, extra));
+    await updateDotenvFile(path.join(projectDir, '.env'), existing => mergeEnvText(existing, extraFor(existing)));
   }
 
 

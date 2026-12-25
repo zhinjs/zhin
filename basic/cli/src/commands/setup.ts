@@ -87,6 +87,15 @@ async function setupBootstrapFiles(cwd: string, locale: Locale = 'zh-CN', yes = 
   }
 }
 
+/** `--adapter` names whose instance already has settings (`zhin install` leaves an empty section). */
+function configuredAdapters(config: Record<string, unknown>): ReadonlySet<string> {
+  const instances = readPluginConfigurationMap(config);
+  return new Set(ADAPTERS.map(adapter => adapter.value).filter((value) => {
+    const section = instances[value];
+    return Boolean(section) && typeof section === 'object' && Object.keys(section as object).length > 0;
+  }));
+}
+
 /** Where the runtime keeps its data when the configuration has no `database` section. */
 const DEFAULT_DATABASE_FILE = '.zhin/data.sqlite';
 
@@ -212,7 +221,13 @@ export const setupCommand = new Command('setup')
       }
 
       if (adapterValues.length) {
-        wizardOptions.adapters = await buildDefaultAdapterSetup(adapterValues, locale);
+        // `-y` has only defaults to offer: they must not replace an adapter that is set up already.
+        const configured = options.yes ? configuredAdapters(config) : new Set<string>();
+        for (const value of adapterValues.filter(item => configured.has(item))) {
+          console.log(chalk.gray(wizardText(locale, "  已有 {v0} 配置，保持不变", [value])));
+        }
+        const added = adapterValues.filter(item => !configured.has(item));
+        if (added.length) wizardOptions.adapters = await buildDefaultAdapterSetup(added, locale, { yes: options.yes === true });
       } else if (options.adapters || all) {
         wizardOptions.adapters = await configureAdapters(locale);
       }

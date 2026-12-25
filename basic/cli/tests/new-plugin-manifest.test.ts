@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import inquirer from 'inquirer';
 import { afterEach, describe, expect, it } from 'vitest';
+import { NODE_TYPES_RANGE } from '../../../packages/toolkit/create-zhin/src/workspace.js';
 import {
   CONVENTION_SOURCE_DIRECTORIES,
   PLUGIN_STACK_PACKAGES,
@@ -124,14 +125,19 @@ describe('resolvePluginStackRanges', () => {
 });
 
 describe('createPluginManifest', () => {
-  it.each(['normal', 'service', 'adapter'] as const)('%s: capability packages are optional peers, never dependencies', (kind) => {
+  it('uses the @types/node range of scaffolded projects: another one installs every Zhin package twice', async () => {
+    expect(PLUGIN_TOOLING_RANGES['@types/node']).toBe(NODE_TYPES_RANGE);
+  });
+
+  it.each(['normal', 'service', 'adapter'] as const)('%s: capability packages are peers, optional only when zhin.js brings them, never dependencies', (kind) => {
     const pkg = manifest(kind);
     expect(pkg.dependencies).toBeUndefined();
     expect(pkg.peerDependencies['zhin.js']).toBe(ranges['zhin.js']);
     expect(pkg.peerDependenciesMeta['zhin.js']).toBeUndefined();
     for (const feature of pkg.zhin.features as Array<{ package: string }>) {
       expect(pkg.peerDependencies[feature.package]).toBeDefined();
-      expect(pkg.peerDependenciesMeta[feature.package]).toEqual({ optional: true });
+      expect(pkg.peerDependenciesMeta[feature.package]).toEqual(
+        ['@zhin.js/tool', '@zhin.js/skill'].includes(feature.package) ? undefined : { optional: true });
       expect(pkg.devDependencies[feature.package]).toBe(pkg.peerDependencies[feature.package]);
     }
     expect(JSON.stringify(pkg)).not.toContain('latest');

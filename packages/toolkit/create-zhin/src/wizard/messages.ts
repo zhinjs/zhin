@@ -131,6 +131,14 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "  ✓ 已保留现有的 ai 配置",
     "en": "  ✓ Kept the existing ai configuration"
   },
+  "启动前在 .env 中填写：{v0}": {
+    "zh-CN": "启动前在 .env 中填写：{v0}",
+    "en": "Fill these in .env before starting: {v0}"
+  },
+  "  已有 {v0} 配置，保持不变": {
+    "zh-CN": "  已有 {v0} 配置，保持不变",
+    "en": "  {v0} is already configured; left unchanged"
+  },
   "已选适配器需要 database：没有配置时使用默认的 SQLite": {
     "zh-CN": "已选适配器需要 database：没有配置时使用默认的 SQLite",
     "en": "Selected adapters require database; the default SQLite is used if none is configured"

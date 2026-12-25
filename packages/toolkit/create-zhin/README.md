@@ -117,7 +117,7 @@ npm create zhin-app my-bot --yes
 | `--config-format <yaml\|json>` | 配置文件格式 | `yaml` |
 | `--dev-skills` / `--no-dev-skills` | 是否复制插件开发技能模板到 `skills/` | 不复制 |
 | `--database [<dialect>]` | 写入 `database:`。给出方言（`sqlite`、`mysql`、`pg`、`mongodb`、`redis`、`memory`）时使用该方言的默认连接参数，连接信息写入 `.env`；不带值时进入数据库向导 | 不写入，使用默认 SQLite |
-| `--adapter <name>[,<name>]` | 安装并挂载适配器（可重复）。`sandbox` 与字段式适配器使用默认值，凭据写成 `.env` 引用；带专用配置流程的平台（如 `telegram`、`qq`、`discord`）会询问该平台的凭据。给出后只装列出的这些 | `sandbox` |
+| `--adapter <name>[,<name>]` | 安装并挂载适配器（可重复）。`sandbox` 与字段式适配器使用默认值，凭据写成 `.env` 引用；带专用配置流程的平台（如 `telegram`、`qq`、`discord`）会询问该平台的凭据，加 `-y` 时不询问，把要填的凭据留空写进 `.env` 并在结束时列出。给出后只装列出的这些 | `sandbox` |
 | `--adapters` | 进入适配器选择向导（与 `zhin setup --adapters` 相同） | — |
 | `--ai` | 进入 AI 向导并安装 AI 依赖（与 `zhin setup --ai` 相同） | 不启用 |
 | `--with pm2` | 额外加入 PM2：`pm2` devDependency、`ecosystem.config.cjs` 与 `pm2:*` 脚本（高级用法；推荐 `zhin service install`） | 不加入 |

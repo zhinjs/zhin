@@ -140,7 +140,7 @@ export class NodePackageResolver implements PackageResolver {
     throw new PackageResolutionError(
       specification.startsWith('workspace:')
         ? `Workspace dependency ${request} declared by ${from.name} is missing`
-        : `Cannot resolve ${request} from ${from.name}: it is declared but not installed; run pnpm install`,
+        : `Cannot resolve ${request} from ${from.name}: it is declared but not installed; ${installHint(request, from.packageJson)}`,
       request,
     );
   }
@@ -227,6 +227,11 @@ async function resolveRuntimeEntry(
     if (await exists(candidate)) return `./${relative(packageRoot, candidate).replaceAll('\\', '/')}`;
   }
   return declaredEntry;
+}
+
+/** `pnpm install` may skip a peer (an optional one always): the app then has to depend on it itself. */
+function installHint(request: string, pkg: PackageJson): string {
+  return pkg.dependencies?.[request] || pkg.optionalDependencies?.[request] ? 'run pnpm install' : `run pnpm add ${request}`;
 }
 
 function declaredDependency(request: string, pkg: PackageJson): string {
