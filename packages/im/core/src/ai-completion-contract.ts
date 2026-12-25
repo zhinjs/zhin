@@ -13,9 +13,19 @@ export interface UsageSubject {
   readonly userId: string;
   /** Stable group key (platform + endpoint + group id); undefined in private chats. */
   readonly groupId?: string;
-  /** Same form for a private chat: which chat the cost belongs to (`ai.budget`); quotas do not read it. */
-  readonly privateChatId?: string;
+  /** The chat the cost belongs to (`ai.budget`); quotas do not read it. */
+  readonly chat?: UsageSubjectChat;
   readonly owner: boolean;
+}
+
+export interface UsageSubjectChat {
+  readonly platform: string;
+  /** The bot account the chat is reached through. */
+  readonly account: string;
+  readonly kind: 'private' | 'group' | 'channel';
+  readonly id: string;
+  /** The enclosing chat, e.g. a channel's server. */
+  readonly parent?: Readonly<{ kind: string; id: string }>;
 }
 
 /** Original input used to estimate one participant's share of a completion. */
@@ -126,6 +136,7 @@ export interface UsageSubjectSource {
     endpoint: Readonly<{ adapter: string; id: string }>;
     kind: string;
     id: string;
+    parent?: Readonly<{ kind: string; id: string }>;
   }>;
   readonly sender?: Readonly<{ id?: string; chatRole?: 'owner' | 'admin' | 'trusted'; chatRoleLevels?: unknown }>;
   readonly clientAdapter?: string;
@@ -157,7 +168,9 @@ export function usageSubjectFromMessage(message: UsageSubjectSource): UsageSubje
   }
   return Object.freeze({
     userId,
-    ...(kind === 'private' ? { privateChatId: usageGroupId(platform, endpoint, sceneId) } : { groupId: usageGroupId(platform, endpoint, sceneId) }),
+    ...(kind === 'private' ? {} : { groupId: usageGroupId(platform, endpoint, sceneId) }),
+    chat: Object.freeze({ platform, account: endpoint, kind, id: sceneId,
+      ...(conversation.parent ? { parent: Object.freeze({ kind: conversation.parent.kind, id: conversation.parent.id }) } : {}) }),
     owner: isOwner(message.sender),
   });
 }

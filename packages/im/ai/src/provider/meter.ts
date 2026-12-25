@@ -1,7 +1,7 @@
 import type { AssistantMessage, TokenUsage } from '../llm/types/agent-message.js';
 import type { AssistantStreamEvent } from '../llm/llm-api-runtime.js';
-import { classifyProviderError, describeProviderFailure } from '../llm/provider-resilience/classify.js';
-import { ProviderAdmissionError, type ExecutionBinding, type InferencePurpose, type ProviderCallContext } from './types.js';
+import { classifyProviderError, describeProviderFailure, type ProviderErrorKind } from '../llm/provider-resilience/classify.js';
+import { ProviderAdmissionError, ProviderError, type ExecutionBinding, type InferencePurpose, type ProviderCallContext } from './types.js';
 import type { InferenceUsageRequest } from './usage.js';
 
 /** One request about to be sent to a model service. */
@@ -14,7 +14,7 @@ export interface InferenceMeterCall {
 export type InferenceMeterOutcome =
   /** The service answered. `usage` only holds what it reported; `text` is the output for an estimate without it. */
   | Readonly<{ kind: 'answered'; usage?: InferenceMeterUsage; text?: string; images?: number }>
-  /** Sent, then cut off (cancelled, timed out) before any output: the service may still charge for the input. */
+  /** Sent, but no usable answer came back (cancelled, timed out, broken): the service may still charge for the input. */
   | Readonly<{ kind: 'interrupted' }>
   /** Never sent, or refused by the service: nothing to charge. */
   | Readonly<{ kind: 'rejected' }>;
@@ -57,9 +57,9 @@ export function meteredUsage(usage: TokenUsage | undefined): InferenceMeterUsage
   const reported = usage.reported ? Boolean(usage.reported.input || usage.reported.output) : usage.input > 0 || usage.output > 0;
   if (!reported) return undefined;
   const cached = usage.cacheRead + usage.cacheWrite;
-  // Codex app-server counts cached tokens beside `input`; its total then exceeds input + output.
-  const beside = usage.cacheRead > 0 && usage.totalTokens >= usage.input + usage.output + usage.cacheRead;
-  return { input: beside ? usage.input + cached : Math.max(usage.input, cached), output: usage.output,
+  // Codex app-server counts cache reads beside `input`; its total then holds them on top of input + output.
+  const beside = usage.cacheRead > 0 && usage.totalTokens === usage.input + usage.output + usage.cacheRead;
+  return { input: beside ? usage.input + usage.cacheRead : Math.max(usage.input, cached), output: usage.output,
     cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite };
 }
 
@@ -76,12 +76,16 @@ export function languageOutcome(message: AssistantMessage, interrupted: boolean)
   }
   return { kind: 'answered', ...(usage ? { usage } : {}), text };
 }
-/** What a failed request may cost: a cut-off one its input, a refused or unsent one nothing. */
+/** Failures that prove the service did no work. Anything else may be charged: a connection lost mid-answer, an answer nobody can use. */
+const UNCHARGED: ReadonlySet<ProviderErrorKind> = new Set<ProviderErrorKind>([
+  'rate_limit', 'quota_exhausted', 'billing', 'auth', 'bad_request', 'context_overflow', 'server', 'safety_block', 'non_json_response', 'budget_exhausted',
+]);
+/** What a failed request may cost: a refused or unsent one nothing, any other its input. */
 export function failureOutcome(error: unknown, signal: AbortSignal): InferenceMeterOutcome {
-  if (error instanceof ProviderAdmissionError) return { kind: 'rejected' };
+  if (error instanceof ProviderAdmissionError || error instanceof ProviderError) return { kind: 'rejected' };
   if (signal.aborted) return { kind: 'interrupted' };
-  const { kind } = classifyProviderError(error);
-  return { kind: kind === 'timeout' || kind === 'no_response' || kind === 'aborted' ? 'interrupted' : 'rejected' };
+  const { kind, unsent } = classifyProviderError(error);
+  return { kind: unsent || UNCHARGED.has(kind) ? 'rejected' : 'interrupted' };
 }
 
 /** Follows one stream so that a stream closed early is still charged for what it produced. */

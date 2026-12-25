@@ -1,6 +1,8 @@
 import { classifyProviderError, isProviderFailureMessage, modelFallbackFailure } from '../../src/index.js';
-import { meteredUsage, ProviderBudgetError, type InferenceMeter, type InferenceMeterOutcome } from '../../src/provider/meter.js';
+import { failureOutcome, meteredUsage, ProviderBudgetError, type InferenceMeter, type InferenceMeterOutcome } from '../../src/provider/meter.js';
 import { EMPTY_TOKEN_USAGE, type AssistantMessage } from '../../src/llm/types/agent-message.js';
+import { ProviderAdmissionError } from '../../src/provider/types.js';
+import { ProviderProtocolError } from '../../src/providers/errors.js';
 import type { ProviderExecution } from '../../src/provider/driver.js';
 import { assistant, context, runtimeFixture } from './fixtures.js';
 
@@ -80,6 +82,17 @@ describe('inference meter', () => {
     await expect((async () => { for await (const _ of await client.stream({ request })) { /* drain */ } })()).rejects.toThrow('no');
     expect(outcomes.map(outcome => outcome.kind)).toEqual(['rejected', 'interrupted', 'rejected']);
     await client.close();
+  });
+
+  it('charges a failure unless the service provably did no work', () => {
+    const { signal } = new AbortController();
+    const kind = (error: unknown) => failureOutcome(error, signal).kind;
+    expect(kind(Object.assign(new Error('no'), { statusCode: 429 }))).toBe('rejected');
+    expect(kind(new ProviderAdmissionError('no'))).toBe('rejected');
+    expect(kind(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }))).toBe('rejected');
+    expect(kind(new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }))).toBe('interrupted');
+    expect(kind(new ProviderProtocolError('invalid-response'))).toBe('interrupted');
+    expect(kind(new Error('Missing structured output'))).toBe('interrupted');
   });
 
   it('counts cached tokens inside the input for every service', () => {

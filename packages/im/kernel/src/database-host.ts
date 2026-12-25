@@ -163,6 +163,8 @@ export interface DatabaseHostColumnSpec {
   readonly default?: string | number | boolean | null;
   readonly primary?: boolean;
   readonly autoIncrement?: boolean;
+  /** Bounded text only: compare and group byte for byte (MySQL ignores case and accents otherwise). */
+  readonly exact?: boolean;
   readonly unique?: boolean;
   readonly length?: number;
 }

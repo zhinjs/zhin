@@ -1,4 +1,5 @@
 ---
+"@zhin.js/database": patch
 "@zhin.js/kernel": patch
 "@zhin.js/ai": patch
 "@zhin.js/core": patch

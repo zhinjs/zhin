@@ -7,10 +7,15 @@ import type { SpendPrice, SpendSettings } from './config.js';
 /** Rough input size of one image or other media block; services report the exact count afterwards. */
 const MEDIA_INPUT_TOKENS = 1_500;
 
+/** The service name in reports, logs and price keys. */
+export function serviceName(binding: ExecutionBinding): string {
+  return binding.service.label || binding.service.driver.id;
+}
+
 /** The most specific price of a model, or `undefined` when none covers this kind of request. */
 export function priceOf(settings: SpendSettings, binding: ExecutionBinding, kind: InferenceUsageRequest['kind']): SpendPrice | undefined {
   const model = binding.model.id;
-  for (const key of [...(binding.service.label ? [`${binding.service.label}/${model}`] : []), `${binding.service.id}/${model}`, model, '*']) {
+  for (const key of [`${serviceName(binding)}/${model}`, `${binding.service.id}/${model}`, model, '*']) {
     const price = settings.prices.get(key);
     if (price && (kind === 'image' ? price.image : price.input) !== undefined) return price;
   }
@@ -31,6 +36,7 @@ export function estimateInput(request: InferenceUsageRequest): number {
   let media = 0;
   if (request.kind === 'language') {
     for (const message of request.request.context.messages) {
+      if (message.role === 'user' && Array.isArray(message.media)) media += message.media.length;
       if (!Array.isArray(message.content)) continue;
       for (const block of message.content) if (block.type !== 'text' && block.type !== 'thinking' && block.type !== 'toolCall') media += 1;
     }

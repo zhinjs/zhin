@@ -11,7 +11,7 @@ export interface AiBudgetConfig {
   maxTokens?: number;
   /** Days the per-request ledger is kept. Default 400, at least 62. */
   retentionDays?: number;
-  /** Keys: `<service label or id>/<model>`, `<model>` or `*`; the most specific one applies. */
+  /** Keys: `<service>/<model>` (its label, else its driver; or its id), `<model>` or `*`; the most specific one applies. */
   prices?: Readonly<Record<string, AiModelPrice>>;
   customers?: readonly AiBudgetCustomer[];
 }

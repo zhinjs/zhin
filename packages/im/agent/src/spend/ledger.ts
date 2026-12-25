@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ensureDatabaseIndex, type StructuredDatabase } from '@zhin.js/database';
 import { retryRelationalOperation, type DatabaseHost, type DatabaseHostModel } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
@@ -12,7 +13,7 @@ import {
 } from '@zhin.js/ai/provider';
 import { estimatePromptTokens } from '../prompt/estimate-tokens.js';
 import { NANO, hasCostLimit, type SpendCustomer, type SpendLimit, type SpendSettings } from './config.js';
-import { costOf, estimateInput, priceOf, reservedOutput, type SpendAmount } from './pricing.js';
+import { costOf, estimateInput, priceOf, reservedOutput, serviceName, type SpendAmount } from './pricing.js';
 import { resolveSpendTarget, spendCustomerOf, spendSource } from './target.js';
 
 export const AI_SPEND_TABLE = 'ai_spend_calls';
@@ -23,6 +24,8 @@ const PRUNE_MS = 24 * 60 * 60_000;
 /** Earlier days of the period hardly change (a request running over midnight): re-read this often. */
 const CLOSED_DAYS_TTL_MS = 5 * 60_000;
 const WARN_RATIO = 0.8;
+const RESERVE_ATTEMPTS = 4;
+const RESERVE_RETRY_MS = 40;
 const MAX_UNASSIGNED_SOURCES = 20;
 
 const logger = getLogger('ai.budget');
@@ -91,7 +94,7 @@ export class SpendLedger implements InferenceMeter {
     this.#database = options.database;
     this.#now = options.now ?? Date.now;
     const pg = options.database.dialect === 'pg';
-    const text = (length: number, extra: Record<string, unknown> = {}) => ({ type: 'text', ...(pg ? {} : { length }), nullable: false, ...extra });
+    const text = (length: number, extra: Record<string, unknown> = {}) => ({ type: 'text', ...(pg ? {} : { length }), exact: true, nullable: false, ...extra });
     const integer = { type: 'bigint', nullable: false };
     if (!this.#supported()) return;
     options.database.define(AI_SPEND_TABLE, {
@@ -128,8 +131,8 @@ export class SpendLedger implements InferenceMeter {
       if (!this.#supported()) throw new Error('ai.budget needs a SQLite, MySQL or PostgreSQL project database');
       const raw = this.#database.getRawDatabase() as StructuredDatabase | undefined;
       if (raw) {
-        await ensureDatabaseIndex(raw, AI_SPEND_TABLE, 'ai_spend_calls_day', [{ name: 'day', text: true }]);
-        await ensureDatabaseIndex(raw, AI_SPEND_TABLE, 'ai_spend_calls_status_at', [{ name: 'status', text: true }, { name: 'at' }]);
+        await ensureDatabaseIndex(raw, AI_SPEND_TABLE, 'ai_spend_calls_day', [{ name: 'day' }]);
+        await ensureDatabaseIndex(raw, AI_SPEND_TABLE, 'ai_spend_calls_status_at', [{ name: 'status' }, { name: 'at' }]);
       }
       if (hasCostLimit(settings) && settings.prices.size === 0) {
         logger.warn(formatCompact({ op: 'ai_budget_no_prices', detail: '设置了 ai.budget 的金额上限，但没有配置 prices：受上限约束的模型请求会全部被拒绝' }));
@@ -150,7 +153,7 @@ export class SpendLedger implements InferenceMeter {
     const price = priceOf(settings, call.binding, call.request.kind);
     const limited = [settings.limit, customer?.limit].some(limit => limit?.cost !== undefined || limit?.tokens !== undefined);
     if (!price && (settings.limit.cost !== undefined || customer?.limit.cost !== undefined)) {
-      throw this.#refuse(settings, 'unpriced', customer, `${call.binding.service.label ?? call.binding.service.id}/${call.binding.model.id}`);
+      throw this.#refuse(settings, 'unpriced', customer, `${serviceName(call.binding)}/${call.binding.model.id}`);
     }
     const input: SpendAmount = { input: estimateInput(call.request), output: 0, cacheRead: 0, cacheWrite: 0,
       images: call.request.kind === 'image' ? 1 : 0 };
@@ -158,7 +161,7 @@ export class SpendLedger implements InferenceMeter {
     const now = this.#now();
     const row = {
       id: randomUUID(), day: dayOf(now, settings.timeZone), at: now, customer: customer?.id ?? '', source: spendSource(target),
-      service: (call.binding.service.label ?? call.binding.service.driver.id).slice(0, 191), model: call.binding.model.id.slice(0, 191),
+      service: serviceName(call.binding).slice(0, 191), model: call.binding.model.id.slice(0, 191),
       currency: settings.currency, calls: 1, unpriced: price ? 0 : 1,
     };
     const amounts = (amount: SpendAmount, hold: SpendAmount) => ({
@@ -170,9 +173,16 @@ export class SpendLedger implements InferenceMeter {
       let refusal: ProviderBudgetReason | undefined;
       try {
         await this.#sweep(settings, now);
-        await this.#insert({ ...row, ...amounts(input, held), status: 'reserved', estimated: 1 });
-        refusal = await this.#exceeded(settings, customer, row.day);
-        if (refusal) await this.#remove(row.id);
+        const reservation = { ...row, ...amounts(input, held), status: 'reserved', estimated: 1 };
+        for (let attempt = 1; ; attempt++) {
+          await this.#insert(reservation);
+          refusal = await this.#exceeded(settings, customer, row.day);
+          if (!refusal) break;
+          await this.#remove(row.id);
+          // Parallel requests that will all be refused count against each other: when there is room without them, ask again.
+          if (attempt === RESERVE_ATTEMPTS || await this.#exceeded(settings, customer, row.day, { cost: reservation.held_cost, tokens: reservation.held_tokens })) break;
+          await delay(RESERVE_RETRY_MS * attempt * (0.5 + Math.random()));
+        }
       } catch (error) {
         // Without the ledger the limit cannot be kept, so the request is refused.
         await this.#remove(row.id).catch(() => undefined);
@@ -274,10 +284,11 @@ export class SpendLedger implements InferenceMeter {
     return sums;
   }
 
-  async #exceeded(settings: SpendSettings, customer: SpendCustomer | undefined, day: string): Promise<ProviderBudgetReason | undefined> {
+  async #exceeded(settings: SpendSettings, customer: SpendCustomer | undefined, day: string, extra: Totals = { cost: 0, tokens: 0 }): Promise<ProviderBudgetReason | undefined> {
     const sums = await this.#periodSums(settings, day);
-    const check = (used: Totals | undefined, limit: SpendLimit | undefined, scope: 'customer' | 'total', name: string): ProviderBudgetReason | undefined => {
-      if (!used || !limit) return undefined;
+    const plus = (used: Totals | undefined): Totals => ({ cost: (used?.cost ?? 0) + extra.cost, tokens: (used?.tokens ?? 0) + extra.tokens });
+    const check = (used: Totals, limit: SpendLimit | undefined, scope: 'customer' | 'total', name: string): ProviderBudgetReason | undefined => {
+      if (!limit) return undefined;
       if (limit.cost !== undefined && used.cost > limit.cost) return `${scope}-cost`;
       if (limit.tokens !== undefined && used.tokens > limit.tokens) return `${scope}-tokens`;
       const ratio = Math.max(limit.cost ? used.cost / limit.cost : 0, limit.tokens ? used.tokens / limit.tokens : 0);
@@ -285,8 +296,8 @@ export class SpendLedger implements InferenceMeter {
         period: settings.period, detail: 'AI 花费快到上限了' });
       return undefined;
     };
-    return check(customer && sums.get(customer.id), customer?.limit, 'customer', customer?.id ?? '')
-      ?? check(totalUse(sums), settings.limit, 'total', 'total');
+    return check(plus(customer && sums.get(customer.id)), customer?.limit, 'customer', customer?.id ?? '')
+      ?? check(plus(totalUse(sums)), settings.limit, 'total', 'total');
   }
 
   #refuse(settings: SpendSettings, reason: ProviderBudgetReason, customer: SpendCustomer | undefined, detail?: string): ProviderBudgetError {

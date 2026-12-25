@@ -15,17 +15,18 @@ export interface SpendTarget {
   readonly kinds: readonly string[];
   readonly id?: string;
   /** The enclosing chat (a channel's server), when there is one. */
-  readonly parentId?: string;
+  readonly parent?: Readonly<{ kind?: string; id: string }>;
 }
 
-const current = new AsyncLocalStorage<SpendTarget>();
+const current = new AsyncLocalStorage<SpendTarget | null>();
 
 /**
  * Names the chat for model requests whose own context does not carry one (interjection judging,
- * scheduled jobs, plugin completions). A request's own chat always wins.
+ * scheduled jobs, plugin completions). A request's own chat always wins. `null` states that there is
+ * none, so work started from a chat's context is not charged to it; `undefined` changes nothing.
  */
-export function runWithSpendTarget<T>(target: SpendTarget | undefined, run: () => T): T {
-  return target ? current.run(target, run) : run();
+export function runWithSpendTarget<T>(target: SpendTarget | null | undefined, run: () => T): T {
+  return target === undefined ? run() : current.run(target, run);
 }
 
 function names(...values: readonly (string | null | undefined)[]): readonly string[] {
@@ -38,40 +39,53 @@ export function conversationSpendTarget(conversation: DeliveryTarget, account?: 
     ...(account ? { account } : {}),
     kinds: [conversation.kind],
     id: conversation.id,
-    ...(conversation.parent ? { parentId: conversation.parent.id } : {}),
+    ...(conversation.parent ? { parent: { kind: conversation.parent.kind, id: conversation.parent.id } } : {}),
   });
 }
 
-/** The chat all `subjects` share (`<platform>:<account>:<chat id>` keys); `undefined` for several chats. */
-export function subjectSpendTarget(subjects: readonly UsageSubject[]): SpendTarget | undefined {
-  const chats = new Set(subjects.map(subject => subject.groupId ?? subject.privateChatId ?? ''));
-  const [, platform, account, id] = chats.size === 1 ? /^([^:]+):([^:]+):(.+)$/u.exec([...chats][0]!) ?? [] : [];
-  if (!platform || !account || !id) return undefined;
-  return Object.freeze({ platforms: [platform], account, id, kinds: subjects[0]!.groupId ? ['group', 'channel'] : ['private'] });
+/** The one chat `subjects` share; `null` when they come from several or name none, `undefined` without subjects. */
+export function subjectSpendTarget(subjects: readonly UsageSubject[]): SpendTarget | null | undefined {
+  if (!subjects.length) return undefined;
+  const targets = new Map(subjects.map(subject => {
+    const target = subjectTarget(subject);
+    return [target && JSON.stringify([target.platforms, target.account, target.id]), target];
+  }));
+  return targets.size === 1 ? [...targets.values()][0]! : null;
+}
+
+function subjectTarget({ chat, groupId }: UsageSubject): SpendTarget | null {
+  if (chat) {
+    return Object.freeze({ platforms: [chat.platform], account: chat.account, kinds: [chat.kind], id: chat.id, ...(chat.parent ? { parent: chat.parent } : {}) });
+  }
+  // Subjects a plugin wrote by hand only have the quota key `<platform>:<account>:<chat id>`.
+  const [, platform, account, id] = /^([^:]+):([^:]+):(.+)$/u.exec(groupId ?? '') ?? [];
+  return platform && account && id ? Object.freeze({ platforms: [platform], account, kinds: ['group', 'channel'], id }) : null;
 }
 
 /** The chat encoded by `inferencePolicyKeys`, else the surrounding {@link runWithSpendTarget}. */
 export function resolveSpendTarget(context: ProviderCallContext): SpendTarget | undefined {
   if (context.sceneKey) {
     try {
-      const [, platform, account, adapter, , kind, id, , parentId] = JSON.parse(context.sceneKey) as (string | null)[];
+      const [, platform, account, adapter, , kind, id, parentKind, parentId] = JSON.parse(context.sceneKey) as (string | null)[];
       if (platform && id) {
         return { platforms: names(platform, adapter), ...(account ? { account } : {}),
-          kinds: names(kind), id, ...(parentId ? { parentId } : {}) };
+          kinds: names(kind), id, ...(parentId ? { parent: { ...(parentKind ? { kind: parentKind } : {}), id: parentId } } : {}) };
       }
     } catch { /* Not a chat address: fall back to the surrounding target. */ }
   }
-  return current.getStore();
+  return current.getStore() ?? undefined;
 }
 
 /** Customer of a chat: the chat itself, then the chat around it, then the bot account. */
 export function spendCustomerOf(settings: SpendSettings, target: SpendTarget | undefined): string | undefined {
   if (!target) return undefined;
-  const { platforms, account, kinds, id, parentId } = target;
+  const { platforms, account, kinds, id, parent } = target;
   const find = (addresses: ReadonlyMap<string, string>, suffix: string | undefined): string | undefined => suffix === undefined ? undefined
     : platforms.map(platform => addresses.get(`${platform}:${suffix}`)).find(customer => customer !== undefined);
   return kinds.map(kind => find(settings.conversations, id && `${kind}:${id}`)).find(customer => customer !== undefined)
-    ?? find(settings.conversations, id) ?? find(settings.conversations, parentId) ?? find(settings.accounts, account);
+    ?? find(settings.conversations, id)
+    ?? find(settings.conversations, parent?.kind && `${parent.kind}:${parent.id}`) ?? find(settings.conversations, parent?.id)
+    ?? find(settings.accounts, account);
 }
 
 /** Address an operator can paste into `customers[].conversations`; '' when the request has no chat. */

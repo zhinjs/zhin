@@ -20,13 +20,14 @@ function message(overrides: Partial<UsageSubjectSource> = {}, kind = 'group'): U
 
 describe('usageSubjectFromMessage (#877)', () => {
   it('builds the same group key as Agent turns in group and channel chats', () => {
-    expect(usageSubjectFromMessage(message())).toEqual({ userId: 'u1', groupId: 'icqq:bot-1:g100', owner: false });
+    expect(usageSubjectFromMessage(message())).toEqual({ userId: 'u1', groupId: 'icqq:bot-1:g100', owner: false,
+      chat: { platform: 'icqq', account: 'bot-1', kind: 'group', id: 'g100' } });
     expect(usageSubjectFromMessage(message({}, 'channel'))?.groupId).toBe(usageGroupId('icqq', 'bot-1', 'g100'));
   });
 
   it('omits groupId in private chats', () => {
     const subject = usageSubjectFromMessage(message({}, 'private'));
-    expect(subject).toEqual({ userId: 'u1', privateChatId: 'icqq:bot-1:g100', owner: false });
+    expect(subject).toEqual({ userId: 'u1', owner: false, chat: { platform: 'icqq', account: 'bot-1', kind: 'private', id: 'g100' } });
     expect(subject && 'groupId' in subject).toBe(false);
   });
 

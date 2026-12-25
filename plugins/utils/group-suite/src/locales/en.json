@@ -135,8 +135,8 @@
     "joinRequestRejected": "❌ Rejected join request #{id} ({user}){reason} by {by}",
     "joinRequestReasonSuffix": " (reason: {reason})",
     "joinRequestFailed": "Failed to process join request #{id}: {error}",
-    "joinRequestList": "Pending join requests ({count}):\n{lines}\nUse “join-approve <id>” or “join-reject <id> [reason]” to review",
-    "joinRequestNotice": "📩 New group join request #{id}\nApplicant: {user}{comment}\nGroup owner/admins can click a button or run “join-approve {id}” / “join-reject {id} [reason]”",
+    "joinRequestList": "Pending join requests ({count}):\n{lines}\nUse “join approve <id>” or “join reject <id> [reason]” to review",
+    "joinRequestNotice": "📩 New group join request #{id}\nApplicant: {user}{comment}\nGroup owner/admins can click a button or run “join approve {id}” / “join reject {id} [reason]”",
     "joinRequestComment": "Note: {comment}",
     "joinRequestApproveBtn": "Approve",
     "joinRequestRejectBtn": "Reject"

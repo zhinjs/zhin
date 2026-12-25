@@ -288,7 +288,7 @@ export function createAssistantScheduleRuntime(
 
 /** A scheduled job's AI cost belongs to the chat it was created in. */
 function creatorSpendTarget(creator: ScheduleJobCreator | undefined) {
-  return creator?.chat ? conversationSpendTarget(creator.chat.conversation, creator.chat.endpointId) : undefined;
+  return creator?.chat ? conversationSpendTarget(creator.chat.conversation, creator.chat.endpointId) : null;
 }
 
 function createRuntimeScheduleTurnPort(

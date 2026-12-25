@@ -5,7 +5,8 @@ import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { ProviderBudgetError, type InferenceMeterCall } from '@zhin.js/ai/provider';
 import { resolveAiBudget, type AiBudgetConfig } from '../../src/spend/config.js';
 import { AI_SPEND_TABLE, dayOf, SpendLedger } from '../../src/spend/ledger.js';
-import { runWithSpendTarget, subjectSpendTarget } from '../../src/spend/target.js';
+import { conversationSpendTarget, runWithSpendTarget, spendCustomerOf, subjectSpendTarget } from '../../src/spend/target.js';
+import { estimateInput } from '../../src/spend/pricing.js';
 
 const NOW = Date.parse('2026-12-20T04:00:00Z');
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -86,6 +87,7 @@ describe('SpendLedger', () => {
     const admitted = results.flatMap(result => result.status === 'fulfilled' ? [result.value!] : []);
     // Each request sets a little over 1 unit aside: 1000 output tokens and its short input.
     expect(admitted.length).toBeLessThanOrEqual(5);
+    expect(admitted.length).toBeGreaterThan(0);
     for (const result of results) if (result.status === 'rejected') expect(result.reason).toMatchObject({ reason: 'total-cost' });
     await Promise.all(admitted.map(ticket => ticket.settle(answered(1_000, 0))));
     let more = 0;
@@ -149,7 +151,34 @@ describe('SpendLedger', () => {
     const chat = subjectSpendTarget([{ userId: 'u', groupId: 'icqq:9:20002', owner: false }]);
     await runWithSpendTarget(chat, async () => (await ledger.begin({ ...call(), context }))!.settle(answered(1_000, 0)));
     expect((await ledger.report()).customers![0]).toMatchObject({ id: 'gym', cost: 1 });
-    expect(subjectSpendTarget([{ userId: 'u', groupId: 'icqq:9:1', owner: false }, { userId: 'u', groupId: 'icqq:9:2', owner: false }])).toBeUndefined();
+    expect(subjectSpendTarget([{ userId: 'u', groupId: 'icqq:9:1', owner: false }, { userId: 'u', groupId: 'icqq:9:2', owner: false }])).toBeNull();
+    // A job without a chat, started from one: nobody's.
+    await runWithSpendTarget(chat, () => runWithSpendTarget(null, async () => (await ledger.begin({ ...call(), context }))!.settle(answered(3_000, 0))));
+    expect((await ledger.report()).unassigned).toMatchObject({ cost: 3, sources: [] });
+  });
+});
+
+describe('spend attribution', () => {
+  const settings = resolveAiBudget({ customers: [
+    { id: 'group', conversations: ['icqq:group:678'] },
+    { id: 'server', conversations: ['discord:channel:guild'] },
+    { id: 'mail', accounts: ['email:a:b'] },
+  ] })!;
+  const endpoint = (adapter: string) => ({ adapter, id: 'capability' });
+  it('finds the enclosing chat by its full address, for turns and plugin completions', () => {
+    const temporary = { endpoint: endpoint('icqq'), kind: 'private', id: '1', parent: { kind: 'group', id: '678' } } as never;
+    expect(spendCustomerOf(settings, conversationSpendTarget(temporary, '10001'))).toBe('group');
+    const subject = { userId: 'u', owner: false, groupId: 'discord:bot:42', chat: { platform: 'discord', account: 'bot', kind: 'channel', id: '42', parent: { kind: 'channel', id: 'guild' } } } as const;
+    expect(spendCustomerOf(settings, subjectSpendTarget([subject, subject])!)).toBe('server');
+  });
+  it('keeps account ids that contain a colon', () => {
+    const chat = { platform: 'email', account: 'a:b', kind: 'private', id: 'C' } as const;
+    expect(spendCustomerOf(settings, subjectSpendTarget([{ userId: 'u', owner: false, chat }])!)).toBe('mail');
+  });
+  it('sets input aside for attached media', () => {
+    const request = (count: number) => ({ kind: 'language', request: { context: { systemPrompt: '', messages: [
+      { role: 'user', content: [{ type: 'text', text: 'hi' }], timestamp: 0, media: Array.from({ length: count }, () => ({ type: 'image', data: {} })) }] } } }) as never;
+    expect(estimateInput(request(2)) - estimateInput(request(0))).toBe(3_000);
   });
 });
 

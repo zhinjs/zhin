@@ -41,6 +41,8 @@ export interface Column<T = any> {
   nullable?: boolean;
   default?: T;
   autoIncrement?: boolean;
+  /** Bounded text only: compare and group byte for byte. MySQL ignores case and accents otherwise; other databases never do. */
+  exact?: boolean;
   primary?: boolean;
   unique?: boolean;
   length?: number;

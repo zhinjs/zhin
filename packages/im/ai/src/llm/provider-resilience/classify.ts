@@ -70,6 +70,8 @@ export interface ProviderErrorClassification {
    * one-shot self-healing retry after stripping provider-opaque assistant state.
    */
   readonly invalidReasoningState?: true;
+  /** `network` only: no connection was made, so the service never saw the request. */
+  readonly unsent?: true;
 }
 
 export interface ProviderResilienceConfig {
@@ -257,6 +259,9 @@ const NETWORK_CODES = new Set([
   "UND_ERR_HEADERS_TIMEOUT",
   "UND_ERR_BODY_TIMEOUT",
 ]);
+
+/** The subset of {@link NETWORK_CODES} raised before a connection exists. */
+const CONNECT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"]);
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object"
@@ -607,7 +612,7 @@ export function classifyProviderError(
             .map((item) => record(item)?.code)
             .find((c): c is string => typeof c === "string" && NETWORK_CODES.has(c));
   if (typeof code === "string" && NETWORK_CODES.has(code)) {
-    return { kind: "network", retryable: true };
+    return { kind: "network", retryable: true, ...(CONNECT_CODES.has(code) ? { unsent: true as const } : {}) };
   }
   if (/rate.?limit|too many requests/i.test(message))
     return { kind: "rate_limit", retryable: true };
