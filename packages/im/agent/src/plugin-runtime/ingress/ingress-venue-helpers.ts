@@ -24,6 +24,8 @@ import { speakBlockReasonCode } from '../../decision-events.js';
 import { isCancelIntent } from '../../turn/index.js';
 import type { HostMailbox } from '../../collaboration/host-mailbox.js';
 import type { AmbientEngagement } from './ambient-engagement.js';
+import { aiAccessDenial, type AiAccessDenial } from './ai-access.js';
+import { matchClearCommand } from './clear-command.js';
 import type { ColdFieldMonitor } from './cold-field.js';
 import {
   auditControlGate,
@@ -206,6 +208,10 @@ export async function evaluateIngressGatesAndTrigger(input: {
    * `outboundBlocked` reports the control plane's outbound stop for this conversation.
    */
   readonly onUnmatched?: (outboundBlocked: (stage: string) => boolean) => Promise<boolean>;
+  /** `ai.access` refused a message meant for the AI; replies in a private chat, silent elsewhere. */
+  readonly onAccessDenied: (reason: AiAccessDenial, outboundBlocked: (stage: string) => boolean) => Promise<void>;
+  /** The message is the Root `reset` command: refused by `ai.access`, it stays an unapplied clear. */
+  readonly clearCommand: boolean;
 }): Promise<IngressGateEvaluation> {
   const {
     message,
@@ -279,6 +285,22 @@ export async function evaluateIngressGatesAndTrigger(input: {
       reportInboundOutcome(message, { outcome: 'filtered_by_policy', reason: code, stage: 'agent_gate' });
       return { kind: 'halt', handled: matched != null };
     }
+  }
+
+  // `ai.access` stands before everything that can reach a model or a running turn: live-room
+  // candidates, clears, the ambient judge, merge windows and stop words.
+  const denial = aiAccessDenial(agent.service.getAccessConfig(), {
+    conversation: message.conversation, senderId: turnAccess.principal.subjectId,
+  });
+  if (denial) {
+    if (matched) {
+      logger.info(formatCompact({ op: 'agent_turn_skipped_access', conv: `${platform}:${message.conversation.id}`, reason: denial }));
+      await input.onAccessDenied(denial, outboundBlocked);
+      return { kind: 'halt', handled: true };
+    }
+    const clear = input.clearCommand || matchClearCommand(message);
+    reportInboundOutcome(message, { outcome: 'not_addressed', reason: clear ? 'clear_command' : 'no_command_not_ambient', stage: 'agent_gate' });
+    return { kind: 'halt', handled: input.clearCommand };
   }
 
   if (!matched && liveRoom) {

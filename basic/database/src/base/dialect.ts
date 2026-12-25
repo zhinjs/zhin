@@ -62,6 +62,11 @@ export abstract class Dialect<T,S extends Record<string, object>,Q> {
     return `${name} ${type}${length}${primary}${unique}${autoIncrement}${nullable}${defaultValue}`;
   }
 
+  /** Whether a CREATE TABLE IF NOT EXISTS failed only because another session was creating the same table. */
+  isConcurrentCreateConflict(_error: unknown): boolean {
+    return false;
+  }
+
   /** Apply widening-only schema updates that CREATE TABLE IF NOT EXISTS cannot. */
   async reconcileDefinitions(
     _definitions: ReadonlyMap<keyof S, Definition<S[keyof S]>>,

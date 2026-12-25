@@ -277,6 +277,7 @@ describe('scene event wake de-dup with welcome', () => {
     const ingress = new SceneEventIngress({
       projectRoot: '/tmp/project',
       triggerConfig: () => ({ sceneEvents: { conversations: ['icqq:g1'] } }),
+      accessConfig: () => undefined,
       reader: () => store,
       sessions: () => undefined,
       ownsWake: (signal) => lifecycle.ownsWake(signal),

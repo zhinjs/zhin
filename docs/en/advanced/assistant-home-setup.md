@@ -15,7 +15,7 @@ Once this is set up, you can tell the Bot in chat to "turn off the living room l
 
 1. Home Assistant is running and reachable from the machine Zhin runs on (same network).
 2. In HA, open **Profile → Long-lived access tokens → Create token** and copy it.
-3. The project has `@zhin.js/agent` installed: `pnpm add @zhin.js/agent`.
+3. AI is enabled in the project and the Bot answers, see [Enable AI](../ai/index.md).
 
 ## Minimal configuration
 

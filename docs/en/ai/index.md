@@ -57,9 +57,34 @@ purposes:
     profile: chat-default
 ```
 
-API Keys live in `.env` (referenced via `env://AI_API_KEY`) or in the Host-private key form in Console. Host subscription Accounts use an explicit OAuth flow. Install the optional AI stack (`@zhin.js/agent zod ai`) and the selected Driver's SDK; pure IM installations remain independent.
+API Keys live in `.env` (referenced via `env://AI_API_KEY`) or in the Host-private key form in Console. Host subscription Accounts use an explicit OAuth flow. See [Services and subscription Accounts](./providers.md) and [upgrade and version boundaries](./provider-upgrade.md).
 
-See [Services and subscription Accounts](./providers.md) and [upgrade and version boundaries](./provider-upgrade.md).
+### Manual installation {#manual-install}
+
+`npx zhin setup --ai` does the steps below for you. Without the wizard all three are needed; skipping step 2 makes startup fail with `Feature zhin.agent-tool is not mounted`:
+
+1. Install the dependencies, replacing `@ai-sdk/deepseek` with your vendor's SDK. A scaffolded project is a pnpm workspace, so `-w` is required:
+
+   ```bash
+   pnpm add -w @zhin.js/agent @zhin.js/tool zod ai @ai-sdk/deepseek
+   ```
+
+2. Add two entries to the `zhin.features` array in `package.json`, keeping what is already there:
+
+   ```json
+   { "package": "@zhin.js/tool", "api": "^1.1.0" },
+   { "package": "@zhin.js/agent", "feature": "prompt-section", "api": "^1.0.0" }
+   ```
+
+   The first enables `tools/`, the second `prompt-sections/`.
+
+3. Turn the AI on in `zhin.config.yml`, put the `ai.plan.yml` above in the project root and the key in `.env`, then restart:
+
+   ```yaml
+   # zhin.config.yml
+   ai:
+     enabled: true
+   ```
 
 ## When the AI replies
 
@@ -270,7 +295,12 @@ ai:
     denyMessage: AI is not enabled for this conversation.
 ```
 
-Denied DMs get `denyMessage`; denied groups and channels get no reply.
+- `whitelist`: `users` and `groups` combine with OR; matching either is enough. Someone in `users` may use the AI in private chats and in any group; in a group or channel listed in `groups` everyone may. With both lists empty nobody may.
+- `closed`: closed to everyone, the bot owner included.
+- Any other `mode` counts as `closed` and is reported in the startup log; lists without a `mode` have no effect, which the startup log also reports.
+- The owner is not admitted automatically: with `whitelist`, add your own id to `users`.
+
+A refused message starts no model call at all: mentions, private chats, the interjection judge, live rooms and group event wakes (an event has no sender, so only `groups` counts); clearing the context has no effect either. Commands and plugin features are not affected (a management command such as `/compact` from someone with a chat role may still call a model). Denied DMs get `denyMessage`; denied groups and channels get no reply.
 
 ### ai.multimodal.perception
 

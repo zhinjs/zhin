@@ -1,5 +1,5 @@
 import { resolveEffectiveOutputTokens } from '@zhin.js/ai';
-import type { ExecutionBinding, InferenceMeterUsage, InferenceUsageRequest } from '@zhin.js/ai/provider';
+import type { ExecutionBinding, InferenceMeterOutcome, InferenceMeterUsage, InferenceUsageRequest } from '@zhin.js/ai/provider';
 import { estimatePromptTokens } from '../prompt/estimate-tokens.js';
 import { semanticPrompt } from '../security/usage-accounting.js';
 import type { SpendPrice, SpendSettings } from './config.js';
@@ -56,4 +56,11 @@ export function reservedOutput(binding: ExecutionBinding, request: InferenceUsag
     configured: positive(request.request.options?.maxTokens) ?? positive(binding.profile.parameters.maxOutputTokens),
     declared: positive(binding.model.maxOutputTokens),
   }));
+}
+/** What an answered or interrupted request used; estimated when the service reported nothing. */
+export function settledAmount(input: SpendAmount, outcome: Exclude<InferenceMeterOutcome, { kind: 'rejected' }>): { amount: SpendAmount; estimated: boolean } {
+  if (outcome.kind === 'interrupted') return { amount: input, estimated: true };
+  if (outcome.images !== undefined) return { amount: { ...input, images: outcome.images }, estimated: false };
+  if (outcome.usage) return { amount: { ...outcome.usage, images: 0 }, estimated: false };
+  return { amount: { ...input, output: estimatePromptTokens(outcome.text ?? '') }, estimated: true };
 }

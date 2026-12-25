@@ -83,7 +83,7 @@ function ingressHarness(options: { plane: AiControlPlane; log: DecisionEventLog;
     agent: {
       service: {
         getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', mcpServers: [] }) }),
-        getTriggerConfig: () => ({ enabled: true }),
+        getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true }),
         getAgentConfig: () => ({}),
       },
       agent: {
@@ -180,6 +180,7 @@ function sceneHarness(plane: AiControlPlane, onTurn?: () => Promise<void>) {
   const ingress = new SceneEventIngress({
     projectRoot: '/tmp/project',
     triggerConfig: () => ({ sceneEvents: { conversations: ['icqq:g1'] } }),
+    accessConfig: () => undefined,
     reader: () => store,
     sessions: () => sessions,
     decisionEvents: () => log,

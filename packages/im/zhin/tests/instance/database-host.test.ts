@@ -335,6 +335,22 @@ describe('DatabaseHost', () => {
     }
   });
 
+  it('accepts a legacy table another instance renamed meanwhile, but reports any other failure', async () => {
+    const entry = { legacyName: '__zhin_plugin__old', cleanName: 'subscriptions' };
+    const failure = new Error('relation "__zhin_plugin__old" does not exist');
+    const run = (after: readonly string[]) => {
+      let renamed = false;
+      return migrateLegacyPluginTables('pg', async (sql) => {
+        if (!sql.startsWith('ALTER TABLE')) return (renamed ? after : [entry.legacyName]).map(name => ({ name }));
+        renamed = true;
+        throw failure;
+      }, [entry]);
+    };
+    await expect(run([entry.cleanName])).resolves.toEqual([]);
+    await expect(run([entry.legacyName])).rejects.toBe(failure);
+    await expect(run([])).rejects.toBe(failure);
+  });
+
   it('automatically migrates legacy plugin tables on DatabaseHost startup and preserves rows across restarts', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'zhin-legacy-table-migration-'));
     const filename = join(dir, 'bot.sqlite');

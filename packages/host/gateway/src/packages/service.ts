@@ -153,6 +153,9 @@ interface TransactionExtras {
   readonly plugin?: GatewayPluginEnablement;
 }
 
+/** How pnpm, npm (`npm ci`), yarn and bun refuse a frozen install whose lockfile does not match package.json. */
+const STALE_LOCKFILE = /ERR_PNPM_OUTDATED_LOCKFILE|ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|can only install packages when your package\.json and|lockfile needs to be updated|lockfile would have been modified|lockfile had changes, but lockfile is frozen/u;
+
 /** Transactions that only write the configuration file: no package manager, no reinstall on rollback. */
 const CONFIG_ONLY_OPERATIONS: ReadonlySet<GatewayTransactionOperation> = new Set(['declare', 'enable', 'disable']);
 
@@ -219,8 +222,9 @@ export class GatewayPackageService {
   constructor(options: GatewayPackageServiceOptions) {
     this.#root = resolve(options.projectRoot);
     this.#options = options;
-    const streaming = createStreamingPackageManager(this.#relay.output);
-    this.#packageManager = this.#tolerateIgnoredBuilds(options.packageManager ?? ((args, root) => streaming(args, root)));
+    // Each run streams to the `output` it is given: the wrapper reads the manager's error codes from it.
+    this.#packageManager = this.#handleManagerErrors(options.packageManager
+      ?? ((args, root, output) => createStreamingPackageManager(output)(args, root)));
     this.#workflow = options.workflow ?? new PluginManagementWorkflow(this.#root, {
       ...options.workflowOptions,
       installDependencies: (args, root) => this.#packageManager(args, root, this.#relay.output),
@@ -231,9 +235,13 @@ export class GatewayPackageService {
    * pnpm 11 exits 1 with `ERR_PNPM_IGNORED_BUILDS` after a complete install whose dependency build
    * scripts were not allowed. With the dependencies in place that exit is recorded (reported as
    * `ignoredBuilds` with an allowBuilds hint) instead of failing — and rolling back — the transaction.
+   *
+   * A frozen (rollback) install refused because the lockfile is older than package.json runs again
+   * unfrozen: the project was already like that when the transaction started (`zhin setup` declares
+   * dependencies before installing them, and people edit package.json by hand).
    */
-  #tolerateIgnoredBuilds(manager: GatewayPackageManager): GatewayPackageManager {
-    return async (args, root, output) => {
+  #handleManagerErrors(manager: GatewayPackageManager): GatewayPackageManager {
+    const run: GatewayPackageManager = async (args, root, output) => {
       let captured = '';
       const tee: PackageManagerOutput = (stream, chunk) => {
         captured = (captured + chunk).slice(-IGNORED_BUILDS_OUTPUT_LIMIT);
@@ -245,6 +253,9 @@ export class GatewayPackageService {
         const detail = error && typeof error === 'object'
           ? ['message', 'stdout', 'stderr'].map(key => Reflect.get(error, key)).filter((value): value is string => typeof value === 'string').join('\n')
           : String(error);
+        if (args.includes('--frozen-lockfile') && STALE_LOCKFILE.test(`${captured}\n${detail}`)) {
+          return run(['install', '--no-frozen-lockfile'], root, output);
+        }
         const ignored = parseIgnoredBuilds(`${captured}\n${detail}`);
         if (!ignored || !await dependenciesInPlace(root, args)) {
           // #1250: "the registry has no such package" instead of only "pnpm add exited with code 1"
@@ -255,6 +266,7 @@ export class GatewayPackageService {
         for (const name of ignored) this.#ignoredBuilds.add(name);
       }
     };
+    return run;
   }
 
   /** Id of the running transaction, if any. */

@@ -77,6 +77,7 @@ describe('SceneEventIngress unattended TurnIngress regression', () => {
     const ingress = new SceneEventIngress({
       projectRoot: '/workspace',
       triggerConfig: () => ({ enabled: true }),
+      accessConfig: () => undefined,
       reader: () => makeReader(conversation),
       sessions: () => undefined,
       deliver,
@@ -114,6 +115,7 @@ describe('SceneEventIngress unattended TurnIngress regression', () => {
     const ingress = new SceneEventIngress({
       projectRoot: '/workspace',
       triggerConfig: () => ({ enabled: true }),
+      accessConfig: () => undefined,
       reader: () => makeReader(conversation),
       sessions: () => undefined,
       deliver,
@@ -150,6 +152,7 @@ describe('SceneEventIngress unattended TurnIngress regression', () => {
     const ingress = new SceneEventIngress({
       projectRoot: '/workspace',
       triggerConfig: () => ({ enabled: true }),
+      accessConfig: () => undefined,
       reader: () => makeReader(conversation),
       sessions: () => undefined,
       controlPlane: () => ({
@@ -178,6 +181,7 @@ describe('SceneEventIngress unattended TurnIngress regression', () => {
     const outboundBlockedIngress = new SceneEventIngress({
       projectRoot: '/workspace',
       triggerConfig: () => ({ enabled: true }),
+      accessConfig: () => undefined,
       reader: () => makeReader(conversation),
       sessions: () => undefined,
       controlPlane: () => ({

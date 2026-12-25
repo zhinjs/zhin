@@ -407,6 +407,15 @@ a2a:
         secret: ${A2A_MAILBOX_SECRET}   # 可选，覆盖全局 secret
 ```
 
+接收方按信件里的授权执行这一轮，限制由 Agent 运行时强制，不靠模型自觉：
+
+- 工具：只有 Authority `tools` 里列出的工具会出现在这一轮，其他工具看不到也调不了。发送方没有给这个远程 Agent 声明 `authorityCeiling` 时，默认一个工具都不给。
+- `modelCalls`、`tokens`：每次请求模型前先占额度，放不下就不发出，本轮以预算用尽结束，信件回 `rejected`。预占按输入加最多 4096 个输出 token 估算，因此最后一次回答特别长时，实际用量可能略超。
+- `sideEffects`：非只读工具的调用次数，用完后再调用会被拒绝。MCP 工具不论上游是否标注只读，都计入。
+- `wallMs`：到时取消。划拨的 `modelCalls`、`tokens` 或 `wallMs` 为 0 时不会开始。
+
+这些限制只会收窄：接收方自己的角色权限、`networkPolicy` 和 [`ai.budget`](../ai/agent.md#ai-budget) 照常生效。普通 A2A 接口收到的 `X-Zhin-Authority-Ceiling`、`X-Zhin-Remaining-Budget`（或消息 metadata 里的同名内容）按同样规则执行；不带这些内容的普通 A2A 客户端不受影响。
+
 `a2a.workroomCallbacks` 与 `a2a.workroomRemoteExecutors` 已随 ADR 0048 删除，启动时遇到会直接报错。字段清单见[配置字段（自动生成）](./generated.md)。
 
 ## ai

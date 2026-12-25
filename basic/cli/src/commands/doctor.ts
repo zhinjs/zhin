@@ -895,7 +895,7 @@ export const doctorCommand = new Command('doctor')
       results.push({
         name: '管理网关',
         status: gateway.instance.state === 'running' ? 'ok' : 'warn',
-        message: `运行中（pid ${gateway.gateway.pid}），实例：${gateway.instance.state}`,
+        message: `运行中（pid ${gateway.gateway.pid}），实例：${gateway.instance.state}${startFailureSummary(gateway.instance.lastFailure, gateway.instance.state)}`,
         fix: gateway.instance.state === 'running' ? undefined : 'zhin logs 查看实例日志，zhin restart 重启实例'
       });
       results.push({
@@ -1074,6 +1074,21 @@ export async function diagnoseTypeScript(
     return { name: 'TypeScript', status: 'info', message: `项目未安装 typescript；PATH 上的全局 tsc 是 ${global}，不代表项目使用的版本（需要时 pnpm add typescript）` };
   }
   return { name: 'TypeScript', status: 'warn', message: '未安装', fix: 'pnpm add typescript' };
+}
+
+/**
+ * Why the instance did not start, as the instance itself said it: the `zhin: …` line a failed start
+ * ends with and the lines after it (a Plugin failure adds the `zhin disable` hint). The log tail can
+ * reach back into earlier runs, so nothing is reported once ordinary log lines follow.
+ */
+export function startFailureSummary(failure: { readonly logTail: readonly string[] } | undefined, state: string): string {
+  if (!failure || state === 'running') return '';
+  const start = failure.logTail.map(line => line.startsWith('zhin: ')).lastIndexOf(true);
+  if (start < 0) return '';
+  const lines = failure.logTail.slice(start).filter(line => line.trim());
+  if (lines.some(line => /^\[\d{4}-\d{2}-\d{2} /u.test(line))) return '';
+  const shown = lines.length > 8 ? [...lines.slice(0, 6), '…', lines[lines.length - 1]!] : lines;
+  return `\n    ${shown.join('\n    ')}`;
 }
 
 /** Doctor results for a running instance: each attention item and each unreadable source is a warning. */

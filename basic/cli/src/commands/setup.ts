@@ -29,7 +29,6 @@ import {
   collectWizardFeatures,
   mergeDependenciesIntoPackageJson,
   mergeFeaturesIntoPackageJson,
-  finalizeWizardOptions,
   formatAIDependencyHint,
   RECOMMENDED_AI_DEFAULTS,
   ADAPTERS,
@@ -86,6 +85,20 @@ async function setupBootstrapFiles(cwd: string, locale: Locale = 'zh-CN', yes = 
     await fs.writeFile(filePath, file.template);
     console.log(chalk.green(wizardText(locale, "  ✓ 创建 {v0} - {v1}", [file.name, file.description])));
   }
+}
+
+/** Where the runtime keeps its data when the configuration has no `database` section. */
+const DEFAULT_DATABASE_FILE = '.zhin/data.sqlite';
+
+/** The database an existing project uses now (none for a project that never started). */
+function currentDatabase(cwd: string, config: { database?: unknown }): string | undefined {
+  const database = config.database;
+  if (database && typeof database === 'object' && !Array.isArray(database)) {
+    const { dialect, filename } = database as { dialect?: unknown; filename?: unknown };
+    const name = typeof dialect === 'string' ? dialect : 'sqlite';
+    return typeof filename === 'string' ? `${name} (${filename})` : name;
+  }
+  return fs.existsSync(path.join(cwd, DEFAULT_DATABASE_FILE)) ? `sqlite (${DEFAULT_DATABASE_FILE})` : undefined;
 }
 
 export const setupCommand = new Command('setup')
@@ -186,7 +199,15 @@ export const setupCommand = new Command('setup')
       }
 
       if (options.database || all) {
-        wizardOptions.database = await configureDatabaseOptions(locale);
+        // Entering the connection again would replace the section and the DB_* values in `.env`.
+        const current = currentDatabase(cwd, config);
+        const { keep } = current === undefined ? { keep: false } : await inquirer.prompt([{
+          type: 'confirm',
+          name: 'keep',
+          message: wizardText(locale, "项目正在使用数据库 {v0}，继续使用？（换库后看不到原来的数据）", [current]),
+          default: true,
+        }]);
+        if (!keep) wizardOptions.database = await configureDatabaseOptions(locale);
         outcomes.database = 'done';
       }
 
@@ -213,8 +234,11 @@ export const setupCommand = new Command('setup')
       if (wizardOptions.ai) outcomes.ai = wizardOptions.ai.enabled ? 'done' : 'skipped';
       else if (options.skipAi) outcomes.ai = 'skipped';
 
-      finalizeWizardOptions(wizardOptions);
+      const previousAI = config.ai;
       applyWizardOptionsToConfig(config, wizardOptions, locale);
+      if (options.enableAi && previousAI && JSON.stringify(previousAI) === JSON.stringify(config.ai)) {
+        console.log(chalk.gray(wizardText(locale, "  ✓ 已保留现有的 ai 配置")));
+      }
 
       let decisionPlan: Record<string, unknown> | undefined;
       let decisions: Awaited<ReturnType<typeof configureTypeSafeDecisions>> | undefined;
@@ -224,7 +248,10 @@ export const setupCommand = new Command('setup')
         decisionPlan = applyTypeSafeDecisionsToConfig({ config, setup: decisions, plan: existingPlan });
       }
 
-      const deps = collectWizardDependencies(wizardOptions);
+      // Kept `ai` settings can need the MCP SDK too, so read them from the merged configuration.
+      const deps = collectWizardDependencies(wizardOptions.ai?.enabled
+        ? { ...wizardOptions, ai: { ...wizardOptions.ai, memoryMcp: config.ai.memoryMcp === true, mcpServers: config.ai.mcpServers } }
+        : wizardOptions);
       // package.json and the root config file are what a dependency transaction (gateway or CLI)
       // snapshots and restores on rollback: write them under its lock, so a running transaction
       // makes the wizard stop here (nothing written) instead of silently undoing its result.

@@ -162,6 +162,33 @@ describe('vendored private packages (zhin vendor)', () => {
   });
 });
 
+describe('Feature packages', () => {
+  const featureManager = async (args: readonly string[], projectRoot: string) => {
+    await packageManager(args, projectRoot);
+    await writeFile(join(projectRoot, 'node_modules/feature-pkg/package.json'), JSON.stringify({
+      name: 'feature-pkg', version: '1.0.0', zhin: { protocol: 1, type: 'feature', entry: './feature.js', engine: '^1.0.0', featureApi: '1.0.0' },
+    }));
+    await writeFile(join(projectRoot, 'node_modules/feature-pkg/feature.js'), 'export default {};');
+  };
+
+  it('installs one as a dependency without declaring it', async () => {
+    const run = new PluginManagementWorkflow(root, { installDependencies: featureManager });
+    for (const enable of [false, true]) {
+      const { state } = await run.install('feature-pkg', undefined, undefined, { enable });
+      expect(state).toMatchObject({ installed: true, plugin: false, declared: false, status: 'installed', issues: [] });
+    }
+    expect((await readConfig()).plugins).toEqual({});
+  });
+
+  it('still refuses to declare one as a plugin, and reports a declared one', async () => {
+    const run = new PluginManagementWorkflow(root, { installDependencies: featureManager });
+    await run.install('feature-pkg');
+    await expect(run.declare('feature-pkg')).rejects.toThrow('is a Feature package, not a Plugin');
+    await writeFile(join(root, 'zhin.config.json'), JSON.stringify({ configVersion: 2, plugins: { sample: 'feature-pkg' }, sample: {} }));
+    expect(await run.inspect('sample')).toMatchObject({ status: 'degraded', issues: ['feature-pkg is a Feature package, not a Plugin'] });
+  });
+});
+
 describe('exact version pins follow the project (#1250)', () => {
   it('passes --save-exact to the package manager when every zhin dependency is exact', async () => {
     const project = await readProject();
