@@ -1,5 +1,14 @@
 # @zhin.js/ai
 
+## 1.9.26
+
+### Patch Changes
+
+- 78e7900: fix(a2a): 接收方真正执行远程调用随信给出的工具范围和预算（`modelCalls`、`tokens`、`sideEffects`），与文档一致；此前只执行时长和网络范围。发送方没有给远程 Agent 声明工具范围时，这一轮不再有任何工具；回给发送方的用量改为实际用量。需要同时升级 `@zhin.js/a2a` 和 `@zhin.js/agent`。
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/kernel@1.8.7
+
 ## 1.9.25
 
 ### Patch Changes

@@ -1,5 +1,30 @@
 # @zhin.js/adapter-onebot11
 
+## 1.1.67
+
+### Patch Changes
+
+- feccc90: fix(console): 回调地址用机器人自己的地址，不再用 Console 网站的域名；NapCat、OneBot、Milky、Satori 账号页状态自动刷新，反向连接写明正在等对方连过来，常见连接错误改成中文
+- feccc90: fix(adapter): QQ 被踢下线、access_token 不对时，账号会变成离线并写明原因（账号卡片、待处理、告警、`zhin status`、日志），重新登录后自动恢复；access_token 可以直接在网页上改；刚装好的适配器（`napcat: {}`）不再带一个坏账号；账号会记住登录的是哪个 QQ，停用后也不会被换成另一个；启动失败、正在重试的账号会发离线告警
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [feccc90]
+- Updated dependencies [5d202a0]
+- Updated dependencies [02deb8d]
+- Updated dependencies [dca4baf]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/client@1.5.24
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/http@1.9.6
+  - @zhin.js/permission@1.3.17
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
 ## 1.1.66
 
 ### Patch Changes

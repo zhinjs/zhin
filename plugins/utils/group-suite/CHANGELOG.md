@@ -1,5 +1,20 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.65
+
+### Patch Changes
+
+- f6ddaef: 修正 README 里照着做会出错的说明：平台群主、管理员要先被授予 zhin 聊天角色；手动安装 AI 要声明 `@zhin.js/tool`；功能覆盖存在项目数据库里，不再写进配置文件的 `overrides`；示例配置改为 `configVersion: 2`；数据库列类型改为实际支持的名称。
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
 ## 1.1.64
 
 ### Patch Changes

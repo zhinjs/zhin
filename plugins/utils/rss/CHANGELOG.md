@@ -1,5 +1,14 @@
 # @zhin.js/plugin-rss
 
+## 1.1.45
+
+### Patch Changes
+
+- Updated dependencies [f3d8023]
+  - @zhin.js/console@3.2.4
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
 ## 1.1.44
 
 ### Patch Changes

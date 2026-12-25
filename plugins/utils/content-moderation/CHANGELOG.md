@@ -1,5 +1,24 @@
 # @zhin.js/plugin-content-moderation
 
+## 1.1.65
+
+### Patch Changes
+
+- 02deb8d: fix(content-moderation): the Console page and `moderation_status` say the plugin is not protecting while no review source, runtime word or supervised group exists, instead of showing 「防护运行中」; the README explains that nothing is checked right after installation
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [feccc90]
+- Updated dependencies [5d202a0]
+- Updated dependencies [02deb8d]
+- Updated dependencies [dca4baf]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/client@1.5.24
+  - @zhin.js/permission@1.3.17
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
 ## 1.1.64
 
 ### Patch Changes

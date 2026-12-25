@@ -1,5 +1,28 @@
 # @zhin.js/runtime
 
+## 1.9.5
+
+### Patch Changes
+
+- b457d14: `ai.access` 覆盖所有聊天入口，并收紧各角色的默认权限。升级前请检查这段配置：
+
+  - `whitelist` 按 `users` 或 `groups` 命中任一放行，`closed` 对所有人关闭（主人也不例外，用白名单时请把自己的 id 写进 `users`）。私聊、@、插话、直播间和群事件唤醒都遵守；被拒绝的私聊回复 `denyMessage`，群里不回复。`mode` 写错时按 `closed` 处理并在启动日志提示。
+  - AI 读取项目配置文件需要全局主人的权限。
+  - 修改机器人资料需要 zhin 聊天角色；没有角色的成员直接被拒绝，不再弹审批。
+
+- b64284c: Fix several commands that reported success or asked questions they should not:
+
+  - `zhin setup -y --adapter <name>` and `create-zhin-app -y --adapter <name>` no longer prompt. Credentials stay empty in `.env` and are listed at the end; an adapter that is already configured, and values already in `.env`, are kept.
+  - `zhin install zhin.js-<name>` declares the plugin under a valid alias (`<name>`), never one the runtime rejects.
+  - `zhin create tool` and `zhin new` declare `@zhin.js/tool` and `@zhin.js/skill` as required peers, so an app that installs the plugin gets them and starts. The plugin check reports required Features that are only optional peers, and the startup error names the `pnpm add` command that fixes it.
+  - New projects and `zhin new` plugins use the same `@types/node` range, so a workspace plugin no longer installs a second copy of the Zhin packages.
+  - `zhin search` also reads the marketplace index, so Chinese names and descriptions match.
+
+- 64f3049: fix: a start that fails because of one plugin names the plugin and its package, prints the stack of the original error (it rejects with `PluginStartupError`, the original error is its `cause`), and suggests `zhin disable <name>`; `zhin status` and `zhin doctor` show the same lines, and a failed hot reload logs the plugin
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/kernel@1.8.7
+
 ## 1.9.4
 
 ### Patch Changes

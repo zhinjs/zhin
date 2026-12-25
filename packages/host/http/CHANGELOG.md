@@ -1,5 +1,15 @@
 # @zhin.js/host-http
 
+## 1.9.6
+
+### Patch Changes
+
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/console@3.2.4
+  - @zhin.js/kernel@1.8.7
+
 ## 1.9.5
 
 ### Patch Changes
