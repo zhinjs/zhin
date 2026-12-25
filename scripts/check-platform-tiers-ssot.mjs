@@ -129,8 +129,8 @@ for (const [rel, labels] of [['README.md', ENGLISH_LABELS], ['README.zh-CN.md', 
     const listed = row ? withoutParentheses(row[1]).split(/[、,]/).map((name) => name.trim()).filter(Boolean) : [];
     const missing = expected.filter((name) => !listed.includes(name));
     const extra = listed.filter((name) => !expected.includes(name));
-    if (missing.length || extra.length) {
-      errors.push(`${rel}: ${tierDisplayName(tier)} row differs from SSOT (missing: ${missing.join(', ') || '-'}; extra: ${extra.join(', ') || '-'})`);
+    if (missing.length || extra.length || listed.length !== expected.length) {
+      errors.push(`${rel}: ${tierDisplayName(tier)} row differs from SSOT (missing: ${missing.join(', ') || '-'}; extra: ${extra.join(', ') || '-'}; ${listed.length} listed, ${expected.length} expected)`);
     }
   }
 }

@@ -10,7 +10,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -31,13 +31,14 @@ for (const argument of process.argv.slice(2)) {
 if (!/^[\w.-]+$/u.test(options.version)) throw new Error(`版本号不合法：${options.version}`);
 
 const windows = process.platform === 'win32';
-// Windows 的 TEMP 常是 8.3 短路径（C:\\Users\\RUNNER~1\\…），新人不会在那里建项目，这里展开成真实路径。
+// Windows 的 TEMP 常是 8.3 短路径（C:\Users\RUNNER~1\…），新人不会在那里建项目，这里展开成真实路径。
 const root = realpathSync.native(await mkdtemp(path.join(tmpdir(), 'zhin-newcomer-')));
 const project = path.join(root, 'my-bot');
 const env = { ...process.env, NO_COLOR: '1' };
 const steps = [];
 let port;
 let session;
+let current;
 
 /** 超时时连同孙进程（npm → create-zhin → pnpm）一起结束，否则它们会继续写临时目录。 */
 function killTree(child) {
@@ -49,6 +50,17 @@ function killTree(child) {
   child.stderr.destroy();
 }
 
+// 子进程在自己的进程组里，收不到终端的 Ctrl+C，要由这里转告；已启动的网关也一并停掉。
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.once(signal, () => {
+    if (current && current.exitCode === null && current.signalCode === null) killTree(current);
+    const cli = path.join(project, 'node_modules/@zhin.js/cli/bin/zhin.js');
+    if (existsSync(cli)) spawnSync(process.execPath, [cli, 'stop'], { cwd: project, stdio: 'ignore', timeout: 30_000 });
+    try { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 尽力清理 */ }
+    process.exit(code);
+  });
+}
+
 /** 运行一条命令；退出码非 0 或超时时抛出，并带上输出末尾。 */
 function run(command, args, { cwd = project, timeoutMs = 60_000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -57,6 +69,7 @@ function run(command, args, { cwd = project, timeoutMs = 60_000 } = {}) {
     const child = useShell
       ? spawn([command, ...args].join(' '), { cwd, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
       : spawn(command, args, { cwd, env, detached: !windows, stdio: ['ignore', 'pipe', 'pipe'] });
+    current = child;
     let output = '';
     for (const stream of [child.stdout, child.stderr]) {
       stream.setEncoding('utf8');

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
 const staticImports = (source: string) =>
-  [...source.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gmu)].map((match) => match[1]);
+  [...source.matchAll(/^(?:import|export)\s+(?:[^;'"]*?from\s*)?['"]([^'"]+)['"]/gmu)].map((match) => match[1]);
 
 describe('entries that check the Node version', () => {
   // An older Node fails to parse the dependencies, so nothing else may load before the check.

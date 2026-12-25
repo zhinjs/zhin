@@ -27,6 +27,7 @@
       ],
       "actions": [
         { "zh": "在之前启动过的项目目录里运行 `npx zhin status`，需要时用 `npx zhin stop` 停止。", "en": "Run `npx zhin status` in the project you started earlier, and `npx zhin stop` if it is still running." },
+        { "zh": "找不到是哪个项目时，用 `lsof -i :8068`（Windows 用 `netstat -ano`）查出占用端口的进程，确认是旧网关后结束它。", "en": "If you cannot tell which project it is, find the process with `lsof -i :8068` (`netstat -ano` on Windows), and end it once you are sure it is an old gateway." },
         { "zh": "要同时运行多个项目，把其中一个 `zhin.config.yml` 的 `http.port` 改成别的端口。", "en": "To run several projects at once, change `http.port` in one project's `zhin.config.yml`." }
       ],
       "verification": [

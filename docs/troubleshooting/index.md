@@ -66,6 +66,7 @@ outline: [2, 3]
 ### 操作
 
 - 在之前启动过的项目目录里运行 `npx zhin status`，需要时用 `npx zhin stop` 停止。
+- 找不到是哪个项目时，用 `lsof -i :8068`（Windows 用 `netstat -ano`）查出占用端口的进程，确认是旧网关后结束它。
 - 要同时运行多个项目，把其中一个 `zhin.config.yml` 的 `http.port` 改成别的端口。
 
 ### 验证

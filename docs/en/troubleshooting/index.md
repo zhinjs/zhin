@@ -66,6 +66,7 @@ Creating or starting a project says Node.js >=22.19.0 is required. Earlier scaff
 ### Action
 
 - Run `npx zhin status` in the project you started earlier, and `npx zhin stop` if it is still running.
+- If you cannot tell which project it is, find the process with `lsof -i :8068` (`netstat -ano` on Windows), and end it once you are sure it is an old gateway.
 - To run several projects at once, change `http.port` in one project's `zhin.config.yml`.
 
 ### Verification
