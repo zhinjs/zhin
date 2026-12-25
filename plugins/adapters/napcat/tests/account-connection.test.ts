@@ -110,7 +110,7 @@ describe.each(['napcat', 'onebot11'] as const)('%s account connection', kind => 
     const harness = await createAdapterHarness<never>((kind === 'napcat' ? napcat : onebot11) as never, { id: 'bot' } as never,
       { name: kind, repository, resources: new Map([[httpHostToken.id, http]]) });
     await harness.start(); harness.open();
-    return { harness, config: () => state.endpoints[0]!.config, record: () => state.endpoints[0]!, patch: (values: Record<string, unknown>) => harness.adapter.patchConfiguration('one', harness.adapter.revision, values) };
+    return { harness, config: () => state.endpoints[0]!.config, record: () => state.endpoints[0]!, accountId: () => harness.index.connection(kind, 'bot')?.selfUserId, patch: (values: Record<string, unknown>) => harness.adapter.patchConfiguration('one', harness.adapter.revision, values) };
   }
   it('saves a corrected reverse token without asking who the account is', async () => {
     const account = await saved({ connection: 'wss', path: '/bot', access_token: 'typo' }, { platformUserId: '10001' });
@@ -134,7 +134,7 @@ describe.each(['napcat', 'onebot11'] as const)('%s account connection', kind => 
     await known.harness.stop();
   });
   /** A OneBot peer that logs one account in and checks the token like NapCat does. */
-  async function peer(selfId: number, token: string) {
+  async function peer(selfId: number, token: string, options: { hello?: Promise<void>; login?: () => Promise<unknown> } = {}) {
     const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
     await new Promise(resolve => server.once('listening', resolve));
     server.on('connection', (client, request) => {
@@ -143,10 +143,10 @@ describe.each(['napcat', 'onebot11'] as const)('%s account connection', kind => 
         client.close();
         return;
       }
-      client.send(JSON.stringify({ post_type: 'meta_event', meta_event_type: 'lifecycle', sub_type: 'connect', self_id: selfId }));
-      client.on('message', raw => {
+      void Promise.resolve(options.hello).then(() => client.send(JSON.stringify({ post_type: 'meta_event', meta_event_type: 'lifecycle', sub_type: 'connect', self_id: selfId })));
+      client.on('message', async raw => {
         const { action, echo } = JSON.parse(String(raw)) as { action: string; echo: string };
-        const data = action === 'get_status' ? { online: true, good: true } : { user_id: selfId, nickname: 'bot' };
+        const data = action === 'get_status' ? { online: true, good: true } : await options.login?.() ?? { user_id: selfId, nickname: 'bot' };
         client.send(JSON.stringify({ status: 'ok', retcode: 0, data, echo }));
       });
     });
@@ -158,19 +158,39 @@ describe.each(['napcat', 'onebot11'] as const)('%s account connection', kind => 
   it('remembers which QQ an account is, so another one cannot take its place after a stop', async () => {
     const first = await peer(10001, 'first'), second = await peer(20002, 'second');
     const account = await saved({ connection: 'ws', url: first.url, access_token: 'first', reconnect_interval: 60_000 }, { desiredEnabled: true });
-    const opened = 1;
-    await vi.waitFor(() => expect(account.record().platformUserId).toBe('10001'));
-    // Saving that fact does not outdate a form opened before it.
-    expect(account.harness.adapter.revision).toBeGreaterThan(opened);
-    await account.harness.adapter.stop('one', opened);
+    await vi.waitFor(() => expect(account.accountId()).toBe('10001'));
+    // Learning it writes nothing by itself; it is saved with the change the user makes.
+    expect(account.harness.adapter.revision).toBe(1);
+    await account.harness.adapter.stop('one', 1);
     expect(account.record()).toMatchObject({ desiredEnabled: false, platformUserId: '10001' });
-    expect(() => account.harness.adapter.stop('one', opened)).toThrow(expect.objectContaining({ code: 'conflict' }));
     await first.close();
     await expect(account.patch({ url: second.url, access_token: 'wrong' })).rejects.toMatchObject({ operatorMessage: expect.stringContaining('access_token 不对') });
     await expect(account.patch({ url: second.url, access_token: 'second' })).rejects.toMatchObject({ operatorMessage: expect.stringContaining('另一个平台账号') });
     expect(account.config().url).toBe(first.url);
     await account.harness.stop();
     await second.close();
+  });
+  it('checks again when the account comes online while an edit is being verified', async () => {
+    const hello = Promise.withResolvers<void>(), asked = Promise.withResolvers<void>(), answer = Promise.withResolvers<void>();
+    let editing = false;
+    // The old connection cannot say who it is yet, so the edit starts out as "unknown".
+    const first = await peer(10001, 'first', { hello: hello.promise, login: async () => {
+      if (editing) { asked.resolve(); await answer.promise; }
+      return { user_id: 0 };
+    } });
+    const second = await peer(20002, 'second');
+    const account = await saved({ connection: 'ws', url: first.url, access_token: 'first', reconnect_interval: 60_000 }, { desiredEnabled: true });
+    editing = true;
+    const outcome = expect(account.patch({ url: second.url, access_token: 'second' }))
+      .rejects.toMatchObject({ operatorMessage: expect.stringContaining('另一个平台账号') });
+    await asked.promise;
+    hello.resolve();
+    await vi.waitFor(() => expect(account.accountId()).toBe('10001'));
+    answer.resolve();
+    await outcome;
+    expect(account.config().url).toBe(first.url);
+    await account.harness.stop();
+    await Promise.all([first.close(), second.close()]);
   });
   it('has no account after an install with an empty block, and takes the first one without a migration', async () => {
     let state: EndpointDesiredSnapshot | undefined;

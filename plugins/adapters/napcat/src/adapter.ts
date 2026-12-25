@@ -1,4 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
+import { oneBotProbeError } from '@zhin.js/adapter/onebot';
 import { httpHostToken } from '@zhin.js/http';
 import { callNapCatHttpAction, resolveNapCatConfig, type NapCatEndpointConfig } from './protocol.js';
 import { NapCatWsEndpoint } from './ws-endpoint.js';
@@ -29,7 +30,8 @@ export class NapcatAdapter extends Adapter<NapcatEndpoint, NapCatEndpointConfig,
     if (config.connection === 'ws') return probeNapcatIdentity(config, signal);
     if (config.connection === 'wss') return undefined;
     signal.throwIfAborted();
-    const response = await callNapCatHttpAction({ ...config, signal }, 'get_login_info');
+    const response = await callNapCatHttpAction({ ...config, signal }, 'get_login_info')
+      .catch((error: unknown) => { throw oneBotProbeError('NapCat', error, false); });
     signal.throwIfAborted();
     const data = response.data as { user_id?: unknown } | undefined;
     if (data?.user_id === 0 || data?.user_id === '0' || (typeof data?.user_id === 'string' && !data.user_id.trim())) return undefined;

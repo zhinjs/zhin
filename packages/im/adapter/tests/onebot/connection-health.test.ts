@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOneBotConnectionHealth, oneBotPeerRefusal } from '../../src/onebot/index.js';
+import { createOneBotConnectionHealth, oneBotPeerRefusal, oneBotProbeError } from '../../src/onebot/index.js';
 
 const heartbeat = (online: unknown) => ({ post_type: 'meta_event', meta_event_type: 'heartbeat', status: { online, good: true } });
 const kicked = { post_type: 'notice', notice_type: 'bot_offline', user_id: 1, tag: 'KickedOffLine', message: '另一台终端登录' };
@@ -156,4 +156,13 @@ describe('OneBot connection health', () => {
     expect(oneBotPeerRefusal('right', request('/napcat?access_token=wrong'))).toBe('token_mismatch');
     expect(oneBotPeerRefusal('right', request('/napcat', { authorization: 'Bearer wrong' }))).toBe('token_mismatch');
   });
+});
+
+it.each([
+  ['Unexpected server response: 401', true], ['NapCat HTTP 403: {"message":"token verify failed!"}', true],
+  ['NapCat HTTP 500: 403', false], ['connect ECONNREFUSED 127.0.0.1:3000', false],
+])('names a refused token in a failed identity probe (%s)', (message, refused) => {
+  const cause = new Error(message), error = oneBotProbeError('NapCat', cause, false);
+  if (refused) expect(error).toMatchObject({ operatorMessage: expect.stringContaining('access_token 不对') });
+  else expect(error).toBe(cause);
 });

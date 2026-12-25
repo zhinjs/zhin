@@ -58,10 +58,10 @@ const refusedText = (peer: string) => `${peer} 拒绝了连接：access_token �
 
 /**
  * Identity probe failure as an operator error: the peer refused the token (answered so, or answered
- * the upgrade with 401 / 403). Anything else is returned unchanged.
+ * the upgrade or the HTTP call with 401 / 403). Anything else is returned unchanged.
  */
 export function oneBotProbeError(peer: string, error: unknown, refused: boolean): unknown {
-  const status = error instanceof Error && /^Unexpected server response: 40[13]$/u.test(error.message);
+  const status = error instanceof Error && /^(?:Unexpected server response:|\S+ HTTP) 40[13]\b/u.test(error.message);
   if (!refused && !status) return error;
   return new AdapterManagementError('unavailable', 'OneBot peer refused the access token', { cause: error, operatorMessage: refusedText(peer) });
 }
