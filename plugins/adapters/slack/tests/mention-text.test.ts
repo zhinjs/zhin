@@ -4,7 +4,7 @@ import { formatOutboundWire } from '../src/protocol.js';
 import { sendSlackContent } from '../src/slack-outbound.js';
 
 const text = (value: string) => ({ type: 'text', data: { text: value } });
-const broadcast = /<!|(?<![a-z\d])@(?:here|channel|everyone)/i;
+const broadcast = /<!|(?<![a-z\d])@(?:here|channel|everyone)(?![a-z\d])/i;
 
 async function sent(content: unknown): Promise<string> {
   const postMessage = vi.fn(async () => ({ ts: '1.1' }));
