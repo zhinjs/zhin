@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Requires a build first: `pnpm --filter @zhin.js/schedule build`.
-import { simulateNextRuns } from '../lib/planning/simulate-runs.js';
-import { resolveScatterJob, resolveWorkdayJob } from '../lib/resolve-job.js';
-import { listScatterSlotsForDay } from '../lib/resolvers/scatter.js';
+import {
+  listScatterSlotsForDay, resolveScatterJob, resolveWorkdayJob, simulateNextRuns,
+} from '../lib/index.js';
 
 const args = process.argv.slice(2);
 const kind = readArg('--kind') ?? 'scatter';

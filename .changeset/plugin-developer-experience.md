@@ -1,6 +1,7 @@
 ---
 '@zhin.js/runtime': patch
 '@zhin.js/kernel': patch
+'@zhin.js/schedule': patch
 '@zhin.js/permission': patch
 '@zhin.js/command': patch
 '@zhin.js/core': patch
@@ -20,3 +21,4 @@ Fewer silent failures while writing a plugin:
 - `pages/` is loaded without listing the Console Feature, and convention directories or files that are not loaded are named in the log and by `zhin plugin check`.
 - Writing an id that contains a NUL character to a plugin table is reported once per column.
 - The in-memory database of `@zhin.js/testing` supports `transaction()`.
+- `@zhin.js/schedule` ships as one bundled file, which makes an installation smaller.
