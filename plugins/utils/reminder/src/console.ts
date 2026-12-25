@@ -11,6 +11,7 @@ import {
 } from 'zhin.js';
 import { reminderServiceToken } from './runtime.js';
 import { ReminderInputError, type ReminderService } from './service.js';
+import { isReminderTimezone } from './timezone.js';
 import { ReminderTimeInputError, parseNaturalReminderTime } from './natural-time.js';
 
 function resolveService(
@@ -136,6 +137,11 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
           }
           const when = typeof input.when === 'string' ? input.when.trim() : '';
           const intervalMs = parseRepeat(input.repeat);
+          await svc.ready();
+          // First reminder made here while no timezone is set: the form names the browser's timezone,
+          // so submitting it is the confirmation. It is kept for the chat as well.
+          const browserTimezone = typeof input.timezone === 'string' ? input.timezone.trim() : '';
+          const adopted = when && svc.timezoneSource === 'default' && isReminderTimezone(browserTimezone) ? browserTimezone : undefined;
           // `minutes` is the older form field, kept for existing callers.
           const rawMinutes =
             input.minutes !== undefined && input.minutes !== null && input.minutes !== ''
@@ -143,7 +149,7 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
               : 10;
           const minutes =
             Number.isFinite(rawMinutes) && rawMinutes > 0 ? Math.round(rawMinutes) : 10;
-          const at = when ? parseWhen(when, svc.timezone) : Date.now() + minutes * 60_000;
+          const at = when ? parseWhen(when, adopted ?? svc.timezone) : Date.now() + minutes * 60_000;
           let target: DeliveryTarget;
           let senderId: string;
           if (input.conversation !== undefined && input.conversation !== '') {
@@ -169,11 +175,23 @@ export function createReminderConsoleRpc(service?: ReminderService): PluginConso
             senderId = targetId;
           }
           const task = await asInputError(() => svc.add({ senderId, target }, content, at, intervalMs));
+          // After the task: a refused one leaves the timezone alone. The task already has its exact time.
+          if (adopted) await svc.setTimezone(adopted).catch(() => {});
           return {
             ok: true,
             id: task.id,
             message: `已创建提醒：${content}`,
           };
+        },
+      },
+      'set-timezone': {
+        page: 'index',
+        requiredPermissions: ['reminder:write'],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall) {
+          const svc = resolveService(service, call);
+          const timezone = typeof input.timezone === 'string' ? input.timezone.trim() : '';
+          await asInputError(() => svc.setTimezone(timezone));
+          return { ok: true, timezone, message: `时区已设为 ${timezone}` };
         },
       },
       update: {

@@ -21,7 +21,8 @@ interface CalendarTime {
 const DAY = 86_400_000;
 const MAX_DELAY = MAX_DELAY_SECONDS * 1000;
 const NUMBER = '[0-9零〇一二两三四五六七八九十百千万]+';
-const RELATIVE = new RegExp(`^(${NUMBER})\\s*(秒钟?|分钟?|小时|天)\\s*后$`, 'u');
+const RELATIVE = new RegExp(`^(${NUMBER})\\s*(秒钟?|分钟?|个?小时|天)\\s*(?:之后|以后|后)$`, 'u');
+const HALF_HOUR = /^半个?小时\s*(?:之后|以后|后)$/u;
 const EN_RELATIVE = /^in\s+(\d+)\s+(seconds?|minutes?|hours?|days?)$/iu;
 const EN_LOCAL = /^(today|tomorrow|(?:the )?day after tomorrow)\s+at\s+(\d{1,2}:\d{2}(?::\d{2})?)$/iu;
 const LOCAL = /^(今天|明天|后天)\s*(凌晨|上午|中午|下午|晚上)?\s*(.+)$/u;
@@ -57,10 +58,12 @@ export function parseNaturalReminderTime(
     catch { fail('timeAbsolute'); }
   } else {
     const relative = (locale === 'en' ? EN_RELATIVE : RELATIVE).exec(text);
-    if (relative) {
+    if (locale !== 'en' && HALF_HOUR.test(text)) {
+      at = options.now + 30 * 60_000;
+    } else if (relative) {
       const amount = parseInteger(relative[1]!);
       const unit = relative[2]!.toLowerCase();
-      const multiplier = unit.startsWith('秒') || unit.startsWith('second') ? 1000 : unit.startsWith('分') || unit.startsWith('minute') ? 60_000 : unit === '小时' || unit.startsWith('hour') ? 3_600_000 : DAY;
+      const multiplier = unit.startsWith('秒') || unit.startsWith('second') ? 1000 : unit.startsWith('分') || unit.startsWith('minute') ? 60_000 : unit.endsWith('小时') || unit.startsWith('hour') ? 3_600_000 : DAY;
       at = options.now + amount * multiplier;
     } else {
       const local = (locale === 'en' ? EN_LOCAL : LOCAL).exec(text);

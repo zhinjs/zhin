@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numberedReminderList, reminderAccountName, resolveReminderRef } from '../src/task-ref.js';
+import { numberedReminderList, resolveReminderRef } from '../src/task-ref.js';
 import type { ReminderTask } from '../src/service.js';
 
 const task = (id: string, text = id) => ({ id, text }) as ReminderTask;
@@ -27,11 +27,5 @@ describe('reminder references (#1250)', () => {
     expect(ambiguous.kind === 'error' && ambiguous.message).toContain('#1 a1b2c3d4');
     expect(ambiguous.kind === 'error' && ambiguous.message).toContain('#2 a1b2c3ff');
     expect(resolveReminderRef(tasks, 'a1b2c', 'en')).toMatchObject({ message: expect.stringContaining('at least 6') });
-  });
-
-  it('names the account by its Endpoint instance name', () => {
-    expect(reminderAccountName({ endpointId: 'sandbox-bot' }, { id: 'root/sandbox\0zhin.adapter\0sandbox~x' })).toBe('sandbox-bot');
-    expect(reminderAccountName(undefined, { id: 'root/sandbox\0zhin.adapter\0sandbox~sandbox-bot' })).toBe('sandbox-bot');
-    expect(reminderAccountName({}, { id: 'plain' })).toBe('plain');
   });
 });

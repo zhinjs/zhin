@@ -26,7 +26,7 @@ configVersion: 2
 plugins:
   reminder: "@zhin.js/plugin-reminder"
 reminder:
-  timezone: UTC
+  timezone: Asia/Shanghai # 可省略：在 Console「持久提醒」页设置
   maxTasks: 20
   adminMaxTasks: 20
   maxTasksPerSender: 10
@@ -34,26 +34,30 @@ reminder:
   missedGraceSeconds: 15
 ```
 
-配置统一由 Schema 校验；修改仅重载插件。timezone 是有效的 IANA 时区，默认 UTC，用于 `create` 指令的本地日期解析和时间显示；不猜服务器或发送者时区。原有 `at`、Agent 工具和 Console 的绝对时间仍必须显式包含 `Z` 或 `±hh:mm`。多个实例应显式配置不同的 `commandNamespace`，例如 `personal` 和 `work`；使用时在指令前添加对应命名空间。Endpoint 的 `commandPrefix` 决定指令前缀。
+配置统一由 Schema 校验；修改仅重载插件。timezone 是有效的 IANA 时区，用于本地日期解析和时间显示；留空时用「持久提醒」页「设置时区」保存的值（已填好浏览器时区；没设过时，在页面新建第一条提醒也会保存浏览器时区），都没有则按 UTC 并在页面和聊天里说明；不猜服务器或发送者时区。原有 `at`、Agent 工具和 Console 的绝对时间仍必须显式包含 `Z` 或 `±hh:mm`。多个实例应显式配置不同的 `commandNamespace`，例如 `personal` 和 `work`；使用时在指令前添加对应命名空间。Endpoint 的 `commandPrefix` 决定指令前缀。
 
 ## 指令
 
 以下示例省略 Endpoint 前缀与插件显式命名空间。各指令的 `--help` 提供参数说明。
 
 ```text
+提醒我十分钟后喝水
+明天九点提醒我开会
 remind create 十分钟后 喝水
 remind create "明天下午三点半" 提交周报
 remind create
 remind after 600 十分钟后休息
 remind at 2027-01-01T09:00:00+08:00 新年会议
 remind every 3600 喝水
-remind list
+remind list                # 中文别名：我的提醒；remind create：新建提醒；remind cancel：取消提醒
 remind cancel <序号 | 任务 ID | ≥6 位 ID 前缀>
 ```
 
 延迟是 1 秒至一年；周期是 60 秒至一年；内容是 1–500 字符。时间必须在未来一年内。指令权限经过框架 PermissionHost；插件没有额外权限旁路或取消其他发送者任务的管理员接口。
 
-`create` 创建一次性个人提醒，不依赖 AI。缺少时间或正文时逐项补问，随后在**同一条消息**里显示绝对日期、IANA 时区、正文（原样，不按 Markdown 解释）和完整原会话，并附「确认 / 取消」：支持按钮的平台（Sandbox、QQ 官方等）显示按钮，其他平台显示编号选项。只有发起人点「确认」，或按本次流程语言明确回复（中文 `确认` / `是` / `同意` / `1`，英文 `confirm` / `yes` / `1` 等）才保存；点「取消」或回复 `取消`（英文 `cancel`）退出，其他内容不算回答。后续回答不加命令前缀；补问时间与正文时中文流程只接受 `取消`，英文流程只接受 `cancel`。流程开始后固定语言，切换个人偏好只影响新操作。每步有时限且整个流程最多三分钟，输错不会无限续期。超时、取消或热重载结束旧流程，均不创建任务。确认时已过期的时间不会自动顺延。
+整句说法（`提醒我……`、`……提醒我……`、`remind me in 10 minutes to ...`）时间和内容都齐全，直接创建并回复触发时间与取消指令；还没设时区而说了钟点，或「明天三点」这类分不清上午下午的时间，先确认。匹配很严格，读不懂的句子不会触发。群、频道里到点时 @ 创建者；在 Console 页面建的提醒没有创建者，不 @。
+
+`create` 创建一次性个人提醒，不依赖 AI。缺少时间或正文时逐项补问，随后在**同一条消息**里显示绝对日期、IANA 时区、和内容（原样，不按 Markdown 解释），并附「确认 / 取消」：支持按钮的平台（Sandbox、QQ 官方等）显示按钮，其他平台显示编号选项。只有发起人点「确认」，或按本次流程语言明确回复（中文 `确认` / `好的` / `可以` / `是` / `1`，英文 `confirm` / `yes` / `1` 等）才保存；点「取消」或回复 `取消`（英文 `cancel`）退出，其他内容不算回答。后续回答不加命令前缀；补问时间与正文时中文流程只接受 `取消`，英文流程只接受 `cancel`。流程开始后固定语言，切换个人偏好只影响新操作。每步有时限且整个流程最多三分钟，输错不会无限续期。超时、取消或热重载结束旧流程，均不创建任务。确认时已过期的时间不会自动顺延。
 
 自然时间按当前语言选择有限语法：中文如 `10分钟后`、`一天后`（固定 24 小时）、`今天18:30`、`明天九点`、`后天九点半`、`明天下午三点半`；英文如 `in 10 minutes`、`in 2 hours`、`today at 18:30`、`tomorrow at 09:00`、`day after tomorrow at 09:30`。英文只接受整数时长和 24 小时制时刻；两种语言均接受带 offset 的 ISO 时间，不交叉接受另一语言的自然表达。裸写 `九点`、日历周期和夏令时重复／不存在时刻不会猜测。按钮、Markdown 和图片均非必需；非聊天 CLI 没有真实发送者和交互能力时不能创建。完整操作与边界见[无需 AI 的提醒指南](https://zhin.js.org/solutions/reminders)。
 
@@ -109,7 +113,7 @@ skills/reminder/          # Agent 技能与 reminder_create / list / cancel 工�
 
 ## Console 概览页与 RPC
 
-启用 `@zhin.js/console` 的 `page` Feature 后，插件通过 `pages/index/index.ts` 与 `pluginConsoleRpcToken` 提供只读状态页（需要 `reminder:read` 权限），展示当前实例的活跃提醒数量、显示时区、单用户配额上限及活跃提醒列表摘要。
+启用 `@zhin.js/console` 的 `page` Feature 后，插件通过 `pages/index/index.ts` 与 `pluginConsoleRpcToken` 提供提醒页（查看需要 `reminder:read`，新建、编辑、设置时区需要 `reminder:write`），展示当前实例的提醒、时区和单用户配额上限。
 
 ## Agent 工具与技能
 

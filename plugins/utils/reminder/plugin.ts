@@ -9,9 +9,10 @@ import {
   pluginVerificationToken,
 } from 'zhin.js';
 import { randomUUID } from 'node:crypto';
-import { assertReminderTimezone, type ReminderConfig } from './src/config.js';
+import type { ReminderConfig } from './src/config.js';
 import { createReminderConsoleRpc } from './src/console.js';
 import { createReminderState } from './src/storage.js';
+import { ReminderTimezone } from './src/timezone.js';
 import { ReminderService } from './src/service.js';
 import { reminderServiceToken } from './src/runtime.js';
 
@@ -48,9 +49,9 @@ export default definePlugin<ReminderConfig>({
   }),
   setup(context) {
     const config = context.config.get();
-    assertReminderTimezone(config.timezone);
     const database = context.resources.use(databaseHostToken);
     const state = database.state;
+    const timezone = new ReminderTimezone(config.timezone, state);
     const taskState = createReminderState(database);
     const outbound = context.resources.use(outboundHostToken);
     if (!outbound.sendTarget) throw new Error('提醒需要支持精确 DeliveryTarget 的 Outbound Host');
@@ -61,7 +62,7 @@ export default definePlugin<ReminderConfig>({
       locale = undefined;
     }
     // ADR 0050 / 0055: deliveries are not messages, so check the switch of each target conversation.
-    const service = new ReminderService(taskState, outbound, config, locale, target => context.isEnabledFor({ conversation: target }));
+    const service = new ReminderService(taskState, outbound, config, locale, target => context.isEnabledFor({ conversation: target }), timezone);
     reminderServiceToken.provide(context, service);
     return {
       consoleRpc: createReminderConsoleRpc(service),

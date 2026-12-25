@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { createDeliveryTarget, formatDateTime, isOfflineDeliveryError, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { EndpointDeliveryError } from '@zhin.js/im';
 import type { ReminderConfig } from './config.js';
-import { reminderText } from './literal.js';
+import { reminderNotification, type ReminderMention } from './literal.js';
+import { ReminderTimezone, isReminderTimezone, type ReminderTimezoneSource } from './timezone.js';
 import { OfflineRetrySchedule } from './offline-retry.js';
 import { AdministratorReminderTasks } from './admin-tasks.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime } from './timing.js';
@@ -21,9 +22,11 @@ function taskDetail(locale: Locale | undefined, detailKey: ReminderDetailKey, fa
 }
 
 type TaskStatus = 'pending' | 'unknown' | 'delivered' | 'failed' | 'cancelled';
-export type ReminderActor = { readonly senderId: string; readonly target: DeliveryTarget; readonly locale?: Locale };
+export type ReminderActor = { readonly senderId: string; readonly senderName?: string; readonly target: DeliveryTarget; readonly locale?: Locale };
 export type ReminderTask = {
   readonly id: string; readonly senderId: string; readonly target: DeliveryTarget;
+  /** Shown in the @ where the platform does not look the name up itself. */
+  readonly senderName?: string;
   readonly locale?: Locale; readonly text: string; readonly createdAt: number; readonly nextRunAt: number;
   readonly intervalMs: number | null; readonly status: TaskStatus;
   readonly claimId: string | null; readonly lastRunAt: number | null; readonly detail: string; readonly detailKey?: ReminderDetailKey; readonly failureCode?: string | null;
@@ -44,6 +47,8 @@ export type ReminderConsoleItem = {
 };
 export type ReminderConsoleSnapshot = {
   readonly timezone: string;
+  /** `default`: nobody has set a timezone yet, so wall-clock times are read as UTC. */
+  readonly timezoneSource: ReminderTimezoneSource;
   readonly maxPerUser: number;
   readonly activeCount: number;
   readonly totalCount: number;
@@ -67,12 +72,15 @@ function repeatChoice(intervalMs: number | null): string {
   return ({ 3_600_000: 'hourly', 86_400_000: 'daily', 604_800_000: 'weekly' } as Record<number, string>)[intervalMs] ?? 'custom';
 }
 
+const statusKeys = { pending: 'pending', unknown: 'unknownStatus', delivered: 'deliveredStatus', failed: 'failedStatus', cancelled: 'cancelledStatus' } as const satisfies Record<TaskStatus, string>;
+
 /** Generation-owned worker; saved state contains plain identities, never live objects. */
 export class ReminderService {
   readonly administratorTasks: AdministratorReminderTasks;
   readonly #state: PluginStateStore;
   readonly #outbound: OutboundHost;
   readonly #config: ReminderConfig;
+  readonly #timezone: ReminderTimezone;
   readonly #enabledFor: ReminderDeliveryGate;
   readonly #offline = new OfflineRetrySchedule();
   #working = false;
@@ -80,28 +88,43 @@ export class ReminderService {
   #administratorFirst = false;
 
   constructor(state: PluginStateStore, outbound: OutboundHost, config: ReminderConfig, projectLocale: Locale = 'zh-CN',
-    enabledFor: ReminderDeliveryGate = alwaysEnabled) {
+    enabledFor: ReminderDeliveryGate = alwaysEnabled, timezone = new ReminderTimezone(config.timezone)) {
+    this.#timezone = timezone;
     this.#state = state;
     this.#outbound = outbound;
     this.#config = config;
     this.#enabledFor = enabledFor;
-    this.administratorTasks = new AdministratorReminderTasks(state, outbound, config, projectLocale, enabledFor);
+    this.administratorTasks = new AdministratorReminderTasks(state, outbound, config, projectLocale, enabledFor, timezone);
   }
 
   /** Timezone the Console reads and shows wall-clock times in. */
-  get timezone(): string { return this.#config.timezone; }
+  get timezone(): string { return this.#timezone.value; }
+  get timezoneSource(): ReminderTimezoneSource { return this.#timezone.source; }
+
+  /** Awaited before anything that reads or shows a wall-clock time. */
+  async ready(): Promise<void> { await this.#timezone.ready(); }
+
+  /** Saves the timezone picked on the Console page. Reminders keep their instants; only wall-clock reading and display change. */
+  async setTimezone(timezone: string, locale?: Locale): Promise<void> {
+    this.#assertLive(locale);
+    await this.ready();
+    if (this.#timezone.source === 'config') throw new ReminderInputError(t(locale)('timezoneInConfig', { timezone: this.timezone }));
+    if (!isReminderTimezone(timezone)) throw new ReminderInputError(t(locale)('timeZone'));
+    await this.#timezone.save(timezone);
+  }
 
   stop(): void { this.#stopped = true; this.administratorTasks.stop(); }
 
   async add(actor: ReminderActor, text: string, at: number, intervalMs: number | null): Promise<ReminderTask> {
     this.#assertLive(actor.locale);
     assertActor(actor);
+    await this.ready();
     const now = Date.now();
     const locale = resolveLocale(actor.locale);
     if (!text.trim() || text.length > 500) throw new ReminderInputError(t(locale)('contentInvalid'));
     if (!Number.isSafeInteger(at) || at <= now || at - now > MAX_DELAY_SECONDS * 1000) throw new ReminderInputError(t(locale)('futureRequired'));
     if (intervalMs !== null && (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000 || intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale)('intervalInvalid'));
-    const task: ReminderTask = { id: randomUUID(), senderId: actor.senderId, target: createDeliveryTarget({ conversation: actor.target }),
+    const task: ReminderTask = { id: randomUUID(), senderId: actor.senderId, ...(actor.senderName ? { senderName: actor.senderName.slice(0, 64) } : {}), target: createDeliveryTarget({ conversation: actor.target }),
       locale, text, createdAt: now, nextRunAt: at, intervalMs, status: 'pending', claimId: null, lastRunAt: null, detail: '' };
     await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => {
       const book = readBook(current, locale);
@@ -120,12 +143,14 @@ export class ReminderService {
   async list(actor: ReminderActor): Promise<readonly ReminderTask[]> {
     this.#assertLive(actor.locale);
     assertActor(actor);
+    await this.ready();
     return readBook(await this.#state.get<ReminderBook>(REMINDER_STATE_KEY), actor.locale).tasks.filter(item => sameActor(item, actor));
   }
 
   async cancel(actor: ReminderActor, id: string): Promise<boolean> {
     this.#assertLive(actor.locale);
     assertActor(actor);
+    await this.ready();
     const book = await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => ({ version: 1,
       tasks: readBook(current, actor.locale).tasks.map(task => task.id === id && sameActor(task, actor)
         ? { ...task, status: 'cancelled', ...taskDetail(task.locale, 'userCancelled') } : task),
@@ -179,7 +204,7 @@ export class ReminderService {
           // recurring ones skip this run and keep their schedule for when the switch is back on.
           status = task.intervalMs === null ? 'failed' : 'pending'; detail = taskDetail(task.locale, 'featureDisabled');
         } else try {
-          const id = await this.#outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale))('notification', { text: task.text })), { locale: resolveLocale(task.locale) });
+          const id = await this.#outbound.sendTarget!(task.target, reminderNotification(t(resolveLocale(task.locale))('notification', { text: task.text }), mentionedCreator(task)), { locale: resolveLocale(task.locale) });
           if (id) { status = task.intervalMs === null ? 'delivered' : 'pending'; detail = taskDetail(task.locale, 'delivered'); }
           this.#offline.clear(task.id);
         } catch (error) {
@@ -200,17 +225,31 @@ export class ReminderService {
     } finally { this.#working = false; }
   }
 
+  /** What a chat shows: when, what, and only the state worth knowing. IDs stay with the Agent tools ({@link describe}). */
+  summary(task: ReminderTask, locale: Locale = resolveLocale(task.locale)): string {
+    const clock = `${formatReminderLocalTime(task.nextRunAt, this.timezone)} (${this.timezone})`;
+    // While nobody has set a timezone the clock is UTC, which few members read: say how long is left as well.
+    const time = this.timezoneSource === 'default' && task.status === 'pending' && task.nextRunAt > Date.now()
+      ? t(locale)('timeLeft', { left: durationText(task.nextRunAt - Date.now(), locale), time: clock }) : clock;
+    const repeat = task.intervalMs === null ? '' : ` | ${t(locale)('every', { seconds: task.intervalMs / 1000 })}`;
+    const state = task.status === 'pending' ? '' : ` | ${t(locale)(statusKeys[task.status])}`;
+    const detail = task.detailKey ? t(locale)(task.detailKey, { code: task.failureCode ?? '' }) : task.detail;
+    return `${time}${repeat}${state}\n${task.text}${detail ? `\n${detail}` : ''}`;
+  }
+
+  /** The full record with its ID, for the Agent tools. */
   describe(task: ReminderTask, locale: Locale = resolveLocale(task.locale)): string {
     // #1250: `YYYY-MM-DD HH:mm:ss` in the configured zone, as the creation preview shows it.
-    const date = formatDateTime(task.nextRunAt, locale, { timeZone: this.#config.timezone });
-    const state = t(locale)({ pending: 'pending', unknown: 'unknownStatus', delivered: 'deliveredStatus', failed: 'failedStatus', cancelled: 'cancelledStatus' }[task.status] as 'pending' | 'unknownStatus' | 'deliveredStatus' | 'failedStatus' | 'cancelledStatus');
+    const date = formatDateTime(task.nextRunAt, locale, { timeZone: this.timezone });
+    const state = t(locale)(statusKeys[task.status]);
     const detail = task.detailKey ? t(locale)(task.detailKey, { code: task.failureCode ?? '' }) : task.detail;
-    return `${task.id} | ${state} | ${date} (${this.#config.timezone})${task.intervalMs === null ? '' : ` | ${t(locale)('every', { seconds: task.intervalMs / 1000 })}`}`
+    return `${task.id} | ${state} | ${date} (${this.timezone})${task.intervalMs === null ? '' : ` | ${t(locale)('every', { seconds: task.intervalMs / 1000 })}`}`
       + `\n${task.text}${detail ? `\n${detail}` : ''}`;
   }
 
   async getConsoleSnapshot(): Promise<ReminderConsoleSnapshot> {
     this.#assertLive();
+    await this.ready();
     const book = readBook(await this.#state.get<ReminderBook>(REMINDER_STATE_KEY));
     const isActiveStatus = (status: TaskStatus) => status === 'pending' || status === 'unknown';
     const sorted = [...book.tasks].sort((a, b) => {
@@ -232,14 +271,15 @@ export class ReminderService {
         status: task.status === 'delivered' ? 'completed' : task.status,
         conversation: task.target,
         ...(detail ? { detail } : {}),
-        when: formatReminderLocalTime(task.nextRunAt, this.#config.timezone),
+        when: formatReminderLocalTime(task.nextRunAt, this.timezone),
         repeat: repeatChoice(task.intervalMs),
       };
     });
     const activeCount = sorted.filter(item => isActiveStatus(item.status)).length;
     const nextPending = sorted.find(item => item.status === 'pending');
     return {
-      timezone: this.#config.timezone,
+      timezone: this.timezone,
+      timezoneSource: this.timezoneSource,
       maxPerUser: this.#config.maxTasksPerSender,
       activeCount,
       totalCount: reminders.length,
@@ -336,6 +376,30 @@ export class ReminderService {
   #assertLive(locale?: Locale): void { if (this.#stopped) throw new Error(t(locale)('serviceStopped')); }
 }
 
+/** The two largest units, e.g. `1 天 2 小时`, `10 分钟`, `3 秒`. */
+function durationText(ms: number, locale: Locale): string {
+  let seconds = Math.max(1, Math.round(ms / 1000));
+  if (seconds >= 60) seconds = Math.round(seconds / 60) * 60;
+  const units = [['days', 86_400], ['hours', 3600], ['minutes', 60], ['seconds', 1]] as const;
+  const parts: string[] = [];
+  for (const [unit, size] of units) {
+    const count = Math.floor(seconds / size);
+    seconds -= count * size;
+    if (count > 0) parts.push(t(locale)(unit, { count }));
+    else if (parts.length > 0) break;
+  }
+  return parts.slice(0, 2).join(' ');
+}
+
+/**
+ * Who to @: the creator, when the reminder goes to a shared conversation. A reminder made on the Console
+ * page carries the conversation itself as its sender, so there is nobody to @.
+ */
+function mentionedCreator(task: ReminderTask): ReminderMention | undefined {
+  return task.target.kind !== 'private' && task.senderId !== task.target.id
+    ? { target: task.senderId, ...(task.senderName ? { name: task.senderName } : {}) } : undefined;
+}
+
 function sameActor(task: ReminderTask, actor: ReminderActor): boolean {
   return task.senderId === actor.senderId && JSON.stringify(task.target) === JSON.stringify(createDeliveryTarget({ conversation: actor.target }));
 }
@@ -345,6 +409,7 @@ function readBook(value: ReminderBook | undefined, locale?: Locale): ReminderBoo
     if (value.version !== 1 || !Array.isArray(value.tasks) || value.tasks.length > 32) throw new Error('Invalid book');
     for (const task of value.tasks) {
       if (!task || typeof task.id !== 'string' || !task.id || typeof task.senderId !== 'string' || !task.senderId
+        || (task.senderName !== undefined && typeof task.senderName !== 'string')
         || typeof task.text !== 'string' || !task.text.trim() || task.text.length > 500
         || !Number.isSafeInteger(task.createdAt) || !Number.isSafeInteger(task.nextRunAt)
         || (task.intervalMs !== null && (!Number.isSafeInteger(task.intervalMs) || task.intervalMs < 60_000 || task.intervalMs > MAX_DELAY_SECONDS * 1000))

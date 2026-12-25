@@ -7,6 +7,7 @@ import { PluginTaskError, createGenerationAdmissionGate, generationAdmissionSour
   type PluginTaskProvider, type PluginTaskSnapshot } from 'zhin.js/plugin-runtime';
 import { EndpointDeliveryError } from '@zhin.js/im';
 import type { ReminderConfig } from './config.js';
+import { ReminderTimezone } from './timezone.js';
 import { reminderText } from './literal.js';
 import { OfflineRetrySchedule } from './offline-retry.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime, parseReminderInstant } from './timing.js';
@@ -52,10 +53,12 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
   private readonly state: PluginStateStore;
   private readonly outbound: OutboundHost;
   private readonly config: ReminderConfig;
+  private readonly timezone: ReminderTimezone;
   private readonly projectLocale: Locale;
   private readonly enabledFor: (target: DeliveryTarget) => boolean;
   constructor(state: PluginStateStore, outbound: OutboundHost, config: ReminderConfig, projectLocale: Locale = 'zh-CN',
-    enabledFor: (target: DeliveryTarget) => boolean = () => true) {
+    enabledFor: (target: DeliveryTarget) => boolean = () => true, timezone = new ReminderTimezone(config.timezone)) {
+    this.timezone = timezone;
     this.state = state;
     this.outbound = outbound;
     this.config = config;
@@ -191,6 +194,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
     try {
     this.#assertLive(); release = this.#admission.acquire();
     if (!release) throw new LocalizedTaskError('unavailable', 'retired');
+    await this.timezone.ready();
     return await operation();
     } catch (error) { throw error instanceof LocalizedTaskError ? error.localize(locale) : error; } finally { release?.(); }
   }
@@ -198,7 +202,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
     return { revision: book.revision, receipts: book.receipts.map(item => ({ requestId: item.id, taskId: item.taskId, operation: item.operation })), tasks: book.tasks.map(task => ({
       id: task.id, ownership: 'administrator', title: taskTitle(task.text), target: task.target, state: task.state, createdAt: task.createdAt,
       ...(task.state === 'scheduled' || task.state === 'paused' ? { nextRunAt: task.nextRunAt } : {}), ...(task.lastRunAt === null ? {} : { lastRunAt: task.lastRunAt }),
-      timezone: this.config.timezone, detail: adminText(locale)('stateNote', { detail: formatTaskDetail(task, locale) }),
+      timezone: this.timezone.value, detail: adminText(locale)('stateNote', { detail: formatTaskDetail(task, locale) }),
       parameters: { text: task.text, at: new Date(task.nextRunAt).toISOString(), ...(task.intervalMs === null ? {} : { intervalSeconds: task.intervalMs / 1000 }) },
       actions: task.state === 'scheduled' ? ['pause', 'cancel'] : task.state === 'paused' ? ['update', 'resume', 'cancel'] : task.state === 'unknown' ? ['cancel'] : [],
     })) };

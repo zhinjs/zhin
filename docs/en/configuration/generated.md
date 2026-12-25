@@ -2686,7 +2686,7 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `reminder.timezone` | string | no | `"UTC"` | IANA timezone for natural times and display. |
+| `reminder.timezone` | string | no | — | IANA timezone for natural times and display, such as Asia/Shanghai. Empty: the one set on the Reminders page, else UTC. |
 | `reminder.maxTasks` | number | no | `20` | Max active personal chat reminders per instance. |
 | `reminder.adminMaxTasks` | number | no | `20` | Max active admin reminders per instance (separate pool). |
 | `reminder.maxTasksPerSender` | number | no | `10` | Max tasks per sender per conversation. |
