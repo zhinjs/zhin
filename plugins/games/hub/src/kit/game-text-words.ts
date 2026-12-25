@@ -47,6 +47,28 @@ export interface GameTextSessions<TRow extends BaseGameSessionRow = BaseGameSess
   getJustFinishedForUser(channelKey: string, userId: string, windowMs: number): Promise<TRow | null>;
 }
 
+const TRAILING_PUNCTUATION: ReadonlySet<string> = new Set(['!', '！', '。', '.', '~', '～']);
+
+/** Strips a leading `@mention ` and trailing whitespace/punctuation in linear time (no ReDoS). */
+function stripMentionAndTrailingPunctuation(raw: string, mentioned: boolean): string {
+  let s = raw;
+  if (mentioned) {
+    const trimmed = s.trimStart();
+    if (trimmed.startsWith('@')) {
+      let i = 1;
+      while (i < trimmed.length && trimmed[i]!.trim() !== '') i++;
+      if (i < trimmed.length) s = trimmed.slice(i).trimStart();
+    }
+  }
+  let end = s.length;
+  while (end > 0) {
+    const ch = s[end - 1]!;
+    if (ch.trim() === '' || TRAILING_PUNCTUATION.has(ch)) end--;
+    else break;
+  }
+  return s.slice(0, end);
+}
+
 /** Handles the text when it is one of the words and concerns the sender; `false`: ordinary chat. */
 export async function handleGameTextWords<TServices, TRow extends BaseGameSessionRow>(options: Readonly<{
   words: GameTextWords<TServices, TRow>;
@@ -57,7 +79,7 @@ export async function handleGameTextWords<TServices, TRow extends BaseGameSessio
 }>): Promise<boolean> {
   const { words, sessions, services, context, input } = options;
   if (!input.sender?.id) return false;
-  const text = normalizeChoiceLabel((input.mentioned ? (input.content ?? '').replace(/^\s*@\S+\s+/u, '') : input.content ?? '').replace(/[\s!！。.~～]+$/u, ''));
+  const text = normalizeChoiceLabel(stripMentionAndTrailingPunctuation(input.content ?? '', Boolean(input.mentioned)));
   const quits = QUIT_WORDS.has(text);
   const choiceId = quits ? undefined : restartChoice(words, text);
   if (!quits && choiceId === undefined) return false;

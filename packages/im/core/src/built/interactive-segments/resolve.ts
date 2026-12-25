@@ -62,7 +62,9 @@ export function publishKeyboardNumbers(data: KeyboardSegmentData, remember?: Rem
   const map = effectiveKeyboardFallbackMap(data);
   if (data.fallback?.numbering === 'own') {
     // One game keeps one card: some payloads carry the turn as `<session>@<revision>`.
-    const ownCard = (data.rows.flat()[0]?.payload ?? '').split(':', 2).join(':').replace(/@[^:]*$/u, '');
+    const rawCard = (data.rows.flat()[0]?.payload ?? '').split(':', 2).join(':');
+    const atIdx = rawCard.lastIndexOf('@');
+    const ownCard = atIdx > rawCard.indexOf(':') ? rawCard.slice(0, atIdx) : rawCard;
     remember?.(map, ownCard);
     return map;
   }
