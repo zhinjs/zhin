@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import {
+  attributePluginFailure,
   type CapabilityRoot,
+  type PluginFailureStage,
   GenerationHandoffStack,
   Scope,
   capabilityId,
@@ -81,6 +83,11 @@ export interface PluginConfigResolver {
   readCommittedSnapshot?: () => RuntimeSnapshot | undefined;
 }
 
+/** What {@link PluginScopeAssembler} is doing for a Plugin; undefined while no failure is the Plugin's. */
+interface SetupProgress {
+  stage: PluginFailureStage | undefined;
+}
+
 export interface PluginAssemblySeed {
   readonly scopes: ReadonlyMap<PluginId, Scope>;
   readonly tree: ReadonlyMap<PluginId, PluginNodeSnapshot>;
@@ -148,6 +155,18 @@ export class PluginScopeAssembler {
 
   async setupTree(node: PluginGraphNode, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
+    // The Root's Host installers (database, HTTP, Agent) are the application's, not the Plugin's.
+    const progress: SetupProgress = { stage: node.parent ? 'setup' : undefined };
+    try {
+      await this.#setupNode(node, signal, progress);
+    } catch (error) {
+      if (signal.aborted || !progress.stage) throw error;
+      throw attributePluginFailure(error, { owner: node.id, stage: progress.stage, packageName: node.package.name });
+    }
+    for (const child of node.children) await this.setupTree(child, signal);
+  }
+
+  async #setupNode(node: PluginGraphNode, signal: AbortSignal, progress: SetupProgress): Promise<void> {
     const manifest = node.package.packageJson.zhin as ZhinPluginManifest;
     const parentScope = node.parent ? this.scopes.get(node.parent) : undefined;
     if (node.parent && !parentScope) throw new Error(`Missing parent scope for ${node.id}`);
@@ -203,6 +222,7 @@ export class PluginScopeAssembler {
         },
       });
       installing = false;
+      progress.stage = 'setup';
     }
     if (node.parent) this.installOwnerScopedHosts(scope, node.id);
 
@@ -269,6 +289,7 @@ export class PluginScopeAssembler {
       } else {
         entryPath = resolve(node.package.root, manifest.entry);
         const loadPath = entryPath;
+        progress.stage = 'load';
         const { result: mod, entries: directEntries } = await runWithPluginCollector(() =>
           this.modules.load<ModuleNamespace>(loadPath),
         );
@@ -288,6 +309,7 @@ export class PluginScopeAssembler {
       if (!definition || typeof definition.name !== 'string') {
         throw new TypeError(`${node.package.name} does not default-export a Plugin definition`);
       }
+      progress.stage = 'setup';
       metadata = mergePluginMetadata(manifest, definition.metadata, node.id);
       messageTemplates = definition.messageTemplates;
       if (definition.configUpdate !== undefined) configUpdate = freezePluginConfigUpdate(definition.configUpdate);
@@ -387,10 +409,7 @@ export class PluginScopeAssembler {
     }));
     this.config.set(node.id, config);
     this.resources.set(node.id, scope.snapshot());
-
-    for (const child of node.children) await this.setupTree(child, signal);
   }
-
 
   #registerSetupCapability<TDefinition>(
     node: PluginGraphNode,
