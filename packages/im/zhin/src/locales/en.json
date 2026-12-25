@@ -313,6 +313,33 @@
       "unsupported": "This process is not supervised (e.g. started with --once or bare node) and cannot self-restart from chat.",
       "restarting": "🔄 Restarting Bot. Will report back in this conversation once online...",
       "persistFailed": "Failed to persist restart receipt; restart aborted."
+    },
+    "chat-block-command": {
+      "description": "Block someone: the bot stops handling their messages; without arguments, list blocked people",
+      "unblockDescription": "Unblock someone",
+      "usage": "Usage: {command} <@user|user id|#person id prefix> [conversation|endpoint|adapter|global]. Without a scope the widest one you manage is used; {command} list shows who is blocked.",
+      "unblockUsage": "Usage: {command} <@user|user id|#person id prefix>",
+      "denied": "Blocking needs the zhin admin or owner role at that scope. Ask the bot's owner to grant it, or to block them on the Console's Chat members page.",
+      "userMissing": "Could not tell who you mean. Pick the person from the mention list, or use their user id or #<person id prefix>; the Console's Chat members page works too.",
+      "unknownUser": "The bot has not seen anyone with the id {user} yet; check that it is right.",
+      "personNotFound": "Nobody's id starts with {prefix}.",
+      "personAmbiguous": "Several people's ids start with {prefix}; type a few more characters.",
+      "personNoIdentity": "This person has no identity on this adapter.",
+      "privateConversation": "In a private chat you cannot block for this conversation only; name a scope: endpoint / adapter / global.",
+      "self": "You cannot block yourself.",
+      "targetOwner": "{user} is an owner of the bot and cannot be blocked.",
+      "targetAdmin": "{user} is an admin; only an owner can block them.",
+      "blocked": "Blocked {user} ({level}). The bot no longer handles their messages; send \"{command} {user}\" to undo.",
+      "already": "{user} is already blocked ({level}).",
+      "unblocked": "Unblocked {user} ({levels}).",
+      "notBlocked": "{user} is not blocked.",
+      "stillBlocked": "{user} is still blocked at a wider scope ({levels}); an admin of that scope has to lift it.",
+      "listHeader": "Blocked here:",
+      "listLine": "{user} ({level})",
+      "listEmpty": "Nobody is blocked.",
+      "listMore": "{count} more; see the Console's Chat members page.",
+      "unpersisted": "Not saved: blocking needs a relational project database (sqlite / mysql / pg); this one cannot persist it.",
+      "failed": "The operation failed and nothing was saved; try again later."
     }
   }
 }

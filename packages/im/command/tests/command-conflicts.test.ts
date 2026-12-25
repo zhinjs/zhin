@@ -91,6 +91,22 @@ describe('Command route conflicts (#1250)', () => {
     expect(other.conflicts()[0]!.takenByLater).toBeUndefined();
   });
 
+  it('a Host built-in gives its aliases up to the project\'s own commands instead of failing the start', async () => {
+    const builtin = command(root, 'chat-block', { $builtin: true, alias: ['block', '拉黑'], preferredAliasI18n: { 'zh-CN': '拉黑' }, execute: () => 'built-in' });
+    const own = command(root, '拉黑', { execute: () => 'own' });
+    const other = command(gameHub, 'wall', { alias: ['block'], execute: () => 'wall' });
+    for (const slots of [[builtin, own, other], [other, own, builtin]]) {
+      const index = new CommandIndex(slots, snapshot(slots));
+      await expect(index.dispatch({ input: '拉黑' })).resolves.toMatchObject({ value: 'own' });
+      await expect(index.dispatch({ input: 'block' })).resolves.toMatchObject({ value: 'wall' });
+      await expect(index.dispatch({ input: 'chat-block' })).resolves.toMatchObject({ value: 'built-in' });
+      expect(index.formatCommand(root, 'chat-block', '/', 'zh-CN')).toBe('/chat-block');
+      expect(index.conflicts()).toEqual([]);
+    }
+    const alone = new CommandIndex([builtin], snapshot([builtin]));
+    expect(alone.formatCommand(root, 'chat-block', '/', 'zh-CN')).toBe('/拉黑');
+  });
+
   it('still throws for a collision inside one plugin, whatever the slot order', () => {
     const declared = command(gameHub, 'foo', { params: { id: { type: 'string' } }, execute() {} });
     const dynamic = createCapabilitySlot({ owner: gameHub, feature: commandFeatureId, localName: 'foo/$id', source: '/plugins/game-hub/commands/foo/[id]/index.ts',

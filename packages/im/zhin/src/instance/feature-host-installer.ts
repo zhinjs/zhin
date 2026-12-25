@@ -17,6 +17,8 @@ import {
 } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import { ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from './chat-roles.js';
+import { ChatBlockStore, defineChatBlockTable } from './chat-blocks.js';
+import { installChatBlockCommands } from './chat-block-command.js';
 import { defineChatPrincipalTables } from './chat-principals.js';
 import { ChatPeople } from './chat-people.js';
 import { ChatIdentityBindCodes, installChatIdentityBind } from './chat-identity-bind.js';
@@ -138,6 +140,8 @@ const SIGHTING_SWEEP_MS = 24 * 60 * 60_000;
 export interface FeatureHost {
   readonly stores: FeatureStores;
   readonly roles: InstanceChatRoleService;
+  /** Blocked chat users (`ImRuntime` `blockedSender`, `chat-blocks.*`, `拉黑`). */
+  readonly blocks: ChatBlockStore;
   /** A global owner with an identity on the account's adapter (owner approval address). */
   resolveEndpointOwner(alias: string, endpointId: string): string | undefined;
   readonly selfService: FeatureSelfServiceConfig;
@@ -164,6 +168,7 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
   defineFeatureOverrideTable(options.database);
   defineChatRoleTable(options.database);
   defineChatPrincipalTables(options.database);
+  defineChatBlockTable(options.database);
   const selfService = readFeatureSelfServiceConfig(options.hostConfig);
   const overrides = new FeatureOverrideStore({ database: options.database });
   const roles: InstanceChatRoleService = new ChatRoleService({ store: new ChatRoleStore({
@@ -172,6 +177,7 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
     onMigrated: ({ migrated, backup }) => getLogger('chat-roles').info(`聊天角色：${migrated} 条授予已迁移为「人」模型（ADR 0060）`
       + (backup ? `；迁移前的数据已导出到 ${backup}` : '')),
   }) });
+  const blocks = new ChatBlockStore({ roles, database: options.database });
   // Owner approvals (tool hard gate, self-changes) grant host-wide authority, so only a global
   // owner with an identity on this adapter is asked (ADR 0056 §2); account-level owners are not.
   const resolveEndpointOwner = (alias: string, _endpointId: string): string | undefined => {
@@ -275,7 +281,7 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
   });
   // Console-given conversation names (Sandbox sessions) so override lists show more than an id (#1250).
   const conversationNames = (keys: readonly string[]) => readWorkspaceConversationNames(options.database, options.snapshots(), keys);
-  const stores: FeatureStores = Object.freeze({ overrides, roles, recentConversations, conversationNames, claim, people, bindCodes,
+  const stores: FeatureStores = Object.freeze({ overrides, roles, blocks, recentConversations, conversationNames, claim, people, bindCodes,
     chatRoleAudit: () => audit,
     ...(chatRoleImports ? { chatRoleImports } : {}),
     ...(options.personalPrincipalImports ? { personalPrincipalImports: options.personalPrincipalImports } : {}) });
@@ -295,6 +301,7 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
         if (!loaded) {
           await overrides.load(id => getLogger('feature').warn(`Skipped malformed feature override ${id}`));
           await roles.store.load();
+          await blocks.load();
           await options.afterLoad?.(roles, candidate, overrides, audit);
           loaded = true;
           const sweep = () => void people.expireSightings().catch(() => undefined);
@@ -311,6 +318,11 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
     });
     installChatOwnerClaim({ claim, snapshots: options.snapshots() })(context);
     installChatIdentityBind({ codes: bindCodes, snapshots: options.snapshots() })(context);
+    installChatBlockCommands({
+      blocks, roles, snapshots: options.snapshots(),
+      ...(deps.context.publishEvent ? { publishEvent: deps.context.publishEvent } : {}),
+      ...(deps.audit ? { audit: deps.audit } : {}),
+    })(context);
     installFeatureSelfService({
       config: selfService, roles, snapshots: options.snapshots(),
       context: { ...deps.context, stores },
@@ -319,5 +331,5 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
     })(context);
   };
   const observe = (sighting: ChatIdentitySighting) => { if (loaded) people.observe(sighting); };
-  return Object.freeze({ stores, roles, reader, claim, people, observe, resolveEndpointOwner, selfService, install });
+  return Object.freeze({ stores, roles, blocks, reader, claim, people, observe, resolveEndpointOwner, selfService, install });
 }

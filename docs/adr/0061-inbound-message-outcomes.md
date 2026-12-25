@@ -156,6 +156,7 @@ sidebar: false
 | --- | --- | --- | --- | --- |
 | `filtered_by_policy` | `control_emergency_stop` / `control_muted_instance` / `control_muted_session` / `control_read_only` / `control_mention_only` | 发起人 | 机器人在这里暂停回复或无法发言。 / The bot is paused or cannot speak here. | 被策略过滤（`{reason}`）。 / Filtered by policy (`{reason}`). |
 | `filtered_by_policy` | `cannot_speak_muted` / `cannot_speak_muted_all` / `cannot_speak_restricted` | 发起人 | 同上 | 同上 |
+| `filtered_by_policy` | `ai_access_closed` / `ai_access_not_listed`（`ai.access`） / `sender_blocked`（发送者已被拉黑） | 管理员 | 见各自文案 | 见各自文案 |
 | `filtered_by_policy` | `middleware_stopped` | 管理员 | 同上 | 同上 |
 | `filtered_by_policy` | `control_gate_failed` | 管理员 | 同上 | 同上 |
 | `filtered_by_policy` | `outbound_stopped`（控制面停止了本会话的出站消息，没有聊天角色的人发的 `reset` 不清空、不回复；#1250 第 84 批） | 发起人 | 同上 | 同上 |

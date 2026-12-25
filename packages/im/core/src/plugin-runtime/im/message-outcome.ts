@@ -234,6 +234,8 @@ const REASON_TEMPLATES: Readonly<Partial<Record<MessageOutcome, Readonly<Record<
       '直播间里清空指令不生效（{reason}）。', 'Clear command not applied in a live room ({reason}).'),
   }),
   filtered_by_policy: Object.freeze({
+    sender_blocked: tpl('机器人不处理你的消息。', 'The bot does not handle your messages.',
+      '发送者已被拉黑，消息没有处理（{reason}）。', 'The sender is blocked; the message was not handled ({reason}).'),
     ai_access_closed: tpl('这里没有开放 AI 功能。', 'AI is not enabled here.',
       'AI 已对所有人关闭：ai.access.mode 为 closed 或无效值（{reason}）。', 'AI is closed to everyone: ai.access.mode is closed or invalid ({reason}).'),
     ai_access_not_listed: tpl('这里没有对你开放 AI 功能。', 'AI is not enabled for you here.',

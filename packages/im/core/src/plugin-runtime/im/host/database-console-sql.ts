@@ -343,7 +343,7 @@ const SYSTEM_TABLES: ReadonlySet<string> = new Set([
   'agent_schedule_attempts', 'agent_schedule_jobs', 'agent_schedule_runs',
   'agent_task_prompts', 'agent_tasks', 'agent_turn_checkpoints', 'agent_turn_continuations',
   'agent_usage_calls', 'agent_usage_turns',
-  'chat_identities', 'chat_principal_console_links', 'chat_principals', 'chat_roles',
+  'chat_blocks', 'chat_identities', 'chat_principal_console_links', 'chat_principals', 'chat_roles',
   'conversation_event_cursors', 'conversation_events', 'engagement_board', 'engagement_events',
   'feature_conversation_overrides', 'feature_overrides', 'memory_entries',
   // Agent persistence (packages/im/agent: announcements, control plane, decision / session events,

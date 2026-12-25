@@ -65,7 +65,7 @@ import {
   failedDeliveryReceipt,
   type OutboundDeliveryExecution,
 } from './outbound-delivery-runtime.js';
-import { InboundRuntime } from './inbound-runtime.js';
+import { InboundRuntime, type BlockedSenderCheck } from './inbound-runtime.js';
 import { outboundCommandEnvironmentToken } from './outbound-command-environment.js';
 import { messageLocale, resolveIngressRoute } from './inbound-spine.js';
 import { InboundDeduper } from './inbound-dedup.js';
@@ -98,6 +98,11 @@ export interface ImRuntimeOptions {
    * anything records, logs or routes them; see {@link InboundSecretGuard}.
    */
   readonly inboundSecret?: InboundSecretGuard;
+  /**
+   * Whether the bot ignores this sender here. Their messages are recorded (never shown to the Agent)
+   * and handled by nothing; their pokes and reactions are dropped. Absent: nobody is ignored.
+   */
+  readonly blockedSender?: BlockedSenderCheck;
   /**
    * 探测 `inboundClaim` 这类进程级 prompt 在该 Endpoint 上、对该发送者是否有待回答项。
    * Room Router 用它把消息送到持有待回答状态的成员 Endpoint。必须同步、无副作用。
@@ -200,6 +205,7 @@ export class ImRuntime implements OutboundMessageService {
       },
       inboundClaim: options.inboundClaim,
       ...(options.inboundSecret ? { inboundSecret: options.inboundSecret } : {}),
+      ...(options.blockedSender ? { blockedSender: options.blockedSender } : {}),
       originClassifier,
       deduper,
       registry,

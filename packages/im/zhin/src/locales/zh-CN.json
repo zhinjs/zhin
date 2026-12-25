@@ -313,6 +313,33 @@
       "unsupported": "当前进程未受 Supervisor 守护（如使用了 --once 或裸 node 启动），无法在聊天中自动重启；请在宿主机重启服务。",
       "restarting": "🔄 正在重启 Bot，重启完成后将在当前会话通知你…",
       "persistFailed": "无法写入重启回执，已取消重启。"
+    },
+    "chat-block-command": {
+      "description": "拉黑某人：机器人不再处理其消息；不带参数时列出已拉黑的人",
+      "unblockDescription": "取消拉黑某人",
+      "usage": "用法：{command} <@用户|用户 id|#人 id 前缀> [会话|账号|适配器|全局]。不写范围时，在你能管理的最大范围拉黑；{command} 列表 查看已拉黑的人。",
+      "unblockUsage": "用法：{command} <@用户|用户 id|#人 id 前缀>",
+      "denied": "拉黑需要该范围的 zhin admin 或 owner 角色。请联系机器人主人授予，或由主人在 Console「聊天成员」页操作。",
+      "userMissing": "没有认出要拉黑谁。请从成员列表里 @ 对方，或改用用户 id、#<人 id 前缀>；也可以在 Console「聊天成员」页操作。",
+      "unknownUser": "机器人还没见过 id 为 {user} 的人，请确认 id 没写错。",
+      "personNotFound": "没有 id 以 {prefix} 开头的人。",
+      "personAmbiguous": "有多个人的 id 以 {prefix} 开头，请多写几位。",
+      "personNoIdentity": "这个人在本适配器上没有身份。",
+      "privateConversation": "私聊里不能只拉黑当前会话，请指定范围：账号 / 适配器 / 全局。",
+      "self": "不能拉黑自己。",
+      "targetOwner": "{user} 是机器人主人，不能拉黑。",
+      "targetAdmin": "{user} 是管理员，只有主人才能拉黑。",
+      "blocked": "已拉黑 {user}（{level}）。机器人不再处理其消息；发送「{command} {user}」可恢复。",
+      "already": "{user} 已经在黑名单里（{level}）。",
+      "unblocked": "已取消拉黑 {user}（{levels}）。",
+      "notBlocked": "{user} 没有被拉黑。",
+      "stillBlocked": "{user} 仍在更高范围被拉黑（{levels}），需要该范围的管理员解除。",
+      "listHeader": "已拉黑（对本会话生效）：",
+      "listLine": "{user}（{level}）",
+      "listEmpty": "没有拉黑任何人。",
+      "listMore": "另有 {count} 人，请在 Console「聊天成员」页查看。",
+      "unpersisted": "未保存：拉黑需要关系型项目数据库（sqlite / mysql / pg），当前数据库不支持持久化。",
+      "failed": "操作失败，未保存，请稍后重试。"
     }
   }
 }

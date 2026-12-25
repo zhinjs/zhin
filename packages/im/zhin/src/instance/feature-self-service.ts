@@ -131,7 +131,7 @@ export class FeatureChatRefusal extends UserFacingError {
   }
 }
 
-const refuse = (reason: string, text: string): never => { throw new FeatureChatRefusal(text, reason); };
+export const refuse = (reason: string, text: string): never => { throw new FeatureChatRefusal(text, reason); };
 
 /** Runs `run`; a refusal comes back as its reply text (the exported string-returning executors). */
 async function replyText(run: () => Promise<string>): Promise<string> {
@@ -164,7 +164,7 @@ function featureTarget(word: string | undefined): string | undefined {
 }
 
 const LEVEL_MESSAGE = { conversation: 'levelConversation', endpoint: 'levelEndpoint', adapter: 'levelAdapter', global: 'levelGlobal' } as const;
-const levelName = (locale: Locale, level: FeatureConfigLevel) => messages(locale)(LEVEL_MESSAGE[level]);
+export const levelName = (locale: Locale, level: FeatureConfigLevel) => messages(locale)(LEVEL_MESSAGE[level]);
 
 function describeEntries(entries: readonly ChatRoleEntry[], locale: Locale): string {
   return entries.length
@@ -246,7 +246,7 @@ export function chatAllowedFields(schema: JsonSchema | undefined, level: Feature
   return level === 'conversation' ? declaration.selfServiceFields : declaration.chatAdminFields;
 }
 
-function levelPicker(word: string | undefined): FeatureConfigLevel | null {
+export function levelPicker(word: string | undefined): FeatureConfigLevel | null {
   if (word === undefined) return 'conversation';
   return LEVEL_WORDS[word.toLowerCase()] ?? null;
 }
@@ -356,7 +356,7 @@ export interface FeatureChatInput {
 }
 
 /** The resolved actor, or a refusal naming why there is none. */
-function requireActor(actor: FeatureChatInput['actor'], locale: Locale): FeatureChatActor {
+export function requireActor(actor: FeatureChatInput['actor'], locale: Locale): FeatureChatActor {
   if (actor && typeof actor === 'object') return actor;
   const reason = actor ?? 'no-conversation';
   return refuse(reason, featureChatActorFailureText(reason, locale));

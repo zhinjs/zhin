@@ -7,6 +7,7 @@
  */
 import { FEATURE_GLOBAL_SWITCH_PERMISSION, FEATURE_RPC_PERMISSIONS, parseFeatureConversationKey } from './feature.js';
 import { CHAT_ROLES_RPC_PERMISSIONS } from './chat-roles.js';
+import { CHAT_BLOCKS_RPC_PERMISSIONS } from './chat-blocks.js';
 import { CHAT_PRINCIPALS_RPC_PERMISSIONS } from './chat-principals.js';
 import { ATTENTION_RPC_PERMISSIONS } from './attention.js';
 import { GATEWAY_RPC_PERMISSIONS } from './gateway.js';
@@ -75,7 +76,7 @@ export const CONSOLE_SCOPED_PERMISSIONS: ReadonlySet<ConsolePermission> = new Se
   'endpoint.manage',
   'feature.configure',
   'feature.toggle',
-  // ADR 0056 §3: chat roles of scopes under an adapter / endpoint binding (`chat-roles.*` only).
+  // ADR 0056 §3: chat roles of scopes under an adapter / endpoint binding (`chat-roles.*`, `chat-blocks.*`).
   'iam.manage',
 ]);
 
@@ -270,6 +271,7 @@ export const CONSOLE_RPC_PERMISSIONS: Readonly<Record<string, ConsolePermission>
   // to plugin.manage in resolveConsoleRpcPermission.
   ...FEATURE_RPC_PERMISSIONS,
   ...CHAT_ROLES_RPC_PERMISSIONS,
+  ...CHAT_BLOCKS_RPC_PERMISSIONS,
   // ADR 0060 §2 / §7: people behind chat identities; bind codes need only `self.chat-identity`.
   ...CHAT_PRINCIPALS_RPC_PERMISSIONS,
   // Project files / environment / database / process
@@ -797,7 +799,7 @@ function rpcTarget(type: string, permission: ConsolePermission, payloads: readon
   if (!CONSOLE_SCOPED_PERMISSIONS.has(permission)) return GLOBAL_TARGET;
   // Console accounts and bindings (`iam.*`) are global objects: never scoped.
   if (type.startsWith('iam.')) return GLOBAL_TARGET;
-  if (type.startsWith('feature.') || type.startsWith('chat-roles.') || type.startsWith('chat-principals.') || type.startsWith('chat-identities.')) {
+  if (type.startsWith('feature.') || type.startsWith('chat-roles.') || type.startsWith('chat-blocks.') || type.startsWith('chat-principals.') || type.startsWith('chat-identities.')) {
     const level = firstString(payloads, 'level');
     const key = firstString(payloads, 'key');
     if (hasConflict(payloads, 'level') || hasConflict(payloads, 'key')) return GLOBAL_TARGET;
