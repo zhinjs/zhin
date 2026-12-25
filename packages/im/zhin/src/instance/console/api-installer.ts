@@ -50,6 +50,8 @@ export interface ConsoleControlPlaneOptions {
   readonly agentInsights?: import('./agent-insights.js').AgentInsightsSource;
   /** Instance runtime failure journal (#1270) for the attention inbox. */
   readonly runtimeFailures?: import('./runtime-failures.js').RuntimeFailureJournal;
+  /** Plugins the running generation left out because they failed (ADR 0072). */
+  readonly quarantinedPlugins?: () => readonly import('@zhin.js/runtime').QuarantinedPlugin[];
   /** Speech features whose external command cannot run (#1250 第 29 批), for the attention inbox. */
   readonly speechIssues?: () => readonly import('./attention.js').AttentionSpeechIssue[];
 }
@@ -110,6 +112,7 @@ export function startConsoleControlPlane(options: StartConsoleControlPlaneOption
       ...(options.featureStores ? { featureStores: options.featureStores } : {}),
       ...(options.agentInsights ? { agentInsights: options.agentInsights } : {}),
       ...(options.runtimeFailures ? { runtimeFailures: options.runtimeFailures } : {}),
+      ...(options.quarantinedPlugins ? { quarantinedPlugins: options.quarantinedPlugins } : {}),
       ...(options.speechIssues ? { speechIssues: options.speechIssues } : {}),
     });
   } catch (error) {

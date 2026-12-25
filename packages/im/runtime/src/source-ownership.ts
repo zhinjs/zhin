@@ -1,6 +1,6 @@
-import { normalizeSourcePath } from './source-path.js';
-import { isAbsolute, relative, resolve } from 'node:path';
-import type { CapabilityId, FeatureId, PluginId, RuntimeSnapshot } from '@zhin.js/kernel';
+import { isPathInside, normalizeSourcePath } from './source-path.js';
+import { resolve } from 'node:path';
+import { childPluginId, type CapabilityId, type FeatureId, type PluginId, type RuntimeSnapshot } from '@zhin.js/kernel';
 
 import type { ModuleWatchRoot } from './module-runtime.js';
 import type { ProjectGraph, PluginGraphNode } from './project-graph.js';
@@ -84,6 +84,12 @@ export class SourceOwnershipIndex {
         });
       }
     });
+    // A quarantined Plugin has no node, but saving a fix in it must reach the Runtime.
+    for (const [instanceKey, pkg] of graph.quarantined ?? []) {
+      index.addPackageRoot(pkg.root, childPluginId(graph.root.id, instanceKey));
+      if (pkg.source !== 'node_modules') index.addRevisionableRoot(pkg.root);
+      index.addChildPluginManifest(resolve(pkg.root, 'package.json'));
+    }
     for (const slot of snapshot.capabilities.values()) {
       if (slot.origin === 'setup') continue;
       index.add({
@@ -123,7 +129,7 @@ export class SourceOwnershipIndex {
     let longest = -1;
     const owners = new Set<PluginId>();
     for (const item of this.#packages) {
-      if (!contains(item.packageRoot, normalized)) continue;
+      if (!isPathInside(item.packageRoot, normalized)) continue;
       if (item.packageRoot.length < longest) break;
       longest = item.packageRoot.length;
       owners.add(item.owner);
@@ -176,7 +182,7 @@ export class SourceOwnershipIndex {
   /** Whether the source lies inside the package root of a Feature some mounted Plugin requires. */
   isInFeaturePackage(source: string): boolean {
     const normalized = normalizeSource(source);
-    return [...this.#featureRoots].some((root) => contains(root, normalized));
+    return [...this.#featureRoots].some((root) => isPathInside(root, normalized));
   }
 
   addFeaturePackageRoot(packageRoot: string): void {
@@ -211,11 +217,6 @@ function visitPlugin(node: PluginGraphNode, visit: (node: PluginGraphNode) => vo
 
 function normalizeSource(source: string): string {
   return normalizeSourcePath(source);
-}
-
-function contains(packageRoot: string, source: string): boolean {
-  const path = relative(packageRoot, source);
-  return path === '' || (!path.startsWith('..') && !isAbsolute(path));
 }
 
 function sameRecord(left: SourceOwnershipRecord, right: SourceOwnershipRecord): boolean {

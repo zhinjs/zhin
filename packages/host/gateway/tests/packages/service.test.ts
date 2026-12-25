@@ -290,6 +290,30 @@ describe('GatewayPackageService transactions', () => {
     }
   });
 
+  describe('an instance that starts without a failing plugin (ADR 0072)', () => {
+    /** Reports `lists[n]` as quarantined after its n-th start; the last one repeats. */
+    class QuarantiningInstance extends FakeInstance {
+      constructor(readonly before: readonly string[], readonly lists: readonly (readonly string[])[]) { super('running'); }
+      override status(): InstanceStatus {
+        const keys = this.starts.length === 0 ? this.before : this.lists[Math.min(this.starts.length, this.lists.length) - 1]!;
+        return { ...super.status(), quarantined: keys.map(key => ({ instanceKey: key, packageName: key, stage: 'setup', error: 'boom', at: 0 })) };
+      }
+    }
+
+    it('rolls an install back when it broke a plugin, and brings the instance back', async () => {
+      const instance = new QuarantiningInstance([], [['other'], []]);
+      const result = await service({ instance }).install(['pg'], { principal: owner });
+      expect(result).toMatchObject({ ok: false, status: 'rolledBack', failedPhase: 'start-instance', error: '插件 other 启动失败：boom' });
+      expect((await readJson(join(root, 'package.json'))).dependencies.pg).toBeUndefined();
+      expect(instance.state).toBe('running');
+    });
+
+    it('goes on when the plugin was already broken, unless it is the one being installed', async () => {
+      expect(await service({ instance: new QuarantiningInstance(['other'], [['other']]) }).install(['pg'], { principal: owner })).toMatchObject({ ok: true });
+      expect(await service({ instance: new QuarantiningInstance(['pg'], [['pg']]) }).install(['pg'], { principal: owner })).toMatchObject({ ok: false, status: 'rolledBack' });
+    });
+  });
+
   it('names the instance\'s own fatal error in the failure, not only the exit code', async () => {
     // The CLI prints an uncaught startup error as `zhin: <message>` before exiting 1: the Console shows only `error` up front.
     class FatalInstance extends FakeInstance {

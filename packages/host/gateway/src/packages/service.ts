@@ -633,6 +633,8 @@ export class GatewayPackageService {
     const instance = this.#options.instance;
     const before = this.#instanceState();
     const wasRunning = instance !== undefined && this.#runs(instance.state);
+    // Broken before this transaction: not its fault, and no reason to refuse e.g. disabling another plugin.
+    const quarantinedBefore = new Set((wasRunning ? instance.status().quarantined ?? [] : []).map(plugin => plugin.instanceKey));
     const startAfter = instance !== undefined && (options.startInstance ?? wasRunning);
     const run = async (args: readonly string[]): Promise<void> => {
       this.#workflow.invalidateCaches?.();
@@ -692,10 +694,12 @@ export class GatewayPackageService {
             await instance!.stop({ reason: `packages:${operation}:hot-fallback` });
             enter('start-instance');
             await this.#startInstance(instance!, logMark);
+            this.#refuseQuarantined(instance!, operation, authorized, quarantinedBefore, logMark);
           } else applyMode = 'hot';
         } else if (startAfter) {
           enter('start-instance');
           await this.#startInstance(instance!, logMark);
+          this.#refuseQuarantined(instance!, operation, authorized, quarantinedBefore, logMark);
         }
       } catch (error) {
         failure = error;
@@ -794,6 +798,26 @@ export class GatewayPackageService {
       return { reason: 'runtime-requires-restart', detail: `实例要求重启才能生效（${(outcome.reasons ?? []).join('、') || '未说明原因'}）` };
     }
     return { reason: 'hot-apply-failed', detail: `热应用失败，改为重启实例：${outcome.message ?? '未知错误'}` };
+  }
+
+  /**
+   * The instance starts without a plugin that fails (ADR 0072), which a transaction still has to
+   * take for a failed start: a plugin that broke with it, or the very plugin it was asked to bring
+   * up, rolls it back.
+   */
+  #refuseQuarantined(
+    instance: PackageTransactionInstance,
+    operation: GatewayTransactionOperation,
+    authorized: readonly GatewayAuthorizedPackage[],
+    before: ReadonlySet<string>,
+    logMark: number,
+  ): void {
+    const requested = new Set(operation === 'uninstall' || operation === 'disable' ? [] : authorized.map(item => item.name));
+    const broken = (instance.status().quarantined ?? [])
+      .filter(plugin => !before.has(plugin.instanceKey) || requested.has(plugin.packageName));
+    if (broken.length === 0) return;
+    throw new InstanceStartFailure(broken.map(plugin => `插件 ${plugin.instanceKey} 启动失败：${plugin.error}`).join('；'),
+      Object.freeze((instance.logs?.tail() ?? []).filter(line => line.seq > logMark).slice(-LOG_TAIL_LINES).map(line => line.line)));
   }
 
   /** Starts the instance, waits for `ready` within the timeout, then for the stability window. */

@@ -83,6 +83,8 @@ export interface RegisterConsoleRoutesOptions {
   readonly agentInsights?: import('./agent-insights.js').AgentInsightsSource;
   /** Instance runtime failure journal (#1270). */
   readonly runtimeFailures?: import('./runtime-failures.js').RuntimeFailureJournal;
+  /** Plugins the running generation left out because they failed (ADR 0072). */
+  readonly quarantinedPlugins?: () => readonly import('@zhin.js/runtime').QuarantinedPlugin[];
   /** Speech features whose external command cannot run (#1250 第 29 批), for the attention inbox. */
   readonly speechIssues?: () => readonly import('./attention.js').AttentionSpeechIssue[];
 }
@@ -144,6 +146,7 @@ export function registerConsoleRoutes(options: RegisterConsoleRoutesOptions): vo
   const pluginManagement = createPluginManagementPort(projectRoot, {
     activity: options.pluginManagementActivity,
     snapshots,
+    ...(options.quarantinedPlugins ? { quarantined: options.quarantinedPlugins } : {}),
     lifecycleFile: pluginLifecycleFile,
     requestRestart: onRestart ? () => { setTimeout(onRestart, 500); } : undefined,
   });

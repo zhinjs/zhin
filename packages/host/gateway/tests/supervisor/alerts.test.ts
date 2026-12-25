@@ -303,6 +303,18 @@ describe('GatewayAlertMonitor', () => {
     expect(kinds()).toEqual([]);
   });
 
+  it('reports a plugin the instance started without, once per cooldown', async () => {
+    create();
+    supervisor.setState('running');
+    const plugin = { instanceKey: 'bad', packageName: 'zhin.js-bad', stage: 'setup', error: 'boom', at: 0 };
+    supervisor.emit('quarantine', [plugin]);
+    supervisor.emit('quarantine', [plugin, { ...plugin, instanceKey: 'worse' }]);
+    supervisor.emit('quarantine', []);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kinds()).toEqual(['plugin.quarantined', 'plugin.quarantined']);
+    expect(JSON.stringify(bodies[0])).toContain('zhin disable bad');
+  });
+
   it('reports memory recovery only when RSS really dropped while running', async () => {
     create();
     supervisor.setState('running');

@@ -9,13 +9,14 @@
  * - Accounts: an account the instance reports as not online for `offlineAfter` (dropped, kicked,
  *   login expired, waiting for a QR scan) is reported once per cooldown, and again when it is back.
  *   Accounts are only watched while the instance runs; instance alerts cover the rest.
+ * - Plugins: a plugin the instance started without because it failed (`plugin.quarantined`, ADR 0072).
  * - Memory: `gateway.memoryAlert` raising and clearing.
  *
  * Requested stops (Console, `zhin stop`, dependency transactions) are never reported.
  */
 import { hostname } from 'node:os';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { InstanceEndpointState } from '@zhin.js/http/bridge';
+import type { InstanceEndpointState, InstanceQuarantinedPlugin } from '@zhin.js/http/bridge';
 import type { InstanceMemoryAlert } from '../memory-trend.js';
 import type { InstanceFailure, InstanceStatus, InstanceSupervisor } from '../instance-supervisor.js';
 import { deliverAlert, type AlertFetch, type GatewayAlert, type GatewayAlertDelivery, type GatewayAlertKind, type GatewayAlertLevel } from './channels.js';
@@ -111,6 +112,7 @@ export class GatewayAlertMonitor {
     this.#listen('state', (status: InstanceStatus) => this.#onState(status));
     this.#listen('failure', (failure: InstanceFailure) => this.#onFailure(failure));
     this.#listen('endpoints', (endpoints: readonly InstanceEndpointState[]) => this.#onEndpoints(endpoints));
+    this.#listen('quarantine', (plugins: readonly InstanceQuarantinedPlugin[]) => this.#onQuarantine(plugins));
     this.#listen('memory-alert', (alert: InstanceMemoryAlert) => this.#onMemoryAlert(alert));
     this.#listen('memory-alert-cleared', (cleared: Readonly<{ alert: InstanceMemoryAlert; rss: number }>) => this.#onMemoryCleared(cleared));
   }
@@ -323,6 +325,21 @@ export class GatewayAlertMonitor {
   #clearPending(): void {
     for (const pending of this.#pending.values()) clearTimeout(pending.timer);
     this.#pending.clear();
+  }
+
+  // ---- plugins
+
+  #onQuarantine(plugins: readonly InstanceQuarantinedPlugin[]): void {
+    const settings = this.#settings;
+    if (!settings) return;
+    // Each start with the same broken plugin reports it again: the cooldown is per plugin.
+    const fresh = plugins.filter((plugin) => !this.#coolingDown(settings, `plugin.quarantined:${plugin.instanceKey}`));
+    for (const plugin of fresh) {
+      this.#send(settings, 'crash', 'plugin.quarantined', 'warning', `插件 ${plugin.instanceKey} 启动失败，机器人已在没有它的情况下运行`, [
+        `原因：${plugin.error}`,
+        `修好后重启实例（zhin restart）；不再需要就停用它：zhin disable ${plugin.instanceKey}`,
+      ], { plugin: plugin.instanceKey, package: plugin.packageName, stage: plugin.stage }, `plugin.quarantined:${plugin.instanceKey}`);
+    }
   }
 
   // ---- memory

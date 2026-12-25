@@ -2,7 +2,8 @@
  * A start that failed because of one Plugin says which one, and how to get the bot back: `zhin: boom`
  * alone names neither the Plugin nor a way out.
  */
-import { rootPluginId, type PluginFailure, type PluginFailureStage } from '@zhin.js/kernel';
+import { childPluginId, rootPluginId, type PluginFailure, type PluginFailureStage } from '@zhin.js/kernel';
+import type { QuarantinedPlugin } from '@zhin.js/runtime';
 
 const STAGE_TEXT: Readonly<Record<PluginFailureStage, string>> = Object.freeze({
   resolve: '无法解析',
@@ -22,6 +23,13 @@ export function pluginFailureLabel(failure: PluginFailure): string {
 /** Instance key below the Root (`zhin disable <key>`); undefined for the Root itself. */
 export function pluginInstanceKeyOf(failure: PluginFailure): string | undefined {
   return failure.owner === rootPluginId() ? undefined : String(failure.owner).split('/')[1];
+}
+
+/** Log of a Plugin the bot starts without (ADR 0072). */
+export function describeQuarantinedPlugin(plugin: QuarantinedPlugin): string {
+  const label = pluginFailureLabel({ owner: childPluginId(rootPluginId(), plugin.instanceKey), stage: plugin.stage, packageName: plugin.packageName });
+  return `${label}${STAGE_TEXT[plugin.stage]}，已在没有它的情况下启动：${plugin.error}\n`
+    + `修好后 zhin restart；不再需要就停用它：zhin disable ${plugin.instanceKey}`;
 }
 
 export function describePluginFailure(failure: PluginFailure, error: unknown): string {
@@ -44,10 +52,14 @@ export class PluginStartupError extends Error {
 
 /** Stack of the Plugin's own error for the log; a resolution or configuration error has none worth reading. */
 export function pluginStartupStack(error: unknown): string | undefined {
-  if (!(error instanceof PluginStartupError) || error.failure.stage === 'resolve' || error.failure.stage === 'config') return undefined;
+  return error instanceof PluginStartupError ? pluginFailureStack(error.failure.stage, error.cause) : undefined;
+}
+
+export function pluginFailureStack(stage: PluginFailureStage, error: unknown): string | undefined {
+  if (stage === 'resolve' || stage === 'config') return undefined;
   // Stacks only: a printed error object would also show its properties (request headers, bodies).
   const stacks: string[] = [];
-  for (let cause: unknown = error.cause; cause instanceof Error && stacks.length < 5; cause = cause.cause) {
+  for (let cause = error; cause instanceof Error && stacks.length < 5; cause = cause.cause) {
     stacks.push(cause.stack ?? String(cause));
   }
   return stacks.join('\nCaused by: ') || undefined;

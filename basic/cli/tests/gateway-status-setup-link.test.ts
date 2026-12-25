@@ -23,6 +23,15 @@ describe('Console setup link after zhin start (#1250 start-bg-no-setup-link)', (
     expect(lines.join('\n')).not.toContain('HTTP_TOKEN');
   });
 
+  it('says which plugin the instance runs without and what to do about it', () => {
+    const running = status(true);
+    const quarantined = [{ instanceKey: 'bad', packageName: 'zhin.js-bad', stage: 'setup', error: 'boom', at: 0 }];
+    expect(renderStatus({ ...running, instance: { ...running.instance, quarantined } }, 0)).toEqual(expect.arrayContaining([
+      '  ⚠ 插件 bad 启动失败，已在没有它的情况下运行：boom',
+      '    修好后 zhin restart；不再需要就停用它：zhin disable bad',
+    ]));
+  });
+
   it('falls back to the login hint without a token, and to the plain link once initialised', () => {
     const pending = renderStatus(status(false), 0);
     expect(pending).toContain('  Console：https://console.zhin.dev/?apiBaseUrl=http%3A%2F%2F127.0.0.1%3A8068');

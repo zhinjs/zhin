@@ -114,6 +114,7 @@ import { installProcessRejectionHandler } from './process-rejections.js';
 import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/http/bridge';
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
 import { ALERT_SEND_FEATURE, installAlertSendChannel, startEndpointStateReporter } from './gateway-alert-channel.js';
+import { createPluginQuarantine, undeclaredRequiredPlugins } from './plugin-quarantine-reporter.js';
 import { startupReport } from './startup-report.js';
 import { PluginStartupError, pluginStartupStack } from './plugin-startup-error.js';
 import { createProviderDisplayIndex } from './inference/provider-display.js';
@@ -262,6 +263,9 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     projectRoot: options.root, config, configFile, logger: getLogger('feature'),
   });
   const rawConfigDocument = (await config.read()).document;
+  for (const key of undeclaredRequiredPlugins(rawConfigDocument)) {
+    getLogger('runtime').warn(`required_plugins 中的 ${key} 不是已声明的插件实例，这一条不起作用`);
+  }
   warnUnsetConfigEnvPlaceholders(rawConfigDocument, name => hostEnvironment.get(name), configFile);
   const hostConfig = hostEnvironment.expandMissingAsEmpty(rawConfigDocument);
   const pluginLifecycleFile = resolvePluginLifecycleFile(options.root);
@@ -479,6 +483,11 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     environmentSource,
     configUpdates: [featureOverrideMigration.configUpdate],
     disabledPluginInstanceKeys: [],
+    pluginQuarantine: createPluginQuarantine({
+      channel: controlChannel, once: parsed.once, environment: process.env,
+      migrating: chatRoleMigration.pending.length > 0 || (!featureOverrideMigration.done && featureOverrideMigration.pending.length > 0),
+      logError: text => getLogger('runtime').error(text),
+    }),
     // Marketplace-only manifest metadata problems are dropped, not fatal; `zhin plugin check` stays strict.
     onManifestWarning: (warning) => {
       getLogger('runtime').warn(formatCompact({
@@ -659,6 +668,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     featureStores: featureHost.stores,
     ...(agentHost ? { agentInsights: agentHost } : {}),
     runtimeFailures,
+    quarantinedPlugins: () => host.runtime.quarantinedPlugins,
     ...(speechHandle ? { speechIssues: () => speechHandle.dependencyIssues() } : {}),
   });
   const runtimeFailureSources = {

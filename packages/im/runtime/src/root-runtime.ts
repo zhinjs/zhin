@@ -23,7 +23,8 @@ import type { GenerationInvalidationPlan, ProcessInvalidationPlan } from './inva
 import type { IsolatedPluginRuntimePort } from './isolation.js';
 import type { ManifestWarning } from './manifest.js';
 import type { ModuleRuntime } from './module-runtime.js';
-import { emitManifestWarning } from './package-resolver.js';
+import { emitManifestWarning, NodePackageResolver } from './package-resolver.js';
+import { PluginQuarantine, type PluginQuarantineOptions, type QuarantinedPlugin } from './plugin-quarantine.js';
 import type { PluginConfigResolver, RootResourceInstaller } from './plugin-scope-assembler.js';
 import { RootProcessRestartExecutor, type ProcessRestartAdapter } from './process-restart.js';
 import {
@@ -77,6 +78,11 @@ export interface RootRuntimeOptions {
    * warning (`ZhinManifestWarning`).
    */
   readonly onManifestWarning?: (warning: ManifestWarning) => void;
+  /**
+   * Starts without a Plugin that fails to start instead of failing the whole start (ADR 0072).
+   * Off by default: a caller that turns it on has to show the quarantined Plugins to the operator.
+   */
+  readonly pluginQuarantine?: PluginQuarantineOptions;
 }
 
 export type RootHmrOptions = Omit<HmrCoordinatorOptions, 'modules' | 'ownership' | 'runtime'>;
@@ -111,6 +117,7 @@ export class RootRuntime {
   readonly #onManifestWarning: (warning: ManifestWarning) => void;
   readonly #configUpdates: readonly RootConfigUpdateHandler[];
   readonly #pluginConfigurationSelection?: RootPluginConfigurationSelection;
+  readonly #quarantine?: PluginQuarantine;
   readonly #controlContexts = new WeakSet<RuntimeControlContext>();
   #applicationRevision = 0;
   #operationSequence = 0;
@@ -124,6 +131,7 @@ export class RootRuntime {
     this.#pluginConfigurationSelection = options.pluginConfigurationSelection;
     this.#configUpdates = Object.freeze([...(options.configUpdates ?? [])]);
     validateConfigUpdateHandlerDeclarations(this.#configUpdates);
+    this.#quarantine = options.pluginQuarantine && new PluginQuarantine(options.pluginQuarantine);
     this.#onControlError = options.onControlError ?? (() => undefined);
     // Project inspection repeats on every reload: report each distinct manifest problem once.
     const reportedManifestWarnings = new Set<string>();
@@ -170,6 +178,8 @@ export class RootRuntime {
   get snapshot(): RuntimeSnapshot { return this.#controller.snapshot; }
   get snapshots(): SnapshotReader { return this.#controller.snapshots; }
   get configurationApplication(): ConfigApplicationResult { return this.#configurationApplication; }
+  /** Enabled Plugins the running generation leaves out because they failed (ADR 0072). */
+  get quarantinedPlugins(): readonly QuarantinedPlugin[] { return this.#quarantine?.plugins ?? []; }
   isConfigurationSource(source: string): boolean { return this.#runtimeInputSources.has(normalizeSourcePath(source)); }
 
   applyConfiguration(expectedSourceRevision?: string): Promise<ConfigApplicationResult> {
@@ -246,7 +256,14 @@ export class RootRuntime {
         this.#configDocument = structuredClone(snapshot.document);
       }
       const snapshot = await this.#controller.start(async (current, signal) => {
-        return (await this.#prepare(current, signal)).generation;
+        // The Controller has no second start, so leaving a failed Plugin out happens inside this one.
+        for (;;) {
+          try {
+            return (await this.#prepare(current, signal)).generation;
+          } catch (error) {
+            if (signal.aborted || !await this.#quarantineFailed(error)) throw error;
+          }
+        }
       });
       this.#desiredDocument = this.#configSnapshot?.document ?? this.#configDocument;
       this.#recordApplication([], true, 0);
@@ -257,10 +274,19 @@ export class RootRuntime {
     }
   }
 
+  async #quarantineFailed(error: unknown): Promise<boolean> {
+    if (!this.#quarantine || !this.#configDocument) return false;
+    return this.#quarantine.add(error, this.#configDocument, async (reference) => {
+      const resolver = await NodePackageResolver.create(this.#projectRoot, { onManifestWarning: this.#onManifestWarning });
+      return resolver.resolve(reference, await resolver.root(this.#projectRoot));
+    });
+  }
+
   async reload(target: PluginId | string = rootPluginId()): Promise<RuntimeSnapshot> {
     return this.#enqueueControl(async () => {
       const previousInputs = this.#runtimeInputState();
       let effectiveDocument = this.#configDocument;
+      let desiredDocument: RuntimeConfigDocument | undefined;
       let selectionGroups: readonly ConfigApplicationGroup[] = [];
       const previousGeneration = this.snapshot.generation;
       const result = await this.#reloadWithEvents({
@@ -269,6 +295,7 @@ export class RootRuntime {
         prepare: async (current, signal) => {
           const source = this.#configPort ? await this.#configPort.read() : this.#configSnapshot;
           const desired = source?.document ?? this.#desiredDocument ?? this.#configDocument!;
+          desiredDocument = desired;
           await this.#inspectProject(desired, this.#environmentLayers, source?.pluginOrder);
           const selected = selectPluginConfiguration(
             this.#pluginConfigurationSelection, this.#configDocument, this.#environment, this.#environmentLayers, desired,
@@ -284,9 +311,11 @@ export class RootRuntime {
         },
       }).catch(error => {
         this.#restoreRuntimeInputs(previousInputs);
+        this.#quarantine?.rejected(error, desiredDocument);
         throw error;
       });
       this.#configDocument = effectiveDocument;
+      if (effectiveDocument) this.#quarantine?.committed(effectiveDocument);
       if (selectionGroups.length) this.#recordApplication([
         ...this.#configurationApplication.groups.filter(group => group.id !== 'plugins' && !group.id.startsWith('plugin-host:')),
         ...selectionGroups,
@@ -384,7 +413,8 @@ export class RootRuntime {
   }
 
   async #reloadPlanInQueue(original: GenerationInvalidationPlan): Promise<{ snapshot: RuntimeSnapshot; report?: HmrReloadReport } | ProcessInvalidationPlan> {
-    const { plan, files: resourceFiles } = this.#splitProjectFileChanges(original);
+    const { plan: requested, files: resourceFiles } = this.#splitProjectFileChanges(original);
+    const plan = this.#retryQuarantined(requested);
     if (resourceFiles.length > 0 && plan.changed.length === 0) {
       // Only declared project files changed: no generation, no Scope rebuilt, no Endpoint touched.
       await projectFileWatchesOf(this.#model?.scopes.get(rootPluginId()))?.notify(resourceFiles);
@@ -442,6 +472,10 @@ export class RootRuntime {
       },
     }).catch(async error => {
       this.#restoreRuntimeInputs(previousInputs);
+      // A configuration file someone saved stays saved: remember its failed declaration.
+      const saved = plan.changed.some(source => this.#configPort?.sources?.some(file => normalizeSourcePath(file) === normalizeSourcePath(source)))
+        ? await this.#configPort?.read().then(source => source.document, () => undefined) : undefined;
+      this.#quarantine?.rejected(error, saved);
       if (inputs) this.#recordApplication(
         rejectedApplicationGroups(inputs.applicationGroups ?? [], error, this.#controller.state),
         true, previousGeneration, inputs.configSnapshot?.revision,
@@ -455,11 +489,15 @@ export class RootRuntime {
       }
       throw error;
     });
-    if (restart) return restart;
+    if (restart) {
+      this.#quarantine?.retry([]);
+      return restart;
+    }
     if (inputs) {
       this.#adoptRuntimeInputs(inputs);
       this.#recordApplication(inputs.applicationGroups ?? [], true, previousGeneration);
     }
+    if (this.#configDocument) this.#quarantine?.committed(this.#configDocument);
     if (resourceFiles.length > 0) {
       // A replaced Root installer already read the new files during its setup.
       const root = this.#model?.scopes.get(rootPluginId());
@@ -472,6 +510,20 @@ export class RootRuntime {
       ? Object.freeze({ ...described, resources: resourceFiles })
       : described;
     return { snapshot, report };
+  }
+
+  /**
+   * A change inside a quarantined Plugin's package tries that Plugin again: the graph then has one
+   * more Plugin than the committed one, which the topology path mounts without rebuilding the others.
+   */
+  #retryQuarantined(plan: GenerationInvalidationPlan): GenerationInvalidationPlan {
+    const sources = new Set(this.#quarantine?.retry(plan.changed));
+    if (sources.size === 0) return plan;
+    return Object.freeze({
+      ...plan,
+      manifestSources: Object.freeze([...new Set([...plan.manifestSources, ...sources])]),
+      fallbacks: Object.freeze(plan.fallbacks.filter((fallback) => !sources.has(fallback.source))),
+    });
   }
 
   get #model(): RuntimeGenerationModel | undefined {
@@ -551,6 +603,7 @@ export class RootRuntime {
     return inspectRuntimeProject({
       projectRoot: this.#projectRoot, modules: this.#modules, environment: this.#environment,
       disabledPluginInstanceKeys: this.#disabledPluginInstanceKeys, configResolver: this.#configResolver,
+      quarantine: this.#quarantine,
       onManifestWarning: this.#onManifestWarning,
       snapshot: this.snapshot, readCommittedSnapshot: () => this.snapshot, getConfigDocument: () => this.#configDocument,
       getConfigSnapshot: () => this.#configSnapshot, refreshConfigDocument: () => this.#refreshConfigDocument(),
@@ -621,9 +674,11 @@ export class RootRuntime {
         },
       });
       if (appliedInputs) this.#adoptRuntimeInputs(appliedInputs);
+      this.#quarantine?.committed(this.#configDocument);
       this.#recordApplication(groups, true, previousGeneration);
       return snapshot;
     } catch (error) {
+      this.#quarantine?.rejected(error, candidate);
       this.#recordApplication(rejectedApplicationGroups(groups, error, this.#controller.state), true, previousGeneration);
       throw error;
     }

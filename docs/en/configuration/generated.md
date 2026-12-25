@@ -528,6 +528,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `features` | object | no | — | Feature configuration beyond the plugin blocks (ADR 0055): in-chat self-service. Restart to apply. |
 | `features.selfService` | object | no | — | In-chat `feature` / `功能` and `role` / `角色` commands for chat role admins (ADR 0055 / 0056). Off by default. Platform group owners / admins are not zhin roles: grant them admin explicitly. |
 | `features.selfService.enabled` | boolean | no | `false` | Register the in-chat feature and role commands. |
+| `required_plugins` | array&lt;string&gt; | no | — | Plugin instances the bot must not run without (ADR 0072): when one fails to start, the start fails instead of leaving it out. Restart to apply. |
 
 ## Standalone AI import proposal
 

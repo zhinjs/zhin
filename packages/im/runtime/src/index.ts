@@ -24,6 +24,7 @@ export * from './package-resolver.js';
 export * from './platform-features.js';
 export * from './primary-config.js';
 export * from './project-graph.js';
+export { REQUIRED_PLUGINS_KEY, type PluginQuarantineOptions, type QuarantinedPlugin } from './plugin-quarantine.js';
 export * from './process-restart.js';
 export * from './restart-boundary.js';
 export * from './root-runtime.js';

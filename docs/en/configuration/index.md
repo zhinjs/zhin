@@ -197,6 +197,7 @@ An `env://…` value in an ordinary configuration field is not expanded and stay
 | `configVersion` | number | Must be 2 |
 | `plugins` | object | Instance alias to package mapping |
 | `disable_plugins` | string[] | Disabled aliases; values are retained |
+| `required_plugins` | string[] | Instances the bot must not run without: when one fails, the start fails. See [plugins that fail to start](../operations/production.md#plugin-quarantine) |
 | `<instanceKey>` | object | Business configuration of a declared instance |
 
 ## http

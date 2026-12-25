@@ -434,7 +434,7 @@ export const GATEWAY_INSTANCE_HEALTH_PATH = '/gateway/health' as const;
 /**
  * `ok`: the instance runs, every account is online (or stopped on purpose) and memory is below
  * `gateway.memoryAlert`. `degraded`: the instance runs but an account is offline past the grace,
- * or the memory alert is raised. `down`: the instance does not run (crashed, restarting, starting,
+ * a plugin failed and was left out, or the memory alert is raised. `down`: the instance does not run (crashed, restarting, starting,
  * stopped).
  */
 export type GatewayInstanceHealthStatus = 'ok' | 'degraded' | 'down';
@@ -443,11 +443,13 @@ export type GatewayInstanceHealthStatus = 'ok' | 'degraded' | 'down';
 export interface GatewayInstanceHealthProblem {
   /**
    * `instance_not_running` (`state` says which), `endpoint_offline` (`endpoint` names the
-   * account as `adapter/name`), `memory_high`.
+   * account as `adapter/name`), `plugin_quarantined` (`plugin` failed to start and was left out),
+   * `memory_high`.
    */
-  readonly code: 'instance_not_running' | 'endpoint_offline' | 'memory_high';
+  readonly code: 'instance_not_running' | 'endpoint_offline' | 'plugin_quarantined' | 'memory_high';
   readonly state?: GatewayInstanceState;
   readonly endpoint?: string;
+  readonly plugin?: string;
 }
 
 export interface GatewayInstanceHealthEndpoint {
@@ -540,6 +542,16 @@ export interface GatewayInstanceMemory {
   readonly alert?: Readonly<{ thresholdBytes: number; rss: number; since: number }>;
 }
 
+/** A plugin that failed to start and was left out of the running instance (ADR 0072). */
+export interface GatewayQuarantinedPlugin {
+  readonly instanceKey: string;
+  readonly packageName: string;
+  /** `resolve` / `config` / `load` / `setup` / `capability`. */
+  readonly stage: string;
+  readonly error: string;
+  readonly at: number;
+}
+
 export interface GatewayInstanceStatus {
   readonly instanceId: 'default';
   readonly state: GatewayInstanceState;
@@ -553,6 +565,8 @@ export interface GatewayInstanceStatus {
   readonly recentRestarts: number;
   /** Absent before the first sample and on older gateways or instances. */
   readonly memory?: GatewayInstanceMemory;
+  /** Plugins the running instance is without because they failed; absent when none. */
+  readonly quarantined?: readonly GatewayQuarantinedPlugin[];
   /**
    * The gateway process itself (`role: 'gateway'`), sampled when answering (#1250). The instance's
    * own sample is `GET {base}/system/status` → `process` (`role: 'instance'`). Absent on older gateways.

@@ -54,11 +54,15 @@ export interface ProjectGraph {
   readonly root: PluginGraphNode;
   readonly packages: ReadonlyMap<string, ResolvedPackage>;
   readonly buildOrder: readonly ResolvedPackage[];
+  /** Enabled instances left out because they failed (ADR 0072), by instance key; absent when none. */
+  readonly quarantined?: ReadonlyMap<string, ResolvedPackage>;
 }
 
 export interface ProjectGraphServiceOptions {
   readonly engineVersion?: string;
   readonly disabledPluginInstanceKeys?: readonly string[];
+  /** Instances to leave out of the tree although the configuration enables them. */
+  readonly quarantined?: ReadonlyMap<string, ResolvedPackage>;
 }
 
 export class ProjectGraphError extends Error {
@@ -72,6 +76,7 @@ export class ProjectGraphService {
   readonly #resolver: PackageResolver;
   readonly #engineVersion: string;
   readonly #disabledPluginInstanceKeys: ReadonlySet<string>;
+  readonly #quarantined: ReadonlyMap<string, ResolvedPackage>;
 
   constructor(
     resolver: PackageResolver,
@@ -86,6 +91,7 @@ export class ProjectGraphService {
         ? []
         : (engineVersionOrOptions.disabledPluginInstanceKeys ?? []),
     );
+    this.#quarantined = (typeof engineVersionOrOptions === 'string' ? undefined : engineVersionOrOptions.quarantined) ?? new Map();
   }
 
   async inspect(projectRoot: string, document: RuntimeConfigDocument = {}, pluginOrder?: readonly string[]): Promise<ProjectGraph> {
@@ -115,6 +121,7 @@ export class ProjectGraphService {
       root,
       packages,
       buildOrder: topologicalBuildOrder(packages),
+      ...(this.#quarantined.size > 0 ? { quarantined: this.#quarantined } : {}),
     });
   }
 
@@ -141,7 +148,7 @@ export class ProjectGraphService {
     let pluginFacade: ResolvedPackage | undefined;
     let featureRefs = manifest.features;
     const pluginRefs: readonly ChildPluginReference[] = isRoot
-      ? declaration.instances.filter(item => item.enabled).map(item => ({ package: item.package, instanceKey: item.instanceKey })) : [];
+      ? declaration.instances.filter(item => item.enabled && !this.#quarantined.has(item.instanceKey)).map(item => ({ package: item.package, instanceKey: item.instanceKey })) : [];
     if (isRoot && manifest.platformFeatures !== false) {
       const platform = await tryResolvePlatform(this.#resolver, pkg);
       featureCarrier = platform.featureCarrier;

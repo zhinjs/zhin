@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** Keep file events and scanned sources in the same physical path namespace.
  * Resolve the nearest existing parent for unlink events and newly added files.
@@ -20,4 +20,10 @@ export function normalizeSourcePath(source: string): string {
       parent = next;
     }
   }
+}
+
+/** Whether `source` is `directory` or below it; both normalized. */
+export function isPathInside(directory: string, source: string): boolean {
+  const path = relative(directory, source);
+  return path === '' || (!path.startsWith('..') && !isAbsolute(path));
 }

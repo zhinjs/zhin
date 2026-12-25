@@ -88,6 +88,7 @@
     "entry": "./plugin.js",
     "engine": "^1.0.0",
     "runtime": "trusted",
+    "required": true,
     "features": [
       {
         "package": "@zhin.js/middleware",

@@ -189,6 +189,8 @@ describe('Shared CLI and Console plugin workflow', () => {
     try {
       await runtime.start();
       const workflow = new PluginManagementWorkflow(root, { snapshots: runtime.snapshots });
+      expect(await new PluginManagementWorkflow(root, { snapshots: runtime.snapshots, quarantined: () => [{ instanceKey: 'reminder', error: 'boom' }] }).inspect('reminder'))
+        .toMatchObject({ status: 'degraded', issues: ['Failed to start, the bot runs without it: boom'] });
       expect(await workflow.inspect('reminder')).toMatchObject({ published: true, readiness: 'ready' });
       expect(await workflow.inspect('preferences')).toMatchObject({ published: true, readiness: 'degraded' });
       for (const transportState of ['connecting', 'reconnecting', 'idle'] as const) {

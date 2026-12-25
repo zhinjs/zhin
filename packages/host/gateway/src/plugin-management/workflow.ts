@@ -59,6 +59,8 @@ type Project = { name?: string; dependencies?: Record<string, string>; optionalD
 export interface PluginManagementOptions {
   readonly activity?: PluginManagementActivity;
   readonly snapshots?: SnapshotReader;
+  /** Plugins the running generation left out because they failed (ADR 0072). */
+  readonly quarantined?: () => readonly Readonly<{ instanceKey: string; error: string }>[];
   readonly requestRestart?: () => void | Promise<void>;
   /** Real package-manager boundary; tests use independent on-disk packages. */
   readonly installDependencies?: (args: readonly string[], projectRoot: string) => Promise<void>;
@@ -718,6 +720,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const issues: string[] = installed.error ? [installed.error] : [];
     if (declared && installed.feature) issues.push(featureNotPlugin(target.packageName));
     if (declared && !installed.installed) issues.push('Declared plugin package is not installed');
+    const quarantined = declared ? this.#options.quarantined?.().find(plugin => plugin.instanceKey === target.instanceKey) : undefined;
+    if (quarantined) issues.push(`Failed to start, the bot runs without it: ${quarantined.error}`);
     let dependencies: PluginManagementState['dependencies'] = 'unchecked';
     let validation: PluginManagementState['validation'] = null;
     const legacy = await readPluginLifecycleState(this.#options.lifecycleFile ?? resolvePluginLifecycleFile(this.#root));

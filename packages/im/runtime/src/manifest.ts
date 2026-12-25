@@ -63,6 +63,11 @@ export interface ZhinPluginManifest {
    * whose setup cannot be retired in place (process-wide state, native handles).
    */
   readonly toggle?: 'hot' | 'restart';
+  /**
+   * The bot must not run without this plugin (ADR 0072): when it fails to start, the start fails
+   * instead of going on without it. For plugins that guard others, such as content moderation.
+   */
+  readonly required?: true;
   readonly features: readonly PackageReference[];
   /**
    * Present (true) when the manifest omits `features`: Feature packages are then inferred from
@@ -321,6 +326,7 @@ function parseZhinManifest(
   if (toggle !== undefined && toggle !== 'hot' && toggle !== 'restart') {
     issues.push(`${source}.toggle must be "hot" or "restart"`);
   }
+  const required = optionalBoolean(record.required, `${source}.required`, issues);
   return Object.freeze({
     protocol: 1,
     type,
@@ -330,6 +336,7 @@ function parseZhinManifest(
     metadata: parsePluginMetadata(record.metadata, `${source}.metadata`, issues, leniency),
     platformFeatures,
     ...(toggle === 'hot' || toggle === 'restart' ? { toggle } : {}),
+    ...(required ? { required: true as const } : {}),
     features: parseReferences(record.features, `${source}.features`, issues, false),
     ...(record.features === undefined ? { featuresOmitted: true as const } : {}),
     plugins: parseReferences(record.plugins, `${source}.plugins`, issues, true),

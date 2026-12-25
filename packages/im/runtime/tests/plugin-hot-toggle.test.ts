@@ -76,6 +76,15 @@ describe('hot plugin enable / disable', () => {
   });
 });
 
+describe('package.json#zhin.required', () => {
+  const parse = (required: unknown) => parsePackageJson({ name: '@test/p', zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', required } }, 'package.json').zhin as ZhinPluginManifest;
+  it('is kept only when true and must be a boolean', () => {
+    expect(parse(true).required).toBe(true);
+    expect('required' in parse(false)).toBe(false);
+    expect(() => parse('yes')).toThrow(/zhin\.required/u);
+  });
+});
+
 describe('package.json#zhin.toggle', () => {
   const parse = (toggle: unknown) => parsePackageJson({ name: '@test/p', zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', toggle } }, 'package.json').zhin as ZhinPluginManifest;
   it('accepts hot / restart, omits it when absent and rejects anything else', () => {
