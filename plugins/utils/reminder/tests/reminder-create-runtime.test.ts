@@ -1,5 +1,5 @@
 import { isUntrustedContent } from 'zhin.js';
-import { reminderText } from '../src/literal.js';
+import { reminderNotification } from '../src/literal.js';
 import { literalText } from './literal-text.js';
 import { createTestEventGateway } from '../../../adapters/test-utils/endpoint.js';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -15,16 +15,17 @@ import { EndpointDeliveryError } from '@zhin.js/im';
 import { createDatabaseHost } from '../../../../packages/im/core/src/plugin-runtime/im/index.js';
 import { sqliteAvailable } from '../../../../packages/im/zhin/tests/instance/sqlite-availability.js';
 import create from '../commands/remind/create/index.js';
+import cancel from '../commands/remind/cancel/index.js';
 import { ReminderService } from '../src/service.js';
 import { reminderServiceToken } from '../src/runtime.js';
 import type { ReminderConfig } from '../src/config.js';
 
-async function fixture(options: { afterSend?: (count: number) => void; locale?: 'zh-CN' | 'en'; prefix?: string; interactive?: 'native' | 'text' } = {}) {
+async function fixture(options: { afterSend?: (count: number) => void; locale?: 'zh-CN' | 'en'; prefix?: string; timezone?: string; interactive?: 'native' | 'text' } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'zhin-create-reminder-'));
   const database = createDatabaseHost({ dialect: 'sqlite', filename: join(directory, 'state.sqlite') }); await database.start();
   const root = rootPluginId(); const owner = childPluginId(root, 'personal'); const sent: EndpointSendRequest[] = []; let uncertainIn = 0;
   const outbound = { send: vi.fn(async () => null), sendTarget: vi.fn(async () => 'unused') };
-  const config: ReminderConfig & { commandPrefix: string; locale: 'zh-CN' | 'en' } = { timezone: 'UTC', maxTasks: 20, adminMaxTasks: 20,
+  const config: ReminderConfig & { commandPrefix: string; locale: 'zh-CN' | 'en' } = { timezone: options.timezone ?? 'UTC', maxTasks: 20, adminMaxTasks: 20,
     maxTasksPerSender: 10, batchSize: 5, missedGraceSeconds: 15, commandPrefix: options.prefix ?? '/', locale: options.locale ?? 'zh-CN' };
   const service = new ReminderService(new PluginDatabaseHost(owner, database).state, outbound, config);
   const added = vi.spyOn(service, 'add');
@@ -47,12 +48,14 @@ async function fixture(options: { afterSend?: (count: number) => void; locale?: 
       segments: { interactive: options.interactive ?? 'text', markdown: options.interactive === 'native' ? 'native' : 'text', outboundMedia: ['url'] }, createAdapter: () => new MemoryAdapter() }) }));
   const command = createCapabilitySlot({ owner, feature: commandFeatureId, localName: 'remind/create',
     source: '/commands/remind/create/index.ts', definition: create });
+  const cancelCommand = createCapabilitySlot({ owner, feature: commandFeatureId, localName: 'remind/cancel',
+    source: '/commands/remind/cancel/index.ts', definition: cancel });
   const requesters: string[] = [];
   const middleware = createCapabilitySlot({ owner: root, feature: middlewareFeatureId, localName: 'observe',
     source: '/middlewares/observe/index.ts', definition: defineMiddleware<OutboundEnvelope>({ target: 'outbound',
       async handle({ input }, next) { requesters.push(input.requester); await next(); },
     }) });
-  const capabilities = [...slots, command, middleware];
+  const capabilities = [...slots, command, cancelCommand, middleware];
   const state: SnapshotState = { root, tree: new Map([
     [root, { id: root, instanceKey: 'root', packageName: '@test/root', packageRoot: directory, children: [owner] }],
     [owner, { id: owner, parent: root, instanceKey: 'personal', packageName: '@test/reminder', packageRoot: directory, children: [] }],
@@ -63,7 +66,7 @@ async function fixture(options: { afterSend?: (count: number) => void; locale?: 
     ]) };
   const view = createSnapshotView(0, state);
   const adapters = await AdapterIndex.create(slots, view, new AbortController().signal);
-  const index = new CommandIndex([command], view);
+  const index = new CommandIndex([command, cancelCommand], view);
   const store = new SnapshotStore({ ...state, projections: new Map([
     [adapterFeatureId, adapters], [commandFeatureId, index], [middlewareFeatureId, new MiddlewareIndex([middleware], view)],
   ]) });
@@ -71,7 +74,7 @@ async function fixture(options: { afterSend?: (count: number) => void; locale?: 
   const conversation = { endpoint: im.endpoints.list()[0]!.endpoint, kind: 'channel' as const, id: 'room',
     parent: { kind: 'channel' as const, id: 'parent' }, threadId: 'topic' };
   const receive = async (content: string, overrides: Partial<IncomingMessage> = {}) => {
-    const payload = { conversation, sender: { id: 'alice' }, content, ...overrides };
+    const payload = { conversation, sender: { id: 'alice', name: 'Alice' }, content, ...overrides };
     const endpoint = im.endpoints.list().find(item => item.id === payload.conversation.endpoint.id)!.endpoint;
     return im.endpointEvents.receive({ name: 'message.receive', endpoint, payload, client: adapters.clientById(endpoint.id as typeof slots[number]['id']) });
   };
@@ -102,7 +105,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       const tasks = await f.service.list({ senderId: 'alice', target: f.conversation });
       expect(tasks[0]).toMatchObject({ locale: 'en', text: 'Ship the report', nextRunAt: now + 600_000 });
       clock.mockReturnValue(now + 600_000); await f.service.tick();
-      expect(f.outbound.sendTarget).toHaveBeenCalledWith(f.conversation, reminderText('⏰ Reminder: Ship the report'), { locale: 'en' });
+      expect(f.outbound.sendTarget).toHaveBeenCalledWith(f.conversation, reminderNotification('⏰ Reminder: Ship the report', { target: 'alice', name: 'Alice' }), { locale: 'en' });
       const incomplete = f.receive('!remind create');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('When should I remind you?'));
       await f.receive('cancel'); await incomplete;
@@ -118,7 +121,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       expect(f.sent).toHaveLength(1);
       const segments = f.sent[0]!.payload as Array<{ type: string; data: Record<string, unknown> }>;
       const markdown = segments.find(segment => segment.type === 'markdown')!.data.content as string;
-      expect(markdown).toContain('正文（原样显示）');
+      expect(markdown).toContain('内容：');
       expect(markdown).toContain('喝水');
       expect(markdown).toContain('UTC');
       const keyboard = segments.find(segment => segment.type === 'keyboard')!.data as { rows: Array<Array<{ label: string; payload: string }>> };
@@ -146,7 +149,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
     } finally { await f.close(); }
   });
 
-  it('keeps underscores, Markdown and backticks in the account, scene and text literal on Markdown endpoints', async () => {
+  it('keeps underscores, Markdown and backticks in the text literal on Markdown endpoints', async () => {
     const f = await fixture({ interactive: 'native' }); vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
     try {
       const text = '**不是粗体** `code` ```` fence';
@@ -155,7 +158,6 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       const segments = f.sent[0]!.payload as Array<{ type: string; data: Record<string, unknown> }>;
       const markdown = segments.find(segment => segment.type === 'markdown')!.data.content as string;
       expect(markdown).toContain(`\`\`\`\`\`\n${text}\n\`\`\`\`\``);
-      expect(markdown).toContain('`channel room; 父容器 channel parent; 话题 topic_a_b`');
       await f.receive('取消', { conversation: { ...f.conversation, threadId: 'topic_a_b' } }); await pending;
       expect(f.added).not.toHaveBeenCalled();
     } finally { await f.close(); }
@@ -224,33 +226,58 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
     try {
       const pending = f.receive('/remind create 10分钟后 交周报');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('确认创建'));
-      expect(rendered(f.sent)).toContain('UTC'); expect(rendered(f.sent)).toContain('parent'); expect(rendered(f.sent)).toContain('topic');
+      expect(rendered(f.sent)).toContain('UTC');
       expect(f.added).not.toHaveBeenCalled();
       await f.receive('确认'); await pending;
       expect(f.added).toHaveBeenCalledTimes(1);
       const tasks = await f.service.list({ senderId: 'alice', target: f.conversation });
       expect(tasks).toHaveLength(1); expect(tasks[0]).toMatchObject({ text: '交周报', nextRunAt: 1_800_000_600_000 });
       // #1250: the created task is dated like the preview, in the configured zone.
-      expect(rendered(f.sent)).toContain('2027-01-15 08:10:00 (UTC)');
+      expect(rendered(f.sent)).toContain('已创建提醒\\n2027-01-15 08:10 (UTC)\\n交周报\\n不需要了就发 /取消提醒 ');
       await f.receive('确认'); expect(f.added).toHaveBeenCalledTimes(1); expect(f.outbound.sendTarget).not.toHaveBeenCalled();
     } finally { await f.close(); }
   });
 
-  it('shows the account by name in the preview, never internal adapter / capability IDs (#1250)', async () => {
+  it('keeps chat, account and capability IDs out of the preview and the answer', async () => {
     const f = await fixture(); vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
     try {
       const pending = f.receive('/remind create 10分钟后 喝水');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('确认创建'));
-      const preview = f.sent.map(item => JSON.stringify(item.payload)).find(text => text.includes('账号'))!;
-      const endpoint = f.conversation.endpoint;
-      const account = /账号：([^\\]*)\\n/u.exec(preview)?.[1];
-      expect(account).not.toContain('/');
-      // The fixture's only account is named after its adapter slot (`first`).
-      expect(account).toBe('first');
-      expect(preview).not.toContain('zhin.adapter');
-      expect(preview).not.toContain(` / ${endpoint.adapter}`);
-      expect(preview).not.toContain('\\u0000');
-      await f.receive('取消'); await pending.catch(() => undefined);
+      await f.receive('好的'); await pending;
+      expect(f.added).toHaveBeenCalledTimes(1);
+      const [task] = await f.service.list({ senderId: 'alice', target: f.conversation });
+      for (const internal of ['zhin.adapter', 'channel', 'room', '\\u0000', task!.id]) expect(rendered(f.sent)).not.toContain(internal);
+    } finally { await f.close(); }
+  });
+
+  it('creates from one whole sentence without asking again', async () => {
+    const f = await fixture({ prefix: '' }); vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    try {
+      await f.receive('提醒我十分钟后喝水');
+      await f.receive('remind me in 2 hours to stretch');
+      expect((await f.service.list({ senderId: 'alice', target: f.conversation })).map(task => [task.text, task.nextRunAt - 1_800_000_000_000]))
+        .toEqual([['喝水', 600_000], ['stretch', 7_200_000]]);
+      expect(rendered(f.sent)).not.toContain('确认创建');
+      expect(rendered(f.sent)).toContain('不需要了就发 取消提醒 ');
+      await f.receive('他说提醒我十分钟后喝水');
+      expect(f.sent).toHaveLength(2);
+      const [undo] = /取消提醒 [\da-f]{8}/u.exec(rendered(f.sent))!;
+      await f.receive(undo);
+      expect(rendered(f.sent)).toContain('已取消提醒');
+    } finally { await f.close(); }
+  });
+
+  it('confirms a wall-clock sentence while no timezone is set, and says it reads it as UTC', async () => {
+    const f = await fixture({ prefix: '', timezone: '' }); vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    try {
+      const pending = f.receive('提醒我明天九点半开会');
+      await vi.waitFor(() => expect(rendered(f.sent)).toContain('确认创建'));
+      expect(rendered(f.sent)).toContain('还没设置时区');
+      expect(f.added).not.toHaveBeenCalled();
+      await f.receive('不用了'); await pending;
+      await f.receive('提醒我半小时后开会');
+      expect(rendered(f.sent)).toContain('30 分钟后 | 2027-01-15 08:30 (UTC)');
+      expect(f.added).toHaveBeenCalledTimes(1);
     } finally { await f.close(); }
   });
 
@@ -266,6 +293,9 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('提醒你做什么'));
       await f.receive('/remind create 20分钟后 其他任务');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('先取消'));
+      const asked = f.sent.length;
+      await f.receive('/新建提醒 20分钟后 其他任务');
+      await vi.waitFor(() => expect(f.sent.length).toBeGreaterThan(asked));
       await f.receive('写周报');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('确认创建'));
       await f.receive('确认'); await pending;
@@ -356,7 +386,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       clock.mockReturnValue(Date.now() + 2000); await f.receive('确认'); await pending;
       expect(f.added).not.toHaveBeenCalled(); expect(rendered(f.sent)).toContain('不会自动顺延');
       f.failPrompt(); await f.receive('/remind create 10分钟后 unknown'); expect(f.added).not.toHaveBeenCalled();
-      expect(f.sent.filter(item => JSON.stringify(item.payload).includes('正文（原样显示）') && JSON.stringify(item.payload).includes('unknown'))).toHaveLength(1);
+      expect(f.sent.filter(item => JSON.stringify(item.payload).includes('内容：') && JSON.stringify(item.payload).includes('unknown'))).toHaveLength(1);
     } finally { await f.close(); }
   });
 

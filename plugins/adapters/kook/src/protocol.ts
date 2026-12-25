@@ -282,8 +282,9 @@ export function formatOutboundKmarkdown(payload: unknown, locale?: Locale): stri
         case 'share':
         case 'keyboard':
           throw new EndpointDeliveryError('unsupported_operation', 'KOOK share cards and native keyboards are not implemented', 'not_sent');
-        case 'at': {
-          const id = String(data.user_id ?? data.qq ?? data.id ?? '');
+        case 'at':
+        case 'mention': {
+          const id = String(data.target ?? data.user_id ?? data.qq ?? data.id ?? '');
           return id === 'all' ? '(met)all(met)' : `(met)${id}(met)`;
         }
         case 'image': {

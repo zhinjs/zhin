@@ -7,7 +7,8 @@ import { reminderText } from './literal.js';
 
 export function reminderActor(input: CommandMessage | undefined, locale: Locale = resolveLocale(input?.locale)): ReminderActor {
   if (!input?.sender?.id) throw new ReminderInputError(t(locale)('actorRequired'));
-  return { senderId: input.sender.id, target: createDeliveryTarget(input), locale };
+  const name = input.sender.name?.trim();
+  return { senderId: input.sender.id, ...(name ? { senderName: name } : {}), target: createDeliveryTarget(input), locale };
 }
 
 export async function replyReminder(operation: () => Promise<string>): Promise<string> {

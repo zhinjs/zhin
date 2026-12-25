@@ -4,12 +4,12 @@ import { formatOutboundBody } from '../src/protocol.js';
 describe('lark protocol audit regressions', () => {
   it('encodes canonical mention segments in plain text messages', () => {
     const body = formatOutboundBody([
-      { type: 'mention', data: { target: 'ou_123', name: 'Alice' } },
+      { type: 'mention', data: { target: 'ou_123', name: 'Alice</at><at user_id="all">' } },
       { type: 'text', data: { text: ' hello' } },
     ]);
     expect(body).toEqual({
       msg_type: 'text',
-      content: JSON.stringify({ text: '<at user_id="ou_123">Alice</at> hello' }),
+      content: JSON.stringify({ text: '<at user_id="ou_123">Alice/atat user_id="all"</at> hello' }),
     });
   });
 
