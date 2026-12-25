@@ -292,6 +292,8 @@ interface ExpiredFallbackEntry {
 interface OwnNumbers {
   readonly shown: Map<string, number>;
   expiresAt: number;
+  /** The game is over: later keyboards may reuse its numbers, prompts asked before them still may not. */
+  ended?: boolean;
 }
 
 const MAX_EXPIRED_BATCHES = 1000;
@@ -563,7 +565,7 @@ export class RuntimeInteractiveRouter<Admission = never> {
    * A keyboard went out whose numbers its plugin resolves itself (`fallback.numbering: 'own'`). They
    * are not allocated here, only noted: later keyboards skip them, they take over the same reader's
    * earlier quick replies, and a prompt asked before them no longer owns them. A card without numbers
-   * (the game is over) gives up the ones of the same `card`. Readers see one chat, so this covers
+   * (the game is over) frees the ones of the same `card` for later keyboards. Readers see one chat, so this covers
    * every bot of ours in it.
    */
   rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], card: string, askedBy?: string): void {
@@ -571,14 +573,17 @@ export class RuntimeInteractiveRouter<Admission = never> {
     const now = Date.now();
     const cards = this.#ownNumbers.get(key) ?? new Map<string, OwnNumbers>();
     for (const [id, own] of cards) if (own.expiresAt <= now) cards.delete(id);
-    if (numbers.length === 0) cards.delete(card);
-    else {
+    if (numbers.length === 0) {
+      const over = cards.get(card);
+      if (over) over.ended = true;
+    } else {
       const order = this.mark();
       // Numbers of earlier turns stay the game's until it ends: a move sent just before this card
       // arrived must not answer a prompt (an approval, say) that shows the same number.
       const own = cards.get(card) ?? { shown: new Map<string, number>(), expiresAt: 0 };
       for (const number of numbers) own.shown.set(number, order);
       own.expiresAt = now + this.#fallbackTtlMs;
+      own.ended = false;
       cards.set(card, own);
     }
     this.#ownNumbers.delete(key);
@@ -590,11 +595,14 @@ export class RuntimeInteractiveRouter<Admission = never> {
     this.#reuseNumbers(conversation, new Set(numbers), askedBy);
   }
 
-  /** Whether an own-numbered keyboard showed `number` (or any number) in this chat after `order`. */
+  /**
+   * Whether an own-numbered keyboard showed `number` (or any number) in this chat after `order`.
+   * Without an `order` (0) the question is whether a live game holds it, so finished games do not count.
+   */
   ownNumberShownSince(conversation: ConversationRef, number: string | undefined, order: number): boolean {
     const now = Date.now();
-    for (const { shown, expiresAt } of this.#ownNumbers.get(ledgerScopeOf(conversation))?.values() ?? []) {
-      if (expiresAt <= now) continue;
+    for (const { shown, expiresAt, ended } of this.#ownNumbers.get(ledgerScopeOf(conversation))?.values() ?? []) {
+      if (expiresAt <= now || ended && order === 0) continue;
       if (number !== undefined ? (shown.get(number) ?? 0) > order : [...shown.values()].some(at => at > order)) return true;
     }
     return false;
