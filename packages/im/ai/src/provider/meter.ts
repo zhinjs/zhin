@@ -80,7 +80,8 @@ export function languageOutcome(message: AssistantMessage): InferenceMeterOutcom
 /** What a failed request may cost: a refused or unsent one nothing, any other its input. */
 export function failureOutcome(error: unknown, signal: AbortSignal): InferenceMeterOutcome {
   if (error instanceof ProviderAdmissionError) return { kind: 'rejected' };
-  // Closing the operation aborts a request in flight with a ProviderError as its reason: that is no local refusal.
+  // Closing the operation aborts with a ProviderError as the reason: that is no local refusal. Whether the request had
+  // already left is unknown here, so its input is charged.
   if (signal.aborted) return { kind: 'interrupted' };
   return { kind: error instanceof ProviderError || !providerFailureMayCost(error) ? 'rejected' : 'interrupted' };
 }

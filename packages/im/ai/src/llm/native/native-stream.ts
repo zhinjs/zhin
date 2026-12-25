@@ -337,6 +337,7 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
     }
     finished = session.finish();
   } catch (error) {
+    if (chargedEarlier) markChargedEarlier(error);
     logNativeError(input, error);
     throw error;
   }

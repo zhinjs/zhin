@@ -241,7 +241,11 @@ export class HostAccountRuntime {
       const active = AbortSignal.any([init?.signal ?? request.signal, signal, this.#closed.signal]);
       retainTransportState?.(request);
       retainTransportState?.(active);
-      if (active.aborted) return Promise.reject(active.reason);
+      if (active.aborted) {
+        const { reason } = active;
+        // Unlike a request cut off in flight, this one was never sent.
+        return Promise.reject(reason instanceof InferenceAuthenticationError ? new InferenceAuthenticationError(reason.code) : reason);
+      }
       return fetch(request, { signal: active });
     };
   }

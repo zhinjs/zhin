@@ -842,6 +842,7 @@ it('charges requests that a disconnect or shutdown cuts off, but not those refus
       const signal = new AbortController().signal, error = await failure;
       expect(error).toBeInstanceOf(InferenceAuthenticationError);
       expect(failureOutcome(error, signal)).toEqual({ kind: 'interrupted' });
+      expect(failureOutcome(await fetch('https://example.test').catch(error => error), signal)).toEqual({ kind: 'rejected' });
       const refused = await fixture.host.createPort(fixture.execution).authorize(fixture.request()).catch(error => error);
       expect(failureOutcome(refused, signal)).toEqual({ kind: 'rejected' });
     } finally { await fixture.close(); }

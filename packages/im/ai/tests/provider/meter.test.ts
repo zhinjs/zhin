@@ -140,6 +140,21 @@ describe('inference meter', () => {
     }
   });
 
+  it('keeps that charge when the retried stream fails after its headers', async () => {
+    let calls = 0;
+    const fetch = (async () => {
+      if (!calls++) throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+      return new Response('event: error\ndata: {"type":"error","error":{"type":"overloaded_error","message":"busy"}}\n\n', { headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof globalThis.fetch;
+    const f = driverFixture({ definition: anthropicProvider, options: { baseUrl: 'https://api.anthropic.com/v1' },
+      model: { id: 'm', protocol: 'anthropic-messages', kinds: ['language'], streaming: true }, parameters: { maxRetries: 1 }, fetch });
+    const client = await f.runtime.openOperation({ context: callContext });
+    const failure = await (async () => { for await (const _ of await client.stream({ request: { context: prompt } })) { /* drain */ } })().catch(error => error);
+    await client.close();
+    expect(calls).toBe(2);
+    expect(failureOutcome(failure, new AbortController().signal).kind).toBe('interrupted');
+  });
+
   it('counts cached tokens inside the input for every service', () => {
     const base = structuredClone(EMPTY_TOKEN_USAGE);
     expect(meteredUsage({ ...base, input: 100, output: 10, cacheRead: 60, totalTokens: 110 })).toMatchObject({ input: 100, cacheRead: 60 });
