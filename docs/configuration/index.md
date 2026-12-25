@@ -197,6 +197,7 @@ dotenv 按 `.env` → `.env.<环境>` 加载。环境名由 `--environment` 指�
 | `configVersion` | number | 必须为 2 |
 | `plugins` | object | 实例名到插件包的映射 |
 | `disable_plugins` | string[] | 停用实例名，配置仍保留 |
+| `required_plugins` | string[] | 不能缺少的实例名：启动失败时整个启动失败，见[启动失败的插件](../operations/production.md#plugin-quarantine) |
 | `<instanceKey>` | object | 已声明实例的业务配置 |
 
 ## http

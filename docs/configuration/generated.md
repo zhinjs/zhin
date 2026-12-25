@@ -528,6 +528,7 @@ outline: [2, 3]
 | `features` | object | 否 | — | 插件配置块之外的功能配置（ADR 0055）：群内自助。修改后需重启。 |
 | `features.selfService` | object | 否 | — | 聊天角色 admin 在聊天中使用的 `功能` / `feature` 与 `角色` / `role` 命令（ADR 0055 / 0056），默认关闭。平台群主 / 管理员不是 zhin 角色，需要显式授予 admin。 |
 | `features.selfService.enabled` | boolean | 否 | `false` | 注册群内功能自助与角色命令。 |
+| `required_plugins` | array&lt;string&gt; | 否 | — | 机器人不能缺少的插件实例（ADR 0072）：其中任何一个启动失败时，整个启动失败，而不是停用它继续运行。修改后需重启。 |
 
 ## 独立 AI 导入提案
 

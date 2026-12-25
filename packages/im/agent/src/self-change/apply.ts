@@ -119,6 +119,8 @@ export interface SelfChangeApplyPorts {
    */
   restartSupported?(): boolean;
   health(input: SelfChangeHealthInput): Promise<SelfChangeHealth>;
+  /** 当前因启动失败而没有装配的插件实例（ADR 0072）；生效前记进变更，之后只有新增的才算这次弄坏的。 */
+  failedPlugins?(): readonly string[];
   /** 打开控制面实例级 `emergency_stop`（§6）。 */
   emergencyStop(record: SelfChangeRecord, reason: string): Promise<void>;
   report(input: SelfChangeReportInput): Promise<SelfChangeReportOutcome>;
@@ -255,11 +257,13 @@ export class SelfChangeApplier {
     });
     let mode = plannedMode(current);
     let configurationHandled = false;
+    const failedPlugins = this.#ports.failedPlugins?.();
     let record = await this.#store.transition(id, 'applying', {
       actor: 'policy',
       reasonCode: mode === 'none' ? 'change_applied_none' : mode === 'generation' ? 'change_applied_reload' : 'change_restart_requested',
       reportTarget: current.reportTarget ?? reportTargetOf(current.origin),
-      apply: { phase: 'forward', mode, restarts: 0, failure: null, ...(configRevision !== null ? { configRevision } : {}) },
+      apply: { phase: 'forward', mode, restarts: 0, failure: null,
+        ...(configRevision !== null ? { configRevision } : {}), ...(failedPlugins ? { failedPlugins: [...failedPlugins] } : {}) },
     });
 
     // 3. 写入。

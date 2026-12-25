@@ -542,6 +542,7 @@
     "export * from './topology-transaction.js';",
     "export * from './typescript-specifier-remap.js';",
     "export * from '@zhin.js/kernel';",
+    "export{REQUIRED_PLUGINS_KEY,type PluginQuarantineOptions,type QuarantinedPlugin}from './plugin-quarantine.js';",
     "export{configureSourceTranspiler,type SourceTranspilerOptions}from './transpile-cache.js';",
     "export{readPluginConfigSchema}from './plugin-config-schema.js';"
   ],

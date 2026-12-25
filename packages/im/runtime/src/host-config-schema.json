@@ -513,9 +513,9 @@
           "additionalProperties": false,
           "description": "Trusted login tickets: short-lived signed tickets (JWT) from systems you trust sign in to an existing Console account. Read at gateway start.",
           "x-descriptionZh": "受信任的登录票据：由你信任的系统签发的短时签名票据（JWT），可登录到已有的 Console 账号。网关启动时读取。",
-        "x-zhin-config": {
-          "security": true
-        },
+          "x-zhin-config": {
+            "security": true
+          },
           "properties": {
             "issuers": {
               "type": "array",
@@ -4781,6 +4781,17 @@
             }
           }
         }
+      }
+    },
+    "required_plugins": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Plugin instances the bot must not run without (ADR 0072): when one fails to start, the start fails instead of leaving it out. Restart to apply.",
+      "x-descriptionZh": "机器人不能缺少的插件实例（ADR 0072）：其中任何一个启动失败时，整个启动失败，而不是停用它继续运行。修改后需重启。",
+      "x-zhin-config": {
+        "security": true
       }
     }
   },

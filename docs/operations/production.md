@@ -366,7 +366,7 @@ gateway:
 
 | 事件 | 什么时候发 |
 | --- | --- |
-| `crash` | 实例异常退出、网关自动重启成功后发一条（冷却期内的多次合并为一条，附最后几行日志）；崩溃风暴后网关停止重启（`crashed`），或崩溃后 `downAfter`（默认 300 秒）内没恢复，立即发紧急告警 |
+| `crash` | 实例异常退出、网关自动重启成功后发一条（冷却期内的多次合并为一条，附最后几行日志）；崩溃风暴后网关停止重启（`crashed`），或崩溃后 `downAfter`（默认 300 秒）内没恢复，立即发紧急告警；[有插件启动失败、机器人在没有它的情况下运行](#plugin-quarantine)时每个插件发一条 |
 | `offline` | 账号持续不在线超过 `offlineAfter`（默认 120 秒）：掉线、被踢、登录失效、等扫码，或实例启动后账号一直没上线；短暂重连不算 |
 | `memory` | 超过 [`gateway.memoryAlert`](./memory.md) |
 | `recovery` | 发过告警的事情恢复了：实例恢复运行、账号重新上线、内存回落 |
@@ -379,6 +379,19 @@ gateway:
 - `type: bot` 由运行中的实例用指定账号发出，走正常的发送链，所以能用任何适配器（QQ、Telegram、邮件适配器发邮件等）。实例崩溃时它发不出去，账号自己掉线也发不出去；至少再配一个 webhook。
 
 URL 里通常带着接收方的密钥：写成 `${环境变量}` 放进 `.env`，和 `http.*` 一样展开；`url`、`secret`、`headers` 在 Console 里按密钥字段遮盖。发送失败只记网关日志（`gateway_alert_failed`，不含 URL），不会影响实例。修改 `gateway.alerts` 不用重启，一分钟内生效（实例启动、重启前也会重新读取）。完整字段见[配置参考](../configuration/generated.md)。
+
+### 启动失败的插件 {#plugin-quarantine}
+
+某个插件启动失败时，机器人会在没有它的情况下继续启动，其他插件和账号不受影响。`zhin status`、Console、[健康接口](#instance-health)和告警会写明是哪个插件、什么原因，完整堆栈在 `zhin logs`。修好后运行 `zhin restart`；不再需要就 `zhin disable <实例名>`。
+
+内容审核、鉴权这类插件缺席时，机器人会把本该拦下的内容放过去，所以必须声明为不能缺少：官方内容审核插件已经声明；其他插件请在 `zhin.config.yml` 里列出实例名，它们启动失败时整个启动失败：
+
+```yaml
+required_plugins:
+  - my-guard
+```
+
+找不出是哪个插件的错误、声明了却没安装的包，仍会让整个启动失败。安装、更新或启用插件后如果有插件因此启动不了，操作会自动回滚。`--standalone`、`--once` 以及旧配置迁移尚未完成时不做隔离。设计见 [ADR 0072](../adr/0072-plugin-quarantine.md)。
 
 ### 健康详情接口 {#instance-health}
 
@@ -393,10 +406,10 @@ curl -H "Authorization: Bearer $ZHIN_CONSOLE_TOKEN" http://127.0.0.1:8068/api/ga
 | `status` | HTTP | 含义 |
 | --- | --- | --- |
 | `ok` | 200 | 实例在运行，账号都在线（或在 Console 停用），内存没超 `gateway.memoryAlert` |
-| `degraded` | 200 | 实例在运行，但有账号持续不在线超过 `gateway.alerts.offlineAfter`（默认 120 秒），或内存告警已触发 |
+| `degraded` | 200 | 实例在运行，但有账号持续不在线超过 `gateway.alerts.offlineAfter`（默认 120 秒），内存告警已触发，或有[插件启动失败](#plugin-quarantine) |
 | `down` | 503 | 实例没在运行：崩溃、重启中、启动中或被主动停止 |
 
-判定与[掉线与崩溃告警](#alerts)一致：短暂重连不算掉线，内存要持续超阈值才算。`data.problems` 逐条列出原因（`instance_not_running`、`endpoint_offline`、`memory_high`），`data.instance` 是进程（PID、运行时长、最近重启次数、最后一次失败原因，不含日志），`data.endpoints` 是各账号（适配器、名称、`phase`、`offlineSince`），`data.memory` 是最近一次采样（RSS、堆、峰值、阈值）。实例没在运行或还没上报时 `endpoints` 为 `null`。`/pub/health` 仍只做存活探针、`/pub/ready` 仍只做就绪探针，它们不需要令牌，也不暴露账号信息。
+判定与[掉线与崩溃告警](#alerts)一致：短暂重连不算掉线，内存要持续超阈值才算。`data.problems` 逐条列出原因（`instance_not_running`、`endpoint_offline`、`memory_high`、`plugin_quarantined`），`data.instance` 是进程（PID、运行时长、最近重启次数、最后一次失败原因，不含日志），`data.endpoints` 是各账号（适配器、名称、`phase`、`offlineSince`），`data.memory` 是最近一次采样（RSS、堆、峰值、阈值）。实例没在运行或还没上报时 `endpoints` 为 `null`。`/pub/health` 仍只做存活探针、`/pub/ready` 仍只做就绪探针，它们不需要令牌，也不暴露账号信息。
 
 告警只在网关运行时有效：网关自身或整台机器宕机时，还需要外部探针（`/pub/health`，或者 UptimeRobot 一类的在线监控）。`--standalone` 和 `--once` 不发告警。
 

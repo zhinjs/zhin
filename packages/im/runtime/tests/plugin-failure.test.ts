@@ -1,25 +1,14 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   attributePluginFailure, definePlugin, findPluginFailure, pluginFailureOf,
-  type PluginId, type RootResourceInstaller, type RuntimeConfigDocument,
+  type PluginId,
 } from '@zhin.js/kernel';
-import commandFeature, { defineCommand } from '@zhin.js/command';
-import { ConfigValidationError, RootRuntime, type ModuleRuntime } from '../src/index.js';
-
-const temporary: string[] = [];
-const running: RootRuntime[] = [];
-
-afterEach(async () => {
-  await Promise.all(running.splice(0).map(runtime => runtime.stop().catch(() => undefined)));
-  await Promise.all(temporary.splice(0).map(path => rm(path, { recursive: true, force: true })));
-});
+import { ConfigValidationError } from '../src/index.js';
+import { failingPluginProject, type FailingPluginOptions } from './helpers/failing-plugin-project.js';
 
 /** Runs a start that must fail and returns what it says about the responsible Plugin. */
-async function failStart(options: FixtureOptions = {}) {
-  const error = await (await fixture(options)).start().then(() => undefined, (reason: unknown) => reason);
+async function failStart(options: FailingPluginOptions = {}) {
+  const error = await (await failingPluginProject(options)).runtime.start().then(() => undefined, (reason: unknown) => reason);
   expect(error).toBeDefined();
   return { error, failure: findPluginFailure(error) };
 }
@@ -92,62 +81,3 @@ describe('attributePluginFailure', () => {
     expect(findPluginFailure(loop)).toBeUndefined();
   });
 });
-
-interface FixtureOptions {
-  /** Module namespace of the bad Plugin's entry, or the error loading it throws. */
-  readonly bad?: unknown;
-  /** Module namespace of the bad Plugin's `commands/ping`. */
-  readonly command?: unknown;
-  readonly config?: RuntimeConfigDocument;
-  readonly installResources?: RootResourceInstaller;
-}
-
-async function fixture(options: FixtureOptions): Promise<RootRuntime> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'zhin-plugin-failure-')));
-  temporary.push(root);
-  const manifest = { protocol: 1, type: 'plugin', entry: './plugin.ts', platformFeatures: false, features: [] };
-  await json(join(root, 'package.json'), {
-    name: '@test/root', dependencies: { '@test/good': 'workspace:*', '@test/bad': 'workspace:*' }, zhin: manifest,
-  });
-  await json(join(root, 'packages/command/package.json'), { name: '@test/command', zhin: { protocol: 1, type: 'feature', entry: './index.ts', featureApi: '1.0.0' } });
-  for (const name of ['good', 'bad']) {
-    await json(join(root, `plugins/${name}/package.json`), {
-      name: `@test/${name}`, dependencies: { '@test/command': 'workspace:*' },
-      zhin: { ...manifest, features: [{ package: '@test/command', api: '^1.0.0' }] },
-    });
-    await json(join(root, `plugins/${name}/commands/${name}/index.ts`), '');
-  }
-  const modules = new Map<string, unknown>([
-    [join(root, 'plugin.ts'), { default: definePlugin({ name: 'root' }) }],
-    [join(root, 'packages/command/index.ts'), { default: commandFeature }],
-    [join(root, 'plugins/good/plugin.ts'), { default: definePlugin({ name: 'good' }) }],
-    [join(root, 'plugins/bad/plugin.ts'), options.bad ?? { default: definePlugin({ name: 'bad' }) }],
-    [join(root, 'plugins/good/commands/good/index.ts'), { default: defineCommand({ execute: () => 'good' }) }],
-    [join(root, 'plugins/bad/commands/bad/index.ts'), options.command ?? { default: defineCommand({ execute: () => 'bad' }) }],
-  ]);
-  const runtime = new RootRuntime({
-    projectRoot: root,
-    config: options.config ?? { configVersion: 2, plugins: { good: '@test/good', bad: '@test/bad' } },
-    environment: { name: 'test', mode: 'test', platform: 'node' },
-    ...(options.installResources ? { installResources: options.installResources } : {}),
-    modules: {
-      load: async <T>(source: string): Promise<T> => {
-        const value = modules.get(source);
-        if (value instanceof Error) throw value;
-        if (value === undefined) throw new Error(`Missing fake module: ${source}`);
-        return value as T;
-      },
-      loadClientModule: async () => { throw new Error('no client modules'); },
-      affectedSources: (source: string) => [source],
-      invalidate: () => undefined,
-      close: async () => undefined,
-    } satisfies ModuleRuntime,
-  });
-  running.push(runtime);
-  return runtime;
-}
-
-async function json(path: string, value: unknown): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
-}

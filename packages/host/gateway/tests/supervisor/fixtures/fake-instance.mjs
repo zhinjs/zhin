@@ -47,6 +47,9 @@ if (crashAfter !== undefined) setTimeout(() => { console.error('crashing'); proc
 
 if (!env.FAKE_NO_READY) {
   setTimeout(() => {
+    // FAKE_QUARANTINE: JSON list sent as a `quarantine` report before ready.
+    console.log(`quarantine=${env.ZHIN_PLUGIN_QUARANTINE ?? ''}`);
+    if (env.FAKE_QUARANTINE) send('quarantine', { plugins: JSON.parse(env.FAKE_QUARANTINE) });
     send('ready', { version: number('FAKE_VERSION') ?? Number(env.ZHIN_RUNTIME_CHILD), pid: process.pid, generation: 1,
       ...(env.FAKE_PLUGIN_APPLY || env.FAKE_ALERT_SEND ? { features: [...(env.FAKE_PLUGIN_APPLY ? ['plugins.apply'] : []), ...(env.FAKE_ALERT_SEND ? ['alert.send'] : [])] } : {}) });
     // FAKE_ENDPOINTS: JSON list sent as an `endpoints` report right after ready.

@@ -14,6 +14,7 @@ import {
   type InvalidationPlan,
   type ManifestWarning,
   type ModuleRuntime,
+  type PluginQuarantineOptions,
   type ProcessInvalidationPlan,
   type RootConfigUpdateHandler,
   type RootPluginConfigurationSelection,
@@ -35,6 +36,8 @@ export interface RootHostOptions {
   readonly configUpdates?: readonly RootConfigUpdateHandler[];
   readonly pluginConfigurationSelection?: RootPluginConfigurationSelection;
   readonly disabledPluginInstanceKeys?: readonly string[];
+  /** Start without a failing Plugin (ADR 0072); see `RootRuntimeOptions.pluginQuarantine`. */
+  readonly pluginQuarantine?: PluginQuarantineOptions;
   readonly watch?: boolean | readonly RuntimeWatchScope[];
   /** Tolerated manifest problems (dropped marketplace metadata); see `RootRuntimeOptions.onManifestWarning`. */
   onManifestWarning?(warning: ManifestWarning): void;
@@ -110,6 +113,7 @@ export class RootHost {
         platform: 'node',
       },
       disabledPluginInstanceKeys: options.disabledPluginInstanceKeys,
+      pluginQuarantine: options.pluginQuarantine,
       ...(options.onManifestWarning ? { onManifestWarning: (warning: ManifestWarning) => options.onManifestWarning?.(warning) } : {}),
       onControlError: (error) => {
         void Promise.resolve(this.#onError(error)).catch(() => undefined);

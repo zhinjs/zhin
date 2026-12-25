@@ -151,6 +151,8 @@ const RUNNING_STATES: ReadonlySet<InstanceState> = new Set(['running', 'starting
 interface TransactionExtras {
   readonly needsConfiguration?: readonly GatewayPluginConfigurationNeed[];
   readonly plugin?: GatewayPluginEnablement;
+  /** The one plugin instance a `declare` adds. */
+  readonly instanceKey?: string;
 }
 
 /** How pnpm, npm (`npm ci`), yarn and bun refuse a frozen install whose lockfile does not match package.json. */
@@ -378,7 +380,9 @@ export class GatewayPackageService {
     try { await workflow.planDeclaration(request.package, config, declareOptions); }
     catch (error) { throw declarationError(error); }
     return this.#transaction('declare', [request.package], options, async (ctx, authorized) => {
-      await ctx.workflow.declare!(authorized[0]!.name, config, declareOptions);
+      const declared = await ctx.workflow.declare!(authorized[0]!.name, config, declareOptions);
+      const instanceKey = declared && typeof declared === 'object' ? (declared as { readonly instanceKey?: unknown }).instanceKey : undefined;
+      return typeof instanceKey === 'string' ? { instanceKey } : undefined;
     });
   }
 
@@ -633,6 +637,10 @@ export class GatewayPackageService {
     const instance = this.#options.instance;
     const before = this.#instanceState();
     const wasRunning = instance !== undefined && this.#runs(instance.state);
+    // Broken before this transaction: not its fault, and no reason to refuse e.g. disabling another plugin.
+    // Only a running instance knows; otherwise only the requested packages can be held against the transaction.
+    const quarantinedBefore = instance?.state === 'running'
+      ? new Set((instance.status().quarantined ?? []).map(plugin => plugin.instanceKey)) : undefined;
     const startAfter = instance !== undefined && (options.startInstance ?? wasRunning);
     const run = async (args: readonly string[]): Promise<void> => {
       this.#workflow.invalidateCaches?.();
@@ -692,10 +700,12 @@ export class GatewayPackageService {
             await instance!.stop({ reason: `packages:${operation}:hot-fallback` });
             enter('start-instance');
             await this.#startInstance(instance!, logMark);
+            this.#refuseQuarantined(instance!, operation, authorized, extras?.instanceKey ?? extras?.plugin?.instanceKey, quarantinedBefore, logMark);
           } else applyMode = 'hot';
         } else if (startAfter) {
           enter('start-instance');
           await this.#startInstance(instance!, logMark);
+          this.#refuseQuarantined(instance!, operation, authorized, extras?.instanceKey ?? extras?.plugin?.instanceKey, quarantinedBefore, logMark);
         }
       } catch (error) {
         failure = error;
@@ -794,6 +804,30 @@ export class GatewayPackageService {
       return { reason: 'runtime-requires-restart', detail: `实例要求重启才能生效（${(outcome.reasons ?? []).join('、') || '未说明原因'}）` };
     }
     return { reason: 'hot-apply-failed', detail: `热应用失败，改为重启实例：${outcome.message ?? '未知错误'}` };
+  }
+
+  /**
+   * The instance starts without a plugin that fails (ADR 0072), which a transaction still has to
+   * take for a failed start: a plugin that broke with it, or the very plugin it was asked to bring
+   * up, rolls it back.
+   */
+  #refuseQuarantined(
+    instance: PackageTransactionInstance,
+    operation: GatewayTransactionOperation,
+    authorized: readonly GatewayAuthorizedPackage[],
+    /** The one instance an enable or declare is about; another instance of its package may have been broken before. */
+    instanceKey: string | undefined,
+    before: ReadonlySet<string> | undefined,
+    logMark: number,
+  ): void {
+    const bringsUp = operation !== 'uninstall' && operation !== 'disable';
+    const requested = (plugin: { readonly instanceKey: string; readonly packageName: string }): boolean => bringsUp
+      && (instanceKey === undefined ? authorized.some(item => item.name === plugin.packageName) : plugin.instanceKey === instanceKey);
+    const broken = (instance.status().quarantined ?? [])
+      .filter(plugin => (before !== undefined && !before.has(plugin.instanceKey)) || requested(plugin));
+    if (broken.length === 0) return;
+    throw new InstanceStartFailure(broken.map(plugin => `插件 ${plugin.instanceKey} 启动失败：${plugin.error}`).join('；'),
+      Object.freeze((instance.logs?.tail() ?? []).filter(line => line.seq > logMark).slice(-LOG_TAIL_LINES).map(line => line.line)));
   }
 
   /** Starts the instance, waits for `ready` within the timeout, then for the stability window. */

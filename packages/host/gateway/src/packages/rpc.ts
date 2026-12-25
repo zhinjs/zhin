@@ -167,6 +167,7 @@ export function instanceStatus(status: InstanceStatus): GatewayInstanceStatus {
     ...(status.lastFailure ? { lastFailure: Object.freeze({ ...status.lastFailure }) } : {}),
     recentRestarts: status.recentRestarts,
     ...(status.memory ? { memory: status.memory } : {}),
+    ...(status.quarantined ? { quarantined: status.quarantined } : {}),
   });
 }
 

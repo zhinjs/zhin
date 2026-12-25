@@ -290,6 +290,40 @@ describe('GatewayPackageService transactions', () => {
     }
   });
 
+  describe('an instance that starts without a failing plugin (ADR 0072)', () => {
+    /** Reports `lists[n]` as quarantined after its n-th start; the last one repeats. */
+    class QuarantiningInstance extends FakeInstance {
+      constructor(readonly before: readonly string[], readonly lists: readonly (readonly string[])[]) { super('running'); }
+      override status(): InstanceStatus {
+        const keys = this.starts.length === 0 ? this.before : this.lists[Math.min(this.starts.length, this.lists.length) - 1]!;
+        return { ...super.status(), quarantined: keys.map(key => ({ instanceKey: key, packageName: key, stage: 'setup', error: 'boom', at: 0 })) };
+      }
+    }
+
+    it('rolls an install back when it broke a plugin, and brings the instance back', async () => {
+      const instance = new QuarantiningInstance([], [['other'], []]);
+      const result = await service({ instance }).install(['pg'], { principal: owner });
+      expect(result).toMatchObject({ ok: false, status: 'rolledBack', failedPhase: 'start-instance', error: '插件 other 启动失败：boom' });
+      expect((await readJson(join(root, 'package.json'))).dependencies.pg).toBeUndefined();
+      expect(instance.state).toBe('running');
+    });
+
+    it('goes on when the plugin was already broken, unless it is the one being installed', async () => {
+      expect(await service({ instance: new QuarantiningInstance(['other'], [['other']]) }).install(['pg'], { principal: owner })).toMatchObject({ ok: true });
+      expect(await service({ instance: new QuarantiningInstance(['pg'], [['pg']]) }).install(['pg'], { principal: owner })).toMatchObject({ ok: false, status: 'rolledBack' });
+    });
+  });
+
+  it('does not blame a stopped instance\'s broken plugin on the operation that starts it (ADR 0072)', async () => {
+    const report = (key: string) => [{ instanceKey: key, packageName: key, stage: 'setup', error: 'boom', at: 0 }];
+    class StoppedInstance extends FakeInstance {
+      constructor(readonly broken: string) { super('stopped'); }
+      override status(): InstanceStatus { return { ...super.status(), ...(this.starts.length ? { quarantined: report(this.broken) } : {}) }; }
+    }
+    expect(await service({ instance: new StoppedInstance('old') }).install(['pg'], { principal: owner, startInstance: true })).toMatchObject({ ok: true });
+    expect(await service({ instance: new StoppedInstance('mysql2') }).install(['mysql2'], { principal: owner, startInstance: true })).toMatchObject({ ok: false, status: 'rolledBack' });
+  });
+
   it('names the instance\'s own fatal error in the failure, not only the exit code', async () => {
     // The CLI prints an uncaught startup error as `zhin: <message>` before exiting 1: the Console shows only `error` up front.
     class FatalInstance extends FakeInstance {
@@ -872,6 +906,35 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
       .toEqual(['snapshot', 'stop-instance', 'configure', 'start-instance', 'rollback', 'restore-files', 'restart-instance', 'done']);
     expect(await readFile(join(root, 'zhin.config.json'), 'utf8')).toBe(before);
     expect(calls.map(call => call[0])).toEqual(['add']);
+  });
+});
+
+describe('a second instance of a package whose first one is broken (ADR 0072)', () => {
+  const ADAPTER = '@zhin.js/adapter-telegram';
+  const schema = { type: 'object', properties: {} };
+
+  it.each([['first', true], ['second', false]])('declaring and enabling it while %s fails: ok %s', async (failing, ok) => {
+    class Broken extends FakeInstance {
+      failing: string | undefined;
+      override status(): InstanceStatus {
+        const keys = this.failing && (this.failing === 'first' || this.starts.length > this.quietStarts) ? [this.failing] : [];
+        return { ...super.status(), quarantined: keys.map(key => ({ instanceKey: key, packageName: ADAPTER, stage: 'setup', error: 'boom', at: 0 })) };
+      }
+      quietStarts = 0;
+      fail(key: string): void { this.failing = key; this.quietStarts = this.starts.length; }
+    }
+    const instance = new Broken('running');
+    const subject = new GatewayPackageService({
+      projectRoot: root, instance, packageManager: fakePackageManager({ plugins: { [ADAPTER]: schema } }), hasOwner: () => true, readyTimeoutMs: 200, stableMs: 30,
+    });
+    await subject.install([ADAPTER], { principal: owner });
+    instance.fail(failing);
+    expect(await subject.declare({ package: ADAPTER, config: {}, instanceKey: 'second' }, { principal: owner })).toMatchObject({ ok });
+    instance.failing = undefined;
+    if (!ok) await subject.declare({ package: ADAPTER, config: {}, instanceKey: 'second' }, { principal: owner });
+    await subject.setEnabled({ plugin: 'second' }, false, { principal: owner });
+    instance.fail(failing);
+    expect(await subject.setEnabled({ plugin: 'second' }, true, { principal: owner })).toMatchObject({ ok });
   });
 });
 

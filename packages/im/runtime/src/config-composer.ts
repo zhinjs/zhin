@@ -96,7 +96,9 @@ export class ConfigComposer {
     if (this.inactivePluginInstanceKeys.length > 0) {
       throw new TypeError('Legacy disabled Plugin state must move to disable_plugins; see docs/migrations/plugin-instance-declarations.md');
     }
-    const enabledKeys = new Set(declaration.instances.filter(instance => instance.enabled).map(instance => instance.instanceKey));
+    // A quarantined Plugin (ADR 0072) is not composed, so its block is not validated either.
+    const enabledKeys = new Set(declaration.instances.filter(instance => instance.enabled && !graph.quarantined?.has(instance.instanceKey))
+      .map(instance => instance.instanceKey));
     if (enabledKeys.size !== graph.root.children.length
       || graph.root.children.some(child => !enabledKeys.has(child.instanceKey))) {
       throw new TypeError('Compose configuration against its candidate application graph before loading Plugin schemas');
@@ -131,8 +133,8 @@ export class ConfigComposer {
         disable_plugins: { type: 'array', items: { type: 'string' }, default: [] },
         ...Object.fromEntries(declaration.instances.map(instance => {
           const schema = childSchemaByKey.get(instance.instanceKey);
-          if (instance.enabled && !schema) throw new TypeError(`Candidate graph is missing enabled Plugin ${instance.instanceKey}`);
-          return [instance.instanceKey, instance.enabled && schema ? withDefault(schema) : { type: 'object' }];
+          if (enabledKeys.has(instance.instanceKey) && !schema) throw new TypeError(`Candidate graph is missing enabled Plugin ${instance.instanceKey}`);
+          return [instance.instanceKey, schema ? withDefault(schema) : { type: 'object' }];
         })),
       },
     });
