@@ -144,6 +144,8 @@ describe('UserInteraction via ImRuntime', () => {
       ['before', '+4', true], ['before', '@Zhin Bot 1', false], ['after', '1 @bot', false], ['after', 'ttt 1', false], ['before', '@Zhin Bot 4', true], ['ended', '1', true],
       // The next turn no longer shows 1 (its square is taken); a move sent just before it still names the game's 1.
       ['before-moved', '1', false], ['before-moved', '4', true], ['after-moved', '1', false], ['after-ended', '1', false],
+      // The game ended and began again on the same card, which now shows fewer numbers.
+      ['after-ended-restarted', '1', false],
       // Native buttons: the prompt printed no numbers of its own.
       ['after-ended-native', '1', false], ['native', '1', true]] as const) {
       const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
@@ -169,6 +171,7 @@ describe('UserInteraction via ImRuntime', () => {
         if (gameCard.startsWith('after')) router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'rps:s1', 'bob');
         if (gameCard === 'after-moved') router.rememberOwnNumbers(conversation, ['2', '3'], 'rps:s1', 'alice');
         if (gameCard.startsWith('after-ended')) router.rememberOwnNumbers(conversation, [], 'rps:s1', 'alice');
+        if (gameCard === 'after-ended-restarted') router.rememberOwnNumbers(conversation, ['2', '3'], 'rps:s1', 'alice');
         await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
         if (answered) await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(request.type === 'confirm' ? true : 'yes'));
         else {
