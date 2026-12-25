@@ -294,7 +294,7 @@ class InferenceOperation implements InferenceClient {
       const message = await this.#metered({ binding, purpose, request: { kind: 'language', request: input.request } }, signal,
         () => language.generate({ request: { ...input.request,
           context: projectProviderState({ context: input.request.context, scope }) }, signal }),
-        answer => languageOutcome(answer, signal.aborted));
+        languageOutcome);
       return stampProviderState({ message, scope });
     } finally { await resource.release(); }
   }

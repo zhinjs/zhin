@@ -171,6 +171,11 @@ describe('spend attribution', () => {
     const subject = { userId: 'u', owner: false, groupId: 'discord:bot:42', chat: { platform: 'discord', account: 'bot', kind: 'channel', id: '42', parent: { kind: 'channel', id: 'guild' } } } as const;
     expect(spendCustomerOf(settings, subjectSpendTarget([subject, subject])!)).toBe('server');
   });
+  it('keeps the surrounding chat for a subject that names none', () => {
+    expect(subjectSpendTarget([{ userId: 'u', owner: false }])).toBeUndefined();
+    const chat = (kind: 'private' | 'group') => ({ userId: 'u', owner: false, chat: { platform: 'icqq', account: '1', kind, id: '5' } });
+    expect(subjectSpendTarget([chat('private'), chat('group')])).toBeNull();
+  });
   it('keeps account ids that contain a colon', () => {
     const chat = { platform: 'email', account: 'a:b', kind: 'private', id: 'C' } as const;
     expect(spendCustomerOf(settings, subjectSpendTarget([{ userId: 'u', owner: false, chat }])!)).toBe('mail');

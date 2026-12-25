@@ -126,7 +126,7 @@ export function classifyTurnError(error: { message?: string; codexErrorInfo?: un
 
 function mapClientError(error: unknown): unknown {
   if (!(error instanceof CodexAppServerError)) return error;
-  if (error.code === 'spawn-failed') return new CodexAppServerFailure({ kind: 'unknown', retryable: false }, `${error.message}. Install the official Codex CLI and make \`command\` point to it.`);
+  if (error.code === 'spawn-failed') return new CodexAppServerFailure({ kind: 'unknown', retryable: false, unsent: true }, `${error.message}. Install the official Codex CLI and make \`command\` point to it.`);
   if (error.code === 'process-exited') return new CodexAppServerFailure({ kind: 'network', retryable: true }, error.message);
   if (error.code === 'request-timeout') return new CodexAppServerFailure({ kind: 'timeout', retryable: true }, error.message);
   if (error.code === 'aborted') return new CodexAppServerFailure({ kind: 'aborted', retryable: false }, error.message);

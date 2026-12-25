@@ -43,23 +43,22 @@ export function conversationSpendTarget(conversation: DeliveryTarget, account?: 
   });
 }
 
-/** The one chat `subjects` share; `null` when they come from several or name none, `undefined` without subjects. */
+/** The one chat `subjects` share; `null` for several chats, `undefined` when they name none. */
 export function subjectSpendTarget(subjects: readonly UsageSubject[]): SpendTarget | null | undefined {
-  if (!subjects.length) return undefined;
   const targets = new Map(subjects.map(subject => {
     const target = subjectTarget(subject);
-    return [target && JSON.stringify([target.platforms, target.account, target.id]), target];
+    return [JSON.stringify(target), target];
   }));
-  return targets.size === 1 ? [...targets.values()][0]! : null;
+  return targets.size > 1 ? null : [...targets.values()][0];
 }
 
-function subjectTarget({ chat, groupId }: UsageSubject): SpendTarget | null {
+function subjectTarget({ chat, groupId }: UsageSubject): SpendTarget | undefined {
   if (chat) {
     return Object.freeze({ platforms: [chat.platform], account: chat.account, kinds: [chat.kind], id: chat.id, ...(chat.parent ? { parent: chat.parent } : {}) });
   }
   // Subjects a plugin wrote by hand only have the quota key `<platform>:<account>:<chat id>`.
   const [, platform, account, id] = /^([^:]+):([^:]+):(.+)$/u.exec(groupId ?? '') ?? [];
-  return platform && account && id ? Object.freeze({ platforms: [platform], account, kinds: ['group', 'channel'], id }) : null;
+  return platform && account && id ? Object.freeze({ platforms: [platform], account, kinds: ['group', 'channel'], id }) : undefined;
 }
 
 /** The chat encoded by `inferencePolicyKeys`, else the surrounding {@link runWithSpendTarget}. */

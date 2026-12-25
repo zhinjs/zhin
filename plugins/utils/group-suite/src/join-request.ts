@@ -38,7 +38,9 @@ export class JoinRequestStore {
   readonly #groups = new Map<string, JoinRequestRecord[]>();
   readonly #nextIds = new Map<string, number>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  readonly #now: () => number;
+
+  constructor(now: () => number = Date.now) { this.#now = now; }
 
   add(input: {
     readonly requestId: string;
@@ -67,7 +69,7 @@ export class JoinRequestStore {
       userId: input.userId,
       userName: input.userName || input.userId,
       ...(input.comment ? { comment: input.comment } : {}),
-      createdAt: input.createdAt ?? this.now(),
+      createdAt: input.createdAt ?? this.#now(),
       status: 'pending',
     };
     list.push(record);
@@ -98,7 +100,7 @@ export class JoinRequestStore {
   prune(key: string, ttlMs = DEFAULT_JOIN_REQUEST_TTL_MS): void {
     const list = this.#groups.get(key);
     if (!list) return;
-    const cutoff = this.now() - Math.max(60_000, ttlMs);
+    const cutoff = this.#now() - Math.max(60_000, ttlMs);
     const kept = list.filter(item => item.createdAt >= cutoff);
     if (kept.length === 0) this.#groups.delete(key);
     else this.#groups.set(key, kept);

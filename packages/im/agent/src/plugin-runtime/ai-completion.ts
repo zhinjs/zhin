@@ -91,7 +91,7 @@ export function createAiCompletion(options: AiCompletionOptions): AiCompletion {
             { requestTimeoutMs: input.timeoutMs }),
         });
         const { chat } = scope;
-        const answer = await runWithSpendTarget(subjectSpendTarget(shares.map(share => share.subject)), () => completion.complete(chat.model,
+        const answer = await runWithSpendTarget(subjectSpendTarget(input.usageShares?.map(share => share.subject) ?? (input.onBehalfOf ? [input.onBehalfOf] : [])), () => completion.complete(chat.model,
           { systemPrompt: input.system ?? '', messages: [createUserMessage(user)], tools: [] },
           { temperature: input.temperature, maxTokens: input.maxTokens, signal: input.signal }));
         // A purpose fallback may have answered (#1250): report the model and service that did.

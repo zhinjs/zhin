@@ -1,6 +1,8 @@
 import type { AssistantMessage, TokenUsage } from '../llm/types/agent-message.js';
 import type { AssistantStreamEvent } from '../llm/llm-api-runtime.js';
 import { classifyProviderError, describeProviderFailure, type ProviderErrorKind } from '../llm/provider-resilience/classify.js';
+import { finishFailureKind } from '../llm/bridge/finish-reason.js';
+import { ProviderProtocolError } from '../providers/errors.js';
 import { ProviderAdmissionError, ProviderError, type ExecutionBinding, type InferencePurpose, type ProviderCallContext } from './types.js';
 import type { InferenceUsageRequest } from './usage.js';
 
@@ -68,11 +70,11 @@ function outputText(message: AssistantMessage | undefined): string {
     : block.type === 'thinking' ? block.thinking
       : block.type === 'toolCall' ? `${block.name}${JSON.stringify(block.arguments ?? {})}` : '').join('');
 }
-export function languageOutcome(message: AssistantMessage, interrupted: boolean): InferenceMeterOutcome {
+export function languageOutcome(message: AssistantMessage): InferenceMeterOutcome {
   const usage = meteredUsage(message.usage);
   const text = outputText(message);
   if (!usage && !text && (message.stopReason === 'error' || message.stopReason === 'aborted')) {
-    return { kind: interrupted || message.stopReason === 'aborted' ? 'interrupted' : 'rejected' };
+    return { kind: finishFailureKind(message.errorMessage) === 'safety_block' ? 'rejected' : 'interrupted' };
   }
   return { kind: 'answered', ...(usage ? { usage } : {}), text };
 }
@@ -82,7 +84,8 @@ const UNCHARGED: ReadonlySet<ProviderErrorKind> = new Set<ProviderErrorKind>([
 ]);
 /** What a failed request may cost: a refused or unsent one nothing, any other its input. */
 export function failureOutcome(error: unknown, signal: AbortSignal): InferenceMeterOutcome {
-  if (error instanceof ProviderAdmissionError || error instanceof ProviderError) return { kind: 'rejected' };
+  if (error instanceof ProviderAdmissionError || error instanceof ProviderError
+    || (error instanceof ProviderProtocolError && error.code !== 'invalid-response')) return { kind: 'rejected' };
   if (signal.aborted) return { kind: 'interrupted' };
   const { kind, unsent } = classifyProviderError(error);
   return { kind: unsent || UNCHARGED.has(kind) ? 'rejected' : 'interrupted' };
@@ -103,9 +106,9 @@ export class StreamMeter {
   }
   fail(error: unknown): void { this.#failure ??= failureOutcome(error, this.signal); }
   outcome(): InferenceMeterOutcome {
-    const final = this.#message ? languageOutcome(this.#message, false) : undefined;
+    const final = this.#message ? languageOutcome(this.#message) : undefined;
     if (final?.kind === 'answered' && (final.usage || final.text)) return final;
     if (this.#text) return { kind: 'answered', text: this.#text };
-    return final ?? this.#failure ?? { kind: 'interrupted' };
+    return this.#failure ?? final ?? { kind: 'interrupted' };
   }
 }

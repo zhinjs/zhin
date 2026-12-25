@@ -70,7 +70,7 @@ export interface ProviderErrorClassification {
    * one-shot self-healing retry after stripping provider-opaque assistant state.
    */
   readonly invalidReasoningState?: true;
-  /** `network` only: no connection was made, so the service never saw the request. */
+  /** The service never saw the request (no connection, or stopped on this side). */
   readonly unsent?: true;
 }
 
@@ -260,8 +260,41 @@ const NETWORK_CODES = new Set([
   "UND_ERR_BODY_TIMEOUT",
 ]);
 
-/** The subset of {@link NETWORK_CODES} raised before a connection exists. */
-const CONNECT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"]);
+/** Raised before a usable connection exists: DNS, refused or unreachable, TLS (Node and Bun spellings). */
+const CONNECT_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "EPROTO",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_PRX_TLS",
+  "ConnectionRefused",
+  "FailedToOpenSocket",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+]);
+
+/**
+ * Whether the request provably never reached the service. Boundaries that must not leak the
+ * original error set `unsent: true` on their own one.
+ */
+export function isUnsentRequestError(error: unknown, depth = 0): boolean {
+  const rec = record(error);
+  if (!rec || depth > 4) return false;
+  if (rec.unsent === true) return true;
+  if (typeof rec.code === "string" && (CONNECT_CODES.has(rec.code) || (rec.code === "ETIMEDOUT" && rec.syscall === "connect"))) return true;
+  // Several addresses were tried: unsent only when none of them connected.
+  if (Array.isArray(rec.errors) && rec.errors.length > 0) return rec.errors.every((item) => isUnsentRequestError(item, depth + 1));
+  return isUnsentRequestError(rec.cause, depth + 1);
+}
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object"
@@ -611,15 +644,16 @@ export function classifyProviderError(
         : causeErrors
             .map((item) => record(item)?.code)
             .find((c): c is string => typeof c === "string" && NETWORK_CODES.has(c));
+  const unsent = isUnsentRequestError(inner) ? { unsent: true as const } : {};
   if (typeof code === "string" && NETWORK_CODES.has(code)) {
-    return { kind: "network", retryable: true, ...(CONNECT_CODES.has(code) ? { unsent: true as const } : {}) };
+    return { kind: "network", retryable: true, ...unsent };
   }
   if (/rate.?limit|too many requests/i.test(message))
     return { kind: "rate_limit", retryable: true };
   if (/timed? ?out/i.test(message)) return { kind: "timeout", retryable: true };
   if (/fetch failed|socket hang up|network/i.test(message))
-    return { kind: "network", retryable: true };
-  return { kind: "unknown", retryable: false, status };
+    return { kind: "network", retryable: true, ...unsent };
+  return { kind: "unknown", retryable: false, status, ...unsent };
 }
 
 /**
