@@ -43,7 +43,7 @@ return (
 
 详见 [消息流](./message-flow.md) 与 [配置即数据](./config-as-data.md)。
 
-### 4. 轻量 IM 核心+ 按需装配的受控 AI Agent
+### 4. 轻量 IM 核心 + 按需装配的受控 AI Agent
 
 Zhin 默认不安装任何大模型 SDK；`zhin.js` 包连同依赖的生产体积不到 10MB，命令行、管理网关和适配器另算。当你需要 AI 时，运行 `npx zhin setup --ai` 即可按需装配 `@zhin.js/agent`：
 

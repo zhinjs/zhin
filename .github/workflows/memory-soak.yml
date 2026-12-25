@@ -50,7 +50,7 @@ jobs:
           SOAK_MINUTES: ${{ github.event_name == 'pull_request' && '10' || inputs.minutes || '300' }}
         run: |
           # A longer run would be killed by the job limit before the samples are written.
-          if [ "$SOAK_MINUTES" -gt 330 ]; then echo "::error::minutes must be at most 330"; exit 1; fi
+          if ! [[ "$SOAK_MINUTES" =~ ^[0-9]{1,3}$ ]] || (( 10#$SOAK_MINUTES > 330 )); then echo "::error::minutes must be a whole number, at most 330"; exit 1; fi
           node "$GITHUB_WORKSPACE/scripts/newcomer-smoke.mjs" "--version=$CREATE_VERSION" "--soak-minutes=$SOAK_MINUTES" "--json=$RUNNER_TEMP/memory-soak.json"
       - name: Upload memory samples
         if: always()
