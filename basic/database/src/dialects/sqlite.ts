@@ -51,7 +51,7 @@ export interface SQLiteDialectConfig {
    */
   busyTimeoutMs?: number;
   /**
-   * Without `busyTimeoutMs`, a statement outside a transaction (and `BEGIN IMMEDIATE`) that hits
+   * Without `busyTimeoutMs`, opening the file and a statement outside a transaction (and `BEGIN IMMEDIATE`) that hits
    * `SQLITE_BUSY` is retried with an async backoff for at most this long (default 5000 ms; 0
    * disables). The event loop keeps running while another process (the gateway) holds the
    * write lock, so two connections in one process cannot deadlock each other.
@@ -278,8 +278,8 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
         if (busy !== undefined && Number.isSafeInteger(busy) && busy > 0) db.exec(`PRAGMA busy_timeout = ${busy}`);
         if (!isInMemoryFilename(this.config.filename)) {
           // Switching a new file to WAL needs it exclusively: processes creating the same file
-          // together wait for each other here, whatever `busy_timeout` says about statements.
-          await retryWhileBusy(() => db.exec('PRAGMA journal_mode = WAL'), this.config.busyRetryMs ?? SQLITE_BUSY_RETRY_MS);
+          // together wait for each other here.
+          await retryWhileBusy(() => db.exec('PRAGMA journal_mode = WAL'), this.busyRetryBudget());
           db.exec('PRAGMA synchronous = NORMAL');
           db.exec('PRAGMA cache_size = -8000');
         }

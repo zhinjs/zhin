@@ -25,12 +25,12 @@ it('waits for another process that is still creating the database file', async (
   }
 });
 
-it('still fails when the file stays locked past the retry budget', async () => {
+it.each([50, 0, Number.NaN, Number.POSITIVE_INFINITY])('still fails when the file stays locked past the retry budget (%s)', async (busyRetryMs) => {
   const filename = join(directory, 'bot.db');
   const holder = new DatabaseSync(filename);
   holder.exec('BEGIN EXCLUSIVE; CREATE TABLE held (id INTEGER)');
   try {
-    await expect(new Sqlite({ filename, busyRetryMs: 50 }).start()).rejects.toThrow(/locked/);
+    await expect(new Sqlite({ filename, busyRetryMs }).start()).rejects.toThrow(/locked/);
   } finally {
     holder.close();
   }
