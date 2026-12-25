@@ -424,6 +424,11 @@ jobs:
         if: ${{ runner.os == 'Windows' }}
         run: pnpm exec vitest run scripts/ci/build-windows.test.ts
 
+      # The runner's TEMP is an 8.3 short path (C:\Users\RUNNER~1\...), which Linux cannot reproduce.
+      - name: verify package roots under Windows short paths
+        if: ${{ runner.os == 'Windows' }}
+        run: pnpm exec vitest run packages/im/runtime/tests/package-resolver-loader-path.test.ts
+
       - name: build packages (Windows)
         if: ${{ runner.os == 'Windows' }}
         run: ./scripts/ci/build-windows.ps1
