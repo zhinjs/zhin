@@ -12,7 +12,7 @@ pnpm exec zhin install @zhin.js/plugin-content-moderation
 
 在应用目录运行安装命令，会安装依赖并挂载到 主配置 `plugins` 映射，实例名为 `content-moderation`。在 `zhin.config.yml` 的实例节点修改配置。
 
-**刚装好时没有审核源（`sources` 为空），什么都不检查**，Console 页面会显示「未生效：没有审核源」。至少添加一个 `sources` 条目才会生效；本地词库条目默认带上内置的中文分级词库（没有英文词），不需要时设 `includeBuiltin: false`：
+**刚装好时没有审核源（`sources` 为空），什么都不检查**，Console 页面会显示「未生效：没有启用的审核源」。至少添加一个 `sources` 条目才会生效；本地词库条目默认带上内置的中文分级词库（没有英文词），不需要时设 `includeBuiltin: false`：
 
 ```yaml
 configVersion: 2
