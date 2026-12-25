@@ -576,12 +576,13 @@ function usesPackageSource(jsPath: string, tsPath: string, parentURL: string | u
   return source;
 }
 
-/** Without a compiler for the package: a changed file that loads on its own. */
+/** When the package as a whole keeps its build: a changed file that loads on its own. */
 function isLoadableChange(tsPath: string, libPath: string): boolean {
   if (isCiEnvironment() || tsPath.split(sep).includes('node_modules')) return false;
   const changed = fileMtimeMs(tsPath);
   const built = fileMtimeMs(libPath);
-  return changed !== undefined && built !== undefined && changed > built && isStripTypesCompatible(tsPath);
+  return changed !== undefined && built !== undefined && changed > built
+    && (isStripTypesCompatible(tsPath) || (!usesDecorators(tsPath) && loadEsbuildFor(tsPath) !== null));
 }
 
 /** Sources changed after the file they were compiled to. */
@@ -610,10 +611,11 @@ function sourceFiles(directory: string): readonly string[] {
  */
 function needsCompiler(tsPath: string): boolean {
   if (!isStripTypesCompatible(tsPath)) return true;
-  const compiled = compiledLibPath(tsPath);
-  if (compiled === undefined) return false;
-  const marker = `${sep}src${sep}`;
-  return fileMtimeMs(join(tsPath.slice(0, tsPath.lastIndexOf(marker)), 'lib')) !== undefined;
+  const index = tsPath.lastIndexOf(`${sep}src${sep}`);
+  if (index < 0) return false;
+  // `/usr/src/app` has a `lib` beside its `src` as well, but is no package.
+  const packageRoot = tsPath.slice(0, index);
+  return fileMtimeMs(join(packageRoot, 'lib')) !== undefined && fileMtimeMs(join(packageRoot, 'package.json')) !== undefined;
 }
 
 function usesDecorators(tsPath: string): boolean {
@@ -633,12 +635,38 @@ function isStripTypesCompatible(tsPath: string): boolean {
     const source = readFileSync(tsPath, 'utf8');
     if (/(?:^|[\s;{}])(?:export\s+)?(?:const\s+)?enum\s+[A-Za-z_$]/u.test(source)) return false;
     if (/(?:^|[\s;{}])(?:export\s+)?namespace\s+[A-Za-z_$]/u.test(source)) return false;
-    if (/\bconstructor\s*\((?:[^{}]|\{[^}]*\})*?\b(?:private|protected|public|readonly)\s+/u.test(source)) return false;
+    if (hasParameterProperty(source)) return false;
     if (DECORATOR.test(source)) return false;
     return true;
   } catch {
     return false;
   }
+}
+
+/** `constructor(private name: string)`: the modifier sits right at the start of one of the parameters. */
+function hasParameterProperty(source: string): boolean {
+  for (const match of source.matchAll(/\bconstructor\s*\(/gu)) {
+    if (/(?:^|,)\s*(?:private|protected|public|readonly|override)\s/u.test(parameterList(source, match.index + match[0].length))) return true;
+  }
+  return false;
+}
+
+/** Text from `start` to the closing parenthesis, without comments, strings and anything nested in brackets. */
+function parameterList(source: string, start: number): string {
+  const token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\s\S]/gu;
+  token.lastIndex = start;
+  let depth = 0;
+  let list = '';
+  for (let match = token.exec(source); match; match = token.exec(source)) {
+    const text = match[0];
+    if (text.length > 1) continue;
+    if (/[([{]/u.test(text)) depth += 1;
+    else if (/[)\]}]/u.test(text)) {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (depth === 0) list += text;
+  }
+  return list;
 }
 
 function compiledLibPath(sourceJsPath: string): string | undefined {

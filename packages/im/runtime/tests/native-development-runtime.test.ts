@@ -787,7 +787,7 @@ process.stdout.write(JSON.stringify({ before, affected, after }));
       const root = await fixture();
       for (const directory of ['src', 'lib']) await mkdir(join(root, directory), { recursive: true });
       const [older, newer] = [new Date(2_000_000_000_000), new Date(2_000_000_010_000)];
-      for (const [name, content] of [['service', '@Service()\nexport class A {}\n'], ['plain', 'export const a = 1;\n'], ['edited', 'export const b = 1;\n']]) {
+      for (const [name, content] of [['service', '@Service()\nexport class A {}\n'], ['plain', 'export const a = 1;\n'], ['edited', 'export class B { constructor(x: string) { this.x = x; } private run(): void {} readonly x: string; }\n']]) {
         await writeFile(join(root, `src/${name}.ts`), content!);
         await writeFile(join(root, `lib/${name}.js`), 'export {};\n');
         await utimes(join(root, `src/${name}.ts`), name === 'edited' ? newer : older, name === 'edited' ? newer : older);

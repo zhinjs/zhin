@@ -180,6 +180,8 @@ describe('convention diagnostics', () => {
       'commands/ok/parse.ts': 'export default 1;',
       'commands/_draft.ts': 'export default 1;',
       'commands/ok.test.ts': 'export default 1;',
+      'pages/shared/Chart.tsx': 'export default function Chart() { return null; }',
+      'pages/feeds.tsx': "export const meta = definePage({ title: 'Feeds' });\nexport default function Feeds() { return null; }",
     };
     for (const [file, content] of Object.entries(files)) {
       await mkdir(join(root, file, '..'), { recursive: true });
@@ -191,6 +193,7 @@ describe('convention diagnostics', () => {
       { file: 'command/typo/index.ts', expected: 'commands/typo/index.ts' },
       { file: 'tools/index.ts', expected: 'tools/<name>/index.ts' },
       { file: 'tools/view/index.jsx', expected: 'tools/view/index.tsx' },
+      { file: 'pages/feeds.tsx', expected: 'pages/feeds/index.tsx' },
     ]);
   });
 

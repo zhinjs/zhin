@@ -585,6 +585,13 @@ function endpointOf(value: unknown): FeatureInputEndpoint | undefined {
   const conversation = isRecord(value.conversation) ? value.conversation : undefined;
   const fromConversation = conversation && isRecord(conversation.endpoint) ? conversation.endpoint.id : undefined;
   const fromEvent = isRecord(value.endpoint) ? value.endpoint.id : undefined;
+  // An endpoint event wraps its message: the message knows the conversation, the wrapper only the endpoint.
+  if (fromConversation === undefined && 'payload' in value) {
+    const wrapped = endpointOf(value.payload);
+    if (wrapped?.conversation && (fromEvent === undefined || fromEvent === wrapped.id)) {
+      return typeof value.endpointId === 'string' ? { endpointId: value.endpointId, ...wrapped } : wrapped;
+    }
+  }
   const id = typeof fromConversation === 'string' ? fromConversation : typeof fromEvent === 'string' ? fromEvent : undefined;
   if (id !== undefined) {
     return { id, ...(typeof value.endpointId === 'string' ? { endpointId: value.endpointId } : {}),

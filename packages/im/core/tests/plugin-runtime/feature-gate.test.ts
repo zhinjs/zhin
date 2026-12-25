@@ -10,7 +10,7 @@ import {
   disabledOwnersOf, featureKeyOf, gatedCommandIndex, gatedHandlerIndex, gatedMiddlewareIndex,
 } from '../../src/plugin-runtime/im/feature-gate.js';
 import { MessageDispatcher } from '../../src/plugin-runtime/im/message-dispatcher.js';
-import { dispatchInboundHandlers, runRuntimeMiddleware } from '../../src/plugin-runtime/im/inbound-spine.js';
+import { dispatchInboundHandlers, runRuntimeMiddleware, withEndpointEventPayload } from '../../src/plugin-runtime/im/inbound-spine.js';
 
 const root = rootPluginId();
 const rss = childPluginId(root, 'rss');
@@ -182,6 +182,12 @@ describe('ADR 0055 conversation-level dispatch gate', () => {
     events.length = 0;
     await runRuntimeMiddleware(snapshot, message('ep:main', 'hi', 'A'), async () => { events.push('terminal'); }, 'inbound');
     expect(events).toEqual(['middleware:weather', 'terminal']);
+    const event = (group: string) => ({ name: 'message.receive', endpoint: { id: 'ep:main', adapter: 'qq' }, payload: message('ep:main', 'hi', group) });
+    for (const [group, ran] of [['A', ['handler:weather']], ['B', ['handler:rss', 'handler:weather']]] as const) {
+      events.length = 0;
+      await gatedHandlerIndex(event(group), snapshot)!.dispatch('message.receive', [event(group)], { snapshot });
+      expect(events).toEqual(ran);
+    }
     rows.delete('rss|qq/main/group:A');
     reader.version = 2;
     expect(await dispatcher.dispatch(message('ep:main', 'rss', 'A'), snapshot)).toMatchObject({ matched: true });
@@ -225,7 +231,9 @@ describe('config of a command, middleware and handler (ADR 0050)', () => {
       seen.length = 0;
       await new MessageDispatcher(() => '').dispatch(message('ep:main', 'show', group), snapshot);
       await runRuntimeMiddleware(snapshot, message('ep:main', 'hi', group), async () => undefined, 'inbound');
-      await gatedHandlerIndex(message('ep:main', 'hi', group), snapshot)!.dispatch('message.receive', [message('ep:main', 'hi', group)]);
+      // What the inbound runtime passes: the endpoint event around the message.
+      const event = withEndpointEventPayload({ name: 'message.receive', endpoint: { id: 'ep:main', adapter: 'qq' } } as never, message('ep:main', 'hi', group));
+      await gatedHandlerIndex(event, snapshot)!.dispatch('message.receive', [event]);
       return [...seen];
     };
     const inA = JSON.stringify({ max: 5, limits: { day: 2, hour: 1 } });

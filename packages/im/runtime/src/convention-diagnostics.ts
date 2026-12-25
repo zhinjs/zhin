@@ -14,6 +14,8 @@ const CODE_DIRECTORIES = [
 const CODE_FILE = /\.(?:tsx?|[cm]?js|jsx)$/u;
 const NOT_AN_ENTRY = /\.d\.ts$|\.(?:test|spec)\./u;
 const INDEX_FILE = /^index\.(?:tsx?|[cm]?js)$/u;
+// Pages share their components from the same directory; only a page describes itself.
+const PAGE_DEFINITION = /\bdefine\w*Page/u;
 const DEFAULT_EXPORT = /^\s*export\s+default\b|^\s*export\s*\{[^}]*\bas\s+default\b/mu;
 
 /** A file with a default export that is not where its convention directory looks. */
@@ -37,7 +39,7 @@ export function findMisplacedCapabilityFiles(packageRoot: string): readonly Misp
     for (const entry of list(join(packageRoot, singular))) {
       if (!entry.isDirectory()) continue;
       const index = list(join(packageRoot, singular, entry.name)).find((item) => item.isFile() && INDEX_FILE.test(item.name));
-      if (index && hasDefaultExport(join(packageRoot, singular, entry.name, index.name))) {
+      if (index && isCapabilityFile(directory, join(packageRoot, singular, entry.name, index.name))) {
         found.push(misplaced(`${singular}/${entry.name}/${index.name}`, `${directory}/${entry.name}/${index.name}`));
       }
     }
@@ -56,7 +58,7 @@ function collectMisplaced(packageRoot: string, directory: string, found: Misplac
     if (entry.isDirectory()) {
       collectMisplaced(packageRoot, file, found);
     } else if (entry.isFile() && CODE_FILE.test(entry.name) && !NOT_AN_ENTRY.test(entry.name)
-      && hasDefaultExport(join(packageRoot, file))) {
+      && isCapabilityFile(directory.split('/')[0]!, join(packageRoot, file))) {
       const written = /\.[^.]+$/u.exec(entry.name)![0];
       const name = entry.name.slice(0, -written.length);
       const extension = written === '.jsx' ? '.tsx' : written;
@@ -110,9 +112,11 @@ function misplaced(file: string, expected: string): MisplacedCapabilityFile {
   return Object.freeze({ file, expected });
 }
 
-function hasDefaultExport(file: string): boolean {
+/** Whether the file is written like a capability of `directory`. */
+function isCapabilityFile(directory: string, file: string): boolean {
   try {
-    return DEFAULT_EXPORT.test(readFileSync(file, 'utf8'));
+    const source = readFileSync(file, 'utf8');
+    return DEFAULT_EXPORT.test(source) && (directory !== 'pages' || PAGE_DEFINITION.test(source));
   } catch {
     return false;
   }
