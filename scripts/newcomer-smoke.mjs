@@ -13,7 +13,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -39,8 +39,8 @@ const windows = process.platform === 'win32';
 const soakMinutes = Number(options['soak-minutes']);
 if (!Number.isInteger(soakMinutes) || soakMinutes < 0) throw new Error(`--soak-minutes 必须是非负整数：${options['soak-minutes']}`);
 if (soakMinutes > 0 && windows) throw new Error('--soak-minutes 不支持 Windows');
-// Windows 的 TEMP 常是 8.3 短路径（C:\Users\RUNNER~1\…），新人不会在那里建项目，这里展开成真实路径。
-const root = realpathSync.native(await mkdtemp(path.join(tmpdir(), 'zhin-newcomer-')));
+// Windows CI 的 TEMP 是 8.3 短路径（C:\Users\RUNNER~1\…）。不要展开它：这样能查出同一个包按长短两种路径各加载一份的问题（#1724）。
+const root = await mkdtemp(path.join(tmpdir(), 'zhin-newcomer-'));
 const project = path.join(root, 'my-bot');
 const env = { ...process.env, NO_COLOR: '1' };
 const steps = [];
