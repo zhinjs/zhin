@@ -53,6 +53,9 @@ export class TurnAllowance {
   /** Called where a failed recovery or continuation request leaves the task unanswered; counts only after a refusal. */
   noteUnanswered(): void { this.#unanswered = this.#refused !== undefined; }
 
+  /** One model call is left: it belongs to the answer, not to an optional request. */
+  get onLastModelCall(): boolean { return (this.#budget.modelCalls ?? Infinity) - this.#spent.modelCalls <= 1; }
+
   /** Sets `tokens` aside for one model request, or throws before anything is sent. */
   reserveModelCall(tokens: number): TurnAllowanceHold | undefined {
     if (this.#closed) return undefined;

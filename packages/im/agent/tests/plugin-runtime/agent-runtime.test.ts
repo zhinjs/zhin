@@ -1937,6 +1937,17 @@ describe('delegated turn allowance (A2A caller grant)', () => {
     } finally { schedule.mockRestore(); }
   });
 
+  it('keeps the last model call for the answer instead of a history summary', async () => {
+    const transform = vi.spyOn(AgentCompactionRuntime.prototype, 'transformContext');
+    try {
+      for (const [modelCalls, enabled] of [[2, true], [1, false]] as const) {
+        const { outcome } = await run({ budget: { modelCalls } }, { session: true, replies: 0 });
+        expect(outcome.status).toBe('completed');
+        expect(transform.mock.lastCall?.[2].compactionConfig?.enabled).toBe(enabled);
+      }
+    } finally { transform.mockRestore(); }
+  });
+
   it('counts only tool calls that are not read-only as side effects', async () => {
     const writes = await run({ budget: { sideEffects: 1 } });
     expect(writes.events.filter(type => type === 'tool_result')).toHaveLength(1);
