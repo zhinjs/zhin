@@ -12,7 +12,8 @@ const RELATIVE = `(?:半个?小时|${NUMBER}\\s?(?:秒钟?|分钟?|个?小时|�
 const LOCAL = `(?:今天|明天|后天)\\s?(?:凌晨|上午|中午|下午|晚上)?\\s?(?:\\d{1,2}:\\d{2}|${NUMBER}\\s?点(?:\\s?半|\\s?${NUMBER}\\s?分)?)(?!\\s?(?:[0-9零〇一二两三四五六七八九十半钟整多分刻左前后之以的到至或:：、~～—–-]))`;
 const WHEN = `${RELATIVE}|${LOCAL}`;
 // `明天九点提醒我一下`, `十分钟后提醒我行吗`: a request with nothing to remind of.
-const FILLER = '(?:一下|一声|吧|呗|哦|噢|啊|呀|嘛|吗|呢|哈|啦|了|谢谢|行吗|行不行|可以吗|好吗|好不好|好)+[^\\p{L}\\p{N}]*$';
+// Each word reads one way only (`好吗` is `好` + `吗`), or a long run of them would stall the match.
+const FILLER = '(?:一下|一声|吧|呗|哦|噢|啊|呀|嘛|吗|呢|哈|啦|了|谢谢|行吗|行不行|可以吗|好不好|好)+[^\\p{L}\\p{N}]*$';
 const TEXT = `(?!${FILLER})(?![\\s，,：:]|今天|明天|后天|${DAY_PART}|${NUMBER}\\s?点|\\d{1,2}[:：]\\d|[?？])(?=[^\\p{L}\\p{N}]{0,8}[\\p{L}\\p{N}])\\S.*`;
 const GAP = '[\\s，,：:]{0,4}';
 const ZH = `(?:请|麻烦)?提醒我\\s?(?<after>${WHEN})${GAP}(?<afterText>${TEXT})|(?<before>${WHEN})\\s?[，,]?\\s?(?:请|麻烦)?提醒我(?![们的])(?:一下)?${GAP}(?<beforeText>${TEXT})`;

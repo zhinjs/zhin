@@ -46,6 +46,11 @@ it.each([['提醒我明天3点开会', true], ['提醒我明天三点半开会',
   expect(read(sentence)?.unclearHour).toBe(unclear);
 });
 
+it('answers at once for a long run of filler words', () => {
+  // An ambiguous filler list would try 2^40 readings here and hit the test timeout.
+  expect(read(`十分钟后提醒我${'好吗'.repeat(40)}喝水`)?.when).toBe('十分钟后');
+});
+
 describe('reminder timezone', () => {
   const memory = () => {
     const values = new Map<string, unknown>();
