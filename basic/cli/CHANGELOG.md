@@ -1,5 +1,20 @@
 # @zhin.js/cli
 
+## 1.10.25
+
+### Patch Changes
+
+- 24206f3: Node.js 低于 22.19.0 时，`npm create zhin-app` 和 `zhin` 命令直接提示需要升级，不再报依赖的语法错误或 `bad option: --experimental-strip-types`。
+
+  NapCat 适配器的 README 不再链接已下线的 NapCat 文档站。Slack 适配器的 README 补上 SDK 升级后的代理说明（只支持 Node.js）。
+
+- Updated dependencies [24206f3]
+- Updated dependencies [61204d3]
+  - create-zhin-app@1.3.25
+  - @zhin.js/runtime@1.9.3
+  - @zhin.js/gateway@1.9.25
+  - @zhin.js/pagemanager@1.3.23
+
 ## 1.10.24
 
 ### Patch Changes

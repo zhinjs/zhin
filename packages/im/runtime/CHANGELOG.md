@@ -1,5 +1,11 @@
 # @zhin.js/runtime
 
+## 1.9.3
+
+### Patch Changes
+
+- 61204d3: fix(runtime): start projects located under a Windows 8.3 short path (`C:\Users\RUNNER~1\...`); package roots now match the paths Node's module loader uses, so packages are no longer loaded twice
+
 ## 1.9.2
 
 ### Patch Changes

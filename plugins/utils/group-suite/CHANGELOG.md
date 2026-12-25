@@ -1,5 +1,12 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.63
+
+### Patch Changes
+
+- 988d504: fix(group-suite): add space sub-command aliases and preferredAliasI18n for join-request approval commands
+- 51a706b: feat(group-suite): forward group join requests into the target group for cross-adapter owner/admin approval (buttons + commands), and add configurable leave broadcasts with member notice cooldown
+
 ## 1.1.62
 
 ### Patch Changes
