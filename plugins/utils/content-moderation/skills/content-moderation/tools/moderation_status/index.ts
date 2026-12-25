@@ -19,8 +19,17 @@ export default defineAgentTool({
       ?? [];
     const pendingReviews = engine.pendingReviewsCount ?? engine.groupReviewQueue?.pendingCount ?? 0;
 
+    const inboundOn = config?.inbound?.enabled !== false;
+    const outboundOn = config?.outbound?.enabled !== false && !config?.outbound?.bypass;
+    const hasRules = providers.length > 0 || engine.listRuntimeRuleWords().length > 0;
+    // Group supervision reads incoming messages only.
+    const checksNothing = enabled && !(hasRules && (inboundOn || outboundOn)) && !(inboundOn && (config?.groupModeration?.length ?? 0) > 0);
+
     return [
       `Moderation status: ${enabled ? 'enabled' : 'disabled'}`,
+      ...(checksNothing ? [inboundOn || outboundOn
+        ? 'Not protecting: no active review source, so every message passes. Add or enable one under `sources`.'
+        : 'Not protecting: the inbound and outbound scans are both off, so every message passes.'] : []),
       `Sensitivity: ${sensitivity}`,
       `Providers (${providers.length}): ${providers.length > 0 ? providers.join(', ') : 'none'}`,
       `Pending group reviews: ${pendingReviews}`,

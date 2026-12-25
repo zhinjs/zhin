@@ -135,6 +135,8 @@ describe('game words in a group', () => {
   it('reopens a dropped adventure', async () => {
     await runAdvCommand(r.services('text-adventure'), r.player('ann') as never, 'start');
     await r.say('ann', '不玩了');
+    // A lone "@" mentions nobody.
+    expect(await r.say('ann', '@ 再来一局', true)).toBeUndefined();
     const again = await r.say('ann', '@bot 再来一局', true);
     expect(again).toBeTruthy();
     expect(again).not.toContain('已结束');

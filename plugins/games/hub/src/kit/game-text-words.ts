@@ -57,7 +57,7 @@ function stripMentionAndTrailingPunctuation(raw: string, mentioned: boolean): st
     if (trimmed.startsWith('@')) {
       let i = 1;
       while (i < trimmed.length && trimmed[i]!.trim() !== '') i++;
-      if (i < trimmed.length) s = trimmed.slice(i).trimStart();
+      if (i > 1 && i < trimmed.length) s = trimmed.slice(i).trimStart();
     }
   }
   let end = s.length;

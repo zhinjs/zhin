@@ -291,6 +291,8 @@ interface ExpiredFallbackEntry {
 /** The own-numbered card of one game session: number → order it was last shown in, until `expiresAt`. */
 interface OwnNumbers {
   readonly shown: Map<string, number>;
+  /** Numbers of games that ended on this card before it started again: free, but not to answer earlier prompts with. */
+  readonly past?: ReadonlyMap<string, number>;
   expiresAt: number;
   /** The game is over: later keyboards may reuse its numbers, prompts asked before them still may not. */
   ended?: boolean;
@@ -581,7 +583,8 @@ export class RuntimeInteractiveRouter<Admission = never> {
       // Numbers of earlier turns stay the game's until it ends: a move sent just before this card
       // arrived must not answer a prompt (an approval, say) that shows the same number.
       const earlier = cards.get(card);
-      const own = earlier && !earlier.ended ? earlier : { shown: new Map<string, number>(), expiresAt: 0 };
+      const own = earlier && !earlier.ended ? earlier
+        : { shown: new Map<string, number>(), past: new Map([...earlier?.past ?? [], ...earlier?.shown ?? []]), expiresAt: 0 };
       for (const number of numbers) own.shown.set(number, order);
       own.expiresAt = now + this.#fallbackTtlMs;
       cards.set(card, own);
@@ -601,9 +604,10 @@ export class RuntimeInteractiveRouter<Admission = never> {
    */
   ownNumberShownSince(conversation: ConversationRef, number: string | undefined, order: number): boolean {
     const now = Date.now();
-    for (const { shown, expiresAt, ended } of this.#ownNumbers.get(ledgerScopeOf(conversation))?.values() ?? []) {
-      if (expiresAt <= now || ended && order === 0) continue;
-      if (number !== undefined ? (shown.get(number) ?? 0) > order : [...shown.values()].some(at => at > order)) return true;
+    for (const { shown, past, expiresAt, ended } of this.#ownNumbers.get(ledgerScopeOf(conversation))?.values() ?? []) {
+      if (expiresAt <= now) continue;
+      const held = order === 0 ? [ended ? undefined : shown] : [shown, past];
+      if (held.some(numbers => numbers && (number !== undefined ? (numbers.get(number) ?? 0) > order : [...numbers.values()].some(at => at > order)))) return true;
     }
     return false;
   }

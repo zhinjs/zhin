@@ -386,7 +386,9 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
       aria-label={expandedSet.has(key) ? t('收起详情') : t('展开详情')}
       onClick={() => toggleExpanded(key)}
     >
-      {expandedSet.has(key) ? '▾' : '▸'}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={expandedSet.has(key) ? 'm6 9 6 6 6-6' : 'm9 6 6 6-6 6'} />
+      </svg>
     </Button>
   );
   const rowCheckbox = (key: string) => (
