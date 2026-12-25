@@ -20,7 +20,7 @@ export function buildRiddleView(
   const entry = riddleId ? getRiddleById(riddleId) : undefined;
 
   const lines = [
-    `🧩 **${typeLabel(session.mode as 'char' | 'idiom', session.locale ?? undefined)}**`,
+    `🧩 ${typeLabel(session.mode as 'char' | 'idiom', session.locale ?? undefined)}`,
     '',
     messages(session.locale ?? undefined)('text1', { p0: Math.min(session.index + 1, queue.length), p1: queue.length, p2: session.score, p3: session.streak, p4: session.best_streak }),
   ];
@@ -57,7 +57,6 @@ export function buildRiddleView(
     choices,
     terminal,
     buttonsPerRow: terminal ? 2 : 3,
-    fallbackHint: messages(session.locale ?? undefined)('text13'),
     locale: session.locale ?? undefined,
     interactionProfile: terminal ? 'terminal' : 'gameplay',
     channelType,

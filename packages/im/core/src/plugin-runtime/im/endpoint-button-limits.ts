@@ -1,10 +1,10 @@
 import type { EndpointInteractiveLimits } from '@zhin.js/adapter';
 import { isInteractivePayload } from '../../built/interactive-segments/action.js';
-import { disabledButtonText, effectiveKeyboardFallbackMap, renderKeyboardAsText } from '../../built/interactive-segments/resolve.js';
+import { disabledButtonText, effectiveKeyboardFallbackMap, publishKeyboardNumbers, renderKeyboardAsText, unnumberedButtons, type RememberKeyboardNumbers } from '../../built/interactive-segments/resolve.js';
 import { isKeyboardSegment, type ButtonData, type KeyboardSegmentData } from '../../built/interactive-segments/types.js';
 import { MORE_OPTIONS_HINT } from './outbound-segments.js';
 
-type Remember = (map: Record<string, string>) => Record<string, string> | void;
+type Remember = RememberKeyboardNumbers;
 
 /**
  * Applies what one Endpoint reports it can carry (`EndpointInteractiveLimits`): buttons it can show
@@ -66,11 +66,12 @@ function leftoverText(data: KeyboardSegmentData, kept: ReadonlySet<ButtonData>, 
   const keptPayloads = new Set([...kept].map(button => button.payload));
   const full = effectiveKeyboardFallbackMap(data);
   const disabled = flat.filter(button => button.disabled && !kept.has(button)).map(disabledButtonText);
-  if (!Object.values(full).some(payload => !keptPayloads.has(payload))) return disabled.join('\n');
-  const map = remember?.(full) || full;
+  const unnumbered = unnumberedButtons(data, full).filter(button => !keptPayloads.has(button.payload));
+  if (!unnumbered.length && !Object.values(full).some(payload => !keptPayloads.has(payload))) return disabled.join('\n');
+  const map = publishKeyboardNumbers(data, remember) ?? full;
   if (kept.size === 0) return renderKeyboardAsText({ ...data, fallback: { ...data.fallback, hint: data.fallback?.hint ?? '', map } }, map);
   const options = Object.entries(map).filter(([, payload]) => !keptPayloads.has(payload))
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([key, payload]) => `${key}. ${flat.find(button => !button.disabled && button.payload === payload)?.label ?? '·'}`);
-  return [MORE_OPTIONS_HINT, ...options, ...disabled].join('\n');
+  return [MORE_OPTIONS_HINT, ...options, ...unnumbered.map(button => button.label), ...disabled].join('\n');
 }

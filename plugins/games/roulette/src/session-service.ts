@@ -94,6 +94,13 @@ export class RouletteSessionService extends VersionedSessionService<RouletteSess
     });
   }
 
+  /** Every member, not just the one who opened the game: decides what 「再来一局」 reopens. */
+  override async getLatestForUser(channelKeyValue: string, userId: string): Promise<RouletteSessionRow | null> {
+    const rows = await this.model.findAll({ channel_key: channelKeyValue });
+    return rows.filter(row => decodeRouletteState(row.state_json).players.some(player => player.id === userId))
+      .reduce<RouletteSessionRow | null>((latest, row) => !latest || row.updated_at >= latest.updated_at ? row : latest, null);
+  }
+
   /** Every seated player counts as busy, not just the host. */
   override async getActiveForUser(
     channelKeyValue: string,

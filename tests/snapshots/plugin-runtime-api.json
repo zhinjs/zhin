@@ -301,6 +301,7 @@
     "export * from './game-interactive.js';",
     "export * from './game-records.js';",
     "export * from './game-session.js';",
+    "export * from './game-text-words.js';",
     "export * from './grid-keyboard.js';",
     "export * from './interaction-profiles.js';",
     "export * from './memory-db.js';",

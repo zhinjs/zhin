@@ -16,18 +16,16 @@ describe('word-riddle game-flow (plugin=null)', () => {
     services = createMemoryGameServices(['word_riddle_sessions'], createServices);
   });
 
-  it('processAnswerText returns text when guessing wrong with null plugin', async () => {
+  it('字数对不上的话不当作作答', async () => {
     const message = smokeGameMessage();
     await startGame(services, message as never, 'char');
 
     const reply = await processAnswerText(services, message as never, '错误答案');
 
-    expect(reply).toBeTruthy();
-    expect(typeof reply).toBe('string');
-    expect(reply).toMatch(/不对|猜谜|不算失误/);
+    expect(reply).toBeNull();
   });
 
-  it('格式不合规（字数不符）只提示不扣失误', async () => {
+  it('字数不符的话是普通聊天：不回复、不扣失误', async () => {
     const message = smokeGameMessage();
     await startGame(services, message as never, 'char');
     const ch = channelKey(message as never);
@@ -35,7 +33,7 @@ describe('word-riddle game-flow (plugin=null)', () => {
 
     const reply = await processAnswerText(services, message as never, '好的');
 
-    expect(reply).toMatch(/不算失误/);
+    expect(reply).toBeNull();
     const after = (await services.getById(before.id))!;
     expect(after.wrong_count).toBe(0);
     expect(after.status).toBe('active');
@@ -100,8 +98,8 @@ describe('word-riddle hint, quit and question bank (#1250)', () => {
   it('quit reveals the current answer and sums up the round', async () => {
     const { message, session, entry } = await active('idiom');
     const text = String(await handleChoice(services, message as never, session.id, 'quit'));
-    expect(text).toContain(`本题答案：**${entry.answer}**`);
-    expect(text).toMatch(/本局成绩：已答 0\/\d+ 题 · 得分 \*\*0\*\*/);
+    expect(text).toContain(`本题答案：${entry.answer}`);
+    expect(text).toMatch(/本局成绩：已答 0\/\d+ 题 · 得分 0/);
     expect((await services.getById(session.id))!.status).toBe('aborted');
   });
 

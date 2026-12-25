@@ -98,10 +98,10 @@ export async function processAnswerText(
     const entry = riddleId ? getRiddleById(riddleId) : undefined;
     if (!entry) return null;
 
-    // 格式不合规（字数与答案不符）只提示、不扣失误：避免闲聊（「好的」「谢谢」）被累计判负
+    // 字数与答案不符就不是在猜（「好的」「谢谢」）：按普通聊天放行，不逐句纠正。
     const normalized = normalizeAnswer(raw);
     if (!answersFor(entry).some((a) => a.length === normalized.length)) {
-      return messages(locale)('text4', { p0: entry.answer.length });
+      return null;
     }
 
     if (checkAnswer(entry, raw)) {

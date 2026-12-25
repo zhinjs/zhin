@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import middleware from '../middlewares/riddle-text/index.ts';
 import { startGame } from '../src/game-flow.js';
-import { channelKey, createMemoryGameServices, gamePlayerFromInput } from '@zhin.js/plugin-game-hub/kit';
+import { channelKey, createMemoryGameServices, gamePlayerFromInput, plainTextFromSendContent } from '@zhin.js/plugin-game-hub/kit';
 import { createServices, type SessionService } from '../src/session-service.js';
 import gameCommand from '../commands/riddle/[[action]]/index.ts';
 import { RIDDLE_SHORT_ENTRY } from '../src/command-entry.js';
@@ -63,12 +63,11 @@ describe('word-riddle riddle-text middleware (text fallback)', () => {
   });
 
   it('中文谜底文本按作答处理并回复', async () => {
-    await middleware.handle(makeCtx(makeInput('莫名其妙')), next);
+    await middleware.handle(makeCtx(makeInput('错')), next);
 
     expect(nextCalls).toBe(0);
     expect(replies.length).toBe(1);
-    // char 模式答案为单字，多字输入只提示格式、不扣失误
-    expect(replies[0]).toMatch(/不对|猜谜|不算失误/);
+    expect(plainTextFromSendContent(rawReplies.at(-1) as never)).toMatch(/不对/);
   });
 
   it('非中文文本不放行到作答，交给后续中间件', async () => {
@@ -101,11 +100,11 @@ describe('word-riddle riddle-text middleware (text fallback)', () => {
       expect((await current())?.status).toBe('active');
     });
 
-    it('follows the real prefix: with `/`, `/猜谜` is the command and a bare `猜谜` is an answer', async () => {
+    it('follows the real prefix: with `/`, `/猜谜` is the command and a bare answer is taken', async () => {
       await middleware.handle(makeCtx(makeInput('/猜谜', 'u1', '/')), next);
       expect(nextCalls).toBe(1);
       expect(replies).toEqual([]);
-      await middleware.handle(makeCtx(makeInput('猜谜', 'u1', '/')), next);
+      await middleware.handle(makeCtx(makeInput('错', 'u1', '/')), next);
       expect(nextCalls).toBe(1);
       expect(replies).toHaveLength(1);
     });

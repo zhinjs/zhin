@@ -14,6 +14,7 @@ export * from './deterministic-random.js';
 export * from './game-events.js';
 export * from './session-coordinator.js';
 export * from './define-game-plugin.js';
+export * from './game-text-words.js';
 export * from './game-action-alias.js';
 export * from './game-interactive.js';
 export * from './interaction-profiles.js';

@@ -288,6 +288,14 @@ interface ExpiredFallbackEntry {
   readonly expiresAt: number;
 }
 
+/** The own-numbered card of one game session: number → order it was last shown in, until `expiresAt`. */
+interface OwnNumbers {
+  readonly shown: Map<string, number>;
+  expiresAt: number;
+  /** The game is over: later keyboards may reuse its numbers, prompts asked before them still may not. */
+  ended?: boolean;
+}
+
 const MAX_EXPIRED_BATCHES = 1000;
 const MAX_FALLBACK_CONVERSATIONS = 2000;
 const MAX_FALLBACK_ENTRIES_PER_CONVERSATION = 16;
@@ -308,7 +316,11 @@ export class RuntimeInteractiveRouter<Admission = never> {
   readonly #fallbackTtlMs: number;
   readonly #numberingScope: 'router' | 'conversation';
 
+  /** Chat → card (`prefix:session`) → its numbers. */
+  readonly #ownNumbers = new Map<string, Map<string, OwnNumbers>>();
+
   #nextNumber = 1;
+  #order = 0;
 
   constructor(
     optionsOrTtlMs: number | InteractiveRouterOptions = DEFAULT_FALLBACK_TTL_MS,
@@ -370,7 +382,7 @@ export class RuntimeInteractiveRouter<Admission = never> {
     }
     const allocated: Record<string, string> = {};
     for (const [label, payload] of Object.entries(map)) {
-      allocated[/^\d+$/.test(label) ? String(this.#allocateNumber(key)) : label] = payload;
+      allocated[/^\d+$/.test(label) ? String(this.#allocateNumber(key, conversation)) : label] = payload;
     }
     this.#reuseNumbers(conversation, new Set(Object.keys(allocated)));
     entries.push(Object.freeze({
@@ -492,13 +504,15 @@ export class RuntimeInteractiveRouter<Admission = never> {
         }
       }
     }
-    return resolvePayloadFromText(
-      raw,
-      this.#fallbackMap(message.conversation, message.generation, snapshot)
-        ?? (fallbackGeneration !== message.generation
-          ? this.#fallbackMap(message.conversation, fallbackGeneration, snapshot)
-          : undefined),
-    );
+    return resolvePayloadFromText(raw, this.printedNumbers(message, fallbackGeneration, snapshot));
+  }
+
+  /** Labels of the numbered keyboards still waiting in the message's conversation → payload. */
+  printedNumbers(message: Message, fallbackGeneration: number | undefined, snapshot?: RuntimeSnapshot): Readonly<Record<string, string>> {
+    return this.#fallbackMap(message.conversation, message.generation, snapshot)
+      ?? (fallbackGeneration !== undefined && fallbackGeneration !== message.generation
+        ? this.#fallbackMap(message.conversation, fallbackGeneration, snapshot) : undefined)
+      ?? {};
   }
 
   /**
@@ -542,13 +556,69 @@ export class RuntimeInteractiveRouter<Admission = never> {
     if (this.#fallbacks.size > 0) this.#reuseNumbers(conversation, listedNumbers(payload));
   }
 
-  /** Readers see one chat, so this covers the quick replies of every bot of ours in it. */
-  #reuseNumbers(conversation: ConversationRef, numbers: ReadonlySet<string>): void {
+  /** A place in the order of messages; compare with {@link ownNumberShownSince}. */
+  mark(): number {
+    return ++this.#order;
+  }
+
+  /**
+   * A keyboard went out whose numbers its plugin resolves itself (`fallback.numbering: 'own'`). They
+   * are not allocated here, only noted: later keyboards skip them, they take over the same reader's
+   * earlier quick replies, and a prompt asked before them no longer owns them. A card without numbers
+   * (the game is over) frees the ones of the same `card` for later keyboards. Readers see one chat, so this covers
+   * every bot of ours in it.
+   */
+  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], card: string, askedBy?: string): void {
+    const key = ledgerScopeOf(conversation);
+    const now = Date.now();
+    const cards = this.#ownNumbers.get(key) ?? new Map<string, OwnNumbers>();
+    for (const [id, own] of cards) if (own.expiresAt <= now) cards.delete(id);
+    if (numbers.length === 0) {
+      const over = cards.get(card);
+      if (over) over.ended = true;
+    } else {
+      const order = this.mark();
+      // Numbers of earlier turns stay the game's until it ends: a move sent just before this card
+      // arrived must not answer a prompt (an approval, say) that shows the same number.
+      const earlier = cards.get(card);
+      const own = earlier && !earlier.ended ? earlier : { shown: new Map<string, number>(), expiresAt: 0 };
+      for (const number of numbers) own.shown.set(number, order);
+      own.expiresAt = now + this.#fallbackTtlMs;
+      cards.set(card, own);
+    }
+    this.#ownNumbers.delete(key);
+    if (cards.size > 0) this.#ownNumbers.set(key, cards);
+    if (this.#ownNumbers.size > MAX_FALLBACK_CONVERSATIONS) {
+      const oldest = this.#ownNumbers.keys().next().value;
+      if (oldest !== undefined) this.#ownNumbers.delete(oldest);
+    }
+    this.#reuseNumbers(conversation, new Set(numbers), askedBy);
+  }
+
+  /**
+   * Whether an own-numbered keyboard showed `number` (or any number) in this chat after `order`.
+   * Without an `order` (0) the question is whether a live game holds it, so finished games do not count.
+   */
+  ownNumberShownSince(conversation: ConversationRef, number: string | undefined, order: number): boolean {
+    const now = Date.now();
+    for (const { shown, expiresAt, ended } of this.#ownNumbers.get(ledgerScopeOf(conversation))?.values() ?? []) {
+      if (expiresAt <= now || ended && order === 0) continue;
+      if (number !== undefined ? (shown.get(number) ?? 0) > order : [...shown.values()].some(at => at > order)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Readers see one chat, so this covers the quick replies of every bot of ours in it. With `reader`,
+   * only the ones that answered this person: someone else's game card leaves theirs alone.
+   */
+  #reuseNumbers(conversation: ConversationRef, numbers: ReadonlySet<string>, reader?: string): void {
     if (numbers.size === 0) return;
     const scene = ledgerScopeOf(conversation);
     for (const entries of this.#fallbacks.values()) {
       for (const entry of entries) {
         if (!entry.quickReplies || entry.scene !== scene) continue;
+        if (reader !== undefined && entry.quickReplies.askedBy !== undefined && entry.quickReplies.askedBy !== reader) continue;
         for (const number of numbers) {
           if (!Object.hasOwn(entry.map, number)) continue;
           const reused = this.#reusedNumbers.get(entry) ?? new Set<string>();
@@ -604,9 +674,11 @@ export class RuntimeInteractiveRouter<Admission = never> {
     return match ? Boolean(await match.handler(message)) : false;
   }
 
-  #allocateNumber(conversationKey: string): number {
+  #allocateNumber(conversationKey: string, conversation: ConversationRef): number {
     if (this.#numberingScope === 'conversation') {
-      const next = this.#conversationNumbers.get(conversationKey) ?? 1;
+      let next = this.#conversationNumbers.get(conversationKey) ?? 1;
+      // A number a game card printed belongs to that game while the card may still be answered.
+      while (this.ownNumberShownSince(conversation, String(next), 0)) next += 1;
       this.#conversationNumbers.set(conversationKey, next + 1);
       if (this.#conversationNumbers.size > MAX_EXPIRED_BATCHES) {
         const oldest = this.#conversationNumbers.keys().next().value;

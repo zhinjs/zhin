@@ -1,11 +1,13 @@
 import { defineGamePlugin, type InMemoryGameDb } from '@zhin.js/plugin-game-hub/kit';
-import { defineHostTables } from './src/models.js';
+import { defineHostTables, type RiddleSessionRow } from './src/models.js';
 import { gameServicesToken } from './src/runtime-store.js';
 import {
   createServices,
   type RiddleDatabase,
   type SessionService,
 } from './src/session-service.js';
+import { runRiddleCommand } from './src/riddle-command.js';
+import { handleChoice } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -13,7 +15,7 @@ import {
  * - DB: prefer databaseHostToken; else in-memory SessionService.
  * - Text middleware under `middlewares/` handles answer payloads.
  */
-export default defineGamePlugin<SessionService>({
+export default defineGamePlugin<SessionService, RiddleSessionRow>({
   name: 'word-riddle',
   game: {
     commandPath: 'riddle',
@@ -39,4 +41,13 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as RiddleDatabase),
   session: (services) => services,
+  textWords: {
+    quit: ({ services, player }) => runRiddleCommand(services, player, 'quit'),
+    restart: {
+      words: { 再来字谜: 'restart_char', 再来成语: 'restart_idiom' },
+      // 只说「再来一局」：接着玩刚才那一种。
+      run: ({ services, player, session, choiceId }) => handleChoice(services, player, session.id,
+        choiceId === 'restart' ? `restart_${session.mode}` : choiceId),
+    },
+  },
 });

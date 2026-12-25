@@ -13,13 +13,9 @@ import { handleGuessChoice } from '../../src/game-flow.js';
 import { resolveGameServices } from '../../src/runtime-store.js';
 import { GUESS_PREFIX } from '../../src/view.js';
 
-/** 终局后文字重开的有效期：超过它，「再来一局」按普通聊天放行。 */
-const TEXT_RESTART_WINDOW_MS = 10 * 60_000;
-
 /** 文字入口只认按钮文字（数字留给 guess-digit）；普通聊天命中不了这些文字，就不查会话表。 */
 const GUESS_LABEL_PROBE = labelsOnly(buildChoiceFallbackMap(GUESS_PREFIX, 'probe', [
   { id: 'quit', label: '放弃' },
-  { id: 'restart', label: '再来一局' },
 ]));
 
 function labelsOnly(map: Record<string, string>): Record<string, string> {
@@ -28,7 +24,7 @@ function labelsOnly(map: Record<string, string>): Record<string, string> {
 }
 
 /**
- * 按钮 payload（`guess:session:quit|restart`）与按钮文字（「放弃」「再来一局」，#1250）。
+ * 按钮 payload（`guess:session:quit|restart`）与按钮文字「放弃」（#1250）；「再来一局」由 `textWords` 处理。
  * 数字是猜测本身（guess-digit），这里不接受序号。
  */
 export default defineMiddleware<Message>({
@@ -42,17 +38,9 @@ export default defineMiddleware<Message>({
     let payload = resolveGameTextPayload(raw);
     if (!payload?.startsWith(`${GUESS_PREFIX}:`)) {
       if (!matchesGameTextFallback(raw, GUESS_LABEL_PROBE)) { await next(); return; }
-      const session = await services.getLatestForUser(channelKey(message), message.sender.id);
+      const session = await services.getActiveForUser(channelKey(message), message.sender.id);
       if (!session) { await next(); return; }
-      // 终局后的「再来一局」只在刚结束的一局上生效，旧对局不再劫持普通聊天（#1250）。
-      if (session.status !== 'active' && Date.now() - session.updated_at > TEXT_RESTART_WINDOW_MS) { await next(); return; }
-      const choice = session.status === 'active'
-        ? { id: 'quit', label: '放弃' }
-        : { id: 'restart', label: '再来一局' };
-      const map = buildChoiceFallbackMap(GUESS_PREFIX, session.id, [choice]);
-      // 只认按钮文字：去掉序号键，数字留给 guess-digit。
-      delete map['1'];
-      payload = resolveGameTextPayload(raw, map);
+      payload = resolveGameTextPayload(raw, labelsOnly(buildChoiceFallbackMap(GUESS_PREFIX, session.id, [{ id: 'quit', label: '放弃' }])));
       if (!payload) { await next(); return; }
     }
     const parsed = parseChoicePayload(payload, GUESS_PREFIX);

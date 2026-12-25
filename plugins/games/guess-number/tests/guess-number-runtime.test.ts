@@ -97,7 +97,8 @@ describe('@zhin.js/plugin-guess-number runtime (slice-2)', () => {
       lifecycle,
       handoff: {} as never,
       addGame,
-    });
+      addMiddleware: vi.fn(),
+    } as never);
 
     expect(addGame).toHaveBeenCalledWith(
       'guess',

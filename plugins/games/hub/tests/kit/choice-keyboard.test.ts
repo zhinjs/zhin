@@ -63,7 +63,7 @@ describe('choice-keyboard', () => {
       const content = buildChoiceKeyboard({ gamePrefix: 'bj', sessionId: 's1', narrative: '目标 21', choices }) as
         Array<{ data: { text?: string; fallback?: { hint: string; map: Record<string, string>; layout?: string } } }>;
       expect(content[0]!.data.text).toBe('目标 21\n回复序号或按钮文字也可以');
-      expect(content[1]!.data.fallback).toEqual({ hint: '', layout: 'inline',
+      expect(content[1]!.data.fallback).toEqual({ hint: '', layout: 'inline', numbering: 'own',
         map: { '1': 'bj:s1:hit', '2': 'bj:s1:stand', '3': 'bj:s1:quit' } });
       const en = buildChoiceKeyboard({ gamePrefix: 'bj', sessionId: 's1', narrative: 'x', choices, locale: 'en' }) as Array<{ data: { text?: string } }>;
       expect(en[0]!.data.text).toBe('x\nYou can also reply with the number or the button text');
@@ -91,8 +91,9 @@ describe('choice-keyboard', () => {
       const content = buildGridKeyboard({ gamePrefix: 'ttt', sessionId: 's1', rows: 3, cols: 3, cells, statusLine: 's',
         numbering: 'position', terminal: true, postChoices: [{ id: 'restart', label: '再来一局' }] }) as
         Array<{ data: { text?: string; fallback?: { map: Record<string, string> } } }>;
-      expect(content[1]!.data.fallback!.map['10']).toBe('ttt:s1:restart');
-      expect(content[0]!.data.text).toBe('s\n回复序号或按钮文字也可以');
+      // A finished board takes no moves, and 「再来一局」 is typed, not numbered.
+      expect(content[1]!.data.fallback!.map).toEqual({});
+      expect(content[0]!.data.text).toBe('s\n回复按钮文字也可以');
     });
   });
 

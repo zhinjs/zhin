@@ -24,6 +24,7 @@ import {
   type IncomingContext,
   type SendContent,
 } from './contracts.js';
+import type { RememberKeyboardNumbers } from '../../built/interactive-segments/resolve.js';
 import { applyEndpointInteractiveLimits } from './endpoint-button-limits.js';
 import { JsxButtonRegistry } from './interactive-router.js';
 import {
@@ -128,7 +129,7 @@ export async function projectOutboundPayload(
   conversation: ConversationRef,
   snapshot: RuntimeSnapshot,
   options: {
-    readonly rememberFallback?: (map: Record<string, string>) => Record<string, string> | void;
+    readonly rememberFallback?: RememberKeyboardNumbers;
     readonly inheritedFallbacks?: readonly OutboundFallbackReason[];
     /** Keep keyboard payloads until outbound middleware has had a chance to replace them. */
     readonly deferInteractive?: boolean;

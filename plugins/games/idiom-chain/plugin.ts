@@ -1,5 +1,5 @@
 import { defineGamePlugin, type InMemoryGameDb } from '@zhin.js/plugin-game-hub/kit';
-import { defineHostTables } from './src/models.js';
+import { defineHostTables, type ChainSessionRow } from './src/models.js';
 import { gameServicesToken } from './src/runtime-store.js';
 import { CHAIN_QUICK_START } from './src/chain-command.js';
 import {
@@ -7,6 +7,8 @@ import {
   type ChainDatabase,
   type SessionService,
 } from './src/session-service.js';
+import { runChainCommand } from './src/chain-command.js';
+import { sessionMode, startGame } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -14,7 +16,7 @@ import {
  * - DB: prefer databaseHostToken; else in-memory SessionService.
  * - Text middleware under `middlewares/` handles idiom answer payloads.
  */
-export default defineGamePlugin<SessionService>({
+export default defineGamePlugin<SessionService, ChainSessionRow>({
   name: 'idiom-chain',
   game: {
     commandPath: 'chain',
@@ -41,4 +43,10 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as ChainDatabase),
   session: (services) => services,
+  textWords: {
+    quit: ({ services, player }) => runChainCommand(services, player, 'quit'),
+    restart: {
+      run: ({ services, player, session }) => startGame(services, player, sessionMode(session)),
+    },
+  },
 });
