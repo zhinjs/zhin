@@ -13,6 +13,7 @@ import mute from '../agents/icqq/skills/icqq-group-admin/tools/set_mute/index.js
 import invite from '../agents/icqq/skills/icqq-group-admin/tools/group_invite/index.js';
 import memberInfo from '../agents/icqq/skills/icqq-group-directory/tools/group_member_info/index.js';
 import groupSign from '../agents/icqq/skills/icqq-group-interaction/tools/group_sign/index.js';
+import muteSelf from '../agents/icqq/skills/icqq-group-interaction/tools/mute_self/index.js';
 import poke from '../agents/icqq/skills/icqq-group-interaction/tools/poke/index.js';
 import groupFiles from '../agents/icqq/skills/icqq-group-state/tools/group_files/index.js';
 import listMuted from '../agents/icqq/skills/icqq-group-state/tools/list_muted/index.js';
@@ -358,5 +359,47 @@ describe('platform-permit group admin tools target only the current group', () =
     expect(setEssenceMessage).not.toHaveBeenCalled();
     expect(await essence.execute({ message_id: f.id, action: 'add' }, f.ctx)).toMatchObject({ success: true });
     expect(setEssenceMessage).toHaveBeenCalledWith(f.id);
+  });
+});
+
+describe('ICQQ mute_self tool', () => {
+  it('mutes only the initiating principal and ignores any model-supplied user_id', async () => {
+    const f = fixture();
+    f.self.role = 'admin';
+    f.member.role = 'member';
+    const setGroupBan = vi.fn(async () => true);
+    Object.assign(f.client, { setGroupBan });
+
+    const shape = (muteSelf.inputSchema as unknown as { shape: Record<string, unknown> }).shape;
+    expect(shape).not.toHaveProperty('user_id');
+    expect(shape).not.toHaveProperty('group_id');
+    expect(muteSelf.requiresApproval).toBe('never');
+
+    const res = await muteSelf.execute({ duration: 120, user_id: 999999 } as never, f.ctx);
+    expect(res).toMatchObject({ success: true });
+    expect(setGroupBan).toHaveBeenCalledWith(100, 2, 120);
+  });
+
+  it('refuses when the sender is a group admin or owner', async () => {
+    const f = fixture();
+    f.self.role = 'admin';
+    f.member.role = 'owner';
+    const setGroupBan = vi.fn(async () => true);
+    Object.assign(f.client, { setGroupBan });
+
+    const res = await muteSelf.execute({ duration: 60 }, f.ctx);
+    expect(res).toMatchObject({ success: false });
+    expect(setGroupBan).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the bot is not a group manager', async () => {
+    const f = fixture();
+    f.self.role = 'member';
+    const setGroupBan = vi.fn(async () => true);
+    Object.assign(f.client, { setGroupBan });
+
+    const res = await muteSelf.execute({ duration: 60 }, f.ctx);
+    expect(res).toMatchObject({ success: false });
+    expect(setGroupBan).not.toHaveBeenCalled();
   });
 });

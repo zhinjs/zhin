@@ -43,39 +43,48 @@ describe('assessToolRisk', () => {
     expect(CORE_DANGEROUS_TOOLS.get('set_avatar')).toBe('identity');
   });
 
-  it('treats group-card edits as member management (ADR 0037 §3)', () => {
-    expect(assessToolRisk({ name: 'set_group_card' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
-    // Scene-management `{prefix}_set_nickname` edits another member's group card (setMemberNickname).
-    expect(assessToolRisk({ name: 'discord_set_nickname' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
-    expect(assessToolRisk({ name: 'set_nickname' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
+  it('keeps bot self-profile renames in the identity category', () => {
     // Bot self-profile renames keep the identity category under a distinct local name.
     expect(assessToolRisk({ name: 'set_self_nickname' })).toEqual({ risk: 'dangerous', category: 'identity', source: 'core' });
-    expect(assessToolRisk({ name: 'icqq__agents__icqq__skills__icqq-group-admin__set_anonymous' }).category).toBe('member');
   });
 
   it('matches scene-management `{prefix}_{suffix}` tool names by their core suffix', () => {
-    const memberSuffixes = ['remove_member', 'mute_member', 'ban_member', 'unban_member', 'set_moderator', 'rename_scene',
-      'set_scene_muted', 'set_nickname'];
+    const memberSuffixes = ['remove_member', 'ban_member', 'unban_member', 'set_moderator', 'set_scene_muted'];
     for (const suffix of memberSuffixes) {
       expect(assessToolRisk({ name: `foo_${suffix}` })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
     }
-    expect(assessToolRisk({ name: 'lark_mute_member' }).category).toBe('member');
+    expect(assessToolRisk({ name: 'lark_ban_member' }).category).toBe('member');
     expect(assessToolRisk({ name: 'my_bot_remove_member' }).category).toBe('member');
     expect(assessToolRisk({ name: 'plugin__discord_remove_member' }).category).toBe('member');
     expect(coreDangerousCategory('discord_send_payment')).toBe('funds');
   });
 
+  it('does not hard-gate reversible low-blast-radius tools while keeping irreversible and broadcast tools hard-gated', () => {
+    for (const name of [
+      'set_mute', 'mute', 'mute_member', 'set_group_ban', 'unmute', 'lark_mute_member', 'mute_self',
+      'set_title', 'set_group_card', 'set_nickname', 'discord_set_nickname',
+      'set_group_name', 'rename_scene', 'set_anonymous', 'set_group_anonymous',
+      'set_essence_msg', 'delete_essence_msg', 'essence', 'pin_message', 'unpin_message', 'set_online_status',
+    ]) {
+      expect(assessToolRisk({ name }), name).toEqual({ risk: 'safe', category: null, source: 'default' });
+    }
+    expect(assessToolRisk({ name: 'set_group_whole_ban' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
+    expect(assessToolRisk({ name: 'foo_set_scene_muted' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
+    expect(assessToolRisk({ name: 'group_kick' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
+    expect(assessToolRisk({ name: 'send_group_notice' })).toEqual({ risk: 'dangerous', category: 'publish', source: 'core' });
+  });
+
   it('does not suffix-match single-word core names or read-only scene tools', () => {
     expect(coreDangerousCategory('file_transfer')).toBeNull();
-    expect(coreDangerousCategory('auto_mute')).toBeNull();
+    expect(coreDangerousCategory('auto_ban')).toBeNull();
     expect(assessToolRisk({ name: 'foo_list_members' })).toEqual({ risk: 'safe', category: null, source: 'default' });
     expect(assessToolRisk({ name: 'foo_get_scene_info' })).toEqual({ risk: 'safe', category: null, source: 'default' });
     // Exact single-word matches still work.
-    expect(coreDangerousCategory('mute')).toBe('member');
+    expect(coreDangerousCategory('ban')).toBe('member');
   });
 
   it('never lets a declaration lower a core dangerous tool', () => {
-    expect(assessToolRisk({ name: 'set_mute', risk: 'safe' }).risk).toBe('dangerous');
+    expect(assessToolRisk({ name: 'group_kick', risk: 'safe' }).risk).toBe('dangerous');
   });
 
   it('honours declared dangerous tools and their category', () => {
@@ -146,19 +155,19 @@ describe('TurnToolRuntime hard gate', () => {
 
   it('does not ask again in the same turn after a denial, even with new arguments or a sibling tool', async () => {
     const kick = vi.fn(async () => 'kicked');
-    const mute = vi.fn(async () => 'muted');
+    const ban = vi.fn(async () => 'banned');
     const port = scriptedPort([{ status: 'denied', by: 'user' }]);
     const audit = auditSink();
     const { turn } = fixture({ approval: port });
-    const runtime = new TurnToolRuntime(turn, [tool('group_kick', kick, 'never'), tool('set_mute', mute, 'never')], { decisionAudit: audit });
+    const runtime = new TurnToolRuntime(turn, [tool('group_kick', kick, 'never'), tool('set_group_whole_ban', ban, 'never')], { decisionAudit: audit });
 
     await expect(runtime.execute('group_kick', { user_id: 1 }, 'tu-1')).resolves.toMatchObject({ status: 'denied' });
     await expect(runtime.execute('group_kick', { user_id: 2 }, 'tu-2')).resolves.toMatchObject({ status: 'denied' });
-    await expect(runtime.execute('set_mute', { user_id: 1 }, 'tu-3')).resolves.toMatchObject({ status: 'denied' });
+    await expect(runtime.execute('set_group_whole_ban', { enable: true }, 'tu-3')).resolves.toMatchObject({ status: 'denied' });
 
     expect(port.requests).toHaveLength(1);
     expect(kick).not.toHaveBeenCalled();
-    expect(mute).not.toHaveBeenCalled();
+    expect(ban).not.toHaveBeenCalled();
     expect(audit.codes()).toEqual([
       'tool_approval:defer:tool_approval_requested',
       'tool_approval:deny:tool_approval_denied',
@@ -614,12 +623,12 @@ describe('TurnToolRuntime hard gate × control plane (#1008)', () => {
     const port = scriptedPort([{ status: 'approved', decision: 'approve-once' }]);
     const audit = auditSink();
     const plane = await controlPlane({ sessions: [{ platform: 'icqq', sceneId: 'group:42', flags: { read_only: true } }] });
-    const runtime = new TurnToolRuntime(fixture({ approval: port }).turn, [tool('set_group_card', execute, 'never')], {
+    const runtime = new TurnToolRuntime(fixture({ approval: port }).turn, [tool('set_group_admin', execute, 'never')], {
       decisionAudit: audit,
       controlPlane: () => plane,
     });
 
-    const outcome = await runtime.execute('set_group_card', { user_id: 1, card: 'x' }, 'tu-1');
+    const outcome = await runtime.execute('set_group_admin', { user_id: 1, enable: true }, 'tu-1');
 
     expect(outcome).toMatchObject({ status: 'denied', policy: TOOL_HARD_GATE_POLICY });
     expect(execute).not.toHaveBeenCalled();
@@ -640,18 +649,18 @@ describe('TurnToolRuntime hard gate × control plane (#1008)', () => {
   });
 
   it('lets muted sessions still reach the hard-gate approval path (ADR 0036)', async () => {
-    const execute = vi.fn(async () => 'muted');
+    const execute = vi.fn(async () => 'banned');
     const port = scriptedPort([{ status: 'approved', decision: 'approve-once' }]);
     const audit = auditSink();
     const plane = await controlPlane({ instance: { muted: true, mention_only: true } });
-    const runtime = new TurnToolRuntime(fixture({ approval: port }).turn, [tool('lark_mute_member', execute, 'never')], {
+    const runtime = new TurnToolRuntime(fixture({ approval: port }).turn, [tool('lark_ban_member', execute, 'never')], {
       decisionAudit: audit,
       controlPlane: () => plane,
     });
 
-    await expect(runtime.execute('lark_mute_member', { user_id: 1 }, 'tu-1')).resolves.toMatchObject({ status: 'completed' });
+    await expect(runtime.execute('lark_ban_member', { user_id: 1 }, 'tu-1')).resolves.toMatchObject({ status: 'completed' });
     expect(port.requests).toHaveLength(1);
-    expect(port.requests[0]).toMatchObject({ humanOnly: true, toolName: 'lark_mute_member' });
+    expect(port.requests[0]).toMatchObject({ humanOnly: true, toolName: 'lark_ban_member' });
     expect(execute).toHaveBeenCalledTimes(1);
     expect(audit.codes()).toEqual([
       'tool_approval:defer:tool_approval_requested',
@@ -789,7 +798,7 @@ describe('ToolHardGate.checkPreApproved (ADR 0039 slice C group rules)', () => {
 
   it('treats the rule approval as the mute approval and records the in-group channel', () => {
     const { hardGate, audit, enqueue } = gate();
-    const result = hardGate.checkPreApproved({ name: 'mute_member' }, { target: 'u1', durationSec: 600 }, 'rule:r-1', rule);
+    const result = hardGate.checkPreApproved({ name: 'mute_member', risk: 'dangerous', riskCategory: 'member' }, { target: 'u1', durationSec: 600 }, 'rule:r-1', rule);
     expect(result).toMatchObject({ status: 'approved', category: 'member', approvalId: 'r-1' });
     expect(enqueue).not.toHaveBeenCalled();
     expect(audit.records[0]!.payload).toMatchObject({ via: 'rule', channel: 'im_group', approvalId: 'r-1' });
@@ -797,17 +806,17 @@ describe('ToolHardGate.checkPreApproved (ADR 0039 slice C group rules)', () => {
 
   it('uses rule_hash_mismatch for a tampered rule', () => {
     const { hardGate } = gate();
-    const result = hardGate.checkPreApproved({ name: 'mute_member' }, { target: 'u1' }, 't', { ...rule, contentHash: 'h2' });
+    const result = hardGate.checkPreApproved({ name: 'mute_member', risk: 'dangerous', riskCategory: 'member' }, { target: 'u1' }, 't', { ...rule, contentHash: 'h2' });
     expect(result).toMatchObject({ status: 'denied', reasonCode: 'rule_hash_mismatch' });
   });
 
   it('passes the ops cooldown before executing and fails closed on a hit', () => {
     const cooldown = new OpsCooldown();
     const first = gate(cooldown);
-    expect(first.hardGate.checkPreApproved({ name: 'mute_member' }, { target: 'u1' }, 't1', rule)).toMatchObject({ status: 'approved' });
+    expect(first.hardGate.checkPreApproved({ name: 'mute_member', risk: 'dangerous', riskCategory: 'member' }, { target: 'u1' }, 't1', rule)).toMatchObject({ status: 'approved' });
     expect(first.audit.codes()).toContain('ops_cooldown:allow:ops_cooldown_passed');
     const second = gate(cooldown);
-    expect(second.hardGate.checkPreApproved({ name: 'mute_member' }, { target: 'u2' }, 't2', rule))
+    expect(second.hardGate.checkPreApproved({ name: 'mute_member', risk: 'dangerous', riskCategory: 'member' }, { target: 'u2' }, 't2', rule))
       .toMatchObject({ status: 'denied', reasonCode: 'ops_cooldown_hit' });
     expect(second.audit.codes()).toContain('ops_cooldown:deny:ops_cooldown_hit');
   });
