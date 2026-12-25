@@ -26,6 +26,26 @@ describe('extended RPCs on a busy database', () => {
     expect(await dispatchRuntimeConsoleRpc(message, inbox(new Error('no such table')))).toMatchObject([{ data: { inboxEnabled: false } }]);
   });
 
+  it('reports an accepted request as done when only the inbox write fails', async () => {
+    const approved: unknown[] = [];
+    const ctx = { extended: {
+      withEndpointManagement: async (_adapter: string, _key: string, run: (management: unknown) => unknown) =>
+        run({ approveRequest: async (input: unknown) => { approved.push(input); } }),
+      databaseHost: { models: { get: () => ({ select: () => ({}), update: () => ({ where: async () => { throw sqliteError(5); } }) }) } },
+    } } as unknown as Parameters<typeof dispatchRuntimeConsoleRpc>[1];
+    expect(await dispatchRuntimeConsoleRpc({ type: 'request.approve', requestId: 3, adapter: 'qq', endpointKey: 'bot', platformRequestId: 'r1' }, ctx))
+      .toEqual([{ requestId: 3, data: { success: true } }]);
+    expect(approved).toHaveLength(1);
+  });
+
+  it('does not call a schedule:add safe to retry', async () => {
+    const engine = { listJobs: async () => [], addJob: async () => { throw sqliteError(5); } };
+    const [reply] = await dispatchRuntimeConsoleRpc({ type: 'schedule:add', requestId: 4, cronExpression: '0 0 9 * * *', prompt: 'hi' }, {
+      extended: { resolveScheduleEngine: () => engine, fullScope: true }, authScope: 'full',
+    } as unknown as Parameters<typeof dispatchRuntimeConsoleRpc>[1]);
+    expect(reply).toEqual({ requestId: 4, error: 'database is locked' });
+  });
+
   it('carries the code of a persistent schedule failure', async () => {
     const engine = { listJobs: async () => { throw sqliteError(5); } };
     const replies = await dispatchRuntimeConsoleRpc({ type: 'schedule:resume', requestId: 2, id: 'job' }, {

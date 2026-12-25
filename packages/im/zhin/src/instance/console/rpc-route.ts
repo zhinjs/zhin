@@ -188,6 +188,7 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
         consoleOverrideOperator(authorizedPrincipal),
         // Sandbox workspace names are shown where the workspace directory is (`endpoint.view`).
         () => principalAllows(authorizedPrincipal, CONSOLE_PERMISSIONS.ENDPOINT_VIEW)));
+      if (featureReply?.body.code === DATABASE_BUSY_CODE) return databaseBusy(message.requestId);
       if (featureReply) {
         return reply(featureReply.status, featureReply.body, noStore);
       }

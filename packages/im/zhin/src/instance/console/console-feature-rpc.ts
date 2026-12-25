@@ -38,7 +38,7 @@ import {
   type JsonSchema,
 } from '@zhin.js/runtime';
 import { maskConfigValue } from '@zhin.js/gateway/config';
-import { isDatabaseBusyError, PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/http';
+import { DATABASE_BUSY_CODE, DATABASE_BUSY_MESSAGE, isDatabaseBusyError, PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/http';
 import { AMBIENT_ENGAGE_FIELD, AMBIENT_FEATURE_ID, resolveAmbientSwitchAt } from '@zhin.js/core/runtime';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import type { FeatureOverrideStore } from './feature-override-store.js';
@@ -221,8 +221,10 @@ export async function dispatchFeatureConsoleRpc(message: Record_, context: Featu
     const data = await handle(rpc, input, context);
     return { status: 200, body: { success: true, data, type: rpc, requestId } };
   } catch (error) {
-    // The route answers 503 `database_busy`.
-    if (isDatabaseBusyError(error)) throw error;
+    // A reply, not a throw: the chat commands (`feature-self-service.ts`) call this too, and audit the refusal.
+    if (isDatabaseBusyError(error)) {
+      return { status: 503, body: { success: false, code: DATABASE_BUSY_CODE, error: DATABASE_BUSY_MESSAGE, type: rpc, requestId } };
+    }
     const status = error instanceof FeatureRpcError ? error.status : error instanceof FeatureOverrideConflictError ? 409
       : error instanceof FeatureOverrideStorageUnavailableError ? 503 : 500;
     const text = error instanceof FeatureRpcError ? error.message

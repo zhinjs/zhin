@@ -729,7 +729,8 @@ export async function addSchedule(
     const created = await engine.addJob(job);
     return { data: { job: created, success: true } };
   } catch (error) {
-    return rpcFailure(error);
+    // Never `database_busy` ("retry"): the job may be stored already, and a retry adds a second one.
+    return { error: errorMessage(error) };
   }
 }
 

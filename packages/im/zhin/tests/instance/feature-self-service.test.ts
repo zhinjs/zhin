@@ -140,6 +140,14 @@ async function promote(roles: InstanceChatRoleService, user = 'u1', key = 'qq/bo
 }
 
 describe('in-chat feature self-service (ADR 0055 §7, roles per ADR 0056)', () => {
+  it('refuses and audits a change while another process holds the SQLite lock', async () => {
+    const overrides = new FeatureOverrideStore();
+    const h = await harness(on, { 'qq/bot-1': 'boss' }, [], overrides);
+    vi.spyOn(overrides, 'write').mockRejectedValue(Object.assign(new Error('database is locked'), { errcode: 5 }));
+    expect(await h.run(actor({ user: 'boss' }), '关闭 repeater')).toBe('操作失败：数据库正忙，请稍后重试');
+    expect(h.audits.at(-1)).toMatchObject({ outcome: 'error' });
+  });
+
   it('is off by default and reads features.selfService', async () => {
     expect(readFeatureSelfServiceConfig({})).toEqual(DEFAULT_FEATURE_SELF_SERVICE);
     expect(DEFAULT_FEATURE_SELF_SERVICE).toEqual({ enabled: false });
