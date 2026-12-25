@@ -8,7 +8,8 @@ import { messages as t } from '../../src/i18n.js';
 export default defineCommand<GroupSuiteConfig, string, Message>({
   description: '查看本群待审批的加群申请列表',
   descriptionI18n: { en: 'List pending group join requests in this group' },
-  alias: ['入群申请', '待审入群'],
+  alias: ['join requests', '入群申请', '待审入群'],
+  preferredAliasI18n: { 'zh-CN': '入群申请', en: 'join requests' },
   execute({ input, config, has, use, owner, locale }) {
     if (!input || input.conversation.kind !== 'group') return t(locale ?? input?.locale)('joinRequestGroupOnly');
     const effective = groupSuiteConfigFor({ config, has, use }, input);
