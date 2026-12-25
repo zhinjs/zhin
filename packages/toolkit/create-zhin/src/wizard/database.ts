@@ -30,11 +30,7 @@ function parseIntegerInput(input: unknown, minimum: number, maximum = Number.MAX
 }
 
 // 配置数据库选项
-export async function configureDatabaseOptions(
-  locale: Locale = 'zh-CN',
-  /** The database the project uses now: the prompts default to it, so accepting them keeps the data. */
-  current: { readonly dialect?: string; readonly filename?: string } = {},
-): Promise<DatabaseConfig> {
+export async function configureDatabaseOptions(locale: Locale = 'zh-CN'): Promise<DatabaseConfig> {
   const { dialect } = await inquirer.prompt([
     {
       type: 'select',
@@ -44,14 +40,14 @@ export async function configureDatabaseOptions(
         name: databaseChoiceLabel(definition, locale),
         value: definition.dialect,
       })),
-      default: DATABASE_DIALECT_DEFINITIONS.some(definition => definition.dialect === current.dialect) ? current.dialect : 'sqlite'
+      default: 'sqlite'
     }
   ]);
 
   let config: DatabaseConfig;
   switch (dialect) {
     case 'sqlite':
-      config = await configureSQLite(locale, current.filename);
+      config = await configureSQLite(locale);
       break;
     case 'mysql':
       config = await configureMySQL(locale);
@@ -79,13 +75,13 @@ export async function configureDatabaseOptions(
 }
 
 // SQLite 配置
-async function configureSQLite(locale: Locale = 'zh-CN', currentFile?: string): Promise<DatabaseConfig> {
+async function configureSQLite(locale: Locale = 'zh-CN'): Promise<DatabaseConfig> {
   const { filename, mode } = await inquirer.prompt([
     {
       type: 'input',
       name: 'filename',
       message: wizardText(locale, "SQLite 数据库文件路径:"),
-      default: currentFile ?? schemaDefault('sqlite', 'filename'),
+      default: schemaDefault('sqlite', 'filename'),
       validate: (input: string) => {
         if (!input.trim()) return wizardText(locale, "文件路径不能为空");
         return true;

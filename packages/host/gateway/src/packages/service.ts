@@ -154,7 +154,7 @@ interface TransactionExtras {
 }
 
 /** How pnpm, npm (`npm ci`), yarn and bun refuse a frozen install whose lockfile does not match package.json. */
-const STALE_LOCKFILE = /ERR_PNPM_OUTDATED_LOCKFILE|can only install packages when your package\.json and|lockfile needs to be updated|lockfile would have been modified|lockfile had changes, but lockfile is frozen/u;
+const STALE_LOCKFILE = /ERR_PNPM_OUTDATED_LOCKFILE|ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|can only install packages when your package\.json and|lockfile needs to be updated|lockfile would have been modified|lockfile had changes, but lockfile is frozen/u;
 
 /** Transactions that only write the configuration file: no package manager, no reinstall on rollback. */
 const CONFIG_ONLY_OPERATIONS: ReadonlySet<GatewayTransactionOperation> = new Set(['declare', 'enable', 'disable']);

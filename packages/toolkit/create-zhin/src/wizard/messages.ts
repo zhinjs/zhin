@@ -123,6 +123,10 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "GitHub gh CLI: 运行 gh auth login 完成认证",
     "en": "GitHub gh CLI: run gh auth login to authenticate"
   },
+  "项目正在使用数据库 {v0}，继续使用？（换库后看不到原来的数据）": {
+    "zh-CN": "项目正在使用数据库 {v0}，继续使用？（换库后看不到原来的数据）",
+    "en": "The project uses the database {v0}. Keep it? (Another database does not contain the existing data)"
+  },
   "  ✓ 已保留现有的 ai 配置": {
     "zh-CN": "  ✓ 已保留现有的 ai 配置",
     "en": "  ✓ Kept the existing ai configuration"

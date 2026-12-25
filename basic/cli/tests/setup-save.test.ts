@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import yaml from 'yaml';
+import inquirer from 'inquirer';
 
 vi.mock('create-zhin-app/wizard', async (importOriginal) => {
   const original = await importOriginal<typeof import('create-zhin-app/wizard')>();
@@ -190,15 +191,30 @@ describe('setup 配置落盘', () => {
     expect(log.mock.calls.flat().join(' ')).toContain('Zhin configuration wizard');
   });
 
-  it('--database offers the database the project uses now as the default', async () => {
+  it('--database asks before replacing the database in use, and keeping it changes nothing', async () => {
+    const file = path.join(tmp, 'zhin.config.yml');
+    const source = 'configVersion: 2\nplugins: {}\ndatabase:\n  dialect: pg\n  host: "${DB_HOST}"\n  historyRetentionDays: 90\n';
+    fs.writeFileSync(file, source);
+    fs.writeFileSync(path.join(tmp, '.env'), 'DB_PASSWORD=secret\n');
     const database = vi.spyOn(wizard, 'configureDatabaseOptions');
+    const prompt = vi.spyOn(inquirer, 'prompt').mockResolvedValueOnce({ keep: true });
+    await setupCommand.parseAsync(['node', 'zhin', '--database']);
+    expect(prompt.mock.calls[0]![0]).toMatchObject([{ default: true, message: expect.stringContaining('pg') }]);
+    expect(database).not.toHaveBeenCalled();
+    expect(fs.readFileSync(file, 'utf8')).toBe(source);
+    expect(fs.readFileSync(path.join(tmp, '.env'), 'utf8')).toBe('DB_PASSWORD=secret\n');
+    prompt.mockResolvedValueOnce({ keep: false });
+    await setupCommand.parseAsync(['node', 'zhin', '--database']);
+    expect(database).toHaveBeenCalledOnce();
+  });
+
+  it('--database also asks when the data is in the default file', async () => {
     fs.mkdirSync(path.join(tmp, '.zhin'));
     fs.writeFileSync(path.join(tmp, '.zhin/data.sqlite'), '');
+    const prompt = vi.spyOn(inquirer, 'prompt').mockResolvedValueOnce({ keep: true });
     await setupCommand.parseAsync(['node', 'zhin', '--database']);
-    expect(database).toHaveBeenLastCalledWith('zh-CN', { dialect: 'sqlite', filename: '.zhin/data.sqlite' });
-    // The file now names a database: that one is offered.
-    await setupCommand.parseAsync(['node', 'zhin', '--database']);
-    expect(database).toHaveBeenLastCalledWith('zh-CN', { dialect: 'sqlite', filename: './data/bot.db' });
+    expect(prompt.mock.calls[0]![0]).toMatchObject([{ message: expect.stringContaining('.zhin/data.sqlite') }]);
+    expect(fs.existsSync(path.join(tmp, 'zhin.config.yml'))).toBe(false);
   });
 
   it('persists an explicitly selected language without guessing a timezone', async () => {

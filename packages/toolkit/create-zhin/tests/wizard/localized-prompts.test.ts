@@ -37,15 +37,6 @@ it('translates actual adapter selection and endpoint prompts without changing pr
   expect(result.envVars.TELEGRAM_TOKEN).toBe('synthetic-token');
 });
 
-it('offers the current database as the default answer', async () => {
-  const prompt = vi.spyOn(inquirer, 'prompt').mockResolvedValueOnce({dialect:'sqlite'}).mockResolvedValueOnce({filename:'.zhin/data.sqlite',mode:'wal'});
-  await configureDatabaseOptions('en', {dialect:'sqlite',filename:'.zhin/data.sqlite'});
-  expect((prompt.mock.calls[1]![0] as any[])[0].default).toBe('.zhin/data.sqlite');
-  prompt.mockReset().mockResolvedValueOnce({dialect:'memory'});
-  await configureDatabaseOptions('en', {dialect:'pg'});
-  expect((prompt.mock.calls[0]![0] as any[])[0].default).toBe('pg');
-});
-
 it('uses English database labels and validation with the same defaults and no timezone inference', async () => {
   const prompt = vi.spyOn(inquirer, 'prompt').mockResolvedValueOnce({dialect:'sqlite'}).mockResolvedValueOnce({filename:'./data/custom.db',mode:'wal'});
   expect(await configureDatabaseOptions('en')).toEqual({dialect:'sqlite',filename:'./data/custom.db',mode:'wal'});

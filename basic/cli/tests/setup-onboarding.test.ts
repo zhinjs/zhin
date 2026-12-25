@@ -110,6 +110,13 @@ describe('zhin setup (non-interactive)', () => {
     }
   });
 
+  it('--enable-ai adds the MCP SDK when the kept ai settings use MCP', async () => {
+    fs.writeFileSync(path.join(tmp, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\nai:\n  enabled: false\n  memoryMcp: true\n');
+    const { setupCommand } = await load([]);
+    await setupCommand.parseAsync(['node', 'zhin', '-y', '--enable-ai']);
+    expect(JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8')).dependencies).toHaveProperty('@modelcontextprotocol/sdk');
+  });
+
   it('reports a failed install with its rollback and sets a failing exit code', async () => {
     const calls: string[][] = [];
     const { setupCommand, output } = await load(calls, 'ai');
