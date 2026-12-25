@@ -21,12 +21,41 @@
  * 缺字段仍 not_sent，避免静默丢掉标题、描述或 URL。
  * 其他未识别段保持既有 data.text fallback；正常发送另受声明的 supported 白名单约束。
  */
+import type { SuggestPrompt } from 'qq-official-bot';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { OutboundMediaFetcher } from '@zhin.js/core';
 import { EndpointDeliveryError, isMediaRef } from '@zhin.js/im';
 import type { QqWireSegment } from './protocol.js';
 import { probeImageSize, type QqImageSize } from './image-size.js';
 import { QQ_AT_EVERYONE, parseQqTuwenContent, qqAtUserMarkup, type QqTuwenContent } from './qq-v2.js';
+
+/**
+ * Extract optional `suggest_prompt` segments from a canonical payload (qq-official-bot ≥ 1.3.6 C2C auto-suggestions).
+ * Clamps to QQ's official limit of 3 non-empty prompts; non-QQ adapters ignore unknown custom segments,
+ * and QQ only attaches them on C2C text/Markdown sends.
+ */
+export function extractSuggestPrompts(payload: unknown): readonly (string | SuggestPrompt)[] | undefined {
+  const list = Array.isArray(payload) ? payload : payload && typeof payload === 'object' ? [payload] : [];
+  const prompts: Array<string | SuggestPrompt> = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const seg = item as { type?: unknown; data?: Record<string, unknown> };
+    if (seg.type !== 'suggest_prompt' || !seg.data) continue;
+    const raw = seg.data.prompts ?? seg.data.items;
+    if (!Array.isArray(raw)) continue;
+    for (const entry of raw) {
+      if (prompts.length >= 3) break;
+      if (typeof entry === 'string') {
+        const trimmed = entry.trim();
+        if (trimmed) prompts.push(trimmed);
+      } else if (entry && typeof entry === 'object' && typeof (entry as { text?: unknown }).text === 'string') {
+        const trimmed = (entry as { text: string }).text.trim();
+        if (trimmed) prompts.push({ text: trimmed });
+      }
+    }
+  }
+  return prompts.length > 0 ? prompts : undefined;
+}
 
 export { QQ_AT_EVERYONE };
 
@@ -370,6 +399,9 @@ export function formatOutbound(payload: unknown): QqOutboundMessage {
         });
         break;
       }
+      case 'suggest_prompt':
+        // 由 extractSuggestPrompts 提取并在单聊文本/Markdown 发送时附带，其它场景静默降级
+        break;
       default:
         // 未识别段：保持既有文本降级
         textBuf += textFromUnknownSegment(item);

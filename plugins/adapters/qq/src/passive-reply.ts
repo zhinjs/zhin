@@ -167,4 +167,9 @@ export class QqActiveMessageGate {
     this.#blockedUntil.set(key, this.now() + ACTIVE_UNAVAILABLE_BACKOFF_MS);
     return fresh;
   }
+
+  /** Re-enable active messages immediately when the platform notifies proactive messaging is turned back on. */
+  unblock(kind: QqOutboundKind, conversationId: string): boolean {
+    return this.#blockedUntil.delete(`${kind}:${conversationId}`);
+  }
 }

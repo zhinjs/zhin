@@ -2,11 +2,13 @@
  * QQ 群（group_openid / member_openid）管理：只走官方 v2 群管理接口。
  *
  * 官方限制（https://bot.q.qq.com/wiki/develop/api-v2/autogen/）：
- * - 成员列表 / 成员信息 / 批量移除 / 黑名单 / 入群申请多为白名单能力，无权限返回 11253；
+ * - 成员列表 / 成员信息 / 批量移除 / 黑名单 / 入群申请 / 群公告列表多为白名单能力，无权限返回 11253；
  * - 禁言与入群审批要求机器人是群管理员；禁言最长 30 天，只能禁言普通成员；
- * - 没有「机器人所在群列表」「好友列表」「退群」「设管理员」「群公告」等接口。
+ * - 没有「机器人所在群列表」「好友列表」「退群」「设管理员」「发布群公告」等接口。
  */
 import type {
+  GroupAnnouncementList,
+  GroupBotPermission,
   GroupBotState,
   GroupMemberInfo,
   GroupMemberRole,
@@ -55,6 +57,39 @@ export function qqGroupService(api: Partial<QqOfficialApi> | undefined): QqGroup
 
 export function isQqGroupManagerRole(role: unknown): role is 'owner' | 'admin' {
   return role === 'owner' || role === 'admin';
+}
+
+/**
+ * 结合 qq-official-bot ≥ 1.3.6 的 `admin_permissions` 判断机器人是否具备指定群管权限；
+ * 当平台或旧桩未返回 `admin_permissions` 时平滑降级为 `isQqGroupManagerRole(state.member_role)`。
+ */
+export function hasQqGroupAdminPermission(
+  state: Pick<GroupBotState, 'member_role' | 'admin_permissions'> | undefined,
+  permission?: GroupBotPermission,
+): boolean {
+  if (!state || !isQqGroupManagerRole(state.member_role)) return false;
+  if (!permission || !Array.isArray(state.admin_permissions) || state.admin_permissions.length === 0) return true;
+  const entry = state.admin_permissions.find((item) => item?.permission === permission);
+  return entry ? entry.enabled === true : true;
+}
+
+/** 查询群公告列表（按时间倒序；入群须知仅在首页出现且排在最前）。 */
+export async function qqGroupAnnounces(
+  api: Partial<QqOfficialApi> | undefined,
+  { groupId, cursor, signal }: EndpointGroupPageRequest,
+): Promise<GroupAnnouncementList> {
+  const id = requireId(groupId, 'group id');
+  const options = cursor ? { cursor } : undefined;
+  return createEndpointOperation({ signal }).run(() => {
+    if (typeof api?.getGroupAnnounces === 'function') {
+      return api.getGroupAnnounces(id, options);
+    }
+    const groupHandle = typeof api?.group === 'function' ? api.group(id) : undefined;
+    if (groupHandle && typeof groupHandle.announces === 'function') {
+      return groupHandle.announces(options);
+    }
+    throw new Error('QQ group announcements API is unavailable on this transport');
+  });
 }
 
 function platformRole(role: unknown): GroupMemberRole | undefined {

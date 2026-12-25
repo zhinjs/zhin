@@ -12,7 +12,7 @@
  */
 import { createEndpointOperation, type EndpointOperation } from 'zhin.js/adapter';
 import { EndpointDeliveryError, type ConversationRef, type EndpointSendPart } from '@zhin.js/im';
-import type { Sendable } from 'qq-official-bot';
+import type { Sendable, SuggestPrompt } from 'qq-official-bot';
 import { QQ_AT_EVERYONE, type QqOutboundElem, type QqOutboundMessage } from './outbound.js';
 import { callQqHttp, qqCardSendRequest, qqHttpOf, type QqTuwenContent } from './qq-v2.js';
 import {
@@ -48,6 +48,8 @@ interface QqMessageDispatch {
 export interface QqMessagesRequest {
   readonly conversation: ConversationRef;
   readonly messages: readonly QqOutboundMessage[];
+  /** C2C text/Markdown follow-up suggestions (qq-official-bot ≥ 1.3.6); gracefully dropped on non-C2C or media/card sends. */
+  readonly suggestPrompt?: readonly (string | SuggestPrompt)[];
   readonly signal?: AbortSignal;
 }
 
@@ -157,17 +159,54 @@ function platformCode(error: unknown): number | undefined {
   return qqDeliveryFailure(error).diagnostic.platformCode;
 }
 
+/** Whether `message` is eligible for C2C `suggestPrompt` (plain text or Markdown only, no media/card). */
+function supportsSuggestPrompt(kind: Kind, message: QqOutboundMessage): boolean {
+  if (kind !== 'private' || cardContent(message)) return false;
+  return elements(message).every((part) => typeof part === 'string'
+    || part.type === 'text'
+    || part.type === 'markdown'
+    || part.type === 'reply'
+    || part.type === 'keyboard'
+    || part.type === 'button');
+}
+
+function buildSendOptions(msgSeq: number | undefined, suggestPrompt: readonly (string | SuggestPrompt)[] | undefined): QqSendOptions | undefined {
+  const hasSeq = msgSeq !== undefined;
+  const hasSuggest = Array.isArray(suggestPrompt) && suggestPrompt.length > 0;
+  if (!hasSeq && !hasSuggest) return undefined;
+  return {
+    ...(hasSeq ? { msgSeq } : {}),
+    ...(hasSuggest ? { suggestPrompt } : {}),
+  };
+}
+
 /** Sends one message, passive if possible; returns the platform result. */
-async function sendOne(context: QqSendExecution, { kind, id, message }: QqMessageDispatch): Promise<unknown> {
+async function sendOne(context: QqSendExecution, { kind, id, message, options }: QqMessageDispatch): Promise<unknown> {
   assertQqOutboundScene(kind, message);
+  const suggestPrompt = options?.suggestPrompt?.length && supportsSuggestPrompt(kind, message)
+    ? options.suggestPrompt
+    : undefined;
   const passive = (body: QqOutboundMessage, grant: PassiveReplyGrant) =>
-    context.operation.run(() => dispatch(context.bot, { kind, id, message: body, source: grant.source, options: { msgSeq: grant.msgSeq }, signal: context.operation.signal }));
+    context.operation.run(() => dispatch(context.bot, {
+      kind,
+      id,
+      message: body,
+      source: grant.source,
+      options: buildSendOptions(grant.msgSeq, supportsSuggestPrompt(kind, body) ? suggestPrompt : undefined),
+      signal: context.operation.signal,
+    }));
   const active = async (body: QqOutboundMessage): Promise<unknown> => {
     if (context.activeGate.blocked(kind, id)) {
       throw new EndpointDeliveryError('platform_rejected', 'QQ active messages are unavailable for this conversation', 'not_sent');
     }
     try {
-      return await context.operation.run(() => dispatch(context.bot, { kind, id, message: body, signal: context.operation.signal }));
+      return await context.operation.run(() => dispatch(context.bot, {
+        kind,
+        id,
+        message: body,
+        options: buildSendOptions(undefined, supportsSuggestPrompt(kind, body) ? suggestPrompt : undefined),
+        signal: context.operation.signal,
+      }));
     } catch (error) {
       const code = platformCode(error);
       if (code !== undefined && QQ_ACTIVE_UNAVAILABLE_CODES.has(code) && context.activeGate.block(kind, id)) {
@@ -204,14 +243,21 @@ async function sendOne(context: QqSendExecution, { kind, id, message }: QqMessag
 }
 
 /** Sends every message of one delivery in order; returns the last platform result. */
-export async function sendQqMessages(context: QqSendContext, { conversation, messages, signal }: QqMessagesRequest): Promise<unknown> {
+export async function sendQqMessages(context: QqSendContext, { conversation, messages, suggestPrompt, signal }: QqMessagesRequest): Promise<unknown> {
   const kind = qqOutboundKind(conversation);
   const execution = { ...context, operation: createEndpointOperation({ signal }) };
   const parts: EndpointSendPart[] = [];
   let result: unknown;
-  for (const message of messages) {
+  for (let index = 0; index < messages.length; index++) {
+    const message = messages[index]!;
+    const isLast = index === messages.length - 1;
     try {
-      result = await sendOne(execution, { kind, id: conversation.id, message });
+      result = await sendOne(execution, {
+        kind,
+        id: conversation.id,
+        message,
+        ...(isLast && suggestPrompt?.length ? { options: { suggestPrompt } } : {}),
+      });
     } catch (error) {
       if (parts.length > 0) {
         throw new EndpointDeliveryError(
