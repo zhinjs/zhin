@@ -30,7 +30,7 @@ All of these frameworks can run a chatbot on several platforms. They differ most
 
 ## What Zhin.js focuses on {#differences}
 
-Multiple accounts, cross-platform messaging and hot reload on save are also available in Koishi. Zhin.js puts its weight on these:
+Multiple accounts, cross-platform messaging and hot reload on save are also available in Koishi. If you already have a Koishi project, see [Migrating from Koishi](../migrations/from-koishi.md). Zhin.js puts its weight on these:
 
 - **Features managed per account and per group.** Plugins can be switched at four levels: global, adapter, account and group. The settings a plugin opens up can also be changed per group, and a lower level cannot re-enable what a higher level turned off. You do this in the Console; chat commands for it have to be enabled first. See [Feature matrix](../console/features.md).
 - **A file is a feature.** Commands, middlewares, schedules and AI tools are discovered by directory, with no registration code. If new code fails to load during hot reload, the old version keeps serving. See [Convention directories](../authoring/conventions.md).
