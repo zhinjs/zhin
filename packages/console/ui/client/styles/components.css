@@ -710,8 +710,8 @@
     font-weight: var(--console-weight-strong);
     line-height: var(--console-leading-display);
     letter-spacing: -0.01em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* A date or a name that does not fit goes to a second line: half a value is no value. */
+    overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
   }
   /* The unit follows the number at 14px muted (D35). */

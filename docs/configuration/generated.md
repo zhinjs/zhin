@@ -2507,37 +2507,37 @@ _该 Schema 没有声明字段。_
 | `content-moderation.groupModeration[].account` | string | 是 | — | — |
 | `content-moderation.groupModeration[].group` | string | 是 | — | — |
 | `content-moderation.enabled` | boolean | 否 | `true` | 总开关 |
-| `content-moderation.onError` | string: `"open"`, `"closed"` | 否 | `"open"` | 审查源失败策略（open 通过 / closed 拦截） |
+| `content-moderation.onError` | string: `"open"`, `"closed"` | 否 | `"open"` | 审核源失败策略（open 通过 / closed 拦截） |
 | `content-moderation.maskChar` | string | 否 | `"*"` | 文本打码字符 |
 | `content-moderation.replyTemplate` | string | 否 | — | reply 动作提示文案（留空按消息语言自动选择） |
 | `content-moderation.inbound` | object | 否 | — | — |
 | `content-moderation.inbound.enabled` | boolean | 否 | `true` | — |
 | `content-moderation.inbound.bypass` | array&lt;string&gt; | 否 | `["owner","platform:admin"]` | 免审发送者 permit 表达式（默认 owner、platform:admin；[] 表示全审） |
 | `content-moderation.inbound.whitelist` | object | 否 | — | — |
-| `content-moderation.inbound.whitelist.userIds` | array&lt;string&gt; | 否 | `[]` | 这些用户发送的消息不审查 |
-| `content-moderation.inbound.whitelist.conversationIds` | array&lt;string&gt; | 否 | `[]` | 这些会话中的消息不审查 |
+| `content-moderation.inbound.whitelist.userIds` | array&lt;string&gt; | 否 | `[]` | 这些用户发送的消息不审核 |
+| `content-moderation.inbound.whitelist.conversationIds` | array&lt;string&gt; | 否 | `[]` | 这些会话中的消息不审核 |
 | `content-moderation.outbound` | object | 否 | — | — |
 | `content-moderation.outbound.enabled` | boolean | 否 | `true` | — |
-| `content-moderation.outbound.bypass` | boolean | 否 | `false` | 为 true 时跳过出站审查 |
+| `content-moderation.outbound.bypass` | boolean | 否 | `false` | 为 true 时跳过出站审核 |
 | `content-moderation.actions` | object | 否 | — | severity → 动作（字符串或数组）；缺省用偏严默认表 |
 | `content-moderation.actions.pass` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.low` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.medium` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.high` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.critical` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
-| `content-moderation.sources` | array&lt;object&gt; | 否 | `[]` | 按顺序执行的审查源：本地词库或 HTTP 审查服务 |
+| `content-moderation.sources` | array&lt;object&gt; | 否 | `[]` | 按顺序执行的审核源：本地词库或 HTTP 审核服务 |
 | `content-moderation.sources[].id` | string | 是 | — | — |
-| `content-moderation.sources[].type` | string: `"local"`, `"http"` | 是 | — | local 为本地词库，http 为外部审查服务 |
+| `content-moderation.sources[].type` | string: `"local"`, `"http"` | 是 | — | local 为本地词库，http 为外部审核服务 |
 | `content-moderation.sources[].enabled` | boolean | 否 | `true` | — |
-| `content-moderation.sources[].onError` | string: `"open"`, `"closed"` | 否 | — | 此审查源失败时的策略，未填写时使用全局设置 |
+| `content-moderation.sources[].onError` | string: `"open"`, `"closed"` | 否 | — | 此审核源失败时的策略，未填写时使用全局设置 |
 | `content-moderation.sources[].includeBuiltin` | boolean | 否 | `true` | 是否合并内置分级违禁词词库 |
 | `content-moderation.sources[].words` | array&lt;string \| object&gt; | 否 | `[]` | 自定义词：字符串（用 defaultSeverity）或 { word, severity } |
 | `content-moderation.sources[].wordFiles` | array&lt;string&gt; | 否 | `[]` | 词库文件；行格式 word / severity:word / word\|severity |
 | `content-moderation.sources[].defaultSeverity` | string: `"low"`, `"medium"`, `"high"`, `"critical"` | 否 | `"high"` | 未标注分级的自定义词默认 severity |
 | `content-moderation.sources[].severity` | string: `"low"`, `"medium"`, `"high"`, `"critical"` | 否 | `"high"` | 兼容旧字段，等同 defaultSeverity |
-| `content-moderation.sources[].url` | string | 否 | — | HTTP 审查服务的地址 |
-| `content-moderation.sources[].headers` | object | 否 | — | 发送给审查服务的附加请求头 |
-| `content-moderation.sources[].timeoutMs` | number | 否 | `5000` | 单次审查请求的超时 |
+| `content-moderation.sources[].url` | string | 否 | — | HTTP 审核服务的地址 |
+| `content-moderation.sources[].headers` | object | 否 | — | 发送给审核服务的附加请求头 |
+| `content-moderation.sources[].timeoutMs` | number | 否 | `5000` | 单次审核请求的超时 |
 | `content-moderation.sources[].forceUpload` | boolean | 否 | `false` | 强制下载图片后上传，不传 URL |
 
 ### earthquake

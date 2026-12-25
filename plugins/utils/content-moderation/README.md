@@ -10,7 +10,9 @@ pnpm exec zhin install @zhin.js/plugin-content-moderation
 
 ## 配置
 
-在应用目录运行安装命令，会安装依赖并挂载到 主配置 `plugins` 映射，实例名为 `content-moderation`。在 `zhin.config.yml` 的实例节点修改配置：
+在应用目录运行安装命令，会安装依赖并挂载到 主配置 `plugins` 映射，实例名为 `content-moderation`。在 `zhin.config.yml` 的实例节点修改配置。
+
+**刚装好时没有审核源（`sources` 为空），什么都不检查**，Console 页面会显示「未生效：没有审核源」。至少添加一个 `sources` 条目才会生效；本地词库条目默认带上内置的中文分级词库（没有英文词），不需要时设 `includeBuiltin: false`：
 
 ```yaml
 configVersion: 2
@@ -44,7 +46,7 @@ content-moderation:
     - id: local
       type: local
       enabled: true
-      includeBuiltin: true # 默认 true：合并内置分级词库
+      includeBuiltin: true # 本条目默认 true：合并内置中文分级词库
       defaultSeverity: high # 未标注分级的自定义词默认等级（兼容旧字段 severity）
       words:
         - 自定义敏感词 # → defaultSeverity
@@ -66,7 +68,7 @@ content-moderation:
 
 ## 分层配置（ADR 0050 / 0055）
 
-审查引擎每代配置一次，所有字段（审查源、动作、词库、群管理范围等）只能在全局层修改；启停开关支持适配器、账号与会话四级，停用后该会话的入站 / 出站审查中间件都不运行。注意：开启群内自助后，群 `admin` 也能用 `功能 关闭 content-moderation` 关闭本群审查；需要强制审查的部署不要开启群内自助，或在 Console 收紧角色。
+审查引擎每代配置一次，所有字段（审核源、动作、词库、群管理范围等）只能在全局层修改；启停开关支持适配器、账号与会话四级，停用后该会话的入站 / 出站审查中间件都不运行。注意：开启群内自助后，群 `admin` 也能用 `功能 关闭 content-moderation` 关闭本群审查；需要强制审查的部署不要开启群内自助，或在 Console 收紧角色。
 
 ## 可选的自动群管理
 

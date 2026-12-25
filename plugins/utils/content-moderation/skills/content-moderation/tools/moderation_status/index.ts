@@ -19,8 +19,12 @@ export default defineAgentTool({
       ?? [];
     const pendingReviews = engine.pendingReviewsCount ?? engine.groupReviewQueue?.pendingCount ?? 0;
 
+    const checksNothing = enabled && providers.length === 0 && engine.listRuntimeRuleWords().length === 0
+      && (config?.groupModeration?.length ?? 0) === 0;
+
     return [
       `Moderation status: ${enabled ? 'enabled' : 'disabled'}`,
+      ...(checksNothing ? ['Not protecting: no review source is configured, so every message passes. Add one under `sources`.'] : []),
       `Sensitivity: ${sensitivity}`,
       `Providers (${providers.length}): ${providers.length > 0 ? providers.join(', ') : 'none'}`,
       `Pending group reviews: ${pendingReviews}`,
