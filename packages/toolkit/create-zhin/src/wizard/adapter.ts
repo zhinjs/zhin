@@ -599,7 +599,7 @@ export function collectAdapterPluginManifest(result: AdapterSetupResult): Array<
  */
 /** Keys with a value in a `.env` text, in every form dotenv reads (`KEY=v`, `KEY = v`, `export KEY=v`). */
 export function filledEnvKeys(text: string): ReadonlySet<string> {
-  return new Set([...text.matchAll(/^[^\S\n]*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)[^\S\n]*=[^\S\n]*(?!""|'')\S/gmu)].map(match => match[1]!));
+  return new Set([...text.matchAll(/^[^\S\n]*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)[^\S\n]*=[^\S\n]*(?!""|''|#)\S/gmu)].map(match => match[1]!));
 }
 
 /** `envText`: the project's `.env`, whose values need no reminder. */
