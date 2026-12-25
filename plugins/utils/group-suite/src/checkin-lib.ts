@@ -1,5 +1,6 @@
 import { messages as t } from './i18n.js';
 import type { SendContent } from '@zhin.js/core/runtime';
+import type { CheckinReceipt } from './checkin-card.js';
 import { createEcho, echoReply } from './echo.js';
 import type { ConversationInput } from './conversation-scope.js';
 import type { GroupSuiteConfig } from './config.js';
@@ -51,8 +52,8 @@ async function getOrCreateUser(
 }
 
 /**
- * 同一 user_id+context 的签到串行化（per-user promise 链），
- * 避免 check-then-act 竞态导致连发两条都签到成功。
+ * 同一会话的签到串行化（promise 链），避免 check-then-act 竞态导致连发两条都签到成功，
+ * 也让同时签到的两个人拿到不同的「今天第几个」。
  */
 function serializedCheckin<T>(
   chains: Map<string, Promise<unknown>>,
@@ -67,25 +68,32 @@ function serializedCheckin<T>(
   });
 }
 
-export async function doCheckin(
+/** The text reply alone; see {@link checkIn}. */
+export async function doCheckin(input: ConversationInput, cfg: GroupSuiteConfig, runtime: GroupSuiteRuntime): Promise<string> {
+  return (await checkIn(input, cfg, runtime)).text;
+}
+
+/** Checks the sender in. `receipt` is there only when this message did it, not on a repeat or a failure. */
+export async function checkIn(
   input: ConversationInput,
   cfg: GroupSuiteConfig,
   runtime: GroupSuiteRuntime,
-): Promise<string> {
+): Promise<{ readonly text: string; readonly receipt?: CheckinReceipt }> {
   const M = getCheckinModel(runtime.db);
-  if (!M) return t(input.locale)('checkinRetry');
+  if (!M) return { text: t(input.locale)('checkinRetry') };
 
   const { id: userId, name: userName } = resolveSender(input);
-  if (!userId) return t(input.locale)('senderMissing');
+  if (!userId) return { text: t(input.locale)('senderMissing') };
 
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
-  return serializedCheckin(runtime.checkinChains, `${userId}:${ctxType}:${ctxId}`, async () => {
+  // One chat at a time: no double check-in, and two members at once still get different places.
+  return serializedCheckin(runtime.checkinChains, `${ctxType}:${ctxId}`, async () => {
     const user = await getOrCreateUser(M, userId, userName, ctxType, ctxId);
-    if (!user) return t(input.locale)('checkinFailed');
+    if (!user) return { text: t(input.locale)('checkinFailed') };
 
     const today = todayStr();
     if (user.last_checkin === today) {
-      return t(input.locale)('alreadyChecked', { points: String(user.points), days: String(user.streak) });
+      return { text: t(input.locale)('alreadyChecked', { points: String(user.points), days: String(user.streak) }) };
     }
 
     const isConsecutive = user.last_checkin === yesterdayStr();
@@ -94,10 +102,11 @@ export async function doCheckin(
     const bonus = Math.min(newStreak * cfg.streakBonus, cfg.streakCap);
     const earned = base + bonus;
     const newPoints = Number(user.points || 0) + earned;
+    const total = Number(user.total_checkins || 0) + 1;
 
     await M.update({
       points: newPoints,
-      total_checkins: Number(user.total_checkins || 0) + 1,
+      total_checkins: total,
       streak: newStreak,
       max_streak: Math.max(Number(user.max_streak || 0), newStreak),
       last_checkin: today,
@@ -112,7 +121,21 @@ export async function doCheckin(
     const lines = [t(input.locale)('checkinDone'), t(input.locale)('basePoints', { points: base })];
     if (bonus > 0) lines.push(t(input.locale)('bonusPoints', { points: bonus, days: newStreak }));
     lines.push(t(input.locale)('earnedPoints', { points: earned }), t(input.locale)('currentPoints', { points: newPoints }));
-    return lines.join('\n');
+    const text = lines.join('\n');
+    // The points are saved by now: a failed count costs the card, never the answer.
+    let checkedToday: unknown[];
+    try {
+      checkedToday = (await M.select().where({
+        last_checkin: today,
+        context_type: ctxType,
+        context_id: ctxId,
+      })) as unknown[];
+    } catch { return { text }; }
+    const avatar = input.sender?.avatar;
+    return {
+      text,
+      receipt: { name: userName, ...(avatar ? { avatar } : {}), order: checkedToday.length, base, bonus, points: newPoints, streak: newStreak, total },
+    };
   });
 }
 

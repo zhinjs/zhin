@@ -45,7 +45,7 @@ try {
   const emit = async (payload = notice, endpoint = 'first') => { kit.clearDeliveries(); await kit.emit('notice.receive', payload, endpoint); return kit.deliveries; };
   assert.equal((await emit()).length, 2); // Both omitted scopes preserve the existing behavior.
   await kit.patchConfig([{ op: 'set', path: ['alpha', 'welcomeConversations'], value: [] }]);
-  assert.equal((await emit()).length, 1); assert.equal(kit.deliveries[0].payload[0].data.text, 'beta Bob [菜单] [beta checkin] [group] []');
+  assert.equal((await emit()).length, 1); assert.equal(kit.deliveries[0].payload[0].data.text, 'beta Bob [菜单] [beta 签到] [group] []');
   await kit.patchConfig([{ op: 'set', path: ['beta', 'welcomeConversations'], value: [] },
     { op: 'set', path: ['alpha', 'welcomeConversations'], value: [conversation, conversation] }]);
   assert.equal((await emit()).length, 1); assert.deepEqual(kit.deliveries[0].conversation, conversation);

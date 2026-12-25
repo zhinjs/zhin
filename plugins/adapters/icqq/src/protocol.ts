@@ -298,7 +298,7 @@ export interface IcqqInboundMessage {
    */
   readonly segments?: readonly MessageSegment[];
   /** `platform`: ADR 0056 §1 normalized standing (group messages only). */
-  readonly sender: { readonly id: string; readonly name?: string; readonly platform?: PlatformStanding };
+  readonly sender: { readonly id: string; readonly name?: string; readonly avatar?: string; readonly platform?: PlatformStanding };
   readonly channelType: 'private' | 'group' | 'channel';
   readonly metadata?: Record<string, unknown>;
   readonly replyTo?: { readonly id: string };
@@ -309,6 +309,11 @@ export type ParsedIcqqSendTarget =
   | { readonly kind: 'group'; readonly groupId: number }
   | { readonly kind: 'temp'; readonly groupId: number; readonly userId: number }
   | { readonly kind: 'channel'; readonly guildId: string; readonly channelId: string };
+
+/** QQ 公开头像地址；频道的 tiny_id 不是 QQ 号，没有这个地址。 */
+export function qqAvatarUrl(uin: string | number): string | undefined {
+  return /^[1-9]\d{0,11}$/u.test(String(uin)) ? `https://q1.qlogo.cn/g?b=qq&nk=${uin}&s=100` : undefined;
+}
 
 export function resolveIcqqConfig(config: IcqqEndpointConfig): ResolvedIcqqConfig {
   const id = typeof config.id === 'string' ? config.id.trim() : '';

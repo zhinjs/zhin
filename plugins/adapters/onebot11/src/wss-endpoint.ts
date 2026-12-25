@@ -29,6 +29,7 @@ import {
   onebot11InboundConversation,
   senderDisplayName,
   onebot11SenderStanding,
+  senderAvatar,
   senderUserId,
   type OneBot11Event,
   type OneBot11WssConfig,
@@ -204,6 +205,7 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
     const conversation = { ...onebot11InboundConversation(String(this.#options.id), ev), endpoint: this[endpointSpec].identity };
     const inbound = formatInboundMetadata(ev, this.#options.config.id);
     const platform = onebot11SenderStanding(ev);
+    const avatar = senderAvatar(ev);
     void this[endpointSpec].events.message({
       event: ev,
       ...(typeof ev.time === 'number' ? { platformSentAt: ev.time * 1000 } : {}),
@@ -213,6 +215,7 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
       sender: {
         id: senderUserId(ev),
         name: senderDisplayName(ev) || undefined,
+        ...(avatar ? { avatar } : {}),
         ...(platform ? { platform } : {}),
       },
       endpointId: inbound.endpointId,
