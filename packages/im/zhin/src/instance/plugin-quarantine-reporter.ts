@@ -5,7 +5,7 @@
  */
 import { MAX_QUARANTINE_ERROR_LENGTH, PLUGIN_QUARANTINE_ENV, type InstanceToGatewayMessage } from '@zhin.js/http/bridge';
 import { REQUIRED_PLUGINS_KEY, type PluginQuarantineOptions, type QuarantinedPlugin } from '@zhin.js/runtime';
-import { attentionFailureReason } from './console/attention.js';
+import { attentionFailureReason } from './console/module.js';
 import { describeQuarantinedPlugin, pluginFailureStack } from './plugin-startup-error.js';
 
 export interface PluginQuarantineReporterOptions {
