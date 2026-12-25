@@ -230,7 +230,7 @@ describe('formatFilePermissionMessage', () => {
 
 describe('项目配置读取', () => {
   const files = ['zhin.config.yml', 'zhin.config.yaml', 'zhin.config.json', 'zhin.config.yml.bak', 'zhin.config.yml~',
-    'ai.plan.yml', 'ai.plan.yml.bak', 'config.yml', 'config.yaml', 'Zhin.Config.YML'];
+    'ai.plan.yml', 'ai.plan.yml.bak', 'config.yml', 'config.yaml', 'config.json.bak', 'Zhin.Config.YML'];
 
   it('user 拒绝、admin 需 Owner 确认、owner 不多一次确认', () => {
     for (const path of [...files, ...files.map(file => `/srv/bot/${file}`), 'C:\\bot\\zhin.config.yml']) {

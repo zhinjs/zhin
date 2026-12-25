@@ -101,7 +101,7 @@ const PROTECTED_PROJECT_PATH_PATTERNS: RegExp[] = [
  * 项目配置（账号、令牌、模型服务等部署信息）及其备份副本：全局 owner 读取不需确认，
  * 其余角色读取按危险处理（admin 需 Owner 确认，user 直接拒绝）。写入由硬闸 `self` 类把关。
  */
-const DEPLOYMENT_CONFIG_PATH_PATTERN = /(?:^|[\\/])(?:[^\\/]*(?:zhin\.config|ai\.plan)|\.?config\.ya?ml)[^\\/]*$/i;
+const DEPLOYMENT_CONFIG_PATH_PATTERN = /(?:^|[\\/])(?:[^\\/]*(?:zhin\.config|ai\.plan)|\.?config\.(?:ya?ml|json))[^\\/]*$/i;
 
 /**
  * 危险删除命令关键词 — 使用 bash 执行文件删除时匹配。

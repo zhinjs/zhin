@@ -275,7 +275,7 @@ ai:
 - Any other `mode` counts as `closed` and is reported in the startup log; lists without a `mode` have no effect, which the startup log also reports.
 - The owner is not admitted automatically: with `whitelist`, add your own id to `users`.
 
-A refused message starts no model call at all: mentions, private chats, the interjection judge, live rooms and group event wakes (an event has no sender, so only `groups` counts); clearing the context has no effect either. Commands and plugin features are not affected. Denied DMs get `denyMessage`; denied groups and channels get no reply.
+A refused message starts no model call at all: mentions, private chats, the interjection judge, live rooms and group event wakes (an event has no sender, so only `groups` counts); clearing the context has no effect either. Commands and plugin features are not affected (a management command such as `/compact` from someone with a chat role may still call a model). Denied DMs get `denyMessage`; denied groups and channels get no reply.
 
 ### ai.multimodal.perception
 

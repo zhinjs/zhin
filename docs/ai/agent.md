@@ -331,7 +331,7 @@ Anthropic 在已有 system、tools 缓存标记之外，分别在当前输入末
 |------|----|------|
 | `owner` | 主人（`master` 角色） | 不额外限制，按配置策略 |
 | `trusted_member` | `trigger.trusted` 信任名单里的成员；非 IM 入口（HTTP、CLI、定时任务等）也按这一级处理 | 不额外限制，按配置策略 |
-| `group_member` | IM 上既不是主人、也不在信任名单里的人：群聊、频道里的其他人，以及**私聊**的陌生人 | 不提供 `bash`；文件只读；不提供向其他会话发消息的工具 |
+| `group_member` | IM 上既不是主人、也不在信任名单里的人：群聊、频道里的其他人，以及**私聊**的陌生人 | 不提供 `bash`；文件只读，不能读项目配置；不提供向其他会话发消息的工具；不提供修改 Bot 资料、头像、签名的工具，也不会为此发起审批 |
 | `external_content` | 不发起回合，只用来标注回合里的数据 | 同 `group_member`，且永远不能提升权限 |
 
 级别只由接入层给出的角色和会话场景决定，消息内容或昵称里自称“主人”不会改变级别。
@@ -491,7 +491,7 @@ ai:
 - 声明了 `tags: ['admin_approvable']` 的工具（Host 自带的 `schedule_add`、`schedule_update` 已声明）的普通审批；读过外部内容后这类工具的确认，一次回答同时覆盖意图与授权。
 - 写本会话的 `session` 记忆；写自己的 `user` 记忆前的意图确认（见[语义记忆](#语义记忆)的审批等级）。
 
-其余都需要主人，管理员本人不能批：敏感文件与受保护路径（如读取 `.git/config`、`.env`，文件策略的「需 Owner 确认」）、Shell 命令（exec 策略）、写 `global` / `platform` 记忆（ADR 0056 §2）、未声明 `admin_approvable` 的插件工具（`always` / `once` / `on-risk`）、自动审核 Agent 升级给人的审批、`requiresApproval: 'human'` 与危险工具硬闸。这些请求带 `requiresOwner`，或缺少 `adminMayApprove`，管理员的确认渠道直接返回「需要主人」，不弹提示。会话层 `admin`、被降级的会话层 owner 不算管理员审批人；读过外部内容后，若调用本身需要主人批准，管理员对意图的确认也不会代替主人。
+其余都需要主人，管理员本人不能批：敏感文件与受保护路径（如读取 `.git/config`、`.env`、`zhin.config.yml` 等项目配置，文件策略的「需 Owner 确认」）、Shell 命令（exec 策略）、写 `global` / `platform` 记忆（ADR 0056 §2）、未声明 `admin_approvable` 的插件工具（`always` / `once` / `on-risk`）、自动审核 Agent 升级给人的审批、`requiresApproval: 'human'` 与危险工具硬闸。这些请求带 `requiresOwner`，或缺少 `adminMayApprove`，管理员的确认渠道直接返回「需要主人」，不弹提示。会话层 `admin`、被降级的会话层 owner 不算管理员审批人；读过外部内容后，若调用本身需要主人批准，管理员对意图的确认也不会代替主人。
 
 只认同一平台用户 ID、同一会话（同一端点、会话、话题）里的回复或按钮回调。审批只认明确的答语（中英文均可）：批准是「确认 / 同意 / 批准 / confirm / approve / yes」，拒绝是「拒绝 / 否 / no / deny / reject」，以及选项名与序号；回复取消词（「取消 / 退出 / cancel」等）离开提问，同样按拒绝处理。「好」「是」「ok」「y」「确定」这类随口应答不算批准，按无效回答重问；别人回复、别的会话、过期按钮都不算，超时按拒绝处理。合流、旁听、直播间与弹幕回合不请发起人确认。每次确认写决策审计 `tool_approval`（`payload.channel: turn_prompt`，`purpose: intent | authorization`；无人可问记 `tool_approval_unavailable`）。
 
@@ -829,6 +829,7 @@ assistant:
 
 - **选工具**：任务有执行计划（`schedule_preview` 预演后保存，或 `schedule_add` 传 `tools` / `skills`）时按计划给工具；没有计划，或计划里工具和技能都为空时，按提示词自动挑选（trace 里 `capability_resolution` 的 `resolvedBy: affinity`，空计划另带 `warnings: ["empty_execution_plan"]`）。一个工具都没选到时带 `no_tools` 警告。`schedule_add` 收到空计划不会拒绝，但会在结果里提示先预演。
 - **审批**：定时任务是无人值守的回合，没有人能当场确认。`execApprovalMode: auto`（默认）时，需要审批的工具交给审核 Agent 判断：批准才执行；拒绝、要求转问人、超时或出错都按拒绝处理，不会去问任何人。判断结果写进 trace（`unattended_review`）。`ask` / `bypass` 下仍直接拒绝。必须人工确认的工具（`requiresApproval: 'human'`）、危险工具硬闸和「读取外部内容后的高危动作」确认在无人值守时一律拒绝。
+- **定时任务读项目配置要审批**：定时任务不以主人的完整权限运行，主人创建的任务读取 `zhin.config.yml`、`ai.plan.yml` 等项目配置时也按下面的无人值守审批处理；主人在聊天里直接让 AI 读不需要确认。
 - **无人值守自动审核默认开启**：`execApprovalMode` 的默认值就是 `auto`，所以不做任何配置时，定时任务里需要审批的工具都会交给审核 Agent 判断。不想让审核 Agent 替人批准，就在 `zhin.config.yml` 里设 `ai.agent.execApprovalMode: ask`（人工审批）：无人值守回合里需要审批的工具会直接拒绝，实时回合照常问人；没有单独的开关只关掉无人值守审核。只要 `ai.agent.injectionGuard.confirmHighRisk` 没有关闭，无论哪种 `execApprovalMode`，本回合读取过外部内容（网页、文件、工具结果、子 Agent 报告、群聊背景等）之后，高危动作（执行命令、写文件、发往其他会话、改配置、管理定时任务）在无人值守时一律拒绝，审核 Agent 也不能放行；判断时取配置级别与默认级别中较严的一个，所以单独关掉某个类别也不会让审核 Agent 放行。例外是定时任务类：只读过第一方只读工具的结果（如天气）时不算被污染（ADR 0067）。反过来，模型在读过任何内容（含天气这类受信输出）之后创建的任务，到点运行时一开始就按读过外部内容处理：上面这些高危动作一律拒绝。需要无人值守写文件或外发的任务，请在 Console 里创建，或在没读过任何工具结果的回合里创建。声明了 `readOnly: true` 的插件工具不需要审批，见[只读工具不需要审批](../authoring/agent-tools.md#只读工具不需要审批)。
 - **预演**：`schedule_preview` 的结果列出到点时会被拒的工具（`unattended_approval.denied`）和要交给审核 Agent 的工具（`unattended_approval.reviewed`）。只是提示，实际以每次调用的判断为准。
 - **任务状态**：一次运行用了兜底文案、没有任何工具结果且回复为空，或有工具被拒时，记为 `degraded`（未完成），`last_error` 写明原因和 `zhin trace <回合 id>`；`zhin watch` 显示 `last:degraded` 和原因，`zhin schedule list` 显示「上次」一行。开启 `notifyOnFailure` 时会发「[任务未完成]」提醒；如果送达的回复本身就是兜底说明，不再重复提醒。
