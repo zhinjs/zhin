@@ -1,5 +1,24 @@
 # @zhin.js/plugin-game-hub
 
+## 1.1.64
+
+### Patch Changes
+
+- dca4baf: fix(games): on platforms without buttons every game card numbers its options from 1 and the printed numbers work (`fallback.numbering: 'own'`); a bystander's 「1」 no longer joins a dungeon party; 「不玩了」, 「退出」 and 「再来一局」 work without the command; a busy player is named with the game they are in instead of blaming the sender; wrong-length words during idiom chain and riddles are ordinary chat; game texts no longer show raw Markdown marks. Games outside this repository: keyboards from `buildChoiceKeyboard` / `buildGridKeyboard` print the numbers of their own map, so resolve typed numbers with `buildChoiceFallbackMap` + `resolveGameTextPayload`; end-of-game buttons are offered by their text only
+- 02deb8d: 同一局游戏结束后重开、新卡片的编号变少时，旧卡片上的编号不再可能被当成对之前确认提问的回答；群里只发「@ 退出」（没有 @ 到人）不再退出游戏。
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/middleware@1.1.39
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
 ## 1.1.63
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @zhin.js/permission
 
+## 1.3.17
+
+### Patch Changes
+
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/kernel@1.8.7
+
 ## 1.3.16
 
 ### Patch Changes

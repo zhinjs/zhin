@@ -1,6 +1,6 @@
 {
   "name": "zhin.js",
-  "version": "1.11.27",
+  "version": "1.11.28",
   "description": "TypeScript 聊天机器人框架：多平台、多账号、热重载；AI 按需另装 @zhin.js/agent",
   "type": "module",
   "main": "./lib/index.js",

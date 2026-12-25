@@ -1,5 +1,16 @@
 # @zhin.js/client
 
+## 1.5.24
+
+### Patch Changes
+
+- feccc90: fix(console): 回调地址用机器人自己的地址，不再用 Console 网站的域名；NapCat、OneBot、Milky、Satori 账号页状态自动刷新，反向连接写明正在等对方连过来，常见连接错误改成中文
+- 02deb8d: 统计卡放不下的数值换行显示，不再被截成「12/26 …」；分段筛选的文字不再折成两行；表格的展开按钮改用图标；单选按钮的已选项更明显。
+- Updated dependencies [f3d8023]
+- Updated dependencies [02deb8d]
+  - @zhin.js/console@3.2.4
+  - @zhin.js/ui@1.3.5
+
 ## 1.5.23
 
 ### Patch Changes

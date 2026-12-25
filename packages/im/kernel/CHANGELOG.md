@@ -1,5 +1,12 @@
 # @zhin.js/kernel
 
+## 1.8.7
+
+### Patch Changes
+
+- 5d202a0: fix(database): several instances starting together on one empty PostgreSQL database no longer fail on tables another instance is creating, nor on a new SQLite file another process is creating; instances upgrading together no longer fail on added columns, repaired auto-increment columns or renamed plugin tables another instance has just migrated; MariaDB snapshot write conflicts (`ER_CHECKREAD`, on by default in 11.8) are retried like deadlocks, so they no longer fail a start either
+- 64f3049: fix: a start that fails because of one plugin names the plugin and its package, prints the stack of the original error (it rejects with `PluginStartupError`, the original error is its `cause`), and suggests `zhin disable <name>`; `zhin status` and `zhin doctor` show the same lines, and a failed hot reload logs the plugin
+
 ## 1.8.6
 
 ### Patch Changes

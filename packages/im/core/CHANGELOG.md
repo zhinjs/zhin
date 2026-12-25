@@ -1,5 +1,33 @@
 # @zhin.js/core
 
+## 1.16.5
+
+### Patch Changes
+
+- b457d14: `ai.access` 覆盖所有聊天入口，并收紧各角色的默认权限。升级前请检查这段配置：
+
+  - `whitelist` 按 `users` 或 `groups` 命中任一放行，`closed` 对所有人关闭（主人也不例外，用白名单时请把自己的 id 写进 `users`）。私聊、@、插话、直播间和群事件唤醒都遵守；被拒绝的私聊回复 `denyMessage`，群里不回复。`mode` 写错时按 `closed` 处理并在启动日志提示。
+  - AI 读取项目配置文件需要全局主人的权限。
+  - 修改机器人资料需要 zhin 聊天角色；没有角色的成员直接被拒绝，不再弹审批。
+
+- f3d8023: 新增「拉黑某人」：主人或管理员在聊天里发 `拉黑 @某人`（`block`），机器人就不再处理对方的消息，命令、插件和 AI 都不触发；`取消拉黑`（`unblock`）恢复。可按会话、账号、适配器或全局拉黑，项目自己已有同名指令时以项目的为准，本功能可用 `chat-block` / `chat-unblock` 调用。Console 可通过 `chat-blocks.list|add|remove` 管理。
+- 5d202a0: fix(database): several instances starting together on one empty PostgreSQL database no longer fail on tables another instance is creating, nor on a new SQLite file another process is creating; instances upgrading together no longer fail on added columns, repaired auto-increment columns or renamed plugin tables another instance has just migrated; MariaDB snapshot write conflicts (`ER_CHECKREAD`, on by default in 11.8) are retried like deadlocks, so they no longer fail a start either
+- dca4baf: fix(games): on platforms without buttons every game card numbers its options from 1 and the printed numbers work (`fallback.numbering: 'own'`); a bystander's 「1」 no longer joins a dungeon party; 「不玩了」, 「退出」 and 「再来一局」 work without the command; a busy player is named with the game they are in instead of blaming the sender; wrong-length words during idiom chain and riddles are ordinary chat; game texts no longer show raw Markdown marks. Games outside this repository: keyboards from `buildChoiceKeyboard` / `buildGridKeyboard` print the numbers of their own map, so resolve typed numbers with `buildChoiceFallbackMap` + `resolveGameTextPayload`; end-of-game buttons are offered by their text only
+- 02deb8d: 同一局游戏结束后重开、新卡片的编号变少时，旧卡片上的编号不再可能被当成对之前确认提问的回答；群里只发「@ 退出」（没有 @ 到人）不再退出游戏。
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [f6ddaef]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+  - @zhin.js/command@1.5.18
+  - @zhin.js/database@1.2.15
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/component@1.2.17
+  - @zhin.js/handler@1.1.38
+  - @zhin.js/middleware@1.1.39
+  - @zhin.js/permission@1.3.17
+
 ## 1.16.4
 
 ### Patch Changes

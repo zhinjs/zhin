@@ -1,5 +1,37 @@
 # zhin.js
 
+## 1.11.28
+
+### Patch Changes
+
+- 06e23cf: fix(a2a): the remote mailbox accepts the credentials its documentation names (`a2a.token` and Console API tokens with `a2a.access`), so peers can be given a `token`; `mailbox.secret` keeps working as Bearer and peers without a `token` are named in a startup warning. Upgrade the receiving Host before giving its peers a `token`. Replay protection now lasts for the whole timestamp window and survives hot reloads and restarts (`.zhin/a2a-mailbox-nonces`), a peer with its own `secret` is no longer sent this Host's one (if you configured such a peer without a `token`, rotate `a2a.mailbox.secret`), and an over-nested envelope is answered with 400. `verifyMailboxEnvelope` no longer trims a plain `Set` passed as `seenNonces`; pass an `A2AMailboxNonceCache` for a bounded one
+- 78e7900: fix(a2a): 接收方真正执行远程调用随信给出的工具范围和预算（`modelCalls`、`tokens`、`sideEffects`），与文档一致；此前只执行时长和网络范围。发送方没有给远程 Agent 声明工具范围时，这一轮不再有任何工具；回给发送方的用量改为实际用量。需要同时升级 `@zhin.js/a2a` 和 `@zhin.js/agent`。
+- feccc90: fix(attention): 账号启动后才掉线时，待处理事项写「原因」，不再写成「最近一次启动失败」
+- f3d8023: 新增「拉黑某人」：主人或管理员在聊天里发 `拉黑 @某人`（`block`），机器人就不再处理对方的消息，命令、插件和 AI 都不触发；`取消拉黑`（`unblock`）恢复。可按会话、账号、适配器或全局拉黑，项目自己已有同名指令时以项目的为准，本功能可用 `chat-block` / `chat-unblock` 调用。Console 可通过 `chat-blocks.list|add|remove` 管理。
+- 92f1441: fix(ai): AI can be set up from the Console alone. Installing `@zhin.js/agent` (Console or `zhin install`) now adds the AI stack, its Features and an `ai` section instead of failing with "is a Feature package"; `/key/prepare` takes `replace: true` so a mistyped or rotated API key can be replaced after confirmation; a model service with missing or invalid options (e.g. no `baseUrl`) is refused with 400 and the option's path instead of 503
+- f6ddaef: 修正 README 里照着做会出错的说明：平台群主、管理员要先被授予 zhin 聊天角色；手动安装 AI 要声明 `@zhin.js/tool`；功能覆盖存在项目数据库里，不再写进配置文件的 `overrides`；示例配置改为 `configVersion: 2`；数据库列类型改为实际支持的名称。
+- 64f3049: fix: a start that fails because of one plugin names the plugin and its package, prints the stack of the original error (it rejects with `PluginStartupError`, the original error is its `cause`), and suggests `zhin disable <name>`; `zhin status` and `zhin doctor` show the same lines, and a failed hot reload logs the plugin
+- f6358fa: docs: the package README and description no longer suggest that a whole project fits in 10MB; that budget covers `zhin.js` and its dependencies only
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [f6ddaef]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/command@1.5.18
+  - @zhin.js/console@3.2.4
+  - @zhin.js/database@1.2.15
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/http@1.9.6
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/component@1.2.17
+  - @zhin.js/middleware@1.1.39
+  - @zhin.js/permission@1.3.17
+
 ## 1.11.27
 
 ### Patch Changes

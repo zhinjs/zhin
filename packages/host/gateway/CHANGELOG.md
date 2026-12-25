@@ -1,5 +1,26 @@
 # @zhin.js/gateway
 
+## 1.9.27
+
+### Patch Changes
+
+- 92f1441: fix(ai): AI can be set up from the Console alone. Installing `@zhin.js/agent` (Console or `zhin install`) now adds the AI stack, its Features and an `ai` section instead of failing with "is a Feature package"; `/key/prepare` takes `replace: true` so a mistyped or rotated API key can be replaced after confirmation; a model service with missing or invalid options (e.g. no `baseUrl`) is refused with 400 and the option's path instead of 503
+- 69ab28d: fix(cli): `zhin setup --enable-ai` no longer replaces the project's `database` or its existing `ai` settings, installs Feature packages such as `@zhin.js/agent` without an error, and a failed install rolls back even when the lockfile was older than package.json; the interactive database step first offers to keep the database in use
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [b64284c]
+- Updated dependencies [5d202a0]
+- Updated dependencies [e97b936]
+- Updated dependencies [f6ddaef]
+- Updated dependencies [64f3049]
+- Updated dependencies [69ab28d]
+  - @zhin.js/runtime@1.9.5
+  - @zhin.js/console@3.2.4
+  - create-zhin-app@1.3.27
+  - @zhin.js/database@1.2.15
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/http@1.9.6
+
 ## 1.9.26
 
 ### Patch Changes

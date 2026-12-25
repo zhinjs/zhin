@@ -1,5 +1,14 @@
 # @zhin.js/a2a
 
+## 1.1.43
+
+### Patch Changes
+
+- 06e23cf: fix(a2a): the remote mailbox accepts the credentials its documentation names (`a2a.token` and Console API tokens with `a2a.access`), so peers can be given a `token`; `mailbox.secret` keeps working as Bearer and peers without a `token` are named in a startup warning. Upgrade the receiving Host before giving its peers a `token`. Replay protection now lasts for the whole timestamp window and survives hot reloads and restarts (`.zhin/a2a-mailbox-nonces`), a peer with its own `secret` is no longer sent this Host's one (if you configured such a peer without a `token`, rotate `a2a.mailbox.secret`), and an over-nested envelope is answered with 400. `verifyMailboxEnvelope` no longer trims a plain `Set` passed as `seenNonces`; pass an `A2AMailboxNonceCache` for a bounded one
+- 78e7900: fix(a2a): 接收方真正执行远程调用随信给出的工具范围和预算（`modelCalls`、`tokens`、`sideEffects`），与文档一致；此前只执行时长和网络范围。发送方没有给远程 Agent 声明工具范围时，这一轮不再有任何工具；回给发送方的用量改为实际用量。需要同时升级 `@zhin.js/a2a` 和 `@zhin.js/agent`。
+  - @zhin.js/http@1.9.6
+  - @zhin.js/harness@1.1.6
+
 ## 1.1.42
 
 ### Patch Changes
