@@ -298,6 +298,80 @@ describe('IpadWechatEndpoint', () => {
     } finally { await h.stop(); }
   });
 
+  /** One SDK client per login, as the real SDK creates them. */
+  async function sessions() {
+    const clients: FakeIpadClient[] = [];
+    const receive = vi.fn(async (_payload: unknown) => undefined);
+    const createClient = vi.fn(async () => { const client = new FakeIpadClient(); clients.push(client); return client as never; });
+    const h = await createEndpointHarness(() => new IpadWechatEndpoint({
+      id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'bot'),
+      config: resolveIpadWechatConfig({ id: 'bot', dataDir: directory }),
+      sdk: { createClient },
+    }), { capabilities: ['inbound', 'outbound'], gateway: createTestEventGateway({ receive }) });
+    const endpoint = h.endpoint as IpadWechatEndpoint;
+    await h.start(); h.open();
+    return { h, clients, receive, createClient, endpoint,
+      relogin: () => (endpoint as unknown as { reloginTransport(): Promise<void> }).reloginTransport() };
+  }
+
+  it('stays closed when the SDK stops by itself, and relogin brings the account back', async () => {
+    const f = await sessions();
+    try {
+      f.clients[0]!.emit('online.stopped');
+      f.clients[0]!.stop();
+      await vi.waitFor(() => expect(f.endpoint.transportState).toBe('closed'));
+      await new Promise(resolve => setImmediate(resolve));
+      expect(f.clients).toHaveLength(1);
+      await f.relogin();
+      await vi.waitFor(() => expect(f.endpoint.transportState).toBe('open'));
+      expect(f.clients).toHaveLength(2);
+      expect(f.clients[0]!.closed).toBe(true);
+      await f.clients[1]!.deliver(message());
+      expect(f.receive).toHaveBeenCalledOnce();
+    } finally { await f.h.stop(); }
+  });
+
+  it('stays closed and can be retried when the relogin itself fails', async () => {
+    const f = await sessions();
+    try {
+      f.clients[0]!.stop();
+      await vi.waitFor(() => expect(f.endpoint.transportState).toBe('closed'));
+      f.createClient.mockRejectedValueOnce(new Error('STATE_IN_USE'));
+      await f.relogin();
+      await vi.waitFor(() => expect(f.createClient).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(f.endpoint.transportState).toBe('closed'));
+      await f.relogin();
+      await vi.waitFor(() => expect(f.endpoint.transportState).toBe('open'));
+    } finally { await f.h.stop(); }
+  });
+
+  it('closes a client that was created after the account was stopped during a relogin', async () => {
+    const f = await sessions();
+    f.clients[0]!.stop();
+    await vi.waitFor(() => expect(f.endpoint.transportState).toBe('closed'));
+    const late = new FakeIpadClient();
+    let create!: () => void;
+    f.createClient.mockImplementationOnce(() => new Promise(resolve => { create = () => resolve(late as never); }));
+    await f.relogin();
+    await vi.waitFor(() => expect(f.createClient).toHaveBeenCalledTimes(2));
+    const stopping = f.h.stop();
+    create();
+    await stopping;
+    expect(late.closed).toBe(true);
+    expect(f.endpoint.transportState).toBe('stopped');
+  });
+
+  it('keeps receiving messages after a relogin while online', async () => {
+    const f = await sessions();
+    try {
+      await f.relogin();
+      await vi.waitFor(() => expect(f.clients).toHaveLength(2));
+      await vi.waitFor(() => expect(f.endpoint.transportState).toBe('open'));
+      await f.clients[1]!.deliver(message());
+      expect(f.receive).toHaveBeenCalledOnce();
+    } finally { await f.h.stop(); }
+  });
+
   it('shows why the account could not start when the SDK is not installed', async () => {
     const { events, assist } = recordingAssist();
     const h = await createEndpointHarness(() => new IpadWechatEndpoint({

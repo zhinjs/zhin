@@ -8,6 +8,7 @@ import {
   type EndpointSendRequest,
   type EndpointGroupRequest,
   SenderProfileCache,
+  endpointUnreachableError,
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
@@ -172,7 +173,7 @@ export class LineClient extends LineApiClient {
       return await this.#pushMessage({ to: target, messages, signal });
     } catch (error) {
       if (error instanceof EndpointDeliveryError) throw error;
-      throw new EndpointDeliveryError('delivery_unconfirmed', 'Outbound request outcome is unknown', 'unknown', { cause: error });
+      throw endpointUnreachableError(error) ?? new EndpointDeliveryError('delivery_unconfirmed', 'Outbound request outcome is unknown', 'unknown', { cause: error });
     }
   }
 

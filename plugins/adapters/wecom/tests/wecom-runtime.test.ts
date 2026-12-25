@@ -15,6 +15,7 @@ import {
   type WecomEndpointConfig,
   type WecomMessage,
 } from '../src/protocol.js';
+import { connectionFailures, deliveryOutcome } from '../../test-utils/connection-failure.js';
 
 const adapterFeature = featureId('zhin.adapter');
 const hosts: ReturnType<typeof createHttpHost>[] = [];
@@ -646,4 +647,16 @@ it('aborts an upload through its real request signal and does not send a fallbac
     await expect(sending).resolves.toMatchObject({ error: { disposition: 'not_sent' } }); expect(uploadSignal?.aborted).toBe(true);
     expect(fetch.mock.calls.some(([url]) => url.includes('/message/'))).toBe(false);
   } finally { await endpoint.stop(); await sending; }
+});
+
+it.each(connectionFailures)('reports a $name connection by what is known about the send', async ({ fail, outcome }) => {
+  const http = createHttpHost({ host: '127.0.0.1', port: 0 }); hosts.push(http);
+  const fetch = vi.fn(async (url: string) => url.includes('/cgi-bin/message/') ? fail()
+    : { ok: true, status: 200, text: async () => '', json: async () => ({ access_token: 'synthetic', expires_in: 7200, errcode: 0 }) });
+  const endpoint = await createEndpointHarness(() => new WecomEndpoint({ id: capabilityId(rootPluginId(), adapterFeature, 'wecom'), http, config: baseConfig, fetch }), { capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  await endpoint.start();
+  try {
+    expect(await deliveryOutcome(endpoint.send({ conversation: { endpoint: { adapter: 'wecom', id: endpoint.canonicalId }, kind: 'private', id: 'user' }, payload: 'hello' }))).toMatchObject(outcome);
+    expect(fetch.mock.calls.filter(([url]) => url.includes('/message/'))).toHaveLength(1);
+  } finally { await endpoint.stop(); }
 });

@@ -1,4 +1,4 @@
-import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { endpointUnreachableError, publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /** Satori protocol helpers. Spec: https://satori.chat/zh-CN/protocol/overview.html */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -287,7 +287,7 @@ export async function callSatoriApi<T = unknown>(
     res = await fetch(url, { method: 'POST', headers, body, signal });
     text = await res.text();
   } catch (cause) {
-    throw new EndpointDeliveryError('delivery_unconfirmed', 'Satori HTTP request outcome is unknown', 'unknown', { cause });
+    throw endpointUnreachableError(cause) ?? new EndpointDeliveryError('delivery_unconfirmed', 'Satori HTTP request outcome is unknown', 'unknown', { cause });
   }
 
   if (res.status === 401) throw new Error(`Satori API 认证失败: ${text}`);

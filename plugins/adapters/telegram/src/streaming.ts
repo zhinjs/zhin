@@ -94,8 +94,10 @@ export function createTelegramStreaming(getClient: () => Pick<TelegramClientApi,
           confirmed = next;
           return acknowledgement();
         } catch (error) {
-          failure = error;
-          throw error;
+          // An earlier draft update was accepted: the reply as a whole is no longer provably unsent.
+          failure = acceptedText && error instanceof EndpointDeliveryError && error.code === 'endpoint_disconnected'
+            ? new EndpointDeliveryError('delivery_unconfirmed', error.message, 'unknown', { cause: error }) : error;
+          throw failure;
         }
       };
       return {

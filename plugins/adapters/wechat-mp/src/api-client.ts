@@ -1,4 +1,4 @@
-import { createEndpointOperation, type EndpointManagementRequest, type EndpointOperationOptions } from 'zhin.js/adapter';
+import { createEndpointOperation, endpointUnreachableError, type EndpointManagementRequest, type EndpointOperationOptions } from 'zhin.js/adapter';
 import { EventEmitter } from 'node:events';
 import type {
   ResolvedWeChatMpConfig,
@@ -100,14 +100,14 @@ export class WeChatMpApiClient extends EventEmitter {
     path: string,
     init?: Parameters<WeChatMpFetch>[1],
   ): Promise<{ readonly data: T; readonly token: string | null }> {
-    if (this.tokenExpired) await createEndpointOperation({ signal: init?.signal }).prepare(() => this.refreshAccessToken());
+    if (this.tokenExpired) await createEndpointOperation({ signal: init?.signal }).prepare(() => this.refreshAccessToken()).catch(rethrowUnreachable);
     init?.signal?.throwIfAborted();
     const token = this.#accessToken;
     const separator = path.includes('?') ? '&' : '?';
     const response = await this.fetch(
       `https://api.weixin.qq.com${path}${separator}access_token=${token}`,
       init,
-    );
+    ).catch(rethrowUnreachable);
     return { data: response.data as T, token };
   }
 
@@ -120,7 +120,7 @@ export class WeChatMpApiClient extends EventEmitter {
     if (result.errcode && TOKEN_INVALID_ERRCODES.has(Number(result.errcode))) {
       request.signal?.throwIfAborted();
       // 失败请求使用的 token 若已被其他请求换掉，直接用新 token 重试，不再重复刷新。
-      if (this.#accessToken === first.token) await createEndpointOperation(request).prepare(() => this.refreshAccessToken());
+      if (this.#accessToken === first.token) await createEndpointOperation(request).prepare(() => this.refreshAccessToken()).catch(rethrowUnreachable);
       request.signal?.throwIfAborted();
       result = await this.request<WeChatAPIResponse>(
         '/cgi-bin/message/custom/send',
@@ -160,5 +160,8 @@ export class WeChatMpApiClient extends EventEmitter {
     return Object.freeze(followers);
   }
 }
+
+/** Any other failure keeps its own evidence; the request may have left this host. */
+function rethrowUnreachable(error: unknown): never { throw endpointUnreachableError(error) ?? error; }
 
 export interface WeChatMpUploadRequest extends EndpointOperationOptions { readonly type: 'image' | 'voice' | 'video'; readonly body: unknown; }

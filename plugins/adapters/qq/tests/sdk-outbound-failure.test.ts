@@ -3,6 +3,9 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { qqDeliveryFailure } from '../src/delivery-error.js';
 import { resolveOutboundMessageId } from '../src/protocol.js';
+import { deliveryOutcome, refusedOrigin } from '../../test-utils/connection-failure.js';
+import { QqActiveMessageGate, QqPassiveReplyLedger } from '../src/passive-reply.js';
+import { sendQqMessages } from '../src/qq-send.js';
 
 it.each(['reject', 'cut', 'missing-id'])('actual SDK outbound %s submits once and cannot claim delivery', async mode => {
   let requests = 0;
@@ -52,3 +55,22 @@ it('actual SDK sends the msg_seq the Endpoint assigns to a passive reply', async
     expect(bodies[1]).toMatchObject({ msg_id: 'in-1', msg_seq: expect.any(Number) });
   } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
 });
+
+it.each([['refused', { code: 'endpoint_disconnected', disposition: 'not_sent' }, 0], ['dropped', { disposition: 'unknown' }, 1]] as const)(
+  'actual SDK reports a %s connection by what is known about the send', async (mode, outcome, submitted) => {
+    let requests = 0;
+    const server = createServer((request) => { requests++; request.socket.destroy(); });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const origin = mode === 'refused' ? await refusedOrigin() : `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const require = createRequire(import.meta.url);
+    const { Bot } = require(join(dirname(require.resolve('qq-official-bot/package.json')), 'lib/bot.js'));
+    const bot = new Bot({ mode: 'websocket', appid: 'fixture', secret: 'fixture', apiBaseUrl: origin, timeout: 1000 });
+    const ledger = new QqPassiveReplyLedger();
+    ledger.record('private', 'user', { id: 'source' });
+    try {
+      expect(await deliveryOutcome(sendQqMessages({ bot, ledger, activeGate: new QqActiveMessageGate(), log: () => undefined }, {
+        conversation: { endpoint: { id: 'qq', adapter: 'qq' }, kind: 'private', id: 'user' }, messages: ['hello'],
+      }))).toMatchObject(outcome);
+      expect(requests).toBe(submitted);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+  });

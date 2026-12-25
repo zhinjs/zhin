@@ -3,6 +3,8 @@ import { httpHostToken } from '@zhin.js/http';
 import { createHttpHost } from '@zhin.js/http/node';
 import { createAdapterHarness } from '../../test-utils/endpoint.js';
 import definition from '../adapters/onebot12/index.js';
+import { refusedOrigin } from '../../test-utils/connection-failure.js';
+import { callOneBot12Action } from '../src/protocol.js';
 
 /** The production HTTP Client and fetch run against a local synthetic platform. */
 async function fixture() {
@@ -59,3 +61,13 @@ it('HTTP scoped recall retains its source lifetime instead of waiting for the re
     h.reply(1, { message_id: 'next-id' }); await expect(next).resolves.toBe('next-id');
   } finally { await h.cleanup(); await recalling; }
 });
+
+it.each([['refused', { code: 'endpoint_disconnected', disposition: 'not_sent' }], ['dropped', { disposition: 'unknown' }]] as const)(
+  'reports a %s connection by what is known about the action', async (mode, outcome) => {
+    const server = createServer(request => { request.socket.destroy(); });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const url = mode === 'refused' ? await refusedOrigin() : `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    try {
+      await expect(callOneBot12Action({ url, action: 'send_message', params: {} })).rejects.toMatchObject(outcome);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+  });

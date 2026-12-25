@@ -1,3 +1,4 @@
+import { connectionFailures, refusedFetch } from '../../test-utils/connection-failure.js';
 import { deflateSync } from 'node:zlib';
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { describe, expect, it, vi } from 'vitest';
@@ -50,7 +51,7 @@ class FakeSocket implements LiveSocket {
   }
 }
 
-function fakeFetch(options: { selfMid?: number; sendCode?: number } = {}) {
+function fakeFetch(options: { selfMid?: number; sendCode?: number; sendFails?: (attempt: number) => Promise<void> } = {}) {
   const sends: URLSearchParams[] = [];
   const fetch: BilibiliLiveFetch = vi.fn(async (url: string, init) => {
     const ok = (data: unknown, code = 0) => ({ ok: true, status: 200, json: async () => ({ code, data }) });
@@ -69,6 +70,7 @@ function fakeFetch(options: { selfMid?: number; sendCode?: number } = {}) {
     }
     if (url.endsWith('/msg/send')) {
       sends.push(new URLSearchParams(init?.body ?? ''));
+      await options.sendFails?.(sends.length);
       return ok({}, options.sendCode ?? 0);
     }
     throw new Error(`unexpected ${url}`);
@@ -198,6 +200,24 @@ describe('BilibiliLiveEndpoint', () => {
     advance(60_000);
     await expect(endpoint.send({ conversation: conversation('5050'), payload: 'hi' })).rejects.toMatchObject({ code: 'circuit_open' });
     await endpoint.stop();
+  });
+});
+
+describe('bilibili live send outcome', () => {
+  it.each(connectionFailures)('reports a $name connection by what is known about the danmaku', async ({ fail, outcome }) => {
+    const { endpoint, sends } = await connected({}, { sendFails: fail });
+    try {
+      await expect(endpoint.send({ conversation: conversation('5050'), payload: 'hi' })).rejects.toMatchObject(outcome);
+      expect(sends).toHaveLength(1);
+    } finally { await endpoint.stop(); }
+  });
+
+  it('does not claim a partly shown reply was not sent when the platform becomes unreachable', async () => {
+    const { endpoint, sends } = await connected({}, { sendFails: async attempt => { if (attempt > 1) await refusedFetch(); } });
+    try {
+      await expect(endpoint.send({ conversation: conversation('5050'), payload: '很长的弹幕'.repeat(20) })).rejects.toMatchObject({ disposition: 'unknown' });
+      expect(sends).toHaveLength(2);
+    } finally { await endpoint.stop(); }
   });
 });
 
