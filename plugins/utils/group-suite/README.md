@@ -85,8 +85,8 @@ group-suite:
 | `checkin` / `mypoints` / `rank` | 签到、积分与排行；签到成功回复图卡（头像、今天第几个、积分与连续天数），没有渲染服务或平台不支持图片时是文字 |
 | `checkin do` / `签到` · `checkin streak` · `checkin rank` | 兼容别名：分别等同 `checkin`、`mypoints`、`rank`，方便从 `checkin <子命令>` 风格的本地签到插件迁移 |
 | `积分` / `我的积分` · `积分排行` / `排行榜` | 中文别名：分别等同 `mypoints`、`rank`（回复里出现的词都能直接当命令用）。单独的「排行」留给游戏大厅（`@zhin.js/plugin-game-hub` 的游戏排行），积分排行请用「积分排行」「排行榜」或 `rank` |
-| `stats` / `stats-week` / `stats-rank` / `mystats` | 消息统计 |
-| `stats-card` | 当日统计 HTML 图卡；没有渲染服务时走统一文本降级 |
+| `stats` / `stats-week` / `stats-rank` / `mystats` | 消息统计；中文别名依次为 `今日发言` / `本周发言` / `话唠排行` / `我的发言` |
+| `stats-card` / `群统计` | 当日统计 HTML 图卡；没有渲染服务时走统一文本降级 |
 | `teach` / `teach-regex` / `teach-list` / `forget` | 群问答（整句匹配）与管理，见下方「两套自动回复」 |
 | `keyword-add <keyword> <reply...>` / `keyword-list` / `keyword-remove <keyword>` | 当前群关键词回复（包含匹配），见下方「两套自动回复」 |
 | `welcomeMessage` | 当前群增加成员时欢迎，默认关闭，只在设置非空文本后发送 |

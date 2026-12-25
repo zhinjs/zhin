@@ -407,7 +407,7 @@ export function installChatOwnerClaim(options: Readonly<{ claim: ChatOwnerClaim;
     if (!context.hasFeature?.(commandFeatureId)) return;
     context.addFeature(commandFeatureId, 'claim', defineCommand({
       description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
-      alias: ['认领'], options: {},
+      alias: ['认领'], preferredAliasI18n: { 'zh-CN': '认领' }, menu: 'private', options: {},
       execute: async (command: CommandContext) => {
         const lease = options.snapshots.acquire();
         let resolved: ReturnType<typeof resolveFeatureChatActor>;

@@ -43,7 +43,8 @@ description: 在 Root 选择命令反馈、菜单排版和按会话区分的消�
 
 | 字段 | 含义 |
 | --- | --- |
-| `commands` / `plugins` | 本页指令／子插件的 `name`、`description` |
+| `commands` | 本页指令的 `name`、`description` |
+| `plugins` | 本页插件：`name`（实例路径）、`label`（显示名）、`category`（分类标题，同类相邻）、`phrases`（能直接发送的词）、`commandTotal`、`description` |
 | `commandTotal` / `pluginTotal` | 当前目录总数 |
 | `page` / `pages` | 当前页／总页数 |
 | `keyword` / `pluginKey` | 菜单关键词／可选的插件路径 |

@@ -54,7 +54,7 @@ function rendererFixture() {
 it('keeps the existing text menu when the renderer host is absent', async () => {
   const { index, snapshot, conversation } = fixture();
   const result = await index.dispatch({ input: '帮助', commandPrefix: '/' });
-  expect(result.value).toBe('=== 指令菜单 ===\n\n  /ping  - 测试连通性 <安全> & "可读"\n\n子插件：\n  music  (<img src=x onerror=alert(1)>)\n\n提示：使用「/帮助 <插件名>」查看子插件的指令');
+  expect(result.value).toBe('=== 指令菜单 ===\n\n  /ping  - 测试连通性 <安全> & "可读"\n  /play  - 播放');
   expect((await projectOutboundPayload(result.value, conversation, snapshot)).payload).toBe(result.value);
 });
 
@@ -63,7 +63,7 @@ it('renders the real command menu through the outbound pipeline and escapes meta
   const { index, snapshot, conversation } = fixture(renderer);
   const result = await index.dispatch({ input: '帮助', commandPrefix: '/' });
   expect(result.value).toMatchObject({ type: 'html', data: {
-    fileName: 'command-menu.png', width: 780, html: expect.stringContaining('/ping'),
+    fileName: 'command-menu.png', width: 560, html: expect.stringContaining('/ping'),
     text: expect.stringContaining('=== 指令菜单 ==='),
   } });
   const projected = await projectOutboundPayload(result.value, conversation, snapshot);
@@ -71,7 +71,9 @@ it('renders the real command menu through the outbound pipeline and escapes meta
     kind: 'base64', value: Buffer.from('png').toString('base64'), mime_type: 'image/png', file_name: 'command-menu.png',
   } } }]);
   const html = renderer.render.mock.calls[0]![0];
-  expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  const music = (await index.dispatch({ input: '帮助 music', commandPrefix: '/' })).value as { data: { html: string } };
+  expect(music.data.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  expect(music.data.html).not.toContain('<img');
   expect(html).toContain('测试连通性 &lt;安全&gt; &amp; &quot;可读&quot;');
   expect(html).not.toContain('<img');
   expect(renderer.render).toHaveBeenCalledOnce();
@@ -96,9 +98,9 @@ it.each(['failed', 'unavailable', 'text', 'url-only'] as const)('preserves exact
 it('renders empty child menus and keeps unknown plugin responses as text', async () => {
   const { index } = fixture(rendererFixture());
   expect((await index.dispatch({ input: '帮助 empty' })).value).toMatchObject({ type: 'html', data: {
-    html: expect.stringContaining('暂无指令和子插件'), text: expect.stringContaining('=== empty 指令菜单 ==='),
+    html: expect.stringContaining('暂无可用的指令'), text: expect.stringContaining('=== empty 指令菜单 ==='),
   } });
-  expect((await index.dispatch({ input: '帮助 missing' })).value).toBe('未找到插件: missing');
+  expect((await index.dispatch({ input: '帮助 missing' })).value).toBe('没有找到「missing」。发「帮助」看全部功能。');
 });
 
 it('uses the current operation view to detect rendering resources', async () => {
@@ -143,10 +145,10 @@ it.each([[95, 100], [0, 100], [100, 0]])('paginates %i commands and %i plugins w
     const text = String(value);
     expect(text).toContain(`第 ${page}/${pages} 页`);
     const cmdEntries = text.split('\n').filter(line => /^ {2}\/cmd-\d{3}/u.test(line));
-    const pluginEntries = text.split('\n').filter(line => /^ {2}plugin-\d{3}/u.test(line));
+    const pluginEntries = text.split('\n').filter(line => /^ {2}plugin-\d{3}：/u.test(line));
     expect(cmdEntries.length).toBeLessThanOrEqual(50);
     expect(pluginEntries.length).toBeLessThanOrEqual(50);
-    found.push(...[...cmdEntries, ...pluginEntries].map(line => line.trim().split(/[ (]/u)[0]!));
+    found.push(...[...cmdEntries, ...pluginEntries].map(line => line.trim().split(/[ ：]/u)[0]!));
     if (page > 1) expect(text).toContain(`上一页：/帮助 --page ${page - 1}`);
     if (page < pages) expect(text).toContain(`下一页：/帮助 --page ${page + 1}`);
   }
@@ -164,7 +166,7 @@ it('keeps the image page and failed-render text page identical for a large catal
   expect(html.match(/class="entry"/gu)).toHaveLength(95);
   expect(html).toContain('02 / 02');
   expect(html).toContain('95 条指令');
-  expect(html).toContain('100 个子插件');
+  expect(html).toContain('100 个功能');
   resources.delete(htmlRendererToken.id);
   const plain = await index.dispatch({ input: '帮助 --page 2', commandPrefix: '#' });
   expect(payload.payload).toEqual([{ type: 'text', data: { text: plain.value } }]);

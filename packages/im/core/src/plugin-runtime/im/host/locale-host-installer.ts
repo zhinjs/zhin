@@ -36,6 +36,9 @@ export function installLocaleHost(database: DatabaseHost): RootResourceInstaller
     context.addFeature(commandFeatureId, 'language', defineCommand({
       description: '设置个人语言',
       descriptionI18n: { en: 'Set your language' },
+      alias: ['切换语言'],
+      preferredAliasI18n: { 'zh-CN': '切换语言' },
+      menu: 'private',
       execute: async (command) => {
         const requested = command.args.join(' ').trim();
         const input = command.input;

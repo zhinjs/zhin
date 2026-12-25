@@ -525,18 +525,27 @@ The Sandbox that `npm create zhin-app` sets up uses `/`.
 
 ### Browse loaded commands
 
-With the Command Feature enabled, the built-in command menu responds out of the box to **`菜单`**, **`帮助`**, **`help`**, and **`menu`** (as well as `/help`, `/menu`, and `@Bot 菜单`)—no separate help plugin is needed. When total commands are **≤ 8**, the first page automatically flattens root commands so users can see them at a glance; with more than 8 commands, it browses by plugin layer and page. If the current account uses `commandPrefix: '/'`, you can also prefix these messages with `/`:
+With the Command Feature enabled, the built-in command menu responds out of the box to **`菜单`**, **`帮助`**, **`help`**, and **`menu`** (as well as `/help`, `/menu`, and `@Bot 菜单`)—no separate help plugin is needed. With **8 or fewer** available commands, the first page lists them all; with more, it lists plugins by category (Games, Entertainment, Community, Information & feeds, Utilities, …), each with up to 4 messages that work as they are. If the current account uses `commandPrefix: '/'`, you can also prefix these messages with `/`:
 
 | Message (without a prefix) | Result |
 | --- | --- |
-| `菜单` / `帮助` / `help` / `menu` | Commands, descriptions, and immediate child plugins of the root plugin (automatically flattens root commands when total ≤ 8) |
-| `菜单 rss` | Commands and immediate children of the plugin instance named `rss` |
-| `菜单 foo.bar` | Commands and children of nested plugin `bar` under `foo` |
+| `菜单` / `帮助` / `help` / `menu` | The root plugin's commands, and the plugins by category (all commands directly when there are 8 or fewer) |
+| `menu Rock Paper Scissors` | Every command and child plugin of that plugin; use its display name in any language, its instance key, or part of the name |
+| `menu Games` | The plugins of one category |
+| `菜单 foo.bar` | Opens nested plugin `bar` under `foo` by instance key |
 | `菜单 --page 2` | The second page of the root menu |
 | `菜单 rss --page 2` | The second page of the `rss` instance menu |
 | `remind --help` | A command's parameters, options, and usage, without executing it |
 
-Plugin names here are **instance keys**, not npm package names. Start with `菜单` or `help` and follow the child plugin names it returns. Only plugins whose subtree has a command you may run are listed: adapters and command-less service plugins are left out (`菜单 <instance key>` still shows them). The root menu is titled with the project's display name (`metadata.displayName`), or plain "Command menu".
+Names and categories come from `displayNameI18n` and `category` in the plugin package's `package.json#zhin.metadata`; a plugin without a name shows its instance key, one without a category is listed under Other. Only plugins whose subtree has a command you may run are listed: adapters and command-less service plugins are left out (`菜单 <instance key>` still shows them). The root menu is titled with the project's display name (`metadata.displayName`), or plain "Command menu".
+
+Command authors can make the menu more useful:
+
+- Declare a localized phrase with `alias` plus `preferredAliasI18n: { 'zh-CN': '天气' }`; the menu in that language shows it. Required parameters appear as `…`, optional ones are left out.
+- `menu: 'private'` lists the command only in private chats: for maintenance commands such as restart or account binding.
+- `menu: 'detail'` keeps the command off the overview's examples and lists it only at the end of the plugin's own page: for commands only administrators need.
+
+`menu` changes display only, never who may run the command; use `permit` for that.
 
 You can customize the primary menu keyword at the top level of the project's `zhin.config.yml`, alongside `plugins`:
 
@@ -557,7 +566,7 @@ commandSuggestion: false            # disable
 
 With `@zhin.js/components` and `@pixel.js/shotium` installed, the menu emits a styled HTML card through the unified outbound pipeline. Image-capable platforms receive a menu image; native HTML platforms follow their declared HTML policy. If rendering fails or the platform requires text or cannot accept the generated image, the original text menu is preserved. Without a renderer, it remains plain text. Browsing, prefixes and custom keywords are unchanged.
 
-Each page contains at most **30 entries**, counting commands and child plugins together. The menu shows totals, the current page and explicit previous/next messages, using the current prefix and keyword. Text fallback uses the same page; it never sends every page at once. Page numbers must be positive integers; out-of-range requests report the actual page count. Long names and descriptions in the image are limited to two lines; command help retains the full declaration.
+Each page contains at most **50 commands and 50 plugins**. The menu shows totals, the current page and explicit previous/next messages, using the current prefix and keyword. Text fallback uses the same page; it never sends every page at once. Page numbers must be positive integers; out-of-range requests report the actual page count. Long descriptions in the image are limited to three lines; command help retains the full declaration.
 
 On endpoints declaring **both native Markdown and native keyboard support**, a multi-page menu also includes a Markdown page indicator and **Previous / Next** buttons. Previous is disabled on the first page, Next on the last; a single-page menu omits the controls. Each click sends the requested page through the unified reply pipeline, preserving the custom keyword, prefix and plugin target. Callback bindings stay within the original conversation and generation; expired or retired-generation buttons cannot invoke old handlers. Endpoints missing either capability retain the textual navigation. Telegram's disabled button wire format requires Bot API 10.3+; see [DisabledButton](https://core.telegram.org/bots/api#disabledbutton).
 

@@ -1,7 +1,7 @@
 {
   "instance": {
     "chat-identity-bind": {
-      "description": "私聊发送 Console 给出的绑定码，把你的聊天身份绑定到 Console 账号",
+      "description": "后面加上网页后台给的绑定码，把聊天账号和后台账号连起来",
       "usage": "用法：{command} <绑定码>（在 Console「把聊天身份绑定到我」获取，只接受私聊）",
       "commandWord": "绑定",
       "notPrivate": "绑定只接受私聊。若刚才发送的是有效绑定码，它已作废，请在 Console 重新获取并私聊机器人发送。",
@@ -16,7 +16,7 @@
       "failed": "绑定失败：{error}"
     },
     "chat-owner-claim": {
-      "description": "尚无聊天主人时，私聊发送认领码成为全局 owner",
+      "description": "机器人还没有主人时，后面加上认领码就能成为主人",
       "usage": "用法：在私聊中直接发送「认领 <认领码>」（不需要命令前缀；码见 zhin status）。码不对时回复「认领码不正确」并计入错误次数（同一发送者 10 分钟内最多 2 次，之后暂时锁定）。",
       "inactive": "当前不接受认领：本机器人已有主人，或认领未开启。请联系主人在 Console「聊天角色」页授予角色。",
       "notPrivate": "认领只接受私聊：请在私聊中直接向机器人发送「认领 <码>」。若刚才发送的是有效认领码，它已作废，新码见 zhin status。",
@@ -308,7 +308,7 @@
       }
     },
     "restart-host-installer": {
-      "description": "安全重启 Bot 进程（需二次确认），重启完成后于当前会话回报结果（仅限全局 Bot 主人）",
+      "description": "重启机器人（只有主人能用，会先问一次）",
       "confirmPrompt": "⚠️ 将重启实例，所有会话会短暂中断。{seconds} 秒内回复 {command} 以确认。",
       "confirmMissing": "没有待确认的重启，或确认已过期；请重新发送 {command}。",
       "usage": "ℹ️ 用法：{command}，再在 {seconds} 秒内发送 {confirm} 确认。",

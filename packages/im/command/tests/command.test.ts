@@ -1670,6 +1670,8 @@ describe('内置菜单命令', () => {
     const qqGroup = childPluginId(qq, 'group');
     const slots = [
       slotFor(root, 'echo'),
+      // More than a project's few commands, so the menu lists plugins instead of every command.
+      ...Array.from({ length: 6 }, (_, i) => slotFor(root, `own${i}`)),
       createCapabilitySlot({
         owner: root,
         feature: commandFeatureId,
@@ -1724,8 +1726,8 @@ describe('内置菜单命令', () => {
     expect(text).toContain('echo');
     expect(text).toContain('ping');
     expect(text).toContain('测试连通性');
-    expect(text).toContain('qq');
-    expect(text).toContain('QQ 适配器');
+    // 没有分类的插件归「其他」，后面是能直接发的词，而不是说明。
+    expect(text).toContain('【其他】\n  QQ 适配器：status');
     expect(text).not.toContain('qq.status');
   });
 
@@ -1785,7 +1787,8 @@ describe('内置菜单命令', () => {
     const text = result.value as string;
     expect(text).toContain('#echo');
     expect(text).toContain('#ping');
-    expect(text).toContain('#菜单 <插件名>');
+    expect(text).toContain('QQ 适配器：#status');
+    expect(text).toContain('「#菜单 QQ 适配器」');
     expect(text).not.toContain('\n  echo\n');
   });
 
@@ -1795,7 +1798,7 @@ describe('内置菜单命令', () => {
     const result = await index.dispatch({ input: '菜单' });
     const text = result.value as string;
     expect(text).toContain('\n  echo\n');
-    expect(text).toContain('「菜单 <插件名>」');
+    expect(text).toContain('「菜单 QQ 适配器」');
   });
 
   it('「菜单 qq」展示 qq 插件的指令和子插件', async () => {
@@ -1843,10 +1846,10 @@ describe('内置菜单命令', () => {
     expect(first.split('\n')[0]).toBe('=== 指令菜单 ===');
     expect(first).not.toContain('root');
     const both = `${first}\n${second}`;
-    expect(both).toContain('  qq  (QQ 适配器)');
-    expect(both).toContain('  games  (games)');
-    expect(both).not.toContain('  icqq  (');
-    expect(both).not.toContain('  cache  (');
+    expect(both).toContain('  QQ 适配器：status');
+    expect(both).toContain('  games：rps');
+    expect(both).not.toContain('  icqq：');
+    expect(both).not.toContain('  cache：');
     // A project display name replaces the generic title.
     tree.set(root, { ...tree.get(root)!, metadata: { displayName: '小智' } });
     expect(((await index.dispatch({ input: '菜单' })).value as string).split('\n')[0]).toBe('=== 小智 指令菜单 ===');
@@ -1858,7 +1861,76 @@ describe('内置菜单命令', () => {
     const result = await index.dispatch({ input: '菜单 qq.group' });
     expect(result.matched).toBe(true);
     const text = result.value as string;
-    expect(text).toContain('暂无指令和子插件');
+    expect(text).toContain('暂无可用的指令');
+  });
+
+  describe('按分类列出功能', () => {
+    function catalog() {
+      const root = rootPluginId();
+      const [rps, hub, news, own] = ['rps', 'hub', 'news', 'news2'].map(key => childPluginId(root, key));
+      const named = (zh: string, en: string, category?: string) => ({ displayName: en, displayNameI18n: { 'zh-CN': zh, en }, ...(category ? { category } : {}) });
+      const nodes = [
+        [news, 'news', named('每日资讯', '60s API', 'information')], [rps, 'rps', named('石头剪刀布', 'Rock Paper Scissors', 'game')],
+        [hub, 'hub', named('游戏大厅', 'Game Hub', 'game')], [own, 'news2', named('每日资讯', '60s API')],
+      ] as const;
+      const slot = (owner: PluginId, localName: string, definition: Partial<CommandDefinition>) => createCapabilitySlot({
+        owner, feature: commandFeatureId, localName, source: `/${owner}/commands/${localName}/index.ts`,
+        definition: defineCommand({ execute: () => localName, ...definition } as Parameters<typeof defineCommand>[0]) as CommandDefinition });
+      const slots = [
+        slot(root!, 'restart', { menu: 'private', description: '重启' }),
+        slot(news!, 'approve', { alias: ['同意入群'], preferredAliasI18n: { 'zh-CN': '同意入群' }, menu: 'detail' }),
+        slot(news!, 'weather', { alias: ['天气'], preferredAliasI18n: { 'zh-CN': '天气' }, params: { city: { type: 'string' } } }),
+        slot(news!, 'weibo', { alias: ['微博热搜'], preferredAliasI18n: { 'zh-CN': '微博热搜' }, params: { limit: { type: 'number', optional: true } } }),
+        slot(news!, 'raw', {}),
+        slot(rps!, 'rps', { alias: ['玩石头剪刀布'], preferredAliasI18n: { 'zh-CN': '玩石头剪刀布' } }),
+        slot(hub!, 'games', { alias: ['游戏大厅'], preferredAliasI18n: { 'zh-CN': '游戏大厅' } }),
+        slot(own!, 'pong', {}), slot(own!, 'pong2', {}), slot(news!, 'raw2', {}),
+      ];
+      const snapshot = { generation: 1, root, config: new Map(), projections: new Map(), resources: new Map([[root, new Map()]]),
+        tree: new Map<PluginId, object>([[root, { id: root, instanceKey: 'root', packageName: 'r', packageRoot: '/', children: nodes.map(([id]) => id!) }],
+          ...nodes.map(([id, instanceKey, metadata]) => [id!, { id, instanceKey, parent: root, packageName: instanceKey, packageRoot: `/${instanceKey}`, children: [], metadata }] as const)]),
+        capabilities: new Map(slots.map(entry => [entry.id, entry])) } as unknown as RuntimeSnapshot;
+      const index = new CommandIndex(slots, snapshot, {});
+      const at = (kind: string, locale = 'zh-CN') => ({ locale, conversation: { endpoint: { id: 'ep', adapter: 'test' }, kind, id: 'g' }, sender: { id: 'm' } });
+      return async (input: string, kind = 'group', locale?: string) => (await index.dispatch({ input, source: at(kind, locale), commandPrefix: '' })).value as string;
+    }
+
+    it('显示中文名和能直接发的词；维护指令只在私聊里列出，放在最后', async () => {
+      const menu = catalog();
+      expect(await menu('菜单')).toBe([
+        '=== 指令菜单 ===', '',
+        '【游戏】', '  石头剪刀布：玩石头剪刀布', '  游戏大厅：游戏大厅', '',
+        '【资讯订阅】', '  每日资讯 (news)：微博热搜、天气 … 等 5 条', '',
+        '【其他】', '  每日资讯 (news2)：pong、pong2', '',
+        '直接发上面的词就能用，「…」处换成自己的内容；发「菜单 每日资讯 (news)」看这一项的全部指令',
+      ].join('\n'));
+      const direct = await menu('菜单', 'private');
+      expect(direct.indexOf('restart  - 重启')).toBeGreaterThan(direct.indexOf('【更多】'));
+      expect(direct.indexOf('【更多】')).toBeGreaterThan(direct.indexOf('【其他】'));
+      expect(await menu('menu', 'group', 'en')).toContain('【Games】\n  Rock Paper Scissors: rps');
+    });
+
+    it('按名字、分类和名字的一部分打开', async () => {
+      const menu = catalog();
+      const rps = await menu('菜单 rps');
+      expect(rps).toContain('=== 石头剪刀布 指令菜单 ===');
+      for (const name of ['石头剪刀布', 'Rock Paper Scissors', '剪刀布']) expect(await menu(`菜单 ${name}`)).toBe(rps);
+      const games = await menu('菜单 游戏');
+      expect(games).toContain('=== 游戏 ===');
+      expect(games).toContain('石头剪刀布：');
+      expect(games).not.toContain('60 秒');
+      expect(await menu('菜单 小游戏')).toBe(games);
+      expect(await menu('menu Games', 'group', 'en')).toContain('=== Games ===');
+      // 拉丁字母的片段不算名字的一部分（`me` 在 `Games` 里）。
+      expect(await menu('menu me', 'group', 'en')).toContain('Nothing called');
+      // 提示里给出的写法也能打开对应的那一个。
+      expect(await menu('菜单 每日资讯 (news2)')).toContain('pong2');
+      expect(await menu('菜单 每日资讯 (news)')).toContain('微博热搜');
+      const news = await menu('菜单 news');
+      expect(news.indexOf('同意入群')).toBeGreaterThan(news.indexOf('raw2'));
+      expect(await menu('菜单 游戏 --page 2')).toContain('共 1 页');
+      expect(await menu('菜单 不存在')).toContain('没有找到「不存在」');
+    });
   });
 
   it('不存在的插件 key 返回未找到', async () => {
@@ -1866,7 +1938,7 @@ describe('内置菜单命令', () => {
     const index = new CommandIndex(slots, snapshot, { keyword: '菜单' });
     const result = await index.dispatch({ input: '菜单 nope' });
     expect(result.matched).toBe(true);
-    expect(result.value).toContain('未找到插件');
+    expect(result.value).toBe('没有找到「nope」。发「菜单」看全部功能。');
   });
 
   it('自定义关键词生效', async () => {

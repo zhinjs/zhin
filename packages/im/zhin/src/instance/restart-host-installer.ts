@@ -162,8 +162,8 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
       defineCommand({
         description: messages('zh-CN')('description'),
         descriptionI18n: { en: messages('en')('description') },
-        alias: ['重启', 'reboot'],
-        params: { action: { type: 'string', optional: true, suggestions: ['confirm'] } },
+        alias: ['重启', 'reboot'], preferredAliasI18n: { 'zh-CN': '重启' }, menu: 'private',
+        params: { action: { type: 'string', optional: true } },
         options: {},
         execute: async (command: CommandContext) => {
           const locale = command.locale;
@@ -201,7 +201,7 @@ export function installRestartHost(options: InstallRestartHostOptions): RootReso
             return messages(locale)('unsupported');
           }
           const restartCommand = command.formatCommand('restart') ?? 'restart';
-          const confirmCommand = `${restartCommand} confirm`;
+          const confirmCommand = `${restartCommand} ${locale === 'zh-CN' ? '确认' : 'confirm'}`;
           const seconds = Math.round(RESTART_CONFIRM_WINDOW_MS / 1000);
           const pendingKey = `${scene.endpoint.adapter}\u0000${session.sender?.id ?? ''}`;
           const conversationKey = conversationKeyOf(scene);

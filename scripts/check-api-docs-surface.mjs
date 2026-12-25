@@ -166,7 +166,7 @@ const expectedMembers = new Map([
   ]],
   ['zhin.js/command.CommandDefinition', [
     'adapter', 'alias', 'description', 'execute', 'execution', 'options', 'params', 'permit', 'shortcut',
-    'descriptionI18n', 'preferredAliasI18n', 'match', 'reply',
+    'descriptionI18n', 'preferredAliasI18n', 'match', 'menu', 'reply',
   ]],
   ['zhin.js/command.CommandExecutionPolicy', ['cooldownMs', 'maxConcurrent', 'progressAfterMs']],
   ['zhin.js/command.CommandExecutionLimit', ['reason', 'retryAfterMs']],
