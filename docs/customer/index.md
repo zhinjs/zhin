@@ -25,7 +25,7 @@ description: "给运营和群主：不写 TypeScript，用 Console 和配置管�
 | 一个会聊天、能回答业务问题的 AI 助手 | 开发者开启 AI 后，你在 Console 里观察和止损 | 开启时需要开发者 |
 | 公告「人批了再发」、危险群管动作先审批 | 见下文 [群管、公告与审批](#group-ops) | 否 |
 
-还没决定要不要用？先打开 [在线 Demo](https://demo.zhin.dev) 看看 Console 长什么样（Demo 是只读的）。
+还没决定要不要用？先看[1 分钟演示](/getting-started/introduction#demo)，里面有 Console 的样子。
 
 ## 连上 Console {#connect-console}
 

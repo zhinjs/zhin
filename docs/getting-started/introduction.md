@@ -47,7 +47,7 @@ description: "用一页说清 Zhin.js 解决什么问题、适合谁、一个 Bo
 
 ## 三个设计取舍
 
-1. **默认轻量，按需加装。** 只装 IM 核心不到 10MB；需要 AI、图片渲染、语音时再装对应包，没有模型 Key 也能完整开发和测试。
+1. **默认轻量，按需加装。** `zhin.js` 包连同依赖不到 10MB，加上命令行和管理网关的完整项目约 100 到 200MB；需要 AI、图片渲染、语音时再装对应包，没有模型 Key 也能完整开发和测试。
 2. **按目录约定发现能力。** 把文件放进 `commands/`、`middlewares/`、`tools/` 等目录就会自动注册，不用手写冗长的注册清单。
 3. **改代码不用重启。** 保存文件后自动热重载；新代码加载失败时旧版本继续服务，不会把 Bot 弄挂（实现原理见 [Generation 生命周期](../concepts/generation-lifecycle.md)）。
 
@@ -63,4 +63,10 @@ description: "用一页说清 Zhin.js 解决什么问题、适合谁、一个 Bo
 | 写自己的命令、插件或工具 | [第一个插件](./first-plugin.md) | [definePlugin 全景](../authoring/define-plugin.md) · [命令](../authoring/commands.md) |
 | 了解内部架构或参与贡献 | [从零理解 zhin](../concepts/what-zhin-is.md) · [分层架构](../concepts/architecture.md) | [开发流程与门禁](../contributing/development.md) |
 
-不想安装？先去 [在线 Demo](https://demo.zhin.dev) 试一试。
+在犹豫用不用 Zhin.js？看[和同类框架怎么选](./comparison.md)，里面也写了它目前的短板。
+
+## 1 分钟演示 {#demo}
+
+创建项目、打开 Console、聊第一句、加一条新命令，全程不需要平台账号和模型 Key。
+
+<video controls preload="none" playsinline poster="/media/quick-start.jpg" src="/media/quick-start.mp4" style="width: 100%; border-radius: 8px"></video>

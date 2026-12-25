@@ -283,6 +283,8 @@ main 上已有的待发 changeset 不算：版本 PR 可能先把它们消费掉
 
 全量 Node 22/24/26 × Linux/Windows、覆盖率、数据库、四个平台安装、打包消费者、脚手架与文档浏览器验收保留在 `.github/workflows/full-validation.yml`，每天 02:00（Asia/Shanghai / Asia/Manila）执行，也可单独手动运行。完整发版批次也调用同一 workflow。发版批次只跑 Linux Node 24，nightly 再加其他系统和 Node 版本。nightly 只验证，不消费 changeset、不发布。
 
+另有两项检查用 npm 上已发布的版本，不用本仓库源码：`newcomer-smoke.yml` 每天在三个系统上走一遍快速开始；`memory-soak.yml` 每周六连续收发 5 小时消息，网关或实例的常驻内存在预热后再涨 40MB 以上就算失败。两者都可以手动运行，都不是 PR 必过项。
+
 ### 显式发版批次
 
 1. 在 Actions → **Build and Publish** → **Run workflow**，选择 `main`。日常 main push 不再自动更新版本 PR 或跑全量发版检查。

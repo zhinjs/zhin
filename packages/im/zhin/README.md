@@ -1,6 +1,6 @@
 # zhin.js
 
-Zhin.js **IM 核心**主入口（1.x 稳定线）：多通道 **Endpoint**、Plugin、Adapter、命令与热重载。**production 安装预算 <10MB**。
+Zhin.js **IM 核心**主入口（1.x 稳定线）：多通道 **Endpoint**、Plugin、Adapter、命令与热重载。`zhin.js` 包连同依赖的 production 安装预算 **<10MB**（不含命令行、管理网关和适配器）。
 
 AI / Agent 能力在 **`@zhin.js/agent`**（及 `@zhin.js/ai`），须显式安装或通过 `npm create zhin-app` 向导写入依赖。详见 ADR 0019（安装体积分层）。
 

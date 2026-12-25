@@ -47,7 +47,7 @@ Plain definitions live in [Core concepts at a glance](./concepts.md).
 
 ## Three design choices
 
-1. **Small by default, add what you need.** The IM core alone is under 10MB. AI, image rendering and speech are separate packages. You can build and test everything without a model key.
+1. **Small by default, add what you need.** The `zhin.js` package with its dependencies is under 10MB; a full project with the CLI and the management gateway takes about 100 to 200MB. AI, image rendering and speech are separate packages. You can build and test everything without a model key.
 2. **Capabilities are discovered from folders.** Drop a file in `commands/`, `middlewares/`, `tools/`… and it is registered — no long list of registration calls in your entry file.
 3. **No restarts while you code.** Saving a file hot-reloads the bot; if the new code fails to load, the previous version keeps serving (see [Generation lifecycle](../concepts/generation-lifecycle.md) for how it works).
 
@@ -63,4 +63,4 @@ The documentation is organized into three tracks: **Guide**, **Develop**, and **
 | Write your own commands, plugins or tools | [First plugin](./first-plugin.md) | [definePlugin overview](../authoring/define-plugin.md) · [Commands](../authoring/commands.md) |
 | Understand internals or contribute | [What zhin Is](../concepts/what-zhin-is.md) · [Layered architecture](../concepts/architecture.md) | [Development workflow](../contributing/development.md) |
 
-Don't want to install anything yet? Try the [live demo](https://demo.zhin.dev).
+Not sure Zhin.js is the right choice? See [How Zhin.js compares](./comparison.md), which also lists where it falls short today.

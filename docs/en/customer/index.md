@@ -25,7 +25,7 @@ This page is for **operators, group owners, and community / support leads**: you
 | An AI assistant that chats and answers business questions | A developer enables AI; you observe and stop it from Console | Developer for setup |
 | Announcements that only go out after a human approves; risky admin actions gated | See [Group ops, announcements and approvals](#group-ops) | No |
 
-Not sure yet? Open the [online demo](https://demo.zhin.dev) to see Console (the demo is read-only).
+Not sure yet? The [introduction](/en/getting-started/introduction) explains what Zhin.js does and who it is for.
 
 ## Connect Console {#connect-console}
 

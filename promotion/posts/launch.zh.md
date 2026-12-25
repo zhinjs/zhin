@@ -19,5 +19,5 @@ command('hello', () => 'Hello from Zhin! 👋', { description: 'Say hello' })
 ```
 
 - 文档：https://zhin.js.org
-- 在线体验：https://demo.zhin.dev
+- 1 分钟演示：https://zhin.js.org/getting-started/introduction#demo
 - GitHub：https://github.com/zhinjs/zhin

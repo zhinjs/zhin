@@ -56,6 +56,7 @@ const zhGuideSidebar: DefaultTheme.SidebarItem[] = [
     { text: 'Zhin.js 是什么', link: '/getting-started/introduction' },
     { text: '快速开始（10 分钟）', link: '/getting-started/' },
     { text: '核心概念速览', link: '/getting-started/concepts' },
+    { text: '和同类框架怎么选', link: '/getting-started/comparison' },
     { text: '运营与群管指南（无代码）', link: '/customer/' },
   ], false),
   sidebarGroup('沙盒与控制台', [
@@ -276,6 +277,7 @@ const enGuideSidebar: DefaultTheme.SidebarItem[] = [
     { text: 'What is Zhin.js', link: '/en/getting-started/introduction' },
     { text: 'Quick Start (10 min)', link: '/en/getting-started/' },
     { text: 'Core Concepts at a Glance', link: '/en/getting-started/concepts' },
+    { text: 'How Zhin.js Compares', link: '/en/getting-started/comparison' },
     { text: 'Operator & Group Admin Guide (No Code)', link: '/en/customer/' },
   ], false),
   sidebarGroup('Sandbox & Console', [

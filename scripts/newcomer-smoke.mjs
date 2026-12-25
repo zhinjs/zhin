@@ -6,7 +6,10 @@
  * 创建项目 → zhin start → 创建所有者 → Sandbox 发 /hello → 改代码热重载 → stop 后再 start。
  * 本仓库候选包的同类检查见 check-created-project.mjs；这里只看用户此刻真正装到的版本。
  *
- * 用法：node scripts/newcomer-smoke.mjs [--version=latest] [--json=结果文件]
+ * 用法：node scripts/newcomer-smoke.mjs [--version=latest] [--json=结果文件] [--soak-minutes=300]
+ *
+ * --soak-minutes 在走完上面的流程后继续收发消息这么多分钟，每分钟记一次网关和实例的常驻内存，
+ * 内存持续上涨、有消息没回或进程被重启都算失败。只支持 Linux 和 macOS。
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -21,21 +24,27 @@ const RELOADED_GREETING = 'newcomer-smoke 热重载生效';
 const OWNER = { username: 'owner', password: `Smoke-${randomBytes(12).toString('hex')}` };
 /** 清单门槛：创建项目到收到第一条回复不超过 10 分钟。 */
 const FIRST_REPLY_BUDGET_MS = 10 * 60_000;
+/** 长时间运行时，预热后允许每个进程再涨多少常驻内存。 */
+const SOAK_GROWTH_LIMIT_MB = 40;
 
-const options = { version: 'latest', json: undefined };
+const options = { version: 'latest', json: undefined, 'soak-minutes': '0' };
 for (const argument of process.argv.slice(2)) {
-  const match = /^--(version|json)=(.+)$/u.exec(argument);
-  if (!match) throw new Error(`未知参数 ${argument}；可用 --version=<npm 版本或 tag>、--json=<文件>`);
+  const match = /^--(version|json|soak-minutes)=(.+)$/u.exec(argument);
+  if (!match) throw new Error(`未知参数 ${argument}；可用 --version=<npm 版本或 tag>、--json=<文件>、--soak-minutes=<分钟>`);
   options[match[1]] = match[2];
 }
 if (!/^[\w.-]+$/u.test(options.version)) throw new Error(`版本号不合法：${options.version}`);
 
 const windows = process.platform === 'win32';
+const soakMinutes = Number(options['soak-minutes']);
+if (!Number.isInteger(soakMinutes) || soakMinutes < 0) throw new Error(`--soak-minutes 必须是非负整数：${options['soak-minutes']}`);
+if (soakMinutes > 0 && windows) throw new Error('--soak-minutes 不支持 Windows');
 // Windows 的 TEMP 常是 8.3 短路径（C:\Users\RUNNER~1\…），新人不会在那里建项目，这里展开成真实路径。
 const root = realpathSync.native(await mkdtemp(path.join(tmpdir(), 'zhin-newcomer-')));
 const project = path.join(root, 'my-bot');
 const env = { ...process.env, NO_COLOR: '1' };
 const steps = [];
+const memorySamples = [];
 let port;
 let session;
 let current;
@@ -131,7 +140,7 @@ function frameText(frame) {
 }
 
 /** 在 Sandbox 发一条消息，返回包含 expected 的回复耗时。 */
-function sandboxReply(text, expected, timeoutMs = 3_000) {
+function sandboxReply(text, expected, timeoutMs = 3_000, user = 'newcomer') {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(`ws://127.0.0.1:${port}/sandbox`, { headers: { authorization: `Bearer ${session}` } });
     const received = [];
@@ -143,7 +152,7 @@ function sandboxReply(text, expected, timeoutMs = 3_000) {
       else resolve(Date.now() - startedAt);
     };
     const timer = setTimeout(() => finish(new Error(`发送 ${text} 后 ${timeoutMs / 1000} 秒内没有收到「${expected}」，收到：${received.join(' | ')}`)), timeoutMs);
-    socket.addEventListener('open', () => socket.send(JSON.stringify({ type: 'private', id: 'newcomer', senderId: 'newcomer', text })));
+    socket.addEventListener('open', () => socket.send(JSON.stringify({ type: 'private', id: user, senderId: user, text })));
     socket.addEventListener('error', () => finish(new Error('Sandbox WebSocket 连接失败')));
     socket.addEventListener('message', (event) => {
       let frame;
@@ -159,6 +168,56 @@ const runningInstance = () => waitFor('实例运行', async () => {
   const status = JSON.parse(await zhin('status', '--json'));
   return status.gateway?.running && status.instance?.state === 'running' ? status : undefined;
 }, 90_000);
+
+/** 进程常驻内存，单位 MB。 */
+function residentMb(pid) {
+  const result = spawnSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' });
+  const kilobytes = Number(result.stdout.trim());
+  if (result.status !== 0 || !kilobytes) throw new Error(`读不到进程 ${pid} 的内存，进程可能已经退出`);
+  return kilobytes / 1024;
+}
+
+const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+
+/** 每 2 秒一条消息，200 个用户轮流发；每分钟采一次内存。 */
+async function soak(minutes) {
+  const { gateway, instance } = await runningInstance();
+  const deadline = Date.now() + minutes * 60_000;
+  let nextSample = Date.now();
+  let sent = 0;
+  let missed = 0;
+  let lastMiss = '';
+  while (Date.now() < deadline) {
+    if (Date.now() >= nextSample) {
+      const sample = { minute: Math.round((Date.now() - deadline) / 60_000) + minutes, gatewayMb: residentMb(gateway.pid), instanceMb: residentMb(instance.pid), sent, missed };
+      memorySamples.push(sample);
+      if (sample.minute % 10 === 0) console.log(`  第 ${sample.minute} 分钟：网关 ${sample.gatewayMb.toFixed(0)}MB，实例 ${sample.instanceMb.toFixed(0)}MB，已发 ${sent} 条`);
+      nextSample += 60_000;
+    }
+    sent += 1;
+    try {
+      await sandboxReply('/hello', RELOADED_GREETING, 10_000, `soak-${sent % 200}`);
+    } catch (error) {
+      missed += 1;
+      lastMiss = error.message;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  const after = await runningInstance();
+  if (after.instance.pid !== instance.pid || after.gateway.pid !== gateway.pid) throw new Error('测试期间网关或实例被重启过');
+  if (missed > 0) throw new Error(`${sent} 条消息里有 ${missed} 条没有按时回复，最后一次：${lastMiss}`);
+  // 前四分之一算预热。之后的第一段和最后一段取中位数相比，避免被单次垃圾回收的时机左右。
+  const quarter = Math.floor(memorySamples.length / 4);
+  if (quarter < 1) return `发 ${sent} 条全部回复；时间太短，不判断内存趋势`;
+  const summary = [];
+  for (const [label, key] of [['网关', 'gatewayMb'], ['实例', 'instanceMb']]) {
+    const early = median(memorySamples.slice(quarter, quarter * 2).map((sample) => sample[key]));
+    const late = median(memorySamples.slice(-quarter).map((sample) => sample[key]));
+    summary.push(`${label} ${early.toFixed(0)}MB 到 ${late.toFixed(0)}MB`);
+    if (late - early > SOAK_GROWTH_LIMIT_MB) throw new Error(`${label}内存从 ${early.toFixed(0)}MB 涨到 ${late.toFixed(0)}MB，超过允许的 ${SOAK_GROWTH_LIMIT_MB}MB`);
+  }
+  return `发 ${sent} 条全部回复，${summary.join('，')}`;
+}
 
 async function step(name, action) {
   const startedAt = Date.now();
@@ -233,6 +292,7 @@ try {
     session = await login();
     await waitFor('重启后的回复', () => sandboxReply('/hello', RELOADED_GREETING));
   });
+  if (soakMinutes > 0) await step(`连续收发 ${soakMinutes} 分钟，内存不持续上涨`, () => soak(soakMinutes));
 } catch {
   failed = true;
   for (const log of ['gateway.log', 'instance.log']) {
@@ -244,6 +304,6 @@ try {
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }).catch((error) => console.warn(`临时目录没删干净：${error.message}`));
 }
 if (options.json) {
-  await writeFile(options.json, `${JSON.stringify({ platform: process.platform, node: process.version, ok: !failed, steps }, null, 2)}\n`);
+  await writeFile(options.json, `${JSON.stringify({ platform: process.platform, node: process.version, ok: !failed, steps, ...(memorySamples.length ? { memorySamples } : {}) }, null, 2)}\n`);
 }
 process.exitCode = failed ? 1 : 0;
