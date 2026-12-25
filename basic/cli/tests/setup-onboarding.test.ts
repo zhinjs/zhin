@@ -80,19 +80,21 @@ describe('zhin setup (non-interactive)', () => {
   });
 
   it('-y --adapter asks for no credentials: they are left in .env, and a second run changes nothing', async () => {
-    const config = 'configVersion: 2\nplugins:\n  telegram: "@zhin.js/adapter-telegram"\ntelegram:\n  endpoints:\n    - id: mine\n      token: ${TELEGRAM_TOKEN}\n';
+    const config = 'configVersion: 2\nplugins:\n  tg: "@zhin.js/adapter-telegram"\ntg:\n  endpoints:\n    - id: mine\n      token: ${TELEGRAM_TOKEN}\n';
     fs.writeFileSync('zhin.config.yml', config);
-    fs.writeFileSync('.env', 'TELEGRAM_TOKEN=secret\nQQ_SECRET=kept\n');
+    fs.writeFileSync('.env', 'TELEGRAM_TOKEN=secret\nexport QQ_SECRET = kept\n');
     const { setupCommand } = await load([]);
     const prompt = vi.spyOn((await import('inquirer')).default, 'prompt').mockRejectedValue(new Error('prompted'));
     await setupCommand.parseAsync(['node', 'zhin', '-y', '--adapter', 'telegram', '--adapter', 'qq', '--skip-ai']);
     expect(prompt).not.toHaveBeenCalled();
     const saved = yaml.parse(fs.readFileSync('zhin.config.yml', 'utf8'));
-    expect(saved.telegram.endpoints).toEqual([{ id: 'mine', token: '${TELEGRAM_TOKEN}' }]);
+    expect(saved.tg.endpoints).toEqual([{ id: 'mine', token: '${TELEGRAM_TOKEN}' }]);
+    expect(saved.plugins.telegram).toBeUndefined();
+    expect(readState().steps).toMatchObject({ adapters: 'done' });
     expect(saved.plugins.qq).toBe('@zhin.js/adapter-qq');
     const env = fs.readFileSync('.env', 'utf8');
     expect(env).toContain('TELEGRAM_TOKEN=secret');
-    expect(env).toContain('QQ_SECRET=kept');
+    expect(env.match(/QQ_SECRET/gu)).toHaveLength(1);
     expect(env).toMatch(/^QQ_APP_ID=(?:""|'')?$/mu);
   });
 

@@ -303,7 +303,7 @@ export const ADAPTERS: AdapterDefinition[] = [
     docUrl: adapterDocsUrl('wecom'),
     fields: [
       { key: 'corpId', message: 'Corp ID:', required: true, envKey: 'WECOM_CORP_ID' },
-      { key: 'agentId', message: '应用 Agent ID:', required: true },
+      { key: 'agentId', message: '应用 Agent ID:', required: true, envKey: 'WECOM_AGENT_ID' },
       { key: 'agentSecret', message: '应用 Secret:', required: true, type: 'password', envKey: 'WECOM_AGENT_SECRET' },
       { key: 'token', message: '回调 Token:', required: true, type: 'password', envKey: 'WECOM_TOKEN' },
       { key: 'encodingAESKey', message: 'EncodingAESKey（43 字符）:', required: true, type: 'password', envKey: 'WECOM_AES_KEY' },
@@ -597,7 +597,13 @@ export function collectAdapterPluginManifest(result: AdapterSetupResult): Array<
 /**
  * 获取适配器配置后的简要说明（用于初始化完成提示）
  */
-export function getAdapterSetupNotes(result: AdapterSetupResult, locale: Locale = 'zh-CN'): string[] {
+/** Keys with a value in a `.env` text, in every form dotenv reads (`KEY=v`, `KEY = v`, `export KEY=v`). */
+export function filledEnvKeys(text: string): ReadonlySet<string> {
+  return new Set([...text.matchAll(/^[^\S\n]*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)[^\S\n]*=[^\S\n]*(?!""|'')\S/gmu)].map(match => match[1]!));
+}
+
+/** `envText`: the project's `.env`, whose values need no reminder. */
+export function getAdapterSetupNotes(result: AdapterSetupResult, locale: Locale = 'zh-CN', envText = ''): string[] {
   const notes: string[] = [];
   for (const instance of result.instances) {
     const context = instance.instanceKey;
@@ -632,7 +638,8 @@ export function getAdapterSetupNotes(result: AdapterSetupResult, locale: Locale 
     }
   }
 
-  const missing = Object.entries(result.envVars).filter(([, value]) => value === '').map(([key]) => key);
+  const filled = filledEnvKeys(envText);
+  const missing = Object.entries(result.envVars).filter(([key, value]) => value === '' && !filled.has(key)).map(([key]) => key);
   if (missing.length > 0) notes.push(wizardText(locale, "启动前在 .env 中填写：{v0}", [missing.join(', ')]));
 
   if (result.requiresDatabase) {

@@ -7,6 +7,7 @@ import { readApplicationPluginDeclaration, updateDotenvFile } from '@zhin.js/run
 import type { AdapterSetupResult, AISetupConfig, DatabaseConfig, InitOptions } from './types.js';
 import {
   collectAdapterPluginManifest,
+  filledEnvKeys,
   generateAdapterEnvVars,
   getAdapterDependencies,
 } from './adapter.js';
@@ -196,8 +197,8 @@ export async function appendWizardEnvVars(
   if (ai?.enabled && Object.keys(ai.providers ?? {}).length) await saveAIPlanProposal(projectDir, materializeAIPlan(ai));
   const extraFor = (existing: string) => {
     // An empty credential is a placeholder to fill in: it never blanks a value that is already there.
-    const declared = new Set([...existing.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)=/gmu)].map(match => match[1]));
-    const envVars = Object.fromEntries(Object.entries(adapters?.envVars ?? {}).filter(([key, value]) => value !== '' || !declared.has(key)));
+    const filled = filledEnvKeys(existing);
+    const envVars = Object.fromEntries(Object.entries(adapters?.envVars ?? {}).filter(([key, value]) => value !== '' || !filled.has(key)));
     return (database ? generateDatabaseEnvVars(database, locale) : '') +
       (adapters ? generateAdapterEnvVars({ ...adapters, envVars }, locale) : '') +
       (ai ? generateAIEnvVars(ai, locale) : '');

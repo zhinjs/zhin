@@ -12,6 +12,7 @@ import { globalZhinHome } from '../utils/zhin-home.js';
 import { logger } from '../utils/logger.js';
 import { findConfigFile, prepareConfigSave, readConfig } from '@zhin.js/gateway/project';
 import { withDependencyTransactionLock } from '@zhin.js/http';
+import { readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 import { installSetupDependencies, recordOnboardingSteps, setupOnboardingDeps, type SetupStepOutcomes } from './setup-onboarding.js';
 import {
   wizardText,
@@ -87,13 +88,13 @@ async function setupBootstrapFiles(cwd: string, locale: Locale = 'zh-CN', yes = 
   }
 }
 
-/** `--adapter` names whose instance already has settings (`zhin install` leaves an empty section). */
+/** Adapters with an instance, under any alias, that has settings (`zhin install` leaves an empty section). */
 function configuredAdapters(config: Record<string, unknown>): ReadonlySet<string> {
-  const instances = readPluginConfigurationMap(config);
-  return new Set(ADAPTERS.map(adapter => adapter.value).filter((value) => {
-    const section = instances[value];
-    return Boolean(section) && typeof section === 'object' && Object.keys(section as object).length > 0;
-  }));
+  const instances = readApplicationPluginDeclaration(config, 'zhin.config')?.instances ?? [];
+  return new Set(ADAPTERS.filter(adapter => instances.some(({ instanceKey, package: name }) => {
+    const section = config[instanceKey];
+    return name === adapter.package && Boolean(section) && typeof section === 'object' && Object.keys(section as object).length > 0;
+  })).map(adapter => adapter.value));
 }
 
 /** Where the runtime keeps its data when the configuration has no `database` section. */
@@ -223,11 +224,13 @@ export const setupCommand = new Command('setup')
       if (adapterValues.length) {
         // `-y` has only defaults to offer: they must not replace an adapter that is set up already.
         const configured = options.yes ? configuredAdapters(config) : new Set<string>();
-        for (const value of adapterValues.filter(item => configured.has(item))) {
+        const kept = adapterValues.filter(item => configured.has(item));
+        for (const value of kept) {
           console.log(chalk.gray(wizardText(locale, "  已有 {v0} 配置，保持不变", [value])));
         }
         const added = adapterValues.filter(item => !configured.has(item));
         if (added.length) wizardOptions.adapters = await buildDefaultAdapterSetup(added, locale, { yes: options.yes === true });
+        if (kept.some(value => !SIMULATED_ADAPTER_PACKAGES.has(ADAPTERS.find(adapter => adapter.value === value)!.package))) outcomes.adapters = 'done';
       } else if (options.adapters || all) {
         wizardOptions.adapters = await configureAdapters(locale);
       }
@@ -294,7 +297,7 @@ export const setupCommand = new Command('setup')
         }
 
         if (wizardOptions.adapters) {
-          const notes = getAdapterSetupNotes(wizardOptions.adapters, locale);
+          const notes = getAdapterSetupNotes(wizardOptions.adapters, locale, await fs.readFile(path.join(cwd, '.env'), 'utf8').catch(() => ''));
           if (notes.length > 0) {
             console.log('');
             console.log(chalk.gray(wizardText(locale, "  适配器后续步骤：")));

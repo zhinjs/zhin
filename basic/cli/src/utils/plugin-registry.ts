@@ -201,23 +201,29 @@ function matchesCategory(pkg: NpmSearchResult, wanted: string): boolean {
 /** The plugin market's index, also behind the Console market. npm search results lack its Chinese names. */
 const MARKET_INDEX_URL = 'https://zhin.js.org/plugins.json';
 
-/** Market entries in the shape of npm search results, so both go through one filter. */
+/**
+ * Market entries in the shape of npm search results, so both go through one filter. The index is
+ * rebuilt only now and then: its version, date and download counts are left out rather than shown stale.
+ */
 export function marketSearchResults(index: unknown): NpmSearchResult[] {
   const plugins = (index as { plugins?: unknown } | null)?.plugins;
   if (!Array.isArray(plugins)) throw new Error('unexpected market index');
   return plugins.filter((entry): entry is Record<string, any> => typeof entry?.name === 'string').map(entry => ({
     name: entry.name,
-    version: entry.version,
     description: entry.description,
     author: entry.author,
     keywords: Array.isArray(entry.tags) ? entry.tags.map(String) : [],
-    date: entry.lastUpdate,
-    downloads: entry.downloads?.weekly,
     zhin: { metadata: {
       displayName: entry.displayName, displayNameI18n: entry.displayNameI18n,
       descriptionI18n: entry.descriptionI18n, category: entry.category,
     } },
   }));
+}
+
+/** Adds the market's names, descriptions and category to npm results; packages only the market has come last. */
+export function withMarketMetadata(npm: readonly NpmSearchResult[], market: readonly NpmSearchResult[]): NpmSearchResult[] {
+  const byName = new Map(market.map(entry => [entry.name, entry]));
+  return mergeSearchResults([npm.map(pkg => ({ ...pkg, zhin: pkg.zhin ?? byName.get(pkg.name)?.zhin })), market]);
 }
 
 export async function marketSearch(): Promise<NpmSearchResult[]> {

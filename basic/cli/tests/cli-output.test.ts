@@ -239,10 +239,19 @@ describe('zhin packages info', () => {
     const { runPluginSearch } = await import('../src/commands/search.js');
     await runPluginSearch('签到', { limit: 20 });
     const text = stdout.join('\n');
-    expect(text).toContain('@zhin.js/plugin-checkin@1.0.0');
+    expect(text).toContain('[official] [plugin] @zhin.js/plugin-checkin\n');
     expect(text).not.toContain('plugin-rss');
     expect(stderr.join('')).toContain('部分 npm 搜索失败');
     expect(process.exitCode ?? 0).toBe(0);
+  });
+
+  it('zhin search: npm decides version and order, the market adds the localized description', async () => {
+    plugin.market = { plugins: [{ name: '@zhin.js/plugin-rss', version: '1.0.0', descriptionI18n: { 'zh-CN': '订阅推送' }, tags: [], downloads: { weekly: 900 } }] };
+    plugin.search = { 'zhin.js plugin': [{ name: 'zhin.js-lucky', version: '2.0.0' }, { name: '@zhin.js/plugin-rss', version: '1.4.0' }] };
+    const { runPluginSearch } = await import('../src/commands/search.js');
+    await runPluginSearch(undefined, { limit: 20 });
+    const text = stdout.join('\n');
+    expect(text).toMatch(/1\. .*zhin\.js-lucky@2\.0\.0[\s\S]*2\. .*@zhin\.js\/plugin-rss@1\.4\.0\n {3}订阅推送/u);
   });
 
   it('zhin search: a failing scope query keeps the text query results', async () => {
