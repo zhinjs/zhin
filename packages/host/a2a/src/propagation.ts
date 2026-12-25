@@ -477,6 +477,9 @@ export function capRemainingBudgetSnapshot(
 
 /** Aborts when the granted wall time is over. */
 export function wallTimeSignal(wallMs: number): AbortSignal {
+  if (wallMs <= 0) {
+    return AbortSignal.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  }
   return AbortSignal.timeout(Math.min(Math.max(1, Math.ceil(wallMs)), 2_147_483_647));
 }
 

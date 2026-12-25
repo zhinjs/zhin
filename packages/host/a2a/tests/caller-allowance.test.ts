@@ -90,6 +90,11 @@ describe('receiving Agent runs an A2A task within the limits its caller propagat
     await vi.waitFor(() => expect(signal.aborted).toBe(true));
   });
 
+  it('aborts immediately when remaining wallMs is zero', async () => {
+    const { signal } = await requestOf({ remainingBudget: { wallMs: 0 } });
+    expect(signal.aborted).toBe(true);
+  });
+
   it('intersects the tools of the header and the message', () => {
     const headers = new Headers({ 'X-Zhin-Authority-Ceiling': JSON.stringify({ tools: ALL }) });
     const parsed = parseInboundPropagation(headers, { message: { metadata: { zhin: { authorityCeiling: { tools: only(['grep']) } } } } });
