@@ -421,6 +421,15 @@ a2a:
         secret: ${A2A_MAILBOX_SECRET}   # optional, overrides the global secret
 ```
 
+The receiver runs the turn within the grant in the Mail. The Agent runtime enforces it; nothing is left to the model:
+
+- Tools: only the tools listed in the Authority's `tools` exist in the turn; any other is neither visible nor callable. When the sender declares no `authorityCeiling` for this remote Agent, it is granted no tool at all.
+- `modelCalls`, `tokens`: every model request is set aside before it is sent. One that does not fit is not sent, the turn ends as out of budget, and the Mail is answered `rejected`. The amount set aside is the input plus at most 4096 output tokens, so a very long last answer can exceed the grant slightly.
+- `sideEffects`: calls of tools that are not read-only; further calls are denied once they are used up. MCP tools always count, even when the upstream marks them read-only.
+- `wallMs`: the turn is cancelled when the time is over. A grant with 0 `modelCalls`, `tokens` or `wallMs` never starts.
+
+These limits only narrow: the receiver's own roles, `networkPolicy` and [`ai.budget`](../ai/agent.md#ai-budget) still apply. The regular A2A endpoint applies `X-Zhin-Authority-Ceiling` and `X-Zhin-Remaining-Budget` (or the same fields in the message metadata) the same way; an ordinary A2A client that sends neither is unaffected.
+
 `a2a.workroomCallbacks` and `a2a.workroomRemoteExecutors` were removed with ADR 0048; startup fails if either is present. See [Configuration Fields (Generated)](./generated.md) for the field list.
 
 ## ai

@@ -42,6 +42,7 @@ export function deriveSubagentPolicy(
       }
       : {}),
     ...(filesystem ? { filesystem } : {}),
+    ...(parent.allowance ? { allowance: parent.allowance } : {}),
     ...(keepShell ? { shell: Object.freeze({ ...parent.shell }) } : {}),
     ...(parent.merge
       ? {
