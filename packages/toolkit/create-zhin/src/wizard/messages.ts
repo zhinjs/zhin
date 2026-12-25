@@ -1735,6 +1735,18 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "或访问: https://pnpm.io/installation",
     "en": "Or visit: https://pnpm.io/installation"
   },
+  "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...": {
+    "zh-CN": "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...",
+    "en": "A new release is being published to npm; still missing: {v0}. This usually takes a few minutes; the install continues by itself once it is complete..."
+  },
+  "等了很久，npm 上仍没有 {v0} 的新版本，这次发布可能中断了。下面的安装如果失败，请稍后重试。": {
+    "zh-CN": "等了很久，npm 上仍没有 {v0} 的新版本，这次发布可能中断了。下面的安装如果失败，请稍后重试。",
+    "en": "npm still has no new version of {v0}; the release may have been interrupted. If the install below fails, try again later."
+  },
+  "刚发布的版本可能还没同步完，{v0} 秒后重试安装...": {
+    "zh-CN": "刚发布的版本可能还没同步完，{v0} 秒后重试安装...",
+    "en": "The new release may not have reached every npm server yet; retrying the install in {v0} seconds..."
+  },
   "执行: pnpm install": {
     "zh-CN": "执行: pnpm install",
     "en": "Running: pnpm install"

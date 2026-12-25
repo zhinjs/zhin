@@ -29,7 +29,7 @@ describe('create-zhin install', () => {
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'fs-extra'
-import { areDeclaredDependenciesInstalled, findIgnoredBuildPlaceholders, installDependencies, reportScaffoldReleaseShortfalls } from '../src/install.js'
+import { areDeclaredDependenciesInstalled, findIgnoredBuildPlaceholders, installDependencies, reportScaffoldReleaseShortfalls, waitForScaffoldRelease } from '../src/install.js'
 
 describe('installDependencies outcome (#1250)', () => {
   const dirs: string[] = []
@@ -69,6 +69,17 @@ describe('installDependencies outcome (#1250)', () => {
     expect(output).toContain('cpu-features, node-pty')
     expect(output).toContain('ERR_PNPM_IGNORED_BUILDS')
     expect(output).not.toContain('依赖安装失败')
+  })
+
+  it('retries an install with missing dependencies only as often as asked', async () => {
+    const dir = await project(false, 'allowBuilds:\n  esbuild: true\n')
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    let runs = 0
+    const outcome = await installDependencies(dir, 'zh-CN', () => { runs += 1; if (runs < 3) throw new Error('ETARGET') }, [0, 0])
+    expect([outcome, runs]).toEqual(['ok', 3])
+    runs = -10
+    await expect(installDependencies(dir, 'zh-CN', () => { runs += 1; throw new Error('ETARGET') }, [0])).rejects.toThrow('ETARGET')
+    expect(runs).toBe(-8)
   })
 
   it('still fails when dependencies are missing', async () => {
@@ -163,5 +174,86 @@ describe('reportScaffoldReleaseShortfalls', () => {
     const rows = await reportScaffoldReleaseShortfalls(dir, 'zh-CN', { lookup: async name => registry[name], now: () => NOW, log: line => lines.push(line) })
     expect(rows).toMatchObject([{ name: 'zhin.js', target: '1.11.1', cooldown: false }])
     expect(lines.join('\n')).toContain('zhin.js 未达到目标版本 1.11.1')
+  })
+})
+
+describe('waitForScaffoldRelease', () => {
+  const dirs: string[] = []
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await Promise.all(dirs.splice(0).map(dir => fs.remove(dir)))
+  })
+  const release = (latest: string) => ({ tags: { latest }, time: { [latest]: '2026-12-25T07:00:00Z' } })
+
+  async function scaffold(): Promise<string> {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'create-zhin-release-'))
+    dirs.push(dir)
+    await fs.writeJson(path.join(dir, 'package.json'), {
+      dependencies: { 'zhin.js': '^1.11.27', '@zhin.js/cli': '^1.10.26', '@zhin.js/adapter-sandbox': '^1.3.32', chalk: '^6.0.0' },
+    })
+    return dir
+  }
+
+  it('waits until npm serves the CLI and adapters of this release, asking only for what is missing', async () => {
+    const dir = await scaffold()
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    let polls = 0
+    const asked: string[] = []
+    await waitForScaffoldRelease(dir, 'zh-CN', {
+      lookup: async (name) => {
+        asked.push(name)
+        if (name === '@zhin.js/cli') return release(polls < 2 ? '1.10.25' : '1.10.26')
+        return release('1.3.32')
+      },
+      sleep: async () => { polls += 1 },
+    })
+    expect(polls).toBe(2)
+    expect(asked).toEqual(['@zhin.js/cli', '@zhin.js/adapter-sandbox', '@zhin.js/cli', '@zhin.js/cli'])
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log.mock.calls[0]![0]).toContain('新版本正在发布到 npm，还差 @zhin.js/cli。')
+  })
+
+  it('keeps waiting when a lookup fails after the release was seen', async () => {
+    const dir = await scaffold()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const cli = [release('1.10.25'), undefined, release('1.10.25'), release('1.10.26')]
+    const sleep = vi.fn(async () => {})
+    const waited = await waitForScaffoldRelease(dir, 'zh-CN', {
+      lookup: async name => (name === '@zhin.js/cli' ? cli.shift() : release('1.3.32')),
+      sleep,
+    })
+    expect(waited).toBe(true)
+    expect(sleep).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not wait for a published version that `latest` was moved back from', async () => {
+    const dir = await scaffold()
+    const time = { '1.10.26': '2026-12-25T07:00:00Z', '1.3.32': '2026-12-25T07:00:00Z' }
+    const sleep = vi.fn(async () => {})
+    expect(await waitForScaffoldRelease(dir, 'zh-CN', { lookup: async () => ({ tags: { latest: '1.0.0' }, time }), sleep })).toBe(false)
+    expect(sleep).not.toHaveBeenCalled()
+  })
+
+  it('goes on at once when the release is complete or the registry gives no answer', async () => {
+    const dir = await scaffold()
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const sleep = vi.fn(async () => {})
+    const lookups = [
+      async () => release('9.0.0'),
+      async () => undefined,
+      async () => null,
+      async () => { throw new Error('offline') },
+    ]
+    for (const lookup of lookups) expect(await waitForScaffoldRelease(dir, 'zh-CN', { lookup, sleep })).toBe(false)
+    expect(sleep).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('stops waiting after the time limit', async () => {
+    const dir = await scaffold()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const sleep = vi.fn(async () => {})
+    await waitForScaffoldRelease(dir, 'zh-CN', { lookup: async () => release('1.0.0'), sleep, timeoutMs: 60_000, pollMs: 15_000 })
+    expect(sleep).toHaveBeenCalledTimes(4)
   })
 })
