@@ -410,7 +410,8 @@ export async function prepareAccountKey(
       ...(source ? {
         ...identity(current),
         // Only an exact malformed migration value proves that this fingerprint is synthetic.
-        ...(exactTemplateRepair ? { materialFingerprint: undefined } : {}),
+        // A confirmed replacement takes the identity of whatever the reference resolves to next.
+        ...(exactTemplateRepair || input.replace ? { materialFingerprint: undefined } : {}),
         source,
       } : { key: material.key!, materialFingerprint: fingerprint! }),
     },

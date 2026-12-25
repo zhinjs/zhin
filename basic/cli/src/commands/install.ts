@@ -101,6 +101,11 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
 
     if (options.dryRun) {
       output.line('🧪 dry-run：不会安装依赖，也不会修改配置。');
+      if (shouldEnable && pluginName === '@zhin.js/agent') {
+        output.line('将安装: @zhin.js/agent 及 AI 依赖（ai、zod、@zhin.js/tool；已安装的跳过）');
+        output.line('将启用 AI: 合并 package.json 的 zhin.features，并在配置文件写入 ai 段（已有的 ai 段保留，只开启 enabled）');
+        return;
+      }
       output.line(`将执行: pnpm ${installArgs.join(' ')}`);
       if (shouldEnable && pluginName && enablePreview) {
         output.line(`将启用: ${enablePreview.message}`);

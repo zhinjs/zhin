@@ -643,7 +643,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     } catch (error) { resolutionError = error; }
     if (pkg) {
       try {
-        if (pkg.packageJson.zhin.type !== 'plugin') throw new Error(`${packageName} is a Feature package, not a Plugin`);
+        if (pkg.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version: pkg.packageJson.version ?? null, error: `${packageName} is a Feature package, not a Plugin`, pkg };
         // An entry-less Plugin has no entry file; its manifest alone makes it a Plugin.
         if (pkg.packageJson.zhin.entry !== undefined) await access(join(pkg.root, pkg.packageJson.zhin.entry));
         return { installed: true, plugin: true, version: pkg.packageJson.version ?? null, error: undefined, pkg };
@@ -662,7 +662,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     try {
       const activeResolver = resolver ?? await this.#getResolver();
       const installedPackage = await this.#loadInstalledDirectory(directory, activeResolver);
-      if (installedPackage.packageJson.zhin.type !== 'plugin') throw new Error(`${packageName} is a Feature package, not a Plugin`);
+      if (installedPackage.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version, error: `${packageName} is a Feature package, not a Plugin` };
       const entry = installedPackage.packageJson.zhin.entry;
       if (entry !== undefined) await access(join(installedPackage.root, entry));
       const declarationMissing = resolutionError instanceof PackageResolutionError && resolutionError.message.includes('does not declare');
@@ -952,7 +952,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       completed.push('dependency-install');
       const installed = await this.#installed(spec.name);
       if (!installed.installed) throw new Error('Package manager completed but the installed package is unavailable');
-      if (installed.error) throw new Error(installed.error);
+      // Installed as a plain dependency (`--no-enable`, updates), a Feature package needs no Plugin manifest.
+      if (installed.error && !(options.enable === false && 'feature' in installed)) throw new Error(installed.error);
       let needsConfiguration: GatewayPluginConfigurationNeed | undefined;
       if (options.enable !== false && installed.plugin) {
         if (options.saveDev) throw new Error('Runtime plugins must be production dependencies; use installation without --save-dev');
@@ -1016,22 +1017,28 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const ai = { enabled: true as const, sessions, context, agent: { ...agent, execAllowlist: [...agent.execAllowlist] } };
     const spec = npmSpec(request);
     const base = await this.planInstall(request, { enable: false });
+    const declared = (await configuration.document.read()).document.ai;
+    if (declared !== undefined && declared !== null && (typeof declared !== 'object' || Array.isArray(declared))) throw new Error('配置文件的 ai 段必须是对象，请先改正再安装');
     const plan: PluginInstallPlan = Object.freeze({ ...base, restartRequired: true, changes: Object.freeze({
       packageManifest: 'unchanged' as const,
-      config: (await configuration.document.read()).document.ai === undefined ? 'create-entry' as const : 'unchanged' as const,
+      config: declared === undefined || declared === null ? 'create-entry' as const : 'unchanged' as const,
     }) });
     const { project } = await this.#project();
     const vendored = await readVendorManifest(this.#root);
+    // #1250: follow the project's own style when its Zhin packages are pinned to exact versions.
+    // pnpm ignores --save-exact for a range, so the range's own version is what gets pinned.
+    const exact = projectPinsExactZhinVersions(project);
     const sources: string[] = [];
+    let moveToProduction = false;
     for (const [name, range] of Object.entries(wizard.collectWizardDependencies({ ai }))) {
       const requested = name === spec.name ? spec.version : undefined;
       if (requested === undefined && project.dependencies?.[name] !== undefined && (await this.#installed(name)).installed) continue;
-      sources.push(vendoredInstallSource(vendored, name, requested) ?? `${name}@${requested ?? range}`);
+      const version = requested ?? (exact && name.startsWith('@zhin.js/') ? range.replace(/^[~^]/u, '') : range);
+      sources.push(vendoredInstallSource(vendored, name, requested) ?? `${name}@${version}`);
+      moveToProduction ||= project.devDependencies?.[name] !== undefined;
     }
     if (sources.length) {
-      // #1250: follow the project's own style when its Zhin packages are pinned to exact versions.
-      const exact = projectPinsExactZhinVersions(project);
-      await this.#pnpm(['add', ...(exact ? ['--save-exact'] : []), ...sources]);
+      await this.#pnpm(['add', ...(moveToProduction ? ['--save-prod'] : []), ...(exact ? ['--save-exact'] : []), ...sources]);
     }
     completed.push('dependency-install');
     if (!(await this.#installed(spec.name)).installed) throw new Error('Package manager completed but the installed package is unavailable');

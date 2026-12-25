@@ -338,6 +338,38 @@ it('does not replace a disconnected account identity with an unverified differen
   } finally { await fixture.close(); }
 });
 
+it('takes the identity of an environment expression that replaces a stored key', async () => {
+  const fixture = await setup('api-key');
+  fixture.resolveSource.mockImplementation(() => fixture.environment.key);
+  try {
+    await fixture.host.putKey({ account: fixture.account, key: 'first-key', expectedRevision: 0, authContractVersion: '1' });
+    await fixture.host.putKey({ account: fixture.account, key: '${SYNTHETIC:-fallback}', expectedRevision: 1, authContractVersion: '1', replace: true });
+    expect(await fixture.host.createPort(fixture.execution).authorize(fixture.request())).toMatchObject({ token: 'environment-key-one' });
+    expect(await fixture.host.status(fixture.account)).toMatchObject({ status: 'ready' });
+  } finally { await fixture.close(); }
+});
+
+it.each(['putKey', 'committed'] as const)('forgets the failures of the previous key once another is saved (%s)', async via => {
+  const cleared: string[] = [];
+  const journal = { record: vi.fn(), get: () => undefined, clear: (source: string) => { cleared.push(source); } } as unknown as InferenceFailureJournal;
+  const fixture = await setup('api-key', undefined, { failureJournal: () => journal });
+  try {
+    await fixture.host.putKey({ account: fixture.account, key: 'mistyped-key', expectedRevision: 0, authContractVersion: '1' });
+    await fixture.host.observeCalls(fixture.account, async () => new Response('', { status: 401 }))('https://provider.example/v1/request');
+    expect(await fixture.host.status(fixture.account)).toMatchObject({ lastCall: { status: 401 } });
+    cleared.length = 0;
+    const input = { account: fixture.account, key: 'right-key', expectedRevision: 1, authContractVersion: '1', replace: true };
+    if (via === 'putKey') await fixture.host.putKey(input);
+    else {
+      const write = await fixture.host.prepareKey(input);
+      expect(await fixture.repo.commitCredential({ rootId: '/root', write })).toEqual({ status: 'committed' });
+      await fixture.host.committed({ graph: fixture.graph, removedAccounts: [], credentials: [write] });
+    }
+    expect((await fixture.host.status(fixture.account)).lastCall).toBeUndefined();
+    expect(cleared.sort()).toEqual(['account', 'model']);
+  } finally { await fixture.close(); }
+});
+
 it('keeps a successful refresh result when releasing its Driver lease fails', async () => {
   const fixture = await setup('oauth');
   fixture.release.mockRejectedValue(new Error('synthetic cleanup failure'));

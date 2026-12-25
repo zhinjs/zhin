@@ -191,6 +191,10 @@ describe('install diagnostics (#1250 install-failure-debug-lines)', () => {
       setCliFlags({ verbose: true });
       await installCommand.parseAsync(['node', 'install', 'left-pad', '--dry-run']);
       expect(diagnostics()).toHaveLength(2);
+      printed.length = 0;
+      await installCommand.parseAsync(['node', 'install', '@zhin.js/agent', '--dry-run']);
+      expect(printed.join('\n')).toContain('写入 ai 段');
+      expect(printed.join('\n')).not.toContain('将声明插件实例');
     } finally {
       setCliFlags({ verbose: false });
     }
