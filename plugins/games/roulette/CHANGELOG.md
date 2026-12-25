@@ -1,5 +1,19 @@
 # @zhin.js/plugin-roulette
 
+## 0.1.53
+
+### Patch Changes
+
+- dca4baf: fix(games): on platforms without buttons every game card numbers its options from 1 and the printed numbers work (`fallback.numbering: 'own'`); a bystander's 「1」 no longer joins a dungeon party; 「不玩了」, 「退出」 and 「再来一局」 work without the command; a busy player is named with the game they are in instead of blaming the sender; wrong-length words during idiom chain and riddles are ordinary chat; game texts no longer show raw Markdown marks. Games outside this repository: keyboards from `buildChoiceKeyboard` / `buildGridKeyboard` print the numbers of their own map, so resolve typed numbers with `buildChoiceFallbackMap` + `resolveGameTextPayload`; end-of-game buttons are offered by their text only
+- f6ddaef: 修正 README 里照着做会出错的说明：平台群主、管理员要先被授予 zhin 聊天角色；手动安装 AI 要声明 `@zhin.js/tool`；功能覆盖存在项目数据库里，不再写进配置文件的 `overrides`；示例配置改为 `configVersion: 2`；数据库列类型改为实际支持的名称。
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/plugin-game-hub@1.1.64
+
 ## 0.1.52
 
 ### Patch Changes

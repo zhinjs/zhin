@@ -1,5 +1,26 @@
 # create-zhin-app
 
+## 1.3.27
+
+### Patch Changes
+
+- b64284c: Fix several commands that reported success or asked questions they should not:
+
+  - `zhin setup -y --adapter <name>` and `create-zhin-app -y --adapter <name>` no longer prompt. Credentials stay empty in `.env` and are listed at the end; an adapter that is already configured, and values already in `.env`, are kept.
+  - `zhin install zhin.js-<name>` declares the plugin under a valid alias (`<name>`), never one the runtime rejects.
+  - `zhin create tool` and `zhin new` declare `@zhin.js/tool` and `@zhin.js/skill` as required peers, so an app that installs the plugin gets them and starts. The plugin check reports required Features that are only optional peers, and the startup error names the `pnpm add` command that fixes it.
+  - New projects and `zhin new` plugins use the same `@types/node` range, so a workspace plugin no longer installs a second copy of the Zhin packages.
+  - `zhin search` also reads the marketplace index, so Chinese names and descriptions match.
+
+- e97b936: 发版期间创建项目不再失败：同一次发布的 CLI、Agent 或适配器还没在 npm 上架时，安装前会提示并等待，上架后自动继续。
+- 69ab28d: fix(cli): `zhin setup --enable-ai` no longer replaces the project's `database` or its existing `ai` settings, installs Feature packages such as `@zhin.js/agent` without an error, and a failed install rolls back even when the lockfile was older than package.json; the interactive database step first offers to keep the database in use
+- Updated dependencies [b457d14]
+- Updated dependencies [b64284c]
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/runtime@1.9.5
+  - @zhin.js/kernel@1.8.7
+
 ## 1.3.26
 
 ### Patch Changes

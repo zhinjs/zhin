@@ -1,5 +1,37 @@
 # @zhin.js/agent
 
+## 1.12.6
+
+### Patch Changes
+
+- 78e7900: fix(a2a): 接收方真正执行远程调用随信给出的工具范围和预算（`modelCalls`、`tokens`、`sideEffects`），与文档一致；此前只执行时长和网络范围。发送方没有给远程 Agent 声明工具范围时，这一轮不再有任何工具；回给发送方的用量改为实际用量。需要同时升级 `@zhin.js/a2a` 和 `@zhin.js/agent`。
+- b457d14: `ai.access` 覆盖所有聊天入口，并收紧各角色的默认权限。升级前请检查这段配置：
+
+  - `whitelist` 按 `users` 或 `groups` 命中任一放行，`closed` 对所有人关闭（主人也不例外，用白名单时请把自己的 id 写进 `users`）。私聊、@、插话、直播间和群事件唤醒都遵守；被拒绝的私聊回复 `denyMessage`，群里不回复。`mode` 写错时按 `closed` 处理并在启动日志提示。
+  - AI 读取项目配置文件需要全局主人的权限。
+  - 修改机器人资料需要 zhin 聊天角色；没有角色的成员直接被拒绝，不再弹审批。
+
+- 92f1441: fix(ai): AI can be set up from the Console alone. Installing `@zhin.js/agent` (Console or `zhin install`) now adds the AI stack, its Features and an `ai` section instead of failing with "is a Feature package"; `/key/prepare` takes `replace: true` so a mistyped or rotated API key can be replaced after confirmation; a model service with missing or invalid options (e.g. no `baseUrl`) is refused with 400 and the option's path instead of 503
+- f6ddaef: 修正 README 里照着做会出错的说明：平台群主、管理员要先被授予 zhin 聊天角色；手动安装 AI 要声明 `@zhin.js/tool`；功能覆盖存在项目数据库里，不再写进配置文件的 `overrides`；示例配置改为 `configVersion: 2`；数据库列类型改为实际支持的名称。
+- Updated dependencies [78e7900]
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [f6ddaef]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/ai@1.9.26
+  - @zhin.js/core@1.16.5
+  - @zhin.js/database@1.2.15
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/permission@1.3.17
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
 ## 1.12.5
 
 ### Patch Changes
