@@ -1,5 +1,13 @@
 # @zhin.js/handler
 
+## 1.1.37
+
+### Patch Changes
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+
 ## 1.1.36
 
 ### Patch Changes

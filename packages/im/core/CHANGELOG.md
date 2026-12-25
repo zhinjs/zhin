@@ -1,5 +1,35 @@
 # @zhin.js/core
 
+## 1.16.4
+
+### Patch Changes
+
+- d6f6d7c: feat(ai): price every model request, split the spend by customer and refuse requests past `ai.budget` limits; the ledger lives in the project database, so several instances share one limit; scheduled jobs in a SQL database now keep the chat they were created in, so a due run also re-reads the creator's current role as documented
+- 801ea11: fix(console): instance RPCs answer an exhausted SQLite busy retry with `503 database_busy` and `Retry-After`, like the management gateway, instead of the raw driver error
+
+  Approving or rejecting a friend / group request also no longer reports a failure when the platform accepted it and only the inbox row could not be updated.
+
+  A committed Console schema change is no longer reported as failed when only re-reading the tables fails afterwards.
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [a596d27]
+  - @zhin.js/database@1.2.14
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/command@1.5.17
+  - @zhin.js/component@1.2.16
+  - @zhin.js/adapter@1.6.24
+  - @zhin.js/handler@1.1.37
+  - @zhin.js/middleware@1.1.38
+  - @zhin.js/permission@1.3.16
+
 ## 1.16.3
 
 ### Patch Changes
