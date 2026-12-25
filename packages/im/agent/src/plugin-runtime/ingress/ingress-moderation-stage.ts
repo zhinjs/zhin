@@ -1,4 +1,4 @@
-import { readOperationSession, untrustedContent } from '@zhin.js/core';
+import { literalText, readOperationSession, untrustedContent } from '@zhin.js/core';
 import type { HostMailbox } from '../../collaboration/host-mailbox.js';
 import type { ImRuntime, Message } from '@zhin.js/core/runtime';
 import type { ConversationRef } from '@zhin.js/im';
@@ -243,7 +243,8 @@ export function createSessionEventDispatcher(input: Readonly<{
         adapter: target.platform,
         endpointKey,
         conversation: { kind: target.scope, id: target.id },
-        content: text,
+        // Titles and notes come from chat; the event template has its own `{…}` variables.
+        content: literalText(text),
       });
       return { status: 'sent' as const, ...(result.messageId ? { messageId: result.messageId } : {}) };
     },
@@ -368,7 +369,7 @@ export function createMemberLifecycle(input: Readonly<{
       // into it are data, sent as untrusted text so `${bot.menu}` in a nickname stays as written.
       const content = welcomePartsContent(parts);
       if (content.length === 0) return { status: 'suppressed' as const };
-      return deliveryOutcomeFromReceipt(await im.send({ conversation, requester: rootPluginId(), content }));
+      return deliveryOutcomeFromReceipt(await im.send({ conversation, requester: rootPluginId(), operatorTemplate: true, content }));
     },
     onSpoke,
   });

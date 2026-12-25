@@ -13,7 +13,7 @@ export type ImJobNotify = Extract<JobNotify, { channel: 'im' }>;
 export interface NotificationRouterDeps {
   resolveAdapter: (platform: string) => { sendMessage: (opts: SendOptions) => Promise<string> } | undefined;
   /** 优先经 sendProactive 出站；未注入时回退 resolveAdapter.sendMessage */
-  sendIm?: (notify: ImJobNotify, content: string, source?: string, options?: Readonly<{ locale?: Locale }>) => Promise<void | DeliveryReceipt>;
+  sendIm?: (notify: ImJobNotify, content: string, source?: string, options?: Readonly<{ locale?: Locale; template?: boolean }>) => Promise<void | DeliveryReceipt>;
   /** M4 注入 HA REST；M3 未配置时仅记日志 */
   callHaService?: (service: string, target?: string, data?: unknown) => Promise<void>;
 }
@@ -25,6 +25,8 @@ export interface DeliverParams {
   label?: string;
   source?: string;
   locale?: Locale;
+  /** `content` is an operator's message template; anything else (tool, webhook, model output) is sent as written. */
+  template?: boolean;
 }
 
 export interface DeliverResult {
@@ -97,7 +99,7 @@ export function imNotifyToSendOptions(notify: ImJobNotify, content: string, loca
 }
 
 export function createNotificationRouter(deps: NotificationRouterDeps) {
-  async function deliverIm(notify: ImJobNotify, content: string, source?: string, locale?: Locale): Promise<DeliverResult> {
+  async function deliverIm(notify: ImJobNotify, content: string, source?: string, locale?: Locale, template?: boolean): Promise<DeliverResult> {
     const scene = notify.target.scene;
     if (!scene.platform || !scene.endpointKey || !scene.sceneId) {
       logger.warn(formatCompact({
@@ -116,7 +118,7 @@ export function createNotificationRouter(deps: NotificationRouterDeps) {
     }
     let receipt: void | DeliveryReceipt = undefined;
     if (deps.sendIm) {
-      receipt = await deps.sendIm(notify, content, source, { locale });
+      receipt = await deps.sendIm(notify, content, source, { locale, ...(template ? { template } : {}) });
     } else {
       await adapter!.sendMessage(imNotifyToSendOptions(notify, content, locale));
     }
@@ -152,7 +154,7 @@ export function createNotificationRouter(deps: NotificationRouterDeps) {
         return { delivered: true, channel: 'ha' };
       }
       case 'im':
-        return deliverIm(notify, content, params.source, params.locale);
+        return deliverIm(notify, content, params.source, params.locale, params.template);
     }
   }
 

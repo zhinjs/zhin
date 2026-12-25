@@ -17,6 +17,7 @@ import { reminderServiceToken } from './src/runtime.js';
 
 export default definePlugin<ReminderConfig>({
   name: 'reminder',
+  messageTemplates: false,
   requires: [databaseHostToken, outboundHostToken],
   capabilityGraph: definePluginCapabilityGraph({
     provides: [

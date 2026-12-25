@@ -32,6 +32,7 @@ import { RuntimeRequest, type IncomingRequest, type Request } from '../../reques
 import type { EndpointEventContext } from '../../side-event/base.js';
 import { RuntimeSystemEvent, type IncomingSystemEvent, type SystemEvent } from '../../system-event.js';
 import {
+  literalText,
   RuntimeMessage,
   type CapturedEndpointOperation,
   type Message,
@@ -621,7 +622,7 @@ export async function runInboundMiddlewareAndSpine(
           if (!downstream?.dispatch.matched) diagnostics?.route('middleware');
           return {
             dispatch: downstream?.dispatch.matched ? downstream.dispatch : { matched: true, command: 'middleware', owner },
-            reply: { owner, content: text },
+            reply: { owner, content: literalText(text) },
           };
         },
         replace: (owner, value, downstream): InboundOutcome => {
@@ -692,12 +693,12 @@ export async function dispatchInboundHandlers({
       if (text === undefined) return false;
       if (payload instanceof RuntimeMessage) {
         reportInboundOutcome(payload, { outcome: 'refused', reason: 'user_facing_error', stage: 'handlers', owner });
-        await bindOperationInput(payload, owner, snapshot).$reply(text);
+        await bindOperationInput(payload, owner, snapshot).$reply(literalText(text));
         return true;
       }
       const conversation = (payload as Notice | Request | undefined)?.conversation;
       if (!conversation) return false;
-      await deliver({ conversation, requester: owner, content: text }, snapshot);
+      await deliver({ conversation, requester: owner, content: literalText(text) }, snapshot);
       return true;
     },
   };

@@ -89,7 +89,7 @@ export class FakeDatabaseRootHost implements DatabaseHost {
 export interface FakeOutboundCall {
   readonly kind: 'send' | 'sendTarget' | 'addReaction' | 'removeReaction' | 'recall' | 'edit' | 'typing';
   readonly input: unknown;
-  /** Present for `sendTarget`: the sending plugin, as bound by the real facade. */
+  /** Present for `send` and `sendTarget`: the sending plugin, as bound by the real facade. */
   readonly requester?: PluginId;
   readonly id: string | null;
 }
@@ -118,7 +118,7 @@ export class FakeOutboundRootHost implements OutboundRootHost {
     return Promise.resolve(id);
   }
 
-  send(input: OutboundSendInput): Promise<string | null> { return this.#record('send', input); }
+  send(input: OutboundSendInput, requester?: PluginId): Promise<string | null> { return this.#record('send', input, requester); }
   sendTarget(target: DeliveryTarget, content: unknown, requester: PluginId, options?: Readonly<{ locale?: Locale }>): Promise<string | null> {
     return this.#record('sendTarget', { target, content, ...(options?.locale ? { locale: options.locale } : {}) }, requester);
   }

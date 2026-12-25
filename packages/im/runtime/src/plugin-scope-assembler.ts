@@ -218,6 +218,7 @@ export class PluginScopeAssembler {
     let metadata: PluginDefinition['metadata'];
     let configUpdate: PluginConfigUpdateDeclaration | undefined;
     let declaredCapabilityGraph: PluginCapabilityGraphDeclaration | undefined;
+    let messageTemplates: boolean | undefined;
     // Schema composition is Host-owned even when Plugin execution is isolated.
     // Commit the validated JSON declaration with both kinds of Plugin snapshot.
     const configSchema = this.configResolver.schema?.(node);
@@ -253,6 +254,7 @@ export class PluginScopeAssembler {
       }
       if (prepared.handoff) this.#handoffs.add(prepared.handoff);
       metadata = mergePluginMetadata(manifest, prepared.descriptor.metadata, node.id);
+      messageTemplates = prepared.descriptor.messageTemplates;
       if (prepared.descriptor.capabilityGraph !== undefined) {
         declaredCapabilityGraph = prepared.descriptor.capabilityGraph;
       }
@@ -287,6 +289,7 @@ export class PluginScopeAssembler {
         throw new TypeError(`${node.package.name} does not default-export a Plugin definition`);
       }
       metadata = mergePluginMetadata(manifest, definition.metadata, node.id);
+      messageTemplates = definition.messageTemplates;
       if (definition.configUpdate !== undefined) configUpdate = freezePluginConfigUpdate(definition.configUpdate);
       if (definition.capabilityGraph !== undefined) declaredCapabilityGraph = definition.capabilityGraph;
       for (const token of definition.requires ?? []) {
@@ -379,6 +382,7 @@ export class PluginScopeAssembler {
       metadata,
       ...(configSchema ? { configSchema } : {}),
       ...(configUpdate ? { configUpdate } : {}),
+      ...(messageTemplates === false ? { messageTemplates } : {}),
       ...(hasCapabilityGraph ? { capabilityGraph: mergedCapabilityGraph } : {}),
     }));
     this.config.set(node.id, config);

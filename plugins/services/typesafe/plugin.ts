@@ -4,6 +4,7 @@ import { typeSafeProvider } from './src/provider.js';
 
 export default definePlugin({
   name: 'typesafe',
+  messageTemplates: false,
   setup(context) {
     provideAiProviders(context.resources, [typeSafeProvider]);
   },

@@ -13,6 +13,7 @@ import { moderationEngineStore } from './src/runtime.js';
 
 export default definePlugin({
   name: 'content-moderation',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [moderationEngineStore, pluginConsoleRpcToken],
     injects: [

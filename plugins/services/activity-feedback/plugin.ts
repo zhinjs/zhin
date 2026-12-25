@@ -35,6 +35,7 @@ const activityFeedbackAdmissionToken = activityFeedbackAdmissionStore;
  */
 export default definePlugin<ActivityFeedbackServiceConfig>({
   name: 'activity-feedback',
+  messageTemplates: false,
   setup(context) {
     const serviceConfig = loadActivityFeedbackServiceConfig(context.config.get());
     if (serviceConfig.enabled === false) {

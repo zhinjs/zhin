@@ -125,6 +125,7 @@ import { definePlugin } from 'zhin.js';
 export default definePlugin({
   name: '{name}',
   metadata: { displayName: '{Display Name}' },
+  messageTemplates: false, // 回复按原文发送，不展开 ${…}
   setup(context) {
     // 读配置：context.config.get()
     // 挂资源：context.resources.provide(token, value)
@@ -136,6 +137,7 @@ export default definePlugin({
 
 **关键约定：**
 - `plugin.ts` **必须** default-export `definePlugin()`，否则装配抛 `does not default-export a Plugin definition`
+- 回复里会带用户输入或外部接口文字的插件写 `messageTemplates: false`；需要 `${…}` 占位符时不写它，并把这些文字用 `untrustedContent(...)` 单独分段
 - 新代码**不要**调用 `usePlugin()` / `getPlugin()` / `MessageCommand`
 - TS 文件间互导使用 `.js` 扩展名
 - 本地导入 Feature 包：主入口 `zhin.js`（`definePlugin`）与 `zhin.js/command` 等门面子路径

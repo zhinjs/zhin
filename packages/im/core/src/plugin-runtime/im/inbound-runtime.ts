@@ -17,6 +17,7 @@ import type { IncomingRequest, Request } from '../../request.js';
 import type { EndpointEventContext } from '../../side-event/base.js';
 import type { IncomingSystemEvent, SystemEvent } from '../../system-event.js';
 import {
+  literalText,
   RuntimeMessage,
   inboundOutcomeFacade,
   operationEndpoint,
@@ -511,7 +512,7 @@ export class InboundRuntime {
           result = Object.freeze({ matched: true, status: 'executed', command: secret.name, owner: lease.value.root });
           this.context.diagnostics?.dispatch(result);
           await commandOperation?.stopProgress();
-          if (content !== undefined) await message.$replyFrom(lease.value.root, content);
+          if (content !== undefined) await message.$replyFrom(lease.value.root, typeof content === 'string' ? literalText(content) : content);
           this.context.publish({
             direction: 'inbound',
             conversation,

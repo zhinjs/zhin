@@ -41,6 +41,7 @@ import {
 import { getLogger } from '@zhin.js/logger';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import type { ChatIdentity } from '@zhin.js/core';
+import { literalText } from '@zhin.js/core/runtime';
 import type { InboundSecretGuard, Message } from '@zhin.js/core/runtime';
 import { hasGlobalOwner, type InstanceChatRoleService } from './chat-roles.js';
 import {
@@ -407,7 +408,7 @@ export function installChatOwnerClaim(options: Readonly<{ claim: ChatOwnerClaim;
     context.addFeature(commandFeatureId, 'claim', defineCommand({
       description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
       alias: ['认领'], options: {},
-      execute: (command: CommandContext) => {
+      execute: async (command: CommandContext) => {
         const lease = options.snapshots.acquire();
         let resolved: ReturnType<typeof resolveFeatureChatActor>;
         let adapterKind: ChatRoleMigrationAdapterKind;
@@ -418,7 +419,7 @@ export function installChatOwnerClaim(options: Readonly<{ claim: ChatOwnerClaim;
         // #1250: a sender that cannot be named is a refusal with its reason, not `command_replied`.
         if (!resolved.ok && options.claim.active) throw new FeatureChatRefusal(ownerClaimActorFailureText(resolved.reason, command.locale), resolved.reason);
         const first = featureChatTokens(command).find((token): token is string => typeof token === 'string');
-        return executeOwnerClaim({ code: first, actor: resolved.ok ? resolved.actor : resolved.reason, adapterKind, locale: command.locale }, options.claim);
+        return literalText(await executeOwnerClaim({ code: first, actor: resolved.ok ? resolved.actor : resolved.reason, adapterKind, locale: command.locale }, options.claim));
       },
     }));
   };

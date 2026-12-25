@@ -13,6 +13,7 @@ import { createBilibiliConsoleRpc } from './src/console.js';
  */
 export default definePlugin({
   name: 'bilibili',
+  messageTemplates: false,
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
   setup(context) {
     const outbound = context.resources.has(outboundHostToken) ? context.resources.use(outboundHostToken) : undefined;

@@ -29,6 +29,8 @@ export interface PluginNodeSnapshot {
   /** Immutable schema declaration belonging to this committed generation. */
   readonly configSchema?: Readonly<Record<string, unknown>>;
   readonly configUpdate?: PluginConfigUpdateDeclaration;
+  /** Only `false` is recorded: the owner's outbound text is never template-compiled. */
+  readonly messageTemplates?: false;
   /** Merged capability graph (explicit provides/injects + auto-discovered convention features). */
   readonly capabilityGraph?: Readonly<PluginCapabilityGraphDeclaration>;
 }

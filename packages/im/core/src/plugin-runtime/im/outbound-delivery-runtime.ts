@@ -102,6 +102,7 @@ export class OutboundDeliveryRuntime {
         snapshot: snapshot,
         conversation: request.conversation,
         incoming: request.incoming,
+        operatorTemplate: request.operatorTemplate,
         ...renderOptions,
       }, request.locale));
       initialProjection = await projectOutboundPayload(rendered, request.conversation, snapshot, { deferInteractive: true, presentation, signal: renderOptions.signal, ...(request.locale ? { locale: request.locale } : {}) });
@@ -132,7 +133,6 @@ export class OutboundDeliveryRuntime {
     });
     // Record identities and fallback text before middleware can mutate the array
     // or its segments. Do not copy/serialize media buffers or streams.
-    const initialSegmentSet = new Set<unknown>(Array.isArray(initialPayload) ? initialPayload : []);
     const initialItems = Array.isArray(initialPayload) ? initialPayload.map(item => ({
       item, type: item?.type, text: item?.type === 'text' ? item.data?.text : undefined,
     })) : undefined;
@@ -177,14 +177,11 @@ export class OutboundDeliveryRuntime {
             }, request.locale);
             let replaced: unknown = replacement;
             if (needsAuthoringRender(replacement)) {
-              if (Array.isArray(replacement) && initialSegmentSet.size > 0 && replacement.some(item => initialSegmentSet.has(item))) {
+              // Text was compiled once already, or is a middleware's data: only authoring values are rendered.
+              if (Array.isArray(replacement)) {
                 const renderedItems: unknown[] = [];
                 for (const item of flattenOutboundArray(replacement)) {
-                  if (initialSegmentSet.has(item) || !needsAuthoringRender(item)) {
-                    renderedItems.push(item);
-                  } else {
-                    renderedItems.push(await this.#renderer.render(item as SendContent, renderItemOptions));
-                  }
+                  renderedItems.push(needsAuthoringRender(item) ? await this.#renderer.render(item as SendContent, renderItemOptions) : item);
                 }
                 replaced = flattenOutboundArray(renderedItems);
               } else {

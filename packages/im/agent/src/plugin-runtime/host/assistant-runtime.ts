@@ -3,7 +3,7 @@ import type { DeliveryReceipt } from '@zhin.js/im';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { ImRuntime } from '@zhin.js/core/runtime';
+import { literalText, type ImRuntime } from '@zhin.js/core/runtime';
 import {
   AIService,
   AssistantEventIngress,
@@ -118,7 +118,7 @@ export function createAssistantScheduleRuntime(
         source: (source ?? 'scheduled') as ProactiveSendSource,
         locale: options?.locale,
         onReceipt: value => { receipt = value; },
-      }, content);
+      }, options?.template ? content : literalText(content));
       return receipt;
     },
     callHaService: async (service, target, data) => {
