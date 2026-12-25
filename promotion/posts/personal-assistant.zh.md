@@ -35,13 +35,13 @@ npx zhin setup --ai
 
 ## 第三步：让它读你的笔记
 
-在 `zhin.config.yml` 里指定一个目录，把 Markdown 笔记放进去：
+在项目里建一个 `knowledge` 目录，把 Markdown 笔记放进去，再到 `zhin.config.yml` 里指定它。上一步的向导已经写好了 `ai:` 这一段，把 `knowledge` 两行加进去就行，不要再写一个 `ai:`：
 
 ```yaml
 ai:
-  enabled: true
+  # 向导写好的其他内容保持不变
   knowledge:
-    baseDir: ./knowledge
+    baseDir: knowledge
 ```
 
 问到相关内容时，助手会自己去检索这些文件。大文档拆小一些，命中率会明显更好。

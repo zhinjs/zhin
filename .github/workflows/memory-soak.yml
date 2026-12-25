@@ -18,6 +18,7 @@ on:
         default: '300'
   pull_request:
     paths:
+      - 'scripts/newcomer-smoke.mjs'
       - '.github/workflows/memory-soak.yml'
 
 permissions:
@@ -47,7 +48,10 @@ jobs:
         env:
           CREATE_VERSION: ${{ inputs.version || 'latest' }}
           SOAK_MINUTES: ${{ github.event_name == 'pull_request' && '10' || inputs.minutes || '300' }}
-        run: node "$GITHUB_WORKSPACE/scripts/newcomer-smoke.mjs" "--version=$CREATE_VERSION" "--soak-minutes=$SOAK_MINUTES" "--json=$RUNNER_TEMP/memory-soak.json"
+        run: |
+          # A longer run would be killed by the job limit before the samples are written.
+          if [ "$SOAK_MINUTES" -gt 330 ]; then echo "::error::minutes must be at most 330"; exit 1; fi
+          node "$GITHUB_WORKSPACE/scripts/newcomer-smoke.mjs" "--version=$CREATE_VERSION" "--soak-minutes=$SOAK_MINUTES" "--json=$RUNNER_TEMP/memory-soak.json"
       - name: Upload memory samples
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

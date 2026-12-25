@@ -28,10 +28,12 @@ All of these frameworks can run a chatbot on several platforms. They differ most
 | Plugins | Fewer than 60 in the marketplace, almost all official | README says over 3,000 | Has a plugin store | README says over 3,000 |
 | AI | Optional, installed separately | Through plugins | Through plugins | Core feature |
 
-## What is different about Zhin.js {#differences}
+## What Zhin.js focuses on {#differences}
 
-- **Multiple accounts and per-group settings are built in.** One adapter can hold several accounts. Every feature can be switched and configured per account and per group, from chat or from the Console. See [Feature matrix](../console/features.md).
-- **A file is a feature.** Commands, middlewares, schedules and AI tools are discovered by directory and hot-reloaded on save. If new code fails to load, the old version keeps serving. See [Convention directories](../authoring/conventions.md).
+Multiple accounts, cross-platform messaging and hot reload on save are also available in Koishi. Zhin.js puts its weight on these:
+
+- **Features managed per account and per group.** Plugins can be switched at four levels: global, adapter, account and group. The settings a plugin opens up can also be changed per group, and a lower level cannot re-enable what a higher level turned off. You do this in the Console; chat commands for it have to be enabled first. See [Feature matrix](../console/features.md).
+- **A file is a feature.** Commands, middlewares, schedules and AI tools are discovered by directory, with no registration code. If new code fails to load during hot reload, the old version keeps serving. See [Convention directories](../authoring/conventions.md).
 - **AI is optional and has permission boundaries.** Without it there are no model dependencies. With it, tool calls are authorized by chat role and dangerous actions need approval. See [Agent security](../ai/agent.md).
 
 ## Where Zhin.js falls short today {#gaps}

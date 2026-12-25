@@ -43,9 +43,9 @@ return (
 
 详见 [消息流](./message-flow.md) 与 [配置即数据](./config-as-data.md)。
 
-### 4. 轻量 IM 核心（<10MB）+ 按需装配的受控 AI Agent
+### 4. 轻量 IM 核心+ 按需装配的受控 AI Agent
 
-Zhin 默认只安装纯 IM 核心（`node_modules` 生产体积 <10MB），不捆绑任何大模型 SDK。当你需要 AI 时，运行 `npx zhin setup --ai` 即可按需装配 `@zhin.js/agent`：
+Zhin 默认不安装任何大模型 SDK；`zhin.js` 包连同依赖的生产体积不到 10MB，命令行、管理网关和适配器另算。当你需要 AI 时，运行 `npx zhin setup --ai` 即可按需装配 `@zhin.js/agent`：
 
 - **多模型与多用途路由**：通过 `ai.plan.yml` 与 Console 为聊天（`chat`）、摘要压缩（`compaction`）、旁听判断（`ambient`）、识图（`perception`）分别指定最合适的模型（OpenAI、DeepSeek、通义千问、硅基流动、火山引擎、Anthropic、本地 Ollama 等）。
 - **渐进式工具与技能披露**：工具与 `SKILL.md` 按场景分档、按需加载，保持系统提示词前缀字节级稳定，最大化命中模型厂商的 Prompt Cache。

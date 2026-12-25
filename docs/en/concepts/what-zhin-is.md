@@ -43,9 +43,9 @@ Whether you connect to QQ (ICQQ / NapCat / OneBot 11·12 / Official Bot), Discor
 
 See [Message Flow](./message-flow.md) and [Config as Data](./config-as-data.md).
 
-### 4. Lightweight IM Core (<10MB) + Governed AI Agent on Demand
+### 4. Lightweight IM Core + Governed AI Agent on Demand
 
-By default, Zhin installs only the IM core (under 10MB in production `node_modules`) with zero LLM SDK dependencies. When you want AI capabilities, run `npx zhin setup --ai` to add `@zhin.js/agent`:
+By default, Zhin installs no LLM SDKs. The `zhin.js` package with its dependencies is under 10MB in production, not counting the CLI, the management gateway and adapters. When you want AI capabilities, run `npx zhin setup --ai` to add `@zhin.js/agent`:
 
 - **Multi-model routing (`ai.plan.yml`)**: Route `chat`, `compaction`, `ambient` group listening, and media `perception` to different model profiles (OpenAI, DeepSeek, Qwen/DashScope, SiliconFlow, Volcengine, Anthropic, or local Ollama).
 - **Progressive tool & skill disclosure**: Tools and `SKILL.md` instructions are tiered by scene and loaded on demand, keeping the system prompt prefix byte-stable to maximize LLM prompt cache hits.

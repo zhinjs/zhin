@@ -47,7 +47,7 @@ Plain definitions live in [Core concepts at a glance](./concepts.md).
 
 ## Three design choices
 
-1. **Small by default, add what you need.** The `zhin.js` package with its dependencies is under 10MB; a full project with the CLI and the management gateway takes about 100 to 200MB. AI, image rendering and speech are separate packages. You can build and test everything without a model key.
+1. **Small by default, add what you need.** The `zhin.js` package with its dependencies is under 10MB; a full project with the CLI and the management gateway takes about 200MB. AI, image rendering and speech are separate packages. You can build and test everything without a model key.
 2. **Capabilities are discovered from folders.** Drop a file in `commands/`, `middlewares/`, `tools/`… and it is registered — no long list of registration calls in your entry file.
 3. **No restarts while you code.** Saving a file hot-reloads the bot; if the new code fails to load, the previous version keeps serving (see [Generation lifecycle](../concepts/generation-lifecycle.md) for how it works).
 

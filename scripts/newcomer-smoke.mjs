@@ -205,17 +205,17 @@ async function soak(minutes) {
   }
   const after = await runningInstance();
   if (after.instance.pid !== instance.pid || after.gateway.pid !== gateway.pid) throw new Error('测试期间网关或实例被重启过');
-  if (missed > 0) throw new Error(`${sent} 条消息里有 ${missed} 条没有按时回复，最后一次：${lastMiss}`);
+  const problems = missed > 0 ? [`${sent} 条消息里有 ${missed} 条没有按时回复，最后一次：${lastMiss}`] : [];
   // 前四分之一算预热。之后的第一段和最后一段取中位数相比，避免被单次垃圾回收的时机左右。
   const quarter = Math.floor(memorySamples.length / 4);
-  if (quarter < 1) return `发 ${sent} 条全部回复；时间太短，不判断内存趋势`;
-  const summary = [];
-  for (const [label, key] of [['网关', 'gatewayMb'], ['实例', 'instanceMb']]) {
+  const summary = quarter < 1 ? ['时间太短，不判断内存趋势'] : [];
+  for (const [label, key] of quarter < 1 ? [] : [['网关', 'gatewayMb'], ['实例', 'instanceMb']]) {
     const early = median(memorySamples.slice(quarter, quarter * 2).map((sample) => sample[key]));
     const late = median(memorySamples.slice(-quarter).map((sample) => sample[key]));
     summary.push(`${label} ${early.toFixed(0)}MB 到 ${late.toFixed(0)}MB`);
-    if (late - early > SOAK_GROWTH_LIMIT_MB) throw new Error(`${label}内存从 ${early.toFixed(0)}MB 涨到 ${late.toFixed(0)}MB，超过允许的 ${SOAK_GROWTH_LIMIT_MB}MB`);
+    if (late - early > SOAK_GROWTH_LIMIT_MB) problems.push(`${label}内存上涨超过允许的 ${SOAK_GROWTH_LIMIT_MB}MB`);
   }
+  if (problems.length > 0) throw new Error(`${problems.join('；')}（内存：${summary.join('，')}）`);
   return `发 ${sent} 条全部回复，${summary.join('，')}`;
 }
 
