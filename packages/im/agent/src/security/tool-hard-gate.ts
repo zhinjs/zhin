@@ -63,35 +63,31 @@ export function isDangerousToolCategory(value: unknown): value is DangerousToolC
 
 /**
  * 核心危险工具名单（按工具本地名匹配，即限定名最后一段；场景管理通用工具的 `{prefix}_{suffix}`
- * 按后缀匹配，见 {@link coreDangerousCategory}）。覆盖仓库内各 adapter 的管理类工具，
+ * 按后缀匹配，见 {@link coreDangerousCategory}）。覆盖仓库内各 adapter 的不可逆或高影响管理类工具，
  * 以及资金类常见名；插件声明 `risk: 'safe'` 不能把它们调低。
  *
- * 改他人群名片属于成员管理（ADR 0037 §3）：`set_group_card`、以及场景管理通用工具
- * `{prefix}_set_nickname`（`setMemberNickname`，改的是成员的群名片）都记 `member`。
- * 改 Bot 自身资料的工具请用不同的本地名（如 `set_self_nickname` / `set_bot_nickname`），或声明 `riskCategory: 'identity'`。
+ * 单人可逆禁言/解禁、群头衔、群名片、群名、匿名开关、精华/置顶、在线状态等可逆低破坏性操作
+ * 不再列入硬闸，交由各工具的常规审批策略（`ask` / `auto`）与权限控制把关。
  */
 export const CORE_DANGEROUS_TOOLS: ReadonlyMap<string, DangerousToolCategory> = new Map<string, DangerousToolCategory>([
-  // 成员管理：踢人、全员禁言、设管理员、角色、拉黑、拉人（单人可逆禁言/解禁不再走硬闸，由常规审批策略把关）
+  // 成员管理：踢人、全员禁言、封禁/拉黑、设管理员/角色权限、拉人、删好友、解散/归档
   ...(['group_kick', 'kick', 'kick_member', 'set_group_kick',
     'set_group_whole_ban', 'ban', 'unban', 'blacklist', 'set_admin', 'set_group_admin', 'set_managers',
-    'remove_managers', 'set_title', 'grant_role', 'revoke_role', 'add_role', 'remove_role', 'create_role', 'delete_role',
+    'remove_managers', 'grant_role', 'revoke_role', 'add_role', 'remove_role', 'create_role', 'delete_role',
     'set_permissions', 'add_members', 'add_chat_members', 'group_invite', 'invite_to_channel', 'delete_friend',
     'dissolve_chat', 'archive_channel'] as const).map((name) => [name, 'member'] as const),
   // 成员管理：场景管理通用工具后缀（`packages/im/core/src/built/common-adapter-tools.ts`）
-  ...(['remove_member', 'ban_member', 'unban_member', 'set_moderator', 'rename_scene', 'set_scene_muted'] as const)
+  ...(['remove_member', 'ban_member', 'unban_member', 'set_moderator', 'set_scene_muted'] as const)
     .map((name) => [name, 'member'] as const),
-  // 成员管理：改他人群名片、群名、匿名开关
-  ...(['set_group_card', 'set_nickname', 'set_group_name', 'set_anonymous', 'set_group_anonymous'] as const)
-    .map((name) => [name, 'member'] as const),
-  // 内容发布：群公告、频道发帖、精华、置顶、B 站评论
-  ...(['send_group_notice', 'del_group_notice', 'announce', 'forum_post', 'set_essence_msg', 'delete_essence_msg',
-    'essence', 'pin_message', 'unpin_message', 'bili_comment', 'bili_reply', 'post_comment', 'publish_post'] as const)
+  // 内容发布：群公告、频道发帖、公开平台评论（对外广播/公开发布）
+  ...(['send_group_notice', 'del_group_notice', 'announce', 'forum_post',
+    'bili_comment', 'bili_reply', 'post_comment', 'publish_post'] as const)
     .map((name) => [name, 'publish'] as const),
   // 资金：红包、转账、付款（默认禁用）
   ...(['send_red_packet', 'red_packet', 'send_hongbao', 'transfer', 'transfer_money', 'pay', 'payment',
     'send_payment'] as const).map((name) => [name, 'funds'] as const),
   // 身份：改 Bot 资料、头像、签名、昵称、解绑账号
-  ...(['set_profile', 'set_self_profile', 'set_avatar', 'set_signature', 'set_self_nickname', 'set_bot_nickname', 'set_online_status',
+  ...(['set_profile', 'set_self_profile', 'set_avatar', 'set_signature', 'set_self_nickname', 'set_bot_nickname',
     'set_group_portrait', 'unbind'] as const).map((name) => [name, 'identity'] as const),
 ]);
 

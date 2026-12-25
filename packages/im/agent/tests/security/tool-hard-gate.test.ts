@@ -43,19 +43,13 @@ describe('assessToolRisk', () => {
     expect(CORE_DANGEROUS_TOOLS.get('set_avatar')).toBe('identity');
   });
 
-  it('treats group-card edits as member management (ADR 0037 §3)', () => {
-    expect(assessToolRisk({ name: 'set_group_card' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
-    // Scene-management `{prefix}_set_nickname` edits another member's group card (setMemberNickname).
-    expect(assessToolRisk({ name: 'discord_set_nickname' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
-    expect(assessToolRisk({ name: 'set_nickname' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
+  it('keeps bot self-profile renames in the identity category', () => {
     // Bot self-profile renames keep the identity category under a distinct local name.
     expect(assessToolRisk({ name: 'set_self_nickname' })).toEqual({ risk: 'dangerous', category: 'identity', source: 'core' });
-    expect(assessToolRisk({ name: 'icqq__agents__icqq__skills__icqq-group-admin__set_anonymous' }).category).toBe('member');
   });
 
   it('matches scene-management `{prefix}_{suffix}` tool names by their core suffix', () => {
-    const memberSuffixes = ['remove_member', 'ban_member', 'unban_member', 'set_moderator', 'rename_scene',
-      'set_scene_muted', 'set_nickname'];
+    const memberSuffixes = ['remove_member', 'ban_member', 'unban_member', 'set_moderator', 'set_scene_muted'];
     for (const suffix of memberSuffixes) {
       expect(assessToolRisk({ name: `foo_${suffix}` })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
     }
@@ -65,13 +59,19 @@ describe('assessToolRisk', () => {
     expect(coreDangerousCategory('discord_send_payment')).toBe('funds');
   });
 
-  it('does not hard-gate reversible single-member mute/unmute tools while keeping whole-group mute and kick hard-gated', () => {
-    for (const name of ['set_mute', 'mute', 'mute_member', 'set_group_ban', 'unmute', 'lark_mute_member']) {
-      expect(assessToolRisk({ name })).toEqual({ risk: 'safe', category: null, source: 'default' });
+  it('does not hard-gate reversible low-blast-radius tools while keeping irreversible and broadcast tools hard-gated', () => {
+    for (const name of [
+      'set_mute', 'mute', 'mute_member', 'set_group_ban', 'unmute', 'lark_mute_member', 'mute_self',
+      'set_title', 'set_group_card', 'set_nickname', 'discord_set_nickname',
+      'set_group_name', 'rename_scene', 'set_anonymous', 'set_group_anonymous',
+      'set_essence_msg', 'delete_essence_msg', 'essence', 'pin_message', 'unpin_message', 'set_online_status',
+    ]) {
+      expect(assessToolRisk({ name }), name).toEqual({ risk: 'safe', category: null, source: 'default' });
     }
     expect(assessToolRisk({ name: 'set_group_whole_ban' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
     expect(assessToolRisk({ name: 'foo_set_scene_muted' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
     expect(assessToolRisk({ name: 'group_kick' })).toEqual({ risk: 'dangerous', category: 'member', source: 'core' });
+    expect(assessToolRisk({ name: 'send_group_notice' })).toEqual({ risk: 'dangerous', category: 'publish', source: 'core' });
   });
 
   it('does not suffix-match single-word core names or read-only scene tools', () => {
@@ -623,12 +623,12 @@ describe('TurnToolRuntime hard gate × control plane (#1008)', () => {
     const port = scriptedPort([{ status: 'approved', decision: 'approve-once' }]);
     const audit = auditSink();
     const plane = await controlPlane({ sessions: [{ platform: 'icqq', sceneId: 'group:42', flags: { read_only: true } }] });
-    const runtime = new TurnToolRuntime(fixture({ approval: port }).turn, [tool('set_group_card', execute, 'never')], {
+    const runtime = new TurnToolRuntime(fixture({ approval: port }).turn, [tool('set_group_admin', execute, 'never')], {
       decisionAudit: audit,
       controlPlane: () => plane,
     });
 
-    const outcome = await runtime.execute('set_group_card', { user_id: 1, card: 'x' }, 'tu-1');
+    const outcome = await runtime.execute('set_group_admin', { user_id: 1, enable: true }, 'tu-1');
 
     expect(outcome).toMatchObject({ status: 'denied', policy: TOOL_HARD_GATE_POLICY });
     expect(execute).not.toHaveBeenCalled();
