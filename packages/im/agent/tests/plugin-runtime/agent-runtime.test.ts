@@ -1940,10 +1940,11 @@ describe('delegated turn allowance (A2A caller grant)', () => {
   it('keeps the last model call for the answer instead of a history summary', async () => {
     const transform = vi.spyOn(AgentCompactionRuntime.prototype, 'transformContext');
     try {
-      for (const [modelCalls, enabled] of [[2, true], [1, false]] as const) {
+      for (const [modelCalls, auto] of [[2, true], [1, false]] as const) {
         const { outcome } = await run({ budget: { modelCalls } }, { session: true, replies: 0 });
         expect(outcome.status).toBe('completed');
-        expect(transform.mock.lastCall?.[2].compactionConfig?.enabled).toBe(enabled);
+        expect(transform.mock.lastCall?.[2].compactionConfig?.auto).toBe(auto);
+        expect(transform.mock.lastCall?.[2].compactionConfig?.enabled).not.toBe(false);
       }
     } finally { transform.mockRestore(); }
   });

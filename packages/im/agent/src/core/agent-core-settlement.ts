@@ -198,9 +198,9 @@ export function createTurnContextCallbacks(params: {
         transport: completionPort,
         model: llmModel,
         resolveExecution: summaryExecution,
-        // Without a summary the history window still bounds what is sent.
+        // Skips only the summary request; trimming and transformContext hooks still run.
         compactionConfig: currentTurnAllowance()?.onLastModelCall
-          ? { ...host.config.compaction, enabled: false } : host.config.compaction,
+          ? { ...host.config.compaction, auto: false } : host.config.compaction,
         contextWindow,
         reservedTokens,
         ...alignedCompactionOptions(reservedTokens, messages, false),
