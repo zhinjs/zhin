@@ -204,6 +204,17 @@ describe('migrate says whether the project can start', () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it('leaves a project alone whose locked zhin.js still needs the old packages', async () => {
+    scaffold({ 'zhin.js': '1.11.20' });
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin', '--no-install']);
+    const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
+    expect(manifest.dependencies).toMatchObject({ 'zhin.js': '1.11.20', '@zhin.js/page': '^1.3.10' });
+    expect(manifest.zhin.features[0]).toEqual({ package: '@zhin.js/page', api: '^1.0.0' });
+    expect(readFileSync(join(directory, 'pages/index/index.tsx'), 'utf8')).toBe(page);
+    expect(process.exitCode).toBe(0);
+  });
+
   it('is not done while the configuration is still v1', async () => {
     writeFileSync(join(directory, 'package.json'), JSON.stringify({ dependencies: { 'zhin.js': '^1.1.0' } }));
     writeFileSync(join(directory, 'zhin.config.yml'), 'plugins:\n  reminder:\n    token: x\n');

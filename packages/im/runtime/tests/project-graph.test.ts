@@ -74,11 +74,11 @@ describe('static Project Graph', () => {
     const root = await project({
       root: {
         name: 'old-bot',
-        dependencies: { 'zhin.js': 'workspace:*', '@zhin.js/page': 'workspace:*', '@zhin.js/layout': 'workspace:*', '@test/child': 'workspace:*' },
+        dependencies: { 'zhin.js': 'workspace:*', '@zhin.js/page': 'workspace:*', '@zhin.js/layout': 'workspace:*', '@test/child': 'workspace:*', '@test/old-child': 'workspace:*' },
         zhin: {
           protocol: 1, type: 'plugin', entry: './plugin.ts',
           features: [{ package: '@zhin.js/page', api: '^1.0.0' }, { package: '@zhin.js/layout', api: '^1.0.0' }],
-          plugins: [{ package: '@test/child', instanceKey: 'child' }],
+          plugins: [{ package: '@test/child', instanceKey: 'child' }, { package: '@test/old-child', instanceKey: 'old-child' }],
         },
       },
       features: [old('page'), old('layout'), {
@@ -94,12 +94,32 @@ describe('static Project Graph', () => {
       plugins: [{
         directory: 'child',
         json: { name: '@test/child', peerDependencies: { '@zhin.js/console': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@zhin.js/console', feature: 'page' }] } },
+      }, {
+        // Published before the merge, and it does not declare zhin.js.
+        directory: 'old-child',
+        json: { name: '@test/old-child', dependencies: { '@zhin.js/page': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@zhin.js/page' }] } },
       }],
     });
     const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
     expect(graph.root.features.map(item => [item.package.name, item.provider.feature])).toEqual([['@zhin.js/console', 'page'], ['@zhin.js/console', 'layout']]);
     // One provider for the project and a current plugin: no "Conflicting Feature provider".
-    expect(graph.root.children[0]!.features[0]!.key).toBe(graph.root.features[0]!.key);
+    expect(new Set(graph.root.children.map(child => child.features[0]!.key))).toEqual(new Set([graph.root.features[0]!.key]));
+  });
+
+  it.each([
+    ['no zhin manifest', undefined],
+    ['no such provider', { protocol: 1, type: 'feature', entry: './index.js' }],
+  ])('keeps @zhin.js/page when the installed @zhin.js/console has %s', async (_label, zhin) => {
+    const root = await project({
+      root: {
+        name: 'old-bot', dependencies: { '@zhin.js/page': '*', '@zhin.js/console': '*' },
+        zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@zhin.js/page' }] },
+      },
+    });
+    await writeJson(join(root, 'node_modules/@zhin.js/page/package.json'), { name: '@zhin.js/page', zhin: { protocol: 1, type: 'feature', entry: './index.js' } });
+    await writeJson(join(root, 'node_modules/@zhin.js/console/package.json'), { name: '@zhin.js/console', version: '3.1.0', ...(zhin ? { zhin } : {}) });
+    const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
+    expect(graph.root.features.map(item => item.package.name)).toEqual(['@zhin.js/page']);
   });
 
   it('omits a disabled root child from the logical tree before module setup', async () => {

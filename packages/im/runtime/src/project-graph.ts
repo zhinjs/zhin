@@ -5,9 +5,10 @@ import {
   assertPackageEngine,
   runtimeEngineVersion,
 } from './package-contract.js';
-import type {
-  ChildPluginReference,
-  PackageReference,
+import {
+  ManifestValidationError,
+  type ChildPluginReference,
+  type PackageReference,
 } from './manifest.js';
 import {
   PackageResolutionError,
@@ -128,6 +129,8 @@ export class ProjectGraphService {
     packages: Map<string, ResolvedPackage>,
     isRoot: boolean,
     declaration: ApplicationPluginDeclaration,
+    /** The `zhin.js` of the project, for child plugins. */
+    projectFacade?: ResolvedPackage,
   ): Promise<PluginGraphNode> {
     if (ancestors.includes(pkg.root)) {
       throw new ProjectGraphError(
@@ -155,7 +158,9 @@ export class ProjectGraphService {
       }
       if (pluginFacade) addPackage(packages, pluginFacade);
     }
-    featureRefs = await this.#replaceMergedFeatures(pkg, featureRefs, pluginFacade);
+    const facade = pluginFacade ?? projectFacade;
+    const merged = await this.#replaceMergedFeatures(pkg, featureRefs, facade);
+    featureRefs = merged.references;
     // With zhin.features omitted, convention directories imply their Feature package unless the
     // Root already inherits it from the platform carrier (which keeps its api range).
     const inferredFrom = new Map<string, string>();
@@ -183,7 +188,8 @@ export class ProjectGraphService {
         const directory = inferredFrom.get(label);
         let resolved: ResolvedPackage | undefined;
         try {
-          resolved = await this.#resolveFeatureReference(pkg, reference, featureCarrier, pluginFacade);
+          resolved = merged.resolved.get(reference)
+            ?? await this.#resolveFeatureReference(pkg, reference, featureCarrier);
         } catch (error) {
           if (directory === undefined || !(error instanceof PackageResolutionError)) throw error;
           throw new PackageResolutionError(
@@ -231,6 +237,7 @@ export class ProjectGraphService {
             packages,
             false,
             declaration,
+            facade,
           );
         } catch (error) {
           throw attributePluginFailure(error, { owner: childId, stage: 'resolve', packageName: reference.package });
@@ -251,27 +258,35 @@ export class ProjectGraphService {
   /**
    * Reads references to merged Feature packages ({@link MERGED_FEATURE_REFERENCES}) as their
    * successor, so an old manifest and a current plugin share one provider. The old reference stays
-   * when no package of the project brings the successor.
+   * when no package of the project brings the successor. `resolved` holds the package of each
+   * replaced reference: an old manifest does not declare the successor itself.
    */
   async #replaceMergedFeatures(
     pkg: ResolvedPackage,
     references: readonly PackageReference[],
     facade: ResolvedPackage | undefined,
-  ): Promise<readonly PackageReference[]> {
-    if (!references.some(reference => MERGED_FEATURE_REFERENCES.has(reference.package))) return references;
+  ): Promise<{ readonly references: readonly PackageReference[]; readonly resolved: ReadonlyMap<PackageReference, ResolvedPackage> }> {
+    const resolved = new Map<PackageReference, ResolvedPackage>();
     const result: PackageReference[] = [];
     for (const reference of references) {
       const successor = reference.feature === undefined ? MERGED_FEATURE_REFERENCES.get(reference.package) : undefined;
-      const replacement = successor && await this.#resolveSuccessor(pkg, successor, facade)
-        ? Object.freeze({ ...reference, ...successor })
-        : reference;
-      if (replacement !== reference && references.some(item => featureReferenceLabel(item) === featureReferenceLabel(replacement))) continue;
+      const provider = successor && await this.#resolveSuccessor(pkg, successor, facade);
+      if (!successor || !provider) {
+        result.push(reference);
+        continue;
+      }
+      const replacement = Object.freeze({ ...reference, ...successor });
+      if (references.some(item => featureReferenceLabel(item) === featureReferenceLabel(replacement))) continue;
+      resolved.set(replacement, provider);
       result.push(replacement);
     }
-    return Object.freeze(result);
+    return { references: resolved.size > 0 || result.length !== references.length ? Object.freeze(result) : references, resolved };
   }
 
-  /** The successor package as `pkg` declares it, else the one `zhin.js` brings. */
+  /**
+   * The successor package the project's `zhin.js` brings, else the one `pkg` declares. A candidate
+   * from before the merge (no manifest, or no such provider) counts as missing.
+   */
   async #resolveSuccessor(
     pkg: ResolvedPackage,
     successor: Readonly<{ package: string; feature: string }>,
@@ -282,31 +297,27 @@ export class ProjectGraphService {
       try {
         return await this.#resolver.resolve(name, from);
       } catch (error) {
-        if (error instanceof PackageResolutionError) return undefined;
+        if (error instanceof PackageResolutionError || error instanceof ManifestValidationError) return undefined;
         throw error;
       }
     };
-    const resolved = await attempt(successor.package, pkg)
-      ?? await attempt(successor.package, facade ?? await attempt(PLATFORM_FEATURE_FACADE, pkg));
-    return resolved && typeof selectFeatureProvider(resolved, successor) !== 'string' ? resolved : undefined;
+    for (const from of [facade ?? await attempt(PLATFORM_FEATURE_FACADE, pkg), pkg]) {
+      const candidate = await attempt(successor.package, from);
+      if (candidate && typeof selectFeatureProvider(candidate, successor) !== 'string') return candidate;
+    }
+    return undefined;
   }
 
   async #resolveFeatureReference(
     pkg: ResolvedPackage,
     reference: PackageReference,
     featureCarrier: ResolvedPackage | undefined,
-    pluginFacade: ResolvedPackage | undefined,
   ): Promise<ResolvedPackage | undefined> {
     try {
       return await this.#resolver.resolve(reference.package, pkg);
     } catch (error) {
       // 非解析类错误（损坏的 package.json 等）不回退、不容错，直接上抛。
       if (!(error instanceof PackageResolutionError)) throw error;
-      // A successor of a merged package may be declared by `zhin.js` only.
-      const successor = [...MERGED_FEATURE_REFERENCES.values()]
-        .find(item => item.package === reference.package && item.feature === reference.feature);
-      const provided = successor && await this.#resolveSuccessor(pkg, successor, pluginFacade);
-      if (provided) return provided;
       // carrier 回退：继承自 @zhin.js/core 的 Feature 引用声明在 carrier 上，
       // 从引用包解析失败（未声明 / 未安装 / workspace 链接缺失）时改从 carrier 解析。
       if (featureCarrier) {

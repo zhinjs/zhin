@@ -8,7 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { scanProjectRetiredImports, type ProjectRetiredImport } from '../../utils/retired-packages-check.js';
-import { listWorkspacePackageDirs, workspaceRelative } from '../../utils/workspace-packages.js';
+import { semver } from '../../plugin-check/semver.js';
+import { isLocalDependencySpecifier } from '../../utils/dependency-specifiers.js';
+import { isSymbolicLink, listWorkspacePackageDirs, workspaceRelative } from '../../utils/workspace-packages.js';
 
 const CONSOLE_PACKAGE = '@zhin.js/console';
 /** Retired package → the named provider `zhin.features` refers to now. */
@@ -19,7 +21,11 @@ const PAGE_AUTHORING_EXPORTS: ReadonlySet<string> = new Set([
   'definePage', 'PageMetadata', 'definePageBlueprint', 'createDeclarativePage', 'defineAdapterPage', 'createAdapterConsolePage',
   'ConsolePageBlueprint', 'ConsolePageBlueprintSection', 'ConsoleAdapterPageBlueprint', 'DeclarativePageSpec', 'DeclarativeSectionSpec',
 ]);
-const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
+/** Production fields first: a dev entry is left out when one of them has the package. */
+const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies'] as const;
+/** First `@zhin.js/console` with Feature providers, and the first `zhin.js` that depends on it. */
+const CONSOLE_WITH_PROVIDERS = '3.2.0';
+const ZHIN_WITH_CONSOLE_PROVIDERS = '1.11.23';
 
 type Manifest = Record<string, any>;
 
@@ -62,23 +68,63 @@ function rewriteFeatures(manifest: Manifest): string[] {
   return changes;
 }
 
-function replaceDependency(manifest: Manifest, name: string, range: string): string[] {
-  const changes: string[] = [];
-  const declaredElsewhere = DEPENDENCY_FIELDS.some(field => manifest[field]?.[CONSOLE_PACKAGE] !== undefined);
-  for (const field of DEPENDENCY_FIELDS) {
-    const specifier: unknown = manifest[field]?.[name];
-    if (typeof specifier !== 'string') continue;
-    delete manifest[field][name];
-    if (!declaredElsewhere) manifest[field][CONSOLE_PACKAGE] ??= specifier.startsWith('workspace:') ? specifier : range;
-    if (Object.keys(manifest[field]).length === 0) delete manifest[field];
-    changes.push(`${field}: ${name} → ${CONSOLE_PACKAGE}`);
+/** A range that also allows a `@zhin.js/console` without Feature providers; local sources are the user's. */
+function predatesProviders(specifier: unknown): boolean {
+  if (typeof specifier !== 'string' || isLocalDependencySpecifier(specifier)) return false;
+  try {
+    const floor = semver.minVersion(specifier);
+    return floor !== null && semver.lt(floor.version, CONSOLE_WITH_PROVIDERS);
+  } catch {
+    return false; // a dist-tag
   }
+}
+
+/** Replaces the packages `names` with `@zhin.js/console` in every field that declares one. */
+function replaceDependencies(manifest: Manifest, names: readonly string[], range: () => string): string[] {
+  const changes: string[] = [];
   const meta = manifest.peerDependenciesMeta;
-  if (meta?.[name]) {
-    if (!declaredElsewhere) meta[CONSOLE_PACKAGE] ??= meta[name];
-    delete meta[name];
+  const optionalPeer = names.filter(name => manifest.peerDependencies?.[name]).every(name => meta?.[name]?.optional === true);
+  for (const field of DEPENDENCY_FIELDS) {
+    const declared = manifest[field];
+    const present = names.filter(name => typeof declared?.[name] === 'string');
+    if (present.length === 0) continue;
+    const local = present.map(name => String(declared[name])).find(specifier => specifier.startsWith('workspace:'));
+    for (const name of present) {
+      delete declared[name];
+      changes.push(`${field}: ${name} → ${CONSOLE_PACKAGE}`);
+    }
+    const inProduction = manifest.dependencies?.[CONSOLE_PACKAGE] ?? manifest.optionalDependencies?.[CONSOLE_PACKAGE];
+    if (declared[CONSOLE_PACKAGE] === undefined && !(field === 'devDependencies' && inProduction)) {
+      declared[CONSOLE_PACKAGE] = local ?? range();
+      if (field === 'peerDependencies' && optionalPeer) manifest.peerDependenciesMeta[CONSOLE_PACKAGE] = { optional: true };
+    }
+    if (Object.keys(declared).length === 0) delete manifest[field];
+  }
+  for (const name of names) if (meta) delete meta[name];
+  // `zhin.features` names it now, also when an import left to the user keeps an old package.
+  if (!['dependencies', 'optionalDependencies', 'peerDependencies'].some(field => manifest[field]?.[CONSOLE_PACKAGE])
+    && (manifest.zhin?.features as Manifest[] | undefined)?.some(entry => entry?.package === CONSOLE_PACKAGE)) {
+    (manifest.dependencies ??= {})[CONSOLE_PACKAGE] = range();
+    changes.push(`dependencies: + ${CONSOLE_PACKAGE}`);
+  }
+  for (const field of DEPENDENCY_FIELDS) {
+    const specifier = manifest[field]?.[CONSOLE_PACKAGE];
+    if (!predatesProviders(specifier)) continue;
+    manifest[field][CONSOLE_PACKAGE] = range();
+    changes.push(`${field}: ${CONSOLE_PACKAGE} ${specifier} → ${range()}`);
   }
   return changes;
+}
+
+/** Whether `zhin.js` at this version brings a `@zhin.js/console` with the Feature providers. */
+export function supportsConsoleFeatures(version: string | undefined): boolean {
+  return version !== undefined && semver.valid(version) !== null && !semver.lt(version, ZHIN_WITH_CONSOLE_PROVIDERS);
+}
+
+/** Nothing is edited: the project keeps a `zhin.js` that still needs the old packages. */
+export function keepConsolePackages(): ConsolePackageMigration {
+  const old = (name: string | undefined): boolean => name !== undefined && MERGED_PACKAGES.includes(name);
+  return { changes: [], handlesImport: use => old(use.retired?.name), handlesDependency: (_manifest, name) => old(name) };
 }
 
 /**
@@ -93,16 +139,22 @@ export function migrateConsolePackages(root: string, options: { readonly dryRun:
     // An unreadable workspace file: `reportRetiredPackages` says so; nothing is rewritten.
     return { changes: [], handlesImport: () => false, handlesDependency: () => false };
   }
-  const directories = [root, ...members.filter(dir => path.resolve(dir) !== path.resolve(root))];
+  const directories = [root, ...members.filter(dir => path.resolve(dir) !== path.resolve(root) && !isSymbolicLink(path.join(dir, 'package.json')))];
   const packages = directories.map(dir => {
     const relative = workspaceRelative(root, dir);
     return { prefix: relative && relative !== '.' ? `${relative}/` : '', file: path.join(dir, 'package.json') };
   });
   const scan = scanProjectRetiredImports(root);
-  const uses = scan.uses.filter(use => use.retired && MERGED_PACKAGES.includes(use.retired.name));
-  /** The innermost package a project-relative file belongs to. */
-  const ownerOf = (file: string): string => packages.map(entry => entry.prefix)
-    .filter(prefix => file.startsWith(prefix)).sort((a, b) => b.length - a.length)[0] ?? '';
+  /** Prefix of the innermost package a project-relative file belongs to, a workspace member or not. */
+  const ownerOf = (file: string): string => {
+    for (let dir = path.posix.dirname(file); dir !== '.'; dir = path.posix.dirname(dir)) {
+      if (fs.existsSync(path.join(root, dir, 'package.json'))) return `${dir}/`;
+    }
+    return '';
+  };
+  // A nested package that is no workspace member keeps its imports: its manifest is not migrated.
+  const migrated = new Set(packages.map(entry => entry.prefix));
+  const uses = scan.uses.filter(use => use.retired && MERGED_PACKAGES.includes(use.retired.name) && migrated.has(ownerOf(use.file)));
 
   const changes: string[] = [];
   const handledImports = new Set<string>();
@@ -114,8 +166,9 @@ export function migrateConsolePackages(root: string, options: { readonly dryRun:
     for (const use of uses.filter(entry => entry.file === file)) {
       if (!use.replacement || use.retired?.name === '@zhin.js/page' && !importsOnlyPageAuthoring(source)) continue;
       const text = lines[use.line - 1] ?? '';
-      const next = text.replace(/(['"])(@zhin\.js\/[^'"]+)\1/gu, (literal, quote: string, specifier: string) =>
-        specifier === use.specifier ? `${quote}${use.replacement}${quote}` : literal);
+      // Only a module specifier: after from / import / require( / declare module, or first on its line.
+      const next = text.replace(/(^\s*|\b(?:from|import|require|module)\s*\(?\s*)(['"])(@zhin\.js\/[^'"]+)\2/gu, (literal, before: string, quote: string, specifier: string) =>
+        specifier === use.specifier ? `${before}${quote}${use.replacement}${quote}` : literal);
       if (next === text) continue;
       lines[use.line - 1] = next;
       handledImports.add(importKey(use));
@@ -129,13 +182,11 @@ export function migrateConsolePackages(root: string, options: { readonly dryRun:
     let manifest: Manifest;
     try { manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as Manifest; } catch { continue; }
     const edits = rewriteFeatures(manifest);
-    for (const name of MERGED_PACKAGES) {
-      if (!DEPENDENCY_FIELDS.some(field => typeof manifest[field]?.[name] === 'string')) continue;
-      // Still imported (or not known, when the scan stopped early): the dependency has to stay.
-      if (scan.truncated || uses.some(use => use.retired?.name === name && ownerOf(use.file) === prefix && !handledImports.has(importKey(use)))) continue;
-      edits.push(...replaceDependency(manifest, name, options.consoleRange()));
-      handledDependencies.add(`${prefix}package.json ${name}`);
-    }
+    // Still imported (or not known, when the scan stopped early): the dependency has to stay.
+    const replaced = MERGED_PACKAGES.filter(name => DEPENDENCY_FIELDS.some(field => typeof manifest[field]?.[name] === 'string')
+      && !scan.truncated && !uses.some(use => use.retired?.name === name && ownerOf(use.file) === prefix && !handledImports.has(importKey(use))));
+    if (replaced.length > 0 || edits.length > 0) edits.push(...replaceDependencies(manifest, replaced, options.consoleRange));
+    for (const name of replaced) handledDependencies.add(`${prefix}package.json ${name}`);
     if (edits.length === 0) continue;
     changes.push(...edits.map(edit => `${prefix}package.json ${edit}`));
     if (!options.dryRun) fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
