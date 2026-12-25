@@ -2686,7 +2686,7 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `reminder.timezone` | string | 否 | `"UTC"` | 自然时间解析与显示的 IANA 时区 |
+| `reminder.timezone` | string | 否 | — | 自然时间解析与显示的 IANA 时区，例如 Asia/Shanghai；留空时用提醒页里设的时区，都没设按 UTC |
 | `reminder.maxTasks` | number | 否 | `20` | 聊天个人提醒活跃任务上限 |
 | `reminder.adminMaxTasks` | number | 否 | `20` | 管理员提醒活跃任务上限（与聊天池独立） |
 | `reminder.maxTasksPerSender` | number | 否 | `10` | 单会话每人任务上限 |

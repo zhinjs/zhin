@@ -4,17 +4,16 @@
   "properties": {
     "timezone": {
       "type": "string",
-      "description": "自然时间解析与显示的 IANA 时区",
+      "description": "自然时间解析与显示的 IANA 时区，例如 Asia/Shanghai；留空时用提醒页里设的时区，都没设按 UTC",
       "x-i18n": {
         "zh-CN": {
           "title": "时区"
         },
         "en": {
           "title": "Timezone",
-          "description": "IANA timezone for natural times and display."
+          "description": "IANA timezone for natural times and display, such as Asia/Shanghai. Empty: the one set on the Reminders page, else UTC."
         }
       },
-      "default": "UTC",
       "x-zhin-config": {
         "effect": "reload",
         "levels": [
