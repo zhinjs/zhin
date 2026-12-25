@@ -66,6 +66,8 @@ import {
   copyTextSafe,
   generateSecureToken,
   navigateSpa,
+  failureText,
+  isLoopbackUrl,
   previewCallbackUrl,
   resolveAdapterPluginId,
   safeArray,
@@ -90,6 +92,8 @@ import type {
   WorkbenchNotice,
 } from './types.js';
 import type { ConsoleEndpointSummary } from '@zhin.js/console';
+
+const POLL_INTERVAL_MS = 8_000;
 
 function normalizeMode(raw: unknown): Onebot12ConnectionMode {
   if (raw === 'wss' || raw === 'webhook') return raw;
@@ -254,6 +258,15 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
     }
     void loadAll(false);
   }, [hasInitialSnapshot, props.initialStatus, props.refreshKey, loadAll]);
+
+  // Connections come up (and drop) on their own; keep the cards current without a click.
+  useEffect(() => {
+    if (hasInitialSnapshot) return;
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) void loadAll(false);
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [hasInitialSnapshot, loadAll]);
 
   const safeStatus = safeRecord<AdapterConsoleStatusView>(status);
   const runtime = safeStatus.runtime;
@@ -475,12 +488,14 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
             base,
             confirmed,
           );
+          // After 「保存并启动」 the start is what happened last, so its result is the one to report.
+          let saved = addRes;
           if (startAfterAdd && addRes?.runtime) {
             const created = safeArray<RuntimeEndpointView>(addRes.runtime.endpoints).find(
               (ep) => ep.endpointId === form.id && !ep.removed && !ep.retiring,
             );
             if (created) {
-              await executeMutation(
+              saved = await executeMutation(
                 'start',
                 { instanceId: created.instanceId },
                 { generation: addRes.runtime.generation, revision: addRes.runtime.revision },
@@ -489,7 +504,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
             }
           }
           setSelectedKey(form.id);
-          setNotice({ kind: 'ok', message: addRes?.message ?? t('操作成功') });
+          setNotice({ kind: 'ok', message: saved?.message ?? t('操作成功') });
         } else {
           const identityChanged =
             form.id !== editorState.originalId
@@ -731,7 +746,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
           : card.startPhase === 'failed'
             ? t('启动失败')
             : card.desiredEnabled
-              ? t('离线')
+              ? card.mode === 'wss' && !card.failureMessage ? t('等待连接') : t('离线')
               : t('已停止');
     return { tone, word };
   };
@@ -748,7 +763,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
     : '';
   const selectedDiagText = selectedCard
     ? selectedCard.failureMessage
-      ? selectedCard.failureMessage
+      ? failureText(selectedCard.failureMessage, t)
       : selectedCard.startPhase === 'retrying' && selectedCard.startAttempt > 0
         ? t('重试第 {0} 次', selectedCard.startAttempt)
         : selectedCard.transportLabel || t('未知状态')
@@ -872,7 +887,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
     ? stats.issues > 0
       ? t('{0} 在线 · {1} 异常', stats.online, stats.issues)
       : t('{0} / {1} 在线', stats.online, accountCards.length)
-    : t('暂无桥接实例');
+    : loading ? t('加载中…') : t('暂无桥接实例');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
     ? {
@@ -989,6 +1004,11 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
                       {copiedId === 'preview-wss' ? t('已复制') : t('复制回调地址')}
                     </Button>
                   </div>
+                  {isLoopbackUrl(liveWssPreview) ? (
+                    <p className="text-label text-muted-foreground">
+                      {t('这个地址只有机器人所在的电脑能连上。对方装在另一台机器或 Docker 里时，请换成机器人所在机器的 IP，并把 http.host 改成 0.0.0.0')}
+                    </p>
+                  ) : null}
                 </FormField>
               </Grid>
             ) : null}
@@ -1018,6 +1038,11 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
                       {copiedId === 'preview-wh' ? t('已复制') : t('复制回调地址')}
                     </Button>
                   </div>
+                  {isLoopbackUrl(liveWebhookPreview) ? (
+                    <p className="text-label text-muted-foreground">
+                      {t('这个地址只有机器人所在的电脑能连上。对方装在另一台机器或 Docker 里时，请换成机器人所在机器的 IP，并把 http.host 改成 0.0.0.0')}
+                    </p>
+                  ) : null}
                 </FormField>
               </Grid>
             ) : null}
@@ -1193,9 +1218,9 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
         emptyGuide={(
           <AdapterEmptyGuide
             icon={<Bot className="size-5" />}
-            title={t('暂无桥接实例')}
-            description={t('请选定所属 platform 与 user_id，通过右上角按钮添加第一个 OneBot 12 桥接。')}
-            actionLabel={runtime?.canManage ? t('添加账号') : undefined}
+            title={loading ? t('加载中…') : t('暂无桥接实例')}
+            description={loading ? undefined : t('请选定所属 platform 与 user_id，通过右上角按钮添加第一个 OneBot 12 桥接。')}
+            actionLabel={!loading && runtime?.canManage ? t('添加账号') : undefined}
             onAction={runtime?.canManage ? () => openAddDrawer(previewMode) : undefined}
           />
         )}
@@ -1504,7 +1529,8 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
               }
               menuItems={menuItems}
               metrics={metrics}
-              errorMessage={card.failureMessage || t('启动失败')}
+              errorMessage={card.failureMessage ? failureText(card.failureMessage, t) : t('启动失败')}
+              note={cardState === 'connecting' && !card.retiring && card.mode === 'wss' ? t('已启动，正在等 OneBot 程序连过来。请在那边填上回调地址和同一个 access_token。') : undefined}
               footerMeta={
                 card.mode === 'ws'
                   ? (card.values.url || 'ws://127.0.0.1:6700')

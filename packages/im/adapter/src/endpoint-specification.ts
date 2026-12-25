@@ -1,5 +1,5 @@
 import type { GenerationAdmissionGate } from '@zhin.js/kernel';
-import { EndpointRuntime, bindEndpoint, isEndpointRuntime, type EndpointEventSink, type EndpointSendRequest,
+import { EndpointRuntime, bindEndpoint, isEndpointRuntime, type EndpointConnectionIssue, type EndpointEventSink, type EndpointSendRequest,
   type EndpointSendResult, type EndpointTransportState } from './endpoint.js';
 import type { EndpointHandoff, EndpointIncomingMessage } from './endpoint-contract.js';
 import type { EndpointContentPort } from './endpoint-content.js';
@@ -34,6 +34,8 @@ export interface EndpointHooks {
   send?(request: EndpointSendRequest): EndpointSendResult | Promise<EndpointSendResult>;
   readonly name?: string;
   readonly transportState?: EndpointTransportState;
+  /** Why the account is unusable while its transport is not `open`; see {@link EndpointConnectionIssue}. */
+  readonly connectionIssue?: EndpointConnectionIssue;
   readonly management?: EndpointManagement;
   readonly control?: EndpointControl;
   readonly content?: EndpointContentPort;
@@ -67,6 +69,7 @@ class NativeEndpointRuntime extends EndpointRuntime<object> {
   }
   get name(): string | undefined { return this.#hooks.name; }
   override get transportState(): EndpointTransportState | undefined { return this.#hooks.transportState; }
+  override get connectionIssue(): EndpointConnectionIssue | undefined { return this.#hooks.connectionIssue; }
   override readonly management?: EndpointManagement;
   override readonly control?: EndpointControl;
   override readonly profile?: EndpointProfile;

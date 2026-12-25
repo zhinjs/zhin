@@ -7,6 +7,7 @@ import {
 } from '@zhin.js/kernel';
 import { getLogger } from '@zhin.js/logger';
 import type {
+  EndpointConnectionIssue,
   EndpointEvent,
   EndpointHandoff,
   EndpointIdentity,
@@ -25,6 +26,7 @@ import type { EndpointStreaming } from './endpoint-stream.js';
 import { configuredSelfProfile, EndpointProfileState, type EndpointProfile } from './endpoint-profile.js';
 
 export type {
+  EndpointConnectionIssue,
   EndpointConversation,
   EndpointEvent,
   EndpointEventSink,
@@ -103,6 +105,9 @@ export abstract class EndpointRuntime<TClient = unknown> {
   /** Optional local transport health. Absence means unobserved, not online. */
   get transportState(): EndpointTransportState | undefined { return undefined; }
 
+  /** Problem observed while running; reported only while the transport is not `open`. */
+  get connectionIssue(): EndpointConnectionIssue | undefined { return undefined; }
+
   readonly management?: EndpointManagement;
   readonly control?: EndpointControl;
   readonly content?: EndpointContentPort;
@@ -138,6 +143,13 @@ export abstract class EndpointRuntime<TClient = unknown> {
    */
   get selfUserId(): string | undefined { return this.#selfUserId; }
 
+  #accountObserver?: (userId: string) => void;
+  /** @internal The owning Adapter remembers the reported account beyond this Endpoint. */
+  observeAccount(observer: (userId: string) => void): void {
+    this.#accountObserver = observer;
+    if (this.#selfUserId !== undefined) observer(this.#selfUserId);
+  }
+
   /** Adapter 在登录成功后上报平台账号；undefined / 空 / 非法值表示撤销。 */
   protected reportSelfUserId(userId: string | undefined): void {
     const next = normalizeSelfUserId(userId);
@@ -145,6 +157,7 @@ export abstract class EndpointRuntime<TClient = unknown> {
       this.#selfProfile = this.#selfProfile?.nextAccount();
     }
     this.#selfUserId = next;
+    if (next !== undefined) this.#accountObserver?.(next);
     this.#syncPeerRegistry();
   }
 

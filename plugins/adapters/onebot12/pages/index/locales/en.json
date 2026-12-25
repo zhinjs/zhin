@@ -177,5 +177,19 @@
   "提交结果未知，请先刷新确认状态，切勿重复创建": "Commit outcome unknown; refresh state before retrying.",
   "加载中…": "Loading...",
   "未知状态": "Unknown",
-  "重试第 {0} 次": "Retry #{0}"
+  "重试第 {0} 次": "Retry #{0}",
+  "这个地址只有机器人所在的电脑能连上。对方装在另一台机器或 Docker 里时，请换成机器人所在机器的 IP，并把 http.host 改成 0.0.0.0": "Only programs on the bot's own computer can reach this address. If the other side runs on another machine or in Docker, use the bot machine's IP and set http.host to 0.0.0.0",
+  "已启动，正在等 OneBot 程序连过来。请在那边填上回调地址和同一个 access_token。": "Started; waiting for the other side to connect. Enter the callback address and the same access_token there.",
+  "等待连接": "Waiting",
+  "对方不接受填写的账号凭据": "The other side rejected the account credentials",
+  "连不上对方，请检查地址和端口，并确认对方程序正在运行": "Could not connect. Check the address and port, and that the other program is running",
+  "连接超时，对方没有响应": "The connection timed out",
+  "账号配置不完整或有误": "The account configuration is incomplete or invalid",
+  "账号进程在启动时退出了": "The account process exited during start-up",
+  "账号启动失败": "The account failed to start",
+  "拒绝了 OneBot 程序 的连接：没有设置 access_token 时只接受本机连接，请在两边填上同一个 access_token": "Refused the OneBot program: without an access_token only local connections are accepted. Set the same access_token on both sides",
+  "拒绝了 OneBot 程序 的连接：对方没有带 access_token，请把这里的 access_token 填到 OneBot 程序 里": "Refused the OneBot program: it sent no access_token. Enter the access_token from here in the OneBot program",
+  "拒绝了 OneBot 程序 的连接：对方的 access_token 和这里填的不一样": "Refused the OneBot program: its access_token differs from the one entered here",
+  "通道可达": "Channel reachable",
+  "通道不可达": "Channel unreachable"
 }

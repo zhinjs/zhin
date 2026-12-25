@@ -5,6 +5,7 @@ import {
   resolveSyncPluginId,
   type ConsoleEndpointSummary,
   type ConsoleLocale,
+  getApiBase,
 } from '@zhin.js/client';
 import type {
   SatoriAccountFormState,
@@ -67,7 +68,7 @@ function nextRequestId(): string {
 }
 
 function captureAuthSnapshot(): NonNullable<AuthRequestSnapshot> {
-  const apiBase = typeof window !== 'undefined' ? window.location.origin : '';
+  const apiBase = getApiBase();
   let token: string | null = null;
   if (typeof localStorage !== 'undefined') {
     token = localStorage.getItem('zhin_api_token')?.trim() || null;
@@ -290,7 +291,7 @@ export function buildSatoriWsPreview(baseUrl: string): string {
 }
 
 export function buildSatoriWebhookPreview(path: string, origin?: string): string {
-  const resolvedOrigin = origin || (typeof window !== 'undefined' ? window.location.origin : 'https://your-bot-host');
+  const resolvedOrigin = origin || getApiBase() || 'https://your-bot-host';
   return `${resolvedOrigin.replace(/\/+$/u, '')}${normalizeWebhookPath(path)}`;
 }
 

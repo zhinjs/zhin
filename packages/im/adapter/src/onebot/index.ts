@@ -8,3 +8,4 @@ export * from './normalize.js';
 export * from './dispatch.js';
 export * from './reactions.js';
 export type { OneBotLikeNotice, OneBotLikeRequest, OneBotLikeSystemEvent } from './events.js';
+export * from './connection-health.js';

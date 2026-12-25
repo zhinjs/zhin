@@ -85,6 +85,8 @@
         "endpoint.state.unknown": "unknown",
         "endpoint.action": "Open connection",
         "endpoint.reason": "Last start failed ({category}): {message}",
+        "endpoint.problem": "Reason: {message}",
+        "endpoint.problemOf": "Reason ({category}): {message}",
         "drift.title": "Accounts of {adapter} in the configuration file differ from the saved ones",
         "drift.configOnly": "Only in the configuration file (not running): {ids}",
         "drift.savedOnly": "Only in the saved accounts (not in the configuration file; they still run as saved — if you removed them on purpose, delete them on the accounts page, or write them back to the configuration file): {ids}",

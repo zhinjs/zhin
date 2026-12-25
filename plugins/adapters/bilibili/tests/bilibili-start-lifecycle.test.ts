@@ -78,7 +78,7 @@ it('settles a manual account-start failure, schedules a background retry and ret
     const account = harness.adapter.list()[0];
     expect((await harness.adapter.start(account.instanceId, harness.adapter.revision)).execution.status).toBe('failed');
     // #1250: the failed account waits for its automatic retry instead of going offline for good.
-    expect(harness.index.describe()[0]).toMatchObject({ transportState: 'stopped', phase: 'retrying', startAttempt: 1 });
+    expect(harness.index.describe()[0]).toMatchObject({ transportState: 'closed', phase: 'retrying', startAttempt: 1 });
     const failedIncarnation = harness.adapter.list()[0].incarnationId;
     const count = fetch.mock.calls.length;
     await Promise.resolve();

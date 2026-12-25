@@ -14,6 +14,7 @@ import {
 import type { HttpHost, HttpRouteRegistration, RouteContext } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
+import { createOneBotConnectionHealth, type OneBotConnectionHealth } from '@zhin.js/adapter/onebot';
 import { createNapCatEndpointManagement } from './endpoint-management.js';
 import { createNapcatSelfProfile } from './self-profile.js';
 import {
@@ -46,6 +47,8 @@ import { verifyNapCatAccessToken, verifyNapCatSignature } from './wss-auth.js';
 export interface NapCatHttpEndpointOptions {
   readonly id: CapabilityId;
   readonly signal?: AbortSignal;
+  /** Ask `get_status` after connecting and while the account is offline (enabled by the Adapter factory). */
+  readonly probeLoginInfo?: boolean;
   readonly http: HttpHost;
   readonly config: NapCatHttpConfig;
   readonly callHttpAction?: typeof callNapCatHttpAction;
@@ -60,6 +63,7 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
   readonly #management: EndpointManagement = createNapCatEndpointManagement(this);
   readonly #control: EndpointControl = createNapCatEndpointControl(request => this.requestApi(request), (id, signal) => this.#recallMessage(id, signal));
   readonly #content = createNapCatContentPort(request => this.requestApi(request));
+  readonly #health: OneBotConnectionHealth;
   #routeReleases: HttpRouteRegistration[] = [];
   #open = false;
   #started = false;
@@ -69,7 +73,14 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
     super({ config: options.config, httpAction: options.callHttpAction ?? callNapCatHttpAction, signal: options.signal });
     this.#logger = getAdapterLogger('napcat', options.config.id);
     this.#options = options;
-    const readTransportState = () => this.#transportState;
+    this.#health = createOneBotConnectionHealth({
+      peer: 'NapCat',
+      onAccount: id => this[endpointSpec].reportSelfUserId(id),
+      ...(options.probeLoginInfo ? { query: () => this.requestApi({ action: 'get_status' }) } : {}),
+      log: (level, fields) => this.#logger[level](formatCompact({ ...fields, endpoint: options.config.id })),
+    });
+    const readTransportState = () => this.#health.transportState(this.#transportState);
+    const readConnectionIssue = () => this.#health.issue;
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       // Media URLs the protocol server hands out may use its own port (#1250 第 48 批).
@@ -80,6 +91,7 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
       management: this.#management, control: this.#control, content: this.#content,
       profile: createNapcatSelfProfile(this, id => this[endpointSpec].reportSelfUserId(id)),
       get transportState() { return readTransportState(); },
+      get connectionIssue() { return readConnectionIssue(); },
     });
     this.on('event', event => {
       void this[endpointSpec].events.run(() => this.#admit(event)).catch((error: unknown) => {
@@ -105,6 +117,7 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
       }));
     }
     this.#setupRoutes();
+    this.#health.connected();
     this.#logger.info(formatCompact({
       op: 'listen',
       endpoint: this.#options.config.id,
@@ -125,6 +138,7 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
     this.#stopped = true;
     this.#open = false;
     for (const release of this.#routeReleases.splice(0)) release();
+    this.#health.disconnected();
     this.#inboundDeduper.clear();
     this.#started = false;
     this.#logger.debug(formatCompact({ op: 'disconnect' }));
@@ -242,7 +256,7 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
         return new Response(JSON.stringify({ message: 'Invalid JSON' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
       }
       if (this.#open) {
-        void this[endpointSpec].events.run(() => this.ingest(ev)).catch((error: unknown) => {
+        void this[endpointSpec].events.run(() => { if (!this.#health.observe(ev)) this.ingest(ev); }).catch((error: unknown) => {
           this.#logger.debug(formatCompact({ op: 'napcat_receive_failed', error: error instanceof Error ? error.message : String(error) }));
         });
       }

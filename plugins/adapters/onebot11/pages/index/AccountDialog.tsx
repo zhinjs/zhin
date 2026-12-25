@@ -12,7 +12,7 @@ import {
   Segmented,
   WorkbenchDrawer,
 } from '@zhin.js/ui';
-import { copyTextSafe, generateSecureToken, previewCallbackUrl } from './rpc.js';
+import { copyTextSafe, generateSecureToken, isLoopbackUrl, previewCallbackUrl } from './rpc.js';
 import type { Onebot11AccountFormValues, Onebot11ConnectionMode, Onebot11EditorState } from './types.js';
 
 export interface AccountDialogProps {
@@ -231,6 +231,11 @@ export function Onebot11AccountForm({
                 {copiedKey === 'wss' ? t('已复制') : t('复制回调地址')}
               </Button>
             </div>
+            {isLoopbackUrl(liveWssPreview) ? (
+              <p className="text-label text-muted-foreground">
+                {t('这个地址只有机器人所在的电脑能连上。对方装在另一台机器或 Docker 里时，请换成机器人所在机器的 IP，并把 http.host 改成 0.0.0.0')}
+              </p>
+            ) : null}
           </ContentStack>
         )}
 
@@ -244,7 +249,7 @@ export function Onebot11AccountForm({
           }
         >
           <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0" style={{ flex: '1 1 14rem' }}>
               <Input
                 id={`${baseId}-token`}
                 type={showToken ? 'text' : 'password'}
