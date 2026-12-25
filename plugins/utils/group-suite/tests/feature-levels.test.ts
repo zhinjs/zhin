@@ -4,12 +4,16 @@ import plugin from '../plugin.js';
 import welcome from '../handlers/welcome/index.js';
 import { groupSuiteConfigFor, groupSuiteConfigStore, type GroupSuiteConfigResolver } from '../src/config.js';
 
-const perGroup = ['welcomeMessage', 'basePointsMin', 'basePointsMax', 'streakBonus', 'streakCap', 'rankSize', 'teachMaxPerGroup', 'teachCooldownMs', 'teachPageSize'];
+const perGroup = [
+  'welcomeMessage', 'leaveMessage', 'memberNoticeCooldownMs', 'joinRequestApproval', 'joinRequestTtlMs',
+  'basePointsMin', 'basePointsMax', 'streakBonus', 'streakCap', 'rankSize', 'teachMaxPerGroup', 'teachCooldownMs', 'teachPageSize',
+];
 
 describe('group-suite layered feature config (ADR 0050 / 0055)', () => {
   it('opens per-group fields and keeps storage / scope / regex switches global', () => {
     expect(schema['x-zhin-config']).toEqual({ levels: ['global', 'adapter', 'endpoint', 'conversation'],
-      conversationFields: perGroup, selfServiceFields: ['welcomeMessage', 'rankSize', 'teachCooldownMs', 'teachPageSize'] });
+      conversationFields: perGroup,
+      selfServiceFields: ['welcomeMessage', 'leaveMessage', 'memberNoticeCooldownMs', 'joinRequestApproval', 'rankSize', 'teachCooldownMs', 'teachPageSize'] });
     for (const field of ['keywordReply', 'ephemeralKeywords', 'welcomeConversations', 'teachAllowRegex']) {
       expect(schema.properties[field as keyof typeof schema.properties]['x-zhin-config']).toMatchObject({ levels: ['global'] });
     }

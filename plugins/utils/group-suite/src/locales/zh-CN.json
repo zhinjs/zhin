@@ -120,6 +120,25 @@
     "statsOverview": "消息统计 ({period})\n总消息: {total}条, 活跃用户: {users}人\n{lines}",
     "userStatsEmpty": "用户 {user} 暂无消息记录",
     "userStatsInfo": "{name} 的统计\n今日: {today}条\n本周: {week}条\n总计: {total}条\n活跃天数: {days}天",
-    "announcement": "📢 群公告：\n{message}"
+    "announcement": "📢 群公告：\n{message}",
+    "joinRequestGroupOnly": "请在群聊中使用入群审批命令",
+    "joinRequestManagerOnly": "只有群主或管理员可以审批入群申请",
+    "joinRequestNonePending": "当前群没有待审批的入群申请",
+    "joinRequestNotFound": "未找到编号 #{id} 的入群申请（可能已过期）",
+    "joinRequestInProgress": "入群申请 #{id} 正在处理中，请稍候",
+    "joinRequestAlreadyHandled": "入群申请 #{id} 已由 {by} {action}",
+    "joinRequestActionApproved": "同意",
+    "joinRequestActionRejected": "拒绝",
+    "joinRequestUnknownOperator": "管理员",
+    "joinRequestUnsupported": "当前平台适配器暂不支持远程审批入群申请",
+    "joinRequestApproved": "✅ 已同意入群申请 #{id}（{user}），审批人：{by}",
+    "joinRequestRejected": "❌ 已拒绝入群申请 #{id}（{user}）{reason}，审批人：{by}",
+    "joinRequestReasonSuffix": "（理由：{reason}）",
+    "joinRequestFailed": "处理入群申请 #{id} 失败：{error}",
+    "joinRequestList": "待审批入群申请（共 {count} 条）：\n{lines}\n发送「同意入群 编号」或「拒绝入群 编号 [理由]」处理",
+    "joinRequestNotice": "📩 收到加群申请 #{id}\n申请人：{user}{comment}\n群主/管理员可点击按钮，或发送「同意入群 {id}」/「拒绝入群 {id} [理由]」审批",
+    "joinRequestComment": "验证信息：{comment}",
+    "joinRequestApproveBtn": "同意",
+    "joinRequestRejectBtn": "拒绝"
   }
 }
