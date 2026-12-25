@@ -716,15 +716,58 @@ process.stdout.write(JSON.stringify(steps));
       const resolvedFromTs = await resolveTypeScriptSpecifier('./helper.js', { parentURL }, nextResolve);
       expect(resolvedFromTs.url).toBe(pathToFileURL(srcTs).href);
 
-      // When src/helper.ts contains strip-only incompatible syntax (e.g. enum), remap keeps lib/helper.js
-      await writeFile(srcTs, 'export enum Mode { Fast = 1 }\n');
-      await utimes(srcTs, newestTime, newestTime);
-      const resolvedEnumFallback = await resolveTypeScriptSpecifier('./helper.js', { parentURL }, nextResolve);
-      expect(resolvedEnumFallback.url).toBe(pathToFileURL(libJs).href);
+      // Another changed file of the package counts too: a compiled file imports compiled siblings.
+      await utimes(srcTs, baseTime, baseTime);
+      await writeFile(join(root, 'src/shared.ts'), 'export enum Mode { Fast = 1 }\n');
+      await writeFile(join(root, 'lib/shared.js'), 'export const Mode = {};\n');
+      await utimes(join(root, 'lib/shared.js'), newerTime, newerTime);
+      await utimes(join(root, 'src/shared.ts'), newestTime, newestTime);
+      expect((await resolveTypeScriptSpecifier('./helper.js', { parentURL }, nextResolve)).url).toBe(pathToFileURL(srcTs).href);
     } finally {
       if (prevCi === undefined) delete process.env.CI;
       else process.env.CI = prevCi;
     }
+  });
+
+  it('reloads an edited module behind an unchanged index and behind JSX, although the package has a build', async () => {
+    const root = await fixture();
+    for (const directory of ['src', 'lib', 'commands/plain', 'commands/card', 'node_modules/test-jsx']) await mkdir(join(root, directory), { recursive: true });
+    await writeFile(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { jsx: 'react-jsx', jsxImportSource: 'test-jsx' } }));
+    await writeFile(join(root, 'node_modules/test-jsx/package.json'), JSON.stringify({ type: 'module', exports: { './jsx-runtime': './index.js' } }));
+    await writeFile(join(root, 'node_modules/test-jsx/index.js'), 'export const jsx = (type, props) => props.children;\nexport const jsxs = jsx;\n');
+    const shared = join(root, 'src/shared.ts');
+    const plain = join(root, 'commands/plain/index.ts');
+    const card = join(root, 'commands/card/index.tsx');
+    await writeFile(join(root, 'src/index.ts'), "export { version } from './shared.js';\n");
+    await writeFile(shared, "export const version: string = 'v1';\n");
+    await writeFile(join(root, 'lib/index.js'), "export { version } from './shared.js';\n");
+    await writeFile(join(root, 'lib/shared.js'), "export const version = 'v1';\n");
+    await writeFile(plain, "import { version } from '../../src/index.js';\nexport default version;\n");
+    await writeFile(card, "import { version } from '../../src/index.js';\nexport default <card>{version}</card>;\n");
+    const runtimeEntryUrl = pathToFileURL(join(process.cwd(), 'packages/im/runtime/lib/index.js')).href;
+    const scenario = join(root, 'scenario.mjs');
+    await writeFile(scenario, `
+import { utimes, writeFile } from 'node:fs/promises';
+const { NativeDevelopmentModuleRuntime } = await import(${JSON.stringify(runtimeEntryUrl)});
+const [root, shared, plain, card] = ${JSON.stringify([root, shared, plain, card])};
+const runtime = new NativeDevelopmentModuleRuntime({ projectRoot: root, watch: true });
+const read = async () => [(await runtime.load(plain)).default, (await runtime.load(card)).default];
+const before = await read();
+await writeFile(shared, "enum Version { Next = 'v2' }\\nexport const version: string = Version.Next;\\n");
+await utimes(shared, new Date(Date.now() + 5000), new Date(Date.now() + 5000));
+const affected = runtime.affectedSources(shared);
+runtime.invalidate(shared);
+const after = await read();
+await runtime.close();
+process.stdout.write(JSON.stringify({ before, affected, after }));
+`);
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    delete env.CI;
+    const { stdout } = await execFileAsync(process.execPath, [...inheritedStripTypeArguments, scenario], { cwd: process.cwd(), env });
+    const result = JSON.parse(stdout) as { before: string[]; affected: string[]; after: string[] };
+    expect(result.before).toEqual(['v1', 'v1']);
+    expect(result.affected).toEqual(expect.arrayContaining([shared, plain, card]));
+    expect(result.after).toEqual(['v2', 'v2']);
   });
 
   it('registers the loader hooks in-thread and leaves require() alone', async () => {
