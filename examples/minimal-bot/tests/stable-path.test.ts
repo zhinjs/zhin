@@ -277,9 +277,9 @@ describe('minimal-bot Stable Plugin Runtime contract', () => {
       generation: 1,
       plugins: 1,
       // Seven authored capabilities, the Host language + restart commands, the chat identity
-      // commands claim + bind (ADR 0060), and five Host config routes: config / fields / get /
+      // commands claim + bind (ADR 0060), chat-block + chat-unblock, and five Host config routes: config / fields / get /
       // set / unset.
-      capabilities: 16,
+      capabilities: 18,
       // adapter + command + component + middleware + handler + schedule + tool（platformFeatures 继承）+ locale（内置）
       projections: 8,
     });
