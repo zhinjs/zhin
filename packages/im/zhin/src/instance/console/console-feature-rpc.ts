@@ -38,7 +38,7 @@ import {
   type JsonSchema,
 } from '@zhin.js/runtime';
 import { maskConfigValue } from '@zhin.js/gateway/config';
-import { PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/http';
+import { isDatabaseBusyError, PLUGIN_SWITCH_REQUIRES_GATEWAY } from '@zhin.js/http';
 import { AMBIENT_ENGAGE_FIELD, AMBIENT_FEATURE_ID, resolveAmbientSwitchAt } from '@zhin.js/core/runtime';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import type { FeatureOverrideStore } from './feature-override-store.js';
@@ -221,6 +221,8 @@ export async function dispatchFeatureConsoleRpc(message: Record_, context: Featu
     const data = await handle(rpc, input, context);
     return { status: 200, body: { success: true, data, type: rpc, requestId } };
   } catch (error) {
+    // The route answers 503 `database_busy`.
+    if (isDatabaseBusyError(error)) throw error;
     const status = error instanceof FeatureRpcError ? error.status : error instanceof FeatureOverrideConflictError ? 409
       : error instanceof FeatureOverrideStorageUnavailableError ? 503 : 500;
     const text = error instanceof FeatureRpcError ? error.message

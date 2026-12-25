@@ -1,4 +1,5 @@
 import type { ConsoleRpcExtendedCtx, EndpointManagementPort, ExtendedRpcResult, InboxModel, InboxSelection } from './contracts.js';
+import { isDatabaseBusyError, rpcFailure } from '../database-busy.js';
 import {
   boundedIntegerField, boolField, errorMessage, numArrayField, numField, optionalNum,
   strField, withLiveEndpoint,
@@ -56,7 +57,9 @@ async function readInboxRows(
     }
     const rows = await selection;
     return { rows: Array.isArray(rows) ? rows : [], enabled: true, offsetApplied };
-  } catch {
+  } catch (error) {
+    // 数据库忙不是「收件箱未启用」：交给 RPC 路由回 503 database_busy。
+    if (isDatabaseBusyError(error)) throw error;
     // 表未创建 / 方言未启动等场景降级为空，不向上抛。
     return { rows: [], enabled: false, offsetApplied: false };
   }
@@ -590,7 +593,7 @@ export async function markInboxConsumed(
     }
     return { data: { success: true, updated: ids.length } };
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }
 

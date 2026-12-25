@@ -18,6 +18,7 @@
  *
  * Without a relational project database writes are refused (503 `chat-roles-unpersisted`).
  */
+import { isDatabaseBusyError } from '@zhin.js/http';
 import {
   CHAT_PRINCIPALS_RPC, isConsoleChatPrincipalsRpcType,
   type ConsoleChatIdentity, type ConsoleChatPrincipal, type ConsoleChatPrincipalsRpcType, type ConsoleChatRoleEntry,
@@ -380,6 +381,8 @@ export async function dispatchChatPrincipalsConsoleRpc(message: Record_, context
     }
     return { status: 200, body: { success: true, data, type, requestId: message.requestId } };
   } catch (error) {
+    // The route answers 503 `database_busy`.
+    if (isDatabaseBusyError(error)) throw error;
     if (error instanceof ChatRoleStorageUnavailableError) {
       return { status: 503, body: { success: false, code: error.code, error: error.message, type, requestId: message.requestId } };
     }

@@ -11,6 +11,7 @@
  * - Without a relational project database `import` is refused (503 `chat-roles-unpersisted`) and
  *   the candidate stays.
  */
+import { isDatabaseBusyError } from '@zhin.js/http';
 import {
   CHAT_ROLES_RPC,
   type ConsoleChatRoleImportsListResult, type ConsoleChatRoleImportsResolveResult,
@@ -103,6 +104,8 @@ export async function dispatchChatRoleImportsConsoleRpc(message: Record<string, 
     }
     return { status: 200, body: { success: true, data, type, requestId: message.requestId } };
   } catch (error) {
+    // The route answers 503 `database_busy`.
+    if (isDatabaseBusyError(error)) throw error;
     if (error instanceof ChatRoleStorageUnavailableError) {
       return { status: 503, body: { success: false, code: error.code, error: error.message, type, requestId: message.requestId } };
     }
