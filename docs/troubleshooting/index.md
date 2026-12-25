@@ -11,9 +11,13 @@ outline: [2, 3]
 
 ## 快速定位
 
+- [提示需要 Node.js >=22.19.0，或启动时报 bad option](#node-version-too-old)
+- [启动时提示端口已被占用](#port-in-use)
+- [Console 初始化时令牌无效](#bootstrap-token-rejected)
 - [Console 无法连接 Runtime](#console-cannot-connect)
 - [Console 返回 401 或 403](#console-auth-failed)
 - [Endpoint 一直离线](#endpoint-offline)
+- [平台账号登录失败](#adapter-login-failed)
 - [刷新后消息或通知缺失](#messages-missing-after-refresh)
 - [配置启动时被拒绝](#configuration-rejected)
 - [升级后启动报 configVersion must be 2](#config-v1-rejected)
@@ -21,6 +25,80 @@ outline: [2, 3]
 - [Agent 无模型或 Provider 不可用](#agent-provider-unavailable)
 - [工具等待审批或被策略拒绝](#tool-approval-stuck)
 - [容器反复重启或健康检查失败](#container-not-healthy)
+
+<section id="node-version-too-old">
+
+## 提示需要 Node.js >=22.19.0，或启动时报 bad option
+
+### 症状
+
+创建或启动项目时提示需要 Node.js >=22.19.0。较早的脚手架和 CLI 不会这样提示，而是报 `bad option: --experimental-strip-types` 或 `SyntaxError: Invalid regular expression flags`。
+
+### 原因
+
+- 当前终端用的 Node.js 低于 22.19.0。
+- 装了新版本，但 nvm、fnm 或系统服务仍指向旧版本。
+
+### 操作
+
+- 运行 `node -v` 查看版本，再从 [nodejs.org](https://nodejs.org) 安装新版，或运行 `nvm install 22`。
+- 用 `zhin service install` 装过开机自启的，换版本后重新运行一次，让服务指向新的 Node.js。
+
+### 验证
+
+- `node -v` 显示 v22.19.0 或更高，`npx zhin doctor` 的「Node.js 版本」一项通过。
+
+</section>
+
+<section id="port-in-use">
+
+## 启动时提示端口已被占用
+
+### 症状
+
+`zhin start` 失败，提示「端口 127.0.0.1:8068 已被其他程序占用」。
+
+### 原因
+
+- 另一个 Zhin 项目还在运行。
+- 其他程序占用了同一个端口，也可能是本项目的旧网关进程还在，但已经无法通过 `zhin status` 联系上。
+
+### 操作
+
+- 在之前启动过的项目目录里运行 `npx zhin status`，需要时用 `npx zhin stop` 停止。
+- 找不到是哪个项目时，用 `lsof -i :8068`（Windows 用 `netstat -ano`）查出占用端口的进程，确认是旧网关后结束它。
+- 要同时运行多个项目，把其中一个 `zhin.config.yml` 的 `http.port` 改成别的端口。
+
+### 验证
+
+- `npx zhin status` 显示网关和实例都在运行，并列出实际使用的地址。
+
+</section>
+
+<section id="bootstrap-token-rejected">
+
+## Console 初始化时令牌无效
+
+### 症状
+
+打开 Console 初始化链接或填写 `HTTP_TOKEN` 后，仍然无法进入初始化向导。
+
+### 原因
+
+- 所有者账号已经创建。初始化令牌只在创建第一个所有者之前有效。
+- 填的不是当前项目 `.env` 里的 `HTTP_TOKEN`，或 API Base 指向了另一个项目的端口。
+
+### 操作
+
+- 运行 `npx zhin console init --status` 查看是否已经初始化；已初始化就用账号登录。
+- 忘记密码时运行 `npx zhin console user passwd <用户名>`。
+- 还没初始化时，按 `npx zhin status` 显示的地址填写 API Base，并从 `.env` 重新复制令牌。
+
+### 验证
+
+- 能用所有者账号登录 Console，首页显示实例正在运行。
+
+</section>
 
 <section id="console-cannot-connect">
 
@@ -91,6 +169,32 @@ Console 持续显示离线或重连中，页面数据不再更新。
 ### 验证
 
 - 重载后 Endpoint 状态应变为 online，并用真实私聊发送一条探针消息确认收发双向成立。
+
+</section>
+
+<section id="adapter-login-failed">
+
+## 平台账号登录失败
+
+### 症状
+
+实例已经运行，但 `npx zhin status` 里的平台账号显示离线，或一直等待登录。
+
+### 原因
+
+- 密钥填错、过期，或 `.env` 改完后没有重启。
+- 账号在等扫码、滑块、短信或设备锁验证。
+- 平台后台没有开通机器人所需的权限、事件订阅或 IP 白名单。
+
+### 操作
+
+- 在 Console 打开这个账号的「接入」页签，点「测试连接」查看具体原因，并完成待处理的验证。
+- 改过 `.env` 后运行 `npx zhin restart`。
+- 对照[平台适配器](/adapters/)里对应平台的页面，逐项核对平台后台的设置。
+
+### 验证
+
+- `npx zhin status` 显示账号在线，并且能从真实平台收到一条消息、回复一条消息。
 
 </section>
 

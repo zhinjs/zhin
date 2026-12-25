@@ -20,7 +20,7 @@ const canonicalConsumers = [
 const canonicalAiConsumers = [
   'basic/cli/src/commands/onboard.ts',
   'basic/cli/src/commands/setup.ts',
-  'packages/toolkit/create-zhin/src/index.ts',
+  'packages/toolkit/create-zhin/src/main.ts',
   'packages/toolkit/create-zhin/src/wizard/ai.ts',
   'packages/toolkit/create-zhin/src/wizard/project-deps.ts',
 ];

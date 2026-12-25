@@ -96,6 +96,45 @@ for (const slug of slugsForTier('Stable')) {
   }
 }
 
+// The sidebar groups and the README tables are hand-written; they are where readers pick a platform.
+const siteConfig = fs.readFileSync(path.join(repoRoot, 'docs/.vitepress/config.ts'), 'utf8');
+for (const prefix of ['/adapters/', '/en/adapters/']) {
+  /** @type {Map<string, string>} */
+  const sidebarTiers = new Map();
+  for (const group of siteConfig.matchAll(/sidebarGroup\('(Stable|Platform Stable|Advanced|Experimental)', \[([\s\S]*?)\]\)/g)) {
+    for (const link of group[2].matchAll(/link: '([^']+)'/g)) {
+      if (link[1].startsWith(prefix)) sidebarTiers.set(link[1].slice(prefix.length), group[1]);
+    }
+  }
+  for (const [slug, meta] of Object.entries(ADAPTER_META)) {
+    const expected = tierDisplayName(meta.tier);
+    const actual = sidebarTiers.get(slug);
+    if (actual !== expected) {
+      errors.push(`docs sidebar lists ${prefix}${slug} under ${actual ?? 'no tier'}, SSOT tier=${expected}`);
+    }
+  }
+}
+/** English README names where they differ from the SSOT label. */
+const ENGLISH_LABELS = {
+  qq: 'QQ Official', dingtalk: 'DingTalk', lark: 'Lark', 'wechat-mp': 'WeChat MP', wecom: 'WeCom',
+  'weixin-ilink': 'WeChat iLink', 'ipad-wechat': 'iPad WeChat', bilibili: 'Bilibili comments',
+  'bilibili-live': 'Bilibili Live', juejin: 'Juejin comments', 'douyin-live': 'Douyin Live',
+};
+const withoutParentheses = (text) => text.replace(/[（(][^）)]*[）)]/g, '').trim();
+for (const [rel, labels] of [['README.md', ENGLISH_LABELS], ['README.zh-CN.md', {}]]) {
+  const readme = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+  for (const tier of ['Stable', 'PlatformStable', 'Advanced', 'Experimental']) {
+    const expected = slugsForTier(tier).map((slug) => labels[slug] ?? withoutParentheses(ADAPTER_META[slug].label));
+    const row = readme.match(new RegExp(`^\\| \\*\\*${tierDisplayName(tier)}\\*\\* \\|[^|]*\\|([^|]*)\\|$`, 'm'));
+    const listed = row ? withoutParentheses(row[1]).split(/[、,]/).map((name) => name.trim()).filter(Boolean) : [];
+    const missing = expected.filter((name) => !listed.includes(name));
+    const extra = listed.filter((name) => !expected.includes(name));
+    if (missing.length || extra.length || listed.length !== expected.length) {
+      errors.push(`${rel}: ${tierDisplayName(tier)} row differs from SSOT (missing: ${missing.join(', ') || '-'}; extra: ${extra.join(', ') || '-'}; ${listed.length} listed, ${expected.length} expected)`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error('check-platform-tiers-ssot failed:\n');
   for (const e of errors) console.error(`  - ${e}`);
