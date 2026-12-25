@@ -90,7 +90,7 @@ describe('scanProjectRetiredImports', () => {
     expect(retiredPackagesResult(clean, { maxSourceFiles: 1 })).toMatchObject({ status: 'ok', message: expect.stringContaining('仅扫描了前 1 个源文件') });
 
     const lines: string[] = [];
-    expect(reportRetiredPackages(root, line => lines.push(line), { maxSourceFiles: 1 })).toBe(0);
+    expect(reportRetiredPackages(root, line => lines.push(line), { maxSourceFiles: 1 })).toBe(1);
     expect(lines.join('\n')).toContain('仅扫描了前 1 个源文件');
   });
 });
@@ -109,6 +109,6 @@ describe('reportRetiredPackages', () => {
 
     workspace.fail = undefined;
     lines.length = 0;
-    expect(reportRetiredPackages(root, line => lines.push(line))).toBe(1);
+    expect(reportRetiredPackages(root, line => lines.push(line))).toBe(2);
   });
 });

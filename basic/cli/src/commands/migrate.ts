@@ -23,7 +23,7 @@ import { pnpmReadsReleaseAge } from '@zhin.js/kernel';
 import { formatCompact } from '@zhin.js/logger';
 import { logger } from '../utils/logger.js';
 import {
-  applyInstanceDeclarationMigration, CONFIG_V2_MIGRATION_DOCS_URL, detectLegacyConfig, findConfigFile, findRetiredZhinPackage,
+  applyInstanceDeclarationMigration, CONFIG_V2_MIGRATION_DOCS_URL, detectLegacyConfig, findConfigFile, findRetiredDependencies, findRetiredZhinPackage,
   formatInstanceMigrationPreview, NODE_ENGINES_HINT, planInstanceDeclarationMigration, readConfig, recoverInstanceDeclarationMigration,
 } from '@zhin.js/gateway/project';
 import {
@@ -38,6 +38,7 @@ import {
 } from '../utils/retired-packages-check.js';
 import { importProjectInstanceCli } from '../utils/project-instance.js';
 import { isLegacyScript, LEGACY_PROJECT_SCRIPTS, RECOMMENDED_PROJECT_SCRIPTS, REMOVED_PROJECT_SCRIPTS, removedProjectScriptReplacement } from '../plugin-runtime/migrate/start-scripts.js';
+import { keepConsolePackages, migrateConsolePackages, supportsConsoleFeatures, type ConsolePackageMigration } from '../plugin-runtime/migrate/console-packages.js';
 import { gatewayRangeFor, isBotProjectDirectory, withStartStackDependencies } from '../plugin-runtime/migrate/start-stack-dependencies.js';
 import { isAiEnabledInConfig, withScaffoldVersionRanges } from 'create-zhin-app/wizard';
 import { cachedRegistryLookup, npmRegistryLookup, type RegistryLookup } from '../utils/registry-version.js';
@@ -123,6 +124,8 @@ export interface UpgradePackageJsonOptions {
   includePinned?: boolean;
   /** Registry lookup; defaults to `npm view` against the project's configured registry. */
   lookup?: RegistryLookup;
+  /** Retired packages a dry-run reports as replaced already: no 「不升级」 line. */
+  replaced?: ConsolePackageMigration['handlesDependency'];
   /**
    * A member package of the project's pnpm workspace (`plugins/foo`, #1250): only its Zhin
    * dependencies move — exact versions too (kept exact), local sources never. Scripts, engines,
@@ -224,6 +227,7 @@ export function upgradePackageJson(pkgPath: string, options: UpgradePackageJsonO
     // A retired package's last release still pins old Zhin packages: upgrading it changes nothing.
     // The step after the upgrade lists it with its replacement (#1250 retired-package-not-flagged).
     if (findRetiredZhinPackage(dep)) {
+      if (options.replaced?.(`${label.replace(/: $/u, '/')}package.json`, dep)) continue;
       console.log(chalk.yellow(`  ! ${label}${dep}: 已并入或停更，不升级（见下方「已停更的 Zhin 包」）`));
       continue;
     }
@@ -487,7 +491,7 @@ export function syncWorkspaceYamlOverrides(
  */
 export function upgradeWorkspacePackages(
   root: string,
-  options: Pick<UpgradePackageJsonOptions, 'dryRun' | 'lookup' | 'releases' | 'rootKept'>,
+  options: Pick<UpgradePackageJsonOptions, 'replaced' | 'dryRun' | 'lookup' | 'releases' | 'rootKept'>,
 ): string[] {
   const changed: string[] = [];
   for (const dir of listWorkspacePackageDirs(root)) {
@@ -499,7 +503,7 @@ export function upgradeWorkspacePackages(
     }
     try {
       if (upgradePackageJson(path.join(dir, 'package.json'), {
-        toLatest: true, dryRun: options.dryRun, workspaceMember: true, label: `${relative}: `,
+        toLatest: true, dryRun: options.dryRun, replaced: options.replaced, workspaceMember: true, label: `${relative}: `,
         ...(options.lookup ? { lookup: options.lookup } : {}),
         ...(options.releases ? { releases: options.releases } : {}),
         ...(options.rootKept ? { rootKept: options.rootKept } : {}),
@@ -813,16 +817,16 @@ export function reportInstalledVersions(
  */
 export function upgradeProjectDependencies(
   root: string,
-  options: { readonly dryRun: boolean; readonly includePinned?: boolean; readonly lookup?: RegistryLookup },
+  options: { readonly dryRun: boolean; readonly includePinned?: boolean; readonly lookup?: RegistryLookup; readonly replaced?: UpgradePackageJsonOptions['replaced'] },
 ): { readonly pkgChanged: boolean; readonly members: readonly string[]; readonly updatedFiles: readonly string[] } {
   const pkgPath = path.join(root, 'package.json');
   const dryRun = options.dryRun;
   const lookup = cachedRegistryLookup(options.lookup ?? npmRegistryLookup);
   const rootKept = new Set<string>();
   const yamlChanged = new Set<string>();
-  const pkgChanged = upgradePackageJson(pkgPath, { toLatest: true, dryRun, includePinned: !!options.includePinned, lookup, kept: rootKept, yamlChanged });
+  const pkgChanged = upgradePackageJson(pkgPath, { toLatest: true, dryRun, includePinned: !!options.includePinned, lookup, replaced: options.replaced, kept: rootKept, yamlChanged });
   const memberReleases = new Map<string, string>();
-  const members = upgradeWorkspacePackages(root, { dryRun, lookup, releases: memberReleases, rootKept });
+  const members = upgradeWorkspacePackages(root, { dryRun, lookup, replaced: options.replaced, releases: memberReleases, rootKept });
   // A package only members declare has no root target to conflict with: its release still needs
   // the release-age exclusion when the gate may apply, or pnpm 11 keeps the member on the old version during the cooldown.
   const rootPkg = fs.readJsonSync(pkgPath);
@@ -837,26 +841,27 @@ export function upgradeProjectDependencies(
 /**
  * `zhin migrate` step 1b (#1250 retired-package-not-flagged): retired `@zhin.js/*` packages the
  * root or a workspace member declares, and the imports of them in the project's sources, with the
- * edits to make. Nothing is rewritten — a retired package may export more than its successor took
- * over, so the edits are the user's (they are few and listed with file and line). Returns the
- * number of retired dependencies found. Like `zhin doctor`, a failing check (an unreadable
+ * edits to make. Nothing is rewritten here — a retired package may export more than its successor
+ * took over, so these edits are the user's; `handled` leaves out what {@link migrateConsolePackages}
+ * does itself. Returns the number of edits left (dependencies and imports). Like `zhin doctor`, a failing check (an unreadable
  * workspace file, …) is a warning, never the end of the migration: it then returns 0.
  */
 export function reportRetiredPackages(
   dir: string,
   log: (line: string) => void = line => console.log(line),
   limits: ProjectRetiredImportScanLimits = {},
+  handled?: Pick<ConsolePackageMigration, 'handlesDependency' | 'handlesImport'>,
 ): number {
   let dependencies: ProjectRetiredDependency[];
   let scan: ProjectRetiredImportScan;
   try {
-    dependencies = findProjectRetiredDependencies(dir);
+    dependencies = findProjectRetiredDependencies(dir).filter(hit => !handled?.handlesDependency(hit.manifest, hit.name));
     scan = scanProjectRetiredImports(dir, limits);
   } catch (error) {
     log(chalk.yellow(`  ! 无法检查已并入或停更的 @zhin.js 包：${error instanceof Error ? error.message.split('\n')[0] : String(error)}（可运行 zhin doctor 重试）`));
     return 0;
   }
-  const imports = scan.uses;
+  const imports = scan.uses.filter(use => !handled?.handlesImport(use));
   const truncated = (): void => { if (scan.truncated) log(chalk.yellow(`  ! ${formatTruncatedScan(scan)}`)); };
   if (dependencies.length === 0 && imports.length === 0) {
     log(chalk.gray('  没有依赖已并入或停更的 @zhin.js 包'));
@@ -865,14 +870,25 @@ export function reportRetiredPackages(
   }
   for (const hit of dependencies) log(chalk.yellow(`  ! ${formatRetiredDependency(hit)}`));
   if (imports.length > 0) {
-    log(chalk.yellow('  要改写的 import（zhin migrate 不自动改写源码）：'));
+    log(chalk.yellow('  要手动改写的 import：'));
     for (const use of imports) log(chalk.cyan(`    ${formatRetiredImport(use)}`));
   }
   if (dependencies.length > 0) {
     log(chalk.gray('  改完 import 后删除上面的依赖并运行 pnpm install；不要用 pnpm.overrides 压住它们拖进的旧版本'));
   }
   truncated();
-  return dependencies.length;
+  return dependencies.length + imports.length;
+}
+
+/** The lowest `zhin.js` version the project has once {@link upgradePackageJson} is done. */
+function zhinVersionAfterUpgrade(dir: string, pkg: Record<string, any>, includePinned: boolean, lookup: RegistryLookup): string | undefined {
+  const specifier = String(pkg.dependencies?.[CORE_PACKAGE] ?? pkg.devDependencies?.[CORE_PACKAGE] ?? '');
+  if (isLocalDependencySpecifier(specifier)) {
+    try { return fs.readJsonSync(path.join(dir, 'node_modules', CORE_PACKAGE, 'package.json')).version; } catch { return undefined; }
+  }
+  const latest = lookup(CORE_PACKAGE)?.version;
+  if (latest && (!isPinnedSpecifier(specifier) || includePinned) && !isNewerThanRelease(specifier, latest)) return latest;
+  try { return semver.minVersion(specifier)?.version; } catch { return undefined; }
 }
 
 /** `zhin migrate …` with the options given, for re-running it at the project root. */
@@ -954,10 +970,35 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
       console.log('');
     }
 
+    // 0b. 旧脚手架写进项目的 Console 包（已并入 @zhin.js/console）：整包搬迁，可以自动改完。
+    //     在升级之前做，新依赖随下面一起升级。
+    //     锁定的旧版 zhin.js 仍要用旧包，这时不改。
+    const rootManifest = fs.readJsonSync(pkgPath);
+    const zhinVersion = zhinVersionAfterUpgrade(cwd, rootManifest, !!options.includePinned, lookup);
+    const consolePackages = !supportsConsoleFeatures(zhinVersion) ? keepConsolePackages() : migrateConsolePackages(cwd, {
+      dryRun,
+      consoleRange: () => {
+        // A zhin.js that stays where it is pins its own console: any other version would be a second copy.
+        const pinned = zhinVersion === lookup(CORE_PACKAGE)?.version ? undefined : lookup(CORE_PACKAGE, zhinVersion)?.dependencies?.['@zhin.js/console'];
+        if (pinned) return pinned;
+        const release = lookup('@zhin.js/console');
+        return release ? `^${release.version}` : withScaffoldVersionRanges({ '@zhin.js/console': 'latest' })['@zhin.js/console']!;
+      },
+    });
+    if (findRetiredDependencies(rootManifest).some(hit => consolePackages.changes.length === 0 && consolePackages.handlesDependency('package.json', hit.name))) {
+      console.log(chalk.gray('  · 项目锁定的 zhin.js 版本仍使用 @zhin.js/console-contract、page、layout，保留不变；升级 zhin.js 后再运行 zhin migrate'));
+      console.log('');
+    }
+    if (consolePackages.changes.length > 0) {
+      console.log(chalk.bold.blue('改用 @zhin.js/console（原 @zhin.js/console-contract、page、layout）'));
+      for (const change of consolePackages.changes) console.log(chalk.cyan(dryRun ? `  [dry-run] ${change}` : `  · ${change}`));
+      console.log('');
+    }
+
     // 1. 升级 package.json：先升级根目录（overrides 与 minimumReleaseAgeExclude 只按根目录自己的
     //    目标版本），再升级工作区里的包（共用同一次 registry 查询；根目录保留的包，成员也保留）。
     console.log(chalk.bold.blue('1. 升级依赖与 scripts'));
-    const { updatedFiles } = upgradeProjectDependencies(cwd, { dryRun, includePinned: !!options.includePinned, lookup });
+    const { updatedFiles } = upgradeProjectDependencies(cwd, { dryRun, includePinned: !!options.includePinned, lookup, replaced: consolePackages.handlesDependency });
     if (updatedFiles.length > 0 && !dryRun) {
       console.log(chalk.green(`  ✓ ${updatedFiles.join('、')} 已更新`));
     } else if (dryRun && collectZhinDeps(fs.readJsonSync(pkgPath)).length > 0) {
@@ -965,9 +1006,9 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
     }
     console.log('');
 
-    // 1b. 已并入或停更的 @zhin.js 包：只列出改法，不改源码
+    // 1b. 其余已并入或停更的 @zhin.js 包：只列出改法，不改源码
     console.log(chalk.bold.blue('1b. 已停更的 Zhin 包'));
-    reportRetiredPackages(cwd);
+    const manualEdits = reportRetiredPackages(cwd, undefined, {}, consolePackages);
     console.log('');
 
     // 2. 目录结构：只补当前脚手架也会创建的目录
@@ -1008,10 +1049,17 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
       return;
     }
 
-    if (dryRun) console.log(chalk.bold.yellow('dry-run 结束：未写入任何文件，也未安装依赖。'));
-    else console.log(chalk.bold.green('✅ 迁移完成'));
-    console.log('');
     const legacy = await detectLegacyConfig(cwd);
+    const remaining = [
+      ...(manualEdits > 0 ? [`「已停更的 Zhin 包」列出的 ${manualEdits} 处要手动改`] : []),
+      ...(legacy.legacy ? ['配置还要转换为 v2'] : []),
+    ].join('；');
+    if (dryRun) console.log(chalk.bold.yellow('dry-run 结束：未写入任何文件，也未安装依赖。'));
+    else if (remaining) {
+      process.exitCode = 1;
+      console.log(chalk.bold.red(`✗ 迁移未完成：${remaining}。改完再启动`));
+    } else console.log(chalk.bold.green(runInstallAfter ? '✅ 迁移完成' : '✅ 文件已迁移；依赖还没有安装，启动前先安装'));
+    console.log('');
     if (legacy.legacy) {
       // This command never rewrites config files; point to the dedicated converter.
       console.log(chalk.yellow('配置仍是 v1 格式，新版 Runtime 会拒绝启动。先停止 Bot，再运行：'));

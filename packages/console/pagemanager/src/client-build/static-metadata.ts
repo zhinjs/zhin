@@ -34,6 +34,9 @@ export const DEFINE_PAGE_PACKAGE = '@zhin.js/console/plugin';
 export const DEFINE_PAGE_PACKAGES = new Set([
   '@zhin.js/console/plugin',
   'zhin.js/page',
+  // Merged into @zhin.js/console; projects scaffolded by create-zhin-app <= 1.3.19 import from them.
+  '@zhin.js/console-contract',
+  '@zhin.js/page',
 ]);
 
 function assertDefinePageImport(file: ts.SourceFile, node: ts.Node): void {

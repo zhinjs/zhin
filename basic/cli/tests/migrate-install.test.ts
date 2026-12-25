@@ -22,7 +22,9 @@ function installEverything(version = '9.4.2', overrides: Record<string, string> 
 vi.mock('child_process', () => ({ execSync }));
 vi.mock('../src/utils/registry-version.js', async importOriginal => ({
   ...await importOriginal<typeof import('../src/utils/registry-version.js')>(),
-  npmRegistryLookup: (name: string) => ({ version: name === '@zhin.js/cli' ? cliRelease.latest : '9.4.2', dependencies: {} }),
+  npmRegistryLookup: (name: string, spec?: string) => name === 'zhin.js' && spec === '1.11.24'
+    ? { version: spec, dependencies: { '@zhin.js/console': '3.2.0' } }
+    : { version: name === '@zhin.js/cli' ? cliRelease.latest : '9.4.2', dependencies: {} },
 }));
 
 let directory: string;
@@ -134,6 +136,104 @@ describe('migrate dry-run and config-version guidance', () => {
     expect(help).toContain('zhin migrate instances --apply');
     expect(help).toContain('--include-pinned');
     expect(help).toContain('zhin runtime migrate');
+  });
+});
+
+describe('migrate says whether the project can start', () => {
+  const page = "import { definePage } from '@zhin.js/console-contract';\nexport const meta = definePage({ title: 'bot' });\nexport default () => null;\n";
+  // What create-zhin-app 1.3.19 wrote.
+  const scaffold = (extra: Record<string, string> = {}) => {
+    mkdirSync(join(directory, 'pages/index'), { recursive: true });
+    mkdirSync(join(directory, 'pages/nav'), { recursive: true });
+    writeFileSync(join(directory, 'pages/index/index.tsx'), page);
+    writeFileSync(join(directory, 'pages/nav/index.tsx'), "import type { NavSlotProps } from '@zhin.js/console-contract';\nexport default (props: NavSlotProps) => props.current;\n");
+    writeFileSync(join(directory, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
+    writeFileSync(join(directory, 'pnpm-lock.yaml'), '');
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({
+      dependencies: { 'zhin.js': '^1.11.20', '@zhin.js/console-contract': '^1.5.3', '@zhin.js/layout': '^1.1.34', '@zhin.js/page': '^1.3.10', ...extra },
+      zhin: { protocol: 1, type: 'plugin', features: [{ package: '@zhin.js/page', api: '^1.0.0' }, { package: '@zhin.js/layout', api: '^1.0.0' }, { package: '@zhin.js/skill', api: '^1.0.0' }], plugins: [] },
+    }, null, 2));
+  };
+  const output = () => vi.mocked(console.log).mock.calls.map(args => args.join(' ')).join('\n');
+  /** Installs what each range asks for: a bot project also gets the CLI and gateway at their own versions. */
+  beforeEach(() => {
+    execSync.mockImplementation((command, options) => {
+      const { dependencies } = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
+      return installEverything('9.4.2', Object.fromEntries(Object.entries(dependencies).map(([name, range]) => [name, range.replace(/^\^/u, '')])))(command, options);
+    });
+  });
+
+  it('moves an old scaffold onto @zhin.js/console and reports success', async () => {
+    scaffold();
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin']);
+    expect(readFileSync(join(directory, 'pages/index/index.tsx'), 'utf8')).toBe(page.replace('@zhin.js/console-contract', '@zhin.js/console/plugin'));
+    expect(readFileSync(join(directory, 'pages/nav/index.tsx'), 'utf8')).toContain("from '@zhin.js/console/plugin'");
+    const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
+    expect(manifest.dependencies).toMatchObject({ 'zhin.js': '^9.4.2', '@zhin.js/console': '^9.4.2' });
+    expect(Object.keys(manifest.dependencies).filter(name => /console-contract|page|layout/u.test(name))).toEqual([]);
+    expect(manifest.zhin.features).toEqual([
+      { package: '@zhin.js/console', feature: 'page', api: '^1.0.0' },
+      { package: '@zhin.js/console', feature: 'layout', api: '^1.0.0' },
+      { package: '@zhin.js/skill', api: '^1.0.0' },
+    ]);
+    expect(output()).toContain('✅ 迁移完成');
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('a dry-run lists the same edits and writes none', async () => {
+    scaffold();
+    const before = readFileSync(join(directory, 'package.json'), 'utf8');
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin', '--dry-run']);
+    expect(output()).toContain("[dry-run] pages/index/index.tsx:1 '@zhin.js/console-contract' → '@zhin.js/console/plugin'");
+    expect(output()).toContain('[dry-run] package.json dependencies: @zhin.js/page → @zhin.js/console');
+    expect(output()).toContain('没有依赖已并入或停更的 @zhin.js 包');
+    expect(readFileSync(join(directory, 'package.json'), 'utf8')).toBe(before);
+    expect(readFileSync(join(directory, 'pages/index/index.tsx'), 'utf8')).toBe(page);
+  });
+
+  it('is not done while an edit is left to the user, whose dependency it keeps', async () => {
+    scaffold({ '@zhin.js/isolate': '^1.0.0' });
+    writeFileSync(join(directory, 'index.ts'), "import { PageIndex } from '@zhin.js/page';\nexport default PageIndex;\n");
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin']);
+    expect(readFileSync(join(directory, 'index.ts'), 'utf8')).toContain("from '@zhin.js/page'");
+    expect(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).dependencies).toHaveProperty(['@zhin.js/page']);
+    expect(output()).toContain("index.ts:1 '@zhin.js/page'");
+    expect(output()).toContain('✗ 迁移未完成：「已停更的 Zhin 包」列出的 3 处要手动改');
+    expect(output()).not.toContain('✅');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('leaves a project alone whose locked zhin.js still needs the old packages', async () => {
+    scaffold({ 'zhin.js': '1.11.20' });
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin', '--no-install']);
+    const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
+    expect(manifest.dependencies).toMatchObject({ 'zhin.js': '1.11.20', '@zhin.js/page': '^1.3.10' });
+    expect(manifest.zhin.features[0]).toEqual({ package: '@zhin.js/page', api: '^1.0.0' });
+    expect(readFileSync(join(directory, 'pages/index/index.tsx'), 'utf8')).toBe(page);
+    expect(process.exitCode).toBe(0);
+  });
+
+  it('takes the console a locked zhin.js brings, not the latest', async () => {
+    scaffold({ 'zhin.js': '1.11.24' });
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin', '--no-install']);
+    expect(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).dependencies)
+      .toMatchObject({ 'zhin.js': '1.11.24', '@zhin.js/console': '3.2.0' });
+  });
+
+  it('is not done while the configuration is still v1', async () => {
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({ dependencies: { 'zhin.js': '^1.1.0' } }));
+    writeFileSync(join(directory, 'zhin.config.yml'), 'plugins:\n  reminder:\n    token: x\n');
+    writeFileSync(join(directory, 'pnpm-lock.yaml'), '');
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['node', 'zhin']);
+    expect(output()).toContain('✗ 迁移未完成：配置还要转换为 v2');
+    expect(output()).toContain('zhin migrate instances --apply');
+    expect(process.exitCode).toBe(1);
   });
 });
 
