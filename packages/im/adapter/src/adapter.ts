@@ -643,9 +643,10 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
           instanceId, action: 'update', child: target,
           ...(profileOnly ? {} : { run: async () => {
             const child = this.#require(instanceId);
-            await this.#stop(child);
+            const stopped = this.#stop(child);
             // Accepted while unknown: a late report of the previous connection must not name the new one.
             if (!child.desired.platformUserId) child.accountId = undefined;
+            await stopped;
             if (child.desired.desiredEnabled) await this.#supervise(child);
           } }),
         },
@@ -1055,6 +1056,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
   /**
    * Which platform account a child turned out to be, for adapters that accept an unknown one: without
    * it, a stopped account could silently become another. What was seen last wins over what was saved.
+   * An account seen but never changed is unknown again after a restart, until it is back online.
    */
   #knownAccount(child: Child<E>): string | undefined {
     const saved = child.desired.platformUserId?.trim() || undefined;
