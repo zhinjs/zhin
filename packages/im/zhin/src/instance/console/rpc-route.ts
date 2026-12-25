@@ -1,9 +1,13 @@
 import {
   auditActor,
   authorizeConsoleRpc,
+  DATABASE_BUSY_CODE,
+  DATABASE_BUSY_MESSAGE,
+  DATABASE_BUSY_RETRY_AFTER_SECONDS,
   dispatchRuntimeConsoleRpc,
   HttpBodyError,
   isAuditedRpcDenial,
+  isDatabaseBusyError,
   isUserPrincipal,
   jsonResponse,
   loginAuditDetail,
@@ -117,6 +121,10 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
       return jsonResponse(status, body, headers);
     };
     const noStore = { 'cache-control': 'no-store' };
+    // SQLite stayed locked past the retry budget: the reply the management gateway gives.
+    const databaseBusy = (requestId: unknown, data?: unknown) => reply(503, {
+      success: false, code: DATABASE_BUSY_CODE, error: DATABASE_BUSY_MESSAGE, ...(data !== undefined ? { data } : {}), requestId,
+    }, { ...noStore, 'retry-after': String(DATABASE_BUSY_RETRY_AFTER_SECONDS) });
     try {
       message = (await readJsonBody<Record<string, unknown>>(request)) ?? {};
       principal = rpcPrincipal(http, context.principal);
@@ -180,6 +188,7 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
         consoleOverrideOperator(authorizedPrincipal),
         // Sandbox workspace names are shown where the workspace directory is (`endpoint.view`).
         () => principalAllows(authorizedPrincipal, CONSOLE_PERMISSIONS.ENDPOINT_VIEW)));
+      if (featureReply?.body.code === DATABASE_BUSY_CODE) return databaseBusy(message.requestId);
       if (featureReply) {
         return reply(featureReply.status, featureReply.body, noStore);
       }
@@ -278,6 +287,9 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
         unknownRpcLog.note(message.type);
         return reply(404, { success: false, code: CONSOLE_UNKNOWN_RPC_CODE, error: unknownConsoleRpcError(message.type), requestId: match.requestId });
       }
+      if (match.code === DATABASE_BUSY_CODE) {
+        return databaseBusy(match.requestId, match.data);
+      }
       if (match.error) {
         return reply(400, {
           success: false,
@@ -299,6 +311,7 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
       if (error instanceof HttpBodyError) {
         return jsonResponse(error.statusCode, { success: false, error: error.message });
       }
+      if (isDatabaseBusyError(error)) return databaseBusy(message.requestId);
       if (decision?.allowed && decision.write) audit('error');
       return internalErrorResponse(500, 'console_rpc_failed', error);
     }
