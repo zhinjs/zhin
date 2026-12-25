@@ -67,6 +67,41 @@ describe('static Project Graph', () => {
     ]);
   });
 
+  it('reads @zhin.js/page and @zhin.js/layout of an old scaffold as the @zhin.js/console its zhin.js brings', async () => {
+    const old = (name: string) => ({
+      directory: name, json: { name: `@zhin.js/${name}`, zhin: { protocol: 1, type: 'feature', entry: './index.js', featureApi: '1.0.0' } },
+    });
+    const root = await project({
+      root: {
+        name: 'old-bot',
+        dependencies: { 'zhin.js': 'workspace:*', '@zhin.js/page': 'workspace:*', '@zhin.js/layout': 'workspace:*', '@test/child': 'workspace:*' },
+        zhin: {
+          protocol: 1, type: 'plugin', entry: './plugin.ts',
+          features: [{ package: '@zhin.js/page', api: '^1.0.0' }, { package: '@zhin.js/layout', api: '^1.0.0' }],
+          plugins: [{ package: '@test/child', instanceKey: 'child' }],
+        },
+      },
+      features: [old('page'), old('layout'), {
+        directory: 'console',
+        json: { name: '@zhin.js/console', zhin: { protocol: 1, type: 'feature', featureApi: '1.0.0', providers: { page: { entry: './page.js' }, layout: { entry: './layout.js' } } } },
+      }, {
+        directory: 'core',
+        json: { name: '@zhin.js/core', zhin: { protocol: 1, type: 'plugin', entry: './index.js' } },
+      }, {
+        directory: 'zhin',
+        json: { name: 'zhin.js', dependencies: { '@zhin.js/core': 'workspace:*', '@zhin.js/console': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './index.js' } },
+      }],
+      plugins: [{
+        directory: 'child',
+        json: { name: '@test/child', peerDependencies: { '@zhin.js/console': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@zhin.js/console', feature: 'page' }] } },
+      }],
+    });
+    const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
+    expect(graph.root.features.map(item => [item.package.name, item.provider.feature])).toEqual([['@zhin.js/console', 'page'], ['@zhin.js/console', 'layout']]);
+    // One provider for the project and a current plugin: no "Conflicting Feature provider".
+    expect(graph.root.children[0]!.features[0]!.key).toBe(graph.root.features[0]!.key);
+  });
+
   it('omits a disabled root child from the logical tree before module setup', async () => {
     const root = await project({
       root: {

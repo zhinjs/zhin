@@ -76,7 +76,8 @@ description: 已并入其他包、改名或已删除的 @zhin.js 包与已删除
 
 - `zhin doctor` 的「已停更的 Zhin 包」检查根目录和每个 pnpm 工作区成员的 `package.json`（`dependencies`、`devDependencies`、`optionalDependencies`、`peerDependencies`），每条写明在哪个文件、改用什么、删除哪个依赖，级别是警告；项目源码 import 了上面已删除的子路径（或没有声明却 import 了停更包）时也给出警告，列出前 5 处的文件与行号。
 - 「Zhin 包单实例」报重复时，先沿依赖链指出是哪个直接依赖拖进了旧版本（这份旧版本同时被某个工作区成员直接依赖时也照样指出）；那个依赖在上表里时，直接给出上表的改法，同一个停更包拖进多份旧版本时只给一条；`pnpm.overrides` 只作为最后一条建议。
-- `zhin migrate` 不升级上表的包，并在「已停更的 Zhin 包」一步列出声明它们的 `package.json` 与项目源码里要改写的 import（文件与行号，含已删除的子路径；注释里和其他字符串里的写法不算）。停更包只导出包根时，带子路径的 import（如 `@zhin.js/isolate/x`）只给出操作，不给替代路径。它不自动改写源码、也不删除依赖：停更包导出的内容不一定全部搬进了替代包，需要你确认后手动修改。
+- `zhin migrate` 不升级上表的包，并在「已停更的 Zhin 包」一步列出声明它们的 `package.json` 与项目源码里要改写的 import（文件与行号，含已删除的子路径；注释里和其他字符串里的写法不算）。停更包只导出包根时，带子路径的 import（如 `@zhin.js/isolate/x`）只给出操作，不给替代路径。旧脚手架（`create-zhin-app` 1.3.19 及更早）写进每个项目的 `@zhin.js/console-contract`、`@zhin.js/page`、`@zhin.js/layout` 由它自动改完（import、`zhin.features` 和依赖）；其余的包它不改写源码、也不删除依赖：停更包导出的内容不一定全部搬进了替代包，需要你确认后手动修改，改完之前结尾显示「迁移未完成」、退出码为 1。
+- 没有运行 `zhin migrate`、只用 `pnpm update` 更新的旧脚手架项目也能启动：运行时把 `zhin.features` 里的 `@zhin.js/page`、`@zhin.js/layout` 当作 `@zhin.js/console` 的对应能力，页面仍可从 `@zhin.js/console-contract` 或 `@zhin.js/page` 导入 `definePage`。建议仍运行一次 `zhin migrate`。
 
 ## 改法示例
 

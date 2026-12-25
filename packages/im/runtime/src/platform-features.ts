@@ -27,6 +27,15 @@ export const AGENT_PLATFORM_FEATURES: readonly PackageReference[] = Object.freez
 ]);
 
 /**
+ * Feature packages merged into `@zhin.js/console`. Projects scaffolded before that name them in
+ * `zhin.features`, and their `^` ranges still move to a Runtime whose own plugins use the successor.
+ */
+export const MERGED_FEATURE_REFERENCES: ReadonlyMap<string, Readonly<{ package: string; feature: string }>> = new Map<string, Readonly<{ package: string; feature: string }>>([
+  ['@zhin.js/page', Object.freeze({ package: '@zhin.js/console', feature: 'page' })],
+  ['@zhin.js/layout', Object.freeze({ package: '@zhin.js/console', feature: 'layout' })],
+]);
+
+/**
  * Merge user-declared features with inherited platform features.
  * User references for the same package win (pin / override).
  */

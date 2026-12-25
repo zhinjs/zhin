@@ -15,6 +15,7 @@ import {
   type ResolvedPackage,
 } from './package-resolver.js';
 import {
+  MERGED_FEATURE_REFERENCES,
   PLATFORM_FEATURE_CARRIER,
   PLATFORM_FEATURE_FACADE,
   declaredPackageDependency,
@@ -154,6 +155,7 @@ export class ProjectGraphService {
       }
       if (pluginFacade) addPackage(packages, pluginFacade);
     }
+    featureRefs = await this.#replaceMergedFeatures(pkg, featureRefs, pluginFacade);
     // With zhin.features omitted, convention directories imply their Feature package unless the
     // Root already inherits it from the platform carrier (which keeps its api range).
     const inferredFrom = new Map<string, string>();
@@ -181,7 +183,7 @@ export class ProjectGraphService {
         const directory = inferredFrom.get(label);
         let resolved: ResolvedPackage | undefined;
         try {
-          resolved = await this.#resolveFeatureReference(pkg, reference, featureCarrier);
+          resolved = await this.#resolveFeatureReference(pkg, reference, featureCarrier, pluginFacade);
         } catch (error) {
           if (directory === undefined || !(error instanceof PackageResolutionError)) throw error;
           throw new PackageResolutionError(
@@ -246,16 +248,65 @@ export class ProjectGraphService {
     });
   }
 
+  /**
+   * Reads references to merged Feature packages ({@link MERGED_FEATURE_REFERENCES}) as their
+   * successor, so an old manifest and a current plugin share one provider. The old reference stays
+   * when no package of the project brings the successor.
+   */
+  async #replaceMergedFeatures(
+    pkg: ResolvedPackage,
+    references: readonly PackageReference[],
+    facade: ResolvedPackage | undefined,
+  ): Promise<readonly PackageReference[]> {
+    if (!references.some(reference => MERGED_FEATURE_REFERENCES.has(reference.package))) return references;
+    const result: PackageReference[] = [];
+    for (const reference of references) {
+      const successor = reference.feature === undefined ? MERGED_FEATURE_REFERENCES.get(reference.package) : undefined;
+      const replacement = successor && await this.#resolveSuccessor(pkg, successor, facade)
+        ? Object.freeze({ ...reference, ...successor })
+        : reference;
+      if (replacement !== reference && references.some(item => featureReferenceLabel(item) === featureReferenceLabel(replacement))) continue;
+      result.push(replacement);
+    }
+    return Object.freeze(result);
+  }
+
+  /** The successor package as `pkg` declares it, else the one `zhin.js` brings. */
+  async #resolveSuccessor(
+    pkg: ResolvedPackage,
+    successor: Readonly<{ package: string; feature: string }>,
+    facade: ResolvedPackage | undefined,
+  ): Promise<ResolvedPackage | undefined> {
+    const attempt = async (name: string, from: ResolvedPackage | undefined): Promise<ResolvedPackage | undefined> => {
+      if (!from) return undefined;
+      try {
+        return await this.#resolver.resolve(name, from);
+      } catch (error) {
+        if (error instanceof PackageResolutionError) return undefined;
+        throw error;
+      }
+    };
+    const resolved = await attempt(successor.package, pkg)
+      ?? await attempt(successor.package, facade ?? await attempt(PLATFORM_FEATURE_FACADE, pkg));
+    return resolved && typeof selectFeatureProvider(resolved, successor) !== 'string' ? resolved : undefined;
+  }
+
   async #resolveFeatureReference(
     pkg: ResolvedPackage,
     reference: PackageReference,
     featureCarrier: ResolvedPackage | undefined,
+    pluginFacade: ResolvedPackage | undefined,
   ): Promise<ResolvedPackage | undefined> {
     try {
       return await this.#resolver.resolve(reference.package, pkg);
     } catch (error) {
       // 非解析类错误（损坏的 package.json 等）不回退、不容错，直接上抛。
       if (!(error instanceof PackageResolutionError)) throw error;
+      // A successor of a merged package may be declared by `zhin.js` only.
+      const successor = [...MERGED_FEATURE_REFERENCES.values()]
+        .find(item => item.package === reference.package && item.feature === reference.feature);
+      const provided = successor && await this.#resolveSuccessor(pkg, successor, pluginFacade);
+      if (provided) return provided;
       // carrier 回退：继承自 @zhin.js/core 的 Feature 引用声明在 carrier 上，
       // 从引用包解析失败（未声明 / 未安装 / workspace 链接缺失）时改从 carrier 解析。
       if (featureCarrier) {
