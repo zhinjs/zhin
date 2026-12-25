@@ -10,7 +10,7 @@ export default defineCommand<GroupSuiteConfig, string, Message>({
   descriptionI18n: { en: 'List pending group join requests in this group' },
   alias: ['入群申请', '待审入群'],
   execute({ input, config, has, use, owner, locale }) {
-    if (input.conversation.kind !== 'group') return t(locale ?? input.locale)('joinRequestGroupOnly');
+    if (!input || input.conversation.kind !== 'group') return t(locale ?? input?.locale)('joinRequestGroupOnly');
     const effective = groupSuiteConfigFor({ config, has, use }, input);
     const runtime = resolveGroupSuiteRuntime({ owner, use });
     return listPendingJoinRequestsText(

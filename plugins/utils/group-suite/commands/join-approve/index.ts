@@ -1,6 +1,7 @@
 import { defineCommand } from 'zhin.js/command';
 import type { Message } from '@zhin.js/core/runtime';
 import { groupSuiteConfigFor, type GroupSuiteConfig } from '../../src/config.js';
+import { messages as t } from '../../src/i18n.js';
 import { handleJoinRequestDecision, resolveEndpointManagement } from '../../src/join-request.js';
 import { resolveGroupSuiteRuntime } from '../../src/runtime-state.js';
 
@@ -18,6 +19,7 @@ export default defineCommand<GroupSuiteConfig, string, Message>({
   alias: ['同意入群', '批准入群', '入群同意'],
   execute(context) {
     const { input, args, config, has, use, owner, locale, signal } = context;
+    if (!input) return t(locale)('joinRequestGroupOnly');
     const effective = groupSuiteConfigFor({ config, has, use }, input);
     const runtime = resolveGroupSuiteRuntime({ owner, use });
     const shortId = parseShortId(args[0]);

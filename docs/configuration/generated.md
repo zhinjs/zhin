@@ -2550,7 +2550,7 @@ _该 Schema 没有声明字段。_
 
 [`plugins/utils/group-suite/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/group-suite/schema.json)
 
-> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；仅全局（其余字段可在适配器 / 账号层覆盖）: `keywordReply`、`teachAllowRegex`、`welcomeConversations`、`ephemeralKeywords`；会话层字段: `welcomeMessage`、`basePointsMin`、`basePointsMax`、`streakBonus`、`streakCap`、`rankSize`、`teachMaxPerGroup`、`teachCooldownMs`、`teachPageSize`；群内自助: `welcomeMessage`、`rankSize`、`teachCooldownMs`、`teachPageSize`
+> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；仅全局（其余字段可在适配器 / 账号层覆盖）: `keywordReply`、`teachAllowRegex`、`welcomeConversations`、`ephemeralKeywords`；会话层字段: `welcomeMessage`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`joinRequestTtlMs`、`basePointsMin`、`basePointsMax`、`streakBonus`、`streakCap`、`rankSize`、`teachMaxPerGroup`、`teachCooldownMs`、`teachPageSize`；群内自助: `welcomeMessage`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`rankSize`、`teachCooldownMs`、`teachPageSize`
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -2575,6 +2575,10 @@ _该 Schema 没有声明字段。_
 | `group-suite.welcomeConversations[].parent.kind` | string: `"private"`, `"group"`, `"channel"` | 是 | — | — |
 | `group-suite.welcomeConversations[].parent.id` | string | 是 | — | — |
 | `group-suite.welcomeConversations[].threadId` | string | 否 | — | — |
+| `group-suite.leaveMessage` | string | 否 | `""` | 成员退群/被移出时在群内播报的模板（支持 ${sender.name} / ${sender.id}；留空关闭） |
+| `group-suite.memberNoticeCooldownMs` | number | 否 | `0` | 同群同类成员变更播报的最小间隔，避免大群批量进出时刷屏（0 为不限制） |
+| `group-suite.joinRequestApproval` | boolean | 否 | `false` | 开启后将收到的加群申请转发到对应群内，群主与管理员均可直接审批（兼容全适配器） |
+| `group-suite.joinRequestTtlMs` | number | 否 | `86400000` | 群内待审加群申请的保留时长，超时自动清理（默认 24 小时） |
 | `group-suite.ephemeralKeywords` | boolean | 否 | `false` | 使用内存临时词库（不持久化） |
 
 ### ledger
