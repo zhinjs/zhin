@@ -49,3 +49,8 @@ export function echoReply(build: (mark: Echo['mark']) => string): SendContent {
   const echo = createEcho();
   return echo.content(build(value => echo.mark(value)));
 }
+
+/** For replies made of data with no placeholder of their own: the whole text is sent as written. */
+export function asWritten(text: string): SendContent {
+  return text.includes('${') ? untrustedContent(text, ECHO_TRUST) : text;
+}
