@@ -29,6 +29,8 @@ const messages = createTranslator({ 'zh-CN': localeZhCN.instance['chat-block-com
 
 const LEVELS: readonly FeatureConfigLevel[] = ['global', 'adapter', 'endpoint', 'conversation'];
 const LIST_WORDS: ReadonlySet<string> = new Set(['列表', 'list']);
+/** Mentions of a whole room, never a person. */
+const EVERYONE: ReadonlySet<string> = new Set(['all', 'here', 'everyone', 'channel']);
 const LIST_LIMIT = 30;
 
 export interface ChatBlockCommandDeps {
@@ -62,10 +64,11 @@ function readTarget(token: FeatureChatToken | undefined, actor: FeatureChatActor
     return person.identities.find(identity => identity.adapter === actor.identity.adapter) ?? refuse('person-no-identity', t('personNoIdentity'));
   }
   const at = (userId: string | undefined): ChatIdentity => ({ adapter: actor.identity.adapter, userId: userId ?? '' });
-  const typed = typeof token === 'object' ? undefined : at(token);
+  // Quoted text is typed text too.
+  const typed = typeof token === 'object' && 'user' in token ? undefined : at(typeof token === 'object' ? token.text : token);
   // Someone who has spoken is known by exactly this id, whatever it looks like.
-  const identity = typeof token === 'object' ? at('user' in token ? token.user : token.text)
-    : typed && isChatIdentity(typed) && deps.roles.store.principals.identity(typed) ? typed : at(mentionedId(token));
+  const identity = !typed ? at(EVERYONE.has((token as { user: string }).user.toLowerCase()) ? undefined : (token as { user: string }).user)
+    : isChatIdentity(typed) && deps.roles.store.principals.identity(typed) ? typed : at(mentionedId(typed.userId));
   return isChatIdentity(identity) ? identity : refuse('usage', t('userMissing'));
 }
 
@@ -76,13 +79,12 @@ const MENTION_MARKUP = /^(?:<@!?([^<>|&\s]+)(?:\|[^<>]*)?>|\(met\)([^()\s]+)\(me
  * The user id a typed target names; undefined when it is no id. Where a platform sends a mention as plain
  * text (`@name`), the id is unknown: blocking the text would silence nobody and still say "blocked".
  */
-function mentionedId(token: string | undefined): string | undefined {
-  if (token === undefined) return undefined;
+function mentionedId(token: string): string | undefined {
   const markup = MENTION_MARKUP.exec(token);
   const id = markup ? markup[1] ?? markup[2]! : token;
   const word = id.toLowerCase();
   // `@name:server` is a complete user id (Matrix style), a bare `@name` is not.
-  if (/^(?:[＠<(]|@(?!.+:.))/u.test(id) || word === 'all' || word === 'here' || LIST_WORDS.has(word) || levelPicker(id) !== null) return undefined;
+  if (/^(?:[＠<(]|@(?!.+:.))/u.test(id) || !id || EVERYONE.has(word) || LIST_WORDS.has(word) || levelPicker(id) !== null) return undefined;
   return id;
 }
 
@@ -145,7 +147,8 @@ export async function runBlockChat(input: ChatBlockCommandInput, deps: ChatBlock
   if (status === 'saved') deps.publishEvent?.('chat-blocks:updated', { level, key: scope });
   const reply = t(status === 'saved' ? 'blocked' : 'already', { user: show(target), level: levelName(locale, level), command: input.inverse });
   // A typed id is not checked against the platform: say so when nobody with it has spoken yet.
-  const typed = typeof first === 'string' && !first.startsWith('#') && !MENTION_MARKUP.test(first);
+  const text = typeof first === 'string' ? first : 'text' in first ? first.text : undefined;
+  const typed = text !== undefined && !(text === first && text.startsWith('#')) && !MENTION_MARKUP.test(text);
   return typed && !deps.roles.store.principals.identity(target) ? `${reply}\n${t('unknownUser', { user: show(target) })}` : reply;
 }
 

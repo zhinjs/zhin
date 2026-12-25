@@ -288,7 +288,7 @@ export class CommandIndex {
 
     // #1250 duplicate-command-route-crashes-instance: a route claimed by two *plugins* is kept by
     // the earlier claim and reported; it never fails the whole projection (and so the instance).
-    const claim = (keys: readonly string[], claimant: CommandRouteClaimant): boolean => {
+    const claim = (keys: readonly string[], claimant: CommandRouteClaimant, report = true): boolean => {
       let conflict: { readonly key: string; readonly kept: CommandRouteClaimant } | undefined;
       for (const key of keys) {
         for (const [existing, kept] of occupancy) {
@@ -297,6 +297,7 @@ export class CommandIndex {
         if (conflict) break;
       }
       if (conflict) {
+        if (!report) return false;
         const { key, kept } = conflict;
         conflicts.push(Object.freeze({
           route: key, skipped: claimant, kept,
@@ -389,7 +390,8 @@ export class CommandIndex {
     // name; a taken alias skips only that alias.
     const claimAliases = (entry: Admitted) => {
       for (const alias of entry.aliases) {
-        if (!claim(alias.keys, alias.claimant)) continue;
+        // A Host built-in giving a name up is by design, not a conflict to look at.
+        if (!claim(alias.keys, alias.claimant, !entry.slot.definition.$builtin)) continue;
         entry.aliasRoutes.push({ entry: alias.entry, segments: alias.segments });
       }
     };

@@ -101,7 +101,7 @@ describe('Command route conflicts (#1250)', () => {
       await expect(index.dispatch({ input: 'block' })).resolves.toMatchObject({ value: 'wall' });
       await expect(index.dispatch({ input: 'chat-block' })).resolves.toMatchObject({ value: 'built-in' });
       expect(index.formatCommand(root, 'chat-block', '/', 'zh-CN')).toBe('/chat-block');
-      expect(index.conflicts()).toHaveLength(2);
+      expect(index.conflicts()).toEqual([]);
     }
     const alone = new CommandIndex([builtin], snapshot([builtin]));
     expect(alone.formatCommand(root, 'chat-block', '/', 'zh-CN')).toBe('/拉黑');

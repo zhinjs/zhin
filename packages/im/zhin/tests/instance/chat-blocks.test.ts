@@ -61,14 +61,15 @@ describe('拉黑 / 取消拉黑', () => {
       expect(blocks.covers(user(id), GROUP)).toBe(true);
     }
     const count = blocks.list().length;
-    for (const token of ['@troll', '＠troll', '<@&77>', '<@>', 'all', '全局', '列表', '(met)all(met)']) {
-      expect(await block('boss', [token, '会话']), token).toContain('没有认出');
-      expect(await unblock('boss', [token]), token).toContain('没有认出');
+    for (const token of ['@troll', '＠troll', '<@&77>', '<@>', 'all', '全局', '列表', '(met)all(met)', { user: 'all' }, { text: '@troll', quoted: true }, { text: '列表', quoted: true }, { text: '', quoted: true }]) {
+      expect(await block('boss', [token, '会话']), JSON.stringify(token)).toContain('没有认出');
+      expect(await unblock('boss', [token]), JSON.stringify(token)).toContain('没有认出');
     }
     expect(blocks.list()).toHaveLength(count);
     await store.principals.recordSighting(user('@hash'), { at: 1, scopeKey: GROUP });
     expect(await block('boss', ['@hash'])).toContain('已拉黑 @hash');
     expect(await block('boss', ['typo'])).toContain('还没见过 id 为 typo 的人');
+    expect(await block('boss', [{ text: 'quoted id', quoted: true }])).toContain('还没见过 id 为 quoted id 的人');
     expect(await block('boss', ['pest'])).not.toContain('还没见过');
     expect(await block('boss', [{ user: 'stranger' }])).not.toContain('还没见过');
   });
