@@ -7,8 +7,16 @@ export interface GroupSuiteConfig {
   ephemeralKeywords: boolean;
   /** Empty disables group member welcomes. An outbound template: `${sender.name}` is the new member, `${bot.menu}` the account's menu entry. */
   welcomeMessage: string;
-  /** Omitted preserves all groups; [] disables welcomes. Each address matches exactly. */
+  /** Empty disables group member leave broadcasts. An outbound template: `${sender.name}` is the member who left. */
+  leaveMessage: string;
+  /** Minimum interval (ms) between member join/leave broadcasts per group & event kind (0 = no throttle). */
+  memberNoticeCooldownMs: number;
+  /** Omitted preserves all groups; [] disables member join/leave broadcasts. Each address matches exactly. */
   welcomeConversations?: readonly DeliveryTarget[];
+  /** Forward incoming group join requests into the target group so group owners & admins can approve/reject them. */
+  joinRequestApproval: boolean;
+  /** Retention window (ms) for pending in-group join requests before automatic expiry. */
+  joinRequestTtlMs: number;
   basePointsMin: number;
   basePointsMax: number;
   streakBonus: number;
@@ -24,6 +32,10 @@ export const DEFAULT_GROUP_SUITE_CONFIG: GroupSuiteConfig = {
   keywordReply: false,
   ephemeralKeywords: false,
   welcomeMessage: '',
+  leaveMessage: '',
+  memberNoticeCooldownMs: 0,
+  joinRequestApproval: false,
+  joinRequestTtlMs: 24 * 60 * 60 * 1000,
   basePointsMin: 10,
   basePointsMax: 30,
   streakBonus: 5,

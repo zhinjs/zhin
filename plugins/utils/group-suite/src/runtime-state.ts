@@ -1,4 +1,5 @@
 import { definePluginStore, type Token } from 'zhin.js';
+import { JoinRequestStore } from './join-request.js';
 import type { GroupSuiteMemoryDb } from './memory-store.js';
 
 export interface PendingStatsIncrement {
@@ -32,6 +33,9 @@ export interface GroupSuiteRuntime {
   /** Serialized finite batches shared by admitted queries and scheduler calls. */
   statsFlush?: Promise<void>;
   readonly checkinChains: Map<string, Promise<unknown>>;
+  readonly joinRequests: JoinRequestStore;
+  /** Per-group + event-kind last broadcast timestamp (ms) for member join/leave throttling. */
+  readonly memberNoticeLastSent: Map<string, number>;
 }
 
 export const groupSuiteRuntimeStore = definePluginStore<GroupSuiteRuntime>(
@@ -49,6 +53,8 @@ export function createGroupSuiteRuntime(db: GroupSuiteMemoryDb): GroupSuiteRunti
     teachRulesGeneration: 0,
     statsBuffer: new Map(),
     checkinChains: new Map(),
+    joinRequests: new JoinRequestStore(),
+    memberNoticeLastSent: new Map(),
   };
 }
 

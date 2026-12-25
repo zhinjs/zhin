@@ -28,6 +28,9 @@ export default definePlugin<GroupSuiteConfig>({
       commands: [
         'checkin',
         'forget',
+        'join-approve',
+        'join-reject',
+        'join-requests',
         'keyword-add/[keyword]',
         'keyword-list',
         'keyword-remove/[keyword]',
@@ -42,7 +45,7 @@ export default definePlugin<GroupSuiteConfig>({
         'teach-list/[[page]]',
         'teach-regex',
       ],
-      handlers: ['welcome'],
+      handlers: ['join-request', 'welcome'],
       middlewares: ['keyword-reply', 'stats-count', 'teach-reply'],
       schedules: ['flush-stats'],
       skills: ['checkin', 'group-daily-analysis'],

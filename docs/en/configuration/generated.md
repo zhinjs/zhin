@@ -2550,7 +2550,7 @@ _This Schema declares no fields._
 
 [`plugins/utils/group-suite/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/group-suite/schema.json)
 
-> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; global only (other fields can be overridden per adapter / account): `keywordReply`, `teachAllowRegex`, `welcomeConversations`, `ephemeralKeywords`; conversation fields: `welcomeMessage`, `basePointsMin`, `basePointsMax`, `streakBonus`, `streakCap`, `rankSize`, `teachMaxPerGroup`, `teachCooldownMs`, `teachPageSize`; in-chat self-service: `welcomeMessage`, `rankSize`, `teachCooldownMs`, `teachPageSize`
+> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; global only (other fields can be overridden per adapter / account): `keywordReply`, `teachAllowRegex`, `welcomeConversations`, `ephemeralKeywords`; conversation fields: `welcomeMessage`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `joinRequestTtlMs`, `basePointsMin`, `basePointsMax`, `streakBonus`, `streakCap`, `rankSize`, `teachMaxPerGroup`, `teachCooldownMs`, `teachPageSize`; in-chat self-service: `welcomeMessage`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `rankSize`, `teachCooldownMs`, `teachPageSize`
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -2575,6 +2575,10 @@ _This Schema declares no fields._
 | `group-suite.welcomeConversations[].parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `group-suite.welcomeConversations[].parent.id` | string | yes | — | — |
 | `group-suite.welcomeConversations[].threadId` | string | no | — | — |
+| `group-suite.leaveMessage` | string | no | `""` | Template sent when a member leaves a group (supports ${sender.name} / ${sender.id}; empty disables). |
+| `group-suite.memberNoticeCooldownMs` | number | no | `0` | Minimum interval between join/leave broadcasts per group to avoid flooding (0 = disabled). |
+| `group-suite.joinRequestApproval` | boolean | no | `false` | Forward incoming group join requests into the target group so group owners and admins can approve or reject them. |
+| `group-suite.joinRequestTtlMs` | number | no | `86400000` | How long pending in-group join requests stay reviewable before expiring (default 24h). |
 | `group-suite.ephemeralKeywords` | boolean | no | `false` | Use in-memory volatile keywords instead of persistent storage. |
 
 ### ledger
