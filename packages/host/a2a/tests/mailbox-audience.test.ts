@@ -105,10 +105,21 @@ describe('A2A Mailbox envelopes name their receiver', () => {
     expect(statuses).toEqual([409, 409, 409, 200, 200, 200, 200]);
   });
 
+  it('keeps the nonce across retries, so that one receiver cannot run a Mail twice', async () => {
+    const { transport: to, onReceive } = receiver();
+    const { transport: from, sent } = sender(() => to);
+    await from.send(mail, budget);
+    expect(new Set(sent.map((body) => JSON.parse(body).nonce)).size).toBe(1);
+    expect(await to.receiveEnvelope(JSON.parse(sent[1]!))).toMatchObject({ httpStatus: 401 });
+    expect(onReceive).toHaveBeenCalledOnce();
+    await from.send(mail, budget);
+    expect(JSON.parse(sent[2]!).nonce).not.toBe(JSON.parse(sent[1]!).nonce);
+  });
+
   it('gives up when every request reaches an unknown receiver', async () => {
     const { transport: from, statuses } = sender(() => receiver().transport);
     expect(await from.send(mail, budget)).toEqual({ status: 'rejected', content: NOT_ADDRESSED });
-    expect(statuses).toHaveLength(9);
+    expect(statuses).toHaveLength(33);
   });
 
   it('shares one id between the generations that share a nonce cache', async () => {
@@ -175,7 +186,10 @@ describe('A2A Mailbox envelopes between versions', () => {
     const seenNonces = new A2AMailboxNonceCache();
     const signed = envelope({ mail: { ...mail, a2aAudience: ['other'] } as Mail });
     expect(verifyMailboxEnvelope(signed, 'wrong', { now: NOW, seenNonces })).toMatchObject({ ok: false, status: 401 });
-    expect(verifyMailboxEnvelope(signed, SECRET, { now: NOW, seenNonces })).toMatchObject({ ok: false, status: 409 });
+    expect(verifyMailboxEnvelope(signed, SECRET, { now: NOW, seenNonces, audience: 'id-1' }))
+      .toMatchObject({ ok: false, status: 409 });
     expect(seenNonces.size).toBe(0);
+    // Callers that do not pass their id keep the behaviour of earlier versions.
+    expect(verifyMailboxEnvelope(signed, SECRET, { now: NOW, seenNonces })).toEqual({ ok: true, mail, grantedBudget: budget });
   });
 });

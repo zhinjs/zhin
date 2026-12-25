@@ -426,7 +426,7 @@ The receiver checks both the Bearer and the signature. The Bearer may be either 
 
 An envelope is accepted once, and only within five minutes of the receiver's clock, so keep the hosts' clocks in sync. Replay records are kept in `.zhin/a2a-mailbox-nonces` and survive hot reloads and restarts; while the file cannot be written, a warning is logged and they are kept in memory only.
 
-Each envelope also names the host it is meant for, and any other host refuses it even when it uses the same `secret`. This needs no configuration; the first contact with a host (and the first after it restarts) takes one extra round trip. Old and new versions interoperate, but older versions neither name the receiver nor check it, so upgrade every host that shares a `secret`. An envelope without a named receiver is reported in the log once.
+Each envelope also names the host it is addressed to; an envelope addressed to one host is not valid on another, even when both use the same `secret`. This needs no configuration; the first contact with a host (and the first after it restarts) takes one extra round trip. Old and new versions interoperate, but older versions neither name the receiver nor check it, so upgrade every host that shares a `secret`. An envelope without a named receiver is reported in the log once.
 
 The receiver runs the turn within the grant in the Mail. The Agent runtime enforces it; nothing is left to the model:
 

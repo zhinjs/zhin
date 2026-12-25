@@ -43,7 +43,7 @@ const DEFAULT_MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 /** Deepest nesting a signed payload may have; canonicalization is recursive. */
 const MAX_ENVELOPE_DEPTH = 128;
 /** Receiver ids remembered per peer URL: more than one only behind a load balancer or after restarts. */
-const MAX_PEER_AUDIENCES = 8;
+const MAX_PEER_AUDIENCES = 32;
 
 export interface A2AMailboxPeerConfig {
   readonly actor?: ActorId;
@@ -264,7 +264,7 @@ export function verifyMailboxEnvelope(
     readonly maxClockSkewMs?: number;
     /** Replay protection. A plain Set is never trimmed here: its owner bounds its lifetime. */
     readonly seenNonces?: Set<string> | A2AMailboxNonceCache;
-    /** Id of this receiver; defaults to that of an `A2AMailboxNonceCache`. Unchecked when there is none. */
+    /** Id of this receiver. An envelope that names others is refused; unchecked when unset. */
     readonly audience?: string;
   } = {},
 ): VerifyMailboxEnvelopeResult {
@@ -318,10 +318,8 @@ export function verifyMailboxEnvelope(
     return { ok: false, status: 401, error: 'A2A Mailbox signature verification failed' };
   }
   const { a2aAudience, ...mail } = envelope.mail as AddressedMail;
-  const audience = options.audience
-    ?? (options.seenNonces instanceof Set ? undefined : options.seenNonces?.audience);
-  if (audience !== undefined && a2aAudience !== undefined
-    && !(Array.isArray(a2aAudience) && a2aAudience.includes(audience))) {
+  if (options.audience !== undefined && a2aAudience !== undefined
+    && !(Array.isArray(a2aAudience) && a2aAudience.includes(options.audience))) {
     return { ok: false, status: 409, error: 'A2A Mailbox envelope is not addressed to this receiver' };
   }
   if (options.seenNonces) {
@@ -418,14 +416,17 @@ export class A2AMailboxTransport implements RemoteMailTransport {
     timer.unref?.();
 
     try {
-      let { nonce, response, body } = await this.#post(peer, mail, grantedBudget, secret, controller.signal);
-      // The receiver has not acted on the Mail: address it to the id it gave and send it again.
+      // Kept across retries, so that no receiver can act on this Mail twice.
+      const nonce = randomUUID();
+      const post = () => this.#post(peer, mail, grantedBudget, nonce, secret, controller.signal);
+      let { response, body } = await post();
+      // Not addressed to that receiver: add the id it gave and send again.
       for (let retries = 0; response.status === 409 && retries < MAX_PEER_AUDIENCES; retries += 1) {
         const audience = readAudienceAnswer(body, nonce, secret);
         if (audience === undefined) break;
         const known = (this.#audiences.get(peer.url) ?? []).filter((id) => id !== audience);
         this.#audiences.set(peer.url, [...known, audience].slice(-MAX_PEER_AUDIENCES));
-        ({ nonce, response, body } = await this.#post(peer, mail, grantedBudget, secret, controller.signal));
+        ({ response, body } = await post());
       }
       if (!response.ok || !body) {
         const errorText = typeof body?.error === 'string'
@@ -469,16 +470,15 @@ export class A2AMailboxTransport implements RemoteMailTransport {
     peer: A2AMailboxPeerConfig,
     mail: Mail,
     grantedBudget: BudgetAmounts,
+    nonce: string,
     secret: string,
     signal: AbortSignal,
   ): Promise<{
-    readonly nonce: string;
     readonly response: Response;
     readonly body: Record<string, unknown> | null;
   }> {
     // An empty list on first contact: a receiver that checks it answers with its id.
     const addressed: AddressedMail = { ...mail, a2aAudience: this.#audiences.get(peer.url) ?? [] };
-    const nonce = randomUUID();
     const unsignedPayload: A2AMailboxUnsignedPayload = {
       mail: addressed,
       grantedBudget,
@@ -499,7 +499,7 @@ export class A2AMailboxTransport implements RemoteMailTransport {
       redirect: 'manual',
       signal,
     });
-    return { nonce, response, body: (await response.json().catch(() => null)) as Record<string, unknown> | null };
+    return { response, body: (await response.json().catch(() => null)) as Record<string, unknown> | null };
   }
 
   async receiveEnvelope(
@@ -518,6 +518,7 @@ export class A2AMailboxTransport implements RemoteMailTransport {
       now: this.#now(),
       maxClockSkewMs: this.#maxClockSkewMs,
       seenNonces: this.#nonceCache,
+      audience: this.#nonceCache.audience,
     });
     if (!verified.ok) {
       const { audience } = this.#nonceCache;
