@@ -63,17 +63,32 @@ a2a:
       - actor: remote-reviewer
         url: https://agents.example.com/a2a/mailbox
         secret: ${A2A_MAILBOX_SECRET} # optional per-peer override
-        token: ${REMOTE_HTTP_TOKEN}   # optional Bearer for the peer's Host
+        token: ${REMOTE_A2A_TOKEN}    # Bearer the peer's Host accepts (recommended)
 ```
 
 Credential resolution for an outbound envelope (empty strings count as unset):
 
-- signing secret: `peer.secret` → `mailbox.secret` → `peer.token` → Host token
-- Bearer: `peer.token` → Host token → the signing secret
+- signing secret: `peer.secret` → `mailbox.secret` → `peer.token`
+- Bearer: `peer.token` → the signing secret
 
-The receiving Host verifies the Bearer against its `http.token` (falling back to
-`mailbox.secret`) and the signature against `mailbox.secret`. In production the
-mailbox refuses to start without a secret unless `mailbox.enabled: false`.
+Give every peer a `token`. Without one the signing secret itself travels as the
+Bearer, so whoever sees a request also learns the key that signs them; startup
+logs a warning naming those peers. Upgrade the receiving Host first: older
+versions accept only their `mailbox.secret` and answer `401` to a `token`.
+
+The receiving Host accepts any of these as Bearer, and always verifies the
+signature against its `mailbox.secret` as well:
+
+- a Console API token with the global permission `a2a.access` (`http.token` only
+  until the first Console owner exists);
+- its `a2a.token`;
+- its `mailbox.secret`, for peers that have no `token` configured.
+
+An envelope is accepted once, within five minutes of its timestamp. Seen nonces
+are kept in `.zhin/a2a-mailbox-nonces` until then, across hot reloads and
+restarts (if the file cannot be written, a warning is logged and they are kept in
+memory until it can). In production the mailbox refuses to start without a secret unless
+`mailbox.enabled: false`.
 
 ## Related
 

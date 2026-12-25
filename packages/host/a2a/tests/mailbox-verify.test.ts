@@ -13,8 +13,6 @@ const NOW = 1_700_000_000_000;
 const SECRET = 'shared-secret';
 /** Documented default clock skew: five minutes either way. */
 const DEFAULT_SKEW_MS = 5 * 60 * 1000;
-/** Nonces kept for replay detection before the oldest one is dropped. */
-const NONCE_CACHE_SIZE = 4096;
 
 const budget: BudgetAmounts = { modelCalls: 5, tokens: 10_000, wallMs: 30_000, sideEffects: 0 };
 
@@ -212,17 +210,10 @@ describe('verifyMailboxEnvelope', () => {
     expect(verifyMailboxEnvelope(signed(), SECRET, { now: NOW, seenNonces })).toEqual(accepted);
   });
 
-  it('drops only the oldest nonce once the cache is full', () => {
-    const seenNonces = new Set(Array.from({ length: NONCE_CACHE_SIZE }, (_, index) => `old-${index}`));
-    // A replay must not evict anything.
-    expect(verifyMailboxEnvelope(signed({ nonce: 'old-0' }), SECRET, { now: NOW, seenNonces })).toEqual(replayed);
-    expect(seenNonces.size).toBe(NONCE_CACHE_SIZE);
-
+  it('never forgets a nonce whose envelope is still acceptable, however many follow', () => {
+    const seenNonces = new Set(Array.from({ length: 4096 }, (_, index) => `old-${index}`));
     expect(verifyMailboxEnvelope(signed({ nonce: 'new' }), SECRET, { now: NOW, seenNonces })).toEqual(accepted);
-    expect(seenNonces.size).toBe(NONCE_CACHE_SIZE);
-    expect(seenNonces.has('old-0')).toBe(false);
-    expect(seenNonces.has('old-1')).toBe(true);
-    expect(seenNonces.has('new')).toBe(true);
+    expect(verifyMailboxEnvelope(signed({ nonce: 'old-0' }), SECRET, { now: NOW, seenNonces })).toEqual(replayed);
   });
 });
 

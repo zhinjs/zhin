@@ -21,7 +21,8 @@ import {
 } from '@zhin.js/harness';
 import { HttpBodyError, jsonResponse, readJsonBody, type HttpRouteHost } from '@zhin.js/http/contract';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
-import { verifyA2aBearer } from './auth.js';
+import { extractBearerToken, timingSafeEqualString } from './auth.js';
+import { A2AMailboxNonceCache, sharedMailboxNonceCache, type A2AMailboxNonceClaim } from './mailbox-nonce-cache.js';
 import {
   intersectServerNetworkPolicies,
   resolveInboundToolScope,
@@ -33,7 +34,8 @@ import {
 export const DEFAULT_A2A_MAILBOX_PATH = '/a2a/mailbox';
 const DEFAULT_MAX_BODY_BYTES = 262_144;
 const DEFAULT_MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
-const MAX_NONCE_CACHE_SIZE = 4096;
+/** Deepest nesting a signed payload may have; canonicalization is recursive. */
+const MAX_ENVELOPE_DEPTH = 128;
 
 export interface A2AMailboxPeerConfig {
   readonly actor?: ActorId;
@@ -78,13 +80,26 @@ export interface A2AMailboxTransportOptions {
   readonly now?: () => number;
   readonly maxClockSkewMs?: number;
   readonly onReceive?: A2AMailboxInboundHandler;
+  /** Replay protection; defaults to an in-memory cache owned by this transport. */
+  readonly nonceCache?: A2AMailboxNonceCache;
 }
 
 export interface InstallRuntimeA2aMailboxOptions {
   readonly http: HttpRouteHost;
   readonly agentHost?: AgentHostPort;
   readonly config?: RuntimeA2aMailboxConfig;
+  /**
+   * Dedicated mailbox Bearer, used in both directions. While it is unset, the signing secret is
+   * accepted as Bearer (and sent to peers without a `token`).
+   */
   readonly fallbackToken?: string;
+  /** `a2a.token`: also accepted as inbound Bearer. Never sent to peers. */
+  readonly protocolToken?: string;
+  /** Shared Host credential check (ADR 0049): API tokens with `a2a.access`. Inbound only. */
+  readonly authenticateBearer?: (token: string, request: Request, remoteAddress?: string, principal?: unknown) => Promise<boolean>;
+  /** File that keeps seen nonces across hot reloads and restarts; in memory when unset. */
+  readonly nonceFile?: string;
+  readonly warn?: (message: string) => void;
   readonly production?: boolean;
   readonly onReceive?: A2AMailboxInboundHandler;
   readonly now?: () => number;
@@ -96,17 +111,25 @@ export interface RuntimeA2aMailboxInstallation {
   readonly dispose: () => void;
 }
 
-function canonicalizeJson(value: unknown): string {
+class EnvelopeDepthError extends Error {
+  constructor() {
+    super(`A2A Mailbox envelope is nested deeper than ${MAX_ENVELOPE_DEPTH} levels`);
+    this.name = 'EnvelopeDepthError';
+  }
+}
+
+function canonicalizeJson(value: unknown, depth = 0): string {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
   }
+  if (depth >= MAX_ENVELOPE_DEPTH) throw new EnvelopeDepthError();
   if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalizeJson(item)).join(',')}]`;
+    return `[${value.map((item) => canonicalizeJson(item, depth + 1)).join(',')}]`;
   }
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, v]) => v !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalizeJson(v)}`).join(',')}}`;
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalizeJson(v, depth + 1)}`).join(',')}}`;
 }
 
 export function signMailboxEnvelope(payload: A2AMailboxUnsignedPayload, secret: string): string {
@@ -180,9 +203,21 @@ function capConsumedBudget(
   return Object.freeze(out);
 }
 
+function claimNonce(
+  seen: Set<string> | A2AMailboxNonceCache,
+  nonce: string,
+  expiresAt: number,
+  now: number,
+): A2AMailboxNonceClaim {
+  if (!(seen instanceof Set)) return seen.claim(nonce, expiresAt, now);
+  if (seen.has(nonce)) return 'replayed';
+  seen.add(nonce);
+  return 'accepted';
+}
+
 export type VerifyMailboxEnvelopeResult =
   | { readonly ok: true; readonly mail: Mail; readonly grantedBudget: BudgetAmounts }
-  | { readonly ok: false; readonly status: 400 | 401 | 403; readonly error: string };
+  | { readonly ok: false; readonly status: 400 | 401 | 403 | 503; readonly error: string };
 
 export function verifyMailboxEnvelope(
   raw: unknown,
@@ -191,7 +226,8 @@ export function verifyMailboxEnvelope(
     readonly headerSignature?: string;
     readonly now?: number;
     readonly maxClockSkewMs?: number;
-    readonly seenNonces?: Set<string>;
+    /** Replay protection. A plain Set is never trimmed here: its owner bounds its lifetime. */
+    readonly seenNonces?: Set<string> | A2AMailboxNonceCache;
   } = {},
 ): VerifyMailboxEnvelopeResult {
   if (!secret) {
@@ -225,29 +261,34 @@ export function verifyMailboxEnvelope(
   if (!validateBudgetAmounts(envelope.grantedBudget)) {
     return { ok: false, status: 400, error: 'Invalid grantedBudget in A2A Mailbox envelope' };
   }
-  const expected = signMailboxEnvelope(
-    {
-      mail: envelope.mail,
-      grantedBudget: envelope.grantedBudget,
-      timestamp,
-      nonce,
-    },
-    secret,
-  );
+  let expected: string;
+  try {
+    expected = signMailboxEnvelope(
+      {
+        mail: envelope.mail,
+        grantedBudget: envelope.grantedBudget,
+        timestamp,
+        nonce,
+      },
+      secret,
+    );
+  } catch (error) {
+    if (!(error instanceof EnvelopeDepthError)) throw error;
+    return { ok: false, status: 400, error: error.message };
+  }
   const actualBuf = Buffer.from(signature, 'utf8');
   const expectedBuf = Buffer.from(expected, 'utf8');
   if (actualBuf.length !== expectedBuf.length || !timingSafeEqual(actualBuf, expectedBuf)) {
     return { ok: false, status: 401, error: 'A2A Mailbox signature verification failed' };
   }
   if (options.seenNonces) {
-    if (options.seenNonces.has(nonce)) {
+    const claim = claimNonce(options.seenNonces, nonce, timestamp + maxSkew, now);
+    if (claim === 'replayed') {
       return { ok: false, status: 401, error: 'Replayed A2A Mailbox nonce rejected' };
     }
-    if (options.seenNonces.size >= MAX_NONCE_CACHE_SIZE) {
-      const oldest = options.seenNonces.values().next().value;
-      if (oldest !== undefined) options.seenNonces.delete(oldest);
+    if (claim === 'full') {
+      return { ok: false, status: 503, error: 'A2A Mailbox is receiving too many envelopes, retry later' };
     }
-    options.seenNonces.add(nonce);
   }
   return {
     ok: true,
@@ -263,7 +304,7 @@ export class A2AMailboxTransport implements RemoteMailTransport {
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #maxClockSkewMs: number;
-  readonly #seenNonces = new Set<string>();
+  readonly #nonceCache: A2AMailboxNonceCache;
   #onReceive?: A2AMailboxInboundHandler;
 
   constructor(options: A2AMailboxTransportOptions = {}) {
@@ -275,7 +316,9 @@ export class A2AMailboxTransport implements RemoteMailTransport {
     }
     // `||`: an empty string means "not configured" and must fall through.
     this.#secret = options.secret || options.token || '';
-    this.#token = options.token || options.secret || '';
+    // Not `options.secret`: a peer with its own secret must never be sent this Host's one.
+    this.#token = options.token || '';
+    this.#nonceCache = options.nonceCache ?? new A2AMailboxNonceCache();
     this.#fetch = options.fetchImpl ?? globalThis.fetch;
     this.#now = options.now ?? Date.now;
     this.#maxClockSkewMs = options.maxClockSkewMs ?? DEFAULT_MAX_CLOCK_SKEW_MS;
@@ -327,19 +370,22 @@ export class A2AMailboxTransport implements RemoteMailTransport {
       timestamp: this.#now(),
       nonce: randomUUID(),
     };
-    const signature = signMailboxEnvelope(unsignedPayload, secret);
+    let signature: string;
+    try {
+      signature = signMailboxEnvelope(unsignedPayload, secret);
+    } catch (error) {
+      return { status: 'rejected', content: error instanceof Error ? error.message : String(error) };
+    }
     const envelope: A2AMailboxEnvelope = {
       ...unsignedPayload,
       signature,
     };
-    const bearer = peer.token || this.#token || secret;
     const headers: Record<string, string> = {
       'content-type': 'application/json; charset=utf-8',
       'x-zhin-mailbox-signature': signature,
+      // The signing secret is the last resort: receivers that only know the secret still expect it.
+      authorization: `Bearer ${peer.token || this.#token || secret}`,
     };
-    if (bearer) {
-      headers.authorization = `Bearer ${bearer}`;
-    }
 
     const controller = new AbortController();
     const timeoutMs = peer.timeoutMs ?? Math.max(1_000, grantedBudget.wallMs || 30_000);
@@ -401,7 +447,7 @@ export class A2AMailboxTransport implements RemoteMailTransport {
       headerSignature: options.headerSignature,
       now: this.#now(),
       maxClockSkewMs: this.#maxClockSkewMs,
-      seenNonces: this.#seenNonces,
+      seenNonces: this.#nonceCache,
     });
     if (!verified.ok) {
       return {
@@ -567,7 +613,7 @@ export function installRuntimeA2aMailbox(
   const config = options.config;
   const secret = config?.secret || options.fallbackToken || '';
   if (options.production === true && config?.enabled !== false && !secret) {
-    throw new Error('A2A Mailbox requires a2a.mailbox.secret or a2a.token/http.token in production');
+    throw new Error('A2A Mailbox requires a2a.mailbox.secret in production');
   }
   const serverNetworkPolicy = intersectServerNetworkPolicies(options.networkPolicy, config?.networkPolicy);
   const onReceive = options.onReceive
@@ -575,9 +621,10 @@ export function installRuntimeA2aMailbox(
   const transport = new A2AMailboxTransport({
     peers: config?.peers,
     secret,
-    token: options.fallbackToken || secret,
+    token: options.fallbackToken,
     now: options.now,
     onReceive,
+    ...(options.nonceFile ? { nonceCache: sharedMailboxNonceCache(options.nonceFile, options.warn) } : {}),
   });
 
   if (config?.enabled === false) {
@@ -588,10 +635,25 @@ export function installRuntimeA2aMailbox(
   const maxBodyBytes = typeof config?.maxBodyBytes === 'number' && config.maxBodyBytes > 0
     ? config.maxBodyBytes
     : DEFAULT_MAX_BODY_BYTES;
-  const bearerToken = options.fallbackToken || secret;
+  const staticTokens = [options.fallbackToken || secret, options.protocolToken ?? ''];
+  if (!options.fallbackToken) {
+    const withoutToken = (config?.peers ?? []).filter((peer) => !peer.token).map((peer) => peer.actor ?? peer.name);
+    if (withoutToken.length > 0) {
+      options.warn?.(
+        `A2A Mailbox peers without a token are sent the signing secret as Bearer: ${withoutToken.join(', ')}. `
+        + 'Set a2a.mailbox.peers[].token to an API token (a2a.access) or the a2a.token of that peer, once that Host '
+        + 'runs a version whose mailbox accepts them.',
+      );
+    }
+  }
 
-  const unregister = options.http.route('POST', routePath, async (request) => {
-    if (bearerToken && !verifyA2aBearer(request, bearerToken)) {
+  const unregister = options.http.route('POST', routePath, async (request, { remoteAddress, principal }) => {
+    const bearer = extractBearerToken(request);
+    const authenticated = bearer !== '' && (
+      staticTokens.some((token) => timingSafeEqualString(token, bearer))
+      || await options.authenticateBearer?.(bearer, request, remoteAddress, principal).catch(() => false) === true
+    );
+    if (!authenticated) {
       return jsonResponse(401, { error: 'Unauthorized - Bearer token required' });
     }
     let rawBody: unknown;

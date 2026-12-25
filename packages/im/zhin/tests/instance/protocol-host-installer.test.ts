@@ -81,6 +81,59 @@ describe('Protocol Host composition', () => {
     await snapshots.close();
   });
 
+  it('lets the mailbox accept a2a.token and Host API tokens besides its secret', async () => {
+    const resources = new Scope(rootPluginId());
+    const lifecycle = new DisposeStack();
+    type Handler = (request: Request, context: { principal?: unknown }) => Promise<Response>;
+    let handler: Handler | undefined;
+    const authorizeBearer = vi.fn(async (token: string, permission: string) =>
+      token === 'api-token' && permission === 'a2a.access');
+    const authorizePrincipal = vi.fn((_principal: unknown, permission: string) => permission === 'a2a.access');
+    resources.provide(httpHostToken, {
+      route: (_method: string, _path: string, value: Handler) => {
+        handler = value;
+        return () => undefined;
+      },
+      tokenRegistry: { authorizeBearer, authorizePrincipal },
+    } as never);
+    resources.provide(agentHostToken, {
+      protocol: { listBindings: () => [], execute: vi.fn() },
+      introspection: { listMcpServers: () => [] },
+      console: {} as never,
+    });
+    const snapshots = new SnapshotStore({
+      root: rootPluginId(),
+      tree: new Map(),
+      config: new Map(),
+      resources: new Map(),
+      capabilities: new Map(),
+      projections: new Map(),
+    });
+
+    await installProtocolHosts({
+      config: { a2a: { enabled: false, token: 'protocol-token', mailbox: { secret: 'mailbox-secret' } } },
+      http: { host: '127.0.0.1', port: 0 },
+      snapshots,
+      production: true,
+      projectRoot: '/tmp/zhin-protocol-host-test',
+    })({ generation: 1, resources, lifecycle, handoff: new GenerationHandoffStack() } as RootResourceContext);
+
+    // An authenticated request gets past the Bearer check and fails on its empty envelope.
+    const status = async (bearer: string, principal?: unknown) => (await handler!(new Request('http://bot.test/a2a/mailbox', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${bearer}` },
+      body: '[]',
+    }), principal === undefined ? {} : { principal })).status;
+    expect(await status('mailbox-secret')).toBe(400);
+    expect(await status('protocol-token')).toBe(400);
+    expect(await status('api-token')).toBe(400);
+    expect(await status('gateway-resolved', { kind: 'user' })).toBe(400);
+    expect(await status('unknown')).toBe(401);
+
+    await lifecycle.dispose();
+    await snapshots.close();
+  });
+
   it('rejects removed a2a.workroomCallbacks and a2a.workroomRemoteExecutors with a migration error', async () => {
     const resources = new Scope(rootPluginId());
     const lifecycle = new DisposeStack();

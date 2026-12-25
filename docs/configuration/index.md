@@ -405,7 +405,12 @@ a2a:
       - actor: remote-reviewer          # 本地 Agent 的 contacts 里写这个名字
         url: https://agents.example.com/a2a/mailbox
         secret: ${A2A_MAILBOX_SECRET}   # 可选，覆盖全局 secret
+        token: ${REMOTE_A2A_TOKEN}      # 对方接受的 Bearer，建议配置
 ```
+
+接收方同时校验 Bearer 和签名。Bearer 可以是上面两种凭据之一（`a2a.token` 或带 `a2a.access` 的 Console API 令牌），也可以是接收方的 `a2a.mailbox.secret`；签名始终用 `a2a.mailbox.secret` 校验。`peers[].token` 未配置时，签名密钥会直接当作 Bearer 发出去，启动时会有警告，建议给每个 peer 配上。请先升级接收方：旧版本只接受自己的 `a2a.mailbox.secret`，收到 `token` 会回 401。
+
+每个信封只接受一次，且时间戳与本机相差不能超过五分钟，请保持各主机时钟同步。防重放记录保存在 `.zhin/a2a-mailbox-nonces`，热重载和重启后仍然有效；文件写不了时会有警告，期间只保存在内存里。
 
 接收方按信件里的授权执行这一轮，限制由 Agent 运行时强制，不靠模型自觉：
 

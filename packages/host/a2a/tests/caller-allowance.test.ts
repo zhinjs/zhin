@@ -22,9 +22,9 @@ describe('receiving Agent runs a remote Mail within its grant', () => {
   /** Installs a receiver whose own transport sends back into its route. */
   function install(outcome: TurnOutcome = completed) {
     const requests: TurnRequest[] = [];
-    let route!: (request: Request) => Promise<Response>;
+    let route!: (request: Request, context: object) => Promise<Response>;
     // The transport keeps the `fetch` it finds when it is built.
-    vi.stubGlobal('fetch', (url: string, init: RequestInit) => route(new Request(url, init)));
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => route(new Request(url, init), {}));
     const { transport } = installRuntimeA2aMailbox({
       http: { route: (_method: string, _path: string, handler: typeof route) => { route = handler; return () => undefined; } } as never,
       config: { secret: 'mesh-secret', peers: [{ actor: 'coder', url: 'http://peer.test/a2a/mailbox' }] },
