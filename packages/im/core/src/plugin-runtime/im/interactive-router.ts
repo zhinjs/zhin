@@ -574,10 +574,9 @@ export class RuntimeInteractiveRouter<Admission = never> {
     if (numbers.length === 0) cards.delete(card);
     else {
       const order = this.mark();
-      const own = cards.get(card) ?? { shown: new Map<string, number>(), expiresAt: 0 };
-      for (const number of numbers) own.shown.set(number, order);
-      own.expiresAt = now + this.#fallbackTtlMs;
-      cards.set(card, own);
+      const shown = new Map<string, number>();
+      for (const number of numbers) shown.set(number, order);
+      cards.set(card, { shown, expiresAt: now + this.#fallbackTtlMs });
     }
     this.#ownNumbers.delete(key);
     if (cards.size > 0) this.#ownNumbers.set(key, cards);
