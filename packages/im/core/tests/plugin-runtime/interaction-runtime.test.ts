@@ -140,7 +140,8 @@ describe('UserInteraction via ImRuntime', () => {
     ['approval', { type: 'select', title: '执行？', purpose: 'approval', options: [{ label: '批准', value: 'yes' }, { label: '拒绝', value: 'no' }] }],
   ] as const)('a number on a live game card never answers a %s prompt', async (_name, request) => {
     // Sent after a card with 1–3, the prompt prints 4 and 5; a later card takes the numbers it repeats.
-    for (const [gameCard, content, answered] of [['before', '1', false], ['before', '4', true], ['after', '1', false], ['after', '+1', false], ['after', '1。', false], ['none', '1', true]] as const) {
+    for (const [gameCard, content, answered] of [['before', '1', false], ['before', '4', true], ['after', '1', false], ['after', '+1', false], ['after', '1。', false], ['none', '1', true],
+      ['before', '+4', true], ['before', '@Zhin Bot 1', false], ['after', '1 @bot', false], ['after', 'ttt 1', false], ['before', '@Zhin Bot 4', true], ['ended', '1', true]] as const) {
       const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
       const interactions = new RuntimeInteractionCoordinator(router);
       const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
@@ -149,16 +150,20 @@ describe('UserInteraction via ImRuntime', () => {
         if (payloads.length) router.rememberFallback(conversation, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload])));
         return { status: 'sent' as const };
       });
-      const message = new Message({ conversation, content, sender: { id: 'alice' } }, { generation: 1, reply });
+      const mentioned = content.includes('@');
+      const message = new Message({ conversation, content, sender: { id: 'alice' }, mentioned,
+        ...(mentioned ? { segments: [{ type: 'mention', data: { target: 'bot' } }, { type: 'text', data: { text: ` ${content.replace(/@Zhin Bot|@bot/u, '').trim()} ` } }] } : {}) },
+      { generation: 1, reply });
       const abort = new AbortController();
       try {
         const settled = vi.fn();
-        if (gameCard === 'before') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'bob');
+        if (gameCard === 'before' || gameCard === 'ended') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'bob');
+        if (gameCard === 'ended') router.rememberOwnNumbers(conversation, [], 'bob');
         interactions.create(message).ask({ ...request, signal: abort.signal } as never).then(settled, () => {});
         await vi.waitFor(() => expect(reply).toHaveBeenCalled());
         if (gameCard === 'after') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'bob');
         await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
-        if (answered) await vi.waitFor(() => expect(settled).toHaveBeenCalled());
+        if (answered) await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(request.type === 'confirm' ? true : 'yes'));
         else {
           await vi.waitFor(() => expect(reply.mock.calls.length).toBeGreaterThan(1));
           expect(settled).not.toHaveBeenCalled();

@@ -413,7 +413,16 @@ export function applyOutboundInteractivePolicy(
   policy: InteractivePolicy,
   remember?: RememberKeyboardNumbers,
 ): unknown {
-  if (policy !== 'text' || !Array.isArray(payload)) return payload;
+  if (!Array.isArray(payload)) return payload;
+  if (policy !== 'text') {
+    // Its plugin reads typed numbers next to native buttons too, so nothing else may take them.
+    for (const item of payload) {
+      if (!isKeyboardSegment(item)) continue;
+      const data = item.data as KeyboardSegmentData;
+      if (data.fallback?.numbering === 'own') publishKeyboardNumbers(data, remember);
+    }
+    return payload;
+  }
   return payload.map((item, index) => {
     if (!isKeyboardSegment(item)) return item;
     const data = item.data as KeyboardSegmentData;

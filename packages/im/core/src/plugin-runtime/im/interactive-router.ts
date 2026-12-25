@@ -288,9 +288,9 @@ interface ExpiredFallbackEntry {
   readonly expiresAt: number;
 }
 
-/** The own-numbered lists last shown in one conversation: number → order it was shown in, until `expiresAt`. */
+/** The own-numbered lists shown in one chat: whom the card answered → number → order it was shown in. */
 interface OwnNumbers {
-  readonly shown: Map<string, number>;
+  readonly shown: Map<string, Map<string, number>>;
   expiresAt: number;
 }
 
@@ -379,7 +379,7 @@ export class RuntimeInteractiveRouter<Admission = never> {
     }
     const allocated: Record<string, string> = {};
     for (const [label, payload] of Object.entries(map)) {
-      allocated[/^\d+$/.test(label) ? String(this.#allocateNumber(key)) : label] = payload;
+      allocated[/^\d+$/.test(label) ? String(this.#allocateNumber(key, conversation)) : label] = payload;
     }
     this.#reuseNumbers(conversation, new Set(Object.keys(allocated)));
     entries.push(Object.freeze({
@@ -501,13 +501,15 @@ export class RuntimeInteractiveRouter<Admission = never> {
         }
       }
     }
-    return resolvePayloadFromText(
-      raw,
-      this.#fallbackMap(message.conversation, message.generation, snapshot)
-        ?? (fallbackGeneration !== message.generation
-          ? this.#fallbackMap(message.conversation, fallbackGeneration, snapshot)
-          : undefined),
-    );
+    return resolvePayloadFromText(raw, this.printedNumbers(message, fallbackGeneration, snapshot));
+  }
+
+  /** Labels of the numbered keyboards still waiting in the message's conversation → payload. */
+  printedNumbers(message: Message, fallbackGeneration: number | undefined, snapshot?: RuntimeSnapshot): Readonly<Record<string, string>> {
+    return this.#fallbackMap(message.conversation, message.generation, snapshot)
+      ?? (fallbackGeneration !== undefined && fallbackGeneration !== message.generation
+        ? this.#fallbackMap(message.conversation, fallbackGeneration, snapshot) : undefined)
+      ?? {};
   }
 
   /**
@@ -559,17 +561,23 @@ export class RuntimeInteractiveRouter<Admission = never> {
   /**
    * A keyboard went out whose numbers its plugin resolves itself (`fallback.numbering: 'own'`). They
    * are not allocated here, only noted: later keyboards skip them, they take over the same reader's
-   * earlier quick replies, and a prompt asked before them no longer owns them.
+   * earlier quick replies, and a prompt asked before them no longer owns them. A card without numbers
+   * (the game is over) gives up the ones that answered the same reader. Readers see one chat, so this
+   * covers every bot of ours in it.
    */
-  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], askedBy?: string): void {
-    if (numbers.length === 0) return;
-    const key = conversationRefKey(conversation);
-    const now = Date.now();
-    let own = this.#ownNumbers.get(key);
-    if (!own || own.expiresAt <= now) own = { shown: new Map(), expiresAt: 0 };
+  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], askedBy = ''): void {
+    const key = ledgerScopeOf(conversation);
+    const own = this.#liveOwnNumbers(conversation) ?? { shown: new Map<string, Map<string, number>>(), expiresAt: 0 };
+    if (numbers.length === 0) {
+      own.shown.delete(askedBy);
+      if (own.shown.size === 0) this.#ownNumbers.delete(key);
+      return;
+    }
     const order = this.mark();
-    for (const number of numbers) own.shown.set(number, order);
-    own.expiresAt = now + this.#fallbackTtlMs;
+    const shown = own.shown.get(askedBy) ?? new Map<string, number>();
+    for (const number of numbers) shown.set(number, order);
+    own.shown.set(askedBy, shown);
+    own.expiresAt = Date.now() + this.#fallbackTtlMs;
     this.#ownNumbers.delete(key);
     this.#ownNumbers.set(key, own);
     while (this.#ownNumbers.size > MAX_FALLBACK_CONVERSATIONS) {
@@ -577,14 +585,20 @@ export class RuntimeInteractiveRouter<Admission = never> {
       if (oldest === undefined) break;
       this.#ownNumbers.delete(oldest);
     }
-    this.#reuseNumbers(conversation, new Set(numbers), askedBy);
+    this.#reuseNumbers(conversation, new Set(numbers), askedBy || undefined);
   }
 
-  /** Whether an own-numbered keyboard showed `number` (or any number) in this conversation after `order`. */
+  /** Whether an own-numbered keyboard showed `number` (or any number) in this chat after `order`. */
   ownNumberShownSince(conversation: ConversationRef, number: string | undefined, order: number): boolean {
-    const own = this.#ownNumbers.get(conversationRefKey(conversation));
-    if (!own || own.expiresAt <= Date.now()) return false;
-    return number === undefined ? [...own.shown.values()].some(shown => shown > order) : (own.shown.get(number) ?? 0) > order;
+    for (const shown of this.#liveOwnNumbers(conversation)?.shown.values() ?? []) {
+      if (number !== undefined ? (shown.get(number) ?? 0) > order : [...shown.values()].some(at => at > order)) return true;
+    }
+    return false;
+  }
+
+  #liveOwnNumbers(conversation: ConversationRef): OwnNumbers | undefined {
+    const own = this.#ownNumbers.get(ledgerScopeOf(conversation));
+    return own && own.expiresAt > Date.now() ? own : undefined;
   }
 
   /**
@@ -653,12 +667,11 @@ export class RuntimeInteractiveRouter<Admission = never> {
     return match ? Boolean(await match.handler(message)) : false;
   }
 
-  #allocateNumber(conversationKey: string): number {
+  #allocateNumber(conversationKey: string, conversation: ConversationRef): number {
     if (this.#numberingScope === 'conversation') {
       let next = this.#conversationNumbers.get(conversationKey) ?? 1;
       // A number a game card printed belongs to that game while the card may still be answered.
-      const own = this.#ownNumbers.get(conversationKey);
-      if (own && own.expiresAt > Date.now()) while (own.shown.has(String(next))) next += 1;
+      while (this.ownNumberShownSince(conversation, String(next), 0)) next += 1;
       this.#conversationNumbers.set(conversationKey, next + 1);
       if (this.#conversationNumbers.size > MAX_EXPIRED_BATCHES) {
         const oldest = this.#conversationNumbers.keys().next().value;

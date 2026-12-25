@@ -25,7 +25,7 @@ export interface GameSessionAvailability {
     userIds: readonly string[],
     request?: GameAvailabilityRequest,
   ): Promise<void>;
-  /** When the player last touched a session of any other game in this channel; 0 = never. */
+  /** When the player last touched a session of any other game in this channel; 0 = never, Infinity = in one now. */
   lastPlayedElsewhere?(gameId: string, channelKey: string, userId: string): Promise<number>;
 }
 
@@ -113,7 +113,8 @@ export class GameSessionCoordinator implements GameSessionAvailability {
   async lastPlayedElsewhere(gameId: string, channelKey: string, userId: string): Promise<number> {
     const latest = await Promise.all(this.#providers
       .filter(provider => provider.gameId !== gameId)
-      .map(async provider => (await provider.getLatestForUser?.(channelKey, userId))?.updated_at ?? 0));
+      .map(async provider => await provider.getActiveForUser(channelKey, userId) ? Number.POSITIVE_INFINITY
+        : (await provider.getLatestForUser?.(channelKey, userId))?.updated_at ?? 0));
     return Math.max(0, ...latest);
   }
 

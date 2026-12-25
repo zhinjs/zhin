@@ -53,9 +53,9 @@ async function room() {
     player,
     services: <T>(game: string) => services.get(game) as T,
     /** The replies to one chat message; `undefined`: nobody took it, it is ordinary chat. */
-    async say(id: string, content: string): Promise<string | undefined> {
+    async say(id: string, content: string, mentioned = false): Promise<string | undefined> {
       const replies: string[] = [];
-      const input = { ...player(id, content), $reply: async (reply: unknown) => { replies.push(plainTextFromSendContent(reply as GameReply)); return 'm'; } };
+      const input = { ...player(id, content), mentioned, $reply: async (reply: unknown) => { replies.push(plainTextFromSendContent(reply as GameReply)); return 'm'; } };
       const run = async (index: number): Promise<boolean> => {
         const entry = chain[index];
         if (!entry) return true;
@@ -135,7 +135,7 @@ describe('game words in a group', () => {
   it('reopens a dropped adventure', async () => {
     await runAdvCommand(r.services('text-adventure'), r.player('ann') as never, 'start');
     await r.say('ann', '不玩了');
-    const again = await r.say('ann', '@bot 再来一局');
+    const again = await r.say('ann', '@bot 再来一局', true);
     expect(again).toBeTruthy();
     expect(again).not.toContain('已结束');
   });
@@ -146,6 +146,15 @@ describe('game words in a group', () => {
     await play.dungeon('bob');
     await r.say('ann', '加入队伍');
     expect(await r.say('ann', '再来一局')).toBeUndefined();
+  });
+
+  it('two 「再来一局」 at once open one game, and 「@bob 不玩了」 is said to bob', async () => {
+    await play.rps('ann');
+    await r.say('ann', '不玩了');
+    const replies = await Promise.all([r.say('ann', '再来一局'), r.say('ann', '再来一局')]);
+    expect(replies.filter(Boolean)).toHaveLength(1);
+    expect(await r.say('ann', '@bob 不玩了')).toBeUndefined();
+    expect(await r.say('ann', '不玩了')).toBeTruthy();
   });
 
   it('「退出」 days after queueing is chat', async () => {

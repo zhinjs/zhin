@@ -6,6 +6,9 @@ import { normalizeChoiceLabel } from './choice-label.js';
 import { gamePlayerFromInput, type GamePlayer, type GameReply } from './command-message.js';
 import { replyGameOperation, type GameOperationScope } from './reply-operation.js';
 import { GameSessionConflictError } from './session-coordinator.js';
+import { SessionActionGate } from './versioned-session-service.js';
+
+const restarts = new SessionActionGate();
 
 /** 对局里的人随口说的「不玩了」。只在说话的人自己有对局时生效，其他时候是普通聊天。 */
 const QUIT_WORDS: ReadonlySet<string> = new Set([
@@ -54,7 +57,7 @@ export async function handleGameTextWords<TServices, TRow extends BaseGameSessio
 }>): Promise<boolean> {
   const { words, sessions, services, context, input } = options;
   if (!input.sender?.id) return false;
-  const text = normalizeChoiceLabel((input.content ?? '').replace(/^\s*@\S+\s+/u, '').replace(/[\s!！。.~～]+$/u, ''));
+  const text = normalizeChoiceLabel((input.mentioned ? (input.content ?? '').replace(/^\s*@\S+\s+/u, '') : input.content ?? '').replace(/[\s!！。.~～]+$/u, ''));
   const quits = QUIT_WORDS.has(text);
   const choiceId = quits ? undefined : restartChoice(words, text);
   if (!quits && choiceId === undefined) return false;
@@ -69,7 +72,11 @@ export async function handleGameTextWords<TServices, TRow extends BaseGameSessio
     }
   } else {
     const session = await sessions.getJustFinishedForUser(channel, player.sender.id, TEXT_RESTART_WINDOW_MS);
-    if (session) run = () => words.restart!.run({ ...request, session, choiceId: choiceId! });
+    // One at a time and checked again: a second 「再来一局」 sent at once finds the new game running.
+    if (session) run = () => restarts.run(`${channel}\0${player.sender.id}`, async () => {
+      const current = await sessions.getJustFinishedForUser(channel, player.sender.id, TEXT_RESTART_WINDOW_MS);
+      return current?.id === session.id ? words.restart!.run({ ...request, session, choiceId: choiceId! }) : null;
+    });
   }
   if (!run) return false;
   const operation = run;
