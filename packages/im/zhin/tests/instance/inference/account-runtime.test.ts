@@ -329,6 +329,12 @@ it('does not replace a disconnected account identity with an unverified differen
     await expect(fixture.host.putKey({ account: fixture.account, key: 'changed-key', expectedRevision: 2, authContractVersion: '1' }))
       .rejects.toMatchObject({ code: 'identity-change' });
     expect(await fixture.host.status(fixture.account)).toMatchObject({ status: 'disconnected' });
+    // The operator confirmed the change: the new key becomes the account's identity.
+    await fixture.host.putKey({ account: fixture.account, key: 'changed-key', expectedRevision: 2, authContractVersion: '1', replace: true });
+    expect(await fixture.host.status(fixture.account)).toMatchObject({ status: 'ready' });
+    expect(await fixture.host.createPort(fixture.execution).authorize(fixture.request())).toMatchObject({ token: 'changed-key' });
+    await expect(fixture.host.putKey({ account: fixture.account, key: 'first-key', expectedRevision: 3, authContractVersion: '1' }))
+      .rejects.toMatchObject({ code: 'identity-change' });
   } finally { await fixture.close(); }
 });
 

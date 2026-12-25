@@ -226,13 +226,13 @@ describe('GatewayPackageService transactions', () => {
     const calls: string[][] = [];
     const instance = new FakeInstance('running');
     const packageJson = await readFile(join(root, 'package.json'), 'utf8');
-    const pm = fakePackageManager({ calls, fail: args => args.includes('@zhin.js/agent') });
+    const pm = fakePackageManager({ calls, fail: args => args.some(arg => arg.startsWith('@zhin.js/agent')) });
     const packages = service({ instance, pm });
     const events: GatewayPackageEvent[] = [];
     const result = await packages.install(['pg', '@zhin.js/agent'], { principal: owner, onEvent: event => events.push(event) });
     expect(result).toMatchObject({ ok: false, status: 'rolledBack', failedPhase: 'package-manager', error: 'fake pnpm add failed', instance: { before: 'running', after: 'running' } });
     expect(result.rollbackError).toBeUndefined();
-    expect(calls.map(call => call.join(' '))).toEqual(['add pg@^8.22.0', 'add @zhin.js/agent', 'install --frozen-lockfile']);
+    expect(calls.map(call => call.join(' '))).toEqual(['add pg@^8.22.0', expect.stringMatching(/^add @zhin\.js\/agent@\S+ /u), 'install --frozen-lockfile']);
     expect(await readFile(join(root, 'package.json'), 'utf8')).toBe(packageJson);
     expect(await readFile(join(root, 'pnpm-lock.yaml'), 'utf8')).toBe(LOCK);
     expect(await exists(join(root, 'node_modules/pg'))).toBe(false);
@@ -306,7 +306,7 @@ describe('GatewayPackageService transactions', () => {
   it('starts the previously running instance even when the rollback reinstall fails (#1250)', async () => {
     // The install fails, then the rollback reinstall fails too (pnpm 11 exit 1): the bot must not stay stopped.
     const instance = new FakeInstance('running');
-    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.includes('@zhin.js/agent') });
+    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.some(arg => arg.startsWith('@zhin.js/agent')) });
     const events: GatewayPackageEvent[] = [];
     const result = await service({ instance, pm }).install(['@zhin.js/agent'], { principal: owner, onEvent: event => events.push(event) });
     expect(result).toMatchObject({ ok: false, status: 'rollbackFailed', failedPhase: 'package-manager', rollbackError: 'fake pnpm install failed', instance: { before: 'running', after: 'running' } });
@@ -318,7 +318,7 @@ describe('GatewayPackageService transactions', () => {
 
   it('reports a failed restart apart from the rollback error', async () => {
     const instance = new FakeInstance('running', () => 'fail');
-    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.includes('@zhin.js/agent') });
+    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.some(arg => arg.startsWith('@zhin.js/agent')) });
     const result = await service({ instance, pm }).install(['@zhin.js/agent'], { principal: owner });
     expect(result).toMatchObject({ status: 'rollbackFailed', rollbackError: 'fake pnpm install failed', restartError: 'Instance exited unexpectedly (code 1)', logTail: ['boom from instance'] });
   });

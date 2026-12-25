@@ -20,6 +20,8 @@ AI 是可选的：不启用时，Bot 不依赖任何模型 SDK，也不需要 AP
 
    向导会在 `zhin.config.yml` 中开启 `ai: { enabled: true }`，并根据你选择的预设（OpenAI、DeepSeek、通义千问 DashScope、硅基流动 SiliconFlow、火山引擎 Volcengine、MiniMax、OpenRouter、Anthropic 或本地 Ollama）生成 `ai.plan.yml` 与 `.env` 密钥占位。
 
+   已经建好的项目也可以运行 `npx zhin install @zhin.js/agent`：它会装好 AI 依赖并开启 `ai`，重启后在 Console「AI 中心」添加模型和密钥。
+
 2. **启动并直接开聊**：
 
    ```bash

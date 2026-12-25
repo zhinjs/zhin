@@ -20,6 +20,8 @@ AI is optional: without it, the bot depends on no model SDK and needs no API key
 
    The wizard enables `ai: { enabled: true }` in `zhin.config.yml` and generates `ai.plan.yml` with your chosen provider preset (OpenAI, DeepSeek, Qwen/DashScope, SiliconFlow, Volcengine, MiniMax, OpenRouter, Anthropic, or local Ollama) plus `.env` placeholders.
 
+   In an existing project you can also run `npx zhin install @zhin.js/agent`: it installs the AI dependencies and enables `ai`. After a restart, add a model and its key in the Console's AI hub.
+
 2. **Start the bot and chat immediately**:
 
    ```bash

@@ -363,6 +363,8 @@ export class HostAccountRuntime {
       account: ProviderAccount;
       expectedRevision: number;
       authContractVersion: string;
+      /** The operator confirmed that another key replaces the stored one. */
+      replace?: boolean;
     }> & ApiKeyMaterial
   ): Promise<void> {
     const write = await this.prepareKey(input);
@@ -388,6 +390,8 @@ export class HostAccountRuntime {
       account: ProviderAccount;
       expectedRevision: number;
       authContractVersion: string;
+      /** The operator confirmed that another key replaces the stored one. */
+      replace?: boolean;
     }> & ApiKeyMaterial
   ): Promise<ProviderCredentialWrite> {
     return prepareAccountKey(this.#context(), input);

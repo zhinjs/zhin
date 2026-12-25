@@ -192,6 +192,8 @@ const INFERENCE_FAILURE_MESSAGES: Readonly<Record<string, string>> = Object.free
   'rate-limited': '连接测试过于频繁，请稍后重试',
   'discovery-rate-limited': '模型目录请求过于频繁，请稍后重试',
 });
+/** `/key/prepare` got another key than the account's and no `replace: true`. */
+const KEY_REPLACEMENT_MESSAGE = '新密钥与这个账号原来的密钥不同，没有保存：确认要更换后，请带 replace: true 重新提交';
 function failureMessage(code: string): string {
   return INFERENCE_FAILURE_MESSAGES[code] ?? '模型服务操作未完成';
 }
@@ -485,7 +487,10 @@ export function registerInferenceRoutes(options: InferenceRouteOptions): void {
           return withNoStore(jsonResponse(200, { success: true, data }));
         } catch (error) {
           const rejected = error instanceof InferenceApplyRejectedError;
-          const result = failure(rejected ? error.rejection : error);
+          let result = failure(rejected ? error.rejection : error);
+          // A key is not a login: the caller confirms the replacement instead of signing in again.
+          if (path === '/key/prepare' && result.code === 'identity-change')
+            result = { status: result.status, code: result.code, message: KEY_REPLACEMENT_MESSAGE };
           const notCommitted =
             path === '/apply' && (!operationEntered || rejected || error instanceof HttpBodyError);
           if (audited.has(path)) record(context.principal, path, 'denied', { code: result.code, ...(result.reason ? { reason: result.reason } : {}) });

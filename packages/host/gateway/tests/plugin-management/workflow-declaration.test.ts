@@ -97,6 +97,68 @@ describe('installing with enable: declaration follows the plugin schema', () => 
   });
 });
 
+describe('installing @zhin.js/agent turns AI on', () => {
+  const calls: (readonly string[])[] = [];
+  /** Fake `pnpm add` of plain and Feature packages: several at once, no Plugin manifest. */
+  const addPackages = async (args: readonly string[], projectRoot: string) => {
+    calls.push(args);
+    for (const request of args.slice(1).filter(arg => !arg.startsWith('-'))) {
+      const at = request.indexOf('@', 1);
+      const name = at < 0 ? request : request.slice(0, at);
+      const directory = join(projectRoot, 'node_modules', ...name.split('/'));
+      await mkdir(directory, { recursive: true });
+      await writeFile(join(directory, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
+      const project = await readProject();
+      project.dependencies[name] = at < 0 ? '1.0.0' : request.slice(at + 1);
+      await writeFile(join(projectRoot, 'package.json'), JSON.stringify(project));
+    }
+  };
+  const agentWorkflow = () => new PluginManagementWorkflow(root, { installDependencies: addPackages });
+  const added = () => calls.flatMap(args => args.slice(1)).map(spec => spec.slice(0, spec.indexOf('@', 1) < 0 ? undefined : spec.indexOf('@', 1)));
+  beforeEach(() => { calls.length = 0; });
+
+  it('installs the AI stack in one step, declares its Features and writes the ai section, no plugin instance', async () => {
+    const result = await agentWorkflow().install('@zhin.js/agent');
+    expect(calls).toHaveLength(1);
+    expect(added().sort()).toEqual(['@zhin.js/agent', '@zhin.js/tool', 'ai', 'zod']);
+    expect((await readProject()).zhin.features).toEqual([
+      { package: '@zhin.js/tool', api: expect.any(String) },
+      { package: '@zhin.js/agent', feature: 'prompt-section', api: expect.any(String) },
+    ]);
+    const config = await readConfig();
+    expect(config.plugins).toEqual({});
+    expect(config.ai).toMatchObject({ sessions: { useDatabase: true }, agent: { execSecurity: 'deny' } });
+    // The project keeps its default database (`.zhin/data.sqlite`); another file would hide its data.
+    expect(config.database).toBeUndefined();
+    expect(result).toMatchObject({ restartRequired: true, state: { installed: true, status: 'installed', issues: [] } });
+  });
+
+  it('keeps an existing ai section and only lifts enabled: false', async () => {
+    await writeFile(join(root, 'zhin.config.json'), JSON.stringify({ configVersion: 2, plugins: {}, ai: { enabled: false, agent: { execSecurity: 'allowlist' } } }));
+    await agentWorkflow().install('@zhin.js/agent');
+    expect((await readConfig()).ai).toEqual({ enabled: true, agent: { execSecurity: 'allowlist' } });
+  });
+
+  it('a second install changes nothing, and an exact version is installed as asked', async () => {
+    await agentWorkflow().install('@zhin.js/agent');
+    const project = await readProject(), config = await readConfig();
+    calls.length = 0;
+    await agentWorkflow().install('@zhin.js/agent');
+    expect(calls).toEqual([]);
+    expect(await readProject()).toEqual(project);
+    expect(await readConfig()).toEqual(config);
+    await agentWorkflow().install('@zhin.js/agent@1.2.3');
+    expect(calls).toEqual([['add', '@zhin.js/agent@1.2.3']]);
+  });
+
+  it('--no-enable only installs the dependency', async () => {
+    await agentWorkflow().install('@zhin.js/agent', undefined, undefined, { enable: false });
+    expect(calls).toEqual([['add', '@zhin.js/agent']]);
+    expect((await readConfig()).ai).toBeUndefined();
+    expect((await readProject()).zhin.features).toEqual([]);
+  });
+});
+
 describe('declare: an installed plugin with its first configuration', () => {
   beforeEach(async () => {
     schemas.set('@zhin.js/adapter-telegram', ADAPTER_SCHEMA);
