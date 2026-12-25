@@ -7,6 +7,8 @@ export * from './command-index.js';
 /** @public Command authoring contract and `defineCommand`. */
 export * from './definition.js';
 export * from './permission-explanation.js';
+/** @internal Which command threw, for the inbound runtime's log. */
+export { commandFailureOf, type CommandFailure } from './command-failure.js';
 /** @public Sender-facing command refusal turned into the command's reply. */
 export { UserFacingError, isUserFacingError, userFacingErrorText, userFacingRefusalReason } from './user-facing-error.js';
 export {

@@ -31,6 +31,7 @@ import {
 import { commandAdapterMatches, toCommandPermissionSubject } from './permission-explanation.js';
 import { commandUsage, commandHelp, parseCommandArguments, requestsCommandHelp, commandValidationIssue, type CommandValidationIssue } from './arguments.js';
 import { commandDescription, commandMessages } from './messages.js';
+import { rememberCommandFailure } from './command-failure.js';
 import { userFacingErrorText, userFacingRefusalReason } from './user-facing-error.js';
 import { rankCommandSuggestions, rankDisplayNameSuggestions, resolveCommandSuggestionConfig, type CommandNameCandidate, type DisplayNameCandidate } from './command-suggestion.js';
 export type { CommandSuggestionConfig } from './command-suggestion.js';
@@ -745,7 +746,10 @@ export class CommandIndex {
       // An expected, sender-caused refusal (UserFacingError) becomes this command's reply through the
       // normal outbound chain; every other failure keeps propagating to the inbound runtime's logs.
       const text = userFacingErrorText(error, locale);
-      if (text === undefined) throw error;
+      if (text === undefined) {
+        rememberCommandFailure(error, { command: match.command.name, owner: match.command.slot.owner });
+        throw error;
+      }
       const refusalReason = userFacingRefusalReason((error as { reason?: unknown }).reason);
       if (sourceResources) {
         reportOperationInputOutcome(source, { outcome: 'refused', reason: refusalReason ?? 'user_facing_error', stage: 'command',

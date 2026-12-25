@@ -2300,3 +2300,7 @@ describe('commandNamespace with parameter segments (#1250 command-namespace-para
     await expect(index.dispatch({ input: 'gold' })).resolves.toEqual({ matched: false, status: 'unmatched' });
   });
 });
+
+it('refuses a command that declares its permission under another name', () => {
+  expect(() => defineCommand({ permits: ['owner'], execute: () => 'ok' } as never)).toThrow('"permit"');
+});

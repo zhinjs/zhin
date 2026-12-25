@@ -17,7 +17,7 @@ import {
   type RegisteredAdapterName,
   type CapabilityContext,
 } from '@zhin.js/kernel';
-import { assertPermitSyntax } from '@zhin.js/permission';
+import { assertPermitField, assertPermitSyntax } from '@zhin.js/permission';
 import { validateArgumentSchemas } from './arguments.js';
 import type { UserInteraction } from '@zhin.js/im';
 import { normalizeExecutionPolicy, type CommandExecutionPolicy } from './execution-policy.js';
@@ -615,6 +615,7 @@ export function defineCommand(
   validateDescriptionI18n(definition.descriptionI18n);
   validateCommandAlias(definition.alias);
   validatePreferredAliases(definition);
+  assertPermitField(definition, 'permit', 'Command');
   validateCommandPermit(definition.permit);
   validateCommandShortcutShape(definition.shortcut);
   validateCommandMatch(definition.match);
