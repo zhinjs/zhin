@@ -62,9 +62,11 @@
 
 <!-- #region deps-install -->
 ```bash
-pnpm add @zhin.js/agent zod ai
-pnpm add @ai-sdk/openai   # 示例：按 provider 替换
+pnpm add -w @zhin.js/agent @zhin.js/tool zod ai
+pnpm add -w @ai-sdk/openai   # 示例：按 provider 替换
 ```
+
+还要在 `package.json#zhin.features` 声明 Tool Feature，见 [手动安装](/ai/#manual-install)。
 <!-- #endregion deps-install -->
 
 <!-- #region doctor -->

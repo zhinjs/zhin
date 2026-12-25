@@ -7,6 +7,8 @@ description: Removed or renamed APIs and configuration with their replacements, 
 
 Start here when code from an old tutorial does not run, or when you upgrade an old project. For the general upgrade steps (rehearse, back up, verify, roll back) see [Compatibility and Migration](../operations/upgrades.md).
 
+Coming from another framework? See [Migrating from Koishi](./from-koishi.md).
+
 ## Where are you upgrading from? {#start}
 
 | Your project | What to do |

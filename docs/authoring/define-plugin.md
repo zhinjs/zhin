@@ -224,9 +224,9 @@ setup(context) {
 
 Console 的功能页通过 `feature.*` RPC（`feature.list` / `feature.matrix` / `feature.get` / `feature.set-override` / `feature.remove-override` / `feature.set-enabled` / `feature.conversations`）读写全局配置块与数据库里的三级覆盖。activity-feedback 现有的 `platforms` / `endpoints` 仍然兼容，新插件推荐声明 `x-zhin-config.levels`、改用分层覆盖。
 
-### 使用数据库
+### 使用数据库 {#database}
 
-在 `zhin.config.yml` 里配置了 `database:` 后，插件可以定义自己的表：
+新项目默认就有一个 SQLite 数据库（`.zhin/data.sqlite`），不用配置；要换 PostgreSQL、MySQL 时再写 `database:`。插件在 `setup` 里用 `define(表名, 列)` 声明自己的表，启动时自动建表：
 
 ```ts
 // plugin.ts
@@ -234,28 +234,68 @@ import { databaseHostToken, definePlugin } from 'zhin.js';
 
 export default definePlugin({
   name: 'counter',
-  setup(context) {
-    if (!context.resources.has(databaseHostToken)) return; // 没配数据库时跳过
-    const db = context.resources.use(databaseHostToken);
-    db.define('counter', { /* 列定义 */ });
-    const counter = db.models.get('counter'); // select / insert / update / delete / count
-  },
-});
-```
-
-表名只在本插件内有效，Zhin 会自动映射为不冲突的物理表名，插件之间互不可见。
-
-`context.resources` 是插件取用框架能力的地方：先用 `has(token)` 判断是否可用，再用 `use(token)` 取出。如果插件**离开数据库就无法工作**，改用 `requires` 声明，缺失时直接拒绝启动：
-
-```ts
-export default definePlugin({
-  name: 'counter',
   requires: [databaseHostToken],
   setup(context) {
-    const db = context.resources.use(databaseHostToken); // 一定存在
+    const db = context.resources.use(databaseHostToken);
+    db.define('counter', {
+      id: { type: 'text', primary: true },
+      user_id: { type: 'text', nullable: false },
+      count: { type: 'integer', default: 0 },
+      updated_at: { type: 'bigint', default: 0 },
+    });
   },
 });
 ```
+
+在命令里读写它：
+
+```ts
+// commands/count/index.ts
+import { databaseHostToken } from 'zhin.js';
+import { command } from 'zhin.js/command';
+
+export default command({
+  description: '数一数你发了几次',
+  async execute({ use, adapter, sender }) {
+    if (!sender) return '只能在聊天里使用';
+    const userId = `${adapter}:${sender.id}`;
+    const next = await use(databaseHostToken).transaction!(async (tx) => {
+      const counter = tx.model('counter');
+      const [row] = await counter.select('count').where({ id: userId });
+      const count = Number(row?.count ?? 0) + 1;
+      if (row) await counter.update({ count, updated_at: Date.now() }).where({ id: userId });
+      else await counter.insert({ id: userId, user_id: userId, count, updated_at: Date.now() });
+      return count;
+    });
+    return `第 ${next} 次`;
+  },
+});
+```
+
+每个人发 `count` 会依次收到「第 1 次」「第 2 次」。
+
+- **列类型**：`text`、`integer`、`bigint`、`float`、`boolean`、`date`、`json`。每列可以加 `nullable`、`default`、`primary`、`unique`、`autoIncrement`、`length`。
+- **读写**：`select` 要写出列名，不支持 `*`。没有「有则更新、无则插入」的方法，像上面那样在事务里先查再写。
+- **表名**只在本插件内有效，Zhin 会自动映射为不冲突的物理表名，插件之间互不可见。
+
+`requires` 表示插件离开数据库就无法工作，缺失时拒绝启动。数据库可有可无时去掉 `requires`，在 `setup` 里先用 `context.resources.has(databaseHostToken)` 判断。
+
+#### 给已有的表加一列 {#add-column}
+
+表建好以后，只改列定义不会改动已有的表，读写新列会报 `no such column`。新列要同时写进第三个参数 `addColumns`：
+
+```ts
+// plugin.ts
+db.define('counter', {
+  id: { type: 'text', primary: true },
+  user_id: { type: 'text', nullable: false },
+  count: { type: 'integer', default: 0 },
+  updated_at: { type: 'bigint', default: 0 },
+  medal: { type: 'text', nullable: true }, // 新列
+}, { addColumns: ['medal'] });
+```
+
+新列必须允许为空或带 `default`，不能是主键。改完运行 `npx zhin restart`，已有数据会保留。改表结构不能靠热重载，数据库启动后再改会报 `DatabaseHost already started`。
 
 ### 注册定时任务
 
@@ -405,7 +445,7 @@ export default definePlugin({
 
 | token | 什么时候可用 | 主要方法 |
 | --- | --- | --- |
-| `databaseHostToken` | 配置了 `database:` | `define(name, columns)` 定义本插件的表；`models.get(name)` 读写（`select` / `insert` / `update` / `delete` / `count`） |
+| `databaseHostToken` | 默认可用（SQLite） | `define(name, columns)` 定义本插件的表；`models.get(name)` 读写（`select` / `insert` / `update` / `delete` / `count`） |
 | `scheduleHostToken` | 始终可用 | `register(job)` 注册 6 段 cron（`秒 分 时 日 月 周`），返回取消函数；`list()` 列出本插件任务 |
 | `outboundHostToken` | 有可用的适配器 | `send(input)` 主动推送，返回平台消息 id 或 `null`；部分平台支持 `addReaction` / `removeReaction` / `recall` |
 | `htmlRendererToken` | 安装了 `@zhin.js/components` 与 `@pixel.js/shotium` | `render(html, { width, format, backgroundColor })` 输出 PNG；未安装时应降级为纯文本 |

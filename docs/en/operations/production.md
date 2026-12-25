@@ -5,7 +5,7 @@ description: "Run the bot as a recoverable service: release checks, reverse prox
 
 # Run Zhin as a recoverable service
 
-Use this for a single Bot, a multi-Bot collaboration venue, or Remote Console. The goal is explicit ownership for process, ingress, secrets, state, monitoring, backup, and recovery.
+Use this for a single Bot, a multi-Bot collaboration venue, or Remote Console. The goal is explicit ownership for process, ingress, secrets, state, monitoring, backup, and recovery. No machine yet? See [No server?](./without-server.md).
 
 ## Six things to have before going live
 
@@ -47,6 +47,53 @@ flowchart LR
 
 The proxy must preserve Authorization, raw Webhook bodies, SSE streaming, and WebSocket Upgrade. Never cache `/api/events` or rewrite a body that a platform signature covers.
 
+Replace `bot.example.com` with your domain (pointing at this server). Caddy obtains the certificate itself; for nginx you provide one:
+
+::: code-group
+```text [Caddy]
+# /etc/caddy/Caddyfile
+bot.example.com {
+	reverse_proxy 127.0.0.1:8068
+}
+```
+
+```nginx [nginx]
+# /etc/nginx/conf.d/zhin.conf
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 443 ssl;
+  server_name bot.example.com;
+  ssl_certificate     /etc/ssl/bot.example.com/fullchain.pem;
+  ssl_certificate_key /etc/ssl/bot.example.com/privkey.pem;
+  client_max_body_size 64m;
+
+  location / {
+    proxy_pass http://127.0.0.1:8068;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+  }
+}
+```
+:::
+
+Reload the proxy and check; a 200 means it works:
+
+```bash
+curl -i https://bot.example.com/pub/health
+```
+
+Open the Console at `https://console.zhin.dev/?apiBaseUrl=https%3A%2F%2Fbot.example.com` and sign in with the owner account.
+
 Behind a reverse proxy, set `http.trustProxy`; otherwise login rate limiting and audit IPs only see the proxy:
 
 ```yaml
@@ -54,6 +101,8 @@ http:
   host: 127.0.0.1
   trustProxy: [loopback]   # trust the same-host proxy only; also accepts IPs / CIDRs, a hop count, or true
 ```
+
+When Zhin runs in a container and the proxy on the host, the peer is the Docker bridge address: use `trustProxy: [private]`.
 
 It is off by default: the TCP peer is the client and any client-supplied `X-Forwarded-For` / `Forwarded` is ignored. When on, forwarding headers count only when sent by a trusted proxy, walked from the proxy towards the client up to the first untrusted hop. A proxied request (one carrying a forwarding header) never counts as local: adapter reverse WebSockets without `access_token` and the MCP / A2A localhost exemption refuse it, so endpoints exposed through a same-host proxy need credentials.
 
@@ -136,6 +185,8 @@ printf '%s\n' "$OWNER_PASSWORD" | docker compose exec -T zhin ./node_modules/.bi
 ```
 
 The image's `CMD` is `pnpm start`, the foreground `zhin start --foreground --mode production --no-watch`: the container's main process is the management gateway, which supervises and restarts the instance. Compose injects Provider, Adapter, and other secrets from `.env`, while requiring `HTTP_TOKEN`. It runs as non-root with a read-only root filesystem. Only `data/`, `.zhin/`, and the temporary directory are writable, and both state directories use named volumes. Database-consistent backups are still required.
+
+Because the project directory is read-only, changing configuration or installing plugins from the Console or the CLI fails. Change the project and rebuild the image; to install plugins on a running deployment use the [official image](#official-image), whose whole project lives in a writable volume. The systemd template likewise allows writes only to `.zhin/` and `data/`, so change configuration and plugins outside the service.
 
 ::: tip Using ICQQ / iPad WeChat (private packages)
 The template Dockerfile installs dependencies from `package.json` and the lockfile alone, so `@icqqjs/*` / `@wchats/*` fail to install where the build has no private-registry token. Run [`zhin vendor`](../cli/index.md#vendor) on a machine with the token to pack them into `vendor/`, then add one line after `COPY … package.json pnpm-lock.yaml ./` in the Dockerfile:
@@ -251,11 +302,39 @@ The gateway (ADR 0054) is long-lived and supervises the instance: Console restar
 | Runtime-private state | `.zhin/` | Select by feature; never expose through Agent file tools |
 | Secrets | Secret manager / environment injection | Rotate separately; exclude from normal backup archives |
 
-Use a database snapshot or stop writes before copying SQLite. Use the native backup tool for external databases and rehearse restoration regularly.
+Use a database snapshot or stop writes before copying SQLite. Without the `sqlite3` command, Node can make an online backup while the bot runs:
+
+```bash
+mkdir -p backup
+for db in data.sqlite gateway.db; do
+  node -e "const{DatabaseSync,backup}=require('node:sqlite');const[,src,dest]=process.argv;backup(new DatabaseSync(src,{readOnly:true}),dest)" ".zhin/$db" "backup/$db"
+done
+```
+
+Use the native backup tool for external databases and rehearse restoration regularly.
 
 **Persist `.zhin/`** (container volume, Kubernetes PVC). The marker table `zhin_gateway_store` in the project database records the id of gateway.db: if gateway.db is lost the Console stays closed instead of reopening setup — restore a backup or run `zhin console init --reset-store`; redis / memory projects have no marker and rely on `.zhin/` alone. losing `.zhin/gateway.db` loses every Console account, session, token and audit entry; losing `.zhin/keys/` makes account and model credentials undecryptable. When upgrading to a release with ADR 0059, the gateway's first start moves the Console account tables an earlier version kept in the project database into `gateway.db`; Console sign-in answers 503 until it finishes — see the [upgrade notes](../migrations/gateway-storage.md). Before downgrading run `zhin console migrate --revert`.
 
 To use the Console SQL editor on PostgreSQL / MySQL, create the restricted account with `zhin db console-role` (`--print-sql` for a DBA when a managed database does not let the main account create accounts) and allow it to log in only from the instance's host (`pg_hba.conf`, MySQL account host); see [configuration: `database.console`](../configuration/index.md#database-console).
+
+### Moving to another machine {#move-host}
+
+Accounts, conversations and configuration all live in the project directory, so move the whole directory. The archive contains `.env` and the Console accounts: treat it as a secret and delete it afterwards:
+
+```bash
+# Old machine, inside the project
+npx zhin stop
+tar --exclude=node_modules -czf ../my-bot.tgz .
+
+# New machine, with a Node version that meets the requirement above
+mkdir my-bot && tar -xzf my-bot.tgz -C my-bot && cd my-bot
+pnpm install --frozen-lockfile
+npx zhin start
+```
+
+- Never run both copies at once: the same platform account would be kicked off repeatedly and the data would diverge.
+- If you installed the boot service, run `npx zhin service uninstall` on the old machine and install it again on the new one.
+- With an external database, migrate it separately or let the new machine reach the old one.
 
 ## 6. Monitoring and alerts
 

@@ -71,34 +71,22 @@ pnpm dev          # zhin start --foreground：管理网关 + 实例，热重载
 
 ```yaml
 # zhin.config.yml
-endpoints: []
+configVersion: 2
 
 plugins:
-  - "@zhin.js/adapter-sandbox"
-  - hello
+  sandbox: "@zhin.js/adapter-sandbox"
 
-ai:
-  enabled: false   # 仅 IM；启用 AI 见下节
+sandbox:
+  endpoints: []
 ```
 
 ### 启用 AI
 
 ```bash
-pnpm add @zhin.js/agent zod ai @ai-sdk/openai
+npx zhin setup --ai
 ```
 
-```yaml
-ai:
-  enabled: true
-  providers:
-    openai-main:
-      sdk: openai
-      apiKey: "${OPENAI_API_KEY}"
-  agents:
-    zhin:
-      provider: openai-main
-      model: gpt-4o
-```
+向导安装依赖、声明 AI 目录、写入 `ai.enabled: true` 和 `ai.plan.yml`；模型和 Key 之后在 Console「AI 与模型」页修改。不用向导时按[手动安装](https://zhin.js.org/ai/#manual-install)的三步做。
 
 参考：[examples/full-bot](../../../examples/full-bot/)、[AI 模块文档](https://zhin.js.org/ai/)。
 
