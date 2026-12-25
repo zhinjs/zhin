@@ -5,7 +5,7 @@
  * earlier: a full cache refuses new envelopes instead of forgetting old ones.
  */
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 /** Far above what a mailbox can serve in one clock-skew window (each envelope is an Agent turn). */
@@ -81,45 +81,57 @@ export class A2AMailboxNonceCache {
       if (this.#file) content = readFileSync(this.#file, 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        this.#fail(error, now);
+        this.#failedAt = now;
+        this.#warnOnce(error);
         return;
       }
     }
     this.#loaded = true;
-    for (const line of content.split('\n')) {
-      // A record cut short by a crash does not match; the rewrite on the next claim drops it.
-      const match = RECORD.exec(line);
-      if (match && Number(match[1]) >= now) this.#expiries.set(match[2]!, Number(match[1]));
-    }
-    this.#rewriteDue = true;
     this.#failedAt = undefined;
+    for (const line of content.split('\n')) {
+      // A record cut short by a crash does not match; the next rewrite drops it.
+      const match = RECORD.exec(line);
+      if (!match || Number(match[1]) < now) continue;
+      this.#expiries.set(match[2]!, Math.max(Number(match[1]), this.#expiries.get(match[2]!) ?? 0));
+    }
+    // Drops expired and damaged records, and adds what was claimed while the file was unreadable.
+    this.#rewriteDue = this.#expiries.size > 0 || content !== '';
+    this.#tryRewrite(now);
   }
 
   #persist(key: string, expiry: number, now: number): void {
     if (!this.#file || !this.#loaded) return;
     if (this.#records >= Math.max(MIN_COMPACT_RECORDS, this.#expiries.size * 2)) this.#rewriteDue = true;
-    if (this.#rewriteDue && this.#mayRetry(now)) {
-      try {
-        this.#rewrite(this.#file);
-        return;
-      } catch (error) {
-        this.#fail(error, now);
-      }
-    }
+    if (this.#tryRewrite(now)) return;
     try {
       mkdirSync(dirname(this.#file), { recursive: true });
-      appendFileSync(this.#file, `${expiry} ${key}\n`, { mode: 0o600 });
+      // The newline comes first, so that a record cut short earlier cannot swallow this one.
+      appendFileSync(this.#file, `\n${expiry} ${key}`, { mode: 0o600 });
       this.#records += 1;
     } catch (error) {
       // The next rewrite adds the records missed here.
       this.#rewriteDue = true;
-      this.#fail(error, now);
+      this.#warnOnce(error);
     }
   }
 
-  #rewrite(file: string): void {
+  #tryRewrite(now: number): boolean {
+    if (!this.#file || !this.#rewriteDue || !this.#mayRetry(now)) return false;
+    const temporary = `${this.#file}.${process.pid}.tmp`;
+    try {
+      this.#rewrite(this.#file, temporary);
+      return true;
+    } catch (error) {
+      // A partial copy left behind could use up the space the appends need.
+      try { rmSync(temporary, { force: true }); } catch { /* the error below says enough */ }
+      this.#failedAt = now;
+      this.#warnOnce(error);
+      return false;
+    }
+  }
+
+  #rewrite(file: string, temporary: string): void {
     mkdirSync(dirname(file), { recursive: true });
-    const temporary = `${file}.${process.pid}.tmp`;
     writeFileSync(temporary, [...this.#expiries].map(([key, expiry]) => `${expiry} ${key}\n`).join(''), { mode: 0o600 });
     renameSync(temporary, file);
     this.#records = this.#expiries.size;
@@ -132,12 +144,11 @@ export class A2AMailboxNonceCache {
     return this.#failedAt === undefined || Math.abs(now - this.#failedAt) >= FILE_RETRY_MS;
   }
 
-  #fail(error: unknown, now: number): void {
-    this.#failedAt = now;
+  #warnOnce(error: unknown): void {
     if (this.#warned) return;
     this.#warned = true;
     this.#warn?.(
-      `A2A Mailbox cannot keep its replay protection in ${this.#file}; until that works again it will not survive a restart: ${
+      `A2A Mailbox has trouble writing ${this.#file}; until that works again its replay protection may not survive a restart: ${
         error instanceof Error ? error.message : String(error)}`,
     );
   }

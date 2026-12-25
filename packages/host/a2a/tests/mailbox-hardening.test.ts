@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,7 +105,7 @@ describe('A2AMailboxNonceCache', () => {
     const first = new A2AMailboxNonceCache({ file });
     first.claim('short', NOW + 10, NOW);
     first.claim('long', NOW + 1_000, NOW);
-    writeFileSync(file, `${readFileSync(file, 'utf8')}garbage\n17000`);
+    writeFileSync(file, `${readFileSync(file, 'utf8')}\ngarbage\n17000`);
 
     const second = new A2AMailboxNonceCache({ file });
     expect(second.claim('long', NOW + 1_000, NOW + 500)).toBe('replayed');
@@ -144,6 +144,7 @@ describe('A2AMailboxNonceCache file outages', () => {
     const warn = vi.fn();
     const expiry = NOW + 60_000;
     const cache = new A2AMailboxNonceCache({ file, warn });
+    writeFileSync(file, 'garbage\n');
     mkdirSync(blocker);
     cache.claim('during', expiry, NOW);
     expect(warn).toHaveBeenCalledOnce();
@@ -157,6 +158,31 @@ describe('A2AMailboxNonceCache file outages', () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 
+  it('does not lose an appended record to a torn one before it', () => {
+    const file = join(directory, 'nonces');
+    const expiry = NOW + 60_000;
+    writeFileSync(file, '17000000');
+    mkdirSync(`${file}.${process.pid}.tmp`);
+    new A2AMailboxNonceCache({ file }).claim('next', expiry, NOW);
+    expect(new A2AMailboxNonceCache({ file }).claim('next', expiry, NOW)).toBe('replayed');
+  });
+
+  // Creating a symlink needs extra rights on Windows.
+  it.skipIf(process.platform === 'win32')('recovers under steady traffic once a rewrite can succeed', () => {
+    const file = join(directory, 'nonces');
+    const expiry = NOW + 60_000;
+    const cache = new A2AMailboxNonceCache({ file });
+    cache.claim('first', expiry, NOW);
+    rmSync(file);
+    // Appending fails (the link target's directory is missing), replacing the link works.
+    symlinkSync(join(directory, 'missing', 'target'), file);
+    for (let second = 1; second <= 10; second += 1) cache.claim(`n-${second}`, expiry, NOW + second * 1_000);
+    const reread = new A2AMailboxNonceCache({ file });
+    for (const nonce of ['first', 'n-1', 'n-10']) {
+      expect(reread.claim(nonce, expiry, NOW + 10_000)).toBe('replayed');
+    }
+  });
+
   it('writes the records missed while the file was unusable once it works again', () => {
     const file = join(directory, 'nonces');
     const expiry = NOW + 60_000;
@@ -165,7 +191,6 @@ describe('A2AMailboxNonceCache file outages', () => {
     expect(cache.claim('missed', expiry, NOW)).toBe('accepted');
     rmSync(file, { recursive: true });
     expect(cache.claim('missed', expiry, NOW + 5_000)).toBe('replayed');
-    cache.claim('next', expiry, NOW + 5_000);
     expect(new A2AMailboxNonceCache({ file }).claim('missed', expiry, NOW + 5_000)).toBe('replayed');
   });
 });
