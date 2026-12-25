@@ -7,6 +7,7 @@ import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adap
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMediaRef, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
+import { githubMention, separatedFromMention, withoutGithubMentions, type TextRange } from './mention-text.js';
 
 const logger = getLogger('github');
 import {
@@ -202,22 +203,24 @@ export function formatInboundContent(body: string): string {
   return body;
 }
 
-/** Build markdown body for Issue/PR comment send. */
+/** Build markdown body for Issue/PR comment send. Only a `mention` segment names a user or a team. */
 export function formatOutboundBody(payload: unknown): string {
-  if (typeof payload === 'string') return payload;
+  if (typeof payload === 'string') return withoutGithubMentions(payload, []);
   if (payload == null) return '';
   if (!Array.isArray(payload)) {
     if (typeof payload === 'object' && payload !== null && 'text' in payload) {
-      return String((payload as { text?: unknown }).text ?? '');
+      return withoutGithubMentions(String((payload as { text?: unknown }).text ?? ''), []);
     }
-    return String(payload);
+    return withoutGithubMentions(String(payload), []);
   }
   // Issue / PR comments are GitHub Flavored Markdown: a `markdown` segment is delivered as its source,
   // as a block of its own (separated from neighbouring inline text by a blank line).
   let body = '';
   let afterBlock = false;
-  const append = (part: string, block: boolean) => {
-    if (!part) return;
+  const mentions: TextRange[] = [];
+  const append = (source: string, block: boolean) => {
+    if (!source) return;
+    const part = !block && mentions.at(-1)?.[1] === body.length ? separatedFromMention(source) : source;
     // A single newline is no block boundary: text after `- item\n` or `> quote\n` would continue that block.
     if (body && (block || afterBlock)) {
       let newlines = 0;
@@ -233,10 +236,21 @@ export function formatOutboundBody(payload: unknown): string {
     if (typeof seg !== 'string' && item?.type === 'markdown') {
       append(String(item.data?.content ?? item.data?.text ?? ''), true);
     } else {
-      append(formatInlineSegment(seg), false);
+      const mention = typeof seg !== 'string' && isMentionSegment(item) ? githubMention(mentionTarget(item)) : undefined;
+      append(mention ?? formatInlineSegment(seg), false);
+      if (mention) mentions.push([body.length - mention.length, body.length]);
     }
   }
-  return body;
+  return withoutGithubMentions(body, mentions);
+}
+
+function isMentionSegment(seg: GithubWireSegment): boolean {
+  return seg?.type === 'mention' || seg?.type === 'at';
+}
+
+/** On GitHub the user id is the login; `name` is only a label, used when nothing else is given. */
+function mentionTarget({ data }: GithubWireSegment): unknown {
+  return data?.target || data?.user_id || data?.id || data?.name;
 }
 
 function formatInlineSegment(seg: unknown): string {
@@ -247,7 +261,7 @@ function formatInlineSegment(seg: unknown): string {
       return String(item.data?.text ?? '');
     case 'mention':
     case 'at':
-      return `@${item.data?.name || item.data?.id || item.data?.target || ''}`;
+      return `@${mentionTarget(item) ?? ''}`;
     case 'image':
     case 'audio':
     case 'video':

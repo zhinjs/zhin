@@ -81,6 +81,14 @@ github:
 - **`ai.githubMcp.enabled` / `ai.githubMcp.token`**: After Plugin Runtime migration, `register-github-mcp` (stdio `@modelcontextprotocol/server-github`, PAT personal identity) has been removed, and this configuration no longer takes effect. For MCP tools, use the `mcps/<name>/index.ts` (the `mcp` Feature of `@zhin.js/agent`) convention.
 - Polling fallback has been deleted; inbound events use Webhooks only. No inert polling configuration field remains.
 
+## Mentioning people in comments
+
+Text and Markdown in a comment are shown as written, and an `@` in them notifies nobody. To mention a user or a team, use a `mention` segment whose `target` is a GitHub login or `org/team`:
+
+```ts
+[{ type: 'mention', data: { target: 'octocat' } }, { type: 'text', data: { text: ' fixed' } }]
+```
+
 ## Channel ID
 
 | Type | Channel ID | Example |
