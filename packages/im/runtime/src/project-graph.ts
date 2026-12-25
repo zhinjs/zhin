@@ -1,4 +1,4 @@
-import { attributePluginFailure, childPluginId, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
+import { attributePluginFailure, childPluginId, pluginFailureOf, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { PLUGIN_INSTANCE_MIGRATION_GUIDE, readApplicationPluginDeclaration, type ApplicationPluginDeclaration } from './application-plugin-declaration.js';
 import {
   assertFeatureApi,
@@ -272,6 +272,16 @@ export class ProjectGraphService {
       throw error;
     }
   }
+}
+
+/** Completes the attribution of an error from a place that knows only the owner's id (discovery). */
+export function nameFailedPackage(error: unknown, graph: ProjectGraph): void {
+  const failure = pluginFailureOf(error);
+  if (!failure || failure.packageName) return;
+  const find = (node: PluginGraphNode): PluginGraphNode | undefined =>
+    node.id === failure.owner ? node : node.children.map(find).find(isDefined);
+  const node = find(graph.root);
+  if (node) attributePluginFailure(error, { ...failure, packageName: node.package.name });
 }
 
 async function tryResolvePlatform(

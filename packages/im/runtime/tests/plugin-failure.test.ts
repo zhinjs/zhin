@@ -45,7 +45,7 @@ describe('a failed start names the responsible Plugin', () => {
 
   it('for a broken command file', async () => {
     const { failure } = await failStart({ command: { default: 'not a command' } });
-    expect(failure).toMatchObject({ owner: 'root/bad', stage: 'capability' });
+    expect(failure).toEqual({ owner: 'root/bad', stage: 'capability', packageName: '@test/bad' });
   });
 
   it('for a package that is not installed', async () => {
@@ -77,6 +77,9 @@ describe('attributePluginFailure', () => {
     expect(pluginFailureOf(error)).toEqual({ owner: 'root/a', stage: 'capability', packageName: 'a' });
     attributePluginFailure(error, { owner: owner('root/b'), stage: 'load' });
     expect(pluginFailureOf(error)).toEqual({ owner: 'root/b', stage: 'load' });
+    // Two instances of one package load concurrently: the outer catch of the first runs last.
+    attributePluginFailure(error, { owner: owner('root/a'), stage: 'config' });
+    expect(pluginFailureOf(error)).toEqual({ owner: 'root/a', stage: 'capability', packageName: 'a' });
   });
 
   it('is found through aggregates and causes, and only there', () => {

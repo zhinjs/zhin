@@ -29,7 +29,7 @@ import {
   type PluginConfigResolver,
   type RootResourceInstaller,
 } from './plugin-scope-assembler.js';
-import type { FeatureRequirementNode, PluginGraphNode, ProjectGraph } from './project-graph.js';
+import { nameFailedPackage, type FeatureRequirementNode, type PluginGraphNode, type ProjectGraph } from './project-graph.js';
 import {
   prepareRuntimeGeneration,
   type PreparedRuntimeGeneration,
@@ -237,6 +237,7 @@ export class TopologyGenerationPreparer {
         },
       );
     } catch (error) {
+      nameFailedPackage(error, this.graph);
       await rollback(
         plugins.createdScopeDisposers().map(([, dispose]) => dispose),
         [...projectionDisposers.values()],
@@ -271,7 +272,11 @@ export class TopologyGenerationPreparer {
           }
           loadedByProvider.set(key, provider);
           featureIdsByProvider.set(key, provider.id);
-          catalog.add(provider);
+          try {
+            catalog.add(provider);
+          } catch (error) {
+            throw attributePluginFailure(error, { owner: node.id, stage: 'load', packageName: node.package.name });
+          }
           providers.set(provider.id, provider);
         }
         const roots = rootsByFeature.get(provider.id) ?? [];

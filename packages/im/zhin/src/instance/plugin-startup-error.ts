@@ -2,7 +2,6 @@
  * A start that failed because of one Plugin says which one, and how to get the bot back: `zhin: boom`
  * alone names neither the Plugin nor a way out.
  */
-import { inspect } from 'node:util';
 import { rootPluginId, type PluginFailure, type PluginFailureStage } from '@zhin.js/kernel';
 
 const STAGE_TEXT: Readonly<Record<PluginFailureStage, string>> = Object.freeze({
@@ -36,7 +35,7 @@ export class PluginStartupError extends Error {
   constructor(readonly failure: PluginFailure, cause: unknown) {
     const key = pluginInstanceKeyOf(failure);
     super(
-      `${describePluginFailure(failure, cause)}${key ? `\n先停用它可以让机器人恢复：zhin disable ${key}（修好后 zhin enable ${key}）` : ''}`,
+      `${describePluginFailure(failure, cause)}${key ? `\n可以先停用它再启动：zhin disable ${key}（修好后 zhin enable ${key}）` : ''}`,
       { cause },
     );
     this.name = 'PluginStartupError';
@@ -46,5 +45,10 @@ export class PluginStartupError extends Error {
 /** Stack of the Plugin's own error for the log; a resolution or configuration error has none worth reading. */
 export function pluginStartupStack(error: unknown): string | undefined {
   if (!(error instanceof PluginStartupError) || error.failure.stage === 'resolve' || error.failure.stage === 'config') return undefined;
-  return inspect(error.cause, { depth: 4 });
+  // Stacks only: a printed error object would also show its properties (request headers, bodies).
+  const stacks: string[] = [];
+  for (let cause: unknown = error.cause; cause instanceof Error && stacks.length < 5; cause = cause.cause) {
+    stacks.push(cause.stack ?? String(cause));
+  }
+  return stacks.join('\nCaused by: ') || undefined;
 }

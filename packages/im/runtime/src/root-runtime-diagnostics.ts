@@ -43,7 +43,7 @@ import { NodeDiscoveryHost } from './node-discovery-host.js';
 import { pluginEventInstances, type PluginEventInstance } from './plugin-events.js';
 import { PluginScopeAssembler, type PluginConfigResolver, type RootResourceInstaller } from './plugin-scope-assembler.js';
 import { createPrimaryConfig } from './primary-config.js';
-import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
+import { nameFailedPackage, type PluginGraphNode, type ProjectGraph } from './project-graph.js';
 import { RestartBoundaryPlanner } from './restart-boundary.js';
 import {
   graphNodes,
@@ -436,6 +436,7 @@ export class GenerationAssembler {
         },
       );
     } catch (error) {
+      nameFailedPackage(error, this.graph);
       await disposePreparedParts(
         this.#plugins.createdScopeDisposers().map(([, dispose]) => dispose),
         [...this.#projectionDisposers.values()],

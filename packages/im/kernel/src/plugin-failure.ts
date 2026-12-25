@@ -10,27 +10,39 @@ export interface PluginFailure {
   readonly packageName?: string;
 }
 
-const failures = new WeakMap<object, PluginFailure>();
+interface Attribution {
+  /** The owner named last: the one the current throw belongs to. */
+  latest: PluginFailure;
+  readonly byOwner: Map<PluginId, PluginFailure>;
+}
+
+const failures = new WeakMap<object, Attribution>();
 
 /**
  * Records which Plugin instance `error` belongs to and returns the error to throw. The error keeps
  * its identity, class and message, so callers that test for them are unaffected; a thrown primitive
  * is wrapped in an `Error`. For the same owner the first (most specific) stage wins. For another
  * owner the latest wins: a cached module evaluation error is thrown again, as the same object, for
- * every Plugin that imports the module.
+ * every Plugin that imports the module, possibly while the first one is still being handled.
  */
 export function attributePluginFailure(error: unknown, failure: PluginFailure): unknown {
   const target = typeof error === 'object' && error !== null ? error : new Error(String(error), { cause: error });
   const known = failures.get(target);
-  failures.set(target, Object.freeze(known?.owner === failure.owner
-    ? { ...failure, stage: known.stage, ...(known.packageName ? { packageName: known.packageName } : {}) }
-    : { ...failure }));
+  const own = known?.byOwner.get(failure.owner);
+  const packageName = own?.packageName ?? failure.packageName;
+  const latest: PluginFailure = Object.freeze({
+    owner: failure.owner, stage: own?.stage ?? failure.stage, ...(packageName ? { packageName } : {}),
+  });
+  const attribution = known ?? { latest, byOwner: new Map() };
+  attribution.latest = latest;
+  attribution.byOwner.set(failure.owner, latest);
+  failures.set(target, attribution);
   return target;
 }
 
 /** The Plugin instance this very error belongs to; see {@link findPluginFailure} for wrapped errors. */
 export function pluginFailureOf(error: unknown): PluginFailure | undefined {
-  return typeof error === 'object' && error !== null ? failures.get(error) : undefined;
+  return typeof error === 'object' && error !== null ? failures.get(error)?.latest : undefined;
 }
 
 /** Like {@link pluginFailureOf}, looking through `AggregateError.errors` and `cause` as well. */

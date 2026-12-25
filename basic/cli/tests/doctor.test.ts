@@ -4,6 +4,7 @@ import { formatDateTime } from '@zhin.js/kernel';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { startFailureSummary } from '../src/commands/doctor.js';
 import { findMissingEndpointFields, loadPluginSchemaJson } from '../src/utils/adapter-endpoints-check.js';
 
 // Built at run time so the source has no literal import of the removed subpath (check:agent-tool-authoring-boundaries).
@@ -72,13 +73,21 @@ describe('doctor with the project gateway running (#1250)', () => {
     const info = gatewayInfo(true);
     runningGateway.current = { ...info, instance: { ...info.instance, state: 'backoff', lastFailure: {
       reason: 'exit', message: 'Instance exited unexpectedly (code 1)', at: 0, exitCode: 1, signal: null,
-      logTail: ['Error: boom', '    at setup (plugin.ts:1:1)', 'zhin: 插件 badplug 启动失败：boom', '先停用它可以让机器人恢复：zhin disable badplug'],
+      logTail: ['Error: boom', '    at setup (plugin.ts:1:1)', 'zhin: 插件 badplug 启动失败：boom', '可以先停用它再启动：zhin disable badplug'],
     } } };
     const { output, directory } = await runDoctor(() => {});
     try {
-      expect(output).toContain('实例：backoff\n    zhin: 插件 badplug 启动失败：boom\n    先停用它可以让机器人恢复：zhin disable badplug');
+      expect(output).toContain('实例：backoff\n    zhin: 插件 badplug 启动失败：boom\n    可以先停用它再启动：zhin disable badplug');
       expect(output).not.toContain('at setup');
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('does not blame a start failure of an earlier run, and keeps the hint of a long one', () => {
+    const line = 'zhin: 插件 badplug 启动失败：boom';
+    expect(startFailureSummary({ logTail: [line, '[2026-12-25 06:50:33.352][INFO] [setup] ready'] }, 'backoff')).toBe('');
+    const long = startFailureSummary({ logTail: [line, ...Array.from({ length: 20 }, (_, i) => `- issue ${i}`), 'zhin disable badplug'] }, 'crashed');
+    expect(long).toContain('zhin disable badplug');
+    expect(long.split('\n')).toHaveLength(9);
   });
 
   it('still warns when the port is taken but the gateway listens elsewhere', async () => {

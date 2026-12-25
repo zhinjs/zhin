@@ -1077,13 +1077,18 @@ export async function diagnoseTypeScript(
 }
 
 /**
- * Why the instance is not running, as the instance itself said it: the last `zhin: …` line of the
- * failed start and the lines after it (a Plugin failure adds the `zhin disable` hint).
+ * Why the instance did not start, as the instance itself said it: the `zhin: …` line a failed start
+ * ends with and the lines after it (a Plugin failure adds the `zhin disable` hint). The log tail can
+ * reach back into earlier runs, so nothing is reported once ordinary log lines follow.
  */
 export function startFailureSummary(failure: { readonly logTail: readonly string[] } | undefined, state: string): string {
   if (!failure || state === 'running') return '';
   const start = failure.logTail.map(line => line.startsWith('zhin: ')).lastIndexOf(true);
-  return start < 0 ? '' : `\n    ${failure.logTail.slice(start, start + 4).join('\n    ')}`;
+  if (start < 0) return '';
+  const lines = failure.logTail.slice(start).filter(line => line.trim());
+  if (lines.some(line => /^\[\d{4}-\d{2}-\d{2} /u.test(line))) return '';
+  const shown = lines.length > 8 ? [...lines.slice(0, 6), '…', lines[lines.length - 1]!] : lines;
+  return `\n    ${shown.join('\n    ')}`;
 }
 
 /** Doctor results for a running instance: each attention item and each unreadable source is a warning. */
