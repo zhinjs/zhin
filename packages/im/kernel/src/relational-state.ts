@@ -118,12 +118,16 @@ export async function retryRelationalOperation<T>(operation: () => Promise<T>): 
   }
 }
 
-/** Constraint races and serialization conflicts may replay the pure updater. */
+/**
+ * Constraint races and serialization conflicts may replay the pure updater. 1020 (`ER_CHECKREAD`) is
+ * MariaDB's write conflict under `innodb_snapshot_isolation`, on by default in 11.8; it rolls
+ * the transaction back like a deadlock.
+ */
 function isRelationalContention(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const value = error as { code?: string; errno?: number; errcode?: number; cause?: unknown };
-  return ['40001', '40P01', '23505', 'SQLITE_BUSY', 'SQLITE_BUSY_SNAPSHOT', 'SQLITE_CONSTRAINT_PRIMARYKEY', 'SQLITE_CONSTRAINT_UNIQUE', 'ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(value.code ?? '')
-    || [1062, 1213, 1205].includes(value.errno ?? 0)
+  return ['40001', '40P01', '23505', 'SQLITE_BUSY', 'SQLITE_BUSY_SNAPSHOT', 'SQLITE_CONSTRAINT_PRIMARYKEY', 'SQLITE_CONSTRAINT_UNIQUE', 'ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT', 'ER_CHECKREAD'].includes(value.code ?? '')
+    || [1062, 1213, 1205, 1020].includes(value.errno ?? 0)
     || [5, 517, 1555, 2067].includes(value.errcode ?? 0)
     || (value.cause !== undefined && isRelationalContention(value.cause));
 }

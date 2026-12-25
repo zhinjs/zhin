@@ -234,7 +234,14 @@ export async function migrateLegacyPluginTables(
     if (!entry.legacyName || !entry.cleanName || entry.legacyName === entry.cleanName) continue;
     if (!present.has(entry.legacyName) || present.has(entry.cleanName)) continue;
     const sql = `ALTER TABLE ${quoteConsoleIdentifier(dialect, entry.legacyName)} RENAME TO ${quoteConsoleIdentifier(dialect, entry.cleanName)}`;
-    await query(sql);
+    try {
+      await query(sql);
+    } catch (error) {
+      // Another instance sharing the database may have renamed it since the tables were listed.
+      const current = await listPhysicalTables(dialect, query).catch(() => [] as string[]);
+      if (current.includes(entry.legacyName) || !current.includes(entry.cleanName)) throw error;
+      continue;
+    }
     present.delete(entry.legacyName);
     present.add(entry.cleanName);
     logger.info(`Migrated plugin table ${entry.legacyName} -> ${entry.cleanName}`);

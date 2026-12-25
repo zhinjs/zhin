@@ -7,14 +7,23 @@ export async function ensureDatabaseColumns(database: StructuredDatabase, table:
   const dialect = database.dialectName;
   if (!['sqlite', 'mysql', 'pg'].includes(dialect)) return;
   const quote = (name: string) => dialect === 'mysql' ? `\`${name.replaceAll('`', '``')}\`` : `"${name.replaceAll('"', '""')}"`;
-  const rows: Record<string, unknown>[] = dialect === 'sqlite'
-    ? await database.query(`PRAGMA table_info(${quote(table)})`)
-    : dialect === 'mysql' ? await database.query(`SHOW COLUMNS FROM ${quote(table)}`)
-      : await database.query('SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1', [table]);
-  if (!rows.length) throw new Error(`Cannot migrate missing table '${table}'`);
-  const existing = new Set(rows.map(row => String(row.name ?? row.Field ?? row.column_name)));
+  const readColumns = async (): Promise<Set<string>> => {
+    const rows: Record<string, unknown>[] = dialect === 'sqlite'
+      ? await database.query(`PRAGMA table_info(${quote(table)})`)
+      : dialect === 'mysql' ? await database.query(`SHOW COLUMNS FROM ${quote(table)}`)
+        : await database.query('SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1', [table]);
+    return new Set(rows.map(row => String(row.name ?? row.Field ?? row.column_name)));
+  };
+  const existing = await readColumns();
+  if (!existing.size) throw new Error(`Cannot migrate missing table '${table}'`);
   for (const [name, definition] of Object.entries(columns)) {
-    if (!existing.has(name)) await database.alter(table, { [name]: { action: 'add', ...definition } });
+    if (existing.has(name)) continue;
+    try {
+      await database.alter(table, { [name]: { action: 'add', ...definition } });
+    } catch (error) {
+      // Another instance sharing the database may have added it since the columns were read.
+      if (!(await readColumns().catch(() => new Set<string>())).has(name)) throw error;
+    }
   }
 }
 

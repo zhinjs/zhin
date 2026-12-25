@@ -11,6 +11,13 @@ export abstract class ThenableQuery<R,S extends Record<string, object>, T extend
   // Abstract method to get query parameters
   protected abstract getQueryParams(): QueryParams<S,T>;
   [Symbol.toStringTag] = 'ThenableQuery';
+
+  /** Builds and runs the statement once; 使用 database.query 以支持日志记录。 */
+  protected execute<U = R>(): Promise<U> {
+    const { query, params } = this.database.buildQuery(this.getQueryParams());
+    return this.database.query<U>(query, params);
+  }
+
   then<TResult1 = R, TResult2 = never>(
     onfulfilled?:
       | ((value: R) => TResult1 | PromiseLike<TResult1>)
@@ -21,10 +28,7 @@ export abstract class ThenableQuery<R,S extends Record<string, object>, T extend
       | undefined
       | null
   ): Promise<TResult1 | TResult2> {
-    const params = this.getQueryParams();
-    const { query, params: queryParams } = this.database.buildQuery(params);
-    // 使用 database.query 以支持日志记录
-    return this.database.query<R>(query, queryParams).then(onfulfilled, onrejected);
+    return this.execute().then(onfulfilled, onrejected);
   }
   
   catch<TResult = never>(
@@ -33,21 +37,15 @@ export abstract class ThenableQuery<R,S extends Record<string, object>, T extend
       | undefined
       | null
   ): Promise<any | TResult> {
-    const params = this.getQueryParams();
-    const { query, params: queryParams } = this.database.buildQuery(params);
-    return this.database.query(query, queryParams).catch(onrejected);
+    return this.execute<any>().catch(onrejected);
   }
   
   finally(onfinally?: (() => void) | undefined | null): Promise<any> {
-    const params = this.getQueryParams();
-    const { query, params: queryParams } = this.database.buildQuery(params);
-    return this.database.query(query, queryParams).finally(onfinally);
+    return this.execute<any>().finally(onfinally);
   }
   
   async *[Symbol.asyncIterator](): AsyncIterator<R, void, unknown> {
-    const params = this.getQueryParams();
-    const { query, params: queryParams } = this.database.buildQuery(params);
-    const rows = await this.database.query(query, queryParams);
+    const rows = await this.execute<any>();
     for (const row of Array.isArray(rows) ? rows : [rows]) {
       yield row;
     }
