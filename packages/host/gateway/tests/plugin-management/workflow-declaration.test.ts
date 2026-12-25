@@ -138,6 +138,7 @@ describe('installing @zhin.js/agent turns AI on', () => {
     await writeFile(join(root, 'zhin.config.json'), JSON.stringify({ configVersion: 2, plugins: {}, ai: { enabled: false, agent: { execSecurity: 'allowlist' } } }));
     await agentWorkflow().install('@zhin.js/agent');
     expect((await readConfig()).ai).toEqual({ enabled: true, agent: { execSecurity: 'allowlist' } });
+    expect(added()).not.toContain('@modelcontextprotocol/sdk');
   });
 
   it('a second install changes nothing, and an exact version is installed as asked', async () => {
@@ -168,6 +169,14 @@ describe('installing @zhin.js/agent turns AI on', () => {
     // pnpm writes a requested range as asked, whatever --save-exact says.
     for (const name of ['@zhin.js/agent', '@zhin.js/tool']) expect(calls[0]!.find(spec => spec.startsWith(`${name}@`))).toMatch(/@\d+\.\d+\.\d+/u);
     expect(projectPinsExactZhinVersions(await readProject())).toBe(true);
+  });
+
+  it('installs the MCP SDK when the kept ai section uses MCP servers', async () => {
+    const mcpServers = [{ name: 'files', transport: 'stdio', command: 'x' }];
+    await writeFile(join(root, 'zhin.config.json'), JSON.stringify({ configVersion: 2, plugins: {}, ai: { enabled: false, mcpServers } }));
+    await agentWorkflow().install('@zhin.js/agent');
+    expect(added()).toContain('@modelcontextprotocol/sdk');
+    expect((await readConfig()).ai).toEqual({ enabled: true, mcpServers });
   });
 
   it('moves an agent kept in devDependencies to dependencies', async () => {
@@ -246,6 +255,33 @@ describe('vendored private packages (zhin vendor)', () => {
       ['add', 'lodash'],
       ['add', '@icqqjs/icqq@2.0.0'],
     ]);
+  });
+});
+
+describe('Feature packages', () => {
+  const featureManager = async (args: readonly string[], projectRoot: string) => {
+    await packageManager(args, projectRoot);
+    await writeFile(join(projectRoot, 'node_modules/feature-pkg/package.json'), JSON.stringify({
+      name: 'feature-pkg', version: '1.0.0', zhin: { protocol: 1, type: 'feature', entry: './feature.js', engine: '^1.0.0', featureApi: '1.0.0' },
+    }));
+    await writeFile(join(projectRoot, 'node_modules/feature-pkg/feature.js'), 'export default {};');
+  };
+
+  it('installs one as a dependency without declaring it', async () => {
+    const run = new PluginManagementWorkflow(root, { installDependencies: featureManager });
+    for (const enable of [false, true]) {
+      const { state } = await run.install('feature-pkg', undefined, undefined, { enable });
+      expect(state).toMatchObject({ installed: true, plugin: false, declared: false, status: 'installed', issues: [] });
+    }
+    expect((await readConfig()).plugins).toEqual({});
+  });
+
+  it('still refuses to declare one as a plugin, and reports a declared one', async () => {
+    const run = new PluginManagementWorkflow(root, { installDependencies: featureManager });
+    await run.install('feature-pkg');
+    await expect(run.declare('feature-pkg')).rejects.toThrow('is a Feature package, not a Plugin');
+    await writeFile(join(root, 'zhin.config.json'), JSON.stringify({ configVersion: 2, plugins: { sample: 'feature-pkg' }, sample: {} }));
+    expect(await run.inspect('sample')).toMatchObject({ status: 'degraded', issues: ['feature-pkg is a Feature package, not a Plugin'] });
   });
 });
 

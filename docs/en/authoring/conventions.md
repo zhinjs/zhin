@@ -36,7 +36,7 @@ If you don't want folders, write capabilities straight in `plugin.ts`. **Both pl
 | `command('hello', fn, { description })` | `commands/hello/index.ts`: `export default command(fn, { description })` |
 | `component('status-card', render)` | `components/status-card/index.tsx`: `export default component(render)` |
 | `middleware('audit', fn)` | `middlewares/audit/index.ts`: `export default middleware(fn)` |
-| `handler('on-join', 'notice.group.increase', fn)` | `handlers/on-join/index.ts`: `export default handler('notice.group.increase', fn)` |
+| `handler('on-join', 'notice.receive', fn)` | `handlers/on-join/index.ts`: `export default handler('notice.receive', fn)` |
 | `schedule('morning', '0 0 9 * * *', fn)` | `schedules/morning/index.ts`: `export default schedule('0 0 9 * * *', fn)` |
 
 ```ts
@@ -48,7 +48,7 @@ command('hello', () => 'Hello', { description: 'Say hello' });
 
 - `command`, `component`, `middleware`, `handler` and `schedule` all import from `zhin.js`.
 - When `plugin.ts` also does `export default definePlugin({ ... })`, top-level `command('hello', ...)` calls still register. Passing the same definition object to `addCommand` in `setup` does not register it twice; the same name with a different definition fails at startup.
-- In a single file the name must be the first argument: a nameless `handler('notice.group.increase', fn)` or `schedule('0 0 9 * * *', fn)` only returns a definition and registers nothing (unless you export it). The first string of `command` is the command name, not a trigger pattern; put aliases in `alias`.
+- In a single file the name must be the first argument: a nameless `handler('notice.receive', fn)` or `schedule('0 0 9 * * *', fn)` only returns a definition and registers nothing (unless you export it). The first string of `command` is the command name, not a trigger pattern; put aliases in `alias`.
 - Named exports work too: `export const hello = command(...)` — the export name is the name (camelCase becomes kebab-case).
 - Space-separated subcommands (`commands/group/mute/`) and parameter folders (`[name]/`) need directories; for names only known at runtime use `setup({ addCommand })`.
 
@@ -155,6 +155,20 @@ Events you can listen to:
 | `request.receive` | Requests needing approval: friend requests, join requests |
 | `system.receive` | System events: login, online, offline |
 
+`event` accepts only the names in this table (platform-native events aside, see the details below). Which notice it is comes from `event.payload.name`; `handler('notice.group.member_increase', …)` never fires. To react to a member joining:
+
+```ts
+// handlers/on-join/index.ts
+import { handler } from 'zhin.js/handler';
+
+export default handler('notice.receive', async ({ payload: notice }) => {
+  if (notice.name !== 'notice.group.member_increase') return;
+  console.log(`${notice.target?.id} joined ${notice.conversation?.id}`);
+});
+```
+
+Common values of `name`: `notice.group.member_increase` (join), `notice.group.member_decrease` (leave), `notice.group.recall` (recall), `notice.group.poke` (poke), `notice.group.ban` (mute). `target` is the member who joined or left; LINE currently provides only `actor`. An event the platform does not report never fires.
+
 ::: details More handler details
 - Without `event`, the folder name is the event name. `handlers/<name>/` is one level deep, so dotted events such as `message.receive` must declare `event` explicitly.
 - `this.interaction` asks the user a question, a confirmation or a choice — the same interaction API commands have. Notice / Request provide it only with a real conversation; SystemEvent never does.
@@ -164,7 +178,7 @@ Events you can listen to:
   - Notice / Request `conversation?`, `actor?`, `target?` are present only when they exist; Request always has `actor`. SystemEvent has none of the three.
 - `$client` and Request's `$approve()` / `$reject()` are valid only while the event is being handled. Read raw platform fields from `metadata`; for strongly typed SDK events, use a native-event handler with `adapter`.
 - Adapters report events through `endpoint[endpointSpec].events`, and the runtime builds these standard objects.
-- In a single file, `handler('on-join', 'notice.group.increase', fn)` works the same way.
+- In a single file, `handler('on-join', 'notice.receive', fn)` works the same way.
 :::
 
 ### components/: message cards

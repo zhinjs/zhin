@@ -65,8 +65,8 @@ const db = Registry.create('sqlite', {
 }, {
   users: {
     id: { type: 'integer', primary: true, autoIncrement: true },
-    name: { type: 'string', nullable: false },
-    email: { type: 'string', unique: true }
+    name: { type: 'text', nullable: false },
+    email: { type: 'text', unique: true }
   }
 });
 
@@ -128,8 +128,8 @@ const db = Registry.create('sqlite', {
 }, {
   users: {
     id: { type: 'integer', primary: true, autoIncrement: true },
-    name: { type: 'string', nullable: false },
-    createdAt: { type: 'timestamp', default: 'CURRENT_TIMESTAMP' }
+    name: { type: 'text', nullable: false },
+    createdAt: { type: 'date', default: 'CURRENT_TIMESTAMP' }
   }
 });
 
@@ -402,9 +402,9 @@ const deleted = await model.delete({ status: 'banned' });
 ```typescript
 // 从数据库实例
 await db.alter('users', {
-  avatar: { action: 'add', type: 'string', nullable: true },
+  avatar: { action: 'add', type: 'text', nullable: true },
   oldField: { action: 'drop' },
-  name: { action: 'modify', type: 'string', nullable: false }
+  name: { action: 'modify', type: 'text', nullable: false }
 });
 
 // 从模型实例
@@ -628,12 +628,12 @@ import { Registry } from '@zhin.js/database';
 const db = Registry.create('sqlite', { filename: './app.db' }, {
   users: {
     id: { type: 'integer', primary: true, autoIncrement: true },
-    name: { type: 'string', nullable: false },
-    email: { type: 'string', unique: true },
+    name: { type: 'text', nullable: false },
+    email: { type: 'text', unique: true },
     age: { type: 'integer' },
-    role: { type: 'string', default: 'user' },
-    status: { type: 'string', default: 'active' },
-    createdAt: { type: 'timestamp', default: 'CURRENT_TIMESTAMP' }
+    role: { type: 'text', default: 'user' },
+    status: { type: 'text', default: 'active' },
+    createdAt: { type: 'date', default: 'CURRENT_TIMESTAMP' }
   }
 });
 

@@ -273,6 +273,10 @@ interface PluginInstallResult {
   readonly needsConfiguration?: GatewayPluginConfigurationNeed;
 }
 
+function featureNotPlugin(packageName: string): string {
+  return `${packageName} is a Feature package, not a Plugin`;
+}
+
 /** One installation authority for CLI and Console. No generation or package parser of its own. */
 export class PluginManagementWorkflow implements PluginManagementPort {
   readonly #root: string;
@@ -633,7 +637,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     return { packageName: spec.name, instanceKey: packageToInstanceKey(spec.name) };
   }
 
-  async #installed(packageName: string) {
+  /** `feature`: a Feature package (`@zhin.js/agent`, `@zhin.js/tool`), a valid dependency that is never declared as a plugin. */
+  async #installed(packageName: string): Promise<{ installed: boolean; plugin: boolean; feature?: true; version: string | null; error: string | undefined; pkg?: ResolvedPackage }> {
     let pkg: ResolvedPackage | undefined;
     let resolutionError: unknown;
     let resolver: NodePackageResolver | undefined;
@@ -643,7 +648,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     } catch (error) { resolutionError = error; }
     if (pkg) {
       try {
-        if (pkg.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version: pkg.packageJson.version ?? null, error: `${packageName} is a Feature package, not a Plugin`, pkg };
+        if (pkg.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version: pkg.packageJson.version ?? null, error: undefined, pkg };
         // An entry-less Plugin has no entry file; its manifest alone makes it a Plugin.
         if (pkg.packageJson.zhin.entry !== undefined) await access(join(pkg.root, pkg.packageJson.zhin.entry));
         return { installed: true, plugin: true, version: pkg.packageJson.version ?? null, error: undefined, pkg };
@@ -662,7 +667,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     try {
       const activeResolver = resolver ?? await this.#getResolver();
       const installedPackage = await this.#loadInstalledDirectory(directory, activeResolver);
-      if (installedPackage.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version, error: `${packageName} is a Feature package, not a Plugin` };
+      if (installedPackage.packageJson.zhin.type !== 'plugin') return { installed: true, plugin: false, feature: true, version, error: undefined };
       const entry = installedPackage.packageJson.zhin.entry;
       if (entry !== undefined) await access(join(installedPackage.root, entry));
       const declarationMissing = resolutionError instanceof PackageResolutionError && resolutionError.message.includes('does not declare');
@@ -720,6 +725,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const config = readPluginConfigurationMap(document);
     const revision = source.revision;
     const issues: string[] = installed.error ? [installed.error] : [];
+    if (declared && installed.feature) issues.push(featureNotPlugin(target.packageName));
     if (declared && !installed.installed) issues.push('Declared plugin package is not installed');
     let dependencies: PluginManagementState['dependencies'] = 'unchecked';
     let validation: PluginManagementState['validation'] = null;
@@ -952,8 +958,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       completed.push('dependency-install');
       const installed = await this.#installed(spec.name);
       if (!installed.installed) throw new Error('Package manager completed but the installed package is unavailable');
-      // Installed as a plain dependency (`--no-enable`, updates), a Feature package needs no Plugin manifest.
-      if (installed.error && !(options.enable === false && 'feature' in installed)) throw new Error(installed.error);
+      if (installed.error) throw new Error(installed.error);
       let needsConfiguration: GatewayPluginConfigurationNeed | undefined;
       if (options.enable !== false && installed.plugin) {
         if (options.saveDev) throw new Error('Runtime plugins must be production dependencies; use installation without --save-dev');
@@ -1030,7 +1035,10 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const exact = projectPinsExactZhinVersions(project);
     const sources: string[] = [];
     let moveToProduction = false;
-    for (const [name, range] of Object.entries(wizard.collectWizardDependencies({ ai }))) {
+    // Kept `ai` settings can need the MCP SDK too (as in `zhin setup --enable-ai`).
+    const kept = (declared ?? {}) as { memoryMcp?: unknown; mcpServers?: unknown };
+    const stack = { ...ai, memoryMcp: kept.memoryMcp === true, ...(Array.isArray(kept.mcpServers) ? { mcpServers: kept.mcpServers } : {}) };
+    for (const [name, range] of Object.entries(wizard.collectWizardDependencies({ ai: stack }))) {
       const requested = name === spec.name ? spec.version : undefined;
       if (requested === undefined && project.dependencies?.[name] !== undefined && (await this.#installed(name)).installed) continue;
       const version = requested ?? (exact && name.startsWith('@zhin.js/') ? range.replace(/^[~^]/u, '') : range);
@@ -1057,9 +1065,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       this.#invalidateAllCaches();
     }
     completed.push('minimum-config');
-    const observed = await this.inspect(spec.name);
-    // `inspect` reads it as a plugin candidate; not being one is expected here, not an issue.
-    const state: PluginManagementState = Object.freeze({ ...observed, status: 'installed' as const, issues: Object.freeze([]) });
+    const state = await this.inspect(spec.name);
     // Features and the `ai` section are read at start: the running instance has to restart.
     return Object.freeze({ plan, restartRequired: true, state });
   }
@@ -1090,7 +1096,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     if (project.zhin?.plugins?.length) throw new PluginDeclarationError('Legacy package.json zhin.plugins detected; run zhin migrate instances');
     if (!project.dependencies?.[spec.name] && !project.optionalDependencies?.[spec.name]) throw new PluginDeclarationError(`${spec.name} 不是项目的生产依赖，请先安装`);
     const installed = await this.#installed(spec.name);
-    if (!installed.installed || !installed.plugin || installed.error) throw new PluginDeclarationError(installed.error ?? `${spec.name} 未安装或不是 Plugin 包`);
+    if (!installed.installed || !installed.plugin || installed.error) throw new PluginDeclarationError(installed.feature ? featureNotPlugin(spec.name) : installed.error ?? `${spec.name} 未安装或不是 Plugin 包`);
     const target = { packageName: spec.name, instanceKey };
     const candidate = { ...current.document, plugins: { ...entries, [instanceKey]: spec.name } };
     await this.#checkDependencies(target, candidate);

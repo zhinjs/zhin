@@ -185,3 +185,4 @@ Doctor 会检查 Node、pnpm、端口、`HTTP_TOKEN`、CORS 和项目清单。�
 2. [编写第一个插件](./first-plugin.md)：当你想把功能抽离成带独立配置 Schema、可跨项目复用或发布到 npm 的子插件包时看这篇。
 3. [平台适配器](../adapters/index.md)：用 `npx zhin setup --adapters` 接入真实平台。
 4. [AI 总览](../ai/index.md)：用 `npx zhin setup --ai` 接入大模型。
+5. [没有服务器怎么办](../operations/without-server.md)：给 Bot 选一个长期运行的地方。
