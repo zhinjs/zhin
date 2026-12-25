@@ -17,6 +17,7 @@ import {
   ProviderBindingResourceOwner,
   ProviderError,
   type ProviderDefinition,
+  type ProviderSchema,
   type ProviderService,
   type InferenceOperationScope,
   type ProviderExecutionContext,
@@ -147,6 +148,22 @@ export function ambientJudgeStatusView(graph: ProviderGraph, trigger: LegacyAmbi
     mode: policy.mode ?? 'active',
     minConfidence: policy.minConfidence ?? DEFAULT_AMBIENT_MIN_CONFIDENCE,
   });
+}
+
+/**
+ * Driver options an operator typed (Console, CLI, import plan). A refused value is invalid input
+ * with its path, e.g. a service without its required `baseUrl`, never an unavailable Host. The
+ * driver's own message is not passed on: it may quote the value.
+ */
+function parseServiceOptions<T>(schema: ProviderSchema<T>, input: Readonly<Record<string, unknown>>): T {
+  try {
+    return schema.parse(input);
+  } catch (error) {
+    if (error instanceof ProviderError) throw error;
+    const required = schema.inputSchema?.required;
+    const missing = Array.isArray(required) ? required.find(name => typeof name === 'string' && input[name] === undefined) : undefined;
+    throw new ProviderError('invalid-plan', missing === undefined ? 'options' : `options.${missing}`);
+  }
 }
 
 /** One process owns encrypted authentication; each invocation borrows exactly its operation generation. */
@@ -623,7 +640,7 @@ export class HostInference {
           reference.contractVersion !== entry.definition.contractVersion
         )
           throw new ProviderError('driver-contract-mismatch');
-        const options = entry.definition.serviceSchema.parse(input.options);
+        const options = parseServiceOptions(entry.definition.serviceSchema, input.options);
         const enrichedModels = Object.fromEntries(
           Object.entries(input.models).map(([id, model]) => [
             id,

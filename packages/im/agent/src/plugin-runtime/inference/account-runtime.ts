@@ -24,6 +24,7 @@ import {
   type AccountRuntimeContext,
   type AccountRuntimeOptions,
   classifyAccountCall,
+  clearJournaledFailure,
   type AccountStatusView,
   type Flight,
   type LoginChallengeView,
@@ -363,6 +364,8 @@ export class HostAccountRuntime {
       account: ProviderAccount;
       expectedRevision: number;
       authContractVersion: string;
+      /** The operator confirmed that another key replaces the stored one. */
+      replace?: boolean;
     }> & ApiKeyMaterial
   ): Promise<void> {
     const write = await this.prepareKey(input);
@@ -379,7 +382,15 @@ export class HostAccountRuntime {
           : 'unavailable'
       );
     this.#uncertain.delete(accountKey(input.account));
+    this.#forgetFailures(input.account);
     this.#renewSignal(input.account);
+  }
+
+  /** A key someone just saved starts clean: calls that failed with the previous one say nothing about it. */
+  #forgetFailures(account: ProviderAccount): void {
+    this.#lastCalls.delete(accountKey(account));
+    clearJournaledFailure(this.#context(), 'account', account);
+    clearJournaledFailure(this.#context(), 'model', account);
   }
 
   /** Prepare an encrypted CAS write for the management mutation transaction; does not save or contact providers. */
@@ -388,6 +399,8 @@ export class HostAccountRuntime {
       account: ProviderAccount;
       expectedRevision: number;
       authContractVersion: string;
+      /** The operator confirmed that another key replaces the stored one. */
+      replace?: boolean;
     }> & ApiKeyMaterial
   ): Promise<ProviderCredentialWrite> {
     return prepareAccountKey(this.#context(), input);
@@ -604,6 +617,7 @@ export class HostAccountRuntime {
         const open = await this.options.credentials.read(account);
         if (open?.record.revision === write.record.revision && open.payload.status === 'ready') {
           this.#uncertain.delete(accountKey(account));
+          if (open.payload.method === 'api-key') this.#forgetFailures(account);
           this.#renewSignal(account);
         }
       }

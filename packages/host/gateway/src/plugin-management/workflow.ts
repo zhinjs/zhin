@@ -31,13 +31,15 @@ import { dependenciesInPlace, parseIgnoredBuilds } from '../onboarding/ignored-b
 import { packageNotFoundFailure } from '../onboarding/package-not-found.js';
 import { officialPluginCandidates, undeclaredPluginMessage } from './plugin-candidates.js';
 import { hotToggleBlocker, type HotToggleBlocker } from './hot-toggle.js';
-import { installSavesExact } from './exact-pins.js';
+import { installSavesExact, isRegistryPackageRequest, projectPinsExactZhinVersions } from './exact-pins.js';
 import { findConfigFile } from '../project/config-file.js';
 import { declaredDependencyNames } from '../packages/declared.js';
 import { readVendorManifest, vendoredInstallSource } from '../packages/private-vendor.js';
 import { PluginNotInstalledError, uninstallPresence } from './not-installed.js';
 
 const execute = promisify(execFile);
+/** The one Feature package users install by name: it turns AI on ({@link PluginManagementWorkflow.install}). */
+const AGENT_PACKAGE = '@zhin.js/agent';
 type HotTogglePackageJson = Readonly<Record<string, unknown>> & { readonly zhin?: unknown };
 
 // Narrow local view of the `@zhin.js/adapter` index projection: the gateway must not import IM layers (ADR 0054 §0).
@@ -262,6 +264,13 @@ class CachedConfigFileDocument extends ConfigFileDocument {
   protected override patchSource(): PreparedConfigFileSource {
     throw new Error('CachedConfigFileDocument delegates via readSource/prepare');
   }
+}
+
+interface PluginInstallResult {
+  readonly plan: PluginInstallPlan;
+  readonly restartRequired: boolean;
+  readonly state: PluginManagementState;
+  readonly needsConfiguration?: GatewayPluginConfigurationNeed;
 }
 
 function featureNotPlugin(packageName: string): string {
@@ -921,6 +930,9 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   async install(request: string, expectedRevision?: string, expectedProjectRevision?: string, options: PluginInstallOptions = {}) {
     if (options.saveDev && options.enable !== false) throw new Error('--save-dev cannot enable a Runtime plugin; use --no-enable or install as a production dependency');
     const spec = npmSpec(request);
+    if (spec.name === AGENT_PACKAGE && options.enable !== false && (!options.source || isRegistryPackageRequest(options.source))) {
+      return this.#mutate(completed => this.#installAgent(request, completed, expectedRevision, expectedProjectRevision), spec.name);
+    }
     return this.#mutate(async completed => {
       const previous = await this.#assertRevision(expectedRevision, expectedProjectRevision);
       const plan = await this.planInstall(request, options);
@@ -990,9 +1002,80 @@ export class PluginManagementWorkflow implements PluginManagementPort {
 
       this.#invalidateAllCaches();
       const state = await this.inspect(spec.name);
-      const result: { readonly plan: PluginInstallPlan; readonly restartRequired: boolean; readonly state: PluginManagementState; readonly needsConfiguration?: GatewayPluginConfigurationNeed } = { plan, restartRequired: restartAfterChange(state), state, ...(needsConfiguration ? { needsConfiguration } : {}) };
+      const result: PluginInstallResult = { plan, restartRequired: restartAfterChange(state), state, ...(needsConfiguration ? { needsConfiguration } : {}) };
       return Object.freeze(result);
     }, spec.name);
+  }
+
+  /**
+   * `@zhin.js/agent` is a Feature package, not a Plugin: enabling it means what `zhin setup --enable-ai`
+   * does — the AI stack in `dependencies`, its Features in `package.json#zhin.features` and an `ai`
+   * section. What the project already has is kept: declared dependencies, an existing `ai` section
+   * (only `enabled: false` is lifted) and the database.
+   */
+  async #installAgent(request: string, completed: string[], expectedRevision?: string, expectedProjectRevision?: string): Promise<PluginInstallResult> {
+    const previous = await this.#assertRevision(expectedRevision, expectedProjectRevision);
+    const configuration = await this.#configuration();
+    if (!configuration) throw new Error('Missing configVersion: 2 configuration; run zhin setup');
+    const wizard = await loadScaffoldWizard();
+    const { sessions, context, agent } = wizard.RECOMMENDED_AI_DEFAULTS;
+    const ai = { enabled: true as const, sessions, context, agent: { ...agent, execAllowlist: [...agent.execAllowlist] } };
+    const spec = npmSpec(request);
+    const base = await this.planInstall(request, { enable: false });
+    const declared = (await configuration.document.read()).document.ai;
+    if (declared !== undefined && declared !== null && (typeof declared !== 'object' || Array.isArray(declared))) throw new Error('配置文件的 ai 段必须是对象，请先改正再安装');
+    const plan: PluginInstallPlan = Object.freeze({ ...base, restartRequired: true, changes: Object.freeze({
+      packageManifest: 'unchanged' as const,
+      config: declared === undefined || declared === null ? 'create-entry' as const : 'unchanged' as const,
+    }) });
+    const { project } = await this.#project();
+    const vendored = await readVendorManifest(this.#root);
+    // #1250: follow the project's own style when its Zhin packages are pinned to exact versions.
+    // pnpm ignores --save-exact for a range, so the range's own version is what gets pinned.
+    const exact = projectPinsExactZhinVersions(project);
+    const sources: string[] = [];
+    const development: string[] = [];
+    // Kept `ai` settings can need the MCP SDK too (as in `zhin setup --enable-ai`).
+    const kept = (declared ?? {}) as { memoryMcp?: unknown; mcpServers?: unknown };
+    const stack = { ...ai, memoryMcp: kept.memoryMcp === true, ...(Array.isArray(kept.mcpServers) ? { mcpServers: kept.mcpServers } : {}) };
+    for (const [name, range] of Object.entries(wizard.collectWizardDependencies({ ai: stack }))) {
+      const requested = name === spec.name ? spec.version : undefined;
+      if (requested === undefined && project.dependencies?.[name] !== undefined && (await this.#installed(name)).installed) continue;
+      const version = requested ?? (exact && name.startsWith('@zhin.js/') ? range.replace(/^[~^]/u, '') : range);
+      sources.push(vendoredInstallSource(vendored, name, requested) ?? `${name}@${version}`);
+      if (project.devDependencies?.[name] !== undefined) development.push(name);
+    }
+    if (sources.length) {
+      const add = ['add', ...(development.length ? ['--save-prod'] : []), ...(exact ? ['--save-exact'] : []), ...sources];
+      await this.#pnpm(add);
+      // yarn and bun update a devDependency in place: remove it, then add it to `dependencies`.
+      const { project: added } = await this.#project();
+      const left = development.filter(name => added.dependencies?.[name] === undefined);
+      if (left.length) {
+        await this.#pnpm(['remove', ...left]);
+        await this.#pnpm(add);
+      }
+    }
+    completed.push('dependency-install');
+    if (!(await this.#installed(spec.name)).installed) throw new Error('Package manager completed but the installed package is unavailable');
+    if ((await this.#revisions()).revision !== previous.revision) throw new Error('Root config changed during installation');
+    this.#invalidateAllCaches();
+    await wizard.mergeFeaturesIntoPackageJson(this.#root, wizard.collectWizardFeatures({ ai }));
+    this.#invalidateAllCaches();
+    completed.push('feature-declaration');
+    const current = await configuration.document.read();
+    const section = current.document.ai;
+    const patch: ConfigPatch | undefined = section === undefined || section === null
+      ? { op: 'set', path: ['ai'], value: wizard.materializeAIConfig(ai) }
+      : !wizard.isAiEnabledInConfig(current.document) ? { op: 'set', path: ['ai', 'enabled'], value: true } : undefined;
+    if (patch) {
+      await (await configuration.document.prepare(current, [patch])).commit();
+      this.#invalidateAllCaches();
+    }
+    completed.push('minimum-config');
+    const state = await this.inspect(spec.name);
+    // Features and the `ai` section are read at start: the running instance has to restart.
+    return Object.freeze({ plan, restartRequired: true, state });
   }
 
   /**

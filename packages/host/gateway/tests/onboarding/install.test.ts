@@ -168,6 +168,14 @@ describe('package manager', () => {
     expect(translatePackageManagerArgs('yarn', ['add', '--save-exact', 'pg'])).toEqual(['add', '--exact', 'pg']);
     expect(translatePackageManagerArgs('bun', ['add', '--save-exact', 'pg'])).toEqual(['add', '--exact', 'pg']);
     expect(() => translatePackageManagerArgs('pnpm', ['remove', '--save-exact', 'pg'])).toThrow();
+    // Moving a devDependency to `dependencies`: yarn and bun have no flag for it.
+    const move = ['add', '-w', '--save-prod', 'pg'];
+    expect(translatePackageManagerArgs('pnpm', move)).toEqual(['add', '-w', '--save-prod', 'pg']);
+    expect(translatePackageManagerArgs('npm', move)).toEqual(['install', '--save-prod', 'pg']);
+    expect(translatePackageManagerArgs('yarn', move)).toEqual(['add', '-W', 'pg']);
+    expect(translatePackageManagerArgs('bun', move)).toEqual(['add', 'pg']);
+    expect(() => translatePackageManagerArgs('pnpm', ['add', '-D', '--save-prod', 'pg'])).toThrow();
+    expect(() => translatePackageManagerArgs('pnpm', ['remove', '--save-prod', 'pg'])).toThrow();
     expect(() => translatePackageManagerArgs('pnpm', ['update', '--save-exact', 'pg'])).toThrow();
   });
 

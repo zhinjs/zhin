@@ -57,6 +57,28 @@ it.each(['none', 'api-key'])(
     }
   }
 );
+it.each([
+  [{}, 'options.baseUrl'],
+  [{ baseUrl: 'not a url' }, 'options'],
+])('reports service options %j the Driver refuses as invalid input with a path, not as an unavailable Host', async (serviceOptions, path) => {
+  const directory = await mkdtemp(join(tmpdir(), 'inference-service-options-'));
+  const opened = await openHeadlessInferenceHost({
+    projectRoot: directory,
+    database: { dialect: 'sqlite', filename: join(directory, 'state.sqlite') },
+    resolveSource: vi.fn(),
+  });
+  const held = opened.host.acquireManagement();
+  try {
+    await expect(held.management.review(
+      { ownerId: opened.host.hostOwnerId, hostAdministrator: true },
+      { plan: { version: 1, services: { relay: { driver: 'openai-compatible', options: serviceOptions } } } },
+    )).rejects.toMatchObject({ name: 'ProviderError', code: 'invalid-plan', path });
+  } finally {
+    await held.release();
+    await opened.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 it('uses real operation leases while retaining only non-secret binding state across turns and isolating account replacement', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'inference-host-'));
   const db = createDatabaseHost({

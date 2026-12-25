@@ -101,6 +101,11 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
 
     if (options.dryRun) {
       output.line('🧪 dry-run：不会安装依赖，也不会修改配置。');
+      if (shouldEnable && pluginName === '@zhin.js/agent') {
+        output.line('将安装: @zhin.js/agent 及 AI 依赖（ai、zod、@zhin.js/tool；已安装的跳过）');
+        output.line('将启用 AI: 合并 package.json 的 zhin.features，并在配置文件写入 ai 段（已有的 ai 段保留，只开启 enabled）');
+        return;
+      }
       output.line(`将执行: pnpm ${installArgs.join(' ')}`);
       if (shouldEnable && pluginName && enablePreview) {
         output.line(`将启用: ${enablePreview.message}`);
@@ -159,7 +164,8 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
     for (const line of rendered.details) process.stderr.write(`${line}\n`);
     if (ignoredBuilds) output.line(`! ${ignoredBuildsHint([...new Set(ignoredBuilds)])}`);
     output.line(`插件状态: ${result.state.status}${result.state.status === 'unknown' ? '（安装时不读取运行中的实例，是否已生效未知）' : ''}；功能验证: ${result.state.verification}`);
-    if (!result.state.plugin) output.line('该包是普通依赖，不会挂载到 Plugin Runtime。');
+    if (pluginName === '@zhin.js/agent' && shouldEnable) output.line('AI 已启用：启动后在 Console「AI 中心」添加模型和密钥。');
+    else if (!result.state.plugin) output.line('该包是普通依赖，不会挂载到 Plugin Runtime。');
     if (result.needsConfiguration) for (const line of configurationHints([result.needsConfiguration])) output.line(line);
     if (result.state.status === 'missing-config') output.line('运行 zhin setup 补齐配置和环境变量，再应用。');
     if (result.restartRequired) output.line('配置就绪后启动/重启 Host，再用 packages status 检查当前 generation。');

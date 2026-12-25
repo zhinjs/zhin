@@ -372,6 +372,8 @@ export async function prepareAccountKey(
     account: ProviderAccount;
     expectedRevision: number;
     authContractVersion: string;
+    /** The operator confirmed that another key replaces the stored one. */
+    replace?: boolean;
   }> & ApiKeyMaterial,
 ): Promise<ProviderCredentialWrite> {
   ctx.assertOpen();
@@ -394,7 +396,7 @@ export async function prepareAccountKey(
   const fingerprint = material.key === undefined ? undefined : credentialMaterialFingerprint(material.key);
   if (
     current?.payload.materialFingerprint &&
-    current.payload.materialFingerprint !== fingerprint && !source
+    current.payload.materialFingerprint !== fingerprint && !source && !input.replace
   ) {
     throw new InferenceAuthenticationError('identity-change');
   }
@@ -408,7 +410,8 @@ export async function prepareAccountKey(
       ...(source ? {
         ...identity(current),
         // Only an exact malformed migration value proves that this fingerprint is synthetic.
-        ...(exactTemplateRepair ? { materialFingerprint: undefined } : {}),
+        // A confirmed replacement takes the identity of whatever the reference resolves to next.
+        ...(exactTemplateRepair || input.replace ? { materialFingerprint: undefined } : {}),
         source,
       } : { key: material.key!, materialFingerprint: fingerprint! }),
     },
