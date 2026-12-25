@@ -419,7 +419,12 @@ a2a:
       - actor: remote-reviewer          # the name local Agents list under contacts
         url: https://agents.example.com/a2a/mailbox
         secret: ${A2A_MAILBOX_SECRET}   # optional, overrides the global secret
+        token: ${REMOTE_A2A_TOKEN}      # Bearer the peer accepts, recommended
 ```
+
+The receiver checks both the Bearer and the signature. The Bearer may be either credential above (`a2a.token`, or a Console API token with `a2a.access`) or the receiver's own `a2a.mailbox.secret`; the signature is always verified against `a2a.mailbox.secret`. While `peers[].token` is unset, the signing secret itself is sent as the Bearer and startup logs a warning, so give every peer a token. Upgrade the receiver first: older versions accept only their own `a2a.mailbox.secret` and answer 401 to a `token`.
+
+An envelope is accepted once, and only within five minutes of the receiver's clock, so keep the hosts' clocks in sync. Replay records are kept in `.zhin/a2a-mailbox-nonces` and survive hot reloads and restarts; while the file cannot be written, a warning is logged and they are kept in memory only.
 
 `a2a.workroomCallbacks` and `a2a.workroomRemoteExecutors` were removed with ADR 0048; startup fails if either is present. See [Configuration Fields (Generated)](./generated.md) for the field list.
 
