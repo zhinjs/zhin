@@ -18,6 +18,7 @@ import {
 import { verifyProtocolAccessToken, type HttpHost, type WsConnection } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
+import { createOneBotConnectionHealth, oneBotPeerRefusal, type OneBotConnectionHealth } from '@zhin.js/adapter/onebot';
 import { createOneBot11EndpointManagement } from './endpoint-management.js';
 import {
   buildSendAction,
@@ -61,6 +62,7 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
   #ws?: OneBot11WsSocket;
   #wsRelease?: () => void;
   readonly #connectionLifecycle: EndpointLifecycle;
+  readonly #health: OneBotConnectionHealth;
   #connectionTask = Promise.resolve();
   readonly #rpc: OneBot11Rpc;
   readonly #profile: ReturnType<typeof createOnebot11SelfProfile>;
@@ -84,13 +86,20 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
     this.#management = createOneBot11EndpointManagement({ callApi });
     this.#content = createOneBot11ContentPort(callApi);
     this.#profile = createOnebot11SelfProfile({ call: callApi, reportAccount: id => this[endpointSpec].reportSelfUserId(id) });
-    const readTransportState = () => this.#transportState;
+    this.#health = createOneBotConnectionHealth({
+      peer: 'OneBot 程序',
+      ...(options.probeLoginInfo ? { query: () => callApi({ action: 'get_status' }) } : {}),
+      log: (level, fields) => this.#logger[level](formatCompact({ ...fields, endpoint: options.config.id })),
+    });
+    const readTransportState = () => this.#health.transportState(this.#transportState);
+    const readConnectionIssue = () => this.#health.issue;
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       start: () => this.#start(), open: () => { this.#open = true; },
       close: () => { this.#open = false; }, stop: () => this.#stop(),
       send: request => this.#send(request),
       get transportState() { return readTransportState(); },
+      get connectionIssue() { return readConnectionIssue(); },
       management: this.#management, control: this.#control, content: this.#content,
       profile: this.#profile,
     });
@@ -153,6 +162,7 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
     try {
       await this.#connectionTask;
       await this.#connectionLifecycle.stop();
+      this.#health.disconnected();
     } finally {
       this.#rpc.dispose();
       this.#releaseClientEvents();
@@ -245,11 +255,13 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
       return;
     }
     if (!verifyProtocolAccessToken(this.#options.config.access_token, connection)) {
+      this.#health.refused(oneBotPeerRefusal(this.#options.config.access_token, connection));
       connection.close(4003, 'Unauthorized');
       return;
     }
     const socket = socketOfConnection(connection);
     await this.#connectionLifecycle.stop();
+    this.#health.disconnected();
     this.#rpc.disconnect('连接已替换');
     await this.#connectionLifecycle.start(async (lifecycleHandle) => {
       this.#ws = socket;
@@ -269,7 +281,9 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
       socket.on('message', (data) => {
         if (this.#ws !== socket || this.#connectionLifecycle.state === 'closed') return;
         this.#connectionLifecycle.notifyHeartbeatAck();
-        this.#rpc.receive(data, (ev) => this.ingest(ev as Parameters<Onebot11Client['ingest']>[0]));
+        this.#rpc.receive(data, (ev) => {
+          if (!this.#health.observe(ev)) this.ingest(ev as Parameters<Onebot11Client['ingest']>[0]);
+        });
       });
       socket.on('error', (error) => {
         if (this.#ws !== socket) return;
@@ -281,9 +295,11 @@ export class OneBot11WssEndpoint extends Onebot11Client implements Endpoint {
           this.#ws = undefined;
           this.#rpc.disconnect();
         }
+        this.#health.disconnected();
         lifecycleHandle.notifyClosed(new Error('OneBot11 reverse WebSocket closed'));
       });
     });
+    if (this.#ws === socket) this.#health.connected();
     if (this.#options.probeLoginInfo) void this.#probeSelfUserId();
     this.#logger.debug(formatCompact({
       endpoint: this.#options.config.id,

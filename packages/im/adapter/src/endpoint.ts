@@ -7,6 +7,7 @@ import {
 } from '@zhin.js/kernel';
 import { getLogger } from '@zhin.js/logger';
 import type {
+  EndpointConnectionIssue,
   EndpointEvent,
   EndpointHandoff,
   EndpointIdentity,
@@ -25,6 +26,7 @@ import type { EndpointStreaming } from './endpoint-stream.js';
 import { configuredSelfProfile, EndpointProfileState, type EndpointProfile } from './endpoint-profile.js';
 
 export type {
+  EndpointConnectionIssue,
   EndpointConversation,
   EndpointEvent,
   EndpointEventSink,
@@ -102,6 +104,9 @@ export abstract class EndpointRuntime<TClient = unknown> {
 
   /** Optional local transport health. Absence means unobserved, not online. */
   get transportState(): EndpointTransportState | undefined { return undefined; }
+
+  /** Problem observed while running; reported only while the transport is not `open`. */
+  get connectionIssue(): EndpointConnectionIssue | undefined { return undefined; }
 
   readonly management?: EndpointManagement;
   readonly control?: EndpointControl;

@@ -1,3 +1,4 @@
+import { getApiBase } from '@zhin.js/client';
 import type {
   AdapterConsoleConfiguredEndpoint,
   AdapterConsoleEndpoint,
@@ -164,11 +165,9 @@ export function normalizeWecomWebhookPath(path?: string): string {
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 }
 
+/** Address of the bot Host the Console is connected to; the Console page itself may be served from another site. */
 export function resolveCurrentOrigin(): string {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin.replace(/\/+$/, '');
-  }
-  return '';
+  return getApiBase().replace(/\/+$/, '');
 }
 
 export function buildWecomCallbackUrl(webhookPath?: string, originOverride?: string): string {

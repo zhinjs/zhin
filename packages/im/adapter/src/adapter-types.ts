@@ -41,11 +41,16 @@ export interface EndpointDesiredRepository {
     endpoints: readonly EndpointDesiredRecord[], commitId?: string): Promise<EndpointDesiredSnapshot>;
 }
 
+/** `operatorMessage`: fixed, credential-free text for the person editing the account; Console shows it as is. */
+export interface AdapterManagementErrorOptions extends ErrorOptions { readonly operatorMessage?: string; }
+
 export class AdapterManagementError extends Error {
+  readonly operatorMessage?: string;
   constructor(readonly code: 'conflict' | 'unavailable' | 'closed' | 'not_found' | 'duplicate_entry'
-    | 'inactive' | 'invalid_configuration' | 'commit_unknown' | 'integrity' | 'unsupported', message: string, options?: ErrorOptions) {
+    | 'inactive' | 'invalid_configuration' | 'commit_unknown' | 'integrity' | 'unsupported', message: string, options?: AdapterManagementErrorOptions) {
     super(message, options);
     this.name = 'AdapterManagementError';
+    if (options?.operatorMessage !== undefined) this.operatorMessage = options.operatorMessage;
   }
 }
 

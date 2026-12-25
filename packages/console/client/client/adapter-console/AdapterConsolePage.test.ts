@@ -548,7 +548,7 @@ describe('platform-tailored onboarding wizards & interactive login workbench', (
     expect(reverseWs).toBeDefined();
     (modes.props!.onValueChange as (value: string) => void)(reverseWs!.value);
     await fNap.h.settle();
-    expect(fNap.h.text()).toContain('ws://');
+    expect(fNap.h.text()).toContain('wss://host-a.test/');
     expect(fNap.h.text()).toContain('/napcat');
     const genSecretBtn = fNap.h.nodes().find(
       node => isComponent(node, 'Button') && text(node.props?.children).includes('生成随机密钥'),

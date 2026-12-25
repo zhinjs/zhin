@@ -125,11 +125,27 @@ export interface AdapterInitialization<E extends AnyEndpoint> {
 export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Readonly<Record<string, unknown>>, Events extends object = Record<string, unknown>> {
   declare readonly adapterEvents: Events;
   protected validateConfiguration(_config: Config): void {}
+  /** @internal Whether this configuration passes {@link validateConfiguration}. */
+  acceptsConfiguration(config: Readonly<Record<string, unknown>>): boolean {
+    try { this.validateConfiguration(config as Config); return true; } catch { return false; }
+  }
   /** Platforms must explicitly declare fields safe to update and fields defining identity. */
   get configurationUpdateFields(): readonly string[] | undefined { return undefined; }
   get configurationIdentityFields(): readonly string[] | undefined { return undefined; }
   /** Opaque identity-bearing credential paths; changes require verified read-only identity. */
   get configurationIdentityProbeFields(): readonly string[] { return []; }
+  /**
+   * Probe fields whose change can actually point the account at another platform account. A platform whose
+   * credential only protects the connection (e.g. the token an inbound peer must present) drops them here,
+   * so they are saved without a lookup. Receives the stored configurations (`${VAR}` references unresolved).
+   */
+  protected identityRelevantFields(_previous: Readonly<Record<string, unknown>>, _next: Readonly<Record<string, unknown>>,
+    changedFields: readonly string[]): readonly string[] { return changedFields; }
+  /**
+   * Whether an account whose platform identity was never learned (it never connected, and the saved
+   * configuration cannot be looked up) may still be corrected in place. `false` refuses such a change.
+   */
+  protected get acceptsUnknownPreviousIdentity(): boolean { return false; }
   /**
    * Credential paths whose values are masked in start-failure reasons (besides credential-like key
    * names and resolved `${VAR}` references). Defaults to the identity probe fields; platforms with
@@ -630,9 +646,9 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
           } }),
         },
       }, options);
-      const changedFields = this.configurationIdentityProbeFields.filter(field =>
+      const changedFields = this.identityRelevantFields(target.desired.config, input.config, this.configurationIdentityProbeFields.filter(field =>
         !isDeepStrictEqual(readConfigurationPath(target.desired.config, field), readConfigurationPath(input.config, field))
-        || target.desired.secretRefs?.[field] !== input.secretRefs?.[field]);
+        || target.desired.secretRefs?.[field] !== input.secretRefs?.[field]));
       if (!changedFields.length) return commit();
       this.#assertOpen();
       if (!this.canManage) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable');
@@ -644,6 +660,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
       return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
         ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
+        acceptUnknownPrevious: this.acceptsUnknownPreviousIdentity,
         secrets: this.#options.secrets, identify: (config, signal, changed, context) => this.identifyConfiguration(config, signal, changed, context),
       }).then(same => {
         signal.throwIfAborted();

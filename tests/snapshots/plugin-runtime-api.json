@@ -23,7 +23,7 @@
     "export * from './peer-registry.js';",
     "export * from './provider.js';",
     "export type{Endpoint,EndpointSpecification,EndpointHooks}from './endpoint-specification.js';",
-    "export type{EndpointIdentity,EndpointEvent,EndpointEventSink,EndpointHandoff,EndpointIncomingMessage,EndpointConversation,EndpointSendRequest,EndpointSendPart,EndpointSendResult,EndpointTransportState,PlatformEvent}from './endpoint-contract.js';",
+    "export type{EndpointIdentity,EndpointEvent,EndpointEventSink,EndpointHandoff,EndpointIncomingMessage,EndpointConversation,EndpointSendRequest,EndpointSendPart,EndpointSendResult,EndpointTransportState,EndpointConnectionIssue,PlatformEvent}from './endpoint-contract.js';",
     "export type{EndpointInteractiveLimits,EndpointInteractiveLimitsResolver}from './endpoint-interactive.js';",
     "export type{EndpointReceipt,EndpointEventGateway,EndpointEventEmitter}from './endpoint.js';",
     "export type{PendingRpc,PendingRpcOptions,PendingRpcRequest,PendingRpcEnvelope,PendingRpcTransport}from './pending-rpc.js';",
@@ -38,6 +38,7 @@
     "export{promoteInboundMessagePayload,extractReplyIdFromSegment,extractMentionTargetFromSegment}from './inbound-promotion.js';"
   ],
   "adapter/onebot": [
+    "export * from './connection-health.js';",
     "export * from './dispatch.js';",
     "export * from './maps.js';",
     "export * from './normalize.js';",

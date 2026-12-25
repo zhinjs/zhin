@@ -144,7 +144,7 @@ export async function mutateConsoleAdapter(spec: AdapterConsoleSpec, call: Plugi
       runtime: consoleRuntimeView(spec, call, adapter) as unknown as PluginConsoleRpcJson,
       message: action === 'add' || action === 'replace' ? '账号配置已保存，尚未启动'
         : action === 'import' ? (input.start === true ? '已从配置文件导入账号并开始启动' : '已从配置文件导入账号，尚未启动')
-          : '账号期望状态已保存，请查看运行状态',
+          : action === 'start' ? '账号已启动，正在连接' : action === 'stop' ? '账号已停用' : action === 'remove' ? '账号已删除' : '账号配置已保存',
     };
   } catch (error) {
     throw consoleAccountError(error, action === 'import');
@@ -158,6 +158,10 @@ function consoleAccountError(error: unknown, configuration = false): PluginConso
   // writes it, but this is the one place it leaves for the Console: masked, then bounded to one short line.
   if (AdapterIdentityUnsupportedError.is(error)) return new PluginConsoleRpcError('unsupported', consoleIdentityReason(error.reason));
   if (error instanceof AdapterManagementError) {
+    // Identity checks explain what to correct; the generic text would only say that nothing was saved.
+    if (error.operatorMessage) {
+      return new PluginConsoleRpcError(error.code === 'unsupported' ? 'unsupported' : 'unavailable', error.operatorMessage);
+    }
     const code = error.code === 'duplicate_entry' || error.code === 'conflict' || error.code === 'closed' ? 'conflict'
       : error.code === 'not_found' ? 'not_found' : error.code === 'invalid_configuration' ? 'invalid_input'
         : error.code === 'unsupported' ? 'unsupported' : error.code === 'commit_unknown' ? 'commit_unknown' : 'unavailable';

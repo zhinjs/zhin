@@ -85,6 +85,7 @@
         "endpoint.state.unknown": "未知",
         "endpoint.action": "查看接入",
         "endpoint.reason": "最近一次启动失败（{category}）：{message}",
+        "endpoint.problem": "原因（{category}）：{message}",
         "drift.title": "{adapter} 的配置文件账号与已保存账号不一致",
         "drift.configOnly": "仅在配置文件（未运行）：{ids}",
         "drift.savedOnly": "仅存在于已保存账号中（配置文件里没有，仍按已保存账号运行；若是有意删除，请在账号页删除该账号，或写回配置文件）：{ids}",

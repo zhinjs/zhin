@@ -13,6 +13,13 @@ export class NapcatAdapter extends Adapter<NapcatEndpoint, NapCatEndpointConfig,
   constructor(context: AdapterContext<NapCatEndpointConfig>) { super(); this.#context = context; }
   override get configurationIdentityFields(): readonly string[] { return ['id']; }
   override get configurationIdentityProbeFields(): readonly string[] { return ['connection', 'access_token', 'url', 'http_url']; }
+  /** A reverse connection's token only protects this side's listener; it never selects the account. */
+  protected override identityRelevantFields(previous: Readonly<Record<string, unknown>>, next: Readonly<Record<string, unknown>>,
+    changedFields: readonly string[]): readonly string[] {
+    return previous.connection === 'wss' && next.connection === 'wss' ? [] : changedFields;
+  }
+  /** The QQ account belongs to the peer, not to the address or token: a mistyped first setup can be corrected. */
+  protected override get acceptsUnknownPreviousIdentity(): boolean { return true; }
   override get configurationUpdateFields(): readonly string[] {
     return ['connection', 'url', 'path', 'http_url', 'post_path', 'access_token', 'reconnect_interval', 'heartbeat_interval', 'poll_interval'];
   }
@@ -34,9 +41,9 @@ export class NapcatAdapter extends Adapter<NapcatEndpoint, NapCatEndpointConfig,
   protected createEndpoint(input: NapCatEndpointConfig, execution: EndpointCreationContext): NapcatEndpoint {
     const config = resolveNapCatConfig(input), id = execution.canonicalId, signal = execution.signal;
     switch (config.connection) {
-      case 'wss': return new NapCatWssEndpoint({ id, signal, config, http: this.#context.use(httpHostToken) });
-      case 'http': return new NapCatHttpEndpoint({ id, signal, config, http: this.#context.use(httpHostToken) });
-      case 'ws': return new NapCatWsEndpoint({ id, signal, config });
+      case 'wss': return new NapCatWssEndpoint({ id, signal, config, http: this.#context.use(httpHostToken), probeLoginInfo: true });
+      case 'http': return new NapCatHttpEndpoint({ id, signal, config, http: this.#context.use(httpHostToken), probeLoginInfo: true });
+      case 'ws': return new NapCatWsEndpoint({ id, signal, config, probeLoginInfo: true });
     }
   }
 }

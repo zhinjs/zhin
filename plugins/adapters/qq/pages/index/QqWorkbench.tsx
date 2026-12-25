@@ -40,6 +40,7 @@ import {
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
   type AdapterWorkbenchAlert,
+  getApiBase,
 } from '@zhin.js/client';
 import {
   IconActivity,
@@ -754,7 +755,7 @@ export function QqWorkbench({
     ? Math.max(0, Math.floor((nowMs - status.bind.startedAt) / 1000))
     : 0;
   const remainingSec = Math.max(0, ESTIMATED_BIND_TTL_SEC - elapsedSec);
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = getApiBase();
 
   const qrStageStatus = useMemo((): { readonly label: string; readonly tone: WorkbenchStatusTone; readonly pulse: boolean } => {
     switch (status.bind.state) {

@@ -872,6 +872,9 @@ export async function collectAttention(sources: AttentionSources, options: Colle
           : '';
         const failedAt = row.lastError?.at !== undefined ? t('endpoint.failedAt', { at: when(row.lastError.at) }) : '';
         const facts = [failedAt, retries].filter(Boolean).join(gap);
+        // An account that started and dropped later (QQ kicked offline, a refused peer) had no failed start.
+        const reason = row.lastError ? t(row.phase === 'offline' && !row.lastError.restored ? 'endpoint.problem' : 'endpoint.reason',
+          { category: row.lastError.category, message: attentionFailureReason(row.lastError.message) }) : '';
         return {
           kind: 'endpoint.offline',
           severity: 'warning',
@@ -881,7 +884,7 @@ export async function collectAttention(sources: AttentionSources, options: Colle
           // #1250: the classified, redacted reason of the last failed start, when there is one, with
           // when it failed and the automatic retries.
           detail: row.lastError
-            ? `${detail} ${t('endpoint.reason', { category: row.lastError.category, message: attentionFailureReason(row.lastError.message) })}${row.lastError.restored ? t('restored') : ''}${facts ? `${locale === 'en' ? '. ' : '。'}${facts}` : ''}`
+            ? `${detail} ${reason}${row.lastError.restored ? t('restored') : ''}${facts ? `${locale === 'en' ? '. ' : '。'}${facts}` : ''}`
             : facts ? `${detail}${gap}${facts}` : detail,
           ...(row.lastError ? { reason: {
             category: row.lastError.category, code: 'start-failed', message: attentionFailureReason(row.lastError.message),

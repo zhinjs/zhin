@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   assertDeclaredProfileActions,
   deriveLegacyProfile,
@@ -133,7 +134,7 @@ export interface AdapterEndpointSummary extends AdapterDescriptor {
   readonly managementCapabilities: readonly EndpointManagementCapability[];
   /** Start attempts of the current background supervision (0 = none pending). */
   readonly startAttempt: number;
-  /** Last failed start (code only), while the account is not online. */
+  /** Last failed start, or the problem a running account observed, while the account is not online. */
   readonly startFailure?: EndpointStartFailure;
   /** Epoch milliseconds of the next automatic start retry. */
   readonly nextRetryAt?: number;
@@ -310,12 +311,15 @@ export class AdapterIndex {
         const baseContext = Object.freeze({ ...construction, id: slot.id, endpointId: slot.localName, name: slot.localName,
           ...(consoleSpeaker ? { consoleSpeaker } : {}) });
         const adapter = definition.createAdapter(baseContext);
+        // A freshly installed plugin has an empty block: no account yet, instead of one that can only fail.
+        const unfilled = isUnfilledSingleton(construction.config, snapshot.tree.get(slot.owner)?.configSchema)
+          && initial.every(record => !(adapter.acceptsConfiguration?.({ ...record.config, id: record.endpointId }) ?? true));
         await adapter.initialize({
           descriptor: { id: slot.id, owner: slot.owner, name: slot.localName, source: slot.source,
             capabilities: definition.capabilities, segments: definition.segments,
             ...(definition.profile ? { profile: definition.profile } : {}),
             ...(definition.resolveCapabilities ? { resolveCapabilities: definition.resolveCapabilities } : {}),
-            ...(definition.login ? { login: definition.login } : {}) }, initial,
+            ...(definition.login ? { login: definition.login } : {}) }, initial: unfilled ? [] : initial,
           // The unbound Root port never reaches Adapter code (only the per-owner binding above).
           ...adapterPorts,
           creationDefaults,
@@ -428,6 +432,9 @@ export class AdapterIndex {
       const connected = endpointConnected(record);
       const connectedAt = this.#resolveConnectedAt(record, connected);
       const profileSummary = this.#peekProfileSummary(record.id);
+      // A running account reports what it observed itself (e.g. the platform account went offline).
+      const failure = record.startFailure
+        ?? (record.open && record.endpoint ? endpointRuntimeOf(record.endpoint).connectionIssue : undefined);
       return Object.freeze({
         id: record.id,
         owner: record.owner,
@@ -444,7 +451,7 @@ export class AdapterIndex {
         phase: endpointPhase(record),
         managementCapabilities: listEndpointManagementCapabilities(record.endpoint ? endpointRuntimeOf(record.endpoint) : undefined),
         startAttempt: record.startAttempt,
-        ...(record.startFailure && !connected ? { startFailure: record.startFailure } : {}),
+        ...(failure && !connected ? { startFailure: failure } : {}),
         ...(record.nextRetryAt !== undefined ? { nextRetryAt: record.nextRetryAt } : {}),
         ...(profileSummary.nickname !== undefined ? { nickname: profileSummary.nickname } : {}),
         ...(profileSummary.avatarUrl !== undefined ? { avatarUrl: profileSummary.avatarUrl } : {}),
@@ -1126,6 +1133,22 @@ interface EndpointExpansion {
   readonly id: CapabilityId;
   readonly endpointId: string;
   readonly config?: Readonly<Record<string, unknown>>;
+}
+
+/** Block keys that describe the plugin instance, not an account. */
+const INSTANCE_ONLY_KEYS: ReadonlySet<string> = new Set(['endpoints', 'master', 'trusted', 'commandPrefix']);
+
+/**
+ * Whether an instance block names no account at all: no `endpoints` entry, and nothing beyond the
+ * defaults its schema fills in. Adapters that run without configuration (sandbox) still get their
+ * default account, because such a block passes their validation.
+ */
+function isUnfilledSingleton(config: unknown, schema: Readonly<Record<string, unknown>> | undefined): boolean {
+  const block = configurationObject(config);
+  if (Array.isArray(block.endpoints) && block.endpoints.length > 0) return false;
+  const properties = (schema?.properties ?? {}) as Readonly<Record<string, { readonly default?: unknown } | undefined>>;
+  return Object.entries(block).every(([key, value]) => value === undefined || INSTANCE_ONLY_KEYS.has(key)
+    || (Object.hasOwn(properties, key) && isDeepStrictEqual(value, properties[key]?.default)));
 }
 
 /**

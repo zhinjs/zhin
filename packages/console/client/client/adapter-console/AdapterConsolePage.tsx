@@ -1716,8 +1716,9 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       const tpl = activeConnectionMode.callbackUrlTemplate;
       const rawPath = (addValues[tpl.pathField] ?? '').trim() || tpl.fallbackPath;
       const normalizedPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
-      const hostPart = typeof location !== 'undefined' && location.host ? location.host : 'localhost:8086';
-      const previewUrl = `${tpl.protocol === 'ws' ? 'ws' : 'http'}://${hostPart}${normalizedPath}`;
+      // The bot Host, not the site the Console page is served from.
+      const base = getApiBase() || 'http://localhost:8086';
+      const previewUrl = `${tpl.protocol === 'ws' ? base.replace(/^http/iu, 'ws') : base}${normalizedPath}`;
       return (
         <NoticeBlock
           tone="info"

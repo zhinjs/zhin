@@ -13,7 +13,7 @@ import {
   Segmented,
   WorkbenchDrawer,
 } from '@zhin.js/ui';
-import { copyTextSafe, generateSecureToken, previewCallbackUrl } from './rpc.js';
+import { copyTextSafe, generateSecureToken, isLoopbackUrl, previewCallbackUrl } from './rpc.js';
 import type { Onebot12AccountFormValues, Onebot12ConnectionMode, Onebot12EditorState } from './types.js';
 
 export interface AccountDialogProps {
@@ -332,6 +332,11 @@ export function Onebot12AccountForm({
               {copiedKey === 'cb' ? t('已复制') : t('复制回调地址')}
             </Button>
           </div>
+          {isLoopbackUrl(liveCallbackPreview) ? (
+            <p className="text-label text-muted-foreground">
+              {t('这个地址只有机器人所在的电脑能连上。对方装在另一台机器或 Docker 里时，请换成机器人所在机器的 IP，并把 http.host 改成 0.0.0.0')}
+            </p>
+          ) : null}
         </ContentStack>
       ) : null}
 
@@ -373,6 +378,11 @@ export function Onebot12AccountForm({
               {copiedKey === 'cb' ? t('已复制') : t('复制回调地址')}
             </Button>
           </div>
+          {isLoopbackUrl(liveCallbackPreview) ? (
+            <p className="text-label text-muted-foreground">
+              {t('这个地址只有机器人所在的电脑能连上。对方装在另一台机器或 Docker 里时，请换成机器人所在机器的 IP，并把 http.host 改成 0.0.0.0')}
+            </p>
+          ) : null}
         </ContentStack>
       ) : null}
 

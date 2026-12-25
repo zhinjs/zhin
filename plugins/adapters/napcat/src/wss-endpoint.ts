@@ -16,6 +16,7 @@ import {
 import { verifyProtocolAccessToken, type HttpHost, type WsConnection } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
+import { createOneBotConnectionHealth, oneBotPeerRefusal, type OneBotConnectionHealth } from '@zhin.js/adapter/onebot';
 import { createNapCatEndpointManagement } from './endpoint-management.js';
 import { createNapcatSelfProfile } from './self-profile.js';
 import {
@@ -46,6 +47,8 @@ import { socketOfConnection, type NapCatWsSocket } from './ws-types.js';
 export interface NapCatWssEndpointOptions {
   readonly id: CapabilityId;
   readonly signal?: AbortSignal;
+  /** Ask `get_status` after connecting and while the account is offline (enabled by the Adapter factory). */
+  readonly probeLoginInfo?: boolean;
   readonly http: HttpHost;
   readonly config: NapCatWssConfig;
 }
@@ -60,6 +63,7 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
   readonly #control: EndpointControl = createNapCatEndpointControl(request => this.requestApi(request), (id, signal) => this.#recallMessage(id, signal));
   readonly #content = createNapCatContentPort(request => this.requestApi(request));
   readonly #connectionLifecycle: EndpointLifecycle;
+  readonly #health: OneBotConnectionHealth;
   #wsRelease?: () => void;
   #connectionTask = Promise.resolve();
   #open = false;
@@ -70,7 +74,13 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
     super({ config: options.config, signal: options.signal });
     this.#logger = getAdapterLogger('napcat', options.config.id);
     this.#options = options;
-    const readTransportState = () => this.#transportState;
+    this.#health = createOneBotConnectionHealth({
+      peer: 'NapCat',
+      ...(options.probeLoginInfo ? { query: () => this.requestApi({ action: 'get_status' }) } : {}),
+      log: (level, fields) => this.#logger[level](formatCompact({ ...fields, endpoint: options.config.id })),
+    });
+    const readTransportState = () => this.#health.transportState(this.#transportState);
+    const readConnectionIssue = () => this.#health.issue;
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       start: () => this.#start(), open: () => this.#openEndpoint(),
@@ -79,6 +89,7 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
       management: this.#management, control: this.#control, content: this.#content,
       profile: createNapcatSelfProfile(this, id => this[endpointSpec].reportSelfUserId(id)),
       get transportState() { return readTransportState(); },
+      get connectionIssue() { return readConnectionIssue(); },
     });
     this.on('event', event => {
       void this[endpointSpec].events.run(() => this.#admit(event)).catch((error: unknown) => {
@@ -153,6 +164,7 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
     this.#wsRelease = undefined;
     await this.#connectionTask;
     await this.#connectionLifecycle.stop();
+    this.#health.disconnected();
     this.rpc.disconnect();
     this.#inboundDeduper.clear();
     this.transportSocket = undefined;
@@ -247,11 +259,13 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
       return;
     }
     if (!verifyProtocolAccessToken(this.#options.config.access_token, connection)) {
+      this.#health.refused(oneBotPeerRefusal(this.#options.config.access_token, connection));
       connection.close(4003, 'Unauthorized');
       return;
     }
     const socket = socketOfConnection(connection);
     await this.#connectionLifecycle.stop();
+    this.#health.disconnected();
     this.rpc.disconnect('Connection replaced');
     await this.#connectionLifecycle.start(async (lifecycleHandle) => {
       this.transportSocket = socket;
@@ -270,7 +284,7 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
       socket.on('message', (data) => {
         if (this.transportSocket !== socket || this.#connectionLifecycle.state === 'closed') return;
         this.#connectionLifecycle.notifyHeartbeatAck();
-        this.rpc.receive(data, event => this.ingest(event));
+        this.rpc.receive(data, event => { if (!this.#health.observe(event)) this.ingest(event); });
       });
       socket.on('error', (error) => {
         if (this.transportSocket !== socket) return;
@@ -280,9 +294,11 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
         if (this.transportSocket !== socket) return;
         this.transportSocket = undefined;
         this.rpc.disconnect();
+        this.#health.disconnected();
         lifecycleHandle.notifyClosed(new Error('NapCat reverse WebSocket closed'));
       });
     });
+    if (this.transportSocket === socket) this.#health.connected();
     this.#logger.debug(formatCompact({
       endpoint: this.#options.config.id,
       mode: 'wss',

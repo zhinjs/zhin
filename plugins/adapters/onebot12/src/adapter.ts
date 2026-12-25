@@ -12,6 +12,11 @@ export class Onebot12Adapter extends Adapter<OneBot12WsEndpoint | OneBot12WssEnd
   constructor(context: AdapterContext<OneBot12EndpointConfig>) { super(); this.#context = context; }
   override get configurationIdentityFields(): readonly string[] { return ['id', 'platform', 'userId']; }
   override get configurationIdentityProbeFields(): readonly string[] { return ['connection', 'access_token', 'url', 'api_url']; }
+  /** A reverse connection's token only protects this side's listener; it never selects the account. */
+  protected override identityRelevantFields(previous: Readonly<Record<string, unknown>>, next: Readonly<Record<string, unknown>>,
+    changedFields: readonly string[]): readonly string[] {
+    return previous.connection === 'wss' && next.connection === 'wss' ? [] : changedFields;
+  }
   override get configurationUpdateFields(): readonly string[] {
     return ['connection', 'url', 'path', 'api_url', 'access_token', 'reconnect_interval', 'heartbeat_interval'];
   }
