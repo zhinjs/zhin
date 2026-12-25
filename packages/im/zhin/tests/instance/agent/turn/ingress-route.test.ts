@@ -101,7 +101,7 @@ describe('AgentTurnIngressRoute', () => {
       ingress: { read } as never,
       agent: { service: {
         getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', mcpServers: [] }) }),
-        getTriggerConfig: () => ({ enabled: true }), getAgentConfig: () => ({}),
+        getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true }), getAgentConfig: () => ({}),
       }, agent: {} } as never,
     });
     return { read, executeLeased, inspectGroupMember, snapshots, reply, inference,
@@ -204,7 +204,7 @@ describe('AgentTurnIngressRoute', () => {
       agent: {
         service: {
           getBindingRegistry: () => ({ requireZhinBinding: () => binding }),
-          getTriggerConfig: () => ({ enabled: true }),
+          getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true }),
           getAgentConfig: () => ({}),
         },
         agent: {},
@@ -319,7 +319,7 @@ function progressiveIngress(options: {
     ingress: { read: async () => ({ agents: [], tools: [] }) } as never,
     agent: { service: {
       getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', mcpServers: [] }) }),
-      getTriggerConfig: () => ({ enabled: true }), getAgentConfig: () => ({ mailbox: { merge: { enabled: false } } }),
+      getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true }), getAgentConfig: () => ({ mailbox: { merge: { enabled: false } } }),
       imageAssets: { ownsUrl: flow.ownsUrl },
     }, agent: { getControlPlane: () => flow.control } } as never,
   });
@@ -530,7 +530,7 @@ function localizedIngress(options: { prefix?: string; locale?: 'zh-CN' | 'en'; t
     ingress: { read: async () => ({ agents: [], tools: [] }) } as never,
     agent: { service: {
       getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', mcpServers: [] }) }),
-      getTriggerConfig: () => ({ enabled: options.enabled ?? false, errorTemplate: options.errorTemplate }),
+      getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: options.enabled ?? false, errorTemplate: options.errorTemplate }),
       getAgentConfig: () => ({ execApprovalMode: 'ask' }),
     }, agent: {} } as never,
   });
@@ -704,7 +704,7 @@ describe('personal Session IM ingress', () => {
       agent: {
         service: {
           getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', mcpServers: [] }) }),
-          getTriggerConfig: () => ({ enabled: true,
+          getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true,
             ...(options.events ? { sceneEvents: { conversations: ['*'] } } : {}),
             ...(options.ambient ? { ambient: { conversations: ['*'], quietMs: 0, cooldownMs: 0, judgeIntervalMs: 0 } } : {}),
           }),
@@ -1045,7 +1045,7 @@ describe('inbound message outcomes from the Agent ingress (ADR 0061 P2)', () => 
       agent: {
         service: {
           getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', mcpServers: [] }) }),
-          getTriggerConfig: () => ({ enabled: true, ...trigger }),
+          getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true, ...trigger }),
           getAgentConfig: () => ({ mailbox: { merge: { enabled: false, quietMs: 0, maxWaitMs: 0 } } }),
         },
         agent: { archiveSession: vi.fn(async () => true), appendSessionEvents: vi.fn(async () => true) },
@@ -1331,14 +1331,83 @@ describe('chat clear command through the Agent ingress (#1250)', () => {
     } finally { await f.close(); }
   });
 
-  it('does not consult ai.access (no IM ingress path enforces it): the clear acts wherever the bot answers you', async () => {
-    for (const access of [{ mode: 'closed' }, { mode: 'whitelist', users: ['someone-else'] }, { mode: 'whitelist', users: ['alice'] }]) {
+  it('clears only for senders ai.access lets use the AI', async () => {
+    for (const [access, cleared] of [
+      [{ mode: 'closed' }, false], [{ mode: 'whitelist', users: ['someone-else'] }, false], [{ mode: 'whitelist', users: ['alice'] }, true],
+    ] as const) {
       const f = clearFixture({ access });
       try {
-        expect((await f.run('/clear')).record).toMatchObject({ outcome: 'cleared' });
-        expect(f.archiveSession).toHaveBeenCalledOnce();
+        const { record } = await f.run('/clear');
+        expect(record).toMatchObject(cleared ? { outcome: 'cleared' } : { outcome: 'not_addressed', reason: 'clear_command' });
+        expect(f.archiveSession).toHaveBeenCalledTimes(cleared ? 1 : 0);
+        // The Root `reset` command of a sender without a chat role follows the same rule.
+        expect((await f.spine('/reset')).record.outcome).toBe(cleared ? 'command_replied' : 'not_addressed');
+        expect(f.archiveSession).toHaveBeenCalledTimes(cleared ? 2 : 0);
       } finally { await f.close(); }
     }
+  });
+
+  describe('ai.access', () => {
+    const cases = [
+      // access, chat, sender, allowed
+      [{}, 'private', 'alice', true],
+      [{ mode: 'open', users: ['x'] }, 'group', 'alice', true],
+      [{ mode: 'closed', users: ['alice'], groups: ['GROUP'] }, 'private', 'alice', false],
+      [{ mode: 'closed', users: ['alice'], groups: ['GROUP'] }, 'group', 'alice', false],
+      [{ mode: 'whitelist', users: ['alice'] }, 'private', 'alice', true],
+      [{ mode: 'whitelist', users: ['alice'] }, 'group', 'alice', true],
+      [{ mode: 'whitelist', users: ['alice'] }, 'private', 'bob', false],
+      [{ mode: 'whitelist', users: ['alice'] }, 'group', 'bob', false],
+      [{ mode: 'whitelist', groups: ['GROUP'] }, 'group', 'bob', true],
+      [{ mode: 'whitelist', groups: ['GROUP'] }, 'private', 'bob', false],
+      [{ mode: 'whitelist' }, 'private', 'alice', false],
+      [{ mode: 'whitelisted' }, 'private', 'alice', false],
+    ] as const;
+
+    it.each(cases)('%j in a %s chat from %s: allowed %s', async (access, chat, sender, allowed) => {
+      const conversation = chat === 'group' ? groupChat : privateChat;
+      const groups = 'groups' in access ? { groups: [groupChat.id] } : {};
+      const f = clearFixture({ access: { ...access, ...groups } });
+      try {
+        const { record, $reply, handled } = await f.run('hello', { conversation, sender, ...(chat === 'group' ? { mentioned: true } : {}) });
+        expect(f.executeLeased).toHaveBeenCalledTimes(allowed ? 1 : 0);
+        if (allowed) return;
+        expect(handled).toBe(true);
+        const closed = access.mode !== 'whitelist';
+        expect(record).toMatchObject({ outcome: 'filtered_by_policy', reason: closed ? 'ai_access_closed' : 'ai_access_not_listed', reply: chat === 'private' ? 'yes' : 'no' });
+        expect($reply).toHaveBeenCalledTimes(chat === 'private' ? 1 : 0);
+      } finally { await f.close(); }
+    });
+
+    it('answers a private chat with denyMessage, and not at all while outbound is stopped', async () => {
+      const access = { mode: 'closed', denyMessage: 'no AI here' };
+      const f = clearFixture({ access });
+      try {
+        expect(JSON.stringify((await f.run('hello')).$reply.mock.calls)).toContain('no AI here');
+      } finally { await f.close(); }
+      const stopped = clearFixture({ access, control: { gate: () => ({ blocked: false }),
+        outboundGate: () => ({ blocked: true, switch: 'read_only', level: 'scene', reasonCode: 'control_read_only', outcome: 'deny' }) } });
+      try {
+        const { record, $reply } = await stopped.run('hello');
+        expect($reply).not.toHaveBeenCalled();
+        expect(record).toMatchObject({ outcome: 'filtered_by_policy', reply: 'no' });
+      } finally { await stopped.close(); }
+    });
+
+    it('never judges an interjection or opens a live-room turn for someone it refuses', async () => {
+      const access = { mode: 'whitelist', users: ['someone-else'] };
+      const ambient = clearFixture({ access, trigger: { ambient: { conversations: ['*'], quietMs: 0, cooldownMs: 0, judgeIntervalMs: 0 } } });
+      try {
+        const { record } = await ambient.run('just chatting', { conversation: groupChat });
+        expect(record).toMatchObject({ outcome: 'not_addressed', stage: 'agent_gate' });
+        expect(ambient.executeLeased).not.toHaveBeenCalled();
+      } finally { await ambient.close(); }
+      const live = clearFixture({ access, live: true });
+      try {
+        await live.run('hi streamer', { conversation: groupChat });
+        expect(live.executeLeased).not.toHaveBeenCalled();
+      } finally { await live.close(); }
+    });
   });
 
   it('accepts a mention reported as metadata.mentioned, like the AI trigger', async () => {
@@ -1484,7 +1553,7 @@ describe('chat clear command through the Agent ingress (#1250)', () => {
       projectRoot: '/host-a', runtime: { executeLeased: vi.fn(), ownsLease: (lease: SnapshotLease) => checks.owns(lease) } as never,
       holdsDispatchLease: lease => checks.holds(lease),
       im: {} as never, ingress: {} as never,
-      agent: { service: { getAgentConfig: () => ({}), getTriggerConfig: () => ({}) }, agent: {} } as never,
+      agent: { service: { getAgentConfig: () => ({}), getAccessConfig: () => ({}), getTriggerConfig: () => ({}) }, agent: {} } as never,
     });
     const message = { conversation: groupChat, content: '/reset', endpointId: 'account-a', commandPrefix: '/', locale: 'zh-CN', mentioned: true,
       sender: { id: 'alice' }, message: { conversation: groupChat, id: 'throwing-check' }, $reply: vi.fn() } as unknown as Message;

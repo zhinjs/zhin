@@ -8,7 +8,8 @@ import {
   type ToolInputJsonSchema,
   type ToolExecutionContext,
 } from '@zhin.js/tool';
-import { MAX_EDIT_FILE_SIZE, MAX_READ_FILE_SIZE, isFileStale } from '../security/file-policy.js';
+import { MAX_EDIT_FILE_SIZE, MAX_READ_FILE_SIZE, checkFileAccess, isFileStale } from '../security/file-policy.js';
+import { checkFilePermission, inferFileRole } from '../security/file-role-policy.js';
 import { findActualStringInFile, preserveQuoteStyleInEdit } from './file-edit-quote-utils.js';
 import { walkWorkspaceFiles } from './file-search-scope.js';
 import { INLINE_BINARY_PLACEHOLDER_WRITE_ERROR, containsInlineBinaryPlaceholder } from '../media/inline-binary.js';
@@ -213,7 +214,7 @@ async function grepFiles(input: Record<string, unknown>, context: ToolExecutionC
   const limit = Math.min(Math.max(1, nonNegativeInteger(input.limit, DEFAULT_GREP_MATCHES)), MAX_GREP_MATCHES);
   const stat = await fs.stat(root);
   const files = stat.isDirectory()
-    ? walkWorkspaceFiles(root, workspaceRootOf(context), context.signal)
+    ? readableFiles(walkWorkspaceFiles(root, workspaceRootOf(context), context.signal), context)
     : singleFile(root);
   const matches: string[] = [];
   let bytes = 0;
@@ -276,6 +277,20 @@ function clipLine(line: string): string {
   return line.length > MAX_LINE_CHARS
     ? `${line.slice(0, MAX_LINE_CHARS)}… [line truncated, ${line.length} chars]`
     : line;
+}
+
+/**
+ * A directory search only opens files `read_file` would open for this requester without asking:
+ * the policy layer checked the directory, not each file below it.
+ */
+async function* readableFiles(files: AsyncIterable<string>, context: ToolExecutionContext): AsyncGenerator<string> {
+  const workspaceRoot = workspaceRootOf(context);
+  const role = inferFileRole({ roles: context.principal?.roles as Parameters<typeof inferFileRole>[0]['roles'] });
+  for await (const file of files) {
+    if (!checkFileAccess(file, workspaceRoot).allowed) continue;
+    const permission = checkFilePermission(role, 'read', file);
+    if (permission.allowed && !permission.needsConfirmation && !permission.needsOwnerConfirmation) yield file;
+  }
 }
 
 async function* singleFile(file: string): AsyncGenerator<string> {

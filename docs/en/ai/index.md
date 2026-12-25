@@ -270,7 +270,12 @@ ai:
     denyMessage: AI is not enabled for this conversation.
 ```
 
-Denied DMs get `denyMessage`; denied groups and channels get no reply.
+- `whitelist`: `users` and `groups` combine with OR; matching either is enough. Someone in `users` may use the AI in private chats and in any group; in a group or channel listed in `groups` everyone may. With both lists empty nobody may.
+- `closed`: closed to everyone, the bot owner included.
+- Any other `mode` counts as `closed` and is reported in the startup log; lists without a `mode` have no effect, which the startup log also reports.
+- The owner is not admitted automatically: with `whitelist`, add your own id to `users`.
+
+A refused message starts no model call at all: mentions, private chats, the interjection judge, live rooms and group event wakes (an event has no sender, so only `groups` counts); clearing the context has no effect either. Commands and plugin features are not affected. Denied DMs get `denyMessage`; denied groups and channels get no reply.
 
 ### ai.multimodal.perception
 

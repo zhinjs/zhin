@@ -261,9 +261,9 @@ describe('TurnToolRuntime hard gate', () => {
     const port = scriptedPort([]);
     const execute = vi.fn(async () => 'done');
     const { turn } = fixture({ approval: port });
-    const runtime = new TurnToolRuntime(turn, [tool('set_avatar', execute, 'never')], { approvalQueue: queue });
+    const runtime = new TurnToolRuntime(turn, [tool('group_kick', execute, 'never')], { approvalQueue: queue });
 
-    const pending = runtime.execute('set_avatar', { url: 'https://example.test/a.png' }, 'tu-1');
+    const pending = runtime.execute('group_kick', { user_id: 42 }, 'tu-1');
     await vi.waitFor(() => expect(queue.list({ status: 'pending' })).toHaveLength(1));
     queue.resolve(queue.list({ status: 'pending' })[0]!.id, true, 'op-1');
 
@@ -382,12 +382,12 @@ describe('TurnToolRuntime hard gate × merged turns (ADR 0038 §2)', () => {
   it('asks at most one approval card per merged turn', async () => {
     const queue = new ToolApprovalQueue();
     const audit = auditSink();
-    const capabilities = [tool('group_kick', vi.fn(async () => 'kicked'), 'never'), tool('set_avatar', vi.fn(async () => 'set'), 'never')];
-    const merge = members({ 'user-1': ['group_kick', 'set_avatar'], 'user-2': ['group_kick', 'set_avatar'] });
+    const capabilities = [tool('group_kick', vi.fn(async () => 'kicked'), 'never'), tool('forum_post', vi.fn(async () => 'set'), 'never')];
+    const merge = members({ 'user-1': ['group_kick', 'forum_post'], 'user-2': ['group_kick', 'forum_post'] });
     const runtime = new TurnToolRuntime(fixture({ unattended: true, merge }).turn, capabilities, { approvalQueue: queue, decisionAudit: audit });
     await runtime.execute('group_kick', { user_id: 1, onBehalfOf: 'user-2' }, 'tu-1');
     // A different category, so only the per-turn cap can stop it.
-    const second = await runtime.execute('set_avatar', { url: 'x', onBehalfOf: 'user-1' }, 'tu-2');
+    const second = await runtime.execute('forum_post', { url: 'x', onBehalfOf: 'user-1' }, 'tu-2');
     expect(second).toMatchObject({ status: 'denied' });
     expect(queue.list({ status: 'pending' })).toHaveLength(1);
     expect(audit.records.at(-1)).toMatchObject({ reasonCode: 'tool_hard_gate_latched', payload: { cap: 'turn', maxCardsPerTurn: 1 } });

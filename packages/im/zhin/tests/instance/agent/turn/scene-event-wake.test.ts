@@ -1,3 +1,4 @@
+import type { AIAccessConfig } from '@zhin.js/core';
 import { runtimeSceneTaskSessionKey } from '@zhin.js/agent/runtime';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryConversationEventStore, type ConversationEvent, type ConversationRef } from '@zhin.js/im';
@@ -89,7 +90,7 @@ describe('SceneEventWake (debounce + rate limit)', () => {
   });
 });
 
-function harness(options: { conversations?: string[]; sessions?: SessionProfileStore; projectRoot?: string } = {}) {
+function harness(options: { conversations?: string[]; access?: AIAccessConfig; sessions?: SessionProfileStore; projectRoot?: string } = {}) {
   const clock = fakeTimers();
   const store = new MemoryConversationEventStore();
   const executeTurn = vi.fn(async (_request: TurnRequest) => ({ status: 'completed' as const }));
@@ -103,6 +104,7 @@ function harness(options: { conversations?: string[]; sessions?: SessionProfileS
     commitConversationContext,
     onSpoke,
     triggerConfig: () => ({ sceneEvents: { conversations: options.conversations ?? ['icqq:g1'] } }),
+    accessConfig: () => options.access,
     reader: () => store,
     sessions: () => options.sessions,
     deliver,
@@ -223,6 +225,17 @@ describe('SceneEventIngress (wake contract)', () => {
     expect(await off.emit(ev('member.joined', { member: { id: 'u1' } }))).toBe('disabled');
     await off.clock.advance(10_000);
     expect(off.executeTurn).not.toHaveBeenCalled();
+  });
+
+  it('never wakes a scene ai.access refuses', async () => {
+    for (const [access, woken] of [
+      [{ mode: 'closed', groups: [group.id] }, false], [{ mode: 'whitelist', users: ['u1'] }, false], [{ mode: 'whitelist', groups: [group.id] }, true],
+    ] as const) {
+      const f = harness({ access: { ...access, ...('groups' in access ? { groups: [...access.groups] } : {}), ...('users' in access ? { users: [...access.users] } : {}) } });
+      expect(await f.emit(ev('member.joined', { member: { id: 'u1' } }))).toBe(woken ? 'scheduled' : 'disabled');
+      await f.clock.advance(10_000);
+      expect(f.executeTurn).toHaveBeenCalledTimes(woken ? 1 : 0);
+    }
   });
 
   it('keeps each personal cursor independent of scene-task consumption', async () => {

@@ -54,6 +54,25 @@ describe('native file ToolFeatures', () => {
       .resolves.toBe('export const created = true;\n');
   });
 
+  it('searches a directory without opening files the requester may not read', async () => {
+    const workspace = await tempWorkspace();
+    await writeFiles(workspace, {
+      'zhin.config.yml': 'marker: config\n', 'ai.plan.yml': 'marker: plan\n', '.env': 'marker=env\n', 'notes.md': 'marker: notes\n',
+    });
+    const grep = (roles: readonly string[]) => createIndex().execute({ requester: rootPluginId(), name: 'grep',
+      input: { path: workspace, pattern: 'marker' },
+      invocation: { ...createInvocation(workspace), principal: { subjectId: 'u', roles } } });
+    for (const roles of [[], ['user'], ['trusted'], ['admin', 'trusted']]) {
+      const output = String(await grep(roles));
+      expect(output).toContain('notes.md');
+      expect(output).not.toMatch(/config|plan|env/u);
+    }
+    const owner = String(await grep(['owner']));
+    expect(owner).toMatch(/zhin\.config\.yml/u);
+    expect(owner).toMatch(/ai\.plan\.yml/u);
+    expect(owner).not.toContain('.env');
+  });
+
   it('refuses to write an inline-binary placeholder from a tool result into a file (#1250 batch 29)', async () => {
     const workspace = await tempWorkspace();
     const original = 'body { background: url(data:image/png;base64,iVBORw0KGgo=); }\n';
