@@ -7,8 +7,9 @@ import { readdirSync, readFileSync, type Dirent } from 'node:fs';
 import { join, sep } from 'node:path';
 import { CONVENTION_FEATURE_PACKAGES, conventionDirectoryFeatures } from './convention-features.js';
 
+// Not components/: React components of the plugin's pages live there too and export themselves.
 const CODE_DIRECTORIES = [
-  'commands', 'components', 'middlewares', 'handlers', 'schedules', 'tools', 'prompt-sections', 'mcps', 'adapters', 'pages',
+  'commands', 'middlewares', 'handlers', 'schedules', 'tools', 'prompt-sections', 'mcps', 'adapters', 'pages',
 ] as const;
 const CODE_FILE = /\.(?:tsx?|[cm]?js|jsx)$/u;
 const NOT_AN_ENTRY = /\.d\.ts$|\.(?:test|spec)\./u;
@@ -56,8 +57,9 @@ function collectMisplaced(packageRoot: string, directory: string, found: Misplac
       collectMisplaced(packageRoot, file, found);
     } else if (entry.isFile() && CODE_FILE.test(entry.name) && !NOT_AN_ENTRY.test(entry.name)
       && hasDefaultExport(join(packageRoot, file))) {
-      const extension = /\.[^.]+$/u.exec(entry.name)![0];
-      const name = entry.name.slice(0, -extension.length);
+      const written = /\.[^.]+$/u.exec(entry.name)![0];
+      const name = entry.name.slice(0, -written.length);
+      const extension = written === '.jsx' ? '.tsx' : written;
       const target = nested ? directory : name === 'index' ? `${directory}/<name>` : `${directory}/${name}`;
       found.push(misplaced(file, `${target}/index${extension}`));
     }

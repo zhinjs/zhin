@@ -663,11 +663,12 @@ export class InboundRuntime {
       failure = error;
       // A command may have answered before it threw ("working on it"); anything else that answered has said enough.
       const unanswered = !ledger.replied() || commandFailureOf(error) !== undefined;
-      if (replyError && ledger.addressed && unanswered && this.#mayNoticeError(source)) {
+      if (replyError && ledger.addressed && unanswered && this.#mayNoticeError(errorNoticeKey(source))) {
         try {
           await commandOperation?.stopProgress();
           await replyError();
         } catch (noticeError) {
+          this.#errorNotices.delete(errorNoticeKey(source));
           logger.warn(formatCompact({ op: 'inbound_error_notice_failed', errorId, error: logSafeError(noticeError) }));
         }
       }
@@ -787,13 +788,11 @@ export class InboundRuntime {
   }
 
   /** ADR 0061 decision 4: an addressed message that failed is answered, at most once a minute per conversation. */
-  #mayNoticeError(source: EndpointEvent<IncomingMessage>): boolean {
+  #mayNoticeError(conversation: string): boolean {
     const now = Date.now();
     for (const [key, at] of this.#errorNotices) if (now - at >= ERROR_NOTICE_INTERVAL_MS) this.#errorNotices.delete(key);
-    const { kind, id, threadId } = source.payload.conversation;
-    const key = JSON.stringify([source.endpoint.id, kind, id, threadId]);
-    if (this.#errorNotices.has(key)) return false;
-    this.#errorNotices.set(key, now);
+    if (this.#errorNotices.has(conversation)) return false;
+    this.#errorNotices.set(conversation, now);
     return true;
   }
 
@@ -971,6 +970,11 @@ function logSafeStack(failure: unknown): string | undefined {
   if (!(failure instanceof Error) || !failure.stack) return undefined;
   const frames = failure.stack.split('\n').filter((line) => /^\s+at /u.test(line)).slice(0, MAX_LOGGED_STACK_FRAMES);
   return frames.length ? redactSecretText(frames.join('\n')) : undefined;
+}
+
+function errorNoticeKey(source: EndpointEvent<IncomingMessage>): string {
+  const { kind, id, threadId } = source.payload.conversation;
+  return JSON.stringify([source.endpoint.id, kind, id, threadId]);
 }
 
 /** Tell a handed-off Endpoint its event was accepted; its callback can never fail the message. */

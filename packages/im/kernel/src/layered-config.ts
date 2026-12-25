@@ -628,7 +628,13 @@ export function operationPluginConfig(snapshot: RuntimeSnapshot, owner: PluginId
   if (cached.values.has(id)) return cached.values.get(id);
   const plugin = featureInstancePath(owner);
   const overrides = readStoredFeatureOverrides(reader, plugin, key);
-  const conversation = parseFeatureResolutionKey(key).conversation === undefined ? undefined : featureConversationEntry(reader.get(plugin, key));
+  let conversation: FeatureOverrideEntry | undefined;
+  try {
+    if (parseFeatureResolutionKey(key).conversation !== undefined) conversation = featureConversationEntry(reader.get(plugin, key));
+  } catch {
+    // An account id that cannot be part of a key (it contains `/`) has no overrides, as for the feature gate.
+    return global;
+  }
   const value = !overrides.adapters && !overrides.endpoints && !conversation ? global
     : resolveLayeredConfig({ global, overrides, key, ...(conversation ? { conversation } : {}) }).value;
   if (cached.values.size >= 20_000) cached.values.clear();

@@ -141,20 +141,20 @@ function strippedTypeScriptModule(url: string, context: LoadContext): LoadResult
   return source === undefined ? undefined : { format: 'module', source, shortCircuit: true };
 }
 
-/** TypeScript that stripping types cannot load (enums, parameter properties): compiled with esbuild if the project has it. */
+/** TypeScript that stripping types may not load ({@link needsCompiler}): compiled with esbuild if the project has it. */
 function compiledTypeScriptModule(url: string, context: LoadContext): LoadResult | undefined {
   if (context.format !== 'module-typescript') return undefined;
   const filePath = localSourcePath(url, /\.m?ts$/u);
-  if (filePath === undefined || isStripTypesCompatible(filePath) || !loadEsbuildFor(filePath)) return undefined;
+  if (filePath === undefined || !needsCompiler(filePath) || !loadEsbuildFor(filePath)) return undefined;
   return { format: 'module', source: transpileSource(filePath, readFileSync(filePath, 'utf8'))!, shortCircuit: true };
 }
 
 /** JavaScript of a local source as the load hook serves it, or `undefined` when nothing here can compile it. */
 export function transpileSource(filePath: string, source: string): string | undefined {
   if (/\.[jt]sx$/u.test(filePath)) return transpileJsxSource(filePath, source, filePath.endsWith('.tsx') ? 'tsx' : 'jsx');
-  if (isStripTypesCompatible(filePath)) return cachedTypeStrip(filePath, source);
-  const esbuild = loadEsbuildFor(filePath);
-  return esbuild === null ? undefined : cachedTranspile(filePath, source, JSON.stringify(['ts', jsxCompilerIdentity(filePath)]), () => (
+  const esbuild = needsCompiler(filePath) ? loadEsbuildFor(filePath) : null;
+  if (esbuild === null) return isStripTypesCompatible(filePath) ? cachedTypeStrip(filePath, source) : undefined;
+  return cachedTranspile(filePath, source, JSON.stringify(['ts', jsxCompilerIdentity(filePath)]), () => (
     esbuild.transformSync(source, { loader: 'ts', format: 'esm', target: 'node22', sourcemap: false, sourcefile: filePath }).code
   ));
 }
@@ -531,7 +531,8 @@ function firstExistingTypeScript(
   // compiled file imports its compiled siblings: an unchanged `index` would bring in a stale `shared`.
   const libCandidate = compiledLibPath(resolvedJs);
   if (libCandidate && fileMtimeMs(libCandidate) !== undefined
-    && (tsCandidate === undefined || !usesPackageSource(resolvedJs, tsCandidate, parentURL))) {
+    && (tsCandidate === undefined
+      || !(usesPackageSource(resolvedJs, tsCandidate, parentURL) || isLoadableChange(tsCandidate, libCandidate)))) {
     return pathToFileURL(libCandidate).href;
   }
   return tsCandidate ? pathToFileURL(tsCandidate).href : undefined;
@@ -564,14 +565,23 @@ function usesPackageSource(jsPath: string, tsPath: string, parentURL: string | u
   const known = packageSourceDecisions.get(sourceRoot);
   if (known && known.revision === revision) return known.source;
   const stale = staleSources(sourceRoot);
-  const source = stale.length > 0
-    && (loadEsbuildFor(tsPath) !== null || sourceFiles(sourceRoot).every(isStripTypesCompatible));
+  // A package that has a build was written for a compiler, so only one can load all of its sources.
+  // Decorators keep the build: which kind they are, and their metadata, is up to the package's tsconfig.
+  const source = stale.length > 0 && loadEsbuildFor(tsPath) !== null && !sourceFiles(sourceRoot).some(usesDecorators);
   if (stale.length > 0 && !source) {
-    process.emitWarning(`${stale[0]} is newer than its build, but the package needs a build or esbuild to load; the old build is used.`,
+    process.emitWarning(`${stale[0]} is newer than its build; build the package again, or parts of it stay as they were.`,
       { type: 'ZhinModuleRuntimeWarning', code: 'ZHIN_STALE_PLUGIN_BUILD' });
   }
   if (revision !== undefined) packageSourceDecisions.set(sourceRoot, { revision, source });
   return source;
+}
+
+/** Without a compiler for the package: a changed file that loads on its own. */
+function isLoadableChange(tsPath: string, libPath: string): boolean {
+  if (isCiEnvironment() || tsPath.split(sep).includes('node_modules')) return false;
+  const changed = fileMtimeMs(tsPath);
+  const built = fileMtimeMs(libPath);
+  return changed !== undefined && built !== undefined && changed > built && isStripTypesCompatible(tsPath);
 }
 
 /** Sources changed after the file they were compiled to. */
@@ -594,6 +604,28 @@ function sourceFiles(directory: string): readonly string[] {
   }
 }
 
+/**
+ * Whether the file goes through the compiler when there is one: its syntax demands it, or its package
+ * has a build. Such a package may import a type without `type`, which only a compiler removes.
+ */
+function needsCompiler(tsPath: string): boolean {
+  if (!isStripTypesCompatible(tsPath)) return true;
+  const compiled = compiledLibPath(tsPath);
+  if (compiled === undefined) return false;
+  const marker = `${sep}src${sep}`;
+  return fileMtimeMs(join(tsPath.slice(0, tsPath.lastIndexOf(marker)), 'lib')) !== undefined;
+}
+
+function usesDecorators(tsPath: string): boolean {
+  try {
+    return DECORATOR.test(readFileSync(tsPath, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+const DECORATOR = /^[ \t]*@[A-Za-z_$][\w$.]*[ \t]*(?:\(|\r?$|[A-Za-z_$])|\bconstructor\s*\([^{]*?@[A-Za-z_$]/mu;
+
 /** Whether Node can load the file by only stripping its types. */
 function isStripTypesCompatible(tsPath: string): boolean {
   if (tsPath.endsWith('.tsx')) return false;
@@ -601,7 +633,8 @@ function isStripTypesCompatible(tsPath: string): boolean {
     const source = readFileSync(tsPath, 'utf8');
     if (/(?:^|[\s;{}])(?:export\s+)?(?:const\s+)?enum\s+[A-Za-z_$]/u.test(source)) return false;
     if (/(?:^|[\s;{}])(?:export\s+)?namespace\s+[A-Za-z_$]/u.test(source)) return false;
-    if (/\bconstructor\s*\([^)]*\b(?:private|protected|public|readonly)\s+/u.test(source)) return false;
+    if (/\bconstructor\s*\((?:[^{}]|\{[^}]*\})*?\b(?:private|protected|public|readonly)\s+/u.test(source)) return false;
+    if (DECORATOR.test(source)) return false;
     return true;
   } catch {
     return false;

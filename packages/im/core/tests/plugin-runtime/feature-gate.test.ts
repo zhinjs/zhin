@@ -233,5 +233,7 @@ describe('config of a command, middleware and handler (ADR 0050)', () => {
     expect(await run('A')).toEqual([`command:${inA}`, `middleware:${inA}`, `handler:${inA}`]);
     expect(await run('B')).toEqual([`command:${inB}`, `middleware:${inB}`, `handler:${inB}`]);
     expect(createCapabilityContext({ snapshot, ownerId: rss }).config).toBe(global);
+    // An account id that cannot be part of a conversation key has no overrides, and still works.
+    expect(createCapabilityContext({ snapshot, ownerId: rss, input: message('ep:https://x/y', 'hi') }).config).toBe(global);
   });
 });

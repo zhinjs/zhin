@@ -173,6 +173,8 @@ describe('convention diagnostics', () => {
       'commands/other/main.ts': 'const a = 1;\nexport { a as default };',
       'command/typo/index.ts': 'export default 1;',
       'tools/index.ts': 'export default 1;',
+      'tools/view/index.jsx': 'export default 1;',
+      'components/Button.tsx': 'export default 1;',
       'commands/shared.ts': 'export const helper = 1;',
       'commands/ok/index.ts': 'export default 1;',
       'commands/ok/parse.ts': 'export default 1;',
@@ -188,6 +190,7 @@ describe('convention diagnostics', () => {
       { file: 'commands/other/main.ts', expected: 'commands/other/index.ts' },
       { file: 'command/typo/index.ts', expected: 'commands/typo/index.ts' },
       { file: 'tools/index.ts', expected: 'tools/<name>/index.ts' },
+      { file: 'tools/view/index.jsx', expected: 'tools/view/index.tsx' },
     ]);
   });
 
