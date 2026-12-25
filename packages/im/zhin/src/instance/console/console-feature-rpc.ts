@@ -51,6 +51,8 @@ export interface FeatureStores {
   readonly overrides: FeatureOverrideStore;
   /** Chat roles (ADR 0056), served by `chat-roles.*`. */
   readonly roles?: import('../chat-roles.js').InstanceChatRoleService;
+  /** Blocked chat users, served by `chat-blocks.*`. */
+  readonly blocks?: import('../chat-blocks.js').ChatBlockStore;
   /** Known recent conversations (keys), newest first; best effort. */
   readonly recentConversations?: (limit: number) => Promise<readonly FeatureRecentConversation[]>;
   /** ADR 0060 §3.3: whether a claim code is open (no global owner yet). */

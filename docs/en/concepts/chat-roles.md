@@ -89,6 +89,23 @@ Management:
 Feature switches and subscriptions are zhin functions, so a platform group owner / admin needs a granted zhin role: an owner sends `role grant @owner admin` in chat, or grants it in the conversation page's **Roles** tab in the Console.
 :::
 
+## Blocking someone {#block}
+
+The bot handles nothing a blocked person sends: no command, plugin or AI turn, and no reply; their pokes and reactions are ignored too. The messages are still recorded and visible in the Console, but the AI never sees them as group background.
+
+- Chat: `block <@someone|user id> [conversation|endpoint|adapter|global]` / `拉黑 …`, `unblock <@someone|user id>` / `取消拉黑 …`, and a bare `block` lists who is blocked. In-chat self-service does not have to be on.
+- Console: the blocklist on the **Chat members** page (`chat-blocks.list|add|remove`, needs `iam.manage` covering the scope).
+
+Rules:
+
+- Blocking in chat needs the `admin` or `owner` role at that scope. Without one named, the widest scope you manage is used: globally for an owner, this group only for a zhin admin of the group.
+- You cannot block yourself or an owner; blocking an admin takes an owner. Someone granted `owner` after being blocked is answered again.
+- A global block covers the person's identities on every platform; other scopes cover only identities on that adapter.
+- Scheduled tasks they created earlier keep running; disable those separately if needed.
+- Blocks are saved in a relational project database (sqlite / mysql / pg); otherwise the reply says "Not saved".
+
+To limit only who may use the AI and keep commands and plugins, use [`ai.access`](../ai/index.md).
+
 ## The single source of "who is an admin" (ADR 0060) {#single-source}
 
 Chat roles (`chat_roles`) are the only source of truth. "Who is an admin" used to live in five places; status and direction:

@@ -934,6 +934,7 @@ export * from './navigation.js';
 export * from './feature.js';
 export * from './session-key.js';
 export * from './chat-roles.js';
+export * from './chat-blocks.js';
 export * from './chat-principals.js';
 export * from './attention.js';
 export * from './gateway.js';

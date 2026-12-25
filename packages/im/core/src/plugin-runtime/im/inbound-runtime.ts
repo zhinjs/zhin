@@ -69,6 +69,16 @@ import {
 
 const logger = getLogger('im.inbound');
 
+/** Decides whether the bot ignores a sender in a conversation (blocked chat users). */
+export type BlockedSenderCheck = (
+  conversation: IncomingMessage['conversation'],
+  sender: MessageSenderRef,
+  snapshot: RuntimeSnapshot,
+) => boolean;
+
+/** Notices a person triggers at the bot: dropped for a blocked actor like their messages. */
+const ACTOR_NOTICE = /\.(?:poke|emoji_reaction)$/u;
+
 interface InboundRuntimeContext {
   readonly commandExecution?: CommandExecutionBudget;
   runCommandOperation?<T>(controller: CommandOperationController, operation: () => T): T;
@@ -86,6 +96,8 @@ interface InboundRuntimeContext {
   readonly inboundClaim?: (message: Message) => boolean | Promise<boolean>;
   /** One-time secrets (ADR 0060 §3.3 claim code): handled before anything records, logs or routes them. */
   readonly inboundSecret?: InboundSecretGuard;
+  /** Blocked chat users. Absent: nobody is ignored. */
+  readonly blockedSender?: BlockedSenderCheck;
   /** Trusted origin classifier. Absent: messages carry no origin (legacy behavior). */
   readonly originClassifier?: InboundOriginClassifier;
   /** Cross-Endpoint dedup of human group messages. Absent: no dedup. */
@@ -503,6 +515,22 @@ export class InboundRuntime {
           });
           return result;
         }
+        if (this.#isBlocked(conversation, enrichedSender, lease.value)) {
+          await this.#discardSecret(secret);
+          // Kept for the Console, never replayed to the Agent as background.
+          if (input.message) this.context.markInteractionAnswer?.(input.message);
+          ledger.report({ outcome: 'filtered_by_policy', reason: 'sender_blocked', stage: 'ingress' });
+          this.context.publish({
+            direction: 'inbound',
+            conversation,
+            ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
+            contentPreview: previewMessageContent(logContent),
+            ...(segments ? { segments } : {}),
+            ...(input.message?.id ? { messageId: input.message.id } : {}),
+            timestamp: receivedAt,
+          });
+          return result;
+        }
         if (secret) {
           // Handled here alone: no middleware, handler, command, interaction prompt or Agent sees it.
           ledger.enter('command');
@@ -624,6 +652,15 @@ export class InboundRuntime {
       throw error;
     } finally {
       await close();
+    }
+  }
+
+  /** Whether the bot ignores this sender here; a failing check ignores nobody (logged). */
+  #isBlocked(conversation: IncomingMessage['conversation'], sender: MessageSenderRef | undefined, snapshot: RuntimeSnapshot): boolean {
+    if (!this.context.blockedSender || !sender?.id) return false;
+    try { return this.context.blockedSender(conversation, sender, snapshot); } catch (error) {
+      logger.warn(formatCompact({ op: 'blocked_sender_check_failed', error: logSafeError(error) }));
+      return false;
     }
   }
 
@@ -781,6 +818,13 @@ export class InboundRuntime {
       const adapters = requireAdapters(lease.value);
       endpointLease = adapters.acquireInbound(source.endpoint.id, source.client);
       const captured = endpointLease;
+      if (source.name === 'notice.receive' && ACTOR_NOTICE.test(source.payload.name)) {
+        const { conversation, actor } = source.payload as IncomingNotice;
+        if (conversation && this.#isBlocked({ ...conversation, endpoint: { id: source.endpoint.id, adapter: adapters.clientAdapter(source.endpoint.id) } }, actor, lease.value)) {
+          logger.debug(formatCompact({ op: 'blocked_sender_notice', event: source.payload.name }));
+          return;
+        }
+      }
       const operationSignal = AbortSignal.any([lease.stopSignal, captured.signal]);
       const assertActive = () => {
         if (!active) throw new Error('Endpoint event context expired with its generation operation');

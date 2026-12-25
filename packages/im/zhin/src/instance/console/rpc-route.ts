@@ -35,6 +35,7 @@ import { createFeatureRpcContext, dispatchFeatureConsoleRpc } from './console-fe
 
 const IAM_RPC_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
 import { dispatchChatRolesConsoleRpc } from './chat-roles-rpc.js';
+import { dispatchChatBlocksConsoleRpc } from './chat-blocks-rpc.js';
 import { dispatchChatRoleImportsConsoleRpc } from './chat-role-imports-rpc.js';
 import { chatGrantorName, dispatchChatPrincipalsConsoleRpc } from './chat-principals-rpc.js';
 import { simulatedAdapterAliases } from '../chat-role-migration.js';
@@ -221,6 +222,16 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
       });
       if (chatRolesReply) {
         return reply(chatRolesReply.status, chatRolesReply.body, noStore);
+      }
+      const chatBlocksReply = await dispatchChatBlocksConsoleRpc(message, {
+        ...(options.featureStores?.blocks ? { blocks: options.featureStores.blocks } : {}),
+        ...(options.featureStores?.roles ? { roles: options.featureStores.roles } : {}),
+        authorize: request => principalAllows(authorizedPrincipal, CONSOLE_PERMISSIONS.IAM_MANAGE, featureScopeTarget(request.level, request.key)),
+        actor: auditActor(principal),
+        publishEvent: (type, data) => options.hub.publish(type, data),
+      });
+      if (chatBlocksReply) {
+        return reply(chatBlocksReply.status, chatBlocksReply.body, noStore);
       }
       // 「需要你处理」: every item is filtered by what this principal may view.
       const attentionReply = await dispatchAttentionConsoleRpc(message, {

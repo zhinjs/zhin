@@ -342,7 +342,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
   const senderEnricher = createSenderEnricher({ roles: () => featureHost.roles, observe: sighting => featureHost.observe(sighting) });
   // #1250: claim-shaped messages are taken before anything records, logs or routes them; bind
   // messages (`绑定 <码>`) the same way, so neither needs the command prefix.
-  const im = new ImRuntime({ enrichSender: senderEnricher, inboundSecret: combineInboundSecretGuards(
+  const im = new ImRuntime({ enrichSender: senderEnricher, blockedSender: featureHost.blocks.blockedSender, inboundSecret: combineInboundSecretGuards(
     createChatOwnerClaimGuard({ claim: featureHost.claim }),
     ...(featureHost.stores.bindCodes ? [createChatIdentityBindGuard({ codes: featureHost.stores.bindCodes })] : [])) });
   im.loginAssist.configure({ captchaHelperUrl: readConsoleLoginAssistConfig(hostConfig).captchaHelperUrl });

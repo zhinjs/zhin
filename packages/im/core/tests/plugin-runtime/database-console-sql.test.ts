@@ -107,6 +107,7 @@ describe('zhin system tables in Console SQL (#1250 database-system-tables-editab
   it('refuses writes to a system table, its indexes and its sequences', () => {
     for (const [sql, dialect] of [
       ['DELETE FROM chat_roles', 'sqlite'],
+      ['DELETE FROM chat_blocks', 'sqlite'],
       ['UPDATE "Memory_Entries" SET content = 1', 'postgres'],
       ['DROP INDEX agent_messages_session_time', 'sqlite'],
       ['ALTER SEQUENCE chat_roles_id_seq RESTART WITH 1', 'postgres'],
