@@ -12,6 +12,7 @@ import { FileJournalStore } from '../../src/journal/file-journal-store.js';
 import { expandMcpTools } from '../../src/plugin-runtime/agent-runtime.js';
 import { TurnToolExecutionAuthority, TurnToolRuntime } from '../../src/tool/turn-tool-runtime.js';
 import { createNativeLocalAssetsToolFeature } from '../../src/plugin-runtime/native-local-assets-tool.js';
+import { AgentCompactionRuntime } from '../../src/memory/compaction-runtime.js';
 import { AgentResourceHub } from '../../src/resource-hub/index.js';
 import { describe, expect, it, vi } from 'vitest';
 import { getLogger } from '@zhin.js/logger';
@@ -80,6 +81,9 @@ import { AgentCore } from '../../src/core/agent-core.js';
 import { DEFAULT_AGENT_CORE_CONFIG, createDefaultAgentCoreDeps } from '../../src/core/compose-deps.js';
 import { createConversationReferenceCapability } from '../../src/tool/conversation-reference-tool.js';
 import { createProviderHarness, anthropicMessages } from '../../../ai/tests/helpers/provider-harness/index.js';
+import { meterTurnAllowance } from '../../src/spend/allowance-meter.js';
+import type { TurnAllowancePolicy } from '../../src/turn/turn-allowance.js';
+import { ALL, NONE, only } from '@zhin.js/harness';
 import { TurnTraceCollector, type TurnTrace } from '../../src/trace/turn-trace.js';
 
 describe('leased turn model execution', () => {
@@ -1236,6 +1240,7 @@ async function createFixture(access: {
   readonly localAssets?: LocalImageAssetStore;
   readonly mcpResult?: unknown;
   readonly toolResult?: unknown;
+  readonly readOnly?: boolean;
   readonly platforms?: readonly string[];
   readonly scopes?: readonly ('private' | 'group' | 'channel')[];
   readonly currentConversationBotRoles?: readonly string[];
@@ -1845,5 +1850,111 @@ describe('turn trace persistence failures (#1250)', () => {
       await fixture.mcp.stop();
       await store.close();
     }
+  });
+});
+
+describe('delegated turn allowance (A2A caller grant)', () => {
+  const unlimited = { begin: async () => undefined };
+  const lookup = (id: string) => anthropicMessages.reply({ toolCalls: [{ id, name: 'child__lookup', arguments: { value: id } }], usage: { input: 100, output: 10 } });
+
+  /** One turn of the real engine whose model keeps calling `child__lookup`. */
+  async function run(allowance: TurnAllowancePolicy | undefined, options: { readOnly?: boolean; replies?: number; session?: boolean; final?: string; config?: Record<string, unknown> } = {}) {
+    const fixture = await createFixture({ ...(options.readOnly === undefined ? {} : { readOnly: options.readOnly }) });
+    const h = createProviderHarness({ sdk: 'anthropic', meter: meterTurnAllowance(unlimited) });
+    for (let index = 0; index < (options.replies ?? 3); index += 1) h.reply(lookup(`call-${index}`));
+    h.reply(anthropicMessages.reply({ text: options.final ?? 'Final answer.', usage: { input: 100, output: 10 } }));
+    const agent = createTestZhinAgent({ runtime: h.runtime, alias: h.alias, model: h.modelId,
+      config: { outputSchema: false, maxIterations: 8, deferredTools: { alwaysLoadedTools: ['child__lookup'] }, ...options.config }, events: undefined });
+    agent.markMemoryPersistenceReady();
+    const host = asPrivate(agent);
+    const engine = createFullAgentTurnEngine({ host, core: new AgentCore(DEFAULT_AGENT_CORE_CONFIG, createDefaultAgentCoreDeps()),
+      sessionSystem: host.sessionSystem, contextSystem: host.contextSystem });
+    const store = new SnapshotStore(await stateWithModelEngine(fixture.snapshot, context => engine.run(context), agent));
+    const runtime = new AgentRuntime({ coordinator: new AgentTurnCoordinator() }); runtime.attach(store);
+    const request = externalRequest('allowance');
+    const events: string[] = [];
+    try {
+      const outcome = await runtime.execute(fixture.child, { ...request, input: { text: 'Look things up.' },
+        policy: { ...request.policy, ...(options.session ? { conversationPersistence: 'session' as const } : {}), ...(allowance ? { allowance } : {}) } }, selection([]), event => {
+        events.push(event.type === 'tool_denied' ? `${event.type}:${event.policy}` : event.type);
+      });
+      return { outcome, events, requests: h.requests, tools: (h.requests[0]?.body.tools ?? []).map((tool: { name: string }) => tool.name) as string[] };
+    } finally { await agent.dispose(); await fixture.mcp.stop(); await store.close(); }
+  }
+
+  it('leaves a turn without an allowance as it was', async () => {
+    const { outcome, requests, tools } = await run(undefined);
+    expect(outcome.status, JSON.stringify(outcome)).toBe('completed');
+    expect(outcome.allowanceUse).toBeUndefined();
+    expect(requests).toHaveLength(4);
+    expect(tools).toContain('lookup');
+  });
+
+  it('gives the turn only the granted tools and refuses a call to any other', async () => {
+    expect((await run({ tools: only(['child__lookup']) })).tools).toContain('lookup');
+    expect((await run({ tools: ALL })).tools).toContain('lookup');
+    for (const tools of [NONE, only(['other'])]) {
+      const refused = await run({ tools }, { replies: 1 });
+      expect(refused.tools).not.toContain('lookup');
+      expect(refused.events).not.toContain('tool_result');
+    }
+  });
+
+  it('stops before the model request that would pass modelCalls and reports the real use', async () => {
+    const { outcome, requests, events } = await run({ budget: { modelCalls: 2 } });
+    expect(requests).toHaveLength(2);
+    expect(outcome).toMatchObject({ status: 'budget_exceeded', budget: 'modelCalls', allowanceUse: { modelCalls: 2, tokens: 220 } });
+    expect(events.at(-1)).toBe('budget_exceeded');
+  });
+
+  it('stops before the model request that would pass tokens, or never starts', async () => {
+    const free = await run({ budget: { tokens: 1_000_000 } });
+    expect(free.outcome).toMatchObject({ status: 'completed', allowanceUse: { modelCalls: 4, tokens: 440 } });
+    const none = await run({ budget: { tokens: 10 } });
+    expect(none.requests).toHaveLength(0);
+    expect(none.outcome).toMatchObject({ status: 'budget_exceeded', budget: 'tokens', allowanceUse: { modelCalls: 0, tokens: 0 } });
+  });
+
+  it('ends as out of budget when the request for a missing final answer is refused', async () => {
+    const empty = await run({ budget: { modelCalls: 2 } }, { replies: 1, final: '' });
+    expect(empty.requests).toHaveLength(2);
+    expect(empty.outcome).toMatchObject({ status: 'budget_exceeded', budget: 'modelCalls' });
+    for (const autoContinue of ['off', 'on']) {
+      const steps = await run({ budget: { modelCalls: 2 } }, { config: { maxIterations: 2, toolBudget: { autoContinue } } });
+      expect(steps.requests).toHaveLength(2);
+      expect(steps.outcome).toMatchObject({ status: 'budget_exceeded', budget: 'modelCalls' });
+    }
+  });
+
+  it('starts no background history summary after a turn with a budget', async () => {
+    const schedule = vi.spyOn(AgentCompactionRuntime.prototype, 'schedulePostTurnCompaction').mockReturnValue(false);
+    try {
+      await run(undefined, { session: true });
+      expect(schedule).toHaveBeenCalledTimes(1);
+      const { outcome } = await run({ budget: { modelCalls: 10 } }, { session: true });
+      expect(outcome.status).toBe('completed');
+      expect(schedule).toHaveBeenCalledTimes(1);
+    } finally { schedule.mockRestore(); }
+  });
+
+  it('keeps the last model call for the answer instead of a history summary', async () => {
+    const transform = vi.spyOn(AgentCompactionRuntime.prototype, 'transformContext');
+    try {
+      for (const [modelCalls, auto] of [[2, true], [1, false]] as const) {
+        const { outcome } = await run({ budget: { modelCalls } }, { session: true, replies: 0 });
+        expect(outcome.status).toBe('completed');
+        expect(transform.mock.lastCall?.[2].compactionConfig?.auto).toBe(auto);
+        expect(transform.mock.lastCall?.[2].compactionConfig?.enabled).not.toBe(false);
+      }
+    } finally { transform.mockRestore(); }
+  });
+
+  it('counts only tool calls that are not read-only as side effects', async () => {
+    const writes = await run({ budget: { sideEffects: 1 } });
+    expect(writes.events.filter(type => type === 'tool_result')).toHaveLength(1);
+    expect(writes.events.filter(type => type === 'tool_denied:allowance')).toHaveLength(2);
+    expect(writes.outcome).toMatchObject({ status: 'completed', allowanceUse: { sideEffects: 1 } });
+    const reads = await run({ budget: { sideEffects: 0 } }, { readOnly: true });
+    expect(reads.events.filter(type => type === 'tool_result')).toHaveLength(3);
   });
 });

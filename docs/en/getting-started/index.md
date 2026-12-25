@@ -25,7 +25,7 @@ command(
 When you split into folders later, move it to `commands/hi/index.ts` as `export default command(() => ..., { description: 'Say hello' })` — the same call without the name (see [Single-file style](../authoring/conventions.md#single-file)).
 
 Grow only when you need to:
-- **More commands & platforms** → `npm create zhin-app` below (`<10MB` IM core · [IM Bot path](../paths/im-bot.md))
+- **More commands & platforms** → `npm create zhin-app` below (no AI dependencies · [IM Bot path](../paths/im-bot.md))
 - **Add AI** → `npx zhin setup --ai` (paste one API key · [AI overview](../ai/index.md))
 - **Manage groups in a browser** → [Remote Console](https://console.zhin.dev) ([Operator guide](../customer/index.md))
 

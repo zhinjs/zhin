@@ -15,7 +15,7 @@ withDefaults(defineProps<{
     { title: '改代码不用重启', desc: '保存即热重载；正在处理的消息用旧版本跑完，新代码报错时旧版本继续服务，Bot 不会因为一次手滑而掉线。' },
     { title: '零账号也能开发', desc: '内置 Sandbox 模拟聊天窗口，不用申请任何平台账号或模型 Key，就能完整开发和测试。' },
     { title: '浏览器里管理', desc: '打开 <code>console.zhin.dev</code> 填入地址和 Token：发测试消息、看日志、改配置、管插件，无需部署前端。' },
-    { title: 'AI 按需加装', desc: '默认只有不到 10MB 的 IM 核心。运行 <code>npx zhin setup --ai</code> 即可接入大模型、工具、记忆与 MCP。' },
+    { title: 'AI 按需加装', desc: '默认不装任何大模型依赖。运行 <code>npx zhin setup --ai</code> 即可接入大模型、工具、记忆与 MCP。' },
   ],
 })
 </script>

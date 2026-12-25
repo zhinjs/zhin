@@ -11,7 +11,7 @@
 <!-- #region tiers-table -->
 | 档位 | 安装 | 约 production 体积 | 能力 |
 |------|------|-------------------|------|
-| **IM** | `pnpm add zhin.js @zhin.js/cli` + 适配器（如 `@zhin.js/adapter-sandbox`）；`@zhin.js/cli` 提供 `zhin start` 与管理网关 `@zhin.js/gateway`，开发与运行都需要 | **<10MB**（库包） | 内置命令、组件、中间件、定时任务与热重载运行时（按需在 `zhin.config.yml` 挂载适配器与插件，详见 [插件模型](https://zhin.js.org/concepts/plugin-model)） |
+| **IM** | `pnpm add zhin.js @zhin.js/cli` + 适配器（如 `@zhin.js/adapter-sandbox`）；`@zhin.js/cli` 提供 `zhin start` 与管理网关 `@zhin.js/gateway`，开发与运行都需要 | **<10MB**（只算 `zhin.js` 包和它的依赖） | 内置命令、组件、中间件、定时任务与热重载运行时（按需在 `zhin.config.yml` 挂载适配器与插件，详见 [插件模型](https://zhin.js.org/concepts/plugin-model)） |
 | **AI** | `+ @zhin.js/agent @zhin.js/tool zod ai` | +~12–15MB | ZhinAgent、会话、工具、压缩 |
 | **Provider** | `+ @ai-sdk/openai` 等 | 按厂商 | 大模型调用 |
 | **MCP** | `+ @modelcontextprotocol/sdk` | +~数 MB | MCP Client |
@@ -22,7 +22,7 @@
 <!-- #region tiers-table-en -->
 | Tier | Install | ~production size | Capabilities |
 |------|---------|------------------|--------------|
-| **IM** | `pnpm add zhin.js @zhin.js/cli` + an adapter (for example, `@zhin.js/adapter-sandbox`); `@zhin.js/cli` provides `zhin start` and the management gateway `@zhin.js/gateway`, needed in development and in production | **&lt;10MB** (library) | Built-in commands, components, middleware, schedules and hot-reload runtime (mount adapters and plugins on demand in `zhin.config.yml`; see [Plugin model](/en/concepts/plugin-model)) |
+| **IM** | `pnpm add zhin.js @zhin.js/cli` + an adapter (for example, `@zhin.js/adapter-sandbox`); `@zhin.js/cli` provides `zhin start` and the management gateway `@zhin.js/gateway`, needed in development and in production | **&lt;10MB** (`zhin.js` and its dependencies only) | Built-in commands, components, middleware, schedules and hot-reload runtime (mount adapters and plugins on demand in `zhin.config.yml`; see [Plugin model](/en/concepts/plugin-model)) |
 | **AI** | `+ @zhin.js/agent @zhin.js/tool zod ai` | +~12–15MB | ZhinAgent, sessions, tools, compaction |
 | **Provider** | `+ @ai-sdk/openai` etc. | per vendor | LLM calls |
 | **MCP** | `+ @modelcontextprotocol/sdk` | + a few MB | MCP client |

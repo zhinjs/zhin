@@ -25,7 +25,9 @@ import { extractBearerToken, timingSafeEqualString } from './auth.js';
 import { A2AMailboxNonceCache, sharedMailboxNonceCache, type A2AMailboxNonceClaim } from './mailbox-nonce-cache.js';
 import {
   intersectServerNetworkPolicies,
+  resolveInboundToolScope,
   resolveMailboxTurnNetworkPolicy,
+  wallTimeSignal,
   type A2aServerNetworkPolicy,
 } from './propagation.js';
 
@@ -519,6 +521,9 @@ function createAgentHostInboundHandler(
   serverNetworkPolicy?: A2aServerNetworkPolicy,
 ): A2AMailboxInboundHandler {
   return async (mail, grantedBudget) => {
+    if (grantedBudget.modelCalls <= 0 || grantedBudget.tokens <= 0 || grantedBudget.wallMs <= 0) {
+      return { status: 'rejected', content: 'Agent budget exceeded: no budget left', consumed: { modelCalls: 0, tokens: 0 } };
+    }
     const bindingName = mail.to.includes('#') ? mail.to.slice(0, mail.to.indexOf('#')) : mail.to;
     const networkPolicy = resolveMailboxTurnNetworkPolicy(mail.authority.egress, serverNetworkPolicy);
     const outcome = await agentHost.protocol.execute(bindingName, {
@@ -558,13 +563,23 @@ function createAgentHostInboundHandler(
         permissions: [REMOTE_MAIL_ROLE],
         unattended: true,
         network: networkPolicy,
+        // Enforced by the Agent runtime: only these tools exist in the turn, and no model request or
+        // side-effect call is made beyond the grant.
+        allowance: {
+          tools: resolveInboundToolScope(mail.authority.tools),
+          budget: {
+            modelCalls: grantedBudget.modelCalls,
+            tokens: grantedBudget.tokens,
+            sideEffects: grantedBudget.sideEffects,
+          },
+        },
       },
       ports: {},
       intent: { kind: 'new' },
-      signal: AbortSignal.timeout(Math.max(1_000, grantedBudget.wallMs || 30_000)),
+      signal: wallTimeSignal(grantedBudget.wallMs),
     } as never);
 
-    const tokens = outcome.usage?.total_tokens ?? 0;
+    const consumed = outcome.allowanceUse ?? { modelCalls: 1, tokens: outcome.usage?.total_tokens ?? 0 };
     if (outcome.status !== 'completed') {
       const errorText = outcome.status === 'failed'
         ? outcome.error.message
@@ -574,10 +589,7 @@ function createAgentHostInboundHandler(
       return {
         status: outcome.status === 'cancelled' ? 'cancelled' : 'rejected',
         content: errorText,
-        consumed: {
-          modelCalls: 1,
-          tokens: Math.min(tokens, grantedBudget.tokens),
-        },
+        consumed,
       };
     }
 
@@ -590,10 +602,7 @@ function createAgentHostInboundHandler(
     return {
       status: 'completed',
       content: text,
-      consumed: {
-        modelCalls: 1,
-        tokens: Math.min(tokens, grantedBudget.tokens),
-      },
+      consumed,
     };
   };
 }

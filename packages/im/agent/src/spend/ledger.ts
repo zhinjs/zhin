@@ -11,9 +11,8 @@ import {
   type InferenceMeterTicket,
   type ProviderBudgetReason,
 } from '@zhin.js/ai/provider';
-import { estimatePromptTokens } from '../prompt/estimate-tokens.js';
 import { NANO, hasCostLimit, type SpendCustomer, type SpendLimit, type SpendSettings } from './config.js';
-import { costOf, estimateInput, priceOf, reservedOutput, serviceName, type SpendAmount } from './pricing.js';
+import { costOf, estimateInput, priceOf, reservedOutput, serviceName, settledAmount, type SpendAmount } from './pricing.js';
 import { resolveSpendTarget, spendCustomerOf, spendSource } from './target.js';
 
 export const AI_SPEND_TABLE = 'ai_spend_calls';
@@ -369,12 +368,6 @@ function totalUse(sums: Sums): Totals {
 function periodUse(used: Totals | undefined, limit: SpendLimit | undefined): AiSpendPeriodUse {
   return Object.freeze({ cost: (used?.cost ?? 0) / NANO, tokens: used?.tokens ?? 0,
     ...(limit?.cost !== undefined ? { maxCost: limit.cost / NANO } : {}), ...(limit?.tokens !== undefined ? { maxTokens: limit.tokens } : {}) });
-}
-function settledAmount(input: SpendAmount, outcome: Exclude<InferenceMeterOutcome, { kind: 'rejected' }>): { amount: SpendAmount; estimated: boolean } {
-  if (outcome.kind === 'interrupted') return { amount: input, estimated: true };
-  if (outcome.images !== undefined) return { amount: { ...input, images: outcome.images }, estimated: false };
-  if (outcome.usage) return { amount: { ...outcome.usage, images: 0 }, estimated: false };
-  return { amount: { ...input, output: estimatePromptTokens(outcome.text ?? '') }, estimated: true };
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>();

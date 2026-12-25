@@ -33,7 +33,7 @@ withDefaults(defineProps<{
           <a class="zhin-btn zhin-btn--ghost" href="https://github.com/zhinjs/zhin" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
         <div class="zhin-hero__meta">
-          <span>{{ isEn ? 'IM core <10MB' : 'IM 核心 <10MB' }}</span><i></i><span>Node ≥20.19</span><i></i><span>MIT</span>
+          <span>{{ isEn ? 'AI optional' : 'AI 可选' }}</span><i></i><span>Node ≥22.19</span><i></i><span>MIT</span>
         </div>
       </div>
       <div class="zhin-hero__logo">

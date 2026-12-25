@@ -1,5 +1,6 @@
 import {
   createEnvironmentLookup,
+  findPluginFailure,
   findUnsetEnvironmentReferences,
   resolveHostCredentialSource,
   type CapabilityId,
@@ -114,6 +115,7 @@ import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
 import { ALERT_SEND_FEATURE, installAlertSendChannel, startEndpointStateReporter } from './gateway-alert-channel.js';
 import { startupReport } from './startup-report.js';
+import { PluginStartupError, pluginStartupStack } from './plugin-startup-error.js';
 import { createProviderDisplayIndex } from './inference/provider-display.js';
 import {
   ProjectEnvironmentFileSource,
@@ -848,10 +850,17 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     // run the full stop sequence instead of closing HTTP only. The start error wins.
     await control.stop().catch(() => undefined);
     // Annotate schema validation failures with the source config file name.
-    if (configFile && error instanceof ConfigValidationError) {
-      throw new ConfigValidationError(error.issues, configFile);
-    }
-    throw error;
+    const located = configFile && error instanceof ConfigValidationError
+      ? new ConfigValidationError(error.issues, configFile)
+      : error;
+    const failure = findPluginFailure(error);
+    if (!failure) throw located;
+    const named = new PluginStartupError(failure, located);
+    // The CLI prints the message only: the Plugin's stack goes to the log first, so the line that
+    // names the Plugin stays the last one (`zhin status` shows the end of the log).
+    const stack = pluginStartupStack(named);
+    if (stack) options.writeError(`${stack}\n`);
+    throw named;
   }
   // TTY 交互启动：统一走 logger；裸 JSON 留给 --once / 管道（stable-path、脚本）
   const interactiveOutput = interactiveTerminal();

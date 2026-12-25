@@ -3322,7 +3322,7 @@
               "description": "私聊拒绝时的回复文案"
             }
           },
-          "description": "AI 访问控制（平台 AIGC 合规；Endpoint 可用 aiAccess 覆盖）"
+          "description": "AI 访问控制（平台 AIGC 合规）；whitelist 模式下 users 与 groups 命中任一即放行"
         },
         "trigger": {
           "type": [

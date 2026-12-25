@@ -287,7 +287,7 @@ export interface AgentStartupConfig {
      */
     outputSchema?: boolean | 'segments' | Record<string, unknown>;
   };
-  /** AI 访问控制（平台 AIGC 合规；Endpoint 可用 aiAccess 覆盖） */
+  /** AI 访问控制（平台 AIGC 合规）；whitelist 模式下 users 与 groups 命中任一即放行 */
   access?: {
     /** open | closed | whitelist，默认 open */
     mode?: 'open' | 'closed' | 'whitelist';

@@ -48,6 +48,7 @@ import { InferenceSessionManagement } from './session-management.js';
 import { createInferenceTargetsReader, readAgentPurposeTargets, type InferenceTargetsReader } from './targets.js';
 import { createPersonalSessionDirectory } from './session-directory.js';
 import { createCredentialRequestAccess, type CredentialTransportFact } from './request-access.js';
+import { meterTurnAllowance } from '../../spend/allowance-meter.js';
 import { SpendLedger } from '../../spend/ledger.js';
 import { probeLanguageProfile, type InferenceProbeResult } from './probe.js';
 
@@ -459,7 +460,7 @@ export class HostInference {
       repository: this.repository,
       drivers: createSnapshotProviderResolver({ snapshots, lease }),
       resources: this.#resources,
-      meter: this.spend,
+      meter: meterTurnAllowance(this.spend),
       generationIdentity: lease.value,
       credentials: (execution) => access(execution).credentials,
       fetch: (execution) => access(execution).fetch,

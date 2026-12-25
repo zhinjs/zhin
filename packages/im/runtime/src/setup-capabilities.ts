@@ -1,4 +1,5 @@
 import {
+  attributePluginFailure,
   createCapabilitySlot,
   type CapabilityId,
   type CapabilitySlot,
@@ -15,29 +16,33 @@ export function mergeSetupCapabilities(
   rootsByFeature: ReadonlyMap<FeatureId, readonly CapabilityRoot[]>,
 ): void {
   for (const registration of registrations) {
-    const provider = providers.get(registration.feature);
-    const mounted = rootsByFeature.get(registration.feature)?.some(
-      (root) => root.owner === registration.owner,
-    );
-    if (!provider || !mounted) {
-      throw new Error(
-        `Feature ${registration.feature} is not mounted for Plugin ${registration.owner}`,
+    try {
+      const provider = providers.get(registration.feature);
+      const mounted = rootsByFeature.get(registration.feature)?.some(
+        (root) => root.owner === registration.owner,
       );
+      if (!provider || !mounted) {
+        throw new Error(
+          `Feature ${registration.feature} is not mounted for Plugin ${registration.owner}`,
+        );
+      }
+      const definition = provider.authoring.validate(registration.definition, {
+        owner: registration.owner,
+        feature: registration.feature,
+        localName: registration.localName,
+        source: registration.source,
+      });
+      addCapabilitySlot(capabilities, createCapabilitySlot({
+        owner: registration.owner,
+        feature: registration.feature,
+        localName: registration.localName,
+        source: registration.source,
+        definition,
+        origin: 'setup',
+      }));
+    } catch (error) {
+      throw attributePluginFailure(error, { owner: registration.owner, stage: 'setup' });
     }
-    const definition = provider.authoring.validate(registration.definition, {
-      owner: registration.owner,
-      feature: registration.feature,
-      localName: registration.localName,
-      source: registration.source,
-    });
-    addCapabilitySlot(capabilities, createCapabilitySlot({
-      owner: registration.owner,
-      feature: registration.feature,
-      localName: registration.localName,
-      source: registration.source,
-      definition,
-      origin: 'setup',
-    }));
   }
 }
 
@@ -48,9 +53,9 @@ export function addCapabilitySlot(
   const existing = capabilities.get(slot.id);
   if (existing) {
     const sources = existing.source === slot.source ? `twice in ${slot.source}` : `in ${existing.source} and ${slot.source}`;
-    throw new Error(
+    throw attributePluginFailure(new Error(
       `Duplicate ${slot.feature.replace(/^zhin\./u, '')} "${slot.localName}" (${slot.owner}): declared ${sources}; rename or remove one of them`,
-    );
+    ), { owner: slot.owner, stage: 'capability' });
   }
   capabilities.set(slot.id, slot);
 }

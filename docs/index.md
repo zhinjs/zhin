@@ -72,6 +72,9 @@ cd my-bot && pnpm dev
 - 接入 QQ / 微信 / Discord 等平台 → [平台适配器](/adapters/)
 - 接入大模型与工具 → [AI 总览](/ai/)
 - 群主 / 运营无代码管理 → [运营与群管指南](/customer/)
+- 先看看效果 → [1 分钟演示](/getting-started/introduction#demo)
+- 和 Koishi、NoneBot2、AstrBot 比较 → [怎么选](/getting-started/comparison)
+- 提问和讨论 → [GitHub Discussions](https://github.com/zhinjs/zhin/discussions)
 
 </template>
 </ZhinDuo>

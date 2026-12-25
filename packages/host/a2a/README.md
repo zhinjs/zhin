@@ -50,7 +50,7 @@ after the first chunk, and stop producing when the client disconnects.
 
 ## Remote Mailbox Transport (ADR 0048)
 
-When collaborating across processes or machines, `@zhin.js/a2a` provides an authenticated Remote Mailbox transport (`A2AMailboxTransport`, compatible with `@zhin.js/harness` `RemoteMailTransport`). Outbound `Mail` envelopes carry HMAC-SHA256 signatures over canonical `Authority` and granted `Budget` so a remote peer cannot widen authority or exceed its budget grant:
+When collaborating across processes or machines, `@zhin.js/a2a` provides an authenticated Remote Mailbox transport (`A2AMailboxTransport`, compatible with `@zhin.js/harness` `RemoteMailTransport`). Outbound `Mail` envelopes carry HMAC-SHA256 signatures over canonical `Authority` and granted `Budget` so a remote peer cannot widen authority or exceed its budget grant. The receiving Agent's turn only has the granted tools and stops before a model request or side-effect call beyond the grant ([details](../../../docs/en/configuration/index.md#mcp-a2a)):
 
 ```yaml
 a2a:

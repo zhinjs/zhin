@@ -198,6 +198,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
@@ -231,6 +232,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
@@ -254,6 +256,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
@@ -277,6 +280,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
