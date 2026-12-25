@@ -4,7 +4,7 @@
  * A nonce is remembered for as long as its envelope's timestamp stays acceptable, never evicted
  * earlier: a full cache refuses new envelopes instead of forgetting old ones.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
@@ -29,6 +29,11 @@ export interface A2AMailboxNonceCacheOptions {
 }
 
 export class A2AMailboxNonceCache {
+  /**
+   * Names this cache as the only place an envelope may be used: `claim` cannot know what another
+   * cache has seen. New in every process; senders learn the current value from the mailbox.
+   */
+  readonly audience = randomUUID();
   /** Digest of the nonce (its length is up to the peer) → last instant its envelope is acceptable. */
   readonly #expiries = new Map<string, number>();
   readonly #capacity: number;
