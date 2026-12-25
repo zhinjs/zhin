@@ -303,6 +303,7 @@ export function createSceneEventIngress(input: Readonly<{
     projectRoot,
     ...(mailbox ? { mailbox } : {}),
     triggerConfig: () => agent.service.getTriggerConfig(),
+    accessConfig: () => agent.service.getAccessConfig(),
     reader: () => im.conversationEventReader,
     sessions: () => agent.agent.getUserProfiles?.()?.sessions,
     decisionEvents: () => agent.agent.getDecisionEvents?.(),

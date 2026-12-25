@@ -854,6 +854,15 @@ export class AgentTurnIngressRoute implements IngressRoute {
       assistantStatus: options.assistantStatus, ambientEngagement: this.#ambientEngagement(),
       coldField: this.#coldField, audit,
       withInference: (inferInput, run) => this.#withInference(inferInput, run),
+      clearCommand: asClear,
+      onAccessDenied: async (reason, blocked) => {
+        const answer = message.conversation.kind === 'private' && !blocked('ai_access');
+        reportInboundOutcome(message, { outcome: 'filtered_by_policy', reason, stage: 'agent_gate', reply: answer ? 'yes' : 'no' });
+        if (!answer) return;
+        const configured = service.getAccessConfig().denyMessage;
+        await replyFixed(initialSessionKey, typeof configured === 'string' && configured.trim()
+          ? configured : ingressMessages(message.locale)('ai_access_denied'));
+      },
       // #1250: `/clear`, `/reset`, `/new` that no command handled clear the sender's own session
       // context like a triggered `清空` — only after every ingress gate passed, never when outbound is
       // stopped, and not in a live room (its session is the shared scene task). The `reset` command of

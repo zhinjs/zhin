@@ -233,6 +233,12 @@ const REASON_TEMPLATES: Readonly<Partial<Record<MessageOutcome, Readonly<Record<
     live_room_clear: tpl('直播间里清空指令不清空上下文，也不进 AI 回合。', 'In a live room the clear command clears nothing and starts no AI turn.',
       '直播间里清空指令不生效（{reason}）。', 'Clear command not applied in a live room ({reason}).'),
   }),
+  filtered_by_policy: Object.freeze({
+    ai_access_closed: tpl('这里没有开放 AI 功能。', 'AI is not enabled here.',
+      'AI 已对所有人关闭：ai.access.mode 为 closed 或无效值（{reason}）。', 'AI is closed to everyone: ai.access.mode is closed or invalid ({reason}).'),
+    ai_access_not_listed: tpl('这里没有对你开放 AI 功能。', 'AI is not enabled for you here.',
+      '发送者和会话都不在 ai.access 名单里（{reason}）。', 'Neither the sender nor the conversation is on the ai.access list ({reason}).'),
+  }),
   interaction_cancelled: Object.freeze({
     superseded: tpl('这个提问被之后的新提问替代了，没有继续。', 'A newer question replaced this one; nothing more was done.',
       '提问被同一会话中更新的提问替代，提问方 {owner}（{stage}）。', 'Prompt replaced by a newer prompt in the conversation, asked by {owner} ({stage}).'),

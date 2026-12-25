@@ -11,7 +11,7 @@
  * 不再额外走旁听判断模型。默认不改好感度。
  */
 import { randomUUID } from 'node:crypto';
-import { isSceneEvent, sceneEventPriority, summarizeSceneEvent, type AITriggerConfig } from '@zhin.js/core';
+import { isSceneEvent, sceneEventPriority, summarizeSceneEvent, type AIAccessConfig, type AITriggerConfig } from '@zhin.js/core';
 import type { RuntimeSceneEventSignal } from '@zhin.js/core/runtime';
 import type {
   ActorRef,
@@ -36,6 +36,7 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { EventMessage } from '@zhin.js/ai';
 import type { HostMailbox } from '../../collaboration/host-mailbox.js';
 import { runInMailTurn } from '../../collaboration/mail-turn-context.js';
+import { aiAccessDenial } from './ai-access.js';
 import { sceneEventToStateMessage } from './scene-event-state.js';
 import { applySceneEventToFacts } from './scene-fact-events.js';
 import { observeSceneWakeAndCheckSpeak } from './session-gate.js';
@@ -261,6 +262,8 @@ export const SCENE_WAKE_PRINCIPAL_ID = 'scene-events';
 export interface SceneEventIngressDeps {
   readonly projectRoot: string;
   readonly triggerConfig: () => AITriggerConfig | undefined;
+  /** `ai.access`: a scene it refuses is never woken. */
+  readonly accessConfig: () => AIAccessConfig | undefined;
   readonly reader: () => ConversationEventReader | undefined;
   readonly sessions: () => SessionProfileStore | undefined;
   /** 决策审计（ADR 0036 切片 B）；缺省不写。 */
@@ -334,9 +337,11 @@ export class SceneEventIngress {
     };
   }
 
-  enabledFor(platform: string, sceneId: string): boolean {
+  enabledFor(platform: string, sceneId: string, kind: ConversationRef['kind'] = 'group'): boolean {
     const config = this.#config();
     if (!config.enabled) return false;
+    // Nobody sent the event, so only the scene itself can be on the list.
+    if (aiAccessDenial(this.deps.accessConfig(), { conversation: { kind, id: sceneId } })) return false;
     return config.conversations.includes('*') || config.conversations.includes(`${platform}:${sceneId}`);
   }
 
@@ -401,7 +406,7 @@ export class SceneEventIngress {
       logger.debug(formatCompact({ op: 'scene_event_wake_suppressed', conv: key, type: signal.event.type, reason: 'welcome_enabled' }));
       return 'suppressed';
     }
-    if (!this.enabledFor(platform, conversation.id)) {
+    if (!this.enabledFor(platform, conversation.id, conversation.kind)) {
       logger.debug(formatCompact({ op: 'scene_event_wake_disabled', conv: key, type: signal.event.type }));
       return 'disabled';
     }
@@ -431,7 +436,7 @@ export class SceneEventIngress {
     const conversation = signal.event.conversation;
     const platform = capabilityLocalName(String(conversation.endpoint.id));
     const sessionKey = this.#sceneTaskKey(conversation, signal.endpointId);
-    const create = this.enabledFor(platform, conversation.id);
+    const create = this.enabledFor(platform, conversation.id, conversation.kind);
     const task: Promise<void> = record(sessionKey, message, { create }).then(() => undefined, (error: unknown) => {
       logger.warn(formatCompact({ op: 'scene_state_record_failed', conv: sessionKey, type: signal.event.type, error: error instanceof Error ? error.message : String(error) }));
     }).finally(() => { this.#records.delete(task); });

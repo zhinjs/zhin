@@ -308,7 +308,8 @@
       "unified-mailbox-spine": {
         "stopped": "好的，已停止当前回复。",
         "queue_full": "前面还有几条消息在处理，请稍后再发。",
-        "expired": "这条消息排队太久，已跳过，需要的话请重新发送。"
+        "expired": "这条消息排队太久，已跳过，需要的话请重新发送。",
+        "ai_access_denied": "当前会话未开放 AI 功能。"
       }
     }
   },

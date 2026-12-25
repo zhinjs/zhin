@@ -308,7 +308,8 @@
       "unified-mailbox-spine": {
         "stopped": "OK, stopped the current reply.",
         "queue_full": "Other messages are still being processed. Please try again shortly.",
-        "expired": "This message waited too long and was skipped. Please send it again if needed."
+        "expired": "This message waited too long and was skipped. Please send it again if needed.",
+        "ai_access_denied": "AI is not enabled for this conversation."
       }
     }
   },
