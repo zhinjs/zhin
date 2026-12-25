@@ -1,5 +1,15 @@
 # @zhin.js/gateway
 
+## 1.9.25
+
+### Patch Changes
+
+- 61204d3: fix(runtime): start projects located under a Windows 8.3 short path (`C:\Users\RUNNER~1\...`); package roots now match the paths Node's module loader uses, so packages are no longer loaded twice
+- Updated dependencies [24206f3]
+- Updated dependencies [61204d3]
+  - create-zhin-app@1.3.25
+  - @zhin.js/runtime@1.9.3
+
 ## 1.9.24
 
 ### Patch Changes
