@@ -27,6 +27,7 @@ export {
   collectAdapterPluginManifest,
   getAdapterDependencies,
   getAdapterSetupNotes,
+  filledEnvKeys,
   sandboxSeedConfig,
 } from './adapter.js';
 

@@ -55,6 +55,20 @@ describe('zhin manifest validation', () => {
     expect(problems).toEqual({ errors: [], warnings: [] });
   });
 
+  it('refuses a required Feature nobody installs: an optional peer zhin.js does not bring', () => {
+    const tool = (meta: Record<string, unknown>, feature: Record<string, unknown> = {}) => {
+      const problems = emptyProblems();
+      checkZhinManifest(createDirectory(), pluginManifest(
+        { peerDependencies: { 'zhin.js': '^1.0.0', '@zhin.js/tool': '^1.0.0', '@zhin.js/command': '^1.0.0' }, peerDependenciesMeta: { '@zhin.js/command': { optional: true }, ...meta } },
+        { features: [{ package: '@zhin.js/command' }, { package: '@zhin.js/tool', ...feature }] },
+      ), problems);
+      return problems.errors;
+    };
+    expect(tool({ '@zhin.js/tool': { optional: true } })).toEqual([expect.stringContaining('Feature @zhin.js/tool 是必需的')]);
+    expect(tool({})).toEqual([]);
+    expect(tool({ '@zhin.js/tool': { optional: true } }, { optional: true })).toEqual([]);
+  });
+
   it('reports Runtime parser issues for protocol and runtime', () => {
     const problems = emptyProblems();
 

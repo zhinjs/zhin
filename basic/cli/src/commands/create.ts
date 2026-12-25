@@ -9,6 +9,7 @@ import {
   conventionFeature,
   featureApiRange,
   resolveStackRange,
+  isHostProvidedFeature,
 } from './new-plugin-manifest.js';
 import { toCapitalizedName } from './new.js';
 
@@ -278,8 +279,8 @@ function declareFeatureEntry(manifest: JsonObject, featurePackage: string, featu
  * Declare the Feature in `zhin.features` (only when the manifest lists features: with
  * `zhin.features` omitted the Runtime infers it from the convention directory) and, when the
  * package does not already depend on it,
- * as an optional peer plus devDependency (the `zhin new` policy; the Runtime rejects features
- * that are not declared as dependencies). Ranges follow the package's own zhin.js spec:
+ * as a peer plus devDependency (the `zhin new` policy, see {@link isHostProvidedFeature}; the
+ * Runtime rejects features that are not declared as dependencies). Ranges follow the package's own zhin.js spec:
  * `workspace:` stays a workspace link, anything else gets the release range.
  */
 export function declareFeature(
@@ -301,8 +302,9 @@ export function declareFeature(
   const devRange = workspace ? 'workspace:*' : release!;
 
   objectField(manifest, 'peerDependencies')[featurePackage] = peerRange;
-  objectField(manifest, 'peerDependenciesMeta')[featurePackage] = { optional: true };
-  changes.push(`peerDependencies 添加 ${featurePackage}@${peerRange}（optional）`);
+  const optional = isHostProvidedFeature(featurePackage);
+  if (optional) objectField(manifest, 'peerDependenciesMeta')[featurePackage] = { optional: true };
+  changes.push(`peerDependencies 添加 ${featurePackage}@${peerRange}${optional ? '（optional）' : ''}`);
   const devDependencies = objectField(manifest, 'devDependencies');
   if (!(featurePackage in devDependencies)) {
     devDependencies[featurePackage] = devRange;

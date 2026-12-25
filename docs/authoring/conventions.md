@@ -316,7 +316,7 @@ flowchart LR
 - `zhin.features` 可以省略：省略时按存在的约定目录推断 Feature 包（见 [definePlugin · 由约定目录推断 features](./define-plugin.md#infer-features)）。想固定 `api` 范围时再显式写。
 - `zhin.features` 里出现的包（以及省略时推断出的包），必须同时写在 `dependencies` / `peerDependencies` / `optionalDependencies` 之一，否则启动报 `PackageResolutionError`。
 - 子插件对 Stable Feature（command / middleware / component / handler）声明为**可选 peer**，由 Bot 统一提供，不要装进自己的 `dependencies`，避免出现两份。
-- `@zhin.js/adapter`、`@zhin.js/tool` 等按需放进 `dependencies` 或非可选 peer。
+- `@zhin.js/tool`、`@zhin.js/skill` 不随 `zhin.js` 安装，要写成**非可选 peer**（或放进 `dependencies`）。写成可选 peer 时没有人安装它，没装它的 Bot 会无法启动，`zhin plugin check` 会报错。`zhin new` 和 `zhin create` 生成的清单已按此处理。
 
 ::: details 完整的目录 ↔ Feature 对照表
 能力的完整 id 形如 `owner\0feature\0localName`（`\0` 分隔）。`target: server` 的模块在 Node 侧执行；`target: client` 的页面由构建产物在浏览器加载。

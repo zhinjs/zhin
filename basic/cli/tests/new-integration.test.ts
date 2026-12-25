@@ -111,7 +111,8 @@ describe('CLI new command integration', () => {
     ])
     expect(packageJson.dependencies).toBeUndefined()
     expect(packageJson.peerDependencies?.['@zhin.js/skill']).toBeDefined()
-    expect(packageJson.peerDependenciesMeta?.['@zhin.js/skill']?.optional).toBe(true)
+    // zhin.js 不自带 @zhin.js/skill：标成可选就不会装上，装了插件的 Bot 会起不来
+    expect(packageJson.peerDependenciesMeta?.['@zhin.js/skill']).toBeUndefined()
     expect(packageJson.peerDependencies?.['zhin.js']).toMatch(/^\^\d+\.\d+\.\d+$/)
     expect(JSON.stringify(packageJson)).not.toContain('"latest"')
     expect(packageJson.peerDependencies?.['@zhin.js/command']).toBeDefined()
