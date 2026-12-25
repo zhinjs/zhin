@@ -393,6 +393,26 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.trigger.sceneEvents.minIntervalMs` | number \| string | no | — | Minimum gap between two wakes in one scene in ms (default 15000); early batches are deferred, not dropped |
 | `ai.usage` | object \| null | no | — | 结构化用量存储（SQLite、MySQL、PostgreSQL）；独立于日志级别，不保存正文或工具参数。 |
 | `ai.usage.retentionDays` | integer \| string | no | `30` | 用量明细保留天数，正整数，默认 30 天；按回合结束时间清理，子调用与所属回合一起删除。 |
+| `ai.budget` | object \| null | no | — | Prices, customers and hard spending limits of every model request. Absent: nothing is priced, recorded or limited. Needs a SQLite, MySQL or PostgreSQL project database. |
+| `ai.budget.currency` | string | no | `"CNY"` | Currency of every price and limit. A label only; nothing is converted. |
+| `ai.budget.timeZone` | string | no | — | IANA time zone the period starts in. Default: the process time zone. |
+| `ai.budget.period` | string: `"day"`, `"month"` | no | `"month"` | Calendar period the limits cover. |
+| `ai.budget.maxCost` | number \| string | no | `0` | Money the whole deployment may spend per period, chats of no customer included; 0 = unlimited. |
+| `ai.budget.maxTokens` | integer \| string | no | `0` | Tokens the whole deployment may use per period; 0 = unlimited. |
+| `ai.budget.retentionDays` | integer \| string | no | `400` | Days the per-request ledger is kept. |
+| `ai.budget.prices` | object | no | — | Price by model: `&lt;service&gt;/&lt;model&gt;`, `&lt;model&gt;` or `*`; the most specific key applies. |
+| `ai.budget.prices.<key>.input` | number \| string | no | — | Uncached input tokens. Needs `output` too. |
+| `ai.budget.prices.<key>.output` | number \| string | no | — | Output tokens, reasoning included. |
+| `ai.budget.prices.<key>.cacheRead` | number \| string | no | — | Input tokens read from the cache. Default: `input`. |
+| `ai.budget.prices.<key>.cacheWrite` | number \| string | no | — | Input tokens written to the cache. Default: `input`. |
+| `ai.budget.prices.<key>.image` | number \| string | no | — | One generated image. |
+| `ai.budget.customers` | array&lt;object&gt; | no | — | Customers the spend is split by. |
+| `ai.budget.customers[].id` | string | yes | — | Stable id the spend is recorded under; do not change it later. |
+| `ai.budget.customers[].name` | string | no | — | Display name. Default: `id`. |
+| `ai.budget.customers[].accounts` | array&lt;string&gt; | no | — | Bot accounts used only for this customer: `&lt;platform&gt;:&lt;account id&gt;`. |
+| `ai.budget.customers[].conversations` | array&lt;string&gt; | no | — | Single chats of this customer: `&lt;platform&gt;:&lt;chat id&gt;` or `&lt;platform&gt;:&lt;private\|group\|channel&gt;:&lt;chat id&gt;`. Wins over `accounts`. |
+| `ai.budget.customers[].maxCost` | number \| string | no | `0` | Money this customer may spend per period; 0 = unlimited. |
+| `ai.budget.customers[].maxTokens` | integer \| string | no | `0` | Tokens this customer may use per period; 0 = unlimited. |
 | `ai.audit` | object \| null | no | — | 决策审计 ai_decision_events（ADR 0036）：每次进不进模型、说不说话、调不调工具都记一行，在 Console「机器人状态 → 决策回放」查看与导出；不保存正文、提示词或密钥。 |
 | `ai.audit.retentionDays` | integer \| string | no | `14` | 决策审计保留天数，正整数，默认 14 天；启动时与之后每小时按事件时间清理过期行。 |
 | `ai.imageStorage` | object | no | — | Optional public R2 storage for generated images. Bucket access and lifecycle are managed by the operator. |

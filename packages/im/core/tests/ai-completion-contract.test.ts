@@ -26,7 +26,7 @@ describe('usageSubjectFromMessage (#877)', () => {
 
   it('omits groupId in private chats', () => {
     const subject = usageSubjectFromMessage(message({}, 'private'));
-    expect(subject).toEqual({ userId: 'u1', owner: false });
+    expect(subject).toEqual({ userId: 'u1', privateChatId: 'icqq:bot-1:g100', owner: false });
     expect(subject && 'groupId' in subject).toBe(false);
   });
 

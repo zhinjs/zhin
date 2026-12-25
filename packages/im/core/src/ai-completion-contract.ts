@@ -13,6 +13,8 @@ export interface UsageSubject {
   readonly userId: string;
   /** Stable group key (platform + endpoint + group id); undefined in private chats. */
   readonly groupId?: string;
+  /** Same form for a private chat: which chat the cost belongs to (`ai.budget`); quotas do not read it. */
+  readonly privateChatId?: string;
   readonly owner: boolean;
 }
 
@@ -155,7 +157,7 @@ export function usageSubjectFromMessage(message: UsageSubjectSource): UsageSubje
   }
   return Object.freeze({
     userId,
-    ...(kind === 'private' ? {} : { groupId: usageGroupId(platform, endpoint, sceneId) }),
+    ...(kind === 'private' ? { privateChatId: usageGroupId(platform, endpoint, sceneId) } : { groupId: usageGroupId(platform, endpoint, sceneId) }),
     owner: isOwner(message.sender),
   });
 }

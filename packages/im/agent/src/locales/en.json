@@ -164,6 +164,7 @@
       "turn_timeout": "Turn timeout",
       "quota_exhausted": "Model quota exhausted",
       "billing": "Model account billing issue",
+      "budget_exhausted": "AI spending limit reached (ai.budget)",
       "auth": "Model API credentials rejected",
       "non_json_response": "The model service did not return JSON (is /v1 missing from its address?)",
       "invalid_response": "Unusable model answer",

@@ -243,6 +243,8 @@ export const SELF_CHANGE_SECURITY_CONFIG_KEYS: readonly string[] = Object.freeze
   'ai.agent.toolExecution',
   'ai.agent.injectionGuard',
   'ai.agent.usageQuota.exemptOwner',
+  // 花费上限：放宽它就能多花所有者的钱
+  'ai.budget',
   'ai.agent.schedule.security',
   // 访问令牌
   'http.token',

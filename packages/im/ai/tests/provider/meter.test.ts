@@ -1,0 +1,99 @@
+import { classifyProviderError, isProviderFailureMessage, modelFallbackFailure } from '../../src/index.js';
+import { meteredUsage, ProviderBudgetError, type InferenceMeter, type InferenceMeterOutcome } from '../../src/provider/meter.js';
+import { EMPTY_TOKEN_USAGE, type AssistantMessage } from '../../src/llm/types/agent-message.js';
+import type { ProviderExecution } from '../../src/provider/driver.js';
+import { assistant, context, runtimeFixture } from './fixtures.js';
+
+const request = { context: { systemPrompt: 'system', messages: [] } };
+function used(input: number, output: number): AssistantMessage {
+  return { ...assistant(), usage: { ...structuredClone(EMPTY_TOKEN_USAGE), reported: { input: true, output: true }, input, output, totalTokens: input + output } };
+}
+function recorder(refuse = false) {
+  const outcomes: InferenceMeterOutcome[] = [], kinds: string[] = [];
+  const meter: InferenceMeter = { begin: async call => {
+    kinds.push(call.request.kind);
+    if (refuse) throw new ProviderBudgetError('total-cost');
+    return { settle: async outcome => { outcomes.push(outcome); } };
+  } };
+  return { meter, outcomes, kinds };
+}
+async function open(execution: ProviderExecution, meter: InferenceMeter) {
+  const { runtime, calls } = runtimeFixture({ execution, meter });
+  return { client: await runtime.openOperation({ context }), calls };
+}
+const language = (value: Partial<NonNullable<ProviderExecution['language']>>): ProviderExecution =>
+  ({ language: { generate: async () => assistant(), stream: async () => (async function* () {})(), ...value } });
+
+describe('inference meter', () => {
+  it('meters language, decision and image requests with what they reported', async () => {
+    const { meter, outcomes, kinds } = recorder();
+    const { client } = await open({ language: { generate: async () => used(10, 5), stream: async () => (async function* () { yield { type: 'done' as const, message: used(20, 6) }; })() },
+      decision: { evaluate: async () => ({ model: 'decision', answers: {}, usage: { inputTokens: 7, outputTokens: 1 } }) as never },
+      image: { generate: async () => ({ mimeType: 'image/png', base64: '', model: 'image' }) } }, meter);
+    await client.generate({ request });
+    for await (const _ of await client.stream({ request })) { /* drain */ }
+    const [decision] = await client.list({ kind: 'decision' });
+    await client.evaluate({ profile: decision!.reference, state: {}, questions: {} });
+    await client.generateImage({ request: { prompt: 'cat' } });
+    expect(kinds).toEqual(['language', 'language', 'decision', 'image']);
+    expect(outcomes.map(outcome => outcome.kind === 'answered' ? outcome.usage?.input ?? outcome.images : outcome.kind)).toEqual([10, 20, 7, 1]);
+    await client.close();
+  });
+
+  it('refuses before the service is called', async () => {
+    const { meter } = recorder(true);
+    let sent = 0;
+    const { client, calls } = await open(language({ generate: async () => { sent++; return assistant(); }, stream: async () => { sent++; return (async function* () {})(); } }), meter);
+    await expect(client.generate({ request })).rejects.toBeInstanceOf(ProviderBudgetError);
+    await expect(client.stream({ request })).rejects.toBeInstanceOf(ProviderBudgetError);
+    expect(sent).toBe(0);
+    await client.close();
+    expect(calls.released).toBe(2);
+  });
+
+  it('settles a stream before its close resolves and charges a cut-off stream for its output', async () => {
+    const { meter, outcomes } = recorder();
+    const { client } = await open(language({ stream: async () => (async function* () {
+      yield { type: 'text_delta' as const, text: 'half' };
+      yield { type: 'text_delta' as const, text: ' more' };
+    })() }), meter);
+    const run = await client.stream({ request });
+    for await (const _ of run) break;
+    expect(outcomes).toEqual([{ kind: 'answered', text: 'half' }]);
+    await client.close();
+  });
+
+  it('charges nothing for refused requests and the input for cancelled ones', async () => {
+    const { meter, outcomes } = recorder();
+    const controller = new AbortController();
+    const { client } = await open(language({
+      generate: async ({ signal }) => {
+        if (!outcomes.length) throw Object.assign(new Error('no'), { statusCode: 500 });
+        controller.abort();
+        signal.throwIfAborted();
+        return assistant();
+      },
+      stream: async () => ({ [Symbol.asyncIterator]: () => ({ next: async () => { throw Object.assign(new Error('no'), { statusCode: 429 }); } }) }),
+    }), meter);
+    await expect(client.generate({ request })).rejects.toThrow('no');
+    await expect(client.generate({ request, signal: controller.signal })).rejects.toThrow();
+    await expect((async () => { for await (const _ of await client.stream({ request })) { /* drain */ } })()).rejects.toThrow('no');
+    expect(outcomes.map(outcome => outcome.kind)).toEqual(['rejected', 'interrupted', 'rejected']);
+    await client.close();
+  });
+
+  it('counts cached tokens inside the input for every service', () => {
+    const base = structuredClone(EMPTY_TOKEN_USAGE);
+    expect(meteredUsage({ ...base, input: 100, output: 10, cacheRead: 60, totalTokens: 110 })).toMatchObject({ input: 100, cacheRead: 60 });
+    // Codex app-server: input 40 beside 60 cached.
+    expect(meteredUsage({ ...base, input: 40, output: 10, cacheRead: 60, totalTokens: 110 })).toMatchObject({ input: 100, cacheRead: 60 });
+    expect(meteredUsage(base)).toBeUndefined();
+  });
+
+  it('is final: no retry, no other model, a message users may see', () => {
+    const error = new ProviderBudgetError('customer-cost', 'a');
+    expect(classifyProviderError(error)).toEqual({ kind: 'budget_exhausted', retryable: false });
+    expect(modelFallbackFailure(error)).toBeUndefined();
+    expect(isProviderFailureMessage(error.message)).toBe(true);
+  });
+});

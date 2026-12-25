@@ -24,6 +24,8 @@ export interface DatabaseHostSelection {
 export interface DatabaseHostAggregation extends PromiseLike<Record<string, unknown>[]> {
   min(field: string, alias?: string): DatabaseHostAggregation;
   max(field: string, alias?: string): DatabaseHostAggregation;
+  /** Totals of integer columns; PostgreSQL and MySQL drivers may return them as strings. */
+  sum(field: string, alias?: string): DatabaseHostAggregation;
   groupBy(...fields: string[]): DatabaseHostAggregation;
   where(query: Record<string, unknown>): DatabaseHostAggregation;
 }
@@ -435,6 +437,7 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
     const chain: DatabaseHostAggregation = {
       min: (field, alias) => modify(() => aggregation.min(field, alias)),
       max: (field, alias) => modify(() => aggregation.max(field, alias)),
+      sum: (field, alias) => modify(() => aggregation.sum(field, alias)),
       groupBy: (...fields) => modify(() => aggregation.groupBy(...fields)),
       where: query => modify(() => aggregation.where(query)),
       then: (fulfilled, rejected) => this.#execute(() => Promise.resolve(aggregation)).then(fulfilled, rejected),
@@ -475,6 +478,7 @@ export function guardTransactionModel(model: DatabaseHostModel, check: () => voi
   const aggregation = (source: DatabaseHostAggregation): DatabaseHostAggregation => ({
     min(field, alias) { check(); return aggregation(source.min(field, alias)); },
     max(field, alias) { check(); return aggregation(source.max(field, alias)); },
+    sum(field, alias) { check(); return aggregation(source.sum(field, alias)); },
     groupBy(...fields) { check(); return aggregation(source.groupBy(...fields)); },
     where(query) { check(); return aggregation(source.where(query)); },
     then(resolve, reject) { return Promise.resolve().then(() => { check(); return source; }).then(resolve, reject); },

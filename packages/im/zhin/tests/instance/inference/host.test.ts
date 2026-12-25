@@ -14,7 +14,7 @@ import {
   type ProviderGraph,
 } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
-import { HostInference } from '@zhin.js/agent/runtime';
+import { HostInference, resolveAiBudget } from '@zhin.js/agent/runtime';
 import { openHeadlessInferenceHost } from '@zhin.js/agent/runtime';
 
 it.each(['none', 'api-key'])(
@@ -207,6 +207,15 @@ it('uses real operation leases while retaining only non-secret binding state acr
     });
     expect((await generate('three')).base64).toBe('1');
     expect(disposed).toHaveBeenCalledOnce();
+
+    // `ai.budget` meters the same requests: the one that would pass the limit never reaches the service.
+    await host.spend.configure(resolveAiBudget({ maxCost: 1, prices: { image: { image: 0.5 } } }));
+    expect((await generate('four')).base64).toBe('2');
+    expect((await generate('five')).base64).toBe('3');
+    await expect(generate('six')).rejects.toMatchObject({ name: 'ProviderBudgetError' });
+    expect(await host.spend.report()).toMatchObject({ enabled: true, total: { cost: 1, images: 2, calls: 2 } });
+    await host.spend.configure(undefined);
+    expect((await generate('seven')).base64).toBe('4');
   } finally {
     await host.close();
     await snapshots.close();

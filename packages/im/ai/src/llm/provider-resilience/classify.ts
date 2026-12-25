@@ -25,6 +25,8 @@ export type ProviderErrorKind =
   | "quota_exhausted"
   /** The account is out of credit (402, OpenAI `insufficient_quota`): never retried; other providers only. */
   | "billing"
+  /** `ai.budget` refused the request before it was sent: never retried, no other model is tried. */
+  | "budget_exhausted"
   | "context_overflow"
   | "auth"
   | "bad_request"
@@ -163,6 +165,7 @@ const PROVIDER_FAILURE_TEXT: Record<ProviderErrorKind, string> = {
   quota_exhausted:
     "模型服务今天的调用额度已用完，请稍后再试或联系管理员更换模型",
   billing: "模型服务账户余额不足或额度已用完，请联系管理员充值或检查账单",
+  budget_exhausted: "AI 花费已达到上限，请联系管理员",
   context_overflow: "对话内容超出模型上下文长度",
   auth: "模型服务鉴权失败，请检查 API 密钥配置",
   bad_request: "模型服务拒绝了请求",
@@ -475,6 +478,9 @@ export function classifyProviderError(
 ): ProviderErrorClassification {
   const inner = unwrap(error);
   if (inner instanceof ProviderResponseError) return inner.classification;
+  if (inner instanceof Error && inner.name === "ProviderBudgetError") {
+    return { kind: "budget_exhausted", retryable: false };
+  }
   if (inner instanceof EmptyResponseError) {
     // Empty or nameless replies are re-asked only when a quirk preset opts in; they
     // never switch models, because an empty final answer can be legitimate.

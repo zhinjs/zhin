@@ -48,6 +48,7 @@ import { InferenceSessionManagement } from './session-management.js';
 import { createInferenceTargetsReader, readAgentPurposeTargets, type InferenceTargetsReader } from './targets.js';
 import { createPersonalSessionDirectory } from './session-directory.js';
 import { createCredentialRequestAccess, type CredentialTransportFact } from './request-access.js';
+import { SpendLedger } from '../../spend/ledger.js';
 import { probeLanguageProfile, type InferenceProbeResult } from './probe.js';
 
 export interface InferenceManagementLease {
@@ -154,6 +155,8 @@ export class HostInference {
   readonly repository: DatabaseInferenceRepository;
   readonly accounts: HostAccountRuntime;
   readonly sessions: PersonalSessionService;
+  /** `ai.budget`: meters every model request of this process once a generation configures it. */
+  readonly spend: SpendLedger;
   readonly #resources = new ProviderBindingResourceOwner(() =>
     getLogger('inference').warn('Provider state cleanup failed')
   );
@@ -165,6 +168,7 @@ export class HostInference {
       database: options.database,
       normalizeGraph: normalizeProviderGraph,
     });
+    this.spend = new SpendLedger({ database: options.database });
     this.sessions = new PersonalSessionService(
       new InferenceSessionRepository(() => options.database.state)
     );
@@ -455,6 +459,7 @@ export class HostInference {
       repository: this.repository,
       drivers: createSnapshotProviderResolver({ snapshots, lease }),
       resources: this.#resources,
+      meter: this.spend,
       generationIdentity: lease.value,
       credentials: (execution) => access(execution).credentials,
       fetch: (execution) => access(execution).fetch,

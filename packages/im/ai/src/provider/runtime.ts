@@ -10,6 +10,7 @@ import { assertProviderLanguageRequirements } from './requirements.js';
 import { OwnedLanguageRun } from './owned-stream.js';
 import { createProviderCleanupReporter, type ProviderCleanupObserver } from './cleanup.js';
 import { ProviderBindingResourceOwner } from './resources.js';
+import { failureOutcome, languageOutcome, StreamMeter, type InferenceMeter, type InferenceMeterCall, type InferenceMeterOutcome, type InferenceMeterTicket } from './meter.js';
 import {
   ProviderError, type ExecutionBinding, type ProviderCallContext, type ProviderGraph,
   type InferenceClient, type GenerateInput, type GenerateImageInput, type EvaluateDecisionInput,
@@ -31,6 +32,8 @@ export interface InferenceRuntimeOptions {
   /** An error is an error, not permission. Absence preserves the established owner/Host baseline. */
   readonly canUseProfile?: (input: ProviderBindingContext & Readonly<{ purpose?: InferencePurpose }>) => boolean | Promise<boolean>;
   readonly onCleanupError?: ProviderCleanupObserver;
+  /** Accounts for (and may refuse) every model request of this runtime; absent: nothing is metered. */
+  readonly meter?: InferenceMeter;
   /** Host-owned pure cache data may outlive one operation-bound resolver/runtime. */
   readonly resources?: ProviderBindingResourceOwner;
   /** Exact held generation identity, used only for internal operation graph captures. */
@@ -240,6 +243,22 @@ class InferenceOperation implements InferenceClient {
       throw error;
     }
   }
+  /** Charges `send` to the meter: refused before anything is sent, settled before the result is released. */
+  async #metered<T>(input: Omit<InferenceMeterCall, 'context'>, signal: AbortSignal, send: () => Promise<T>, outcome: (value: T) => InferenceMeterOutcome): Promise<T> {
+    const ticket = await this.#options.meter?.begin({ ...input, context: this.#context });
+    let sent = false;
+    let settled: InferenceMeterOutcome = { kind: 'rejected' };
+    try {
+      signal.throwIfAborted();
+      sent = true;
+      const value = await send();
+      if (ticket) settled = outcome(value);
+      return value;
+    } catch (error) {
+      if (sent) settled = failureOutcome(error, signal);
+      throw error;
+    } finally { await ticket?.settle(settled); }
+  }
   async list<K extends ModelKind>(input: ProfileQuery<K>): Promise<readonly ProfileView<K>[]> {
     this.#assertOpen();
     const result: ProfileView<K>[] = [];
@@ -271,8 +290,11 @@ class InferenceOperation implements InferenceClient {
     try {
       if (!resource.execution.language) throw new ProviderError('unsupported-capability');
       const scope = providerStateScope({ binding, context: this.#context });
-      const message = await resource.execution.language.generate({ request: { ...input.request,
-        context: projectProviderState({ context: input.request.context, scope }) }, signal });
+      const language = resource.execution.language;
+      const message = await this.#metered({ binding, purpose, request: { kind: 'language', request: input.request } }, signal,
+        () => language.generate({ request: { ...input.request,
+          context: projectProviderState({ context: input.request.context, scope }) }, signal }),
+        answer => languageOutcome(answer, signal.aborted));
       return stampProviderState({ message, scope });
     } finally { await resource.release(); }
   }
@@ -288,29 +310,42 @@ class InferenceOperation implements InferenceClient {
     const cancel = () => controller.abort(signal.reason);
     signal.addEventListener('abort', cancel, { once: true });
     let resource: CreatedProviderExecution | undefined;
+    let ticket: InferenceMeterTicket | undefined;
+    let sent = false;
     try {
       signal.throwIfAborted();
       resource = await this.#create(binding, signal);
       if (!resource.execution.language) throw new ProviderError('unsupported-capability');
       const scope = providerStateScope({ binding, context: this.#context });
+      ticket = await this.#options.meter?.begin({ binding, context: this.#context, purpose, request: { kind: 'language', request: input.request } });
+      signal.throwIfAborted();
+      sent = true;
       const source = await resource.execution.language.stream({ request: { ...input.request,
         context: projectProviderState({ context: input.request.context, scope }) }, signal });
       signal.throwIfAborted();
       const retained = resource;
-      const run = new OwnedLanguageRun({ source, controller, project: (event: AssistantStreamEvent) =>
-        event.message ? { ...event, message: stampProviderState({ message: event.message, scope }) } : event,
+      const metered = ticket;
+      const meter = metered ? new StreamMeter(signal) : undefined;
+      const run = new OwnedLanguageRun({ source, controller, project: (event: AssistantStreamEvent) => {
+        meter?.observe(event);
+        return event.message ? { ...event, message: stampProviderState({ message: event.message, scope }) } : event;
+      },
+      ...(meter ? { onFailure: (error: unknown) => meter.fail(error) } : {}),
       onCleanupError: error => this.#cleanup.report({ operationId: this.#context.operationId, phase: 'iterator-return', error }),
       release: async () => {
         signal.removeEventListener('abort', cancel);
         this.#runs.delete(run);
-        await retained.release();
+        try { if (meter) await metered?.settle(meter.outcome()); }
+        finally { await retained.release(); }
       } });
       this.#runs.add(run);
       return run;
     } catch (error) {
       signal.removeEventListener('abort', cancel);
+      const outcome: InferenceMeterOutcome = sent ? failureOutcome(error, signal) : { kind: 'rejected' };
       controller.abort(error);
-      await resource?.release();
+      try { await ticket?.settle(outcome); }
+      finally { await resource?.release(); }
       throw error;
     }
   }
@@ -325,7 +360,11 @@ class InferenceOperation implements InferenceClient {
     const resource = await this.#create(binding, signal);
     try {
       if (!resource.execution.decision) throw new ProviderError('unsupported-capability');
-      const result = await resource.execution.decision.evaluate({ state: input.state, questions: input.questions, timeoutMs: input.timeoutMs, signal });
+      const decision = resource.execution.decision;
+      const result = await this.#metered({ binding, request: { kind: 'decision', state: input.state, questions: input.questions } }, signal,
+        () => decision.evaluate({ state: input.state, questions: input.questions, timeoutMs: input.timeoutMs, signal }),
+        ({ answers, usage }) => ({ kind: 'answered', text: JSON.stringify(answers), ...(usage && usage.inputTokens + usage.outputTokens > 0
+          ? { usage: { input: usage.inputTokens, output: usage.outputTokens, cacheRead: 0, cacheWrite: 0 } } : {}) }));
       return result;
     } finally { await resource.release(); }
   }
@@ -338,7 +377,9 @@ class InferenceOperation implements InferenceClient {
     const resource = await this.#create(binding, signal);
     try {
       if (!resource.execution.image) throw new ProviderError('unsupported-capability');
-      const result = await resource.execution.image.generate({ request: input.request, signal });
+      const image = resource.execution.image;
+      const result = await this.#metered({ binding, purpose: 'image', request: { kind: 'image', request: input.request } }, signal,
+        () => image.generate({ request: input.request, signal }), () => ({ kind: 'answered', images: 1 }));
       return result;
     } finally { await resource.release(); }
   }

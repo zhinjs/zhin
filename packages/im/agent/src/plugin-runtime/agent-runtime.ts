@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { agentOperationResourcesToken, createAgentOperationFactory } from './operation-resources.js';
+import { conversationSpendTarget, runWithSpendTarget } from '../spend/target.js';
 import type { TurnEvent } from '../event/turn-event.js';
 import { hostProtectedPathsToken, type HostProtectedPaths } from '../security/host-config-paths.js';
 import { AgentUsageCollector, agentUsageStoreToken, type AgentUsageStore } from '../security/usage-store.js';
@@ -465,7 +466,10 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     if (!lease.active) throw new Error('AgentRuntime requires an active generation lease');
     if (!request.intent) throw new TypeError('AgentRuntime requires an explicit Turn intent');
     const intent = request.intent;
-    return this.options.coordinator.runIntent(
+    // Work a turn starts on its own operations (memory, reviews) is spent for the same chat.
+    const origin = request.origin;
+    const chat = origin.kind === 'im' && origin.conversation ? conversationSpendTarget(origin.conversation, origin.endpoint, origin.platform) : undefined;
+    return runWithSpendTarget(chat, () => this.options.coordinator.runIntent(
       request.session.key,
       request.signal,
       intent,
@@ -478,7 +482,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
         observe,
         admit,
       ),
-    );
+    ));
   }
 
   async #executeLeased(

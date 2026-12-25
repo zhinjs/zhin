@@ -6,6 +6,8 @@ export interface OwnedLanguageRunOptions {
   readonly controller: AbortController;
   readonly release: () => Promise<void>;
   readonly project: (event: AssistantStreamEvent) => AssistantStreamEvent;
+  /** The source itself failed (not a close by the consumer); called before `release`. */
+  readonly onFailure?: (error: unknown) => void;
   readonly onCleanupError: (error: unknown) => void;
 }
 /** Pull-only, one-consumer stream. This class never reads ahead or stores events. */
@@ -39,6 +41,7 @@ export class OwnedLanguageRun implements LanguageRun {
       if (result.done) { await this.#finish(false); return { done: true, value: undefined }; }
       return { done: false, value: this.options.project(result.value) };
     } catch (error) {
+      this.options.onFailure?.(error);
       await this.#finish(true);
       throw error;
     }
