@@ -1,0 +1,50 @@
+/**
+ * A start that failed because of one Plugin says which one, and how to get the bot back: `zhin: boom`
+ * alone names neither the Plugin nor a way out.
+ */
+import { inspect } from 'node:util';
+import { rootPluginId, type PluginFailure, type PluginFailureStage } from '@zhin.js/kernel';
+
+const STAGE_TEXT: Readonly<Record<PluginFailureStage, string>> = Object.freeze({
+  resolve: '无法解析',
+  config: '配置无效',
+  load: '加载失败',
+  setup: '启动失败',
+  capability: '加载命令、中间件等能力文件失败',
+});
+
+/** `badplug（zhin.js-badplug）`, or the project itself for the Root Plugin. */
+export function pluginFailureLabel(failure: PluginFailure): string {
+  if (failure.owner === rootPluginId()) return '项目自身的插件';
+  const key = pluginInstanceKeyOf(failure);
+  return `插件 ${key}${failure.packageName && failure.packageName !== key ? `（${failure.packageName}）` : ''}`;
+}
+
+/** Instance key below the Root (`zhin disable <key>`); undefined for the Root itself. */
+export function pluginInstanceKeyOf(failure: PluginFailure): string | undefined {
+  return failure.owner === rootPluginId() ? undefined : String(failure.owner).split('/')[1];
+}
+
+export function describePluginFailure(failure: PluginFailure, error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return `${pluginFailureLabel(failure)}${STAGE_TEXT[failure.stage]}：${message}`;
+}
+
+/** The last line `zhin start` prints; the original error, with its stack, is the `cause`. */
+export class PluginStartupError extends Error {
+  readonly code = 'ZHIN_PLUGIN_STARTUP_FAILED';
+  constructor(readonly failure: PluginFailure, cause: unknown) {
+    const key = pluginInstanceKeyOf(failure);
+    super(
+      `${describePluginFailure(failure, cause)}${key ? `\n先停用它可以让机器人恢复：zhin disable ${key}（修好后 zhin enable ${key}）` : ''}`,
+      { cause },
+    );
+    this.name = 'PluginStartupError';
+  }
+}
+
+/** Stack of the Plugin's own error for the log; a resolution or configuration error has none worth reading. */
+export function pluginStartupStack(error: unknown): string | undefined {
+  if (!(error instanceof PluginStartupError) || error.failure.stage === 'resolve' || error.failure.stage === 'config') return undefined;
+  return inspect(error.cause, { depth: 4 });
+}

@@ -895,7 +895,7 @@ export const doctorCommand = new Command('doctor')
       results.push({
         name: '管理网关',
         status: gateway.instance.state === 'running' ? 'ok' : 'warn',
-        message: `运行中（pid ${gateway.gateway.pid}），实例：${gateway.instance.state}`,
+        message: `运行中（pid ${gateway.gateway.pid}），实例：${gateway.instance.state}${startFailureSummary(gateway.instance.lastFailure, gateway.instance.state)}`,
         fix: gateway.instance.state === 'running' ? undefined : 'zhin logs 查看实例日志，zhin restart 重启实例'
       });
       results.push({
@@ -1074,6 +1074,16 @@ export async function diagnoseTypeScript(
     return { name: 'TypeScript', status: 'info', message: `项目未安装 typescript；PATH 上的全局 tsc 是 ${global}，不代表项目使用的版本（需要时 pnpm add typescript）` };
   }
   return { name: 'TypeScript', status: 'warn', message: '未安装', fix: 'pnpm add typescript' };
+}
+
+/**
+ * Why the instance is not running, as the instance itself said it: the last `zhin: …` line of the
+ * failed start and the lines after it (a Plugin failure adds the `zhin disable` hint).
+ */
+export function startFailureSummary(failure: { readonly logTail: readonly string[] } | undefined, state: string): string {
+  if (!failure || state === 'running') return '';
+  const start = failure.logTail.map(line => line.startsWith('zhin: ')).lastIndexOf(true);
+  return start < 0 ? '' : `\n    ${failure.logTail.slice(start, start + 4).join('\n    ')}`;
 }
 
 /** Doctor results for a running instance: each attention item and each unreadable source is a warning. */

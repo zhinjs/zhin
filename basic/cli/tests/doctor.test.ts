@@ -68,6 +68,19 @@ describe('doctor with the project gateway running (#1250)', () => {
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
   });
 
+  it('says which plugin keeps the instance from starting', async () => {
+    const info = gatewayInfo(true);
+    runningGateway.current = { ...info, instance: { ...info.instance, state: 'backoff', lastFailure: {
+      reason: 'exit', message: 'Instance exited unexpectedly (code 1)', at: 0, exitCode: 1, signal: null,
+      logTail: ['Error: boom', '    at setup (plugin.ts:1:1)', 'zhin: 插件 badplug 启动失败：boom', '先停用它可以让机器人恢复：zhin disable badplug'],
+    } } };
+    const { output, directory } = await runDoctor(() => {});
+    try {
+      expect(output).toContain('实例：backoff\n    zhin: 插件 badplug 启动失败：boom\n    先停用它可以让机器人恢复：zhin disable badplug');
+      expect(output).not.toContain('at setup');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
   it('still warns when the port is taken but the gateway listens elsewhere', async () => {
     runningGateway.current = { ...gatewayInfo(true), gateway: { ...gatewayInfo(true).gateway, ports: [9000] } };
     const { output, directory } = await runDoctor(() => {});

@@ -1,4 +1,4 @@
-import { childPluginId, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
+import { attributePluginFailure, childPluginId, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { PLUGIN_INSTANCE_MIGRATION_GUIDE, readApplicationPluginDeclaration, type ApplicationPluginDeclaration } from './application-plugin-declaration.js';
 import {
   assertFeatureApi,
@@ -215,19 +215,24 @@ export class ProjectGraphService {
           );
         }
         instanceKeys.add(reference.instanceKey);
-        const resolved = await resolveReference(this.#resolver, pkg, reference);
-        if (!resolved) return undefined;
-        assertPackageType(resolved, 'plugin');
-        return this.#visitPlugin(
-          resolved,
-          childPluginId(id, reference.instanceKey),
-          reference.instanceKey,
-          id,
-          [...ancestors, pkg.root],
-          packages,
-          false,
-          declaration,
-        );
+        const childId = childPluginId(id, reference.instanceKey);
+        try {
+          const resolved = await resolveReference(this.#resolver, pkg, reference);
+          if (!resolved) return undefined;
+          assertPackageType(resolved, 'plugin');
+          return await this.#visitPlugin(
+            resolved,
+            childId,
+            reference.instanceKey,
+            id,
+            [...ancestors, pkg.root],
+            packages,
+            false,
+            declaration,
+          );
+        } catch (error) {
+          throw attributePluginFailure(error, { owner: childId, stage: 'resolve', packageName: reference.package });
+        }
       }),
     );
 

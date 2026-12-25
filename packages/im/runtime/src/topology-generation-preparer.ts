@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  attributePluginFailure,
   DisposeStack,
   createSnapshotView,
   type CapabilityId,
@@ -261,7 +262,13 @@ export class TopologyGenerationPreparer {
           provider = !plan.reloadedFeatureProviders.has(key) && previousId
             ? this.model.providers.get(previousId)
             : undefined;
-          if (!provider) provider = await loadProvider(this.modules, requirement);
+          if (!provider) {
+            try {
+              provider = await loadProvider(this.modules, requirement);
+            } catch (error) {
+              throw attributePluginFailure(error, { owner: node.id, stage: 'load', packageName: node.package.name });
+            }
+          }
           loadedByProvider.set(key, provider);
           featureIdsByProvider.set(key, provider.id);
           catalog.add(provider);

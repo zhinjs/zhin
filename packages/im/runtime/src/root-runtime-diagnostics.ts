@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import {
+  attributePluginFailure,
   DisposeStack,
   createSnapshotView,
   rootPluginId,
@@ -446,6 +447,16 @@ export class GenerationAssembler {
 
   async #loadProviders(node: PluginGraphNode, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
+    try {
+      await this.#loadNodeProviders(node, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw attributePluginFailure(error, { owner: node.id, stage: 'load', packageName: node.package.name });
+    }
+    for (const child of node.children) await this.#loadProviders(child, signal);
+  }
+
+  async #loadNodeProviders(node: PluginGraphNode, signal: AbortSignal): Promise<void> {
     for (const requirement of node.features) {
       const module = await this.modules.load<ModuleNamespace>(resolve(requirement.package.root, requirement.provider.entry));
       signal.throwIfAborted();
@@ -464,7 +475,6 @@ export class GenerationAssembler {
       roots.push({ owner: node.id, packageRoot: node.package.root });
       this.#rootsByFeature.set(provider.id, roots);
     }
-    for (const child of node.children) await this.#loadProviders(child, signal);
   }
 
   #registerBuiltinFeatures(): void {

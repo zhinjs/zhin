@@ -4,7 +4,7 @@
  * is testable without starting an instance.
  */
 import { basename, relative } from 'node:path';
-import { rootPluginId } from '@zhin.js/kernel';
+import { findPluginFailure, rootPluginId } from '@zhin.js/kernel';
 import type {
   GenerationInvalidationPlan,
   HmrReloadReport,
@@ -142,10 +142,12 @@ export function describeHmrFailureLog(root: string, error: unknown): LogFields {
   const issues = failure && 'issues' in failure && Array.isArray(failure.issues)
     ? failure.issues.filter((issue): issue is string => typeof issue === 'string')
     : [];
+  const plugin = findPluginFailure(error);
   return {
     op: 'hmr_failed',
     error: failure?.name ?? typeof error,
     message: message.split('\n').find((line) => line.trim())?.trim() ?? '',
+    plugin: plugin && plugin.owner !== rootPluginId() ? plugin.owner : undefined,
     file: source ? display(root, source) : undefined,
     issues: issues.length > 0 ? issues.join('; ') : undefined,
   };
