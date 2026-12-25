@@ -11,6 +11,10 @@
     ],
     "conversationFields": [
       "welcomeMessage",
+      "leaveMessage",
+      "memberNoticeCooldownMs",
+      "joinRequestApproval",
+      "joinRequestTtlMs",
       "basePointsMin",
       "basePointsMax",
       "streakBonus",
@@ -22,6 +26,9 @@
     ],
     "selfServiceFields": [
       "welcomeMessage",
+      "leaveMessage",
+      "memberNoticeCooldownMs",
+      "joinRequestApproval",
       "rankSize",
       "teachCooldownMs",
       "teachPageSize"
@@ -347,6 +354,64 @@
             },
             "minLength": 1
           }
+        }
+      }
+    },
+    "leaveMessage": {
+      "type": "string",
+      "default": "",
+      "x-i18n": {
+        "zh-CN": {
+          "title": "退群播报模板",
+          "description": "成员退群/被移出时在群内播报的模板（支持 ${sender.name} / ${sender.id}；留空关闭）"
+        },
+        "en": {
+          "title": "Member leave broadcast",
+          "description": "Template sent when a member leaves a group (supports ${sender.name} / ${sender.id}; empty disables)."
+        }
+      }
+    },
+    "memberNoticeCooldownMs": {
+      "type": "number",
+      "default": 0,
+      "minimum": 0,
+      "x-i18n": {
+        "zh-CN": {
+          "title": "入群/退群播报冷却（毫秒）",
+          "description": "同群同类成员变更播报的最小间隔，避免大群批量进出时刷屏（0 为不限制）"
+        },
+        "en": {
+          "title": "Member notice cooldown (ms)",
+          "description": "Minimum interval between join/leave broadcasts per group to avoid flooding (0 = disabled)."
+        }
+      }
+    },
+    "joinRequestApproval": {
+      "type": "boolean",
+      "default": false,
+      "x-i18n": {
+        "zh-CN": {
+          "title": "群内审核加群申请",
+          "description": "开启后将收到的加群申请转发到对应群内，群主与管理员均可直接审批（兼容全适配器）"
+        },
+        "en": {
+          "title": "In-group join-request approval",
+          "description": "Forward incoming group join requests into the target group so group owners and admins can approve or reject them."
+        }
+      }
+    },
+    "joinRequestTtlMs": {
+      "type": "number",
+      "default": 86400000,
+      "minimum": 60000,
+      "x-i18n": {
+        "zh-CN": {
+          "title": "加群申请缓存时长（毫秒）",
+          "description": "群内待审加群申请的保留时长，超时自动清理（默认 24 小时）"
+        },
+        "en": {
+          "title": "Join request retention (ms)",
+          "description": "How long pending in-group join requests stay reviewable before expiring (default 24h)."
         }
       }
     },

@@ -120,6 +120,25 @@
     "statsOverview": "Message statistics ({period})\nMessages: {total}, active members: {users}\n{lines}",
     "userStatsEmpty": "No message history for {user}",
     "userStatsInfo": "Statistics for {name}\nToday: {today} messages\nThis week: {week} messages\nTotal: {total} messages\nActive days: {days}",
-    "announcement": "📢 Group announcement:\n{message}"
+    "announcement": "📢 Group announcement:\n{message}",
+    "joinRequestGroupOnly": "Join-request approval commands can only be used in a group",
+    "joinRequestManagerOnly": "Only the group owner or an admin can review join requests",
+    "joinRequestNonePending": "There are no pending join requests in this group",
+    "joinRequestNotFound": "Join request #{id} was not found (it may have expired)",
+    "joinRequestInProgress": "Join request #{id} is already being processed",
+    "joinRequestAlreadyHandled": "Join request #{id} was already {action} by {by}",
+    "joinRequestActionApproved": "approved",
+    "joinRequestActionRejected": "rejected",
+    "joinRequestUnknownOperator": "an admin",
+    "joinRequestUnsupported": "This platform adapter does not support remote join-request approval",
+    "joinRequestApproved": "✅ Approved join request #{id} ({user}) by {by}",
+    "joinRequestRejected": "❌ Rejected join request #{id} ({user}){reason} by {by}",
+    "joinRequestReasonSuffix": " (reason: {reason})",
+    "joinRequestFailed": "Failed to process join request #{id}: {error}",
+    "joinRequestList": "Pending join requests ({count}):\n{lines}\nUse “join-approve <id>” or “join-reject <id> [reason]” to review",
+    "joinRequestNotice": "📩 New group join request #{id}\nApplicant: {user}{comment}\nGroup owner/admins can click a button or run “join-approve {id}” / “join-reject {id} [reason]”",
+    "joinRequestComment": "Note: {comment}",
+    "joinRequestApproveBtn": "Approve",
+    "joinRequestRejectBtn": "Reject"
   }
 }
