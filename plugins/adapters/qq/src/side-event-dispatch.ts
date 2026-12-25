@@ -2,7 +2,38 @@ import { receiveOneBotLikeSideEvent, type OneBotLikeRawEvent } from '@zhin.js/ad
 import type { EndpointEventEmitter } from 'zhin.js/adapter';
 import { formatCompact, type getAdapterLogger } from '@zhin.js/logger';
 import type { ApproveJoinRequestOptions } from 'qq-official-bot';
+import type { QqActiveMessageGate, QqPassiveReplyLedger } from './passive-reply.js';
 import { qqReactionNotice } from './reaction.js';
+
+/**
+ * Sync QQ group runtime gates from qq-official-bot ≥ 1.3.6 group bot status notices:
+ * - `notice.group.bot_proactive_msg_change`: block/unblock active messages immediately.
+ * - `notice.group.bot_recv_scope_change`: record `event_id` into passive reply ledger when present.
+ * Degrades cleanly to a no-op when fields are absent or malformed.
+ */
+export function syncQqGroupStatusFromNotice(
+  eventName: string,
+  raw: unknown,
+  ledger: Pick<QqPassiveReplyLedger, 'record'>,
+  activeGate: Pick<QqActiveMessageGate, 'block' | 'unblock'>,
+): void {
+  if (!raw || typeof raw !== 'object') return;
+  const record = raw as Record<string, unknown>;
+  const rawGroupId = record.group_id ?? record.group_openid;
+  const groupId = typeof rawGroupId === 'string' || typeof rawGroupId === 'number'
+    ? String(rawGroupId).trim()
+    : '';
+  if (!groupId) return;
+  if (eventName === 'notice.group.bot_proactive_msg_change') {
+    if (record.allow_proactive_msg === false) activeGate.block('group', groupId);
+    else if (record.allow_proactive_msg === true) activeGate.unblock('group', groupId);
+    return;
+  }
+  if (eventName === 'notice.group.bot_recv_scope_change') {
+    const eventId = typeof record.event_id === 'string' ? record.event_id.trim() : '';
+    if (eventId) ledger.record('group', groupId, { event_id: eventId });
+  }
+}
 
 export interface QqSideEventCaller {
   approveGroupJoinRequest?(
