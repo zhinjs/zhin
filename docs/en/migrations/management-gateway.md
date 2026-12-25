@@ -255,7 +255,7 @@ Adapter reverse WebSockets (`connection: wss` for OneBot 11 / 12, NapCat, Milky)
 - **Without `access_token`, only loopback peers (127.0.0.1 / ::1) are accepted.**
 
 ::: warning Always set `access_token` behind a reverse proxy
-The gateway does not read `X-Forwarded-For`; the peer address it sees is the hop that connected directly. When a reverse proxy (nginx, Caddy, Cloudflare Tunnel, …) runs on the same machine as the gateway, every connection through the proxy appears to come from `127.0.0.1` — a reverse WebSocket without `access_token` is then open to the whole internet. Configure `access_token` on every endpoint exposed through a reverse proxy.
+By default the gateway does not read `X-Forwarded-For`; set [`http.trustProxy`](../operations/production.md#_2-network-and-authentication) to take the client address from a trusted proxy's forwarding headers. A request carrying a forwarding header does not count as local and is refused without `access_token`. But when the proxy adds no such header (TCP forwarding, or nginx without `proxy_set_header`), its connections appear to come from `127.0.0.1`, and a reverse WebSocket without `access_token` is open to the whole internet. Configure `access_token` on every endpoint exposed through a reverse proxy.
 :::
 
 ## 9. `heartbeat_interval` {#heartbeat}

@@ -224,9 +224,9 @@ setup(context) {
 
 The Console feature page reads and writes the global block and the three stored levels through the `feature.*` RPC (`feature.list` / `feature.matrix` / `feature.get` / `feature.set-override` / `feature.remove-override` / `feature.set-enabled` / `feature.conversations`). activity-feedback keeps its existing `platforms` / `endpoints`; new plugins should declare `x-zhin-config.levels` and use the layered overrides.
 
-### Use the database
+### Use the database {#database}
 
-Once `database:` is configured in `zhin.config.yml`, a plugin can define its own tables:
+A new project already has a SQLite database (`.zhin/data.sqlite`) without any configuration; write `database:` only to switch to PostgreSQL or MySQL. A plugin declares its tables in `setup` with `define(table, columns)`, and they are created at startup:
 
 ```ts
 // plugin.ts
@@ -234,28 +234,68 @@ import { databaseHostToken, definePlugin } from 'zhin.js';
 
 export default definePlugin({
   name: 'counter',
-  setup(context) {
-    if (!context.resources.has(databaseHostToken)) return; // skip when no database is configured
-    const db = context.resources.use(databaseHostToken);
-    db.define('counter', { /* column definitions */ });
-    const counter = db.models.get('counter'); // select / insert / update / delete / count
-  },
-});
-```
-
-Table names are private to the plugin; Zhin maps them to non-conflicting physical names, so plugins can't see each other's tables.
-
-`context.resources` is where a plugin gets framework capabilities: check with `has(token)`, then take it with `use(token)`. If the plugin **cannot work without** the database, declare it in `requires` and startup refuses when it's missing:
-
-```ts
-export default definePlugin({
-  name: 'counter',
   requires: [databaseHostToken],
   setup(context) {
-    const db = context.resources.use(databaseHostToken); // guaranteed to exist
+    const db = context.resources.use(databaseHostToken);
+    db.define('counter', {
+      id: { type: 'text', primary: true },
+      user_id: { type: 'text', nullable: false },
+      count: { type: 'integer', default: 0 },
+      updated_at: { type: 'bigint', default: 0 },
+    });
   },
 });
 ```
+
+Read and write it from a command:
+
+```ts
+// commands/count/index.ts
+import { databaseHostToken } from 'zhin.js';
+import { command } from 'zhin.js/command';
+
+export default command({
+  description: 'Count how often you sent this',
+  async execute({ use, adapter, sender }) {
+    if (!sender) return 'Only available in a chat';
+    const userId = `${adapter}:${sender.id}`;
+    const next = await use(databaseHostToken).transaction!(async (tx) => {
+      const counter = tx.model('counter');
+      const [row] = await counter.select('count').where({ id: userId });
+      const count = Number(row?.count ?? 0) + 1;
+      if (row) await counter.update({ count, updated_at: Date.now() }).where({ id: userId });
+      else await counter.insert({ id: userId, user_id: userId, count, updated_at: Date.now() });
+      return count;
+    });
+    return `Time number ${next}`;
+  },
+});
+```
+
+Each person sending `count` gets "Time number 1", then "Time number 2".
+
+- **Column types**: `text`, `integer`, `bigint`, `float`, `boolean`, `date`, `json`. A column can also set `nullable`, `default`, `primary`, `unique`, `autoIncrement` and `length`.
+- **Reading and writing**: `select` needs column names; `*` is not supported. There is no upsert, so read first and then write inside a transaction as above.
+- **Table names** are private to the plugin; Zhin maps them to non-conflicting physical names, so plugins can't see each other's tables.
+
+`requires` means the plugin cannot work without the database, and startup is refused when it is missing. If the database is optional, drop `requires` and check `context.resources.has(databaseHostToken)` in `setup` first.
+
+#### Add a column to an existing table {#add-column}
+
+Once a table exists, changing the column definition alone does not alter it, and using the new column fails with `no such column`. List the new column in the third argument, `addColumns`, as well:
+
+```ts
+// plugin.ts
+db.define('counter', {
+  id: { type: 'text', primary: true },
+  user_id: { type: 'text', nullable: false },
+  count: { type: 'integer', default: 0 },
+  updated_at: { type: 'bigint', default: 0 },
+  medal: { type: 'text', nullable: true }, // new column
+}, { addColumns: ['medal'] });
+```
+
+A new column must be nullable or have a `default`, and cannot be a primary key. Then run `npx zhin restart`; existing data is kept. Hot reload cannot change tables: changing an existing one fails with `Table 'counter' already defined with a different definition`, adding one with `DatabaseHost already started`. A restart resolves both.
 
 ### Register a scheduled job
 
@@ -405,7 +445,7 @@ All come from `zhin.js` except `httpHostToken` (from `@zhin.js/http`). A token i
 
 | Token | Available when | Main methods |
 | --- | --- | --- |
-| `databaseHostToken` | `database:` is configured | `define(name, columns)` defines this plugin's tables; `models.get(name)` reads/writes (`select` / `insert` / `update` / `delete` / `count`) |
+| `databaseHostToken` | Available by default (SQLite) | `define(name, columns)` defines this plugin's tables; `models.get(name)` reads/writes (`select` / `insert` / `update` / `delete` / `count`) |
 | `scheduleHostToken` | Always | `register(job)` registers a 6-field cron (`sec min hour day month weekday`) and returns a cancel function; `list()` lists this plugin's jobs |
 | `outboundHostToken` | An adapter is available | `send(input)` pushes a message and returns the platform message id or `null`; some platforms support `addReaction` / `removeReaction` / `recall` |
 | `htmlRendererToken` | `@zhin.js/components` and `@pixel.js/shotium` are installed | `render(html, { width, format, backgroundColor })` outputs PNG; fall back to plain text when missing |

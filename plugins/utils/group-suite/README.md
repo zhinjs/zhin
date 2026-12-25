@@ -143,7 +143,7 @@ group-suite:
 
 持有 `group-suite:read` 的 Console 账号能在页面上看到各群的关键词问答规则，包括持久关键词（`keyword-add`）的回复内容，与 `teach` 问答表的可见范围相同；只授予需要查看这些内容的角色。
 
-关键词与问答修改命令要求群主、管理员、master 或 trusted；普通成员不能修改。查询命令仍按其
+关键词与问答修改命令要求 zhin 聊天角色 `trusted` 及以上（`owner` / `admin` / `trusted`）；平台群主、管理员不会自动具备，需要先被授予。没有角色的人在群里发送这些命令时，机器人不回复。查询命令仍按其
 各自公开 permit 执行。Tool 保持既有审批策略，命令角色判断不能替代 Tool 审批或平台权限。
 欢迎通过 `outboundMessageToken` 走统一发送链路，投递失败/未知会报错，不盲目重试。
 `stats-card` 是 HTML 图片/文本展示，不是平台原生 `card` 载荷。

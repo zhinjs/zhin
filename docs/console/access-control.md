@@ -178,7 +178,7 @@ console:
 
 - 主体写作 `bootstrap`、`user:<id>`、`api-token:<id>`；`detail` 只记录 RPC 类型、目标与参数键名，不记录参数值与机密；`env:reveal` / `env:save` 另记文件名与涉及的变量名（`set` / `deleted`）。
 - 保留 180 天，按天清理。
-- 网关不读取 `X-Forwarded-For`：放在反向代理后面时，记录的 IP 是代理地址。
+- 放在反向代理后面时，设置 [`http.trustProxy`](../operations/production.md#_2-网络与鉴权) 才会记录真实客户端 IP；没设置时记录的是代理地址。
 
 ## 离线救援 {#rescue}
 
