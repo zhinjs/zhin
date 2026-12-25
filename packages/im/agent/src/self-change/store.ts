@@ -107,9 +107,9 @@ export interface SelfChangeApplyState {
   readonly failure: string | null;
   /** Exact last revision acknowledged to this change; absent on older/interrupted records. */
   readonly configRevision?: string;
-  /** Durable Host outcome, so recover cannot turn an unknown handoff into a rollback/retry. */
   /** Plugin instances that were already left out because they fail (ADR 0072), so this change did not break them. */
   readonly failedPlugins?: readonly string[];
+  /** Durable Host outcome, so recover cannot turn an unknown handoff into a rollback/retry. */
   readonly configApplication?: 'applied' | 'restart-pending' | 'unconfirmed' | 'superseded' | 'invalid' | 'failed' | 'blocked';
 }
 

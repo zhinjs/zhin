@@ -10,7 +10,7 @@ import type {
 import type { ConsoleConfigApplicationStatus, ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console';
 import { pluginFailureOf } from '@zhin.js/kernel';
 import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS } from '@zhin.js/runtime';
-import { ConfigCommitRefusedError, ConfigPatchScopeError } from './console/module.js';
+import { attentionFailureReason, ConfigCommitRefusedError, ConfigPatchScopeError } from './console/module.js';
 
 /**
  * Process-owned host side of ADR 0040 §5 / §6 (slice E2): the ports a {@link import('@zhin.js/agent').SelfChangeApplier}
@@ -79,6 +79,7 @@ export class HostSelfChangeApply {
   #active = 0;
   #deferredRestart: (() => void) | undefined;
   #errors = 0;
+  /** Errors reported before the change being applied, or before its restoration started, are not its own. */
   readonly #errorBaseline = new Map<string, number>();
   #started = false;
   #recovered = false;
@@ -118,7 +119,13 @@ export class HostSelfChangeApply {
   ports(generation: SelfChangeGenerationPorts): SelfChangeApplyPorts {
     const config = this.#options.configuration ? createSelfChangeConfigPort(this.#options.configuration) : undefined;
     const ports: SelfChangeApplyPorts = {
-      ...(config ? { config } : {}),
+      ...(config ? { config: {
+        ...config,
+        restore: (source, expectedRevision) => {
+          this.#rebaseErrors();
+          return config.restore(source, expectedRevision);
+        },
+      } } : {}),
       reload: input => this.#reload(input),
       requestRestart: () => this.#options.restart(),
       restartSupported: () => this.restartSupported,
@@ -208,15 +215,29 @@ export class HostSelfChangeApply {
   }
 
   async #reload({ record, changed, configurationHandled }: Parameters<SelfChangeApplyPorts['reload']>[0]): Promise<'reloaded' | 'restart'> {
+    if (record.apply?.phase === 'rollback') this.#rebaseErrors();
     try {
       return await this.#options.reload(this.#sources(record, changed, configurationHandled));
     } catch (error) {
       // Restoring a plugin that did not start before the change either: it is still left out, as it was.
       const owner = pluginFailureOf(error)?.owner;
       if (record.apply?.phase === 'rollback' && owner && this.#failedBefore(record).has(instanceKeyOf(owner))
-        && this.#options.quarantined?.().some(plugin => plugin.instanceKey === instanceKeyOf(owner))) return 'reloaded';
-      throw error;
+        && this.#options.quarantined?.().some(plugin => plugin.instanceKey === instanceKeyOf(owner))) {
+        // HMR reported this expected failure before rejecting the reload.
+        this.#rebaseErrors();
+        return 'reloaded';
+      }
+      // The message reaches the chat the change came from; the log already has the error in full.
+      throw new Error(attentionFailureReason(error), { cause: error });
     }
+  }
+
+  /**
+   * Restoring starts over: the errors that made the change fail do not make the restored state unhealthy.
+   * Applies are serialized, so at most one change has a baseline.
+   */
+  #rebaseErrors(): void {
+    for (const id of this.#errorBaseline.keys()) this.#errorBaseline.set(id, this.#errors);
   }
 
   #failedBefore(record: SelfChangeRecord): ReadonlySet<string> {

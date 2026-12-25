@@ -390,9 +390,13 @@ describe('approved change through the host ports', () => {
     const options = hostOptions({
       quarantined: () => [{ instanceKey: 'bad', error: 'boom' }],
       ownership: () => ({ ownersForPath: () => ['root/bad'] }),
-      reload: async (sources) => { reloads.push([...sources]); throw attributePluginFailure(new Error('boom'), { owner: owner as PluginId, stage: 'setup' }); },
+      reload: async (sources) => {
+        reloads.push([...sources]);
+        host.noteError(); // HMR reports a failed reload before rejecting it
+        throw attributePluginFailure(new Error('boom'), { owner: owner as PluginId, stage: 'setup' });
+      },
     });
-    const host = new HostSelfChangeApply(options);
+    const host: HostSelfChangeApply = new HostSelfChangeApply(options);
     const ports = () => host.ports({ ...noGeneration, emergencyStop: async () => { stopped += 1; } });
     host.bind(new SelfChangeApplier({ store, projectRoot: project, ports: ports() }));
     await host.apply(draft.id);
@@ -406,6 +410,49 @@ describe('approved change through the host ports', () => {
     host.bind(new SelfChangeApplier({ store: second.store, projectRoot: project, ports: ports() }));
     await host.apply(second.draft.id);
     expect((await second.store.get(second.draft.id))?.status).toBe('failed');
+    expect(stopped).toBe(1);
+  });
+
+  it('rolls back a change that failed to reload without an emergency stop, and reports the reason redacted', async () => {
+    const { store, draft } = await approvedChange('commands/ping.ts');
+    let stopped = 0;
+    let reloads = 0;
+    const reports: string[] = [];
+    const host: HostSelfChangeApply = new HostSelfChangeApply(hostOptions({
+      reload: async () => {
+        reloads += 1;
+        if (reloads > 1) return 'reloaded';
+        host.noteError();
+        throw new Error('cannot connect to postgres://bot:hunter2@db.example/main');
+      },
+    }));
+    host.bind(new SelfChangeApplier({ store, projectRoot: project, ports: host.ports({
+      emergencyStop: async () => { stopped += 1; },
+      report: async ({ text }) => { reports.push(text); return 'sent'; },
+    }) }));
+    await host.apply(draft.id);
+    expect((await store.get(draft.id))?.status).toBe('rolled_back');
+    expect(stopped).toBe(0);
+    expect(reports.join('\n')).toContain('cannot connect to postgres://');
+    expect(reports.join('\n')).not.toContain('hunter2');
+    expect(JSON.stringify(await store.get(draft.id))).not.toContain('hunter2');
+  });
+
+  it('stops when the restored state reports errors of its own', async () => {
+    const { store, draft } = await approvedChange('commands/ping.ts');
+    let stopped = 0;
+    let reloads = 0;
+    const host: HostSelfChangeApply = new HostSelfChangeApply(hostOptions({
+      reload: async () => {
+        reloads += 1;
+        host.noteError();
+        if (reloads === 1) throw new Error('boom');
+        return 'reloaded';
+      },
+    }));
+    host.bind(new SelfChangeApplier({ store, projectRoot: project, ports: host.ports({ ...noGeneration, emergencyStop: async () => { stopped += 1; } }) }));
+    await host.apply(draft.id);
+    expect((await store.get(draft.id))?.status).toBe('failed');
     expect(stopped).toBe(1);
   });
 
