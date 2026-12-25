@@ -16,7 +16,8 @@ function parseShortId(token: string | undefined): number | undefined {
 export default defineCommand<GroupSuiteConfig, string, Message>({
   description: '同意本群待审批的加群申请（群主/管理员可用）',
   descriptionI18n: { en: 'Approve a pending group join request (group owner/admin only)' },
-  alias: ['同意入群', '批准入群', '入群同意'],
+  alias: ['join approve', '同意入群', '批准入群', '入群同意'],
+  preferredAliasI18n: { 'zh-CN': '同意入群', en: 'join approve' },
   execute(context) {
     const { input, args, config, has, use, owner, locale, signal } = context;
     if (!input) return t(locale)('joinRequestGroupOnly');

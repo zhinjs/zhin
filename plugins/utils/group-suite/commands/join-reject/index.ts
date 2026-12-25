@@ -24,7 +24,8 @@ function parseRejectArgs(args: readonly string[]): { shortId?: number; reason?: 
 export default defineCommand<GroupSuiteConfig, string, Message>({
   description: '拒绝本群待审批的加群申请（群主/管理员可用）',
   descriptionI18n: { en: 'Reject a pending group join request (group owner/admin only)' },
-  alias: ['拒绝入群', '入群拒绝'],
+  alias: ['join reject', '拒绝入群', '入群拒绝'],
+  preferredAliasI18n: { 'zh-CN': '拒绝入群', en: 'join reject' },
   execute(context) {
     const { input, args, config, has, use, owner, locale, signal } = context;
     if (!input) return t(locale)('joinRequestGroupOnly');
