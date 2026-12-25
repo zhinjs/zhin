@@ -4,6 +4,7 @@
  * 写：`replyComment`（`interact_api/v1/reply/publish`），只在人工审批草稿后由 endpoint 调用。
  * 永远不要记录 Cookie。
  */
+import { endpointUnreachableError } from 'zhin.js/adapter';
 import {
   JUEJIN_ARTICLE_ITEM_TYPE,
   JUEJIN_CLIENT_TYPE,
@@ -133,6 +134,8 @@ export class JuejinClient {
       });
     } catch (error) {
       if (!write) throw error;
+      // 连接都没建立（DNS 失败、拒绝连接）：请求肯定没发出，不算「结果未知」。
+      if (endpointUnreachableError(error)) throw new JuejinApiError(-1, 'Juejin could not be reached; the request was not sent');
       throw new JuejinApiError(-1, `Juejin request outcome unknown: ${error instanceof Error ? error.message : String(error)}`, { ambiguous: true });
     }
     if (!response.ok) {

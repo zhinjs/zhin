@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/ipad-wechat/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/ipad-wechat/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=1bf2b6758c5b1406 -->
+<!-- sync-adapter-docs:sha256=9709387a5728dc21 -->
 
 # @zhin.js/adapter-ipad-wechat
 
@@ -129,6 +129,7 @@ ipad-wechat:
 | `STATE_IN_USE` | 同一 `dataDir` 被另一个进程占用；每个账号目录同时只能有一个运行实例 |
 | 启动失败并提示 `verification` | 微信要求设备验证；按上文配置 `verification`，或先用 SDK 登录示例在同一目录完成首次登录 |
 | 二维码过期 | 在 Console 点「刷新二维码」或重新启动账号，会换一张新码（旧的扫码状态移到 `<账号目录>.abandoned-login`） |
+| 账号变成「已断开」且不再自动恢复 | 短暂断线由 SDK 自己重连（显示「重连中」）；SDK 自己停止后适配器不会自动重新登录（停止原因看日志 `op=run`），以免反复登录个人微信触发风控。在 Console 点「重新登录」恢复 |
 | 发送报 `unknown` | 发送结果未知（例如写入时断线）；SDK 不会重发，请确认对方是否收到后再手动重试 |
 | 群里 @ 没有高亮 | 出站 `mention` 段没有带 `name` 时会用 wxid 代替昵称 |
 

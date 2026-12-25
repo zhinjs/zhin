@@ -5,7 +5,7 @@ import { EndpointDeliveryError } from '@zhin.js/im';
 /**
  * DingTalkClient — lifecycle, outbound, admit, OpenAPI helpers for agent tools.
  */
-import { createEndpointOperation, Endpoint, type EndpointSendRequest } from 'zhin.js/adapter';
+import { createEndpointOperation, endpointUnreachableError, Endpoint, type EndpointSendRequest } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger, redactSecretText } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
@@ -179,7 +179,7 @@ export class DingTalkClient extends EventEmitter {
         let httpStatus: number | undefined;
         let platformCode: string | number | undefined;
         try {
-          try { await createEndpointOperation({ signal }).prepare(() => this.#ensureAccessToken()); } catch (cause) { throw new EndpointDeliveryError('token_unavailable', 'DingTalk card token unavailable', 'not_sent', { cause }); }
+          try { await createEndpointOperation({ signal }).prepare(() => this.#ensureAccessToken()); } catch (cause) { throw endpointUnreachableError(cause) ?? new EndpointDeliveryError('token_unavailable', 'DingTalk card token unavailable', 'not_sent', { cause }); }
           stage = 'request';
           const response = await this.#fetch('https://api.dingtalk.com/v1.0/card/instances/createAndDeliver', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-acs-dingtalk-access-token': this.#accessToken.token }, body: JSON.stringify(card.body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) });
           httpStatus = response.status;
@@ -252,7 +252,7 @@ export class DingTalkClient extends EventEmitter {
       return requireMessageId(data.msgId);
     } catch (error) {
       if (error instanceof EndpointDeliveryError) throw error;
-      throw new EndpointDeliveryError('delivery_unconfirmed', 'Outbound request outcome is unknown', 'unknown', { cause: error });
+      throw endpointUnreachableError(error) ?? new EndpointDeliveryError('delivery_unconfirmed', 'Outbound request outcome is unknown', 'unknown', { cause: error });
     }
   }
 

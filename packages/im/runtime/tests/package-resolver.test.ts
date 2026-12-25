@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -82,7 +83,7 @@ describe('NodePackageResolver 解析规则矩阵', () => {
 
     expect(resolved.name).toBe('greeter');
     expect(resolved.source).toBe('local');
-    expect(resolved.root).toBe(await realpath(join(root, 'modules/greeter')));
+    expect(resolved.root).toBe(realpathSync(join(root, 'modules/greeter')));
   });
 
   it('local：目录缺失时抛 PackageResolutionError', async () => {
@@ -114,7 +115,7 @@ describe('NodePackageResolver 解析规则矩阵', () => {
     const resolved = await resolver.resolve('@test/lib', from);
 
     expect(resolved.source).toBe('workspace');
-    expect(resolved.root).toBe(await realpath(join(root, 'packages/lib')));
+    expect(resolved.root).toBe(realpathSync(join(root, 'packages/lib')));
   });
 
   it('node_modules：从声明包根逐级上溯查找', async () => {
@@ -139,7 +140,7 @@ describe('NodePackageResolver 解析规则矩阵', () => {
     const resolved = await resolver.resolve('@test/lib', child);
 
     expect(resolved.source).toBe('node_modules');
-    expect(resolved.root).toBe(await realpath(join(root, 'node_modules/@test/lib')));
+    expect(resolved.root).toBe(realpathSync(join(root, 'node_modules/@test/lib')));
   });
 
   it('node_modules：未声明的引用直接拒绝，即使包已安装', async () => {

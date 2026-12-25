@@ -554,7 +554,7 @@ export class WeixinIlinkClient extends EventEmitter {
     const outboundDir = this.#state.mediaDirectory('outbound');
     const wire = formatOutboundSegments(payload);
     const tempFiles: string[] = [];
-    const operation = createEndpointOperation({ signal });
+    const operation = createEndpointOperation({ signal, singleAttempt: true });
     try {
       const materialized = await operation.prepare(() => materializeOutboundMedia(wire, outboundDir, signal, this.#options.fetchMedia, tempFiles));
       const segments = Array.isArray(materialized) ? materialized : [materialized];

@@ -1,4 +1,5 @@
-import { readFile, realpath } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   createConfigDocument,
@@ -152,7 +153,8 @@ export class PluginSchemaCatalog {
       // Host sections share the Runtime schema and its local definition scope.
       // This is only a display projection; Runtime remains the config validator.
       const raw = pluginName === 'plugin'
-        ? declarations?.get(await realpath(this.#projectRoot)) ?? await readOwnSchema(this.#projectRoot, 'plugin', !rawSchema)
+        // Keyed by package root, which keeps Windows short names (see NodePackageResolver).
+        ? declarations?.get(realpathSync(this.#projectRoot)) ?? await readOwnSchema(this.#projectRoot, 'plugin', !rawSchema)
         : HOST_CONFIG_SCHEMA.properties[pluginName as keyof typeof HOST_CONFIG_SCHEMA.properties];
       if (rawSchema) return raw && pluginName !== 'plugin'
         ? { ...raw, $defs: HOST_CONFIG_SCHEMA.$defs } : raw ?? null;

@@ -281,6 +281,8 @@ export interface DiscordGatewayConnectHandlers {
   onGuildMemberAdd?(member: { guildId: string; userId: string; userName?: string }): void;
   onGuildMemberRemove?(member: { guildId: string; userId: string; userName?: string }): void;
   onReaction?(reaction: DiscordReactionInbound): void;
+  /** A shard was closed with a code discord.js never reconnects after. */
+  onDisconnect?(code: number): void;
 }
 
 /** One reaction added to / removed from a message (gateway `MESSAGE_REACTION_ADD` / `_REMOVE`). */
@@ -453,6 +455,8 @@ export async function connectDiscordGatewayClient(
         });
       }).catch(() => logger.debug('Native callback was not admitted'));
     });
+
+    client.on('shardDisconnect', event => handlers.onDisconnect?.(event.code));
 
     client.once('clientReady', () => {
       if (signal?.aborted) return;

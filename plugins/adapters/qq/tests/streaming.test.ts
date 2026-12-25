@@ -64,6 +64,17 @@ describe('QQ native C2C reply stream', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('confirms an unreachable reply as not sent only while no frame was accepted', async () => {
+    const offline = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED', syscall: 'connect' });
+    const fresh = fixture(); fresh.send.mockRejectedValueOnce(offline);
+    await expect(fresh.streaming.open({ conversation, format: 'text' })!.write('partial')).rejects.toMatchObject({ code: 'endpoint_disconnected', disposition: 'not_sent' });
+    const shown = fixture();
+    const stream = shown.streaming.open({ conversation, format: 'text' })!;
+    await stream.write('partial');
+    shown.send.mockRejectedValueOnce(offline);
+    await expect(stream.finish('partial final')).rejects.toMatchObject({ disposition: 'unknown' });
+  });
+
   it('keeps exhausted passive sources on the complete-message path without claiming another grant', () => {
     const { streaming, ledger, calls } = fixture();
     for (let n = 0; n < 4; n++) ledger.acquire('private', 'user');

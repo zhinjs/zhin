@@ -245,7 +245,7 @@ async function sendOne(context: QqSendExecution, { kind, id, message, options }:
 /** Sends every message of one delivery in order; returns the last platform result. */
 export async function sendQqMessages(context: QqSendContext, { conversation, messages, suggestPrompt, signal }: QqMessagesRequest): Promise<unknown> {
   const kind = qqOutboundKind(conversation);
-  const execution = { ...context, operation: createEndpointOperation({ signal }) };
+  const execution = { ...context, operation: createEndpointOperation({ signal, singleAttempt: true }) };
   const parts: EndpointSendPart[] = [];
   let result: unknown;
   for (let index = 0; index < messages.length; index++) {

@@ -5,16 +5,18 @@ import { createHttpHost } from '@zhin.js/http/node';
 import { DingTalkEndpoint } from '../src/endpoint.js';
 import { resolveDingTalkConfig } from '../src/protocol.js';
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
+import { connectionFailures } from '../../test-utils/connection-failure.js';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { await Promise.all(cleanups.splice(0).map(close => close())); });
 
-async function setup(body: unknown, status = 200, networkFailure = false, mode: 'webhook' | 'stream' = 'webhook') {
+async function setup(body: unknown, status = 200, networkFailure: boolean | (() => Promise<never>) = false, mode: 'webhook' | 'stream' = 'webhook') {
   const attempts: string[] = [];
   const fetch = vi.fn(async (url: string) => {
     if (url.includes('/gateway/connections/open')) return { ok: true, status: 200, text: async () => '', json: async () => ({ endpoint: 'wss://stream.fixture', ticket: 'synthetic' }) };
     if (url.includes('/auth/') || url.includes('/gettoken')) return { ok: true, status: 200, text: async () => '', json: async () => ({ errcode: 0, access_token: 'test', expires_in: 7200 }) };
     attempts.push(url);
+    if (typeof networkFailure === 'function') return networkFailure();
     if (networkFailure) throw new Error('connection lost after request');
     return { ok: status === 200, status, text: async () => JSON.stringify(body), json: async () => body };
   });
@@ -56,6 +58,11 @@ describe('dingtalk actual outbound receipt', () => {
     const id = 'real-platform-message';
     const { endpoint, request, attempts } = await setup({ errcode: 0, msgId: id });
     await expect(endpoint.send(request)).resolves.toBe(id);
+    expect(attempts).toHaveLength(1);
+  });
+  it.each(connectionFailures)('reports a $name connection by what is known about the send', async ({ fail, outcome }) => {
+    const { endpoint, request, attempts } = await setup({}, 200, fail);
+    await expect(endpoint.send(request)).rejects.toMatchObject(outcome);
     expect(attempts).toHaveLength(1);
   });
   it('classifies lost network outcome without a second send', async () => {

@@ -1120,3 +1120,14 @@ export function redactGithubSecrets(text: string, secrets: readonly (string | un
     // `token expiration`, `token authentication` are words, not credentials (#1250 b111).
     .replace(/\b(token)\s+(?=[A-Za-z._~+/=-]{0,256}\d)[A-Za-z0-9._~+/=-]{8,}/gi, '$1 ***');
 }
+
+/**
+ * `gh` makes one attempt and prints a DNS failure as `error connecting to <host>`; every other
+ * connect-phase failure carries Go's `dial tcp` (also behind a proxy). A connection that was opened
+ * and then lost has neither, so its outcome stays unknown.
+ */
+export function isGhUnreachable(data: unknown): boolean {
+  const message = (data as { message?: unknown } | null | undefined)?.message;
+  return typeof message === 'string' && (/^error connecting to \S+\s/u.test(message)
+    || /^\w+ "https?:\/\/[^"]*": (?:proxyconnect tcp: )?dial tcp\b/u.test(message));
+}
