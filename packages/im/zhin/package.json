@@ -1,7 +1,7 @@
 {
   "name": "zhin.js",
   "version": "1.11.27",
-  "description": "Zhin.js IM 核心（<10MB 安装预算）；AI 请另装 @zhin.js/agent",
+  "description": "TypeScript 聊天机器人框架：多平台、多账号、热重载；AI 按需另装 @zhin.js/agent",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",

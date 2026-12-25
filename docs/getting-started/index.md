@@ -25,7 +25,7 @@ command(
 以后拆成目录时，把它挪到 `commands/hi/index.ts`，写成 `export default command(() => ..., { description: '打招呼' })`，只是去掉名字（见[单文件写法](../authoring/conventions.md#single-file)）。
 
 需要时再按需扩展：
-- **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）
+- **多命令与多平台** → 下方 `npm create zhin-app`（不装 AI 依赖 · [IM Bot 路径](../paths/im-bot.md)）
 - **接入大模型** → `npx zhin setup --ai`（填一个 Key 即可聊 · [AI 总览](../ai/index.md)）
 - **多群管理与网页后台** → [Remote Console](https://console.zhin.dev)（按需打开 · [运营指南](../customer/index.md)）
 

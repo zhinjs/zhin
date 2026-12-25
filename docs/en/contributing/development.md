@@ -313,6 +313,8 @@ The required check is `checks`: it aggregates the real results of planning, cont
 
 The full Node 22/24/26 × Linux/Windows matrix, coverage, databases, four-platform installs, packed consumers, scaffolding, and the documentation browser acceptance stay in `.github/workflows/full-validation.yml`, which runs daily at 02:00 (Asia/Shanghai / Asia/Manila) and can be started manually. A full release batch calls the same workflow. The release batch covers Node 24 on Linux; nightly adds the other systems and Node versions. Nightly only validates; it consumes no changesets and publishes nothing.
 
+Two more checks use the versions published on npm instead of this repository's sources: `newcomer-smoke.yml` walks the quick start on three systems every day, and `memory-soak.yml` keeps exchanging messages for five hours every Saturday and fails when the resident memory of the gateway or the instance grows by more than 40MB after warm-up. Both can be started manually, and neither is required for a PR.
+
 ### Explicit release batch
 
 1. Go to Actions → **Build and Publish** → **Run workflow** and choose `main`. Ordinary pushes to main no longer update the version PR or run the full release checks.

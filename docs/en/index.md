@@ -22,7 +22,7 @@ layout: home
   { title: 'Generation-isolated hot reload', desc: 'Save to hot-reload. In-flight messages finish on the old version, and if new code throws on startup, the previous version keeps serving.' },
   { title: 'Develop with zero accounts', desc: 'Every new project comes with the Sandbox, a simulated chat window — build and test everything without a platform account or model key.' },
   { title: 'Managed in the browser', desc: 'Connect <code>console.zhin.dev</code> to your bot: send test messages, inspect logs, edit schema forms, and manage plugins with zero frontend deployment.' },
-  { title: 'Opt-in AI (<10MB core)', desc: 'The default install is a lean IM core under 10MB. Run <code>npx zhin setup --ai</code> to add LLMs, tools, 3-layer memory, and MCP.' },
+  { title: 'Opt-in AI', desc: 'The default install has no LLM dependencies. Run <code>npx zhin setup --ai</code> to add LLMs, tools, 3-layer memory, and MCP.' },
 ]" />
 
 <ZhinDuo heading="What building with Zhin.js feels like">
@@ -79,6 +79,8 @@ cd my-bot && pnpm dev
 - Connect Discord / Telegram / QQ / Lark → [Platform adapters](/en/adapters/)
 - Add LLMs and tools → [AI overview](/en/ai/)
 - Non-coder operator or group admin? → [Operator guide](/en/customer/)
+- Compared with Koishi, NoneBot2 and AstrBot → [How Zhin.js compares](/en/getting-started/comparison)
+- Questions and ideas → [GitHub Discussions](https://github.com/zhinjs/zhin/discussions)
 
 </template>
 </ZhinDuo>
