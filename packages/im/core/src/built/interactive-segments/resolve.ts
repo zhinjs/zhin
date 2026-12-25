@@ -61,6 +61,7 @@ export type RememberKeyboardNumbers = (
 export function publishKeyboardNumbers(data: KeyboardSegmentData, remember?: RememberKeyboardNumbers): Record<string, string> | undefined {
   const map = effectiveKeyboardFallbackMap(data);
   if (data.fallback?.numbering === 'own') {
+    // One game keeps one card: some payloads carry the turn as `<session>@<revision>`.
     const ownCard = (data.rows.flat()[0]?.payload ?? '').split(':', 2).join(':').replace(/@[^:]*$/u, '');
     remember?.(map, ownCard);
     return map;

@@ -448,17 +448,17 @@ describe('applyOutboundInteractivePolicy', () => {
 
   it("numbering: 'own' 照原样显示编号，未编号的按钮只列名字，且不参与续编", () => {
     const own = { type: 'keyboard', data: {
-      rows: [[{ id: 'j', label: '加入队伍', payload: 'd:s:join' }, { id: 'r', label: '准备', payload: 'd:s:ready' }]],
-      fallback: { hint: '', map: { '1': 'd:s:ready' }, layout: 'inline', numbering: 'own' },
+      rows: [[{ id: 'j', label: '加入队伍', payload: 'd:s@7:join' }, { id: 'r', label: '准备', payload: 'd:s@7:ready' }]],
+      fallback: { hint: '', map: { '1': 'd:s@7:ready' }, layout: 'inline', numbering: 'own' },
     } };
     const calls: unknown[][] = [];
     const [, text] = applyOutboundInteractivePolicy([{ type: 'text', data: { text: '大厅' } }, own], 'text',
-      (map, isOwn) => { calls.push([map, isOwn]); return { '52': 'd:s:ready' }; }) as Array<{ data: { text: string } }>;
+      (map, isOwn) => { calls.push([map, isOwn]); return { '52': 'd:s@7:ready' }; }) as Array<{ data: { text: string } }>;
     expect(text!.data.text).toBe('\n1. 准备  加入队伍');
-    expect(calls).toEqual([[{ '1': 'd:s:ready' }, 'd:s']]);
+    expect(calls).toEqual([[{ '1': 'd:s@7:ready' }, 'd:s']]);
     // Native buttons: the card is untouched, but the game still reads typed numbers.
     expect(applyOutboundInteractivePolicy([own], 'native', (map, isOwn) => { calls.push([map, isOwn]); })).toEqual([own]);
-    expect(calls[1]).toEqual([{ '1': 'd:s:ready' }, 'd:s']);
+    expect(calls[1]).toEqual([{ '1': 'd:s@7:ready' }, 'd:s']);
   });
 
   it("'text'：无显式 fallback 时按按钮顺序自动编号", () => {
