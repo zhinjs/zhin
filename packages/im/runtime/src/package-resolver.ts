@@ -1,6 +1,15 @@
-import { access, readFile, readdir, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs';
+import { access, readFile, readdir } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { parsePackageJson, type ManifestWarning, type PackageJson, type ZhinFeatureProviderEntry } from './manifest.js';
+
+/**
+ * Same algorithm as Node's module loader (`fs.realpathSync`): follows links but keeps Windows 8.3
+ * short names. `fs.promises.realpath` is the native call and expands them, so a project under
+ * `C:\Users\RUNNER~1` would get package roots the loader never uses and load packages twice.
+ */
+const loaderRealpath = promisify(realpath);
 
 export interface ResolvedPackage {
   readonly name: string;
@@ -148,7 +157,7 @@ export class NodePackageResolver implements PackageResolver {
     packageRoot: string,
     source: ResolvedPackage['source'],
   ): Promise<ResolvedPackage> {
-    const normalized = await realpath(resolve(packageRoot));
+    const normalized = await loaderRealpath(resolve(packageRoot));
     const cached = this.#cache.get(normalized);
     if (cached) return cached;
     const file = join(normalized, 'package.json');

@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ import {
 } from '../src/index.js';
 
 async function realpathResolved(path: string): Promise<string> {
-  return realpath(path);
+  return realpathSync(path);
 }
 
 const temporary: string[] = [];

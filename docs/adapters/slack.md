@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/slack/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/slack/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=0b9396468b360596 -->
+<!-- sync-adapter-docs:sha256=982d2eae00f2c43d -->
 
 # @zhin.js/adapter-slack
 

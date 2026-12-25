@@ -219,7 +219,15 @@ pnpm install && pnpm dev
 | LINE | `@zhin.js/adapter-line` | NapCat / Milky / Satori | `napcat` / `milky` / `satori` |
 | Email | `@zhin.js/adapter-email` | GitHub | `@zhin.js/adapter-github` |
 
-Each adapter has a maturity tier (Stable / Advanced / Experimental) and its own setup guide: [Adapters overview](./docs/en/adapters/index.md).
+"20+ platforms" means an adapter exists, not that every platform is equally mature. Check the tier before you commit to one:
+
+| Tier | What it means | Adapters |
+|------|---------------|----------|
+| **Stable** | Send and receive are verified continuously in CI | Sandbox (local testing, no real platform) |
+| **Advanced** | Used regularly by the maintainers, with integration tests; verify with your own account before production | QQ Official, ICQQ, OneBot v11, Discord, Telegram, Slack, KOOK, DingTalk, Lark, WeChat MP |
+| **Experimental** | Depends heavily on your deployment; verify it yourself | NapCat, OneBot v12, Milky, Satori, WeCom, WeChat iLink, iPad WeChat, LINE, Email, GitHub, Bilibili comments, Bilibili Live, Juejin comments, Douyin Live |
+
+No real platform has passed the [platform stability certification](./docs/contributing/platform-acceptance.md) yet. Setup guides: [Adapters overview](./docs/en/adapters/index.md). Other boundaries: [Known limitations](./docs/en/operations/limitations.md).
 
 ## Add AI (Optional)
 
@@ -354,6 +362,12 @@ All commands: [CLI reference](./docs/en/cli/index.md).
 | [`plugins/`](./plugins) | Official plugins: games, reminders, RSS, calendar, moderation… |
 
 How the layers fit together: [architecture](./docs/en/concepts/architecture.md) · [repo structure](./docs/contributing/repo-structure.md).
+
+## Getting Help
+
+- Questions and ideas: [GitHub Discussions](https://github.com/zhinjs/zhin/discussions)
+- Bugs: [open an issue](https://github.com/zhinjs/zhin/issues/new/choose) and attach the output of `npx zhin doctor`
+- Vulnerabilities: report privately, see [SECURITY.md](./SECURITY.md)
 
 ## Contributing
 
