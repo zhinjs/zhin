@@ -1,5 +1,30 @@
 # @zhin.js/adapter-qq
 
+## 1.1.68
+
+### Patch Changes
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/core@1.16.4
+  - @zhin.js/http@1.9.5
+  - @zhin.js/console@3.2.3
+  - @zhin.js/adapter@1.6.24
+  - @zhin.js/permission@1.3.16
+  - @zhin.js/skill@1.1.36
+  - @zhin.js/tool@1.1.41
+  - @zhin.js/client@1.5.23
+
 ## 1.1.67
 
 ### Patch Changes
