@@ -160,6 +160,13 @@ export function untrustedContent(content: SendContent, trust: OutboundMediaTrust
   return Object.freeze({ $content: untrustedContentBrand, content, trust: Object.freeze({ ...trust }) });
 }
 
+/**
+ * Framework text that may quote user input (a refused argument, an error message): sent as written. Text without a placeholder marker stays a plain string.
+ */
+export function literalText(text: string): string | UntrustedContent {
+  return text.includes('${') ? untrustedContent(text, { source: 'zhin.literal-text' }) : text;
+}
+
 export function isUntrustedContent(value: unknown): value is UntrustedContent {
   return !Array.isArray(value)
     && typeof value === 'object'
@@ -274,6 +281,8 @@ export interface SendRequest extends OperationEndpointSource {
   readonly content: SendContent;
   /** Incoming message context (absent for scheduled / cross-channel sends). */
   readonly incoming?: IncomingContext;
+  /** `content` is an operator's template (schedule, join welcome): expanded even if `requester` declares `messageTemplates: false`. */
+  readonly operatorTemplate?: boolean;
 }
 
 /**

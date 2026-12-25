@@ -19,6 +19,7 @@ import {
  */
 export default definePlugin<ProcessMonitorConfig>({
   name: 'process-monitor',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [processMonitorStore, pluginConsoleRpcToken],
     features: {

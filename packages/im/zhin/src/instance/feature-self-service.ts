@@ -24,7 +24,7 @@ import {
 import type { ConsoleAuditEntry } from '@zhin.js/http';
 import { readFeatureConversationDeclaration, type JsonSchema, type RootResourceInstaller } from '@zhin.js/runtime';
 import { containsEnvironmentReference, dispatchFeatureConsoleRpc, type FeatureRpcContext, type FeatureRpcReply } from './console/module.js';
-import { AMBIENT_FEATURE_ID, AMBIENT_FEATURE_WORDS } from '@zhin.js/core/runtime';
+import { AMBIENT_FEATURE_ID, AMBIENT_FEATURE_WORDS, literalText } from '@zhin.js/core/runtime';
 import {
   chatRoleIncludes, chatScopeChain, isChatIdentity, isChatRole, isConfirmWord, resolveChatRoleMessageContext,
   type ChatIdentity, type ChatRole, type ChatRoleContext, type ChatRoleEntry, type ChatRoleSubjectFailure,
@@ -799,8 +799,9 @@ export function installFeatureSelfService(options: InstallFeatureSelfServiceOpti
       const invocation = command.formatCommand(localPath);
       const actor = actorOf(command);
       try {
-        return await execute({ tokens: featureChatTokens(command), actor, locale: command.locale,
-          ...(clientAdapter ? { clientAdapter } : {}), ...(invocation ? { command: invocation } : {}) }, { ...options, pending });
+        // Plugin names, field values and display names in the reply are typed by users.
+        return literalText(await execute({ tokens: featureChatTokens(command), actor, locale: command.locale,
+          ...(clientAdapter ? { clientAdapter } : {}), ...(invocation ? { command: invocation } : {}) }, { ...options, pending }));
       } catch (error) {
         if (!(error instanceof FeatureChatRefusal) || !UNAUTHORIZED_REFUSALS.has(error.reason ?? '')) throw error;
         // Confirming another sender's global change: a sender who could make that change (global

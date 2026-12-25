@@ -162,6 +162,8 @@ export interface CommandDispatchResult {
   readonly refused?: true;
   /** With `refused`: the error's closed refusal code ({@link UserFacingError.reason}), when it has one. */
   readonly refusalReason?: string;
+  /** `value` may quote user input: send it as written, never as a message template. */
+  readonly literal?: true;
 }
 
 /** Semantic menu navigation; the IM composition layer supplies platform controls. */
@@ -187,6 +189,7 @@ export interface CommandMenuPage extends CommandMenuNavigation {
 
 interface CommandMenuResult {
   readonly value: string | CommandMenuSegment;
+  readonly literal?: true;
   readonly menu?: CommandMenuPage;
 }
 
@@ -740,7 +743,7 @@ export class CommandIndex {
         reportOperationInputOutcome(source, { outcome: 'refused', reason: refusalReason ?? 'user_facing_error', stage: 'command',
           command: match.command.name, owner: match.command.slot.owner });
       }
-      return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value: text, refused: true,
+      return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value: text, refused: true, literal: true,
         ...(refusalReason ? { refusalReason } : {}) });
     } finally {
       try { await operation?.resources?.close(); } catch { /* Cleanup never replaces the command's actual outcome. */ }
@@ -1011,7 +1014,7 @@ export class CommandIndex {
       : root;
 
     const node = snapshot.tree.get(targetId);
-    if (!node) return { value: commandMessages(locale)('missingPlugin', { plugin: pluginKey ?? '' }) };
+    if (!node) return { value: commandMessages(locale)('missingPlugin', { plugin: pluginKey ?? '' }), literal: true };
 
     const listable = await Promise.all(this.#commands.map(async (cmd) => (await this.#listable(cmd, source, snapshot)) ? cmd : undefined));
     const available = listable.filter((cmd): cmd is CommandRecord => cmd !== undefined);

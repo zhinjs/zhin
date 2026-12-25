@@ -19,6 +19,7 @@ export interface QrCodeConsoleStatus {
 
 export default definePlugin({
   name: 'qrcode',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [qrCodeHistoryStore, pluginConsoleRpcToken],
     features: {

@@ -4,6 +4,7 @@ import { adapterFeatureId } from 'zhin.js/adapter';
 import type { CapabilityId } from 'zhin.js/plugin-runtime';
 import type { Message, SendContent } from '@zhin.js/core/runtime';
 import { resolveLocale } from 'zhin.js/i18n';
+import { asWritten } from './echo.js';
 import { messages as t } from './i18n.js';
 
 export type JoinRequestStatus = 'pending' | 'settling' | 'approved' | 'rejected';
@@ -217,8 +218,13 @@ export interface JoinDecisionContext {
   readonly ttlMs?: number;
 }
 
+/** {@link settleJoinRequest} as a reply: names, reasons and platform errors in it are data. */
+export async function handleJoinRequestDecision(...input: Parameters<typeof settleJoinRequest>): Promise<SendContent> {
+  return asWritten(await settleJoinRequest(...input));
+}
+
 /** Shared settlement flow used by both commands (`join-approve` / `join-reject`) and native button callbacks. */
-export async function handleJoinRequestDecision(
+async function settleJoinRequest(
   message: Message,
   decision: {
     readonly approve: boolean;
@@ -289,7 +295,7 @@ export function listPendingJoinRequestsText(
   groupId: string,
   locale?: string,
   ttlMs?: number,
-): string {
+): SendContent {
   const tr = t(resolveLocale(locale));
   const pending = store.listPending(endpointId, groupId, ttlMs);
   if (pending.length === 0) return tr('joinRequestNonePending');
@@ -298,7 +304,7 @@ export function listPendingJoinRequestsText(
     const note = item.comment ? ` · ${item.comment}` : '';
     return `#${item.shortId} ${applicant}${note}`;
   });
-  return tr('joinRequestList', { count: pending.length, lines: lines.join('\n') });
+  return asWritten(tr('joinRequestList', { count: pending.length, lines: lines.join('\n') }));
 }
 
 /** Resolve EndpointManagement safely via the adapter projection when available. */
@@ -323,7 +329,7 @@ export function resolveEndpointManagement(
 export function buildJoinRequestPrompt(
   record: JoinRequestRecord,
   locale: string | undefined,
-  onDecision: (message: Message, approve: boolean) => Promise<string>,
+  onDecision: (message: Message, approve: boolean) => Promise<SendContent>,
 ): SendContent {
   const tr = t(resolveLocale(locale));
   const applicant = record.userName !== record.userId ? `${record.userName} (${record.userId})` : record.userId;
@@ -334,7 +340,8 @@ export function buildJoinRequestPrompt(
     comment: commentLine,
   });
   return [
-    { type: 'text', data: { text: body } },
+    // The applicant's name and comment are data.
+    asWritten(body),
     jsx(Fragment, {
       children: [
         jsx('button', {

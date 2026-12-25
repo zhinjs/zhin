@@ -377,6 +377,7 @@ async setup(context) {
 | --- | --- |
 | `metadata.displayName` / `icon` / `order` | Console 插件卡片的名称、图标、排序，不影响运行 |
 | `metadata.displayNameI18n` | 按 Console 界面语言显示的名称，如 `{ 'zh-CN': '复读机', en: 'Repeater' }`；见[语言与本地化](../configuration/localization.md#插件如何接入)。发布到 npm 的插件建议写在 `package.json#zhin.metadata`，插件市场才能读到 |
+| `messageTemplates` | 默认 `true`：本插件发出的文字按[消息模板](../reference/message-templates.md)展开 `${…}`。写 `false` 则一律按原文发送，回复里会带用户输入或外部接口文字的插件建议这样写 |
 | `requires` | 必须存在的资源 token 列表，缺失时拒绝启动 |
 | `capabilityGraph` | 使用 `definePluginCapabilityGraph({ provides, injects, features })` 显式声明本插件的能力拓扑（对外提供的 token、注入的 token，以及按 feature 分组的能力项），供静态治理与 Console 可观测使用 |
 

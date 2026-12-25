@@ -273,3 +273,22 @@ describe('group-suite member join/leave broadcasts and cooldown', () => {
     expect(sent).toHaveLength(2);
   });
 });
+
+describe('join request texts quote the applicant as data', () => {
+  it('marks name and comment as untrusted in the notice, the list and the decision reply', async () => {
+    const { isUntrustedContent } = await import('@zhin.js/core/runtime');
+    const { JoinRequestStore, buildJoinRequestPrompt, handleJoinRequestDecision, listPendingJoinRequestsText } = await import('../src/join-request.js');
+    const store = new JoinRequestStore();
+    const record = store.add({ requestId: 'r', endpointId: 'e', adapter: 'a', groupId: 'g', userId: 'u', userName: '${1+1}', comment: '${2+2}' });
+    const prompt = buildJoinRequestPrompt(record, 'zh-CN', async () => '') as readonly unknown[];
+    expect(isUntrustedContent(prompt[0])).toBe(true);
+    expect(isUntrustedContent(listPendingJoinRequestsText(store, 'e', 'g', 'zh-CN'))).toBe(true);
+    const reply = await handleJoinRequestDecision(
+      { conversation: { kind: 'group', id: 'g', endpoint: { id: 'e', adapter: 'a' } }, sender: { id: 'm', chatRole: 'admin' } } as never,
+      { approve: true, shortId: record.shortId, locale: 'zh-CN' },
+      { store, managementFor: () => ({ approveRequest: async () => undefined }) as never },
+    );
+    expect(isUntrustedContent(reply)).toBe(true);
+    expect(JSON.stringify(reply)).toContain('${1+1}');
+  });
+});

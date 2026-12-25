@@ -5,7 +5,7 @@ import { readOperationSession, createTranslator, type Locale } from '@zhin.js/ke
 import { describeGlobalOwnerRequired } from '@zhin.js/permission';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import { ConfigChatAccessError, ConfigChatRequestRejectedError, parseConfigurationPath, formatConfigurationPath, type ConsoleConfigurationStore } from './console/module.js';
-import type { ConfigurationChatAuthorizer } from '@zhin.js/core/runtime';
+import { literalText, type ConfigurationChatAuthorizer } from '@zhin.js/core/runtime';
 import { featureChatActorFailureText, isQuickReplyClick } from './feature-self-service.js';
 import { unauthorizedCommandReply } from './unauthorized-command-reply.js';
 import localeZhCN from '../locales/zh-CN.json' with { type: 'json' };
@@ -101,7 +101,7 @@ export function installConfigurationHost(options: Readonly<{ store: Store; autho
           if (!authorized) return denied();
           try {
             command.signal.throwIfAborted();
-            return await execute(command);
+            return literalText(await execute(command));
           } catch (error) {
             if (command.signal.aborted) throw error;
             if (error instanceof ConfigChatAccessError) return messages(command.locale)(error.kind);

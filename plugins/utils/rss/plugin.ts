@@ -57,6 +57,7 @@ function defineRssTables(db: { define: (name: string, schema: Record<string, unk
  */
 export default definePlugin<RssConfig>({
   name: 'rss',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [
       rssRuntimeStore,

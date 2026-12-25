@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { InferenceOperationScope } from '@zhin.js/ai/provider';
 import { readOperationSession, type AITriggerConfig, type VenueProjector, type VenueRegistry } from '@zhin.js/core';
-import { isNonHumanOrigin, reportInboundOutcome } from '@zhin.js/core/runtime';
+import { isNonHumanOrigin, literalText, reportInboundOutcome } from '@zhin.js/core/runtime';
 import type {
   GroupRuleDefaultOutcome,
   GroupRuleViolationOutcome,
@@ -807,7 +807,8 @@ export class AgentTurnIngressRoute implements IngressRoute {
       });
 
     const reply = async (content: SendContent): Promise<Awaited<ReturnType<Message['$reply']>>> => {
-      const receipt = await message.$reply(content);
+      // Runtime notices quote errors and sender input; model output is already untrusted content.
+      const receipt = await message.$reply(typeof content === 'string' ? literalText(content) : content);
       logger.debug(formatCompact({
         op: 'replychain_message_reply',
         status: receipt.status,

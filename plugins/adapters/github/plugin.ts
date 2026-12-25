@@ -23,6 +23,7 @@ const GITHUB_SUBSCRIPTIONS_SCHEMA = {
  */
 export default definePlugin({
   name: 'github',
+  messageTemplates: false,
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
   setup(context) {
     if (context.resources.has(databaseHostToken)) {

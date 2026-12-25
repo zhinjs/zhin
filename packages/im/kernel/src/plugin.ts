@@ -198,6 +198,13 @@ export interface PluginDefinition<TConfig = unknown> {
   readonly capabilityGraph?: PluginCapabilityGraphDeclaration;
   /** Fields owned by Features; setup must not capture these as mutable business configuration. */
   readonly configUpdate?: PluginConfigUpdateDeclaration;
+  /**
+   * `false`: text this plugin sends (command replies, `$reply`, prompts, pushes, component output) goes
+   * out as written, and `${…}` in it is never expanded. Declare it unless the plugin's own wording uses
+   * message template placeholders: user input or remote data in a reply can then not read host data
+   * such as `${process.rssMB}`. Default `true`; quoted data then needs `untrustedContent(...)`.
+   */
+  readonly messageTemplates?: boolean;
   setup?(
     context: PluginSetupContext<TConfig>,
   ): PluginSetupResult<TConfig> | Promise<PluginSetupResult<TConfig>>;
@@ -265,6 +272,9 @@ export function definePlugin<TConfig = unknown>(
   }
   if (definition.config !== undefined && typeof definition.config.toJsonSchema !== 'function') {
     throw new TypeError('Plugin config must declare a schema with toJsonSchema()');
+  }
+  if (definition.messageTemplates !== undefined && typeof definition.messageTemplates !== 'boolean') {
+    throw new TypeError('Plugin messageTemplates must be a boolean');
   }
   const originalSetup = definition.setup;
   const wrappedSetup: PluginDefinition<TConfig>['setup'] =

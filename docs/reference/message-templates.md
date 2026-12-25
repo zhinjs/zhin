@@ -1,6 +1,6 @@
 # 消息模板占位符
 
-插件发出的文本（`message.$reply('…')`、`outboundMessageToken.send(...)`、命令返回值、文本段 `{ type: 'text' }`）在出站时会做一次模板替换：`${expr}` 按发出这条消息的会话、账号与只读上下文填值或求值。所有插件都能用；插件自己的配置文本（如 `group-suite` 的入群欢迎语、问答回答）以及[持久化定时任务的 `template` 模式](../ai/agent.md#schedule-execution-modes)交给出站链后同样生效。
+插件发出的文本（`message.$reply('…')`、`outboundMessageToken.send(...)`、命令返回值、文本段 `{ type: 'text' }`）在出站时会做一次模板替换：`${expr}` 按发出这条消息的会话、账号与只读上下文填值或求值。插件默认可用，声明 `messageTemplates: false` 的插件除外（见[求值与安全规则](#rules)）；插件自己的配置文本（如 `group-suite` 的入群欢迎语、问答回答）以及[持久化定时任务的 `template` 模式](../ai/agent.md#schedule-execution-modes)交给出站链后同样生效。
 
 ```text
 欢迎 ${sender.name || '新朋友'}！发送 ${bot.menu} 查看功能，${command.checkin} 每日签到
@@ -47,7 +47,18 @@ ${sender.name ? sender.name.toUpperCase() : '访客'}，今天是 ${time.date} $
 
 - **只扫描一次**：替换进去的值不会再被当成模板。用户可控的内容（昵称、消息正文、正则捕获组）只当数据：昵称写成 `${bot.menu}` 的新成员，欢迎语里出现的就是字面的 `${bot.menu}`。
 - **只有作者撰写的文本会展开**：插件代码与运营者配置里写的文本才是模板。经 `incoming` 传入的数据（`sender`、`message`）只作为填进去的值；标记为不受信任来源的内容（`untrustedContent(...)`，例如 Agent 模型输出、问答回答里的正则捕获组、Agent 入群欢迎里的昵称与群名）里的 `${…}` 不做替换。
-- **把用户内容拼进自己的文本时必须分段**：插件把存储的用户内容（问答、关键词、昵称、错误信息里引用的用户输入……）拼进自己的回复再发出时，拼进去的部分必须用 `untrustedContent(...)` 单独分段，否则整段文本都会当模板展开——教会 `你好|你好 ${sender.name}` 后，确认消息会显示成「你好 Admin」。只有插件自己的文案留在模板文本里：
+- **不需要占位符的插件整体关闭**：在 `definePlugin()` 里写 `messageTemplates: false`，这个插件发出的文字（命令返回值、`$reply`、主动发送、它的组件）一律按原文发送，不用再逐处分段。回复里会带用户输入或外部接口文字的插件都建议这样写；除 `group-suite` 外的官方插件均已关闭：
+
+  ```ts
+  export default definePlugin({
+    name: 'my-plugin',
+    messageTemplates: false,
+  });
+  ```
+
+- **框架提示按原文发送**：命令报错、`UserFacingError` 的文字、菜单提示，Agent 的占位回复与报错，以及定时任务除 `template` 模式外的输出，都不做模板展开。运营者写的定时任务模板和入群欢迎语始终展开，不受项目根插件的 `messageTemplates` 影响。
+- **出站中间件写入的文字不展开**：中间件拿到的是已经展开过的消息，替换进去的文字按原文发送；只有它加入的组件会渲染。
+- **把用户内容拼进自己的文本时必须分段**（没有关闭模板的插件）：插件把存储的用户内容（问答、关键词、昵称、错误信息里引用的用户输入……）拼进自己的回复再发出时，拼进去的部分必须用 `untrustedContent(...)` 单独分段，否则整段文本都会当模板展开——教会 `你好|你好 ${sender.name}` 后，确认消息会显示成「你好 Admin」。只有插件自己的文案留在模板文本里：
 
   ```ts
   import { untrustedContent } from '@zhin.js/core/runtime';

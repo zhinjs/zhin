@@ -19,6 +19,8 @@ import { defineGroupSuiteTables } from './src/tables.js';
  */
 export default definePlugin<GroupSuiteConfig>({
   name: 'group-suite',
+  // The welcome text and taught answers are templates; quoted data goes through `src/echo.ts`.
+  messageTemplates: true,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [groupSuiteRuntimeStore, pluginConsoleRpcToken],
     injects: [databaseHostToken, memberWelcomeOwnerToken, outboundMessageToken],

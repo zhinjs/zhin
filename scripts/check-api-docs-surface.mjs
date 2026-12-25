@@ -145,7 +145,7 @@ const expectedMembers = new Map([
     'forwarded', 'mentioned', 'message', 'metadata', 'origin', 'replyTo', 'segments', 'sender',
     'locale', 'formatCommand', 'commandPrefix', 'commandMenu',
   ]],
-  ['zhin.js.PluginDefinition', ['capabilityGraph', 'config', 'configUpdate', 'metadata', 'name', 'requires', 'setup']],
+  ['zhin.js.PluginDefinition', ['capabilityGraph', 'config', 'configUpdate', 'messageTemplates', 'metadata', 'name', 'requires', 'setup']],
   ['zhin.js.PluginConfigSchema', ['output', 'toJsonSchema']],
   ['zhin.js.PluginConfigUpdateDeclaration', ['featurePaths']],
   ['zhin.js.PluginDatabaseHost', [

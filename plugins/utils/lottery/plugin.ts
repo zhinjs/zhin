@@ -34,6 +34,7 @@ export type { LotteryConsoleStatus };
  */
 export default definePlugin<LotteryConfig>({
   name: 'lottery',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [lotteryRuntimeStore, pluginConsoleRpcToken],
     injects: [databaseHostToken, outboundHostToken, scheduleHostToken, projectLocaleToken],

@@ -7,7 +7,7 @@
  * Internal module: deliberately not re-exported from the ingress index.
  */
 import type { InferenceOperationScope, ModelKind, ProfileQuery } from '@zhin.js/ai/provider';
-import { adapterDeclaresLiveDanmaku, type Message } from '@zhin.js/core/runtime';
+import { adapterDeclaresLiveDanmaku, literalText, type Message } from '@zhin.js/core/runtime';
 import type { CapabilityId, RuntimeSnapshot, SnapshotLease } from '@zhin.js/kernel';
 import type { RuntimeManagementOperation } from '../../init/runtime-management-commands.js';
 import type { SessionToldLedger } from '../../memory/told-ledger.js';
@@ -64,7 +64,7 @@ export async function runManagementOperation<T>(
       ...(lease && withModelScope ? {
         withModelScope: <R>(operation: () => Promise<R>) => withModelScope({ lease, sessionKey, signal }, operation),
       } : {}),
-      replyFixed: (text: string) => sendFixedReply({ reply: content => message.$reply(content), toldLedger: input.toldLedger, sessionKey, text }),
+      replyFixed: (text: string) => sendFixedReply({ reply: content => message.$reply(literalText(content)), toldLedger: input.toldLedger, sessionKey, text }),
     });
     return await run(operation);
   } finally {

@@ -36,6 +36,7 @@ import { commandFeatureId, defineCommand, type CommandContext } from '@zhin.js/c
 import { createTranslator, type Locale, type SnapshotReader } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
 import type { ChatIdentity } from '@zhin.js/core';
+import { literalText } from '@zhin.js/core/runtime';
 import type { InboundSecretGuard, InboundSecretMatch, Message } from '@zhin.js/core/runtime';
 import { chatOwnerClaimCodeHash } from './chat-owner-claim.js';
 import { chatRoleMigrationAdapterKinds, type ChatRoleMigrationAdapterKind } from './chat-role-migration.js';
@@ -294,7 +295,7 @@ export function installChatIdentityBind(options: Readonly<{ codes: ChatIdentityB
     context.addFeature(commandFeatureId, 'bind', defineCommand({
       description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
       alias: ['绑定'], preferredAliasI18n: { 'zh-CN': '绑定' }, options: {},
-      execute: (command: CommandContext) => {
+      execute: async (command: CommandContext) => {
         const lease = options.snapshots.acquire();
         let resolved: ReturnType<typeof resolveFeatureChatActor>;
         let adapterKind: ChatRoleMigrationAdapterKind;
@@ -306,8 +307,8 @@ export function installChatIdentityBind(options: Readonly<{ codes: ChatIdentityB
         if (!resolved.ok) throw new FeatureChatRefusal(identityBindActorFailureText(resolved.reason, command.locale), resolved.reason);
         const first = featureChatTokens(command).find((token): token is string => typeof token === 'string');
         const usage = command.formatCommand('bind');
-        return executeIdentityBind({ code: first, actor: resolved.actor, adapterKind, locale: command.locale,
-          ...(usage ? { command: usage } : {}) }, options.codes);
+        return literalText(await executeIdentityBind({ code: first, actor: resolved.actor, adapterKind, locale: command.locale,
+          ...(usage ? { command: usage } : {}) }, options.codes));
       },
     }));
   };

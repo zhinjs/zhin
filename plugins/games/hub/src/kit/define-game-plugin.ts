@@ -97,6 +97,7 @@ export function defineGamePlugin<
 ) {
   return definePlugin<TConfig>({
     name: options.name,
+    messageTemplates: false,
     metadata: options.metadata,
     async setup(context) {
       let database: InMemoryGameDb;

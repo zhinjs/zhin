@@ -377,6 +377,7 @@ async setup(context) {
 | --- | --- |
 | `metadata.displayName` / `icon` / `order` | Name, icon and sort order on the Console plugin card; no runtime effect |
 | `metadata.displayNameI18n` | Name per Console interface locale, such as `{ 'zh-CN': '复读机', en: 'Repeater' }`; see [Language and localization](../configuration/localization.md#plugin-integration). Plugins published to npm should declare it in `package.json#zhin.metadata` so the plugin market can read it |
+| `messageTemplates` | Default `true`: `${…}` in text this plugin sends is expanded as a [message template](../reference/message-templates.md). With `false` everything is sent as written; recommended for plugins whose replies carry user input or text from external services |
 | `requires` | Resource tokens that must exist; startup refuses if any is missing |
 | `capabilityGraph` | Explicitly declares the plugin's capability graph via `definePluginCapabilityGraph({ provides, injects, features })` (provided tokens, injected tokens, and feature-grouped capabilities) for static governance and Console observability |
 

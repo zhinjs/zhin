@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getLogger } from '@zhin.js/logger';
+import { rootPluginId } from '@zhin.js/kernel';
 import { untrustedContent, type ImRuntime } from '@zhin.js/core/runtime';
 import {
   AIService,
@@ -123,6 +124,9 @@ export function createRuntimeProactiveOutbound(
       const result = await im.endpoints.send({
         adapter: ctx.scene.platform,
         endpointKey: ctx.scene.endpointKey,
+        // Host-authored: no plugin's `messageTemplates: false` may switch off a schedule's template.
+        requester: rootPluginId(),
+        operatorTemplate: true,
         conversation: {
           kind,
           id: ctx.scene.sceneId,

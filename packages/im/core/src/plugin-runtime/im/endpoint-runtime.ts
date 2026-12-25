@@ -132,6 +132,10 @@ export interface EndpointLoginAccess {
 export type EndpointRuntimeDetail = Omit<EndpointRuntimeSummary, 'id' | 'owner'>;
 
 export interface RuntimeEndpointSendInput {
+  /** The author of the content; defaults to the plugin that owns the endpoint. */
+  readonly requester?: PluginId;
+  /** See {@link SendRequest.operatorTemplate}. */
+  readonly operatorTemplate?: boolean;
   readonly locale?: Locale;
   readonly adapter: string;
   readonly endpointKey: string;
@@ -436,7 +440,7 @@ export class EndpointRuntime {
       const index = requireAdapters(lease.value);
       const resolved = index.resolve(input.adapter, input.endpointKey);
       if (!resolved) throw new Error('endpoint not found');
-      const requester = index.owner(resolved);
+      const requester = input.requester ?? index.owner(resolved);
       const conversation: ConversationRef = {
         ...input.conversation,
         endpoint: { id: String(resolved), adapter: index.clientAdapter(resolved) },
@@ -446,6 +450,7 @@ export class EndpointRuntime {
         conversation,
         requester,
         locale: input.locale,
+        ...(input.operatorTemplate ? { operatorTemplate: true } : {}),
         content: input.replyTo ? withQuoteReply(index, resolved, conversation, content, input.replyTo) : content,
       }, lease.value);
       return requireSentReceipt(result);

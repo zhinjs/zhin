@@ -26,6 +26,7 @@ export const MAX_STORE_ENTRIES = 500;
 
 export default definePlugin({
   name: 'short-url',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [pluginConsoleRpcToken],
     features: {

@@ -33,6 +33,7 @@ import {
   createVenueProjector,
   createVenueRegistry,
   venueProjectorToken,
+  literalText,
   untrustedContent,
   venueRegistryToken,
 } from '@zhin.js/core';
@@ -230,7 +231,7 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
               id: input.conversation.sceneId,
               ...(input.conversation.threadId ? { threadId: input.conversation.threadId } : {}),
             },
-            content: input.text,
+            content: literalText(input.text),
           });
         },
       });

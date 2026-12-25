@@ -14,7 +14,7 @@ import type { ConversationRef } from '@zhin.js/im';
 import { Fragment, jsx } from '@zhin.js/jsx';
 import { describeCommandDenial } from '@zhin.js/permission';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { Message, MessageSenderRef, SendContent } from './contracts.js';
+import { literalText, type Message, type MessageSenderRef, type SendContent } from './contracts.js';
 import { silencesCommandDenial } from './interaction-refusal.js';
 import { resolveOutboundInteractivePolicy, resolveOutboundMarkdownPolicy, resolveOutboundSupportedSegments } from './outbound-segments.js';
 import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
@@ -129,8 +129,9 @@ export async function renderCommandFeedback(
       logger.warn(formatCompact({ op: 'command_feedback_error', generation: snapshot.generation, status: feedback.status }));
     }
   }
-  return { content: defaultFeedback(feedback, resolveLocale(message.locale), message.sender?.platform?.standing, bindCommand,
-    feedback.status === 'denied' && snapshotIsSimulationOnly(snapshot)), owner: result.owner };
+  // An issue quotes what the sender typed (`--unknown-option`).
+  return { content: literalText(defaultFeedback(feedback, resolveLocale(message.locale), message.sender?.platform?.standing, bindCommand,
+    feedback.status === 'denied' && snapshotIsSimulationOnly(snapshot))), owner: result.owner };
 }
 
 /** #1250 owner-hints-dead-end-sandbox-only: only local simulation adapters (capability profiles) are loaded. */
