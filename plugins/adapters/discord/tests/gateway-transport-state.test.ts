@@ -1,5 +1,6 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
+import { Status } from 'discord.js';
 import { WebSocketServer } from 'ws';
 import { adapterFeatureId } from 'zhin.js/adapter';
 import { capabilityId, rootPluginId } from 'zhin.js';
@@ -61,5 +62,8 @@ it.each([4004, 4014])('shows the account as disconnected when the gateway closes
     await new Promise(resolve => setTimeout(resolve, 200));
     expect(f.state()).toBe('closed');
     expect(f.server.clients.size).toBe(0);
+    // What discord.js's own guild timer does up to 15 s after an identify, also to a shard it gave up.
+    for (const shard of f.bot.endpoint.ws.shards.values()) shard.status = Status.Ready;
+    expect(f.state()).toBe('closed');
   } finally { await f.close(); }
 });

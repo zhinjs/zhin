@@ -97,6 +97,8 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
   readonly #options: DiscordEndpointOptions;
   readonly #fetch: typeof globalThis.fetch;
   #connection?: AbortController;
+  /** discord.js gave a shard up: the close code is one that a retry cannot fix (token, intents, sharding). */
+  #gatewayGivenUp = false;
   #sdkDisposal?: Promise<void>;
   #open = false;
   readonly #lifecycle = createEndpointLifecycle({ name: 'discord', reconnect: false });
@@ -133,11 +135,10 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
 
   get #transportState(): EndpointTransportState | undefined {
     if (this.#lifecycle.state !== 'open') return this.#lifecycle.state;
-    if (!this.#connection) return 'closed';
+    // Not `Status.Disconnected`: a late guild timer in discord.js can set a dead shard back to Ready.
+    if (!this.#connection || this.#gatewayGivenUp) return 'closed';
     // `isReady()` stays true after the first ready, however often a shard drops: only the shards know.
     const shards = [...this.ws.shards.values()];
-    // discord.js gives a shard up only for a close code that a retry cannot fix (token, intents, sharding).
-    if (shards.some(shard => shard.status === Status.Disconnected)) return 'closed';
     return this.isReady() && shards.every(shard => shard.status === Status.Ready) ? 'open' : 'reconnecting';
   }
 
@@ -148,6 +149,7 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
     try {
       const abort = new AbortController(); let stopping: Promise<void> | undefined;
       this.#connection = abort;
+      this.#gatewayGivenUp = false;
       cleanup = () => {
         cancelled = true;
         abort.abort();
@@ -177,12 +179,13 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
         },
         onDisconnect: (code) => {
           if (this.#connection !== abort) return;
+          this.#gatewayGivenUp = true;
           this.#logger.error(formatCompact({
             op: 'discord_gateway_closed',
             endpoint: this.#options.config.id,
             code,
             reason: GatewayCloseCodes[code] ?? 'unknown',
-            hint: 'not retried: fix the bot token or the Privileged Gateway Intents, then restart the account',
+            hint: 'not retried: fix what the reason names (bot token, Privileged Gateway Intents or sharding), then restart the account',
           }));
         },
         onReaction: (reaction) => {
