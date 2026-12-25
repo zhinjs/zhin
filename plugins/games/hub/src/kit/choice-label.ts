@@ -14,13 +14,13 @@ export function normalizeChoiceLabel(label: string): string {
 export function buildOrdinalFallbackMap(
   gamePrefix: string,
   sessionId: string,
-  choices: readonly { readonly id: string; readonly disabled?: boolean }[],
+  choices: readonly { readonly id: string; readonly disabled?: boolean; readonly numbered?: boolean }[],
   startIndex: number,
 ): Record<string, string> {
   const map: Record<string, string> = {};
   let n = startIndex;
   for (const choice of choices) {
-    if (!choice.disabled) {
+    if (!choice.disabled && choice.numbered !== false) {
       map[String(n)] = `${gamePrefix}:${sessionId}:${choice.id}`;
       n++;
     }

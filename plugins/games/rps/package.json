@@ -1,7 +1,7 @@
 {
   "name": "@zhin.js/plugin-rps",
   "version": "1.1.62",
-  "description": "Rock paper scissors, best of three, with game-hub buttons or text commands.",
+  "description": "Rock paper scissors, best of five, with game-hub buttons or text commands.",
   "keywords": [
     "zhin.js",
     "rock-paper-scissors",
@@ -98,8 +98,8 @@
         "en": "Rock Paper Scissors"
       },
       "descriptionI18n": {
-        "zh-CN": "石头剪刀布，三局两胜，支持游戏大厅按钮与文本命令。",
-        "en": "Rock paper scissors, best of three, with game-hub buttons or text commands."
+        "zh-CN": "石头剪刀布，五局三胜，支持游戏大厅按钮与文本命令。",
+        "en": "Rock paper scissors, best of five, with game-hub buttons or text commands."
       },
       "category": "game"
     }

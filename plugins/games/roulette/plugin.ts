@@ -1,7 +1,8 @@
 import { defineGamePlugin, type InMemoryGameDb } from '@zhin.js/plugin-game-hub/kit';
 import type { RouletteConfig } from './src/config.js';
 import { ROULETTE_TABLES, defineHostTables, type RouletteSessionRow } from './src/models.js';
-import { rouletteFeatureGateStore, rouletteServicesToken } from './src/runtime.js';
+import { runRouletteCommand } from './src/roulette-command.js';
+import { rouletteFeatureGateStore, rouletteServicesToken, type RouletteCapabilityContext } from './src/runtime.js';
 import {
   createServices,
   type RouletteDatabase,
@@ -41,6 +42,9 @@ export default defineGamePlugin<RouletteServices, RouletteSessionRow, Partial<Ro
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as RouletteDatabase),
   session: (services) => services.sessions,
+  textWords: {
+    quit: ({ context, input }) => runRouletteCommand(context as unknown as RouletteCapabilityContext, input, 'leave'),
+  },
   stale: false,
   setup(context) {
     // ADR 0050 / 0055: the deadline sweep checks the game conversation's switch before announcing.

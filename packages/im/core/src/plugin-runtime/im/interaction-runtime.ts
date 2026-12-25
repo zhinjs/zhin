@@ -69,6 +69,8 @@ interface InteractionClaimRequest {
    * buttons still answer. Absent: a new id, for a card that is (re)sent.
    */
   readonly id?: string;
+  /** When the card on screen was sent, in the router's message order: numbers shown later are not its own. */
+  readonly shownAt: number;
 }
 
 /** Authority belongs to the participant and captured operation, never to rendered text. */
@@ -90,6 +92,7 @@ interface UserInteractionClaim {
   readonly actions: ReadonlyMap<string, string>;
   /** The options are numbered in the prompt text itself (no keyboard), and it is not an approval. */
   readonly printsOwnNumbers: boolean;
+  readonly shownAt: number;
   readonly classify?: (raw: string, action: boolean) => boolean;
   readonly owner?: string;
   readonly accept: (raw: string, action?: boolean) => boolean;
@@ -279,6 +282,11 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     return this.#router.resolveQuickReply(message, snapshot, addressed);
   }
 
+  /** See {@link RuntimeInteractiveRouter.rememberOwnNumbers}. */
+  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], askedBy?: string): void {
+    this.#router.rememberOwnNumbers(conversation, numbers, askedBy);
+  }
+
   /** See {@link RuntimeInteractiveRouter.releaseQuickReplyNumbers}. */
   releaseQuickReplyNumbers(conversation: ConversationRef, payload: unknown): void {
     this.#router.releaseQuickReplyNumbers(conversation, payload);
@@ -377,8 +385,11 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     // with options must neither take that keyboard's payload nor guess that its own 「1」 was meant, because
     // that could confirm or approve something: it stays unanswered and is asked again. A list that prints its
     // own numbers in the text means those numbers, except for approvals, which are answered by name then.
-    const othersNumber = payload !== undefined && !explicit && !claim.actions.has(payload)
-      && claim.actions.size > 0 && !claim.printsOwnNumbers && /^\d+$/u.test(stripInteractiveCommandText(message.content));
+    // The same goes for a number that a game card showed after the prompt (`fallback.numbering: 'own'`).
+    const typedNumber = !explicit && claim.actions.size > 0 && !claim.printsOwnNumbers
+      ? /^\d+$/u.exec(stripInteractiveCommandText(message.content))?.[0] : undefined;
+    const othersNumber = typedNumber !== undefined && (payload !== undefined && !claim.actions.has(payload)
+      || this.#router.ownNumberShownSince(message.conversation, typedNumber, claim.shownAt));
     const plain = payload?.startsWith(ASK_ACTION_PREFIX) ? payload : message.content;
     const text = othersNumber ? OTHERS_NUMBER : message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
     // An answer already taken (waiting for the prompt's delivery) is never displaced by a later message.
@@ -548,6 +559,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       // Claim id of the card on screen: a reminder re-claims with it, so that card's native buttons
       // keep answering instead of being told they expired (#1250 b90 review).
       let shownId: string | undefined;
+      let shownAt = 0;
       const settleShown = () => {
         if (shown.length) this.#router.settleFallback(shown, source.conversation);
         shown = [];
@@ -555,7 +567,8 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       try {
         while (true) {
           const resend = invalidAnswers <= 1;
-          const claim = this.#reserveClaim({ deadline, timeoutText, prompt, locale, actions: view.actions, classify,
+          if (resend) shownAt = this.#router.mark();
+          const claim = this.#reserveClaim({ deadline, timeoutText, prompt, locale, actions: view.actions, classify, shownAt,
             ...(operation?.owner ? { owner: String(operation.owner) } : {}),
             ...(!resend && shownId !== undefined ? { id: shownId } : {}) }, {
             conversation: source.conversation, subjectId: answeredBy ?? subjectId ?? source.sender?.id ?? '',
@@ -727,6 +740,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       isLiveFor,
       actions: answers,
       printsOwnNumbers: prompt.optionsInDescription === true && prompt.purpose !== 'approval',
+      shownAt: request.shownAt,
       ...(request.classify ? { classify: request.classify } : {}),
       ...(request.owner ? { owner: request.owner } : {}),
       answer,

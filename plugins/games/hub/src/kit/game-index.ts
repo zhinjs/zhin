@@ -37,6 +37,10 @@ export class GameIndex {
     this.#gamesByName = gamesByName;
     const coordinator = new GameSessionCoordinator(
       definitions.map((definition) => definition.sessions),
+      (id, locale = 'zh-CN') => {
+        const game = definitionsByName.get(id);
+        return game && (game.titleI18n?.[locale] ?? game.title);
+      },
     );
     for (const definition of definitions) {
       definition.sessions.bindAvailability(coordinator);
@@ -86,7 +90,7 @@ export class GameIndex {
       const quickStart = game.quickStartI18n?.[locale] ?? game.quickStart;
       const start = quickStart ? ` ${quickStart}` : '';
       const command = this.formatCommand(game.id, formatter);
-      lines.push(`${game.icon} **${game.titleI18n?.[locale] ?? game.title}**${command ? ` — \`${command}${start}\`` : ''}`);
+      lines.push(`${game.icon} ${game.titleI18n?.[locale] ?? game.title}${command ? ` — ${command}${start}` : ''}`);
       lines.push(`   ${game.descriptionI18n?.[locale] ?? game.description}`);
     }
     if (formatter) lines.push('', gameMessages(locale)('startHint'));

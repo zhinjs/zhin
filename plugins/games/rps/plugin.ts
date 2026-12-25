@@ -6,6 +6,8 @@ import {
   type RpsDatabase,
   type SessionService,
 } from './src/session-service.js';
+import { runRpsCommand } from './src/rps-command.js';
+import { handleChoice } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -23,7 +25,7 @@ export default defineGamePlugin<SessionService>({
     id: 'rps',
     title: '猜拳对决',
     icon: '✊',
-    description: '石头剪刀布，三局两胜',
+    description: '石头剪刀布，五局三胜',
     quickStart: '开始',
     aliases: ['rps', '猜拳'],
     menus: [
@@ -38,4 +40,10 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as RpsDatabase),
   session: (services) => services,
+  textWords: {
+    quit: ({ services, player }) => runRpsCommand(services, player, 'quit'),
+    restart: {
+      run: ({ services, player, session, choiceId }) => handleChoice(services, player, session.id, choiceId),
+    },
+  },
 });

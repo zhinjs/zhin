@@ -3,6 +3,8 @@ import {
   type InMemoryGameDb,
 } from '@zhin.js/plugin-game-hub/kit';
 import { defineHostTables } from './src/models.js';
+import { runDungeonCommand } from './src/dungeon-command.js';
+import { startDungeon } from './src/game-flow.js';
 import { gameServicesToken } from './src/runtime-store.js';
 import { createTranslator } from 'zhin.js/i18n';
 import {
@@ -39,6 +41,12 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as DungeonDatabase),
   session: (service) => service,
+  textWords: {
+    quit: ({ services, player }) => runDungeonCommand(services, player, 'leave'),
+    restart: {
+      run: ({ services, player }) => startDungeon(services, player),
+    },
+  },
   stale: {
     idleMs: 30 * 60_000,
     message: row => messages(row.locale ?? undefined)('timeout'),

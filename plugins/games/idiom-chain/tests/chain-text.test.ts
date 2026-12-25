@@ -97,11 +97,11 @@ describe('idiom-chain chain-text middleware (text fallback)', () => {
       expect((await current())?.status).toBe('active');
     });
 
-    it('follows the real prefix: with `/`, `/接龙` is the command and a bare `接龙` is answered', async () => {
+    it('follows the real prefix: with `/`, `/接龙` is the command and a bare answer is taken', async () => {
       await middleware.handle(makeCtx(makeInput('/接龙', 'u1', '/')), next);
       expect(nextCalls).toBe(1);
       expect(replies).toEqual([]);
-      await middleware.handle(makeCtx(makeInput('接龙', 'u1', '/')), next);
+      await middleware.handle(makeCtx(makeInput('不是成语', 'u1', '/')), next);
       expect(nextCalls).toBe(1);
       expect(replies).toHaveLength(1);
     });

@@ -38,18 +38,13 @@ export function cellLabel(cell: Cell): string {
   return '·';
 }
 
-export function asciiBoard(board: Board, highlight?: number[]): string {
-  const mark = (i: number) => {
-    const base = cellLabel(board[i]!);
-    return highlight?.includes(i) ? `[${base}]` : ` ${base} `;
-  };
-  return [
-    `${mark(0)}|${mark(1)}|${mark(2)}`,
-    '-+-+-',
-    `${mark(3)}|${mark(4)}|${mark(5)}`,
-    '-+-+-',
-    `${mark(6)}|${mark(7)}|${mark(8)}`,
-  ].join('\n');
+/**
+ * The board for endpoints without buttons: three lines of emoji, all equally wide in a chat font. An
+ * empty cell shows the number that plays it; once the game is over (`numbered: false`) it is blank.
+ */
+export function textBoard(board: Board, numbered = true): string {
+  const mark = (i: number) => board[i] === X ? '❌' : board[i] === O ? '⭕' : numbered ? `${i + 1}\uFE0F\u20E3` : '⬜';
+  return [0, 3, 6].map(row => `${mark(row)}${mark(row + 1)}${mark(row + 2)}`).join('\n');
 }
 
 export function checkWinner(board: Board): { winner: Cell; line: number[] } | null {

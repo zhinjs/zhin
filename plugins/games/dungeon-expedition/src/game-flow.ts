@@ -57,7 +57,7 @@ export async function handleDungeonChoice(
   service: SessionService,
   message: GamePlayer,
   sessionToken: string,
-  choiceId: string,
+  requestedChoiceId: string,
 ): Promise<GameReply> {
   return service.runInScope({ scope: channelKey(message), run: async () => {
     let locale = resolveLocale(message.locale);
@@ -69,6 +69,8 @@ export async function handleDungeonChoice(
     }
     locale = resolveLocale(session.locale);
     const state = stateFromSession(session);
+    // The leader leaving ends the expedition for everyone, so it asks for confirmation like 「解散队伍」.
+    const choiceId = requestedChoiceId === 'leave' && state.ownerId === message.sender.id ? 'abort' : requestedChoiceId;
     if (choiceId === 'status') {
       // 「继续远征」 on a pending end confirmation withdraws it, so a later 「确认结束」 cannot end.
       if (state.ownerId === message.sender.id && token.revision === session.revision && hasPendingAbort(session, state)) {
@@ -160,6 +162,7 @@ function actionFromChoice(
   if (choiceId === 'attack') return { type: 'attack' };
   if (choiceId === 'defend') return { type: 'defend' };
   if (choiceId === 'potion') return { type: 'potion' };
+  if (choiceId === 'leave') return { type: 'leave' };
   if (choiceId === 'abort_confirm') return { type: 'abort' };
   return null;
 }

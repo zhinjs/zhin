@@ -7,7 +7,7 @@ import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
 import localeEn from './locales/en.json' with { type: 'json' };
 
 export function getRpsHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
-  return formatGameHelp({ presentation: message, title: { 'zh-CN': "✊✋✌️ 猜拳对决（三局两胜）", en: "✊✋✌️ Rock Paper Scissors (best of three)" }, commandPath: 'rps', actions: ['start', 'continue', 'quit'], footer: { 'zh-CN': "点击按钮或回复选项数字出拳。", en: "Choose a button or reply with its option number." } });
+  return formatGameHelp({ presentation: message, title: { 'zh-CN': "✊✋✌️ 猜拳对决（五局三胜）", en: "✊✋✌️ Rock Paper Scissors (best of five)" }, commandPath: 'rps', actions: ['start', 'continue', 'quit'], footer: { 'zh-CN': "点击按钮或回复选项数字出拳。", en: "Choose a button or reply with its option number." } });
 }
 
 export const RPS_HELP = getRpsHelp();

@@ -24,6 +24,7 @@ pnpm add @zhin.js/plugin-dungeon-expedition
 ```text
 地牢 开始
 地牢 加入
+地牢 离开
 地牢 准备
 地牢 出发
 地牢 探索

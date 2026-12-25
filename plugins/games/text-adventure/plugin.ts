@@ -6,6 +6,8 @@ import {
   type AdvDatabase,
   type GameServices,
 } from './src/session-service.js';
+import { runAdvCommand } from './src/adv-command.js';
+import { handleChoice } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -40,4 +42,10 @@ export default defineGamePlugin<GameServices>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as AdvDatabase),
   session: (services) => services.sessions,
+  textWords: {
+    quit: ({ services, player }) => runAdvCommand(services, player, 'quit'),
+    restart: {
+      run: ({ services, player, session, choiceId }) => handleChoice(services, player, session.id, choiceId),
+    },
+  },
 });

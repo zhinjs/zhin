@@ -132,9 +132,9 @@ export async function processIdiomText(
     const mode = sessionMode(session);
     const used = parseUsed(session.used_idioms);
     const idiom = normalizeInput(raw);
-    // 格式不合规（非四字）只提示、不扣失误：避免闲聊（「好的」「谢谢」）被累计判负
+    // 不是四个字就不是在接龙（「好的」「等我拿个外卖」）：按普通聊天放行，不逐句纠正。
     if (!/^[\u4e00-\u9fff]{4}$/.test(idiom)) {
-      return messages(locale)('text7');
+      return null;
     }
     const check = validatePlayerIdiom(idiom, session.last_idiom, mode, used, locale);
     if (!check.ok) {

@@ -57,4 +57,13 @@ describe('quick reply numbers', () => {
     expect([claims('a'), claims('b'), claims('b', 'bob')]).toEqual([false, true, false]);
     expect(claims('b', 'alice', [{ type: 'mention', data: { target: 'a' } }, { type: 'text', data: { text: '1' } }])).toBe(false);
   });
+
+  it('hands a number to a later card with own numbers, for the person that card answers', () => {
+    const router = routerWith('a');
+    router.rememberOwnNumbers(at('a'), ['1'], 'bob');
+    expect(pick(router, 'a')).toBe('/reset');
+    router.rememberOwnNumbers(at('a'), ['1'], 'alice');
+    expect(pick(router, 'a')).toBeUndefined();
+    expect(pick(router, 'a', '2')).toBe('go on');
+  });
 });

@@ -2,22 +2,22 @@
   "commands": {
     "games": {
       "__action__": {
-        "start": "Send `{command}` to start {title}"
+        "start": "Send \"{command}\" to start {title}"
       }
     },
     "战绩": {
       "empty": "No game statistics yet.",
-      "menu": " Send `{command}` to browse games.",
-      "title": "📊 **Your statistics**",
+      "menu": " Send \"{command}\" to browse games.",
+      "title": "📊 Your statistics",
       "draws": " {count} draws",
       "record": "• {title}: {wins} wins, {losses} losses{draws} ({games} games, score {score})"
     },
     "排行": {
       "__query__": {
         "empty": "No {title} leaderboard in this group yet.",
-        "menu": " Send `{command}` to browse games.",
+        "menu": " Send \"{command}\" to browse games.",
         "entry": "{rank}. {name} — {wins} wins / {games} games (score {score})",
-        "title": "🏆 **{title} group leaderboard**",
+        "title": "🏆 {title} group leaderboard",
         "noGames": "No games are registered.",
         "missing": "Game “{query}” was not found. Available: {names}"
       }

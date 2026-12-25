@@ -13,6 +13,7 @@ const messages = createTranslator({ "zh-CN": localeZhCN["game-command-help"], en
  */
 const GAME_ACTION_NAMES: Readonly<Record<string, Readonly<{ zh: string; en: string }>>> = Object.freeze({
   start: { zh: '开始', en: 'start' },
+  open: { zh: '开局', en: 'open' },
   continue: { zh: '继续', en: 'continue' },
   quit: { zh: '退出', en: 'quit' },
   forfeit: { zh: '认输', en: 'quit' },

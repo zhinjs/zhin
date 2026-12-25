@@ -135,6 +135,37 @@ describe('UserInteraction via ImRuntime', () => {
     }
   });
 
+  it.each([
+    ['confirm', { type: 'confirm', title: '删除？' }],
+    ['approval', { type: 'select', title: '执行？', purpose: 'approval', options: [{ label: '批准', value: 'yes' }, { label: '拒绝', value: 'no' }] }],
+  ] as const)('a %s prompt takes its own number, until a card with own numbers (a game) shows the same one', async (_name, request) => {
+    for (const [gameCard, answered] of [['before', true], ['after', false]] as const) {
+      const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+      const interactions = new RuntimeInteractionCoordinator(router);
+      const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
+      const reply = vi.fn(async (content: unknown) => {
+        const payloads = [...new Set([...JSON.stringify(content).matchAll(/zhin:ask:[^"\\]+/gu)].map(match => match[0]))];
+        if (payloads.length) router.rememberFallback(conversation, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload])));
+        return { status: 'sent' as const };
+      });
+      const message = new Message({ conversation, content: '1', sender: { id: 'alice' } }, { generation: 1, reply });
+      const abort = new AbortController();
+      try {
+        const settled = vi.fn();
+        if (gameCard === 'before') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'bob');
+        interactions.create(message).ask({ ...request, signal: abort.signal } as never).then(settled, () => {});
+        await vi.waitFor(() => expect(reply).toHaveBeenCalled());
+        if (gameCard === 'after') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'bob');
+        await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
+        if (answered) await vi.waitFor(() => expect(settled).toHaveBeenCalled());
+        else {
+          await vi.waitFor(() => expect(reply.mock.calls.length).toBeGreaterThan(1));
+          expect(settled).not.toHaveBeenCalled();
+        }
+      } finally { abort.abort(); }
+    }
+  });
+
   it.each(['zhin:ask:other:0', '继续'])('answers a list that prints its own numbers while another keyboard holds them (%s)', async (held) => {
     const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
     const interactions = new RuntimeInteractionCoordinator(router);
@@ -878,7 +909,7 @@ describe('UserInteraction via ImRuntime', () => {
         expect.objectContaining({ type: 'text' }),
         expect.objectContaining({
           type: 'text',
-          data: { text: '也可以直接回复对应内容。\n1. 确认\n2. 取消' },
+          data: { text: '\n也可以直接回复对应内容。\n1. 确认\n2. 取消' },
         }),
       ],
     }));

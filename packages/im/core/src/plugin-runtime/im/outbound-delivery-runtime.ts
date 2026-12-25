@@ -45,6 +45,8 @@ interface OutboundDeliveryContext {
     map: Record<string, string>,
     context?: number | RememberFallbackContext | PluginIncarnationRef,
   ): Record<string, string> | void;
+  /** Numbers the sending plugin resolves itself; `askedBy` is whom the message answers. */
+  rememberOwnNumbers?(conversation: ConversationRef, numbers: readonly string[], askedBy?: string): void;
   /** Called before each delivery: numbers its text lists no longer pick earlier quick replies. */
   releaseQuickReplyNumbers?(conversation: ConversationRef, payload: unknown): void;
   publish(event: RuntimeMessageEvent): void;
@@ -189,14 +191,19 @@ export class OutboundDeliveryRuntime {
               }
             }
             const items = Array.isArray(replaced) ? flattenOutboundArray(replaced) : replaced;
-            const quickReplies = collectQuickReplies(items, request.incoming?.sender?.id ?? execution?.askedBy);
+            const askedBy = request.incoming?.sender?.id ?? execution?.askedBy;
+            const quickReplies = collectQuickReplies(items, askedBy);
             this.context.releaseQuickReplyNumbers?.(request.conversation, items);
             projection = await projectOutboundPayload(replaced, request.conversation, snapshot, {
               presentation, signal: renderOptions.signal,
               ...(request.locale ? { locale: request.locale } : {}),
               inheritedFallbacks: retainsInitialSegments(replaced) ? initialProjection.rendering.fallbacks : [],
-              rememberFallback: (map) => {
+              rememberFallback: (map, own) => {
                 for (const value of Object.values(map)) buttonPayloads.add(value);
+                if (own) {
+                  this.context.rememberOwnNumbers?.(request.conversation, Object.keys(map), askedBy);
+                  return map;
+                }
                 return this.context.rememberFallback(request.conversation, snapshot.generation, map, {
                   incarnation: fallbackIncarnation,
                   ...(quickReplies ? { quickReplies } : {}),

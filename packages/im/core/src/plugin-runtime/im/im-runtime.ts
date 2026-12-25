@@ -175,6 +175,7 @@ export class ImRuntime implements OutboundMessageService {
       recordUpdate: (request, receipt, revision, canonicalContent) => this.#conversations.recordOutboundUpdate(request, receipt, revision, canonicalContent),
       rememberFallback: (conversation, generation, map, context) =>
         this.#interactions.rememberFallback(conversation, generation, map, context),
+      rememberOwnNumbers: (conversation, numbers, askedBy) => this.#interactions.rememberOwnNumbers(conversation, numbers, askedBy),
       releaseQuickReplyNumbers: (conversation, payload) => this.#interactions.releaseQuickReplyNumbers(conversation, payload),
       publish: (event) => this.#messageEventStream.publish(event),
       prepareButtons: (request, snapshot) => this.#interactions.prepareButtons(request, snapshot),

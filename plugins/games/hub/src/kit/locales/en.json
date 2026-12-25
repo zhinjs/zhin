@@ -22,7 +22,8 @@
     "installGame": "Install and enable a game package such as `@zhin.js/plugin-guess-number`, then try again.",
     "loaded": "Loaded:",
     "startHint": "Send a listed command to start; follow the game instructions to reply during play.",
-    "conflict": "You already have an active “{active}” game in this channel. Finish it before starting “{requested}”.",
+    "conflict": "You are still playing {active}, so {requested} cannot start. Reply \"quit\" to end it first.",
+    "conflictOther": "{player} is still playing {active}, so {requested} cannot start yet. Try again once they finish.",
     "stale": "{icon} The {title} game ended due to inactivity."
   }
 }

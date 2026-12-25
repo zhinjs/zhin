@@ -59,6 +59,7 @@ export type DungeonAction =
   | { readonly type: 'attack' }
   | { readonly type: 'defend' }
   | { readonly type: 'potion' }
+  | { readonly type: 'leave' }
   | { readonly type: 'abort' };
 
 export class DungeonRuleError extends Error {
@@ -112,6 +113,7 @@ export function applyDungeonAction(
       enemy: null,
     }, messages(locale)('text5'));
   }
+  if (action.type === 'leave') return leaveParty(state, actorIndex, locale);
   if (action.type === 'ready') {
     if (state.phase !== 'lobby') {
       throw new DungeonRuleError(messages(locale)('text6'));
@@ -183,6 +185,19 @@ function joinParty(
     { ...state, players: [...state.players, player] },
     messages(locale)('text12', { p0: player.name }),
   );
+}
+
+/** A member walks away; the leader ends the expedition instead (`abort`). */
+function leaveParty(state: Readonly<DungeonState>, actorIndex: number, locale?: Locale): DungeonState {
+  const leaver = state.players[actorIndex]!;
+  if (leaver.id === state.ownerId) throw new DungeonRuleError(messages(locale)('leaderCannotLeave'));
+  const players = state.players.filter((_player, index) => index !== actorIndex);
+  // Whoever was on turn stays on turn; when the leaver was, the next living player is up.
+  const start = actorIndex < state.turnIndex ? state.turnIndex - 1 : state.turnIndex;
+  return finishIfDefeated(appendLog(
+    { ...state, players, turnIndex: nextLivingIndex(players, start) },
+    messages(locale)('left', { p0: leaver.name }),
+  ), locale);
 }
 
 function startExpedition(

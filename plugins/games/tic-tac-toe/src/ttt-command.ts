@@ -36,8 +36,10 @@ export async function runTttCommand(
       }
       const inGame = await services.session.getActiveForUser(ch, userId);
       if (inGame) return messages(message.locale)('text3');
-      const { position } = await services.queue.join(ch, userId, message.sender.name);
-      const pair = await services.queue.tryMatch(ch);
+      // Someone still in another game cannot be matched, so they do not take a place in the queue.
+      await services.session.assertPlayersAvailable(ch, [userId]);
+      await services.queue.join(ch, userId, message.sender.name);
+      const pair = await services.queue.tryMatch(ch, id => services.session.isPlayerFree(ch, id));
       if (pair) {
         const [px, po] = pair;
         const board = await startPvpGame(services, message, px, po);
@@ -48,6 +50,7 @@ export async function runTttCommand(
             : [matchLine, '\n\n', board]
           : matchLine;
       }
+      const position = (await services.queue.list(ch)).indexOf(userId) + 1;
       return messages(message.locale)('text5', { p0: position });
     }
 

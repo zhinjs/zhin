@@ -288,6 +288,12 @@ interface ExpiredFallbackEntry {
   readonly expiresAt: number;
 }
 
+/** The own-numbered lists last shown in one conversation: number → order it was shown in, until `expiresAt`. */
+interface OwnNumbers {
+  readonly shown: Map<string, number>;
+  expiresAt: number;
+}
+
 const MAX_EXPIRED_BATCHES = 1000;
 const MAX_FALLBACK_CONVERSATIONS = 2000;
 const MAX_FALLBACK_ENTRIES_PER_CONVERSATION = 16;
@@ -308,7 +314,10 @@ export class RuntimeInteractiveRouter<Admission = never> {
   readonly #fallbackTtlMs: number;
   readonly #numberingScope: 'router' | 'conversation';
 
+  readonly #ownNumbers = new Map<string, OwnNumbers>();
+
   #nextNumber = 1;
+  #order = 0;
 
   constructor(
     optionsOrTtlMs: number | InteractiveRouterOptions = DEFAULT_FALLBACK_TTL_MS,
@@ -542,13 +551,52 @@ export class RuntimeInteractiveRouter<Admission = never> {
     if (this.#fallbacks.size > 0) this.#reuseNumbers(conversation, listedNumbers(payload));
   }
 
-  /** Readers see one chat, so this covers the quick replies of every bot of ours in it. */
-  #reuseNumbers(conversation: ConversationRef, numbers: ReadonlySet<string>): void {
+  /** A place in the order of messages; compare with {@link ownNumberShownSince}. */
+  mark(): number {
+    return ++this.#order;
+  }
+
+  /**
+   * A keyboard went out whose numbers its plugin resolves itself (`fallback.numbering: 'own'`). They
+   * are not allocated here, only noted: they take over the same reader's earlier quick replies, and
+   * a prompt asked before them no longer owns them.
+   */
+  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], askedBy?: string): void {
+    if (numbers.length === 0) return;
+    const key = conversationRefKey(conversation);
+    const now = Date.now();
+    let own = this.#ownNumbers.get(key);
+    if (!own || own.expiresAt <= now) own = { shown: new Map(), expiresAt: 0 };
+    const order = this.mark();
+    for (const number of numbers) own.shown.set(number, order);
+    own.expiresAt = now + this.#fallbackTtlMs;
+    this.#ownNumbers.delete(key);
+    this.#ownNumbers.set(key, own);
+    while (this.#ownNumbers.size > MAX_FALLBACK_CONVERSATIONS) {
+      const oldest = this.#ownNumbers.keys().next().value;
+      if (oldest === undefined) break;
+      this.#ownNumbers.delete(oldest);
+    }
+    this.#reuseNumbers(conversation, new Set(numbers), askedBy);
+  }
+
+  /** Whether an own-numbered keyboard showed `number` in this conversation after `order`. */
+  ownNumberShownSince(conversation: ConversationRef, number: string, order: number): boolean {
+    const own = this.#ownNumbers.get(conversationRefKey(conversation));
+    return own !== undefined && own.expiresAt > Date.now() && (own.shown.get(number) ?? 0) > order;
+  }
+
+  /**
+   * Readers see one chat, so this covers the quick replies of every bot of ours in it. With `reader`,
+   * only the ones that answered this person: someone else's game card leaves theirs alone.
+   */
+  #reuseNumbers(conversation: ConversationRef, numbers: ReadonlySet<string>, reader?: string): void {
     if (numbers.size === 0) return;
     const scene = ledgerScopeOf(conversation);
     for (const entries of this.#fallbacks.values()) {
       for (const entry of entries) {
         if (!entry.quickReplies || entry.scene !== scene) continue;
+        if (reader !== undefined && entry.quickReplies.askedBy !== undefined && entry.quickReplies.askedBy !== reader) continue;
         for (const number of numbers) {
           if (!Object.hasOwn(entry.map, number)) continue;
           const reused = this.#reusedNumbers.get(entry) ?? new Set<string>();

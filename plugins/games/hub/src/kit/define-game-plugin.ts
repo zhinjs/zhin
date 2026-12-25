@@ -35,6 +35,9 @@ import type {
   BaseSessionService,
 } from './base-session-service.js';
 import { gameMessages } from './messages.js';
+import { defineMiddleware } from '@zhin.js/middleware';
+import type { Message } from '@zhin.js/core/runtime';
+import { handleGameTextWords, type GameTextWords } from './game-text-words.js';
 
 export interface GamePluginSession<
   TRow extends BaseGameSessionRow = BaseGameSessionRow,
@@ -49,6 +52,7 @@ export interface GamePluginSession<
   bindMigrationScopes(scopes: TargetMigrationScopes): void;
   runInScope<T>(input: Readonly<{ scope: string; run: () => Promise<T> }>): Promise<T>;
   getActiveForUser(channelKey: string, userId: string): Promise<{ readonly id: string; readonly channel_key: string } | null>;
+  getJustFinishedForUser(channelKey: string, userId: string, windowMs: number): Promise<TRow | null>;
   bindAvailability(availability: import('./session-coordinator.js').GameSessionAvailability): void;
 }
 
@@ -68,6 +72,8 @@ export interface DefineGamePluginOptions<
   readonly session: (
     services: TServices,
   ) => GamePluginSession<TRow> | BaseSessionService<TRow>;
+  /** 「不玩了」「退出」「再来一局」 typed without the game's command. */
+  readonly textWords?: GameTextWords<TServices, TRow>;
   readonly stale?: {
     readonly cron?: string;
     readonly idleMs?: number;
@@ -123,6 +129,17 @@ export function defineGamePlugin<
           gameId: options.game.id, sessionTable: session.storageTable, tables: options.tables, scopes }));
       }
       context.addGame(options.game.id, defineGame(options.game, records, session));
+      const words = options.textWords;
+      if (words) {
+        // Before the game's own answer middleware (order 0): 「不玩了」 is never an idiom or a riddle answer.
+        context.addMiddleware('game-text-words', defineMiddleware<Message>({
+          target: 'inbound',
+          order: -10,
+          async handle(operation, next) {
+            if (!await handleGameTextWords({ words, sessions: session, services, context: operation, input: operation.input })) await next();
+          },
+        }));
+      }
       context.lifecycle.add(session.events.on('game:end', async (event) => {
         if (event.gameId !== options.game.id || event.outcomes.length === 0) return;
         const row = event.session;

@@ -26,7 +26,7 @@ export function parseDungeonSessionToken(
 /**
  * Buttons for the current state. A group card is shared by the whole channel, so every viewer gets
  * the same buttons in the same order (#1250): the lobby always offers 加入 / 准备 / 开始 / 解散,
- * and a number means the same action for everyone. Who may do what is checked when the action
+ * and a number means the same action for everyone. 加入 has no number: 「1」 in a group is chatter. Who may do what is checked when the action
  * arrives (a non-leader's 开始 or 解散 is refused with a reason).
  */
 export function choicesForState(state: Readonly<DungeonState>, locale?: Locale): ChoiceOption[] {
@@ -80,9 +80,10 @@ function allChoicesForState(state: Readonly<DungeonState>, locale?: Locale): Cho
   }
   if (state.phase === 'lobby') {
     return [
-      { id: 'join', label: messages(locale)('text2'), style: 'secondary' },
-      { id: 'ready', label: messages(locale)('text3'), style: 'secondary' },
-      { id: 'start', label: messages(locale)('text4'), style: 'primary' },
+      // Anyone in the group sees this card, so joining takes the words, never a bare number.
+      { id: 'join', label: messages(locale)('text2'), style: 'secondary', numbered: false, words: ['加入', 'join'] },
+      { id: 'ready', label: messages(locale)('text3'), style: 'secondary', words: ['准备', 'ready'] },
+      { id: 'start', label: messages(locale)('text4'), style: 'primary', words: ['开始', '出发'] },
       { id: 'abort', label: messages(locale)('text5'), style: 'danger' },
     ];
   }
@@ -95,8 +96,8 @@ function allChoicesForState(state: Readonly<DungeonState>, locale?: Locale): Cho
     ];
   }
   return [
-    { id: 'explore', label: messages(locale)('text10'), style: 'primary' },
-    { id: 'potion', label: messages(locale)('text11'), style: 'secondary' },
+    { id: 'explore', label: messages(locale)('text10'), style: 'primary', words: ['探索'] },
+    { id: 'potion', label: messages(locale)('text11'), style: 'secondary', words: ['药水'] },
     { id: 'abort', label: messages(locale)('text9'), style: 'danger' },
   ];
 }

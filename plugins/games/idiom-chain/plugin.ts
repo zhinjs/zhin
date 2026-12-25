@@ -7,6 +7,8 @@ import {
   type ChainDatabase,
   type SessionService,
 } from './src/session-service.js';
+import { runChainCommand } from './src/chain-command.js';
+import { handleChoice } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -41,4 +43,10 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as ChainDatabase),
   session: (services) => services,
+  textWords: {
+    quit: ({ services, player }) => runChainCommand(services, player, 'quit'),
+    restart: {
+      run: ({ services, player, session, choiceId }) => handleChoice(services, player, session.id, choiceId),
+    },
+  },
 });

@@ -39,12 +39,37 @@ export function effectiveKeyboardFallbackMap(data: KeyboardSegmentData): Record<
   // Disabling one presentation does not disable another explicitly enabled button for the same action.
   const disabledOnly = new Set(buttons.filter(button => button.disabled && !enabled.has(button.payload)).map(button => button.payload));
   const map = data.fallback?.map ?? {};
-  if (Object.keys(map).length > 0) return Object.fromEntries(Object.entries(map).filter(([, payload]) => !disabledOnly.has(payload)));
+  if (Object.keys(map).length > 0 || data.fallback?.numbering === 'own') return Object.fromEntries(Object.entries(map).filter(([, payload]) => !disabledOnly.has(payload)));
   const out: Record<string, string> = {};
   buttons.forEach((btn, idx) => {
     if (!btn.disabled) out[String(idx + 1)] = btn.payload;
   });
   return out;
+}
+
+/** Publishes a keyboard's numbers when it goes out as text and returns the numbers to print. */
+export type RememberKeyboardNumbers = (
+  map: Record<string, string>,
+  /** The plugin resolves these numbers itself (`fallback.numbering: 'own'`): they are never reassigned. */
+  own?: boolean,
+) => Record<string, string> | void;
+
+/** The numbers to print for a keyboard: its own ones as written, otherwise what `remember` allocates. */
+export function publishKeyboardNumbers(data: KeyboardSegmentData, remember?: RememberKeyboardNumbers): Record<string, string> | undefined {
+  const map = effectiveKeyboardFallbackMap(data);
+  if (data.fallback?.numbering === 'own') {
+    remember?.(map, true);
+    return map;
+  }
+  const remembered = remember?.(map);
+  return remembered && typeof remembered === 'object' && !Array.isArray(remembered) ? remembered : undefined;
+}
+
+/** Enabled buttons an own-numbered keyboard offers by label alone. */
+export function unnumberedButtons(data: KeyboardSegmentData, map: Readonly<Record<string, string>>): ButtonData[] {
+  if (data.fallback?.numbering !== 'own') return [];
+  const numbered = new Set(Object.values(map));
+  return data.rows.flat().filter(button => !button.disabled && !numbered.has(button.payload));
 }
 
 /** 收集 content 中所有 keyboard 段的有效 fallback 映射（文本降级前调用）。 */
@@ -72,16 +97,21 @@ export function renderKeyboardAsText(data: KeyboardSegmentData, allocatedMap?: R
   const flat = data.rows.flat();
   const entries = Object.entries(allocatedMap ?? effectiveKeyboardFallbackMap(data)).sort(([a], [b]) => Number(a) - Number(b));
   if (data.fallback?.text) lines.push(data.fallback.text);
-  if (data.fallback?.layout === 'inline' && entries.length) {
+  const unnumbered = unnumberedButtons(data, Object.fromEntries(entries));
+  if (data.fallback?.layout === 'none') {
     if (data.fallback.hint) lines.push(data.fallback.hint);
-    lines.push(entries.map(([key, payload]) => {
+    return lines.join('\n');
+  }
+  if (data.fallback?.layout === 'inline' && (entries.length || unnumbered.length)) {
+    if (data.fallback.hint) lines.push(data.fallback.hint);
+    lines.push([...entries.map(([key, payload]) => {
       const label = flat.find((b) => !b.disabled && b.payload === payload)?.label.trim() ?? '·';
       return `${key}. ${label}`;
-    }).join('  '));
+    }), ...unnumbered.map(button => button.label.trim())].join('  '));
     for (const button of flat) if (button.disabled) lines.push(disabledButtonText(button));
     return lines.join('\n');
   }
-  if (!entries.length) {
+  if (!entries.length && !unnumbered.length) {
     lines.push('当前无可用操作。');
   } else if (data.fallback?.hint) {
     lines.push(data.fallback.hint);
@@ -93,6 +123,7 @@ export function renderKeyboardAsText(data: KeyboardSegmentData, allocatedMap?: R
     const label = btn?.label ?? '·';
     lines.push(`${key}. ${label}`);
   }
+  for (const button of unnumbered) lines.push(button.label);
   for (const button of flat) if (button.disabled) lines.push(disabledButtonText(button));
   return lines.join('\n');
 }

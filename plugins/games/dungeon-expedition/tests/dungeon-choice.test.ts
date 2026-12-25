@@ -39,7 +39,7 @@ describe('dungeon choice middleware', () => {
   });
 
   it('maps numeric fallback to the current lobby choice', async () => {
-    const input = makeInput('3');
+    const input = makeInput('2');
     await service.createSession(input);
 
     await middleware.handle({
@@ -153,9 +153,12 @@ describe('shared dungeon cards in a group (#1250 review)', () => {
     const view = buildDungeonView(session, stateFromSession(session), 'group');
     expect(labels(view)).toEqual(['加入队伍', '准备/取消', '开始远征', '解散队伍']);
     expect(choicesForState(stateFromSession(session)).map(choice => choice.id)).toEqual(['join', 'ready', 'start', 'abort']);
-    // The number on the card means 加入 for an outsider too.
+    // Joining takes the words: a bystander's 「1」 is chat, never a way into somebody's party.
     await run(makeInput('1', bob));
-    expect(nextCalls).toBe(0);
+    expect(nextCalls).toBe(1);
+    expect(replies).toHaveLength(0);
+    await run(makeInput('加入', bob));
+    expect(nextCalls).toBe(1);
     expect(plainTextFromSendContent(replies[0] as never)).toContain('Bob');
     expect(labels(replies[0])).toEqual(['加入队伍', '准备/取消', '开始远征', '解散队伍']);
   });
