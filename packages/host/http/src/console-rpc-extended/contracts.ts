@@ -139,7 +139,7 @@ export interface ConsoleScheduleEngine {
 }
 
 /** `data` next to `error` carries a machine-readable code (e.g. `{ code: 'unsupported' }`). */
-export type ExtendedRpcResult = { data: unknown } | { error: string; data?: unknown };
+export type ExtendedRpcResult = { data: unknown } | { error: string; code?: string; data?: unknown };
 
 /** Structural LoginAssist port (host/http must not import `@zhin.js/core`). */
 export interface ConsoleLoginAssistPort {
