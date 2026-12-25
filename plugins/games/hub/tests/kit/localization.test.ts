@@ -8,7 +8,8 @@ import type { BaseGameSessionRow } from '../../src/kit/base-session-service.js';
 
 it('localizes a session conflict only at the presentation boundary', () => {
   const error = new GameSessionConflictError('next', 'active', 'session', 'user');
-  expect(error.format('en')).toContain('You are still playing active');
+  // No way to type 「退出」 is known for this game, so the refusal does not promise one.
+  expect(error.format('en')).toBe('You are still playing active, so next cannot start. Finish that game first.');
   expect(error.format('zh-CN')).toBe(error.message);
   expect(error).toMatchObject({ requestedGameId: 'next', activeGameId: 'active', sessionId: 'session', userId: 'user' });
 });

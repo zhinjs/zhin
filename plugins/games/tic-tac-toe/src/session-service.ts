@@ -80,8 +80,9 @@ export class QueueService {
   }
 
   async list(channel: string): Promise<string[]> {
+    await this.pruneExpired(channel);
     const rows = await getModel(this.db, 'ttt_queue').findAll({ channel_key: channel });
-    return rows.map((r) => r.user_id);
+    return rows.sort((a, b) => a.joined_at - b.joined_at).map((r) => r.user_id);
   }
 
   /** `isFree`: someone who started another game while waiting is dropped instead of blocking the pair. */
@@ -117,8 +118,7 @@ export class QueueService {
   }
 
   async count(channel: string): Promise<number> {
-    const rows = await getModel(this.db, 'ttt_queue').findAll({ channel_key: channel });
-    return rows.length;
+    return (await this.list(channel)).length;
   }
 }
 

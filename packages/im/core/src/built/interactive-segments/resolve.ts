@@ -115,7 +115,7 @@ export function renderKeyboardAsText(data: KeyboardSegmentData, allocatedMap?: R
     lines.push('当前无可用操作。');
   } else if (data.fallback?.hint) {
     lines.push(data.fallback.hint);
-  } else {
+  } else if (entries.length) {
     lines.push('请选择（回复数字）：');
   }
   for (const [key, payload] of entries) {

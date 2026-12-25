@@ -41,8 +41,10 @@ export class GameSessionConflictError extends UserFacingError {
     /** Set when the busy player is not the one who sent the action. */
     readonly otherPlayer?: string,
     readonly titleOf: GameTitleResolver = () => undefined,
+    /** Whether typing 「退出」 ends the active game. */
+    readonly quitsByText = false,
   ) {
-    super(conflictText({ activeGameId, requestedGameId, otherPlayer, titleOf }, 'zh-CN'));
+    super(conflictText({ activeGameId, requestedGameId, otherPlayer, titleOf, quitsByText }, 'zh-CN'));
     this.name = 'GameSessionConflictError';
   }
 
@@ -53,13 +55,13 @@ export class GameSessionConflictError extends UserFacingError {
 }
 
 function conflictText(
-  error: Pick<GameSessionConflictError, 'activeGameId' | 'requestedGameId' | 'otherPlayer' | 'titleOf'>,
+  error: Pick<GameSessionConflictError, 'activeGameId' | 'requestedGameId' | 'otherPlayer' | 'titleOf' | 'quitsByText'>,
   locale?: Locale,
 ): string {
   const active = error.titleOf(error.activeGameId, locale) ?? error.activeGameId;
   const requested = error.titleOf(error.requestedGameId, locale) ?? error.requestedGameId;
   return error.otherPlayer === undefined
-    ? gameMessages(locale)('conflict', { active, requested })
+    ? gameMessages(locale)(error.quitsByText ? 'conflict' : 'conflictFinish', { active, requested })
     : gameMessages(locale)('conflictOther', { player: error.otherPlayer, active, requested });
 }
 
@@ -70,9 +72,15 @@ export class GameSessionCoordinator implements GameSessionAvailability {
   readonly #providers: readonly GameSessionProvider[];
 
   readonly #titleOf: GameTitleResolver | undefined;
+  readonly #quitsByText: (gameId: string) => boolean;
 
-  constructor(providers: readonly GameSessionProvider[], titleOf?: GameTitleResolver) {
+  constructor(
+    providers: readonly GameSessionProvider[],
+    titleOf?: GameTitleResolver,
+    quitsByText: (gameId: string) => boolean = () => false,
+  ) {
     this.#titleOf = titleOf;
+    this.#quitsByText = quitsByText;
     this.#providers = Object.freeze([...providers]);
   }
 
@@ -95,6 +103,7 @@ export class GameSessionCoordinator implements GameSessionAvailability {
             userId,
             userId === actorId ? undefined : request.names?.[userId]?.trim() || userId,
             this.#titleOf,
+            this.#quitsByText(provider.gameId),
           );
         }
       }

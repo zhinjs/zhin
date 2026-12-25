@@ -2,7 +2,7 @@
  * What people in a group type at a game without its command: 「不玩了」, 「再来一局」, a bare 「1」.
  * All bundled games are set up together, because each message is offered to every one of them.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DisposeStack } from '@zhin.js/kernel';
 import { GameIndex, plainTextFromSendContent, type GameReply } from '../../src/kit/index.js';
 import blackjack from '../../../blackjack/plugin.ts';
@@ -21,6 +21,7 @@ import guessDigit from '../../../guess-number/middlewares/guess-digit/index.ts';
 import rpsChoice from '../../../rps/middlewares/rps-choice/index.ts';
 import { runBjCommand } from '../../../blackjack/src/bj-command.js';
 import { runDungeonCommand } from '../../../dungeon-expedition/src/dungeon-command.js';
+import { runAdvCommand } from '../../../text-adventure/src/adv-command.js';
 import { runGuessCommand } from '../../../guess-number/src/guess-command.js';
 import { runRpsCommand } from '../../../rps/src/rps-command.js';
 import { runTttCommand } from '../../../tic-tac-toe/src/ttt-command.js';
@@ -129,6 +130,28 @@ describe('game words in a group', () => {
     await play.rps('ann');
     expect(await text(play.ttt('bob'))).not.toContain('ANN');
     expect(await text(play.ttt('cat'))).toContain('CAT');
+  });
+
+  it('reopens a dropped adventure', async () => {
+    await runAdvCommand(r.services('text-adventure'), r.player('ann') as never, 'start');
+    await r.say('ann', '不玩了');
+    const again = await r.say('ann', '@bot 再来一局');
+    expect(again).toBeTruthy();
+    expect(again).not.toContain('已结束');
+  });
+
+  it('counts a dungeon played as a member: 「再来一局」 neither reopens an older game nor starts a second one', async () => {
+    await play.guess('ann');
+    await r.say('ann', '不玩了');
+    await play.dungeon('bob');
+    await r.say('ann', '加入队伍');
+    expect(await r.say('ann', '再来一局')).toBeUndefined();
+  });
+
+  it('「退出」 days after queueing is chat', async () => {
+    await play.ttt('ann');
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60 * 60_000);
+    try { expect(await r.say('ann', '退出')).toBeUndefined(); } finally { vi.restoreAllMocks(); }
   });
 
   it('「不玩了」 also leaves the tic-tac-toe queue', async () => {

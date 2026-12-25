@@ -19,10 +19,11 @@
     "replyLabel": "You can also reply with the button text",
     "lobby": "🎮 Game lobby",
     "noGames": "No game plugins are loaded.",
-    "installGame": "Install and enable a game package such as `@zhin.js/plugin-guess-number`, then try again.",
+    "installGame": "Install and enable a game package such as @zhin.js/plugin-guess-number, then try again.",
     "loaded": "Loaded:",
     "startHint": "Send a listed command to start; follow the game instructions to reply during play.",
     "conflict": "You are still playing {active}, so {requested} cannot start. Reply \"quit\" to end it first.",
+    "conflictFinish": "You are still playing {active}, so {requested} cannot start. Finish that game first.",
     "conflictOther": "{player} is still playing {active}, so {requested} cannot start yet. Try again once they finish.",
     "stale": "{icon} The {title} game ended due to inactivity."
   }

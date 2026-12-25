@@ -41,6 +41,7 @@ export class GameIndex {
         const game = definitionsByName.get(id);
         return game && (game.titleI18n?.[locale] ?? game.title);
       },
+      id => definitionsByName.get(id)?.quitsByText === true,
     );
     for (const definition of definitions) {
       definition.sessions.bindAvailability(coordinator);

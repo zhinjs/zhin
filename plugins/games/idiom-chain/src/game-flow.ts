@@ -19,7 +19,7 @@ import { buildChainView, MAX_WRONG } from './view.js';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
 import localeEn from './locales/en.json' with { type: 'json' };
 
-function sessionMode(session: ChainSessionRow): MatchMode {
+export function sessionMode(session: ChainSessionRow): MatchMode {
   return session.match_mode === 'char' ? 'char' : 'pinyin';
 }
 

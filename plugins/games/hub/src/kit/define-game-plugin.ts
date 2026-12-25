@@ -128,7 +128,7 @@ export function defineGamePlugin<
         context.resources.provide(pluginDataMigrationProviderToken, createGameTargetMigration({ database: durable,
           gameId: options.game.id, sessionTable: session.storageTable, tables: options.tables, scopes }));
       }
-      context.addGame(options.game.id, defineGame(options.game, records, session));
+      context.addGame(options.game.id, defineGame(options.game, records, session, { quitsByText: options.textWords !== undefined }));
       const words = options.textWords;
       if (words) {
         // Before the game's own answer middleware (order 0): 「不玩了」 is never an idiom or a riddle answer.

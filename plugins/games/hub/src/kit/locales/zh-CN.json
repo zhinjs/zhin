@@ -19,10 +19,11 @@
     "replyLabel": "回复按钮文字也可以",
     "lobby": "🎮 游戏大厅",
     "noGames": "暂无已加载的游戏插件。",
-    "installGame": "安装并启用 `@zhin.js/plugin-guess-number` 等游戏包后重试。",
+    "installGame": "安装并启用 @zhin.js/plugin-guess-number 等游戏包后重试。",
     "loaded": "已加载：",
     "startHint": "发送对应命令开始；进行中可按各游戏说明直接回复。",
     "conflict": "你在玩「{active}」，还不能开始「{requested}」。先回复「退出」结束它。",
+    "conflictFinish": "你在玩「{active}」，还不能开始「{requested}」。先结束那一局。",
     "conflictOther": "{player} 还在玩「{active}」，现在没法开始「{requested}」。等对方结束那一局再试。",
     "stale": "{icon} {title}对局因长时间无操作已结束。"
   }

@@ -54,7 +54,7 @@ export async function handleGameTextWords<TServices, TRow extends BaseGameSessio
 }>): Promise<boolean> {
   const { words, sessions, services, context, input } = options;
   if (!input.sender?.id) return false;
-  const text = normalizeChoiceLabel((input.content ?? '').replace(/[\s!！。.~～]+$/u, ''));
+  const text = normalizeChoiceLabel((input.content ?? '').replace(/^\s*@\S+\s+/u, '').replace(/[\s!！。.~～]+$/u, ''));
   const quits = QUIT_WORDS.has(text);
   const choiceId = quits ? undefined : restartChoice(words, text);
   if (!quits && choiceId === undefined) return false;

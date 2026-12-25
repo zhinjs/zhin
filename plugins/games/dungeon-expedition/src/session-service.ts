@@ -70,6 +70,13 @@ export class SessionService extends VersionedSessionService<DungeonSessionRow> {
     });
   }
 
+  /** Every member, not just the one who opened the game: decides what 「再来一局」 reopens. */
+  override async getLatestForUser(channelKeyValue: string, userId: string): Promise<DungeonSessionRow | null> {
+    const rows = await this.model.findAll({ channel_key: channelKeyValue });
+    return rows.filter(row => decodeDungeonState(row.state_json).players.some(player => player.id === userId))
+      .reduce<DungeonSessionRow | null>((latest, row) => !latest || row.updated_at >= latest.updated_at ? row : latest, null);
+  }
+
   override async getActiveForUser(
     channelKeyValue: string,
     userId: string,

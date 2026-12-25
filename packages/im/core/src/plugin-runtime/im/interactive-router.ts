@@ -558,8 +558,8 @@ export class RuntimeInteractiveRouter<Admission = never> {
 
   /**
    * A keyboard went out whose numbers its plugin resolves itself (`fallback.numbering: 'own'`). They
-   * are not allocated here, only noted: they take over the same reader's earlier quick replies, and
-   * a prompt asked before them no longer owns them.
+   * are not allocated here, only noted: later keyboards skip them, they take over the same reader's
+   * earlier quick replies, and a prompt asked before them no longer owns them.
    */
   rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], askedBy?: string): void {
     if (numbers.length === 0) return;
@@ -580,10 +580,11 @@ export class RuntimeInteractiveRouter<Admission = never> {
     this.#reuseNumbers(conversation, new Set(numbers), askedBy);
   }
 
-  /** Whether an own-numbered keyboard showed `number` in this conversation after `order`. */
-  ownNumberShownSince(conversation: ConversationRef, number: string, order: number): boolean {
+  /** Whether an own-numbered keyboard showed `number` (or any number) in this conversation after `order`. */
+  ownNumberShownSince(conversation: ConversationRef, number: string | undefined, order: number): boolean {
     const own = this.#ownNumbers.get(conversationRefKey(conversation));
-    return own !== undefined && own.expiresAt > Date.now() && (own.shown.get(number) ?? 0) > order;
+    if (!own || own.expiresAt <= Date.now()) return false;
+    return number === undefined ? [...own.shown.values()].some(shown => shown > order) : (own.shown.get(number) ?? 0) > order;
   }
 
   /**
@@ -654,7 +655,10 @@ export class RuntimeInteractiveRouter<Admission = never> {
 
   #allocateNumber(conversationKey: string): number {
     if (this.#numberingScope === 'conversation') {
-      const next = this.#conversationNumbers.get(conversationKey) ?? 1;
+      let next = this.#conversationNumbers.get(conversationKey) ?? 1;
+      // A number a game card printed belongs to that game while the card may still be answered.
+      const own = this.#ownNumbers.get(conversationKey);
+      if (own && own.expiresAt > Date.now()) while (own.shown.has(String(next))) next += 1;
       this.#conversationNumbers.set(conversationKey, next + 1);
       if (this.#conversationNumbers.size > MAX_EXPIRED_BATCHES) {
         const oldest = this.#conversationNumbers.keys().next().value;
