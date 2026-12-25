@@ -88,11 +88,15 @@ export class PluginQuarantine {
     return true;
   }
 
-  /** Tries the quarantined Plugins owning `sources` again in this transaction; returns their sources. */
-  retry(sources: readonly string[]): readonly string[] {
+  /**
+   * Tries the quarantined Plugins owning `sources` again in this transaction; returns their sources.
+   * Not when another instance runs the same package (`mountedRoots`): the code works, so the failure
+   * lies in this instance's configuration, and failing again would refuse the edit to the other one.
+   */
+  retry(sources: readonly string[], mountedRoots: ReadonlySet<string> = new Set()): readonly string[] {
     this.#retrying.clear();
     return sources.filter((source) => {
-      const owners = [...this.#entries].filter(([, entry]) => isPathInside(entry.package.root, source));
+      const owners = [...this.#entries].filter(([, entry]) => !mountedRoots.has(entry.package.root) && isPathInside(entry.package.root, source));
       for (const [key] of owners) this.#retrying.add(key);
       return owners.length > 0;
     });

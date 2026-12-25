@@ -307,10 +307,16 @@ describe('GatewayAlertMonitor', () => {
     create();
     supervisor.setState('running');
     const plugin = { instanceKey: 'bad', packageName: 'zhin.js-bad', stage: 'setup', error: 'boom', at: 0 };
+    // Rolled back by a package operation right after the start: nothing to report.
     supervisor.emit('quarantine', [plugin]);
+    supervisor.setState('stopping');
+    supervisor.setState('running');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(kinds()).toEqual([]);
+    supervisor.emit('quarantine', [plugin]);
+    await vi.advanceTimersByTimeAsync(10_000);
     supervisor.emit('quarantine', [plugin, { ...plugin, instanceKey: 'worse' }]);
-    supervisor.emit('quarantine', []);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(kinds()).toEqual(['plugin.quarantined', 'plugin.quarantined']);
     expect(JSON.stringify(bodies[0])).toContain('zhin disable bad');
   });

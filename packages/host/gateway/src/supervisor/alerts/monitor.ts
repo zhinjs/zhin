@@ -70,6 +70,8 @@ function failureLine(failure: InstanceFailure): string {
   return `原因：${reason[failure.reason]}（${failure.message}）`;
 }
 
+const QUARANTINE_SETTLE_MS = 10_000;
+
 export class GatewayAlertMonitor {
   readonly #supervisor: AlertSupervisorPort;
   readonly #projectName: string;
@@ -97,6 +99,8 @@ export class GatewayAlertMonitor {
   readonly #pending = new Map<string, PendingEndpoint>();
   /** Accounts reported offline (kept across instance restarts until they are back or gone). */
   readonly #alerted = new Map<string, InstanceEndpointState>();
+  // plugins
+  #quarantineTimer: ReturnType<typeof setTimeout> | undefined;
   // memory
   #memoryAlerted = false;
   /** Last time each subject was alerted, for the cooldown. */
@@ -142,6 +146,7 @@ export class GatewayAlertMonitor {
     const off = this.#supervisor.off.bind(this.#supervisor) as (event: string, listener: (...args: unknown[]) => void) => unknown;
     for (const [event, listener] of this.#listeners) off(event, listener);
     clearTimeout(this.#downTimer);
+    clearTimeout(this.#quarantineTimer);
     this.#clearPending();
   }
 
@@ -176,6 +181,7 @@ export class GatewayAlertMonitor {
 
   #onState(status: InstanceStatus): void {
     if (status.state !== 'running') {
+      clearTimeout(this.#quarantineTimer);
       this.#clearPending();
       this.#lastEndpoints = undefined;
       // Any memory alert ended with the process: reported by the crash, not as "memory dropped".
@@ -329,7 +335,15 @@ export class GatewayAlertMonitor {
 
   // ---- plugins
 
+  /** Waits a moment: a package operation that broke the plugin stops this instance again to roll back. */
   #onQuarantine(plugins: readonly InstanceQuarantinedPlugin[]): void {
+    clearTimeout(this.#quarantineTimer);
+    if (plugins.length === 0) return;
+    this.#quarantineTimer = setTimeout(() => this.#reportQuarantined(plugins), QUARANTINE_SETTLE_MS);
+    this.#quarantineTimer.unref?.();
+  }
+
+  #reportQuarantined(plugins: readonly InstanceQuarantinedPlugin[]): void {
     const settings = this.#settings;
     if (!settings) return;
     // Each start with the same broken plugin reports it again: the cooldown is per plugin.

@@ -39,6 +39,8 @@ export interface SelfChangeApplyHostOptions {
   /** Committed Root snapshot; throws / undefined while none is committed. */
   readonly snapshot: () => Readonly<{ generation: number; tree: ReadonlyMap<string, unknown> }> | undefined;
   readonly ownership?: () => Readonly<{ ownersForPath(source: string): readonly string[] }> | undefined;
+  /** Plugins the running generation left out because they failed (ADR 0072). */
+  readonly quarantined?: () => readonly Readonly<{ instanceKey: string; error: string }>[];
   readonly configuration?: SelfChangeConfigurationSource;
   /** Absolute root config file; reloaded with a change that carries a config patch. */
   readonly configFile?: string;
@@ -222,6 +224,10 @@ export class HostSelfChangeApply {
     const baseline = restarted ? 0 : this.#errorBaseline.get(record.id) ?? this.#errors;
     const errors = this.#errors - baseline;
     if (errors > 0) return { ok: false, error: `${errors} runtime error(s) reported since the change was applied` };
+    // A plugin that no longer starts is left out instead of failing the start (ADR 0072).
+    const broken = this.#options.quarantined?.()
+      .find(plugin => record.configPatch?.patches.some(patch => patch.path[0] === plugin.instanceKey));
+    if (broken) return { ok: false, error: `plugin ${broken.instanceKey} does not start with the changed configuration: ${broken.error}` };
     const ownership = this.#options.ownership?.();
     if (ownership) {
       const root = path.resolve(this.#options.projectRoot);

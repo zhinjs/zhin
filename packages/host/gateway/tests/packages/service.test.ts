@@ -314,6 +314,16 @@ describe('GatewayPackageService transactions', () => {
     });
   });
 
+  it('does not blame a stopped instance\'s broken plugin on the operation that starts it (ADR 0072)', async () => {
+    const report = (key: string) => [{ instanceKey: key, packageName: key, stage: 'setup', error: 'boom', at: 0 }];
+    class StoppedInstance extends FakeInstance {
+      constructor(readonly broken: string) { super('stopped'); }
+      override status(): InstanceStatus { return { ...super.status(), ...(this.starts.length ? { quarantined: report(this.broken) } : {}) }; }
+    }
+    expect(await service({ instance: new StoppedInstance('old') }).install(['pg'], { principal: owner, startInstance: true })).toMatchObject({ ok: true });
+    expect(await service({ instance: new StoppedInstance('mysql2') }).install(['mysql2'], { principal: owner, startInstance: true })).toMatchObject({ ok: false, status: 'rolledBack' });
+  });
+
   it('names the instance\'s own fatal error in the failure, not only the exit code', async () => {
     // The CLI prints an uncaught startup error as `zhin: <message>` before exiting 1: the Console shows only `error` up front.
     class FatalInstance extends FakeInstance {

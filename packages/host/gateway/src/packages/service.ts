@@ -634,7 +634,9 @@ export class GatewayPackageService {
     const before = this.#instanceState();
     const wasRunning = instance !== undefined && this.#runs(instance.state);
     // Broken before this transaction: not its fault, and no reason to refuse e.g. disabling another plugin.
-    const quarantinedBefore = new Set((wasRunning ? instance.status().quarantined ?? [] : []).map(plugin => plugin.instanceKey));
+    // Only a running instance knows; otherwise only the requested packages can be held against the transaction.
+    const quarantinedBefore = instance?.state === 'running'
+      ? new Set((instance.status().quarantined ?? []).map(plugin => plugin.instanceKey)) : undefined;
     const startAfter = instance !== undefined && (options.startInstance ?? wasRunning);
     const run = async (args: readonly string[]): Promise<void> => {
       this.#workflow.invalidateCaches?.();
@@ -809,12 +811,14 @@ export class GatewayPackageService {
     instance: PackageTransactionInstance,
     operation: GatewayTransactionOperation,
     authorized: readonly GatewayAuthorizedPackage[],
-    before: ReadonlySet<string>,
+    before: ReadonlySet<string> | undefined,
     logMark: number,
   ): void {
     const requested = new Set(operation === 'uninstall' || operation === 'disable' ? [] : authorized.map(item => item.name));
+    // Enabling names one instance, which was not quarantined while disabled; a broken sibling of its package may have been.
+    if (operation === 'enable' && before) requested.clear();
     const broken = (instance.status().quarantined ?? [])
-      .filter(plugin => !before.has(plugin.instanceKey) || requested.has(plugin.packageName));
+      .filter(plugin => (before !== undefined && !before.has(plugin.instanceKey)) || requested.has(plugin.packageName));
     if (broken.length === 0) return;
     throw new InstanceStartFailure(broken.map(plugin => `插件 ${plugin.instanceKey} 启动失败：${plugin.error}`).join('；'),
       Object.freeze((instance.logs?.tail() ?? []).filter(line => line.seq > logMark).slice(-LOG_TAIL_LINES).map(line => line.line)));

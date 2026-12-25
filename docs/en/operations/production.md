@@ -391,7 +391,7 @@ required_plugins:
   - my-guard
 ```
 
-An error that cannot be traced to one plugin, or a declared package that is not installed, still fails the whole start. An install, update or enable that keeps a plugin from starting is rolled back. `--standalone`, `--once` and a start that still has an old configuration to migrate never leave a plugin out.
+An error that cannot be traced to one plugin, or a declared package that is not installed, still fails the whole start. An install, update or enable that keeps a plugin from starting is rolled back. `--standalone`, `--once` and starts with an unfinished migration of old configuration never leave a plugin out.
 
 ### Health details {#instance-health}
 

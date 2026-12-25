@@ -517,7 +517,9 @@ export class RootRuntime {
    * more Plugin than the committed one, which the topology path mounts without rebuilding the others.
    */
   #retryQuarantined(plan: GenerationInvalidationPlan): GenerationInvalidationPlan {
-    const sources = new Set(this.#quarantine?.retry(plan.changed));
+    if (!this.#quarantine?.plugins.length) return plan;
+    const mounted = new Set(this.#model?.graph.root.children.map((child) => child.package.root));
+    const sources = new Set(this.#quarantine.retry(plan.changed, mounted));
     if (sources.size === 0) return plan;
     return Object.freeze({
       ...plan,

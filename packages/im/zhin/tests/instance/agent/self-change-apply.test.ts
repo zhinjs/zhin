@@ -140,6 +140,14 @@ describe('HostSelfChangeApply ports', () => {
     expect(await health({ record: record(), restarted: true, signal: new AbortController().signal })).toMatchObject({ ok: false });
   });
 
+  it('is unhealthy when the plugin whose configuration it changed no longer starts (ADR 0072)', async () => {
+    const health = new HostSelfChangeApply(hostOptions({ quarantined: () => [{ instanceKey: 'game', error: 'boom' }] })).ports(noGeneration).health;
+    const patched = (key: string) => record({ configPatch: { expectedRevision: 'r1', patches: [{ op: 'set', path: [key, 'size'], value: 1 }] } });
+    const input = { restarted: true, signal: new AbortController().signal };
+    expect(await health({ record: patched('game'), ...input })).toMatchObject({ ok: false, error: expect.stringContaining('boom') });
+    expect(await health({ record: patched('other'), ...input })).toEqual({ ok: true });
+  });
+
   it('is unhealthy when the plugin owning a changed file is not assembled, or no generation is committed', async () => {
     const ownership = { ownersForPath: (source: string) => (source.endsWith('ping.ts') ? ['missing-plugin'] : []) };
     const health = new HostSelfChangeApply(hostOptions({ ownership: () => ownership })).ports(noGeneration).health;

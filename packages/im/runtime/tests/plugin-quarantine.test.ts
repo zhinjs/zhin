@@ -97,7 +97,7 @@ describe('Plugin quarantine (ADR 0072)', () => {
     const f = await project({
       bad: { default: definePlugin({
         name: 'bad',
-        config: { parse: value => value, toJsonSchema: () => ({ type: 'object', properties: { token: { type: 'string' } }, additionalProperties: false }) },
+        config: { toJsonSchema: () => ({ type: 'object', properties: { token: { type: 'string' } }, additionalProperties: false }) },
         setup: ({ config }) => { if ((config.get() as { token?: string }).token !== 'right') throw new Error('bad token'); },
       }) },
     });
@@ -129,6 +129,25 @@ describe('Plugin quarantine (ADR 0072)', () => {
     expect(f.mounted()).toEqual(['root', 'root/bad', 'root/good']);
     expect(f.runtime.quarantinedPlugins).toEqual([]);
     expect(setups).toBe(before);
+  });
+
+  it('keeps applying edits of a package that another instance runs', async () => {
+    const f = await project({
+      config: { configVersion: 2, plugins: { ...plugins, bad2: '@test/bad' }, bad2: { broken: true } },
+      bad: { default: definePlugin({
+        name: 'bad',
+        config: { toJsonSchema: () => ({ type: 'object', properties: { broken: { type: 'boolean' } } }) },
+        setup: ({ config }) => { if ((config.get() as { broken?: boolean }).broken) throw new Error('bad config'); },
+      }) },
+    });
+    await f.runtime.start();
+    expect(f.mounted()).toEqual(['root', 'root/bad', 'root/good']);
+    const generation = f.runtime.snapshot.generation;
+    f.setModule('plugins/bad/commands/bad/index.ts', { default: defineCommand({ execute: () => 'bad v2' }) });
+    await f.save('plugins/bad/commands/bad/index.ts');
+    expect(f.runtime.snapshot.generation).toBeGreaterThan(generation);
+    expect(f.mounted()).toEqual(['root', 'root/bad', 'root/good']);
+    expect(f.runtime.quarantinedPlugins).toMatchObject([{ instanceKey: 'bad2' }]);
   });
 
   it('fails the start on a malformed list of required Plugins', async () => {

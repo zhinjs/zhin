@@ -84,8 +84,12 @@ export class SourceOwnershipIndex {
         });
       }
     });
-    // A quarantined Plugin has no node, but saving a fix in it must reach the Runtime.
+    // A quarantined Plugin has no node, but saving a fix in it must reach the Runtime. A package that
+    // another instance runs is indexed above; that instance owns its sources.
+    const mounted = new Set(graph.root.children.map((child) => child.package.root));
     for (const [instanceKey, pkg] of graph.quarantined ?? []) {
+      if (mounted.has(pkg.root)) continue;
+      if (pkg.source !== 'node_modules') index.addWatchRoot({ root: pkg.root, source: pkg.source });
       index.addPackageRoot(pkg.root, childPluginId(graph.root.id, instanceKey));
       if (pkg.source !== 'node_modules') index.addRevisionableRoot(pkg.root);
       index.addChildPluginManifest(resolve(pkg.root, 'package.json'));

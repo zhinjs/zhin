@@ -459,6 +459,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     restart: () => requestProcessRestart('self-change'),
     snapshot: () => host.runtime.snapshot,
     ownership: () => host.runtime.sourceOwnership,
+    quarantined: () => host.runtime.quarantinedPlugins,
     configuration: consoleConfigurationStore,
     configFile,
     restartSupported,
