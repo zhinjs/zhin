@@ -183,7 +183,32 @@ describe('installing @zhin.js/agent turns AI on', () => {
     const project = await readProject();
     await writeFile(join(root, 'package.json'), JSON.stringify({ ...project, devDependencies: { '@zhin.js/agent': '^1.0.0' } }));
     await agentWorkflow().install('@zhin.js/agent');
+    expect(calls).toHaveLength(1);
     expect(calls[0]).toContain('--save-prod');
+  });
+
+  it('removes and adds it again where the package manager leaves it in devDependencies (yarn, bun)', async () => {
+    const project = await readProject();
+    await writeFile(join(root, 'package.json'), JSON.stringify({ ...project, devDependencies: { '@zhin.js/agent': '^1.0.0' } }));
+    const inPlace = async (args: readonly string[], projectRoot: string) => {
+      const before = await readProject();
+      if (args[0] === 'remove') {
+        calls.push(args);
+        for (const name of args.slice(1)) delete before.devDependencies[name];
+        await writeFile(join(projectRoot, 'package.json'), JSON.stringify(before));
+        return;
+      }
+      await addPackages(args, projectRoot);
+      const after = await readProject();
+      for (const name of Object.keys(before.devDependencies)) delete after.dependencies[name];
+      await writeFile(join(projectRoot, 'package.json'), JSON.stringify(after));
+    };
+    await new PluginManagementWorkflow(root, { installDependencies: inPlace }).install('@zhin.js/agent');
+    expect(calls.map(args => args[0])).toEqual(['add', 'remove', 'add']);
+    expect(calls[1]).toEqual(['remove', '@zhin.js/agent']);
+    const result = await readProject();
+    expect(result.dependencies['@zhin.js/agent']).toBeDefined();
+    expect(result.devDependencies).toEqual({});
   });
 
   it('refuses an ai section that is not an object before installing anything', async () => {

@@ -1034,7 +1034,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     // pnpm ignores --save-exact for a range, so the range's own version is what gets pinned.
     const exact = projectPinsExactZhinVersions(project);
     const sources: string[] = [];
-    let moveToProduction = false;
+    const development: string[] = [];
     // Kept `ai` settings can need the MCP SDK too (as in `zhin setup --enable-ai`).
     const kept = (declared ?? {}) as { memoryMcp?: unknown; mcpServers?: unknown };
     const stack = { ...ai, memoryMcp: kept.memoryMcp === true, ...(Array.isArray(kept.mcpServers) ? { mcpServers: kept.mcpServers } : {}) };
@@ -1043,10 +1043,18 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (requested === undefined && project.dependencies?.[name] !== undefined && (await this.#installed(name)).installed) continue;
       const version = requested ?? (exact && name.startsWith('@zhin.js/') ? range.replace(/^[~^]/u, '') : range);
       sources.push(vendoredInstallSource(vendored, name, requested) ?? `${name}@${version}`);
-      moveToProduction ||= project.devDependencies?.[name] !== undefined;
+      if (project.devDependencies?.[name] !== undefined) development.push(name);
     }
     if (sources.length) {
-      await this.#pnpm(['add', ...(moveToProduction ? ['--save-prod'] : []), ...(exact ? ['--save-exact'] : []), ...sources]);
+      const add = ['add', ...(development.length ? ['--save-prod'] : []), ...(exact ? ['--save-exact'] : []), ...sources];
+      await this.#pnpm(add);
+      // yarn and bun update a devDependency in place: remove it, then add it to `dependencies`.
+      const { project: added } = await this.#project();
+      const left = development.filter(name => added.dependencies?.[name] === undefined);
+      if (left.length) {
+        await this.#pnpm(['remove', ...left]);
+        await this.#pnpm(add);
+      }
     }
     completed.push('dependency-install');
     if (!(await this.#installed(spec.name)).installed) throw new Error('Package manager completed but the installed package is unavailable');
