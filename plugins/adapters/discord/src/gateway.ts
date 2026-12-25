@@ -149,7 +149,15 @@ export async function toMessageCreateOptions(
   body: DiscordOutboundBody,
   { signal, fetchMedia = fetchOutboundMedia }: DiscordMessageCreateOptions = {},
 ): Promise<MessageCreateOptions> {
-  const options: MessageCreateOptions = {};
+  const options: MessageCreateOptions = {
+    // Everyone and roles are mentioned by their segments, not by text.
+    allowedMentions: {
+      parse: body.mentions?.everyone ? ['users', 'everyone'] : ['users'],
+      // Discord accepts at most 100 role ids.
+      ...(body.mentions?.roles?.length ? { roles: body.mentions.roles.slice(0, 100) } : {}),
+      repliedUser: true,
+    },
+  };
   const notices: string[] = [];
   if (body.reply) options.reply = { ...body.reply };
   if (body.content) options.content = body.content;

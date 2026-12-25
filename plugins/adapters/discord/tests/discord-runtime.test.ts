@@ -413,6 +413,7 @@ describe('discord protocol helpers', () => {
       { type: 'text', data: { text: 'quoted reply' } },
     ]);
     expect(await toMessageCreateOptions(body)).toEqual({
+      allowedMentions: { parse: ['users'], repliedUser: true },
       content: 'quoted reply',
       reply: { messageReference: '123456789', failIfNotExists: true },
     });

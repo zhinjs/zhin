@@ -2,6 +2,7 @@ import type { WebClient } from '@slack/web-api';
 import type { EndpointMessageStream, EndpointStreamRequest, EndpointStreamAcknowledgement } from 'zhin.js/adapter';
 import { EndpointDeliveryError } from '@zhin.js/im';
 import { createSlackNativeStream } from './native-stream.js';
+import { slackStreamDelta } from './mention-text.js';
 import { formatOutboundWire } from './protocol.js';
 import { formatSlackMessageRef, parseSlackMessageRef } from './slack-message-ref.js';
 
@@ -34,6 +35,7 @@ export function openSlackReplyStream(client: WebClient, request: EndpointStreamR
     ...(request.conversation.kind !== 'private' ? { recipient_team_id: teamId, recipient_user_id: senderId } : {}),
   }, request.signal);
   let acceptedText = '';
+  let sentLength = 0;
   let cancelled = false;
   let finished = false;
   let exhausted = false;
@@ -50,17 +52,22 @@ export function openSlackReplyStream(client: WebClient, request: EndpointStreamR
     if (!text.startsWith(acceptedText)) throw new EndpointDeliveryError('stream_rewrite', 'A confirmed reply prefix cannot change', 'not_sent');
     if (native.finalizedByPlatform) { exhausted = true; return acknowledge(); }
     let next = text;
-    if (wire.text.length + next.length > 12_000) {
+    const deltaOf = (value: string) => (native.messageTs ? '' : wire.text) + slackStreamDelta(acceptedText, value);
+    const room = 12_000 - sentLength;
+    if (deltaOf(next).length > room) {
       exhausted = true;
       if (request.format === 'markdown') {
         if (!acceptedText) throw new EndpointDeliveryError('stream_capacity', 'Slack Markdown has no confirmed boundary within its container capacity', 'not_sent');
         return acknowledge();
       }
-      next = next.slice(0, Math.max(0, 12_000 - wire.text.length));
-      if (/[\uD800-\uDBFF]$/.test(next)) next = next.slice(0, -1);
+      // Cut until it fits, never into the text already sent.
+      for (let over = deltaOf(next).length - room; over > 0 && next !== acceptedText; over = deltaOf(next).length - room) {
+        next = next.slice(0, Math.max(acceptedText.length, next.length - over));
+      }
+      if (next !== acceptedText && /[\uD800-\uDBFF]$/.test(next)) next = next.slice(0, -1);
     }
     if (next === acceptedText) return acknowledge();
-    const delta = (native.messageTs ? '' : wire.text) + next.slice(acceptedText.length);
+    const delta = deltaOf(next);
     // Fixed chunks mode allows complete rich blocks without switching Slack's wire mode.
     let ts: string;
     try { ts = await native.append({ chunks: [{ type: 'markdown_text', text: delta }] }); }
@@ -69,7 +76,7 @@ export function openSlackReplyStream(client: WebClient, request: EndpointStreamR
       exhausted = true;
       return acknowledge();
     }
-    acceptedText = next; onMessage(ts);
+    acceptedText = next; sentLength += delta.length; onMessage(ts);
     return acknowledge();
   };
   return {

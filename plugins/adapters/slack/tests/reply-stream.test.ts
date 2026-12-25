@@ -210,3 +210,17 @@ it('reports an oversized first Markdown container as not sent without attempting
     expect(s.calls.stopStream).not.toHaveBeenCalled();
   } finally { await s.close(); }
 });
+
+it('never takes back confirmed text when the container fills up', async () => {
+  const s = await setup();
+  try {
+    const stream = s.lease.streaming!.open({ ...s.request, format: 'text' })!;
+    const first = 'a'.repeat(6000) + ' @here'.repeat(850);
+    await stream.write(first);
+    const { acceptedText } = await stream.write(first + ' @here'.repeat(1000));
+    expect(acceptedText.startsWith(first)).toBe(true);
+    const sent = [...s.calls.startStream.mock.calls, ...s.calls.appendStream.mock.calls]
+      .map(call => (call[0] as { chunks: { text: string }[] }).chunks[0]!.text).join('');
+    expect(sent.length).toBeLessThanOrEqual(12_000);
+  } finally { await s.close(); }
+});

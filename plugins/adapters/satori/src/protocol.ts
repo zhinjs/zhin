@@ -559,13 +559,13 @@ function resolveMediaSrc(type: string, data: Record<string, unknown>): string | 
 /**
  * 把已渲染的出站载荷编成 Satori 消息字符串。
  * at / mention → `<at>`，image → `<img>`，其余媒体用同名标准元素，emoji → `<emoji>`。
- * 整段字符串原样发送（调用方可能已经写好标记）；段数组里的文本会转义。
+ * 文本一律转义，整段字符串也一样：要发元素请用对应的段。
  * 上游 message-codec 把段编成 `{type, attrs}` 对象，而且不会把 mention/image 改成 at/img。
  * 这里在适配器内按文档元素编码。上游发版后如果 SDK 直接产出这些元素，可以改走 SDK。
  * @see https://satori.chat/zh-CN/protocol/elements.html
  */
 export function formatSatoriOutbound(payload: unknown): string {
-  if (typeof payload === 'string') return payload;
+  if (typeof payload === 'string') return escapeXmlText(payload);
   if (payload == null) return '';
 
   const segments: Array<string | SatoriWireSegment> = Array.isArray(payload)
@@ -575,7 +575,7 @@ export function formatSatoriOutbound(payload: unknown): string {
       : [];
 
   if (segments.length === 0) {
-    return typeof payload === 'object' ? JSON.stringify(payload) : String(payload);
+    return escapeXmlText(typeof payload === 'object' ? JSON.stringify(payload) : String(payload));
   }
 
   const parts: string[] = [];

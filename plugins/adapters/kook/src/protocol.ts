@@ -8,6 +8,7 @@ import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.j
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { Locale } from 'zhin.js/i18n';
 import { outboundMessages as t } from './i18n.js';
+import { literalKookText, withoutKookBroadcast } from './mention-text.js';
 import { DEFAULT_KOOK_SDK_LOG_LEVEL, KOOK_SDK_LOG_LEVELS, isKookSdkLogLevel, type KookSdkLogLevel } from './sdk-logger.js';
 
 const logger = getLogger('kook');
@@ -254,7 +255,7 @@ function resolveOutboundMediaUrl(seg: KookWireSegment): string | undefined {
  * Segment canonicalization is intentionally not done here.
  */
 export function formatOutboundKmarkdown(payload: unknown, locale?: Locale): string {
-  if (typeof payload === 'string') return payload;
+  if (typeof payload === 'string') return literalKookText(payload);
 
   const segments: Array<string | KookWireSegment> = Array.isArray(payload)
     ? payload as Array<string | KookWireSegment>
@@ -265,64 +266,70 @@ export function formatOutboundKmarkdown(payload: unknown, locale?: Locale): stri
   if (segments.length === 0) {
     return payload == null
       ? ''
-      : typeof payload === 'object'
-        ? JSON.stringify(payload)
-        : String(payload);
+      : literalKookText(typeof payload === 'object' ? JSON.stringify(payload) : String(payload));
   }
 
-  return segments
-    .map((item) => {
-      if (typeof item === 'string') return item;
-      const data = item.data ?? {};
-      switch (item.type) {
-        case 'text':
-          return String(data.text ?? data.content ?? '');
-        case 'markdown':
-          return String(data.content ?? data.text ?? '');
-        case 'share':
-        case 'keyboard':
-          throw new EndpointDeliveryError('unsupported_operation', 'KOOK share cards and native keyboards are not implemented', 'not_sent');
-        case 'at':
-        case 'mention': {
-          const id = String(data.target ?? data.user_id ?? data.qq ?? data.id ?? '');
-          return id === 'all' ? '(met)all(met)' : `(met)${id}(met)`;
-        }
-        case 'image': {
-          const url = resolveOutboundMediaUrl(item);
-          return url ? `![${String(data.alt || t(locale)('image'))}](${url})` : '';
-        }
-        case 'face':
-          return `(emj)${String(data.name || 'emoji')}(emj)[${String(data.id ?? '')}]`;
-        case 'link':
-          return `[${String(data.text || data.url || '')}](${String(data.url || '')})`;
-        case 'video': {
-          const url = resolveOutboundMediaUrl(item);
-          return url ? `[${t(locale)('video')}](${url})` : '';
-        }
-        case 'audio': {
-          const url = resolveOutboundMediaUrl(item);
-          return url ? `[${t(locale)('audio')}](${url})` : '';
-        }
-        case 'file': {
-          const url = resolveOutboundMediaUrl(item);
-          return url ? `[${t(locale)('file', { name: String(data.name || t(locale)('unnamed')) })}](${url})` : '';
-        }
-        case 'bold':
-          return `**${String(data.text ?? '')}**`;
-        case 'italic':
-          return `*${String(data.text ?? '')}*`;
-        case 'code':
-          return `\`${String(data.text ?? '')}\``;
-        case 'code_block':
-          return `\`\`\`${String(data.language || '')}\n${String(data.text ?? '')}\n\`\`\``;
-        case 'reply':
-          return '';
-        default:
-          return data.text != null ? String(data.text) : '';
-      }
-    })
-    .filter(Boolean)
-    .join('');
+  // Text between two mentions is one run.
+  let output = '';
+  let run = '';
+  for (const item of segments) {
+    if (typeof item === 'string' || (item.type !== 'at' && item.type !== 'mention')) {
+      run += formatContentSegment(item, locale);
+      continue;
+    }
+    const data = item.data ?? {};
+    const id = String(data.target ?? data.user_id ?? data.qq ?? data.id ?? '').replace(/[()\s]/g, '');
+    if (!id) continue;
+    output += `${withoutKookBroadcast(run)}(met)${id}(met)`;
+    run = '';
+  }
+  return output + withoutKookBroadcast(run);
+}
+
+function formatContentSegment(item: string | KookWireSegment, locale?: Locale): string {
+  if (typeof item === 'string') return literalKookText(item);
+  const data = item.data ?? {};
+  switch (item.type) {
+    case 'text':
+      return literalKookText(String(data.text ?? data.content ?? ''));
+    case 'markdown':
+      return String(data.content ?? data.text ?? '');
+    case 'share':
+    case 'keyboard':
+      throw new EndpointDeliveryError('unsupported_operation', 'KOOK share cards and native keyboards are not implemented', 'not_sent');
+    case 'image': {
+      const url = resolveOutboundMediaUrl(item);
+      return url ? `![${String(data.alt || t(locale)('image'))}](${url})` : '';
+    }
+    case 'face':
+      return `(emj)${String(data.name || 'emoji')}(emj)[${String(data.id ?? '')}]`;
+    case 'link':
+      return `[${String(data.text || data.url || '')}](${String(data.url || '')})`;
+    case 'video': {
+      const url = resolveOutboundMediaUrl(item);
+      return url ? `[${t(locale)('video')}](${url})` : '';
+    }
+    case 'audio': {
+      const url = resolveOutboundMediaUrl(item);
+      return url ? `[${t(locale)('audio')}](${url})` : '';
+    }
+    case 'file': {
+      const url = resolveOutboundMediaUrl(item);
+      return url ? `[${t(locale)('file', { name: String(data.name || t(locale)('unnamed')) })}](${url})` : '';
+    }
+    case 'bold':
+      return `**${String(data.text ?? '')}**`;
+    case 'italic':
+      return `*${String(data.text ?? '')}*`;
+    case 'code':
+      return `\`${String(data.text ?? '')}\``;
+    case 'code_block':
+      return `\`\`\`${String(data.language || '')}\n${String(data.text ?? '')}\n\`\`\``;
+    case 'reply':
+      return '';
+    default:
+      return data.text != null ? literalKookText(String(data.text)) : '';
+  }
 }
 
 export function normalizeWebhookPath(path: string): string {

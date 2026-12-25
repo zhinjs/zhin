@@ -11,6 +11,7 @@ import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.j
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 import { formatLarkCard } from './cards.js';
+import { larkMentionTarget, literalLarkText } from './mention-text.js';
 import { DEFAULT_LARK_SDK_LOG_LEVEL, isLarkSdkLogLevel, LARK_SDK_LOG_LEVELS, type LarkSdkLogLevel } from './sdk-logger.js';
 
 const logger = getLogger('lark');
@@ -345,7 +346,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): LarkSendB
   if (typeof payload === 'string') {
     return {
       msg_type: 'text',
-      content: JSON.stringify({ text: payload }),
+      content: JSON.stringify({ text: literalLarkText(payload) }),
     };
   }
 
@@ -365,17 +366,23 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): LarkSendB
         : String(payload);
     return {
       msg_type: 'text',
-      content: JSON.stringify({ text }),
+      content: JSON.stringify({ text: literalLarkText(text) }),
     };
   }
 
   const textParts: string[] = [];
+  // Text between two mentions is one run.
+  let run = '';
+  const flushRun = (): void => {
+    if (run) textParts.push(literalLarkText(run));
+    run = '';
+  };
   let media: LarkSendBody | null = null;
   let replyTo: string | undefined;
 
   for (const item of items) {
     if (typeof item === 'string') {
-      textParts.push(item);
+      run += item;
       continue;
     }
     const data = item.data ?? {};
@@ -387,17 +394,17 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): LarkSendB
         if (typeof data.message_id === 'string' && data.message_id.trim()) replyTo = data.message_id;
         break;
       case 'text':
-        textParts.push(String(data.content ?? data.text ?? ''));
+        run += String(data.content ?? data.text ?? '');
         break;
       case 'markdown':
-        textParts.push(String(data.content ?? data.text ?? ''));
+        run += String(data.content ?? data.text ?? '');
         break;
       case 'at':
       case 'mention': {
-        const target = data.target ?? data.id ?? '';
+        const target = larkMentionTarget(data.target ?? data.id);
+        flushRun();
         textParts.push(
-          // A display name is chosen by its owner: it must not close this tag and open an @everyone.
-          `<at user_id="${String(target)}">${String(data.name || target).replace(/[<>]/gu, '')}</at>`,
+          `<at user_id="${target}">${String(data.name || target).replace(/[<>]/g, '')}</at>`,
         );
         break;
       }
@@ -445,16 +452,17 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): LarkSendB
         }
         break;
       default:
-        textParts.push(`[${item.type}]`);
+        run += `[${item.type}]`;
     }
   }
+  flushRun();
 
   const imageCount = items.filter((item) => typeof item !== 'string' && item.type === 'image').length;
   if (imageCount > 0 && (textParts.some((text) => text.length > 0) || imageCount > 1)
     && !items.some((item) => typeof item !== 'string' && (item.type === 'file' || item.type === 'card'))) {
     const rows: Record<string, string>[][] = [];
     for (const item of items) {
-      if (typeof item === 'string') { if (item) rows.push([{ tag: 'text', text: item }]); continue; }
+      if (typeof item === 'string') { if (item) rows.push([{ tag: 'text', text: literalLarkText(item) }]); continue; }
       const data = item.data ?? {};
       if (item.type === 'reply') continue;
       if (item.type === 'image') {
@@ -465,7 +473,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): LarkSendB
       } else {
         const text = item.type === 'text' || item.type === 'markdown'
           ? String(data.content ?? data.text ?? '') : `[${item.type}]`;
-        if (text) rows.push([{ tag: 'text', text }]);
+        if (text) rows.push([{ tag: 'text', text: literalLarkText(text) }]);
       }
     }
     return {

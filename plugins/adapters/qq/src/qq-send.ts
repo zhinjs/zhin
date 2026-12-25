@@ -14,6 +14,7 @@ import { createEndpointOperation, type EndpointOperation } from 'zhin.js/adapter
 import { EndpointDeliveryError, type ConversationRef, type EndpointSendPart } from '@zhin.js/im';
 import type { Sendable, SuggestPrompt } from 'qq-official-bot';
 import { QQ_AT_EVERYONE, type QqOutboundElem, type QqOutboundMessage } from './outbound.js';
+import { qqTextAsElement, withoutQqBroadcast } from './mention-text.js';
 import { callQqHttp, qqCardSendRequest, qqHttpOf, type QqTuwenContent } from './qq-v2.js';
 import {
   QQ_ACTIVE_UNAVAILABLE_CODES,
@@ -76,11 +77,16 @@ export function markdownAsText(message: QqOutboundMessage): QqOutboundMessage | 
     if (typeof part === 'string') return part;
     if (part.type === 'text') return String(part.data.text ?? '');
     if (part.type === 'markdown') {
-      return String(part.data.content ?? '')
+      const content = String(part.data.content ?? '');
+      const plain = content
+        // QQ has no mention of one user in plain text.
+        .replace(/<qqbot-at-user id="[^"<>]{0,200}" \/>/g, '')
         .replace(/!\[[^\]\n]{0,500}\]\(([^)\s]{1,2000})\)/g, '$1')
         .replace(/\[([^\]\n]{1,500})\]\(([^)\s]{1,2000})\)/g, '$1 $2')
         .replace(/^#{1,6}\s+/gm, '')
         .replace(/(\*\*|__|~~|`)/g, '');
+      // Dropping markup characters can join what they kept apart; a mention from a segment stays.
+      return content.includes(QQ_AT_EVERYONE) ? plain : withoutQqBroadcast(plain);
     }
     return '';
   }).join('').trim();
@@ -144,7 +150,8 @@ async function postCard(bot: QqBotTransport, { kind, id, message, source, option
 
 function dispatch(bot: QqBotTransport, dispatching: QqMessageDispatch): Promise<unknown> {
   if (cardContent(dispatching.message)) return postCard(bot, dispatching);
-  const { kind, id, message, source, options } = dispatching;
+  const { kind, id, source, options } = dispatching;
+  const message = qqTextAsElement(dispatching.message);
   switch (kind) {
     case 'private': return bot.sendPrivateMessage(id, message as Sendable, source, options);
     case 'group': return bot.sendGroupMessage(id, message as Sendable, source, options);

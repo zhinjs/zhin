@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/wecom/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/wecom/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=0420f0f5f1921307 -->
+<!-- sync-adapter-docs:sha256=cddfaae1a0ae75e8 -->
 
 # @zhin.js/adapter-wecom
 
@@ -104,7 +104,7 @@ wecom:
 
 | 出站 wire | 说明 |
 |-----------|------|
-| text | 支持 `<@userid>` |
+| text | 按原文发送；`mention` 段编成 `<@userid>` |
 | image | 需 `media_id` |
 | markdown | 企业微信原生 Markdown |
 | news | link 段映射 |
