@@ -9,9 +9,7 @@ export default defineAgentTool({
   scopes: ['channel'],
   tags: ['qq'],
   permissions: ['platform:admin', 'bot:admin'],
-  requiresApproval: 'always',
-  risk: 'dangerous',
-  riskCategory: 'member',
+  requiresApproval: 'on-risk',
   inputSchema: z.object({
     user_id: z.string().min(1).describe('目标成员用户 ID'),
     duration: z.number().int().min(0).default(0).describe('禁言秒数，0 = 解除禁言'),

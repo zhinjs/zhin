@@ -71,9 +71,9 @@ export function isDangerousToolCategory(value: unknown): value is DangerousToolC
  * 改 Bot 自身资料的工具请用不同的本地名（如 `set_self_nickname` / `set_bot_nickname`），或声明 `riskCategory: 'identity'`。
  */
 export const CORE_DANGEROUS_TOOLS: ReadonlyMap<string, DangerousToolCategory> = new Map<string, DangerousToolCategory>([
-  // 成员管理：踢人、禁言、设管理员、角色、拉黑、拉人
-  ...(['group_kick', 'kick', 'kick_member', 'set_group_kick', 'set_mute', 'mute', 'mute_member', 'set_group_ban',
-    'set_group_whole_ban', 'unmute', 'ban', 'unban', 'blacklist', 'set_admin', 'set_group_admin', 'set_managers',
+  // 成员管理：踢人、全员禁言、设管理员、角色、拉黑、拉人（单人可逆禁言/解禁不再走硬闸，由常规审批策略把关）
+  ...(['group_kick', 'kick', 'kick_member', 'set_group_kick',
+    'set_group_whole_ban', 'ban', 'unban', 'blacklist', 'set_admin', 'set_group_admin', 'set_managers',
     'remove_managers', 'set_title', 'grant_role', 'revoke_role', 'add_role', 'remove_role', 'create_role', 'delete_role',
     'set_permissions', 'add_members', 'add_chat_members', 'group_invite', 'invite_to_channel', 'delete_friend',
     'dissolve_chat', 'archive_channel'] as const).map((name) => [name, 'member'] as const),
@@ -246,7 +246,7 @@ const MIN_SUFFIX_SEGMENTS = 2;
 
 /**
  * 按本地名查核心名单：先整段精确匹配；再按 `_` 切段，从左往右去掉前缀，取最长的、至少两段的后缀匹配。
- * 这样场景管理通用工具 `discord_remove_member` / `lark_mute_member` 能命中 `remove_member` / `mute_member`。
+ * 这样场景管理通用工具 `discord_remove_member` / `lark_ban_member` 能命中 `remove_member` / `ban_member`。
  */
 export function coreDangerousCategory(localName: string): DangerousToolCategory | null {
   const exact = CORE_DANGEROUS_TOOLS.get(localName);
