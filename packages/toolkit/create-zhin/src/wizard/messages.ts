@@ -1735,6 +1735,10 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "或访问: https://pnpm.io/installation",
     "en": "Or visit: https://pnpm.io/installation"
   },
+  "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...": {
+    "zh-CN": "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...",
+    "en": "A new release is being published to npm; still missing: {v0}. This usually takes a few minutes; the install continues by itself once it is complete..."
+  },
   "执行: pnpm install": {
     "zh-CN": "执行: pnpm install",
     "en": "Running: pnpm install"

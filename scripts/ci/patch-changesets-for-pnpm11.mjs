@@ -9,6 +9,10 @@
  * published earlier in the same run never print `New tag:`, so their tags and
  * GitHub Releases are lost.
  *
+ * It also makes `changeset publish` honour ZHIN_PUBLISH_ONLY (comma-separated package names;
+ * empty means all): it has no option to publish a subset, and publish-in-dependency-order.mjs
+ * releases the packages wave by wave.
+ *
  * The publish workflow runs this right after switching to pnpm 11 so changesets
  * falls back to `message` when `summary` is missing. It edits only the installed
  * copy in the CI runner's node_modules and fails loudly when the code it expects
@@ -19,17 +23,25 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SUMMARY = 'json.error.summary';
-const PATCHED = '(json.error.summary ?? json.error.message ?? "")';
+const REPLACEMENTS = [
+  ['json.error.summary', '(json.error.summary ?? json.error.message ?? "")'],
+  [
+    'packages.filter(pkg => !pkg.packageJson.private)',
+    'packages.filter(pkg => !pkg.packageJson.private && (!process.env.ZHIN_PUBLISH_ONLY || process.env.ZHIN_PUBLISH_ONLY.split(",").includes(pkg.packageJson.name)))',
+  ],
+];
 
 /** Returns the patched source, or `null` when the source is already patched. */
 export function patchChangesetsSource(source, file = 'changesets source') {
-  if (source.includes(PATCHED)) return null;
-  const count = source.split(SUMMARY).length - 1;
-  if (count === 0) {
-    throw new Error(`${file}: no \`${SUMMARY}\` found; check whether changesets still needs this patch for pnpm 11`);
+  let next = source;
+  for (const [original, patched] of REPLACEMENTS) {
+    if (next.includes(patched)) continue;
+    if (!next.includes(original)) {
+      throw new Error(`${file}: no \`${original}\` found; check whether changesets still needs this patch`);
+    }
+    next = next.split(original).join(patched);
   }
-  return source.split(SUMMARY).join(PATCHED);
+  return next === source ? null : next;
 }
 
 export function patchInstalledChangesets(rootDir) {
@@ -55,6 +67,6 @@ if (isMain) {
   const rootDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const patched = patchInstalledChangesets(rootDir);
   console.log(patched.length > 0
-    ? `patched changesets for pnpm 11 publish errors:\n${patched.join('\n')}`
-    : 'changesets already patched for pnpm 11 publish errors');
+    ? `patched changesets for pnpm 11 and wave publishing:\n${patched.join('\n')}`
+    : 'changesets already patched');
 }

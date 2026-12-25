@@ -150,7 +150,8 @@ jobs:
       id-token: write
     env:
       NPM_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
-    timeout-minutes: 25
+    # Publishing waits for npm to serve each wave before it uploads the next one.
+    timeout-minutes: 120
     runs-on: ubuntu-latest
     steps:
       - name: setup pnpm
@@ -240,8 +241,9 @@ jobs:
 
       # pnpm 11's --json publish errors carry `message` but no `summary`, and
       # changesets crashes on an E403 without one (already-published versions are
-      # no longer skipped and earlier `New tag:` lines are lost). Make it fall back.
-      - name: let changesets read pnpm 11 publish errors
+      # no longer skipped and earlier `New tag:` lines are lost). Make it fall back,
+      # and let it publish only the packages of one wave (ZHIN_PUBLISH_ONLY).
+      - name: patch changesets for pnpm 11 and wave publishing
         run: node scripts/ci/patch-changesets-for-pnpm11.mjs
 
       - name: confirm pnpm 11 is the publishing pnpm
@@ -268,7 +270,7 @@ jobs:
           version: pnpm bump
           commit: "chore: update versions"
           title: "chore: update versions"
-          publish: node scripts/ci/publish-with-retry.mjs
+          publish: node scripts/ci/publish-in-dependency-order.mjs
           # changesets/action pushes every package tag concurrently when this is
           # enabled. Large monorepo releases can make GitHub reject some refs with
           # `fatal error in commit_refs`; the next step batches tags and creates

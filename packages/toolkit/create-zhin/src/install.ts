@@ -177,6 +177,51 @@ function scaffoldRangeTarget(range: string | undefined, info: RegistryReleaseInf
   return best;
 }
 
+/** Published after everything else a project needs (scripts/ci/publish-in-dependency-order.mjs). */
+const PUBLISHED_LAST = /^@zhin\.js\/(?:cli|agent|adapter-.+)$/u;
+
+/**
+ * A release reaches npm package by package, `create-zhin-app` before the stack it installs. Until
+ * the rest is there the install fails, or mixes two releases that do not start together. So before
+ * the install, wait until npm serves the declared versions of the packages published last. A
+ * registry that cannot be reached, or that is still behind after `timeoutMs`, leaves the outcome to
+ * pnpm; this never fails the scaffold.
+ */
+export async function waitForScaffoldRelease(
+  projectPath: string,
+  locale: Locale = 'zh-CN',
+  options: {
+    readonly lookup?: RegistryReleaseLookup;
+    readonly sleep?: (ms: number) => Promise<void>;
+    /** Default 20 minutes. */
+    readonly timeoutMs?: number;
+    readonly pollMs?: number;
+  } = {},
+): Promise<void> {
+  const lookup = options.lookup ?? npmRegistryReleaseLookup(projectPath);
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); }));
+  const pollMs = options.pollMs ?? 15_000;
+  const attempts = Math.ceil((options.timeoutMs ?? 20 * 60_000) / pollMs);
+  try {
+    const { dependencies = {} } = fs.readJsonSync(path.join(projectPath, 'package.json')) as { dependencies?: Record<string, string> };
+    let pending = Object.keys(dependencies).filter(name => PUBLISHED_LAST.test(name));
+    for (let attempt = 0; attempt <= attempts; attempt += 1) {
+      const missing = await Promise.all(pending.map(async (name) => {
+        const base = /^\^(\d+\.\d+\.\d+)$/u.exec(dependencies[name]!)?.[1];
+        const info = base ? await lookup(name, { timeoutMs: 10_000 }) : undefined;
+        // Behind: `latest` is older than the declared version. Anything else is not a release in progress.
+        return info?.tags.latest !== undefined && (compareReleaseVersions(info.tags.latest, base!) ?? 0) < 0;
+      }));
+      pending = pending.filter((_, index) => missing[index]);
+      if (pending.length === 0) return;
+      if (attempt === 0) console.log(chalk.yellow(wizardText(locale, "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...", [pending.join(', ')])));
+      if (attempt < attempts) await sleep(pollMs);
+    }
+  } catch {
+    // pnpm reports what is wrong with the project or the registry.
+  }
+}
+
 /**
  * #1250 release-cooldown-invisible: after the scaffold's install, the Zhin packages pnpm installed
  * below the registry's `latest` (within their declared range), printed with the reason —
