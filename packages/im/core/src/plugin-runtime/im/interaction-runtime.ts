@@ -410,7 +410,8 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       const labelled = numbers[typedNumber];
       const promptsOwn = labelled !== undefined && claim.actions.has(labelled);
       othersNumber = labelled !== undefined && !promptsOwn
-        || this.#router.ownNumberShownSince(message.conversation, typedNumber, promptsOwn ? claim.shownAt : 0)
+        || this.#router.ownNumberShownSince(message.conversation, typedNumber, claim.shownAt)
+        || !promptsOwn && this.#router.ownNumberShownSince(message.conversation, typedNumber, 0)
         || !promptsOwn && Number(typedNumber) <= claim.actions.size && Object.values(numbers).some(value => claim.actions.has(value));
       if (promptsOwn) payload = labelled;
     }

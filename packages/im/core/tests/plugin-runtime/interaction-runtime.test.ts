@@ -143,13 +143,15 @@ describe('UserInteraction via ImRuntime', () => {
     for (const [gameCard, content, answered] of [['before', '1', false], ['before', '4', true], ['after', '1', false], ['after', '+1', false], ['after', '1。', false], ['none', '1', true],
       ['before', '+4', true], ['before', '@Zhin Bot 1', false], ['after', '1 @bot', false], ['after', 'ttt 1', false], ['before', '@Zhin Bot 4', true], ['ended', '1', true],
       // The next turn no longer shows 1 (its square is taken); a move sent just before it still names the game's 1.
-      ['before-moved', '1', false], ['before-moved', '4', true], ['after-moved', '1', false], ['after-ended', '1', false]] as const) {
+      ['before-moved', '1', false], ['before-moved', '4', true], ['after-moved', '1', false], ['after-ended', '1', false],
+      // Native buttons: the prompt printed no numbers of its own.
+      ['after-ended-native', '1', false], ['native', '1', true]] as const) {
       const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
       const interactions = new RuntimeInteractionCoordinator(router);
       const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
       const reply = vi.fn(async (content: unknown) => {
         const payloads = [...new Set([...JSON.stringify(content).matchAll(/zhin:ask:[^"\\]+/gu)].map(match => match[0]))];
-        if (payloads.length) router.rememberFallback(conversation, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload])));
+        if (payloads.length && !gameCard.endsWith('native')) router.rememberFallback(conversation, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload])));
         return { status: 'sent' as const };
       });
       const mentioned = content.includes('@');
@@ -166,7 +168,7 @@ describe('UserInteraction via ImRuntime', () => {
         await vi.waitFor(() => expect(reply).toHaveBeenCalled());
         if (gameCard.startsWith('after')) router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'rps:s1', 'bob');
         if (gameCard === 'after-moved') router.rememberOwnNumbers(conversation, ['2', '3'], 'rps:s1', 'alice');
-        if (gameCard === 'after-ended') router.rememberOwnNumbers(conversation, [], 'rps:s1', 'alice');
+        if (gameCard.startsWith('after-ended')) router.rememberOwnNumbers(conversation, [], 'rps:s1', 'alice');
         await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
         if (answered) await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(request.type === 'confirm' ? true : 'yes'));
         else {
