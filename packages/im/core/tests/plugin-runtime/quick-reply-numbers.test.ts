@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Message } from '../../src/plugin-runtime/im/index.js';
 import { RuntimeInteractiveRouter } from '../../src/plugin-runtime/im/interactive-router.js';
 
@@ -60,10 +60,27 @@ describe('quick reply numbers', () => {
 
   it('hands a number to a later card with own numbers, for the person that card answers', () => {
     const router = routerWith('a');
-    router.rememberOwnNumbers(at('a'), ['1'], 'bob');
+    router.rememberOwnNumbers(at('a'), ['1'], 'rps:s1', 'bob');
     expect(pick(router, 'a')).toBe('/reset');
-    router.rememberOwnNumbers(at('a'), ['1'], 'alice');
+    router.rememberOwnNumbers(at('a'), ['1'], 'rps:s2', 'alice');
     expect(pick(router, 'a')).toBeUndefined();
     expect(pick(router, 'a', '2')).toBe('go on');
+  });
+
+  it('keeps the numbers of a card until its own game ends or its own hour is over', () => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation', fallbackTtlMs: 1000 });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    try {
+      router.rememberOwnNumbers(at('a'), ['1'], 'ttt:s1', 'alice');
+      router.rememberOwnNumbers(at('b'), ['2'], 'rps:s2', 'alice');
+      // Somebody else's move ended the first game; the other bot's game goes on.
+      router.rememberOwnNumbers(at('a'), [], 'ttt:s1', 'bob');
+      const live = (number: string) => router.ownNumberShownSince(at('a'), number, 0);
+      expect([live('1'), live('2')]).toEqual([false, true]);
+      now.mockReturnValue(900);
+      router.rememberOwnNumbers(at('a'), ['3'], 'bj:s3', 'carol');
+      now.mockReturnValue(1100);
+      expect([live('2'), live('3')]).toEqual([false, true]);
+    } finally { now.mockRestore(); }
   });
 });

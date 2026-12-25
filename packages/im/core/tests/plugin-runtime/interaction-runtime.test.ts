@@ -157,11 +157,11 @@ describe('UserInteraction via ImRuntime', () => {
       const abort = new AbortController();
       try {
         const settled = vi.fn();
-        if (gameCard === 'before' || gameCard === 'ended') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'bob');
-        if (gameCard === 'ended') router.rememberOwnNumbers(conversation, [], 'bob');
+        if (gameCard === 'before' || gameCard === 'ended') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'rps:s1', 'bob');
+        if (gameCard === 'ended') router.rememberOwnNumbers(conversation, [], 'rps:s1', 'alice');
         interactions.create(message).ask({ ...request, signal: abort.signal } as never).then(settled, () => {});
         await vi.waitFor(() => expect(reply).toHaveBeenCalled());
-        if (gameCard === 'after') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'bob');
+        if (gameCard === 'after') router.rememberOwnNumbers(conversation, ['1', '2', '3'], 'rps:s1', 'bob');
         await vi.waitFor(() => expect(interactions.resolveClaim(message)).toBe(true));
         if (answered) await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(request.type === 'confirm' ? true : 'yes'));
         else {
@@ -191,7 +191,7 @@ describe('UserInteraction via ImRuntime', () => {
       .ask({ type: 'confirm', title: '删除？' });
     await vi.waitFor(() => expect(cards).toBe(1));
     for (let round = 2; round <= 5; round += 1) {
-      router.rememberOwnNumbers(conversation, numbers, 'bob');
+      router.rememberOwnNumbers(conversation, numbers, 'rps:s1', 'bob');
       await vi.waitFor(() => expect(say(numbers[0]!)).toBe(true));
       await vi.waitFor(() => expect(cards).toBe(round));
     }

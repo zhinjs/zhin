@@ -300,8 +300,8 @@ export class RuntimeInteractionCoordinator<Admission = never> {
   }
 
   /** See {@link RuntimeInteractiveRouter.rememberOwnNumbers}. */
-  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], askedBy?: string): void {
-    this.#router.rememberOwnNumbers(conversation, numbers, askedBy);
+  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], card: string, askedBy?: string): void {
+    this.#router.rememberOwnNumbers(conversation, numbers, card, askedBy);
   }
 
   /** See {@link RuntimeInteractiveRouter.releaseQuickReplyNumbers}. */

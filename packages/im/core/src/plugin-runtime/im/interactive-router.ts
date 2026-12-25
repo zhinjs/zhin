@@ -288,9 +288,9 @@ interface ExpiredFallbackEntry {
   readonly expiresAt: number;
 }
 
-/** The own-numbered lists shown in one chat: whom the card answered → number → order it was shown in. */
+/** The own-numbered card of one game session: number → order it was last shown in, until `expiresAt`. */
 interface OwnNumbers {
-  readonly shown: Map<string, Map<string, number>>;
+  readonly shown: Map<string, number>;
   expiresAt: number;
 }
 
@@ -314,7 +314,8 @@ export class RuntimeInteractiveRouter<Admission = never> {
   readonly #fallbackTtlMs: number;
   readonly #numberingScope: 'router' | 'conversation';
 
-  readonly #ownNumbers = new Map<string, OwnNumbers>();
+  /** Chat → card (`prefix:session`) → its numbers. */
+  readonly #ownNumbers = new Map<string, Map<string, OwnNumbers>>();
 
   #nextNumber = 1;
   #order = 0;
@@ -562,43 +563,39 @@ export class RuntimeInteractiveRouter<Admission = never> {
    * A keyboard went out whose numbers its plugin resolves itself (`fallback.numbering: 'own'`). They
    * are not allocated here, only noted: later keyboards skip them, they take over the same reader's
    * earlier quick replies, and a prompt asked before them no longer owns them. A card without numbers
-   * (the game is over) gives up the ones that answered the same reader. Readers see one chat, so this
-   * covers every bot of ours in it.
+   * (the game is over) gives up the ones of the same `card`. Readers see one chat, so this covers
+   * every bot of ours in it.
    */
-  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], askedBy = ''): void {
+  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], card: string, askedBy?: string): void {
     const key = ledgerScopeOf(conversation);
-    const own = this.#liveOwnNumbers(conversation) ?? { shown: new Map<string, Map<string, number>>(), expiresAt: 0 };
-    if (numbers.length === 0) {
-      own.shown.delete(askedBy);
-      if (own.shown.size === 0) this.#ownNumbers.delete(key);
-      return;
+    const now = Date.now();
+    const cards = this.#ownNumbers.get(key) ?? new Map<string, OwnNumbers>();
+    for (const [id, own] of cards) if (own.expiresAt <= now) cards.delete(id);
+    if (numbers.length === 0) cards.delete(card);
+    else {
+      const order = this.mark();
+      const own = cards.get(card) ?? { shown: new Map<string, number>(), expiresAt: 0 };
+      for (const number of numbers) own.shown.set(number, order);
+      own.expiresAt = now + this.#fallbackTtlMs;
+      cards.set(card, own);
     }
-    const order = this.mark();
-    const shown = own.shown.get(askedBy) ?? new Map<string, number>();
-    for (const number of numbers) shown.set(number, order);
-    own.shown.set(askedBy, shown);
-    own.expiresAt = Date.now() + this.#fallbackTtlMs;
     this.#ownNumbers.delete(key);
-    this.#ownNumbers.set(key, own);
-    while (this.#ownNumbers.size > MAX_FALLBACK_CONVERSATIONS) {
+    if (cards.size > 0) this.#ownNumbers.set(key, cards);
+    if (this.#ownNumbers.size > MAX_FALLBACK_CONVERSATIONS) {
       const oldest = this.#ownNumbers.keys().next().value;
-      if (oldest === undefined) break;
-      this.#ownNumbers.delete(oldest);
+      if (oldest !== undefined) this.#ownNumbers.delete(oldest);
     }
-    this.#reuseNumbers(conversation, new Set(numbers), askedBy || undefined);
+    this.#reuseNumbers(conversation, new Set(numbers), askedBy);
   }
 
   /** Whether an own-numbered keyboard showed `number` (or any number) in this chat after `order`. */
   ownNumberShownSince(conversation: ConversationRef, number: string | undefined, order: number): boolean {
-    for (const shown of this.#liveOwnNumbers(conversation)?.shown.values() ?? []) {
+    const now = Date.now();
+    for (const { shown, expiresAt } of this.#ownNumbers.get(ledgerScopeOf(conversation))?.values() ?? []) {
+      if (expiresAt <= now) continue;
       if (number !== undefined ? (shown.get(number) ?? 0) > order : [...shown.values()].some(at => at > order)) return true;
     }
     return false;
-  }
-
-  #liveOwnNumbers(conversation: ConversationRef): OwnNumbers | undefined {
-    const own = this.#ownNumbers.get(ledgerScopeOf(conversation));
-    return own && own.expiresAt > Date.now() ? own : undefined;
   }
 
   /**

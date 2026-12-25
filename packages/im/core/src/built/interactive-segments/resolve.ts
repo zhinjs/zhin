@@ -50,15 +50,18 @@ export function effectiveKeyboardFallbackMap(data: KeyboardSegmentData): Record<
 /** Publishes a keyboard's numbers when it goes out as text and returns the numbers to print. */
 export type RememberKeyboardNumbers = (
   map: Record<string, string>,
-  /** The plugin resolves these numbers itself (`fallback.numbering: 'own'`): they are never reassigned. */
-  own?: boolean,
+  /**
+   * The plugin resolves these numbers itself (`fallback.numbering: 'own'`): they are never reassigned.
+   * The value names what the card belongs to (`prefix:session` of its payloads).
+   */
+  own?: string,
 ) => Record<string, string> | void;
 
 /** The numbers to print for a keyboard: its own ones as written, otherwise what `remember` allocates. */
 export function publishKeyboardNumbers(data: KeyboardSegmentData, remember?: RememberKeyboardNumbers): Record<string, string> | undefined {
   const map = effectiveKeyboardFallbackMap(data);
   if (data.fallback?.numbering === 'own') {
-    remember?.(map, true);
+    remember?.(map, (data.rows.flat()[0]?.payload ?? '').split(':', 2).join(':'));
     return map;
   }
   const remembered = remember?.(map);

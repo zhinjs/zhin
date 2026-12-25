@@ -45,8 +45,8 @@ interface OutboundDeliveryContext {
     map: Record<string, string>,
     context?: number | RememberFallbackContext | PluginIncarnationRef,
   ): Record<string, string> | void;
-  /** Numbers the sending plugin resolves itself; `askedBy` is whom the message answers. */
-  rememberOwnNumbers?(conversation: ConversationRef, numbers: readonly string[], askedBy?: string): void;
+  /** Numbers the sending plugin resolves itself: `card` names its session, `askedBy` is whom the message answers. */
+  rememberOwnNumbers?(conversation: ConversationRef, numbers: readonly string[], card: string, askedBy?: string): void;
   /** Called before each delivery: numbers its text lists no longer pick earlier quick replies. */
   releaseQuickReplyNumbers?(conversation: ConversationRef, payload: unknown): void;
   publish(event: RuntimeMessageEvent): void;
@@ -200,8 +200,8 @@ export class OutboundDeliveryRuntime {
               inheritedFallbacks: retainsInitialSegments(replaced) ? initialProjection.rendering.fallbacks : [],
               rememberFallback: (map, own) => {
                 for (const value of Object.values(map)) buttonPayloads.add(value);
-                if (own) {
-                  this.context.rememberOwnNumbers?.(request.conversation, Object.keys(map), askedBy);
+                if (own !== undefined) {
+                  this.context.rememberOwnNumbers?.(request.conversation, Object.keys(map), own, askedBy);
                   return map;
                 }
                 return this.context.rememberFallback(request.conversation, snapshot.generation, map, {

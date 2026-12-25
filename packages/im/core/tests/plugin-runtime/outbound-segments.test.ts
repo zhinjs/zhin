@@ -455,10 +455,10 @@ describe('applyOutboundInteractivePolicy', () => {
     const [, text] = applyOutboundInteractivePolicy([{ type: 'text', data: { text: '大厅' } }, own], 'text',
       (map, isOwn) => { calls.push([map, isOwn]); return { '52': 'd:s:ready' }; }) as Array<{ data: { text: string } }>;
     expect(text!.data.text).toBe('\n1. 准备  加入队伍');
-    expect(calls).toEqual([[{ '1': 'd:s:ready' }, true]]);
+    expect(calls).toEqual([[{ '1': 'd:s:ready' }, 'd:s']]);
     // Native buttons: the card is untouched, but the game still reads typed numbers.
     expect(applyOutboundInteractivePolicy([own], 'native', (map, isOwn) => { calls.push([map, isOwn]); })).toEqual([own]);
-    expect(calls[1]).toEqual([{ '1': 'd:s:ready' }, true]);
+    expect(calls[1]).toEqual([{ '1': 'd:s:ready' }, 'd:s']);
   });
 
   it("'text'：无显式 fallback 时按按钮顺序自动编号", () => {
