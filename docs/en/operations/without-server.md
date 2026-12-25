@@ -35,17 +35,25 @@ On most platforms the bot connects outwards, so you need **no public IP and no p
 Install the boot service in the project directory, and the bot comes back after a reboot:
 
 ```bash
-npx zhin service install --user   # Linux
-npx zhin service install          # macOS, Windows
+# Linux
+npx zhin service install --user
+sudo loginctl enable-linger $USER   # start on boot even when nobody signs in
+npx zhin stop                       # if you started it by hand earlier
+npx zhin service start --user
+
+# macOS: starts right after installing
+npx zhin service install
+
+# Windows: then run the commands it prints to finish the installation
+npx zhin service install
 ```
 
 - Turn off automatic sleep; the bot cannot reply while the computer sleeps.
 - On Windows the task runs only while a user is signed in, see [Known limitations](./limitations.md#runtime).
-- A Linux user service stops when you log out by default; run `sudo loginctl enable-linger $USER` once to keep it running.
 
 ## A cloud server {#vps}
 
-The smallest plan with 1GB of memory and Ubuntu or Debian is enough. Install Node.js, create a project with the [quick start](../getting-started/index.md) or [move your local one over](./production.md#move-host), then use `service install` as above.
+The smallest plan with 1GB of memory and Ubuntu or Debian is enough. Install Node.js, create a project with the [quick start](../getting-started/index.md) or [move your local one over](./production.md#move-host), then follow the Linux steps above.
 
 Do not open port 8068 to the internet. To reach the Console from outside or receive platform callbacks, set up a domain, HTTPS and a reverse proxy as in [Production](./production.md#_2-network-and-authentication).
 
@@ -63,7 +71,7 @@ Any platform that keeps a container running and offers a persistent disk is wort
 | Memory | 512MB or more |
 | Environment | `HTTP_TOKEN` set to a random value, used to create the Console owner |
 
-Create the owner in the Console before sharing the address; [Creating the first owner](./production.md#first-owner) explains why.
+Create the owner in the Console before sharing the address; [Creating the first owner](./production.md#first-owner) explains why. The container runs as uid 1000: if it fails with `is the volume writable by uid 1000?`, the mounted disk is not writable and has to be fixed on the platform.
 
 Limits of some common platforms (checked December 2026; their sites are authoritative):
 

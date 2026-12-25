@@ -28,10 +28,10 @@ repeater:
 
 复读机支持全部四个层级（`global` / `adapter` / `endpoint` / `conversation`）：
 
-- 适配器、账号、群（会话）三层的覆盖都存在项目数据库里，在 Console「功能」页或用聊天命令修改，原地生效，不重载插件。例如在群里发 `功能 设置 repeater threshold 5`，末尾加 `账号` 或 `适配器` 就改对应那一层。
+- 适配器、账号、群（会话）三层的覆盖都存在项目数据库里，在 Console「功能」页修改，原地生效，不重载插件。
 - 不要在 `zhin.config.yml` 里写 `repeater.overrides`：已经在用的项目写了会启动失败。旧配置怎么迁移见[覆盖改存数据库](https://zhin.js.org/migrations/feature-overrides)。
 - 会话层可以改 `threshold` 与 `cooldown`（`conversationFields`），也可以单独关闭某个群的复读。
-- 开启 `features.selfService.enabled` 后，群里的 `admin`（平台群主 / 管理员需要先被授予）可以用 `功能 设置 repeater threshold 5` 调整本群阈值（`selfServiceFields` 只含 `threshold`），用 `功能 关闭 repeater` 关闭本群复读。
+- 开启 `features.selfService.enabled` 后，群里的 `admin`（平台群主 / 管理员需要先被授予）可以用 `功能 设置 repeater threshold 5` 调整本群阈值（聊天里只能改 `threshold`）；末尾加 `账号` 或 `适配器` 改对应那一层，需要在那一层有 `admin` 角色。用 `功能 关闭 repeater` 关闭本群复读。
 - 推荐用会话层开关代替自建黑白名单。
 
 Per-group overrides: the repeater supports all four levels. In a group, an `admin` can run `feature set repeater threshold 5` (only `threshold` is self-service) or `feature disable repeater` once `features.selfService.enabled` is on; the Console can also change `cooldown` per group.

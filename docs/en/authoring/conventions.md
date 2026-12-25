@@ -167,7 +167,7 @@ export default handler('notice.receive', async ({ payload: notice }) => {
 });
 ```
 
-Common values of `name`: `notice.group.member_increase` (join), `notice.group.member_decrease` (leave), `notice.group.recall` (recall), `notice.group.poke` (poke), `notice.group.ban` (mute). An event the platform does not report never fires.
+Common values of `name`: `notice.group.member_increase` (join), `notice.group.member_decrease` (leave), `notice.group.recall` (recall), `notice.group.poke` (poke), `notice.group.ban` (mute). `target` is the member who joined or left; LINE currently provides only `actor`. An event the platform does not report never fires.
 
 ::: details More handler details
 - Without `event`, the folder name is the event name. `handlers/<name>/` is one level deep, so dotted events such as `message.receive` must declare `event` explicitly.

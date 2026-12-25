@@ -167,7 +167,7 @@ export default handler('notice.receive', async ({ payload: notice }) => {
 });
 ```
 
-常见的 `name`：`notice.group.member_increase`（入群）、`notice.group.member_decrease`（退群）、`notice.group.recall`（撤回）、`notice.group.poke`（戳一戳）、`notice.group.ban`（禁言）。平台没有上报的事件不会触发。
+常见的 `name`：`notice.group.member_increase`（入群）、`notice.group.member_decrease`（退群）、`notice.group.recall`（撤回）、`notice.group.poke`（戳一戳）、`notice.group.ban`（禁言）。`target` 是入群或退群的人；LINE 目前只提供 `actor`。平台没有上报的事件不会触发。
 
 ::: details Handler 的更多细节
 - 省略 `event` 时，目录名就是事件名；`handlers/<name>/` 只能是一级目录，所以监听 `message.receive` 这类带点的事件时必须显式声明 `event`。

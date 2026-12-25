@@ -333,7 +333,7 @@ npx zhin start
 ```
 
 - 新旧两份不要同时运行，否则同一个平台账号会互相挤下线，数据也会分叉。
-- 用 `zhin service install` 装过开机自启的，旧机器先 `npx zhin service uninstall`，新机器重新安装。
+- 用 `zhin service install` 装过开机自启的，旧机器先卸载：Linux 用 `npx zhin service uninstall --user`，macOS 不带 `--user`，Windows 要再运行它打印出来的命令。新机器重新安装。
 - 用了外部数据库的，另外迁移数据库，或让新机器能连上原来的库。
 
 ## 6. 监控与告警

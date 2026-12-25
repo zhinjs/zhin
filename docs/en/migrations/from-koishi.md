@@ -168,7 +168,7 @@ If all you need is a welcome message, no code is required: install the group sui
 
 ## Import data {#data}
 
-Koishi's default SQLite file is `data/koishi.db`. Put this script in the Zhin project, adapt the columns to your table, and map each platform name to the name you gave the adapter in `zhin.config.yml`:
+Koishi's default SQLite file is `data/koishi.db`. Put this script in the Zhin project, adapt the columns to your table, and map each platform name to the type name of the Zhin adapter, which is the package name without `@zhin.js/adapter-`, such as `onebot11` or `qq`:
 
 ```js
 // scripts/import-koishi.mjs
@@ -177,7 +177,7 @@ import { DatabaseSync } from 'node:sqlite';
 const source = process.argv[2];
 if (!source) throw new Error('用法：node scripts/import-koishi.mjs <koishi.db 的路径>');
 
-// Koishi 的平台名 → 你在 zhin.config.yml 里给适配器起的实例名
+// Koishi platform name → Zhin adapter type name (the package name without @zhin.js/adapter-)
 const adapters = { onebot: 'onebot11' };
 
 const koishi = new DatabaseSync(source, { readOnly: true });
@@ -206,10 +206,10 @@ node scripts/import-koishi.mjs /path/to/koishi.db
 npx zhin start
 ```
 
-- **User IDs must match.** Koishi's `session.uid` is `platform:account`; the example uses `adapter:account` in Zhin, so only the first half changes.
+- **User IDs must match.** Koishi's `session.uid` is `platform:account`; the example uses `adapter type:account` in Zhin, so only the first half changes.
 - **If your table stores numeric user IDs**, those are Koishi's internal user numbers. Look up the platform account in Koishi's `binding` table (`aid`, `platform`, `pid`) first.
 - **Changing how QQ connects breaks the mapping.** The official bot API gives openids, which are not the QQ numbers OneBot uses.
-- **Table names:** the example lives in the project's own `plugin.ts`, so the name is unchanged. A table of a separate plugin is stored as `<plugin instance name>__<table name>`.
+- **Table names:** the example lives in the project's own `plugin.ts`, so the name is unchanged. A table of a separate plugin is prefixed with the plugin instance name, e.g. `score` of `my-game` is stored as `my_game__score`; check the actual name on the Console database page before importing.
 
 ## Permissions {#permissions}
 
@@ -222,7 +222,7 @@ Koishi uses numeric levels, Zhin three [chat roles](../concepts/chat-roles.md); 
 | 3 (administrators) | `admin` | `permit: ['admin']` |
 | 4 (senior administrators) | `owner` | `permit: ['owner']` |
 
-Grant them in the **Roles** tab of a conversation in the Console. Platform group owners and admins do not get these roles automatically; to allow them by platform standing, write `permit: ['platform:admin']`.
+Grant them in the **Roles** tab in the Console: on the global or adapter page to cover every group, or on a conversation page for that group only. Platform group owners and admins do not get these roles automatically; to allow them by platform standing, write `permit: ['platform:admin']`.
 
 Koishi's assignee keeps several bots in one group from all replying. Zhin has no setting of that name; turn features off per account or group on the Console feature page.
 

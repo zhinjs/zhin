@@ -295,7 +295,7 @@ db.define('counter', {
 }, { addColumns: ['medal'] });
 ```
 
-新列必须允许为空或带 `default`，不能是主键。改完运行 `npx zhin restart`，已有数据会保留。改表结构不能靠热重载，数据库启动后再改会报 `DatabaseHost already started`。
+新列必须允许为空或带 `default`，不能是主键。改完运行 `npx zhin restart`，已有数据会保留。改表结构不能靠热重载：改已有的表会报 `Table 'counter' already defined with a different definition`，新增表会报 `DatabaseHost already started`，重启后就好。
 
 ### 注册定时任务
 

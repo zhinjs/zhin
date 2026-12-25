@@ -333,7 +333,7 @@ npx zhin start
 ```
 
 - Never run both copies at once: the same platform account would be kicked off repeatedly and the data would diverge.
-- If you installed the boot service, run `npx zhin service uninstall` on the old machine and install it again on the new one.
+- If you installed the boot service, remove it on the old machine first: `npx zhin service uninstall --user` on Linux, without `--user` on macOS; on Windows also run the commands it prints. Install it again on the new machine.
 - With an external database, migrate it separately or let the new machine reach the old one.
 
 ## 6. Monitoring and alerts

@@ -11,7 +11,7 @@ AI / Agent 能力在 **`@zhin.js/agent`**（及 `@zhin.js/ai`），须显式安�
 | 档位 | 安装 | 能力 |
 |------|------|------|
 | **IM** | `pnpm add zhin.js` | `@zhin.js/core` 全部 API |
-| **AI** | `+ @zhin.js/agent zod ai` | ZhinAgent、`ctx.ai`、会话与工具 |
+| **AI** | `+ @zhin.js/agent @zhin.js/tool zod ai` | ZhinAgent、`ctx.ai`、会话与工具 |
 | **Provider** | `+ @ai-sdk/openai` 等 | 大模型调用 |
 | **Host** | 无需安装，由 `zhin.js/instance` 自动装配 | Console API（可选 peer） |
 

@@ -35,17 +35,25 @@ Bot 要一直开着才能收到消息，但不一定要买服务器：一台不�
 在项目目录里安装开机自启，之后电脑重启也会自动运行：
 
 ```bash
-npx zhin service install --user   # Linux
-npx zhin service install          # macOS、Windows
+# Linux
+npx zhin service install --user
+sudo loginctl enable-linger $USER   # 没人登录也能开机启动
+npx zhin stop                       # 之前手动启动过的，先停掉
+npx zhin service start --user
+
+# macOS：安装后立即启动
+npx zhin service install
+
+# Windows：再运行它打印出来的命令，才算装好
+npx zhin service install
 ```
 
 - 关闭电脑的自动睡眠，睡眠期间 Bot 不会回复。
 - Windows 的自启任务要有用户登录才会运行，见[已知限制](./limitations.md#runtime)。
-- Linux 用户级服务默认在你登出后停止，运行一次 `sudo loginctl enable-linger $USER` 让它继续运行。
 
 ## 云服务器 {#vps}
 
-选 1GB 内存、Ubuntu 或 Debian 的最低配即可。安装 Node.js 后，按[快速开始](../getting-started/index.md)创建项目，或者把本机的项目[搬过去](./production.md#move-host)，再用上面的 `service install` 设为自启。
+选 1GB 内存、Ubuntu 或 Debian 的最低配即可。安装 Node.js 后，按[快速开始](../getting-started/index.md)创建项目，或者把本机的项目[搬过去](./production.md#move-host)，再照上面 Linux 的步骤设为自启。
 
 不要直接把 8068 端口开到公网。需要在外面访问 Console 或接收平台回调时，按[生产部署](./production.md#_2-网络与鉴权)配置域名、HTTPS 和反向代理。
 
@@ -63,7 +71,7 @@ npx zhin service install          # macOS、Windows
 | 内存 | 512MB 以上 |
 | 环境变量 | `HTTP_TOKEN` 设为随机值，用来创建 Console 所有者 |
 
-先在 Console 创建所有者，再把地址告诉别人，原因见[首次创建所有者](./production.md#first-owner)。
+先在 Console 创建所有者，再把地址告诉别人，原因见[首次创建所有者](./production.md#first-owner)。容器以 uid 1000 运行，启动时报 `is the volume writable by uid 1000?` 说明挂载的磁盘没有写权限，要在平台上调整。
 
 几个常见平台的限制（2026 年 12 月查阅，以官网为准）：
 

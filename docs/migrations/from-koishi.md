@@ -168,7 +168,7 @@ export default handler('notice.receive', async function ({ payload: notice }) {
 
 ## 导入数据 {#data}
 
-Koishi 默认的 SQLite 文件是 `data/koishi.db`。把下面的脚本放进 Zhin 项目，按自己的表改列名，并把平台名改成你在 `zhin.config.yml` 里给适配器起的名字：
+Koishi 默认的 SQLite 文件是 `data/koishi.db`。把下面的脚本放进 Zhin 项目，按自己的表改列名，并把平台名改成 Zhin 适配器的类型名，也就是包名去掉 `@zhin.js/adapter-`，如 `onebot11`、`qq`：
 
 ```js
 // scripts/import-koishi.mjs
@@ -177,7 +177,7 @@ import { DatabaseSync } from 'node:sqlite';
 const source = process.argv[2];
 if (!source) throw new Error('用法：node scripts/import-koishi.mjs <koishi.db 的路径>');
 
-// Koishi 的平台名 → 你在 zhin.config.yml 里给适配器起的实例名
+// Koishi 的平台名 → Zhin 适配器的类型名（包名去掉 @zhin.js/adapter-）
 const adapters = { onebot: 'onebot11' };
 
 const koishi = new DatabaseSync(source, { readOnly: true });
@@ -206,10 +206,10 @@ node scripts/import-koishi.mjs /path/to/koishi.db
 npx zhin start
 ```
 
-- **用户 ID 要对得上。** Koishi 的 `session.uid` 是 `平台:账号`；示例在 Zhin 里也用 `适配器名:账号`，所以只换前半段。
+- **用户 ID 要对得上。** Koishi 的 `session.uid` 是 `平台:账号`；示例在 Zhin 里也用 `适配器类型名:账号`，所以只换前半段。
 - **表里存的是数字用户 ID 时**，那是 Koishi 内部的用户编号，要先用 Koishi 的 `binding` 表（`aid`、`platform`、`pid`）查出平台账号。
 - **QQ 换了接入方式时导不过来。** 官方机器人给的是 openid，和 OneBot 的 QQ 号不是同一个 ID。
-- **表名：** 示例写在项目自己的 `plugin.ts` 里，表名不变。写在单独插件里的表，实际表名是 `插件实例名__表名`。
+- **表名：** 示例写在项目自己的 `plugin.ts` 里，表名不变。写在单独插件里的表会加上插件实例名，如 `my-game` 的 `score` 存成 `my_game__score`；导入前在 Console 的数据库页核对实际表名。
 
 ## 权限怎么对应 {#permissions}
 
@@ -222,7 +222,7 @@ Koishi 用数字等级，Zhin 用三个[聊天角色](../concepts/chat-roles.md)
 | 3（管理员） | `admin` | `permit: ['admin']` |
 | 4（高级管理员） | `owner` | `permit: ['owner']` |
 
-在 Console 会话页的「角色」页签授予。平台的群主、管理员不会自动得到这些角色；想按平台身份放行，写 `permit: ['platform:admin']`。
+在 Console 的「角色」页签授予：想在所有群都有效，到全局页或适配器页；只给某个群，到那个会话的页面。平台的群主、管理员不会自动得到这些角色；想按平台身份放行，写 `permit: ['platform:admin']`。
 
 Koishi 的受理人（assignee）用来避免同群多个机器人重复回复。Zhin 没有同名设置，在 Console「功能」页按账号或群关掉不需要的功能。
 

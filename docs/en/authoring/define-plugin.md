@@ -295,7 +295,7 @@ db.define('counter', {
 }, { addColumns: ['medal'] });
 ```
 
-A new column must be nullable or have a `default`, and cannot be a primary key. Then run `npx zhin restart`; existing data is kept. Hot reload cannot change tables: after the database has started, changing one fails with `DatabaseHost already started`.
+A new column must be nullable or have a `default`, and cannot be a primary key. Then run `npx zhin restart`; existing data is kept. Hot reload cannot change tables: changing an existing one fails with `Table 'counter' already defined with a different definition`, adding one with `DatabaseHost already started`. A restart resolves both.
 
 ### Register a scheduled job
 
