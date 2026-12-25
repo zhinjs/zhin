@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/kernel",
-  "version": "1.8.5",
+  "version": "1.8.6",
   "description": "Zhin.js kernel: plugin tree, Scope, generations and Host contracts, Feature provider kit, and shared primitives",
   "type": "module",
   "main": "./lib/index.js",
