@@ -396,7 +396,8 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): LarkSendB
       case 'mention': {
         const target = data.target ?? data.id ?? '';
         textParts.push(
-          `<at user_id="${String(target)}">${String(data.name || target)}</at>`,
+          // A display name is chosen by its owner: it must not close this tag and open an @everyone.
+          `<at user_id="${String(target)}">${String(data.name || target).replace(/[<>]/gu, '')}</at>`,
         );
         break;
       }

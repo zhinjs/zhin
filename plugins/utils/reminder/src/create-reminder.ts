@@ -72,7 +72,7 @@ export async function createPersonalReminder(
     // so `/remind create 明天9点 退出` creates a reminder whose text is 退出.
     // A whole sentence (`提醒我十分钟后喝水`) already says everything, so it is created at once and the
     // answer shows the resolved time. A wall-clock time while nobody has set the timezone is still
-    // confirmed: UTC is probably not what the sender means.
+    // confirmed: UTC is probably not what the sender means. So is an hour that may be the morning or the afternoon.
     const phrase = readReminderPhrase(context.match);
     let expression = phrase?.when ?? parameters.when?.trim();
     let parsed: ReturnType<typeof parseNaturalReminderTime> | undefined;
@@ -96,7 +96,7 @@ export async function createPersonalReminder(
     }
     // Relative times and ISO times with an offset mean the same instant in every timezone.
     const guessedZone = service.timezoneSource === 'default' && !/后$|^in |(?:Z|[+-]\d{2}:\d{2})$/iu.test(parsed.expression);
-    if (!phrase || guessedZone) {
+    if (!phrase || guessedZone || expression === phrase.when && phrase.unclearHour) {
       // #1250 (reminder-confirm-text-only): the preview is the confirmation prompt itself — one message,
       // so other chat cannot land between them — and Core's `confirm` type gives 确认 / 取消 buttons
       // where the platform has them and numbered text options elsewhere. The text is code, so the

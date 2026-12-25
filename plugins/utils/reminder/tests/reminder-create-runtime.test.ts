@@ -74,7 +74,7 @@ async function fixture(options: { afterSend?: (count: number) => void; locale?: 
   const conversation = { endpoint: im.endpoints.list()[0]!.endpoint, kind: 'channel' as const, id: 'room',
     parent: { kind: 'channel' as const, id: 'parent' }, threadId: 'topic' };
   const receive = async (content: string, overrides: Partial<IncomingMessage> = {}) => {
-    const payload = { conversation, sender: { id: 'alice' }, content, ...overrides };
+    const payload = { conversation, sender: { id: 'alice', name: 'Alice' }, content, ...overrides };
     const endpoint = im.endpoints.list().find(item => item.id === payload.conversation.endpoint.id)!.endpoint;
     return im.endpointEvents.receive({ name: 'message.receive', endpoint, payload, client: adapters.clientById(endpoint.id as typeof slots[number]['id']) });
   };
@@ -105,7 +105,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       const tasks = await f.service.list({ senderId: 'alice', target: f.conversation });
       expect(tasks[0]).toMatchObject({ locale: 'en', text: 'Ship the report', nextRunAt: now + 600_000 });
       clock.mockReturnValue(now + 600_000); await f.service.tick();
-      expect(f.outbound.sendTarget).toHaveBeenCalledWith(f.conversation, reminderNotification('⏰ Reminder: Ship the report', 'alice'), { locale: 'en' });
+      expect(f.outbound.sendTarget).toHaveBeenCalledWith(f.conversation, reminderNotification('⏰ Reminder: Ship the report', { target: 'alice', name: 'Alice' }), { locale: 'en' });
       const incomplete = f.receive('!remind create');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('When should I remind you?'));
       await f.receive('cancel'); await incomplete;

@@ -21,7 +21,7 @@ With neither, times are read as **UTC**, and the page and the chat say so. Local
 
 ## Create and confirm
 
-Whole sentences: `remind me in 10 minutes to stretch`, `提醒我十分钟后喝水`, `明天九点提醒我开会`. They already carry the time and the text, so they are saved at once. A clock time such as `明天九点` is confirmed first while no timezone is set. If the account has a command prefix, put it in front of the sentence.
+Whole sentences: `remind me in 10 minutes to stretch`, `提醒我十分钟后喝水`, `明天九点提醒我开会`. They already carry the time and the text, so they are saved at once. A clock time such as `明天九点` is confirmed first while no timezone is set, and so is an hour that may be morning or afternoon, such as `明天3点`. If the account has a command prefix, put it in front of the sentence.
 
 These examples assume a `/` account prefix and no plugin namespace; adjust both for your actual account and instance:
 

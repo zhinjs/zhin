@@ -18,6 +18,8 @@ describe('whole-sentence reminders', () => {
     ['提醒我明天九点三十分开会', '明天九点三十分', '开会'],
     ['提醒我十分钟后3号会议室开会', '十分钟后', '3号会议室开会'],
     ['明天九点提醒我「开会」', '明天九点', '「开会」'],
+    ['明天九点提醒我一下开会', '明天九点', '开会'],
+    ['十分钟后提醒我好好休息', '十分钟后', '好好休息'],
     ['remind me in 10 minutes to stretch', 'in 10 minutes', 'stretch'],
     ['remind me tomorrow at 09:00 to call Bob', 'tomorrow at 09:00', 'call Bob'],
   ])('%s', (sentence, when, text) => {
@@ -33,9 +35,15 @@ describe('whole-sentence reminders', () => {
     '提醒我明天上午九点、下午三点吃药', '提醒我明天上午九点，下午三点吃药', '提醒我两天后九点开会', '提醒我三天后的会议要带电脑', '提醒我明天一点一刻开会',
     // Nothing to remind of, or an announcement to others.
     '提醒我明天九点？', '提醒我十分钟后。', '提醒明天九点开会，大家别迟到',
+    '明天九点提醒我们开会', '两天后提醒我的是老板', '十分钟后提醒我一下', '明天九点提醒我吧', '十分钟后提醒我行吗？', '提醒我十分钟后好吗',
     'remind me tomorrow at 5:00 pm to call mom', 'remind me tomorrow at 05:00 pm to call mom', 'remind me in 1 hour and 30 minutes to leave', 'remind me in 1 hour to 2 hours'])('leaves %s alone', sentence => {
     expect(read(sentence)).toBeUndefined();
   });
+});
+
+it.each([['提醒我明天3点开会', true], ['提醒我明天三点半开会', true], ['提醒我明天3:00开会', true], ['提醒我明天03:00开会', false], ['提醒我明天下午3点开会', false], ['提醒我明天九点开会', false],
+  ['提醒我明天十三点开会', false], ['提醒我三天后开会', false]])('%s: asks which half of the day: %s', (sentence, unclear) => {
+  expect(read(sentence)?.unclearHour).toBe(unclear);
 });
 
 describe('reminder timezone', () => {

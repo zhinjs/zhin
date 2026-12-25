@@ -303,7 +303,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       clock.mockReturnValue(task.nextRunAt + 600_000);
       await Promise.all([...f.active].map(job => job.execute()));
       expect(f.send).toHaveBeenCalledTimes(1);
-      expect(f.send).toHaveBeenCalledWith(target, reminderNotification('⏰ 提醒：hello world', 'alice'), childPluginId(rootPluginId(), 'alpha'), { locale: 'zh-CN' });
+      expect(f.send).toHaveBeenCalledWith(target, reminderNotification('⏰ 提醒：hello world', { target: 'alice' }), childPluginId(rootPluginId(), 'alpha'), { locale: 'zh-CN' });
       await Promise.all([...f.active].map(job => job.execute()));
       expect(f.send).toHaveBeenCalledTimes(1);
       expect(await f.command('a remind list')).toContain('已完成');

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createDeliveryTarget, formatDateTime, isOfflineDeliveryError, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { EndpointDeliveryError } from '@zhin.js/im';
 import type { ReminderConfig } from './config.js';
-import { reminderNotification } from './literal.js';
+import { reminderNotification, type ReminderMention } from './literal.js';
 import { ReminderTimezone, isReminderTimezone, type ReminderTimezoneSource } from './timezone.js';
 import { OfflineRetrySchedule } from './offline-retry.js';
 import { AdministratorReminderTasks } from './admin-tasks.js';
@@ -22,9 +22,11 @@ function taskDetail(locale: Locale | undefined, detailKey: ReminderDetailKey, fa
 }
 
 type TaskStatus = 'pending' | 'unknown' | 'delivered' | 'failed' | 'cancelled';
-export type ReminderActor = { readonly senderId: string; readonly target: DeliveryTarget; readonly locale?: Locale };
+export type ReminderActor = { readonly senderId: string; readonly senderName?: string; readonly target: DeliveryTarget; readonly locale?: Locale };
 export type ReminderTask = {
   readonly id: string; readonly senderId: string; readonly target: DeliveryTarget;
+  /** Shown in the @ where the platform does not look the name up itself. */
+  readonly senderName?: string;
   readonly locale?: Locale; readonly text: string; readonly createdAt: number; readonly nextRunAt: number;
   readonly intervalMs: number | null; readonly status: TaskStatus;
   readonly claimId: string | null; readonly lastRunAt: number | null; readonly detail: string; readonly detailKey?: ReminderDetailKey; readonly failureCode?: string | null;
@@ -122,7 +124,7 @@ export class ReminderService {
     if (!text.trim() || text.length > 500) throw new ReminderInputError(t(locale)('contentInvalid'));
     if (!Number.isSafeInteger(at) || at <= now || at - now > MAX_DELAY_SECONDS * 1000) throw new ReminderInputError(t(locale)('futureRequired'));
     if (intervalMs !== null && (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000 || intervalMs > MAX_DELAY_SECONDS * 1000)) throw new ReminderInputError(t(locale)('intervalInvalid'));
-    const task: ReminderTask = { id: randomUUID(), senderId: actor.senderId, target: createDeliveryTarget({ conversation: actor.target }),
+    const task: ReminderTask = { id: randomUUID(), senderId: actor.senderId, ...(actor.senderName ? { senderName: actor.senderName.slice(0, 64) } : {}), target: createDeliveryTarget({ conversation: actor.target }),
       locale, text, createdAt: now, nextRunAt: at, intervalMs, status: 'pending', claimId: null, lastRunAt: null, detail: '' };
     await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => {
       const book = readBook(current, locale);
@@ -393,8 +395,9 @@ function durationText(ms: number, locale: Locale): string {
  * Who to @: the creator, when the reminder goes to a shared conversation. A reminder made on the Console
  * page carries the conversation itself as its sender, so there is nobody to @.
  */
-function mentionedCreator(task: ReminderTask): string | undefined {
-  return task.target.kind !== 'private' && task.senderId !== task.target.id ? task.senderId : undefined;
+function mentionedCreator(task: ReminderTask): ReminderMention | undefined {
+  return task.target.kind !== 'private' && task.senderId !== task.target.id
+    ? { target: task.senderId, ...(task.senderName ? { name: task.senderName } : {}) } : undefined;
 }
 
 function sameActor(task: ReminderTask, actor: ReminderActor): boolean {
@@ -406,6 +409,7 @@ function readBook(value: ReminderBook | undefined, locale?: Locale): ReminderBoo
     if (value.version !== 1 || !Array.isArray(value.tasks) || value.tasks.length > 32) throw new Error('Invalid book');
     for (const task of value.tasks) {
       if (!task || typeof task.id !== 'string' || !task.id || typeof task.senderId !== 'string' || !task.senderId
+        || (task.senderName !== undefined && typeof task.senderName !== 'string')
         || typeof task.text !== 'string' || !task.text.trim() || task.text.length > 500
         || !Number.isSafeInteger(task.createdAt) || !Number.isSafeInteger(task.nextRunAt)
         || (task.intervalMs !== null && (!Number.isSafeInteger(task.intervalMs) || task.intervalMs < 60_000 || task.intervalMs > MAX_DELAY_SECONDS * 1000))
