@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/acp",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Connect local IDE/CLI coding agents (Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, Grok, OpenCode, Gemini CLI) to Zhin.js via ACP as collaborators.",
   "keywords": [
     "zhin.js",
