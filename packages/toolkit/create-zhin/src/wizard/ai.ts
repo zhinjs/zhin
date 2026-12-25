@@ -7,6 +7,11 @@ import { formatEnvValue } from './env.js';
 
 export interface AISetupConfig {
   enabled: boolean;
+  /**
+   * The person answered the wizard's questions: their answers replace the same keys of an existing
+   * `ai` section. Without it (`zhin setup --enable-ai`) an existing section keeps every value.
+   */
+  answered?: boolean;
   agentProvider?: string;
   providers?: Record<string, {
     sdk?: string;
@@ -327,7 +332,7 @@ export async function configureAI(locale: Locale = 'zh-CN'): Promise<AISetupConf
   console.log('');
   console.log(chalk.blue(wizardText(locale, "🤖 配置 AI 智能体")));
   console.log(chalk.gray(wizardText(locale, "  启用后将自动写入 package.json：@zhin.js/agent、zod、ai、所选 @ai-sdk/*（启用 memory MCP 时另加 @modelcontextprotocol/sdk）。")));
-  console.log(chalk.gray(wizardText(locale, "  会话持久化默认开启，将自动配置 SQLite 数据库（若尚未选择）。")));
+  console.log(chalk.gray(wizardText(locale, "  会话持久化默认开启；没有配置数据库时使用默认的 SQLite。")));
 
   const { enableAI } = await inquirer.prompt([
     {
@@ -581,6 +586,7 @@ export async function configureAI(locale: Locale = 'zh-CN'): Promise<AISetupConf
 
   return {
     enabled: true,
+    answered: true,
     agentProvider: provider,
     providers: {
       [provider]: providerConfig,

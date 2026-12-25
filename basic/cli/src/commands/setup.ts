@@ -29,7 +29,6 @@ import {
   collectWizardFeatures,
   mergeDependenciesIntoPackageJson,
   mergeFeaturesIntoPackageJson,
-  finalizeWizardOptions,
   formatAIDependencyHint,
   RECOMMENDED_AI_DEFAULTS,
   ADAPTERS,
@@ -86,6 +85,20 @@ async function setupBootstrapFiles(cwd: string, locale: Locale = 'zh-CN', yes = 
     await fs.writeFile(filePath, file.template);
     console.log(chalk.green(wizardText(locale, "  ✓ 创建 {v0} - {v1}", [file.name, file.description])));
   }
+}
+
+/** Where the runtime keeps its data when the configuration has no `database` section. */
+const DEFAULT_DATABASE_FILE = '.zhin/data.sqlite';
+
+/** The database an existing project uses now (none for a project that never started). */
+function currentDatabase(cwd: string, config: { database?: unknown }): [{ dialect: string; filename?: string }?] {
+  const database = config.database;
+  if (database && typeof database === 'object' && !Array.isArray(database)) {
+    const { dialect, filename } = database as { dialect?: unknown; filename?: unknown };
+    return [{ dialect: typeof dialect === 'string' ? dialect : 'sqlite', ...(typeof filename === 'string' ? { filename } : {}) }];
+  }
+  return fs.existsSync(path.join(cwd, DEFAULT_DATABASE_FILE))
+    ? [{ dialect: 'sqlite', filename: DEFAULT_DATABASE_FILE }] : [];
 }
 
 export const setupCommand = new Command('setup')
@@ -186,7 +199,7 @@ export const setupCommand = new Command('setup')
       }
 
       if (options.database || all) {
-        wizardOptions.database = await configureDatabaseOptions(locale);
+        wizardOptions.database = await configureDatabaseOptions(locale, ...currentDatabase(cwd, config));
         outcomes.database = 'done';
       }
 
@@ -213,8 +226,11 @@ export const setupCommand = new Command('setup')
       if (wizardOptions.ai) outcomes.ai = wizardOptions.ai.enabled ? 'done' : 'skipped';
       else if (options.skipAi) outcomes.ai = 'skipped';
 
-      finalizeWizardOptions(wizardOptions);
+      const previousAI = config.ai;
       applyWizardOptionsToConfig(config, wizardOptions, locale);
+      if (options.enableAi && previousAI && JSON.stringify(previousAI) === JSON.stringify(config.ai)) {
+        console.log(chalk.gray(wizardText(locale, "  ✓ 已保留现有的 ai 配置")));
+      }
 
       let decisionPlan: Record<string, unknown> | undefined;
       let decisions: Awaited<ReturnType<typeof configureTypeSafeDecisions>> | undefined;

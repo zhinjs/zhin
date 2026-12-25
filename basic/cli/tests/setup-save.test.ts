@@ -190,6 +190,17 @@ describe('setup 配置落盘', () => {
     expect(log.mock.calls.flat().join(' ')).toContain('Zhin configuration wizard');
   });
 
+  it('--database offers the database the project uses now as the default', async () => {
+    const database = vi.spyOn(wizard, 'configureDatabaseOptions');
+    fs.mkdirSync(path.join(tmp, '.zhin'));
+    fs.writeFileSync(path.join(tmp, '.zhin/data.sqlite'), '');
+    await setupCommand.parseAsync(['node', 'zhin', '--database']);
+    expect(database).toHaveBeenLastCalledWith('zh-CN', { dialect: 'sqlite', filename: '.zhin/data.sqlite' });
+    // The file now names a database: that one is offered.
+    await setupCommand.parseAsync(['node', 'zhin', '--database']);
+    expect(database).toHaveBeenLastCalledWith('zh-CN', { dialect: 'sqlite', filename: './data/bot.db' });
+  });
+
   it('persists an explicitly selected language without guessing a timezone', async () => {
     const file = path.join(tmp, 'zhin.config.yml');
     fs.writeFileSync(file, 'configVersion: 2\nlocale: zh-CN\nplugins: {}\n');

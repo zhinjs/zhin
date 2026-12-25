@@ -92,6 +92,24 @@ describe('zhin setup (non-interactive)', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('--enable-ai keeps the database the project uses, and its ai settings', async () => {
+    const file = path.join(tmp, 'zhin.config.yml');
+    const run = async () => {
+      vi.resetModules();
+      const { setupCommand } = await load([]);
+      await setupCommand.parseAsync(['node', 'zhin', '-y', '--enable-ai']);
+      return yaml.parse(fs.readFileSync(file, 'utf8'));
+    };
+    // No `database`: the data is in the default .zhin/data.sqlite; naming another file would hide it.
+    expect(await run()).not.toHaveProperty('database');
+    for (const database of ['{ dialect: sqlite, filename: .zhin/data.sqlite }', '{ dialect: pg, host: "${DB_HOST}", database: bot }']) {
+      const source = `configVersion: 2\nplugins: {}\ndatabase: ${database}\nai: # mine\n  access: { mode: whitelist, users: ["1"] }\n`;
+      fs.writeFileSync(file, source);
+      await run();
+      expect(fs.readFileSync(file, 'utf8')).toBe(source);
+    }
+  });
+
   it('reports a failed install with its rollback and sets a failing exit code', async () => {
     const calls: string[][] = [];
     const { setupCommand, output } = await load(calls, 'ai');

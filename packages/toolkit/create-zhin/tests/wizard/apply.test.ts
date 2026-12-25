@@ -11,10 +11,10 @@ import {
   buildRuntimeConfigDocument,
   collectWizardDependencies,
   collectWizardFeatures,
-  finalizeWizardOptions,
   mergeFeaturesIntoPackageJson, readAIPlanProposal,
   serializeRuntimeConfig,
 } from '../../src/wizard/apply.js';
+import { RECOMMENDED_AI_DEFAULTS } from '../../src/wizard/ai.js';
 import type { AdapterSetupResult, InitOptions } from '../../src/wizard/types.js';
 
 describe('apply wizard to config', () => {
@@ -35,7 +35,6 @@ describe('apply wizard to config', () => {
       ai: { enabled: true, agentProvider: 'ollama', providers: { ollama: { host: 'http://127.0.0.1:11434', models: ['chosen-model'] } } },
     };
 
-    finalizeWizardOptions(options);
     applyWizardOptionsToConfig(config, options);
 
     const plugins = config as Record<string, unknown>;
@@ -45,6 +44,40 @@ describe('apply wizard to config', () => {
     expect(config.inbox).toBeUndefined();
     expect(config.ai).not.toHaveProperty('plan');
     expect(config.ai).not.toHaveProperty('defaultProvider');
+  });
+
+  it('keeps an existing ai section when AI is only switched on', () => {
+    const ai = { enabled: false, access: { mode: 'whitelist', users: ['1'] }, agent: { execPreset: 'readonly' } };
+    const config: Record<string, unknown> = { configVersion: 2, plugins: {}, ai };
+    applyWizardOptionsToConfig(config, { ai: { enabled: true, ...RECOMMENDED_AI_DEFAULTS } });
+    // No recommended default is added either: `agent.execSecurity: deny` would turn bash off here.
+    expect(config.ai).toEqual({ ...ai, enabled: true });
+  });
+
+  it('writes the recommended defaults when the project has no ai settings', () => {
+    for (const ai of [undefined, {}, { enabled: false }]) {
+      const config: Record<string, unknown> = { configVersion: 2, plugins: {}, ...(ai ? { ai } : {}) };
+      applyWizardOptionsToConfig(config, { ai: { enabled: true, ...RECOMMENDED_AI_DEFAULTS } });
+      expect(config.ai).toMatchObject({ sessions: { useDatabase: true }, agent: { execSecurity: 'deny' } });
+      expect(config.ai).not.toHaveProperty('enabled');
+    }
+  });
+
+  it('replaces only the answered keys of an existing ai section after the interactive wizard', () => {
+    const config: Record<string, unknown> = { configVersion: 2, plugins: {}, ai: {
+      access: { mode: 'closed' }, sessions: { maxHistory: 7 }, mcpServers: [{ name: 'mine' }],
+      agent: { execSecurity: 'deny', execAllowlist: ['git status'] }, trigger: { timeout: 5, prefixes: ['ai'] },
+    } };
+    applyWizardOptionsToConfig(config, { ai: {
+      enabled: true, answered: true, ...RECOMMENDED_AI_DEFAULTS, memoryMcp: true, mcpServers: [],
+      agent: { execSecurity: 'allowlist', execPreset: 'development', execAllowlist: [], phaseTrace: false },
+      trigger: { respondToAt: true, respondToPrivate: false, prefixes: ['#'], ignorePrefixes: ['/'], timeout: 60_000 },
+    } });
+    expect(config.ai).toEqual({
+      access: { mode: 'closed' }, sessions: { maxHistory: 7 }, mcpServers: [{ name: 'mine' }], memoryMcp: true,
+      agent: { execSecurity: 'allowlist', execPreset: 'development', phaseTrace: false, execAllowlist: ['git status'] },
+      trigger: { respondToAt: true, respondToPrivate: false, prefixes: ['#'], timeout: 5 },
+    });
   });
 
   it('rejects legacy list-form plugins instead of migrating them during setup', () => {

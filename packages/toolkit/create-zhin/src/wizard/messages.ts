@@ -123,9 +123,13 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "GitHub gh CLI: 运行 gh auth login 完成认证",
     "en": "GitHub gh CLI: run gh auth login to authenticate"
   },
-  "已选适配器需要 database：脚手架将自动配置 SQLite": {
-    "zh-CN": "已选适配器需要 database：脚手架将自动配置 SQLite",
-    "en": "Selected adapters require database; the scaffold will configure SQLite automatically"
+  "  ✓ 已保留现有的 ai 配置": {
+    "zh-CN": "  ✓ 已保留现有的 ai 配置",
+    "en": "  ✓ Kept the existing ai configuration"
+  },
+  "已选适配器需要 database：没有配置时使用默认的 SQLite": {
+    "zh-CN": "已选适配器需要 database：没有配置时使用默认的 SQLite",
+    "en": "Selected adapters require database; the default SQLite is used if none is configured"
   },
   "OpenAI (GPT-4o, 推荐)": {
     "zh-CN": "OpenAI (GPT-4o, 推荐)",
@@ -187,9 +191,9 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "  启用后将自动写入 package.json：@zhin.js/agent、zod、ai、所选 @ai-sdk/*（启用 memory MCP 时另加 @modelcontextprotocol/sdk）。",
     "en": "  Enabling AI adds @zhin.js/agent, zod, ai and the selected @ai-sdk/* to package.json (plus @modelcontextprotocol/sdk for memory MCP)."
   },
-  "  会话持久化默认开启，将自动配置 SQLite 数据库（若尚未选择）。": {
-    "zh-CN": "  会话持久化默认开启，将自动配置 SQLite 数据库（若尚未选择）。",
-    "en": "  Session persistence is enabled by default; SQLite is configured automatically if no database was selected."
+  "  会话持久化默认开启；没有配置数据库时使用默认的 SQLite。": {
+    "zh-CN": "  会话持久化默认开启；没有配置数据库时使用默认的 SQLite。",
+    "en": "  Session persistence is enabled by default; the default SQLite is used if no database is configured."
   },
   "是否启用 AI 智能体？（大模型对话 + 工具调用）": {
     "zh-CN": "是否启用 AI 智能体？（大模型对话 + 工具调用）",

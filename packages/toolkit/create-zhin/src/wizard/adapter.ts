@@ -633,7 +633,7 @@ export function getAdapterSetupNotes(result: AdapterSetupResult, locale: Locale 
   }
 
   if (result.requiresDatabase) {
-    notes.push(wizardText(locale, "已选适配器需要 database：脚手架将自动配置 SQLite"));
+    notes.push(wizardText(locale, "已选适配器需要 database：没有配置时使用默认的 SQLite"));
   }
 
   return notes;
