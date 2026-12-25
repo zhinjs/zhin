@@ -9,6 +9,7 @@ import { WeixinContextTokenStore } from '../src/context-store.js';
 import { resolveWeixinIlinkConfig } from '../src/protocol.js';
 import { idleIlinkTransport } from './transport-fixture.js';
 import type { OutboundMediaFetched, OutboundMediaFetcher, OutboundMediaFetchOptions } from '@zhin.js/core';
+import { connectionFailures, deliveryOutcome, refusedFetch } from '../../test-utils/connection-failure.js';
 
 const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => { for (const close of cleanups.splice(0).reverse()) await close(); vi.unstubAllGlobals(); });
@@ -79,4 +80,20 @@ it('ends a typing waiter while its configuration lookup finishes, without sendin
   config.resolve(new Response(JSON.stringify({ ret: 0, typing_ticket: 'synthetic-ticket' })));
   await new Promise(resolve => setImmediate(resolve));
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+it.each(connectionFailures)('reports a $name connection by what is known about the send', async ({ fail, outcome }) => {
+  const fetch = vi.fn<typeof globalThis.fetch>(fail); vi.stubGlobal('fetch', fetch);
+  const { bot, conversation } = await fixture();
+  expect(await deliveryOutcome(bot.send({ conversation, payload: 'hello' }))).toMatchObject(outcome);
+  expect(fetch).toHaveBeenCalledOnce();
+});
+it('does not claim a partly delivered message was not sent when the platform becomes unreachable', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(new Response(JSON.stringify({ ret: 0 }))).mockImplementation(refusedFetch);
+  vi.stubGlobal('fetch', fetch);
+  const { bot, conversation } = await fixture();
+  expect(await deliveryOutcome(bot.send({ conversation, payload: [
+    { type: 'text', data: { text: 'first' } },
+    { type: 'image', data: { media: { kind: 'base64', value: 'aGVsbG8=' } } },
+  ] }))).toMatchObject({ disposition: 'unknown' });
 });

@@ -14,6 +14,7 @@ import {
   type EndpointLifecycle,
   type EndpointSendRequest,
   type EndpointTransportState,
+  endpointUnreachableError,
 } from 'zhin.js/adapter';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import { sleep, type CapabilityId } from 'zhin.js';
@@ -269,11 +270,13 @@ export class BilibiliLiveEndpoint extends BilibiliLiveClient implements Endpoint
     this.#sending = true;
     this.#lastSentAt = now;
     let delivered = 0;
+    let submitted = false;
     try {
       for (const chunk of chunks) {
         signal?.throwIfAborted();
         if (delivered > 0) await sleep(this.#options.chunkDelayMs ?? DEFAULT_CHUNK_DELAY_MS, signal);
         signal?.throwIfAborted();
+        submitted = true;
         await this.sendDanmaku(roomId, chunk, delivered === 0 ? replyUid : undefined);
         delivered += 1;
       }
@@ -283,8 +286,11 @@ export class BilibiliLiveEndpoint extends BilibiliLiveClient implements Endpoint
         this.#logger.warn(formatCompact({ op: 'bilibili_live_circuit_open', code: error.code }));
       }
       const message = error instanceof Error ? error.message : String(error);
-      // 第一条就失败 = 没发出去；中途失败 = 观众已经看到一部分。
-      throw new EndpointDeliveryError('platform_error', message, delivered === 0 ? 'not_sent' : 'unknown', { cause: error });
+      // 第一条还没提交、或平台明确拒绝第一条 = 没发出去；连接没建立 = 离线；
+      // 其余（超时、断线、5xx，或中途失败）弹幕可能已经发出一部分。
+      const refused = error instanceof BilibiliLiveApiError && (error.httpStatus ?? 0) < 500;
+      throw (delivered === 0 && endpointUnreachableError(error)) || new EndpointDeliveryError('platform_error', message,
+        delivered === 0 && (refused || !submitted) ? 'not_sent' : 'unknown', { cause: error });
     } finally {
       this.#sending = false;
     }

@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { endpointUnreachableError, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 import { readOnebot12Response } from './response.js';
 /**
  * OneBot 12 protocol helpers (no legacy Adapter/Endpoint / segment-mapper).
@@ -566,7 +566,7 @@ export async function callOneBot12Action(request: OneBot12HttpRequest): Promise<
     return data;
   } catch (cause) {
     if (cause instanceof EndpointDeliveryError) throw cause;
-    throw new EndpointDeliveryError(request.signal?.aborted ? 'endpoint_inactive' : 'endpoint_transport_failed',
+    throw endpointUnreachableError(cause) ?? new EndpointDeliveryError(request.signal?.aborted ? 'endpoint_inactive' : 'endpoint_transport_failed',
       cause instanceof Error ? cause.message : String(cause), 'unknown', { cause });
   }
 }

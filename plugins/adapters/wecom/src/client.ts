@@ -8,6 +8,7 @@ import {
   type EndpointOperationOptions,
   type EndpointControl,
   type EndpointSendRequest,
+  endpointUnreachableError,
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger, redactSecretText } from '@zhin.js/logger';
@@ -378,7 +379,7 @@ export class WecomClient extends EventEmitter {
       body?: Record<string, unknown>;
     } = {},
   ): Promise<WecomApiResponse> {
-    await createEndpointOperation(options).prepare(() => this.#ensureAccessToken());
+    await createEndpointOperation(options).prepare(() => this.#ensureAccessToken()).catch(rethrowUnreachable);
     options.signal?.throwIfAborted();
     const { method = 'GET', params = {}, body } = options;
     const urlParams = new URLSearchParams({
@@ -393,7 +394,7 @@ export class WecomClient extends EventEmitter {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
       body: body && method === 'POST' ? JSON.stringify(body) : undefined,
       signal: requestSignal(options.signal),
-    });
+    }).catch(rethrowUnreachable);
     if (!response.ok) {
       const text = await response.text().catch(() => '');
       throw new Error(this.#safeReason(`WeCom API error ${response.status}: ${platformMessage(text)}`));
@@ -452,6 +453,9 @@ export class WecomClient extends EventEmitter {
     return masked.length > MAX_REASON_CHARS ? `${masked.slice(0, MAX_REASON_CHARS)}…` : masked;
   }
 }
+
+/** Any other failure keeps its own evidence; the request may have left this host. */
+function rethrowUnreachable(error: unknown): never { throw endpointUnreachableError(error) ?? error; }
 
 /** Longest error text {@link WecomClient} builds from a platform message (#1250 b111). */
 const MAX_REASON_CHARS = 400;

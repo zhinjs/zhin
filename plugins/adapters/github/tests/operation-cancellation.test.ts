@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { capabilityId, rootPluginId } from 'zhin.js';
 import { adapterFeatureId } from 'zhin.js/adapter';
+import { deliveryOutcome } from '../../test-utils/connection-failure.js';
 import { createEndpointHarness } from '../../test-utils/endpoint.js';
 import { GithubEndpoint } from '../src/endpoint.js';
 import { buildChannelId, resolveGithubConfig } from '../src/protocol.js';
@@ -95,4 +96,27 @@ process.stdout.write(JSON.stringify({ id: 77 })); });\n`);
     expect(calls.find(row => row.args.includes('/repos/alpha/one/issues/1/comments'))?.token).toBe('synthetic-alpha');
     expect(calls.find(row => row.args.includes('/repos/beta/two/issues/2/comments'))?.token).toBe('synthetic-beta');
   } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); await rm(directory, { recursive: true, force: true }); }
+});
+
+it.each([
+  ['error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com', { code: 'endpoint_disconnected', disposition: 'not_sent' }],
+  ['Post "https://api.github.com/repos/owner/repo/issues/1/comments": dial tcp 127.0.0.1:443: connect: connection refused', { code: 'endpoint_disconnected', disposition: 'not_sent' }],
+  ['Post "https://api.github.com/repos/owner/repo/issues/1/comments": proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused', { code: 'endpoint_disconnected', disposition: 'not_sent' }],
+  ['Post "https://api.github.com/repos/owner/repo/issues/1/comments": read tcp 10.0.0.1:5000->140.82.112.6:443: read: connection reset by peer', { disposition: 'unknown' }],
+  ['Post "https://api.github.com/repos/owner/repo/issues/1/comments": EOF', { disposition: 'unknown' }],
+] as const)('reads from the gh failure whether the comment could have been posted: %s', async (stderr, outcome) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'github-gh-offline-')), command = path.join(directory, 'gh');
+  await writeFile(command, `#!${process.execPath}\nprocess.stdin.resume(); process.stdin.on('end', () => { process.stderr.write(${JSON.stringify(`${stderr}\n`)}); process.exitCode = 1; });\n`);
+  await chmod(command, 0o700); vi.stubEnv('PATH', `${directory}${path.delimiter}${process.env.PATH ?? ''}`);
+  class SyntheticGithubEndpoint extends GithubEndpoint {
+    override async verifyAuth() { return { ok: true, user: 'synthetic', message: 'synthetic' }; }
+    override async syncInstallations() {}
+  }
+  const config = resolveGithubConfig({ id: 'synthetic', app_id: 1, private_key: 'synthetic-no-provider-key' });
+  const f = await createEndpointHarness(() => new SyntheticGithubEndpoint({ id: capabilityId(rootPluginId(), adapterFeatureId, 'github'), config }), { name: 'github', capabilities: ['outbound'] });
+  try {
+    await f.start(); f.open();
+    const conversation = { endpoint: { adapter: 'github', id: f.canonicalId }, kind: 'channel' as const, id: buildChannelId('owner/repo', 'issue', 1) };
+    expect(await deliveryOutcome(f.send({ conversation, payload: 'hello' }))).toMatchObject(outcome);
+  } finally { await f.stop(); vi.unstubAllEnvs(); await rm(directory, { recursive: true, force: true }); }
 });

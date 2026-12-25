@@ -32,7 +32,7 @@ export function createQqStreaming(getBot: () => Bot, ledger: QqPassiveReplyLedge
       const opening = request.format === 'markdown' ? qqMarkdownContinuation(precedingText).opening : '';
       const cancellation = new AbortController();
       const signal = request.signal ? AbortSignal.any([request.signal, cancellation.signal]) : cancellation.signal;
-      const operation = createEndpointOperation({ signal });
+      const operation = createEndpointOperation({ signal, singleAttempt: true });
       let native: PrivateMessageStream | undefined;
       let grant: PassiveReplyGrant | undefined;
       let acceptedText = '';

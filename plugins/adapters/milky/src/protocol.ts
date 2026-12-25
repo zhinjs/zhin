@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { endpointUnreachableError, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /**
  * Milky protocol helpers (no legacy Adapter/Endpoint / segment-mapper).
  * Canonicalization is owned by gateway/core before endpoint.send.
@@ -223,7 +223,7 @@ export async function callApi<T = unknown>(
     });
     text = await res.text();
   } catch (cause) {
-    throw new EndpointDeliveryError('delivery_unconfirmed', 'Milky HTTP request outcome is unknown', 'unknown', { cause });
+    throw endpointUnreachableError(cause) ?? new EndpointDeliveryError('delivery_unconfirmed', 'Milky HTTP request outcome is unknown', 'unknown', { cause });
   }
 
   let body: MilkyApiResponse<T>;

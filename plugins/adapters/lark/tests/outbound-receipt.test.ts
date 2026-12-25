@@ -1,4 +1,5 @@
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
+import { connectionFailures } from '../../test-utils/connection-failure.js';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createHttpHost } from '@zhin.js/http/node';
@@ -8,11 +9,12 @@ import { formatOutboundBody, resolveLarkConfig } from '../src/protocol.js';
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { await Promise.all(cleanups.splice(0).map(close => close())); });
 
-async function setup(body: unknown, status = 200, networkFailure = false) {
+async function setup(body: unknown, status = 200, networkFailure: boolean | (() => Promise<never>) = false) {
   const attempts: string[] = [];
   const fetch = vi.fn(async (url: string) => {
     if (url.includes('/auth/') || url.includes('/gettoken')) return { ok: true, status: 200, text: async () => '', json: async () => ({ code: 0, tenant_access_token: 'test', expire: 7200 }) };
     attempts.push(url);
+    if (typeof networkFailure === 'function') return networkFailure();
     if (networkFailure) throw new Error('connection lost after request');
     return { ok: status === 200, status, text: async () => JSON.stringify(body), json: async () => body };
   });
@@ -37,6 +39,11 @@ describe('lark actual outbound receipt', () => {
     const id = 'real-platform-message';
     const { endpoint, request, attempts } = await setup({ code: 0, data: { message_id: id } });
     await expect(endpoint.send(request)).resolves.toBe(id);
+    expect(attempts).toHaveLength(1);
+  });
+  it.each(connectionFailures)('reports a $name connection by what is known about the send', async ({ fail, outcome }) => {
+    const { endpoint, request, attempts } = await setup({}, 200, fail);
+    await expect(endpoint.send(request)).rejects.toMatchObject(outcome);
     expect(attempts).toHaveLength(1);
   });
   it('classifies lost network outcome without a second send', async () => {

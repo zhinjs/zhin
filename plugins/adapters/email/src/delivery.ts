@@ -1,4 +1,5 @@
 import { EndpointDeliveryError } from '@zhin.js/im';
+import { endpointUnreachableError } from 'zhin.js/adapter';
 import type { EmailSmtpResult } from './transport.js';
 
 function address(value: unknown): string | undefined {
@@ -22,6 +23,10 @@ export function requireSmtpAcceptance(info: EmailSmtpResult, target: string): st
 /** Preserve only stable protocol evidence, never server response text or credentials. */
 export function smtpDeliveryError(error: unknown): EndpointDeliveryError {
   if (error instanceof EndpointDeliveryError) return error;
+  // The transport is not pooled and never resends. nodemailer's own `command: 'CONN'` is no such proof: it
+  // also marks a connection that dropped after the message body was written.
+  const unreachable = endpointUnreachableError(error);
+  if (unreachable) return unreachable;
   const value = error && typeof error === 'object' ? error as { responseCode?: unknown; accepted?: unknown[] } : {};
   const rejected = typeof value.responseCode === 'number' && Number.isInteger(value.responseCode) && value.responseCode >= 400 && value.responseCode <= 599 && !value.accepted?.length;
   return new EndpointDeliveryError(rejected ? 'platform_rejected' : 'delivery_unconfirmed', rejected ? `SMTP rejected request (${value.responseCode})` : 'SMTP delivery outcome is unknown', rejected ? 'rejected' : 'unknown', { cause: error });

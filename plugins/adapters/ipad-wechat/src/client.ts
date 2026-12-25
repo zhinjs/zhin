@@ -323,7 +323,6 @@ export class IpadWechatClient extends EventEmitter {
         if (this.#reloginRequested) {
           this.#reloginRequested = false;
           this.#state = 'connecting';
-          this.#open = false;
           for (const detach of this.#detach.splice(0)) detach();
           // An unfinished QR login would only resume the same QR: start over for a new one.
           const abandon = this.#qrLogin;
@@ -366,6 +365,41 @@ export class IpadWechatClient extends EventEmitter {
       this.#ready?.reject(error);
       void this.#platform('system.offline', { account: currentClient.account, error: describe(error) });
     }
+  }
+
+  /** Log in again after a run that ended; a failure here leaves the account closed and restartable. */
+  async #restart(ended: IpadClient, signal: AbortSignal): Promise<void> {
+    this.#state = 'connecting';
+    this.#directory = undefined;
+    this.#beginLogin();
+    for (const detach of this.#detach.splice(0)) detach();
+    let closed = true;
+    try { await ended.close(); } catch { closed = false; /* best-effort close before new login attempt */ }
+    if (this.#stopping || signal.aborted) return;
+    if (this.#abandonLogin && closed) await this.#abandonLoginState();
+    this.#abandonLogin = false;
+    let client: IpadClient;
+    try {
+      this.#sdk ??= await this.#loadSdk();
+      client = await this.#sdk.createClient({ dataDir: this.#options.config.dataDir, signConfig: { mode: 'local' } });
+    } catch (error) {
+      if (this.#stopping || signal.aborted) return;
+      this.#state = 'closed';
+      this.#runFailed = true;
+      this.#login.fail('unknown', startFailureMessage(error));
+      this.#logger.error(formatCompact({ op: 'relogin', ok: false, error: describe(error) }));
+      return;
+    }
+    if (this.#stopping || signal.aborted) {
+      // A stop arrived while the new client was created: disconnect only closes the old one.
+      await Promise.resolve(client.close()).catch(() => undefined);
+      return;
+    }
+    this.#client = client;
+    this.#attach(client);
+    // A second relogin request during this restart asked for what is starting now.
+    this.#reloginRequested = false;
+    await this.#runLoop(client, signal);
   }
 
   /** Open the SDK device-verification page and wait for the person; true when login can continue. */
@@ -435,6 +469,12 @@ export class IpadWechatClient extends EventEmitter {
     signal?.throwIfAborted();
     this.#options.signal?.throwIfAborted();
     if (this.#stopping) throw new Error('ipad-wechat endpoint stopped');
+    if (this.#run && this.#client && this.#runFailed) {
+      // The run ended by itself: nothing is left to interrupt, so start a new one.
+      this.#runFailed = false;
+      this.#run = this.#restart(this.#client, this.#runAbort!.signal);
+      return;
+    }
     if (this.#run && this.#client) {
       this.#reloginRequested = true;
       this.#login.dispose();

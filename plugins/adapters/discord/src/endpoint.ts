@@ -8,7 +8,7 @@ import { isDiscordChannelObfuscated } from './channel-visibility.js';
 /**
  * DiscordEndpoint — lifecycle, outbound, admit, gateway / interactions modes, agent tool surface.
  */
-import { Client, ChannelType } from 'discord.js';
+import { Client, ChannelType, GatewayCloseCodes, Status } from 'discord.js';
 import {
   createEndpointSpecification,
   endpointSpec,
@@ -134,7 +134,11 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
   get #transportState(): EndpointTransportState | undefined {
     if (this.#lifecycle.state !== 'open') return this.#lifecycle.state;
     if (!this.#connection) return 'closed';
-    return this.isReady() ? 'open' : 'reconnecting';
+    // `isReady()` stays true after the first ready, however often a shard drops: only the shards know.
+    const shards = [...this.ws.shards.values()];
+    // discord.js gives a shard up only for a close code that a retry cannot fix (token, intents, sharding).
+    if (shards.some(shard => shard.status === Status.Disconnected)) return 'closed';
+    return this.isReady() && shards.every(shard => shard.status === Status.Ready) ? 'open' : 'reconnecting';
   }
 
   async #startFramework(executionSignal: AbortSignal): Promise<void> {
@@ -170,6 +174,16 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
             member,
             this.#logger,
           );
+        },
+        onDisconnect: (code) => {
+          if (this.#connection !== abort) return;
+          this.#logger.error(formatCompact({
+            op: 'discord_gateway_closed',
+            endpoint: this.#options.config.id,
+            code,
+            reason: GatewayCloseCodes[code] ?? 'unknown',
+            hint: 'not retried: fix the bot token or the Privileged Gateway Intents, then restart the account',
+          }));
         },
         onReaction: (reaction) => {
           if (this.#connection !== abort) return;
