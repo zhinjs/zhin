@@ -81,6 +81,7 @@ import {
   icqqOutboundTarget,
   type IcqqInboundMessage,
   type ResolvedIcqqConfig,
+  qqAvatarUrl,
 } from './protocol.js';
 import type { SystemMessage as IcqqSystemMessage } from './types.js';
 import { ManagedIcqqClient, type IcqqBackgroundOperation } from './managed-client.js';
@@ -1454,6 +1455,7 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       sender: {
         id: normalized.userId,
         name: normalized.nickname || undefined,
+        avatar: qqAvatarUrl(normalized.userId),
         ...(normalized.senderRole ? { platform: { standing: normalized.senderRole } } : {}),
       },
       channelType: normalized.channelType,

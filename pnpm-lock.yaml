@@ -4248,6 +4248,9 @@ importers:
       '@zhin.js/jsx':
         specifier: workspace:*
         version: link:../../../packages/im/jsx
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware

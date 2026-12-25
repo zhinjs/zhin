@@ -328,7 +328,7 @@ describe('onebot11 plugin runtime adapter', () => {
       conversation: { endpoint: canonicalEndpointRef, kind: 'private', id: '10001' },
       message: { conversation: { endpoint: canonicalEndpointRef, kind: 'private', id: '10001' }, id: '42' },
       content: '你好',
-      sender: expect.objectContaining({ id: '10001' }),
+      sender: expect.objectContaining({ id: '10001', avatar: expect.stringMatching(/^https?:\/\/.*10001/u) }),
       metadata: expect.objectContaining({ nickname: 'Alice' }),
     }));
 
