@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  childPluginId, createCapabilitySlot, featureConversationOverridesToken, featureId, primaryConfigToken, rootPluginId,
+  childPluginId, createCapabilityContext, createCapabilitySlot, featureConversationOverridesToken, featureId, primaryConfigToken, rootPluginId,
   type CapabilitySlot, type PluginId, type PluginNodeSnapshot, type PrimaryConfig, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 import { CommandIndex, commandFeatureId, defineCommand } from '@zhin.js/command';
@@ -202,5 +202,36 @@ describe('MessageDispatcher.routesToCommand (#1250 第 84 批)', () => {
     }
     // A trusted human origin is never overridden by metadata.
     expect(dispatcher.routesToCommand(from({ origin: 'human', metadata: { origin: 'peer_bot' } }), snapshot)).toBe(true);
+  });
+});
+
+describe('config of a command, middleware and handler (ADR 0050)', () => {
+  it('is what applies in the conversation of the message, and the global view elsewhere', async () => {
+    const seen: string[] = [];
+    const note = (kind: string, config: unknown) => { seen.push(`${kind}:${JSON.stringify(config)}`); };
+    const { snapshot } = fixture(document, {
+      'rss|qq': { patch: { limits: { day: 2 } } }, 'rss|qq/main/group:A': { patch: { max: 5 } },
+    }, [
+      createCapabilitySlot({ owner: rss, feature: commandFeatureId, localName: 'show', source: '/rss/commands/show/index.ts',
+        definition: defineCommand({ execute({ config }) { note('command', config); } }) }),
+      createCapabilitySlot({ owner: rss, feature: middlewareFeatureId, localName: 'show', source: '/rss/middlewares/show/index.ts',
+        definition: defineMiddleware({ handle({ config }, next) { note('middleware', config); return next(); } }) }),
+      createCapabilitySlot({ owner: rss, feature: handlerFeatureId, localName: 'message/receive', source: '/rss/handlers/show/index.ts',
+        definition: defineHandler({ event: 'message.receive', handle() { note('handler', this.config); } }) }),
+    ]);
+    const global = Object.freeze({ max: 100, limits: { day: 9, hour: 1 } });
+    (snapshot.config as Map<PluginId, unknown>).set(rss, global);
+    const run = async (group: string) => {
+      seen.length = 0;
+      await new MessageDispatcher(() => '').dispatch(message('ep:main', 'show', group), snapshot);
+      await runRuntimeMiddleware(snapshot, message('ep:main', 'hi', group), async () => undefined, 'inbound');
+      await gatedHandlerIndex(message('ep:main', 'hi', group), snapshot)!.dispatch('message.receive', [message('ep:main', 'hi', group)]);
+      return [...seen];
+    };
+    const inA = JSON.stringify({ max: 5, limits: { day: 2, hour: 1 } });
+    const inB = JSON.stringify({ max: 100, limits: { day: 2, hour: 1 } });
+    expect(await run('A')).toEqual([`command:${inA}`, `middleware:${inA}`, `handler:${inA}`]);
+    expect(await run('B')).toEqual([`command:${inB}`, `middleware:${inB}`, `handler:${inB}`]);
+    expect(createCapabilityContext({ snapshot, ownerId: rss }).config).toBe(global);
   });
 });

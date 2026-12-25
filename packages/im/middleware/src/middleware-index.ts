@@ -114,7 +114,7 @@ export class MiddlewareIndex {
       if (!record) return terminal();
       const authorInput = bindOperationInput(input, record.owner, operationSnapshot);
       const context = {
-        ...createCapabilityContext({ snapshot: operationSnapshot, ownerId: record.owner, admission: undefined, signal: readOperationSession(authorInput, record.adapter)?.signal, locale: inputLocale(authorInput) }),
+        ...createCapabilityContext({ snapshot: operationSnapshot, ownerId: record.owner, input, admission: undefined, signal: readOperationSession(authorInput, record.adapter)?.signal, locale: inputLocale(authorInput) }),
         input: authorInput,
       } as MiddlewareContext<TInput>;
       Object.defineProperty(context, 'session', {
@@ -170,7 +170,7 @@ export class MiddlewareIndex {
       if (record.permit && !(await permitAllows(record.permit, input, operationSnapshot))) return dispatch(index + 1);
       const authorInput = bindOperationInput(input, record.owner, operationSnapshot);
       const context = {
-        ...createCapabilityContext({ snapshot: operationSnapshot, ownerId: record.owner, admission: undefined, signal: readOperationSession(authorInput, record.adapter)?.signal, locale: inputLocale(authorInput) }), input: authorInput,
+        ...createCapabilityContext({ snapshot: operationSnapshot, ownerId: record.owner, input, admission: undefined, signal: readOperationSession(authorInput, record.adapter)?.signal, locale: inputLocale(authorInput) }), input: authorInput,
         onAfterDispatch(listener: (summary: InboundDispatchSummary) => void | Promise<void>) {
           if (typeof listener !== 'function') {
             throw new TypeError('Middleware onAfterDispatch listener must be a function');

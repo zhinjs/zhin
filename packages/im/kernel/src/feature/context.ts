@@ -4,6 +4,7 @@ import type { Locale, Translator } from '../i18n-core.js';
 import { projectLocale } from '../i18n.js';
 import { createFallbackTranslator, getLocaleIndex } from '../locale-feature.js';
 import { type FeatureId, type PluginId } from '../identity.js';
+import { operationPluginConfig } from '../layered-config.js';
 import { type PluginNodeSnapshot, type RuntimeSnapshot } from '../snapshot.js';
 import { type Token } from '../token.js';
 
@@ -72,6 +73,11 @@ export interface CapabilityContextOptions {
   readonly admission?: GenerationAdmissionGate;
   readonly signal?: AbortSignal;
   readonly operation?: CapabilityOperation;
+  /**
+   * The message or event being handled: `config` is then what applies in its conversation, on its
+   * account and adapter. Without it `config` is the global view.
+   */
+  readonly input?: unknown;
   /** Explicit operation locale (defaults to the project locale from `snapshot`). */
   readonly locale?: Locale;
 }
@@ -88,6 +94,7 @@ export function createCapabilityContext<TConfig = unknown>(input: CapabilityCont
   const t = makeTranslator();
   return Object.freeze({
     ...owner,
+    ...(input.input === undefined ? {} : { config: operationPluginConfig(snapshot, ownerId, input.input) as Readonly<TConfig> }),
     t,
     useTranslator: makeTranslator,
     use<T>(token: Token<T>): T {
