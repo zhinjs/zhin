@@ -8,15 +8,17 @@ import {
   ReceiverMode,
   type ApproveJoinRequestOptions,
   type Sendable,
+  type SuggestPrompt,
 } from 'qq-official-bot';
 import { publicAvatarUrl, type EndpointTransportState } from 'zhin.js/adapter';
 import type { MediaRef, Segment } from '@zhin.js/im';
 import type { QqOutboundMessage } from './outbound.js';
 import type { QqReplySource } from './passive-reply.js';
 
-/** Per-send options. `msgSeq` numbers replies to one passive source (qq-official-bot ≥ 1.3.3). */
+/** Per-send options. `msgSeq` numbers replies to one passive source (≥ 1.3.3); `suggestPrompt` is C2C text/Markdown only (≥ 1.3.6). */
 export interface QqSendOptions {
   readonly msgSeq?: number;
+  readonly suggestPrompt?: readonly (string | SuggestPrompt)[];
 }
 import type { QqChannelKind, QqInboundMessage, ResolvedQqWebsocketConfig } from './protocol.js';
 import { DEFAULT_QQ_SDK_LOG_LEVEL } from './sdk-logger.js';
@@ -35,6 +37,7 @@ export type QqOfficialApi = Pick<Bot,
   | 'audioService'
   | 'botService'
   | 'groupService'
+  | 'getGroupAnnounces'
   | 'menuPanelService'
   | 'group'
   | 'user'
