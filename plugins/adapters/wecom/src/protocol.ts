@@ -281,22 +281,33 @@ export function wecomInboundConversation(endpointKey: string, msg: WecomMessage)
  */
 const outboundMessages = createTranslator({ "zh-CN": localeZhCN.protocol, en: localeEn.protocol });
 
+/** Text is never a mention, only a `mention` segment is; the word joiner is invisible. */
+function literalText(text: string): string {
+  return text.replace(/<(?=@)/g, '<\u2060');
+}
+
 export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSendBody {
   if (typeof payload === 'string') {
-    return { msgtype: 'text', data: { content: payload } };
+    return { msgtype: 'text', data: { content: literalText(payload) } };
   }
   if (!Array.isArray(payload)) {
-    return { msgtype: 'text', data: { content: String(payload ?? '') } };
+    return { msgtype: 'text', data: { content: literalText(String(payload ?? '')) } };
   }
 
   const textParts: string[] = [];
+  // Text between two mentions is one run.
+  let run = '';
+  const flushRun = (): void => {
+    if (run) textParts.push(literalText(run));
+    run = '';
+  };
   let hasMedia = false;
   let mediaType = '';
   let mediaData: Record<string, unknown> | null = null;
 
   for (const item of payload) {
     if (typeof item === 'string') {
-      textParts.push(item);
+      run += item;
       continue;
     }
     if (!item || typeof item !== 'object') continue;
@@ -304,12 +315,15 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSend
     const data = seg.data ?? {};
     switch (seg.type) {
       case 'text':
-        textParts.push(String(data.content ?? data.text ?? ''));
+        run += String(data.content ?? data.text ?? '');
         break;
       case 'at':
       case 'mention': {
         const userId = data.target ?? data.id ?? data.userId;
-        if (userId) textParts.push(`<@${userId}>`);
+        if (userId) {
+          flushRun();
+          textParts.push(`<@${String(userId).replace(/[<>\s]/g, '')}>`);
+        }
         break;
       }
       case 'image':
@@ -324,7 +338,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSend
         if (!hasMedia) {
           hasMedia = true;
           mediaType = 'markdown';
-          mediaData = { content: data.content || data.text };
+          mediaData = { content: String(data.content || data.text || '').replace(/<(?=@all)/gi, '<\u2060') };
         }
         break;
       case 'link':
@@ -346,6 +360,7 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSend
     }
   }
 
+  flushRun();
   if (hasMedia && mediaData) {
     return { msgtype: mediaType, data: mediaData };
   }

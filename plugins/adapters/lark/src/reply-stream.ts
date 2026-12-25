@@ -1,5 +1,6 @@
 import { EndpointDeliveryError } from '@zhin.js/im';
 import type { EndpointMessageStream, EndpointStreamRequest, EndpointStreamAcknowledgement } from 'zhin.js/adapter';
+import { literalLarkText, withoutLarkBroadcast } from './mention-text.js';
 import type { LarkApiResponse } from './protocol.js';
 
 export interface LarkStreamRequestOptions {
@@ -38,7 +39,7 @@ export function openLarkReplyStream(request: EndpointStreamRequest, send: Reques
   let lastAcknowledgement: EndpointStreamAcknowledgement | undefined;
   const acknowledge = (): EndpointStreamAcknowledgement => lastAcknowledgement = Object.freeze({ status: messageId ? 'sent' : 'buffered',
     ...(messageId ? { messageId } : {}), acceptedText, ...(exhausted ? { exhausted: true } : {}) });
-  const bodyText = (text: string) => request.format === 'markdown' ? text : text.replace(/[\\`*_{}[\]()#+.!|>~-]/g, '\\$&');
+  const bodyText = (text: string) => request.format === 'markdown' ? withoutLarkBroadcast(text) : literalLarkText(text).replace(/[\\`*_{}[\]()#+.!|>~-]/g, '\\$&');
   const assertActive = () => {
     if (cancelled || request.signal?.aborted) throw new EndpointDeliveryError('stream_cancelled', 'Lark stream was cancelled before submission', 'not_sent');
   };

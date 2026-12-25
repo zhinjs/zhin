@@ -6,6 +6,7 @@ import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMediaRef, type MediaRef, type ConversationKind, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
+import { withoutSlackBroadcast } from './mention-text.js';
 import { mrkdwnToMarkdown } from './mrkdwn-to-markdown.js';
 import { DEFAULT_SLACK_SDK_LOG_LEVEL, isSlackSdkLogLevel, SLACK_SDK_LOG_LEVELS, type SlackSdkLogLevel } from './sdk-logger.js';
 
@@ -265,7 +266,7 @@ export function formatOutboundWire(payload: unknown): {
   files: Array<{ buffer?: Buffer; url?: string; path?: string; name?: string }>;
 } {
   if (typeof payload === 'string') {
-    return { text: payload, blocks: [], attachments: [], files: [] };
+    return { text: withoutSlackBroadcast(payload), blocks: [], attachments: [], files: [] };
   }
 
   const items: Array<string | SlackWireSegment> = Array.isArray(payload)
@@ -280,10 +281,16 @@ export function formatOutboundWire(payload: unknown): {
       : typeof payload === 'object'
         ? JSON.stringify(payload)
         : String(payload);
-    return { text, blocks: [], attachments: [], files: [] };
+    return { text: withoutSlackBroadcast(text), blocks: [], attachments: [], files: [] };
   }
 
   let text = '';
+  // Text between two mentions is one run.
+  let run = '';
+  const appendMention = (markup: string): void => {
+    text += withoutSlackBroadcast(run) + markup;
+    run = '';
+  };
   const blocks: SlackBlock[] = [];
   const attachments: Record<string, unknown>[] = [];
   const files: Array<{ buffer?: Buffer; url?: string; path?: string; name?: string }> = [];
@@ -291,7 +298,7 @@ export function formatOutboundWire(payload: unknown): {
 
   for (const item of items) {
     if (typeof item === 'string') {
-      text += item;
+      run += item;
       continue;
     }
     const data = item.data ?? {};
@@ -301,20 +308,22 @@ export function formatOutboundWire(payload: unknown): {
         break;
       case 'markdown':
       case 'text':
-        text += String(data.text ?? data.content ?? '');
+        run += String(data.text ?? data.content ?? '');
         break;
       case 'at':
-      case 'mention':
-        text += `<@${String(data.id ?? data.target ?? '')}>`;
+      case 'mention': {
+        const target = String(data.id ?? data.target ?? '').replace(/[<>|!\s]/g, '');
+        appendMention(target === 'all' ? '<!channel>' : `<@${target}>`);
         break;
+      }
       case 'channel_mention':
-        text += `<#${String(data.id ?? '')}>`;
+        run += `<#${String(data.id ?? '')}>`;
         break;
       case 'link':
         if (data.text && data.text !== data.url) {
-          text += `<${String(data.url)}|${String(data.text)}>`;
+          run += `<${String(data.url)}|${String(data.text)}>`;
         } else {
-          text += `<${String(data.url ?? '')}>`;
+          run += `<${String(data.url ?? '')}>`;
         }
         break;
       case 'image': {
@@ -327,7 +336,7 @@ export function formatOutboundWire(payload: unknown): {
         if (media.kind === 'url') {
           attachments.push({
             image_url: media.value,
-            title: String(data.alt ?? data.title ?? media.file_name ?? ''),
+            title: withoutSlackBroadcast(String(data.alt ?? data.title ?? media.file_name ?? '')),
           });
           break;
         }
@@ -350,16 +359,17 @@ export function formatOutboundWire(payload: unknown): {
         break;
       }
       case 'share':
-        attachments.push({ title: String(data.title ?? ''), title_link: String(data.url ?? ''), text: String(data.description ?? data.content ?? ''), ...(data.image ? { image_url: String(data.image) } : {}) });
+        attachments.push({ title: withoutSlackBroadcast(String(data.title ?? '')), title_link: String(data.url ?? ''), text: withoutSlackBroadcast(String(data.description ?? data.content ?? '')), ...(data.image ? { image_url: String(data.image) } : {}) });
         break;
       case 'keyboard':
         blocks.push(...keyboardToBlockKitBlocks(data));
         break;
       default:
-        text += String(data.text ?? `[${item.type}]`);
+        run += String(data.text ?? `[${item.type}]`);
     }
   }
 
+  text += withoutSlackBroadcast(run);
   return { text, blocks, attachments, files, ...(replyTo ? { replyTo } : {}) };
 }
 

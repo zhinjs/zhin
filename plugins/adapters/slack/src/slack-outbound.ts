@@ -6,6 +6,7 @@ import type { Logger } from '@zhin.js/logger';
 import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import type { WebClient } from '@slack/web-api';
 import { markdownToMrkdwn, mrkdwnToPlainFallback, splitMrkdwnText } from './markdown-to-mrkdwn.js';
+import { withoutSlackBroadcast } from './mention-text.js';
 import { formatOutboundWire, keyboardToBlockKitBlocks, type SlackBlock } from './protocol.js';
 import { createTranslator, type Locale } from 'zhin.js/i18n';
 import localeZhCN from './locales/zh-CN.json' with { type: 'json' };
@@ -116,6 +117,16 @@ function fitEditBlocks(blocks: readonly SlackBlock[], locale?: Locale): SlackBlo
   return [...others, notice, ...actions];
 }
 
+/** Dropping markup characters can join what they kept apart, so the plain text is checked again. */
+function plainFallback(mrkdwn: string): string {
+  return withoutSlackBroadcast(mrkdwnToPlainFallback(mrkdwn.replaceAll('<!channel>', '@channel')));
+}
+
+/** Cutting a long text can leave a name on its own; a `<!channel>` still here came from a segment. */
+function checkedChunk(chunk: string): string {
+  return chunk.split('<!channel>').map(withoutSlackBroadcast).join('<!channel>');
+}
+
 function applyTextMrkdwnBlocks(
   textContent: string,
   blocks: SlackBlock[],
@@ -126,7 +137,7 @@ function applyTextMrkdwnBlocks(
   const mrkdwn = markdownToMrkdwn(trimmed);
   const sections = splitMrkdwnText(mrkdwn).map((chunk) => ({
     type: 'section',
-    text: { type: 'mrkdwn', text: chunk },
+    text: { type: 'mrkdwn', text: checkedChunk(chunk) },
   }));
 
   if (blocks.length > 0) {
@@ -134,7 +145,7 @@ function applyTextMrkdwnBlocks(
     return { fallbackText: '' };
   }
   blocks.push(...sections);
-  return { fallbackText: mrkdwnToPlainFallback(mrkdwn) };
+  return { fallbackText: plainFallback(mrkdwn) };
 }
 
 async function postSlackMessage(
@@ -222,12 +233,12 @@ function notificationText(blocks: readonly SlackBlock[]): string {
   const text = blocks
     .map(block => (block as { type?: unknown; text?: { type?: unknown; text?: unknown } }))
     .filter(block => block.type === 'section' && block.text?.type === 'mrkdwn' && typeof block.text.text === 'string')
-    .map(block => mrkdwnToPlainFallback(block.text!.text as string))
+    .map(block => plainFallback(block.text!.text as string))
     .join('\n')
     .trim();
   if (!text) return ' ';
   const points = Array.from(text);
-  return points.length <= NOTIFICATION_TEXT_MAX ? text : `${points.slice(0, NOTIFICATION_TEXT_MAX).join('')}…`;
+  return points.length <= NOTIFICATION_TEXT_MAX ? text : withoutSlackBroadcast(`${points.slice(0, NOTIFICATION_TEXT_MAX).join('')}…`);
 }
 
 function requireMessageTimestamp(result: { ts?: string } | null | undefined): string {
