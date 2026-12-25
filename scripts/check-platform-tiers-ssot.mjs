@@ -96,6 +96,36 @@ for (const slug of slugsForTier('Stable')) {
   }
 }
 
+// The sidebar groups and the README tables are hand-written; they are where readers pick a platform.
+const siteConfig = fs.readFileSync(path.join(repoRoot, 'docs/.vitepress/config.ts'), 'utf8');
+for (const prefix of ['/adapters/', '/en/adapters/']) {
+  /** @type {Map<string, string>} */
+  const sidebarTiers = new Map();
+  for (const group of siteConfig.matchAll(/sidebarGroup\('(Stable|Platform Stable|Advanced|Experimental)', \[([\s\S]*?)\]\)/g)) {
+    for (const link of group[2].matchAll(/link: '([^']+)'/g)) {
+      if (link[1].startsWith(prefix)) sidebarTiers.set(link[1].slice(prefix.length), group[1]);
+    }
+  }
+  for (const [slug, meta] of Object.entries(ADAPTER_META)) {
+    const expected = tierDisplayName(meta.tier);
+    const actual = sidebarTiers.get(slug);
+    if (actual !== expected) {
+      errors.push(`docs sidebar lists ${prefix}${slug} under ${actual ?? 'no tier'}, SSOT tier=${expected}`);
+    }
+  }
+}
+for (const rel of ['README.md', 'README.zh-CN.md']) {
+  const readme = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+  for (const tier of ['Stable', 'PlatformStable', 'Advanced', 'Experimental']) {
+    const expected = slugsForTier(tier).length;
+    const row = readme.match(new RegExp(`^\\| \\*\\*${tierDisplayName(tier)}\\*\\* \\|[^|]*\\|([^|]*)\\|$`, 'm'));
+    const listed = row ? row[1].replace(/[（(][^）)]*[）)]/g, '').split(/[、,]/).filter((name) => name.trim()).length : 0;
+    if (listed !== expected) {
+      errors.push(`${rel}: ${tierDisplayName(tier)} row lists ${listed} adapters, SSOT has ${expected}`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error('check-platform-tiers-ssot failed:\n');
   for (const e of errors) console.error(`  - ${e}`);

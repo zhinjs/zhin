@@ -2,6 +2,55 @@
   "$schema": "./catalog.schema.json",
   "entries": [
     {
+      "id": "node-version-too-old",
+      "title": { "zh": "提示需要 Node.js >=22.19.0，或启动时报 bad option", "en": "Node.js >=22.19.0 is required, or startup reports bad option" },
+      "symptom": { "zh": "创建或启动项目时提示需要 Node.js >=22.19.0。较早的脚手架和 CLI 不会这样提示，而是报 `bad option: --experimental-strip-types` 或 `SyntaxError: Invalid regular expression flags`。", "en": "Creating or starting a project says Node.js >=22.19.0 is required. Earlier scaffolder and CLI releases report `bad option: --experimental-strip-types` or `SyntaxError: Invalid regular expression flags` instead." },
+      "causes": [
+        { "zh": "当前终端用的 Node.js 低于 22.19.0。", "en": "The Node.js in this terminal is older than 22.19.0." },
+        { "zh": "装了新版本，但 nvm、fnm 或系统服务仍指向旧版本。", "en": "A newer version is installed, but nvm, fnm or the system service still points to the old one." }
+      ],
+      "actions": [
+        { "zh": "运行 `node -v` 查看版本，再从 [nodejs.org](https://nodejs.org) 安装新版，或运行 `nvm install 22`。", "en": "Check with `node -v`, then install a newer version from [nodejs.org](https://nodejs.org) or run `nvm install 22`." },
+        { "zh": "用 `zhin service install` 装过开机自启的，换版本后重新运行一次，让服务指向新的 Node.js。", "en": "If you installed the service with `zhin service install`, run it again so the service uses the new Node.js." }
+      ],
+      "verification": [
+        { "zh": "`node -v` 显示 v22.19.0 或更高，`npx zhin doctor` 的「Node.js 版本」一项通过。", "en": "`node -v` shows v22.19.0 or later, and the Node.js check in `npx zhin doctor` passes." }
+      ]
+    },
+    {
+      "id": "port-in-use",
+      "title": { "zh": "启动时提示端口已被占用", "en": "Startup says the port is already in use" },
+      "symptom": { "zh": "`zhin start` 失败，提示「端口 8068 已被其他程序占用」。", "en": "`zhin start` fails and says port 8068 is already used by another program." },
+      "causes": [
+        { "zh": "另一个 Zhin 项目，或这个项目之前启动的网关，还在运行。", "en": "Another Zhin project, or a gateway started earlier for this project, is still running." },
+        { "zh": "其他程序占用了同一个端口。", "en": "Another program uses the same port." }
+      ],
+      "actions": [
+        { "zh": "在之前启动过的项目目录里运行 `npx zhin status`，需要时用 `npx zhin stop` 停止。", "en": "Run `npx zhin status` in the project you started earlier, and `npx zhin stop` if it is still running." },
+        { "zh": "要同时运行多个项目，把其中一个 `zhin.config.yml` 的 `http.port` 改成别的端口。", "en": "To run several projects at once, change `http.port` in one project's `zhin.config.yml`." }
+      ],
+      "verification": [
+        { "zh": "`npx zhin status` 显示网关和实例都在运行，并列出实际使用的地址。", "en": "`npx zhin status` shows the gateway and the instance running, with the address in use." }
+      ]
+    },
+    {
+      "id": "bootstrap-token-rejected",
+      "title": { "zh": "Console 初始化时令牌无效", "en": "The Console rejects the bootstrap token" },
+      "symptom": { "zh": "打开 Console 初始化链接或填写 `HTTP_TOKEN` 后，仍然无法进入初始化向导。", "en": "The setup link or the `HTTP_TOKEN` value does not open the setup wizard." },
+      "causes": [
+        { "zh": "所有者账号已经创建。初始化令牌只在创建第一个所有者之前有效。", "en": "The owner account already exists. The bootstrap token only works until the first owner is created." },
+        { "zh": "填的不是当前项目 `.env` 里的 `HTTP_TOKEN`，或 API Base 指向了另一个项目的端口。", "en": "The value is not the `HTTP_TOKEN` in this project's `.env`, or the API Base points to another project's port." }
+      ],
+      "actions": [
+        { "zh": "运行 `npx zhin console init --status` 查看是否已经初始化；已初始化就用账号登录。", "en": "Run `npx zhin console init --status` to see whether setup is done. If it is, sign in with the account." },
+        { "zh": "忘记密码时运行 `npx zhin console user passwd <用户名>`。", "en": "If you forgot the password, run `npx zhin console user passwd <username>`." },
+        { "zh": "还没初始化时，按 `npx zhin status` 显示的地址填写 API Base，并从 `.env` 重新复制令牌。", "en": "If setup is not done, use the address shown by `npx zhin status` as the API Base and copy the token from `.env` again." }
+      ],
+      "verification": [
+        { "zh": "能用所有者账号登录 Console，首页显示实例正在运行。", "en": "You can sign in to the Console as the owner, and the home page shows the instance running." }
+      ]
+    },
+    {
       "id": "console-cannot-connect",
       "title": { "zh": "Console 无法连接 Runtime", "en": "Console cannot connect to the Runtime" },
       "symptom": { "zh": "Console 持续显示离线或重连中，页面数据不再更新。", "en": "Console remains offline or reconnecting and page data stops updating." },
@@ -50,6 +99,24 @@
       ]
     },
     {
+      "id": "adapter-login-failed",
+      "title": { "zh": "平台账号登录失败", "en": "A platform account fails to sign in" },
+      "symptom": { "zh": "实例已经运行，但 `npx zhin status` 里的平台账号显示离线，或一直等待登录。", "en": "The instance is running, but `npx zhin status` shows the platform account offline or waiting to sign in." },
+      "causes": [
+        { "zh": "密钥填错、过期，或 `.env` 改完后没有重启。", "en": "The credential is wrong or expired, or `.env` changed without a restart." },
+        { "zh": "账号在等扫码、滑块、短信或设备锁验证。", "en": "The account is waiting for a QR code, slider, SMS or device verification." },
+        { "zh": "平台后台没有开通机器人所需的权限、事件订阅或 IP 白名单。", "en": "The platform's admin site lacks the permissions, event subscriptions or IP allowlist the bot needs." }
+      ],
+      "actions": [
+        { "zh": "在 Console 打开这个账号的「接入」页签，点「测试连接」查看具体原因，并完成待处理的验证。", "en": "Open the account's Access tab in the Console, select Test connection to see the reason, and finish any pending verification." },
+        { "zh": "改过 `.env` 后运行 `npx zhin restart`。", "en": "Run `npx zhin restart` after changing `.env`." },
+        { "zh": "对照[平台适配器](/adapters/)里对应平台的页面，逐项核对平台后台的设置。", "en": "Compare the platform's admin settings with its page under [Platform Adapters](/en/adapters/)." }
+      ],
+      "verification": [
+        { "zh": "`npx zhin status` 显示账号在线，并且能从真实平台收到一条消息、回复一条消息。", "en": "`npx zhin status` shows the account online, and it can receive and answer one message on the real platform." }
+      ]
+    },
+    {
       "id": "messages-missing-after-refresh",
       "title": { "zh": "刷新后消息或通知缺失", "en": "Messages or notices are missing after refresh" },
       "symptom": { "zh": "实时消息可见，但刷新、断网重连或 SSE 恢复后历史不完整。", "en": "Live messages appear, but history is incomplete after refresh, reconnect, or SSE recovery." },
@@ -83,18 +150,18 @@
     },
     {
       "id": "config-v1-rejected",
-      "title": {"zh": "升级后启动报 configVersion must be 2", "en": "Startup fails with configVersion must be 2 after an upgrade"},
-      "symptom": {"zh": "升级到 1.1.14 及以上后 Bot 无法启动，报 `configVersion must be 2`、`Legacy package.json zhin.plugins detected` 或“检测到 v1 配置”。", "en": "After upgrading to 1.1.14 or later the Bot refuses to start with `configVersion must be 2`, `Legacy package.json zhin.plugins detected`, or \"Detected a v1 configuration\"."},
+      "title": { "zh": "升级后启动报 configVersion must be 2", "en": "Startup fails with configVersion must be 2 after an upgrade" },
+      "symptom": { "zh": "升级到 1.1.14 及以上后 Bot 无法启动，报 `configVersion must be 2`、`Legacy package.json zhin.plugins detected` 或“检测到 v1 配置”。", "en": "After upgrading to 1.1.14 or later the Bot refuses to start with `configVersion must be 2`, `Legacy package.json zhin.plugins detected`, or \"Detected a v1 configuration\"." },
       "causes": [
-        {"zh": "项目仍是 v1 配置：主配置缺少 `configVersion: 2`，或 `package.json#zhin.plugins` 仍有旧挂载。", "en": "The project still uses the v1 layout: the main config has no `configVersion: 2`, or `package.json#zhin.plugins` still declares mounts."},
-        {"zh": "使用的 CLI 是 1.1.13 及更早版本，没有 `zhin migrate instances`。", "en": "The CLI is 1.1.13 or earlier and has no `zhin migrate instances`."}
+        { "zh": "项目仍是 v1 配置：主配置缺少 `configVersion: 2`，或 `package.json#zhin.plugins` 仍有旧挂载。", "en": "The project still uses the v1 layout: the main config has no `configVersion: 2`, or `package.json#zhin.plugins` still declares mounts." },
+        { "zh": "使用的 CLI 是 1.1.13 及更早版本，没有 `zhin migrate instances`。", "en": "The CLI is 1.1.13 or earlier and has no `zhin migrate instances`." }
       ],
       "actions": [
-        {"zh": "先停止 Bot，把 `zhin.js` 与 `@zhin.js/cli` 升级到最新，运行 `zhin migrate instances` 预览，再运行 `zhin migrate instances --apply`。", "en": "Stop the Bot, upgrade `zhin.js` and `@zhin.js/cli` to the latest, preview with `zhin migrate instances`, then run `zhin migrate instances --apply`."},
-        {"zh": "按[升级到 configVersion 2](/operations/upgrades#configversion-2)处理工具拒绝自动转换的情况；需要撤销时运行 `zhin migrate instances --recover rollback`。", "en": "Follow [Upgrading to configVersion 2](/en/operations/upgrades#configversion-2) for cases the tool will not convert; undo with `zhin migrate instances --recover rollback`."}
+        { "zh": "先停止 Bot，把 `zhin.js` 与 `@zhin.js/cli` 升级到最新，运行 `zhin migrate instances` 预览，再运行 `zhin migrate instances --apply`。", "en": "Stop the Bot, upgrade `zhin.js` and `@zhin.js/cli` to the latest, preview with `zhin migrate instances`, then run `zhin migrate instances --apply`." },
+        { "zh": "按[升级到 configVersion 2](/operations/upgrades#configversion-2)处理工具拒绝自动转换的情况；需要撤销时运行 `zhin migrate instances --recover rollback`。", "en": "Follow [Upgrading to configVersion 2](/en/operations/upgrades#configversion-2) for cases the tool will not convert; undo with `zhin migrate instances --recover rollback`." }
       ],
       "verification": [
-        {"zh": "`zhin config check` 不再报 `config.legacy_v1` 或 `plugins.invalid`，Bot 正常启动。", "en": "`zhin config check` no longer reports `config.legacy_v1` or `plugins.invalid`, and the Bot starts."}
+        { "zh": "`zhin config check` 不再报 `config.legacy_v1` 或 `plugins.invalid`，Bot 正常启动。", "en": "`zhin config check` no longer reports `config.legacy_v1` or `plugins.invalid`, and the Bot starts." }
       ]
     },
     {

@@ -219,7 +219,15 @@ pnpm install && pnpm dev
 | LINE | `@zhin.js/adapter-line` | NapCat / Milky / Satori | `napcat` / `milky` / `satori` |
 | Email | `@zhin.js/adapter-email` | GitHub | `@zhin.js/adapter-github` |
 
-每个适配器都标注了成熟度（Stable / Advanced / Experimental）并有独立接入文档：[平台适配器概览](./docs/adapters/index.md)。
+「支持 20+ 平台」指有适配器可用，不代表每个平台都同样成熟。选型前先看档位：
+
+| 档位 | 含义 | 适配器 |
+|------|------|--------|
+| **Stable** | 每次改动都在 CI 里跑通收发 | Sandbox（本地测试用，不连真实平台） |
+| **Advanced** | 维护者常用，有集成测试；上线前请用自己的账号验收一遍 | QQ 官方、ICQQ、OneBot v11、Discord、Telegram、Slack、KOOK、钉钉、飞书、微信公众号 |
+| **Experimental** | 能否用好取决于你的部署环境，需要自行验证 | NapCat、OneBot v12、Milky、Satori、企业微信、微信 iLink、微信 iPad、LINE、Email、GitHub、Bilibili 评论、Bilibili 直播弹幕、掘金评论、抖音直播弹幕 |
+
+目前还没有真实平台通过[平台稳定认证](./docs/contributing/platform-acceptance.md)。各平台的接入步骤见[平台适配器概览](./docs/adapters/index.md)，其他边界见[已知限制](./docs/operations/limitations.md)。
 
 ## 接入 AI（可选）
 
@@ -358,6 +366,12 @@ npx zhin install <插件名>  # 安装并挂载插件
 | [`plugins/`](./plugins) | 官方插件：小游戏、提醒、RSS、日历、内容审核…… |
 
 各层如何组合：[分层架构](./docs/concepts/architecture.md) · [仓库结构](./docs/contributing/repo-structure.md)。
+
+## 交流与反馈
+
+- 提问和讨论：[GitHub Discussions](https://github.com/zhinjs/zhin/discussions)
+- 报告问题：[新建 issue](https://github.com/zhinjs/zhin/issues/new/choose)，附上 `npx zhin doctor` 的输出
+- 安全漏洞请私下报告，见 [SECURITY.md](./SECURITY.md)
 
 ## 参与贡献
 
