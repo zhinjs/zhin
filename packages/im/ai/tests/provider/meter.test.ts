@@ -4,6 +4,8 @@ import { EMPTY_TOKEN_USAGE, type AssistantMessage } from '../../src/llm/types/ag
 import { ProviderAdmissionError } from '../../src/provider/types.js';
 import { ProviderProtocolError } from '../../src/providers/errors.js';
 import type { ProviderExecution } from '../../src/provider/driver.js';
+import { anthropicProvider } from '../../src/providers/api-key.js';
+import { callContext, driverFixture, prompt } from '../providers/fixtures.js';
 import { assistant, context, runtimeFixture } from './fixtures.js';
 
 const request = { context: { systemPrompt: 'system', messages: [] } };
@@ -98,6 +100,44 @@ describe('inference meter', () => {
     expect(languageOutcome({ ...assistant(), content: [], stopReason: 'error', errorMessage: 'finish' }).kind).toBe('interrupted');
     expect(kind(new ProviderProtocolError('invalid-response'))).toBe('interrupted');
     expect(kind(new Error('Missing structured output'))).toBe('interrupted');
+    // The service answered with its own error code (MiniMax, Cloudflare images).
+    expect(kind(new ProviderProtocolError('invalid-response', undefined, true))).toBe('rejected');
+    const broken = (code: string, syscall: string) => new TypeError('terminated', { cause: { code, syscall } });
+    expect(kind(broken('EHOSTUNREACH', 'connect'))).toBe('rejected');
+    expect(kind(broken('EPROTO', 'write'))).toBe('rejected');
+    expect(kind(broken('EHOSTUNREACH', 'read'))).toBe('interrupted');
+    expect(kind(broken('ENETUNREACH', 'write'))).toBe('interrupted');
+  });
+
+  it('charges a request that closing the operation cuts off', async () => {
+    const { meter, outcomes } = recorder();
+    let started!: () => void;
+    const running = new Promise<void>(resolve => { started = resolve; });
+    const { client } = await open(language({ generate: ({ signal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason));
+      started();
+    }) }), meter);
+    const answer = client.generate({ request });
+    void answer.catch(() => undefined);
+    await running;
+    await client.close();
+    await expect(answer).rejects.toThrow();
+    expect(outcomes).toEqual([{ kind: 'interrupted' }]);
+  });
+
+  it('charges when an earlier attempt inside the driver was sent, whatever the last one says', async () => {
+    for (const [first, expected] of [['ECONNRESET', 'interrupted'], ['ECONNREFUSED', 'rejected']] as const) {
+      const codes: string[] = [first, 'ECONNREFUSED', first, 'ECONNREFUSED'], failures: unknown[] = [];
+      const fetch = (async () => { throw new TypeError('fetch failed', { cause: { code: codes.shift() } }); }) as typeof globalThis.fetch;
+      const f = driverFixture({ definition: anthropicProvider, options: { baseUrl: 'https://api.anthropic.com/v1' },
+        model: { id: 'm', protocol: 'anthropic-messages', kinds: ['language'], streaming: true }, parameters: { maxRetries: 1 }, fetch });
+      const client = await f.runtime.openOperation({ context: callContext });
+      await client.generate({ request: { context: prompt } }).catch(error => failures.push(error));
+      await (async () => { for await (const _ of await client.stream({ request: { context: prompt } })) { /* drain */ } })().catch(error => failures.push(error));
+      await client.close();
+      expect(codes).toEqual([]);
+      expect(failures.map(error => failureOutcome(error, new AbortController().signal).kind)).toEqual([expected, expected]);
+    }
   });
 
   it('counts cached tokens inside the input for every service', () => {

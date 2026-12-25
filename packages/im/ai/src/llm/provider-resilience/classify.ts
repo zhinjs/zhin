@@ -290,7 +290,9 @@ export function isUnsentRequestError(error: unknown, depth = 0): boolean {
   const rec = record(error);
   if (!rec || depth > 4) return false;
   if (rec.unsent === true) return true;
-  if (typeof rec.code === "string" && (CONNECT_CODES.has(rec.code) || (rec.code === "ETIMEDOUT" && rec.syscall === "connect"))) return true;
+  // The same codes on `read` or `write` mean an established connection broke; only a TLS handshake fails with `write` + EPROTO.
+  const established = rec.syscall === "read" || (rec.syscall === "write" && rec.code !== "EPROTO");
+  if (typeof rec.code === "string" && !established && (CONNECT_CODES.has(rec.code) || (rec.code === "ETIMEDOUT" && rec.syscall === "connect"))) return true;
   // Several addresses were tried: unsent only when none of them connected.
   if (Array.isArray(rec.errors) && rec.errors.length > 0) return rec.errors.every((item) => isUnsentRequestError(item, depth + 1));
   return isUnsentRequestError(rec.cause, depth + 1);
@@ -686,4 +688,38 @@ export function inspectReply(
   return hasPayload
     ? undefined
     : new EmptyResponseError("empty_response", message);
+}
+
+/** Failures that prove the service did no work. Anything else may be charged: a connection lost mid-answer, an answer nobody can use. */
+const UNCHARGED: ReadonlySet<ProviderErrorKind> = new Set<ProviderErrorKind>([
+  "rate_limit", "quota_exhausted", "billing", "auth", "bad_request", "context_overflow", "server", "safety_block", "non_json_response", "budget_exhausted",
+]);
+/** Final errors of requests whose earlier attempt may have been charged, whatever the last attempt says. */
+const CHARGED_EARLIER = new WeakSet<object>();
+
+function chargedEarlier(error: unknown): boolean {
+  const rec = record(error);
+  if (!rec) return false;
+  // AI SDK retries (images) keep every attempt's error.
+  return CHARGED_EARLIER.has(rec) || (rec.name === "AI_RetryError" && Array.isArray(rec.errors) && rec.errors.some((item) => providerFailureMayCost(item)));
+}
+
+/** Whether the service may charge for the failed request, including its earlier attempts. */
+export function providerFailureMayCost(error: unknown): boolean {
+  if (chargedEarlier(error)) return true;
+  if (error instanceof ProviderProtocolError && (error.code !== "invalid-response" || error.refused)) return false;
+  const { kind, unsent } = classifyProviderError(error);
+  return !unsent && !UNCHARGED.has(kind);
+}
+
+/** A driver that retries inside one request reports here that an attempt before `error` may have been charged. */
+export function markChargedEarlier(error: unknown): void {
+  const target = record(error);
+  if (target) CHARGED_EARLIER.add(target);
+}
+
+/** Keeps that mark on the safe error that replaces `error` at a boundary. */
+export function carryChargedEarlier<T>(error: unknown, replacement: T): T {
+  if (chargedEarlier(error)) markChargedEarlier(replacement);
+  return replacement;
 }

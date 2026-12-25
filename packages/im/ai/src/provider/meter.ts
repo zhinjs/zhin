@@ -1,8 +1,7 @@
 import type { AssistantMessage, TokenUsage } from '../llm/types/agent-message.js';
 import type { AssistantStreamEvent } from '../llm/llm-api-runtime.js';
-import { classifyProviderError, describeProviderFailure, type ProviderErrorKind } from '../llm/provider-resilience/classify.js';
+import { describeProviderFailure, providerFailureMayCost } from '../llm/provider-resilience/classify.js';
 import { finishFailureKind } from '../llm/bridge/finish-reason.js';
-import { ProviderProtocolError } from '../providers/errors.js';
 import { ProviderAdmissionError, ProviderError, type ExecutionBinding, type InferencePurpose, type ProviderCallContext } from './types.js';
 import type { InferenceUsageRequest } from './usage.js';
 
@@ -78,17 +77,12 @@ export function languageOutcome(message: AssistantMessage): InferenceMeterOutcom
   }
   return { kind: 'answered', ...(usage ? { usage } : {}), text };
 }
-/** Failures that prove the service did no work. Anything else may be charged: a connection lost mid-answer, an answer nobody can use. */
-const UNCHARGED: ReadonlySet<ProviderErrorKind> = new Set<ProviderErrorKind>([
-  'rate_limit', 'quota_exhausted', 'billing', 'auth', 'bad_request', 'context_overflow', 'server', 'safety_block', 'non_json_response', 'budget_exhausted',
-]);
 /** What a failed request may cost: a refused or unsent one nothing, any other its input. */
 export function failureOutcome(error: unknown, signal: AbortSignal): InferenceMeterOutcome {
-  if (error instanceof ProviderAdmissionError || error instanceof ProviderError
-    || (error instanceof ProviderProtocolError && error.code !== 'invalid-response')) return { kind: 'rejected' };
+  if (error instanceof ProviderAdmissionError) return { kind: 'rejected' };
+  // Closing the operation aborts a request in flight with a ProviderError as its reason: that is no local refusal.
   if (signal.aborted) return { kind: 'interrupted' };
-  const { kind, unsent } = classifyProviderError(error);
-  return { kind: unsent || UNCHARGED.has(kind) ? 'rejected' : 'interrupted' };
+  return { kind: error instanceof ProviderError || !providerFailureMayCost(error) ? 'rejected' : 'interrupted' };
 }
 
 /** Follows one stream so that a stream closed early is still charged for what it produced. */

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type {
   OAuthAuthentication, OAuthCredential, ProviderAccount, ProviderDefinition, ProviderDriverLease, ProviderExecutionContext, ProviderGraph,
 } from '@zhin.js/ai/provider';
+import { failureOutcome } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { DatabaseInferenceRepository } from '@zhin.js/agent/runtime';
 import { InferenceAuthenticationError, InferenceCredentialStore, credentialMaterialFingerprint, type CredentialPayload, type EnvironmentExpressionSource } from '@zhin.js/agent/runtime';
@@ -823,4 +824,26 @@ describe('legacy sha256 material fingerprint migration', () => {
       expect(fixture.resolveSource).not.toHaveBeenCalled();
     } finally { await fixture.close(); }
   });
+});
+
+it('charges requests that a disconnect or shutdown cuts off, but not those refused afterwards', async () => {
+  for (const cut of ['disconnect', 'close'] as const) {
+    const fixture = await setup('api-key');
+    try {
+      const sent = deferred<void>();
+      const fetch = fixture.host.bindFetch(fixture.account, (async (_, init) => new Promise((_, reject) => {
+        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        sent.resolve();
+      })) as typeof globalThis.fetch);
+      const failure = fetch('https://example.test').catch(error => error);
+      await sent.promise;
+      if (cut === 'disconnect') await fixture.host.disconnect({ account: fixture.account, expectedRevision: 0, authContractVersion: '1' });
+      else await fixture.host.close();
+      const signal = new AbortController().signal, error = await failure;
+      expect(error).toBeInstanceOf(InferenceAuthenticationError);
+      expect(failureOutcome(error, signal)).toEqual({ kind: 'interrupted' });
+      const refused = await fixture.host.createPort(fixture.execution).authorize(fixture.request()).catch(error => error);
+      expect(failureOutcome(refused, signal)).toEqual({ kind: 'rejected' });
+    } finally { await fixture.close(); }
+  }
 });
