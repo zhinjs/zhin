@@ -101,7 +101,13 @@ const PROTECTED_PROJECT_PATH_PATTERNS: RegExp[] = [
  * 项目配置（账号、令牌、模型服务等部署信息）及其备份副本：全局 owner 读取不需确认，
  * 其余角色读取按危险处理（admin 需 Owner 确认，user 直接拒绝）。写入由硬闸 `self` 类把关。
  */
-const DEPLOYMENT_CONFIG_PATH_PATTERN = /(?:^|[\\/])(?:[^\\/]*(?:zhin\.config|ai\.plan)|\.?config\.(?:ya?ml|json))[^\\/]*$/i;
+const DEPLOYMENT_CONFIG_NAME_PATTERN = /zhin\.config|ai\.plan|^\.?config\.(?:ya?ml|json)/i;
+
+/** Tests the file name alone, so the match stays linear in the path length. */
+function isDeploymentConfigPath(filePath: string): boolean {
+  const name = filePath.slice(Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\')) + 1);
+  return DEPLOYMENT_CONFIG_NAME_PATTERN.test(name);
+}
 
 /**
  * 危险删除命令关键词 — 使用 bash 执行文件删除时匹配。
@@ -211,7 +217,7 @@ export function isDangerousFileOperation(operation: FileOperation, filePath: str
   if (!checkFileAccess(filePath).allowed) return true;
   if (SECRET_PATH_PATTERNS.some(p => p.test(filePath))) return true;
   if (operation === 'read' && role === 'owner') return false;
-  if (operation === 'read' && DEPLOYMENT_CONFIG_PATH_PATTERN.test(filePath)) return true;
+  if (operation === 'read' && isDeploymentConfigPath(filePath)) return true;
   return PROTECTED_PROJECT_PATH_PATTERNS.some(p => p.test(filePath));
 }
 
