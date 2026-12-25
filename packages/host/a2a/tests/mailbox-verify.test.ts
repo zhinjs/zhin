@@ -186,6 +186,13 @@ describe('verifyMailboxEnvelope', () => {
       .toEqual(badSignatureFormat);
   });
 
+  it('verifies an envelope whose keys arrive in another order', () => {
+    const reversed = (value: unknown): unknown => value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, reversed(item)]))
+      : value;
+    expect(verifyMailboxEnvelope(reversed(signed()), SECRET, { now: NOW })).toEqual(accepted);
+  });
+
   it('falls back to the envelope signature when the header is blank', () => {
     expect(verifyMailboxEnvelope(signed(), SECRET, { now: NOW, headerSignature: '  ' })).toEqual(accepted);
   });
@@ -260,6 +267,22 @@ describe('installRuntimeA2aMailbox inbound verification over HTTP', () => {
     // Positive control: only the signature stood between those requests and the handler.
     expect(await post(signed())).toEqual({ status: 200, body: { status: 'completed', content: 'done' } });
     expect(onReceive).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['no Bearer', ''],
+    ['a wrong Bearer', 'Bearer other-token'],
+    ['the signing secret as Bearer when a separate token is set', `Bearer ${SECRET}`],
+    ['another scheme', 'Basic mesh-token'],
+  ])('answers 401 to a correctly signed envelope with %s and never calls onReceive', async (_label, authorization) => {
+    const { onReceive, post } = await startMailbox();
+    expect(await post(signed(), { authorization })).toEqual({
+      status: 401,
+      body: { error: 'Unauthorized - Bearer token required' },
+    });
+    expect(onReceive).not.toHaveBeenCalled();
+    // The refused request did not consume the nonce.
+    expect((await post(signed())).status).toBe(200);
   });
 
   it('answers 401 to a replayed envelope and runs it only once', async () => {
