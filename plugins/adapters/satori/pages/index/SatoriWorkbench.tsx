@@ -62,6 +62,7 @@ import {
   copyTextToClipboard,
   createEditSatoriForm,
   createEmptySatoriForm,
+  defaultSatoriHeartbeat,
   fetchSatoriDrift,
   fetchSatoriEndpoints,
   fetchSatoriStatus,
@@ -716,7 +717,7 @@ export function SatoriWorkbench({
               {
                 key: 'heartbeat',
                 label: msg.fieldHeartbeat,
-                value: <CodeText>{`${selectedAccount.heartbeatInterval || defaultHeartbeat} ms`}</CodeText>,
+                value: <CodeText>{`${selectedAccount.heartbeatInterval || defaultSatoriHeartbeat(status)} ms`}</CodeText>,
               },
             ]
           : [

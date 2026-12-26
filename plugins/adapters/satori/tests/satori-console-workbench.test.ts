@@ -331,6 +331,17 @@ describe('Satori Console Workbench', () => {
     assertNoNestedButtons(bareDefaultHtml);
   });
 
+  it('renders a WebSocket account that does not set its own heartbeat interval', () => {
+    const html = renderStaticWorkbench({
+      initialStatus: {
+        adapterKey: 'satori',
+        extra: { connection: 'ws', heartbeat_interval: 15000 },
+        configured: [{ id: 'bot', instanceId: 'inst-1', values: { platform: 'qq', userId: '1', connection: 'ws' } }],
+      },
+    }, 'zh-CN');
+    expect(html).toContain('15000 ms');
+  });
+
   it('renders populated multi-account AdapterAccountCard grid, switches, probe results, capability matrix, and tab 2 guide without duplicates', () => {
     expect(Object.keys(SATORI_WORKBENCH_MESSAGES.en).sort()).toEqual(
       Object.keys(SATORI_WORKBENCH_MESSAGES['zh-CN']).sort(),
