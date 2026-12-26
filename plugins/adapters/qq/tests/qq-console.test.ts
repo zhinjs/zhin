@@ -226,6 +226,10 @@ describe('QQ console RPC exact runtime admission', () => {
     const cas = () => ({ generation: 1, revision: f.adapter.revision });
     await save.handler(buildSavePayload('add', original, cas()) as never, f.call);
     expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBe(900);
+    // As the server receives it, after JSON: a typo must be refused, not read as an empty field.
+    const typo = JSON.parse(JSON.stringify(buildSavePayload('update', { ...original, streamingIntervalMs: '800ms' }, cas(), f.adapter.list()[0]!.instanceId, original))) as never;
+    await expect(save.handler(typo, f.call)).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBe(900);
     await save.handler(buildSavePayload('update', { ...original, streamingIntervalMs: '' }, cas(), f.adapter.list()[0]!.instanceId, original) as never, f.call);
     expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBeUndefined();
   });

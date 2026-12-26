@@ -519,8 +519,9 @@ function fullSavePayload(
     sandbox: form.sandbox,
     streaming: form.streaming,
     // An existing account keeps the saved value of a field that is not sent: null clears it.
+    // Sent as typed: Number('800ms') is NaN, which JSON turns into null, and the server could not reject it.
     ...(form.streamingIntervalMs.trim()
-      ? { streamingIntervalMs: Number(form.streamingIntervalMs.trim()) }
+      ? { streamingIntervalMs: form.streamingIntervalMs.trim() }
       : operation !== 'add' ? { streamingIntervalMs: null } : {}),
     webhookPath: form.webhookPath.trim() || '/qq/webhook',
     accessTokenUrl: form.accessTokenUrl.trim(),
