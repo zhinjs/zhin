@@ -33,11 +33,14 @@ export function CardCanvas(props: CardCanvasProps): JSXElement {
     (backgroundColor === DEFAULT_CARD_THEME.canvas ||
       backgroundColor === DARK_CARD_THEME.canvas);
   const isDarkCanvas = backgroundColor === DARK_CARD_THEME.canvas;
-  const canvasBg = useAuroraWash
-    ? isDarkCanvas
-      ? `radial-gradient(circle at 12% 10%, rgba(34,211,238,0.28), transparent 46%), radial-gradient(circle at 88% 16%, rgba(167,139,250,0.26), transparent 46%), radial-gradient(circle at 80% 88%, rgba(244,114,182,0.24), transparent 48%), radial-gradient(circle at 18% 85%, rgba(52,211,153,0.20), transparent 46%), linear-gradient(155deg, #0d1620 0%, #141428 52%, #181220 100%)`
-      : `radial-gradient(circle at 10% 8%, rgba(34,211,238,0.34), transparent 46%), radial-gradient(circle at 88% 14%, rgba(167,139,250,0.32), transparent 46%), radial-gradient(circle at 84% 88%, rgba(244,114,182,0.30), transparent 48%), radial-gradient(circle at 14% 86%, rgba(251,191,36,0.22), transparent 46%), linear-gradient(155deg, #e0f7fa 0%, #ede9fe 52%, #fce7f3 100%)`
-    : backgroundColor;
+  const canvasBg =
+    props.backgroundColor === undefined && theme.surface?.canvasBg
+      ? theme.surface.canvasBg
+      : useAuroraWash
+      ? isDarkCanvas
+        ? `radial-gradient(circle at 12% 10%, rgba(34,211,238,0.28), transparent 46%), radial-gradient(circle at 88% 16%, rgba(167,139,250,0.26), transparent 46%), radial-gradient(circle at 80% 88%, rgba(244,114,182,0.24), transparent 48%), radial-gradient(circle at 18% 85%, rgba(52,211,153,0.20), transparent 46%), linear-gradient(155deg, #0d1620 0%, #141428 52%, #181220 100%)`
+        : `radial-gradient(circle at 10% 8%, rgba(34,211,238,0.34), transparent 46%), radial-gradient(circle at 88% 14%, rgba(167,139,250,0.32), transparent 46%), radial-gradient(circle at 84% 88%, rgba(244,114,182,0.30), transparent 48%), radial-gradient(circle at 14% 86%, rgba(251,191,36,0.22), transparent 46%), linear-gradient(155deg, #e0f7fa 0%, #ede9fe 52%, #fce7f3 100%)`
+      : backgroundColor;
 
   return customizeRoot(
     column(
@@ -57,15 +60,19 @@ export function Card(props: CardProps): JSXElement {
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
   const isFrosted =
-    T.card === DEFAULT_CARD_THEME.card || T.card === DARK_CARD_THEME.card;
+    theme.surface?.frosted ??
+    (T.card === DEFAULT_CARD_THEME.card || T.card === DARK_CARD_THEME.card);
   const isDark = theme.code.theme.includes("dark");
-  const glassBorder = isFrosted
-    ? isDark
-      ? "rgba(255,255,255,0.14)"
-      : "rgba(255,255,255,0.58)"
-    : T.border;
+  const glassBorder =
+    theme.surface?.cardBorder ??
+    (isFrosted
+      ? isDark
+        ? "rgba(255,255,255,0.14)"
+        : "rgba(255,255,255,0.58)"
+      : T.border);
+  const cardBlur = theme.surface?.cardBlur ?? 22;
   const backdrop = isFrosted
-    ? "backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);"
+    ? `backdrop-filter:blur(${cardBlur}px) saturate(160%);-webkit-backdrop-filter:blur(${cardBlur}px) saturate(160%);`
     : "";
 
   return customizeRoot(
@@ -97,15 +104,19 @@ export function Surface(props: SurfaceProps): JSXElement {
   const column = (children: JSXRenderable, style = "") =>
     themedColumn(theme, children, style);
   const isFrosted =
-    T.surface === DEFAULT_CARD_THEME.surface || T.surface === DARK_CARD_THEME.surface;
+    theme.surface?.frosted ??
+    (T.surface === DEFAULT_CARD_THEME.surface || T.surface === DARK_CARD_THEME.surface);
   const isDark = theme.code.theme.includes("dark");
-  const glassBorder = isFrosted
-    ? isDark
-      ? "rgba(255,255,255,0.12)"
-      : "rgba(255,255,255,0.55)"
-    : T.border;
+  const glassBorder =
+    theme.surface?.surfaceBorder ??
+    (isFrosted
+      ? isDark
+        ? "rgba(255,255,255,0.12)"
+        : "rgba(255,255,255,0.55)"
+      : T.border);
+  const surfaceBlur = theme.surface?.surfaceBlur ?? 12;
   const backdrop = isFrosted
-    ? "backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);"
+    ? `backdrop-filter:blur(${surfaceBlur}px) saturate(140%);-webkit-backdrop-filter:blur(${surfaceBlur}px) saturate(140%);`
     : "";
 
   return customizeRoot(
@@ -156,7 +167,7 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
       : typeof avatar === "string"
       ? useRainbowRing
         ? div(
-            `width:48px;height:48px;padding:2px;border-radius:14px;background:${RAINBOW_GRADIENT};flex-shrink:0;display:flex;align-items:center;justify-content:center`,
+            `width:48px;height:48px;padding:2px;border-radius:14px;background:${theme.surface?.avatarRing ?? RAINBOW_GRADIENT};flex-shrink:0;display:flex;align-items:center;justify-content:center`,
             jsx("img", {
               src: avatar,
               alt: "",
@@ -190,7 +201,9 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
     typeof badge === "string" || typeof badge === "number"
       ? div(
           `display:inline-flex;align-items:center;gap:${theme.spacing.xs}px;padding:${theme.spacing.xs}px ${theme.spacing.md}px;border-radius:999px;background:${
-            isAurora && !isDarkTheme ? "rgba(255,255,255,0.82)" : tint(accent, 0.14)
+            isAurora && !isDarkTheme && theme.surface?.frosted !== false
+              ? "rgba(255,255,255,0.82)"
+              : tint(accent, 0.14)
           };border:1px solid ${tint(accent, 0.3)};color:${accent};font-size:${theme.typography.sizes.small}px;font-weight:${theme.typography.weights.strong};white-space:nowrap`,
           dotColor
             ? [
@@ -247,17 +260,29 @@ export function CardHeader(props: CardHeaderProps): JSXElement {
       : heading;
 
   if (isAurora) {
-    const auroraBg = isDarkTheme
-      ? "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.07)"
-      : "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.36)";
-    const headerBorder = isDarkTheme ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.6)";
+    const auroraBg =
+      theme.surface?.headerBg ??
+      (isDarkTheme
+        ? "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.07)"
+        : "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.36)");
+    const headerBorder =
+      theme.surface?.headerBorder ??
+      (isDarkTheme ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.6)");
+    const headerHairline = theme.surface?.headerHairline ?? AURORA_HAIRLINE;
+    const isHeaderFrosted =
+      theme.surface?.frosted ??
+      (T.card === DEFAULT_CARD_THEME.card || T.card === DARK_CARD_THEME.card);
+    const headerBlur = theme.surface?.surfaceBlur ?? 16;
+    const headerBackdrop = isHeaderFrosted
+      ? `backdrop-filter:blur(${headerBlur}px) saturate(150%);-webkit-backdrop-filter:blur(${headerBlur}px) saturate(150%);`
+      : "";
     return customizeRoot(
       column(
         [
           div(`padding:${theme.spacing.lg}px ${theme.spacing.lg}px`, content),
-          div(`height:1px;width:100%;background:${AURORA_HAIRLINE}`),
+          div(`height:1px;width:100%;background:${headerHairline}`),
         ],
-        `background:${auroraBg};backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid ${headerBorder};border-radius:${cssLength(theme.radii.surface)};box-shadow:${T.shadowSm};margin:${theme.spacing.sm}px 0;overflow:hidden`
+        `background:${auroraBg};${headerBackdrop}border:1px solid ${headerBorder};border-radius:${cssLength(theme.radii.surface)};box-shadow:${T.shadowSm};margin:${theme.spacing.sm}px 0;overflow:hidden`
       ),
       props,
       theme,
@@ -288,14 +313,25 @@ export function CardFooter(props: CardFooterProps): JSXElement {
   const rightContent = right ?? theme.brand?.tagline;
 
   const isDark = theme.code.theme.includes("dark");
-  const footerBg = isDark
-    ? "linear-gradient(90deg, rgba(34,211,238,0.08) 0%, rgba(167,139,250,0.07) 50%, rgba(244,114,182,0.08) 100%), rgba(255,255,255,0.05)"
-    : "linear-gradient(90deg, rgba(34,211,238,0.07) 0%, rgba(167,139,250,0.06) 50%, rgba(244,114,182,0.07) 100%), rgba(255,255,255,0.3)";
-  const footerBorder = isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.52)";
+  const footerBg =
+    theme.surface?.footerBg ??
+    (isDark
+      ? "linear-gradient(90deg, rgba(34,211,238,0.08) 0%, rgba(167,139,250,0.07) 50%, rgba(244,114,182,0.08) 100%), rgba(255,255,255,0.05)"
+      : "linear-gradient(90deg, rgba(34,211,238,0.07) 0%, rgba(167,139,250,0.06) 50%, rgba(244,114,182,0.07) 100%), rgba(255,255,255,0.3)");
+  const footerBorder =
+    theme.surface?.footerBorder ??
+    (isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.52)");
+  const isFooterFrosted =
+    theme.surface?.frosted ??
+    (T.card === DEFAULT_CARD_THEME.card || T.card === DARK_CARD_THEME.card);
+  const footerBlur = theme.surface?.surfaceBlur ?? 12;
+  const footerBackdrop = isFooterFrosted
+    ? `backdrop-filter:blur(${footerBlur}px) saturate(140%);-webkit-backdrop-filter:blur(${footerBlur}px) saturate(140%);`
+    : "";
 
   return customizeRoot(
     div(
-      `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px;margin:${theme.spacing.sm}px 0;padding:${theme.spacing.md}px ${theme.spacing.lg}px;border-radius:${cssLength(theme.radii.surface)};background:${footerBg};backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);border:${cssLength(theme.border.width)} ${theme.border.style} ${footerBorder};font-size:${theme.typography.sizes.caption}px;color:${T.textMuted};letter-spacing:0.04em`,
+      `display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:${theme.spacing.md}px;margin:${theme.spacing.sm}px 0;padding:${theme.spacing.md}px ${theme.spacing.lg}px;border-radius:${cssLength(theme.radii.surface)};background:${footerBg};${footerBackdrop}border:${cssLength(theme.border.width)} ${theme.border.style} ${footerBorder};font-size:${theme.typography.sizes.caption}px;color:${T.textMuted};letter-spacing:0.04em`,
       children ?? [
         leftContent != null
           ? div(`font-weight:${theme.typography.weights.strong};color:${T.accentDisk}`, leftContent)
@@ -407,15 +443,19 @@ export function Section(props: SectionProps): JSXElement {
 
   if (isPanel) {
     const isFrosted =
-      T.surface === DEFAULT_CARD_THEME.surface || T.surface === DARK_CARD_THEME.surface;
+      theme.surface?.frosted ??
+      (T.surface === DEFAULT_CARD_THEME.surface || T.surface === DARK_CARD_THEME.surface);
     const isDark = theme.code.theme.includes("dark");
-    const panelBorder = isFrosted
-      ? isDark
-        ? "rgba(255,255,255,0.12)"
-        : "rgba(255,255,255,0.55)"
-      : T.border;
+    const panelBorder =
+      theme.surface?.surfaceBorder ??
+      (isFrosted
+        ? isDark
+          ? "rgba(255,255,255,0.12)"
+          : "rgba(255,255,255,0.55)"
+        : T.border);
+    const panelBlur = theme.surface?.surfaceBlur ?? 14;
     const panelBackdrop = isFrosted
-      ? "backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);"
+      ? `backdrop-filter:blur(${panelBlur}px) saturate(140%);-webkit-backdrop-filter:blur(${panelBlur}px) saturate(140%);`
       : "";
     return customizeRoot(
       column(

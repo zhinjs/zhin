@@ -40,9 +40,19 @@ export function StatusCard() {
 
 组件返回惰性 JSX 树，文本统一转义；普通字符串即使包含 HTML 标签也会显示为文本。需要 HTML 字符串时调用 `await renderToHtml(node)`。Zhin 出站先用 `<html><StatusCard /></html>` 标明 HTML 内容，再通过 `$reply` 或 Adapter 的统一链路，由平台能力决定最终发送 HTML、图片还是文本。原生 `<card>` 保留平台卡片载荷；原生 `<button onClick={...}>` 提供消息回调，本包同名的 `Card` / `Button` 是 HTML 展示组件。图表仅用于展示，不提供平台按钮或点击事件。
 
-## 统一主题与局部调整
+## 统一主题与多皮肤预设
 
-`DEFAULT_THEME` 提供默认浅色卡片与柔和阴影。`ThemeProvider` 接受部分主题配置，嵌套 Provider 继承父主题未覆盖的字段。主题只作用于自己的 JSX 子树；异步组件产生的新组件也会继承，多个并行渲染之间彼此隔离。
+`DEFAULT_THEME`（`AURORA_LIGHT_THEME`）与 `DARK_THEME`（`AURORA_DARK_THEME`）提供默认极光毛玻璃卡片。`createCardTheme({ skin })` 额外内置 4 套 C 端卡片皮肤（`CARD_SKINS`）：`liquid-glass`（`LIQUID_GLASS_THEME`）、`cyber-neon`（`CYBER_NEON_THEME`）、`editorial`（`EDITORIAL_THEME`）、`sakura`（`SAKURA_THEME`）。`ThemeProvider` 接受部分主题配置，嵌套 Provider 继承父主题未覆盖的字段。主题只作用于自己的 JSX 子树；异步组件产生的新组件也会继承，多个并行渲染之间彼此隔离。
+
+```tsx
+import { ThemeProvider, createCardTheme } from "@zhin.js/components";
+
+const cyberTheme = createCardTheme({
+  skin: "cyber-neon",
+  brandName: "Zhin Bot",
+  brandTagline: "Telemetry",
+});
+```
 
 ```tsx
 import {
