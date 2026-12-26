@@ -8,6 +8,7 @@
     "runtimeRemoved": "Removal of “{id}” was saved. Its connection is being cancelled and closed; check execution status in Console.",
     "runtimeFailed": "The account operation failed. Check the input or Console.",
     "runtimeUnknown": "The account commit outcome is unknown. Refresh Console to verify its state; do not resubmit.",
+    "runtimeIdTaken": "Account ID \"{id}\" already exists. Check the account list or choose another ID.",
     "runtimeConflict": "Account configuration changed. Refresh Console before another action.",
     "runtimeNotFound": "Account “{id}” does not exist.",
     "credential": "sensitive field",

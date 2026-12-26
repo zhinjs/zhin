@@ -162,7 +162,9 @@ function consoleAccountError(error: unknown, configuration = false): PluginConso
     if (error.operatorMessage) {
       return new PluginConsoleRpcError(error.code === 'unsupported' ? 'unsupported' : 'unavailable', error.operatorMessage);
     }
-    const code = error.code === 'duplicate_entry' || error.code === 'conflict' || error.code === 'closed' ? 'conflict'
+    // Checked after the revision, so the list is current: the id itself is taken, refreshing would not help.
+    if (error.code === 'duplicate_entry') return new PluginConsoleRpcError('invalid_input', '账号 ID 已存在，请核对账号清单或换一个 ID');
+    const code = error.code === 'conflict' || error.code === 'closed' ? 'conflict'
       : error.code === 'not_found' ? 'not_found' : error.code === 'invalid_configuration' ? 'invalid_input'
         : error.code === 'unsupported' ? 'unsupported' : error.code === 'commit_unknown' ? 'commit_unknown' : 'unavailable';
     const message = code === 'commit_unknown' ? '提交结果未知，请刷新状态，勿重复提交'
