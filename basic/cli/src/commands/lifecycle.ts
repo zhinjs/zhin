@@ -47,6 +47,7 @@ import {
 import { previewUpdate, renderUpdatePreview } from '../utils/update-preview.js';
 import { projectReleaseCheck } from '../utils/release-shortfalls.js';
 import { missingConfigMessage, requireProjectRoot } from '../utils/project-root.js';
+import { parseStartArguments } from '../utils/start-arguments.js';
 import { runRuntimeStart, splitStartArguments } from './runtime-start.js';
 
 export { splitStartArguments };
@@ -114,7 +115,7 @@ export const startCommand = new Command('start')
     }
     const { root } = project;
     try {
-      const parsed = parseStartOptions(rest);
+      const parsed = parseStartArguments(rest, 'zhin start');
       const running = await probeGateway({ root });
       if (running) {
         const setupToken = await setupTokenFor(root, running);
