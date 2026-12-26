@@ -244,7 +244,7 @@ async function restartPendingMessage(result: SavedResult, target: Connection): P
   // Only this project's own gateway (local socket) can be asked how it runs.
   const running = target.fetch ? await probeGateway({ root: process.cwd() }).catch(() => undefined) : undefined;
   const restart = running ? describeGatewayRestart(gatewayRestartCommand(running.gateway)) : 'zhin restart --gateway';
-  return `${saved}\n  重启网关：${restart}（其中有网关启动时读取的配置，zhin restart 只重启实例，不会让它生效）`;
+  return `${saved}\n  重启网关：${restart}\n  其中有网关启动时读取的配置，zhin restart 只重启实例，不会让它生效`;
 }
 
 function patchMessage(result: ConsoleConfigProjectPatchResult, code: number): string {
