@@ -10,9 +10,12 @@ import { findConfigFile } from '@zhin.js/gateway/project';
 import {
   ConsoleAuthenticationError, ConsoleConnectionError, ConsoleRequestUnconfirmedError, ConsoleRpcError, requestPluginConsole,
 } from '../plugin-management/console-client.js';
-import { ConfigCommitRefusedError, parseConfigurationPath, REDACTED_CONFIG_VALUE } from '@zhin.js/gateway/config';
+import { ConfigCommitRefusedError, formatConfigurationPath, parseConfigurationPath, REDACTED_CONFIG_VALUE } from '@zhin.js/gateway/config';
 import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/http';
 import { isCliDebug } from '../utils/cli-flags.js';
+import { probeGateway } from '../utils/gateway.js';
+import { isGatewayHeldPath } from '../utils/gateway-config-restart.js';
+import { describeGatewayRestart, gatewayRestartCommand } from '../utils/process-manager.js';
 import { createOfflineConfigurationStore, ENVIRONMENT_NAME, requireConfigFile } from '../utils/config-offline.js';
 
 /**
@@ -215,6 +218,35 @@ export function configPatchExitCode(result: ConsoleConfigProjectPatchResult): nu
   }
 }
 
+type SavedResult = Extract<ConsoleConfigProjectPatchResult, { status: 'saved' }>;
+
+/**
+ * The settings waiting for a restart and whether the gateway is what has to restart. The groups
+ * cover every pending setting, earlier saves included; a Host that sends none leaves the saved paths.
+ */
+function pendingRestart(result: SavedResult): { readonly labels: readonly string[]; readonly gateway: boolean } {
+  const pending = result.application?.groups.filter(group => group.status === 'restart-pending') ?? [];
+  const pendingPaths = pending.length ? pending.flatMap(group => group.paths) : result.paths;
+  // A pending `.env` change has no path of its own: the saved fields say who reads the variable.
+  const environment = pending.some(group => group.id === 'environment');
+  const labels = pendingPaths.map(path => formatConfigurationPath(path) ?? path.join('.'));
+  return {
+    labels: [...new Set(environment ? [...labels, '.env 中的变量'] : labels)],
+    gateway: (environment ? [...pendingPaths, ...result.paths] : pendingPaths).some(isGatewayHeldPath),
+  };
+}
+
+/** Names what waits for a restart and the exact command. */
+async function restartPendingMessage(result: SavedResult, target: Connection): Promise<string> {
+  const { labels, gateway } = pendingRestart(result);
+  const saved = labels.length ? `已保存；重启后才会生效：${labels.join('、')}` : '已保存；部分配置需重启后生效';
+  if (!gateway) return `${saved}\n  重启实例：zhin restart`;
+  // Only this project's own gateway (local socket) can be asked how it runs.
+  const running = target.fetch ? await probeGateway({ root: process.cwd() }).catch(() => undefined) : undefined;
+  const restart = running ? describeGatewayRestart(gatewayRestartCommand(running.gateway)) : 'zhin restart --gateway';
+  return `${saved}\n  重启网关：${restart}（其中有网关启动时读取的配置，zhin restart 只重启实例，不会让它生效）`;
+}
+
 function patchMessage(result: ConsoleConfigProjectPatchResult, code: number): string {
   if (result.status === 'conflict') {
     return [`${result.message}（版本冲突，未保存）`,
@@ -225,7 +257,6 @@ function patchMessage(result: ConsoleConfigProjectPatchResult, code: number): st
   }
   if (result.status === 'unconfirmed') return '结果未知：Host 无法确认是否已保存。请先用 zhin config get 核对，勿重复提交。';
   if (code === CONFIG_EXIT_CODES.ok) return result.application ? '已保存并生效' : result.message;
-  if (code === CONFIG_EXIT_CODES.restartPending) return '已保存；部分配置需重启进程后生效';
   if (code === CONFIG_EXIT_CODES.unknown) return '已保存，但生效结果未知；请先用 zhin config get 核对，勿重复提交';
   return result.message;
 }
@@ -291,9 +322,11 @@ async function mutate(options: Options, patches: readonly ConsoleConfigPatchOper
   const result = patchResult(reply, expectedRevision);
   if (!result) throw transportFailure(new ConsoleRequestUnconfirmedError(requestId), true, { expectedRevision });
   const code = configPatchExitCode(result);
+  const message = !options.json && result.status === 'saved' && code === CONFIG_EXIT_CODES.restartPending
+    ? await restartPendingMessage(result, target) : patchMessage(result, code);
   // Every exit-6 outcome (unconfirmed write, unconfirmed application, unknown group) carries its evidence.
   emit(code === CONFIG_EXIT_CODES.unknown ? { ...result, requestId, expectedRevision } : result, options,
-    [...envSecretLines(result), patchMessage(result, code)].join('\n'), code === CONFIG_EXIT_CODES.unknown, code === CONFIG_EXIT_CODES.invalid);
+    [...envSecretLines(result), message].join('\n'), code === CONFIG_EXIT_CODES.unknown, code === CONFIG_EXIT_CODES.invalid);
   process.exitCode = code;
 }
 

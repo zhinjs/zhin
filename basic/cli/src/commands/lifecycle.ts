@@ -33,6 +33,7 @@ import {
 import { getProcessStatus, stopProcess } from '../utils/process.js';
 import { describeForegroundGatewayRestart, detectProcessManager, readProcessContext } from '../utils/process-manager.js';
 import { serviceStopAdviceFor } from '../utils/service-definition.js';
+import { formatPendingGatewayPort, pendingGatewayPort } from '../utils/gateway-config-restart.js';
 import { formatGatewayVersionSkew, gatewayVersionSkew, installedGatewayVersion } from '../utils/gateway-version.js';
 import { readRuntimeState, renderRuntimeState, runtimeStateUnavailable } from '../utils/runtime-state.js';
 import {
@@ -182,6 +183,8 @@ export const restartCommand = new Command('restart')
       if (!options.gateway) {
         const status = await withGateway({ root }, (client) => client.request<GatewayInstanceStatus>(GATEWAY_RPC.RESTART));
         process.stdout.write(`✓ 实例已重启：${describeInstance(status)}\n`);
+        const pendingPort = await pendingGatewayPort(root, running.gateway);
+        if (pendingPort) process.stdout.write(`${formatPendingGatewayPort(pendingPort).join('\n')}\n`);
         return;
       }
       if (running.gateway.mode !== 'daemon') {
@@ -215,9 +218,10 @@ export const statusCommand = new Command('status')
         : undefined;
       const installedVersion = running ? installedGatewayVersion(root) : undefined;
       const skew = running ? gatewayVersionSkew(running.gateway, installedVersion) : undefined;
+      const pendingPort = running ? await pendingGatewayPort(root, running.gateway) : undefined;
       if (options.json) {
         process.stdout.write(`${JSON.stringify(running
-          ? { gateway: { running: true, ...running.gateway, ...(installedVersion ? { installedVersion } : {}), ...(skew ? { versionSkew: skew } : {}) },
+          ? { gateway: { running: true, ...running.gateway, ...(installedVersion ? { installedVersion } : {}), ...(skew ? { versionSkew: skew } : {}), ...(pendingPort ? { pendingPort } : {}) },
             instance: running.instance, consoleInitialized: running.consoleInitialized,
             ...(claim ? { chatOwnerClaim: { code: claim.code, createdAt: claim.createdAt } } : {}),
             endpoints: runtime!.endpoints, mcp: runtime!.mcp, attention: runtime!.attention }
@@ -227,6 +231,7 @@ export const statusCommand = new Command('status')
         process.stdout.write(`${[
           ...renderStatus(running, Date.now(), { setupToken }),
           ...(skew ? formatGatewayVersionSkew(skew) : []),
+          ...(pendingPort ? formatPendingGatewayPort(pendingPort) : []),
           ...renderRuntimeState(runtime!),
           ...(claim ? renderChatOwnerClaim(claim) : []),
         ].join('\n')}\n`);
