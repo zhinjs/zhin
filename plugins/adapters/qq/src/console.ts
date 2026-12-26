@@ -388,9 +388,10 @@ export function createQqConsoleRpc(
           const captured = state.consoleAdmission;
           if (captured) {
             const adapter = ownedConsoleAdapter(spec, call);
-            // The scan is bound to the list it started from: refreshing cannot make it valid again.
+            // The scan is bound to the list it started from: refreshing cannot make it valid again. The change may
+            // also be this scan's own save whose outcome was unknown, so the list has to be checked first.
             if (captured.generation !== call.runtime?.generation || captured.revision !== adapter.revision) {
-              throw new PluginConsoleRpcError('conflict', '扫码期间账号清单已变化，本次扫码未保存。请取消绑定后重新扫码');
+              throw new PluginConsoleRpcError('conflict', '扫码期间账号清单已变化。请取消绑定，核对清单里没有这个账号后再重新扫码');
             }
           }
           if (!captured || captured.generation !== input.expectedGeneration || captured.revision !== input.expectedRevision) {

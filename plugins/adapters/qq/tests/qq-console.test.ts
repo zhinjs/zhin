@@ -99,7 +99,7 @@ describe('QQ console RPC exact runtime admission', () => {
     await f.adapter.add(f.adapter.revision, { endpointId: 'other', config: { id: 'other', appid: 'other-app', secret: 'synthetic-other' } });
     const writes = f.repository.writes.length;
     const rejected = await Promise.resolve(kind.handler(f.request({ value: 'public' }), f.call)).catch((error: unknown) => error);
-    expect(rejected).toMatchObject({ code: 'conflict', message: expect.stringContaining('请取消绑定后重新扫码') });
+    expect(rejected).toMatchObject({ code: 'conflict', message: expect.stringMatching(/取消绑定.*重新扫码/u) });
     expect((rejected as Error).message).not.toContain('刷新'); expect(f.repository.writes).toHaveLength(writes);
   });
   it('saves an edit sent by the page form, which always carries the unchanged AppID', async () => {
