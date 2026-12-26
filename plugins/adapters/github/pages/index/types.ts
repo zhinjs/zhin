@@ -109,6 +109,7 @@ export interface AdapterConsoleStatusResponse {
 export interface AdapterEndpointDriftEntry {
   id: string;
   kind: 'in_sync' | 'config_only' | 'snapshot_only' | 'changed' | 'unmanaged';
+  origin?: 'console';
   fields?: Array<{ path: string; kind: string }>;
 }
 

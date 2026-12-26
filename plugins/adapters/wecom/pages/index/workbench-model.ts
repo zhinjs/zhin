@@ -798,7 +798,7 @@ export function normalizeWecomDrift(raw: unknown): WecomDriftStatus {
     )
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
   const hasDivergence = entries.some(
-    (entry) => entry.kind === 'config_only' || entry.kind === 'snapshot_only' || entry.kind === 'changed',
+    (entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'),
   );
   return {
     authority,
