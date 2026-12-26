@@ -566,6 +566,13 @@ export const WECOM_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
   '当前账号没有执行该操作的权限。': 'You do not have permission to perform this action.',
   '提交结果尚未确认，请先刷新核实，切勿重复提交。': 'Submission outcome unknown; refresh to confirm before retrying.',
   '服务端返回了非 JSON 响应，请检查网关状态后重试。': 'Server returned a non-JSON response; check gateway status and retry.',
+  '操作失败，请刷新状态后重试。': 'Action failed; refresh status and retry.',
+  '提交请求失败，请检查网络连接并刷新状态。': 'Request could not be submitted; check the network connection and refresh status.',
+  '修改账号标识（ID / CorpID / AgentId）会重建接入实例，请重新确认企业 ID (CorpID)':
+    'Changing ID, CorpID, or AgentId replaces the endpoint; please re-enter CorpID',
+  '修改账号标识会重建接入实例，请填写应用 Secret': 'Changing identity replaces the endpoint; please enter App Secret',
+  '修改账号标识会重建接入实例，请填写接收消息 Token': 'Changing identity replaces the endpoint; please enter Callback Token',
+  '修改账号标识会重建接入实例，请填写 43 位 EncodingAESKey': 'Changing identity replaces the endpoint; please enter the 43-character EncodingAESKey',
   '留空保持已配置密钥不变': 'Leave blank to keep existing secret',
   '未配置（点击生成或输入）': 'Not set (generate or type)',
   '命令前缀：': 'Prefix: ',

@@ -129,5 +129,6 @@
   "通道正常": "Healthy",
   "连接检测失败": "Probe failed",
   "已取消当前扫码登录": "QR login cancelled",
-  "最近异常": "Last error"
+  "最近异常": "Last error",
+  "微信扫码登录": "WeChat QR login"
 }
