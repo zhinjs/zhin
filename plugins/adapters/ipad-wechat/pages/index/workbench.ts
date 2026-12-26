@@ -87,13 +87,12 @@ export interface IpadWechatAccountView {
 
 export interface IpadWechatDriftEntry {
   readonly id: string;
-  readonly kind: 'missing_in_directory' | 'missing_in_config' | 'changed';
+  readonly kind: 'config_only' | 'snapshot_only' | 'changed';
+  /** Paths of the differing fields (`changed`); the Host never sends values. */
   readonly fields?: readonly string[];
 }
 
 export interface IpadWechatDriftInfo {
-  readonly inSync: boolean;
-  readonly hasDrift: boolean;
   readonly configPath?: string;
   readonly canImport: boolean;
   readonly canWriteback: boolean;
@@ -290,8 +289,8 @@ export function normalizeTasks(raw: unknown): readonly ConsoleLoginTask[] {
 }
 
 const DRIFT_KINDS: ReadonlySet<IpadWechatDriftEntry['kind']> = new Set([
-  'missing_in_directory',
-  'missing_in_config',
+  'config_only',
+  'snapshot_only',
   'changed',
 ]);
 
@@ -302,12 +301,12 @@ export function normalizeDrift(raw: unknown): IpadWechatDriftInfo {
   for (const item of rawEntries) {
     const entry = asRecord(item);
     if (typeof entry.id !== 'string' || !entry.id) continue;
-    const rawKind = typeof entry.kind === 'string' ? entry.kind : typeof entry.state === 'string' ? entry.state : '';
-    const kind: IpadWechatDriftEntry['kind'] = DRIFT_KINDS.has(rawKind as IpadWechatDriftEntry['kind'])
-      ? (rawKind as IpadWechatDriftEntry['kind'])
-      : 'changed';
+    const kind = entry.kind as IpadWechatDriftEntry['kind'];
+    if (!DRIFT_KINDS.has(kind)) continue;
+    // Added in the Console and never in the file: runs as intended, not a difference.
+    if (kind === 'snapshot_only' && entry.origin === 'console') continue;
     const fields = Array.isArray(entry.fields)
-      ? entry.fields.filter((f): f is string => typeof f === 'string')
+      ? entry.fields.map((field) => asRecord(field).path).filter((path): path is string => typeof path === 'string' && path !== '')
       : undefined;
     entries.push({
       id: entry.id,
@@ -315,10 +314,7 @@ export function normalizeDrift(raw: unknown): IpadWechatDriftInfo {
       ...(fields?.length ? { fields } : {}),
     });
   }
-  const hasDrift = r.inSync === false || r.hasDrift === true || entries.length > 0;
   return {
-    inSync: !hasDrift,
-    hasDrift,
     ...(typeof r.configPath === 'string' && r.configPath ? { configPath: r.configPath } : {}),
     canImport: r.canImport === true,
     canWriteback: r.canWriteback === true,
