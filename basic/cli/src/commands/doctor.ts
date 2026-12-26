@@ -51,6 +51,7 @@ import { findMissingEndpointFields, loadPluginSchemaJson } from '../utils/adapte
 import { diagnoseApprovalChannelConfig } from '../utils/approval-config-check.js';
 import { describeDuplicateZhinInstances, formatDuplicateZhinInstances } from '../utils/dev-link.js';
 import { retiredPackagesResult } from '../utils/retired-packages-check.js';
+import { formatPendingGatewayPort, pendingGatewayPort } from '../utils/gateway-config-restart.js';
 import { formatGatewayVersionSkew, gatewayVersionSkew, installedGatewayVersion } from '../utils/gateway-version.js';
 import {
   formatRecordedFailure, readRuntimeFailureJournal, readRuntimeState, RUNTIME_FAILURES_FILE, type RuntimeState,
@@ -915,6 +916,11 @@ export const doctorCommand = new Command('doctor')
       if (skew) {
         const [message, restart] = formatGatewayVersionSkew(skew);
         results.push({ name: '网关版本', status: 'warn', message: message!, fix: restart!.trim().replace(/^重启网关：/u, '') });
+      }
+      const pendingPort = await pendingGatewayPort(cwd, gateway.gateway);
+      if (pendingPort) {
+        const [message, restart] = formatPendingGatewayPort(pendingPort);
+        results.push({ name: '待生效的配置', status: 'warn', message: message!, fix: restart!.trim().replace(/^重启网关：/u, '') });
       }
       if (gateway.instance.state === 'running') results.push(...runtimeHealthResults(await readRuntimeState(cwd)));
     } else {

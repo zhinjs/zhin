@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { gatewayRestartCommand, type ProcessManager } from './process-manager.js';
+import { describeGatewayRestart, gatewayRestartCommand, type ProcessManager } from './process-manager.js';
 
 const GATEWAY_PACKAGE = '@zhin.js/gateway';
 
@@ -80,8 +80,6 @@ export function gatewayVersionSkew(
 export function formatGatewayVersionSkew(skew: GatewayVersionSkew): string[] {
   return [
     `网关版本不一致：运行中 v${skew.running}，已安装 v${skew.installed}；重启网关后才会用上新版本（zhin restart 只重启实例）`,
-    skew.restart
-      ? `  重启网关：${skew.restart}`
-      : '  重启网关：在运行网关的终端按 Ctrl+C，然后重新执行 zhin start --foreground（沿用原参数）',
+    `  重启网关：${describeGatewayRestart(skew.restart)}`,
   ];
 }

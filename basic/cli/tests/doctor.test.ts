@@ -676,6 +676,17 @@ describe('doctor: runtime health (#1250 doctor-blind-to-runtime-health)', () => 
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
   });
 
+  it('reports a changed http.port the running gateway does not serve yet', async () => {
+    runningGateway.current = { ...gatewayInfo(true), gateway: { ...gatewayInfo(true).gateway, mode: 'daemon', args: [], ports: [8068] } };
+    const { output, directory } = await runDoctor(dir => {
+      fs.writeFileSync(path.join(dir, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\nhttp:\n  port: 8069\n');
+    });
+    try {
+      expect(output).toContain('待生效的配置: http.port 已改为 8069，网关仍在监听 8068');
+      expect(output).toContain('zhin restart --gateway');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
   it('reports the gateway version skew with the exact restart command', async () => {
     runningGateway.current = { ...gatewayInfo(true), gateway: { ...gatewayInfo(true).gateway, version: '0.0.1' } };
     const { output, directory } = await runDoctor(dir => {
