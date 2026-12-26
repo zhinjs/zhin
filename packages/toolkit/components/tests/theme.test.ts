@@ -5,6 +5,7 @@ import {
   Badge,
   BarChart,
   BarRow,
+  Button,
   CARD_SKINS,
   Card,
   CardCanvas,
@@ -14,6 +15,7 @@ import {
   CYBER_NEON_THEME,
   createCardTheme,
   DARK_THEME,
+  DEFAULT_THEME,
   EDITORIAL_THEME,
   EmptyState,
   KvGrid,
@@ -527,5 +529,68 @@ describe("component theme scopes", () => {
     expect(editorialRichHtml).not.toContain("backdrop-filter");
     expect(editorialRichHtml).not.toContain("rgba(255,255,255,0.82)");
     expect(liquidPanelTableHtml).toContain("blur(14px)");
+
+    // Round-2 regression checks:
+    // 1. Nested ThemeProvider switching from editorial -> DARK_THEME or cyber-neon -> DEFAULT_THEME does not leak surface
+    const [editorialToDarkHtml, cyberToDefaultHtml] = await Promise.all([
+      renderToHtml(
+        withTheme(
+          EDITORIAL_THEME,
+          withTheme(
+            DARK_THEME,
+            jsx(Card, {
+              children: [
+                jsx(CardHeader, { title: "暗色嵌套" }),
+                jsx(CardFooter, { left: "Zhin" }),
+              ],
+            })
+          )
+        )
+      ),
+      renderToHtml(
+        withTheme(
+          CYBER_NEON_THEME,
+          withTheme(
+            DEFAULT_THEME,
+            jsx(Card, {
+              children: [
+                jsx(CardHeader, { title: "浅色嵌套" }),
+                jsx(CardFooter, { left: "Zhin" }),
+              ],
+            })
+          )
+        )
+      ),
+    ]);
+    expect(editorialToDarkHtml).not.toContain("#faf6ee");
+    expect(editorialToDarkHtml).not.toContain("#f8f4ec");
+    expect(cyberToDefaultHtml).not.toContain("rgba(15,23,42,0.62)");
+    expect(cyberToDefaultHtml).not.toContain("rgba(15,23,42,0.52)");
+
+    // 2. Custom dark accent on cyber-neon computes high-contrast white onAccent
+    const cyberDarkAccent = createCardTheme({ skin: "cyber-neon", accent: "#1d4ed8" });
+    expect(cyberDarkAccent.palette.onAccent).toBe("#ffffff");
+    const cyberBtnHtml = await renderToHtml(
+      withTheme(cyberDarkAccent, jsx(Button, { children: "确认" }))
+    );
+    expect(cyberBtnHtml).toContain("color: #ffffff");
+
+    // 3. Overrides surface.frosted = false removes backdrop-filter on cyber-neon
+    const cyberFlatHtml = await renderToHtml(
+      withTheme(
+        createCardTheme({ skin: "cyber-neon", overrides: { surface: { frosted: false } } }),
+        jsx(Card, {
+          children: [
+            jsx(CardHeader, { title: "无模糊", avatar: "https://example.com/a.png" }),
+            jsx(Section, { title: "面板", variant: "panel", children: "ok" }),
+            jsx(Table, { headers: ["列"], rows: [["值"]] }),
+            jsx(MarkdownView, { source: "> 引用" }),
+            jsx(CardFooter, { left: "Zhin" }),
+          ],
+        })
+      )
+    );
+    expect(cyberFlatHtml).not.toContain("backdrop-filter");
+    expect(cyberFlatHtml).toContain("linear-gradient(135deg, #22d3ee 0%, #a855f7 52%, #f43f5e 100%)");
   });
 });

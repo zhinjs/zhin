@@ -166,7 +166,7 @@ export function Switch(input: SwitchProps): JSXElement {
         height: 22,
         rx: 11,
         fill: props.checked ? accent : theme.palette.barTrack,
-        stroke: props.checked ? accent : theme.palette.border,
+        stroke: props.checked ? accent : theme.palette.divider,
         strokeWidth: theme.border.width,
       }),
       jsx("circle", {

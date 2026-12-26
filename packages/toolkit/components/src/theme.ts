@@ -72,7 +72,7 @@ export const LIQUID_GLASS_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD
   textMuted: "#546782",
   onAccent: "#ffffff",
   barTrack: "rgba(15,23,42,0.08)",
-  barWarn: "#f59e0b",
+  barWarn: "#d97706",
   barCrit: "#e11d48",
   accentCpu: "#059669",
   accentMem: "#0284c7",
@@ -147,7 +147,7 @@ export const SAKURA_CARD_THEME: { readonly [K in keyof typeof DEFAULT_CARD_THEME
   textMuted: "#865872",
   onAccent: "#ffffff",
   barTrack: "rgba(157,23,77,0.08)",
-  barWarn: "#f59e0b",
+  barWarn: "#d97706",
   barCrit: "#e11d48",
   accentCpu: "#0d9488",
   accentMem: "#ec4899",
@@ -384,6 +384,25 @@ export const DEFAULT_THEME: ComponentTheme = {
     codeTitle: "代码",
     chartTicks: ["00:00", "12:00", "23:00"],
   },
+  surface: {
+    canvasBg:
+      "radial-gradient(circle at 10% 8%, rgba(34,211,238,0.34), transparent 46%), radial-gradient(circle at 88% 14%, rgba(167,139,250,0.32), transparent 46%), radial-gradient(circle at 84% 88%, rgba(244,114,182,0.30), transparent 48%), radial-gradient(circle at 14% 86%, rgba(251,191,36,0.22), transparent 46%), linear-gradient(155deg, #e0f7fa 0%, #ede9fe 52%, #fce7f3 100%)",
+    frosted: undefined,
+    cardBlur: undefined,
+    surfaceBlur: undefined,
+    cardBorder: undefined,
+    surfaceBorder: undefined,
+    headerBg:
+      "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.36)",
+    headerBorder: "rgba(255,255,255,0.6)",
+    headerHairline:
+      "linear-gradient(90deg, transparent 0%, rgba(34,211,238,0.42) 18%, rgba(129,140,248,0.42) 50%, rgba(244,114,182,0.38) 82%, transparent 100%)",
+    avatarRing:
+      "linear-gradient(135deg, rgba(34,211,238,0.68) 0%, rgba(129,140,248,0.68) 38%, rgba(244,114,182,0.65) 72%, rgba(251,191,36,0.58) 100%)",
+    footerBg:
+      "linear-gradient(90deg, rgba(34,211,238,0.07) 0%, rgba(167,139,250,0.06) 50%, rgba(244,114,182,0.07) 100%), rgba(255,255,255,0.3)",
+    footerBorder: "rgba(255,255,255,0.52)",
+  },
   style: {},
   components: {},
 };
@@ -394,6 +413,25 @@ export const DARK_THEME: ComponentTheme = {
   code: {
     ...DEFAULT_THEME.code,
     theme: "github-dark",
+  },
+  surface: {
+    canvasBg:
+      "radial-gradient(circle at 12% 10%, rgba(34,211,238,0.28), transparent 46%), radial-gradient(circle at 88% 16%, rgba(167,139,250,0.26), transparent 46%), radial-gradient(circle at 80% 88%, rgba(244,114,182,0.24), transparent 48%), radial-gradient(circle at 18% 85%, rgba(52,211,153,0.20), transparent 46%), linear-gradient(155deg, #0d1620 0%, #141428 52%, #181220 100%)",
+    frosted: undefined,
+    cardBlur: undefined,
+    surfaceBlur: undefined,
+    cardBorder: undefined,
+    surfaceBorder: undefined,
+    headerBg:
+      "radial-gradient(circle at 10% 18%, rgba(34,211,238,0.18), transparent 50%), radial-gradient(circle at 58% 0%, rgba(167,139,250,0.16), transparent 54%), radial-gradient(circle at 96% 26%, rgba(244,114,182,0.16), transparent 48%), rgba(255,255,255,0.07)",
+    headerBorder: "rgba(255,255,255,0.14)",
+    headerHairline:
+      "linear-gradient(90deg, transparent 0%, rgba(34,211,238,0.42) 18%, rgba(129,140,248,0.42) 50%, rgba(244,114,182,0.38) 82%, transparent 100%)",
+    avatarRing:
+      "linear-gradient(135deg, rgba(34,211,238,0.68) 0%, rgba(129,140,248,0.68) 38%, rgba(244,114,182,0.65) 72%, rgba(251,191,36,0.58) 100%)",
+    footerBg:
+      "linear-gradient(90deg, rgba(34,211,238,0.08) 0%, rgba(167,139,250,0.07) 50%, rgba(244,114,182,0.08) 100%), rgba(255,255,255,0.05)",
+    footerBorder: "rgba(255,255,255,0.12)",
   },
 };
 
@@ -550,6 +588,14 @@ function mixHex(baseHex: string, tintHex: string, weight: number): string {
   return `#${mix(br, tr)}${mix(bg, tg)}${mix(bb, tb)}`;
 }
 
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = parseHex(hex).map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 /**
  * Create a cohesive C-end / white-label card theme from a single brand accent color and mode.
  * Works out of the box with `<ThemeProvider theme={createCardTheme({ accent: '#0d9488' })}>`.
@@ -567,6 +613,7 @@ export function createCardTheme(options: CardThemeOptions = {}): ComponentTheme 
   const paletteOverride = validAccent
     ? {
         accentMem: validAccent,
+        onAccent: relativeLuminance(validAccent) > 0.35 ? "#06101c" : "#ffffff",
         ...(skinTheme
           ? {}
           : {
