@@ -63,9 +63,15 @@ export interface TelegramAccountView {
   readonly lastErrorMessage?: string;
 }
 
+export interface TelegramDriftEntry {
+  readonly id: string;
+  readonly state: string;
+  readonly origin?: string;
+}
+
 export interface TelegramDriftInfo {
   readonly hasDrift: boolean;
-  readonly entries: readonly { readonly id: string; readonly state: string }[];
+  readonly entries: readonly TelegramDriftEntry[];
 }
 
 export type TelegramEndpointConfigShape = TelegramEndpointConfig;
@@ -284,18 +290,20 @@ export function normalizeDrift(raw: unknown): TelegramDriftInfo {
   const rawEntries = Array.isArray(r.entries) ? r.entries : [];
   const entries = rawEntries
     .map((entry) => asRecord(entry))
-    .map((entry) => {
+    .map((entry): TelegramDriftEntry | null => {
       const id = typeof entry.id === 'string' ? entry.id : '';
       const state = typeof entry.kind === 'string'
         ? entry.kind
         : typeof entry.state === 'string'
           ? entry.state
           : '';
-      return id && state ? { id, state } : null;
+      if (!id || !state) return null;
+      return { id, state, ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}) };
     })
-    .filter((entry): entry is { readonly id: string; readonly state: string } => entry !== null);
+    .filter((entry): entry is TelegramDriftEntry => entry !== null);
   return {
-    hasDrift: r.hasDrift === true || entries.length > 0,
+    hasDrift: r.hasDrift === true
+      || entries.some((entry) => !(entry.state === 'snapshot_only' && entry.origin === 'console')),
     entries,
   };
 }
