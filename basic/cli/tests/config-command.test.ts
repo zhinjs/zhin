@@ -317,7 +317,16 @@ describe('a save that waits for a restart names the settings and the command', (
     const token = await message(saved({ paths: [['http', 'token']], restartRequired: true, application }), 'http.token', 'x');
     expect(token).toContain('重启后才会生效：.env 中的变量\n  重启网关：zhin restart --gateway');
     const key = await message(saved({ paths: [['mcp', 'token']], restartRequired: true, application }), 'mcp.token', 'x');
-    expect(key).toContain('重启实例：zhin restart');
+    // The variable may have been changed earlier or by hand, so the gateway case is spelled out.
+    expect(key).toContain('重启实例：zhin restart\n  如果改过 http 或 console 配置引用的变量，要重启网关：zhin restart --gateway');
+  });
+
+  it('does not ask for a restart for the gateway block, which the gateway re-reads', async () => {
+    const block = pending([['gateway', 'memoryAlert']]);
+    const alone = await message(saved({ paths: [['gateway', 'memoryAlert']], restartRequired: true, application: receipt([block]) }), 'gateway.memoryAlert', '512');
+    expect(alone).toContain('无需重启');
+    const mixed = await message(saved({ paths: [['ai', 'enabled']], restartRequired: true, application: receipt([block, pending([['ai', 'enabled']])]) }), 'ai.enabled', 'true');
+    expect(mixed).toContain('重启后才会生效：ai.enabled\n  重启实例：zhin restart');
   });
 
   it('falls back to the saved paths of a Host without groups', async () => {

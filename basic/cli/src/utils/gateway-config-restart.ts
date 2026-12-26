@@ -5,9 +5,10 @@
  * `zhin status` and `zhin doctor` report a changed `http.port` the running gateway does not serve yet.
  */
 import { join } from 'node:path';
-import { findConfigFile } from '@zhin.js/gateway/project';
+import { findConfigFile, loadRuntimeEnvironmentLayers } from '@zhin.js/gateway/project';
 import { DEFAULT_HTTP_PORT } from '@zhin.js/http';
-import { createConfigDocument } from '@zhin.js/runtime/config';
+import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/kernel';
+import { createConfigDocument, parseStartOptions } from '@zhin.js/runtime/config';
 import { describeGatewayRestart, gatewayRestartCommand } from './process-manager.js';
 
 /** `console` settings the gateway reads at start; the others (`loginAssist`) belong to the instance. */
@@ -22,7 +23,7 @@ export function isGatewayHeldPath(path: readonly string[]): boolean {
 }
 
 export interface PendingGatewayPort {
-  readonly running: readonly number[];
+  readonly running: number;
   readonly configured: number;
   /** The exact restart command; undefined for a foreground gateway in a terminal. */
   readonly restart?: string;
@@ -30,32 +31,38 @@ export interface PendingGatewayPort {
 
 /**
  * The configured `http.port` when the running gateway does not listen on it. Undefined when they
- * match, the config cannot be read, or the port cannot be compared: `0` (any free port) and a
- * `${VAR}` reference, which the gateway expanded with its own environment.
+ * match, the config cannot be read, or the port cannot be compared: `0` (any free port), or a
+ * `${VAR}` no `.env` layer defines (the gateway's own process environment may differ from this one).
  */
 export async function pendingGatewayPort(
   root: string,
-  gateway: Readonly<{ pid: number; mode: 'foreground' | 'daemon'; ports: readonly number[] }>,
+  gateway: Readonly<{ pid: number; mode: 'foreground' | 'daemon'; ports: readonly number[]; args: readonly string[] }>,
 ): Promise<PendingGatewayPort | undefined> {
-  let http: unknown;
+  let raw: unknown;
   try {
     const file = findConfigFile(root);
     if (!file) return undefined;
-    http = (await createConfigDocument(join(root, file)).read()).document.http;
+    const http = (await createConfigDocument(join(root, file)).read()).document.http;
+    const port = (http as { port?: unknown } | null | undefined)?.port ?? DEFAULT_HTTP_PORT;
+    const { environment } = parseStartOptions(gateway.args);
+    // `.env` layers win over the process environment in the gateway too (`resolveHttpConfig`).
+    const layers = typeof port === 'string' ? await loadRuntimeEnvironmentLayers(root, environment) : undefined;
+    raw = expandEnvironmentValue(port, createEnvironmentLookup(layers?.environments?.[environment], {}));
   } catch {
     return undefined;
   }
-  const raw = (http as { port?: unknown } | null | undefined)?.port ?? DEFAULT_HTTP_PORT;
   const configured = typeof raw === 'string' && /^\d+$/u.test(raw.trim()) ? Number(raw) : raw;
   if (typeof configured !== 'number' || !Number.isInteger(configured) || configured < 1 || configured > 65535) return undefined;
-  if (gateway.ports.length === 0 || gateway.ports.includes(configured)) return undefined;
+  // The primary listener comes first; the others are `http.listeners`.
+  const running = gateway.ports[0];
+  if (running === undefined || running === configured) return undefined;
   const restart = gatewayRestartCommand(gateway);
-  return { running: gateway.ports, configured, ...(restart ? { restart } : {}) };
+  return { running, configured, ...(restart ? { restart } : {}) };
 }
 
 export function formatPendingGatewayPort(pending: PendingGatewayPort): string[] {
   return [
-    `http.port 已改为 ${pending.configured}，网关仍在监听 ${pending.running.join('、')}；重启网关后才会生效（zhin restart 只重启实例）`,
+    `http.port 已改为 ${pending.configured}，网关仍在监听 ${pending.running}；重启网关后才会生效（zhin restart 只重启实例）`,
     `  重启网关：${describeGatewayRestart(pending.restart)}`,
   ];
 }

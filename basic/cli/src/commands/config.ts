@@ -221,30 +221,28 @@ export function configPatchExitCode(result: ConsoleConfigProjectPatchResult): nu
 type SavedResult = Extract<ConsoleConfigProjectPatchResult, { status: 'saved' }>;
 
 /**
- * The settings waiting for a restart and whether the gateway is what has to restart. The groups
- * cover every pending setting, earlier saves included; a Host that sends none leaves the saved paths.
+ * Names what waits for a restart and the exact command. The groups cover every setting the running
+ * instance still has pending, earlier saves included; a Host that sends none leaves the saved paths.
  */
-function pendingRestart(result: SavedResult): { readonly labels: readonly string[]; readonly gateway: boolean } {
+async function restartPendingMessage(result: SavedResult, target: Connection): Promise<string> {
   const pending = result.application?.groups.filter(group => group.status === 'restart-pending') ?? [];
   const pendingPaths = pending.length ? pending.flatMap(group => group.paths) : result.paths;
-  // A pending `.env` change has no path of its own: the saved fields say who reads the variable.
+  // The gateway re-reads its own `gateway` block every minute, whatever the instance reports.
+  const paths = pendingPaths.filter(path => path[0] !== 'gateway');
+  // A pending `.env` change has no path: it may come from this save, an earlier one or an edit by hand.
   const environment = pending.some(group => group.id === 'environment');
-  const labels = pendingPaths.map(path => formatConfigurationPath(path) ?? path.join('.'));
-  return {
-    labels: [...new Set(environment ? [...labels, '.env 中的变量'] : labels)],
-    gateway: (environment ? [...pendingPaths, ...result.paths] : pendingPaths).some(isGatewayHeldPath),
-  };
-}
-
-/** Names what waits for a restart and the exact command. */
-async function restartPendingMessage(result: SavedResult, target: Connection): Promise<string> {
-  const { labels, gateway } = pendingRestart(result);
-  const saved = labels.length ? `已保存；重启后才会生效：${labels.join('、')}` : '已保存；部分配置需重启后生效';
-  if (!gateway) return `${saved}\n  重启实例：zhin restart`;
+  if (!paths.length && !environment && pendingPaths.length) return '已保存；网关会在一分钟内重新读取 gateway 配置，无需重启';
+  const labels = new Set(paths.map(path => formatConfigurationPath(path) ?? path.join('.')));
+  if (environment) labels.add('.env 中的变量');
+  const saved = labels.size ? `已保存；重启后才会生效：${[...labels].join('、')}` : '已保存；部分配置需重启后生效';
+  const gateway = (environment ? [...paths, ...result.paths] : paths).some(isGatewayHeldPath);
+  if (!gateway && !environment) return `${saved}\n  重启实例：zhin restart`;
   // Only this project's own gateway (local socket) can be asked how it runs.
   const running = target.fetch ? await probeGateway({ root: process.cwd() }).catch(() => undefined) : undefined;
   const restart = running ? describeGatewayRestart(gatewayRestartCommand(running.gateway)) : 'zhin restart --gateway';
-  return `${saved}\n  重启网关：${restart}\n  其中有网关启动时读取的配置，zhin restart 只重启实例，不会让它生效`;
+  return gateway
+    ? `${saved}\n  重启网关：${restart}\n  其中有网关启动时读取的配置，zhin restart 只重启实例，不会让它生效`
+    : `${saved}\n  重启实例：zhin restart\n  如果改过 http 或 console 配置引用的变量，要重启网关：${restart}`;
 }
 
 function patchMessage(result: ConsoleConfigProjectPatchResult, code: number): string {
