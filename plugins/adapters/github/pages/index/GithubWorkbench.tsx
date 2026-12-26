@@ -943,7 +943,9 @@ export default function GithubWorkbench({
     [driftEntries],
   );
   const driftWritebackIds = useMemo(
-    () => driftEntries.filter((e) => e.kind === 'snapshot_only' || e.kind === 'changed').map((e) => e.id),
+    () => driftEntries
+      .filter((e) => (e.kind === 'snapshot_only' && e.origin !== 'console') || e.kind === 'changed')
+      .map((e) => e.id),
     [driftEntries],
   );
 

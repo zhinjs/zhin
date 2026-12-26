@@ -408,6 +408,38 @@ describe('lark workbench SSR, region switcher, drift normalizers, and endpointKe
     );
   }
 
+  it('does not report an account added in the Console as config drift', () => {
+    const banner = '检测到配置文件与数据库存在漂移';
+    const consoleOnly = { id: 'web-added', kind: 'snapshot_only', origin: 'console' };
+    const render = (entries: readonly unknown[]) => renderWorkbench({
+      pluginId: 'lark',
+      initialStatus: {
+        canAdd: true,
+        canRemove: true,
+        configStore: true,
+        configured: [{ id: 'web-added', instanceId: 'inst-1', values: { appId: 'cli_a1', mode: 'websocket' } }],
+        runtime: {
+          adapterId: 'lark',
+          generation: 1,
+          revision: 1,
+          needsMigration: false,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          endpoints: [{ endpointId: 'web-added', canonicalId: 'web-added', instanceId: 'inst-1', started: true, desiredEnabled: true, admitted: true }],
+        },
+      },
+      initialDrift: { authority: 'snapshot', entries, canImport: true, canWriteback: true },
+    });
+
+    expect(normalizeLarkDrift({ authority: 'snapshot', entries: [consoleOnly] }).hasDivergence).toBe(false);
+    expect(render([consoleOnly])).not.toContain(banner);
+    // Removed from the file, or a real difference next to it: still reported.
+    expect(render([{ id: 'web-added', kind: 'snapshot_only' }])).toContain(banner);
+    expect(render([consoleOnly, { id: 'yaml-only', kind: 'config_only' }])).toContain(banner);
+  });
+
   it('normalizes empty, null, and populated status, summaries, drift payloads, and region selection', () => {
     const emptyStatus = normalizeLarkStatus({});
     expect(emptyStatus.configured).toEqual([]);
