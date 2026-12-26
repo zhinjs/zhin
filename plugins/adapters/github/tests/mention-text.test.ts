@@ -18,6 +18,8 @@ describe('GitHub mentions come from segments', () => {
   it('separates a mention from a word or an address before it', () => {
     expect(formatOutboundBody([text('cc'), mention({ target: 'octo' })])).toBe('cc @octo');
     expect(formatOutboundBody([text('见 https://example.com，'), mention({ target: 'octo' })])).toBe('见 https://example.com， @octo');
+    expect(formatOutboundBody([text('https://example.com/\u3000'), mention({ target: 'octo' })])).toBe('https://example.com/\u3000 @octo');
+    expect(formatOutboundBody([text('_'), mention({ target: 'octo' }), text('_')])).toBe(`_@octo${WJ}_`);
     expect(formatOutboundBody([text('你好'), mention({ target: 'octo' })])).toBe('你好@octo');
     expect(formatOutboundBody([markdown('- a'), mention({ target: 'octo' })])).toBe('- a\n\n@octo');
   });
@@ -76,6 +78,9 @@ describe('GitHub mentions come from segments', () => {
     ['a span opened on an earlier line', 'a `\nb` @octo `c`'],
     ['a link destination', '[a](`) @octo `)'],
     ['an address', 'http://example.com/` @octo `'],
+    ['an address before a wide space', 'https://example.com/\u3000` @octo `'],
+    ['an address across a pipe', 'www.example.com/|`` ` @octo ``'],
+    ['an escaped bracket in a label', '[a][b\\]`] @octo `\n\n[b\\]`]: /u'],
     ['an escape', '\\` @octo `'],
     ['table cells', '| a | b |\n|---|---|\n| ` | ` x ` @octo ` |'],
   ])('does not take text for code after %s', (_name, value) => {
@@ -84,7 +89,7 @@ describe('GitHub mentions come from segments', () => {
 
   it('stays fast on long bodies', () => {
     const started = performance.now();
-    for (const part of ['@', '`', '&#0', '](', 'https://', 'a', '``` ', '$<', '//a', 'www.', '](<', 'a|', '<a']) formatOutboundBody(`${part.repeat(60_000 / part.length)} \` @`);
+    for (const part of ['@', '`', '&#0', '](', 'https://', 'a', '``` ', '$<', '//a', 'www.', '](<', 'a|', '<a', '[^1]: ', '[^']) formatOutboundBody(`${part.repeat(60_000 / part.length)} \` @`);
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

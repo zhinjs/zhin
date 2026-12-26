@@ -50,7 +50,7 @@ export function separatedFromMention(text: string): string {
 
 /** GitHub reads no mention right after a word or inside an address. */
 export function needsSpaceBeforeMention(text: string): boolean {
-  return /\w$/.test(text.slice(-1)) || endsInAddress(text);
+  return /[a-z\d]_?$/i.test(text.slice(-2)) || endsInAddress(text);
 }
 
 /** `a@b` is an address, not a mention. The word must not be a character reference such as `&lt`. */
@@ -98,7 +98,7 @@ function codeRanges(body: string): TextRange[] {
     }
     // These may run past a blank line, or hold a fence that is none.
     if (/`{3}|~{3}|\$\$|<(?:[!?]|pre|script|style|textarea)/i.test(line)) return ranges;
-    html ||= /^(?:[^a-z`<]|\[\^[^\]]*\]:)*<[a-z/]/i.test(line);
+    html ||= /<[a-z/]/i.test(line) && /^(?:[^a-z`<]*<|[\s>\d.)*+-]*\[\^)/i.test(line);
     const spans = certain && !html ? lineCodeSpans(line) : undefined;
     if (!spans) certain = false;
     else for (const [start, end] of spans) ranges.push([offset + start, offset + end]);
@@ -128,11 +128,13 @@ function openingFence(line: string): Fence | undefined {
 /** Code spans of one line; undefined when they are not certain. */
 function lineCodeSpans(line: string): TextRange[] | undefined {
   // A table splits its cells before it looks for code, so each cell has to pair its own backticks.
+  const whole = codeSpans(line);
+  if (!whole) return undefined;
   const spans: TextRange[] = [];
   let offset = 0;
   for (const cell of line.split('|')) {
     const inCell = codeSpans(cell);
-    if (!inCell) return codeSpans(line) && [];
+    if (!inCell) return [];
     for (const [start, end] of inCell) spans.push([offset + start, offset + end]);
     offset += cell.length + 1;
   }
@@ -160,12 +162,11 @@ function codeSpans(text: string): TextRange[] | undefined {
 
 /** HTML, math, a footnote, or a link whose destination or label is still open. */
 function canHideBacktick(text: string): boolean {
-  return /\$|\[\^|<(?![\s=\d]|$)|\]\((?![^\s`()<>\\]*\))|\]\[(?![^\]]*\])/.test(text);
+  return /\$|\[\^|<(?![\s=\d]|$)|\]\((?![^\s`()<>\\]*\))|\]\[(?![^\]\\]*\])/.test(text);
 }
 
-/** The last word is a web address, which would take in whatever follows without a space. */
+/** The last word is a web address, which takes in whatever follows; only ASCII white space ends one. */
 function endsInAddress(text: string): boolean {
-  let start = text.length;
-  while (start > 0 && /\S/.test(text[start - 1]!)) start -= 1;
-  return /\/\/|www\./i.test(text.slice(start));
+  const start = Math.max(...[' ', '\t', '\r', '\n'].map(space => text.lastIndexOf(space)));
+  return Math.max(text.lastIndexOf('//'), text.lastIndexOf('www.')) > start;
 }
