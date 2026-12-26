@@ -590,6 +590,18 @@
       "@zhin.js/service-activity-feedback": [
         "./plugins/services/activity-feedback/src/index.ts"
       ],
+      "react": [
+        "./packages/console/ui/node_modules/@types/react/index.d.ts"
+      ],
+      "react/*": [
+        "./packages/console/ui/node_modules/@types/react/*"
+      ],
+      "react-dom": [
+        "./packages/console/ui/node_modules/@types/react-dom/index.d.ts"
+      ],
+      "react-dom/*": [
+        "./packages/console/ui/node_modules/@types/react-dom/*"
+      ],
       "@zhin.js/service-typesafe": [
         "./plugins/services/typesafe/src/index.ts"
       ]

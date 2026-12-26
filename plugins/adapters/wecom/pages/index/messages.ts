@@ -327,4 +327,4 @@ export const WECOM_WORKBENCH_MESSAGES = {
   },
 } as const;
 
-export type WecomWorkbenchMessages = (typeof WECOM_WORKBENCH_MESSAGES)['zh-CN'];
+export type WecomWorkbenchMessages = (typeof WECOM_WORKBENCH_MESSAGES)['zh-CN' | 'en'];

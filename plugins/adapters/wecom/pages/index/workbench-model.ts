@@ -1,7 +1,6 @@
 import { getApiBase } from '@zhin.js/client';
 import type {
   AdapterConsoleConfiguredEndpoint,
-  AdapterConsoleEndpoint,
   AdapterConsoleFieldView,
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
@@ -13,7 +12,10 @@ export const WECOM_ADAPTER_KEY = 'wecom';
 export const WECOM_OPEN_PLATFORM_URL = 'https://work.weixin.qq.com/wework_admin/frame';
 
 export type WecomRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;
-export type WecomRuntimeEndpoint = AdapterConsoleEndpoint & WecomRuntimeView['endpoints'][number];
+export type WecomRuntimeEndpoint = WecomRuntimeView['endpoints'][number] & {
+  readonly startPhase?: 'failed' | 'retrying';
+  readonly startFailure?: Readonly<{ readonly code?: string; readonly message?: string; readonly at?: number }>;
+};
 
 export interface WecomMutationResult {
   readonly saved: true;
@@ -230,7 +232,7 @@ function unmaskedOrEmpty(value: unknown): string {
 }
 
 export function createWecomEditBaseline(
-  endpoint: WecomRuntimeEndpoint,
+  endpoint: Pick<WecomRuntimeEndpoint, 'endpointId' | 'instanceId'>,
   configured?: AdapterConsoleConfiguredEndpoint,
 ): WecomEditBaseline {
   const values = configured?.values ?? {};

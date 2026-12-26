@@ -219,7 +219,7 @@ export interface WorkbenchI18n {
 const translatorFactory = createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } });
 
 export function createEmailTranslator(locale: ConsoleLocale): WorkbenchI18n {
-  const t = translatorFactory(locale);
+  const t = translatorFactory(locale) as IntlTranslator;
   return { locale: t.locale, t };
 }
 

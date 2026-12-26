@@ -74,7 +74,7 @@ export function WeixinAccountForm({
   tokenConfigured,
   idPrefix,
 }: WeixinAccountFormProps) {
-  const locale = useCurrentLocale();
+  const locale = useCurrentLocale() === 'en' ? 'en' : 'zh-CN';
   const msg = WEIXIN_WORKBENCH_MESSAGES[locale];
   const formId = useId();
 

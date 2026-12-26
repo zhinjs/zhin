@@ -62,7 +62,7 @@ const checks = [
   {
     name: 'Type Check',
     command: 'pnpm type-check',
-    description: 'tsc --noEmit（tsconfig.typecheck.json）',
+    description: 'tsc --noEmit（tsconfig.typecheck.json、tsconfig.typecheck-pages.json）',
   },
   {
     name: 'Plugin Runtime Migration Verify',

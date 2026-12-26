@@ -10,6 +10,7 @@ import {
   type AdapterConsoleConnectionTest,
   type AdapterConsoleFieldView,
   type AdapterConsoleStatus,
+  type IntlMessageValues,
 } from '@zhin.js/client';
 
 export type AdapterConsoleRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;
@@ -362,7 +363,7 @@ export function normalizeDriftSummary(raw: unknown): DiscordDriftSummary | undef
   ): DiscordDriftEntry[] => {
     if (!Array.isArray(items)) return [];
     return items
-      .map((item) => {
+      .map((item): DiscordDriftEntry | null => {
         if (typeof item === 'string' && item) return { id: item, kind };
         const entry = asRecord(item);
         const id = asString(entry.id);
@@ -543,7 +544,7 @@ export interface DiscordFormValidationInput {
   readonly values: Readonly<Record<string, string>>;
   readonly originalValues?: Readonly<Record<string, string>>;
   readonly disablePrefix: boolean;
-  readonly t: (zh: string, ...args: readonly (string | number)[]) => string;
+  readonly t: (zh: string, values?: IntlMessageValues) => string;
 }
 
 const VALID_PORT = (raw: string): boolean => {

@@ -1,7 +1,6 @@
 import { getApiBase } from '@zhin.js/client';
 import type {
   AdapterConsoleConfiguredEndpoint,
-  AdapterConsoleEndpoint,
   AdapterConsoleFieldView,
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
@@ -15,7 +14,10 @@ export const FEISHU_OPEN_PLATFORM_URL = 'https://open.feishu.cn/app';
 export const LARK_OPEN_PLATFORM_URL = 'https://open.larksuite.com/app';
 
 export type LarkRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;
-export type LarkRuntimeEndpoint = AdapterConsoleEndpoint & LarkRuntimeView['endpoints'][number];
+export type LarkRuntimeEndpoint = LarkRuntimeView['endpoints'][number] & {
+  readonly startPhase?: 'failed' | 'retrying';
+  readonly startFailure?: Readonly<{ readonly code?: string; readonly message?: string; readonly at?: number }>;
+};
 
 export interface LarkMutationResult {
   readonly saved: true;
@@ -250,7 +252,7 @@ function resolveLogLevel(raw: unknown): LarkSdkLogLevel {
 }
 
 export function createLarkEditBaseline(
-  endpoint: LarkRuntimeEndpoint,
+  endpoint: Pick<LarkRuntimeEndpoint, 'endpointId' | 'instanceId'>,
   configured?: AdapterConsoleConfiguredEndpoint,
 ): LarkEditBaseline {
   const values = configured?.values ?? {};

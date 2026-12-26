@@ -31,7 +31,7 @@ pnpm dev:full   # 启动 examples/full-bot（L4 参考）
 pnpm dev:test   # 启动 examples/test-bot（维护者厨房水槽）
 pnpm build      # turbo 按 basic → packages → plugins 顺序构建全部包
 pnpm test       # 全量 Vitest
-pnpm type-check # tsc --noEmit（tsconfig.typecheck.json）
+pnpm type-check # tsc --noEmit（tsconfig.typecheck.json，适配器页面用 tsconfig.typecheck-pages.json）
 pnpm lint       # ESLint
 ```
 

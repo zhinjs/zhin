@@ -179,7 +179,7 @@ export function MilkyWorkbench({
   initialStageTab,
 }: MilkyWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
-  const locale: ConsoleLocale = localeOverride ?? initialLocale ?? detectedLocale;
+  const locale = (localeOverride ?? initialLocale ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = MILKY_WORKBENCH_MESSAGES[locale];
 
   const hasInitialSnapshot = initialStatus !== undefined

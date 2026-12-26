@@ -95,7 +95,7 @@ export function QqAccountForm({
   replaceLabel,
   idPrefix,
 }: QqAccountFormProps) {
-  const locale = useCurrentLocale();
+  const locale = useCurrentLocale() === 'en' ? 'en' : 'zh-CN';
   const msg = QQ_WORKBENCH_MESSAGES[locale];
   const [copiedUrl, setCopiedUrl] = useState(false);
 

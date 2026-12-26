@@ -385,4 +385,4 @@ export const LARK_WORKBENCH_MESSAGES = {
   },
 } as const;
 
-export type LarkWorkbenchMessages = (typeof LARK_WORKBENCH_MESSAGES)['zh-CN'];
+export type LarkWorkbenchMessages = (typeof LARK_WORKBENCH_MESSAGES)['zh-CN' | 'en'];
