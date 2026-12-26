@@ -2,8 +2,6 @@
 import { computed, ref } from 'vue'
 import { useData } from 'vitepress'
 
-withDefaults(defineProps<{ title?: string }>(), { title: 'zsh' })
-
 const { lang } = useData()
 const isEn = computed(() => lang.value === 'en-US')
 const activeTab = ref(0)
@@ -189,6 +187,18 @@ async function handleCopy() {
 
 .zhin-terminal__tab:hover {
   color: #d7efe2;
+}
+
+.zhin-terminal__tab:focus-visible,
+.zhin-terminal__copy:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .zhin-terminal__tabs {
+    margin-left: 0;
+  }
 }
 
 .zhin-terminal__tab.is-active {

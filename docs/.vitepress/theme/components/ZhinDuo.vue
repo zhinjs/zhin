@@ -78,7 +78,7 @@ const isEn = computed(() => lang.value === 'en-US')
   border: 1.5px solid var(--zhin-glass-border-outer);
   background: var(--zhin-glass-bg);
   background-image:
-    radial-gradient(circle at 0% 0%, rgba(20, 184, 196, 0.16), transparent 48%),
+    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--zhin-c6) 16%, transparent), transparent 48%),
     var(--zhin-glass-sheen);
   -webkit-backdrop-filter: var(--zhin-glass-blur);
   backdrop-filter: var(--zhin-glass-blur);
@@ -87,7 +87,7 @@ const isEn = computed(() => lang.value === 'en-US')
 
 .zhin-duo__col:last-child {
   background-image:
-    radial-gradient(circle at 100% 0%, rgba(139, 92, 246, 0.16), transparent 48%),
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--zhin-c3) 16%, transparent), transparent 48%),
     var(--zhin-glass-sheen);
 }
 
@@ -125,8 +125,8 @@ const isEn = computed(() => lang.value === 'en-US')
   border: 1.5px solid var(--zhin-glass-border);
   background: var(--zhin-glass-bg-strong);
   background-image:
-    radial-gradient(ellipse 60% 100% at 10% 0%, rgba(20, 184, 196, 0.22), transparent 65%),
-    radial-gradient(ellipse 60% 100% at 90% 100%, rgba(139, 92, 246, 0.2), transparent 65%),
+    radial-gradient(ellipse 60% 100% at 10% 0%, color-mix(in srgb, var(--zhin-c6) 22%, transparent), transparent 65%),
+    radial-gradient(ellipse 60% 100% at 90% 100%, color-mix(in srgb, var(--zhin-c3) 20%, transparent), transparent 65%),
     var(--zhin-glass-sheen);
   -webkit-backdrop-filter: var(--zhin-glass-blur);
   backdrop-filter: var(--zhin-glass-blur);
@@ -168,6 +168,26 @@ const isEn = computed(() => lang.value === 'en-US')
   font-weight: 700;
   text-decoration: none !important;
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.zhin-cta-btn:focus-visible {
+  outline: 2.5px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .zhin-duo__col {
+    padding: 18px 16px;
+  }
+  .zhin-cta-banner {
+    padding: 22px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zhin-cta-btn {
+    transition: none;
+  }
 }
 
 .zhin-cta-btn--primary {

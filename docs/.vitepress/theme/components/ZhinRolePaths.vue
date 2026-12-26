@@ -111,10 +111,10 @@ withDefaults(defineProps<{
   transition: opacity 220ms ease;
 }
 
-.role-path:nth-child(1) { --rp-accent: var(--zhin-c1); --rp-bg: rgba(47, 158, 110, 0.22); }
-.role-path:nth-child(2) { --rp-accent: var(--zhin-c6); --rp-bg: rgba(20, 184, 196, 0.22); }
-.role-path:nth-child(3) { --rp-accent: var(--zhin-c2); --rp-bg: rgba(79, 143, 247, 0.22); }
-.role-path:nth-child(4) { --rp-accent: var(--zhin-c3); --rp-bg: rgba(139, 92, 246, 0.22); }
+.role-path:nth-child(1) { --rp-accent: var(--zhin-c1); --rp-bg: color-mix(in srgb, var(--zhin-c1) 20%, transparent); }
+.role-path:nth-child(2) { --rp-accent: var(--zhin-c6); --rp-bg: color-mix(in srgb, var(--zhin-c6) 20%, transparent); }
+.role-path:nth-child(3) { --rp-accent: var(--zhin-c2); --rp-bg: color-mix(in srgb, var(--zhin-c2) 20%, transparent); }
+.role-path:nth-child(4) { --rp-accent: var(--zhin-c3); --rp-bg: color-mix(in srgb, var(--zhin-c3) 20%, transparent); }
 
 .role-path:hover {
   transform: translateY(-6px);
@@ -136,11 +136,15 @@ withDefaults(defineProps<{
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--rp-bg, var(--zhin-c1-bg));
-  color: var(--rp-accent, var(--vp-c-brand));
+  color: color-mix(in srgb, var(--rp-accent, var(--vp-c-brand)) 72%, var(--zhin-ink));
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
+}
+
+.dark .role-path__eyebrow {
+  color: var(--rp-accent, var(--vp-c-brand));
 }
 
 .role-path strong { color: var(--zhin-ink); font-size: 17px; letter-spacing: -0.01em; }
@@ -174,6 +178,10 @@ withDefaults(defineProps<{
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .role-path { transition: none; }
+  .role-path,
+  .role-path::after,
+  .role-path__action > span {
+    transition: none;
+  }
 }
 </style>

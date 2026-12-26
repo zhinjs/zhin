@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useData } from 'vitepress'
+
 interface FeatureItem {
   title: string
   desc: string
 }
+
+const { lang } = useData()
+const isEn = computed(() => lang.value.startsWith('en'))
 
 withDefaults(defineProps<{
   heading?: string
@@ -19,14 +25,14 @@ withDefaults(defineProps<{
   ],
 })
 
-const badges = [
-  'QQ · 微信 · 飞书 · Discord · TG',
+const badges = computed(() => [
+  isEn.value ? 'QQ · WeChat · Lark · Discord · TG' : 'QQ · 微信 · 飞书 · Discord · TG',
   'commands/hello/index.ts → /hello',
   'Gen #1 → Gen #2 · 0ms drop',
   'Sandbox · No Token Needed',
   'console.zhin.dev · Live UI',
   'LLM · Tools · 3-Layer Memory · MCP',
-]
+])
 
 function onCardMove(e: MouseEvent) {
   const el = e.currentTarget as HTMLElement
@@ -157,12 +163,12 @@ function onCardMove(e: MouseEvent) {
   transition: opacity 220ms ease;
 }
 
-.zhin-card:nth-child(6n + 1) { --zhin-accent: var(--zhin-c1); --zhin-accent-bg: var(--zhin-c1-bg); --zhin-accent-glow: rgba(47, 158, 110, 0.24); }
-.zhin-card:nth-child(6n + 2) { --zhin-accent: var(--zhin-c2); --zhin-accent-bg: var(--zhin-c2-bg); --zhin-accent-glow: rgba(79, 143, 247, 0.24); }
-.zhin-card:nth-child(6n + 3) { --zhin-accent: var(--zhin-c3); --zhin-accent-bg: var(--zhin-c3-bg); --zhin-accent-glow: rgba(139, 92, 246, 0.24); }
-.zhin-card:nth-child(6n + 4) { --zhin-accent: var(--zhin-c4); --zhin-accent-bg: var(--zhin-c4-bg); --zhin-accent-glow: rgba(245, 158, 11, 0.24); }
-.zhin-card:nth-child(6n + 5) { --zhin-accent: var(--zhin-c5); --zhin-accent-bg: var(--zhin-c5-bg); --zhin-accent-glow: rgba(236, 95, 143, 0.24); }
-.zhin-card:nth-child(6n + 6) { --zhin-accent: var(--zhin-c6); --zhin-accent-bg: var(--zhin-c6-bg); --zhin-accent-glow: rgba(20, 184, 196, 0.24); }
+.zhin-card:nth-child(6n + 1) { --zhin-accent: var(--zhin-c1); --zhin-accent-glow: color-mix(in srgb, var(--zhin-c1) 22%, transparent); }
+.zhin-card:nth-child(6n + 2) { --zhin-accent: var(--zhin-c2); --zhin-accent-glow: color-mix(in srgb, var(--zhin-c2) 22%, transparent); }
+.zhin-card:nth-child(6n + 3) { --zhin-accent: var(--zhin-c3); --zhin-accent-glow: color-mix(in srgb, var(--zhin-c3) 22%, transparent); }
+.zhin-card:nth-child(6n + 4) { --zhin-accent: var(--zhin-c4); --zhin-accent-glow: color-mix(in srgb, var(--zhin-c4) 22%, transparent); }
+.zhin-card:nth-child(6n + 5) { --zhin-accent: var(--zhin-c5); --zhin-accent-glow: color-mix(in srgb, var(--zhin-c5) 22%, transparent); }
+.zhin-card:nth-child(6n + 6) { --zhin-accent: var(--zhin-c6); --zhin-accent-glow: color-mix(in srgb, var(--zhin-c6) 22%, transparent); }
 
 .zhin-card:hover {
   transform: translateY(-6px);
@@ -191,9 +197,13 @@ function onCardMove(e: MouseEvent) {
   border-radius: 14px;
   border: 1px solid var(--zhin-glass-border);
   color: var(--zhin-accent);
-  background: var(--zhin-accent-glow, var(--zhin-accent-bg));
+  background: var(--zhin-accent-glow);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dark .zhin-card__icon {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .zhin-card:hover .zhin-card__icon {
@@ -255,10 +265,14 @@ function onCardMove(e: MouseEvent) {
   font-family: var(--vp-font-family-mono);
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--zhin-accent);
+  color: color-mix(in srgb, var(--zhin-accent) 72%, var(--zhin-ink));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dark .zhin-card__pill {
+  color: var(--zhin-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

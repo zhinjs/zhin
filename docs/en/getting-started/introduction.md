@@ -51,7 +51,7 @@ Plain definitions live in [Core concepts at a glance](./concepts.md).
 2. **Capabilities are discovered from folders.** Drop a file in `commands/`, `middlewares/`, `tools/`… and it is registered — no long list of registration calls in your entry file.
 3. **No restarts while you code.** Saving a file hot-reloads the bot; if the new code fails to load, the previous version keeps serving (see [Generation lifecycle](../concepts/generation-lifecycle.md) for how it works).
 
-## Where to start
+## Where to start {#demo}
 
 The documentation is organized into three tracks: **Guide**, **Develop**, and **Architecture**.
 
