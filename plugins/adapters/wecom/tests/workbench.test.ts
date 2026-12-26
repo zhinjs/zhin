@@ -416,6 +416,10 @@ describe('wecom workbench SSR, drift normalizers, and endpointKey RPC contract',
     expect(drift.entries[0]?.fields).toEqual(['token', 'encodingAESKey']);
     expect(drift.unverifiedIds).toEqual(['wc-legacy']);
     expect(drift.hasDivergence).toBe(true);
+    const savedOnly = (origin?: string) => normalizeWecomDrift({ authority: 'snapshot',
+      entries: [{ id: 'wc-imported', kind: 'snapshot_only', ...(origin ? { origin } : {}) }] });
+    expect(savedOnly('console').hasDivergence).toBe(false);
+    expect(savedOnly().hasDivergence).toBe(true);
   });
 
   it('sends endpointKey in endpoint.test RPC and invokes endpoint-import / endpoint-writeback', async () => {

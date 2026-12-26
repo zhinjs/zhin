@@ -109,6 +109,8 @@ export interface AdapterConsoleStatusResponse {
 export interface AdapterEndpointDriftEntry {
   id: string;
   kind: 'in_sync' | 'config_only' | 'snapshot_only' | 'changed' | 'unmanaged';
+  /** `console`: added in the Console, or imported and cleared from the file; not drift. */
+  origin?: string;
   fields?: Array<{ path: string; kind: string }>;
 }
 

@@ -607,6 +607,15 @@ describe('ADR 0069: import-and-clear and empty-block single source of truth', ()
       expect(await divergences(adapter)).toEqual([['later', 'config_only']]);
     });
 
+    it('also when the file could not be cleared and the leftover entry is deleted by hand', async () => {
+      const { adapter, configFile } = await fixture({ saved: [saved('old', {})], block: { endpoints: [{ id: 'old' }, { id: 'new' }] } });
+      configFile.clearImportedEndpoints = async () => ({ cleared: false, reason: 'backup-failed: EROFS' });
+      await adapter.importConfigured('new', 1);
+      expect((await adapter.configDrift()).entries).toEqual([]);
+      configFile.block = { endpoints: [{ id: 'old' }] };
+      expect(await divergences(adapter)).toEqual([]);
+    });
+
     it('but written back and then removed from the file is drift again', async () => {
       const { adapter, configFile } = await fixture({ saved: [saved('old', {})], block: { endpoints: [{ id: 'old' }, { id: 'new' }] } });
       clearing(configFile);
