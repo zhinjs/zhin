@@ -496,6 +496,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
     if (selectedId === account.id) setSelectedId(null);
   };
 
+  /** `start: false` keeps the saved enabled state of an account that already exists. */
   const handleImportDrift = async (id: string, start: boolean) => {
     setActionError(null);
     setActionNotice(null);
@@ -842,7 +843,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
                             variant="outline"
                             disabled={driftBusyKey === `import:${item.id}`}
                             aria-busy={driftBusyKey === `import:${item.id}` || undefined}
-                            onClick={() => void handleImportDrift(item.id, item.desiredEnabled ?? true)}
+                            onClick={() => void handleImportDrift(item.id, item.kind === 'config_only')}
                           >
                             {t('导入运行目录')}
                           </Button>

@@ -251,12 +251,7 @@ export function normalizeIcqqDrift(rawInput: unknown): IcqqConfigDriftView {
           .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
           .filter((path): path is string => typeof path === 'string' && path !== '')
       : [];
-    entries.push({
-      id: entry.id,
-      kind,
-      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
-      ...(fields.length ? { fields } : {}),
-    });
+    entries.push({ id: entry.id, kind, ...(fields.length ? { fields } : {}) });
   }
   return {
     ...(typeof rec.configPath === 'string' && rec.configPath ? { configPath: rec.configPath } : {}),

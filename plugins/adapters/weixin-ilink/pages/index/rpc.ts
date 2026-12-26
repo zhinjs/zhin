@@ -209,7 +209,6 @@ export function normalizeWeixinDrift(rawInput: unknown): WeixinConfigDriftView {
     entries.push({
       id: entry.id,
       kind,
-      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
       ...(fields?.length ? { fields } : {}),
     });
   }

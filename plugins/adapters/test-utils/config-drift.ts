@@ -5,7 +5,7 @@ const SECRET = 'plain-secret-0123456789';
 /** An `endpoint-drift` reply built by the Host comparison itself, with every kind of difference. */
 export function endpointDriftReply(): Record<string, unknown> {
   const record = (endpointId: string, config: Record<string, unknown>, origin?: 'console') => ({
-    instanceId: `inst-${endpointId}`, endpointId, desiredEnabled: endpointId !== 'both', config: { id: endpointId, ...config },
+    instanceId: `inst-${endpointId}`, endpointId, desiredEnabled: true, config: { id: endpointId, ...config },
     ...(origin ? { origin } : {}),
   });
   const seed = (endpointId: string, config: Record<string, unknown>) => ({ endpointId, singleton: false, config: { id: endpointId, ...config } });
@@ -19,6 +19,6 @@ export function endpointDriftReply(): Record<string, unknown> {
 /** What the three pages keep of {@link endpointDriftReply}: a Console-added account is no difference; paths, never values. */
 export const expectedDriftEntries = [
   { id: 'only-file', kind: 'config_only' },
-  { id: 'both', kind: 'changed', desiredEnabled: false, fields: ['logLevel', 'password'] },
-  { id: 'only-saved', kind: 'snapshot_only', desiredEnabled: true },
+  { id: 'both', kind: 'changed', fields: ['logLevel', 'password'] },
+  { id: 'only-saved', kind: 'snapshot_only' },
 ];

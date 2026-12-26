@@ -98,8 +98,6 @@ export interface WeixinTestFeedback {
 export interface WeixinConfigDriftEntry {
   readonly id: string;
   readonly kind: 'config_only' | 'snapshot_only' | 'changed';
-  /** Saved enabled intent; absent for an account that is only in the file. */
-  readonly desiredEnabled?: boolean;
   /** Paths of the differing fields (`changed`); the Host never sends values. */
   readonly fields?: readonly string[];
 }

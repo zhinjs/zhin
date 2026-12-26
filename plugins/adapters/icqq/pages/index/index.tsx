@@ -918,6 +918,7 @@ export default function IcqqWorkbenchPage() {
     }
   };
 
+  /** `start: false` keeps the saved enabled state of an account that already exists. */
   const handleImportDrift = async (id: string, start: boolean) => {
     setBusyKey(`import:${id}`);
     try {
@@ -1133,7 +1134,7 @@ export default function IcqqWorkbenchPage() {
                             variant="outline"
                             disabled={busyKey === `import:${item.id}`}
                             aria-busy={busyKey === `import:${item.id}` || undefined}
-                            onClick={() => { void handleImportDrift(item.id, item.desiredEnabled ?? true); }}
+                            onClick={() => { void handleImportDrift(item.id, item.kind === 'config_only'); }}
                           >
                             导入运行目录
                           </Button>

@@ -88,8 +88,6 @@ export interface IpadWechatAccountView {
 export interface IpadWechatDriftEntry {
   readonly id: string;
   readonly kind: 'config_only' | 'snapshot_only' | 'changed';
-  /** Saved enabled intent; absent for an account that is only in the file. */
-  readonly desiredEnabled?: boolean;
   /** Paths of the differing fields (`changed`); the Host never sends values. */
   readonly fields?: readonly string[];
 }
@@ -313,7 +311,6 @@ export function normalizeDrift(raw: unknown): IpadWechatDriftInfo {
     entries.push({
       id: entry.id,
       kind,
-      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
       ...(fields?.length ? { fields } : {}),
     });
   }
