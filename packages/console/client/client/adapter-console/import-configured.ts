@@ -83,8 +83,8 @@ export interface ConfiguredEndpointImporter {
 /**
  * {@link importConfiguredEndpoints} for a page. Each import makes the Console reload the page, which
  * would drop the rest of the batch. The reload waits until the batch ends, even when the user has
- * moved to another Console page meanwhile. After a failure it waits until `acknowledge` (or
- * unmount), so the message naming the imported accounts stays readable.
+ * moved to another Console page meanwhile. After a half-way failure it waits until `acknowledge`
+ * (or unmount), so the message naming the imported accounts stays readable.
  */
 export function useConfiguredEndpointImport(): ConfiguredEndpointImporter {
   const hold = useRef<{ release?: () => void; running: number; failureShown: boolean; mounted: boolean }>(
@@ -110,6 +110,8 @@ export function useConfiguredEndpointImport(): ConfiguredEndpointImporter {
   }, [settle]);
   const run = useCallback(async (request: ConfiguredEndpointImportRequest) => {
     const current = hold.current;
+    // The message of an earlier batch may still keep a reload waiting.
+    const reloadMayWait = current.failureShown;
     if (current.running === 0) {
       // Hold anew before letting go: the Console may have reconnected since the last failure.
       const previous = current.release;
@@ -120,7 +122,9 @@ export function useConfiguredEndpointImport(): ConfiguredEndpointImporter {
     current.running += 1;
     const outcome = await importConfiguredEndpoints(request);
     current.running -= 1;
-    if (outcome.failed) current.failureShown = true;
+    // With nothing imported and nothing waiting (a refused first import, or one that needs the
+    // migration confirmed first) there is no reload to keep back.
+    if (outcome.failed && (outcome.imported.length > 0 || reloadMayWait)) current.failureShown = true;
     settle();
     return outcome;
   }, [settle]);

@@ -41,17 +41,17 @@ describe('importConfiguredEndpoints', () => {
 });
 
 // The hook itself, with React's hooks replaced: refs persist, callbacks run as given.
-const hooks = vi.hoisted(() => ({ cleanups: [] as Array<() => void> }));
+const hooks = vi.hoisted(() => ({ cleanups: [] as Array<() => void>, effects: [] as Array<() => () => void> }));
 vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof import('react')>(),
   useRef: (initial: unknown) => ({ current: initial }),
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
-  useEffect: (effect: () => () => void) => { hooks.cleanups.push(effect()); },
+  useEffect: (effect: () => () => void) => { hooks.effects.push(effect); hooks.cleanups.push(effect()); },
 }));
 
 describe('useConfiguredEndpointImport', () => {
-  afterEach(() => { vi.unstubAllGlobals(); hooks.cleanups.length = 0; });
+  afterEach(() => { vi.unstubAllGlobals(); hooks.cleanups.length = 0; hooks.effects.length = 0; });
 
   async function setup() {
     const release = vi.fn();
@@ -94,6 +94,32 @@ describe('useConfiguredEndpointImport', () => {
     expect(release).toHaveBeenCalledTimes(1); // the first batch's hold, replaced by the second's
     importer.acknowledge();
     expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  it('releases at once when the first import is refused and no reload is waiting', async () => {
+    const { release, importer } = await setup();
+    await importer.run({ targets, expectedRevision: null, importOne: failOn('a') });
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('still waits for the acknowledgement after a StrictMode re-mount', async () => {
+    const { release, importer } = await setup();
+    hooks.cleanups.forEach((cleanup) => cleanup());
+    hooks.effects.forEach((effect) => effect());
+    await importer.run({ targets, expectedRevision: 1, importOne: failOn('b') });
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  it('releases after a half-way failure nobody is there to read', async () => {
+    const { release, importer } = await setup();
+    await importer.run({
+      targets, expectedRevision: 1,
+      importOne: async (input) => {
+        if (input.id === 'b') { hooks.cleanups.forEach((cleanup) => cleanup()); throw new Error('refused'); }
+        return {};
+      },
+    });
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('finishes the batch before the reload when the user leaves the page meanwhile', async () => {
