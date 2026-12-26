@@ -1384,17 +1384,4 @@ describe('github Console RPC compatibility & operations workbench', () => {
     );
     expect(emptyHtml).not.toContain('数据库尚未启动，订阅与 OAuth 数据暂不可用');
   });
-
-  it('does not warn about accounts imported and cleared from the file (endpoint-import-false-drift)', () => {
-    const banner = (origin?: string) => renderToStaticMarkup(
-      React.createElement(PageChromeProvider, { store: createPageChromeStore() }, React.createElement(GithubWorkbenchPage, {
-        initialStatus: {},
-        initialWorkbench: {},
-        initialDrift: { authority: 'snapshot', canWriteback: true,
-          entries: [{ id: 'gh-imported', kind: 'snapshot_only', ...(origin ? { origin } : {}) }] },
-      })),
-    ).includes('YAML 配置与数据库存在差异');
-    expect(banner('console')).toBe(false);
-    expect(banner()).toBe(true);
-  });
 });

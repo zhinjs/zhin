@@ -913,8 +913,9 @@ export function normalizeLarkDrift(raw: unknown): LarkDriftStatus {
           : undefined,
     )
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
-  // Accounts owned by the Console (added there, or imported and cleared from the file) are not drift.
-  const hasDivergence = entries.some((entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'));
+  const hasDivergence = entries.some(
+    (entry) => entry.kind === 'config_only' || entry.kind === 'snapshot_only' || entry.kind === 'changed',
+  );
   return {
     authority,
     entries,

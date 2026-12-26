@@ -435,10 +435,6 @@ describe('lark workbench SSR, region switcher, drift normalizers, and endpointKe
     expect(drift.entries[0]?.fields).toEqual(['logLevel', 'streaming']);
     expect(drift.unverifiedIds).toEqual(['lk-legacy']);
     expect(drift.hasDivergence).toBe(true);
-    const savedOnly = (origin?: string) => normalizeLarkDrift({ authority: 'snapshot',
-      entries: [{ id: 'lk-imported', kind: 'snapshot_only', ...(origin ? { origin } : {}) }] });
-    expect(savedOnly('console').hasDivergence).toBe(false);
-    expect(savedOnly().hasDivergence).toBe(true);
 
     const cnForm = createEmptyLarkForm([], 'websocket', true);
     const switchedGlobal = applyLarkRegionSelection(cnForm, false);
