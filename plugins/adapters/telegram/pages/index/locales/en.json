@@ -181,5 +181,9 @@
   "正在加载 Telegram 工作台…": "Loading Telegram workbench…",
   "操作失败，请重试": "Operation failed, please try again",
   "权限不足或仅只读查看：无法修改账号配置": "Read-only view: account mutations require write permission or persistent runtime store",
-  "最近异常": "Last error"
+  "最近异常": "Last error",
+  "仅存在于数据库": "Database only",
+  "zhin.config.yml 中有 {0} 个账号还没有导入，不会运行。": "{0} account(s) in zhin.config.yml have not been imported and will not run.",
+  "从配置导入": "Import from config",
+  "从配置导入完成": "Imported configured accounts"
 }

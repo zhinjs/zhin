@@ -902,6 +902,12 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
     const items = drift.entries.filter((e) => e.kind === 'config_only' || e.kind === 'changed');
     return items.length > 0 ? items : drift.configOnly;
   }, [drift]);
+  // Accounts added in the Console were never in the file: not a difference to report.
+  const driftSavedOnly = useMemo(
+    () => (drift?.persistedOnly ?? []).filter((entry) => entry.origin !== 'console'),
+    [drift],
+  );
+  const driftCount = driftImportTargets.length + driftSavedOnly.length;
 
   const editorReplacing = Boolean(
     editor && editor.mode === 'edit' && (
@@ -946,6 +952,16 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
               actionDisabled: mutationLocked,
               onAction: () => void handleImportDrift(driftImportTargets[0]!.id, false),
             }
+          : drift?.hasDivergence && driftSavedOnly.length > 0 && canManage
+            ? {
+                tone: 'warning',
+                message: t('账号 {0} 只保存在数据库中，zhin.config.yml 里没有。可写回配置文件，或在不需要时删除账号。', {
+                  0: driftSavedOnly.map((entry) => entry.id).join(', '),
+                }),
+                actionLabel: drift.canWriteback && accounts.length > 0 ? t('写回 zhin.config.yml') : undefined,
+                actionDisabled: mutationLocked,
+                onAction: drift.canWriteback && accounts.length > 0 ? () => void handleWriteback() : undefined,
+              }
           : !canManage && status.fields.length > 0
             ? {
                 tone: 'default',
@@ -1386,12 +1402,12 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
                 <CardHeader>
                   <CardTitle>{t('配置文件漂移与写回同步')}</CardTitle>
                   <CardDescription>
-                    {driftImportTargets.length > 0
-                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', { 0: driftImportTargets.length })
+                    {driftCount > 0
+                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', { 0: driftCount })
                       : t('当前运行时账号与 zhin.config.yml 保持一致，也可主动把持久化账号写回配置文件。')}
                   </CardDescription>
                 </CardHeader>
-                {driftImportTargets.length > 0 ? (
+                {driftCount > 0 ? (
                   <CardContent>
                     <ContentStack gap="tight">
                       {driftImportTargets.map((entry) => (
@@ -1421,6 +1437,12 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
                               </Button>
                             </ContentStack>
                           ) : null}
+                        </ContentStack>
+                      ))}
+                      {driftSavedOnly.map((entry) => (
+                        <ContentStack key={entry.id} direction="row" gap="tight" align="center" justify="between" wrap>
+                          <Badge variant="info"><CodeText>{entry.id}</CodeText></Badge>
+                          <Badge variant="outline">{t('仅存在于数据库')}</Badge>
                         </ContentStack>
                       ))}
                     </ContentStack>

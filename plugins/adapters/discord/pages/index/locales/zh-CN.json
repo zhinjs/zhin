@@ -229,5 +229,7 @@
   "GUILD_MESSAGE_REACTIONS (1024) · 频道表情反应": "GUILD_MESSAGE_REACTIONS (1024) · 频道表情反应",
   "GUILD_VOICE_STATES (128) · 语音频道状态": "GUILD_VOICE_STATES (128) · 语音频道状态",
   "GUILD_PRESENCES (256) · 在线状态 [特权意图]": "GUILD_PRESENCES (256) · 在线状态 [特权意图]",
-  "DIRECT_MESSAGE_REACTIONS (8192) · 私信表情反应": "DIRECT_MESSAGE_REACTIONS (8192) · 私信表情反应"
+  "DIRECT_MESSAGE_REACTIONS (8192) · 私信表情反应": "DIRECT_MESSAGE_REACTIONS (8192) · 私信表情反应",
+  "账号 {0} 只保存在数据库中，zhin.config.yml 里没有。可写回配置文件，或在不需要时删除账号。": "账号 {0} 只保存在数据库中，zhin.config.yml 里没有。可写回配置文件，或在不需要时删除账号。",
+  "仅存在于数据库": "仅存在于数据库"
 }

@@ -4,6 +4,8 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -203,6 +205,7 @@ export function DingtalkWorkbench({
   } | null>(null);
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -571,19 +574,18 @@ export function DingtalkWorkbench({
     setActionNotice(null);
     setDriftBusy(true);
     try {
-      let currentGen = runtime?.generation ?? 0;
-      let currentRev = runtime?.revision ?? null;
-      for (const entry of targets) {
-        const res = (await importDingtalkEndpoint(pluginId, {
-          id: entry.id,
-          start: entry.desiredEnabled ?? false,
-          expectedGeneration: currentGen,
-          expectedRevision: currentRev,
-        })) as { runtime?: { generation?: number; revision?: number | null } } | undefined;
-        if (typeof res?.runtime?.generation === 'number') currentGen = res.runtime.generation;
-        if (res?.runtime?.revision !== undefined) currentRev = res.runtime.revision;
+      const { imported, failed } = await configuredImport.run({
+        targets: targets.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? false })),
+        expectedGeneration: runtime?.generation ?? 0,
+        expectedRevision: runtime?.revision ?? null,
+        importOne: (input) => importDingtalkEndpoint(pluginId, input),
+      });
+      if (failed) {
+        if (imported.length === 0) throw failed.error;
+        setActionError(describePartialEndpointImport(locale, imported, failed.id, errorText(failed.error, msg.genericError)));
+      } else {
+        setActionNotice(msg.driftImportSuccess);
       }
-      setActionNotice(msg.driftImportSuccess);
       await fetchAll({ silent: true });
     } catch (error) {
       if (
@@ -766,7 +768,10 @@ export function DingtalkWorkbench({
           tone: 'destructive',
           message: actionError,
           actionLabel: msg.cancel,
-          onAction: () => setActionError(null),
+          onAction: () => {
+            setActionError(null);
+            configuredImport.acknowledge();
+          },
         }
       : needsMigration
         ? {

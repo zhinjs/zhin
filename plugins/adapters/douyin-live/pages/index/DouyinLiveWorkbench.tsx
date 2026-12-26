@@ -30,6 +30,8 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -189,6 +191,7 @@ export function DouyinLiveWorkbench({
   const [migrationPending, setMigrationPending] = useState<(() => Promise<void>) | null>(null);
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
@@ -550,22 +553,20 @@ export function DouyinLiveWorkbench({
     const execute = async (confirmMigration: boolean) => {
       setDriftBusy(true);
       try {
-        let expectedGeneration = cas.generation;
-        let expectedRevision = cas.revision;
-        for (const [idx, entry] of targets.entries()) {
-          const res = await importDouyinLiveEndpoint(pluginId, {
-            id: entry.id,
-            start: entry.desiredEnabled ?? false,
-            expectedGeneration,
-            expectedRevision,
-            ...(confirmMigration && idx === 0 ? { confirmMigration: true } : {}),
-          });
-          if (res.runtime) {
-            expectedGeneration = res.runtime.generation;
-            expectedRevision = res.runtime.revision;
-          }
+        const { imported, failed } = await configuredImport.run({
+          targets: targets.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? false })),
+          expectedGeneration: cas.generation,
+          expectedRevision: cas.revision,
+          confirmMigration,
+          importOne: (input) => importDouyinLiveEndpoint(pluginId, input),
+        });
+        if (failed) {
+          if (imported.length === 0) throw failed.error;
+          const reason = describeDouyinLiveError(failed.error, locale, msg.driftImportBtn);
+          setRowError(describePartialEndpointImport(locale, imported, failed.id, reason));
+        } else {
+          setActionNotice(msg.driftImportSuccess);
         }
-        setActionNotice(msg.driftImportSuccess);
         await loadAll({ silent: true });
       } finally {
         if (mountedRef.current) setDriftBusy(false);
@@ -737,7 +738,10 @@ export function DouyinLiveWorkbench({
           tone: 'destructive',
           message: rowError,
           actionLabel: msg.cancelBtn,
-          onAction: () => setRowError(null),
+          onAction: () => {
+            setRowError(null);
+            configuredImport.acknowledge();
+          },
         }
       : status.needsMigration && status.canMigrate
         ? {

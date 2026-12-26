@@ -40,6 +40,8 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -292,6 +294,7 @@ export default function GithubWorkbench({
   const [onlySelectedAccountRepos, setOnlySelectedAccountRepos] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
+  const configuredImport = useConfiguredEndpointImport();
   const latestStatusRef = useRef<AdapterConsoleStatusResponse | null>(null);
   latestStatusRef.current = status;
 
@@ -743,22 +746,22 @@ export default function GithubWorkbench({
       if (!currentRuntime || ids.length === 0) return;
 
       setBusyKey('mutate:import');
-      let expectedGeneration = currentRuntime.generation;
-      let expectedRevision = currentRuntime.revision;
-      const imported: string[] = [];
-
       try {
-        for (const [index, id] of ids.entries()) {
-          const res = await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-import', {
-            id,
-            start: false,
-            expectedGeneration,
-            expectedRevision,
-            ...(confirmMigration && index === 0 ? { confirmMigration: true } : {}),
+        const { imported, failed } = await configuredImport.run({
+          targets: ids.map((id) => ({ id, start: false })),
+          expectedGeneration: currentRuntime.generation,
+          expectedRevision: currentRuntime.revision,
+          confirmMigration,
+          importOne: (input) => callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-import', { ...input }),
+        });
+        if (failed) {
+          const action = pickText(locale, '从配置文件导入账号', 'Import accounts from config');
+          const reason = describeConsoleError(failed.error, locale, action);
+          setNotice({
+            kind: 'error',
+            message: imported.length > 0 ? describePartialEndpointImport(locale, imported, failed.id, reason) : reason,
           });
-          imported.push(id);
-          expectedGeneration = res.runtime.generation;
-          expectedRevision = res.runtime.revision;
+          return;
         }
         setNotice({
           kind: 'ok',
@@ -771,24 +774,12 @@ export default function GithubWorkbench({
                   `Imported ${imported.length} accounts from config: ${imported.join(', ')}`,
                 ),
         });
-      } catch (error) {
-        const prefix = imported.length > 0
-          ? pickText(
-              locale,
-              `已导入 ${imported.length} 个账号（${imported.join(', ')}），后续导入失败`,
-              `Imported ${imported.length} account(s) (${imported.join(', ')}) before error`,
-            )
-          : pickText(locale, '从配置文件导入账号', 'Import accounts from config');
-        setNotice({
-          kind: 'error',
-          message: describeConsoleError(error, locale, prefix),
-        });
       } finally {
         await loadAll(false);
         setBusyKey(null);
       }
     },
-    [pluginId, locale, loadAll],
+    [pluginId, locale, loadAll, configuredImport],
   );
 
   const handleImportDrift = (ids: readonly string[]) => {
@@ -1109,7 +1100,10 @@ export default function GithubWorkbench({
         tone: notice.kind === 'error' ? 'destructive' : 'success',
         message: notice.message,
         actionLabel: pickText(locale, '知道了', 'Dismiss'),
-        onAction: () => setNotice(null),
+        onAction: () => {
+          setNotice(null);
+          configuredImport.acknowledge();
+        },
       }
     : null;
 
