@@ -85,7 +85,7 @@ export interface EndpointConfigClearResult {
 /**
  * - `config_only`: in the configuration file, not among the persisted accounts (it does not run);
  * - `snapshot_only`: persisted (and possibly running), not in the configuration file — removed
- *   from it, or (`origin: 'console'`) added in the Console and never written to it;
+ *   from it, or (`origin: 'console'`) added in the Console, or imported and cleared from it (ADR 0069);
  * - `changed`: in both, with different configuration (`fields`).
  */
 export type EndpointConfigDriftKind = 'config_only' | 'snapshot_only' | 'changed';
@@ -106,7 +106,8 @@ export interface EndpointConfigDriftEntry {
   /** Persisted enabled intent (`snapshot_only` / `changed`). */
   readonly desiredEnabled?: boolean;
   /**
-   * `snapshot_only` only: `console` when the account was added in the Console (never in the file).
+   * `snapshot_only` only: `console` when the account was added in the Console, or imported from the
+   * file and cleared from it (ADR 0069).
    * That is not a divergence ({@link isEndpointConfigDivergence}): it is listed so it can be written
    * back, but warnings and the attention inbox leave it out (#1250).
    */
@@ -359,8 +360,9 @@ export function compareEndpointDirectories(seeds: readonly ConfiguredEndpointSee
 
 /**
  * Whether a drift entry is a real divergence between the file and the saved accounts: everything
- * except an account added in the Console that the file never had (`snapshot_only` with
- * `origin: 'console'`). Saved accounts are the authority, so such an account runs as intended.
+ * except an account the file is not supposed to have: added in the Console, or imported and cleared
+ * from the file (`snapshot_only` with `origin: 'console'`). Saved accounts are the
+ * authority, so such an account runs as intended.
  */
 export function isEndpointConfigDivergence(entry: Pick<EndpointConfigDriftEntry, 'kind' | 'origin'>): boolean {
   return !(entry.kind === 'snapshot_only' && entry.origin === 'console');

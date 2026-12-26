@@ -19,9 +19,10 @@ export interface EndpointDesiredRecord {
   readonly config: Readonly<Record<string, unknown>>;
   readonly secretRefs?: Readonly<Record<string, string>>;
   /**
-   * `console`: created through account management (`add`, the Console's 「新增账号」), never seeded
-   * or imported from `zhin.config.yml`. Such an account missing from the file is not configuration
-   * drift (#1250). Absent: seeded / imported from the file, or saved by an older version.
+   * `console`: owned by account management — created there (`add`, the Console's 「新增账号」), or
+   * imported from `zhin.config.yml` by a Host that clears imported entries from the file (ADR 0069).
+   * Such an account missing from the file is not configuration drift (#1250). Absent: the file has
+   * the account (written back, or imported without clearing), or it was saved by an older version.
    */
   readonly origin?: 'console';
 }

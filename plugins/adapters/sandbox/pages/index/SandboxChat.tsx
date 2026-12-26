@@ -179,7 +179,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const traceRef = useRef<AgentTraceSnapshot | null>(null)
     const traceReadOwnerRef = useRef<{
         sessionKey: string; socket: WebSocket | null; controller: AbortController;
-        pending?: Promise<void>; cancelRefresh?: ReturnType<typeof window.setTimeout>;
+        pending?: Promise<void>; cancelRefresh?: number;
     } | null>(null)
     const activeChannelRef = useRef(activeChannel)
     /** The session the person is looking at (read through the ref: socket callbacks outlive renders). */

@@ -95,7 +95,7 @@ export interface TelegramWorkbenchProps {
 
 function summarizeAccountStatus(
   account: TelegramAccountView,
-  t: (zh: string, ...args: readonly unknown[]) => string,
+  t: (zh: string) => string,
 ): {
   readonly badge: ConsoleStatus;
   readonly cardState: AdapterAccountCardState;

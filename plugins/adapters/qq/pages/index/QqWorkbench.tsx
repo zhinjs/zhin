@@ -213,7 +213,7 @@ export function QqWorkbench({
   localeOverride,
 }: QqWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
-  const locale = localeOverride ?? detectedLocale;
+  const locale = (localeOverride ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = QQ_WORKBENCH_MESSAGES[locale];
   const hasInitialSnapshot = initialStatus !== undefined
     || initialProfiles !== undefined

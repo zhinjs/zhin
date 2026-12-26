@@ -363,9 +363,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         const committed = await this.#commit({
           expectedRevision,
           next: () => this.#replace(instanceId, record => {
-            // The file has the account now: missing from it later is drift again (no `origin`).
             const { secretRefs: _previous, origin: _origin, ...rest } = record;
-            return { ...rest, config, ...(secretRefs ? { secretRefs } : {}),
+            return { ...rest, config, ...(secretRefs ? { secretRefs } : {}), ...this.#importedOrigin(),
               desiredEnabled: start === true ? true : record.desiredEnabled, revision: record.revision + 1 };
           }),
           execution: { instanceId, action: start === true ? 'start' : 'update', child: existing, run: async () => {
@@ -385,7 +384,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         Readonly<Record<string, unknown>>;
       await this.#validateConfigurationWithSecrets(config, secretRefs, instanceId, options.signal);
       const record: EndpointDesiredRecord = Object.freeze({ instanceId, canonicalId,
-        endpointId, revision: 1, desiredEnabled: start === true, config, ...(secretRefs ? { secretRefs } : {}) });
+        endpointId, revision: 1, desiredEnabled: start === true, config, ...(secretRefs ? { secretRefs } : {}),
+        ...this.#importedOrigin() });
       const committed = await this.#commit({
         expectedRevision,
         next: () => [...this.#desired(), record],
@@ -395,6 +395,16 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       await this.#clearImportedFromConfig([endpointId], document.revision, options.signal);
       return committed;
     });
+  }
+
+  /**
+   * ADR 0069: importing takes an account out of `zhin.config.yml`, so it is account-managed from that
+   * commit on and its absence from the file is not drift. Marked in the import commit itself, also
+   * when the file then cannot be cleared: deleting the leftover entry by hand finishes the import.
+   * A Host that never clears the file keeps file ownership (no `origin`).
+   */
+  #importedOrigin(): Pick<EndpointDesiredRecord, 'origin'> {
+    return this.#options.configSource?.clearImportedEndpoints ? { origin: 'console' } : {};
   }
 
   /**
@@ -462,8 +472,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       if (index >= 0) entries[index] = written.entry; else entries.push(written.entry);
     }
     options.signal?.throwIfAborted();
-    // The file has these accounts now: like `importConfigured`, drop `origin: 'console'` so that
-    // removing one from the file later is drift again. Dropped before the file write (a saved file
+    // The file has these accounts now: drop `origin: 'console'` so that removing one from the file
+    // later is drift again. Dropped before the file write (a saved file
     // reloads this Adapter instance) and put back if the write certainly did not happen.
     const marked = new Set([...this.#children.values()]
       .filter(child => ids.includes(child.desired.endpointId) && child.desired.origin === 'console')
@@ -1204,7 +1214,9 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (options?.waitForExecution !== false && request.action !== 'start' && request.child?.current?.endpoint && apply) {
       endpointRuntimeOf(request.child.current.endpoint).assertExternalLifecycle('stop');
     }
-    const endpoints = next().map(record => freezeRecord(this.#withKnownAccount(record)));
+    // The first commit imports every startup seed and clears them from the file (below).
+    const seedImport = expectedRevision === null && this.#options.initial.length > 0 ? this.#importedOrigin() : {};
+    const endpoints = next().map(record => freezeRecord({ ...this.#withKnownAccount(record), ...seedImport }));
     assertSnapshot({ revision: expectedRevision ?? 0, endpoints });
     const commitId = randomUUID();
     const commit = Promise.resolve().then(async () => {

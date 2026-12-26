@@ -173,7 +173,7 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 }
 
 export function WeixinIlinkWorkbench() {
-  const locale = useCurrentLocale();
+  const locale = useCurrentLocale() === 'en' ? 'en' : 'zh-CN';
   const msg = WEIXIN_WORKBENCH_MESSAGES[locale];
 
   const [pluginId, setPluginId] = useState<string>('weixin-ilink');

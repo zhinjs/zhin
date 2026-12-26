@@ -4,7 +4,7 @@ import { Button } from '@zhin.js/ui';
 import { sandboxText } from './messages.js';
 import { captureSandboxRequestContext, type SandboxRequestContext } from './sandboxTransport.js';
 import { prependResultPage, readConversationResults, readPendingInteractions, resultDeliveryStatus,
-  type PendingInteraction, type PendingInteractionAnswerer, type RecoveredResultPage } from './conversationRecovery.js';
+  type PendingInteraction, type PendingInteractionAnswerer, type RecoveredResult, type RecoveredResultPage } from './conversationRecovery.js';
 
 export interface ConversationRecoveryProps {
   readonly connectionId: string;
@@ -109,7 +109,7 @@ export default function ConversationRecoveryPanel(props: ConversationRecoveryPro
     return current.results;
   };
 
-  const results = (Array.isArray(page?.results) ? page.results : []).filter(result => resultDeliveryStatus(result) !== 'sent');
+  const results: readonly RecoveredResult[] = (Array.isArray(page?.results) ? page.results : []).filter(result => resultDeliveryStatus(result) !== 'sent');
   if (!pending.length && !results.length && !pendingError && !resultError && !page?.hasMore) return null;
   return <div className="agent-playground-recovery" hidden={props.hidden}>
     {pendingError ? <p role="alert">{pendingError} <Button type="button" size="sm" variant="outline" onClick={() => void reloadPending(true)}>{sandboxText(locale, '重试')}</Button></p> : null}

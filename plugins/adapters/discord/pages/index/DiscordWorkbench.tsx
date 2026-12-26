@@ -17,6 +17,7 @@ import {
   AdapterWorkbenchShell,
   KIT_MESSAGES,
   useTranslations,
+  type IntlMessageValues,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
@@ -122,7 +123,7 @@ export interface DiscordWorkbenchProps {
 function summarizeStatus(
   summary: ConsoleEndpointSummary | undefined,
   runtimeEndpoint: AdapterConsoleRuntimeEndpoint | undefined,
-  t: (zh: string, ...args: readonly (string | number)[]) => string,
+  t: (zh: string, values?: IntlMessageValues) => string,
 ): {
   readonly badge: ConsoleStatus;
   readonly cardState: AdapterAccountCardState;
@@ -175,7 +176,7 @@ function summarizeStatus(
 
 function describeMutationError(
   err: unknown,
-  t: (zh: string, ...args: readonly (string | number)[]) => string,
+  t: (zh: string, values?: IntlMessageValues) => string,
 ): string {
   if (err instanceof PluginRpcError) {
     if (err.code === 'invalid_input') return err.message || t('输入无效，请检查表单字段。');
@@ -1126,11 +1127,6 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
                                 </Badge>
                               ) : null}
                               {selectedTestOutcome.message ? <span>{selectedTestOutcome.message}</span> : null}
-                              {selectedTestOutcome.checkedAt ? (
-                                <span className="text-xs text-muted-foreground">
-                                  {t('检查时间：{0}', { 0: new Date(selectedTestOutcome.checkedAt).toLocaleTimeString() })}
-                                </span>
-                              ) : null}
                             </ContentStack>
                           </AlertDescription>
                         </Alert>

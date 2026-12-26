@@ -1153,7 +1153,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
             menuItems={menuItems}
             metrics={metrics}
             healthySummary={t('Slack 通道运行正常，已准备好收发消息。')}
-            errorMessage={account.lastError?.message || t('连接启动失败，请检查 Token 凭据后重试。')}
+            errorMessage={account.lastErrorMessage || t('连接启动失败，请检查 Token 凭据后重试。')}
             footerMeta={`${account.mode === 'socket' ? 'Socket Mode' : 'Events API'} · ping ${account.clientPingTimeout}ms`}
             secondaryAction={
               cardState === 'error' && canWrite && account.instanceId
