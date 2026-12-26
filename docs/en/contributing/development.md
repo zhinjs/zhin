@@ -31,7 +31,7 @@ pnpm dev:full   # Start examples/full-bot (L4 reference)
 pnpm dev:test   # Start examples/test-bot (maintainer kitchen sink)
 pnpm build      # Turbo builds all packages in order: basic -> packages -> plugins
 pnpm test       # Full Vitest run
-pnpm type-check # tsc --noEmit (tsconfig.typecheck.json)
+pnpm type-check # tsc --noEmit (tsconfig.typecheck.json; adapter pages use tsconfig.typecheck-pages.json)
 pnpm lint       # ESLint
 ```
 

@@ -394,7 +394,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                     }
                     prev = prev.previousSibling
                 }
-                const parent = current.parentNode
+                const parent: Node | null = current.parentNode
                 if (!parent || parent === editor) return true
                 if (parent.nodeType === Node.ELEMENT_NODE) {
                     const tag = (parent as HTMLElement).tagName

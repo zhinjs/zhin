@@ -153,7 +153,7 @@ export function DingtalkWorkbench({
   localeOverride,
 }: DingtalkWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
-  const locale = localeOverride ?? detectedLocale;
+  const locale = localeOverride ?? (detectedLocale === 'en' ? 'en' : 'zh-CN');
   const msg = DINGTALK_WORKBENCH_MESSAGES[locale];
   const guideFieldId = useId();
 

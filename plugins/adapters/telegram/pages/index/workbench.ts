@@ -29,7 +29,7 @@ export interface WorkbenchI18n {
 const translatorFactory = createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } });
 
 export function createTelegramTranslator(locale: ConsoleLocale): WorkbenchI18n {
-  const t = translatorFactory(locale);
+  const t = translatorFactory(locale) as IntlTranslator;
   return { locale: t.locale, t };
 }
 
@@ -45,6 +45,7 @@ export type TelegramMode = 'polling' | 'webhook';
 export interface TelegramAccountView {
   readonly id: string;
   readonly instanceId?: string;
+  readonly desiredEnabled: boolean;
   readonly configuredValues: Readonly<Record<string, string>>;
   readonly mode: TelegramMode;
   readonly webhookDomain: string;
@@ -426,6 +427,7 @@ export function buildAccountViews(
     list.push({
       id,
       ...(cfg?.instanceId ?? rt?.instanceId ? { instanceId: cfg?.instanceId ?? rt?.instanceId } : {}),
+      desiredEnabled: rt?.desiredEnabled ?? running,
       configuredValues,
       mode,
       webhookDomain: configuredValues['webhook.domain'] ?? '',

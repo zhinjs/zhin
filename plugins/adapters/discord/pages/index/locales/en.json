@@ -76,7 +76,6 @@
   "连通通过": "Connected",
   "连通异常": "Unreachable",
   "延迟 {0} ms": "{0} ms",
-  "检查时间：{0}": "Checked at: {0}",
   "进入会话": "Open Chat",
   "编辑配置": "Edit Bot",
   "编辑": "Edit",

@@ -24,6 +24,8 @@ import {
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
   type AdapterWorkbenchAlert,
+  type IntlMessageValues,
+  type IntlTranslator,
 } from '@zhin.js/client';
 import {
   Alert,
@@ -119,7 +121,7 @@ interface KookMergedAccount {
 function summarizeStatus(
   summary: ConsoleEndpointSummary | undefined,
   runtimeEndpoint: AdapterConsoleRuntimeEndpoint | undefined,
-  t: (zh: string, ...args: readonly (string | number)[]) => string,
+  t: (zh: string, values?: IntlMessageValues) => string,
 ): {
   readonly badge: ConsoleStatus;
   readonly cardState: AdapterAccountCardState;
@@ -166,7 +168,7 @@ function summarizeStatus(
 
 function describeMutationError(
   err: unknown,
-  t: (zh: string, ...args: readonly (string | number)[]) => string,
+  t: (zh: string, values?: IntlMessageValues) => string,
 ): string {
   if (err instanceof PluginRpcError) {
     if (err.code === 'invalid_input') return err.message || t('输入无效，请检查表单字段。');
@@ -242,7 +244,7 @@ export default function KookWorkbench({
   const t = useMemo(() => createTranslator({
     'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN },
     en: { ...KIT_MESSAGES.en, ...localeEn },
-  })(locale), [locale]);
+  })(locale) as IntlTranslator, [locale]);
 
   const hasInitialSnapshot = initialStatus !== undefined
     || initialEndpoints !== undefined

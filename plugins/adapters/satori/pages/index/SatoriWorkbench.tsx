@@ -153,7 +153,7 @@ export function SatoriWorkbench({
   initialStageTab,
 }: SatoriWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
-  const locale: ConsoleLocale = localeOverride ?? initialLocale ?? detectedLocale;
+  const locale = (localeOverride ?? initialLocale ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = SATORI_WORKBENCH_MESSAGES[locale];
 
   const hasInitialSnapshot = initialStatus !== undefined

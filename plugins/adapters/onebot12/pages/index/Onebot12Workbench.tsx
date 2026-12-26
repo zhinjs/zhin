@@ -22,6 +22,7 @@ import {
   AdapterWorkbenchShell,
   KIT_MESSAGES,
   createTranslator,
+  type IntlTranslator,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -155,7 +156,7 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
   const locale = props.localeOverride ?? detectedLocale;
-  const translator = useMemo(() => createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } })(locale), [locale]);
+  const translator = useMemo(() => createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } })(locale) as IntlTranslator, [locale]);
   const t = useCallback((zh: string, ...values: readonly (string | number)[]) => {
     if (values.length === 0) return translator(zh);
     const map: Record<string, string | number> = {};

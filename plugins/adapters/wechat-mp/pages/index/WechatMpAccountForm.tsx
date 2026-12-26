@@ -96,7 +96,7 @@ export function WechatMpAccountForm({
   localeOverride,
 }: WechatMpAccountFormProps) {
   const detectedLocale = useCurrentLocale();
-  const locale = localeOverride ?? detectedLocale;
+  const locale = localeOverride ?? (detectedLocale === 'en' ? 'en' : 'zh-CN');
   const msg = WECHAT_MP_WORKBENCH_MESSAGES[locale];
   const [copiedField, setCopiedField] = useState<'url' | 'token' | 'aes' | null>(null);
   const [generatorError, setGeneratorError] = useState<string | null>(null);

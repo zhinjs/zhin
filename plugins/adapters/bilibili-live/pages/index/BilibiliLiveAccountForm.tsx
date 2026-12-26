@@ -83,7 +83,7 @@ export function BilibiliLiveAccountForm({
   localeOverride,
 }: BilibiliLiveAccountFormProps) {
   const detectedLocale = useCurrentLocale();
-  const locale = localeOverride ?? detectedLocale;
+  const locale = localeOverride ?? (detectedLocale === 'en' ? 'en' : 'zh-CN');
   const msg = BILIBILI_LIVE_WORKBENCH_MESSAGES[locale];
 
   const [rawCookieInput, setRawCookieInput] = useState('');
