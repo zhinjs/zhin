@@ -867,6 +867,7 @@ describe('ICQQ bespoke Console page contract & helpers', () => {
       expect(forbiddenNative.test(content), `${file} contains a forbidden native HTML control`).toBe(false);
       expect(offScaleSpacing.test(content), `${file} contains forbidden 0.5 spacing`).toBe(false);
       for (const match of content.matchAll(relativeImport)) {
+        if (/^\.\/locales\/[\w-]+\.json$/u.test(match[1]!)) continue;
         expect(match[1]!.endsWith('.js'), `${file} relative import "${match[1]}" must use .js`).toBe(true);
       }
     }
