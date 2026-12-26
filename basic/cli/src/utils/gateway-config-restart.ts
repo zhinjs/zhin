@@ -7,7 +7,7 @@
 import { join } from 'node:path';
 import { findConfigFile, loadRuntimeEnvironmentLayers } from '@zhin.js/gateway/project';
 import { DEFAULT_HTTP_PORT } from '@zhin.js/http';
-import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/kernel';
+import { createEnvironmentLookup, environmentReferencesIn, expandEnvironmentValue } from '@zhin.js/kernel';
 import { createConfigDocument, parseStartOptions } from '@zhin.js/runtime/config';
 import { describeGatewayRestart, gatewayRestartCommand } from './process-manager.js';
 
@@ -47,7 +47,10 @@ export async function pendingGatewayPort(
     const { environment } = parseStartOptions(gateway.args);
     // `.env` layers win over the process environment in the gateway too (`resolveHttpConfig`).
     const layers = typeof port === 'string' ? await loadRuntimeEnvironmentLayers(root, environment) : undefined;
-    raw = expandEnvironmentValue(port, createEnvironmentLookup(layers?.environments?.[environment], {}));
+    const overlay = layers?.environments?.[environment] ?? {};
+    // Checked before expanding: `${VAR:-8068}` would otherwise yield its default.
+    if (environmentReferencesIn(port).some(({ variable }) => overlay[variable] === undefined)) return undefined;
+    raw = expandEnvironmentValue(port, createEnvironmentLookup(overlay, {}));
   } catch {
     return undefined;
   }

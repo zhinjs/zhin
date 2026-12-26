@@ -220,7 +220,7 @@ describe('zhin status: a saved http.port the running gateway does not serve yet'
     expect((await status(root)).stdout).toContain('http.port 已改为 8443，网关仍在监听 8086；');
   });
 
-  it.each([['8086'], ['0'], ['${ZHIN_TEST_UNDEFINED_PORT}'], ['[broken']])('stays quiet for http.port: %s', async (port) => {
+  it.each([['8086'], ['0'], ['${ZHIN_TEST_UNDEFINED_PORT}'], ['${ZHIN_TEST_UNDEFINED_PORT:-8069}'], ['[broken']])('stays quiet for http.port: %s', async (port) => {
     gateway.info = running;
     gateway.reply = healthy;
     const root = await project();

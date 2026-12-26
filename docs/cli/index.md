@@ -249,7 +249,7 @@ zhin config check [--fix] [--json] [--strict]
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 成功：已保存并生效（或无需生效）；读取成功；`--offline` 已保存（尚未在运行中的 Host 生效） |
-| `3` | 已保存，部分配置需重启后生效；输出列出这些配置项和重启命令：`http.port` 等网关启动时读取的配置用 `zhin restart --gateway`，其余用 `zhin restart` |
+| `3` | 已保存，部分配置需重启后生效；输出列出这些配置项和重启命令：`http.port` 等网关启动时读取的配置用 `zhin restart --gateway`，其余用 `zhin restart`；`gateway.*` 由网关自动重新读取，会注明无需重启 |
 | `4` | 版本冲突：配置已被其他地方修改，未保存；输出最新值（已打码；Schema 无法证明安全的分支，如 `if`/`not`/`contains`、嵌套 `$id`、非本地 `$ref`，整体打码） |
 | `5` | 校验失败（含插件声明写入被拒）：未保存时输出字段路径；配置已保存但生效前校验失败时也返回 `5`，请用 `zhin config get` 核对 |
 | `6` | 结果未知：写请求已发出但未收到确定回执（含网关 502/504 等非权威错误），或已保存但生效结果未确认。附带 `requestId` / `expectedRevision`；请先 `zhin config get` 核对，**不要直接重试** |
