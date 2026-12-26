@@ -1,5 +1,6 @@
 ---
 "@zhin.js/command": patch
+"@zhin.js/components": patch
 "@zhin.js/runtime": patch
 "@zhin.js/plugin-group-suite": patch
 ---
