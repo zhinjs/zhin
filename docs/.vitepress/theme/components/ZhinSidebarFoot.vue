@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useData } from 'vitepress'
 
-const { isDark, lang } = useData()
+const { lang } = useData()
 const isEn = computed(() => lang.value === 'en-US')
 </script>
 
@@ -45,6 +45,13 @@ const isEn = computed(() => lang.value === 'en-US')
 
 .zhin-side-foot__repo:hover {
   color: var(--vp-c-brand-dark);
+}
+
+.zhin-side-foot__repo:focus-visible,
+.zhin-side-foot__meta a:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .dark .zhin-side-foot__repo:hover {

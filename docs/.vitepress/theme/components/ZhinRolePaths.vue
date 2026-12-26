@@ -111,10 +111,10 @@ withDefaults(defineProps<{
   transition: opacity 220ms ease;
 }
 
-.role-path:nth-child(1) { --rp-accent: var(--zhin-c1); --rp-bg: rgba(47, 158, 110, 0.22); }
-.role-path:nth-child(2) { --rp-accent: var(--zhin-c6); --rp-bg: rgba(20, 184, 196, 0.22); }
-.role-path:nth-child(3) { --rp-accent: var(--zhin-c2); --rp-bg: rgba(79, 143, 247, 0.22); }
-.role-path:nth-child(4) { --rp-accent: var(--zhin-c3); --rp-bg: rgba(139, 92, 246, 0.22); }
+.role-path:nth-child(1) { --rp-accent: var(--zhin-c1); --rp-bg: color-mix(in srgb, var(--zhin-c1) 20%, transparent); }
+.role-path:nth-child(2) { --rp-accent: var(--zhin-c6); --rp-bg: color-mix(in srgb, var(--zhin-c6) 20%, transparent); }
+.role-path:nth-child(3) { --rp-accent: var(--zhin-c2); --rp-bg: color-mix(in srgb, var(--zhin-c2) 20%, transparent); }
+.role-path:nth-child(4) { --rp-accent: var(--zhin-c3); --rp-bg: color-mix(in srgb, var(--zhin-c3) 20%, transparent); }
 
 .role-path:hover {
   transform: translateY(-6px);

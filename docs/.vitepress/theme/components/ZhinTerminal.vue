@@ -2,8 +2,6 @@
 import { computed, ref } from 'vue'
 import { useData } from 'vitepress'
 
-withDefaults(defineProps<{ title?: string }>(), { title: 'zsh' })
-
 const { lang } = useData()
 const isEn = computed(() => lang.value === 'en-US')
 const activeTab = ref(0)

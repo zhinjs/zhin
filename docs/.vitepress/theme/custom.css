@@ -190,6 +190,8 @@
 
 /* 导航栏背景与毛玻璃放在 ::before，避免嵌套 backdrop-filter 阻断 .VPMenu 下拉模糊 */
 .VPNavBar {
+  position: relative;
+  isolation: isolate;
   background: transparent !important;
 }
 
@@ -337,7 +339,21 @@ button {
 }
 
 .vp-doc [class*='language-'] pre {
-  padding: 18px 20px;
+  padding: 18px 0;
+}
+
+.vp-doc .vp-code-group [class*='language-'] {
+  margin-top: 0;
+  border-top: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.vp-doc .vp-code-group .tabs {
+  border: 1px solid var(--zhin-line);
+  border-bottom: none;
+  border-top-left-radius: 10px;
+  border-top-right-radius: 10px;
 }
 
 .vp-doc [class*='language-'] .line.highlighted {
@@ -396,7 +412,7 @@ button {
 
 .vp-doc table {
   display: block;
-  width: 100%;
+  width: fit-content;
   max-width: 100%;
   overflow-x: auto;
   border-collapse: separate;
@@ -439,32 +455,42 @@ button {
 }
 
 .vp-doc .custom-block {
-  border-radius: 10px;
+  border-radius: 14px;
   border: 1px solid var(--zhin-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.dark .vp-doc .custom-block {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .vp-doc .custom-block.info {
-  border-color: var(--zhin-c2);
+  border-color: color-mix(in srgb, var(--zhin-c2) 28%, transparent);
+  border-left: 3px solid var(--zhin-c2);
   background: var(--zhin-c2-bg);
 }
 
 .vp-doc .custom-block.tip {
-  border-color: var(--vp-c-brand-lighter);
+  border-color: color-mix(in srgb, var(--zhin-c1) 28%, transparent);
+  border-left: 3px solid var(--zhin-c1);
   background: var(--zhin-c1-bg);
 }
 
 .vp-doc .custom-block.warning {
-  border-color: var(--zhin-c4);
+  border-color: color-mix(in srgb, var(--zhin-c4) 32%, transparent);
+  border-left: 3px solid var(--zhin-c4);
   background: var(--zhin-c4-bg);
 }
 
 .vp-doc .custom-block.danger {
-  border-color: var(--zhin-c5);
+  border-color: color-mix(in srgb, var(--zhin-c5) 30%, transparent);
+  border-left: 3px solid var(--zhin-c5);
   background: var(--zhin-c5-bg);
 }
 
 .vp-doc .custom-block.details {
-  border-color: var(--zhin-c6);
+  border-color: color-mix(in srgb, var(--zhin-c6) 28%, transparent);
+  border-left: 3px solid var(--zhin-c6);
   background: var(--zhin-c6-bg);
 }
 
@@ -536,10 +562,12 @@ button {
   background: var(--vp-c-bg-soft);
 }
 
+.VPSidebarItem .item:hover .link > .text,
 .VPSidebarItem .item:hover > .text {
   color: var(--vp-c-brand-dark);
 }
 
+.dark .VPSidebarItem .item:hover .link > .text,
 .dark .VPSidebarItem .item:hover > .text {
   color: var(--vp-c-brand-light);
 }
@@ -552,13 +580,41 @@ button {
   background: linear-gradient(90deg, var(--zhin-c1-bg), var(--zhin-c2-bg));
 }
 
+.VPSidebarItem.is-active > .item .link > .text,
 .VPSidebarItem.is-active > .item > .text {
   color: var(--vp-c-brand-darker);
   font-weight: 600;
 }
 
+.dark .VPSidebarItem.is-active > .item .link > .text,
 .dark .VPSidebarItem.is-active > .item > .text {
   color: var(--vp-c-brand-lighter);
+}
+
+/* 移动端导航抽屉与侧边栏：液态玻璃连贯性 */
+.VPNavScreen {
+  background: var(--zhin-glass-bg-strong) !important;
+  -webkit-backdrop-filter: var(--zhin-glass-blur);
+  backdrop-filter: var(--zhin-glass-blur);
+}
+
+@media (max-width: 959px) {
+  .VPSidebar {
+    background: var(--zhin-glass-bg-strong) !important;
+    -webkit-backdrop-filter: var(--zhin-glass-blur);
+    backdrop-filter: var(--zhin-glass-blur);
+  }
+}
+
+/* 右侧目录大纲：极光渐变指示条 */
+.VPDocAsideOutline .content {
+  border-left-color: var(--zhin-line);
+}
+
+.VPDocAsideOutline .outline-marker {
+  width: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--zhin-c1), var(--zhin-c6));
 }
 
 /* 折叠分组头：更小、更克制 */
@@ -574,43 +630,27 @@ button {
   color: var(--zhin-ink-2);
 }
 
-/* 导航下拉：液态玻璃浮层 */
+/* 导航下拉：液态玻璃浮层（VitePress 1.6 DOM: .VPFlyout > .menu > .VPMenu > .items > .VPMenuLink > .link） */
 
-.VPMenu .menu {
-  border-radius: 14px;
-  border: 1px solid var(--zhin-glass-border-outer);
-  background: var(--zhin-glass-bg-strong);
+.VPMenu {
+  border-radius: 14px !important;
+  border: 1px solid var(--zhin-glass-border-outer) !important;
+  background: var(--zhin-glass-bg-strong) !important;
   -webkit-backdrop-filter: var(--zhin-glass-blur);
   backdrop-filter: var(--zhin-glass-blur);
-  box-shadow: var(--zhin-glass-shadow);
+  box-shadow: var(--zhin-glass-shadow) !important;
 }
 
-.VPMenu .menu-item {
+.VPMenuLink .link {
   border-radius: 8px;
 }
 
-.VPMenu .menu-item:hover {
+.VPMenuLink .link:hover {
   color: var(--vp-c-brand-dark);
 }
 
-.dark .VPMenu .menu-item:hover {
+.dark .VPMenuLink .link:hover {
   color: var(--vp-c-brand-light);
-}
-
-/* 移动端：内容区不贴边，表格可横滑 */
-
-@media (max-width: 768px) {
-  .vp-doc .container .content {
-    padding: 0 18px;
-  }
-
-  .zhin-section,
-  .zhin-duo-section,
-  .role-paths,
-  .zhin-terminal-wrap {
-    padding-left: 0;
-    padding-right: 0;
-  }
 }
 
 /* 页面底部留白 */
@@ -641,13 +681,20 @@ button {
   z-index: 79;
   right: 16px;
   bottom: 16px;
-  padding: 6px 10px;
-  border: 1px solid var(--vp-c-divider);
+  padding: 6px 12px;
+  border: 1px solid var(--zhin-glass-border-outer);
   border-radius: 999px;
-  background: var(--vp-c-bg);
+  background: var(--zhin-glass-bg-strong);
+  -webkit-backdrop-filter: var(--zhin-glass-blur-sm);
+  backdrop-filter: var(--zhin-glass-blur-sm);
   color: var(--vp-c-text-2);
   font-size: 12px;
   cursor: pointer;
+}
+
+.docs-insights-settings:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
 }
 
 .docs-insights-consent p {

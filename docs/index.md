@@ -4,10 +4,7 @@ layout: home
 
 <ZhinHero tagline="用 TypeScript 写一次，让你的 Bot 同时跑在 QQ、微信、飞书、钉钉、Discord、Telegram 等 20+ 平台。文件即能力、跨平台 JSX 互动卡片、Generation 热重载、按需 AI Agent —— 浏览器里一站管理。" />
 
-<ZhinTerminal>
-<b>$</b> npm create zhin-app my-bot -- -y && cd my-bot && pnpm dev<br>
-<span>✔ Bot 已启动 —— 打开终端里的 Console 链接即可在沙盒开聊（无需平台账号或模型 Key）</span>
-</ZhinTerminal>
+<ZhinTerminal />
 
 <ZhinRolePaths heading="从眼下的需求开始" intro="不用先学完整套概念，挑一个目标直接动手。" :items="[
   { eyebrow: '单文件起步', title: '10 行跑起来', description: '一个 plugin.ts 写命令，不要配置文件、数据库或模型 Key。', href: '/getting-started/#start-simple', action: '看 10 行示例' },
