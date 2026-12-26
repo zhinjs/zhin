@@ -167,8 +167,8 @@ describe('createEndpointCommands uses actual owned Adapter persistence', () => {
     expect(await commands.add.execute(f.commandContext({ params: { id: 'bot' }, args: ['token=synthetic', 'ghost=x'] }))).toContain('未声明'); expect(f.repository.compareAndSet).not.toHaveBeenCalled();
     await commands.add.execute(f.commandContext({ params: { id: 'bot' }, args: ['token=synthetic'] }));
     const duplicate = await commands.add.execute(f.commandContext({ params: { id: 'bot' }, args: ['token=another-secret'] }));
-    expect(await commands.add.execute(f.commandContext({ locale: 'en', params: { id: 'bot' }, args: ['token=another-secret'] }))).toBe('Account ID "bot" already exists. Choose another ID.');
-    expect(duplicate).toBe('账号 ID「bot」已存在，请换一个 ID。'); expect(duplicate).not.toContain('another-secret'); expect(f.repository.compareAndSet).toHaveBeenCalledTimes(1);
+    expect(await commands.add.execute(f.commandContext({ locale: 'en', params: { id: 'bot' }, args: ['token=another-secret'] }))).toBe('Account ID "bot" already exists. Check the account list or choose another ID.');
+    expect(duplicate).toBe('账号 ID「bot」已存在，请核对账号清单或换一个 ID。'); expect(duplicate).not.toContain('another-secret'); expect(f.repository.compareAndSet).toHaveBeenCalledTimes(1);
   });
   it('uses operation locale and verified mounted command hints without claiming an unbound command entry', async () => {
     const f = await accountRuntimeFixture(), commands = createEndpointCommands(demoSpec, defineCommand), paths: string[] = [];

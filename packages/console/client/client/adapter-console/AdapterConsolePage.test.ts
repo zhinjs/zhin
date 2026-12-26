@@ -178,10 +178,10 @@ describe('shared runtime Adapter page production handlers', () => {
     const f = fixture(); vi.stubGlobal('navigator', { languages: ['en-US'] }); f.h.unmount();
     const g = harness(); const current = g.exports.captureAdapterConsoleContext!() as () => boolean; const base = fetch;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => String(init?.body ?? '').includes('.endpoint-start')
-      ? new Response(JSON.stringify({ success: false, code: 'invalid_input', error: '账号 ID 已存在，请换一个 ID' }), { status: 400, headers: { 'content-type': 'application/json' } }) : base(url, init)));
+      ? new Response(JSON.stringify({ success: false, code: 'invalid_input', error: '账号 ID 已存在，请核对账号清单或换一个 ID' }), { status: 400, headers: { 'content-type': 'application/json' } }) : base(url, init)));
     g.mount(() => g.exports.AdapterConsoleSession!({ adapterKey: 'icqq', isCurrent: current })); await g.settle();
     await g.toggle('启动').onClick(); await g.settle();
-    expect(g.text()).toContain('This account ID already exists. Choose another ID.'); g.unmount();
+    expect(g.text()).toContain('This account ID already exists. Check the account list or choose another ID.'); g.unmount();
   });
 
   it('explains a rejected save inside the edit dialog but not failures from before it opened', async () => {

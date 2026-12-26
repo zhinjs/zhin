@@ -8,7 +8,7 @@
     "runtimeRemoved": "账号「{id}」删除配置已保存，正在取消并关闭目标连接；请在 Console 查看执行状态。",
     "runtimeFailed": "账号操作未能完成，请检查输入或查看 Console。",
     "runtimeUnknown": "账号提交结果未知，请刷新 Console 核实状态，勿重复提交。",
-    "runtimeIdTaken": "账号 ID「{id}」已存在，请换一个 ID。",
+    "runtimeIdTaken": "账号 ID「{id}」已存在，请核对账号清单或换一个 ID。",
     "runtimeConflict": "账号配置已变化，请刷新 Console 后再操作。",
     "runtimeNotFound": "账号「{id}」不存在。",
     "credential": "敏感字段",

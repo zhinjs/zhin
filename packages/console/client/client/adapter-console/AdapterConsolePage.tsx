@@ -110,7 +110,7 @@ function formatMutationError(error: unknown, locale: ConsoleLocale): string {
     if (error.code === 'commit_unknown') return t(locale, '提交结果尚未确认，请刷新核实，不要重复提交。');
     const detail = error.message?.trim();
     // Host 对重复 ID 的固定说明（adapter-runtime-console.ts）；其余原因原样显示。
-    if (detail === '账号 ID 已存在，请换一个 ID') return t(locale, '账号 ID 已存在，请换一个 ID');
+    if (detail === '账号 ID 已存在，请核对账号清单或换一个 ID') return t(locale, '账号 ID 已存在，请核对账号清单或换一个 ID');
     if (detail) return detail;
     if (error.code === 'invalid_input') return t(locale, '输入无效，请检查账号字段。');
     if (error.code === 'forbidden') return t(locale, '没有此操作的权限。');

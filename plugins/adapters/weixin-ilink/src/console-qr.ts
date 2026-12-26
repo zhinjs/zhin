@@ -92,7 +92,7 @@ function resolveAvailableEndpointId(
   if (requestedId?.trim()) {
     const trimmed = requestedId.trim();
     if (existing.has(trimmed)) {
-      throw new PluginConsoleRpcError('conflict', `账号标识「${trimmed}」已存在，请换一个 ID 或使用「重新扫码」`);
+      throw new PluginConsoleRpcError('conflict', `账号标识「${trimmed}」已存在，请核对账号清单或换一个 ID 或使用「重新扫码」`);
     }
     return trimmed;
   }

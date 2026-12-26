@@ -194,7 +194,7 @@
     "读取连接状态": "Read connection status",
     "账号": "Accounts",
     "账号 ID": "Account ID",
-    "账号 ID 已存在，请换一个 ID": "This account ID already exists. Choose another ID.",
+    "账号 ID 已存在，请核对账号清单或换一个 ID": "This account ID already exists. Check the account list or choose another ID.",
     "账号 ID 格式不正确": "Invalid account ID format",
     "账号清单已变化，请刷新后重新操作。": "The account list has changed. Refresh before continuing.",
     "账号清单已变化，请取消编辑后重新打开。": "The account list has changed. Cancel and reopen the editor.",

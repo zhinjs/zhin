@@ -85,7 +85,7 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
     expect(f.repository.compareAndSet).not.toHaveBeenCalled();
     const original = f.request({ id: 'bot', values: { token: 'synthetic' } }); await add.handler(original, call);
     await expect(add.handler(original, call)).rejects.toMatchObject({ code: 'conflict' });
-    await expect(add.handler(f.request({ id: 'bot', values: { token: 'another' } }), call)).rejects.toMatchObject({ code: 'invalid_input', message: '账号 ID 已存在，请换一个 ID' });
+    await expect(add.handler(f.request({ id: 'bot', values: { token: 'another' } }), call)).rejects.toMatchObject({ code: 'invalid_input', message: '账号 ID 已存在，请核对账号清单或换一个 ID' });
     await expect(add.handler(f.request({ expectedGeneration: 1, id: 'another', values: { token: 'synthetic' } }), call)).rejects.toMatchObject({ code: 'conflict' });
     expect(f.repository.compareAndSet).toHaveBeenCalledTimes(1);
   });
