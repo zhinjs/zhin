@@ -97,12 +97,12 @@ export interface WeixinTestFeedback {
 
 export interface WeixinConfigDriftEntry {
   readonly id: string;
-  readonly kind: 'missing_in_directory' | 'missing_in_config' | 'changed';
+  readonly kind: 'config_only' | 'snapshot_only' | 'changed';
+  /** Paths of the differing fields (`changed`); the Host never sends values. */
   readonly fields?: readonly string[];
 }
 
 export interface WeixinConfigDriftView {
-  readonly inSync: boolean;
   readonly configPath?: string;
   readonly canImport: boolean;
   readonly canWriteback: boolean;

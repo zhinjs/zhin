@@ -1,3 +1,5 @@
+import type { IcqqConfigDriftEntry, IcqqConfigDriftView } from './types.js';
+
 export class PluginRpcError extends Error {
   constructor(
     message: string,
@@ -229,6 +231,34 @@ export function describeError(error: unknown, fallbackContext: string): string {
   }
   if (error instanceof Error && error.message) return `${fallbackContext}：${error.message}`;
   return `${fallbackContext}：发生未知错误`;
+}
+
+const DRIFT_KINDS: ReadonlySet<IcqqConfigDriftEntry['kind']> = new Set(['config_only', 'snapshot_only', 'changed']);
+
+/** `endpoint-drift` reply: configuration file accounts versus persisted accounts. */
+export function normalizeIcqqDrift(rawInput: unknown): IcqqConfigDriftView {
+  const rec = (rawInput && typeof rawInput === 'object' ? rawInput : {}) as Record<string, unknown>;
+  const entries: IcqqConfigDriftEntry[] = [];
+  for (const item of Array.isArray(rec.entries) ? rec.entries : []) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    const kind = entry.kind as IcqqConfigDriftEntry['kind'];
+    if (typeof entry.id !== 'string' || !entry.id || !DRIFT_KINDS.has(kind)) continue;
+    // Added in the Console and never in the file: runs as intended, not a difference.
+    if (kind === 'snapshot_only' && entry.origin === 'console') continue;
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields
+          .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
+          .filter((path): path is string => typeof path === 'string' && path !== '')
+      : [];
+    entries.push({ id: entry.id, kind, ...(fields.length ? { fields } : {}) });
+  }
+  return {
+    ...(typeof rec.configPath === 'string' && rec.configPath ? { configPath: rec.configPath } : {}),
+    canImport: rec.canImport === true,
+    canWriteback: rec.canWriteback === true,
+    entries,
+  };
 }
 
 export function formatDurationMs(ms: number): string {

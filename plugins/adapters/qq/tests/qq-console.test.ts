@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginConsoleRpcError, rootPluginId, type PluginConsoleRpcCall } from 'zhin.js';
-import { AdapterManagementError } from 'zhin.js/adapter';
+import { AdapterManagementError, type EndpointSecretResolver } from 'zhin.js/adapter';
 import { createAdapterHarness } from '../../test-utils/endpoint.js';
+import { createEndpointSecretResolver } from '../../../../packages/im/zhin/src/instance/runtime-endpoints/config-source.js';
 import { MemoryDesiredRepository } from '../../test-utils/desired-repository.js';
 import definition from '../adapters/qq/index.js';
 import { cancelQqConsoleBind, completeQqConsoleBind, startQqConsoleBind } from '../src/qq-console.js';
 import { createQqRuntimeState, type QqRuntimeState } from '../src/qq-runtime-state.js';
 import { createQqConsoleRpc } from '../src/console.js';
-import { buildSavePayload, emptyQqFormValues, formValuesFromAccount, mergeQqAccounts, normalizeQqProfiles, normalizeQqStatus } from '../pages/index/rpc.js';
+import { buildSavePayload, emptyQqFormValues, formValuesFromAccount, mergeQqAccounts, normalizeQqProfiles, normalizeQqStatus, presetsForQqKind } from '../pages/index/rpc.js';
+import { resolveQqIntents } from '../src/qq-intents.js';
 import type { QqEndpointSavePort } from '../src/qq-endpoint-write.js';
 import type { QqBindCallbacks } from '../src/qq-bind-flow.js';
 
@@ -16,9 +18,9 @@ vi.mock('../src/qq-bind-flow.js', () => ({ startQqBindFlow: startFlow }));
 const fixtures: Awaited<ReturnType<typeof createAdapterHarness>>[] = [];
 beforeEach(() => { startFlow.mockReset(); startFlow.mockReturnValue(vi.fn()); });
 afterEach(async () => { for (const f of fixtures.splice(0)) await f.stop(); });
-async function fixture() {
+async function fixture(secrets?: EndpointSecretResolver) {
   const repository = new MemoryDesiredRepository();
-  const runtime = await createAdapterHarness(definition, { id: 'deferred', appid: 'synthetic-placeholder', secret: 'synthetic-placeholder' }, { name: 'qq', repository });
+  const runtime = await createAdapterHarness(definition, { id: 'deferred', appid: 'synthetic-placeholder', secret: 'synthetic-placeholder' }, { name: 'qq', repository, ...(secrets ? { secrets } : {}) });
   fixtures.push(runtime); await runtime.start(); runtime.open();
   const revision = runtime.adapter.revision;
   const save: QqEndpointSavePort = vi.fn(config => runtime.adapter.add(revision, { endpointId: config.id, config: { ...config } }, { waitForExecution: false }));
@@ -170,6 +172,77 @@ describe('QQ console RPC exact runtime admission', () => {
     expect(update({ streamProxyServerName: 'new.example' }).values).toEqual({ 'streamProxy.port': '443', 'streamProxy.serverName': 'new.example' });
     expect(update({})).toMatchObject({ values: {} }); expect(update({})).not.toHaveProperty('intents');
   });
+  it('fills the form with the same default intents the adapter subscribes to', () => {
+    for (const kind of ['public', 'private'] as const) {
+      expect(presetsForQqKind(kind)).toEqual(resolveQqIntents({ botKind: kind }));
+      expect(presetsForQqKind(kind)).toContain('GUILD_MESSAGE_REACTIONS');
+    }
+    expect(emptyQqFormValues().intents).toEqual(resolveQqIntents({}));
+  });
+  it('replaces the credentials without touching the other fields, keeping environment references and unset intents', async () => {
+    const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({}));
+    const references = { webhookPath: '${QQ_PATH}', mode: '${QQ_MODE}', sandbox: '${QQ_SANDBOX}', logLevel: '${QQ_LOG}', botKind: '${QQ_KIND}',
+      commandPrefix: '${QQ_PREFIX}', accessTokenUrl: '${QQ_TOKEN_URL}', streamProxy: { port: '${QQ_PROXY_PORT}', serverName: 'gateway.example' } };
+    vi.spyOn(f.adapter as unknown as { validateConfiguration(): void }, 'validateConfiguration').mockImplementation(() => {});
+    await f.adapter.add(f.adapter.revision, { endpointId: 'bot-refs', config: { id: 'bot-refs', appid: '${QQ_APP_ID}', secret: 'synthetic-secret', streamingIntervalMs: 900, ...references } });
+    const open = async () => formValuesFromAccount(mergeQqAccounts(normalizeQqStatus(await rpc.methods.get('status')!.handler({}, f.call)),
+      normalizeQqProfiles(await rpc.methods.get('qq-endpoint-profiles')!.handler({}, f.call)), [])[0]!);
+    const replace = async (change: Partial<ReturnType<typeof emptyQqFormValues>>) => {
+      const original = await open();
+      await rpc.methods.get('qq-endpoint-save')!.handler(buildSavePayload('replace', { ...original, ...change },
+        { generation: 1, revision: f.adapter.revision }, f.adapter.list()[0]!.instanceId, original) as never, f.call);
+      return f.repository.snapshot!.endpoints[0]!;
+    };
+    const before = f.repository.snapshot!.endpoints[0]!;
+    const rotated = await replace({ secret: 'synthetic-new-secret' });
+    expect(rotated.instanceId).not.toBe(before.instanceId);
+    expect(rotated.secretRefs).toEqual(before.secretRefs); expect(Object.keys(rotated.secretRefs ?? {})).toHaveLength(9);
+    expect(rotated.config).toEqual({ ...before.config, secret: 'synthetic-new-secret' });
+    // Changed and cleared fields are written; the rest is still kept.
+    const { sandbox: _sandbox, ...kept } = before.secretRefs!;
+    const edited = await replace({ secret: 'synthetic-newer-secret', sandbox: true, streamingIntervalMs: '' });
+    expect(edited.secretRefs).toEqual(kept); expect(edited.config).toMatchObject({ sandbox: true, secret: 'synthetic-newer-secret' });
+    expect(edited.config).not.toHaveProperty('streamingIntervalMs');
+    const rekinded = await replace({ secret: 'synthetic-secret', botKind: 'private', intents: [...presetsForQqKind('private')] });
+    expect(rekinded.config).toMatchObject({ botKind: 'private', intents: resolveQqIntents({ botKind: 'private' }) });
+  });
+  it('keeps the outage notice and, for the same bot, the profile that the page does not show', async () => {
+    const f = await fixture(), save = createQqConsoleRpc(createQqRuntimeState(), () => ({})).methods.get('qq-endpoint-save')!;
+    vi.spyOn(f.adapter as unknown as { validateConfiguration(): void }, 'validateConfiguration').mockImplementation(() => {});
+    const hidden = { notify: { adapter: 'icqq', endpoint: 'main', id: '${QQ_NOTIFY}' }, nickname: 'synthetic', profile: { bio: 'about' } };
+    await f.adapter.add(f.adapter.revision, { endpointId: 'bot', config: { id: 'bot', appid: '10001', secret: 'synthetic-secret', botKind: 'private', ...hidden } });
+    const replace = async (values: Record<string, unknown>, intents?: string[]) => {
+      await save.handler(f.request({ operation: 'replace', instanceId: f.adapter.list()[0]!.instanceId, id: 'bot', values, ...(intents ? { intents } : {}) }), f.call);
+      return f.repository.snapshot!.endpoints[0]!;
+    };
+    const rotated = await replace({ appid: '10001', secret: 'synthetic-new' }, []);
+    expect(rotated.config).toEqual({ id: 'bot', appid: '10001', secret: 'synthetic-new', botKind: 'private', nickname: 'synthetic', profile: { bio: 'about' }, notify: { adapter: 'icqq', endpoint: 'main' } });
+    expect(rotated.secretRefs).toEqual({ 'notify.id': '${QQ_NOTIFY}' });
+    const other = await replace({ appid: '10002', secret: 'synthetic-other' });
+    expect(other.config).toMatchObject({ notify: { adapter: 'icqq' } }); expect(other.config).not.toHaveProperty('nickname'); expect(other.config).not.toHaveProperty('profile');
+  });
+  it('clears the streaming interval when an edit empties it', async () => {
+    const f = await fixture(), save = createQqConsoleRpc(createQqRuntimeState(), () => ({})).methods.get('qq-endpoint-save')!;
+    const original = { ...emptyQqFormValues(), id: 'bot', appid: '10001', secret: 'synthetic-secret', streamingIntervalMs: '900' };
+    const cas = () => ({ generation: 1, revision: f.adapter.revision });
+    await save.handler(buildSavePayload('add', original, cas()) as never, f.call);
+    expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBe(900);
+    // As the server receives it, after JSON: a typo must be refused, not read as an empty field.
+    const typo = JSON.parse(JSON.stringify(buildSavePayload('update', { ...original, streamingIntervalMs: '800ms' }, cas(), f.adapter.list()[0]!.instanceId, original))) as never;
+    await expect(save.handler(typo, f.call)).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBe(900);
+    await save.handler(buildSavePayload('update', { ...original, streamingIntervalMs: '' }, cas(), f.adapter.list()[0]!.instanceId, original) as never, f.call);
+    expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBeUndefined();
+  });
+  it('clears a saved command prefix when a replacement goes back to the inherited one', async () => {
+    const f = await fixture(), save = createQqConsoleRpc(createQqRuntimeState(), () => ({})).methods.get('qq-endpoint-save')!;
+    const original = { ...emptyQqFormValues(), id: 'bot', appid: '10001', secret: 'synthetic-secret', prefixMode: 'custom' as const, commandPrefix: '#' };
+    const cas = () => ({ generation: 1, revision: f.adapter.revision });
+    await save.handler(buildSavePayload('add', original, cas()) as never, f.call);
+    await save.handler(buildSavePayload('replace', { ...original, appid: '10002', prefixMode: 'inherit' }, cas(), f.adapter.list()[0]!.instanceId, original) as never, f.call);
+    expect(f.repository.snapshot!.endpoints[0]!.config).toMatchObject({ appid: '10002' });
+    expect(f.repository.snapshot!.endpoints[0]!.config).not.toHaveProperty('commandPrefix');
+  });
   it('names the taken ID when an account is added or renamed onto an existing one', async () => {
     const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({})), save = rpc.methods.get('qq-endpoint-save')!;
     const add = (id: string, appid: string) => save.handler(f.request({ operation: 'add', id, values: { appid, secret: 'synthetic-secret' } }), f.call);
@@ -225,7 +298,27 @@ describe('QQ console RPC exact runtime admission', () => {
     }), f.call) as { saved: boolean };
     expect(replacedRef.saved).toBe(true);
     const savedRef = f.repository.snapshot?.endpoints.find((ep) => ep.endpointId === 'bot-ref-renamed' && !ep.removed);
-    expect(savedRef?.secretRefs).toEqual({ secret: 'QQ_APP_SECRET' });
+    expect(savedRef?.secretRefs).toEqual({ secret: '${QQ_APP_SECRET}' });
     expect(savedRef?.config).toMatchObject({ appid: '20002' });
+  });
+  it('saves an AppSecret given as ${VAR} so the instance resolver accepts it, on add and on replace', async () => {
+    const env: Record<string, string> = { QQ_SECRET: 'synthetic-env-secret', QQ_ROTATED: 'synthetic-rotated-secret' };
+    const expand = (value: string) => value.replace(/\$\{(\w+)\}/gu, (_match, name: string) => env[name] ?? '');
+    const f = await fixture(createEndpointSecretResolver(expand)), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({}));
+    const save = rpc.methods.get('qq-endpoint-save')!;
+    const values = { appid: '10001', mode: 'websocket' };
+    await expect(save.handler(f.request({ operation: 'add', id: 'bot-env', values: { ...values, secret: ' ${QQ_SECRET} ' } }), f.call)).resolves.toMatchObject({ saved: true });
+    expect(f.repository.snapshot?.endpoints[0]?.secretRefs).toEqual({ secret: '${QQ_SECRET}' });
+    const { instanceId } = f.adapter.list()[0]!;
+    await expect(save.handler(f.request({ operation: 'replace', instanceId, id: 'bot-env', values: { ...values, secret: '${QQ_ROTATED}' } }), f.call)).resolves.toMatchObject({ saved: true });
+    expect(f.repository.snapshot?.endpoints[0]?.secretRefs).toEqual({ secret: '${QQ_ROTATED}' });
+    const stored = JSON.stringify(f.repository.writes);
+    for (const secret of Object.values(env)) expect(stored).not.toContain(secret);
+
+    // An unset variable is refused by name, and nothing is written.
+    const writes = f.repository.writes.length;
+    await expect(save.handler(f.request({ operation: 'add', id: 'bot-unset', values: { ...values, secret: '${QQ_UNSET}' } }), f.call))
+      .rejects.toMatchObject({ code: 'invalid_configuration', message: expect.stringContaining('QQ_UNSET') });
+    expect(f.repository.writes).toHaveLength(writes);
   });
 });

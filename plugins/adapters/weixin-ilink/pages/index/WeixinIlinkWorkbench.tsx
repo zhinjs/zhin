@@ -631,14 +631,15 @@ export function WeixinIlinkWorkbench() {
     await loadAll({ silent: true });
   };
 
-  const handleImportDrift = async (id: string) => {
+  /** `start: false` keeps the saved enabled state of an account that already exists. */
+  const handleImportDrift = async (id: string, start: boolean) => {
     const cas = casFields();
     if (!cas) return;
     setBusyKey(`import:${id}`);
     try {
       await callPluginRpc<unknown>(pluginId, 'endpoint-import', {
         id,
-        start: true,
+        start,
         ...cas,
       });
       pushNotice('ok', `${msg.driftImport}: ${id}`);
@@ -684,7 +685,7 @@ export function WeixinIlinkWorkbench() {
 
   const writebackCandidateIds = useMemo(
     () => drift.entries
-      .filter(entry => entry.kind === 'missing_in_config' || entry.kind === 'changed')
+      .filter(entry => entry.kind === 'snapshot_only' || entry.kind === 'changed')
       .map(entry => entry.id),
     [drift.entries],
   );
@@ -1473,7 +1474,7 @@ export function WeixinIlinkWorkbench() {
         }
         extraSlot={
           <>
-            {!drift.inSync && drift.entries.length > 0 ? (
+            {drift.entries.length > 0 ? (
               <Disclosure
                 summary={msg.driftSummary.replace('{count}', String(drift.entries.length))}
                 description={drift.configPath ? msg.driftConfigPath.replace('{path}', drift.configPath) : undefined}
@@ -1485,27 +1486,27 @@ export function WeixinIlinkWorkbench() {
                       <div className="zhin-ilink-pills">
                         <CodeText>{item.id}</CodeText>
                         <Badge variant="warning">
-                          {item.kind === 'missing_in_directory'
+                          {item.kind === 'config_only'
                             ? msg.driftOnlyConfig
-                            : item.kind === 'missing_in_config'
+                            : item.kind === 'snapshot_only'
                               ? msg.driftOnlyDir
                               : msg.driftChangedFields.replace('{fields}', item.fields?.join(', ') ?? '')}
                         </Badge>
                       </div>
                       <div className="zhin-ilink-row-actions">
-                        {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (status.canManage || drift.canImport) ? (
+                        {(item.kind === 'config_only' || item.kind === 'changed') && (status.canManage || drift.canImport) ? (
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             disabled={busyKey === `import:${item.id}`}
                             aria-busy={busyKey === `import:${item.id}` || undefined}
-                            onClick={() => void handleImportDrift(item.id)}
+                            onClick={() => void handleImportDrift(item.id, item.kind === 'config_only')}
                           >
                             {msg.driftImport}
                           </Button>
                         ) : null}
-                        {(item.kind === 'missing_in_config' || item.kind === 'changed') && (status.canManage || drift.canWriteback) ? (
+                        {(item.kind === 'snapshot_only' || item.kind === 'changed') && (status.canManage || drift.canWriteback) ? (
                           <Button
                             type="button"
                             size="sm"

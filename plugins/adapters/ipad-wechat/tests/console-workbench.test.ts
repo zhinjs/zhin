@@ -508,35 +508,27 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(normalizeStatus({}).configured).toEqual([]);
 
     expect(normalizeDrift(null)).toEqual({
-      inSync: true,
-      hasDrift: false,
       canImport: false,
       canWriteback: false,
       entries: [],
     });
     expect(normalizeDrift({
-      inSync: false,
       configPath: 'zhin.config.yml',
       canImport: true,
       canWriteback: true,
-      entries: [{ id: 'ipad-1', kind: 'changed', fields: ['apiUrl', 'commandPrefix'] }],
+      entries: [{ id: 'ipad-1', kind: 'changed', fields: [{ path: 'apiUrl', sensitive: false }, { path: 'commandPrefix', sensitive: false }] }],
     })).toEqual({
-      inSync: false,
-      hasDrift: true,
       configPath: 'zhin.config.yml',
       canImport: true,
       canWriteback: true,
       entries: [{ id: 'ipad-1', kind: 'changed', fields: ['apiUrl', 'commandPrefix'] }],
     });
     expect(normalizeDrift({
-      hasDrift: true,
-      entries: [{ id: 'ipad-legacy', state: 'missing_in_config' }],
+      entries: [{ id: 'ipad-legacy', kind: 'snapshot_only' }, { id: 'ipad-unknown', kind: 'missing_in_config' }],
     })).toEqual({
-      inSync: false,
-      hasDrift: true,
       canImport: false,
       canWriteback: false,
-      entries: [{ id: 'ipad-legacy', kind: 'missing_in_config' }],
+      entries: [{ id: 'ipad-legacy', kind: 'snapshot_only' }],
     });
 
     const status = normalizeStatus({
