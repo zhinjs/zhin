@@ -2,7 +2,7 @@ import { fetchPublicMediaBytes } from '@zhin.js/kernel';
 import { jsx, renderToHtml } from '@zhin.js/jsx';
 import { CardHeader, Row, StatChip } from '@zhin.js/components';
 import type { Locale } from 'zhin.js/i18n';
-import { CARD_THEME, cardShell, elevatedCard } from './card-layout.js';
+import { cardShell, cardThemeFor, elevatedCard, type CardSkinName } from './card-layout.js';
 import { messages as t } from './i18n.js';
 
 /** What one successful check-in looks like; names and avatars are member data. */
@@ -36,15 +36,14 @@ function shortName(name: string): string {
   return letters.length > NAME_LIMIT ? `${letters.slice(0, NAME_LIMIT - 1).join('')}…` : name;
 }
 
-const T = CARD_THEME;
 const AVATAR_SIZE = 56;
 
 /** The initial shows when there is no picture. */
-function avatar(name: string, src: string | undefined) {
+function avatar(name: string, src: string | undefined, palette: ReturnType<typeof cardThemeFor>['palette']) {
   const initial = [...name.trim()][0]?.toUpperCase() ?? '·';
   const circle = `width:${AVATAR_SIZE}px;height:${AVATAR_SIZE}px;border-radius:50%`;
   return jsx('div', {
-    style: `position:relative;${circle};flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${T.accentMem};color:#fff;font-size:24px;font-weight:700`,
+    style: `position:relative;${circle};flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${palette.accentMem};color:${palette.onAccent};font-size:24px;font-weight:700`,
     children: [
       jsx('span', { children: initial }),
       src ? jsx('div', { style: `position:absolute;left:0;top:0;${circle};background:url(${src}) center/cover` }) : null,
@@ -53,14 +52,20 @@ function avatar(name: string, src: string | undefined) {
 }
 
 /** `avatar` is a data URL from {@link embedAvatar}. */
-export async function buildCheckinHtml(receipt: CheckinReceipt, avatarImage: string | undefined, locale?: Locale): Promise<string> {
+export async function buildCheckinHtml(
+  receipt: CheckinReceipt,
+  avatarImage: string | undefined,
+  locale?: Locale,
+  skin?: CardSkinName,
+): Promise<string> {
+  const T = cardThemeFor(skin).palette;
   const { base, bonus, points, streak, total } = receipt;
   const chip = (label: string, value: string, accent: string) => jsx(StatChip, { label, value, accent });
   return renderToHtml(cardShell(elevatedCard([
     jsx(CardHeader, {
       title: shortName(receipt.name),
       subtitle: t(locale)('cardCheckinOrder', { order: receipt.order }),
-      avatar: avatar(receipt.name, avatarImage),
+      avatar: avatar(receipt.name, avatarImage, T),
     }),
     jsx('div', {
       style: 'display:flex;flex-direction:row;align-items:baseline;gap:10px;margin:4px 0 12px',
@@ -80,5 +85,5 @@ export async function buildCheckinHtml(receipt: CheckinReceipt, avatarImage: str
         chip(t(locale)('cardCheckinTotal'), t(locale)('cardCheckinDays', { days: total }), T.accentDisk),
       ],
     }),
-  ])));
+  ]), undefined, skin));
 }

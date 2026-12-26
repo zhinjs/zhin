@@ -52,4 +52,15 @@ describe('check-in card', () => {
     expect(result.text).toContain('签到成功');
     expect(result.receipt).toBeUndefined();
   });
+
+  it('renders named card skins (cyber-neon, editorial) and falls back safely on aurora', async () => {
+    const cyberHtml = await buildCheckinHtml(receipt, undefined, 'zh-CN', 'cyber-neon');
+    expect(cyberHtml).toContain('#060914');
+    expect(cyberHtml).toContain('rgba(56,189,248,0.26)');
+    expect(cyberHtml).toContain('color:#06101c');
+
+    const editorialHtml = await buildCheckinHtml(receipt, undefined, 'zh-CN', 'editorial');
+    expect(editorialHtml).toContain('#fffdf9');
+    expect(editorialHtml).not.toContain('backdrop-filter');
+  });
 });

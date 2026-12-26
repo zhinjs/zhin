@@ -430,6 +430,7 @@ outline: [2, 3]
 | `menuStyle.subtitle` | string | 否 | — | 菜单副标题。 |
 | `menuStyle.accentColor` | string | 否 | — | 六位十六进制强调色；无效值使用渲染器默认值。 |
 | `menuStyle.backgroundImage` | string | 否 | — | HTTP(S) 图片或 PNG/JPEG/WebP data URL；不支持的值使用渲染器默认值。 |
+| `menuStyle.skin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | 否 | — | 指令菜单卡片的视觉皮肤预设（默认 aurora）。 |
 | `mcp` | object | 否 | — | 把 Bot 工具公开为 MCP Server。 |
 | `mcp.enabled` | boolean \| string | 否 | — | — |
 | `mcp.path` | string \| null | 否 | — | — |
@@ -2571,10 +2572,11 @@ _该 Schema 没有声明字段。_
 
 [`plugins/utils/group-suite/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/group-suite/schema.json)
 
-> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；仅全局（其余字段可在适配器 / 账号层覆盖）: `keywordReply`、`teachAllowRegex`、`welcomeConversations`、`ephemeralKeywords`；会话层字段: `welcomeMessage`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`joinRequestTtlMs`、`basePointsMin`、`basePointsMax`、`streakBonus`、`streakCap`、`rankSize`、`teachMaxPerGroup`、`teachCooldownMs`、`teachPageSize`；群内自助: `welcomeMessage`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`rankSize`、`teachCooldownMs`、`teachPageSize`
+> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；仅全局（其余字段可在适配器 / 账号层覆盖）: `keywordReply`、`teachAllowRegex`、`welcomeConversations`、`ephemeralKeywords`；会话层字段: `welcomeMessage`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`joinRequestTtlMs`、`basePointsMin`、`basePointsMax`、`streakBonus`、`streakCap`、`rankSize`、`teachMaxPerGroup`、`teachCooldownMs`、`teachPageSize`、`cardSkin`；群内自助: `welcomeMessage`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`rankSize`、`teachCooldownMs`、`teachPageSize`、`cardSkin`
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
+| `group-suite.cardSkin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | 否 | `"aurora"` | 签到、群统计与日报卡片的视觉皮肤预设 |
 | `group-suite.keywordReply` | boolean | 否 | `false` | 开启后按词库自动回复匹配的消息（只能在全局修改） |
 | `group-suite.basePointsMin` | number | 否 | `10` | 每次签到随机获得的基础积分下限 |
 | `group-suite.basePointsMax` | number | 否 | `30` | 每次签到随机获得的基础积分上限 |

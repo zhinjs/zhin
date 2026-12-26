@@ -6,8 +6,8 @@ import { groupSuiteConfigFor, type GroupSuiteConfig } from '../../src/config.js'
 import { resolveGroupSuiteRuntime } from '../../src/runtime-state.js';
 import { flushStatsBuffer, queryStats, resolveGroupId } from '../../src/stats-lib.js';
 import { buildStatsRankReportData } from '../../src/stats-data.js';
-import { buildStatsRankHtml, STATS_REPORT_CANVAS } from '../../src/stats-card.js';
-import { CARD_WIDTH } from '../../src/card-layout.js';
+import { buildStatsRankHtml } from '../../src/stats-card.js';
+import { CARD_WIDTH, cardThemeFor } from '../../src/card-layout.js';
 import { todayStr, resolveSender } from '../../src/shared-runtime.js';
 
 export default defineCommand<GroupSuiteConfig, SendContent, Message>({
@@ -20,12 +20,13 @@ export default defineCommand<GroupSuiteConfig, SendContent, Message>({
     const runtime = resolveGroupSuiteRuntime(context);
     await flushStatsBuffer(runtime);
     const stats = await queryStats(resolveGroupId(context.input), todayStr(), runtime);
+    const cfg = groupSuiteConfigFor(context, context.input);
     const data = buildStatsRankReportData(stats, t(context.locale)('statsTodayGroup'),
-      groupSuiteConfigFor(context, context.input).rankSize, resolveSender(context.input).id);
+      cfg.rankSize, resolveSender(context.input).id);
     return segment.html({
-      html: await buildStatsRankHtml(data, context.locale),
+      html: await buildStatsRankHtml(data, context.locale, cfg.cardSkin),
       width: CARD_WIDTH,
-      backgroundColor: STATS_REPORT_CANVAS,
+      backgroundColor: cardThemeFor(cfg.cardSkin).palette.canvas,
       fileName: 'group-stats.png',
     });
   },

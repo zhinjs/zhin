@@ -218,6 +218,24 @@ it('applies safe appearance settings from root configuration without changing te
   const invalid = await index.dispatch({ input: '帮助', commandPrefix: '', snapshot: bad });
   expect((invalid.value as { data: { html: string } }).data.html).not.toContain('javascript:');
   expect((invalid.value as { data: { html: string } }).data.html).not.toContain('display:none');
+
+  const cyber = await index.dispatch({
+    input: '帮助',
+    commandPrefix: '',
+    snapshot: { ...snapshot, config: new Map([[snapshot.root, { menuStyle: { skin: 'cyber-neon' } }]]) },
+  });
+  const cyberHtml = (cyber.value as { data: { html: string } }).data.html;
+  expect(cyberHtml).toContain('#060914');
+  expect(cyberHtml).toContain('--accent:#38bdf8');
+
+  const editorial = await index.dispatch({
+    input: '帮助',
+    commandPrefix: '',
+    snapshot: { ...snapshot, config: new Map([[snapshot.root, { menuStyle: { skin: 'editorial' } }]]) },
+  });
+  const editorialHtml = (editorial.value as { data: { html: string } }).data.html;
+  expect(editorialHtml).toContain('#fffdf9');
+  expect(editorialHtml).not.toContain('backdrop-filter');
 });
 
 it('uses copied page data for an asynchronous Root presenter without executing catalog commands', async () => {

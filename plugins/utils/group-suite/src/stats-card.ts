@@ -11,19 +11,21 @@ import {
 import {
   CARD_THEME,
   cardShell,
+  cardThemeFor,
   elevatedCard,
   formatCount,
+  type CardSkinName,
 } from "./card-layout.js";
 import type { MyStatsReportData, StatsRankReportData } from "./stats-data.js";
 
 export const STATS_REPORT_CANVAS = CARD_THEME.canvas;
 
-const T = CARD_THEME;
-
 export async function buildStatsRankHtml(
   data: StatsRankReportData,
-  locale?: import('zhin.js/i18n').Locale
+  locale?: import('zhin.js/i18n').Locale,
+  skin?: CardSkinName,
 ): Promise<string> {
+  const T = cardThemeFor(skin).palette;
   const meta = data.empty
     ? undefined
     : t(locale)('cardMeta', { people: data.participantCount, messages: formatCount(data.totalMessages), rank: data.myRank != null ? t(locale)('cardRank', { rank: data.myRank }) : '' });
@@ -73,13 +75,15 @@ export async function buildStatsRankHtml(
         ]
   );
 
-  return renderToHtml(cardShell(body));
+  return renderToHtml(cardShell(body, undefined, skin));
 }
 
 export async function buildMyStatsHtml(
   data: MyStatsReportData,
-  locale?: import('zhin.js/i18n').Locale
+  locale?: import('zhin.js/i18n').Locale,
+  skin?: CardSkinName,
 ): Promise<string> {
+  const T = cardThemeFor(skin).palette;
   const body = elevatedCard([
     jsx(CardHeader, {
       title: data.userName,
@@ -118,5 +122,5 @@ export async function buildMyStatsHtml(
     }),
   ]);
 
-  return renderToHtml(cardShell(body));
+  return renderToHtml(cardShell(body, undefined, skin));
 }
