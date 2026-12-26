@@ -359,7 +359,7 @@ export function DiscordAccountForm({
                   if (serverOpts && serverOpts.length > 0) {
                     return serverOpts.map((opt) => ({
                       value: opt.value,
-                      label: pickI18nText(locale, opt.label, opt.labelI18n) ?? opt.label,
+                      label: pickI18nText(locale, opt.label, opt.labelI18n?.en ?? opt.label),
                     }));
                   }
                   return DISCORD_LOG_LEVEL_OPTIONS.map((opt) => ({
