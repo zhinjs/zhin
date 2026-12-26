@@ -18,16 +18,56 @@ withDefaults(defineProps<{
     { title: 'AI 按需加装', desc: '默认不装任何大模型依赖。运行 <code>npx zhin setup --ai</code> 即可接入大模型、工具、记忆与 MCP。' },
   ],
 })
+
+const badges = [
+  'QQ · 微信 · 飞书 · Discord · TG',
+  'commands/hello/index.ts → /hello',
+  'Gen #1 → Gen #2 · 0ms drop',
+  'Sandbox · No Token Needed',
+  'console.zhin.dev · Live UI',
+  'LLM · Tools · 3-Layer Memory · MCP',
+]
+
+function onCardMove(e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement
+  const rect = el.getBoundingClientRect()
+  el.style.setProperty('--mx', `${((e.clientX - rect.left) / rect.width) * 100}%`)
+  el.style.setProperty('--my', `${((e.clientY - rect.top) / rect.height) * 100}%`)
+}
 </script>
 
 <template>
   <section class="zhin-section">
     <h2 v-if="heading" class="zhin-section__title">{{ heading }}</h2>
     <div class="zhin-grid">
-      <div v-for="(feature, index) in features" :key="feature.title" class="zhin-card">
-        <span class="zhin-card__no">{{ String(index + 1).padStart(2, '0') }}</span>
+      <div
+        v-for="(feature, index) in features"
+        :key="feature.title"
+        class="zhin-card"
+        @mousemove="onCardMove"
+      >
+        <div class="zhin-card__shine" aria-hidden="true"></div>
+        <div class="zhin-card__top">
+          <span class="zhin-card__icon" aria-hidden="true">
+            <!-- 1: Multi-platform -->
+            <svg v-if="index % 6 === 0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></svg>
+            <!-- 2: File-based -->
+            <svg v-else-if="index % 6 === 1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+            <!-- 3: Hot reload -->
+            <svg v-else-if="index % 6 === 2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <!-- 4: Sandbox -->
+            <svg v-else-if="index % 6 === 3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <!-- 5: Browser Console -->
+            <svg v-else-if="index % 6 === 4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M8 14h4"/></svg>
+            <!-- 6: Opt-in AI -->
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+          </span>
+          <span class="zhin-card__no">{{ String(index + 1).padStart(2, '0') }}</span>
+        </div>
+
         <h3>{{ feature.title }}</h3>
         <p v-html="feature.desc"></p>
+        <div v-if="badges[index]" class="zhin-card__pill">{{ badges[index] }}</div>
       </div>
     </div>
   </section>
@@ -35,149 +75,197 @@ withDefaults(defineProps<{
 
 <style scoped>
 .zhin-section {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 72px 24px 0;
+  padding: 76px 24px 0;
 }
 
 .zhin-section__title {
   margin: 0 0 32px;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--zhin-ink, #1d2b24);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--zhin-ink);
   border: none;
-}
-
-.dark .zhin-section__title {
-  color: var(--zhin-ink, #e6ede8);
 }
 
 .zhin-section__title::after {
   content: "";
   display: block;
-  width: 42px;
-  height: 3px;
+  width: 54px;
+  height: 3.5px;
   margin-top: 10px;
-  border-radius: 2px;
-  background: var(--zhin-rainbow, linear-gradient(90deg, var(--vp-c-brand), var(--vp-c-brand-lighter)));
+  border-radius: 999px;
+  background: var(--zhin-rainbow);
 }
 
 .zhin-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
 }
 
-@media (max-width: 960px) { .zhin-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 960px) { .zhin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .zhin-grid { grid-template-columns: 1fr; } }
 
 .zhin-card {
   position: relative;
-  padding: 22px 22px 20px;
-  border: 1px solid var(--zhin-line, #e2e9e4);
-  border-radius: 12px;
-  background: var(--vp-c-bg);
+  display: flex;
+  flex-direction: column;
+  padding: 26px 24px 22px;
+  border: 1.5px solid var(--zhin-glass-border-outer);
+  border-radius: var(--zhin-glass-radius, 24px);
+  background: var(--zhin-glass-bg);
+  background-image:
+    radial-gradient(circle at 100% 0%, var(--zhin-accent-glow, var(--zhin-c1-bg)), transparent 54%),
+    var(--zhin-glass-sheen);
+  -webkit-backdrop-filter: var(--zhin-glass-blur);
+  backdrop-filter: var(--zhin-glass-blur);
+  box-shadow: var(--zhin-glass-shadow);
   overflow: hidden;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition:
+    transform 240ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 240ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 240ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 240ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.dark .zhin-card {
-  border-color: var(--zhin-line, #2a352f);
+.zhin-card__shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.32), transparent 65%);
+  transition: opacity 220ms ease;
 }
 
-/* 顶部渐变色条（hover 显现） */
+.dark .zhin-card__shine {
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.1), transparent 65%);
+}
+
+.zhin-card:hover .zhin-card__shine {
+  opacity: 1;
+}
+
 .zhin-card::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: var(--zhin-accent, var(--zhin-c1));
-  opacity: 0;
-  transition: opacity 0.18s ease;
+  background: linear-gradient(90deg, var(--zhin-accent, var(--zhin-c1)), transparent 85%);
+  opacity: 0.72;
+  transition: opacity 220ms ease;
 }
 
-.zhin-card:nth-child(6n + 1) { --zhin-accent: var(--zhin-c1); --zhin-accent-bg: var(--zhin-c1-bg); }
-.zhin-card:nth-child(6n + 2) { --zhin-accent: var(--zhin-c2); --zhin-accent-bg: var(--zhin-c2-bg); }
-.zhin-card:nth-child(6n + 3) { --zhin-accent: var(--zhin-c3); --zhin-accent-bg: var(--zhin-c3-bg); }
-.zhin-card:nth-child(6n + 4) { --zhin-accent: var(--zhin-c4); --zhin-accent-bg: var(--zhin-c4-bg); }
-.zhin-card:nth-child(6n + 5) { --zhin-accent: var(--zhin-c5); --zhin-accent-bg: var(--zhin-c5-bg); }
-.zhin-card:nth-child(6n + 6) { --zhin-accent: var(--zhin-c6); --zhin-accent-bg: var(--zhin-c6-bg); }
+.zhin-card:nth-child(6n + 1) { --zhin-accent: var(--zhin-c1); --zhin-accent-bg: var(--zhin-c1-bg); --zhin-accent-glow: rgba(47, 158, 110, 0.24); }
+.zhin-card:nth-child(6n + 2) { --zhin-accent: var(--zhin-c2); --zhin-accent-bg: var(--zhin-c2-bg); --zhin-accent-glow: rgba(79, 143, 247, 0.24); }
+.zhin-card:nth-child(6n + 3) { --zhin-accent: var(--zhin-c3); --zhin-accent-bg: var(--zhin-c3-bg); --zhin-accent-glow: rgba(139, 92, 246, 0.24); }
+.zhin-card:nth-child(6n + 4) { --zhin-accent: var(--zhin-c4); --zhin-accent-bg: var(--zhin-c4-bg); --zhin-accent-glow: rgba(245, 158, 11, 0.24); }
+.zhin-card:nth-child(6n + 5) { --zhin-accent: var(--zhin-c5); --zhin-accent-bg: var(--zhin-c5-bg); --zhin-accent-glow: rgba(236, 95, 143, 0.24); }
+.zhin-card:nth-child(6n + 6) { --zhin-accent: var(--zhin-c6); --zhin-accent-bg: var(--zhin-c6-bg); --zhin-accent-glow: rgba(20, 184, 196, 0.24); }
 
 .zhin-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-6px);
   border-color: var(--zhin-accent);
-  box-shadow: 0 14px 32px var(--zhin-accent-bg);
+  background-color: var(--zhin-glass-bg-strong);
+  box-shadow: var(--zhin-glass-shadow-hover);
 }
 
 .zhin-card:hover::before {
   opacity: 1;
 }
 
-.zhin-card:hover .zhin-card__no {
-  animation: zhin-wiggle 0.5s ease;
+.zhin-card__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
 }
 
-@keyframes zhin-wiggle {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-8deg); }
-  55% { transform: rotate(6deg); }
-  80% { transform: rotate(-3deg); }
+.zhin-card__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--zhin-glass-border);
+  color: var(--zhin-accent);
+  background: var(--zhin-accent-glow, var(--zhin-accent-bg));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.zhin-card:hover .zhin-card__icon {
+  transform: scale(1.08) rotate(-3deg);
+}
+
+.zhin-card__icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .zhin-card__no {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  height: 22px;
-  margin-bottom: 14px;
-  border-radius: 6px;
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--zhin-accent);
-  background: var(--zhin-accent-bg);
-  transform-origin: center;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--zhin-ink-2);
+  opacity: 0.55;
 }
 
 .zhin-card h3 {
+  position: relative;
   margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--zhin-ink, #1d2b24);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--zhin-ink);
   border: none;
 }
 
-.dark .zhin-card h3 {
-  color: var(--zhin-ink, #e6ede8);
-}
-
 .zhin-card p {
-  margin: 0;
+  position: relative;
+  margin: 0 0 18px;
   font-size: 14px;
   line-height: 1.75;
-  color: var(--zhin-ink-2, #4a5b51);
+  color: var(--zhin-ink-2);
 }
 
 .zhin-card p :deep(code) {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 5px;
   font-size: 0.86em;
   color: var(--vp-c-brand-darker);
-  background: rgba(47, 158, 110, 0.10);
+  background: rgba(47, 158, 110, 0.12);
 }
 
 .dark .zhin-card p :deep(code) {
   color: var(--vp-c-brand-lighter);
-  background: rgba(76, 195, 138, 0.12);
+  background: rgba(76, 195, 138, 0.14);
+}
+
+.zhin-card__pill {
+  position: relative;
+  margin-top: auto;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--zhin-glass-border-outer);
+  background: var(--zhin-glass-bg-subtle);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--zhin-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .zhin-card,
   .zhin-card::before,
-  .zhin-card:hover .zhin-card__no {
+  .zhin-card__icon,
+  .zhin-card__shine {
     animation: none !important;
     transition: none !important;
   }

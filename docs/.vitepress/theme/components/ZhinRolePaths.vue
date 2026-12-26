@@ -73,54 +73,104 @@ withDefaults(defineProps<{
 .role-paths__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--zhin-line);
-  border-radius: 14px;
-  overflow: hidden;
+  gap: 16px;
 }
 
 .role-path {
+  position: relative;
+  overflow: hidden;
   display: flex;
-  min-height: 230px;
-  padding: 24px;
+  min-height: 232px;
+  padding: 24px 22px 22px;
   flex-direction: column;
   color: inherit;
   text-decoration: none;
-  background: var(--vp-c-bg);
-  border-right: 1px solid var(--zhin-line);
-  transition: background 160ms ease, transform 160ms ease;
+  border-radius: var(--zhin-glass-radius, 24px);
+  border: 1.5px solid var(--zhin-glass-border-outer);
+  background: var(--zhin-glass-bg);
+  background-image:
+    radial-gradient(circle at 100% 0%, var(--rp-bg, var(--zhin-c1-bg)), transparent 58%),
+    var(--zhin-glass-sheen);
+  -webkit-backdrop-filter: var(--zhin-glass-blur);
+  backdrop-filter: var(--zhin-glass-blur);
+  box-shadow: var(--zhin-glass-shadow);
+  transition:
+    transform 240ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 240ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 240ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 240ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.role-path:last-child { border-right: 0; }
-.role-path:hover { background: var(--vp-c-bg-soft); transform: translateY(-2px); }
-.role-path:focus-visible { outline: 3px solid var(--vp-c-brand); outline-offset: -3px; }
+.role-path::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--rp-accent, var(--zhin-c1)), transparent 82%);
+  opacity: 0.72;
+  transition: opacity 220ms ease;
+}
+
+.role-path:nth-child(1) { --rp-accent: var(--zhin-c1); --rp-bg: rgba(47, 158, 110, 0.22); }
+.role-path:nth-child(2) { --rp-accent: var(--zhin-c6); --rp-bg: rgba(20, 184, 196, 0.22); }
+.role-path:nth-child(3) { --rp-accent: var(--zhin-c2); --rp-bg: rgba(79, 143, 247, 0.22); }
+.role-path:nth-child(4) { --rp-accent: var(--zhin-c3); --rp-bg: rgba(139, 92, 246, 0.22); }
+
+.role-path:hover {
+  transform: translateY(-6px);
+  border-color: var(--rp-accent, var(--vp-c-brand));
+  background-color: var(--zhin-glass-bg-strong);
+  box-shadow: var(--zhin-glass-shadow-hover);
+}
+
+.role-path:hover::after {
+  opacity: 1;
+}
+
+.role-path:focus-visible { outline: 3px solid var(--vp-c-brand); outline-offset: 2px; }
 
 .role-path__eyebrow {
-  margin-bottom: 28px;
-  color: var(--vp-c-brand);
+  display: inline-flex;
+  align-self: flex-start;
+  margin-bottom: 20px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--rp-bg, var(--zhin-c1-bg));
+  color: var(--rp-accent, var(--vp-c-brand));
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
 }
 
-.role-path strong { color: var(--zhin-ink); font-size: 17px; }
-.role-path p { margin: 10px 0 24px; color: var(--zhin-ink-2); font-size: 14px; line-height: 1.7; }
-.role-path__action { margin-top: auto; color: var(--vp-c-brand-dark); font-size: 13px; font-weight: 700; }
+.role-path strong { color: var(--zhin-ink); font-size: 17px; letter-spacing: -0.01em; }
+.role-path p { margin: 10px 0 22px; color: var(--zhin-ink-2); font-size: 14px; line-height: 1.72; }
+.role-path__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  color: var(--vp-c-brand-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+.role-path__action > span {
+  transition: transform 180ms ease;
+}
+.role-path:hover .role-path__action > span {
+  transform: translateX(4px);
+}
 .dark .role-path__action { color: var(--vp-c-brand-light); }
 
 @media (max-width: 900px) {
   .role-paths__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .role-path:nth-child(2) { border-right: 0; }
-  .role-path:nth-child(-n + 2) { border-bottom: 1px solid var(--zhin-line); }
 }
 
 @media (max-width: 600px) {
   .role-paths__head { align-items: start; flex-direction: column; }
   .role-paths__grid { grid-template-columns: 1fr; }
-  .role-path { min-height: 0; border-right: 0; border-bottom: 1px solid var(--zhin-line); }
-  .role-path:nth-child(3) { border-bottom: 1px solid var(--zhin-line); }
-  .role-path:last-child { border-bottom: 0; }
-  .role-path__eyebrow { margin-bottom: 18px; }
+  .role-path { min-height: 0; }
+  .role-path__eyebrow { margin-bottom: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
