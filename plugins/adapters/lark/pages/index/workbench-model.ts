@@ -665,6 +665,8 @@ export const LARK_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
   '当前账号没有执行该操作的权限。': 'You do not have permission to perform this action.',
   '提交结果尚未确认，请先刷新核实，切勿重复提交。': 'Submission outcome unknown; refresh to confirm before retrying.',
   '服务端返回了非 JSON 响应，请检查网关状态后重试。': 'Server returned a non-JSON response; check gateway status.',
+  '操作失败，请刷新状态后重试。': 'Action failed; refresh status and retry.',
+  '提交请求失败，请检查网络连接并刷新状态。': 'Request could not be submitted; check the network connection and refresh status.',
   '留空保持已配置密钥不变': 'Leave blank to keep stored secret',
   '命令前缀：': 'Prefix: ',
   '事件加密与可选回调参数': 'Event Encryption & Optional Callback Settings',
