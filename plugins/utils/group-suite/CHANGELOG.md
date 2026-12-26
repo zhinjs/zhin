@@ -1,5 +1,31 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.66
+
+### Patch Changes
+
+- 6b4ef7a: 签到成功回复一张图卡：头像、今天第几个签到、这次得了多少积分、当前积分和连续天数。平台不支持图片或没有安装渲染器时，照旧回复文字。中文提示里的签到指令显示为「签到」，`checkin` 照常可用。
+
+  icqq 和 OneBot v11 适配器收到消息时带上发送者的 QQ 头像地址。
+
+- 1c7f31d: 群里发「菜单」时按分类列出插件的中文名和能直接发送的词，不再是英文实例名：
+
+  - `菜单 石头剪刀布`、`菜单 游戏`、`菜单 小游戏` 都能打开对应内容；重启、认领、绑定、拉黑、角色、功能开关、语言这类维护指令只在私聊的菜单里出现。
+  - 60 秒 API（菜单里改叫「每日资讯」）、群管套件补上中文说法（查天气、微博热搜、今日发言等），原来的指令照常可用。
+  - 指令定义新增可选的 `menu: 'private' | 'detail'`，只影响菜单展示；自定义菜单的页面模型里，插件多了 `label`、`category`、`phrases`、`commandTotal`。
+  - 内容少时菜单图片不再留大片空白。
+  - `翻译 hello world` 翻译整句，不再把第二个词当成目标语言；最后写语言代码（如 `en`、`ja`）时照旧指定译文语言。
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/skill@1.1.38
+
 ## 1.1.65
 
 ### Patch Changes

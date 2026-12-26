@@ -1,5 +1,33 @@
 # zhin.js
 
+## 1.11.29
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- 1c7f31d: 群里发「菜单」时按分类列出插件的中文名和能直接发送的词，不再是英文实例名：
+
+  - `菜单 石头剪刀布`、`菜单 游戏`、`菜单 小游戏` 都能打开对应内容；重启、认领、绑定、拉黑、角色、功能开关、语言这类维护指令只在私聊的菜单里出现。
+  - 60 秒 API（菜单里改叫「每日资讯」）、群管套件补上中文说法（查天气、微博热搜、今日发言等），原来的指令照常可用。
+  - 指令定义新增可选的 `menu: 'private' | 'detail'`，只影响菜单展示；自定义菜单的页面模型里，插件多了 `label`、`category`、`phrases`、`commandTotal`。
+  - 内容少时菜单图片不再留大片空白。
+  - `翻译 hello world` 翻译整句，不再把第二个词当成目标语言；最后写语言代码（如 `en`、`ja`）时照旧指定译文语言。
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/command@1.5.19
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/schedule@1.1.8
+  - @zhin.js/permission@1.3.18
+  - @zhin.js/middleware@1.1.40
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/component@1.2.18
+
 ## 1.11.28
 
 ### Patch Changes

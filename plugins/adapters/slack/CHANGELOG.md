@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.69
+
+### Patch Changes
+
+- 8d5b8b6: fix(adapters): 普通文字更完整地按原文显示；@ 全体请用 `mention` 段（`target: 'all'`，Slack、Discord 现已支持）；Satori 整段字符串和企业微信文字里的标记同样按原文发送
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/client@1.5.25
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/skill@1.1.38
+
 ## 1.1.68
 
 ### Patch Changes

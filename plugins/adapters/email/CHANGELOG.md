@@ -1,5 +1,19 @@
 # @zhin.js/adapter-email
 
+## 1.1.68
+
+### Patch Changes
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/client@1.5.25
+  - @zhin.js/adapter@1.6.26
+
 ## 1.1.67
 
 ### Patch Changes

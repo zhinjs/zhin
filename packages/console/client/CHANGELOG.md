@@ -1,5 +1,12 @@
 # @zhin.js/client
 
+## 1.5.25
+
+### Patch Changes
+
+- Updated dependencies [266f756]
+  - @zhin.js/console@3.2.5
+
 ## 1.5.24
 
 ### Patch Changes

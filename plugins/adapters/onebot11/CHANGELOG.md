@@ -1,5 +1,27 @@
 # @zhin.js/adapter-onebot11
 
+## 1.1.68
+
+### Patch Changes
+
+- 6b4ef7a: 签到成功回复一张图卡：头像、今天第几个签到、这次得了多少积分、当前积分和连续天数。平台不支持图片或没有安装渲染器时，照旧回复文字。中文提示里的签到指令显示为「签到」，`checkin` 照常可用。
+
+  icqq 和 OneBot v11 适配器收到消息时带上发送者的 QQ 头像地址。
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/permission@1.3.18
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/client@1.5.25
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/skill@1.1.38
+
 ## 1.1.67
 
 ### Patch Changes

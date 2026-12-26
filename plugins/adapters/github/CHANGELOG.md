@@ -1,5 +1,23 @@
 # @zhin.js/adapter-github
 
+## 1.1.69
+
+### Patch Changes
+
+- e6962ac: fix(adapter-github): 评论里的普通文字按原文显示，写在文字或 Markdown 里的 `@用户` 不再触发通知；要 @ 用户或团队请用 `mention` 段（`target` 写登录名或 `org/team`）
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/client@1.5.25
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/skill@1.1.38
+
 ## 1.1.68
 
 ### Patch Changes

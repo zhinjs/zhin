@@ -1,5 +1,13 @@
 # @zhin.js/adapter
 
+## 1.6.26
+
+### Patch Changes
+
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+  - @zhin.js/kernel@1.8.8
+
 ## 1.6.25
 
 ### Patch Changes

@@ -1,5 +1,33 @@
 # @zhin.js/adapter-lark
 
+## 1.1.69
+
+### Patch Changes
+
+- 8d5b8b6: fix(adapters): 普通文字更完整地按原文显示；@ 全体请用 `mention` 段（`target: 'all'`，Slack、Discord 现已支持）；Satori 整段字符串和企业微信文字里的标记同样按原文发送
+- 7f11750: feat(reminder): `提醒我十分钟后喝水` / `明天九点提醒我开会` / `remind me in 10 minutes to stretch` create a reminder in one sentence; a due reminder @-mentions its creator in groups and channels; the confirmation and the answer show time and text only, with the command that undoes it; `半小时后` and `两个小时后` are understood
+
+  feat(reminder): the Reminders page has 「设置时区」 filled in with the browser's timezone, and the first reminder made there saves it. `timezone` in the configuration no longer defaults to a written `UTC`; without either, times are still read as UTC and the page and chat say so
+
+  fix(core): yes/no questions accept 「好的」「行」「可以」 and 「不用」「不用了」; approvals still take only explicit words
+
+  fix(telegram,kook): an @ of a person by id reaches them: Telegram links the user (a bare number notified nobody), KOOK no longer drops `mention` segments
+
+  fix(lark): a display name in an @ can no longer add another `<at>` tag
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/client@1.5.25
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/skill@1.1.38
+
 ## 1.1.68
 
 ### Patch Changes
