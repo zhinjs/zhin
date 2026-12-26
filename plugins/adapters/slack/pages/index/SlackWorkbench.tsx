@@ -71,6 +71,7 @@ import {
   importSlackEndpoint,
   normalizeDriftReport,
   normalizeEndpointSummaries,
+  navigateTo,
   normalizeStatus,
   resolveSlackPluginId,
   shouldPollSlackAccounts,
@@ -1095,7 +1096,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
             onSelect: () => {
               setSelectedId(account.id);
               setStageTab('runtime');
-              void handleProbe(account);
+              void handleTestConnection(account);
             },
           },
           ...(canWrite && account.instanceId
@@ -1163,8 +1164,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
                     variant: 'secondary',
                     onClick: () => {
                       setSelectedId(account.id);
-                      const href = `/scope/chat?adapter=${encodeURIComponent(adapterKey)}&endpoint=${encodeURIComponent(account.id)}`;
-                      if (typeof window !== 'undefined') window.location.assign(href);
+                      navigateTo(accountChatHref(account.id));
                     },
                   }
                 : cardState === 'error' && canWrite && account.instanceId

@@ -951,6 +951,13 @@ export default function IcqqWorkbenchPage() {
     }
   };
 
+  const writebackCandidateIds = useMemo(
+    () => (Array.isArray(drift?.entries) ? drift.entries : [])
+      .filter((entry) => entry.kind === 'missing_in_config' || entry.kind === 'changed')
+      .map((entry) => entry.id),
+    [drift?.entries],
+  );
+
   const summary = useMemo(() => {
     const rawSummary = ops?.summary;
     const hasOpsSummary = rawSummary && typeof rawSummary.totalAccounts === 'number';

@@ -1196,6 +1196,23 @@ export function WeixinIlinkWorkbench() {
     );
   };
 
+  const isConsoleQrTargeting = (account: WeixinMergedAccount): boolean => Boolean(
+    account.instanceId
+    && status.qr.targetInstanceId === account.instanceId
+    && (status.qr.state === 'waiting'
+      || status.qr.state === 'scanned'
+      || status.qr.state === 'needs_save'
+      || status.qr.state === 'expired'
+      || status.qr.state === 'failed'),
+  );
+
+  /** QR stage of an account waiting for a scan: its own login flow, unless the Console QR targets it. */
+  const renderPendingQrStage = (account: WeixinMergedAccount) => (
+    account.loginFlow?.state === 'active' && !isConsoleQrTargeting(account)
+      ? renderFlowStage(account.loginFlow, account)
+      : renderConsoleQrStage(account)
+  );
+
   const renderSelectedStage = () => {
     const showGlobalOnboarding = qrFocusGlobal
       || !selectedAccount
@@ -1207,15 +1224,7 @@ export function WeixinIlinkWorkbench() {
       }
 
       const info = accountStatusInfo(selectedAccount, isAccountPendingQr(selectedAccount), msg);
-      const isTargetingThis = Boolean(
-        selectedAccount.instanceId
-        && status.qr.targetInstanceId === selectedAccount.instanceId
-        && (status.qr.state === 'waiting'
-          || status.qr.state === 'scanned'
-          || status.qr.state === 'needs_save'
-          || status.qr.state === 'expired'
-          || status.qr.state === 'failed'),
-      );
+      const isTargetingThis = isConsoleQrTargeting(selectedAccount);
       const activeFlow = selectedAccount.loginFlow?.state === 'active' ? selectedAccount.loginFlow : undefined;
       const toggleBusy = busyKey === `toggle:${selectedAccount.id}`;
       const effectivePrefix = selectedAccount.health?.commandPrefix ?? selectedAccount.values.commandPrefix;
@@ -1538,7 +1547,7 @@ export function WeixinIlinkWorkbench() {
                 </DialogHeader>
                 {qrFocusGlobal || !selectedAccount || !isAccountPendingQr(selectedAccount)
                   ? renderConsoleQrStage(qrFocusGlobal ? undefined : selectedAccount ?? undefined)
-                  : renderRuntimeQrStage(selectedAccount)}
+                  : renderPendingQrStage(selectedAccount)}
               </DialogContent>
             </Dialog>
 
@@ -1575,7 +1584,7 @@ export function WeixinIlinkWorkbench() {
           const info = accountStatusInfo(account, pending, msg);
           const cardState = toWeixinCardState(account, pending);
           const toggleBusy = busyKey === `toggle:${account.id}`;
-          const probeBusy = busyKey === `probe:${account.id}`;
+          const probeBusy = busyKey === `test:${account.id}`;
           const statsObj = account.summary?.messageStats;
 
           const metrics: AdapterAccountMetric[] = [
@@ -1599,7 +1608,7 @@ export function WeixinIlinkWorkbench() {
                     disabled: toggleBusy,
                     onSelect: () => {
                       setSelectedId(account.id);
-                      openEditDrawer(account);
+                      openEditDrawer(account, 'edit');
                     },
                   },
                 ]
@@ -1624,8 +1633,9 @@ export function WeixinIlinkWorkbench() {
               disabled: probeBusy,
               onSelect: () => {
                 setSelectedId(account.id);
-                setStageTab('diagnostics');
-                void handleProbeAccount(account);
+                setQrFocusGlobal(false);
+                setStageTab('stage');
+                void handleTestAccount(account);
               },
             },
             ...(account.instanceId && status.canManage
@@ -1672,7 +1682,7 @@ export function WeixinIlinkWorkbench() {
                       label: msg.actionEdit,
                       variant: 'soft',
                       disabled: toggleBusy,
-                      onClick: () => openEditDrawer(account),
+                      onClick: () => openEditDrawer(account, 'edit'),
                     }
                   : undefined
               }

@@ -497,11 +497,15 @@ export function buildSatoriAccountRows(
   return rows;
 }
 
-export function createEmptySatoriForm(status?: SatoriStatusView): SatoriAccountFormState {
-  const defaultConnection: SatoriConnectionMode = status?.extra?.connection === 'webhook' ? 'webhook' : 'ws';
-  const defaultHeartbeat = typeof status?.extra?.heartbeat_interval === 'number'
+/** Heartbeat interval (ms) shown for an account that does not set its own. */
+export function defaultSatoriHeartbeat(status?: SatoriStatusView): string {
+  return typeof status?.extra?.heartbeat_interval === 'number'
     ? String(status.extra.heartbeat_interval)
     : '10000';
+}
+
+export function createEmptySatoriForm(status?: SatoriStatusView): SatoriAccountFormState {
+  const defaultConnection: SatoriConnectionMode = status?.extra?.connection === 'webhook' ? 'webhook' : 'ws';
   const defaultPrefix = typeof status?.extra?.defaultCommandPrefix === 'string'
     ? status.extra.defaultCommandPrefix
     : '';
@@ -513,7 +517,7 @@ export function createEmptySatoriForm(status?: SatoriStatusView): SatoriAccountF
     connection: defaultConnection,
     baseUrl: 'http://127.0.0.1:5140',
     path: '/satori/webhook',
-    heartbeatInterval: defaultHeartbeat,
+    heartbeatInterval: defaultSatoriHeartbeat(status),
     token: '',
     commandPrefix: defaultPrefix,
   };
