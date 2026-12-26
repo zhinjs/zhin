@@ -7,7 +7,7 @@ import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adap
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMediaRef, type ConversationRef } from '@zhin.js/im';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { githubMention, separatedFromMention, withoutGithubMentions, type TextRange } from './mention-text.js';
+import { githubMention, needsSpaceBeforeMention, separatedFromMention, withoutGithubMentions, type TextRange } from './mention-text.js';
 
 const logger = getLogger('github');
 import {
@@ -237,6 +237,7 @@ export function formatOutboundBody(payload: unknown): string {
       append(String(item.data?.content ?? item.data?.text ?? ''), true);
     } else {
       const mention = typeof seg !== 'string' && isMentionSegment(item) ? githubMention(mentionTarget(item)) : undefined;
+      if (mention && !afterBlock && needsSpaceBeforeMention(body)) append(' ', false);
       append(mention ?? formatInlineSegment(seg), false);
       if (mention) mentions.push([body.length - mention.length, body.length]);
     }

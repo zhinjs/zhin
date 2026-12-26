@@ -103,7 +103,7 @@ describe('github protocol helpers', () => {
     expect(formatOutboundBody([
       { type: 'text', data: { text: 'hi' } },
       { type: 'at', data: { id: 'alice', name: 'alice' } },
-    ])).toBe('hi@alice');
+    ])).toBe('hi @alice');
   });
 
   it('keeps Markdown segments as GitHub Flavored Markdown blocks (ADR 0064 F2)', () => {

@@ -11,7 +11,15 @@ describe('GitHub mentions come from segments', () => {
     expect(formatOutboundBody([mention({ target: 'octo-user' }), text(' hi')])).toBe('@octo-user hi');
     expect(formatOutboundBody([mention({ target: 'octo-org/team-a' }), markdown('- hi')])).toBe('@octo-org/team-a\n\n- hi');
     expect(formatOutboundBody([{ type: 'at', data: { user_id: 'octo-user' } }, text('，你好')])).toBe('@octo-user，你好');
-    expect(formatOutboundBody([mention({ target: 'a' }), mention({ target: 'b' })])).toBe(`@a${WJ}@b`);
+    expect(formatOutboundBody([mention({ target: 'a' }), mention({ target: 'b' })])).toBe('@a @b');
+    expect(formatOutboundBody([mention({ target: '@octo' })])).toBe('@octo');
+  });
+
+  it('separates a mention from a word or an address before it', () => {
+    expect(formatOutboundBody([text('cc'), mention({ target: 'octo' })])).toBe('cc @octo');
+    expect(formatOutboundBody([text('见 https://example.com，'), mention({ target: 'octo' })])).toBe('见 https://example.com， @octo');
+    expect(formatOutboundBody([text('你好'), mention({ target: 'octo' })])).toBe('你好@octo');
+    expect(formatOutboundBody([markdown('- a'), mention({ target: 'octo' })])).toBe('- a\n\n@octo');
   });
 
   it('names the target, never the display name, and nobody when the target is no login', () => {
@@ -45,8 +53,15 @@ describe('GitHub mentions come from segments', () => {
     for (const value of [
       '运行 `npm i @scope/name`，再看 [文档](https://example.com/a) 和 `@Injectable()`',
       '安装：\n```bash\nnpm i @scope/name\n```\n完成',
+      'Costs $5\n```ts\n@Injectable()\n```',
+      '<details>\n\n```bash\nnpm i @scope/name\n```\n</details>',
+      '- step:\n  ```bash\n  npm i @scope/name\n  ```\n- next `@a/b`',
+      'Array<string>\n\n用 `@dataclass`',
+      '| a | b |\n|---|---|\n| `@scope/name` | x |',
       'mail a@example.com, git@github.com:o/r.git, 5 @ 3',
     ]) expect(formatOutboundBody([markdown(value)])).toBe(value);
+    expect(formatOutboundBody('www.example.com/@a https://example.com/a_(b)/@c [x](<a b/@c>)'))
+      .toBe('www.example.com/%40a https://example.com/a_(b)/%40c [x](<a b/%40c>)');
     expect(formatOutboundBody('https://example.com/@octo [x](https://example.com/@octo)'))
       .toBe('https://example.com/%40octo [x](https://example.com/%40octo)');
   });
@@ -54,6 +69,9 @@ describe('GitHub mentions come from segments', () => {
   it.each([
     ['a closed fence', '```\nx\n```\n@octo'],
     ['a fence inside a list', '- ```\n  x\n@octo\n```'],
+    ['an indented fence whose list ended', '- a\n  ```\n@octo\n  ```'],
+    ['an open footnote', '[^`@octo`]'],
+    ['a footnote on an earlier line', '[^a\n`@octo`]'],
     ['a fence inside HTML', '<div>\n```\n@octo\n```'],
     ['a span opened on an earlier line', 'a `\nb` @octo `c`'],
     ['a link destination', '[a](`) @octo `)'],
@@ -66,7 +84,7 @@ describe('GitHub mentions come from segments', () => {
 
   it('stays fast on long bodies', () => {
     const started = performance.now();
-    for (const part of ['@', '`', '&#0', '](', 'https://', 'a', '``` ', '$<']) formatOutboundBody(part.repeat(60_000 / part.length));
+    for (const part of ['@', '`', '&#0', '](', 'https://', 'a', '``` ', '$<', '//a', 'www.', '](<', 'a|', '<a']) formatOutboundBody(`${part.repeat(60_000 / part.length)} \` @`);
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 });
