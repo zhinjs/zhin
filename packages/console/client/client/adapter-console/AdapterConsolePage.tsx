@@ -482,8 +482,9 @@ export interface AdapterConsolePageProps {
    * The host renders the accounts itself from `useAdapterAccounts()` (inside an
    * `AdapterAccountsProvider` for the same adapter): this page then draws no account list, no
    * account editor (see `AdapterAccountEditor`) and none of the account status the controller
-   * exposes (notice, migration confirmation, blocked notice). It keeps the add form, login tasks,
-   * platform actions and read errors. Without a provider the page ignores this flag.
+   * exposes (notice, migration confirmation, blocked notice). It keeps the add form (with the
+   * reason its last submit failed), login tasks, platform actions and read errors.
+   * Without a provider the page ignores this flag.
    *
    * The host must then render `useAdapterAccounts().migration` (and `notice` / `blocked`): an
    * edit or start/stop that needs a migration waits on that confirmation and otherwise appears to
@@ -703,6 +704,8 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
   const loginTasks = useMemo(() => (loginRead.data?.tasks ?? []).filter(task => task.adapter === adapterKey), [loginRead.data, adapterKey]);
 
   const [notice, setNotice] = useState<PageNotice | undefined>();
+  /** 添加 / 编辑弹窗打开期间提交失败的那条 notice：页面上的提示被弹窗挡住，弹窗里也要显示。 */
+  const [failedNotice, setFailedNotice] = useState<PageNotice | undefined>();
   const [busy, setBusy] = useState<Readonly<Record<string, true>>>({});
   const [addOpen, setAddOpen] = useState(false);
   const [addId, setAddId] = useState('');
@@ -740,7 +743,10 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     return results[0];
   };
   const reread = async () => {
-    if (await refreshAll()) { setRuntimeBlocked(false); setMigration(undefined); setNotice(undefined); }
+    if (!await refreshAll()) return;
+    setRuntimeBlocked(false); setMigration(undefined); setNotice(undefined);
+    // 用户已主动刷新：打开中的添加表单改用最新清单的版本提交，否则会一直冲突。编辑则须重新打开。
+    setAddBase(undefined);
   };
 
   // The host's refresh button: every new `refreshKey` after the first re-reads, like the SDK's 「刷新」.
@@ -825,6 +831,12 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     await endpointRead.refresh();
   });
 
+  const failMutation = (mutationError: unknown) => {
+    const failed: PageNotice = { kind: 'error', message: formatMutationError(mutationError, locale) };
+    setNotice(failed);
+    setFailedNotice(failed);
+  };
+
   const runtimeMutation = async (action: string, payload: Record<string, unknown>, base: { generation: number; revision: number | null }, done?: () => void, successMessage?: string) => {
     if (!pluginId || !runtime || !runtime.canManage || runtimeBlocked || !current()) return;
     const key = `mutate:${action}:${String(payload.instanceId ?? '')}`;
@@ -850,7 +862,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
         if (!current()) return;
         if (shouldBlockRuntime(mutationError)) setRuntimeBlocked(true);
         setMigration(undefined);
-        setNotice({ kind: 'error', message: formatMutationError(mutationError, locale) });
+        failMutation(mutationError);
       } finally { if (current()) setBusy(value => { const { [key]: _done, ...rest } = value; return rest; }); }
     };
     if (runtime.needsMigration) {
@@ -875,6 +887,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     if (!runtime) return;
     if (addOpen) { setAddId(''); setAddValues({}); setFormError(undefined); restoreTrigger(); } else rememberTrigger();
     setAddOpen(open => !open);
+    setFailedNotice(undefined);
     setAddBase({ generation: runtime.generation, revision: runtime.revision });
   };
 
@@ -968,10 +981,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
             message: t(locale, '配置已保存，执行失败。请查看账号状态。'),
           });
         } else {
-          setNotice({
-            kind: 'error',
-            message: formatMutationError(mutationError, locale),
-          });
+          failMutation(mutationError);
         }
       } finally {
         if (current()) setBusy((value) => { const { [key]: _done, ...rest } = value; return rest; });
@@ -1087,6 +1097,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
       .map(field => [field.key, entry.values[field.key] ?? '']));
     rememberTrigger();
     setFormError(undefined);
+    setFailedNotice(undefined);
     setEditor({ instanceId: endpoint.instanceId, id: endpoint.endpointId, originalId: endpoint.endpointId,
       values, originalValues: entry.values, generation: runtime.generation, revision: runtime.revision });
   };
@@ -1222,6 +1233,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
   };
 
   return {
+    dialogFailure: notice !== undefined && notice === failedNotice ? notice.message : undefined,
     accounts, rows, locale, owner, statusRead, endpointRead, loginRead, status, runtime, connectionsKnown, endpoints, endpointById, runningIds, runningModes,
     notice, setNotice, isBusy, mutating, addOpen, addId, setAddId, addValues, setAddValues, formError, actionValues, setActionValues, actionResults, actionErrors,
     loginValues, setLoginValues, now, runtimeBlocked, migration, setMigration, editor, setEditor, setSelectedModeKey, activeConnectionMode, platformProfile,
@@ -1820,6 +1832,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
             {renderOnboardingGuide(m)}
           </ContentStack>
           </div>
+          {renderDialogFailure(m)}
           <DialogFooter className="adapter-account-dialog-footer">
             <Button type="button" variant="ghost" size="sm" onClick={toggleAdd}>{t(locale, '取消')}</Button>
             <Button type="button" variant="outline" size="sm" aria-busy={isBusy('mutate:add-start:') || undefined} disabled={addDisabled} onClick={addAndStartEndpoint}>{t(locale, '保存并立即启动')}</Button>
@@ -2084,6 +2097,19 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
   );
 }
 
+/** Why the add / edit dialog's last submit failed, and the way out while account changes are blocked. */
+function renderDialogFailure({ dialogFailure, runtimeBlocked, isBusy, refreshPage, locale }: AdapterConsoleModel) {
+  if (!dialogFailure && !runtimeBlocked) return null;
+  return (
+    <NoticeBlock
+      tone="danger"
+      actions={runtimeBlocked ? <Button type="button" variant="outline" size="sm" aria-busy={isBusy('refresh') || undefined} disabled={isBusy('refresh')} onClick={refreshPage}>{t(locale, '刷新')}</Button> : undefined}
+    >
+      {dialogFailure ?? t(locale, '请刷新账号清单后再操作。')}
+    </NoticeBlock>
+  );
+}
+
 /** The account editor (edit or replace one account) of a model with an open editor. */
 function renderAccountEditor(m: AdapterConsoleModel) {
   const {
@@ -2127,6 +2153,7 @@ function renderAccountEditor(m: AdapterConsoleModel) {
           {renderOnboardingGuide(m)}
         </ContentStack>
         </div>
+        {renderDialogFailure(m)}
         <DialogFooter className="adapter-account-dialog-footer">
           <Button type="button" variant="ghost" size="sm" onClick={closeEdit}>{t(locale, '取消')}</Button>
           {editorReplacing

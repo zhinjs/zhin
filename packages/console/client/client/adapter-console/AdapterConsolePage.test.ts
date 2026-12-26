@@ -91,6 +91,7 @@ function fixture(initial = status(), tasks: AdapterConsoleLoginTask[] = [], star
     if (String(body.type).includes('.endpoint-')) {
       if (mode === 'late') await new Promise<void>(resolve => { finish = resolve; });
       if (mode === 'conflict' || (body.data as { expectedRevision: number | null }).expectedRevision !== view.runtime!.revision) return reply(undefined, 409, 'conflict');
+      if (mode === 'rejected') return reply(undefined, 400, 'invalid_input');
       if (mode === 'unknown') return reply(undefined, 503, 'commit_unknown');
       const nextRev = view.runtime!.revision! + 1;
       const addedId = String(body.type).endsWith('.endpoint-add') ? String((body.data as { id?: string }).id ?? '') : '';
@@ -149,6 +150,37 @@ describe('shared runtime Adapter page production handlers', () => {
     await f.h.toggle('启动').onClick(); await f.h.settle(); expect(f.writes()).toHaveLength(1); expect(f.h.toggle('启动').disabled).toBe(true);
     await vi.advanceTimersByTimeAsync(6000); await f.h.settle(); expect(f.h.toggle('启动').disabled).toBe(true); expect(f.writes()).toHaveLength(1);
     f.setMode(''); await f.h.button('刷新').onClick(); await f.h.settle(); expect(f.h.toggle('启动').disabled).toBe(false); f.h.unmount();
+  });
+
+  it.each(['添加', '保存并立即启动'])('explains a rejected %s inside the add dialog, which covers the page notice, and recovers there', async action => {
+    const f = fixture(); await f.h.settle(); await f.h.button('添加').onClick(); await f.h.settle();
+    f.h.input(0).onChange({ target: { value: '10002' } }); await f.h.settle();
+    f.h.input(1).onChange({ target: { value: 'synthetic-add-only' } }); await f.h.settle();
+    const dialog = () => { const node = f.h.nodes().find(value => isComponent(value, 'DialogContent')); return node ? all(node) : []; };
+    const submit = () => dialog().filter(node => isComponent(node, 'Button') && text(node.props?.children) === action).at(-1)!.props as Handlers;
+    const alerts = () => dialog().filter(node => isComponent(node, 'NoticeBlock') && node.props?.tone === 'danger');
+    expect(alerts()).toHaveLength(0);
+    // Another session changed the accounts after the dialog opened.
+    const changed = status(); changed.runtime = { ...changed.runtime!, revision: 9 }; f.replaceView(changed);
+    await submit().onClick(); await f.h.settle();
+    expect(alerts().map(node => text(node.props?.children))).toEqual(['账号清单已变化，请刷新后重新操作。']); expect(submit().disabled).toBe(true);
+    await ((alerts()[0]!.props!.actions as { props: Handlers }).props.onClick()); await f.h.settle();
+    expect(alerts()).toHaveLength(0); expect(submit().disabled).toBe(false); expect(f.h.input(0).value).toBe('10002');
+    await submit().onClick(); await f.h.settle();
+    expect(f.writes()[1]!.body).toMatchObject({ type: 'plugin.plugin-a.endpoint-add', data: { id: '10002', expectedRevision: 9 } });
+    expect(dialog()).toHaveLength(0); f.h.unmount();
+  });
+
+  it('explains a rejected save inside the edit dialog but not failures from before it opened', async () => {
+    const f = fixture(); await f.h.settle(); f.setMode('rejected');
+    const alerts = () => { const node = f.h.nodes().find(value => isComponent(value, 'DialogContent'));
+      return (node ? all(node) : []).filter(value => isComponent(value, 'NoticeBlock') && value.props?.tone === 'danger').map(value => text(value.props?.children)); };
+    await f.h.toggle('启动').onClick(); await f.h.settle(); expect(f.h.text()).toContain('safe synthetic error');
+    await f.h.button('编辑').onClick(); await f.h.settle(); expect(alerts()).toEqual([]);
+    f.h.input(2).onChange({ target: { value: 'new-server' } }); await f.h.settle();
+    await f.h.button('保存').onClick(); await f.h.settle();
+    expect(alerts()).toEqual(['safe synthetic error']); expect(f.h.button('保存').disabled).toBe(false);
+    f.h.unmount();
   });
 
   it('edits a patch without masked credentials and allows replacing identity while reusing or rotating secrets', async () => {
