@@ -164,11 +164,24 @@ describe('shared runtime Adapter page production handlers', () => {
     const changed = status(); changed.runtime = { ...changed.runtime!, revision: 9 }; f.replaceView(changed);
     await submit().onClick(); await f.h.settle();
     expect(alerts().map(node => text(node.props?.children))).toEqual(['账号清单已变化，请刷新后重新操作。']); expect(submit().disabled).toBe(true);
-    await ((alerts()[0]!.props!.actions as { props: Handlers }).props.onClick()); await f.h.settle();
+    const refresh = async () => { await ((alerts()[0]!.props!.actions as { props: Handlers }).props.onClick()); await f.h.settle(); };
+    f.failStatus(true); await refresh();
+    expect(text(alerts()[0]!.props?.children)).toContain('读取账号状态：Host 暂时无法响应'); expect(submit().disabled).toBe(true);
+    f.failStatus(false); await refresh();
     expect(alerts()).toHaveLength(0); expect(submit().disabled).toBe(false); expect(f.h.input(0).value).toBe('10002');
     await submit().onClick(); await f.h.settle();
     expect(f.writes()[1]!.body).toMatchObject({ type: 'plugin.plugin-a.endpoint-add', data: { id: '10002', expectedRevision: 9 } });
     expect(dialog()).toHaveLength(0); f.h.unmount();
+  });
+
+  it('translates the Host reason for an account ID that is already taken', async () => {
+    const f = fixture(); vi.stubGlobal('navigator', { languages: ['en-US'] }); f.h.unmount();
+    const g = harness(); const current = g.exports.captureAdapterConsoleContext!() as () => boolean; const base = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => String(init?.body ?? '').includes('.endpoint-start')
+      ? new Response(JSON.stringify({ success: false, code: 'invalid_input', error: '账号 ID 已存在，请换一个 ID' }), { status: 400, headers: { 'content-type': 'application/json' } }) : base(url, init)));
+    g.mount(() => g.exports.AdapterConsoleSession!({ adapterKey: 'icqq', isCurrent: current })); await g.settle();
+    await g.toggle('启动').onClick(); await g.settle();
+    expect(g.text()).toContain('This account ID already exists. Choose another ID.'); g.unmount();
   });
 
   it('explains a rejected save inside the edit dialog but not failures from before it opened', async () => {

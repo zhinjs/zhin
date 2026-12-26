@@ -109,6 +109,8 @@ function formatMutationError(error: unknown, locale: ConsoleLocale): string {
     if (error.code === 'conflict') return t(locale, '账号清单已变化，请刷新后重新操作。');
     if (error.code === 'commit_unknown') return t(locale, '提交结果尚未确认，请刷新核实，不要重复提交。');
     const detail = error.message?.trim();
+    // Host 对重复 ID 的固定说明（adapter-runtime-console.ts）；其余原因原样显示。
+    if (detail === '账号 ID 已存在，请换一个 ID') return t(locale, '账号 ID 已存在，请换一个 ID');
     if (detail) return detail;
     if (error.code === 'invalid_input') return t(locale, '输入无效，请检查账号字段。');
     if (error.code === 'forbidden') return t(locale, '没有此操作的权限。');
@@ -2098,7 +2100,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
 }
 
 /** Why the add / edit dialog's last submit failed, and the way out while account changes are blocked. */
-function renderDialogFailure({ dialogFailure, runtimeBlocked, isBusy, refreshPage, locale }: AdapterConsoleModel) {
+function renderDialogFailure({ dialogFailure, runtimeBlocked, isBusy, refreshPage, locale, statusRead, statusError }: AdapterConsoleModel) {
   if (!dialogFailure && !runtimeBlocked) return null;
   return (
     <NoticeBlock
@@ -2106,6 +2108,8 @@ function renderDialogFailure({ dialogFailure, runtimeBlocked, isBusy, refreshPag
       actions={runtimeBlocked ? <Button type="button" variant="outline" size="sm" aria-busy={isBusy('refresh') || undefined} disabled={isBusy('refresh')} onClick={refreshPage}>{t(locale, '刷新')}</Button> : undefined}
     >
       {dialogFailure ?? t(locale, '请刷新账号清单后再操作。')}
+      {/* 「刷新」没读到新清单时说明原因，否则点了像没反应。 */}
+      {runtimeBlocked && statusRead.state === 'stale' && <><br />{describeError(statusError, locale, t(locale, '读取账号状态'))}</>}
     </NoticeBlock>
   );
 }
