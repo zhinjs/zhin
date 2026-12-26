@@ -75,6 +75,23 @@ describe('QQ console RPC exact runtime admission', () => {
     expect(await rpc.methods.get('qq-bind-kind')!.handler(f.request({ value: 'private' }), f.call)).toMatchObject({ saved: true, restartRequired: false });
     expect(f.repository.writes).toHaveLength(1); expect(f.adapter.list()[0]?.desiredEnabled).toBe(false); expect(f.endpoint).toBeUndefined(); expect(state.consoleAdmission).toBeNull();
   });
+  it('reports an already saved bot as existing, not as a changed list, and lets the operator cancel and scan again', async () => {
+    const f = await fixture(), state = createQqRuntimeState(), rpc = createQqConsoleRpc(state, () => ({}));
+    await f.adapter.add(f.adapter.revision, { endpointId: 'synthetic-app', config: { id: 'synthetic-app', appid: 'synthetic-app', secret: 'synthetic-saved' } });
+    const scan = async () => {
+      const starting = rpc.methods.get('qq-bind-start')!.handler(f.request(), f.call); callbacks().onQrDisplayed?.('https://example.test/synthetic-qr'); await starting;
+      await callbacks().onSuccess([{ appId: 'synthetic-app', appSecret: 'synthetic-secret' }]);
+    };
+    await scan(); const writes = f.repository.writes.length;
+    await expect(rpc.methods.get('qq-bind-kind')!.handler(f.request({ value: 'public' }), f.call)).rejects.toMatchObject({
+      code: 'invalid_input', message: expect.stringMatching(/「synthetic-app」已存在.*取消绑定/u),
+    });
+    expect(f.repository.writes).toHaveLength(writes);
+    expect(await rpc.methods.get('status')!.handler({}, f.call)).toMatchObject({ actions: [{ name: 'qq-bind-kind' }, { name: 'qq-bind-cancel' }] });
+    await rpc.methods.get('qq-bind-cancel')!.handler({}, f.call);
+    expect(state.consoleBind).toBeNull(); expect(state.consoleAdmission).toBeNull();
+    await scan(); expect(state.consoleBind).toMatchObject({ state: 'scanned' });
+  });
   it('rejects missing runtime and stale generation/revision without persistence or starting QR IO', async () => {
     const f = await fixture(), state = createQqRuntimeState(), rpc = createQqConsoleRpc(state, () => ({})), method = rpc.methods.get('qq-bind-start')!;
     await expect(method.handler(f.request(), { signal: new AbortController().signal })).rejects.toMatchObject({ code: 'unsupported' });

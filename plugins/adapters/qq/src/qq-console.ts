@@ -109,7 +109,12 @@ export async function completeQqConsoleBind(
     if (error instanceof PluginConsoleRpcError) throw error;
     const code = error instanceof AdapterManagementError ? error.code : 'unavailable';
     if (code === 'commit_unknown') throw new PluginConsoleRpcError('commit_unknown', '提交结果未知，请刷新核实，勿重复提交');
-    if (code === 'conflict' || code === 'duplicate_entry' || code === 'closed') throw new PluginConsoleRpcError('conflict', '账号清单已变化，请刷新核实');
+    // Checked after the revision, so the list is current and refreshing cannot help; the QR flow fixes the ID.
+    if (code === 'duplicate_entry') {
+      throw new PluginConsoleRpcError('invalid_input',
+        `账号「${pending.endpointId}」已存在，本次扫码未保存。请取消绑定，直接使用或编辑已有账号；如需重新绑定，请先删除已有账号再扫码`);
+    }
+    if (code === 'conflict' || code === 'closed') throw new PluginConsoleRpcError('conflict', '账号清单已变化，请刷新核实');
     throw new PluginConsoleRpcError('unavailable', '账号配置未能保存，请刷新状态');
   }
 }
