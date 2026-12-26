@@ -161,19 +161,39 @@
   }
 
   .docs-insights-consent,
+  .docs-insights-settings,
   .VPNavBar::before,
   .VPMenu,
   .VPSidebar,
+  .VPNavScreen,
+  .VPLocalNav,
+  .VPLocalNavOutlineDropdown .items,
+  .VPLocalSearchBox .shell,
+  .VPLocalSearchBox .backdrop,
   .VPDocAsideOutline .content,
   .vp-doc .custom-block,
-  .VPDocFooter .pager-link {
+  .vp-doc blockquote,
+  .VPDocFooter .pager-link,
+  .NotFound {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
+  }
+
+  .VPNavBar::before {
+    background-image: none !important;
   }
 
   .VPNavBar::after {
     animation: none;
     opacity: 0;
+  }
+
+  .vp-doc .custom-block.info,
+  .vp-doc .custom-block.tip,
+  .vp-doc .custom-block.warning,
+  .vp-doc .custom-block.danger,
+  .vp-doc .custom-block.details {
+    background: var(--vp-c-bg-soft);
   }
 
   .docs-insights-consent {
@@ -186,13 +206,24 @@
     scroll-behavior: auto;
   }
 
+  .VPNavBar::before,
   .VPNavBar::after,
   .VPNavBarMenuLink,
   .VPNavBarMenuGroup .button,
+  .VPNavBarSearch .DocSearch-Button,
   .VPMenuLink .link,
-  .VPDocFooter .pager-link {
+  .VPSidebarItem .item,
+  .VPDocFooter .pager-link,
+  .vp-doc a {
     animation: none !important;
     transition: none !important;
+  }
+
+  .VPNavBarMenuLink:hover,
+  .VPNavBarMenuGroup .button:hover,
+  .VPMenuLink .link:hover,
+  .VPDocFooter .pager-link:hover {
+    transform: none !important;
   }
 }
 
@@ -273,23 +304,22 @@
   background-image:
     radial-gradient(
       240px circle at var(--nav-mx) var(--nav-my),
-      rgba(255, 255, 255, 0.52),
-      rgba(20, 184, 196, 0.14) 45%,
+      rgba(255, 255, 255, calc(0.56 * var(--nav-mo))),
+      rgba(20, 184, 196, calc(0.16 * var(--nav-mo))) 45%,
       transparent 74%
     ),
     var(--zhin-glass-sheen);
   -webkit-backdrop-filter: saturate(200%) blur(26px);
   backdrop-filter: saturate(200%) blur(26px);
   pointer-events: none;
-  transition: opacity 220ms ease;
 }
 
 .dark .VPNavBar::before {
   background-image:
     radial-gradient(
       240px circle at var(--nav-mx) var(--nav-my),
-      rgba(76, 195, 138, 0.22),
-      rgba(58, 200, 212, 0.12) 45%,
+      rgba(76, 195, 138, calc(0.24 * var(--nav-mo))),
+      rgba(58, 200, 212, calc(0.14 * var(--nav-mo))) 45%,
       transparent 74%
     ),
     var(--zhin-glass-sheen);
@@ -314,6 +344,7 @@
   background-size: 240% 240%;
   animation: zhin-liquid-rim 11s ease-in-out infinite;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   opacity: 0.72;
@@ -333,9 +364,28 @@
   opacity: 0.62;
 }
 
+.VPNavBar .divider {
+  display: none !important;
+}
+
 .VPNavBar:not(.home)::after {
+  top: auto;
+  height: 1.5px;
+  padding: 0;
   border-radius: 0;
-  padding: 0 0 1px 0;
+  -webkit-mask: none;
+  mask: none;
+}
+
+@media (max-width: 959px) {
+  .VPNavBar.home::after {
+    top: auto;
+    height: 1.5px;
+    padding: 0;
+    border-radius: 0;
+    -webkit-mask: none;
+    mask: none;
+  }
 }
 
 @media (min-width: 960px) {
@@ -383,9 +433,14 @@
 }
 
 /* 流体液滴导航项交互（胶囊液态高光） */
+.VPNavBarMenu {
+  align-items: center;
+}
+
 .VPNavBarMenuLink,
 .VPNavBarMenuGroup .button {
   position: relative;
+  align-self: center;
   height: 36px !important;
   margin: 0 2px;
   padding: 0 13px !important;
@@ -395,6 +450,14 @@
     color 180ms ease,
     box-shadow 220ms ease,
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 959px) {
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    margin: 0 1px;
+    padding: 0 9px !important;
+  }
 }
 
 .VPNavBarMenuLink:hover,
@@ -440,20 +503,60 @@
   background: var(--zhin-glass-bg-strong) !important;
 }
 
-/* 本地搜索框与移动端二级导航统一液态玻璃质感 */
+/* 本地搜索框与移动端二级导航统一流体液态玻璃质感 */
 .VPLocalNav {
+  border-bottom-color: var(--zhin-glass-border-outer) !important;
   background: var(--zhin-glass-bg-strong) !important;
   -webkit-backdrop-filter: var(--zhin-glass-blur-sm);
   backdrop-filter: var(--zhin-glass-blur-sm);
 }
 
-.VPLocalSearchBox .shell {
+.VPLocalNavOutlineDropdown .items {
   border-radius: 18px !important;
-  border: 1px solid var(--zhin-glass-border-outer);
+  border: 1px solid var(--zhin-glass-border) !important;
   background: var(--zhin-glass-bg-strong) !important;
-  -webkit-backdrop-filter: var(--zhin-glass-blur);
-  backdrop-filter: var(--zhin-glass-blur);
+  background-image: var(--zhin-glass-sheen);
+  -webkit-backdrop-filter: saturate(200%) blur(24px);
+  backdrop-filter: saturate(200%) blur(24px);
+  box-shadow: var(--zhin-glass-shadow) !important;
+}
+
+.VPLocalSearchBox .backdrop {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.VPLocalSearchBox .shell {
+  border-radius: 22px !important;
+  border: 1px solid var(--zhin-glass-border);
+  background: var(--zhin-glass-bg-strong) !important;
+  background-image: var(--zhin-glass-sheen);
+  -webkit-backdrop-filter: saturate(200%) blur(28px);
+  backdrop-filter: saturate(200%) blur(28px);
   box-shadow: var(--zhin-glass-shadow);
+}
+
+.VPLocalSearchBox .search-bar {
+  border-radius: 14px !important;
+  border-color: var(--zhin-glass-border-outer) !important;
+  background: var(--zhin-glass-bg) !important;
+}
+
+.VPLocalSearchBox .result {
+  border-radius: 12px !important;
+  border-color: var(--zhin-glass-border-outer) !important;
+  background: var(--zhin-glass-bg-subtle) !important;
+}
+
+.VPLocalSearchBox .result.selected {
+  border-color: var(--vp-c-brand-1) !important;
+  background: linear-gradient(135deg, var(--zhin-c1-bg), var(--zhin-c6-bg)) !important;
+}
+
+.VPLocalSearchBox .search-keyboard-shortcuts kbd {
+  border-radius: 6px;
+  border: 1px solid var(--zhin-glass-border-outer);
+  background: var(--zhin-glass-bg);
 }
 
 html {
@@ -655,13 +758,18 @@ button {
   background: color-mix(in srgb, var(--vp-c-bg-soft) 40%, transparent);
 }
 
-/* 引用与容器 */
+/* 引用与容器：统一液态玻璃质感 */
 
 .vp-doc blockquote {
+  border: 1px solid var(--zhin-glass-border-outer);
   border-left: 3px solid var(--zhin-c1);
   padding: 12px 16px;
-  border-radius: 0 8px 8px 0;
-  background: linear-gradient(90deg, var(--zhin-c1-bg), transparent 70%);
+  border-radius: 14px;
+  background: var(--zhin-glass-bg);
+  background-image: linear-gradient(90deg, var(--zhin-c1-bg), transparent 72%);
+  -webkit-backdrop-filter: var(--zhin-glass-blur-sm);
+  backdrop-filter: var(--zhin-glass-blur-sm);
+  box-shadow: var(--zhin-glass-shadow-sm);
   color: var(--zhin-ink-2);
 }
 
@@ -716,11 +824,40 @@ button {
 .vp-doc .mermaid {
   margin: 20px 0;
   padding: 18px;
-  border: 1px solid var(--zhin-line);
-  border-radius: 10px;
-  background: var(--vp-c-bg);
+  border: 1px solid var(--zhin-glass-border-outer);
+  border-radius: 16px;
+  background: var(--zhin-glass-bg-strong);
+  box-shadow: var(--zhin-glass-shadow-sm);
   overflow-x: auto;
   text-align: center;
+}
+
+/* 404 页面：居中液态玻璃卡片 */
+.NotFound {
+  max-width: 520px;
+  margin: 72px auto !important;
+  padding: 48px 32px !important;
+  border-radius: 28px;
+  border: 1.5px solid var(--zhin-glass-border);
+  background: var(--zhin-glass-bg-strong);
+  background-image: var(--zhin-glass-sheen);
+  -webkit-backdrop-filter: var(--zhin-glass-blur);
+  backdrop-filter: var(--zhin-glass-blur);
+  box-shadow: var(--zhin-glass-shadow);
+}
+
+.NotFound .code {
+  background: var(--zhin-rainbow);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.NotFound .link {
+  border-radius: 999px !important;
+  border-color: var(--vp-c-brand-1) !important;
+  background: linear-gradient(135deg, var(--zhin-c1-bg), var(--zhin-c6-bg));
+  padding: 6px 20px !important;
 }
 
 /* 侧栏（收窄 + 圆角激活态，让内容区更宽） */
@@ -850,7 +987,7 @@ button {
 }
 
 .VPDocAsideOutline .outline-marker {
-  left: 1px;
+  left: 4px;
   width: 2.5px;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--zhin-c1), var(--zhin-c6));
@@ -872,11 +1009,21 @@ button {
 /* 导航下拉：流体液态玻璃浮层（VitePress 1.6 DOM: .VPFlyout > .menu > .VPMenu > .items > .VPMenuLink > .link） */
 
 .VPMenu {
+  --nav-mx: 50%;
+  --nav-my: 50%;
+  --nav-mo: 0;
   padding: 8px !important;
   border-radius: 20px !important;
   border: 1px solid var(--zhin-glass-border) !important;
   background: var(--zhin-glass-bg-strong) !important;
-  background-image: var(--zhin-glass-sheen) !important;
+  background-image:
+    radial-gradient(
+      180px circle at var(--nav-mx) var(--nav-my),
+      rgba(255, 255, 255, calc(0.48 * var(--nav-mo))),
+      rgba(20, 184, 196, calc(0.14 * var(--nav-mo))) 48%,
+      transparent 76%
+    ),
+    var(--zhin-glass-sheen) !important;
   -webkit-backdrop-filter: saturate(200%) blur(28px);
   backdrop-filter: saturate(200%) blur(28px);
   box-shadow:
@@ -887,6 +1034,14 @@ button {
 }
 
 .dark .VPMenu {
+  background-image:
+    radial-gradient(
+      180px circle at var(--nav-mx) var(--nav-my),
+      rgba(76, 195, 138, calc(0.22 * var(--nav-mo))),
+      rgba(58, 200, 212, calc(0.12 * var(--nav-mo))) 48%,
+      transparent 76%
+    ),
+    var(--zhin-glass-sheen) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 1px rgba(58, 200, 212, 0.16),
