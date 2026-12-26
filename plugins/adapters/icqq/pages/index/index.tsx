@@ -42,6 +42,7 @@ import {
   describeError,
   formatDurationMs,
   navigateSpa,
+  normalizeIcqqDrift,
   pluginRpc,
   resolveIcqqPluginId,
 } from './rpc.js';
@@ -344,7 +345,7 @@ export default function IcqqWorkbenchPage() {
   const [endpoints, setEndpoints] = useState<readonly ConsoleEndpointSummary[]>([]);
   const [flows, setFlows] = useState<readonly LoginFlow[]>([]);
   const [legacyTasks, setLegacyTasks] = useState<readonly LegacyLoginTask[]>([]);
-  const [drift, setDrift] = useState<IcqqConfigDriftView | null>(null);
+  const [drift, setDrift] = useState<IcqqConfigDriftView>(() => normalizeIcqqDrift(null));
   const [probeByEndpoint, setProbeByEndpoint] = useState<Readonly<Record<string, QsignProbeItem>>>({});
   const [fullFlowsById, setFullFlowsById] = useState<Readonly<Record<string, LoginFlow>>>({});
 
@@ -393,7 +394,7 @@ export default function IcqqWorkbenchPage() {
         consoleRpc<{ endpoints?: readonly ConsoleEndpointSummary[] }>('endpoint.list'),
         consoleRpc<{ flows?: readonly LoginFlow[] }>('login.flow.list', { adapter: 'icqq' }),
         consoleRpc<{ tasks?: readonly LegacyLoginTask[] }>('login.list'),
-        pluginRpc<IcqqConfigDriftView>(targetPluginId, 'endpoint-drift'),
+        pluginRpc<unknown>(targetPluginId, 'endpoint-drift'),
       ]);
       if (!mountedRef.current || seq !== generationRef.current) return;
 
@@ -410,8 +411,8 @@ export default function IcqqWorkbenchPage() {
       if (legacyRes.status === 'fulfilled' && Array.isArray(legacyRes.value?.tasks)) {
         setLegacyTasks(legacyRes.value.tasks.filter((t) => t.adapter === 'icqq'));
       }
-      if (driftRes.status === 'fulfilled' && driftRes.value) {
-        setDrift(driftRes.value);
+      if (driftRes.status === 'fulfilled') {
+        setDrift(normalizeIcqqDrift(driftRes.value));
       }
 
       if (statusRes.status === 'rejected') {
@@ -952,10 +953,10 @@ export default function IcqqWorkbenchPage() {
   };
 
   const writebackCandidateIds = useMemo(
-    () => (Array.isArray(drift?.entries) ? drift.entries : [])
-      .filter((entry) => entry.kind === 'missing_in_config' || entry.kind === 'changed')
+    () => drift.entries
+      .filter((entry) => entry.kind === 'snapshot_only' || entry.kind === 'changed')
       .map((entry) => entry.id),
-    [drift?.entries],
+    [drift.entries],
   );
 
   const summary = useMemo(() => {
@@ -1105,7 +1106,7 @@ export default function IcqqWorkbenchPage() {
         }
         extraSlot={
           <>
-            {drift && drift.inSync === false && Array.isArray(drift.entries) && drift.entries.length > 0 && (
+            {drift.entries.length > 0 && (
               <Disclosure
                 summary={`检测到配置文件与持久化账号目录存在 ${drift.entries.length} 项差异`}
                 description={drift.configPath ? `配置路径：${drift.configPath}` : undefined}
@@ -1117,15 +1118,15 @@ export default function IcqqWorkbenchPage() {
                       <div className="zhin-icqq-pills">
                         <CodeText>{item.id}</CodeText>
                         <Badge variant="warning">
-                          {item.kind === 'missing_in_directory'
+                          {item.kind === 'config_only'
                             ? '仅在配置文件中存在'
-                            : item.kind === 'missing_in_config'
+                            : item.kind === 'snapshot_only'
                               ? '仅在运行目录中存在'
                               : `字段差异：${item.fields?.join(', ') ?? ''}`}
                         </Badge>
                       </div>
                       <div className="zhin-icqq-row-actions">
-                        {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (canManage || drift.canImport) && (
+                        {(item.kind === 'config_only' || item.kind === 'changed') && (canManage || drift.canImport) && (
                           <Button
                             type="button"
                             size="sm"
@@ -1137,7 +1138,7 @@ export default function IcqqWorkbenchPage() {
                             导入运行目录
                           </Button>
                         )}
-                        {(item.kind === 'missing_in_config' || item.kind === 'changed') && (canManage || drift.canWriteback) && (
+                        {(item.kind === 'snapshot_only' || item.kind === 'changed') && (canManage || drift.canWriteback) && (
                           <Button
                             type="button"
                             size="sm"
