@@ -161,5 +161,6 @@
   "附件保存目录": "Attachment Download Path",
   "SMTP TLS 主机名": "SMTP TLS Server Name",
   "IMAP TLS 主机名": "IMAP TLS Server Name",
-  "读取后标为已读": "Mark as Seen"
+  "读取后标为已读": "Mark as Seen",
+  "授权码 / App Password": "App Password"
 }

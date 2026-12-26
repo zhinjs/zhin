@@ -143,5 +143,6 @@
   "操作失败，请重试": "Operation failed, please try again",
   "权限不足或仅只读查看：无法修改账号配置": "Read-only view: account mutations require write permission or persistent runtime store",
   "运行异常": "Runtime error",
-  "检测到修改了账号 ID：保存将执行「替换账号」，留空密钥将沿用已保存凭据，新实例不会继承旧会话状态": "Account ID changed: saving will replace the account without carrying over session state. Leave secrets blank to keep the saved ones."
+  "检测到修改了账号 ID：保存将执行「替换账号」，留空密钥将沿用已保存凭据，新实例不会继承旧会话状态": "Account ID changed: saving will replace the account without carrying over session state. Leave secrets blank to keep the saved ones.",
+  "32 位 Channel Secret": "32-character Channel Secret"
 }

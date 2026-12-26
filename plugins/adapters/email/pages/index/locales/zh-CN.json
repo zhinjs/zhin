@@ -161,5 +161,6 @@
   "附件保存目录": "附件保存目录",
   "SMTP TLS 主机名": "SMTP TLS 主机名",
   "IMAP TLS 主机名": "IMAP TLS 主机名",
-  "读取后标为已读": "读取后标为已读"
+  "读取后标为已读": "读取后标为已读",
+  "授权码 / App Password": "授权码 / App Password"
 }

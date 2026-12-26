@@ -562,7 +562,7 @@ export function AccountDialog({
                 rows={4}
                 placeholder={
                   hasSavedSecretPlaceholder
-                    ? '••••••（留空则沿用已保存私钥）'
+                    ? pickText(locale, '••••••（留空则沿用已保存私钥）', '•••••• (leave blank to keep the saved private key)')
                     : '-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----'
                 }
                 onChange={(e) => {
