@@ -87,10 +87,45 @@ describe('useConfiguredEndpointImport', () => {
     expect(release).toHaveBeenCalledTimes(2);
   });
 
-  it('releases at once when nothing was imported, and works in a Console without the hold', async () => {
+  it('keeps a first-account failure readable too: an earlier batch may have left a reload waiting', async () => {
     const { release, importer } = await setup();
-    await importer.run({ targets, expectedRevision: 1, importOne: failOn('a') });
+    await importer.run({ targets, expectedRevision: 1, importOne: failOn('b') });
+    await importer.run({ targets, expectedRevision: 2, importOne: failOn('a') });
+    expect(release).toHaveBeenCalledTimes(1); // the first batch's hold, replaced by the second's
+    importer.acknowledge();
+    expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  it('finishes the batch before the reload when the user leaves the page meanwhile', async () => {
+    const { release, importer } = await setup();
+    const releasedDuring: number[] = [];
+    const outcome = await importer.run({
+      targets, expectedRevision: 1,
+      importOne: async (input) => {
+        if (input.id === 'a') hooks.cleanups.forEach((cleanup) => cleanup());
+        releasedDuring.push(release.mock.calls.length);
+        return {};
+      },
+    });
+    expect(outcome.imported).toEqual(['a', 'b', 'c']);
+    expect(releasedDuring).toEqual([0, 0, 0]);
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not release for an overlapping batch that ends first', async () => {
+    const { release, importer } = await setup();
+    let finish = () => {};
+    const slow = importer.run({ targets: targets.slice(0, 1), expectedRevision: 1, importOne: () => new Promise((resolve) => { finish = () => resolve({}); }) });
+    await importer.run({ targets, expectedRevision: 1, importOne: failOn('a') });
+    importer.acknowledge();
+    expect(release).not.toHaveBeenCalled();
+    finish();
+    await slow;
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('works in a Console without the hold', async () => {
+    const { importer } = await setup();
     vi.unstubAllGlobals();
     await expect(importer.run({ targets, expectedRevision: 1, importOne: failOn() })).resolves.toEqual({ imported: ['a', 'b', 'c'] });
   });

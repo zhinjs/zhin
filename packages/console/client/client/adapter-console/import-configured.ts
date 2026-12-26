@@ -82,23 +82,47 @@ export interface ConfiguredEndpointImporter {
 
 /**
  * {@link importConfiguredEndpoints} for a page. Each import makes the Console reload the page, which
- * would drop the rest of the batch: the reload waits until the batch ends or, when it stopped
- * half-way, until `acknowledge` (or unmount) so the message naming the imported accounts stays.
+ * would drop the rest of the batch. The reload waits until the batch ends, even when the user has
+ * moved to another Console page meanwhile. After a failure it waits until `acknowledge` (or
+ * unmount), so the message naming the imported accounts stays readable.
  */
 export function useConfiguredEndpointImport(): ConfiguredEndpointImporter {
-  const release = useRef<(() => void) | undefined>(undefined);
-  const acknowledge = useCallback(() => {
-    release.current?.();
-    release.current = undefined;
+  const hold = useRef<{ release?: () => void; running: number; failureShown: boolean; mounted: boolean }>(
+    { running: 0, failureShown: false, mounted: true },
+  );
+  const settle = useCallback(() => {
+    const current = hold.current;
+    if (current.running > 0 || (current.failureShown && current.mounted)) return;
+    current.release?.();
+    current.release = undefined;
   }, []);
-  useEffect(() => acknowledge, [acknowledge]);
+  const acknowledge = useCallback(() => {
+    hold.current.failureShown = false;
+    settle();
+  }, [settle]);
+  useEffect(() => {
+    const current = hold.current;
+    current.mounted = true;
+    return () => {
+      current.mounted = false;
+      settle();
+    };
+  }, [settle]);
   const run = useCallback(async (request: ConfiguredEndpointImportRequest) => {
-    const previous = release.current;
-    release.current = holdConsolePageReload();
-    previous?.();
+    const current = hold.current;
+    if (current.running === 0) {
+      // Hold anew before letting go: the Console may have reconnected since the last failure.
+      const previous = current.release;
+      current.release = holdConsolePageReload();
+      previous?.();
+      current.failureShown = false;
+    }
+    current.running += 1;
     const outcome = await importConfiguredEndpoints(request);
-    if (!outcome.failed || outcome.imported.length === 0) acknowledge();
+    current.running -= 1;
+    if (outcome.failed) current.failureShown = true;
+    settle();
     return outcome;
-  }, [acknowledge]);
+  }, [settle]);
   return useMemo(() => ({ run, acknowledge }), [run, acknowledge]);
 }
