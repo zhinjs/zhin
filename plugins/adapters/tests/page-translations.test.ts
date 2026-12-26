@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { reviewMessages } from '../../../packages/console/client/client/review-console/messages.js';
 import { LARK_WORKBENCH_DICTIONARY } from '../lark/pages/index/workbench-model.js';
 import { sandboxEnglish } from '../sandbox/pages/index/messages.js';
 import { WECOM_WORKBENCH_DICTIONARY } from '../wecom/pages/index/workbench-model.js';
@@ -20,8 +21,8 @@ const kitEnglish: Dictionary = readJson(
 
 /** Pages whose source-text dictionary is not `pages/index/locales/en.json`. */
 const PAGE_DICTIONARIES: Readonly<Record<string, Dictionary | undefined>> = {
-  bilibili: bilibiliSpec.dictionary,
-  juejin: juejinSpec.dictionary,
+  bilibili: { ...reviewMessages, ...bilibiliSpec.dictionary },
+  juejin: { ...reviewMessages, ...juejinSpec.dictionary },
   lark: LARK_WORKBENCH_DICTIONARY,
   sandbox: sandboxEnglish,
   wecom: WECOM_WORKBENCH_DICTIONARY,
@@ -37,6 +38,9 @@ const TRANSLATORS: Readonly<Record<string, number>> = {
   renderFieldLabel: 1,
   sandboxText: 1,
 };
+
+/** Properties whose value a page translates later. */
+const TRANSLATED_PROPERTIES = new Set(['messageKey', 'openLabel']);
 
 const CJK = /[\u3400-\u9fff]/u;
 
@@ -63,7 +67,7 @@ function sourceTexts(fileName: string, source: string): { readonly text: string;
       const position = TRANSLATORS[calleeName(node.expression) ?? ''];
       const argument = position === undefined ? undefined : node.arguments[position];
       if (argument) found.push(...literals(argument));
-    } else if (ts.isPropertyAssignment(node) && node.name.getText(file) === 'messageKey') {
+    } else if (ts.isPropertyAssignment(node) && TRANSLATED_PROPERTIES.has(node.name.getText(file))) {
       found.push(...literals(node.initializer));
     } else if (
       ts.isVariableDeclaration(node)

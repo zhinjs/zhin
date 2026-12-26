@@ -191,7 +191,7 @@
   "更多设置": "More settings",
   "账号已替换并正在启动连接": "Account replaced and starting connection",
   "账号已替换，请按需启动连接": "Account replaced; start it when ready",
-  "{0} 在线 · {1} 异常": "{0} online · {1} issue(s)",
+  "{0} 在线 · {1} 异常": "{0} online · {1} error",
   "{0} / {1} 在线": "{0} / {1} online",
   "未接入机器人": "No bots connected",
   "知道了": "Dismiss",
