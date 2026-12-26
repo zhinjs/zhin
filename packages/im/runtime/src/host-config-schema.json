@@ -3893,6 +3893,29 @@
           "type": "string",
           "description": "HTTP(S) image or PNG/JPEG/WebP data URL; unsupported values use the renderer default.",
           "x-descriptionZh": "HTTP(S) 图片或 PNG/JPEG/WebP data URL；不支持的值使用渲染器默认值。"
+        },
+        "skin": {
+          "type": "string",
+          "enum": [
+            "aurora",
+            "aurora-dark",
+            "liquid-glass",
+            "cyber-neon",
+            "editorial",
+            "sakura"
+          ],
+          "description": "Visual card skin preset for the rendered command menu (default: aurora).",
+          "x-descriptionZh": "指令菜单卡片的视觉皮肤预设（默认 aurora）。",
+          "x-zhin-config": {
+            "options": [
+              { "label": "Aurora 极光浅色", "value": "aurora" },
+              { "label": "Aurora Dark 极光暗色", "value": "aurora-dark" },
+              { "label": "Liquid Glass 液态玻璃", "value": "liquid-glass" },
+              { "label": "Cyber Neon 赛博霓虹", "value": "cyber-neon" },
+              { "label": "Editorial 暖纸印刷", "value": "editorial" },
+              { "label": "Sakura 樱花漫霞", "value": "sakura" }
+            ]
+          }
         }
       }
     },

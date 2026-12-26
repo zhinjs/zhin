@@ -430,6 +430,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `menuStyle.subtitle` | string | no | — | Menu subtitle. |
 | `menuStyle.accentColor` | string | no | — | Six-digit hex accent color; invalid values use the renderer default. |
 | `menuStyle.backgroundImage` | string | no | — | HTTP(S) image or PNG/JPEG/WebP data URL; unsupported values use the renderer default. |
+| `menuStyle.skin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | no | — | Visual card skin preset for the rendered command menu (default: aurora). |
 | `mcp` | object | no | — | Expose Bot tools through an MCP Server. |
 | `mcp.enabled` | boolean \| string | no | — | — |
 | `mcp.path` | string \| null | no | — | — |
@@ -2571,10 +2572,11 @@ _This Schema declares no fields._
 
 [`plugins/utils/group-suite/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/group-suite/schema.json)
 
-> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; global only (other fields can be overridden per adapter / account): `keywordReply`, `teachAllowRegex`, `welcomeConversations`, `ephemeralKeywords`; conversation fields: `welcomeMessage`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `joinRequestTtlMs`, `basePointsMin`, `basePointsMax`, `streakBonus`, `streakCap`, `rankSize`, `teachMaxPerGroup`, `teachCooldownMs`, `teachPageSize`; in-chat self-service: `welcomeMessage`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `rankSize`, `teachCooldownMs`, `teachPageSize`
+> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; global only (other fields can be overridden per adapter / account): `keywordReply`, `teachAllowRegex`, `welcomeConversations`, `ephemeralKeywords`; conversation fields: `welcomeMessage`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `joinRequestTtlMs`, `basePointsMin`, `basePointsMax`, `streakBonus`, `streakCap`, `rankSize`, `teachMaxPerGroup`, `teachCooldownMs`, `teachPageSize`, `cardSkin`; in-chat self-service: `welcomeMessage`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `rankSize`, `teachCooldownMs`, `teachPageSize`, `cardSkin`
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `group-suite.cardSkin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | no | `"aurora"` | Visual card skin preset for check-in, stats, and analysis cards. |
 | `group-suite.keywordReply` | boolean | no | `false` | Reply automatically to messages that match the keyword list (global only). |
 | `group-suite.basePointsMin` | number | no | `10` | Lower bound of the random base points for one check-in. |
 | `group-suite.basePointsMax` | number | no | `30` | Upper bound of the random base points for one check-in. |

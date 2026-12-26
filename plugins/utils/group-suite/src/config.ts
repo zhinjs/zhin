@@ -1,4 +1,5 @@
 import { definePluginStore, type DeliveryTarget } from 'zhin.js';
+import type { CardSkinName } from '@zhin.js/components';
 import { normalizeWelcomeConversations } from './welcome-scope.js';
 
 export interface GroupSuiteConfig {
@@ -26,6 +27,8 @@ export interface GroupSuiteConfig {
   teachCooldownMs: number;
   teachAllowRegex: boolean;
   teachPageSize: number;
+  /** Visual card skin preset for check-in, stats, and analysis cards. */
+  cardSkin: CardSkinName;
 }
 
 export const DEFAULT_GROUP_SUITE_CONFIG: GroupSuiteConfig = {
@@ -45,6 +48,7 @@ export const DEFAULT_GROUP_SUITE_CONFIG: GroupSuiteConfig = {
   teachCooldownMs: 3000,
   teachAllowRegex: false,
   teachPageSize: 10,
+  cardSkin: 'aurora',
 };
 
 export function resolveGroupSuiteConfig(
