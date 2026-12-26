@@ -984,6 +984,7 @@ export function WeixinIlinkWorkbench() {
     const remainingSec = formatCountdownSec(challenge?.expiresAt ?? challenge?.media?.expiresAt, nowMs);
     const expired = remainingSec !== undefined && remainingSec === 0;
     const flowBusy = flowBusyId === flow.id;
+    const feedback = testFeedback[account.id];
     const items: TimelineItem[] = (flow.steps ?? []).map(step => ({
       id: step.id,
       title: step.title,
@@ -1055,9 +1056,14 @@ export function WeixinIlinkWorkbench() {
           </div>
         }
         footer={
-          items.length > 0 ? (
+          items.length > 0 || feedback ? (
             <div className="zhin-ilink-stage-footer">
-              <Timeline items={items} />
+              {feedback ? (
+                <Alert variant={feedback.ok ? 'success' : 'destructive'}>
+                  <AlertDescription>{feedback.message}</AlertDescription>
+                </Alert>
+              ) : null}
+              {items.length > 0 ? <Timeline items={items} /> : null}
             </div>
           ) : undefined
         }
