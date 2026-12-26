@@ -508,6 +508,7 @@ export function QqWorkbench({
           drawerValues,
           { ...cas, ...(confirmMigration ? { confirmMigration: true } : {}) },
           effectiveOp === 'add' ? undefined : targetInstanceId,
+          drawerState.account ? formValuesFromAccount(drawerState.account) : undefined,
         );
         const res = await callPluginRpc<{
           message?: string;

@@ -486,12 +486,42 @@ export async function writebackQqEndpoints(
   return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input);
 }
 
+/**
+ * `original` is the form as it was opened: an update then sends only what the operator changed, because
+ * the form shows a mask or a default for environment references and unset fields.
+ */
 export function buildSavePayload(
   operation: 'add' | 'update' | 'replace',
   form: QqEndpointFormValues,
   cas: { readonly generation: number; readonly revision: number | null; readonly confirmMigration?: boolean },
   instanceId?: string,
+  original?: QqEndpointFormValues,
 ): Record<string, unknown> {
+  const full = fullSavePayload(operation, form, cas, instanceId);
+  if (operation !== 'update' || !original) return full;
+  const before = fullSavePayload(operation, original, cas, instanceId);
+  const previous = before.values;
+  const changed = new Set(Object.keys(full.values).filter(key => full.values[key] !== previous[key]));
+  // Saved as a pair.
+  if (changed.has('streamProxy.port') || changed.has('streamProxy.serverName')) {
+    changed.add('streamProxy.port').add('streamProxy.serverName');
+  }
+  const { intents, ...rest } = full;
+  // Unset intents follow the bot kind, so a new kind saves the list the form shows.
+  const sendIntents = changed.has('botKind') || JSON.stringify(intents) !== JSON.stringify(before.intents);
+  return {
+    ...rest,
+    ...(sendIntents ? { intents } : {}),
+    values: Object.fromEntries(Object.entries(full.values).filter(([key]) => changed.has(key))),
+  };
+}
+
+function fullSavePayload(
+  operation: 'add' | 'update' | 'replace',
+  form: QqEndpointFormValues,
+  cas: { readonly generation: number; readonly revision: number | null; readonly confirmMigration?: boolean },
+  instanceId?: string,
+) {
   const commandPrefixValue = form.prefixMode === 'inherit'
     ? null
     : form.prefixMode === 'none'

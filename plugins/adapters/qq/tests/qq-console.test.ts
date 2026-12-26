@@ -7,7 +7,7 @@ import definition from '../adapters/qq/index.js';
 import { cancelQqConsoleBind, completeQqConsoleBind, startQqConsoleBind } from '../src/qq-console.js';
 import { createQqRuntimeState, type QqRuntimeState } from '../src/qq-runtime-state.js';
 import { createQqConsoleRpc } from '../src/console.js';
-import { buildSavePayload, emptyQqFormValues } from '../pages/index/rpc.js';
+import { buildSavePayload, emptyQqFormValues, formValuesFromAccount, mergeQqAccounts, normalizeQqProfiles, normalizeQqStatus } from '../pages/index/rpc.js';
 import type { QqEndpointSavePort } from '../src/qq-endpoint-write.js';
 import type { QqBindCallbacks } from '../src/qq-bind-flow.js';
 
@@ -124,6 +124,34 @@ describe('QQ console RPC exact runtime admission', () => {
     const profile = await rpc.methods.get('qq-endpoint-profiles')!.handler({}, f.call) as { endpoints: Record<string, { appid: string }> };
     await expect(save.handler(f.request({ operation: 'update', instanceId, values: { appid: profile.endpoints[instanceId]!.appid, sandbox: true } }), f.call)).resolves.toMatchObject({ saved: true });
     expect(f.repository.snapshot?.endpoints[0]).toMatchObject({ secretRefs: { appid: '${QQ_APP_ID}' }, config: { sandbox: true } });
+  });
+  it('changes only the edited field, keeping environment references and unset intents', async () => {
+    const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({}));
+    const references = { webhookPath: '${QQ_PATH}', mode: '${QQ_MODE}', sandbox: '${QQ_SANDBOX}', logLevel: '${QQ_LOG}', commandPrefix: '${QQ_PREFIX}', accessTokenUrl: '${QQ_TOKEN_URL}' };
+    // The harness has no secret resolver: these references would not validate as literal values.
+    vi.spyOn(f.adapter as unknown as { validateConfiguration(): void }, 'validateConfiguration').mockImplementation(() => {});
+    await f.adapter.add(f.adapter.revision, { endpointId: 'bot-refs', config: { id: 'bot-refs', appid: '10001', secret: 'synthetic-secret', ...references } });
+    const before = f.repository.snapshot!.endpoints[0]!;
+    const status = normalizeQqStatus(await rpc.methods.get('status')!.handler({}, f.call));
+    const profiles = normalizeQqProfiles(await rpc.methods.get('qq-endpoint-profiles')!.handler({}, f.call));
+    const original = formValuesFromAccount(mergeQqAccounts(status, profiles, [])[0]!);
+    const save = (form: typeof original, from?: typeof original) => rpc.methods.get('qq-endpoint-save')!.handler(
+      buildSavePayload('update', form, { generation: 1, revision: f.adapter.revision }, before.instanceId, from) as never, f.call);
+    await save({ ...original, streaming: false }, original);
+    const after = f.repository.snapshot!.endpoints[0]!;
+    expect(after.secretRefs).toEqual(before.secretRefs); expect(Object.keys(after.secretRefs ?? {}).sort()).toEqual(Object.keys(references).sort());
+    expect(after.config).toEqual({ ...before.config, streaming: false });
+    // A page cached from before this fix still sends every field: a mask must never be saved as a value.
+    await save({ ...original, streaming: true });
+    expect(f.repository.snapshot!.endpoints[0]!.secretRefs).toMatchObject({ webhookPath: '${QQ_PATH}', accessTokenUrl: '${QQ_TOKEN_URL}' });
+    expect(JSON.stringify(f.repository.snapshot)).not.toContain('••••••');
+  });
+  it('sends the shown intents with a new bot kind, and both stream proxy fields when one changes', () => {
+    const original = { ...emptyQqFormValues(), id: 'bot', appid: '10001', streamProxyPort: '443', streamProxyServerName: 'old.example' };
+    const update = (change: Partial<typeof original>) => buildSavePayload('update', { ...original, ...change }, { generation: 1, revision: 1 }, 'inst', original);
+    expect(update({ botKind: 'private' })).toMatchObject({ values: { botKind: 'private' }, intents: original.intents });
+    expect(update({ streamProxyServerName: 'new.example' }).values).toEqual({ 'streamProxy.port': '443', 'streamProxy.serverName': 'new.example' });
+    expect(update({})).toMatchObject({ values: {} }); expect(update({})).not.toHaveProperty('intents');
   });
   it('names the taken ID when an account is added or renamed onto an existing one', async () => {
     const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({})), save = rpc.methods.get('qq-endpoint-save')!;

@@ -212,9 +212,13 @@ export function createQqConsoleRpc(
         handler: async (input, call) => {
           const admission = prepareConsoleAdapterMutation(spec, call, input);
           const operation = input.operation === 'update' || input.operation === 'replace' ? input.operation : 'add';
-          const values = input.values && typeof input.values === 'object' && !Array.isArray(input.values)
+          const submitted = input.values && typeof input.values === 'object' && !Array.isArray(input.values)
             ? input.values as Record<string, unknown>
             : {};
+          // A mask stands for a value the page cannot see: an update keeps what is saved.
+          const values = operation === 'update'
+            ? Object.fromEntries(Object.entries(submitted).filter(([, value]) => value !== MASKED_SECRET_VALUE))
+            : submitted;
           const rawId = typeof input.id === 'string' ? input.id.trim() : '';
           const instanceId = typeof input.instanceId === 'string' ? input.instanceId.trim() : '';
 
