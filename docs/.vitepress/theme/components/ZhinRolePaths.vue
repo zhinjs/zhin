@@ -136,11 +136,15 @@ withDefaults(defineProps<{
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--rp-bg, var(--zhin-c1-bg));
-  color: var(--rp-accent, var(--vp-c-brand));
+  color: color-mix(in srgb, var(--rp-accent, var(--vp-c-brand)) 72%, var(--zhin-ink));
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
+}
+
+.dark .role-path__eyebrow {
+  color: var(--rp-accent, var(--vp-c-brand));
 }
 
 .role-path strong { color: var(--zhin-ink); font-size: 17px; letter-spacing: -0.01em; }
@@ -174,6 +178,10 @@ withDefaults(defineProps<{
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .role-path { transition: none; }
+  .role-path,
+  .role-path::after,
+  .role-path__action > span {
+    transition: none;
+  }
 }
 </style>

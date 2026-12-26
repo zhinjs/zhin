@@ -191,6 +191,18 @@ async function handleCopy() {
   color: #d7efe2;
 }
 
+.zhin-terminal__tab:focus-visible,
+.zhin-terminal__copy:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .zhin-terminal__tabs {
+    margin-left: 0;
+  }
+}
+
 .zhin-terminal__tab.is-active {
   background: linear-gradient(135deg, rgba(47, 158, 110, 0.42), rgba(20, 184, 196, 0.36));
   color: #f0fdf7;

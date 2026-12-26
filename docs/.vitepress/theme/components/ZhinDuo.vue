@@ -170,6 +170,26 @@ const isEn = computed(() => lang.value === 'en-US')
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
+.zhin-cta-btn:focus-visible {
+  outline: 2.5px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .zhin-duo__col {
+    padding: 18px 16px;
+  }
+  .zhin-cta-banner {
+    padding: 22px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zhin-cta-btn {
+    transition: none;
+  }
+}
+
 .zhin-cta-btn--primary {
   color: #fff !important;
   border: 1px solid rgba(255, 255, 255, 0.35);

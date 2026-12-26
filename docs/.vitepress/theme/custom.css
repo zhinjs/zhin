@@ -10,6 +10,10 @@
   --vp-c-brand-lighter: #6fd0a8;
   --vp-c-brand-dark: #247a56;
   --vp-c-brand-darker: #1a5c40;
+  --vp-c-brand-1: #247a56;
+  --vp-c-brand-2: #2f9e6e;
+  --vp-c-brand-3: #3cb583;
+  --vp-c-brand-soft: rgba(47, 158, 110, 0.14);
   --vp-c-bg-soft: #f4f7f5;
 
   --zhin-ink: #1d2b24;
@@ -75,6 +79,10 @@
   --vp-c-brand-lighter: #8fdcbb;
   --vp-c-brand-dark: #3cb583;
   --vp-c-brand-darker: #2f9e6e;
+  --vp-c-brand-1: #4cc38a;
+  --vp-c-brand-2: #6fd0a8;
+  --vp-c-brand-3: #3cb583;
+  --vp-c-brand-soft: rgba(76, 195, 138, 0.16);
   --vp-c-bg-soft: #1c2420;
 
   --zhin-ink: #e6ede8;
@@ -128,9 +136,23 @@
     --zhin-glass-bg: var(--vp-c-bg);
     --zhin-glass-bg-strong: var(--vp-c-bg);
     --zhin-glass-bg-subtle: var(--vp-c-bg-soft);
+    --zhin-glass-border: var(--zhin-line);
+    --zhin-glass-border-outer: var(--zhin-line);
     --zhin-glass-blur: none;
     --zhin-glass-blur-sm: none;
     --zhin-glass-sheen: none;
+  }
+
+  .docs-insights-consent {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--vp-c-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
 
@@ -147,8 +169,16 @@
   background-attachment: fixed;
 }
 
+@media (max-width: 960px) {
+  .Layout:has(.VPHome),
+  .dark .Layout:has(.VPHome) {
+    background-attachment: scroll;
+  }
+}
+
 .VPHome {
   position: relative;
+  overflow-x: clip;
   background: transparent !important;
   padding-bottom: 84px !important;
 }
@@ -158,6 +188,22 @@
   border-top-color: var(--zhin-glass-border-outer) !important;
 }
 
+/* 导航栏背景与毛玻璃放在 ::before，避免嵌套 backdrop-filter 阻断 .VPMenu 下拉模糊 */
+.VPNavBar {
+  background: transparent !important;
+}
+
+.VPNavBar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--zhin-glass-bg-strong);
+  -webkit-backdrop-filter: var(--zhin-glass-blur);
+  backdrop-filter: var(--zhin-glass-blur);
+  pointer-events: none;
+}
+
 @media (min-width: 960px) {
   .VPNav:has(.VPNavBar.home) {
     background: transparent !important;
@@ -165,19 +211,17 @@
 
   .VPNavBar.home {
     top: 14px !important;
-    left: 24px !important;
-    right: 24px !important;
-    width: auto !important;
-    max-width: 1160px;
-    margin: 0 auto;
+    width: min(1160px, calc(100% - 48px)) !important;
+    margin: 0 auto !important;
     padding: 0 22px !important;
     border-radius: 999px;
     border: 1.5px solid var(--zhin-glass-border) !important;
-    background: var(--zhin-glass-bg-strong) !important;
-    background-image: var(--zhin-glass-sheen) !important;
-    -webkit-backdrop-filter: var(--zhin-glass-blur);
-    backdrop-filter: var(--zhin-glass-blur);
     box-shadow: var(--zhin-glass-shadow);
+  }
+
+  .VPNavBar.home::before {
+    border-radius: inherit;
+    background-image: var(--zhin-glass-sheen);
   }
 
   .VPNavBar.home .wrapper {
@@ -189,14 +233,24 @@
   }
 }
 
-.VPNavBar:not(.home) {
+.VPNavBar .content-body {
+  background: transparent !important;
+}
+
+/* 本地搜索框与移动端二级导航统一液态玻璃质感 */
+.VPLocalNav {
+  background: var(--zhin-glass-bg-strong) !important;
+  -webkit-backdrop-filter: var(--zhin-glass-blur-sm);
+  backdrop-filter: var(--zhin-glass-blur-sm);
+}
+
+.VPLocalSearchBox .shell {
+  border-radius: 18px !important;
+  border: 1px solid var(--zhin-glass-border-outer);
   background: var(--zhin-glass-bg-strong) !important;
   -webkit-backdrop-filter: var(--zhin-glass-blur);
   backdrop-filter: var(--zhin-glass-blur);
-}
-
-.VPNavBar .content-body {
-  background: transparent !important;
+  box-shadow: var(--zhin-glass-shadow);
 }
 
 html {
@@ -551,7 +605,9 @@ button {
   }
 
   .zhin-section,
-  .zhin-duo-section {
+  .zhin-duo-section,
+  .role-paths,
+  .zhin-terminal-wrap {
     padding-left: 0;
     padding-right: 0;
   }
@@ -572,11 +628,12 @@ button {
   gap: 20px;
   width: min(680px, calc(100vw - 48px));
   padding: 18px 20px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--vp-c-bg) 96%, transparent);
-  box-shadow: 0 18px 50px rgb(0 0 0 / 18%);
-  backdrop-filter: blur(12px);
+  border: 1px solid var(--zhin-glass-border-outer);
+  border-radius: 16px;
+  background: var(--zhin-glass-bg-strong);
+  box-shadow: var(--zhin-glass-shadow);
+  -webkit-backdrop-filter: var(--zhin-glass-blur-sm);
+  backdrop-filter: var(--zhin-glass-blur-sm);
 }
 
 .docs-insights-settings {

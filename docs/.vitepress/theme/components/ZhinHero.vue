@@ -57,7 +57,11 @@ const stats = computed(() => isEn.value
       { value: '0 门槛', label: '内置沙盒开箱即聊' },
     ])
 
-const platforms = ['QQ', '微信', '飞书', '钉钉', 'Discord', 'Telegram', 'Slack', 'KOOK']
+const platforms = computed(() =>
+  isEn.value
+    ? ['QQ', 'WeChat', 'Lark', 'DingTalk', 'Discord', 'Telegram', 'Slack', 'KOOK']
+    : ['QQ', '微信', '飞书', '钉钉', 'Discord', 'Telegram', 'Slack', 'KOOK'],
+)
 </script>
 
 <template>
@@ -631,6 +635,18 @@ const platforms = ['QQ', '微信', '飞书', '钉钉', 'Discord', 'Telegram', 'S
   box-shadow: 0 4px 12px -2px rgba(20, 184, 196, 0.45);
 }
 
+.dark .zhin-showcase__tab.is-active {
+  color: #061812;
+}
+
+.zhin-btn:focus-visible,
+.zhin-showcase__tab:focus-visible,
+.zhin-showcase__act:focus-visible,
+.zhin-showcase__fallback-opts button:focus-visible {
+  outline: 2.5px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
 .zhin-showcase__body {
   position: relative;
   display: flex;
@@ -687,10 +703,14 @@ const platforms = ['QQ', '微信', '飞书', '钉钉', 'Discord', 'Telegram', 'S
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--zhin-c2-bg);
-  color: var(--zhin-c2);
+  color: color-mix(in srgb, var(--zhin-c2) 72%, var(--zhin-ink));
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.dark .zhin-showcase__count {
+  color: var(--zhin-c2);
 }
 
 .zhin-showcase__bars {
@@ -814,9 +834,13 @@ const platforms = ['QQ', '微信', '飞书', '钉钉', 'Discord', 'Telegram', 'S
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--zhin-c6-bg);
-  color: var(--zhin-c6);
+  color: color-mix(in srgb, var(--zhin-c6) 70%, var(--zhin-ink));
   font-family: var(--vp-font-family-mono);
   font-weight: 800;
+}
+
+.dark .zhin-showcase__fallback-opts code {
+  color: var(--zhin-c6);
 }
 
 .zhin-showcase__foot {
@@ -852,8 +876,12 @@ const platforms = ['QQ', '微信', '飞书', '钉钉', 'Discord', 'Telegram', 'S
   .zhin-hero__title,
   .zhin-hero__orb,
   .zhin-hero__dot,
-  .zhin-hero__aurora-ring {
+  .zhin-hero__aurora-ring,
+  .zhin-btn,
+  .zhin-showcase__act,
+  .zhin-showcase__fill {
     animation: none !important;
+    transition: none !important;
   }
 }
 

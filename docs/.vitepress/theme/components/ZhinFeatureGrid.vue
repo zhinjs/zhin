@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useData } from 'vitepress'
+
 interface FeatureItem {
   title: string
   desc: string
 }
+
+const { lang } = useData()
+const isEn = computed(() => lang.value.startsWith('en'))
 
 withDefaults(defineProps<{
   heading?: string
@@ -19,14 +25,14 @@ withDefaults(defineProps<{
   ],
 })
 
-const badges = [
-  'QQ · 微信 · 飞书 · Discord · TG',
+const badges = computed(() => [
+  isEn.value ? 'QQ · WeChat · Lark · Discord · TG' : 'QQ · 微信 · 飞书 · Discord · TG',
   'commands/hello/index.ts → /hello',
   'Gen #1 → Gen #2 · 0ms drop',
   'Sandbox · No Token Needed',
   'console.zhin.dev · Live UI',
   'LLM · Tools · 3-Layer Memory · MCP',
-]
+])
 
 function onCardMove(e: MouseEvent) {
   const el = e.currentTarget as HTMLElement
@@ -255,10 +261,14 @@ function onCardMove(e: MouseEvent) {
   font-family: var(--vp-font-family-mono);
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--zhin-accent);
+  color: color-mix(in srgb, var(--zhin-accent) 72%, var(--zhin-ink));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dark .zhin-card__pill {
+  color: var(--zhin-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
