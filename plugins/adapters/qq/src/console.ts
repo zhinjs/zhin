@@ -7,6 +7,7 @@ import {
   prepareConsoleAdapterMutation,
   ownedConsoleAdapter,
   createAdapterConsoleRpc,
+  SELF_PROFILE_FIELDS,
   type AdapterConsoleSpec,
 } from 'zhin.js/adapter';
 import { PluginConsoleRpcError, type PluginConsoleRpc } from 'zhin.js';
@@ -40,6 +41,10 @@ const MASKED_SECRET_VALUE = '••••••';
 /** Fields a replacement keeps from the replaced account (value or environment reference) when they are not sent. */
 const REPLACE_KEEPS_FIELDS = ['mode', 'botKind', 'sandbox', 'streaming', 'streamingIntervalMs', 'webhookPath', 'accessTokenUrl',
   'gatewayUrl', 'logLevel', 'commandPrefix'] as const;
+/** Kept too, though the page does not show them. One path per value: an environment reference is stored under its own path. */
+const REPLACE_KEEPS_NOTIFY = ['notify.adapter', 'notify.endpoint', 'notify.kind', 'notify.id', 'notify.parent.kind', 'notify.parent.id'] as const;
+/** What the bot says about itself: kept only while the AppID stays the same bot. */
+const REPLACE_KEEPS_PROFILE = SELF_PROFILE_FIELDS.map(field => field === 'nickname' ? field : `profile.${field}`);
 
 type RpcJsonValue = string | number | boolean | null | readonly RpcJsonValue[] | { readonly [key: string]: RpcJsonValue };
 
@@ -295,12 +300,14 @@ export function createQqConsoleRpc(
             if (operation === 'replace') {
               const kept: string[] = REPLACE_KEEPS_FIELDS.filter(field => !Object.hasOwn(values, field));
               // Without explicit intents, a new bot kind subscribes to that kind's list.
-              if (intents === undefined && kept.includes('botKind')) kept.push('intents');
+              if (!intents?.length && kept.includes('botKind')) kept.push('intents');
               if (!['streamProxy', 'streamProxy.port', 'streamProxy.serverName'].some(field => Object.hasOwn(values, field))) {
                 kept.push('streamProxy.port', 'streamProxy.serverName');
               }
               for (const field of kept) delete config[field];
-              inheritSecretFields.push(...kept);
+              const replaced = admission.adapter.configurationView([{ key: 'appid' }]).find(entry => entry.instanceId === instanceId);
+              inheritSecretFields.push(...kept, ...REPLACE_KEEPS_NOTIFY,
+                ...(replaced?.values.appid?.trim() === appidText ? REPLACE_KEEPS_PROFILE : []));
             }
 
             // Async, so a rejection thrown before the first await is mapped too.
@@ -346,7 +353,7 @@ export function createQqConsoleRpc(
           if (intents !== undefined) patch.intents = [...intents];
           if (values.sandbox !== undefined) patch.sandbox = Boolean(values.sandbox);
           if (values.streaming !== undefined) patch.streaming = Boolean(values.streaming);
-          if (streamingIntervalMs !== undefined) patch.streamingIntervalMs = streamingIntervalMs;
+          if (streamingIntervalMs !== undefined || streamingIntervalRaw === null) patch.streamingIntervalMs = streamingIntervalMs;
           if (typeof values.webhookPath === 'string') patch.webhookPath = values.webhookPath.trim() || undefined;
           if (typeof values.accessTokenUrl === 'string') patch.accessTokenUrl = values.accessTokenUrl.trim() || undefined;
           if (typeof values.gatewayUrl === 'string') patch.gatewayUrl = values.gatewayUrl.trim() || undefined;

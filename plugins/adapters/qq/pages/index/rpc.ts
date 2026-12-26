@@ -518,10 +518,10 @@ function fullSavePayload(
     mode: form.mode,
     sandbox: form.sandbox,
     streaming: form.streaming,
-    // A replacement keeps the saved value of a field it does not send: null clears it.
+    // An existing account keeps the saved value of a field that is not sent: null clears it.
     ...(form.streamingIntervalMs.trim()
       ? { streamingIntervalMs: Number(form.streamingIntervalMs.trim()) }
-      : operation === 'replace' ? { streamingIntervalMs: null } : {}),
+      : operation !== 'add' ? { streamingIntervalMs: null } : {}),
     webhookPath: form.webhookPath.trim() || '/qq/webhook',
     accessTokenUrl: form.accessTokenUrl.trim(),
     gatewayUrl: form.gatewayUrl.trim(),

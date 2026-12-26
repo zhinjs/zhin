@@ -205,6 +205,30 @@ describe('QQ console RPC exact runtime admission', () => {
     const rekinded = await replace({ secret: 'synthetic-secret', botKind: 'private', intents: [...presetsForQqKind('private')] });
     expect(rekinded.config).toMatchObject({ botKind: 'private', intents: resolveQqIntents({ botKind: 'private' }) });
   });
+  it('keeps the outage notice and, for the same bot, the profile that the page does not show', async () => {
+    const f = await fixture(), save = createQqConsoleRpc(createQqRuntimeState(), () => ({})).methods.get('qq-endpoint-save')!;
+    vi.spyOn(f.adapter as unknown as { validateConfiguration(): void }, 'validateConfiguration').mockImplementation(() => {});
+    const hidden = { notify: { adapter: 'icqq', endpoint: 'main', id: '${QQ_NOTIFY}' }, nickname: 'synthetic', profile: { bio: 'about' } };
+    await f.adapter.add(f.adapter.revision, { endpointId: 'bot', config: { id: 'bot', appid: '10001', secret: 'synthetic-secret', botKind: 'private', ...hidden } });
+    const replace = async (values: Record<string, unknown>, intents?: string[]) => {
+      await save.handler(f.request({ operation: 'replace', instanceId: f.adapter.list()[0]!.instanceId, id: 'bot', values, ...(intents ? { intents } : {}) }), f.call);
+      return f.repository.snapshot!.endpoints[0]!;
+    };
+    const rotated = await replace({ appid: '10001', secret: 'synthetic-new' }, []);
+    expect(rotated.config).toEqual({ id: 'bot', appid: '10001', secret: 'synthetic-new', botKind: 'private', nickname: 'synthetic', profile: { bio: 'about' }, notify: { adapter: 'icqq', endpoint: 'main' } });
+    expect(rotated.secretRefs).toEqual({ 'notify.id': '${QQ_NOTIFY}' });
+    const other = await replace({ appid: '10002', secret: 'synthetic-other' });
+    expect(other.config).toMatchObject({ notify: { adapter: 'icqq' } }); expect(other.config).not.toHaveProperty('nickname'); expect(other.config).not.toHaveProperty('profile');
+  });
+  it('clears the streaming interval when an edit empties it', async () => {
+    const f = await fixture(), save = createQqConsoleRpc(createQqRuntimeState(), () => ({})).methods.get('qq-endpoint-save')!;
+    const original = { ...emptyQqFormValues(), id: 'bot', appid: '10001', secret: 'synthetic-secret', streamingIntervalMs: '900' };
+    const cas = () => ({ generation: 1, revision: f.adapter.revision });
+    await save.handler(buildSavePayload('add', original, cas()) as never, f.call);
+    expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBe(900);
+    await save.handler(buildSavePayload('update', { ...original, streamingIntervalMs: '' }, cas(), f.adapter.list()[0]!.instanceId, original) as never, f.call);
+    expect(f.repository.snapshot!.endpoints[0]!.config.streamingIntervalMs).toBeUndefined();
+  });
   it('clears a saved command prefix when a replacement goes back to the inherited one', async () => {
     const f = await fixture(), save = createQqConsoleRpc(createQqRuntimeState(), () => ({})).methods.get('qq-endpoint-save')!;
     const original = { ...emptyQqFormValues(), id: 'bot', appid: '10001', secret: 'synthetic-secret', prefixMode: 'custom' as const, commandPrefix: '#' };
