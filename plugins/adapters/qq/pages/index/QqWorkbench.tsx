@@ -35,6 +35,8 @@ import {
   AdapterWorkbenchShell,
   PluginRpcError,
   resolvePluginId,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -263,6 +265,7 @@ export function QqWorkbench({
   );
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const fetchSeqRef = useRef(0);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -677,16 +680,19 @@ export function QqWorkbench({
     const execute = async (confirmMigration: boolean) => {
       setDriftBusy(true);
       try {
-        for (const entry of targets) {
-          await importQqEndpoint(pluginId, {
-            id: entry.id,
-            start: entry.desiredEnabled ?? false,
-            expectedGeneration: cas.generation,
-            expectedRevision: cas.revision,
-            ...(confirmMigration ? { confirmMigration: true } : {}),
-          });
+        const { imported, failed } = await configuredImport.run({
+          targets: targets.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? false })),
+          expectedGeneration: cas.generation,
+          expectedRevision: cas.revision,
+          confirmMigration,
+          importOne: (input) => importQqEndpoint(pluginId, input),
+        });
+        if (failed) {
+          if (imported.length === 0) throw failed.error;
+          setRowError(describePartialEndpointImport(locale, imported, failed.id, formatError(failed.error)));
+        } else {
+          setActionNotice(msg.driftImportSuccess);
         }
-        setActionNotice(msg.driftImportSuccess);
         await loadAll({ silent: true });
       } finally {
         if (mountedRef.current) setDriftBusy(false);
@@ -1054,7 +1060,10 @@ export function QqWorkbench({
           tone: 'destructive',
           message: rowError,
           actionLabel: '知道了',
-          onAction: () => setRowError(null),
+          onAction: () => {
+            setRowError(null);
+            configuredImport.acknowledge();
+          },
         }
       : status.needsMigration
         ? {

@@ -373,7 +373,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
   const driftEntries = safeArray<ConfigDriftEntryView>(drift?.entries);
   const driftUnverified = safeArray<ConfigUnverifiedView>(drift?.unverified);
   const attentionDriftEntries = useMemo(
-    () => driftEntries.filter((entry) => entry.kind !== 'snapshot_only'),
+    () => driftEntries.filter((entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console')),
     [driftEntries],
   );
   const driftAttentionCount = attentionDriftEntries.length + driftUnverified.length;

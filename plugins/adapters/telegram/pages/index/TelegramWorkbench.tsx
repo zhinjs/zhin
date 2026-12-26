@@ -14,6 +14,8 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -155,6 +157,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
   );
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -444,6 +447,31 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
     }
   };
 
+  const handleImportAllDrift = async () => {
+    setActionError(null);
+    setActionNotice(null);
+    setBusyId('import');
+    try {
+      const { imported, failed } = await configuredImport.run({
+        targets: driftImportTargets.map((entry) => ({ id: entry.id, start: false })),
+        expectedGeneration: runtime?.generation ?? 0,
+        expectedRevision: runtime?.revision ?? null,
+        importOne: (input) => importTelegramEndpoint(pluginId, input),
+      });
+      if (failed) {
+        if (imported.length === 0) throw failed.error;
+        setActionError(describePartialEndpointImport(i18n.locale, imported, failed.id, errorText(failed.error, i18n)));
+      } else {
+        setActionNotice(t('从配置导入完成'));
+      }
+      await fetchAll(false);
+    } catch (error) {
+      setActionError(errorText(error, i18n));
+    } finally {
+      if (mountedRef.current) setBusyId(null);
+    }
+  };
+
   const handleWriteback = async () => {
     setActionError(null);
     setActionNotice(null);
@@ -479,6 +507,12 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
     () => drift.entries.filter((entry) => entry.state === 'config_only' || entry.state === 'changed'),
     [drift.entries],
   );
+  // Accounts added in the Console were never in the file: not a difference to report.
+  const driftSavedOnly = useMemo(
+    () => drift.entries.filter((entry) => entry.state === 'snapshot_only' && entry.origin !== 'console'),
+    [drift.entries],
+  );
+  const driftCount = driftImportTargets.length + driftSavedOnly.length;
 
   const stageKvItems: KeyValueItem[] = selectedAccount
     ? [
@@ -562,7 +596,10 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
           tone: 'destructive',
           message: actionError,
           actionLabel: t('知道了'),
-          onAction: () => setActionError(null),
+          onAction: () => {
+            setActionError(null);
+            configuredImport.acknowledge();
+          },
         }
       : needsMigration
         ? {
@@ -588,20 +625,28 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
               setMigrationDialogOpen(true);
             },
           }
-        : drift.hasDrift && canWrite && accounts.length > 0
+        : drift.hasDrift && canWrite && accounts.length === 0 && driftImportTargets.length > 0
           ? {
               tone: 'warning',
-              message: t('发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回'),
-              actionLabel: t('写回配置文件'),
-              actionDisabled: busyId === 'writeback',
-              onAction: () => void handleWriteback(),
+              message: t('zhin.config.yml 中有 {0} 个账号还没有导入，不会运行。', { 0: driftImportTargets.length }),
+              actionLabel: t('从配置导入'),
+              actionDisabled: Boolean(busyId),
+              onAction: () => void handleImportAllDrift(),
             }
-          : hasLoaded && !loadError && !canWrite && status.configStore === false
+          : drift.hasDrift && canWrite && accounts.length > 0
             ? {
-                tone: 'default',
-                message: t('权限不足或仅只读查看：无法修改账号配置'),
+                tone: 'warning',
+                message: t('发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回'),
+                actionLabel: t('写回配置文件'),
+                actionDisabled: busyId === 'writeback',
+                onAction: () => void handleWriteback(),
               }
-            : null;
+            : hasLoaded && !loadError && !canWrite && status.configStore === false
+              ? {
+                  tone: 'default',
+                  message: t('权限不足或仅只读查看：无法修改账号配置'),
+                }
+              : null;
 
   const topNotice: AdapterWorkbenchAlert | null = actionNotice
     ? {
@@ -846,12 +891,12 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
                 <CardHeader>
                   <CardTitle>{t('配置文件漂移与写回同步')}</CardTitle>
                   <CardDescription>
-                    {driftImportTargets.length > 0
-                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入或写回配置文件。', { 0: driftImportTargets.length })
+                    {driftCount > 0
+                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入或写回配置文件。', { 0: driftCount })
                       : t('当前运行时账号与 zhin.config.yml 保持一致，也可把持久化账号写回配置文件。')}
                   </CardDescription>
                 </CardHeader>
-                {driftImportTargets.length > 0 ? (
+                {driftCount > 0 ? (
                   <CardContent>
                     <ContentStack gap="tight">
                       {driftImportTargets.map((entry) => (
@@ -881,6 +926,12 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
                               </Button>
                             </ContentStack>
                           ) : null}
+                        </ContentStack>
+                      ))}
+                      {driftSavedOnly.map((entry) => (
+                        <ContentStack key={entry.id} direction="row" gap="tight" align="center" justify="between" wrap>
+                          <Badge variant="info"><CodeText>{entry.id}</CodeText></Badge>
+                          <Badge variant="outline">{t('仅存在于数据库')}</Badge>
                         </ContentStack>
                       ))}
                     </ContentStack>

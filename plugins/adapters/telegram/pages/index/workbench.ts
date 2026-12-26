@@ -178,7 +178,7 @@ export async function importTelegramEndpoint(
   params: {
     readonly id: string;
     readonly start?: boolean;
-    readonly expectedGeneration: number;
+    readonly expectedGeneration?: number;
     readonly expectedRevision: number | null;
     readonly confirmMigration?: boolean;
   },

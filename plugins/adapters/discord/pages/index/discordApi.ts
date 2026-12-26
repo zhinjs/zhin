@@ -85,6 +85,7 @@ export type DiscordPermissionPreset = keyof typeof DISCORD_PERMISSION_PRESETS;
 export interface DiscordDriftEntry {
   readonly id: string;
   readonly kind?: 'config_only' | 'snapshot_only' | 'changed';
+  readonly origin?: string;
   readonly fields?: readonly string[];
   readonly path?: string;
 }
@@ -394,6 +395,7 @@ export function normalizeDriftSummary(raw: unknown): DiscordDriftSummary | undef
       const parsed: DiscordDriftEntry = {
         id,
         ...(kind ? { kind } : {}),
+        ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
         ...(Array.isArray(entry.fields)
           ? { fields: entry.fields.filter((f): f is string => typeof f === 'string') }
           : {}),
@@ -407,7 +409,7 @@ export function normalizeDriftSummary(raw: unknown): DiscordDriftSummary | undef
     const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
     const hasDivergence = typeof rec.hasDivergence === 'boolean'
       ? rec.hasDivergence
-      : entries.length > 0;
+      : entries.some((entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'));
     return {
       configOnly,
       persistedOnly,

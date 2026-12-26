@@ -29,6 +29,8 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -234,6 +236,7 @@ export function WechatMpWorkbench({
   );
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -587,22 +590,20 @@ export function WechatMpWorkbench({
     const execute = async (confirmMigration: boolean) => {
       setDriftBusy(true);
       try {
-        let expectedGeneration = cas.generation;
-        let expectedRevision = cas.revision;
-        for (const [idx, entry] of targets.entries()) {
-          const res = await importWechatMpEndpoint(pluginId, {
-            id: entry.id,
-            start: entry.desiredEnabled ?? false,
-            expectedGeneration,
-            expectedRevision,
-            ...(confirmMigration && idx === 0 ? { confirmMigration: true } : {}),
-          });
-          if (res.runtime) {
-            expectedGeneration = res.runtime.generation;
-            expectedRevision = res.runtime.revision;
-          }
+        const { imported, failed } = await configuredImport.run({
+          targets: targets.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? false })),
+          expectedGeneration: cas.generation,
+          expectedRevision: cas.revision,
+          confirmMigration,
+          importOne: (input) => importWechatMpEndpoint(pluginId, input),
+        });
+        if (failed) {
+          if (imported.length === 0) throw failed.error;
+          const reason = describeWechatMpError(failed.error, locale, msg.driftImportBtn);
+          setRowError(describePartialEndpointImport(locale, imported, failed.id, reason));
+        } else {
+          setActionNotice(msg.driftImportSuccess);
         }
-        setActionNotice(msg.driftImportSuccess);
         await loadAll({ silent: true });
       } finally {
         if (mountedRef.current) setDriftBusy(false);
@@ -758,7 +759,10 @@ export function WechatMpWorkbench({
           tone: 'destructive',
           message: rowError,
           actionLabel: msg.actionDismiss,
-          onAction: () => setRowError(null),
+          onAction: () => {
+            setRowError(null);
+            configuredImport.acknowledge();
+          },
         }
       : status.needsMigration
         ? {

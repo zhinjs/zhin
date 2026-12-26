@@ -246,6 +246,14 @@ export {
   type AdapterEmptyGuideProps,
 } from "./adapter-console/AdapterWorkbenchShell.js";
 export {
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
+  type ConfiguredEndpointImportInput,
+  type ConfiguredEndpointImportOutcome,
+  type ConfiguredEndpointImportRequest,
+  type ConfiguredEndpointImporter,
+} from "./adapter-console/import-configured.js";
+export {
   SecretInput,
   isMaskedSecretValue,
   type SecretInputProps,

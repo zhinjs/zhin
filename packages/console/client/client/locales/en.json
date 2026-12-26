@@ -85,6 +85,7 @@
     "导出 JSON": "Export JSON"
   },
   "adapterConsole": {
+    "已导入 {0}；导入 {1} 时失败，其后的账号未导入：{2}": "Imported {0}; importing {1} failed and later accounts were not tried: {2}",
     "模式": "Mode",
     "机器人类型": "Bot type",
     "立即迁移": "Migrate now",

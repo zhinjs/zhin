@@ -229,6 +229,8 @@
   "GUILD_VOICE_STATES (128) · 语音频道状态": "GUILD_VOICE_STATES (128) · Voice States",
   "GUILD_PRESENCES (256) · 在线状态 [特权意图]": "GUILD_PRESENCES (256) · Presences [Privileged]",
   "DIRECT_MESSAGE_REACTIONS (8192) · 私信表情反应": "DIRECT_MESSAGE_REACTIONS (8192) · DM Reactions",
+  "账号 {0} 只保存在数据库中，zhin.config.yml 里没有。可写回配置文件，或在不需要时删除账号。": "Account(s) {0} exist only in the database, not in zhin.config.yml. Write them back, or delete the ones you no longer need.",
+  "仅存在于数据库": "Database only",
   "更多设置": "More settings",
   "连接中": "Connecting",
   "重连中": "Reconnecting",
