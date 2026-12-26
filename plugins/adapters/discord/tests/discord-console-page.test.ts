@@ -36,6 +36,7 @@ async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
   readonly nullPropsHtml: string;
   readonly populatedHtml: string;
   readonly formHtml: string;
+  readonly logLevelHtml: { readonly en: string; readonly zh: string; readonly enUntranslated: string };
 }> {
   const esbuildPath = resolveFirst('esbuild');
   const esbuild = require(esbuildPath) as typeof import('esbuild');
@@ -147,26 +148,40 @@ async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
             },
           };
 
-          const formHtml = wrap(
+          const formProps = {
+            editor: {
+              mode: 'add',
+              id: 'dc-new',
+              values: { connection: 'interactions', interactionsPath: '/discord/interactions', logLevel: 'warn' },
+              originalValues: {},
+              disablePrefix: false,
+              baseGeneration: 1,
+              baseRevision: 1,
+            },
+            editorReplacing: false,
+            editorError: 'Invalid Public Key',
+            locale: 'zh-CN',
+            fieldLookup: new Map(),
+            onCopy: () => {},
+            onChange: () => {},
+            t: (zh: string) => zh,
+          };
+          const formHtml = wrap(React.createElement(DiscordAccountForm, formProps));
+          // Server options as the adapter console RPC returns them: labelI18n is a locale map.
+          const renderLogLevel = (locale: string, option: object) => wrap(
             React.createElement(DiscordAccountForm, {
-              editor: {
-                mode: 'add',
-                id: 'dc-new',
-                values: { connection: 'interactions', interactionsPath: '/discord/interactions', logLevel: 'warn' },
-                originalValues: {},
-                disablePrefix: false,
-                baseGeneration: 1,
-                baseRevision: 1,
-              },
-              editorReplacing: false,
-              editorError: 'Invalid Public Key',
-              locale: 'zh-CN',
-              fieldLookup: new Map(),
-              onCopy: () => {},
-              onChange: () => {},
-              t: (zh: string) => zh,
+              ...formProps,
+              locale,
+              editor: { ...formProps.editor, values: { ...formProps.editor.values, logLevel: 'warn' } },
+              fieldLookup: new Map([['logLevel', { key: 'logLevel', options: [{ value: 'warn', ...option }] }]]),
             }),
           );
+          const translated = { label: '警告 (warn，默认)', labelI18n: { en: 'Warn (warn, default)' } };
+          const logLevelHtml = {
+            en: renderLogLevel('en', translated),
+            zh: renderLogLevel('zh-CN', translated),
+            enUntranslated: renderLogLevel('en', { label: '警告 (warn，默认)' }),
+          };
 
           return {
             noPropsHtml: wrap(React.createElement(Page)),
@@ -174,6 +189,7 @@ async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
             nullPropsHtml: wrap(React.createElement(Page, null)),
             populatedHtml: wrap(React.createElement(Page, populatedProps)),
             formHtml,
+            logLevelHtml,
           };
         }
       `,
@@ -361,7 +377,7 @@ describe('Discord custom TSX console workbench', () => {
   });
 
   it('mounts cleanly for empty/null props and renders AdapterWorkbenchShell, AdapterAccountCard, AdapterEmptyGuide, Intents matrix & OAuth2 builder', async () => {
-    const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml } =
+    const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml, logLevelHtml } =
       await renderPageVariantsInSingleBundle(path.join(pagesDir, 'index.tsx'));
 
     for (const html of [noPropsHtml, emptyObjHtml, nullPropsHtml]) {
@@ -400,6 +416,11 @@ describe('Discord custom TSX console workbench', () => {
     expect(formHtml).toContain('role="alert"');
     expect(formHtml).toContain('Invalid Public Key');
     expect(formHtml).toContain('console-touch');
+
+    const trigger = (html: string) => html.match(/<button[^>]*id="discord-field-logLevel"[^>]*>.*?<\/button>/su)?.[0];
+    expect(trigger(logLevelHtml.en)).toContain('Warn (warn, default)');
+    expect(trigger(logLevelHtml.zh)).toContain('警告 (warn，默认)');
+    expect(trigger(logLevelHtml.enUntranslated)).toContain('警告 (warn，默认)');
   });
 
   it('normalizes {} status, builds OAuth2 invite URLs, parses intents, and handles 401/non-JSON responses', async () => {
