@@ -631,14 +631,14 @@ export function WeixinIlinkWorkbench() {
     await loadAll({ silent: true });
   };
 
-  const handleImportDrift = async (id: string) => {
+  const handleImportDrift = async (id: string, start: boolean) => {
     const cas = casFields();
     if (!cas) return;
     setBusyKey(`import:${id}`);
     try {
       await callPluginRpc<unknown>(pluginId, 'endpoint-import', {
         id,
-        start: true,
+        start,
         ...cas,
       });
       pushNotice('ok', `${msg.driftImport}: ${id}`);
@@ -1500,7 +1500,7 @@ export function WeixinIlinkWorkbench() {
                             variant="outline"
                             disabled={busyKey === `import:${item.id}`}
                             aria-busy={busyKey === `import:${item.id}` || undefined}
-                            onClick={() => void handleImportDrift(item.id)}
+                            onClick={() => void handleImportDrift(item.id, item.desiredEnabled ?? true)}
                           >
                             {msg.driftImport}
                           </Button>

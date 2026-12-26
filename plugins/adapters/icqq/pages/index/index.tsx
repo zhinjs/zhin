@@ -918,12 +918,12 @@ export default function IcqqWorkbenchPage() {
     }
   };
 
-  const handleImportDrift = async (id: string) => {
+  const handleImportDrift = async (id: string, start: boolean) => {
     setBusyKey(`import:${id}`);
     try {
       await pluginRpc(pluginId, 'endpoint-import', {
         id,
-        start: true,
+        start,
         ...casFields(),
       });
       pushNotice('ok', `已将配置文件中的账号 ${id} 导入运行目录`);
@@ -1133,7 +1133,7 @@ export default function IcqqWorkbenchPage() {
                             variant="outline"
                             disabled={busyKey === `import:${item.id}`}
                             aria-busy={busyKey === `import:${item.id}` || undefined}
-                            onClick={() => { void handleImportDrift(item.id); }}
+                            onClick={() => { void handleImportDrift(item.id, item.desiredEnabled ?? true); }}
                           >
                             导入运行目录
                           </Button>

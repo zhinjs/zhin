@@ -496,12 +496,12 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
     if (selectedId === account.id) setSelectedId(null);
   };
 
-  const handleImportDrift = async (id: string) => {
+  const handleImportDrift = async (id: string, start: boolean) => {
     setActionError(null);
     setActionNotice(null);
     setDriftBusyKey(`import:${id}`);
     try {
-      await runCasMutation('endpoint-import', { id, start: true });
+      await runCasMutation('endpoint-import', { id, start });
       setActionNotice(`${t('导入运行目录')}: ${id}`);
     } catch (error) {
       setActionError(errorText(error, i18n));
@@ -842,7 +842,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
                             variant="outline"
                             disabled={driftBusyKey === `import:${item.id}`}
                             aria-busy={driftBusyKey === `import:${item.id}` || undefined}
-                            onClick={() => void handleImportDrift(item.id)}
+                            onClick={() => void handleImportDrift(item.id, item.desiredEnabled ?? true)}
                           >
                             {t('导入运行目录')}
                           </Button>
