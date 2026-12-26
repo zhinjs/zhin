@@ -1044,8 +1044,8 @@ export function QqWorkbench({
 
   const statusSummary = accounts.length > 0
     ? stats.failed > 0
-      ? `${stats.online} 在线 · ${stats.failed} 异常`
-      : `${stats.online} / ${accounts.length} 在线`
+      ? msg.summaryIssues.replace('{online}', String(stats.online)).replace('{failed}', String(stats.failed))
+      : msg.summaryOnline.replace('{online}', String(stats.online)).replace('{total}', String(accounts.length))
     : msg.heroStatusIdle;
 
   const topAlert: AdapterWorkbenchAlert | null = pageError
@@ -1059,7 +1059,7 @@ export function QqWorkbench({
       ? {
           tone: 'destructive',
           message: rowError,
-          actionLabel: '知道了',
+          actionLabel: msg.dismiss,
           onAction: () => {
             setRowError(null);
             configuredImport.acknowledge();
@@ -1094,7 +1094,7 @@ export function QqWorkbench({
     ? {
         tone: 'success',
         message: actionNotice,
-        actionLabel: '知道了',
+        actionLabel: msg.dismiss,
         onAction: () => setActionNotice(null),
       }
     : null;
@@ -1102,9 +1102,9 @@ export function QqWorkbench({
   return (
     <AdapterWorkbenchShell
       icon={<IconQqBot />}
-      title="QQ 官方机器人"
+      title={msg.shellTitle}
       statusSummary={statusSummary}
-      addLabel="添加账号"
+      addLabel={msg.shellAdd}
       onAdd={openAddDrawer}
       onRefresh={() => void loadAll()}
       refreshing={refreshing}
@@ -1504,12 +1504,12 @@ export function QqWorkbench({
         const metrics: AdapterAccountMetric[] = [
           ...(statsObj
             ? [
-                { label: '发送 ↑', value: statsObj.sent },
-                { label: '接收 ↓', value: statsObj.received },
+                { label: msg.metricSent, value: statsObj.sent },
+                { label: msg.metricReceived, value: statsObj.received },
               ]
             : []),
-          { label: '连接模式', value: modeShortBadge(mode, msg) },
-          { label: '环境', value: sandbox ? msg.envBadgeSandbox : msg.envBadgeProd },
+          { label: msg.fieldMode, value: modeShortBadge(mode, msg) },
+          { label: msg.metricEnvironment, value: sandbox ? msg.envBadgeSandbox : msg.envBadgeProd },
         ];
 
         const menuItems: AdapterAccountMenuItem[] = [
@@ -1572,7 +1572,7 @@ export function QqWorkbench({
             }
             menuItems={menuItems}
             metrics={metrics}
-            healthySummary="QQ 官方机器人已在线，可正常收发消息。"
+            healthySummary={msg.cardHealthy}
             errorMessage={errorMsg}
             footerMeta={`${modeLabel(mode, msg)} · ${sandbox ? msg.envBadgeSandbox : msg.envBadgeProd}`}
             secondaryAction={
@@ -1598,7 +1598,7 @@ export function QqWorkbench({
                   }
                 : cardState === 'error' && account.instanceId && status.canManage
                   ? {
-                      label: '重试',
+                      label: msg.retry,
                       variant: 'primary',
                       disabled: busy,
                       loading: busy,

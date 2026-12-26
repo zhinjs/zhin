@@ -90,6 +90,46 @@ function sourceTexts(fileName: string, source: string): { readonly text: string;
     }));
 }
 
+/** Pages without an English interface yet. */
+const CHINESE_ONLY = new Set(['icqq']);
+
+/** Whether a literal is already chosen by language or is not interface text. */
+function isLocalized(literal: ts.Node, file: ts.SourceFile): boolean {
+  for (let node = literal.parent, child = literal; node; child = node, node = node.parent) {
+    if (ts.isCallExpression(node)) {
+      const name = calleeName(node.expression) ?? '';
+      // A template with values can never match a dictionary key.
+      if (name in TRANSLATORS) return !ts.isTemplateLiteralToken(literal) || ts.isNoSubstitutionTemplateLiteral(literal);
+      if (['pickText', 'fieldLabel', 'fieldDesc', 'definePage', 'includes'].includes(name)) return true;
+    }
+    if (ts.isConditionalExpression(node) && node.condition !== child && /locale/iu.test(node.condition.getText(file))) return true;
+    if (ts.isPropertyAssignment(node) && (node.name === child || /zh/iu.test(node.name.getText(file)))) return true;
+    // `if (locale === 'en') return …; return '中文'`
+    if (ts.isBlock(node) && node.statements.some((statement) => (
+      statement.end <= literal.pos && ts.isIfStatement(statement) && /locale/iu.test(statement.expression.getText(file))
+      && ts.isReturnStatement(statement.thenStatement)
+    ))) return true;
+  }
+  return false;
+}
+
+/** Chinese literals a component renders without going through a dictionary. */
+function hardCodedTexts(fileName: string, source: string): string[] {
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node) || ts.isJsxText(node))
+      && CJK.test(node.text) && !isLocalized(node, file)
+    ) {
+      found.push(`${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1} ${node.text.trim()}`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
 const placeholders = (text: string) => [...new Set(text.match(/\{\w+\}/gu))].sort();
 
 const adapters = readdirSync(adaptersRoot).filter((name) => existsSync(join(adaptersRoot, name, 'pages')));
@@ -129,6 +169,29 @@ describe('adapter page English translations', () => {
         else if (placeholders(english).join() !== placeholders(text).join()) problems.push(`placeholders differ: ${where}`);
       }
     }
+    expect(problems).toEqual([]);
+  });
+
+  it('tells hard-coded texts from localized ones', () => {
+    const source = [
+      "const a = <Card title=\"标题\" label={t('译文')}>正文</Card>;",
+      "const b = locale === 'en' ? 'Sent' : '已发送';",
+      "const c = `${count} 在线`;",
+      "const d = { labelZh: '标签', label: '硬编码' };",
+      "const e = t(`共 ${count} 个`);",
+      "function role() { if (locale === 'en') return 'owner'; return '群主'; }",
+    ].join('\n');
+    expect(hardCodedTexts('sample.tsx', source)).toEqual(['1 标题', '1 正文', '3 在线', '4 硬编码', '5 共', '5 个']);
+  });
+
+  it.each(adapters.filter((name) => !CHINESE_ONLY.has(name)))('%s has no hard-coded Chinese in its components', (adapter) => {
+    const pages = join(adaptersRoot, adapter, 'pages');
+    const problems = readdirSync(pages, { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.tsx'))
+      .flatMap((name) => {
+        const path = join(pages, name);
+        return hardCodedTexts(path, readFileSync(path, 'utf8')).map((text) => `${relative(adaptersRoot, path)}:${text}`);
+      });
     expect(problems).toEqual([]);
   });
 });

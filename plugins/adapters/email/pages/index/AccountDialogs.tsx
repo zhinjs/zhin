@@ -582,7 +582,7 @@ export function EmailAccountForm({
                 id={`${baseId}-smtpPass`}
                 autoComplete="off"
                 value={values['smtp.auth.pass'] ?? ''}
-                placeholder={isEdit ? '••••••' : '授权码 / App Password'}
+                placeholder={isEdit ? '••••••' : t('授权码 / App Password')}
                 onChange={(e) => setFieldValue('smtp.auth.pass', e.target.value)}
               />
             </FormField>
@@ -652,7 +652,7 @@ export function EmailAccountForm({
                 id={`${baseId}-imapPass`}
                 autoComplete="off"
                 value={values['imap.password'] ?? ''}
-                placeholder={isEdit ? '••••••' : '授权码 / App Password'}
+                placeholder={isEdit ? '••••••' : t('授权码 / App Password')}
                 onChange={(e) => setFieldValue('imap.password', e.target.value)}
               />
             </FormField>

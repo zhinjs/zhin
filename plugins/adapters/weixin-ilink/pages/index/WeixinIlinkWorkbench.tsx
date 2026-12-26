@@ -1382,8 +1382,8 @@ export function WeixinIlinkWorkbench() {
   const pendingCount = stats.pendingQr + failedCount;
   const statusSummary = accounts.length > 0
     ? pendingCount > 0
-      ? `${stats.online} 在线 · ${pendingCount} 待处理`
-      : `${stats.online} / ${accounts.length} 在线`
+      ? msg.summaryPending.replace('{online}', String(stats.online)).replace('{pending}', String(pendingCount))
+      : msg.summaryOnline.replace('{online}', String(stats.online)).replace('{total}', String(accounts.length))
     : msg.heroStatusIdle;
 
   const topAlert: AdapterWorkbenchAlert | null = pageError
@@ -1397,7 +1397,7 @@ export function WeixinIlinkWorkbench() {
       ? {
           tone: 'warning',
           message: msg.heroStatusPending.replace('{count}', String(stats.pendingQr)),
-          actionLabel: '扫码登录',
+          actionLabel: msg.qrLogin,
           onAction: handleJumpToPending,
         }
       : status.needsMigration && !migrationConfirmed
@@ -1413,7 +1413,7 @@ export function WeixinIlinkWorkbench() {
     ? {
         tone: notice.kind === 'error' ? 'destructive' : notice.kind === 'warn' ? 'warning' : 'success',
         message: notice.text,
-        actionLabel: '知道了',
+        actionLabel: msg.dismiss,
         onAction: () => setNotice(null),
       }
     : null;
@@ -1432,9 +1432,9 @@ export function WeixinIlinkWorkbench() {
       <style>{weixinIlinkWorkbenchStyles}</style>
       <AdapterWorkbenchShell
         icon={<IconWechatBrand />}
-        title="微信 iLink"
+        title={msg.shellTitle}
         statusSummary={statusSummary}
-        addLabel={qrBusy ? msg.qrStartingButton : '扫码添加账号'}
+        addLabel={qrBusy ? msg.qrStartingButton : msg.shellAddQr}
         onAdd={status.canManage ? () => { setQrFocusGlobal(true); setQrModalOpen(true); void handleStartQr(); } : undefined}
         addDisabled={qrBusy || !status.canManage}
         secondaryAction={
@@ -1460,7 +1460,7 @@ export function WeixinIlinkWorkbench() {
             icon={<IconWechatBrand />}
             title={msg.railEmptyTitle}
             description={msg.railEmptyDesc}
-            actionLabel={status.canManage ? '扫码添加微信账号' : undefined}
+            actionLabel={status.canManage ? msg.emptyAddQr : undefined}
             onAction={status.canManage ? () => { setQrFocusGlobal(true); setQrModalOpen(true); void handleStartQr(); } : undefined}
             actionDisabled={qrBusy || !status.canManage}
             secondaryAction={
@@ -1547,9 +1547,9 @@ export function WeixinIlinkWorkbench() {
             <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>微信 iLink 扫码登录</DialogTitle>
+                  <DialogTitle>{msg.qrDialogTitle}</DialogTitle>
                   <DialogDescription>
-                    使用微信扫描下方二维码确认授权，授权成功后将自动上线。
+                    {msg.qrDialogDesc}
                   </DialogDescription>
                 </DialogHeader>
                 {qrFocusGlobal || !selectedAccount || !isAccountPendingQr(selectedAccount)
@@ -1597,12 +1597,12 @@ export function WeixinIlinkWorkbench() {
           const metrics: AdapterAccountMetric[] = [
             ...(statsObj
               ? [
-                  { label: '发送 ↑', value: statsObj.sent },
-                  { label: '接收 ↓', value: statsObj.received },
+                  { label: msg.metricSent, value: statsObj.sent },
+                  { label: msg.metricReceived, value: statsObj.received },
                 ]
               : []),
             ...(account.health?.pollingState
-              ? [{ label: '长轮询', value: pollingLabel(account.health.pollingState, msg) }]
+              ? [{ label: msg.cardPolling, value: pollingLabel(account.health.pollingState, msg) }]
               : []),
           ];
 
@@ -1624,7 +1624,7 @@ export function WeixinIlinkWorkbench() {
               ? [
                   {
                     key: 'qr',
-                    label: '扫码登录 / 重绑',
+                    label: msg.qrLoginOrRebind,
                     onSelect: () => {
                       setSelectedId(account.id);
                       setQrFocusGlobal(false);
@@ -1679,8 +1679,8 @@ export function WeixinIlinkWorkbench() {
               }}
               menuItems={menuItems}
               metrics={metrics}
-              healthySummary="微信 iLink 长轮询运行正常，可正常收发消息。"
-              verifyMessage="需要扫描微信登录二维码以完成授权上线。"
+              healthySummary={msg.cardHealthy}
+              verifyMessage={msg.cardVerify}
               errorMessage={errorMsg}
               footerMeta={account.health?.baseUrl || 'iLink Bot API'}
               secondaryAction={
@@ -1696,7 +1696,7 @@ export function WeixinIlinkWorkbench() {
               primaryAction={
                 cardState === 'verify'
                   ? {
-                      label: '扫码登录',
+                      label: msg.qrLogin,
                       variant: 'primary',
                       onClick: () => {
                         setSelectedId(account.id);
@@ -1716,7 +1716,7 @@ export function WeixinIlinkWorkbench() {
                       }
                     : cardState === 'error' && account.instanceId && status.canManage
                       ? {
-                          label: '重试',
+                          label: msg.retry,
                           variant: 'primary',
                           disabled: toggleBusy,
                           loading: toggleBusy,
