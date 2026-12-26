@@ -1511,7 +1511,7 @@ export function QqWorkbench({
                   disabled: busy,
                   onSelect: () => {
                     setSelectedKey(key);
-                    openEditDrawer(account);
+                    openEditDrawer(account, 'edit');
                   },
                 },
               ]
@@ -1523,7 +1523,7 @@ export function QqWorkbench({
             onSelect: () => {
               setSelectedKey(key);
               setStageTab('runtime');
-              void handleProbeAccount(account);
+              void handleTestAccount(account);
             },
           },
           ...(account.instanceId && status.canManage
@@ -1571,7 +1571,7 @@ export function QqWorkbench({
                     label: msg.actionEdit,
                     variant: 'soft',
                     disabled: busy,
-                    onClick: () => openEditDrawer(account),
+                    onClick: () => openEditDrawer(account, 'edit'),
                   }
                 : undefined
             }

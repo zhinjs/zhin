@@ -7,6 +7,7 @@ import definition from '../adapters/qq/index.js';
 import { cancelQqConsoleBind, completeQqConsoleBind, startQqConsoleBind } from '../src/qq-console.js';
 import { createQqRuntimeState, type QqRuntimeState } from '../src/qq-runtime-state.js';
 import { createQqConsoleRpc } from '../src/console.js';
+import { buildSavePayload, emptyQqFormValues } from '../pages/index/rpc.js';
 import type { QqEndpointSavePort } from '../src/qq-endpoint-write.js';
 import type { QqBindCallbacks } from '../src/qq-bind-flow.js';
 
@@ -88,6 +89,51 @@ describe('QQ console RPC exact runtime admission', () => {
     await f.adapter.add(f.adapter.revision, { endpointId: 'other', config: { id: 'other', appid: 'other-app', secret: 'synthetic-other' } });
     await expect(rpc.methods.get('qq-bind-start')!.handler(f.request(), f.call)).rejects.toMatchObject({ code: 'conflict' });
     expect(state.consoleAdmission).toEqual(captured); expect(startFlow).toHaveBeenCalledTimes(1);
+  });
+  it('tells the operator to cancel and scan again when the account list changed during the scan', async () => {
+    const f = await fixture(), state = createQqRuntimeState(), rpc = createQqConsoleRpc(state, () => ({})), kind = rpc.methods.get('qq-bind-kind')!;
+    const starting = rpc.methods.get('qq-bind-start')!.handler(f.request(), f.call); callbacks().onQrDisplayed?.('https://example.test/synthetic-qr'); await starting;
+    await callbacks().onSuccess([{ appId: 'synthetic-app', appSecret: 'synthetic-secret' }]);
+    // Only this page is out of date: refreshing it is the right advice, and the scan stays usable.
+    await expect(kind.handler(f.request({ value: 'public', expectedRevision: 99 }), f.call)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('请刷新') });
+    await f.adapter.add(f.adapter.revision, { endpointId: 'other', config: { id: 'other', appid: 'other-app', secret: 'synthetic-other' } });
+    const writes = f.repository.writes.length;
+    const rejected = await Promise.resolve(kind.handler(f.request({ value: 'public' }), f.call)).catch((error: unknown) => error);
+    expect(rejected).toMatchObject({ code: 'conflict', message: expect.stringContaining('请取消绑定后重新扫码') });
+    expect((rejected as Error).message).not.toContain('刷新'); expect(f.repository.writes).toHaveLength(writes);
+  });
+  it('saves an edit sent by the page form, which always carries the unchanged AppID', async () => {
+    const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({})), save = rpc.methods.get('qq-endpoint-save')!;
+    const form = { ...emptyQqFormValues(), id: 'bot-edit', appid: '10001', secret: 'synthetic-secret' };
+    const payload = (operation: 'add' | 'update', values: typeof form, instanceId?: string) =>
+      buildSavePayload(operation, values, { generation: 1, revision: f.adapter.revision }, instanceId) as never;
+    await save.handler(payload('add', form), f.call);
+    const { instanceId } = f.adapter.list()[0]!;
+    await expect(save.handler(payload('update', { ...form, secret: '', streaming: false, commandPrefix: '#', prefixMode: 'custom' }, instanceId), f.call)).resolves.toMatchObject({ saved: true });
+    expect(f.adapter.list()[0]).toMatchObject({ instanceId, endpointId: 'bot-edit' });
+    expect(f.repository.snapshot?.endpoints[0]?.config).toMatchObject({ appid: '10001', secret: 'synthetic-secret', streaming: false, commandPrefix: '#' });
+    const writes = f.repository.writes.length;
+    await expect(save.handler(payload('update', { ...form, secret: '', appid: '10002' }, instanceId), f.call)).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('替换账号') });
+    expect(f.repository.writes).toHaveLength(writes);
+  });
+  it('saves an edit when the AppID is an environment reference the page only sees masked', async () => {
+    const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({}));
+    const save = rpc.methods.get('qq-endpoint-save')!;
+    await save.handler(f.request({ operation: 'add', id: 'bot-ref', values: { appid: '${QQ_APP_ID}', secret: 'synthetic-secret' } }), f.call);
+    const { instanceId } = f.adapter.list()[0]!;
+    const profile = await rpc.methods.get('qq-endpoint-profiles')!.handler({}, f.call) as { endpoints: Record<string, { appid: string }> };
+    await expect(save.handler(f.request({ operation: 'update', instanceId, values: { appid: profile.endpoints[instanceId]!.appid, sandbox: true } }), f.call)).resolves.toMatchObject({ saved: true });
+    expect(f.repository.snapshot?.endpoints[0]).toMatchObject({ secretRefs: { appid: '${QQ_APP_ID}' }, config: { sandbox: true } });
+  });
+  it('names the taken ID when an account is added or renamed onto an existing one', async () => {
+    const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({})), save = rpc.methods.get('qq-endpoint-save')!;
+    const add = (id: string, appid: string) => save.handler(f.request({ operation: 'add', id, values: { appid, secret: 'synthetic-secret' } }), f.call);
+    await add('bot-a', '10001'); await add('bot-b', '10002');
+    const writes = f.repository.writes.length, taken = { code: 'invalid_input', message: expect.stringContaining('「bot-a」已存在') };
+    await expect(add('bot-a', '10003')).rejects.toMatchObject(taken);
+    const { instanceId } = f.adapter.list().find(entry => entry.endpointId === 'bot-b')!;
+    await expect(save.handler(f.request({ operation: 'replace', instanceId, id: 'bot-a', values: { appid: '10002' } }), f.call)).rejects.toMatchObject(taken);
+    expect(f.repository.writes).toHaveLength(writes);
   });
   it('allows blank or masked AppSecret on qq-endpoint-save replace by inheriting the saved secret (literal or env ref)', async () => {
     const f = await fixture(), state = createQqRuntimeState(), rpc = createQqConsoleRpc(state, () => ({}));
