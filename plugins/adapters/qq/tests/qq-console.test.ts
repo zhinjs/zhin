@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginConsoleRpcError, rootPluginId, type PluginConsoleRpcCall } from 'zhin.js';
-import { AdapterManagementError } from 'zhin.js/adapter';
+import { AdapterManagementError, type EndpointSecretResolver } from 'zhin.js/adapter';
 import { createAdapterHarness } from '../../test-utils/endpoint.js';
+import { createEndpointSecretResolver } from '../../../../packages/im/zhin/src/instance/runtime-endpoints/config-source.js';
 import { MemoryDesiredRepository } from '../../test-utils/desired-repository.js';
 import definition from '../adapters/qq/index.js';
 import { cancelQqConsoleBind, completeQqConsoleBind, startQqConsoleBind } from '../src/qq-console.js';
@@ -17,9 +18,9 @@ vi.mock('../src/qq-bind-flow.js', () => ({ startQqBindFlow: startFlow }));
 const fixtures: Awaited<ReturnType<typeof createAdapterHarness>>[] = [];
 beforeEach(() => { startFlow.mockReset(); startFlow.mockReturnValue(vi.fn()); });
 afterEach(async () => { for (const f of fixtures.splice(0)) await f.stop(); });
-async function fixture() {
+async function fixture(secrets?: EndpointSecretResolver) {
   const repository = new MemoryDesiredRepository();
-  const runtime = await createAdapterHarness(definition, { id: 'deferred', appid: 'synthetic-placeholder', secret: 'synthetic-placeholder' }, { name: 'qq', repository });
+  const runtime = await createAdapterHarness(definition, { id: 'deferred', appid: 'synthetic-placeholder', secret: 'synthetic-placeholder' }, { name: 'qq', repository, ...(secrets ? { secrets } : {}) });
   fixtures.push(runtime); await runtime.start(); runtime.open();
   const revision = runtime.adapter.revision;
   const save: QqEndpointSavePort = vi.fn(config => runtime.adapter.add(revision, { endpointId: config.id, config: { ...config } }, { waitForExecution: false }));
@@ -297,7 +298,27 @@ describe('QQ console RPC exact runtime admission', () => {
     }), f.call) as { saved: boolean };
     expect(replacedRef.saved).toBe(true);
     const savedRef = f.repository.snapshot?.endpoints.find((ep) => ep.endpointId === 'bot-ref-renamed' && !ep.removed);
-    expect(savedRef?.secretRefs).toEqual({ secret: 'QQ_APP_SECRET' });
+    expect(savedRef?.secretRefs).toEqual({ secret: '${QQ_APP_SECRET}' });
     expect(savedRef?.config).toMatchObject({ appid: '20002' });
+  });
+  it('saves an AppSecret given as ${VAR} so the instance resolver accepts it, on add and on replace', async () => {
+    const env: Record<string, string> = { QQ_SECRET: 'synthetic-env-secret', QQ_ROTATED: 'synthetic-rotated-secret' };
+    const expand = (value: string) => value.replace(/\$\{(\w+)\}/gu, (_match, name: string) => env[name] ?? '');
+    const f = await fixture(createEndpointSecretResolver(expand)), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({}));
+    const save = rpc.methods.get('qq-endpoint-save')!;
+    const values = { appid: '10001', mode: 'websocket' };
+    await expect(save.handler(f.request({ operation: 'add', id: 'bot-env', values: { ...values, secret: ' ${QQ_SECRET} ' } }), f.call)).resolves.toMatchObject({ saved: true });
+    expect(f.repository.snapshot?.endpoints[0]?.secretRefs).toEqual({ secret: '${QQ_SECRET}' });
+    const { instanceId } = f.adapter.list()[0]!;
+    await expect(save.handler(f.request({ operation: 'replace', instanceId, id: 'bot-env', values: { ...values, secret: '${QQ_ROTATED}' } }), f.call)).resolves.toMatchObject({ saved: true });
+    expect(f.repository.snapshot?.endpoints[0]?.secretRefs).toEqual({ secret: '${QQ_ROTATED}' });
+    const stored = JSON.stringify(f.repository.writes);
+    for (const secret of Object.values(env)) expect(stored).not.toContain(secret);
+
+    // An unset variable is refused by name, and nothing is written.
+    const writes = f.repository.writes.length;
+    await expect(save.handler(f.request({ operation: 'add', id: 'bot-unset', values: { ...values, secret: '${QQ_UNSET}' } }), f.call))
+      .rejects.toMatchObject({ code: 'invalid_configuration', message: expect.stringContaining('QQ_UNSET') });
+    expect(f.repository.writes).toHaveLength(writes);
   });
 });

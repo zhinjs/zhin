@@ -3,7 +3,7 @@ import {
   Adapter, AdapterIndex, defineAdapter, endpointEventGatewayToken,
   type Endpoint, type EndpointEventGateway, type EndpointSendRequest,
   type AdapterOperation, type AdapterDefinition,
-  type EndpointDesiredRepository,
+  type EndpointDesiredRepository, type EndpointSecretResolver,
 } from 'zhin.js/adapter';
 
 /** Exercise native Endpoints through the same owning Adapter/Index used in production. */
@@ -25,7 +25,7 @@ export async function createEndpointHarness<E extends Endpoint>(
 export async function createAdapterHarness<Config>(
   definition: AdapterDefinition<Config>, config: Config,
   options: Readonly<{ name?: string; gateway?: EndpointEventGateway; resources?: ReadonlyMap<TokenId, unknown>;
-    repository?: EndpointDesiredRepository }> = {},
+    repository?: EndpointDesiredRepository; secrets?: EndpointSecretResolver }> = {},
 ) {
   const root = rootPluginId();
   const name = options.name ?? 'test-endpoint';
@@ -39,7 +39,7 @@ export async function createAdapterHarness<Config>(
       options.gateway ?? createTestEventGateway()]])]]),
   };
   const index = await AdapterIndex.create([slot], snapshot, new AbortController().signal,
-    { repository: options.repository });
+    { repository: options.repository, ...(options.secrets ? { secrets: options.secrets } : {}) });
   const adapter = index.adapter(slot.id);
   if (!adapter) throw new Error('The platform definition did not install its Adapter');
   const canonicalId = () => {

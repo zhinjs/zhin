@@ -36,7 +36,7 @@ const QQ_INTENT_SET: ReadonlySet<string> = new Set<QqIntent>([
   'GROUP_MEMBER',
 ]);
 
-const ENV_REF_RE = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
+const ENV_REF_RE = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;
 const MASKED_SECRET_VALUE = '••••••';
 /** Fields a replacement keeps from the replaced account (value or environment reference) when they are not sent. */
 const REPLACE_KEEPS_FIELDS = ['mode', 'botKind', 'sandbox', 'streaming', 'streamingIntervalMs', 'webhookPath', 'accessTokenUrl',
@@ -55,8 +55,8 @@ function parseSecretValue(raw: unknown):
   if (typeof raw !== 'string') return { kind: 'blank' };
   const trimmed = raw.trim();
   if (!trimmed || trimmed === MASKED_SECRET_VALUE) return { kind: 'blank' };
-  const ref = ENV_REF_RE.exec(trimmed);
-  if (ref) return { kind: 'ref', ref: ref[1] };
+  // `secretRefs` hold the whole `${VAR}`: the resolver refuses a bare variable name.
+  if (ENV_REF_RE.test(trimmed)) return { kind: 'ref', ref: trimmed };
   return { kind: 'literal', value: trimmed };
 }
 
