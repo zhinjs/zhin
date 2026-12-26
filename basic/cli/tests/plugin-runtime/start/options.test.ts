@@ -3,6 +3,7 @@ import {
   formatStartOptionHelp,
   parseStartOptions,
   START_OPTION_HELP,
+  StartOptionError,
 } from '@zhin.js/runtime';
 
 describe('start options', () => {
@@ -27,9 +28,12 @@ describe('start options', () => {
   });
 
   it('rejects unknown options and invalid environment or runtime mode values', () => {
-    expect(() => parseStartOptions(['--unknown'])).toThrow('Unknown start option');
-    expect(() => parseStartOptions(['--environment', '../production'])).toThrow('Invalid environment name');
-    expect(() => parseStartOptions(['--mode', 'staging'])).toThrow('Invalid Runtime mode');
+    expect(() => parseStartOptions(['--unknown'])).toThrow('没有这个启动参数：--unknown');
+    expect(() => parseStartOptions(['--environment', '../production'])).toThrow('--environment 的值 ../production 无效');
+    expect(() => parseStartOptions(['--environment'])).toThrow('--environment 需要一个值');
+    expect(() => parseStartOptions(['--mode', 'staging'])).toThrow('--mode 的值 staging 无效，可选值：development、test、production');
+    expect(() => parseStartOptions(['--mode'])).toThrow('--mode 需要一个值，可选值：development、test、production');
+    expect(() => parseStartOptions(['--unknown'])).toThrow(StartOptionError);
   });
 
   it('only watches explicitly selected sources', () => {

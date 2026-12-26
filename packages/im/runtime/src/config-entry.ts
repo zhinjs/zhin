@@ -24,5 +24,12 @@ export * from './config-file/index.js';
 export * from './host/plugin-lifecycle-store.js';
 export { ConfigurationSupersededError } from './root-runtime-config.js';
 export { DEFAULT_SHUTDOWN_BUDGET_MS } from './host/process-lifecycle.js';
-export { formatStartOptionHelp, parseStartOptions, type StartOptions } from './host/start-options.js';
+export {
+  formatStartOptionHelp,
+  parseStartOptions,
+  START_OPTION_HELP,
+  StartOptionError,
+  type StartHelpCommand,
+  type StartOptions,
+} from './host/start-options.js';
 export type { TsxModuleLoader } from './native-development-runtime.js';

@@ -6,9 +6,9 @@
  */
 import { resolve } from 'node:path';
 import { isSupervisedInstanceProcess } from '@zhin.js/gateway/supervisor';
-import { parseStartOptions } from '@zhin.js/runtime/config';
 import { runProjectInstance } from './runtime-instance.js';
 import { missingConfigMessage, requireProjectRoot } from '../utils/project-root.js';
+import { parseStartArguments } from '../utils/start-arguments.js';
 
 /** Splits `zhin start` arguments into CLI-only flags and the instance start options. */
 export function splitStartArguments(args: readonly string[]): { readonly foreground: boolean; readonly rest: readonly string[] } {
@@ -42,7 +42,7 @@ export async function runRuntimeStart(
     return;
   }
   const root = resolve(process.cwd());
-  const parsed = parseStartOptions([...args]);
+  const parsed = parseStartArguments(args, invocation[1] === 'start' ? 'zhin start' : 'zhin runtime start');
   const missingConfig = supervised ? undefined : missingConfigMessage(root);
   if (missingConfig) {
     process.stderr.write(`zhin: ${missingConfig}\n`);

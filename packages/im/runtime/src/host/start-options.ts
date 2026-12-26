@@ -77,6 +77,20 @@ export function formatStartOptionHelp(command: StartHelpCommand = 'zhin runtime 
   return ['', 'Start options:', ...lines, '', 'Examples:', ...examples].join('\n');
 }
 
+/**
+ * A start argument {@link parseStartOptions} rejects. `unknownArgument` is set when the parser does
+ * not know the argument at all, so the CLI can suggest the option that was meant.
+ */
+export class StartOptionError extends Error {
+  readonly unknownArgument?: string;
+
+  constructor(message: string, unknownArgument?: string) {
+    super(message);
+    this.name = 'StartOptionError';
+    if (unknownArgument !== undefined) this.unknownArgument = unknownArgument;
+  }
+}
+
 export function parseStartOptions(args: readonly string[]): StartOptions {
   let once = false;
   let noWatch = false;
@@ -97,11 +111,11 @@ export function parseStartOptions(args: readonly string[]): StartOptions {
       let count = 0;
       while (index + 1 < args.length && !args[index + 1]!.startsWith('-')) {
         const scope = args[++index];
-        if (scope !== 'source' && scope !== 'config') throw new Error(`Invalid watch scope: ${String(scope)}`);
+        if (scope !== 'source' && scope !== 'config') throw new StartOptionError(`--watch 的值 ${String(scope)} 无效，可选值：source、config`);
         watch.add(scope);
         count += 1;
       }
-      if (count === 0) throw new Error('--watch requires source or config');
+      if (count === 0) throw new StartOptionError('--watch 需要一个值，可选值：source、config');
     }
     else if (argument === '--open') openConsole = true;
     else if (argument === '--daemon' || argument === '-d') daemon = true;
@@ -124,13 +138,15 @@ export function parseStartOptions(args: readonly string[]): StartOptions {
     } else if (argument?.startsWith('--mode=')) {
       mode = parseMode(argument.slice('--mode='.length));
     } else {
-      throw new Error(`Unknown start option: ${String(argument)}`);
+      throw new StartOptionError(`没有这个启动参数：${String(argument)}`, String(argument));
     }
   }
-  if (noWatch && watch.size > 0) throw new Error('--watch cannot be combined with --no-watch');
+  if (noWatch && watch.size > 0) throw new StartOptionError('--watch 不能与 --no-watch 同时使用');
   if (!environmentExplicit) environment = mode;
   if (!/^[a-z0-9][a-z0-9-]*$/u.test(environment)) {
-    throw new Error(`Invalid environment name: ${environment || '<empty>'}`);
+    throw new StartOptionError(environment
+      ? `--environment 的值 ${environment} 无效：只能用小写字母、数字和连字符，且以字母或数字开头`
+      : '--environment 需要一个值，例如 --environment staging');
   }
   return Object.freeze({ once, noWatch: watch.size === 0, watch: Object.freeze([...watch]),
     open: openConsole, environment, mode, daemon, logFile, standalone });
@@ -138,5 +154,5 @@ export function parseStartOptions(args: readonly string[]): StartOptions {
 
 function parseMode(value: string | undefined): RuntimeMode {
   if (value === 'development' || value === 'test' || value === 'production') return value;
-  throw new Error(`Invalid Runtime mode: ${value || '<empty>'}`);
+  throw new StartOptionError(`--mode ${value ? `的值 ${value} 无效` : '需要一个值'}，可选值：development、test、production`);
 }
