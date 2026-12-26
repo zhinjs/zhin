@@ -13,6 +13,11 @@ describe('pickI18n', () => {
     expect(pickI18n(locale, original, { en })).toBe(en);
   });
 
+  it('falls back to the Chinese original before en in other languages', () => {
+    expect(pickI18n('ja', original, { en })).toBe(original);
+    expect(pickI18n('ko-KR', original, { en })).toBe(original);
+  });
+
   it('prefers a translation for the current language', () => {
     expect(pickI18n('zh-TW', original, { 'zh-TW': '帳號名', en })).toBe('帳號名');
     expect(pickI18n('ja-JP', original, { ja: 'アカウント名', en })).toBe('アカウント名');
