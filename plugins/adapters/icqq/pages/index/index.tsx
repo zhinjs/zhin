@@ -33,6 +33,7 @@ import {
 import { AccountFormDialog } from './AccountFormDialog.js';
 import { AssetsPanel } from './AssetsPanel.js';
 import { ProtocolQsignPanel, RiskReconnectPanel } from './DiagnosticsPanel.js';
+import { icqqSourceText, useIcqqText, type IcqqText } from './i18n.js';
 import {
   IconQqBrand,
 } from './icons.js';
@@ -91,14 +92,14 @@ const DEFAULT_FORM_VALUES: IcqqAccountFormValues = {
   commandPrefix: '',
 };
 
-const PLATFORM_NAMES: Readonly<Record<string, string>> = {
-  '1': 'Android 手机',
-  '2': 'aPad 平板',
-  '3': 'Android 手表',
-  '4': 'macOS 桌面',
-  '5': 'iPad 平板',
-  '6': 'Android Pad',
-};
+const PLATFORM_NAMES: readonly { readonly platform: number; readonly messageKey: string }[] = [
+  { platform: 1, messageKey: 'Android 手机' },
+  { platform: 2, messageKey: 'aPad 平板' },
+  { platform: 3, messageKey: 'Android 手表' },
+  { platform: 4, messageKey: 'macOS 桌面' },
+  { platform: 5, messageKey: 'iPad 平板' },
+  { platform: 6, messageKey: 'Android Pad' },
+];
 
 function asBoolean(raw: string | undefined, fallback: boolean): boolean {
   if (raw === 'true') return true;
@@ -140,6 +141,7 @@ export function deriveMergedAccounts(
   status: IcqqStatusView | null,
   ops: IcqqOpsOverview | null,
   endpoints: readonly ConsoleEndpointSummary[],
+  t: IcqqText = icqqSourceText,
 ): readonly IcqqOpsAccount[] {
   if (Array.isArray(ops?.accounts) && ops.accounts.length > 0) {
     return ops.accounts;
@@ -194,7 +196,7 @@ export function deriveMergedAccounts(
       },
       protocol: {
         platform,
-        platformLabel: PLATFORM_NAMES[String(platform)] ?? `协议 ${platform}`,
+        platformLabel: PLATFORM_NAMES.find((entry) => entry.platform === platform)?.messageKey ?? t('协议 {0}', platform),
         ver: v.ver || '9.1.70',
         qqnt: asBoolean(v.qqnt, false),
         ntLogin: asBoolean(v.ntLogin, false),
@@ -245,27 +247,27 @@ function accountPayloadFromForm(
   return payload;
 }
 
-export function accountCardBadge(account: IcqqOpsAccount, hasChallenge: boolean): {
+export function accountCardBadge(account: IcqqOpsAccount, hasChallenge: boolean, t: IcqqText = icqqSourceText): {
   readonly status: 'ok' | 'warn' | 'danger' | 'progress' | 'neutral';
   readonly railTone: WorkbenchStatusTone;
   readonly pulse: boolean;
   readonly label: string;
 } {
   if (account.online) {
-    return { status: 'ok', railTone: 'online', pulse: true, label: '在线' };
+    return { status: 'ok', railTone: 'online', pulse: true, label: t('在线') };
   }
   if (hasChallenge || account.pendingChallenge) {
-    return { status: 'warn', railTone: 'warning', pulse: true, label: '待验证' };
+    return { status: 'warn', railTone: 'warning', pulse: true, label: t('待验证') };
   }
   if (!account.desiredEnabled || account.transportState === 'stopped') {
-    return { status: 'neutral', railTone: 'idle', pulse: false, label: '已停止' };
+    return { status: 'neutral', railTone: 'idle', pulse: false, label: t('已停止') };
   }
   if (account.startFailureMessage || account.recentEvents?.[0]?.kind === 'offline.kickoff') {
     return {
       status: 'danger',
       railTone: 'danger',
       pulse: false,
-      label: account.recentEvents?.[0]?.kind === 'offline.kickoff' ? '踢线告警' : '异常',
+      label: account.recentEvents?.[0]?.kind === 'offline.kickoff' ? t('踢线告警') : t('异常'),
     };
   }
   if (account.transportState === 'connecting' || account.transportState === 'reconnecting') {
@@ -273,26 +275,26 @@ export function accountCardBadge(account: IcqqOpsAccount, hasChallenge: boolean)
       status: 'progress',
       railTone: 'warning',
       pulse: true,
-      label: account.transportState === 'reconnecting' ? '重连中' : '连接中',
+      label: account.transportState === 'reconnecting' ? t('重连中') : t('连接中'),
     };
   }
-  return { status: 'warn', railTone: 'warning', pulse: false, label: '离线' };
+  return { status: 'warn', railTone: 'warning', pulse: false, label: t('离线') };
 }
 
-export function resolveStandbyQrStatus(account: IcqqOpsAccount): QrStageStatus {
+export function resolveStandbyQrStatus(account: IcqqOpsAccount, t: IcqqText = icqqSourceText): QrStageStatus {
   if (!account.desiredEnabled || account.transportState === 'stopped') {
-    return { label: '连接已停止', tone: 'idle', pulse: false };
+    return { label: t('连接已停止'), tone: 'idle', pulse: false };
   }
   if (account.transportState === 'reconnecting') {
-    return { label: '退避重连中', tone: 'warning', pulse: true };
+    return { label: t('退避重连中'), tone: 'warning', pulse: true };
   }
   if (account.transportState === 'connecting') {
-    return { label: '正在握手连接', tone: 'warning', pulse: true };
+    return { label: t('正在握手连接'), tone: 'warning', pulse: true };
   }
   if (account.startFailureMessage || account.recentEvents?.[0]?.kind === 'offline.kickoff') {
-    return { label: '登录或连接受阻', tone: 'danger', pulse: false };
+    return { label: t('登录或连接受阻'), tone: 'danger', pulse: false };
   }
-  return { label: '等待扫码或上线', tone: 'warning', pulse: false };
+  return { label: t('等待扫码或上线'), tone: 'warning', pulse: false };
 }
 
 export function sortAccountsForRail(
@@ -328,6 +330,7 @@ function toIcqqCardState(account: IcqqOpsAccount, hasChallenge: boolean): Adapte
 }
 
 export default function IcqqWorkbenchPage() {
+  const t = useIcqqText();
   const [pluginId, setPluginId] = useState<string>('root/icqq');
   const [stageTab, setStageTab] = useState<string>('assets');
   const [selectedEndpointId, setSelectedEndpointId] = useState<string | null>(null);
@@ -416,7 +419,7 @@ export default function IcqqWorkbenchPage() {
       }
 
       if (statusRes.status === 'rejected') {
-        setLoadError(describeError(statusRes.reason, '读取 ICQQ 适配器状态失败'));
+        setLoadError(describeError(statusRes.reason, t('读取 ICQQ 适配器状态失败'), t));
       } else {
         setLoadError(null);
       }
@@ -427,7 +430,7 @@ export default function IcqqWorkbenchPage() {
         setRefreshing(false);
       }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let active = true;
@@ -473,8 +476,8 @@ export default function IcqqWorkbenchPage() {
   }, [activeLoginCount]);
 
   const accounts = useMemo(
-    () => deriveMergedAccounts(status, ops, endpoints),
-    [status, ops, endpoints],
+    () => deriveMergedAccounts(status, ops, endpoints, t),
+    [status, ops, endpoints, t],
   );
 
   const configuredById = useMemo(() => {
@@ -574,7 +577,7 @@ export default function IcqqWorkbenchPage() {
       }
     }
     if (!cfg) {
-      pushNotice('error', `未找到账号 ${account.endpointId} 的实际配置，已阻止打开编辑抽屉`);
+      pushNotice('error', t('未找到账号 {0} 的实际配置，已阻止打开编辑抽屉', account.endpointId));
       return;
     }
     setDialogError(null);
@@ -631,9 +634,9 @@ export default function IcqqWorkbenchPage() {
         setStageTab('stage');
         try {
           await startCreatedEndpoint(addRes, form.id);
-          pushNotice('ok', `已创建并正在启动 ICQQ 账号 ${form.id}…`);
+          pushNotice('ok', t('已创建并正在启动 ICQQ 账号 {0}…', form.id));
         } catch (startErr) {
-          pushNotice('warn', `已创建 ICQQ 账号 ${form.id}，但自动启动失败：${describeError(startErr, '请手动启动')}`);
+          pushNotice('warn', t('已创建 ICQQ 账号 {0}，但自动启动失败：{1}', form.id, describeError(startErr, t('请手动启动'), t)));
         }
       } else if (dialogMode === 'edit' && editTarget) {
         const values = accountPayloadFromForm(form, 'edit', editTarget.configured);
@@ -658,12 +661,12 @@ export default function IcqqWorkbenchPage() {
           if (wasRunning) {
             try {
               await startCreatedEndpoint(replaceRes, form.id);
-              pushNotice('ok', `已将账号 ${editTarget.id} 替换为 ${form.id} 并重新启动`);
+              pushNotice('ok', t('已将账号 {0} 替换为 {1} 并重新启动', editTarget.id, form.id));
             } catch (startErr) {
-              pushNotice('warn', `已将账号 ${editTarget.id} 替换为 ${form.id}，但自动启动失败：${describeError(startErr, '请手动启动')}`);
+              pushNotice('warn', t('已将账号 {0} 替换为 {1}，但自动启动失败：{2}', editTarget.id, form.id, describeError(startErr, t('请手动启动'), t)));
             }
           } else {
-            pushNotice('ok', `已将账号 ${editTarget.id} 替换为 ${form.id}`);
+            pushNotice('ok', t('已将账号 {0} 替换为 {1}', editTarget.id, form.id));
           }
         } else {
           await pluginRpc(pluginId, 'endpoint-update', {
@@ -672,13 +675,13 @@ export default function IcqqWorkbenchPage() {
             values,
             ...casFields(),
           });
-          pushNotice('ok', `已保存账号 ${form.id} 的协议与配置`);
+          pushNotice('ok', t('已保存账号 {0} 的协议与配置', form.id));
         }
       }
       setDialogMode(null);
       await refreshAll(pluginId, true);
     } catch (caught) {
-      setDialogError(describeError(caught, '保存账号失败'));
+      setDialogError(describeError(caught, t('保存账号失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -693,10 +696,10 @@ export default function IcqqWorkbenchPage() {
         id: account.endpointId,
         ...casFields(),
       });
-      pushNotice('ok', action === 'start' ? `正在启动账号 ${account.endpointId}…` : `已停止账号 ${account.endpointId}`);
+      pushNotice('ok', action === 'start' ? t('正在启动账号 {0}…', account.endpointId) : t('已停止账号 {0}', account.endpointId));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, action === 'start' ? '启动账号失败' : '停止账号失败'));
+      pushNotice('error', describeError(caught, action === 'start' ? t('启动账号失败') : t('停止账号失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -711,10 +714,10 @@ export default function IcqqWorkbenchPage() {
       });
       pushNotice(
         res?.connected ? 'ok' : 'warn',
-        `账号 ${account.endpointId} 连接检查：${res?.message ?? (res?.connected ? '正常' : '未连通')}${res?.latencyMs !== undefined ? ` (${res.latencyMs}ms)` : ''}`,
+        t('账号 {0} 连接检查：{1}{2}', account.endpointId, res?.message ?? (res?.connected ? t('正常') : t('未连通')), res?.latencyMs !== undefined ? ` (${res.latencyMs}ms)` : ''),
       );
     } catch (caught) {
-      pushNotice('error', describeError(caught, '测试连接失败'));
+      pushNotice('error', describeError(caught, t('测试连接失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -728,10 +731,10 @@ export default function IcqqWorkbenchPage() {
         id: account.endpointId,
         ...casFields(),
       });
-      pushNotice('ok', `已删除 ICQQ 账号 ${account.endpointId}`);
+      pushNotice('ok', t('已删除 ICQQ 账号 {0}', account.endpointId));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '删除账号失败'));
+      pushNotice('error', describeError(caught, t('删除账号失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -746,9 +749,9 @@ export default function IcqqWorkbenchPage() {
         if (item.endpointId) next[item.endpointId] = item;
       }
       setProbeByEndpoint(next);
-      pushNotice(res?.ok ? 'ok' : 'warn', res?.message ?? 'QSign 全量诊断已完成');
+      pushNotice(res?.ok ? 'ok' : 'warn', res?.message ?? t('QSign 全量诊断已完成'));
     } catch (caught) {
-      pushNotice('error', describeError(caught, 'QSign 诊断失败'));
+      pushNotice('error', describeError(caught, t('QSign 诊断失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -762,9 +765,9 @@ export default function IcqqWorkbenchPage() {
       if (first) {
         setProbeByEndpoint((prev) => ({ ...prev, [endpointId]: first }));
       }
-      pushNotice(res?.ok ? 'ok' : 'warn', `账号 ${endpointId}：${res?.message ?? '探测完成'}`);
+      pushNotice(res?.ok ? 'ok' : 'warn', t('账号 {0}：{1}', endpointId, res?.message ?? t('探测完成')));
     } catch (caught) {
-      pushNotice('error', describeError(caught, 'QSign 测速失败'));
+      pushNotice('error', describeError(caught, t('QSign 测速失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -778,10 +781,10 @@ export default function IcqqWorkbenchPage() {
         ...(account.instanceId ? { instanceId: account.instanceId } : {}),
         ...casFields(),
       });
-      pushNotice('ok', res?.message ?? `已为 ${account.endpointId} 重置退避并重连`);
+      pushNotice('ok', res?.message ?? t('已为 {0} 重置退避并重连', account.endpointId));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '重置重连失败'));
+      pushNotice('error', describeError(caught, t('重置重连失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -796,10 +799,10 @@ export default function IcqqWorkbenchPage() {
         confirm: true,
         ...casFields(),
       });
-      pushNotice('ok', res?.message ?? `已清理 ${account.endpointId} 的缓存并触发重登`);
+      pushNotice('ok', res?.message ?? t('已清理 {0} 的缓存并触发重登', account.endpointId));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '清理缓存重登失败'));
+      pushNotice('error', describeError(caught, t('清理缓存重登失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -862,11 +865,11 @@ export default function IcqqWorkbenchPage() {
       if (reply?.outcome?.message) {
         pushNotice(reply.outcome.result === 'online' || reply.outcome.result === 'accepted' ? 'ok' : 'warn', reply.outcome.message);
       } else {
-        pushNotice('ok', `账号 ${params.endpointKey} 登录响应已提交`);
+        pushNotice('ok', t('账号 {0} 登录响应已提交', params.endpointKey));
       }
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '提交登录验证失败'));
+      pushNotice('error', describeError(caught, t('提交登录验证失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -883,10 +886,10 @@ export default function IcqqWorkbenchPage() {
         reason: 'console_cancelled',
         ...(params.endpointIdentity ? { endpointIdentity: params.endpointIdentity } : {}),
       });
-      pushNotice('ok', '已取消该登录验证任务');
+      pushNotice('ok', t('已取消该登录验证任务'));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '取消登录验证失败'));
+      pushNotice('error', describeError(caught, t('取消登录验证失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -896,10 +899,10 @@ export default function IcqqWorkbenchPage() {
     setBusyKey(`refresh:${endpointKey}`);
     try {
       await consoleRpc('login.refresh', { adapter: 'icqq', endpointKey });
-      pushNotice('ok', `已刷新账号 ${endpointKey} 的登录二维码`);
+      pushNotice('ok', t('已刷新账号 {0} 的登录二维码', endpointKey));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '刷新二维码失败'));
+      pushNotice('error', describeError(caught, t('刷新二维码失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -909,10 +912,10 @@ export default function IcqqWorkbenchPage() {
     setBusyKey(`relogin:${endpointKey}`);
     try {
       await consoleRpc('login.relogin', { adapter: 'icqq', endpointKey });
-      pushNotice('ok', `已向账号 ${endpointKey} 重新发起登录请求`);
+      pushNotice('ok', t('已向账号 {0} 重新发起登录请求', endpointKey));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '重新登录失败'));
+      pushNotice('error', describeError(caught, t('重新登录失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -927,10 +930,10 @@ export default function IcqqWorkbenchPage() {
         start,
         ...casFields(),
       });
-      pushNotice('ok', `已将配置文件中的账号 ${id} 导入运行目录`);
+      pushNotice('ok', t('已将配置文件中的账号 {0} 导入运行目录', id));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '导入配置账号失败'));
+      pushNotice('error', describeError(caught, t('导入配置账号失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -944,10 +947,10 @@ export default function IcqqWorkbenchPage() {
         ids: [...ids],
         ...(expectedGeneration !== undefined ? { expectedGeneration } : {}),
       });
-      pushNotice('ok', res?.message ?? `已将 ${ids.length} 个账号配置写回 zhin.config.yml`);
+      pushNotice('ok', res?.message ?? t('已将 {0} 个账号配置写回 zhin.config.yml', ids.length));
       await refreshAll(pluginId, true);
     } catch (caught) {
-      pushNotice('error', describeError(caught, '写回配置文件失败'));
+      pushNotice('error', describeError(caught, t('写回配置文件失败'), t));
     } finally {
       setBusyKey(null);
     }
@@ -1036,29 +1039,29 @@ export default function IcqqWorkbenchPage() {
   const pendingCount = activeLoginCount + failedCount;
   const statusSummary = accounts.length > 0
     ? pendingCount > 0
-      ? `${summary.onlineCount} 在线 · ${pendingCount} 待处理`
-      : `${summary.onlineCount} / ${accounts.length} 在线`
-    : '未接入账号';
+      ? t('{0} 在线 · {1} 待处理', summary.onlineCount, pendingCount)
+      : t('{0} / {1} 在线', summary.onlineCount, accounts.length)
+    : t('未接入账号');
 
   const topAlert: AdapterWorkbenchAlert | null = loadError
     ? {
         tone: 'destructive',
         message: loadError,
-        actionLabel: '重试',
+        actionLabel: t('重试'),
         onAction: () => { void refreshAll(pluginId, true); },
       }
     : activeLoginCount > 0
       ? {
           tone: 'warning',
-          message: `有 ${activeLoginCount} 个 QQ 账号需要完成扫码 / 滑块 / 设备锁验证`,
-          actionLabel: '立即验证',
+          message: t('有 {0} 个 QQ 账号需要完成扫码 / 滑块 / 设备锁验证', activeLoginCount),
+          actionLabel: t('立即验证'),
           onAction: handleJumpToChallenge,
         }
       : status?.runtime?.needsMigration && !migrationConfirmed
         ? {
             tone: 'warning',
-            message: '当前账号清单尚未迁移至持久化目录，变更前需由管理员确认迁移',
-            actionLabel: status.runtime.canMigrate ? '确认迁移模式' : undefined,
+            message: t('当前账号清单尚未迁移至持久化目录，变更前需由管理员确认迁移'),
+            actionLabel: status.runtime.canMigrate ? t('确认迁移模式') : undefined,
             onAction: status.runtime.canMigrate ? () => setMigrationConfirmed(true) : undefined,
           }
         : null;
@@ -1067,7 +1070,7 @@ export default function IcqqWorkbenchPage() {
     ? {
         tone: notice.kind === 'error' ? 'destructive' : notice.kind === 'warn' ? 'warning' : 'success',
         message: notice.text,
-        actionLabel: '知道了',
+        actionLabel: t('知道了'),
         onAction: () => setNotice(null),
       }
     : null;
@@ -1076,7 +1079,7 @@ export default function IcqqWorkbenchPage() {
     return (
       <div className="zhin-icqq">
         <style>{icqqWorkbenchStyles}</style>
-        <LoadingBlock label="正在加载 ICQQ 运维状态…" lines={4} />
+        <LoadingBlock label={t('正在加载 ICQQ 运维状态…')} lines={4} />
       </div>
     );
   }
@@ -1088,20 +1091,20 @@ export default function IcqqWorkbenchPage() {
         icon={<IconQqBrand />}
         title="ICQQ"
         statusSummary={statusSummary}
-        addLabel="添加账号"
+        addLabel={t('添加账号')}
         onAdd={canAdd ? handleOpenAdd : undefined}
         onRefresh={() => { void refreshAll(pluginId, true); }}
         refreshing={refreshing}
-        refreshLabel="刷新状态"
+        refreshLabel={t('刷新状态')}
         alert={topAlert}
         notice={topNotice}
         isEmpty={accounts.length === 0}
         emptyGuide={
           <AdapterEmptyGuide
             icon={<IconQqBrand />}
-            title="尚未接入 QQ 账号"
-            description="添加 QQ 号并配置协议与 QSign 签名节点后，可在此完成扫码/滑块验证并管理在线会话。"
-            actionLabel={canAdd ? '添加 QQ 账号' : undefined}
+            title={t('尚未接入 QQ 账号')}
+            description={t('添加 QQ 号并配置协议与 QSign 签名节点后，可在此完成扫码/滑块验证并管理在线会话。')}
+            actionLabel={canAdd ? t('添加 QQ 账号') : undefined}
             onAction={canAdd ? handleOpenAdd : undefined}
           />
         }
@@ -1109,8 +1112,8 @@ export default function IcqqWorkbenchPage() {
           <>
             {drift.entries.length > 0 && (
               <Disclosure
-                summary={`检测到配置文件与持久化账号目录存在 ${drift.entries.length} 项差异`}
-                description={drift.configPath ? `配置路径：${drift.configPath}` : undefined}
+                summary={t('检测到配置文件与持久化账号目录存在 {0} 项差异', drift.entries.length)}
+                description={drift.configPath ? t('配置路径：{0}', drift.configPath) : undefined}
                 badge={<Badge variant="warning">{drift.entries.length}</Badge>}
               >
                 <ContentStack gap="tight">
@@ -1120,10 +1123,10 @@ export default function IcqqWorkbenchPage() {
                         <CodeText>{item.id}</CodeText>
                         <Badge variant="warning">
                           {item.kind === 'config_only'
-                            ? '仅在配置文件中存在'
+                            ? t('仅在配置文件中存在')
                             : item.kind === 'snapshot_only'
-                              ? '仅在运行目录中存在'
-                              : `字段差异：${item.fields?.join(', ') ?? ''}`}
+                              ? t('仅在运行目录中存在')
+                              : t('字段差异：{0}', item.fields?.join(', ') ?? '')}
                         </Badge>
                       </div>
                       <div className="zhin-icqq-row-actions">
@@ -1136,7 +1139,7 @@ export default function IcqqWorkbenchPage() {
                             aria-busy={busyKey === `import:${item.id}` || undefined}
                             onClick={() => { void handleImportDrift(item.id, item.kind === 'config_only'); }}
                           >
-                            导入运行目录
+                            {t('导入运行目录')}
                           </Button>
                         )}
                         {(item.kind === 'snapshot_only' || item.kind === 'changed') && (canManage || drift.canWriteback) && (
@@ -1148,7 +1151,7 @@ export default function IcqqWorkbenchPage() {
                             aria-busy={busyKey === `writeback:${item.id}` || undefined}
                             onClick={() => { void handleWritebackDrift([item.id]); }}
                           >
-                            写回配置文件
+                            {t('写回配置文件')}
                           </Button>
                         )}
                       </div>
@@ -1164,7 +1167,7 @@ export default function IcqqWorkbenchPage() {
                         aria-busy={busyKey === 'writeback:all' || undefined}
                         onClick={() => { void handleWritebackDrift(writebackCandidateIds); }}
                       >
-                        全部写回配置文件 ({writebackCandidateIds.length})
+                        {t('全部写回配置文件 ({0})', writebackCandidateIds.length)}
                       </Button>
                     </div>
                   )}
@@ -1176,10 +1179,10 @@ export default function IcqqWorkbenchPage() {
               <Tabs value={stageTab} onValueChange={setStageTab}>
                 <TabsList>
                   <TabsTrigger value="assets">
-                    资产与群组 ({summary.totalGroups} 群 · {summary.totalFriends} 友)
+                    {t('资产与群组 ({0} 群 · {1} 友)', summary.totalGroups, summary.totalFriends)}
                   </TabsTrigger>
                   <TabsTrigger value="qsign">
-                    协议与 QSign 诊断
+                    {t('协议与 QSign 诊断')}
                   </TabsTrigger>
                 </TabsList>
 
@@ -1225,9 +1228,9 @@ export default function IcqqWorkbenchPage() {
             >
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>QQ 登录验证 · {verifyEndpointId}</DialogTitle>
+                  <DialogTitle>{t('QQ 登录验证 · {0}', verifyEndpointId ?? '')}</DialogTitle>
                   <DialogDescription>
-                    完成扫码、滑块 Ticket 或短信验证码校验后，账号将自动上线。
+                    {t('完成扫码、滑块 Ticket 或短信验证码校验后，账号将自动上线。')}
                   </DialogDescription>
                 </DialogHeader>
                 <LoginChallengeWorkbench
@@ -1260,10 +1263,10 @@ export default function IcqqWorkbenchPage() {
               open={removeTarget !== null}
               onOpenChange={(open) => { if (!open) setRemoveTarget(null); }}
               variant="destructive"
-              title={removeTarget ? `确认移除 ICQQ 账号 ${removeTarget.endpointId}？` : '确认移除账号？'}
-              description="将从账号目录移除该 QQ 配置并停止对应在线连接；本地设备缓存目录保留。"
+              title={removeTarget ? t('确认移除 ICQQ 账号 {0}？', removeTarget.endpointId) : t('确认移除账号？')}
+              description={t('将从账号目录移除该 QQ 配置并停止对应在线连接；本地设备缓存目录保留。')}
               confirmText={removeTarget?.endpointId}
-              confirmLabel="确认移除"
+              confirmLabel={t('确认移除')}
               onConfirm={async () => {
                 if (!removeTarget) return;
                 await handleRemoveAccount(removeTarget);
@@ -1274,7 +1277,7 @@ export default function IcqqWorkbenchPage() {
       >
         {sortedAccounts.map((account) => {
           const hasChallenge = challengeEndpointKeys.has(account.endpointId);
-          const badge = accountCardBadge(account, hasChallenge);
+          const badge = accountCardBadge(account, hasChallenge, t);
           const cardState = toIcqqCardState(account, hasChallenge);
           const startBusy = busyKey === `start:${account.endpointId}`;
           const stopBusy = busyKey === `stop:${account.endpointId}`;
@@ -1284,10 +1287,10 @@ export default function IcqqWorkbenchPage() {
           const cfg = configuredById.get(account.endpointId);
 
           const metrics: AdapterAccountMetric[] = [
-            { label: '发送 ↑', value: account.stat.sentMsgCnt },
-            { label: '接收 ↓', value: account.stat.recvMsgCnt },
-            { label: '好友', value: account.friendCount },
-            { label: '群聊', value: account.groupCount },
+            { label: t('发送 ↑'), value: account.stat.sentMsgCnt },
+            { label: t('接收 ↓'), value: account.stat.recvMsgCnt },
+            { label: t('好友'), value: account.friendCount },
+            { label: t('群聊'), value: account.groupCount },
           ];
 
           const menuItems: AdapterAccountMenuItem[] = [
@@ -1295,7 +1298,7 @@ export default function IcqqWorkbenchPage() {
               ? [
                   {
                     key: 'edit',
-                    label: '编辑配置',
+                    label: t('编辑配置'),
                     disabled: busyKey === `edit:${account.endpointId}`,
                     onSelect: () => {
                       setSelectedEndpointId(account.endpointId);
@@ -1306,7 +1309,7 @@ export default function IcqqWorkbenchPage() {
               : []),
             {
               key: 'relogin',
-              label: reloginBusy ? '发起中…' : '重新登录',
+              label: reloginBusy ? t('发起中…') : t('重新登录'),
               disabled: reloginBusy,
               onSelect: () => {
                 setSelectedEndpointId(account.endpointId);
@@ -1315,7 +1318,7 @@ export default function IcqqWorkbenchPage() {
             },
             {
               key: 'test',
-              label: testBusy ? '测试中…' : '连通诊断',
+              label: testBusy ? t('测试中…') : t('连通诊断'),
               disabled: testBusy,
               onSelect: () => {
                 setSelectedEndpointId(account.endpointId);
@@ -1324,7 +1327,7 @@ export default function IcqqWorkbenchPage() {
             },
             {
               key: 'qsign',
-              label: '协议与 QSign 诊断',
+              label: t('协议与 QSign 诊断'),
               onSelect: () => {
                 setSelectedEndpointId(account.endpointId);
                 setStageTab('qsign');
@@ -1334,7 +1337,7 @@ export default function IcqqWorkbenchPage() {
               ? [
                   {
                     key: 'remove',
-                    label: '删除账号',
+                    label: t('删除账号'),
                     variant: 'danger' as const,
                     disabled: !canManage,
                     onSelect: () => setRemoveTarget(account),
@@ -1355,20 +1358,20 @@ export default function IcqqWorkbenchPage() {
               selected={selectedAccount?.endpointId === account.endpointId}
               enabled={desiredRunning}
               toggleDisabled={!canManage || startBusy || stopBusy}
-              toggleLabel={desiredRunning ? `停止账号 ${account.endpointId}` : `启动账号 ${account.endpointId}`}
+              toggleLabel={desiredRunning ? t('停止账号 {0}', account.endpointId) : t('启动账号 {0}', account.endpointId)}
               onToggleEnabled={(checked) => {
                 void handleToggleStartStop(account, checked ? 'start' : 'stop');
               }}
               menuItems={menuItems}
               metrics={metrics}
-              healthySummary={`在线 ${formatDurationMs(account.stat.uptimeMs)} · ${account.groupCount} 群 · ${account.friendCount} 好友`}
-              verifyMessage="需要完成扫码、滑块 Ticket 或设备锁验证才能上线。"
-              errorMessage={account.startFailureMessage || '登录失败，请检查密码、协议或 QSign 签名服务。'}
-              footerMeta={`${account.protocol.platformLabel} · ${account.protocol.signConfigured ? (account.protocol.signHost ?? 'QSign') : '直连'}`}
+              healthySummary={t('在线 {0} · {1} 群 · {2} 好友', formatDurationMs(account.stat.uptimeMs, t), account.groupCount, account.friendCount)}
+              verifyMessage={t('需要完成扫码、滑块 Ticket 或设备锁验证才能上线。')}
+              errorMessage={account.startFailureMessage || t('登录失败，请检查密码、协议或 QSign 签名服务。')}
+              footerMeta={`${t(account.protocol.platformLabel)} · ${account.protocol.signConfigured ? (account.protocol.signHost ?? 'QSign') : t('直连')}`}
               secondaryAction={
                 cardState === 'error' && canManage && cfg
                   ? {
-                      label: '修改配置',
+                      label: t('修改配置'),
                       variant: 'soft',
                       onClick: () => { void handleOpenEdit(account); },
                     }
@@ -1377,7 +1380,7 @@ export default function IcqqWorkbenchPage() {
               primaryAction={
                 cardState === 'verify'
                   ? {
-                      label: '立即验证',
+                      label: t('立即验证'),
                       variant: 'primary',
                       onClick: () => {
                         setSelectedEndpointId(account.endpointId);
@@ -1386,7 +1389,7 @@ export default function IcqqWorkbenchPage() {
                     }
                   : cardState === 'online'
                     ? {
-                        label: '进入聊天',
+                        label: t('进入聊天'),
                         variant: 'secondary',
                         onClick: () => {
                           setSelectedEndpointId(account.endpointId);
@@ -1395,7 +1398,7 @@ export default function IcqqWorkbenchPage() {
                       }
                     : cardState === 'error' && canManage
                       ? {
-                          label: '重试',
+                          label: t('重试'),
                           variant: 'primary',
                           disabled: startBusy,
                           loading: startBusy,
@@ -1403,7 +1406,7 @@ export default function IcqqWorkbenchPage() {
                         }
                       : cardState === 'stopped' && canManage
                         ? {
-                            label: '启动账号',
+                            label: t('启动账号'),
                             variant: 'primary',
                             disabled: startBusy,
                             loading: startBusy,

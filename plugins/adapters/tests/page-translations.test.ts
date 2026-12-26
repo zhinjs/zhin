@@ -90,9 +90,6 @@ function sourceTexts(fileName: string, source: string): { readonly text: string;
     }));
 }
 
-/** Pages without an English interface yet. */
-const CHINESE_ONLY = new Set(['icqq']);
-
 /** Whether a literal is already chosen by language or is not interface text. */
 function isLocalized(literal: ts.Node, file: ts.SourceFile): boolean {
   for (let node = literal.parent, child = literal; node; child = node, node = node.parent) {
@@ -103,7 +100,9 @@ function isLocalized(literal: ts.Node, file: ts.SourceFile): boolean {
       if (['pickText', 'fieldLabel', 'fieldDesc', 'definePage', 'includes'].includes(name)) return true;
     }
     if (ts.isConditionalExpression(node) && node.condition !== child && /locale/iu.test(node.condition.getText(file))) return true;
-    if (ts.isPropertyAssignment(node) && (node.name === child || /zh/iu.test(node.name.getText(file)))) return true;
+    if (ts.isPropertyAssignment(node) && (
+      node.name === child || TRANSLATED_PROPERTIES.has(node.name.getText(file)) || /zh/iu.test(node.name.getText(file))
+    )) return true;
     // `if (locale === 'en') return …; return '中文'`
     if (ts.isBlock(node) && node.statements.some((statement) => (
       statement.end <= literal.pos && ts.isIfStatement(statement) && /locale/iu.test(statement.expression.getText(file))
@@ -184,7 +183,7 @@ describe('adapter page English translations', () => {
     expect(hardCodedTexts('sample.tsx', source)).toEqual(['1 标题', '1 正文', '3 在线', '4 硬编码', '5 共', '5 个']);
   });
 
-  it.each(adapters.filter((name) => !CHINESE_ONLY.has(name)))('%s has no hard-coded Chinese in its components', (adapter) => {
+  it.each(adapters)('%s has no hard-coded Chinese in its components', (adapter) => {
     const pages = join(adaptersRoot, adapter, 'pages');
     const problems = readdirSync(pages, { recursive: true, encoding: 'utf8' })
       .filter((name) => name.endsWith('.tsx'))
