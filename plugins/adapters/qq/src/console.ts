@@ -3,6 +3,7 @@
  * （以及公域 / 私域选择、取消）搬到 Console 页面。
  */
 import {
+  AdapterManagementError,
   prepareConsoleAdapterMutation,
   ownedConsoleAdapter,
   createAdapterConsoleRpc,
@@ -126,6 +127,13 @@ function validateStreamProxyInput(values: Record<string, unknown>): { port: numb
   return { port, serverName };
 }
 
+/** Checked after the revision, so the list is current and refreshing cannot help: the ID itself is taken. */
+function duplicateIdError(error: unknown, id: string): unknown {
+  return error instanceof AdapterManagementError && error.code === 'duplicate_entry'
+    ? new PluginConsoleRpcError('invalid_input', `账号 ID「${id}」已存在，未保存。请换一个 ID，或直接编辑已有账号`)
+    : error;
+}
+
 export function createQqConsoleRpc(
   state: QqRuntimeState,
   getConfig: () => unknown,
@@ -204,9 +212,13 @@ export function createQqConsoleRpc(
         handler: async (input, call) => {
           const admission = prepareConsoleAdapterMutation(spec, call, input);
           const operation = input.operation === 'update' || input.operation === 'replace' ? input.operation : 'add';
-          const values = input.values && typeof input.values === 'object' && !Array.isArray(input.values)
+          const submitted = input.values && typeof input.values === 'object' && !Array.isArray(input.values)
             ? input.values as Record<string, unknown>
             : {};
+          // A mask stands for a value the page cannot see: an update keeps what is saved.
+          const values = operation === 'update'
+            ? Object.fromEntries(Object.entries(submitted).filter(([, value]) => value !== MASKED_SECRET_VALUE))
+            : submitted;
           const rawId = typeof input.id === 'string' ? input.id.trim() : '';
           const instanceId = typeof input.instanceId === 'string' ? input.instanceId.trim() : '';
 
@@ -278,13 +290,14 @@ export function createQqConsoleRpc(
             else if (secretParsed.kind === 'literal') config.secret = secretParsed.value;
             else inheritSecretFields.push('secret');
 
-            const mutation = operation === 'add'
-              ? await admission.adapter.add(
+            // Async, so a rejection thrown before the first await is mapped too.
+            const save = async () => operation === 'add'
+              ? admission.adapter.add(
                 admission.revision,
                 { endpointId: rawId, config, ...(Object.keys(secretRefs).length ? { secretRefs } : {}) },
                 admission.options,
               )
-              : await admission.adapter.replace(
+              : admission.adapter.replace(
                 instanceId,
                 admission.revision,
                 {
@@ -295,6 +308,7 @@ export function createQqConsoleRpc(
                 },
                 admission.options,
               );
+            const mutation = await save().catch((error: unknown) => { throw duplicateIdError(error, rawId); });
             return {
               message: operation === 'add' ? `已添加 QQ 账号「${rawId}」` : `已替换 QQ 账号「${rawId}」`,
               saved: true,
@@ -308,7 +322,11 @@ export function createQqConsoleRpc(
             throw new PluginConsoleRpcError('invalid_input', '修改为环境变量引用请使用「替换账号」操作');
           }
           const patch: Record<string, unknown> = {};
-          if (appidText) patch.appid = appidText;
+          // AppID is the account's identity: the form always sends it, but only a replacement may change it.
+          const current = admission.adapter.configurationView([{ key: 'appid' }]).find(entry => entry.instanceId === instanceId);
+          if (current && appidText && appidText !== current.values.appid?.trim()) {
+            throw new PluginConsoleRpcError('invalid_input', '修改 AppID 请使用「替换账号」操作');
+          }
           if (secretParsed.kind === 'literal') patch.secret = secretParsed.value;
           if (rawMode !== undefined) patch.mode = rawMode;
           if (rawBotKind !== undefined && rawBotKind !== '') patch.botKind = parseQqBotKind(rawBotKind);
@@ -368,8 +386,16 @@ export function createQqConsoleRpc(
         ],
         handler: async (input, call) => {
           const captured = state.consoleAdmission;
+          if (captured) {
+            const adapter = ownedConsoleAdapter(spec, call);
+            // The scan is bound to the list it started from: refreshing cannot make it valid again. The change may
+            // also be this scan's own save whose outcome was unknown, so the list has to be checked first.
+            if (captured.generation !== call.runtime?.generation || captured.revision !== adapter.revision) {
+              throw new PluginConsoleRpcError('conflict', '扫码期间账号清单已变化。请取消绑定，核对清单里没有这个账号后再重新扫码');
+            }
+          }
           if (!captured || captured.generation !== input.expectedGeneration || captured.revision !== input.expectedRevision) {
-            throw new PluginConsoleRpcError('conflict', '扫码期间账号清单已变化，请刷新核实');
+            throw new PluginConsoleRpcError('conflict', '账号清单已变化，请刷新核实');
           }
           const admission = prepareConsoleAdapterMutation(spec, call, input);
           if (admission.adapter.descriptor.id !== captured.adapterId) throw new PluginConsoleRpcError('conflict', '扫码所属 Adapter 已变化');
