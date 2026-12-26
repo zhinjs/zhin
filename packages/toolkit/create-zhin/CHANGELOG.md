@@ -1,5 +1,16 @@
 # create-zhin-app
 
+## 1.3.28
+
+### Patch Changes
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [d17d64a]
+- Updated dependencies [4b31380]
+  - @zhin.js/runtime@1.9.6
+  - @zhin.js/kernel@1.8.8
+
 ## 1.3.27
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @zhin.js/console
 
+## 3.2.5
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+  - @zhin.js/kernel@1.8.8
+
 ## 3.2.4
 
 ### Patch Changes

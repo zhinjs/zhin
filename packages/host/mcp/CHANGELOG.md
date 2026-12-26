@@ -1,5 +1,14 @@
 # @zhin.js/mcp
 
+## 1.1.52
+
+### Patch Changes
+
+- Updated dependencies [266f756]
+- Updated dependencies [4b31380]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/tool@1.1.43
+
 ## 1.1.51
 
 ### Patch Changes

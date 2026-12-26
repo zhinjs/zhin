@@ -1,5 +1,39 @@
 # @zhin.js/cli
 
+## 1.10.28
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- d17d64a: Projects created by `create-zhin-app` 1.3.19 or earlier start again after an update.
+
+  - The runtime reads `@zhin.js/page` and `@zhin.js/layout` in `zhin.features` as the `@zhin.js/console` providers, and Console pages may still import `definePage` from `@zhin.js/console-contract` or `@zhin.js/page`, so `pnpm update` no longer breaks these projects.
+  - `zhin migrate` moves the imports, `zhin.features` and dependencies of these packages to `@zhin.js/console` itself.
+  - `zhin migrate` no longer prints 「迁移完成」 while edits are left to you or the configuration is still v1: it says what is left and exits with code 1.
+
+- 4b31380: Fewer silent failures while writing a plugin:
+
+  - An edit under `src/` takes effect even when the plugin has an older build in `lib/`, and `.tsx` capabilities reload when a module they import changes.
+  - A command that throws is logged with its name, plugin and stack, and the person who sent it gets a reply with the error number.
+  - Permission field names of commands, middlewares and tools are checked when they load; the error names the field to use.
+  - `config` in commands, middlewares and message handlers is the effective configuration of the conversation. A plugin that is switched off for one conversation no longer runs its message handlers there.
+  - `pages/` is loaded without listing the Console Feature, and convention directories or files that are not loaded are named in the log and by `zhin plugin check`.
+  - Writing an id that contains a NUL character to a plugin table is reported once per column.
+  - The in-memory database of `@zhin.js/testing` supports `transaction()`.
+  - `@zhin.js/schedule` ships as one bundled file, which makes an installation smaller.
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [d17d64a]
+- Updated dependencies [4b31380]
+  - @zhin.js/runtime@1.9.6
+  - @zhin.js/http@1.9.7
+  - @zhin.js/gateway@1.9.28
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/pagemanager@1.3.26
+  - create-zhin-app@1.3.28
+
 ## 1.10.27
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @zhin.js/plugin-music
 
+## 1.1.65
+
+### Patch Changes
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/console@3.2.5
+  - @zhin.js/core@1.16.6
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/skill@1.1.38
+
 ## 1.1.64
 
 ### Patch Changes

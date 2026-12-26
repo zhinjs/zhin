@@ -1,5 +1,15 @@
 # @zhin.js/plugin-short-url
 
+## 1.1.46
+
+### Patch Changes
+
+- Updated dependencies [266f756]
+- Updated dependencies [4b31380]
+  - @zhin.js/console@3.2.5
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/skill@1.1.38
+
 ## 1.1.45
 
 ### Patch Changes
