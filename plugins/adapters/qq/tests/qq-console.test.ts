@@ -7,7 +7,8 @@ import definition from '../adapters/qq/index.js';
 import { cancelQqConsoleBind, completeQqConsoleBind, startQqConsoleBind } from '../src/qq-console.js';
 import { createQqRuntimeState, type QqRuntimeState } from '../src/qq-runtime-state.js';
 import { createQqConsoleRpc } from '../src/console.js';
-import { buildSavePayload, emptyQqFormValues, formValuesFromAccount, mergeQqAccounts, normalizeQqProfiles, normalizeQqStatus } from '../pages/index/rpc.js';
+import { buildSavePayload, emptyQqFormValues, formValuesFromAccount, mergeQqAccounts, normalizeQqProfiles, normalizeQqStatus, presetsForQqKind } from '../pages/index/rpc.js';
+import { resolveQqIntents } from '../src/qq-intents.js';
 import type { QqEndpointSavePort } from '../src/qq-endpoint-write.js';
 import type { QqBindCallbacks } from '../src/qq-bind-flow.js';
 
@@ -169,6 +170,49 @@ describe('QQ console RPC exact runtime admission', () => {
     expect(update({ botKind: 'private' })).toMatchObject({ values: { botKind: 'private' }, intents: original.intents });
     expect(update({ streamProxyServerName: 'new.example' }).values).toEqual({ 'streamProxy.port': '443', 'streamProxy.serverName': 'new.example' });
     expect(update({})).toMatchObject({ values: {} }); expect(update({})).not.toHaveProperty('intents');
+  });
+  it('fills the form with the same default intents the adapter subscribes to', () => {
+    for (const kind of ['public', 'private'] as const) {
+      expect(presetsForQqKind(kind)).toEqual(resolveQqIntents({ botKind: kind }));
+      expect(presetsForQqKind(kind)).toContain('GUILD_MESSAGE_REACTIONS');
+    }
+    expect(emptyQqFormValues().intents).toEqual(resolveQqIntents({}));
+  });
+  it('replaces the credentials without touching the other fields, keeping environment references and unset intents', async () => {
+    const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({}));
+    const references = { webhookPath: '${QQ_PATH}', mode: '${QQ_MODE}', sandbox: '${QQ_SANDBOX}', logLevel: '${QQ_LOG}', botKind: '${QQ_KIND}',
+      commandPrefix: '${QQ_PREFIX}', accessTokenUrl: '${QQ_TOKEN_URL}', streamProxy: { port: '${QQ_PROXY_PORT}', serverName: 'gateway.example' } };
+    vi.spyOn(f.adapter as unknown as { validateConfiguration(): void }, 'validateConfiguration').mockImplementation(() => {});
+    await f.adapter.add(f.adapter.revision, { endpointId: 'bot-refs', config: { id: 'bot-refs', appid: '${QQ_APP_ID}', secret: 'synthetic-secret', streamingIntervalMs: 900, ...references } });
+    const open = async () => formValuesFromAccount(mergeQqAccounts(normalizeQqStatus(await rpc.methods.get('status')!.handler({}, f.call)),
+      normalizeQqProfiles(await rpc.methods.get('qq-endpoint-profiles')!.handler({}, f.call)), [])[0]!);
+    const replace = async (change: Partial<ReturnType<typeof emptyQqFormValues>>) => {
+      const original = await open();
+      await rpc.methods.get('qq-endpoint-save')!.handler(buildSavePayload('replace', { ...original, ...change },
+        { generation: 1, revision: f.adapter.revision }, f.adapter.list()[0]!.instanceId, original) as never, f.call);
+      return f.repository.snapshot!.endpoints[0]!;
+    };
+    const before = f.repository.snapshot!.endpoints[0]!;
+    const rotated = await replace({ secret: 'synthetic-new-secret' });
+    expect(rotated.instanceId).not.toBe(before.instanceId);
+    expect(rotated.secretRefs).toEqual(before.secretRefs); expect(Object.keys(rotated.secretRefs ?? {})).toHaveLength(9);
+    expect(rotated.config).toEqual({ ...before.config, secret: 'synthetic-new-secret' });
+    // Changed and cleared fields are written; the rest is still kept.
+    const { sandbox: _sandbox, ...kept } = before.secretRefs!;
+    const edited = await replace({ secret: 'synthetic-newer-secret', sandbox: true, streamingIntervalMs: '' });
+    expect(edited.secretRefs).toEqual(kept); expect(edited.config).toMatchObject({ sandbox: true, secret: 'synthetic-newer-secret' });
+    expect(edited.config).not.toHaveProperty('streamingIntervalMs');
+    const rekinded = await replace({ secret: 'synthetic-secret', botKind: 'private', intents: [...presetsForQqKind('private')] });
+    expect(rekinded.config).toMatchObject({ botKind: 'private', intents: resolveQqIntents({ botKind: 'private' }) });
+  });
+  it('clears a saved command prefix when a replacement goes back to the inherited one', async () => {
+    const f = await fixture(), save = createQqConsoleRpc(createQqRuntimeState(), () => ({})).methods.get('qq-endpoint-save')!;
+    const original = { ...emptyQqFormValues(), id: 'bot', appid: '10001', secret: 'synthetic-secret', prefixMode: 'custom' as const, commandPrefix: '#' };
+    const cas = () => ({ generation: 1, revision: f.adapter.revision });
+    await save.handler(buildSavePayload('add', original, cas()) as never, f.call);
+    await save.handler(buildSavePayload('replace', { ...original, appid: '10002', prefixMode: 'inherit' }, cas(), f.adapter.list()[0]!.instanceId, original) as never, f.call);
+    expect(f.repository.snapshot!.endpoints[0]!.config).toMatchObject({ appid: '10002' });
+    expect(f.repository.snapshot!.endpoints[0]!.config).not.toHaveProperty('commandPrefix');
   });
   it('names the taken ID when an account is added or renamed onto an existing one', async () => {
     const f = await fixture(), rpc = createQqConsoleRpc(createQqRuntimeState(), () => ({})), save = rpc.methods.get('qq-endpoint-save')!;

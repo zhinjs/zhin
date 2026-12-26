@@ -1,4 +1,5 @@
 import { apiFetch, PluginRpcError } from '@zhin.js/client';
+import { QQ_INTENTS_BY_KIND } from '../../src/qq-intents.js';
 import type {
   AdapterConsoleActionView,
   AdapterConsoleConfiguredEndpoint,
@@ -68,26 +69,6 @@ export const ALL_QQ_INTENTS: readonly {
   { id: 'MESSAGE_AUDIT', labelZh: '消息审核事件 (MESSAGE_AUDIT)', labelEn: 'Message Audit', shortZh: '消息审核通知', shortEn: 'Message Audit' },
   { id: 'FORUMS_EVENT', labelZh: '频道论坛事件 (FORUMS_EVENT)', labelEn: 'Guild Forum Events', shortZh: '频道论坛事件', shortEn: 'Forum Events' },
   { id: 'AUDIO_ACTION', labelZh: '语音音频事件 (AUDIO_ACTION)', labelEn: 'Audio Action Events', shortZh: '音频子频道事件', shortEn: 'Audio Events' },
-];
-
-export const QQ_PUBLIC_PRESET_INTENTS: readonly QqIntent[] = [
-  'GROUP_AND_C2C_EVENT',
-  'INTERACTION',
-  'GROUP_MEMBER',
-  'GUILDS',
-  'GUILD_MEMBERS',
-  'DIRECT_MESSAGE',
-  'PUBLIC_GUILD_MESSAGES',
-];
-
-export const QQ_PRIVATE_PRESET_INTENTS: readonly QqIntent[] = [
-  'GROUP_AND_C2C_EVENT',
-  'INTERACTION',
-  'GROUP_MEMBER',
-  'GUILDS',
-  'GUILD_MEMBERS',
-  'DIRECT_MESSAGE',
-  'GUILD_MESSAGES',
 ];
 
 interface ConsoleEnvelope {
@@ -375,7 +356,7 @@ export function buildWebhookPreviewUrl(origin: string, webhookPath: string): str
 }
 
 export function presetsForQqKind(kind: QqBotKind): readonly QqIntent[] {
-  return kind === 'private' ? QQ_PRIVATE_PRESET_INTENTS : QQ_PUBLIC_PRESET_INTENTS;
+  return QQ_INTENTS_BY_KIND[kind];
 }
 
 export function emptyQqFormValues(): QqEndpointFormValues {
@@ -384,7 +365,7 @@ export function emptyQqFormValues(): QqEndpointFormValues {
     appid: '',
     secret: '',
     botKind: 'public',
-    intents: [...QQ_PUBLIC_PRESET_INTENTS],
+    intents: [...presetsForQqKind('public')],
     mode: 'websocket',
     sandbox: false,
     streaming: true,
@@ -487,8 +468,9 @@ export async function writebackQqEndpoints(
 }
 
 /**
- * `original` is the form as it was opened: an update then sends only what the operator changed, because
- * the form shows a mask or a default for environment references and unset fields.
+ * `original` is the form as it was opened: an update or a replacement then sends only what the operator
+ * changed, because the form shows a mask or a default for environment references and unset fields.
+ * The AppID always goes with a replacement, which cannot be saved without one.
  */
 export function buildSavePayload(
   operation: 'add' | 'update' | 'replace',
@@ -498,7 +480,7 @@ export function buildSavePayload(
   original?: QqEndpointFormValues,
 ): Record<string, unknown> {
   const full = fullSavePayload(operation, form, cas, instanceId);
-  if (operation !== 'update' || !original) return full;
+  if (operation === 'add' || !original) return full;
   const before = fullSavePayload(operation, original, cas, instanceId);
   const previous = before.values;
   const changed = new Set(Object.keys(full.values).filter(key => full.values[key] !== previous[key]));
@@ -506,6 +488,7 @@ export function buildSavePayload(
   if (changed.has('streamProxy.port') || changed.has('streamProxy.serverName')) {
     changed.add('streamProxy.port').add('streamProxy.serverName');
   }
+  if (operation === 'replace') changed.add('appid');
   const { intents, ...rest } = full;
   // Unset intents follow the bot kind, so a new kind saves the list the form shows.
   const sendIntents = changed.has('botKind') || JSON.stringify(intents) !== JSON.stringify(before.intents);
@@ -535,14 +518,17 @@ function fullSavePayload(
     mode: form.mode,
     sandbox: form.sandbox,
     streaming: form.streaming,
-    ...(form.streamingIntervalMs.trim() ? { streamingIntervalMs: Number(form.streamingIntervalMs.trim()) } : {}),
+    // A replacement keeps the saved value of a field it does not send: null clears it.
+    ...(form.streamingIntervalMs.trim()
+      ? { streamingIntervalMs: Number(form.streamingIntervalMs.trim()) }
+      : operation === 'replace' ? { streamingIntervalMs: null } : {}),
     webhookPath: form.webhookPath.trim() || '/qq/webhook',
     accessTokenUrl: form.accessTokenUrl.trim(),
     gatewayUrl: form.gatewayUrl.trim(),
     'streamProxy.port': form.streamProxyPort.trim(),
     'streamProxy.serverName': form.streamProxyServerName.trim(),
     logLevel: form.logLevel,
-    ...(operation === 'update'
+    ...(operation !== 'add'
       ? { commandPrefix: commandPrefixValue }
       : commandPrefixValue !== null
         ? { commandPrefix: commandPrefixValue }

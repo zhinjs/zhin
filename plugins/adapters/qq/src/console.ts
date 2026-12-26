@@ -37,6 +37,9 @@ const QQ_INTENT_SET: ReadonlySet<string> = new Set<QqIntent>([
 
 const ENV_REF_RE = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
 const MASKED_SECRET_VALUE = '••••••';
+/** Fields a replacement keeps from the replaced account (value or environment reference) when they are not sent. */
+const REPLACE_KEEPS_FIELDS = ['mode', 'botKind', 'sandbox', 'streaming', 'streamingIntervalMs', 'webhookPath', 'accessTokenUrl',
+  'gatewayUrl', 'logLevel', 'commandPrefix'] as const;
 
 type RpcJsonValue = string | number | boolean | null | readonly RpcJsonValue[] | { readonly [key: string]: RpcJsonValue };
 
@@ -289,6 +292,16 @@ export function createQqConsoleRpc(
             if (secretParsed.kind === 'ref') secretRefs.secret = secretParsed.ref;
             else if (secretParsed.kind === 'literal') config.secret = secretParsed.value;
             else inheritSecretFields.push('secret');
+            if (operation === 'replace') {
+              const kept: string[] = REPLACE_KEEPS_FIELDS.filter(field => !Object.hasOwn(values, field));
+              // Without explicit intents, a new bot kind subscribes to that kind's list.
+              if (intents === undefined && kept.includes('botKind')) kept.push('intents');
+              if (!['streamProxy', 'streamProxy.port', 'streamProxy.serverName'].some(field => Object.hasOwn(values, field))) {
+                kept.push('streamProxy.port', 'streamProxy.serverName');
+              }
+              for (const field of kept) delete config[field];
+              inheritSecretFields.push(...kept);
+            }
 
             // Async, so a rejection thrown before the first await is mapped too.
             const save = async () => operation === 'add'
