@@ -26,12 +26,17 @@ describe('zhin start arguments', () => {
     expect(rejection(['--forground'], 'zhin runtime start')).toBe('没有这个启动参数：--forground\n查看用法：zhin runtime start --help');
   });
 
+  it.each([['--nowatch', '--no-watch'], ['--noWatch', '--no-watch'], ['--wacth', '--watch'], ['--deamon', '--daemon']])(
+    'suggests the option for %s',
+    (typed, option) => expect(rejection([typed])).toContain(`\n你是不是想用：${option}\n`),
+  );
+
   it('completes a shortened option name', () => {
     expect(rejection(['--env', 'staging'])).toContain('\n你是不是想用：--environment\n');
   });
 
   it('suggests nothing for short options, operands, unrelated names and opposites', () => {
-    for (const argument of ['-x', 'production', '--zzzzzz', '--detach', '--env-file', '--no-open', '--no-daemon']) {
+    for (const argument of ['-x', 'production', '--zzzzzz', '--detach', '--env-file', '--no-open', '--no-daemon', '--noopen', '--force', '--token']) {
       expect(rejection([argument])).toBe(`没有这个启动参数：${argument}\n查看用法：zhin start --help`);
     }
   });

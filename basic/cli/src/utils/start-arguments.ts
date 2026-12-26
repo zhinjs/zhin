@@ -18,13 +18,16 @@ function optionNames(command: StartHelpCommand): string[] {
 }
 
 /**
- * The option meant by `typed`. Stricter than for subcommands: at most two typos unless one name
- * starts the other (`--env`), and never `--open` for `--no-open`, which means the opposite.
+ * The option meant by `typed`. Stricter than for subcommands: two typos at most (one in a name of
+ * up to five letters) unless one name starts the other (`--env`), and a negated argument only
+ * matches a negated option: `--nowatch` means `--no-watch`, `--no-open` does not mean `--open`.
  */
 function closestOption(typed: string, command: StartHelpCommand): string | undefined {
-  const name = closestCommand(typed, optionNames(command));
-  if (!name || typed.startsWith('no-') !== name.startsWith('no-')) return undefined;
-  return name.startsWith(typed) || typed.startsWith(name) || editDistance(typed, name) <= 2 ? name : undefined;
+  const negated = typed.startsWith('no');
+  const name = closestCommand(typed, optionNames(command).filter((option) => option.startsWith('no') === negated));
+  if (!name) return undefined;
+  if (name.startsWith(typed) || typed.startsWith(name)) return name;
+  return editDistance(typed, name) <= (name.length <= 5 ? 1 : 2) ? name : undefined;
 }
 
 /** {@link parseStartOptions} for `command`; a rejected argument is explained with what to do next. */
