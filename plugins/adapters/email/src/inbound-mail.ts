@@ -16,25 +16,35 @@ interface MailParserState {
   getTextContent?(): { text?: string };
 }
 
-/** Replaces every HTML part that has no plain text alternative with its text. */
-function convertHtmlParts(root: MailNode): void {
-  const pending = [root];
-  for (let node = pending.pop(); node; node = pending.pop()) {
-    if (node.contentType === 'text/html') {
-      node.textContent = htmlToText(node.textContent ?? '');
-      node.contentType = 'text/plain';
-    }
-    if (node.contentType !== 'multipart/alternative') pending.push(...node.children ?? []);
-  }
+function hasPlainText(node: MailNode): boolean {
+  return (node.contentType === 'text/plain' && Boolean(node.textContent?.trim())) || (node.children ?? []).some(hasPlainText);
 }
 
-function textWithConvertedParts(parser: MailParserState | undefined): string | undefined {
+/** Replaces every HTML part that has no plain text alternative with its text. Returns whether there was one. */
+function convertHtmlParts(root: MailNode): boolean {
+  let converted = false;
+  const pending = [root];
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (node.contentType === 'text/html' && node.textContent) {
+      node.textContent = htmlToText(node.textContent);
+      node.contentType = 'text/plain';
+      converted = true;
+    }
+    if (node.contentType !== 'multipart/alternative' || !hasPlainText(node)) pending.push(...node.children ?? []);
+  }
+  return converted;
+}
+
+/** The text of the message with its HTML parts converted, or undefined when the parser's state is not as expected. */
+function convertedText(parser: MailParserState | undefined, text: string | undefined): string | undefined {
   if (!parser?.tree || !parser.options || typeof parser.getTextContent !== 'function') return undefined;
-  convertHtmlParts(parser.tree);
-  parser.hasText = true;
-  parser.hasHtml = false;
-  parser.options.skipTextToHtml = true;
-  return parser.getTextContent().text;
+  try {
+    if (!convertHtmlParts(parser.tree)) return text ?? '';
+    parser.hasText = true;
+    parser.hasHtml = false;
+    parser.options.skipTextToHtml = true;
+    return parser.getTextContent().text ?? '';
+  } catch { return undefined; }
 }
 
 /**
@@ -42,9 +52,8 @@ function textWithConvertedParts(parser: MailParserState | undefined): string | u
  * synchronous and can take far longer than the size of the message suggests, while {@link htmlToText}
  * stays proportional to it.
  *
- * A limit of 0 makes mailparser skip the conversion and report through `textConversionError` that an HTML
- * part was needed as text. Only the parser still knows which part that was and where it belongs, so it is
- * taken from the stream it reads.
+ * A limit of 0 makes mailparser skip the conversion. Only the parser still knows which HTML parts have no
+ * plain text and where they belong, so it is taken from the stream it reads.
  */
 export async function parseInboundMail(source: Buffer | string): Promise<ParsedMail> {
   let parser: MailParserState | undefined;
@@ -55,7 +64,9 @@ export async function parseInboundMail(source: Buffer | string): Promise<ParsedM
     return pipe(destination as unknown as Writable, options) as unknown as T;
   };
   const parsed = await simpleParser(input, { maxHtmlLengthToParse: 0 });
-  if (!parsed.textConversionError) return parsed;
   const { textConversionError: _skipped, ...mail } = parsed;
-  return { ...mail, text: textWithConvertedParts(parser) ?? (mail.html ? htmlToText(mail.html) : mail.text) };
+  if (!mail.html) return mail;
+  const complete = !parsed.textConversionError && mail.text?.trim();
+  const text = convertedText(parser, mail.text) ?? (complete ? mail.text : htmlToText(mail.html));
+  return { ...mail, text };
 }

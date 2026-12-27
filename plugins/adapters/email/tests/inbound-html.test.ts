@@ -21,8 +21,7 @@ it.each([
   expect(performance.now() - started).toBeLessThan(5_000);
 });
 
-it('stays fast on repeated blocks once the converter has been optimized', () => {
-  for (let i = 0; i < 300; i++) htmlToText(`<style>p{}</style><p>${'word '.repeat(200)}</p>`);
+it('stays fast on repeated and unclosed markup', () => {
   const started = performance.now();
   for (const unit of ['<style>a</style>\r\n', '<script></script>', '<form></form>', '<a href="', "<p title='", '<title>', '<!--', '<ul><li>']) htmlToText(unit.repeat(50_000));
   expect(performance.now() - started).toBeLessThan(5_000);
@@ -58,6 +57,13 @@ it('keeps the plain text message next to an HTML footer', async () => {
   expect(both.text).toMatch(/^the message\s+disclaimer$/);
 });
 
+it('reads HTML whose plain text alternative is missing or blank', async () => {
+  const alternative = `--b\r\nContent-Type: multipart/alternative; boundary=c\r\n\r\n--c\r\nContent-Type: text/html\r\n\r\n<p>the message</p>\r\n--c--\r\n`;
+  expect((await parseInboundMail(multipart('mixed', alternative, part('text/plain', 'footer')))).text).toMatch(/^the message\s+footer$/);
+  expect(await read(multipart('alternative', part('text/plain', ' '), part('text/html', '<p>the message</p>')))).toContain('the message');
+  expect(await read(multipart('mixed', part('text/html', '<p>the message</p>')))).toBe('Subject: probe\n\nthe message');
+});
+
 it.each([
   ['escaped markup', '&lt;b&gt; &LT;i&GT; &copy; It&#146;s &nbsp;ok', '<b> <i> © It’s ok'],
   ['a form around the mail', '<form action="/x"><p>inside a form</p></form>', 'inside a form'],
@@ -68,6 +74,13 @@ it.each([
   ['table cells', '<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td></td><td>2</td></tr></table>', 'a | b\n1 | 2'],
   ['preformatted text', '<pre>a\n  b</pre>c', 'a\n  b\n\nc'],
   ['links shown as their own address', '<a href="mailto:a@b.c">a@b.c</a> <a href="https://b.c/">b.c</a>', 'a@b.c b.c'],
+  ['an empty title', '<head><title/></head><p>message</p>', 'message'],
+  ['a title that never closes', '<title>t<p>message', 't\n\nmessage'],
+  ['a link that never closes', '<p><a href="https://e.co/v">Verify', 'Verify (https://e.co/v)'],
+  ['blanks inside a link', '<a href="https://e.co/v?t=ab\r\ncd">a</a> <a href="mailto:a@b.c?subject=hello world">b</a>', 'a (https://e.co/v?t=abcd) b (mailto:a@b.c?subject=hello%20world)'],
+  ['a list of plain links', '<ul><li><a href="https://b.co">https://b.co</a></li><li></ul><p>after</p>', '- https://b.co\n\nafter'],
+  ['quoted replies', '<p>new</p><blockquote><p>old</p><pre>x\ny</pre><blockquote>older</blockquote></blockquote><hr>sig', 'new\n\n> old\n\n> x\n> y\n\n> > older\n\n---\nsig'],
+  ['character data', 'a<![CDATA[x>y]]>b', 'ab'],
   ['images', '<img src="cid:x" alt="logo"><img src="https://t.example/p" width="1" height="1">', '[图片：logo]'],
   ['characters whose lower case is longer', `<p>${'İ'.repeat(12)}</p><STYLE>p{}</STYLE ><p>tail</p>`, `${'İ'.repeat(12)}\n\ntail`],
 ])('reads %s', (_name, html, expected) => {
