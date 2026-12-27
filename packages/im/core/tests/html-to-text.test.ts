@@ -88,3 +88,14 @@ it('htmlToFallbackText stays linear on long blank runs', () => {
   expect(performance.now() - started).toBeLessThan(3_000);
   expect(htmlToFallbackText('<pre>a  \n  b \t\nc</pre>')).toBe('a\n  b\nc');
 });
+
+it('htmlToPlainText stays linear on repeated blocks after it has been optimized', () => {
+  for (let i = 0; i < 300; i++) htmlToPlainText(`<style>p{}</style><p>${'word '.repeat(200)}</p>`);
+  const started = performance.now();
+  htmlToPlainText('<style>a</style>\r\n'.repeat(20_000));
+  expect(performance.now() - started).toBeLessThan(3_000);
+});
+
+it('removes the right block after characters whose lower case is longer', () => {
+  expect(htmlToPlainText(`<p>${'İ'.repeat(12)}</p><style>p{color:red}</style><p>tail</p>`)).toBe(`${'İ'.repeat(12)} tail`);
+});

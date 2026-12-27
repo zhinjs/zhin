@@ -21,10 +21,17 @@ it.each([
   expect(performance.now() - started).toBeLessThan(5_000);
 });
 
+it('stays fast on repeated blocks once the converter has been optimized', () => {
+  for (let i = 0; i < 300; i++) htmlToText(`<style>p{}</style><p>${'word '.repeat(200)}</p>`);
+  const started = performance.now();
+  for (const unit of ['<style>a</style>\r\n', '<script></script>', '<form></form>', '<a href="', "<p title='", '<title>', '<!--', '<ul><li>']) htmlToText(unit.repeat(50_000));
+  expect(performance.now() - started).toBeLessThan(5_000);
+});
+
 it('turns an HTML-only mail into readable text with its links', async () => {
   const text = await read(htmlMail('<html><head><title>hidden</title><style>p{}</style></head><body><h1>你好</h1>'
-    + '<p>Caf&eacute; &mdash; <a href="https://example.com/verify?a=1&amp;b=2">verify</a></p><ul><li>one</li><li>two</li></ul></body></html>'));
-  expect(text).toBe('Subject: probe\n\n# 你好\n\nCafé — verify (https://example.com/verify?a=1&b=2)\n\n- one\n\n- two');
+    + '<p>Caf&eacute; &mdash; <a href="https://example.com/verify?a=1&amp;b=2">verify</a></p><ul><li>one<ul><li>nested</li></ul></li><li>two</li></ul></body></html>'));
+  expect(text).toBe('Subject: probe\n\n# 你好\n\nCafé — verify (https://example.com/verify?a=1&b=2)\n\n- one\n  - nested\n- two');
 });
 
 it('keeps the plain text alternative as the sender wrote it', async () => {
@@ -34,15 +41,39 @@ it('keeps the plain text alternative as the sender wrote it', async () => {
 });
 
 it('keeps every part of a mail that mixes HTML and plain text, and its attachments', async () => {
-  const parsed = await parseInboundMail(multipart('mixed', part('text/html', '<p>rich body</p>'), part('text/plain', 'Café footer <x@example.com>', 'Content-Transfer-Encoding: 8bit\r\n').replace('text/plain', 'text/plain; charset=utf-8'),
+  const parsed = await parseInboundMail(multipart('mixed', part('text/html', '<p>rich body</p>'), part('text/plain', 'see example.com\n  or <x@example.com>'),
     part('application/pdf; name=a.pdf', 'aGk=', 'Content-Disposition: attachment; filename=a.pdf\r\nContent-Transfer-Encoding: base64\r\n')));
-  expect(parsed.text).toMatch(/^rich body\s+Café footer <x@example\.com/);
+  expect(parsed.text?.trim()).toBe('rich body\nsee example.com\n  or <x@example.com>');
   expect(parsed).not.toHaveProperty('textConversionError');
+  expect(parsed.html).toContain('<p>rich body</p>');
   expect(parsed.attachments.map(item => [item.filename, item.content.toString()])).toEqual([['a.pdf', 'hi']]);
 });
 
-it('converts received HTML without turning escaped markup into tags', () => {
-  expect(htmlToText('&lt;b&gt; &LT;i&GT; &nvlt; &copy;')).toBe('<b> <i> &nvlt; ©');
-  expect(htmlToText('<form action="/x"><p>inside a form</p></form>')).toBe('inside a form');
-  expect(htmlToText(`<img src="data:image/png;base64,${'A'.repeat(3_000_000)}"><p>after the image</p>`)).toContain('after the image');
+it('keeps the plain text message next to an HTML footer', async () => {
+  const alternative = (...parts: string[]) => `--b\r\nContent-Type: multipart/alternative; boundary=c\r\n\r\n${parts.join('').replaceAll('--b\r\n', '--c\r\n')}--c--\r\n`;
+  const footer = part('text/html', '<p>disclaimer</p>');
+  const plainOnly = await parseInboundMail(multipart('mixed', alternative(part('text/plain', 'the message')), footer));
+  expect(plainOnly.text).toMatch(/^the message\s+disclaimer$/);
+  const both = await parseInboundMail(multipart('mixed', alternative(part('text/plain', 'the message'), part('text/html', '<b>rich</b>')), footer));
+  expect(both.text).toMatch(/^the message\s+disclaimer$/);
+});
+
+it.each([
+  ['escaped markup', '&lt;b&gt; &LT;i&GT; &copy; It&#146;s &nbsp;ok', '<b> <i> © It’s ok'],
+  ['a form around the mail', '<form action="/x"><p>inside a form</p></form>', 'inside a form'],
+  ['a raw less-than sign', "<p>I <3 you, it's great, 1 < 2</p><p>second</p>", "I <3 you, it's great, 1 < 2\n\nsecond"],
+  ['stray quotes in tags', `<p>one</p><a href="https://x.com/"">link</a><font face=Arial"><b>two</b></font><p title=it's>three</p>`, 'one\n\nlink (https://x.com/)two\n\nthree'],
+  ['an unclosed attribute', '<p>one</p><p title="oops>two</p>', 'one\n\ntwo'],
+  ['blocks that open without closing the previous one', 'Hi<div>second<p>third<p>fourth', 'Hi\nsecond\n\nthird\n\nfourth'],
+  ['table cells', '<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td></td><td>2</td></tr></table>', 'a | b\n1 | 2'],
+  ['preformatted text', '<pre>a\n  b</pre>c', 'a\n  b\n\nc'],
+  ['links shown as their own address', '<a href="mailto:a@b.c">a@b.c</a> <a href="https://b.c/">b.c</a>', 'a@b.c b.c'],
+  ['images', '<img src="cid:x" alt="logo"><img src="https://t.example/p" width="1" height="1">', '[图片：logo]'],
+  ['characters whose lower case is longer', `<p>${'İ'.repeat(12)}</p><STYLE>p{}</STYLE ><p>tail</p>`, `${'İ'.repeat(12)}\n\ntail`],
+])('reads %s', (_name, html, expected) => {
+  expect(htmlToText(html)).toBe(expected);
+});
+
+it('says so when it leaves out the end of a very long mail', () => {
+  expect(htmlToText(`${'word '.repeat(600_000)}<p>tail</p>`)).toMatch(/已省略后续内容\]$/);
 });

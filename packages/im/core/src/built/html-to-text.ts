@@ -20,7 +20,9 @@ function removeBalancedBlocks(html: string, tag: string): string {
   const closeLen = close.length;
   let out = '';
   let i = 0;
-  const lower = html.toLowerCase();
+  // ASCII only: toLowerCase() can change the length, which would shift every index after it. V8 may also
+  // repeat a toLowerCase() inside the loop below once this function is optimized.
+  const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 
   while (i < html.length) {
     const start = lower.indexOf(open, i);

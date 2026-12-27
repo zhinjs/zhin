@@ -7,7 +7,6 @@ import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
 import type { Attachment } from 'mailparser';
 import {
   fetchOutboundMedia,
-  htmlToFallbackText,
   htmlToPlainTextWithBlockBreaks,
   isOutboundMediaRefused,
   outboundMediaNotice,
@@ -15,7 +14,7 @@ import {
 } from '@zhin.js/core';
 import { EndpointDeliveryError, isMediaRef, type MediaRef, type ConversationRef } from '@zhin.js/im';
 import { randomUUID } from 'node:crypto';
-import { decodeHTML } from 'entities';
+import { htmlToText } from './html-text.js';
 import { escapeMailHtml, renderMailMarkdown } from './rich-mail.js';
 import type { Segment } from '@zhin.js/core/runtime';
 import { DEFAULT_EMAIL_SDK_LOG_LEVEL, EMAIL_SDK_LOG_LEVELS, isEmailSdkLogLevel, type EmailSdkLogLevel } from './sdk-logger.js';
@@ -150,41 +149,7 @@ function requiredEndpointField(value: unknown, field: 'id'): string {
   return value.trim();
 }
 
-const MAX_HTML_TEXT_INPUT = 2 * 1024 * 1024;
-
-/** Drops `<head>` blocks, whose title and metadata are not part of the body. */
-function removeHeadBlocks(html: string): string {
-  const open = /<head(?=[\s>])/gi;
-  const close = /<\/head\s*>/gi;
-  let out = '';
-  let from = 0;
-  for (let start = open.exec(html); start; start = open.exec(html)) {
-    close.lastIndex = open.lastIndex;
-    if (!close.exec(html)) break;
-    out += html.slice(from, start.index);
-    from = open.lastIndex = close.lastIndex;
-  }
-  return out + html.slice(from);
-}
-
-/**
- * Received HTML → readable text. The sender controls the input, so every step takes time proportional
- * to its length, whatever the nesting.
- */
-export function htmlToText(html: string): string {
-  const body = removeHeadBlocks(html)
-    // The shared converter drops these with their content, but some senders wrap the whole mail in one.
-    .replace(/<(\/?)(?:form|nav)(?=[\s>])/gi, '<$1div')
-    // Inlined images would use up the input limit before the text after them is reached.
-    .replace(/data:[\w.+/-]{1,100};base64,[A-Za-z0-9+/=]+/g, '')
-    .slice(0, MAX_HTML_TEXT_INPUT)
-    // The shared converter knows only the basic entities. Anything that would decode to markup stays as it is.
-    .replace(/&[a-z][a-z0-9]{1,31};/gi, (entity) => {
-      const decoded = decodeHTML(entity);
-      return /[<>&"'\u00a0]/.test(decoded) ? entity : decoded;
-    });
-  return htmlToFallbackText(body);
-}
+export { htmlToText };
 
 export function addressListText(addr: unknown): string[] {
   if (!addr) return [];
