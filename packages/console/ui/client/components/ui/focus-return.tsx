@@ -15,21 +15,23 @@ export function focusOpener(doc: Document): HTMLElement | null {
   return element === doc.body ? null : element
 }
 
-/** The openers of the dialogs on the page, oldest first. */
+/** The openers of the dialogs on the page and of those that just closed, oldest first. */
 const mounted: (readonly HTMLElement[])[] = []
 
 /**
  * Gives the focus back to the first of `openers` that can take it, unless the caller handled the
- * event or already moved the focus elsewhere. The event is only prevented when an opener took the
- * focus; otherwise Radix goes on with its own default (`DialogTrigger`).
+ * event or already moved the focus elsewhere. While another dialog is open the focus stays in it, on
+ * its content if no opener is left there. The event is only prevented when the focus was placed;
+ * otherwise Radix goes on with its own default (`DialogTrigger`).
  */
 export function returnFocus(event: Event, openers: readonly HTMLElement[], doc: Document): void {
   if (event.defaultPrevented) return
   if (doc.activeElement && doc.activeElement !== doc.body) return
-  for (const opener of openers) {
-    if (!opener.isConnected) continue
-    opener.focus()
-    if (doc.activeElement === opener) return event.preventDefault()
+  const open = [...doc.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]')].at(-1)
+  for (const target of open ? [...openers.filter(opener => open.contains(opener)), open] : openers) {
+    if (!target.isConnected) continue
+    target.focus()
+    if (doc.activeElement === target) return event.preventDefault()
   }
 }
 
@@ -62,7 +64,8 @@ function RememberOpener({ openersRef }: { openersRef: RefObject<readonly HTMLEle
   useLayoutEffect(() => {
     openersRef.current = openers
     mounted.push(openers)
-    return () => { mounted.splice(mounted.indexOf(openers), 1) }
+    // Later: a dialog opened by the same update renders its content after this one is gone.
+    return () => { setTimeout(() => mounted.splice(mounted.indexOf(openers), 1), 0) }
   }, [openers, openersRef])
   return null
 }

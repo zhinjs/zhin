@@ -3,7 +3,8 @@ import { focusOpener, returnFocus } from '../client/components/ui/focus-return.j
 /** Just enough of a DOM: a focused element, ids and `[role="menu"]` ancestors. */
 function fakeDocument() {
   const byId = new Map<string, object>();
-  const doc = { body: { closest: () => null }, activeElement: null as unknown, getElementById: (id: string) => byId.get(id) ?? null };
+  const dialogs: HTMLElement[] = [];
+  const doc = { body: { closest: () => null }, activeElement: null as unknown, getElementById: (id: string) => byId.get(id) ?? null, querySelectorAll: () => dialogs };
   doc.activeElement = doc.body;
   const element = ({ id, menu, focusable = true }: { id?: string; menu?: object; focusable?: boolean } = {}) => {
     const node = {
@@ -15,7 +16,7 @@ function fakeDocument() {
     return node as unknown as HTMLElement & { isConnected: boolean };
   };
   const menuOf = (triggerId: string) => ({ getAttribute: () => triggerId, contains: () => false });
-  return { doc: doc as unknown as Document & { activeElement: unknown }, element, menuOf };
+  return { doc: doc as unknown as Document & { activeElement: unknown }, element, menuOf, dialogs };
 }
 
 const closeEvent = () => new Event('close', { cancelable: true });
@@ -70,6 +71,22 @@ describe('returnFocus', () => {
     returnFocus(closeEvent(), [gone, disabled, button], doc);
     expect(doc.activeElement).toBe(button);
     expect(gone.focus).not.toHaveBeenCalled();
+  });
+
+  it('stays in a dialog that is still open', () => {
+    const { doc, element, dialogs } = fakeDocument();
+    const behind = element();
+    const inside = element();
+    const dialog = Object.assign(element(), { contains: (node: unknown) => node === inside });
+    dialogs.push(dialog);
+    returnFocus(closeEvent(), [behind, inside], doc);
+    expect(doc.activeElement).toBe(inside);
+    doc.activeElement = doc.body;
+    const event = closeEvent();
+    returnFocus(event, [behind], doc);
+    expect(doc.activeElement).toBe(dialog);
+    expect(event.defaultPrevented).toBe(true);
+    expect(behind.focus).not.toHaveBeenCalled();
   });
 
   it('keeps the Radix default when no opener can take the focus', () => {
