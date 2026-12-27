@@ -141,7 +141,7 @@ describe('installPackages through PluginManagementWorkflow', () => {
     expect((await service.installPackages(['mysql2'], bootstrap)).ok).toBe(true);
     ownerExists = true;
     await expect(service.installPackages(['mongodb'], bootstrap)).rejects.toMatchObject({ code: 'forbidden' });
-    expect(calls).toEqual([['add', 'mysql2@^3.23.2']]);
+    expect(calls).toEqual([['add', 'mysql2@^3.27.0']]);
   });
 });
 

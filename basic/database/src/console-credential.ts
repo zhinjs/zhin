@@ -637,7 +637,7 @@ export interface ConsoleCredential {
 }
 
 /** Query parameters of a MySQL `uri` the restricted connection keeps (no credentials, flags or statements switches). */
-const MYSQL_URI_KEPT_PARAMS: ReadonlySet<string> = new Set(['charset', 'timezone', 'connectTimeout', 'ssl', 'supportBigNumbers', 'bigNumberStrings', 'dateStrings', 'decimalNumbers']);
+const MYSQL_URI_KEPT_PARAMS: ReadonlySet<string> = new Set(['charset', 'timezone', 'connectTimeout', 'ssl', 'supportBigNumbers', 'bigNumberStrings', 'dateStrings', 'decimalNumbers', 'allowPublicKeyRetrieval', 'serverPublicKey']);
 
 /**
  * Connection options of the restricted Console account, built from the main connection's options
@@ -679,7 +679,7 @@ export function consoleConnectionOptions(dialect: ConsoleCredentialDialect, main
       throw new TypeError('database.uri is not a URL; the restricted Console account cannot reuse it');
     }
     const fromUri: Record<string, unknown> = {};
-    if (url.hostname) fromUri.host = decodeURIComponent(url.hostname);
+    if (url.hostname) fromUri.host = decodeURIComponent(url.hostname.replace(/^\[|\]$/gu, ''));
     if (url.port) fromUri.port = Number(url.port);
     if (url.pathname.length > 1) fromUri.database = decodeURIComponent(url.pathname.slice(1));
     for (const [key, value] of url.searchParams) {

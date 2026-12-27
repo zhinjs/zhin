@@ -317,7 +317,7 @@ CLI 的数据库选择项会同时显示当前支持的服务端实机验收版�
 | 方言 | 当前支持（实机验收版本） | 生成的驱动依赖 |
 | --- | --- | --- |
 | `sqlite` | Node.js 内置 `node:sqlite`（Node.js 22.5+） | 无 |
-| `mysql` | MySQL 8.4 LTS | `mysql2 ^3.23.2` |
+| `mysql` | MySQL 8.4 LTS | `mysql2 ^3.27.0` |
 | `pg` | PostgreSQL 17 | `pg ^8.22.0` |
 | `mongodb` | MongoDB 7 | `mongodb ^7.9.0` |
 | `redis` | Redis 8 | `redis ^6.1.0` |
@@ -331,6 +331,19 @@ CLI 的数据库选择项会同时显示当前支持的服务端实机验收版�
 | `mongodb` | `url`、`dbName` | `DB_URL`（如 `mongodb://127.0.0.1:27017`）、`DB_NAME` |
 | `redis` | `socket.host`、`socket.port`、`password`、`database` | `REDIS_HOST`、`REDIS_PORT`（默认 `6379`）、`REDIS_PASSWORD`、`REDIS_DB` |
 | `memory` | 无 | 无 |
+
+MySQL 8 的默认账号（`caching_sha2_password`）登录时需要服务器的 RSA 公钥，`mysql2` 3.26 起在没有 TLS 时
+默认拒绝获取。`host` 是 `localhost`、`127.x.x.x` 或 `::1` 时 Zhin 会自动允许；连接其他主机（包括 Docker Compose
+里的服务名）时，如果报 `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`，优先在 `database` 下配置 `ssl`，只有网络可信时才写
+`allowPublicKeyRetrieval: true`。`ssl` 要写成对象（不能写 `true`），默认校验证书；服务器用自签证书时，把 CA 证书内容写进 `ca`：
+
+```yaml
+database:
+  dialect: mysql
+  host: db.example.com
+  ssl:
+    ca: ${DB_SSL_CA}
+```
 
 网络数据库对应的驱动依赖分别是 `mysql2`、`pg`、`mongodb`、`redis`；通过创建项目或
 `zhin setup --database` 选择数据库时，CLI 会按上表把经过验收的驱动版本写入 `package.json`。

@@ -35,7 +35,7 @@ describe('install allowlist (ADR 0053 §3)', () => {
 
   it('accepts only names with safe semver ranges or dist-tags', () => {
     expect(parseInstallRequest('mysql2')).toEqual({ name: 'mysql2' });
-    expect(parseInstallRequest('mysql2@^3.23.2')).toEqual({ name: 'mysql2', version: '^3.23.2' });
+    expect(parseInstallRequest('mysql2@^3.27.0')).toEqual({ name: 'mysql2', version: '^3.27.0' });
     expect(parseInstallRequest('@zhin.js/agent@next')).toEqual({ name: '@zhin.js/agent', version: 'next' });
     for (const version of ['1.2.3', '~1.2', '>=1.0.0', '1.x', '2.0.0-beta.1', 'latest', '*']) expect(isSafeVersionSpec(version)).toBe(true);
     for (const spec of [
@@ -52,7 +52,7 @@ describe('install allowlist (ADR 0053 §3)', () => {
 
   it('authorization matrix: bootstrap installs drivers only, before an owner exists', () => {
     expect(authorizeInstall(['mysql2'], bootstrap, allowlist)).toEqual([
-      { name: 'mysql2', kind: 'database-driver', version: '^3.23.2', spec: 'mysql2@^3.23.2' },
+      { name: 'mysql2', kind: 'database-driver', version: '^3.27.0', spec: 'mysql2@^3.27.0' },
     ]);
     expect(authorizeInstall(['pg@8.22.0', 'mongodb'], openBootstrap, allowlist).map(item => item.spec)).toEqual(['pg@8.22.0', 'mongodb@^7.9.0']);
     denied(() => authorizeInstall(['@zhin.js/adapter-sandbox'], bootstrap, allowlist), 'forbidden');

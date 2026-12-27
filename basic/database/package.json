@@ -59,7 +59,7 @@
   },
   "peerDependencies": {
     "mongodb": ">=7.9.0",
-    "mysql2": ">=3.9.8",
+    "mysql2": ">=3.25.0",
     "pg": ">=2.11.2",
     "redis": ">=4.0.0"
   },
@@ -80,7 +80,7 @@
   "devDependencies": {
     "@types/pg": "^8.20.0",
     "mongodb": "^7.9.0",
-    "mysql2": "^3.23.2",
+    "mysql2": "^3.27.0",
     "pg": "^8.22.0",
     "redis": "^6.1.0",
     "typescript": "^6.0.3"
