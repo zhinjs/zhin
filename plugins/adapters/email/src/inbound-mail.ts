@@ -1,6 +1,6 @@
 import { Readable, type Writable } from 'node:stream';
 import { simpleParser, type ParsedMail } from 'mailparser';
-import { htmlToText } from './html-text.js';
+import { htmlToText, MAX_TEXT_LENGTH } from './html-text.js';
 
 /** The parts of mailparser's parser that hold the decoded message. They are internal, so each is checked before use. */
 interface MailNode {
@@ -23,14 +23,17 @@ function hasPlainText(node: MailNode): boolean {
 /** Replaces every HTML part that has no plain text alternative with its text. Returns whether there was one. */
 function convertHtmlParts(root: MailNode): boolean {
   let converted = false;
+  // Shared by all parts, so that many of them cannot add up to more than one may hold.
+  let remaining = MAX_TEXT_LENGTH;
   const pending = [root];
   for (let node = pending.pop(); node; node = pending.pop()) {
     if (node.contentType === 'text/html' && node.textContent) {
-      node.textContent = htmlToText(node.textContent);
+      node.textContent = remaining > 0 ? htmlToText(node.textContent, remaining) : '';
+      remaining -= node.textContent.length;
       node.contentType = 'text/plain';
       converted = true;
     }
-    if (node.contentType !== 'multipart/alternative' || !hasPlainText(node)) pending.push(...node.children ?? []);
+    if (node.contentType !== 'multipart/alternative' || !hasPlainText(node)) pending.push(...[...node.children ?? []].reverse());
   }
   return converted;
 }

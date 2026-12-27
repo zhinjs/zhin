@@ -1,6 +1,6 @@
 import { decodeHTML, decodeHTMLAttribute } from 'entities';
 
-const MAX_TEXT_LENGTH = 2 * 1024 * 1024;
+export const MAX_TEXT_LENGTH = 2 * 1024 * 1024;
 const MAX_LIST_INDENT = 8;
 const MAX_QUOTE_MARKS = 5;
 
@@ -90,6 +90,8 @@ class TextWriter {
   #rowHasText = false;
   #quotes = 0;
 
+  constructor(private readonly maxLength: number) {}
+
   breakLines(count: number): void { this.#breaks = Math.max(this.#breaks, count); }
   lineBreak(): void { this.#breaks = Math.min(2, this.#breaks + 1); }
   prefix(value: string): void { this.#prefix = value; }
@@ -106,8 +108,10 @@ class TextWriter {
     this.#space = collapsed.endsWith(' ');
   }
 
-  /** Writes text with its own whitespace. */
-  preformatted(value: string): void { if (value) this.#write(value.replace(/\n/g, `\n${this.#quoteMarks()}`)); }
+  get full(): boolean { return this.length > this.maxLength; }
+
+  /** Writes text with its own whitespace. Cut first, because quote marks can make every line many times longer. */
+  preformatted(value: string): void { if (value) this.#write(value.slice(0, this.maxLength + 1).replace(/\n/g, `\n${this.#quoteMarks()}`)); }
 
   /** Adds to the text just written, before any requested break. */
   append(value: string): void { this.parts.push(value); this.length += value.length; }
@@ -143,11 +147,11 @@ const withoutScheme = (value: string) => value.replace(/^(?:https?:\/\/|mailto:|
 
 /**
  * Received HTML → readable text. The sender controls the input, so this is one forward pass whose time
- * is proportional to the length of the input, whatever its nesting.
+ * is proportional to the length of the input, whatever its nesting. The text is cut after `maxLength`.
  */
-export function htmlToText(html: string): string {
+export function htmlToText(html: string, maxLength = MAX_TEXT_LENGTH): string {
   const reader = new TagReader(html);
-  const writer = new TextWriter();
+  const writer = new TextWriter(maxLength);
   const lists: Array<{ readonly ordered: boolean; next: number }> = [];
   let anchor: { readonly target: string; readonly start: number } | undefined;
   let preformatted = false;
@@ -167,7 +171,7 @@ export function htmlToText(html: string): string {
     else writer.text(decoded);
   };
 
-  for (let i = 0; i < html.length && writer.length <= MAX_TEXT_LENGTH;) {
+  for (let i = 0; i < html.length && !writer.full;) {
     // A `<` that opens nothing belongs to the text around it.
     const markup = /<(?=[a-z!?]|\/[a-z])/gi;
     markup.lastIndex = i;
@@ -177,7 +181,6 @@ export function htmlToText(html: string): string {
     if (html[start + 1] === '!' || html[start + 1] === '?') {
       let terminator = '>';
       if (html.startsWith('<!--', start) && !html.startsWith('<!-->', start)) terminator = '-->';
-      else if (html.startsWith('<![CDATA[', start)) terminator = ']]>';
       const end = html.indexOf(terminator, start + 2);
       if (end < 0) break;
       i = end + terminator.length;
@@ -201,7 +204,7 @@ export function htmlToText(html: string): string {
     }
 
     if (name === 'br') { writer.lineBreak(); continue; }
-    if (name === 'hr') { writer.breakLines(1); writer.text('---'); writer.breakLines(1); continue; }
+    if (name === 'hr') { if (closing) continue; writer.breakLines(1); writer.text('---'); writer.breakLines(1); continue; }
     if (PARAGRAPH_TAGS.has(name)) writer.breakLines(lists.length > (closing ? 1 : 0) && (name === 'ul' || name === 'ol') ? 1 : 2);
     else if (LINE_TAGS.has(name)) writer.breakLines(1);
 
@@ -232,5 +235,5 @@ export function htmlToText(html: string): string {
   }
   endAnchor();
   const result = writer.parts.join('').trim();
-  return result.length > MAX_TEXT_LENGTH ? `${result.slice(0, MAX_TEXT_LENGTH)}\n\n[内容过长，已省略后续内容]` : result;
+  return result.length > maxLength ? `${result.slice(0, maxLength)}\n\n[内容过长，已省略后续内容]` : result;
 }

@@ -80,7 +80,7 @@ it.each([
   ['blanks inside a link', '<a href="https://e.co/v?t=ab\r\ncd">a</a> <a href="mailto:a@b.c?subject=hello world">b</a>', 'a (https://e.co/v?t=abcd) b (mailto:a@b.c?subject=hello%20world)'],
   ['a list of plain links', '<ul><li><a href="https://b.co">https://b.co</a></li><li></ul><p>after</p>', '- https://b.co\n\nafter'],
   ['quoted replies', '<p>new</p><blockquote><p>old</p><pre>x\ny</pre><blockquote>older</blockquote></blockquote><hr>sig', 'new\n\n> old\n\n> x\n> y\n\n> > older\n\n---\nsig'],
-  ['character data', 'a<![CDATA[x>y]]>b', 'ab'],
+  ['character data that never closes', '<p>a</p><![CDATA[<p>message</p><p>more</p>', 'a\n\nmessage\n\nmore'],
   ['images', '<img src="cid:x" alt="logo"><img src="https://t.example/p" width="1" height="1">', '[图片：logo]'],
   ['characters whose lower case is longer', `<p>${'İ'.repeat(12)}</p><STYLE>p{}</STYLE ><p>tail</p>`, `${'İ'.repeat(12)}\n\ntail`],
 ])('reads %s', (_name, html, expected) => {
@@ -89,4 +89,12 @@ it.each([
 
 it('says so when it leaves out the end of a very long mail', () => {
   expect(htmlToText(`${'word '.repeat(600_000)}<p>tail</p>`)).toMatch(/已省略后续内容\]$/);
+});
+
+it('limits the text of quoted blank lines and of many parts together', async () => {
+  const quoted = `${'<blockquote>'.repeat(5)}<pre>x${'\n'.repeat(400_000)}y`;
+  expect(htmlToText(quoted).length).toBeLessThan(2_200_000);
+  const { text } = await parseInboundMail(multipart('mixed', part('text/html', '<p>first</p>'), ...Array.from({ length: 12 }, () => part('text/html', quoted))));
+  expect(text).toMatch(/^first\n/);
+  expect(text!.length).toBeLessThan(2_200_000);
 });
