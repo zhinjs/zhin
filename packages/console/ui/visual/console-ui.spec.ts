@@ -188,6 +188,42 @@ test.describe('behaviour', () => {
     await expect(toast).toHaveCount(1);
   });
 
+  test('a dialog opened by state gives the focus back to its button', async ({ page }) => {
+    await page.goto(`${gallery}?theme=light`);
+    const remove = page.getByRole('button', { name: '删除数据' });
+    const dialog = page.getByRole('dialog');
+    for (const close of ['Escape', '取消', '关闭']) {
+      await remove.focus();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toBeVisible();
+      if (close === 'Escape') await page.keyboard.press(close);
+      else await dialog.getByRole('button', { name: close }).press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(remove).toBeFocused();
+    }
+    // Opened from a menu item, which is gone by then: back to the menu's button.
+    const more = page.locator('.console-page-header').getByRole('button', { name: '更多' });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: '清空记录' }).press('Enter');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(more).toBeFocused();
+  });
+
+  test('a drawer opened by state gives the focus back to its button', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`${gallery}?theme=light`);
+    const view = page.getByRole('button', { name: '查看' }).first();
+    await view.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(view).toBeFocused();
+  });
+
   test('menu items: keyboard focus shows the focus ring, the pointer only the fill', async ({ page }) => {
     await page.goto(`${gallery}?theme=light`);
     const more = page.locator('.console-page-header').getByRole('button', { name: '更多' });

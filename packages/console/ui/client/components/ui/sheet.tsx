@@ -5,6 +5,7 @@ import * as Radix from "radix-ui"
 import { cn } from '../../cn.js'
 import { X } from "lucide-react"
 import { CONSOLE_ICON_STROKE_WIDTH } from '../icon.js'
+import { useFocusReturn } from './focus-return.js'
 
 const SheetPrimitive = Radix.Dialog
 
@@ -35,24 +36,29 @@ export interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof
 const SheetContent = forwardRef<
   React.ComponentRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      data-side={side}
-      data-slot="sheet"
-      className={cn("console-sheet-content outline-none", className)}
-      {...props}
-    >
-      {children}
-      <SheetPrimitive.Close className="console-dialog-close console-touch disabled:pointer-events-none">
-        <X strokeWidth={CONSOLE_ICON_STROKE_WIDTH} className="size-4" />
-        <span className="sr-only"><ConsoleUiText id="dialog.close" /></span>
-      </SheetPrimitive.Close>
-    </SheetPrimitive.Content>
-  </SheetPortal>
-))
+>(({ side = "right", className, children, onCloseAutoFocus, ...props }, ref) => {
+  const focusReturn = useFocusReturn(onCloseAutoFocus)
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        ref={ref}
+        data-side={side}
+        data-slot="sheet"
+        className={cn("console-sheet-content outline-none", className)}
+        {...props}
+        onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+      >
+        {focusReturn.opener}
+        {children}
+        <SheetPrimitive.Close className="console-dialog-close console-touch disabled:pointer-events-none">
+          <X strokeWidth={CONSOLE_ICON_STROKE_WIDTH} className="size-4" />
+          <span className="sr-only"><ConsoleUiText id="dialog.close" /></span>
+        </SheetPrimitive.Close>
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  )
+})
 SheetContent.displayName = "SheetContent"
 
 const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
