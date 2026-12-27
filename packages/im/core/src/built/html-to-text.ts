@@ -20,7 +20,9 @@ function removeBalancedBlocks(html: string, tag: string): string {
   const closeLen = close.length;
   let out = '';
   let i = 0;
-  const lower = html.toLowerCase();
+  // ASCII only: toLowerCase() can change the length, which would shift every index after it. V8 may also
+  // repeat a toLowerCase() inside the loop below once this function is optimized.
+  const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 
   while (i < html.length) {
     const start = lower.indexOf(open, i);
@@ -163,7 +165,7 @@ export function htmlToFallbackText(html: string, options?: HtmlToPlainTextOption
     }
     if (end === work.length) break;
     const token = work.slice(i + 1, end);
-    const match = /^\s*(\/?)\s*([a-z][\w:-]*)/iu.exec(token);
+    const match = /^\s*(?:(\/)\s*)?([a-z][\w:-]*)/iu.exec(token);
     i = end + 1;
     if (!match) continue;
     const closing = match[1] === '/';
@@ -203,7 +205,7 @@ export function htmlToFallbackText(html: string, options?: HtmlToPlainTextOption
       if (closing) out.push(tag === 'p' ? '\n\n' : '\n');
     }
   }
-  return out.join('').replace(/[ \t]+\n/gu, '\n').replace(/\n{3,}/gu, '\n\n').trim()
+  return out.join('').replace(/[ \t]+(\n?)/gu, (run: string, newline: string) => newline || run).replace(/\n{3,}/gu, '\n\n').trim()
     + (html.length > maxLen ? '\n\n[内容过长，已省略后续内容；请缩小查询范围或分页查看。]' : '');
 }
 

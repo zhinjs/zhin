@@ -79,3 +79,17 @@ describe('htmlToFallbackText', () => {
     expect(htmlToFallbackText('<a href="' + 'x'.repeat(300_000))).toBe('');
   });
 });
+
+it('htmlToFallbackText stays linear on long blank runs', () => {
+  const started = performance.now();
+  htmlToFallbackText('<b> </b>'.repeat(200_000));
+  htmlToFallbackText(`<pre>${' '.repeat(1_000_000)}x</pre>`);
+  htmlToFallbackText(`<${' '.repeat(1_000_000)}>`);
+  expect(performance.now() - started).toBeLessThan(3_000);
+  expect(htmlToFallbackText('<pre>a  \n  b \t\nc</pre>')).toBe('a\n  b\nc');
+});
+
+// Also keeps toLowerCase() out of the block scan, which V8 can turn quadratic at a point no test controls.
+it('removes the right block after characters whose lower case is longer', () => {
+  expect(htmlToPlainText(`<p>${'İ'.repeat(12)}</p><style>p{color:red}</style><p>tail</p>`)).toBe(`${'İ'.repeat(12)} tail`);
+});

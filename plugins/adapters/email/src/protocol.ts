@@ -14,6 +14,7 @@ import {
 } from '@zhin.js/core';
 import { EndpointDeliveryError, isMediaRef, type MediaRef, type ConversationRef } from '@zhin.js/im';
 import { randomUUID } from 'node:crypto';
+import { htmlToText } from './html-text.js';
 import { escapeMailHtml, renderMailMarkdown } from './rich-mail.js';
 import type { Segment } from '@zhin.js/core/runtime';
 import { DEFAULT_EMAIL_SDK_LOG_LEVEL, EMAIL_SDK_LOG_LEVELS, isEmailSdkLogLevel, type EmailSdkLogLevel } from './sdk-logger.js';
@@ -148,9 +149,7 @@ function requiredEndpointField(value: unknown, field: 'id'): string {
   return value.trim();
 }
 
-export function htmlToText(html: string): string {
-  return htmlToPlainTextWithBlockBreaks(html);
-}
+export { htmlToText };
 
 export function addressListText(addr: unknown): string[] {
   if (!addr) return [];
