@@ -1,5 +1,11 @@
 # @zhin.js/command
 
+## 1.5.20
+
+### Patch Changes
+
+- bb8e1a0: Add `menuStyle.skin` to built-in command menus and `cardSkin` (per-global / adapter / endpoint / conversation) to `@zhin.js/plugin-group-suite` cards, supporting all 6 built-in card skins (`aurora`, `aurora-dark`, `liquid-glass`, `cyber-neon`, `editorial`, `sakura`).
+
 ## 1.5.19
 
 ### Patch Changes

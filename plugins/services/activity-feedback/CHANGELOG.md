@@ -1,5 +1,14 @@
 # @zhin.js/service-activity-feedback
 
+## 1.1.72
+
+### Patch Changes
+
+- Updated dependencies [bef1abd]
+- Updated dependencies [da745d6]
+- Updated dependencies [0c1374f]
+  - @zhin.js/agent@1.12.8
+
 ## 1.1.71
 
 ### Patch Changes

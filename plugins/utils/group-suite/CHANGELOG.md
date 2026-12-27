@@ -1,5 +1,22 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.67
+
+### Patch Changes
+
+- bb8e1a0: Add `menuStyle.skin` to built-in command menus and `cardSkin` (per-global / adapter / endpoint / conversation) to `@zhin.js/plugin-group-suite` cards, supporting all 6 built-in card skins (`aurora`, `aurora-dark`, `liquid-glass`, `cyber-neon`, `editorial`, `sakura`).
+- 821b654: Upgrade C-end utility plugins with interactive buttons and visual cards:
+  - `@zhin.js/plugin-music`: add inline 1–5 play buttons and source-switch buttons (`QQ` / `网易云` / `酷我` / `酷狗`) while preserving text-reply selection and plain-text fallback.
+  - `@zhin.js/plugin-group-suite`: add layered `welcomeCard` config (default `false`) for optional visual welcome cards with a quick check-in button.
+  - `@zhin.js/plugin-60s`: render daily briefing poster cards for `60s`, `moyu`, `gold`, and `fuel` commands while keeping AI tools returning plain text.
+  - `@zhin.js/plugin-bilibili`: render visual live-start and room cover cards via `segment.html` with exact plain-text fallback.
+- Updated dependencies [bb8e1a0]
+- Updated dependencies [3fe97c4]
+- Updated dependencies [d759940]
+- Updated dependencies [9ebcb90]
+  - @zhin.js/components@1.2.9
+  - @zhin.js/core@1.16.7
+
 ## 1.1.66
 
 ### Patch Changes

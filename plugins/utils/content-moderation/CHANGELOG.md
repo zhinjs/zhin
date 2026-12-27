@@ -1,5 +1,17 @@
 # @zhin.js/plugin-content-moderation
 
+## 1.1.67
+
+### Patch Changes
+
+- Updated dependencies [e76fd8d]
+- Updated dependencies [0b44f9b]
+- Updated dependencies [5e2355a]
+- Updated dependencies [d759940]
+- Updated dependencies [9ebcb90]
+  - @zhin.js/client@1.5.26
+  - @zhin.js/core@1.16.7
+
 ## 1.1.66
 
 ### Patch Changes

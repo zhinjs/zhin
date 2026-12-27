@@ -1,5 +1,29 @@
 # @zhin.js/agent
 
+## 1.12.8
+
+### Patch Changes
+
+- bef1abd: Surface hidden `TurnTrace` diagnostics (`model_selection`, `model_fallbacks`, `model_fallback_skips`, `claim_without_tool_call`, `unexecuted_tool_notice`) in `formatTurnTrace()`, add `zhin ai purposes [list]` with `--json` support, include daily & window token totals in `zhin usage report`, and allow offline `zhin doctor --json`.
+- da745d6: Wave-2 DX, onboarding, and schedule dry-run backend upgrades:
+
+  - Add non-mutating, non-delivering `TimerScheduler.dryRunJob` / `AssistantRuntimeHandle.jobs.dryRun`, `dryRun?: boolean` support on `POST /api/schedules/run`, and WS Console RPC `schedule:run` (`dryRun: true`).
+  - Extend `zhin create` with `schedule`, `skill`, and multi-file `agent` scaffolding with atomic existence checks and optional peer declarations.
+  - Streamline `configureAI` into a 3-step quickstart with empty API key placeholder support, provider-scoped env vars, and a non-blocking live connectivity probe.
+
+- 0c1374f: Fix silent schedule delivery failures being marked `ok` without warning logs or failure notifications, and ensure model fallbacks receive a fresh per-attempt timeout budget with accurate provider/model timeout and trace attribution.
+- Updated dependencies [e76fd8d]
+- Updated dependencies [d759940]
+- Updated dependencies [b11da3e]
+- Updated dependencies [0c1374f]
+- Updated dependencies [9ebcb90]
+- Updated dependencies [b54f7ef]
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/core@1.16.7
+  - @zhin.js/ai@1.9.28
+  - @zhin.js/database@1.2.16
+  - @zhin.js/harness@1.1.6
+
 ## 1.12.7
 
 ### Patch Changes

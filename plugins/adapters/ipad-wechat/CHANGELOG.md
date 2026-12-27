@@ -1,5 +1,23 @@
 # @zhin.js/adapter-ipad-wechat
 
+## 0.0.37
+
+### Patch Changes
+
+- 3cf78ce: ICQQ、微信 iLink、iPad 微信页面的「配置文件与账号目录差异」面板恢复可用：「仅在配置文件中」「仅在运行目录中」「字段差异」三种情况都能正确显示，并给出对应的导入或写回按钮；字段差异只列出字段名。在 Console 里添加、从未写进配置文件的账号不算差异。导入已停用的账号时保持停用。
+- ca88cb1: 英文界面下，QQ 官方机器人和微信 iLink 页面的标题、按钮、账号卡片和扫码弹窗，以及邮件、LINE、GitHub 的密钥输入提示和 iPad 微信的扫码和设备验证标题改为显示英文；这些文案原来写死为中文。中文界面不变。
+- ee1fd4c: 补齐适配器页面词典里缺失的英文翻译：英文界面下，账号卡片、菜单、表单和错误提示中原本因缺少翻译而显示中文的文案改为英文。
+- 51089e1: 修复适配器页面几处显示和行为错误：飞书、企业微信账号表单的高级选项折叠栏显示标题；Slack 账号启动失败时，卡片显示实际原因；Telegram 替换一个已启用但启动失败的账号后，会自动启动新账号；Console 语言既不是中文也不是英文时，B 站直播、钉钉、Milky、QQ、Satori、微信公众号、微信 iLink 页面显示中文，不再报错。
+- Updated dependencies [e76fd8d]
+- Updated dependencies [0b44f9b]
+- Updated dependencies [5e2355a]
+- Updated dependencies [d759940]
+- Updated dependencies [b11da3e]
+- Updated dependencies [9ebcb90]
+  - @zhin.js/client@1.5.26
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/core@1.16.7
+
 ## 0.0.36
 
 ### Patch Changes

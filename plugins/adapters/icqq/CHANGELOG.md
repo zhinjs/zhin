@@ -1,5 +1,23 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.38
+
+### Patch Changes
+
+- 3cf78ce: ICQQ、微信 iLink、iPad 微信页面的「配置文件与账号目录差异」面板恢复可用：「仅在配置文件中」「仅在运行目录中」「字段差异」三种情况都能正确显示，并给出对应的导入或写回按钮；字段差异只列出字段名。在 Console 里添加、从未写进配置文件的账号不算差异。导入已停用的账号时保持停用。
+- d63635d: 修复适配器页面引用未定义的名字而报错的问题：Satori 的 WebSocket 账号没有单独配置心跳间隔时，页面可以正常打开；微信 iLink 账号等待扫码时页面不再崩溃，账号卡片菜单里的「测试」恢复可用，「编辑」按编辑模式打开；Slack 账号卡片菜单里的「连通性诊断」和「进入聊天」恢复可用；ICQQ 的「全部写回配置文件」不再引用未定义的账号列表。
+- 7a13b89: ICQQ 账号页支持英文界面，不再在英文 Console 里只显示中文。
+- 9ebcb90: Fix ICQQ silent zombie `reconnecting` state when waiting on human login intervention or after relogin retries are exhausted, harden framework `EndpointRuntime` and `collectAttention` to surface `endpoint.offline` for `failed`/`expired` interactive login flows, add `zhin endpoint relogin|refresh <adapter> <endpointKey>` CLI commands, and guard `ReminderService.cancel()` against overwriting non-active reminders while showing 8-char short IDs in `numberedReminderList`.
+- Updated dependencies [e76fd8d]
+- Updated dependencies [0b44f9b]
+- Updated dependencies [5e2355a]
+- Updated dependencies [d759940]
+- Updated dependencies [b11da3e]
+- Updated dependencies [9ebcb90]
+  - @zhin.js/client@1.5.26
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/core@1.16.7
+
 ## 1.2.37
 
 ### Patch Changes

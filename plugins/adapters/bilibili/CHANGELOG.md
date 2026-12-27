@@ -1,5 +1,16 @@
 # @zhin.js/adapter-bilibili
 
+## 0.1.50
+
+### Patch Changes
+
+- Updated dependencies [e76fd8d]
+- Updated dependencies [d759940]
+- Updated dependencies [b11da3e]
+- Updated dependencies [9ebcb90]
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/core@1.16.7
+
 ## 0.1.49
 
 ### Patch Changes
