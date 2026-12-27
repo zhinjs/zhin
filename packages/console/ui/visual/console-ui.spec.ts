@@ -201,6 +201,15 @@ test.describe('behaviour', () => {
       await expect(dialog).toHaveCount(0);
       await expect(remove).toBeFocused();
     }
+    // Replaced by a second dialog, whose own opener (the confirm button) is gone when it closes.
+    await page.keyboard.press('Enter');
+    await dialog.getByRole('textbox').fill('zhin-feed');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: '订阅数据已删除' })).toBeVisible();
+    await expect(dialog).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(remove).toBeFocused();
     // Opened from a menu item, which is gone by then: back to the menu's button.
     const more = page.locator('.console-page-header').getByRole('button', { name: '更多' });
     await more.focus();

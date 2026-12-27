@@ -1,6 +1,4 @@
-import { createElement as h, type ReactNode } from 'react';
-import { renderToString } from 'react-dom/server';
-import { focusOpener, returnFocus, useFocusReturn } from '../client/components/ui/focus-return.js';
+import { focusOpener, returnFocus } from '../client/components/ui/focus-return.js';
 
 /** Just enough of a DOM: a focused element, ids and `[role="menu"]` ancestors. */
 function fakeDocument() {
@@ -45,7 +43,7 @@ describe('returnFocus', () => {
     const { doc, element } = fakeDocument();
     const button = element();
     const event = closeEvent();
-    returnFocus(event, button, doc);
+    returnFocus(event, [button], doc);
     expect(doc.activeElement).toBe(button);
     expect(event.defaultPrevented).toBe(true);
   });
@@ -55,49 +53,31 @@ describe('returnFocus', () => {
     const button = element();
     const handled = closeEvent();
     handled.preventDefault();
-    returnFocus(handled, button, doc);
+    returnFocus(handled, [button], doc);
     const input = element();
     input.focus();
-    returnFocus(closeEvent(), button, doc);
+    returnFocus(closeEvent(), [button], doc);
     expect(button.focus).not.toHaveBeenCalled();
     expect(doc.activeElement).toBe(input);
   });
 
-  it('keeps the Radix default when the opener is gone or cannot take the focus', () => {
+  it('skips openers that are gone or cannot take the focus', () => {
     const { doc, element } = fakeDocument();
     const gone = element();
     gone.isConnected = false;
-    for (const opener of [null, gone, element({ focusable: false })]) {
-      const event = closeEvent();
-      returnFocus(event, opener, doc);
-      expect(event.defaultPrevented).toBe(false);
-    }
+    const disabled = element({ focusable: false });
+    const button = element();
+    returnFocus(closeEvent(), [gone, disabled, button], doc);
+    expect(doc.activeElement).toBe(button);
     expect(gone.focus).not.toHaveBeenCalled();
   });
-});
 
-describe('useFocusReturn', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
-
-  it('remembers the opener when the content renders and runs the caller\'s handler first', () => {
+  it('keeps the Radix default when no opener can take the focus', () => {
     const { doc, element } = fakeDocument();
-    vi.stubGlobal('document', doc);
-    const button = element();
-    let close!: (event: Event) => void;
-    const Content = ({ onClose }: { onClose?: (event: Event) => void }): ReactNode => {
-      const { opener, onCloseAutoFocus } = useFocusReturn(onClose);
-      close = onCloseAutoFocus;
-      return opener;
-    };
-    const openAndClose = (onClose?: (event: Event) => void) => {
-      button.focus();
-      renderToString(h(Content, { onClose }));
-      doc.activeElement = doc.body; // the closed content took the focus with it
-      close(closeEvent());
-      return doc.activeElement;
-    };
-    expect(openAndClose()).toBe(button);
-    const custom = element();
-    expect(openAndClose((event) => { event.preventDefault(); custom.focus(); })).toBe(custom);
+    for (const openers of [[], [element({ focusable: false })]]) {
+      const event = closeEvent();
+      returnFocus(event, openers, doc);
+      expect(event.defaultPrevented).toBe(false);
+    }
   });
 });

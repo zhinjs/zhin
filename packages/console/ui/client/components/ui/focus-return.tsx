@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactElement, type RefObject } from "react"
+import { useCallback, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from "react"
 
 /**
  * The element to give the focus back to when a dialog closes: the focused one, or, for a menu item
@@ -15,16 +15,22 @@ export function focusOpener(doc: Document): HTMLElement | null {
   return element === doc.body ? null : element
 }
 
+/** The openers of the dialogs on the page, oldest first. */
+const mounted: (readonly HTMLElement[])[] = []
+
 /**
- * Gives the focus back to `opener`, unless the caller handled the event or already moved the focus
- * elsewhere. The event is only prevented when the opener took the focus; otherwise Radix goes on
- * with its own default (`DialogTrigger`).
+ * Gives the focus back to the first of `openers` that can take it, unless the caller handled the
+ * event or already moved the focus elsewhere. The event is only prevented when an opener took the
+ * focus; otherwise Radix goes on with its own default (`DialogTrigger`).
  */
-export function returnFocus(event: Event, opener: HTMLElement | null, doc: Document): void {
-  if (event.defaultPrevented || !opener?.isConnected) return
+export function returnFocus(event: Event, openers: readonly HTMLElement[], doc: Document): void {
+  if (event.defaultPrevented) return
   if (doc.activeElement && doc.activeElement !== doc.body) return
-  opener.focus()
-  if (doc.activeElement === opener) event.preventDefault()
+  for (const opener of openers) {
+    if (!opener.isConnected) continue
+    opener.focus()
+    if (doc.activeElement === opener) return event.preventDefault()
+  }
 }
 
 /**
@@ -33,21 +39,30 @@ export function returnFocus(event: Event, opener: HTMLElement | null, doc: Docum
  * `opener` as the first child of the content and pass it `onCloseAutoFocus`.
  */
 export function useFocusReturn(onCloseAutoFocus?: (event: Event) => void) {
-  const openerRef = useRef<HTMLElement | null>(null)
+  const openersRef = useRef<readonly HTMLElement[]>([])
   return {
-    opener: <RememberOpener openerRef={openerRef} />,
+    opener: <RememberOpener openersRef={openersRef} />,
     onCloseAutoFocus: useCallback((event: Event) => {
       onCloseAutoFocus?.(event)
-      returnFocus(event, openerRef.current, document)
+      returnFocus(event, openersRef.current, document)
     }, [onCloseAutoFocus]),
   }
 }
 
 /**
  * Mounted each time the content is. Reads the focus while rendering: once committed, `autoFocus`
- * fields have taken it and a closing menu may have left the DOM.
+ * fields have taken it and a closing menu may have left the DOM. A dialog that replaces another one
+ * (create a token, then show it) also takes over its openers, as its own opener closes with it.
  */
-function RememberOpener({ openerRef }: { openerRef: RefObject<HTMLElement | null> }): ReactElement | null {
-  useState(() => { openerRef.current = typeof document === "undefined" ? null : focusOpener(document) })
+function RememberOpener({ openersRef }: { openersRef: RefObject<readonly HTMLElement[]> }): ReactElement | null {
+  const [openers] = useState(() => {
+    const focused = typeof document === "undefined" ? null : focusOpener(document)
+    return [...(focused ? [focused] : []), ...(mounted.at(-1) ?? [])]
+  })
+  useLayoutEffect(() => {
+    openersRef.current = openers
+    mounted.push(openers)
+    return () => { mounted.splice(mounted.indexOf(openers), 1) }
+  }, [openers, openersRef])
   return null
 }

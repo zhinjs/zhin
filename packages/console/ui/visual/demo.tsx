@@ -231,6 +231,7 @@ function Gallery() {
   const [day, setDay] = useState('2026-11-16')
   const [since, setSince] = useState('2026-11-16T09:30')
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [deletedOpen, setDeletedOpen] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const selectedFeed = FEEDS.find(feed => feed.id === selected)
   const headerActions: PageAction[] = [
@@ -383,8 +384,9 @@ function Gallery() {
         variant="destructive"
         confirmText="zhin-feed"
         confirmLabel="删除"
-        onConfirm={noop}
+        onConfirm={() => setDeletedOpen(true)}
       />
+      <ConfirmDialog open={deletedOpen} onOpenChange={setDeletedOpen} title="订阅数据已删除" onConfirm={noop} />
     </ConsoleUiI18nProvider>
   )
 }
