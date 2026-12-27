@@ -286,6 +286,11 @@ describe('consoleConnectionOptions (restricted connection)', () => {
       .toMatchObject({ host: 'db', allowPublicKeyRetrieval: value });
   });
 
+  it('keeps serverPublicKey and drops the brackets of an IPv6 host of a MySQL uri', () => {
+    expect(consoleConnectionOptions('mysql', { uri: 'mysql://root:main@[::1]/bot?serverPublicKey=pinned' }, credential))
+      .toMatchObject({ host: '::1', serverPublicKey: 'pinned' });
+  });
+
   it('gives mysql2 a config without LOCAL_FILES or MULTI_STATEMENTS', async () => {
     const options = consoleConnectionOptions('mysql', { uri: 'mysql://root:main@127.0.0.1:1/bot?multipleStatements=true&flags=LOCAL_FILES' }, credential);
     const db = new MySQL(options as never);
