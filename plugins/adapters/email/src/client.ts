@@ -5,7 +5,6 @@ import { createEndpointOperation, createEndpointLifecycle, type EndpointLifecycl
  */
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
-import { simpleParser } from 'mailparser';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { OutboundMediaFetcher } from '@zhin.js/core';
 import type { CapabilityId } from 'zhin.js';
@@ -21,6 +20,7 @@ import {
   type ResolvedEmailConfig,
   type SavedEmailAttachment,
 } from './protocol.js';
+import { parseInboundMail } from './inbound-mail.js';
 import {
   defaultCreateImap,
   defaultCreateSmtp,
@@ -384,7 +384,7 @@ export class EmailClient extends EventEmitter {
       msg.once('attributes', attrs => { uid = attrs.uid ?? 0; });
       msg.once('end', () => resolve({ body: Buffer.concat(chunks), uid }));
     }));
-    const parsed = await this.#awaitInbound(simpleParser(source.body));
+    const parsed = await this.#awaitInbound(parseInboundMail(source.body));
     if (!current()) return;
     const key = (typeof validity === 'number' || typeof validity === 'string') && source.uid > 0
       ? JSON.stringify([this.#options.config.imap.mailbox, String(validity), source.uid]) : undefined;

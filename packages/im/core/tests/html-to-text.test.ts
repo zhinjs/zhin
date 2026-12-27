@@ -79,3 +79,12 @@ describe('htmlToFallbackText', () => {
     expect(htmlToFallbackText('<a href="' + 'x'.repeat(300_000))).toBe('');
   });
 });
+
+it('htmlToFallbackText stays linear on long blank runs', () => {
+  const started = performance.now();
+  htmlToFallbackText('<b> </b>'.repeat(200_000));
+  htmlToFallbackText(`<pre>${' '.repeat(1_000_000)}x</pre>`);
+  htmlToFallbackText(`<${' '.repeat(1_000_000)}>`);
+  expect(performance.now() - started).toBeLessThan(3_000);
+  expect(htmlToFallbackText('<pre>a  \n  b \t\nc</pre>')).toBe('a\n  b\nc');
+});
