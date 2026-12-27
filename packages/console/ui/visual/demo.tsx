@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { Activity, Check, ChevronRight, Clock, Home, Inbox, MessageSquare, MoreHorizontal, Pencil, Puzzle, RefreshCw, Search, Server, Trash2, Users } from 'lucide-react'
 import {
   Alert, AlertDescription, AlertTitle, Badge, BrandMark, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
-  Checkbox, ConfirmDialog, ConsoleUiI18nProvider, DateField, DateTimeField, EMPTY_ILLUSTRATIONS, EmptyState, ErrorAlert, Grid,
+  Checkbox, ConfirmDialog, ConsoleUiI18nProvider, DateField, Dialog, DialogContent, DialogTitle, DateTimeField, EMPTY_ILLUSTRATIONS, EmptyState, ErrorAlert, Grid,
   InlineCode, Input, ListDetail, MiniRingGauge,
   PageChromeActions, PageChromeProvider, PageHeader, PageShell, RowActions, SearchableSelectField, Section,
   SelectField, StatCard, StatGrid, StatusBadge, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -389,4 +389,27 @@ function Gallery() {
   )
 }
 
-createRoot(document.getElementById('root') ?? document.body).render(<Gallery />)
+/** `?dialogs`: dialogs that replace or cover each other, for the focus test (visual/console-ui.spec.ts). */
+function DialogCases() {
+  const [open, setOpen] = useState<'first' | 'second' | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [rows, setRows] = useState(1)
+  return (
+    <ConsoleUiI18nProvider locale="zh-CN">
+      <Button onClick={() => setOpen('first')}>打开</Button>
+      <Dialog open={open === 'first'} onOpenChange={next => setOpen(next ? 'first' : null)}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>第一个</DialogTitle>
+          <Button onClick={() => setOpen('second')}>换成第二个</Button>
+          {rows ? <Button onClick={() => setConfirmOpen(true)}>删除行</Button> : null}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={open === 'second'} onOpenChange={next => setOpen(next ? 'second' : null)}>
+        <DialogContent aria-describedby={undefined}><DialogTitle>第二个</DialogTitle></DialogContent>
+      </Dialog>
+      <ConfirmDialog open={confirmOpen} onOpenChange={setConfirmOpen} title="删除这一行？" onConfirm={() => setRows(0)} />
+    </ConsoleUiI18nProvider>
+  )
+}
+
+createRoot(document.getElementById('root') ?? document.body).render(params.has('dialogs') ? <DialogCases /> : <Gallery />)

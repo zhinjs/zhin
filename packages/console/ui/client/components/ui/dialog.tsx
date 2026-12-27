@@ -7,6 +7,7 @@ const DialogPrimitive = Radix.Dialog
 import { cn } from '../../cn.js'
 import { X } from "lucide-react"
 import { CONSOLE_ICON_STROKE_WIDTH } from '../icon.js'
+import { useFocusReturn } from './focus-return.js'
 
 const Dialog = DialogPrimitive.Root
 const DialogTrigger = DialogPrimitive.Trigger
@@ -36,29 +37,34 @@ export interface DialogContentProps extends React.ComponentPropsWithoutRef<typeo
 const DialogContent = forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, variant = "modal", side = "right", ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      data-side={variant === "drawer" ? side : undefined}
-      data-slot={variant === "drawer" ? "sheet" : "dialog"}
-      className={cn(
-        variant === "drawer"
-          ? "console-sheet-content outline-none"
-          : "console-dialog",
-        className
-      )}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close className="console-dialog-close console-touch disabled:pointer-events-none">
-        <X strokeWidth={CONSOLE_ICON_STROKE_WIDTH} className="size-4" />
-        <span className="sr-only"><ConsoleUiText id="dialog.close" /></span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-))
+>(({ className, children, variant = "modal", side = "right", onCloseAutoFocus, ...props }, ref) => {
+  const focusReturn = useFocusReturn(onCloseAutoFocus)
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        ref={ref}
+        data-side={variant === "drawer" ? side : undefined}
+        data-slot={variant === "drawer" ? "sheet" : "dialog"}
+        className={cn(
+          variant === "drawer"
+            ? "console-sheet-content outline-none"
+            : "console-dialog",
+          className
+        )}
+        {...props}
+        onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+      >
+        {focusReturn.opener}
+        {children}
+        <DialogPrimitive.Close className="console-dialog-close console-touch disabled:pointer-events-none">
+          <X strokeWidth={CONSOLE_ICON_STROKE_WIDTH} className="size-4" />
+          <span className="sr-only"><ConsoleUiText id="dialog.close" /></span>
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  )
+})
 DialogContent.displayName = "DialogContent"
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
