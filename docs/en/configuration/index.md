@@ -327,7 +327,7 @@ The CLI database selector shows both the currently supported, live-tested server
 | Dialect | Currently supported live-tested version | Generated driver dependency |
 | --- | --- | --- |
 | `sqlite` | Built-in Node.js `node:sqlite` (Node.js 22.5+) | none |
-| `mysql` | MySQL 8.4 LTS | `mysql2 ^3.23.2` |
+| `mysql` | MySQL 8.4 LTS | `mysql2 ^3.27.0` |
 | `pg` | PostgreSQL 17 | `pg ^8.22.0` |
 | `mongodb` | MongoDB 7 | `mongodb ^7.9.0` |
 | `redis` | Redis 8 | `redis ^6.1.0` |
@@ -343,6 +343,12 @@ the database server protocol.
 | `mongodb` | `url`, `dbName` | `DB_URL` (for example `mongodb://127.0.0.1:27017`), `DB_NAME` |
 | `redis` | `socket.host`, `socket.port`, `password`, `database` | `REDIS_HOST`, `REDIS_PORT` (default `6379`), `REDIS_PASSWORD`, `REDIS_DB` |
 | `memory` | none | none |
+
+Default MySQL 8 accounts (`caching_sha2_password`) need the server's RSA public key to sign in, and `mysql2`
+3.26 and later refuse to fetch it without TLS. Zhin allows it automatically when `host` is `localhost`,
+`127.x.x.x` or `::1`. For any other host (including a Docker Compose service name), if you see
+`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`, configure `ssl` under `database`; set `allowPublicKeyRetrieval: true` only
+on a network you trust.
 
 The network database drivers are `mysql2`, `pg`, `mongodb`, and `redis`. When you select a database in
 project creation or `zhin setup --database`, the CLI writes the accepted driver version shown above to

@@ -142,6 +142,10 @@ await db.start();
 `database.dialect: mysql` 用于选择方言，由 CLI 移除后再把连接参数传给驱动。
 不要为了消除驱动警告而删除项目配置中的 `dialect`。
 
+驱动最低版本为 `mysql2` 3.25.0（更低版本有 SQL 注入漏洞 GHSA-f763-mv98-7rv9）。`mysql2` 3.26 起，没有 TLS 时默认
+拒绝获取 MySQL 8 默认账号登录所需的服务器公钥；本机地址由方言自动允许，其他主机报
+`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` 时请配置 `ssl`，或在可信网络里设置 `allowPublicKeyRetrieval: true`。
+
 MySQL 方言将 `text` 的非空默认值和 `json` 默认值写成表达式，例如
 `TEXT DEFAULT ('')`；普通 `TEXT DEFAULT ''` 会被 MySQL 拒绝。
 声明了 `length` 的 `text` 使用 `VARCHAR(length)`；未声明长度的文本主键或唯一键

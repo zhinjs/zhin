@@ -64,7 +64,7 @@ export const DATABASE_DIALECT_DEFINITIONS: readonly DatabaseDialectDefinition[] 
     name: 'MySQL',
     description: '关系型数据库',
     verifiedServer: 'MySQL 8.4 LTS',
-    driver: { package: 'mysql2', version: '^3.23.2' },
+    driver: { package: 'mysql2', version: '^3.27.0' },
     schema: {
       type: 'object',
       additionalProperties: true,

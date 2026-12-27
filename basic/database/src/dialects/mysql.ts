@@ -27,6 +27,20 @@ export interface MySQLDialectConfig extends ConnectionOptions {
 const CLIENT_LOCAL_FILES = 0x80;
 const CLIENT_MULTI_STATEMENTS = 0x10000;
 
+/**
+ * mysql2 >= 3.26 refuses to fetch the server's RSA key without TLS, which MySQL 8 accounts
+ * (`caching_sha2_password`) need for their first login. On loopback nobody can swap that key, so
+ * it is allowed there; every other host needs `ssl`, `serverPublicKey` or an explicit
+ * `allowPublicKeyRetrieval`. A `uri` or custom `stream` hides the real host and gets no default.
+ */
+function loopbackDefaults(config: MySQLDialectConfig): ConnectionOptions {
+  if (config.uri || config.stream) return {};
+  const host = config.host || 'localhost';
+  return host === 'localhost' || host === '::1' || /^127(?:\.\d{1,3}){3}$/u.test(host)
+    ? { allowPublicKeyRetrieval: true }
+    : {};
+}
+
 export class MySQLDialect<S extends Record<string, object> = Record<string, object>> extends Dialect<MySQLDialectConfig, S, string> {
   private connection: any = null;
   private pool: any = null;
@@ -52,6 +66,7 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
         const { createPool } = await import('mysql2/promise');
         const { pool, resetSession: _reset, ...connectionOptions } = this.config;
         const poolConfig: PoolOptions = {
+          ...loopbackDefaults(this.config),
           ...connectionOptions,
           waitForConnections: true,
           connectionLimit: pool?.max ?? 10,
@@ -63,7 +78,7 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
       } else {
       const { createConnection } = await import('mysql2/promise');
       const { resetSession: _reset, ...connectionOptions } = this.config;
-      this.connection = await createConnection(connectionOptions);
+      this.connection = await createConnection({ ...loopbackDefaults(this.config), ...connectionOptions });
       }
     } catch (error) {
       logger.error('forgot install mysql2 ?');
