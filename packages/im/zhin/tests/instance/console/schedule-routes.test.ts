@@ -750,6 +750,72 @@ describe('assistant job routes: 4 action modes and POST /schedules/run', () => {
     expect(runNow).toHaveBeenCalledWith('im-job');
   });
 
+  it('supports dryRun preview via POST /schedules/run while preserving endpoint.operate checks', async () => {
+    const runNow = vi.fn(async (id: string) => ({ ok: true, runId: `run_${id}` }));
+    const dryRun = vi.fn(async (id: string) => ({
+      ok: true,
+      dryRun: true,
+      text: `preview:${id}`,
+      status: 'succeeded',
+      toolCalls: ['weather'],
+      deliveryPreview: { channel: 'im', target: 'icqq:bot-1:group:g1', wouldSend: false },
+    }));
+    const imTarget = { channel: 'im', scene: { platform: 'icqq', endpointKey: 'bot-1', kind: 'group', sceneId: 'g1' } };
+    const listMock = vi.fn(async () => [
+      { id: 'silent-job', enabled: true, action: { kind: 'template', template: 'hi' }, notify: { channel: 'silent' } },
+      { id: 'im-job', enabled: true, action: { kind: 'agent', prompt: 'hi' }, notify: { channel: 'im', target: imTarget } },
+    ]);
+    state.assistant = { jobs: { ...jobs, list: listMock, runNow, dryRun } };
+
+    const schedulerOnly: ConsoleUserPrincipal = Object.freeze({
+      ...testUser('viewer', { kind: 'global' }, 'sched'),
+      grants: Object.freeze([
+        { role: 'scheduler', scope: { kind: 'global' as const }, permissions: ['ops.schedule.write'] as ConsolePermission[] },
+      ]),
+      roles: Object.freeze(['scheduler']),
+    });
+    const http = withTestUsers(createHttpHost({ host: '127.0.0.1', port: 0 }), {
+      owner: 'owner',
+      sched: schedulerOnly,
+    });
+    cleanups.push(() => http.close());
+    registerAssistantJobRoutes({ http, base: '/api' });
+    const { port } = await http.listen();
+    const post = (path: string, body: unknown, token = 'owner') => fetch(`http://127.0.0.1:${port}/api/schedules${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+
+    // IM job dryRun still enforces endpoint.operate -> 403
+    const forbidden = await post('/run', { id: 'im-job', dryRun: true }, 'sched');
+    expect(forbidden.status).toBe(403);
+    expect(dryRun).not.toHaveBeenCalled();
+
+    // Owner dryRun calls dryRun, not runNow
+    const okDry = await post('/run', { id: 'im-job', dryRun: true }, 'owner');
+    expect(okDry.status).toBe(200);
+    expect(await okDry.json()).toEqual({
+      success: true,
+      data: {
+        id: 'im-job',
+        ok: true,
+        dryRun: true,
+        text: 'preview:im-job',
+        status: 'succeeded',
+        toolCalls: ['weather'],
+        deliveryPreview: { channel: 'im', target: 'icqq:bot-1:group:g1', wouldSend: false },
+      },
+    });
+    expect(dryRun).toHaveBeenCalledWith('im-job');
+    expect(runNow).not.toHaveBeenCalled();
+
+    // Omitting dryRun preserves live runNow behavior
+    const okLive = await post('/run', { id: 'silent-job' }, 'sched');
+    expect(okLive.status).toBe(200);
+    expect(runNow).toHaveBeenCalledWith('silent-job');
+  });
+
   it('exposes /api/assistant/jobs* compatibility alias routes', async () => {
     const addMock = vi.fn(async (job: Record<string, unknown>) => ({ ...job, id: 'compat-1', createdAt: 1, updatedAt: 1, state: {} }));
     const updateMock = vi.fn(async (id: string, patch: Record<string, unknown>) => ({

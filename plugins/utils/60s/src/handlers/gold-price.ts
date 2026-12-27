@@ -3,24 +3,54 @@ import { messages as t } from '../i18n.js';
 import { asArray, asRecord } from '../api.js';
 import type { SixtySClient } from '../client.js';
 
-export default async function (client: SixtySClient, locale?: Locale) {
+export interface GoldMetalItem {
+  readonly name: string;
+  readonly price: string;
+  readonly unit: string;
+  readonly symbol: string;
+}
+
+export interface GoldPriceData {
+  readonly date: string;
+  readonly metals: readonly GoldMetalItem[];
+  readonly fallbackPrice?: string;
+}
+
+export async function fetchGoldPriceData(client: SixtySClient, locale?: Locale): Promise<GoldPriceData> {
   const data = await client.fetch('/gold-price', undefined, locale);
+  const metals: GoldMetalItem[] = [];
+  for (const item of asArray(data.metals)) {
+    const row = asRecord(item);
+    const name = String(row.name || t(locale)('goldName'));
+    const price = String(row.today_price || row.sell_price || row.price || 'N/A');
+    const unit = String(row.unit || t(locale)('goldUnit'));
+    if (price !== 'N/A') {
+      metals.push({ name, price, unit, symbol: currencySymbol(unit) });
+    }
+  }
+  return {
+    date: data.date ? String(data.date) : '',
+    metals,
+    ...(metals.length === 0 && data.price ? { fallbackPrice: String(data.price) } : {}),
+  };
+}
+
+export function formatGoldPriceText(data: GoldPriceData, locale?: Locale): string {
   const lines = [t(locale)('gold'), ''];
   if (data.date) lines.push(`📅 ${data.date}`);
-  const metals = asArray(data.metals);
-  if (metals.length > 0) {
+  if (data.metals.length > 0) {
     lines.push('');
-    metals.forEach((item) => {
-      const row = asRecord(item);
-      const name = row.name || t(locale)('goldName');
-      const price = row.today_price || row.sell_price || row.price || 'N/A';
-      const unit = row.unit || t(locale)('goldUnit');
-      if (price !== 'N/A') lines.push(`${name}: ${currencySymbol(String(unit))}${price} ${unit}`);
-    });
-  } else if (data.price) {
-    lines.push(t(locale)('goldPrice', { price: String(data.price) }));
+    for (const item of data.metals) {
+      lines.push(`${item.name}: ${item.symbol}${item.price} ${item.unit}`);
+    }
+  } else if (data.fallbackPrice) {
+    lines.push(t(locale)('goldPrice', { price: data.fallbackPrice }));
   }
   return lines.join('\n');
+}
+
+export default async function (client: SixtySClient, locale?: Locale): Promise<string> {
+  return formatGoldPriceText(await fetchGoldPriceData(client, locale), locale);
 }
 
 /**

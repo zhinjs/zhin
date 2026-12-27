@@ -42,3 +42,6 @@ export const RESERVED_TOOL_NAMES = [
   'schedule_pause',
   'schedule_resume',
 ];
+
+/** `source` of the runtime's own control tools (discover, load_tool, ...): they only change what is loaded. */
+export const RUNTIME_CONTROL_TOOL_SOURCE = 'builtin:agent-runtime';

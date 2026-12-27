@@ -3,7 +3,7 @@ import type { DeliveryReceipt } from '@zhin.js/im';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { ImRuntime } from '@zhin.js/core/runtime';
+import { literalText, type ImRuntime } from '@zhin.js/core/runtime';
 import {
   AIService,
   AssistantEventIngress,
@@ -47,6 +47,8 @@ import type { ApprovalPort } from '../../session/approval-port.js';
 import type { SchedulePreviewOptions } from '../../task-executor.js';
 import { DEFAULT_ZHIN_AGENT_NAME } from '../../config/types.js';
 import { currentScheduleCreator } from '../../assistant/job-creator.js';
+import type { ScheduleJobCreator } from '../../assistant/types.js';
+import { conversationSpendTarget, runWithSpendTarget } from '../../spend/target.js';
 import { createScheduleSecurityContext } from '../../schedule-domain/security-harness.js';
 import { scheduleTurnExecutionProfile } from './schedule-turn-profile.js';
 
@@ -118,7 +120,7 @@ export function createAssistantScheduleRuntime(
         source: (source ?? 'scheduled') as ProactiveSendSource,
         locale: options?.locale,
         onReceipt: value => { receipt = value; },
-      }, content);
+      }, options?.template ? content : literalText(content));
       return receipt;
     },
     callHaService: async (service, target, data) => {
@@ -155,6 +157,7 @@ export function createAssistantScheduleRuntime(
       executor,
       creatorRoles: source => im.permissionHost.currentSenderRoles(source),
     }),
+    executor,
     history,
     notifyOnFailure: defaults.notifyOnFailure,
     router: notificationRouter,
@@ -170,7 +173,7 @@ export function createAssistantScheduleRuntime(
         agent.config?.schedule?.security?.execPreset ?? 'readonly',
         agent.config?.schedule?.security?.allowedDomains ?? [],
       );
-      return runtime.invokeToolDirect(rootPluginId(), toolName, args, {
+      return runWithSpendTarget(creatorSpendTarget(opts.job.createdBy), () => runtime.invokeToolDirect(rootPluginId(), toolName, args, {
         jobId: opts.job.id,
         locale: opts.job.locale,
         signal: opts.signal,
@@ -182,7 +185,7 @@ export function createAssistantScheduleRuntime(
         injectionGuard: agent.config?.injectionGuard,
         hardGate: agent.config?.toolHardGate,
         ...(opts.job.executionPlan?.tools?.length ? { allowedTools: opts.job.executionPlan.tools } : {}),
-      });
+      }));
     },
   });
 
@@ -227,6 +230,7 @@ export function createAssistantScheduleRuntime(
         setAgent: (id, agent) => timerScheduler.setJobAgent(id, agent),
         update: (id, update) => timerScheduler.updateJob(id, update),
         runNow: (id) => timerScheduler.triggerJob(id),
+        dryRun: (id) => timerScheduler.dryRunJob(id),
         defaultImNotify: () => {
           const fallback = defaultNotify?.channel === 'im' ? defaultNotify
             : profileDefaultNotify?.channel === 'im' ? profileDefaultNotify : undefined;
@@ -284,6 +288,11 @@ export function createAssistantScheduleRuntime(
   };
 }
 
+/** A scheduled job's AI cost belongs to the chat it was created in. */
+function creatorSpendTarget(creator: ScheduleJobCreator | undefined) {
+  return creator?.chat ? conversationSpendTarget(creator.chat.conversation, creator.chat.endpointId) : null;
+}
+
 function createRuntimeScheduleTurnPort(
   runtime: AgentRuntime,
   service: AIService,
@@ -324,13 +333,13 @@ function createRuntimeScheduleTurnPort(
         signal: input.signal,
         ports: { operationEvidence: input.operationEvidence, ...(unattendedReview ? { unattendedReview } : {}) },
       };
-      return runtime.execute(rootPluginId(), request, {
+      return runWithSpendTarget(creatorSpendTarget(input.createdBy), () => runtime.execute(rootPluginId(), request, {
         binding,
         mcpServers: binding.mcpServers,
         // ADR 0065 D6: filtered by the schedule principal (the creator's current role, demoted one step).
         ...(binding.mcpPermits ? { mcpPermits: binding.mcpPermits } : {}),
         ...(binding.name === 'zhin' ? {} : { agent: binding.name }),
-      }, observeAgentTurnTrace(trace, request, input.onTurnEvent));
+      }, observeAgentTurnTrace(trace, request, input.onTurnEvent)));
     },
   });
 }

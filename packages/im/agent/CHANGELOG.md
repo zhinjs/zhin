@@ -1,5 +1,106 @@
 # @zhin.js/agent
 
+## 1.12.7
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/permission@1.3.18
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/ai@1.9.27
+  - @zhin.js/skill@1.1.38
+
+## 1.12.6
+
+### Patch Changes
+
+- 78e7900: fix(a2a): 接收方真正执行远程调用随信给出的工具范围和预算（`modelCalls`、`tokens`、`sideEffects`），与文档一致；此前只执行时长和网络范围。发送方没有给远程 Agent 声明工具范围时，这一轮不再有任何工具；回给发送方的用量改为实际用量。需要同时升级 `@zhin.js/a2a` 和 `@zhin.js/agent`。
+- b457d14: `ai.access` 覆盖所有聊天入口，并收紧各角色的默认权限。升级前请检查这段配置：
+
+  - `whitelist` 按 `users` 或 `groups` 命中任一放行，`closed` 对所有人关闭（主人也不例外，用白名单时请把自己的 id 写进 `users`）。私聊、@、插话、直播间和群事件唤醒都遵守；被拒绝的私聊回复 `denyMessage`，群里不回复。`mode` 写错时按 `closed` 处理并在启动日志提示。
+  - AI 读取项目配置文件需要全局主人的权限。
+  - 修改机器人资料需要 zhin 聊天角色；没有角色的成员直接被拒绝，不再弹审批。
+
+- 92f1441: fix(ai): AI can be set up from the Console alone. Installing `@zhin.js/agent` (Console or `zhin install`) now adds the AI stack, its Features and an `ai` section instead of failing with "is a Feature package"; `/key/prepare` takes `replace: true` so a mistyped or rotated API key can be replaced after confirmation; a model service with missing or invalid options (e.g. no `baseUrl`) is refused with 400 and the option's path instead of 503
+- f6ddaef: 修正 README 里照着做会出错的说明：平台群主、管理员要先被授予 zhin 聊天角色；手动安装 AI 要声明 `@zhin.js/tool`；功能覆盖存在项目数据库里，不再写进配置文件的 `overrides`；示例配置改为 `configVersion: 2`；数据库列类型改为实际支持的名称。
+- Updated dependencies [78e7900]
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [f6ddaef]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/ai@1.9.26
+  - @zhin.js/core@1.16.5
+  - @zhin.js/database@1.2.15
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/permission@1.3.17
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
+## 1.12.5
+
+### Patch Changes
+
+- d6f6d7c: feat(ai): price every model request, split the spend by customer and refuse requests past `ai.budget` limits; the ledger lives in the project database, so several instances share one limit; scheduled jobs in a SQL database now keep the chat they were created in, so a due run also re-reads the creator's current role as documented
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/database@1.2.14
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/ai@1.9.25
+  - @zhin.js/core@1.16.4
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/adapter@1.6.24
+  - @zhin.js/permission@1.3.16
+  - @zhin.js/skill@1.1.36
+  - @zhin.js/tool@1.1.41
+
+## 1.12.4
+
+### Patch Changes
+
+- 1a88c34: feat(agent,adapters): relax reversible group-management tools from hard gate and add ICQQ `mute_self` tool for self-muting
+
+## 1.12.3
+
+### Patch Changes
+
+- 311dd5b: fix(agent): model requests, sign-in and model discovery of Host accounts use `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` again on Node.js; since the operation-owned provider runtime they connected directly unless Node ran with `NODE_USE_ENV_PROXY=1`. Local model servers (loopback, private IPs, host names without a dot, `.local`, `.internal`) are still reached directly
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [28dc4a9]
+- Updated dependencies [8a98271]
+- Updated dependencies [9255720]
+  - @zhin.js/ai@1.9.24
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/database@1.2.13
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/permission@1.3.15
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+
 ## 1.12.2
 
 ### Patch Changes

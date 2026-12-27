@@ -1,5 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { EMPTY_TOKEN_USAGE, type AssistantMessage, type LlmCompletionPort, type TokenUsage, type Usage, type LlmRequestObservation } from '@zhin.js/ai';
+import {
+  EMPTY_TOKEN_USAGE,
+  activeFallbackEndpoint,
+  callerSignalForAttempt,
+  hasAttemptResilienceContext,
+  type AssistantMessage,
+  type LlmCompletionPort,
+  type TokenUsage,
+  type Usage,
+  type LlmRequestObservation,
+} from '@zhin.js/ai';
 
 import type { UsageEvent } from '../event/turn-event.js';
 import { turnUsageEvent } from './turn-event-mapper.js';
@@ -73,8 +83,12 @@ export function trackTurnCompletionUsage(
     if (stopped) throw new Error(stopped);
     const requestId = randomUUID();
     const started = performance.now();
-    const provider = trace?.resolveProvider?.(model.provider) ?? model.provider;
-    const request = { request_id: requestId, provider, model: model.id, started_at: Date.now(), status: 'running' as const };
+    const activeBefore = activeFallbackEndpoint(target);
+    const provider = activeBefore
+      ? (activeBefore.serviceId ?? trace?.resolveProvider?.(activeBefore.accountId) ?? activeBefore.accountId)
+      : (trace?.resolveProvider?.(model.provider) ?? model.provider);
+    const requestModel = activeBefore ? activeBefore.model : model.id;
+    const request = { request_id: requestId, provider, model: requestModel, started_at: Date.now(), status: 'running' as const };
     const recordBody = trace?.recordBodies !== false;
     noteTurnTrace(trace?.turnId, { kind: 'model_request', request: {
       ...request, body_status: recordBody ? 'unsupported' : 'disabled',
@@ -94,8 +108,18 @@ export function trackTurnCompletionUsage(
         ...((recordBody && trace?.turnId) || options?.onRequest ? { onRequest } : {}),
       });
     } catch (error) {
+      const activeAfter = activeFallbackEndpoint(target);
+      const failedProvider = activeAfter
+        ? (activeAfter.serviceId ?? trace?.resolveProvider?.(activeAfter.accountId) ?? activeAfter.accountId)
+        : undefined;
+      const failedModel = activeAfter ? activeAfter.model : undefined;
+      const callerAborted = hasAttemptResilienceContext(options?.signal)
+        ? Boolean(callerSignalForAttempt(options?.signal)?.aborted)
+        : Boolean(options?.signal?.aborted);
       noteTurnTrace(trace?.turnId, { kind: 'model_request_end', request_id: requestId,
-        status: options?.signal?.aborted ? 'cancelled' : 'failed', duration_ms: performance.now() - started });
+        status: callerAborted ? 'cancelled' : 'failed', duration_ms: performance.now() - started,
+        ...(failedProvider ? { provider: failedProvider } : {}),
+        ...(failedModel ? { model: failedModel } : {}) });
       throw error;
     }
     const durationMs = performance.now() - started;

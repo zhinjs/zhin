@@ -145,6 +145,29 @@ describe('owner-scoped host facades', () => {
 
 });
 
+describe('text with a NUL character', () => {
+  it('is reported once per column, without the value', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation(line => { lines.push(String(line)); });
+    const model = { select: vi.fn(), insert: vi.fn(async () => undefined), delete: vi.fn(), update: () => ({ where: async () => undefined }) };
+    const host = { dialect: 'sqlite', started: true, define: vi.fn(), tables: () => [], models: { get: () => model } };
+    try {
+      const scores = new PluginDatabaseHost(rootPluginId(), host as never).models.get('scores')!;
+      await scores.insert({ id: 'plain', n: 1 });
+      expect(lines.join('')).not.toContain('NUL');
+      await scores.insert({ id: 'onebot11\0secret' });
+      await scores.insert({ id: 'onebot11\0secret' });
+      await scores.update({ id: 'onebot11\0secret' }).where({});
+      const said = lines.filter(line => line.includes('NUL'));
+      expect(said).toHaveLength(1);
+      expect(said[0]).toContain('scores.id');
+      expect(said[0]).toContain('encodeStorageIdentity');
+      expect(said[0]).not.toContain('secret');
+      expect(model.insert).toHaveBeenCalledTimes(3);
+    } finally { spy.mockRestore(); }
+  });
+});
+
 describe('formatPluginTableName & legacy helpers', () => {
   it('formats clean table names with prefix deduping, nested owners, root passthrough, and 63-char cap', () => {
     const root = rootPluginId();

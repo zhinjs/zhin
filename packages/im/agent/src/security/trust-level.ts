@@ -18,6 +18,7 @@
 import { chatRolesInclude } from '@zhin.js/core';
 import type { TurnPolicyContext } from '../turn/turn-ingress.js';
 import { deriveSubagentPolicy } from './policy-narrowing.js';
+import { assessToolRisk, type ToolRiskView } from './tool-hard-gate.js';
 
 export const TRUST_LEVELS = ['owner', 'trusted_member', 'group_member', 'external_content'] as const;
 export type TrustLevel = (typeof TRUST_LEVELS)[number];
@@ -30,10 +31,12 @@ export interface TrustCeiling {
   readonly fileWrite: boolean;
   /** Messaging other conversations. */
   readonly outbound: boolean;
+  /** Changing the bot account's own identity (profile, avatar, nickname): hard-gate category `identity`. */
+  readonly identity: boolean;
 }
 
-const FULL: TrustCeiling = Object.freeze({ shell: true, fileWrite: true, outbound: true });
-const NONE: TrustCeiling = Object.freeze({ shell: false, fileWrite: false, outbound: false });
+const FULL: TrustCeiling = Object.freeze({ shell: true, fileWrite: true, outbound: true, identity: true });
+const NONE: TrustCeiling = Object.freeze({ shell: false, fileWrite: false, outbound: false, identity: false });
 
 export const TRUST_CEILINGS: Readonly<Record<TrustLevel, TrustCeiling>> = Object.freeze({
   owner: FULL,
@@ -46,7 +49,7 @@ export const TRUST_CEILINGS: Readonly<Record<TrustLevel, TrustCeiling>> = Object
 export const TRUST_LEVEL_POLICY = 'trust-level';
 
 export const TRUST_RESTRICTION_REASON =
-  '没有 zhin 信任角色（全局 owner，或 admin / trusted）的用户发起的对话暂不支持执行命令、写入文件或向其他会话发消息；'
+  '没有 zhin 信任角色（全局 owner，或 admin / trusted）的用户发起的对话暂不支持执行命令、写入文件、向其他会话发消息或修改机器人资料；'
   + '群主 / 群管理员的平台身份不等于 zhin 角色。如确有需要，请联系本机器人的主人授予 trusted 角色（聊天中「角色 授予」或 Console「聊天角色」页）。';
 
 const FILE_WRITE_TOOLS = new Set([
@@ -108,7 +111,7 @@ export interface TrustTurnView {
   readonly principal: Readonly<{ roles: readonly string[] }>;
 }
 
-type ToolView = Readonly<{ name: string; tags?: readonly string[] }>;
+type ToolView = Readonly<{ name: string; tags?: readonly string[] }> & Pick<ToolRiskView, 'qualifiedName' | 'risk' | 'riskCategory'>;
 
 /** Tool names that look like messaging another conversation (send_*, *_forward, notify, ...). */
 export function isOutboundToolName(name: string): boolean {
@@ -134,7 +137,8 @@ export function isToolAboveTrust(tool: ToolView, level: TrustLevel): boolean {
   if (!ceiling.outbound && (isOutboundToolName(tool.name) || (tool.tags?.includes('outbound') ?? false))) {
     return true;
   }
-  return false;
+  // Refused outright: an approval card would hold the group's turn while it waits for the owner.
+  return !ceiling.identity && assessToolRisk(tool).category === 'identity';
 }
 
 /** Configured policy ∩ level ceiling. Never widens the configured policy. */

@@ -27,9 +27,11 @@ export const SCHEDULE_JOB_MODEL = {
   budget_json: text, event_payload_json: text,
   /** ADR 0067 D2.1: `ScheduleJob.provenance`; added to older tables on start (null = none). */
   provenance_json: text,
+  /** `createdBy.chat`: whose spend the job is and where the creator's current role is read; null on older jobs. */
+  creator_chat_json: text,
 };
 /** Columns added after the table was first created (`database.define(..., { addColumns })`). */
-export const SCHEDULE_JOB_ADDED_COLUMNS = ['locale', 'provenance_json', 'action_payload_json'] as const;
+export const SCHEDULE_JOB_ADDED_COLUMNS = ['locale', 'provenance_json', 'action_payload_json', 'creator_chat_json'] as const;
 export const SCHEDULE_JOB_MIGRATION_MODEL = { id: { type: 'integer', primary: true }, version: { type: 'integer', nullable: false } };
 const jobKey = (id: string) => createHash('sha256').update(id).digest('hex');
 const json = (value: unknown) => value === undefined ? null : JSON.stringify(value);
@@ -78,6 +80,7 @@ export function encodeScheduleJob(job: ScheduleJob, position: number): Record<st
     plan_prompt: encode(job.executionPlan?.prompt), plan_tools_json: json(job.executionPlan?.tools), plan_skills_json: json(job.executionPlan?.skills),
     plan_preview: encode(job.executionPlan?.previewSample), plan_previewed_at: job.executionPlan?.previewedAt ?? null, plan_confirmed: job.executionPlan?.confirmed ?? null,
     budget_json: json(job.budget), event_payload_json: json(job.eventPayload),
+    creator_chat_json: json(job.createdBy?.chat),
     provenance_json: job.provenance ? JSON.stringify(job.provenance) : null,
   };
 }
@@ -133,7 +136,7 @@ export function decodeScheduleJob(row: Record<string, unknown>): ScheduleJob {
     createdAt: Number(row.created_at), updatedAt: Number(row.updated_at), ...optional('source', row.source), schedule,
     action, notify,
     ...optional('notifyOnFailure', boolean(row.notify_on_failure)), ...optional('activityFeedback', boolean(row.activity_feedback)),
-    ...(row.creator_id == null ? {} : { createdBy: { userId: decode(row.creator_id), roles: parse(row.creator_roles_json), ...optional('name', decode(row.creator_name)) } }),
+    ...(row.creator_id == null ? {} : { createdBy: { userId: decode(row.creator_id), roles: parse(row.creator_roles_json), ...optional('name', decode(row.creator_name)), ...optional('chat', parse(row.creator_chat_json)) } }),
     state: { ...optional('lastExecutedAt', number(row.last_executed_at)), ...optional('lastStatus', row.last_status), ...optional('lastError', decode(row.last_error)),
       ...optional('nextRunAtMs', number(row.next_run_at)), ...optional('retryCount', number(row.retry_count)) },
     ...(row.plan_prompt == null ? {} : { executionPlan: { prompt: decode(row.plan_prompt), ...optional('tools', parse(row.plan_tools_json)), ...optional('skills', parse(row.plan_skills_json)),

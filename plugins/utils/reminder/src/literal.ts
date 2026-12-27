@@ -10,3 +10,16 @@ const REMINDER_TEXT_TRUST = Object.freeze({ source: 'reminder:text' });
 export function reminderText(text: string): SendContent {
   return untrustedContent(text, REMINDER_TEXT_TRUST);
 }
+
+export interface ReminderMention {
+  readonly target: string;
+  readonly name?: string;
+}
+
+/** A due reminder; `mention` is the creator to @ in a shared conversation. */
+export function reminderNotification(text: string, mention: ReminderMention | undefined): SendContent {
+  return mention === undefined ? reminderText(text) : untrustedContent([
+    { type: 'mention', data: { ...mention } },
+    { type: 'text', data: { text: ` ${text}` } },
+  ], REMINDER_TEXT_TRUST);
+}

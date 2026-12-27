@@ -100,6 +100,7 @@ const capabilityGated = [
   'agent__icqq__skill__icqq-group-admin__set_group_admin',
   'agent__icqq__skill__icqq-group-admin__set_mute',
   'agent__icqq__skill__icqq-group-admin__set_title',
+  'agent__icqq__skill__icqq-group-interaction__mute_self',
 ];
 
 function turn(platform: string, scope: 'private' | 'group' | 'channel', botPlatformRole?: string): TurnAccessContext {

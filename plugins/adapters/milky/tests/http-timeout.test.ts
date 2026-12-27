@@ -1,6 +1,7 @@
 import { createServer, type ServerResponse } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
 import { callApi } from '../src/protocol.js';
+import { refusedOrigin } from '../../test-utils/connection-failure.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -26,4 +27,18 @@ it.each([
     server.closeAllConnections();
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
+});
+
+it('confirms a request to a server that refuses the connection as not sent', async () => {
+  const baseUrl = await refusedOrigin();
+  await expect(callApi({ baseUrl, access_token: 'synthetic', action: 'send_group_message' })).rejects.toMatchObject({ code: 'endpoint_disconnected', disposition: 'not_sent' });
+});
+
+it('keeps the outcome unknown when the server drops the connection after reading the request', async () => {
+  const server = createServer(request => { request.socket.destroy(); });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    await expect(callApi({ baseUrl, access_token: 'synthetic', action: 'send_group_message' })).rejects.toMatchObject({ disposition: 'unknown' });
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
 });

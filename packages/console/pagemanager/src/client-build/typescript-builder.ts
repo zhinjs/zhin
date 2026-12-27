@@ -33,6 +33,7 @@ import {
 import { type ClientModuleRequest, rootPluginId, type Locale } from '@zhin.js/kernel';
 import { ArtifactInputs, ClientArtifactCache } from './artifact-cache.js';
 import { readClientMetadata } from './metadata-worker.js';
+import { DEFINE_PAGE_PACKAGES } from './static-metadata.js';
 import {
   ALLOWED_ESM_CANONICAL,
   rewriteBareImportsForBrowser,
@@ -462,10 +463,7 @@ async function tryExtractPureBlueprint(
       const importMap: Record<string, string> = {};
       evaluatedCache.set(resolved, exportsObj);
       const localRequire = (specifier: string): unknown => {
-        if (
-          specifier === '@zhin.js/console/plugin' ||
-          specifier === 'zhin.js/page'
-        ) {
+        if (DEFINE_PAGE_PACKAGES.has(specifier)) {
           importMap[specifier] = '@zhin.js/console/plugin';
           return PURE_CONSOLE_CONTRACT_EXPORTS;
         }
@@ -1022,7 +1020,7 @@ function consoleContractStubPlugin(): EsbuildPlugin {
   return {
     name: 'zhin-console-contract-stub',
     setup(build) {
-      build.onResolve({ filter: /^(?:@zhin\.js\/console\/plugin|@zhin\.js\/page|zhin\.js\/page)$/ }, () => ({
+      build.onResolve({ filter: /^(?:@zhin\.js\/console\/plugin|@zhin\.js\/console-contract|@zhin\.js\/page|zhin\.js\/page)$/ }, () => ({
         path: 'zhin-console-contract-stub',
         namespace: 'zhin-virtual',
       }));

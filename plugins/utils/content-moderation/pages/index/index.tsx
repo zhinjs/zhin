@@ -107,6 +107,8 @@ type DrawerState =
   | { readonly kind: 'whitelist' }
   | null;
 
+const SENSITIVITY_ZH: Readonly<Record<string, string>> = { low: '低', medium: '中', high: '高', critical: '最高', strict: '严格' };
+
 type BadgeVariant = 'warning' | 'destructive' | 'success' | 'neutral' | 'info' | 'outline';
 
 const ALL_ACTIONS: readonly Action[] = ['allow', 'log', 'reply', 'redact', 'drop', 'recall'];
@@ -476,16 +478,29 @@ export default function ContentModerationWorkbench({
   const sensitivity = data.sensitivity ?? '-';
   const enabledFlag = data.enabled !== false;
 
+  // Enabled is not protecting: without a source, a runtime word or a supervised group every message passes.
+  const inboundOn = data.rules?.inboundEnabled !== false;
+  const outboundOn = data.rules?.outboundEnabled !== false && !data.rules?.outboundBypass;
+  const hasRules = runtimeWords.length > 0 || (providers.length > 0 ? providers.some(provider => provider.enabled) : providersCount > 0);
+  // Group supervision reads incoming messages only.
+  const checksNothing = enabledFlag && !(hasRules && (inboundOn || outboundOn))
+    && !(inboundOn && (data.rules?.groupModerationCount ?? 0) > 0);
+  const scansOff = !inboundOn && !outboundOn;
+
   const statusKind: 'ok' | 'warn' | 'neutral' = !enabledFlag
     ? 'neutral'
-    : pendingReviewsCount > 0
+    : checksNothing || pendingReviewsCount > 0
       ? 'warn'
       : 'ok';
   const statusLabel = !enabledFlag
     ? (isZh ? '审核已停用' : 'Disabled')
-    : pendingReviewsCount > 0
-      ? (isZh ? `待复核 ${pendingReviewsCount} 条` : `${pendingReviewsCount} Pending`)
-      : (isZh ? '防护运行中' : 'Active Guard');
+    : checksNothing
+      ? scansOff
+        ? (isZh ? '未生效：扫描已关闭' : 'Not protecting: scans are off')
+        : (isZh ? '未生效：没有启用的审核源' : 'Not protecting: no active provider')
+      : pendingReviewsCount > 0
+        ? (isZh ? `待复核 ${pendingReviewsCount} 条` : `${pendingReviewsCount} Pending`)
+        : (isZh ? '防护运行中' : 'Active Guard');
 
   const rulesKv: KeyValueItem[] = [
     {
@@ -545,7 +560,7 @@ export default function ContentModerationWorkbench({
       <div className="zhin-cm-status-bar">
         <div className="zhin-cm-status-meta">
           <StatusBadge status={statusKind}>{statusLabel}</StatusBadge>
-          <Badge variant="outline">{isZh ? '灵敏度' : 'Sensitivity'}: {sensitivity}</Badge>
+          <Badge variant="outline">{isZh ? '灵敏度' : 'Sensitivity'}: {isZh ? SENSITIVITY_ZH[sensitivity] ?? sensitivity : sensitivity}</Badge>
           <Badge variant="neutral">{providersCount} {isZh ? '个审核源' : 'Providers'}</Badge>
         </div>
         {!hasShell ? (
@@ -555,6 +570,17 @@ export default function ContentModerationWorkbench({
           </div>
         ) : null}
       </div>
+
+      {checksNothing ? (
+        <Banner tone="warn" icon={<ShieldAlert />}>
+          {scansOff ? isZh
+            ? '收到和发出的消息都没有扫描，所有消息都会直接放行。去插件配置里打开「入站审核」或「出站审核」。'
+            : 'Neither incoming nor outgoing messages are scanned, so every message passes. Turn on the inbound or outbound scan in the plugin configuration.'
+          : isZh
+            ? '还没有启用的审核源，所有消息都会直接放行。去插件配置的「审核源」添加或启用本地词库（自带中文敏感词）或 HTTP 审核服务，也可以先点「新增敏感词规则」。'
+            : 'The plugin is on, but it has no active provider to check with, so every message passes. Add or enable a review source in the plugin configuration (a local word list, which includes the built-in Chinese lexicon, or an HTTP service), or start with Add Rule.'}
+        </Banner>
+      ) : null}
 
       <StatGrid label={isZh ? '审核概览' : 'Moderation Overview'}>
         <StatCard

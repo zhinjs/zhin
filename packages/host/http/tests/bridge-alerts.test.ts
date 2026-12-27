@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ALERT_TEXT_LENGTH, parseGatewayMessage, parseInstanceMessage } from '../src/bridge/protocol.js';
+import { MAX_ALERT_TEXT_LENGTH, MAX_QUARANTINE_ERROR_LENGTH, parseGatewayMessage, parseInstanceMessage } from '../src/bridge/protocol.js';
 
 describe('gateway.alerts bridge messages', () => {
   it('validates endpoints reports from the instance', () => {
@@ -7,6 +7,14 @@ describe('gateway.alerts bridge messages', () => {
     expect(parseInstanceMessage({ type: 'endpoints', payload: { endpoints: [endpoint] } })).toMatchObject({ type: 'endpoints' });
     expect(parseInstanceMessage({ type: 'endpoints', payload: { endpoints: [{ ...endpoint, online: 'no' }] } })).toBeUndefined();
     expect(parseInstanceMessage({ type: 'endpoints', payload: { endpoints: 'all' } })).toBeUndefined();
+  });
+
+  it('validates quarantine reports from the instance', () => {
+    const plugin = { instanceKey: 'bad', packageName: 'zhin.js-bad', stage: 'setup', error: 'boom', at: 1 };
+    expect(parseInstanceMessage({ type: 'quarantine', payload: { plugins: [plugin] } })).toMatchObject({ type: 'quarantine' });
+    expect(parseInstanceMessage({ type: 'quarantine', payload: { plugins: [] } })).toMatchObject({ type: 'quarantine' });
+    expect(parseInstanceMessage({ type: 'quarantine', payload: { plugins: [{ ...plugin, at: 'now' }] } })).toBeUndefined();
+    expect(parseInstanceMessage({ type: 'quarantine', payload: { plugins: [{ ...plugin, error: 'x'.repeat(MAX_QUARANTINE_ERROR_LENGTH + 1) }] } })).toBeUndefined();
   });
 
   it('validates alert.send and its result', () => {

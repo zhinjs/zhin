@@ -182,7 +182,21 @@ export const CONVENTION_SOURCE_DIRECTORIES = [
  * The single source of truth lives in `@zhin.js/runtime`, which infers these packages for
  * `zhin.features`; `zhin plugin check` checks them and `zhin create` declares them.
  */
-export { CONVENTION_FEATURE_PACKAGES, conventionFeature } from '@zhin.js/runtime';
+export { CONVENTION_FEATURE_PACKAGES, conventionDirectoryFeatures, conventionFeature, findMisplacedCapabilityFiles } from '@zhin.js/runtime';
+
+/** Feature packages every app gets with `zhin.js` (the ones `@zhin.js/core` declares). */
+const HOST_PROVIDED_FEATURES: ReadonlySet<string> = new Set([
+  '@zhin.js/adapter', '@zhin.js/command', '@zhin.js/component', '@zhin.js/middleware', '@zhin.js/handler', '@zhin.js/core',
+]);
+
+/**
+ * Whether a plugin may declare the Feature as an optional peer. Any other one (`@zhin.js/tool`,
+ * `@zhin.js/skill`) must be a required peer: with an optional one the package manager installs
+ * nothing, and an app without that package cannot start.
+ */
+export function isHostProvidedFeature(featurePackage: string): boolean {
+  return HOST_PROVIDED_FEATURES.has(featurePackage);
+}
 
 /** `zhin.features[].api` ranges: the major of each provider's `zhin.featureApi`. */
 const FEATURE_API_RANGES: Readonly<Record<string, string>> = {
@@ -340,7 +354,8 @@ if (!process.argv.includes('--clean')) {
 /**
  * package.json for `zhin new`. Follows docs/authoring/define-plugin.md and
  * plugin-delivery.md:
- * - capability packages are optional peers (one shared copy from the host),
+ * - capability packages are peers (one shared copy from the host; optional only when
+ *   `zhin.js` provides them, see {@link isHostProvidedFeature}),
  *   duplicated in devDependencies so tests/tsc work standalone;
  * - npm gets JavaScript: `zhin.entry` is `./plugin.js` (the runtime falls back
  *   to `plugin.ts` in a local workspace); `src/` builds to `lib/` with `.d.ts`,
@@ -365,7 +380,7 @@ export function createPluginManifest(input: PluginManifestInput): Record<string,
   }
   for (const name of capabilities) {
     peerDependencies[name] = peerRanges[name];
-    peerDependenciesMeta[name] = { optional: true };
+    if (isHostProvidedFeature(name)) peerDependenciesMeta[name] = { optional: true };
     devDependencies[name] = devRanges[name];
   }
 

@@ -135,30 +135,26 @@ describe('weixin-ilink console workbench UI', () => {
 
     expect(normalizeWeixinStatus({}).configured).toEqual([]);
     expect(normalizeWeixinDrift(null)).toEqual({
-      inSync: true,
       canImport: false,
       canWriteback: false,
       entries: [],
     });
     expect(normalizeWeixinDrift({})).toEqual({
-      inSync: true,
       canImport: false,
       canWriteback: false,
       entries: [],
     });
 
     const drift = normalizeWeixinDrift({
-      inSync: false,
       configPath: 'zhin.config.yml',
       canImport: true,
       canWriteback: true,
       entries: [
-        { id: 'bot-a', kind: 'changed', fields: ['logLevel', 'commandPrefix'] },
+        { id: 'bot-a', kind: 'changed', fields: [{ path: 'logLevel', sensitive: false }, { path: 'commandPrefix', sensitive: false }] },
         { id: '', kind: 'changed' },
       ],
     });
     expect(drift).toEqual({
-      inSync: false,
       configPath: 'zhin.config.yml',
       canImport: true,
       canWriteback: true,

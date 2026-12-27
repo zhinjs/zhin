@@ -79,6 +79,25 @@ describe('zhin setup (non-interactive)', () => {
     expect(readState().steps).toMatchObject({ adapters: 'done' });
   });
 
+  it('-y --adapter asks for no credentials: they are left in .env, and a second run changes nothing', async () => {
+    const config = 'configVersion: 2\nplugins:\n  tg: "@zhin.js/adapter-telegram"\ntg:\n  endpoints:\n    - id: mine\n      token: ${TELEGRAM_TOKEN}\n';
+    fs.writeFileSync('zhin.config.yml', config);
+    fs.writeFileSync('.env', 'TELEGRAM_TOKEN=secret\nexport QQ_SECRET = kept\n');
+    const { setupCommand } = await load([]);
+    const prompt = vi.spyOn((await import('inquirer')).default, 'prompt').mockRejectedValue(new Error('prompted'));
+    await setupCommand.parseAsync(['node', 'zhin', '-y', '--adapter', 'telegram', '--adapter', 'qq', '--skip-ai']);
+    expect(prompt).not.toHaveBeenCalled();
+    const saved = yaml.parse(fs.readFileSync('zhin.config.yml', 'utf8'));
+    expect(saved.tg.endpoints).toEqual([{ id: 'mine', token: '${TELEGRAM_TOKEN}' }]);
+    expect(saved.plugins.telegram).toBeUndefined();
+    expect(readState().steps).toMatchObject({ adapters: 'done' });
+    expect(saved.plugins.qq).toBe('@zhin.js/adapter-qq');
+    const env = fs.readFileSync('.env', 'utf8');
+    expect(env).toContain('TELEGRAM_TOKEN=secret');
+    expect(env.match(/QQ_SECRET/gu)).toHaveLength(1);
+    expect(env).toMatch(/^QQ_APP_ID=(?:""|'')?$/mu);
+  });
+
   it('--enable-ai --skip-adapters --install installs allowlisted AI packages through the service', async () => {
     const calls: string[][] = [];
     const { setupCommand, output } = await load(calls);
@@ -90,6 +109,31 @@ describe('zhin setup (non-interactive)', () => {
     expect(calls.every(call => call[0] === 'add')).toBe(true);
     expect(output.some(line => line.startsWith('✓ @zhin.js/agent'))).toBe(true);
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it('--enable-ai keeps the database the project uses, and its ai settings', async () => {
+    const file = path.join(tmp, 'zhin.config.yml');
+    const run = async () => {
+      vi.resetModules();
+      const { setupCommand } = await load([]);
+      await setupCommand.parseAsync(['node', 'zhin', '-y', '--enable-ai']);
+      return yaml.parse(fs.readFileSync(file, 'utf8'));
+    };
+    // No `database`: the data is in the default .zhin/data.sqlite; naming another file would hide it.
+    expect(await run()).not.toHaveProperty('database');
+    for (const database of ['{ dialect: sqlite, filename: .zhin/data.sqlite }', '{ dialect: pg, host: "${DB_HOST}", database: bot }']) {
+      const source = `configVersion: 2\nplugins: {}\ndatabase: ${database}\nai: # mine\n  access: { mode: whitelist, users: ["1"] }\n`;
+      fs.writeFileSync(file, source);
+      await run();
+      expect(fs.readFileSync(file, 'utf8')).toBe(source);
+    }
+  });
+
+  it('--enable-ai adds the MCP SDK when the kept ai settings use MCP', async () => {
+    fs.writeFileSync(path.join(tmp, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\nai:\n  enabled: false\n  memoryMcp: true\n');
+    const { setupCommand } = await load([]);
+    await setupCommand.parseAsync(['node', 'zhin', '-y', '--enable-ai']);
+    expect(JSON.parse(fs.readFileSync(path.join(tmp, 'package.json'), 'utf8')).dependencies).toHaveProperty('@modelcontextprotocol/sdk');
   });
 
   it('reports a failed install with its rollback and sets a failing exit code', async () => {

@@ -11,8 +11,9 @@ import {
   createConvention,
   conventionTemplate,
   parseConventionName,
-  type AddKind,
+  type CreateKind,
 } from '../src/commands/create.js';
+import { checkZhinManifest } from '../src/plugin-check/manifest-checks.js';
 import { checkPluginSource } from '../src/plugin-check/source-checks.js';
 
 const cliPath = path.resolve(__dirname, '../lib/cli.js');
@@ -59,7 +60,7 @@ afterEach(() => {
 });
 
 describe('zhin create: convention files and manifest features', () => {
-  const cases: ReadonlyArray<{ kind: AddKind; name: string; file: string; feature: string; importFrom: string }> = [
+  const cases: ReadonlyArray<{ kind: CreateKind; name: string; file: string; feature: string; importFrom: string }> = [
     { kind: 'command', name: 'gh/issue', file: 'commands/gh/issue/index.ts', feature: '@zhin.js/command', importFrom: 'zhin.js/command' },
     { kind: 'middleware', name: 'audit', file: 'middlewares/audit/index.ts', feature: '@zhin.js/middleware', importFrom: 'zhin.js/middleware' },
     { kind: 'handler', name: 'message/receive', file: 'handlers/message/receive/index.ts', feature: '@zhin.js/handler', importFrom: 'zhin.js/handler' },
@@ -81,12 +82,15 @@ describe('zhin create: convention files and manifest features', () => {
     expect(features).toEqual([{ package: feature, api: '^1.0.0' }]);
     // Same policy as `zhin new`: the Runtime rejects features not declared as a dependency.
     expect(manifest.peerDependencies[feature]).toBe('workspace:^');
-    expect(manifest.peerDependenciesMeta[feature]).toEqual({ optional: true });
+    // zhin.js does not bring @zhin.js/tool: as an optional peer nobody would install it.
+    expect(manifest.peerDependenciesMeta[feature]).toEqual(kind === 'tool' ? undefined : { optional: true });
     expect(manifest.devDependencies[feature]).toBe('workspace:*');
 
     // The author-facing check accepts the result (no "feature not declared" warning).
     const problems = checkPluginSource(root, manifest);
     expect(problems.warnings.filter((warning) => warning.includes('zhin.features'))).toEqual([]);
+    checkZhinManifest(root, manifest, problems);
+    expect(problems.errors.filter((error) => error.includes('可选 peer'))).toEqual([]);
   });
 
   it('command reuses the existing feature and leaves package.json byte-for-byte unchanged', () => {
@@ -179,6 +183,86 @@ describe('zhin create: convention files and manifest features', () => {
     createConvention({ kind: 'handler', name: 'welcome', event: 'notice.receive', cwd: root });
     expect(fs.readFileSync(path.join(root, 'handlers/welcome/index.ts'), 'utf8')).toContain("event: 'notice.receive'");
   });
+
+  it('scaffolds schedule with @zhin.js/core#schedule optional peer', () => {
+    const result = createConvention({ kind: 'schedule', name: 'daily-report', cwd: root });
+    expect(result.file).toBe('schedules/daily-report/index.ts');
+    expect(result.files).toEqual(['schedules/daily-report/index.ts']);
+    const source = fs.readFileSync(path.join(root, result.file), 'utf8');
+    expect(source).toContain("from 'zhin.js/schedule'");
+    expect(source).toContain('export default schedule(');
+
+    const manifest = readManifest();
+    expect(manifest.zhin.features).toContainEqual({ package: '@zhin.js/core', feature: 'schedule', api: '^1.0.0' });
+    expect(manifest.peerDependencies['@zhin.js/core']).toBe('workspace:^');
+    expect(manifest.peerDependenciesMeta['@zhin.js/core']).toEqual({ optional: true });
+    expect(manifest.devDependencies['@zhin.js/core']).toBe('workspace:*');
+  });
+
+  it('scaffolds skill with SKILL.md and required @zhin.js/skill peer', () => {
+    const result = createConvention({ kind: 'skill', name: 'weather-helper', cwd: root });
+    expect(result.file).toBe('skills/weather-helper/SKILL.md');
+    expect(result.files).toEqual(['skills/weather-helper/SKILL.md']);
+    const content = fs.readFileSync(path.join(root, result.file), 'utf8');
+    expect(content).toContain('name: weather-helper');
+    expect(content).toContain('# weather-helper');
+
+    const manifest = readManifest();
+    expect(manifest.zhin.features).toContainEqual({ package: '@zhin.js/skill', api: '^1.0.0' });
+    expect(manifest.peerDependencies['@zhin.js/skill']).toBe('workspace:^');
+    expect(manifest.peerDependenciesMeta['@zhin.js/skill']).toBeUndefined();
+    expect(manifest.devDependencies['@zhin.js/skill']).toBe('workspace:*');
+  });
+
+  it('scaffolds multi-file agent with optional @zhin.js/agent peer and atomic existence check', () => {
+    const result = createConvention({ kind: 'agent', name: 'reviewer', cwd: root });
+    expect(result.file).toBe('agents/reviewer/agent.json');
+    expect(result.files).toEqual([
+      'agents/reviewer/agent.json',
+      'agents/reviewer/system.md',
+      'agents/reviewer/boundaries.md',
+      'agents/reviewer/conventions.md',
+    ]);
+    const agentJson = JSON.parse(fs.readFileSync(path.join(root, 'agents/reviewer/agent.json'), 'utf8'));
+    expect(agentJson).toMatchObject({
+      name: 'reviewer',
+      entry_points: ['system.md', 'boundaries.md', 'conventions.md'],
+    });
+    expect(fs.readFileSync(path.join(root, 'agents/reviewer/system.md'), 'utf8')).toContain('# reviewer');
+    expect(fs.readFileSync(path.join(root, 'agents/reviewer/boundaries.md'), 'utf8')).toContain('# Boundaries');
+    expect(fs.readFileSync(path.join(root, 'agents/reviewer/conventions.md'), 'utf8')).toContain('# Conventions');
+
+    const manifest = readManifest();
+    expect(manifest.zhin.features).toContainEqual({
+      package: '@zhin.js/agent',
+      feature: 'agent',
+      api: '^1.0.0',
+      optional: true,
+    });
+    expect(manifest.peerDependencies['@zhin.js/agent']).toBe('workspace:^');
+    expect(manifest.peerDependenciesMeta['@zhin.js/agent']).toEqual({ optional: true });
+    expect(manifest.devDependencies['@zhin.js/agent']).toBe('workspace:*');
+
+    const problems = checkPluginSource(root, manifest);
+    checkZhinManifest(root, manifest, problems);
+    expect(problems.errors.filter((error) => error.includes('可选 peer'))).toEqual([]);
+  });
+
+  it('refuses multi-file agent atomically when any target file already exists unless --force', () => {
+    const partialDir = path.join(root, 'agents', 'planner');
+    fs.mkdirSync(partialDir, { recursive: true });
+    fs.writeFileSync(path.join(partialDir, 'system.md'), '# custom\n');
+
+    expect(() => createConvention({ kind: 'agent', name: 'planner', cwd: root })).toThrow(/agents\/planner\/system\.md.*已存在.*--force/u);
+    expect(fs.existsSync(path.join(partialDir, 'agent.json'))).toBe(false);
+    expect(fs.existsSync(path.join(partialDir, 'boundaries.md'))).toBe(false);
+    expect(fs.readFileSync(path.join(partialDir, 'system.md'), 'utf8')).toBe('# custom\n');
+
+    const forced = createConvention({ kind: 'agent', name: 'planner', cwd: root, force: true });
+    expect(forced.overwritten).toBe(true);
+    expect(fs.existsSync(path.join(partialDir, 'agent.json'))).toBe(true);
+    expect(fs.readFileSync(path.join(partialDir, 'system.md'), 'utf8')).toContain('# planner');
+  });
 });
 
 describe('zhin create: refusals', () => {
@@ -237,7 +321,7 @@ describe('zhin create: refusals', () => {
 });
 
 describe('zhin create: templates', () => {
-  const samples: ReadonlyArray<[AddKind, string, { event?: string }?]> = [
+  const samples: ReadonlyArray<[CreateKind, string, { event?: string }?]> = [
     ['command', 'gh/issue'],
     ['command', 'echo/[text]'],
     ['command', 'echo/[my-text]'],
@@ -246,6 +330,7 @@ describe('zhin create: templates', () => {
     ['handler', 'custom', { event: 'custom.event' }],
     ['tool', 'lookup'],
     ['component', 'status-card'],
+    ['schedule', 'daily-report'],
   ];
 
   it.each(samples)('%s %s parses as TypeScript', (kind, name, extra) => {
@@ -265,7 +350,7 @@ describe('zhin create: templates', () => {
   });
 
   it('lists every kind once', () => {
-    expect([...CREATE_KINDS]).toEqual(['command', 'middleware', 'handler', 'tool', 'component']);
+    expect([...CREATE_KINDS]).toEqual(['command', 'middleware', 'handler', 'tool', 'component', 'schedule', 'skill', 'agent']);
   });
 });
 

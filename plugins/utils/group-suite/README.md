@@ -82,11 +82,11 @@ group-suite:
 
 | 指令/能力 | 说明 |
 |---|---|
-| `checkin` / `mypoints` / `rank` | 签到、积分与排行 |
+| `checkin` / `mypoints` / `rank` | 签到、积分与排行；签到成功回复图卡（头像、今天第几个、积分与连续天数），没有渲染服务或平台不支持图片时是文字 |
 | `checkin do` / `签到` · `checkin streak` · `checkin rank` | 兼容别名：分别等同 `checkin`、`mypoints`、`rank`，方便从 `checkin <子命令>` 风格的本地签到插件迁移 |
 | `积分` / `我的积分` · `积分排行` / `排行榜` | 中文别名：分别等同 `mypoints`、`rank`（回复里出现的词都能直接当命令用）。单独的「排行」留给游戏大厅（`@zhin.js/plugin-game-hub` 的游戏排行），积分排行请用「积分排行」「排行榜」或 `rank` |
-| `stats` / `stats-week` / `stats-rank` / `mystats` | 消息统计 |
-| `stats-card` | 当日统计 HTML 图卡；没有渲染服务时走统一文本降级 |
+| `stats` / `stats-week` / `stats-rank` / `mystats` | 消息统计；中文别名依次为 `今日发言` / `本周发言` / `话唠排行` / `我的发言` |
+| `stats-card` / `群统计` | 当日统计 HTML 图卡；没有渲染服务时走统一文本降级 |
 | `teach` / `teach-regex` / `teach-list` / `forget` | 群问答（整句匹配）与管理，见下方「两套自动回复」 |
 | `keyword-add <keyword> <reply...>` / `keyword-list` / `keyword-remove <keyword>` | 当前群关键词回复（包含匹配），见下方「两套自动回复」 |
 | `welcomeMessage` | 当前群增加成员时欢迎，默认关闭，只在设置非空文本后发送 |
@@ -143,7 +143,7 @@ group-suite:
 
 持有 `group-suite:read` 的 Console 账号能在页面上看到各群的关键词问答规则，包括持久关键词（`keyword-add`）的回复内容，与 `teach` 问答表的可见范围相同；只授予需要查看这些内容的角色。
 
-关键词与问答修改命令要求群主、管理员、master 或 trusted；普通成员不能修改。查询命令仍按其
+关键词与问答修改命令要求 zhin 聊天角色 `trusted` 及以上（`owner` / `admin` / `trusted`）；平台群主、管理员不会自动具备，需要先被授予。没有角色的人在群里发送这些命令时，机器人不回复。查询命令仍按其
 各自公开 permit 执行。Tool 保持既有审批策略，命令角色判断不能替代 Tool 审批或平台权限。
 欢迎通过 `outboundMessageToken` 走统一发送链路，投递失败/未知会报错，不盲目重试。
 `stats-card` 是 HTML 图片/文本展示，不是平台原生 `card` 载荷。

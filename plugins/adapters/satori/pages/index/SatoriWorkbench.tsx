@@ -62,6 +62,7 @@ import {
   copyTextToClipboard,
   createEditSatoriForm,
   createEmptySatoriForm,
+  defaultSatoriHeartbeat,
   fetchSatoriDrift,
   fetchSatoriEndpoints,
   fetchSatoriStatus,
@@ -137,6 +138,8 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
+const POLL_INTERVAL_MS = 8_000;
+
 export function SatoriWorkbench({
   initialStatus,
   initialEndpoints,
@@ -150,7 +153,7 @@ export function SatoriWorkbench({
   initialStageTab,
 }: SatoriWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
-  const locale: ConsoleLocale = localeOverride ?? initialLocale ?? detectedLocale;
+  const locale = (localeOverride ?? initialLocale ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = SATORI_WORKBENCH_MESSAGES[locale];
 
   const hasInitialSnapshot = initialStatus !== undefined
@@ -233,6 +236,15 @@ export function SatoriWorkbench({
     if (!hasInitialSnapshot) {
       void refreshAll(undefined, { silent: true });
     }
+  }, [hasInitialSnapshot, refreshAll]);
+
+  // Connections come up (and drop) on their own; keep the cards current without a click.
+  useEffect(() => {
+    if (hasInitialSnapshot) return;
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) void refreshAll(undefined, { silent: true });
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
   }, [hasInitialSnapshot, refreshAll]);
 
   const rows = useMemo(
@@ -705,7 +717,7 @@ export function SatoriWorkbench({
               {
                 key: 'heartbeat',
                 label: msg.fieldHeartbeat,
-                value: <CodeText>{`${selectedAccount.heartbeatInterval || defaultHeartbeat} ms`}</CodeText>,
+                value: <CodeText>{`${selectedAccount.heartbeatInterval || defaultSatoriHeartbeat(status)} ms`}</CodeText>,
               },
             ]
           : [

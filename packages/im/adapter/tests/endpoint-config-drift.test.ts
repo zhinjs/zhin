@@ -552,4 +552,78 @@ describe('ADR 0069: import-and-clear and empty-block single source of truth', ()
     expect(ro.repository.state.get(ro.slot.id)!.endpoints.some(e => e.endpointId === 'ro-bot')).toBe(true);
     expect([...warn.mock.calls, ...log.mock.calls].flat().join('\n')).toContain('endpoint_import_clear_skipped');
   });
+
+  describe('imported accounts cleared from the file are not drift', () => {
+    /** Removes the entries like the Host source: the `endpoints` key goes with the last one. */
+    const clearing = (configFile: ConfigFile) => {
+      configFile.clearImportedEndpoints = async (_owner, ids, expectedRevision) => {
+        if (expectedRevision !== configFile.revision) return { cleared: false, reason: 'conflict' };
+        const { endpoints, ...rest } = configFile.block ?? {};
+        const remaining = (endpoints as Array<{ id: string }>).filter(entry => !ids.includes(entry.id));
+        configFile.block = remaining.length ? { ...rest, endpoints: remaining } : rest;
+        configFile.revision = `r${Number(configFile.revision.slice(1)) + 1}`;
+        return { cleared: true, revision: configFile.revision };
+      };
+    };
+    const divergences = async (adapter: StubAdapter) => (await adapter.configDrift()).entries
+      .filter(isEndpointConfigDivergence).map(entry => [entry.id, entry.kind]);
+
+    it('for a new account and for one already saved, while other accounts stay in the file', async () => {
+      const { adapter, configFile } = await fixture({ saved: [saved('old', {}), saved('again', {})],
+        block: { endpoints: [{ id: 'old' }, { id: 'again', mode: 'ws' }, { id: 'new', secret: '${NEW_SECRET}' }] } });
+      clearing(configFile);
+      await adapter.importConfigured('new', 1);
+      await adapter.importConfigured('again', 2);
+      expect(configFile.block?.endpoints).toEqual([{ id: 'old' }]);
+      expect(await divergences(adapter)).toEqual([]);
+
+      // The account the user removes from the file is still reported.
+      configFile.block = { endpoints: [] };
+      expect(await divergences(adapter)).toEqual([['old', 'snapshot_only']]);
+    });
+
+    it('is not logged as drift after a restart', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const first = await fixture({ saved: [saved('old', {})], block: { endpoints: [{ id: 'old' }, { id: 'new' }] } });
+      clearing(first.configFile);
+      await first.adapter.importConfigured('new', 1);
+      // The first start rightly logged `new` as not imported yet; only the restart matters here.
+      warn.mockClear();
+      log.mockClear();
+      const restarted = await fixture({ saved: first.repository.state.get(first.slot.id)!.endpoints, block: first.configFile.block });
+      expect(await divergences(restarted.adapter)).toEqual([]);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect([...warn.mock.calls, ...log.mock.calls].flat().join('\n')).not.toContain('endpoint_config_drift');
+    });
+
+    it('for startup seeds cleared by the first commit, once the file lists a new account', async () => {
+      const { adapter, repository, slot, configFile } = await fixture({ block: {} });
+      clearing(configFile);
+      await adapter.add(null, { endpointId: 'extra', config: {} });
+      await vi.waitFor(() => expect(configFile.block).toEqual({}));
+      expect(repository.state.get(slot.id)!.endpoints.length).toBeGreaterThan(1);
+      configFile.block = { endpoints: [{ id: 'later' }] };
+      expect(await divergences(adapter)).toEqual([['later', 'config_only']]);
+    });
+
+    it('also when the file could not be cleared and the leftover entry is deleted by hand', async () => {
+      const { adapter, configFile } = await fixture({ saved: [saved('old', {})], block: { endpoints: [{ id: 'old' }, { id: 'new' }] } });
+      configFile.clearImportedEndpoints = async () => ({ cleared: false, reason: 'backup-failed: EROFS' });
+      await adapter.importConfigured('new', 1);
+      expect((await adapter.configDrift()).entries).toEqual([]);
+      configFile.block = { endpoints: [{ id: 'old' }] };
+      expect(await divergences(adapter)).toEqual([]);
+    });
+
+    it('but written back and then removed from the file is drift again', async () => {
+      const { adapter, configFile } = await fixture({ saved: [saved('old', {})], block: { endpoints: [{ id: 'old' }, { id: 'new' }] } });
+      clearing(configFile);
+      await adapter.importConfigured('new', 1);
+      await adapter.writeBackConfigured(['new']);
+      expect(await divergences(adapter)).toEqual([]);
+      configFile.block = { endpoints: [{ id: 'old' }] };
+      expect(await divergences(adapter)).toEqual([['new', 'snapshot_only']]);
+    });
+  });
 });

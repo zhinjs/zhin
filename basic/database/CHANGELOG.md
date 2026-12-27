@@ -1,5 +1,25 @@
 # @zhin.js/database
 
+## 1.2.15
+
+### Patch Changes
+
+- 5d202a0: fix(database): several instances starting together on one empty PostgreSQL database no longer fail on tables another instance is creating, nor on a new SQLite file another process is creating; instances upgrading together no longer fail on added columns, repaired auto-increment columns or renamed plugin tables another instance has just migrated; MariaDB snapshot write conflicts (`ER_CHECKREAD`, on by default in 11.8) are retried like deadlocks, so they no longer fail a start either
+- f6ddaef: 修正 README 里照着做会出错的说明：平台群主、管理员要先被授予 zhin 聊天角色；手动安装 AI 要声明 `@zhin.js/tool`；功能覆盖存在项目数据库里，不再写进配置文件的 `overrides`；示例配置改为 `configVersion: 2`；数据库列类型改为实际支持的名称。
+
+## 1.2.14
+
+### Patch Changes
+
+- d6f6d7c: feat(ai): price every model request, split the spend by customer and refuse requests past `ai.budget` limits; the ledger lives in the project database, so several instances share one limit; scheduled jobs in a SQL database now keep the chat they were created in, so a due run also re-reads the creator's current role as documented
+
+## 1.2.13
+
+### Patch Changes
+
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+
 ## 1.2.12
 
 ### Patch Changes

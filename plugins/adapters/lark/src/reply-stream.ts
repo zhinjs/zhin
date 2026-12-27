@@ -1,5 +1,6 @@
 import { EndpointDeliveryError } from '@zhin.js/im';
 import type { EndpointMessageStream, EndpointStreamRequest, EndpointStreamAcknowledgement } from 'zhin.js/adapter';
+import { literalLarkText, withoutLarkBroadcast } from './mention-text.js';
 import type { LarkApiResponse } from './protocol.js';
 
 export interface LarkStreamRequestOptions {
@@ -38,7 +39,7 @@ export function openLarkReplyStream(request: EndpointStreamRequest, send: Reques
   let lastAcknowledgement: EndpointStreamAcknowledgement | undefined;
   const acknowledge = (): EndpointStreamAcknowledgement => lastAcknowledgement = Object.freeze({ status: messageId ? 'sent' : 'buffered',
     ...(messageId ? { messageId } : {}), acceptedText, ...(exhausted ? { exhausted: true } : {}) });
-  const bodyText = (text: string) => request.format === 'markdown' ? text : text.replace(/[\\`*_{}[\]()#+.!|>~-]/g, '\\$&');
+  const bodyText = (text: string) => request.format === 'markdown' ? withoutLarkBroadcast(text) : literalLarkText(text).replace(/[\\`*_{}[\]()#+.!|>~-]/g, '\\$&');
   const assertActive = () => {
     if (cancelled || request.signal?.aborted) throw new EndpointDeliveryError('stream_cancelled', 'Lark stream was cancelled before submission', 'not_sent');
   };
@@ -66,7 +67,8 @@ export function openLarkReplyStream(request: EndpointStreamRequest, send: Reques
         if (!cardId) throw new Error('CardKit returned no card ID');
       } catch (error) {
         // A card resource may exist, but no chat-message request has been attempted.
-        failure = new EndpointDeliveryError('stream_resource_unavailable', 'Lark streaming card could not be prepared', 'not_sent', { cause: error });
+        failure = isUnreachable(error) ? error
+          : new EndpointDeliveryError('stream_resource_unavailable', 'Lark streaming card could not be prepared', 'not_sent', { cause: error });
         throw failure;
       }
     }
@@ -96,7 +98,7 @@ export function openLarkReplyStream(request: EndpointStreamRequest, send: Reques
         exhausted = true; platformClosed = code === 200850;
         return acknowledge();
       }
-      failure = streamFailure(error); throw failure;
+      failure = streamFailure(error, messageId !== undefined); throw failure;
     }
   };
   return {
@@ -110,7 +112,7 @@ export function openLarkReplyStream(request: EndpointStreamRequest, send: Reques
           settings: JSON.stringify({ config: { streaming_mode: false } }), sequence: ++sequence,
         }); } catch (error) {
           if (rejectedPlatformCode(error) === 200850) { platformClosed = true; exhausted = true; }
-          else { failure = streamFailure(error); throw failure; }
+          else { failure = streamFailure(error, messageId !== undefined); throw failure; }
         }
       }
       finished = true; return acknowledge();
@@ -124,7 +126,12 @@ function rejectedPlatformCode(error: unknown): number | undefined {
     && typeof error.platformCode === 'number' ? error.platformCode : undefined;
 }
 
-function streamFailure(error: unknown): EndpointDeliveryError {
-  return error instanceof EndpointDeliveryError ? error
+function isUnreachable(error: unknown): error is EndpointDeliveryError {
+  return error instanceof EndpointDeliveryError && error.code === 'endpoint_disconnected';
+}
+
+/** Once the card is in the chat, a later request that never left cannot make the reply unsent. */
+function streamFailure(error: unknown, published: boolean): EndpointDeliveryError {
+  return error instanceof EndpointDeliveryError && !(published && isUnreachable(error)) ? error
     : new EndpointDeliveryError('delivery_unconfirmed', 'Lark stream update outcome is unknown', 'unknown', { cause: error });
 }

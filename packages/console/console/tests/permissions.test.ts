@@ -302,6 +302,9 @@ describe('conversation level and chat roles (ADR 0055 / 0056)', () => {
     expect(allowed('feature.set-enabled', { level: 'conversation', key: 'qq/bot-2/group:1' })).toBe(false);
     expect(allowed('chat-roles.grant', { level: 'conversation', key: 'qq/bot-1/private:x' })).toBe(true);
     expect(allowed('chat-roles.grant', { level: 'adapter', key: 'qq' })).toBe(false);
+    for (const type of Object.values(protocol.CHAT_BLOCKS_RPC)) expect(protocol.CONSOLE_RPC_PERMISSIONS[type], type).toBe('iam.manage');
+    expect(allowed('chat-blocks.add', { level: 'endpoint', key: 'qq/bot-1' })).toBe(true);
+    expect(allowed('chat-blocks.add', { level: 'global' })).toBe(false);
     expect(allowed('iam.users.create', { adapter: 'qq', endpointKey: 'bot-1' })).toBe(false);
   });
 

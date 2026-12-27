@@ -1,6 +1,6 @@
 # Message Template Placeholders
 
-Text a plugin sends (`message.$reply('…')`, `outboundMessageToken.send(...)`, a command's return value, a `{ type: 'text' }` segment) goes through one template pass on the way out: each `${expr}` is filled or evaluated against the conversation, account, and read-only context for that send. Every plugin can use it, and plugin-configured text (such as `group-suite`'s welcome message and taught answers) as well as [persistent scheduled tasks in `template` mode](../ai/agent.md#schedule-execution-modes) get it once handed to the outbound chain.
+Text a plugin sends (`message.$reply('…')`, `outboundMessageToken.send(...)`, a command's return value, a `{ type: 'text' }` segment) goes through one template pass on the way out: each `${expr}` is filled or evaluated against the conversation, account, and read-only context for that send. Plugins use it by default, except those that declare `messageTemplates: false` (see [Evaluation and safety rules](#rules)); it also covers plugin-configured text (such as `group-suite`'s welcome message and taught answers) as well as [persistent scheduled tasks in `template` mode](../ai/agent.md#schedule-execution-modes), once handed to the outbound chain.
 
 ```text
 Welcome ${sender.name || 'friend'}! Send ${bot.menu} to see what I can do, ${command.checkin} to check in
@@ -47,7 +47,18 @@ Unsupported syntax, unknown/missing paths, or results that evaluate to `null` / 
 
 - **One pass**: substituted values are never scanned again. User-controlled values (nicknames, message text, regex captures) are data: a new member whose nickname is `${bot.menu}` is welcomed with a literal `${bot.menu}`.
 - **Only authored text is expanded**: text written in plugin code or operator configuration is the template. Data passed in `incoming` (`sender`, `message`) is only ever a filled-in value, and `${…}` inside content marked as coming from an untrusted source (`untrustedContent(...)`: Agent model output, regex captures in taught answers, nicknames and group names in the Agent join welcome) is left alone.
-- **Quote user content in its own part**: a plugin that copies stored user content (taught pairs, keywords, nicknames, user input quoted in an error) into its own reply must send each copied value as a separate `untrustedContent(...)` part; otherwise the whole text is a template, and after teaching `hi|hi ${sender.name}` the confirmation reads "hi Admin". Only the plugin's own wording stays in the template text:
+- **Turn it off for plugins that need no placeholders**: with `messageTemplates: false` in `definePlugin()`, all text this plugin sends (command return values, `$reply`, proactive sends, its components) goes out as written, with no per-value marking. Recommended for any plugin whose replies carry user input or text from external services; every official plugin except `group-suite` has it off:
+
+  ```ts
+  export default definePlugin({
+    name: 'my-plugin',
+    messageTemplates: false,
+  });
+  ```
+
+- **Framework notices are sent as written**: command errors, `UserFacingError` text, menu notices, the Agent's placeholder and failure replies, and scheduled task output outside `template` mode are never expanded. Schedule templates and join welcomes written by the operator always are, whatever the project's root plugin declares in `messageTemplates`.
+- **Text written by outbound middleware is not expanded**: middleware receives the already expanded message, and text it puts in goes out as written; only components it adds are rendered.
+- **Quote user content in its own part** (plugins that keep templates on): a plugin that copies stored user content (taught pairs, keywords, nicknames, user input quoted in an error) into its own reply must send each copied value as a separate `untrustedContent(...)` part; otherwise the whole text is a template, and after teaching `hi|hi ${sender.name}` the confirmation reads "hi Admin". Only the plugin's own wording stays in the template text:
 
   ```ts
   import { untrustedContent } from '@zhin.js/core/runtime';

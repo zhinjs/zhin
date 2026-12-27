@@ -198,6 +198,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
@@ -231,6 +232,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
@@ -254,6 +256,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
@@ -277,6 +280,7 @@ jobs:
         run: >-
           pnpm exec vitest run
           basic/database/tests/live-dialects.test.ts
+          basic/database/tests/concurrent-start.live.test.ts
           basic/database/tests/console-credential.live.test.ts
           packages/host/gateway/tests/iam/legacy-import.live.test.ts
           packages/im/zhin/tests/instance/database-gateway-isolation.live.test.ts
@@ -423,6 +427,11 @@ jobs:
       - name: verify Windows build failure handling
         if: ${{ runner.os == 'Windows' }}
         run: pnpm exec vitest run scripts/ci/build-windows.test.ts
+
+      # The runner's TEMP is an 8.3 short path (C:\Users\RUNNER~1\...), which Linux cannot reproduce.
+      - name: verify package roots under Windows short paths
+        if: ${{ runner.os == 'Windows' }}
+        run: pnpm exec vitest run packages/im/runtime/tests/package-resolver-loader-path.test.ts
 
       - name: build packages (Windows)
         if: ${{ runner.os == 'Windows' }}

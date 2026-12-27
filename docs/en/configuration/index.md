@@ -197,6 +197,7 @@ An `env://…` value in an ordinary configuration field is not expanded and stay
 | `configVersion` | number | Must be 2 |
 | `plugins` | object | Instance alias to package mapping |
 | `disable_plugins` | string[] | Disabled aliases; values are retained |
+| `required_plugins` | string[] | Instances the bot must not run without: when one fails, the start fails. See [plugins that fail to start](../operations/production.md#plugin-quarantine) |
 | `<instanceKey>` | object | Business configuration of a declared instance |
 
 ## http
@@ -419,7 +420,23 @@ a2a:
       - actor: remote-reviewer          # the name local Agents list under contacts
         url: https://agents.example.com/a2a/mailbox
         secret: ${A2A_MAILBOX_SECRET}   # optional, overrides the global secret
+        token: ${REMOTE_A2A_TOKEN}      # Bearer the peer accepts, recommended
 ```
+
+The receiver checks both the Bearer and the signature. The Bearer may be either credential above (`a2a.token`, or a Console API token with `a2a.access`) or the receiver's own `a2a.mailbox.secret`; the signature is always verified against `a2a.mailbox.secret`. While `peers[].token` is unset, the signing secret itself is sent as the Bearer and startup logs a warning, so give every peer a token. Upgrade the receiver first: older versions accept only their own `a2a.mailbox.secret` and answer 401 to a `token`.
+
+An envelope is accepted once, and only within five minutes of the receiver's clock, so keep the hosts' clocks in sync. Replay records are kept in `.zhin/a2a-mailbox-nonces` and survive hot reloads and restarts; while the file cannot be written, a warning is logged and they are kept in memory only.
+
+Each envelope also names the host it is addressed to; an envelope addressed to one host is not valid on another, even when both use the same `secret`. This needs no configuration; the first contact with a host (and the first after it restarts) takes one extra round trip. Old and new versions interoperate, but older versions neither name the receiver nor check it, so upgrade every host that shares a `secret`. An envelope without a named receiver is reported in the log once.
+
+The receiver runs the turn within the grant in the Mail. The Agent runtime enforces it; nothing is left to the model:
+
+- Tools: only the tools listed in the Authority's `tools` exist in the turn; any other is neither visible nor callable. When the sender declares no `authorityCeiling` for this remote Agent, it is granted no tool at all.
+- `modelCalls`, `tokens`: every model request is set aside before it is sent. One that does not fit is not sent, the turn ends as out of budget, and the Mail is answered `rejected`. The amount set aside is the input plus at most 4096 output tokens, so a very long last answer can exceed the grant slightly.
+- `sideEffects`: calls of tools that are not read-only; further calls are denied once they are used up. MCP tools always count, even when the upstream marks them read-only.
+- `wallMs`: the turn is cancelled when the time is over. A grant with 0 `modelCalls`, `tokens` or `wallMs` never starts.
+
+These limits only narrow: the receiver's own roles, `networkPolicy` and [`ai.budget`](../ai/agent.md#ai-budget) still apply. The regular A2A endpoint applies `X-Zhin-Authority-Ceiling` and `X-Zhin-Remaining-Budget` (or the same fields in the message metadata) the same way; an ordinary A2A client that sends neither is unaffected.
 
 `a2a.workroomCallbacks` and `a2a.workroomRemoteExecutors` were removed with ADR 0048; startup fails if either is present. See [Configuration Fields (Generated)](./generated.md) for the field list.
 
@@ -613,7 +630,7 @@ When the two differ:
 
 - startup (and a reload triggered by a configuration change) logs one `endpoint_config_drift` warning with the account ids and kinds of difference, never field values;
 - the Console attention inbox shows "Accounts … in the configuration file differ from the saved ones" per adapter instance, in three groups: **only in the configuration file** (not running), **only in the saved accounts** (not in the configuration file; they still run as saved — if you removed them on purpose, delete them on the accounts page, or write them back to the configuration file), **configured differently**;
-- **an account added in the Console is not a difference**: it was never in the configuration file and, once the saved accounts are the authority, it simply runs; it is left out of the startup warning, the attention inbox, `zhin status` and `zhin doctor`. The drift endpoint still lists it as `snapshot_only` with `origin: "console"`, so it can be written back. An account that came from the file (the first seed, or "Import from configuration", which drops the mark) and is later deleted from it is still a difference; "Write back to configuration" drops the mark of the accounts it writes as well (a failed write-back keeps it), so a Console account that was written back and is later deleted from the file is a difference too. Accounts an older version added in the Console carry no such mark and still show under "only in the saved accounts"; they run as saved. If you removed one from the file on purpose, delete it on the accounts page; otherwise you can write it back to the configuration file;
+- **an account added in the Console, or imported from the configuration file (the first seed or "Import from configuration"), is not a difference**: the former was never in the file, the latter is cleared from it after the import, and both simply run as saved; they are left out of the startup warning, the attention inbox, `zhin status` and `zhin doctor`. The drift endpoint still lists it as `snapshot_only` with `origin: "console"`, so it can be written back. When the file could not be cleared after an import (a read-only mount, for example), deleting the leftover entry by hand finishes the cleanup: the account keeps running and is not a difference; to stop it, delete it on the accounts page. "Write back to configuration" drops the mark of the accounts it writes (a failed write-back keeps it), so an account that was written back and is later deleted from the file is still a difference. Accounts an older version added or imported carry no such mark and still show under "only in the saved accounts"; they run as saved. If you removed one from the file on purpose, delete it on the accounts page; otherwise you can write it back to the configuration file;
 - the accounts page resolves each account:
   - **Import from configuration** (`plugin.<instance>.endpoint-import`, optionally starting it): writes that YAML account into the saved accounts. `${VAR}` references are saved as references and resolved against the current environment only when the account starts; the database never stores the resolved value. An existing account with that id takes the YAML configuration (its identity is kept). When the YAML entry's identity fields (the platform's declared account identity, such as a bot uin or appid) differ from the saved account, the import is **refused** — that is another platform account: replace the account, or delete it and import again. Imported configuration is validated and prepared by the adapter like an add or update. The call must carry `expectedRevision` (the account list revision; a missing one is rejected). Importing an account that is not saved yet adds an account and needs `endpoint.manage` at the adapter level (a binding to one account is not enough);
   - **Write back to the configuration file** (`plugin.<instance>.endpoint-writeback`): writes saved accounts into the YAML `endpoints`. Credential fields are written only as `${VAR}` references; a credential value is never written into the file:

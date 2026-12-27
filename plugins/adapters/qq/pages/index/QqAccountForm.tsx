@@ -12,7 +12,7 @@ import {
   SelectField,
   Switch,
 } from '@zhin.js/ui';
-import { SecretInput, useCurrentLocale } from '@zhin.js/client';
+import { SecretInput, getApiBase, useCurrentLocale } from '@zhin.js/client';
 import { IconCheck, IconCopy } from './icons.js';
 import { QQ_WORKBENCH_MESSAGES } from './messages.js';
 import {
@@ -95,11 +95,11 @@ export function QqAccountForm({
   replaceLabel,
   idPrefix,
 }: QqAccountFormProps) {
-  const locale = useCurrentLocale();
+  const locale = useCurrentLocale() === 'en' ? 'en' : 'zh-CN';
   const msg = QQ_WORKBENCH_MESSAGES[locale];
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = getApiBase();
   const webhookPreview = buildWebhookPreviewUrl(origin, values.webhookPath);
   const identityChanged = mode === 'edit' && (
     (originalId !== undefined && values.id.trim() !== originalId)

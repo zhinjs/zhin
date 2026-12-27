@@ -38,6 +38,18 @@ describe('Telegram private-chat drafts', () => {
     expect(calls[0].body).not.toHaveProperty('reply_parameters');
   });
 
+  it('confirms an unreachable reply as not sent only while no draft was accepted', async () => {
+    const offline = async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('dns'), { code: 'ENOTFOUND' }) }); };
+    const fresh = fixture(); fresh.fetch.mockImplementationOnce(offline);
+    const unsent = fresh.streaming.open({ conversation, format: 'text' })!;
+    await expect(unsent.write('first')).rejects.toMatchObject({ code: 'endpoint_disconnected', disposition: 'not_sent' });
+    const shown = fixture();
+    const stream = shown.streaming.open({ conversation, format: 'text' })!;
+    await stream.write('first');
+    shown.fetch.mockImplementationOnce(offline);
+    await expect(stream.finish('first second')).rejects.toMatchObject({ disposition: 'unknown' });
+  });
+
   it('uses one draft id for multiple preview revisions', async () => {
     const { streaming, calls } = fixture();
     const stream = streaming.open({ conversation, format: 'text' })!;

@@ -477,3 +477,11 @@ describe('Plugin Runtime kernel', () => {
     expect(disposed).toEqual([2, 1]);
   });
 });
+
+describe('definePlugin messageTemplates', () => {
+  it('keeps the declaration and refuses anything but a boolean', () => {
+    expect(definePlugin({ name: 'demo', messageTemplates: false }).messageTemplates).toBe(false);
+    expect(definePlugin({ name: 'demo' })).not.toHaveProperty('messageTemplates');
+    expect(() => definePlugin({ name: 'demo', messageTemplates: 'off' as never })).toThrow('Plugin messageTemplates must be a boolean');
+  });
+});

@@ -24,7 +24,7 @@ import {
 import type { ConsoleAuditEntry } from '@zhin.js/http';
 import { readFeatureConversationDeclaration, type JsonSchema, type RootResourceInstaller } from '@zhin.js/runtime';
 import { containsEnvironmentReference, dispatchFeatureConsoleRpc, type FeatureRpcContext, type FeatureRpcReply } from './console/module.js';
-import { AMBIENT_FEATURE_ID, AMBIENT_FEATURE_WORDS } from '@zhin.js/core/runtime';
+import { AMBIENT_FEATURE_ID, AMBIENT_FEATURE_WORDS, literalText } from '@zhin.js/core/runtime';
 import {
   chatRoleIncludes, chatScopeChain, isChatIdentity, isChatRole, isConfirmWord, resolveChatRoleMessageContext,
   type ChatIdentity, type ChatRole, type ChatRoleContext, type ChatRoleEntry, type ChatRoleSubjectFailure,
@@ -131,7 +131,7 @@ export class FeatureChatRefusal extends UserFacingError {
   }
 }
 
-const refuse = (reason: string, text: string): never => { throw new FeatureChatRefusal(text, reason); };
+export const refuse = (reason: string, text: string): never => { throw new FeatureChatRefusal(text, reason); };
 
 /** Runs `run`; a refusal comes back as its reply text (the exported string-returning executors). */
 async function replyText(run: () => Promise<string>): Promise<string> {
@@ -164,7 +164,7 @@ function featureTarget(word: string | undefined): string | undefined {
 }
 
 const LEVEL_MESSAGE = { conversation: 'levelConversation', endpoint: 'levelEndpoint', adapter: 'levelAdapter', global: 'levelGlobal' } as const;
-const levelName = (locale: Locale, level: FeatureConfigLevel) => messages(locale)(LEVEL_MESSAGE[level]);
+export const levelName = (locale: Locale, level: FeatureConfigLevel) => messages(locale)(LEVEL_MESSAGE[level]);
 
 function describeEntries(entries: readonly ChatRoleEntry[], locale: Locale): string {
   return entries.length
@@ -246,7 +246,7 @@ export function chatAllowedFields(schema: JsonSchema | undefined, level: Feature
   return level === 'conversation' ? declaration.selfServiceFields : declaration.chatAdminFields;
 }
 
-function levelPicker(word: string | undefined): FeatureConfigLevel | null {
+export function levelPicker(word: string | undefined): FeatureConfigLevel | null {
   if (word === undefined) return 'conversation';
   return LEVEL_WORDS[word.toLowerCase()] ?? null;
 }
@@ -356,7 +356,7 @@ export interface FeatureChatInput {
 }
 
 /** The resolved actor, or a refusal naming why there is none. */
-function requireActor(actor: FeatureChatInput['actor'], locale: Locale): FeatureChatActor {
+export function requireActor(actor: FeatureChatInput['actor'], locale: Locale): FeatureChatActor {
   if (actor && typeof actor === 'object') return actor;
   const reason = actor ?? 'no-conversation';
   return refuse(reason, featureChatActorFailureText(reason, locale));
@@ -799,8 +799,9 @@ export function installFeatureSelfService(options: InstallFeatureSelfServiceOpti
       const invocation = command.formatCommand(localPath);
       const actor = actorOf(command);
       try {
-        return await execute({ tokens: featureChatTokens(command), actor, locale: command.locale,
-          ...(clientAdapter ? { clientAdapter } : {}), ...(invocation ? { command: invocation } : {}) }, { ...options, pending });
+        // Plugin names, field values and display names in the reply are typed by users.
+        return literalText(await execute({ tokens: featureChatTokens(command), actor, locale: command.locale,
+          ...(clientAdapter ? { clientAdapter } : {}), ...(invocation ? { command: invocation } : {}) }, { ...options, pending }));
       } catch (error) {
         if (!(error instanceof FeatureChatRefusal) || !UNAUTHORIZED_REFUSALS.has(error.reason ?? '')) throw error;
         // Confirming another sender's global change: a sender who could make that change (global
@@ -813,12 +814,12 @@ export function installFeatureSelfService(options: InstallFeatureSelfServiceOpti
     };
     context.addFeature(commandFeatureId, 'feature', defineCommand({
       description: messages('zh-CN')('description'), descriptionI18n: { en: messages('en')('description') },
-      alias: ['功能'], preferredAliasI18n: { 'zh-CN': '功能' }, options: {},
+      alias: ['功能'], preferredAliasI18n: { 'zh-CN': '功能' }, menu: 'private', options: {},
       execute: (command: CommandContext) => run(command, runFeatureChat, 'feature'),
     }));
     context.addFeature(commandFeatureId, 'role', defineCommand({
       description: messages('zh-CN')('roleDescription'), descriptionI18n: { en: messages('en')('roleDescription') },
-      alias: ['角色'], preferredAliasI18n: { 'zh-CN': '角色' }, options: {},
+      alias: ['角色'], preferredAliasI18n: { 'zh-CN': '角色' }, menu: 'private', options: {},
       execute: (command: CommandContext) => run(command, runRoleChat, 'role'),
     }));
   };

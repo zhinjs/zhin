@@ -1,5 +1,95 @@
 # @zhin.js/adapter-onebot11
 
+## 1.1.68
+
+### Patch Changes
+
+- 6b4ef7a: 签到成功回复一张图卡：头像、今天第几个签到、这次得了多少积分、当前积分和连续天数。平台不支持图片或没有安装渲染器时，照旧回复文字。中文提示里的签到指令显示为「签到」，`checkin` 照常可用。
+
+  icqq 和 OneBot v11 适配器收到消息时带上发送者的 QQ 头像地址。
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/permission@1.3.18
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/client@1.5.25
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/skill@1.1.38
+
+## 1.1.67
+
+### Patch Changes
+
+- feccc90: fix(console): 回调地址用机器人自己的地址，不再用 Console 网站的域名；NapCat、OneBot、Milky、Satori 账号页状态自动刷新，反向连接写明正在等对方连过来，常见连接错误改成中文
+- feccc90: fix(adapter): QQ 被踢下线、access_token 不对时，账号会变成离线并写明原因（账号卡片、待处理、告警、`zhin status`、日志），重新登录后自动恢复；access_token 可以直接在网页上改；刚装好的适配器（`napcat: {}`）不再带一个坏账号；账号会记住登录的是哪个 QQ，停用后也不会被换成另一个；启动失败、正在重试的账号会发离线告警
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [feccc90]
+- Updated dependencies [5d202a0]
+- Updated dependencies [02deb8d]
+- Updated dependencies [dca4baf]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/client@1.5.24
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/http@1.9.6
+  - @zhin.js/permission@1.3.17
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
+## 1.1.66
+
+### Patch Changes
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/core@1.16.4
+  - @zhin.js/http@1.9.5
+  - @zhin.js/console@3.2.3
+  - @zhin.js/adapter@1.6.24
+  - @zhin.js/permission@1.3.16
+  - @zhin.js/skill@1.1.36
+  - @zhin.js/tool@1.1.41
+  - @zhin.js/client@1.5.23
+
+## 1.1.65
+
+### Patch Changes
+
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/http@1.9.4
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+  - @zhin.js/permission@1.3.15
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+  - @zhin.js/client@1.5.22
+
 ## 1.1.64
 
 ### Patch Changes

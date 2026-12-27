@@ -51,3 +51,21 @@ it.each(['reply', 'face'])('rejects unimplemented semantic segment %s before SMT
     expect(runtime.sendMail).not.toHaveBeenCalled();
   } finally { await runtime.close(); }
 });
+
+it('tells a mail server that was never reached from one that dropped the connection', async () => {
+  const cases = [
+    // nodemailer 10 shapes: a refused connection, a failed DNS lookup, a connection lost after DATA.
+    [Object.assign(new Error('connect ECONNREFUSED'), { code: 'ESOCKET', errno: -111, syscall: 'connect', command: 'CONN' }), 'endpoint_disconnected', false],
+    [Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'EDNS', errno: -3008, syscall: 'getaddrinfo', command: 'CONN' }), 'endpoint_disconnected', false],
+    [Object.assign(new Error('Connection closed unexpectedly'), { code: 'ECONNECTION', command: 'CONN' }), 'delivery_unconfirmed', true],
+  ] as const;
+  for (const [error, code, unknown] of cases) {
+    const runtime = await fixture(error);
+    try {
+      const receipt = await runtime.send();
+      expect(receipt.failure?.code).toBe(code);
+      expect(receipt.failure?.deliveryUnknown === true).toBe(unknown);
+      expect(runtime.sendMail).toHaveBeenCalledTimes(1);
+    } finally { await runtime.close(); }
+  }
+});

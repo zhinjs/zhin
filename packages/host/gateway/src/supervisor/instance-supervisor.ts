@@ -11,6 +11,7 @@ import {
   INSTANCE_BRIDGE_PROTOCOL_VERSION,
   INSTANCE_CHILD_ENV,
   IpcInstanceTransport,
+  PLUGIN_QUARANTINE_ENV,
   parseInstanceMessage,
   type IpcInstanceTransportOptions,
   type GatewayShutdownMessage,
@@ -19,6 +20,7 @@ import {
   type AlertSendPayload,
   type AlertSendResultPayload,
   type InstanceEndpointState,
+  type InstanceQuarantinedPlugin,
   type PluginApplyPayload,
   type PluginApplyResultPayload,
 } from '@zhin.js/http/bridge';
@@ -65,6 +67,8 @@ export interface InstanceStatus {
   readonly recentRestarts: number;
   /** Memory trend of the current instance process, once it sent a sample (#1250). */
   readonly memory?: InstanceMemoryStatus;
+  /** Plugins the running instance left out because they failed (ADR 0072); absent when none. */
+  readonly quarantined?: readonly InstanceQuarantinedPlugin[];
 }
 
 export interface InstanceSpawnSpec {
@@ -146,6 +150,8 @@ export interface InstanceSupervisorEvents {
   'memory-alert-cleared': [Readonly<{ alert: InstanceMemoryAlert; rss: number }>];
   /** Connection state of the running instance's bot accounts (`gateway.alerts`), as reported. */
   endpoints: [readonly InstanceEndpointState[]];
+  /** Plugins the running instance is without (ADR 0072): once it is ready and on every change. */
+  quarantine: [readonly InstanceQuarantinedPlugin[]];
 }
 
 export const DEFAULT_INSTANCE_READY_TIMEOUT_MS = 60_000;
@@ -236,6 +242,8 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
   /** `alert.send` requests waiting for their result, by id. */
   readonly #alertSends = new Map<string, { readonly child: ChildRecord; settle(result: InstanceAlertSendResult): void }>();
   readonly #memory: InstanceMemoryTrend;
+  /** Latest `quarantine` report of the current child. */
+  #quarantined: readonly InstanceQuarantinedPlugin[] = [];
 
   constructor(options: InstanceSupervisorOptions) {
     super();
@@ -264,6 +272,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       ...(this.#lastFailure ? { lastFailure: this.#lastFailure } : {}),
       recentRestarts: this.#recentRestarts(Date.now()).length,
       ...(memory ? { memory } : {}),
+      ...(child && this.#quarantined.length > 0 ? { quarantined: this.#quarantined } : {}),
     });
   }
 
@@ -430,6 +439,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     this.#ready = undefined;
     this.#generation = undefined;
     this.#startedAt = undefined;
+    this.#quarantined = [];
     this.#setState('starting');
     let processHandle: ChildProcess;
     let resolveExited!: (exit: InstanceExit) => void;
@@ -438,7 +448,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       processHandle = spawn(spec.command, [...spec.args], {
         cwd: spec.cwd,
         // The marker carries the protocol version: the instance refuses an incompatible gateway.
-        env: { ...(spec.env ?? process.env), [INSTANCE_CHILD_ENV]: String(INSTANCE_BRIDGE_PROTOCOL_VERSION) },
+        env: { ...(spec.env ?? process.env), [INSTANCE_CHILD_ENV]: String(INSTANCE_BRIDGE_PROTOCOL_VERSION), [PLUGIN_QUARANTINE_ENV]: '1' },
         stdio: [this.#options.input ?? 'ignore', output, output, 'ipc'],
         serialization: 'advanced',
         windowsHide: true,
@@ -526,6 +536,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       this.#startedAt = Date.now();
       this.#setState('running');
       this.emit('ready', message.payload);
+      if (this.#quarantined.length > 0) this.emit('quarantine', this.#quarantined);
       child.settleStart?.();
       return;
     }
@@ -535,6 +546,12 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     }
     if (message.type === 'endpoints') {
       if (child.ready && !child.terminating) this.emit('endpoints', Object.freeze([...message.payload.endpoints]));
+      return;
+    }
+    if (message.type === 'quarantine') {
+      // Reported before `ready`, so whoever waits for `ready` finds it in `status()`.
+      this.#quarantined = Object.freeze([...message.payload.plugins]);
+      if (child.ready && !child.terminating) this.emit('quarantine', this.#quarantined);
       return;
     }
     if (message.type === 'alert.send.result') {

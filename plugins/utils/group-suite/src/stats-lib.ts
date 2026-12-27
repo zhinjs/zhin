@@ -4,8 +4,8 @@ import { isUntrustedContent, type SendContent } from '@zhin.js/core/runtime';
 import { conversationKey, requireConversation, type ConversationInput } from './conversation-scope.js';
 import type { GroupSuiteConfig } from './config.js';
 import { getStatsModel } from './db-store.js';
-import { CARD_WIDTH } from './card-layout.js';
-import { buildMyStatsHtml, buildStatsRankHtml, STATS_REPORT_CANVAS } from './stats-card.js';
+import { CARD_WIDTH, cardThemeFor, type CardSkinName } from './card-layout.js';
+import { buildMyStatsHtml, buildStatsRankHtml } from './stats-card.js';
 import {
   resolveSender,
   todayStr,
@@ -194,15 +194,19 @@ export async function statsRankCard(
   const { id: userId } = resolveSender(input);
   const data = buildStatsRankReportData(stats, title, cfg.rankSize, userId);
   return segment.html({
-    html: await buildStatsRankHtml(data, input.locale),
+    html: await buildStatsRankHtml(data, input.locale, cfg.cardSkin),
     text: toPlainFallback(formatRankText(data, input.locale)),
     width: CARD_WIDTH,
-    backgroundColor: STATS_REPORT_CANVAS,
+    backgroundColor: cardThemeFor(cfg.cardSkin).palette.canvas,
     fileName,
   });
 }
 
-export async function myStatsCard(input: MessageInput, runtime: GroupSuiteRuntime): Promise<SendContent> {
+export async function myStatsCard(
+  input: MessageInput,
+  runtime: GroupSuiteRuntime,
+  skin?: CardSkinName,
+): Promise<SendContent> {
   await flushStatsBuffer(runtime);
   const M = getStatsModel(runtime.db);
   if (!M) return t(input.locale)('statsDb');
@@ -237,10 +241,10 @@ export async function myStatsCard(input: MessageInput, runtime: GroupSuiteRuntim
     activeDays: rows.length,
   };
   return segment.html({
-    html: await buildMyStatsHtml(data, input.locale),
+    html: await buildMyStatsHtml(data, input.locale, skin),
     text: toPlainFallback(formatMyStatsText(data, input.locale)),
     width: CARD_WIDTH,
-    backgroundColor: STATS_REPORT_CANVAS,
+    backgroundColor: cardThemeFor(skin).palette.canvas,
     fileName: 'my-stats.png',
   });
 }

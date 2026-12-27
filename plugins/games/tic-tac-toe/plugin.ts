@@ -1,4 +1,5 @@
 import {
+  channelKey,
   defineGamePlugin,
   gameTargetFromKey,
   plainTextFromSendContent,
@@ -8,7 +9,8 @@ import {
 import { outboundHostToken } from 'zhin.js';
 import { defineHostTables, type TttSessionRow } from './src/models.js';
 import { gameServicesToken } from './src/runtime-store.js';
-import { renderBoard } from './src/game-flow.js';
+import { renderBoard, restartFromTerminal } from './src/game-flow.js';
+import { runTttCommand } from './src/ttt-command.js';
 import {
   formatTurnStatus,
   formatWinHeadline,
@@ -51,6 +53,14 @@ export default defineGamePlugin<SessionServices>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as TttDatabase),
   session: (services) => services.session,
+  textWords: {
+    waiting: async ({ services, player }) => (await services.queue.list(channelKey(player))).includes(player.sender.id),
+    quit: async ({ services, player }) => runTttCommand(services, player,
+      await services.session.getActiveForUser(channelKey(player), player.sender.id) ? 'quit' : 'leave'),
+    restart: {
+      run: ({ services, player, session }) => restartFromTerminal(services, player, session.id),
+    },
+  },
   setup(context, services) {
     if (!context.resources.has(outboundHostToken)) return;
     const outbound = context.resources.use(outboundHostToken);

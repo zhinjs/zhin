@@ -4,13 +4,17 @@ import type {
   ProviderService,
   ProviderTargets,
 } from '@zhin.js/ai/provider';
+import { isUnsentRequestError } from '@zhin.js/ai';
 import { createPersonalModelFetch } from './personal-network.js';
 
 export type ProviderNetworkPurpose = keyof ProviderTargets | 'preparation';
 export class InferenceNetworkError extends Error {
-  constructor(readonly code: 'target-denied' | 'redirect-denied' | 'transport') {
+  /** The service did not get the request, so nothing is charged for it; the original error stays private. */
+  readonly unsent?: true;
+  constructor(readonly code: 'target-denied' | 'redirect-denied' | 'transport', unsent = code !== 'transport') {
     super(`Inference network: ${code}`);
     this.name = 'InferenceNetworkError';
+    if (unsent) this.unsent = true;
   }
 }
 
@@ -121,9 +125,9 @@ export function createProviderNetwork(options: ProviderNetworkOptions): typeof g
           options.beforeSubmit?.();
           try {
             response = await submit();
-          } catch {
+          } catch (error) {
             request.signal.throwIfAborted();
-            throw new InferenceNetworkError('transport');
+            throw new InferenceNetworkError('transport', isUnsentRequestError(error));
           }
         }
         const location = response.headers.get('location');

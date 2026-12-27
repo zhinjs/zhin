@@ -3,6 +3,8 @@ import {
   AdapterAccountCard,
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -144,6 +146,7 @@ export function LarkWorkbench({
 
   const guideFieldId = useId();
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const fetchSeqRef = useRef(0);
   useEffect(() => {
     mountedRef.current = true;
@@ -545,16 +548,20 @@ export function LarkWorkbench({
     setActionNotice(null);
     setDriftBusy(true);
     try {
-      for (const entry of candidates) {
-        await importLarkEndpoint(pluginId, {
-          id: entry.id,
-          start: entry.desiredEnabled ?? true,
-          ...(runtime?.generation !== undefined ? { expectedGeneration: runtime.generation } : {}),
-          expectedRevision: runtime?.revision ?? null,
-          confirmMigration: needsMigration,
-        });
+      const { imported, failed } = await configuredImport.run({
+        targets: candidates.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? true })),
+        expectedGeneration: runtime?.generation,
+        expectedRevision: runtime?.revision ?? null,
+        confirmMigration: needsMigration,
+        importOne: (input) => importLarkEndpoint(pluginId, input),
+      });
+      if (failed) {
+        if (imported.length === 0) throw failed.error;
+        const reason = describeLarkRpcError(failed.error, translator).message;
+        setActionError(describePartialEndpointImport(locale, imported, failed.id, reason));
+      } else {
+        setActionNotice(msg.driftImportSuccess);
       }
-      setActionNotice(msg.driftImportSuccess);
       await fetchAll({ silent: true });
     } catch (error) {
       const desc = describeLarkRpcError(error, translator);
@@ -748,7 +755,10 @@ export function LarkWorkbench({
             tone: 'destructive',
             message: actionError,
             actionLabel: msg.cancel,
-            onAction: () => setActionError(null),
+            onAction: () => {
+              setActionError(null);
+              configuredImport.acknowledge();
+            },
           }
         : needsMigration
           ? {

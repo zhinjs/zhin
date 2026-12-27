@@ -47,10 +47,19 @@ const REPEAT_OPTIONS = [
   { value: 'weekly', label: { zh: '每周', en: 'Weekly' } },
 ] as const;
 
+// The page module also runs on the server (chat projection), whose timezone says nothing about the reader.
+const BROWSER_TIMEZONE = typeof document === 'undefined' ? '' : Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+
+const EXAMPLE_DATE = `${new Date().getFullYear() + 1}-01-01`;
 const WHEN_HINT = {
-  zh: '例如「10 分钟后」「明天 9 点」「2026-12-24 20:00」，按提醒插件配置的时区计算',
-  en: 'For example "in 10 minutes", "tomorrow at 09:00" or "2026-12-24 20:00", in the plugin\'s timezone',
+  zh: `例如「10 分钟后」「明天 9 点」「${EXAMPLE_DATE} 20:00」，按页面上方显示的时区计算`,
+  en: `For example "in 10 minutes", "tomorrow at 09:00" or "${EXAMPLE_DATE} 20:00", in the timezone shown above`,
 };
+
+const CREATE_WHEN_HINT = BROWSER_TIMEZONE ? {
+  zh: `${WHEN_HINT.zh}。还没设时区的话，会先设成这台设备的 ${BROWSER_TIMEZONE}`,
+  en: `${WHEN_HINT.en}. If none is set yet, it is first set to this device's ${BROWSER_TIMEZONE}`,
+} : WHEN_HINT;
 
 /** `intervalMs` in words; custom intervals set in chat are shown in minutes / hours / days. */
 function repeatText(intervalMs: unknown, en: boolean): string {
@@ -70,6 +79,9 @@ export default definePageBlueprint<ReminderPageData>({
     zh: '在聊天里说「提醒我…」或在这里新建，到点推送到选定会话',
     en: 'Created in chat ("remind me…") or here; delivered to the chosen conversation on time',
   },
+  badges: (data, ctx) => [data.timezoneSource === 'default'
+    ? { key: 'timezone', tone: 'warning', label: ctx.locale === 'en' ? 'No timezone set: showing UTC' : '还没设时区，暂按 UTC 显示' }
+    : { key: 'timezone', tone: 'neutral', label: ctx.locale === 'en' ? `Timezone ${data.timezone}` : `时区 ${data.timezone}` }],
   stats: [
     {
       key: 'activeCount',
@@ -92,7 +104,7 @@ export default definePageBlueprint<ReminderPageData>({
           timeZone: data.timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
         });
       },
-      hint: { $format: { zh: '时区 {0}，每人最多 {1} 条', en: 'Timezone {0}; up to {1} per person' }, args: ['timezone', 'maxPerUser'] },
+      hint: { $format: { zh: '每人最多 {0} 条', en: 'Up to {0} per person' }, args: ['maxPerUser'] },
     },
   ],
   actions: [
@@ -103,6 +115,7 @@ export default definePageBlueprint<ReminderPageData>({
       modal: true,
       display: 'dialog',
       successMessage: { zh: '提醒已创建', en: 'Reminder created' },
+      params: (_data, values) => ({ ...values, timezone: BROWSER_TIMEZONE }),
       fields: [
         {
           key: 'content',
@@ -118,7 +131,7 @@ export default definePageBlueprint<ReminderPageData>({
           placeholder: '10 分钟后',
           defaultValue: '10 分钟后',
           required: true,
-          hint: WHEN_HINT,
+          hint: CREATE_WHEN_HINT,
         },
         {
           key: 'repeat',
@@ -134,6 +147,28 @@ export default definePageBlueprint<ReminderPageData>({
           required: true,
         },
       ],
+    },
+    {
+      name: 'set-timezone',
+      label: { zh: '设置时区', en: 'Set timezone' },
+      description: {
+        zh: '聊天和网页里的「明天 9 点」都按这个时区算。已有提醒的触发时刻不变，只是换个时区显示。',
+        en: 'Times such as "tomorrow at 09:00" are read in this timezone, in chat and here. Existing reminders still fire at the same moment.',
+      },
+      variant: 'secondary',
+      modal: true,
+      display: 'dialog',
+      disabled: (data) => data?.timezoneSource === 'config',
+      successMessage: { zh: '时区已设置', en: 'Timezone set' },
+      fields: [{
+        key: 'timezone',
+        label: { zh: '时区', en: 'Timezone' },
+        type: 'text',
+        placeholder: 'Asia/Shanghai',
+        defaultValue: BROWSER_TIMEZONE,
+        required: true,
+        hint: { zh: '已填好这台设备的时区', en: 'Filled in with this device\'s timezone' },
+      }],
     },
     {
       name: 'clearCompleted',

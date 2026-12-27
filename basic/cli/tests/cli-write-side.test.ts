@@ -1719,7 +1719,7 @@ describe('migrate: release-age exclusions, allowBuilds and retired packages (#12
     expect(registry.calls).not.toContain('@zhin.js/config-yaml@latest');
 
     const lines: string[] = [];
-    expect(reportRetiredPackages(tmp, line => lines.push(line))).toBe(1);
+    expect(reportRetiredPackages(tmp, line => lines.push(line))).toBe(2);
     const report = lines.join('\n');
     expect(report).toContain('package.json 的 devDependencies 依赖 @zhin.js/config-yaml（^1.1.0）：已停更并入 @zhin.js/runtime');
     expect(report).toContain("import { YamlConfigDocument } from '@zhin.js/runtime'");
@@ -1734,7 +1734,7 @@ describe('migrate: release-age exclusions, allowBuilds and retired packages (#12
     fs.mkdirSync(path.join(tmp, 'tools', 'echo'), { recursive: true });
     fs.writeFileSync(path.join(tmp, 'tools', 'echo', 'index.ts'), `// old: '${REMOVED_TOOLS_SUBPATH}'\nimport { defineAgentTool } from '${REMOVED_TOOLS_SUBPATH}';\n`);
     const lines: string[] = [];
-    expect(reportRetiredPackages(tmp, line => lines.push(line))).toBe(0);
+    expect(reportRetiredPackages(tmp, line => lines.push(line))).toBe(1);
     const report = lines.join('\n');
     expect(report).toContain("tools/echo/index.ts:2 '@zhin.js/agent/tools' → '@zhin.js/tool'：子路径 @zhin.js/agent/tools 已删除：defineAgentTool 改从 @zhin.js/tool 导入");
     expect(report).not.toContain('index.ts:1');

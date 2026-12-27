@@ -11,7 +11,7 @@ export default defineCommand({
   async execute({ input, use, locale, formatCommand }) {
     return replyLedger(async () => {
       const caller = ledgerCaller(input, locale);
-      return use(ledgerServiceToken).periodSummary(caller, 'week');
+      return use(ledgerServiceToken).periodSummaryCard(caller, 'week');
     });
   },
 });

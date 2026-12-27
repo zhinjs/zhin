@@ -25,7 +25,7 @@ command(
 以后拆成目录时，把它挪到 `commands/hi/index.ts`，写成 `export default command(() => ..., { description: '打招呼' })`，只是去掉名字（见[单文件写法](../authoring/conventions.md#single-file)）。
 
 需要时再按需扩展：
-- **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）
+- **多命令与多平台** → 下方 `npm create zhin-app`（不装 AI 依赖 · [IM Bot 路径](../paths/im-bot.md)）
 - **接入大模型** → `npx zhin setup --ai`（填一个 Key 即可聊 · [AI 总览](../ai/index.md)）
 - **多群管理与网页后台** → [Remote Console](https://console.zhin.dev)（按需打开 · [运营指南](../customer/index.md)）
 
@@ -185,3 +185,4 @@ Doctor 会检查 Node、pnpm、端口、`HTTP_TOKEN`、CORS 和项目清单。�
 2. [编写第一个插件](./first-plugin.md)：当你想把功能抽离成带独立配置 Schema、可跨项目复用或发布到 npm 的子插件包时看这篇。
 3. [平台适配器](../adapters/index.md)：用 `npx zhin setup --adapters` 接入真实平台。
 4. [AI 总览](../ai/index.md)：用 `npx zhin setup --ai` 接入大模型。
+5. [没有服务器怎么办](../operations/without-server.md)：给 Bot 选一个长期运行的地方。

@@ -1,3 +1,4 @@
+import { warn } from '@zhin.js/logger';
 import type { PluginId } from './identity.js';
 import {
   OwnerScopedResourceHost,
@@ -24,6 +25,8 @@ export interface DatabaseHostSelection {
 export interface DatabaseHostAggregation extends PromiseLike<Record<string, unknown>[]> {
   min(field: string, alias?: string): DatabaseHostAggregation;
   max(field: string, alias?: string): DatabaseHostAggregation;
+  /** Totals of integer columns; PostgreSQL and MySQL drivers may return them as strings. */
+  sum(field: string, alias?: string): DatabaseHostAggregation;
   groupBy(...fields: string[]): DatabaseHostAggregation;
   where(query: Record<string, unknown>): DatabaseHostAggregation;
 }
@@ -161,6 +164,8 @@ export interface DatabaseHostColumnSpec {
   readonly default?: string | number | boolean | null;
   readonly primary?: boolean;
   readonly autoIncrement?: boolean;
+  /** Bounded text only: compare and group byte for byte (MySQL ignores case and accents otherwise). */
+  readonly exact?: boolean;
   readonly unique?: boolean;
   readonly length?: number;
 }
@@ -297,6 +302,24 @@ export function qualifyPluginResourceName(owner: PluginId, name: string): string
   return formatPluginTableName(owner, name);
 }
 
+const reportedTruncatedColumns = new Set<string>();
+
+/**
+ * Account and conversation ids may contain a NUL character. SQLite stores such a text but reads it
+ * back cut off at the NUL, and PostgreSQL refuses it, so a plugin that uses an id as its own key
+ * silently finds nothing. Said once per column; the value itself is not logged.
+ */
+function warnTruncatedText(owner: PluginId, table: string, row: Record<string, unknown>): void {
+  for (const [column, value] of Object.entries(row)) {
+    if (typeof value !== 'string' || !value.includes('\0')) continue;
+    const key = `${owner}\0${table}\0${column}`;
+    if (reportedTruncatedColumns.has(key)) continue;
+    reportedTruncatedColumns.add(key);
+    warn(`${owner}: a value written to ${table}.${column} contains a NUL character, as account and conversation ids may. `
+      + 'SQLite reads it back cut off there and PostgreSQL refuses it; store encodeStorageIdentity(id) from zhin.js instead.');
+  }
+}
+
 /** Owner-bound persistence facade without Console administration or raw DB access. */
 export class PluginDatabaseHost extends OwnerScopedResourceHost {
   readonly models: { get(name: string): DatabaseHostModel | undefined };
@@ -319,7 +342,7 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
     this.#owned = owned;
     this.models = Object.freeze({ get: (name: string) => this.#operation.setup(() => {
       const model = this.#host.models.get(this.qualify(name));
-      return model ? this.#bindModel(model) : undefined;
+      return model ? this.#bindModel(name, model) : undefined;
     }) });
   }
 
@@ -407,7 +430,7 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
           // Reuse the ordinary facade so qualification and generation checks stay identical.
           const model = transaction.model(this.qualify(name));
           const guarded = guardTransactionModel(model, requireActive);
-          return this.#bindModel(guarded);
+          return this.#bindModel(name, guarded);
         } }));
       } finally { active = false; }
     }));
@@ -435,6 +458,7 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
     const chain: DatabaseHostAggregation = {
       min: (field, alias) => modify(() => aggregation.min(field, alias)),
       max: (field, alias) => modify(() => aggregation.max(field, alias)),
+      sum: (field, alias) => modify(() => aggregation.sum(field, alias)),
       groupBy: (...fields) => modify(() => aggregation.groupBy(...fields)),
       where: query => modify(() => aggregation.where(query)),
       then: (fulfilled, rejected) => this.#execute(() => Promise.resolve(aggregation)).then(fulfilled, rejected),
@@ -442,17 +466,23 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
     return Object.freeze(chain);
   }
 
-  #bindModel(model: DatabaseHostModel): DatabaseHostModel {
+  #bindModel(table: string, model: DatabaseHostModel): DatabaseHostModel {
     const count = model.count?.bind(model), aggregate = model.aggregate?.bind(model);
     return Object.freeze({
       select: <Fields extends string[]>(...fields: SelectFields<Fields>) =>
         this.#operation.setup(() => this.#bindSelection(model.select<Fields>(...fields))),
-      insert: (row) => this.#execute(() => model.insert(row)),
+      insert: (row) => this.#execute(() => {
+        warnTruncatedText(super.owner, table, row);
+        return model.insert(row);
+      }),
       delete: () => this.#operation.setup(() => Object.freeze({
         where: (query: Record<string, unknown>) => this.#execute(() => model.delete().where(query)),
       })),
       update: (patch) => this.#operation.setup(() => Object.freeze({
-        where: (query: Record<string, unknown>) => this.#execute(() => model.update(patch).where(query)),
+        where: (query: Record<string, unknown>) => this.#execute(() => {
+          warnTruncatedText(super.owner, table, patch);
+          return model.update(patch).where(query);
+        }),
       })),
       ...(count ? { count: (query?: Record<string, unknown>) => this.#execute(() => count(query)) } : {}),
       ...(aggregate ? { aggregate: () => this.#operation.setup(() => this.#bindAggregation(aggregate())) } : {}),
@@ -475,6 +505,7 @@ export function guardTransactionModel(model: DatabaseHostModel, check: () => voi
   const aggregation = (source: DatabaseHostAggregation): DatabaseHostAggregation => ({
     min(field, alias) { check(); return aggregation(source.min(field, alias)); },
     max(field, alias) { check(); return aggregation(source.max(field, alias)); },
+    sum(field, alias) { check(); return aggregation(source.sum(field, alias)); },
     groupBy(...fields) { check(); return aggregation(source.groupBy(...fields)); },
     where(query) { check(); return aggregation(source.where(query)); },
     then(resolve, reject) { return Promise.resolve().then(() => { check(); return source; }).then(resolve, reject); },

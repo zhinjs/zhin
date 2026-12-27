@@ -217,7 +217,7 @@ zhin setup --global        # 在 ~/.zhin 初始化全局实例
 zhin setup --locale en     # 设置项目语言（zh-CN 或 en），可与其他选项组合
 ```
 
-向导修改的就是 [`zhin.config.yml`](../configuration/index.md) 中对应的部分，密钥写入 `.env`。非交互参数：`--adapter <name>`（可重复）添加适配器，`--enable-ai` 启用 AI（模型服务之后在 Console 添加），`--skip-ai` / `--skip-adapters` 跳过对应引导步骤，`--install` 立即安装所需依赖（与 Console 相同的白名单），`-y` 不提问、只执行参数指定的步骤。
+向导修改的就是 [`zhin.config.yml`](../configuration/index.md) 中对应的部分，密钥写入 `.env`。非交互参数：`--adapter <name>`（可重复）添加适配器（加 `-y` 时不询问凭据：需要填写的留空写进 `.env` 并列出来，已经配置过的适配器保持不变），`--enable-ai` 启用 AI（模型服务之后在 Console 添加；已有的 `ai` 和 `database` 配置保持不变），`--skip-ai` / `--skip-adapters` 跳过对应引导步骤，`--install` 立即安装所需依赖（与 Console 相同的白名单），`-y` 不提问、只执行参数指定的步骤。
 
 不传 `--locale` 时保留项目已有的语言；语言与时区相互独立，详见[语言与本地化](../configuration/localization.md)。
 
@@ -249,7 +249,7 @@ zhin config check [--fix] [--json] [--strict]
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 成功：已保存并生效（或无需生效）；读取成功；`--offline` 已保存（尚未在运行中的 Host 生效） |
-| `3` | 已保存，部分配置需重启进程后生效 |
+| `3` | 已保存，部分配置需重启后生效；输出列出这些配置项和重启命令：`http.port` 等网关启动时读取的配置用 `zhin restart --gateway`，其余用 `zhin restart`；`gateway.*` 由网关自动重新读取，会注明无需重启 |
 | `4` | 版本冲突：配置已被其他地方修改，未保存；输出最新值（已打码；Schema 无法证明安全的分支，如 `if`/`not`/`contains`、嵌套 `$id`、非本地 `$ref`，整体打码） |
 | `5` | 校验失败（含插件声明写入被拒）：未保存时输出字段路径；配置已保存但生效前校验失败时也返回 `5`，请用 `zhin config get` 核对 |
 | `6` | 结果未知：写请求已发出但未收到确定回执（含网关 502/504 等非权威错误），或已保存但生效结果未确认。附带 `requestId` / `expectedRevision`；请先 `zhin config get` 核对，**不要直接重试** |
@@ -302,7 +302,7 @@ zhin migrate [--dry-run] [--no-install] [--include-pinned]
 
 正在运行的 CLI 若落后于 registry 上最新的 `@zhin.js/cli`，`--dry-run` 和正式执行都只打印醒目的黄色提示，然后按当前 CLI 的规则继续，不会中断，也没有跳过这次检查的选项。它还会清理旧版多写的内容，并在 `--dry-run` 里列出：去掉首尾空白、把连续空白压成一个空格后，与旧 CLI 写入的 `zhin start --mode production --no-watch` 相同的 `scripts.daemon`（命令文字有别的保留），以及不受 `minimumReleaseAge` 限制的项目里 zhin 包的 `name@version` 排除条目（其他条目保留）。预演和正式执行用同一个 CLI：先 `npx @zhin.js/cli@latest migrate --dry-run`，确认后再运行 `npx @zhin.js/cli@latest migrate`（pnpm 项目把这两次调用换成 `pnpm dlx @zhin.js/cli@latest`）。详见下文与[版本兼容与迁移](../operations/upgrades.md)。
 
-把旧版本 Zhin 项目升级到最新：依赖、scripts 与目录结构。已并入或停更的 `@zhin.js` 包（见[已并入或停更的包](../migrations/retired-packages.md)）不升级；「已停更的 Zhin 包」一步列出声明它们的 `package.json`、替代包，以及项目源码里要改写的 import（文件与行号，如 `src/config.ts:2 '@zhin.js/config-yaml' → '@zhin.js/runtime'`；已删除的子路径 `@zhin.js/agent/tools` 同样列出，改为 `@zhin.js/tool`）。`zhin migrate` 不自动改写源码，也不删除这些依赖：停更包导出的内容不一定全部搬进了替代包，改完 import 后自己删除依赖再运行 `pnpm install`。源码扫描跳过隐藏目录与 `node_modules`、`dist`、`build`、`out`、`coverage` 等依赖与构建产物目录；`lib` 也跳过，除非所在包的 `package.json`（`main` / `module` / `exports`）指向 `lib` 里的 `.js` 文件、且没有 `src` 目录（用纯 JavaScript 写的包，`lib` 就是源码）。最多读 5000 个源文件、访问 20000 个目录条目，达到上限时 `zhin migrate` 与 `zhin doctor` 都会提示「仅扫描了前 N 个源文件」；检查本身出错（如工作区文件读不了）时只打印警告，迁移照常继续。`--dry-run` 只打印计划，结束时提示「dry-run 结束：未写入任何文件，也未安装依赖。」；`--no-install` 跳过最后的 `pnpm install`。依赖升级到 registry（按项目 npm 配置，含镜像）上的最新发布：范围写成 `^x.y.z`，精确版本保持精确，`package.json#pnpm.overrides` 与 `pnpm-workspace.yaml` 的 `overrides:` 中的 `@zhin.js/*` 按目标 `zhin.js` 的依赖对齐。pnpm 工作区（`pnpm-workspace.yaml` 的 `packages`）里的每个包也一并升级 zhin 依赖：精确版本同样升级（保持精确），`workspace:`、`link:`、`file:` 等本地来源不动；scripts、engines 只改根目录。精确版本（如 `1.1.6`）默认保留，`--include-pinned` 才会一并升级；`npm:` 别名、`link:`、`file:`、git 等非 registry 来源即使加 `--include-pinned` 也保留（改写成 `^x.y.z` 会丢掉别名或来源）。完整升级流程见 [版本兼容与迁移](../operations/upgrades.md)。
+把旧版本 Zhin 项目升级到最新：依赖、scripts 与目录结构。已并入或停更的 `@zhin.js` 包（见[已并入或停更的包](../migrations/retired-packages.md)）不升级；「已停更的 Zhin 包」一步列出声明它们的 `package.json`、替代包，以及项目源码里要改写的 import（文件与行号，如 `src/config.ts:2 '@zhin.js/config-yaml' → '@zhin.js/runtime'`；已删除的子路径 `@zhin.js/agent/tools` 同样列出，改为 `@zhin.js/tool`）。旧脚手架（`create-zhin-app` 1.3.19 及更早）写进项目的 `@zhin.js/console-contract`、`@zhin.js/page`、`@zhin.js/layout` 会自动改用 `@zhin.js/console`：页面里的 import、`zhin.features` 和依赖一起改。其余停更包只列出改法，不改源码也不删依赖：停更包导出的内容不一定全部搬进了替代包，改完 import 后自己删除依赖再运行 `pnpm install`。还有要手动改的地方、或配置仍是 v1 时，结尾显示「迁移未完成」并以退出码 1 结束。源码扫描跳过隐藏目录与 `node_modules`、`dist`、`build`、`out`、`coverage` 等依赖与构建产物目录；`lib` 也跳过，除非所在包的 `package.json`（`main` / `module` / `exports`）指向 `lib` 里的 `.js` 文件、且没有 `src` 目录（用纯 JavaScript 写的包，`lib` 就是源码）。最多读 5000 个源文件、访问 20000 个目录条目，达到上限时 `zhin migrate` 与 `zhin doctor` 都会提示「仅扫描了前 N 个源文件」；检查本身出错（如工作区文件读不了）时只打印警告，迁移照常继续。`--dry-run` 只打印计划，结束时提示「dry-run 结束：未写入任何文件，也未安装依赖。」；`--no-install` 跳过最后的 `pnpm install`。依赖升级到 registry（按项目 npm 配置，含镜像）上的最新发布：范围写成 `^x.y.z`，精确版本保持精确，`package.json#pnpm.overrides` 与 `pnpm-workspace.yaml` 的 `overrides:` 中的 `@zhin.js/*` 按目标 `zhin.js` 的依赖对齐。pnpm 工作区（`pnpm-workspace.yaml` 的 `packages`）里的每个包也一并升级 zhin 依赖：精确版本同样升级（保持精确），`workspace:`、`link:`、`file:` 等本地来源不动；scripts、engines 只改根目录。精确版本（如 `1.1.6`）默认保留，`--include-pinned` 才会一并升级；`npm:` 别名、`link:`、`file:`、git 等非 registry 来源即使加 `--include-pinned` 也保留（改写成 `^x.y.z` 会丢掉别名或来源）。完整升级流程见 [版本兼容与迁移](../operations/upgrades.md)。
 
 项目目录（有 `zhin.config.*`）里，`zhin start` 在生产环境也要用 CLI 和管理网关，所以 `zhin migrate` 把 `zhin.js`、`@zhin.js/cli`、`@zhin.js/gateway` 一起放进 `dependencies`：只写在 `devDependencies` 的连同版本挪过去，两处都有时删掉 `devDependencies` 里的重复项，缺 `@zhin.js/gateway` 就补上（CLI 是 `latest` 等标签时用同一标签，否则用与当前 CLI 同批发布的版本范围）。`--prod` 安装因此不会丢掉启动所需的包。插件包（没有项目配置）的 CLI 仍留在 `devDependencies`。`zhin runtime migrate` 的 cutover 对私有（项目）包做同样的调整。
 
@@ -495,7 +495,7 @@ zhin search [keyword] [-c utility|service|game|adapter|admin|ai] [-l 20] [--offi
 zhin info <package>
 ```
 
-搜索插件市场，或查看单个插件的详情。`zhin search` 只列出 Zhin 生态的包（官方 `@zhin.js/*`、`zhin.js-*` 命名，或带 `zhin.js` / `zhin` / `zhinjs` / `zhin-plugin` / `zhin-package` 关键词、带 `package.json#zhin` 的包），通用的 `plugin` 关键词不算。`zhin info` 先查本项目的 workspace 包与已安装的包（本地读取，不查询 npm），都没有时再查 npm registry。详情含作者（`author`，缺省时取 `maintainers`）；本地包还列出它的命令、Agent 工具和配置项（从约定目录与 `schema.json` 静态读取，不运行插件代码）。
+搜索插件市场，或查看单个插件的详情。`zhin search` 同时查市场索引（`https://zhin.js.org/plugins.json`）和 npm，因此可以用中文名称或描述搜索，例如 `zhin search 签到`。`zhin search` 只列出 Zhin 生态的包（官方 `@zhin.js/*`、`zhin.js-*` 命名，或带 `zhin.js` / `zhin` / `zhinjs` / `zhin-plugin` / `zhin-package` 关键词、带 `package.json#zhin` 的包），通用的 `plugin` 关键词不算。`zhin info` 先查本项目的 workspace 包与已安装的包（本地读取，不查询 npm），都没有时再查 npm registry。详情含作者（`author`，缺省时取 `maintainers`）；本地包还列出它的命令、Agent 工具和配置项（从约定目录与 `schema.json` 静态读取，不运行插件代码）。
 
 ### use-cases：按用途找到配置入口 {#use-cases}
 

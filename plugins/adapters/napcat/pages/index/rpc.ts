@@ -1,4 +1,4 @@
-import { apiFetch, handleUnauthorized, resolvePluginId } from '@zhin.js/client';
+import { apiFetch, handleUnauthorized, resolvePluginId, getApiBase } from '@zhin.js/client';
 
 export class WorkbenchRpcError extends Error {
   constructor(
@@ -118,13 +118,38 @@ export function generateSecureToken(byteLength = 24): string {
   return hex;
 }
 
+/** Host start-failure summaries (`@zhin.js/adapter`) in the page's source language. */
+const FAILURE_TEXT: Readonly<Record<string, string>> = {
+  'The platform rejected the account credentials': '对方不接受填写的账号凭据',
+  'The platform could not be reached': '连不上对方，请检查地址和端口，并确认对方程序正在运行',
+  'The connection attempt timed out': '连接超时，对方没有响应',
+  'The account configuration is incomplete or invalid': '账号配置不完整或有误',
+  'The account process exited during start-up': '账号进程在启动时退出了',
+  'The account failed to start': '账号启动失败',
+};
+
+/** The reason an account is not connected, in the operator's language; unknown text is shown as sent. */
+export function failureText(message: string, t: (source: string) => string): string {
+  const [, summary = '', code = ''] = /^(.+) \(([^()\s]+)\)$/u.exec(message) ?? [];
+  const text = FAILURE_TEXT[summary];
+  return text ? `${t(text)} (${code})` : t(message);
+}
+
+/** Whether only programs on the bot's own machine can open this address. */
+export function isLoopbackUrl(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || hostname.startsWith('127.');
+  } catch {
+    return false;
+  }
+}
+
+/** Address of the bot Host the Console is connected to; the Console page itself may be served from another site. */
 export function previewCallbackUrl(path: string, kind: 'ws' | 'http'): string {
   const cleanPath = path.trim().startsWith('/') ? path.trim() : `/${path.trim() || 'napcat/ws'}`;
-  if (typeof window !== 'undefined' && window.location?.host) {
-    const isHttps = window.location.protocol === 'https:';
-    const protocol = kind === 'ws' ? (isHttps ? 'wss:' : 'ws:') : window.location.protocol;
-    return `${protocol}//${window.location.host}${cleanPath}`;
-  }
+  const base = getApiBase().replace(/\/+$/u, '');
+  if (/^https?:\/\//iu.test(base)) return `${kind === 'ws' ? base.replace(/^http/iu, 'ws') : base}${cleanPath}`;
   const baseProtocol = kind === 'ws' ? 'ws:' : 'http:';
   return `${baseProtocol}//127.0.0.1:8086${cleanPath}`;
 }

@@ -1,0 +1,18 @@
+{
+  // Adapter Console pages: browser code on the React JSX runtime, unlike the `zhin.js` JSX in tsconfig.typecheck.json.
+  "extends": "./tsconfig.typecheck.json",
+  "compilerOptions": {
+    "jsxImportSource": "react"
+  },
+  "include": [
+    "plugins/adapters/*/pages/**/*",
+    "plugins/adapters/*/src/**/*.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/node_modules/**",
+    "**/lib/**",
+    "**/dist/**",
+    "**/*.js"
+  ]
+}

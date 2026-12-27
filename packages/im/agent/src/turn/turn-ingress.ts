@@ -12,6 +12,7 @@ import type { ScheduleJobCreator, ScheduleJobExecutionPlan, ScheduleJobProvenanc
 import type { ConversationContextBlock, MessageRef } from '@zhin.js/im';
 import type { AiOutboundSegmentProfile } from '@zhin.js/core';
 import type { CoreReplyStream } from '@zhin.js/core/runtime';
+import type { TurnAllowancePolicy, TurnAllowanceUse } from './turn-allowance.js';
 
 export type TurnScope = 'private' | 'group' | 'channel';
 
@@ -235,6 +236,8 @@ export interface TurnPolicyContext {
   readonly merge?: Readonly<{
     readonly members: readonly TurnMergedMember[];
   }>;
+  /** Limits set by the caller of a delegated turn (A2A): its tools and its model / side-effect budget. */
+  readonly allowance?: Readonly<TurnAllowancePolicy>;
 }
 
 /** One sender of a merged turn (ADR 0038 §2). */
@@ -427,7 +430,10 @@ export type TurnAccessContext = Pick<TurnRequest, 'origin' | 'principal' | 'poli
   session?: TurnSessionAddress;
 }>;
 
-export type TurnOutcome =
+export type TurnOutcome = Readonly<{
+  /** What the turn used of {@link TurnPolicyContext.allowance}'s budget; absent without one. */
+  allowanceUse?: TurnAllowanceUse;
+}> & (
   | Readonly<{
     status: 'completed'; output: readonly AgentOutputElement[]; usage: Usage;
     /** #1250: the turn read no recorded content (see `TurnEndEvent.contentProvenance`); absent: it did. */
@@ -435,7 +441,8 @@ export type TurnOutcome =
   }>
   | Readonly<{ status: 'failed'; error: Readonly<{ code: string; message: string; retryable: boolean }>; usage: Usage }>
   | Readonly<{ status: 'cancelled'; reason: string; usage: Usage }>
-  | Readonly<{ status: 'budget_exceeded'; budget: string; usage: Usage }>;
+  | Readonly<{ status: 'budget_exceeded'; budget: string; usage: Usage }>
+);
 
 export function createTurnIngress(input: TurnIngressInput): TurnIngress {
   requireText(input.identity.rootId, 'identity.rootId');

@@ -117,6 +117,7 @@ export function isolateBootstrap(): void {
         name: definition.name,
         metadata: definition.metadata,
         ...(capabilityGraph ? { capabilityGraph } : {}),
+        ...(definition.messageTemplates === false ? { messageTemplates: false } : {}),
       };
       clone(descriptor);
       state = 'prepared';

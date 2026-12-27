@@ -8,9 +8,7 @@ export default defineAgentTool({
   adapter: 'qq',
   scopes: ['group'],
   permissions: ['trusted', 'bot:admin'],
-  requiresApproval: 'always',
-  risk: 'dangerous',
-  riskCategory: 'member',
+  requiresApproval: 'on-risk',
   inputSchema: z.object({
     user_id: z.string().min(1).describe('目标成员 member_openid'),
     duration: z.number().int().min(0).max(QQ_GROUP_MUTE_MAX_SECONDS).default(0).describe('禁言秒数，0 = 解除禁言，最长 2592000（30 天）'),

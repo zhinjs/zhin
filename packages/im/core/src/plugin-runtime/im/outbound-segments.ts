@@ -10,7 +10,10 @@ import { flattenOutboundArray } from '../../built/outbound-content-arrays.js';
 import { toCanonicalSegments } from '../../built/generic-segment-mapper.js';
 import {
   effectiveKeyboardFallbackMap,
+  publishKeyboardNumbers,
   renderKeyboardAsText,
+  unnumberedButtons,
+  type RememberKeyboardNumbers,
 } from '../../built/interactive-segments/resolve.js';
 import {
   DEFAULT_INTERACTIVE_POLICY,
@@ -374,7 +377,7 @@ export function resolveOutboundMaxButtons(
 export function applyOutboundButtonLimit(
   payload: unknown,
   maxButtons: number | undefined,
-  remember?: (map: Record<string, string>) => Record<string, string> | void,
+  remember?: RememberKeyboardNumbers,
 ): unknown {
   if (maxButtons === undefined || !Array.isArray(payload)) return payload;
   return payload.flatMap((item) => {
@@ -388,12 +391,11 @@ export function applyOutboundButtonLimit(
     // Remember the whole keyboard, not just the overflow: the runtime renumbers digit labels from
     // the conversation's next free number, so registering only options 11–12 would publish them
     // as 「1」「2」 and a reply 「1」 would pick option 11 instead of the first button (#1250).
-    const full = effectiveKeyboardFallbackMap(data);
-    const remembered = remember?.(full);
-    const map = remembered && typeof remembered === 'object' && !Array.isArray(remembered) ? remembered : full;
+    const map = publishKeyboardNumbers(data, remember) ?? effectiveKeyboardFallbackMap(data);
     const lines = Object.entries(map).filter(([, value]) => !keptPayloads.has(value))
       .sort(([a], [b]) => Number(a) - Number(b)).map(([key, value]) =>
-        `${key}. ${flat.find(button => !button.disabled && button.payload === value)?.label ?? '·'}`);
+        `${key}. ${flat.find(button => !button.disabled && button.payload === value)?.label ?? '·'}`)
+      .concat(unnumberedButtons(data, map).filter(button => !keptPayloads.has(button.payload)).map(button => button.label));
     const keyboard = { ...item, data: { ...data, rows } };
     if (lines.length === 0) return [keyboard];
     return [{ type: 'text', data: { text: `${MORE_OPTIONS_HINT}\n${lines.join('\n')}` } }, keyboard];
@@ -409,17 +411,33 @@ export const MORE_OPTIONS_HINT = '更多选项（回复序号或名称）：';
 export function applyOutboundInteractivePolicy(
   payload: unknown,
   policy: InteractivePolicy,
-  remember?: (map: Record<string, string>) => Record<string, string> | void,
+  remember?: RememberKeyboardNumbers,
 ): unknown {
-  if (policy !== 'text' || !Array.isArray(payload)) return payload;
-  return payload.map((item) => {
+  if (!Array.isArray(payload)) return payload;
+  if (policy !== 'text') {
+    // Its plugin reads typed numbers next to native buttons too, so nothing else may take them.
+    for (const item of payload) {
+      if (!isKeyboardSegment(item)) continue;
+      const data = item.data as KeyboardSegmentData;
+      if (data.fallback?.numbering === 'own') publishKeyboardNumbers(data, remember);
+    }
+    return payload;
+  }
+  return payload.map((item, index) => {
     if (!isKeyboardSegment(item)) return item;
     const data = item.data as KeyboardSegmentData;
-    const remembered = remember?.(effectiveKeyboardFallbackMap(data));
-    const map = remembered && typeof remembered === 'object' && !Array.isArray(remembered) ? remembered : undefined;
+    const map = publishKeyboardNumbers(data, remember);
     const projected = map ? { ...data, fallback: { ...data.fallback, hint: data.fallback?.hint ?? '', map } } : data;
-    return { type: 'text', data: { text: renderKeyboardAsText(projected, map) } };
+    // Many endpoints concatenate neighbouring text: the options must not run into the line before them.
+    const text = renderKeyboardAsText(projected, map);
+    return { type: 'text', data: { text: text && endsMidLine(payload[index - 1]) && !text.startsWith('\n') ? `\n${text}` : text } };
   });
+}
+
+function endsMidLine(item: unknown): boolean {
+  if (!isOutboundSegment(item) || item.type !== 'text') return false;
+  const text = item.data?.text;
+  return typeof text === 'string' && text !== '' && !text.endsWith('\n');
 }
 
 /** 多 endpoint 展开的 record id（`slot.id~entry`）→ slot id（entry 名禁含 `~`，见 adapter-index）。 */

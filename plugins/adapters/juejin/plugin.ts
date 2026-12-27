@@ -10,6 +10,7 @@ import { createJuejinConsoleRpc } from './src/console.js';
  */
 export default definePlugin({
   name: 'juejin',
+  messageTemplates: false,
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
   setup(context) {
     const outbound = context.resources.has(outboundHostToken) ? context.resources.use(outboundHostToken) : undefined;

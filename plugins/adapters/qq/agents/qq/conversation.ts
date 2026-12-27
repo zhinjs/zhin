@@ -2,7 +2,8 @@ import { outboundMessageToken, untrustedContent, type SendContent } from '@zhin.
 import type { ToolExecutionContext } from '@zhin.js/tool';
 import { parseCompoundMessageId, qqOutboundKind, type QqChannelKind } from '../../src/protocol.js';
 // Shared with EndpointManagement so Console, auto-moderation and Agent tools enforce the same official limits.
-export { kickQqGroupMember, muteQqGroupMember, QQ_GROUP_MUTE_MAX_SECONDS } from '../../src/group-admin.js';
+export { kickQqGroupMember, muteQqGroupMember, qqGroupAnnounces, QQ_GROUP_MUTE_MAX_SECONDS } from '../../src/group-admin.js';
+export { qqDeliveryFailure } from '../../src/delivery-error.js';
 import { messages as t } from './messages.js';
 
 export type QqToolContext = ToolExecutionContext<unknown, 'qq'>;

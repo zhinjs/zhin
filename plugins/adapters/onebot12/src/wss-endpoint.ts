@@ -17,6 +17,7 @@ import {
 import { verifyProtocolAccessToken, type HttpHost, type WsConnection } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
+import { createOneBotConnectionHealth, oneBotPeerRefusal, type OneBotConnectionHealth } from '@zhin.js/adapter/onebot';
 import { createOneBot12EndpointManagement } from './endpoint-management.js';
 import {
   buildSendMessageParams,
@@ -56,6 +57,7 @@ export class OneBot12WssEndpoint extends Onebot12Client implements Endpoint {
   readonly #control: EndpointControl = createRecallEndpointControl((id, signal?: AbortSignal) => this.#recallMessage(id, signal));
   readonly #content;
   readonly #releaseClientEvents: () => void;
+  readonly #health: OneBotConnectionHealth;
   #ws?: OneBot12WsSocket;
   #wsRelease?: () => void;
   readonly #connectionLifecycle: EndpointLifecycle;
@@ -79,13 +81,20 @@ export class OneBot12WssEndpoint extends Onebot12Client implements Endpoint {
     const callApi = (request: PendingRpcRequest) => this.#rpc.call(request).then(readOnebot12Response);
     this.#management = createOneBot12EndpointManagement({ callApi });
     this.#content = createOneBot12ContentPort(callApi);
+    // OneBot 12 only uses the credential half: its events carry no OneBot 11 account status.
+    this.#health = createOneBotConnectionHealth({
+      peer: 'OneBot 程序',
+      log: (level, fields) => this.#logger[level](formatCompact({ ...fields, endpoint: options.config.id })),
+    });
     const readTransportState = () => this.#connectionLifecycle.state;
+    const readConnectionIssue = () => this.#health.issue;
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       start: () => this.#start(), open: () => { this.#open = true; },
       close: () => { this.#open = false; }, stop: () => this.#stop(),
       send: request => this.#send(request),
       get transportState() { return readTransportState(); },
+      get connectionIssue() { return readConnectionIssue(); },
       management: this.#management, control: this.#control, content: this.#content,
       profile: createOnebot12SelfProfile({ call: callApi, accountId: options.config.userId, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
     });
@@ -222,6 +231,7 @@ export class OneBot12WssEndpoint extends Onebot12Client implements Endpoint {
 
   async #acceptConnection(connection: WsConnection): Promise<void> {
     if (!verifyProtocolAccessToken(this.#options.config.access_token, connection)) {
+      this.#health.refused(oneBotPeerRefusal(this.#options.config.access_token, connection));
       connection.close(4003, 'Unauthorized');
       return;
     }
@@ -256,10 +266,12 @@ export class OneBot12WssEndpoint extends Onebot12Client implements Endpoint {
         if (this.#ws === socket) {
           this.#ws = undefined;
           this.#rpc.disconnect();
+          this.#health.disconnected();
         }
         lifecycleHandle.notifyClosed(new Error('OneBot12 reverse WebSocket closed'));
       });
     });
+    if (this.#ws === socket) this.#health.connected();
     this.#logger.debug(formatCompact({
       endpoint: this.#options.config.id,
       mode: 'wss',

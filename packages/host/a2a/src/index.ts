@@ -89,4 +89,10 @@ export {
   handleRest,
   type HandleA2aHttpOptions,
 } from './http-handlers.js';
+export {
+  A2AMailboxNonceCache,
+  DEFAULT_A2A_MAILBOX_NONCE_CAPACITY,
+  type A2AMailboxNonceCacheOptions,
+  type A2AMailboxNonceClaim,
+} from './mailbox-nonce-cache.js';
 export * from './mailbox-remote-transport.js';

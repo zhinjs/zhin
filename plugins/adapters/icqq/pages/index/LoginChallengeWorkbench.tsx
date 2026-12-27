@@ -11,6 +11,7 @@ import {
   QrStageCard,
   type QrStageStatus,
 } from '@zhin.js/ui';
+import { useIcqqText, type IcqqText } from './i18n.js';
 import {
   IconCopy,
   IconExternalLink,
@@ -60,24 +61,24 @@ export interface LoginChallengeWorkbenchProps {
   readonly onLoadFullFlow?: (flowId: string, endpointKey: string) => Promise<void>;
 }
 
-function challengeKindLabel(kind: string): string {
+function challengeKindLabel(kind: string, t: IcqqText): string {
   switch (kind) {
-    case 'qrcode': return '扫码登录';
-    case 'slider': return '滑块验证码';
-    case 'sms': return '短信验证码';
-    case 'device': return '设备锁验证';
-    case 'auth': return '身份设备验证';
-    case 'link_verify': return '链接验证';
-    case 'confirm': return '登录确认';
-    default: return '登录验证';
+    case 'qrcode': return t('扫码登录');
+    case 'slider': return t('滑块验证码');
+    case 'sms': return t('短信验证码');
+    case 'device': return t('设备锁验证');
+    case 'auth': return t('身份设备验证');
+    case 'link_verify': return t('链接验证');
+    case 'confirm': return t('登录确认');
+    default: return t('登录验证');
   }
 }
 
-function stepStatusBadge(status: string): { readonly label: string; readonly tone: 'ok' | 'warn' | 'danger' | 'progress' | 'neutral' } {
-  if (status === 'done') return { label: '已完成', tone: 'ok' };
-  if (status === 'active') return { label: '进行中', tone: 'progress' };
-  if (status === 'failed') return { label: '失败', tone: 'danger' };
-  return { label: '已跳过', tone: 'neutral' };
+function stepStatusBadge(status: string, t: IcqqText): { readonly label: string; readonly tone: 'ok' | 'warn' | 'danger' | 'progress' | 'neutral' } {
+  if (status === 'done') return { label: t('已完成'), tone: 'ok' };
+  if (status === 'active') return { label: t('进行中'), tone: 'progress' };
+  if (status === 'failed') return { label: t('失败'), tone: 'danger' };
+  return { label: t('已跳过'), tone: 'neutral' };
 }
 
 function isSafeDisplayImage(src: unknown): src is string {
@@ -85,31 +86,31 @@ function isSafeDisplayImage(src: unknown): src is string {
   return src.startsWith('data:image/') || src.startsWith('https://') || src.startsWith('http://');
 }
 
-function resolveFlowStageStatus(flow: LoginFlow, challenge: LoginChallenge | undefined, expired: boolean): QrStageStatus {
-  if (flow.state === 'failed') return { label: '验证失败', tone: 'danger', pulse: false };
-  if (expired) return { label: '验证已过期', tone: 'danger', pulse: false };
+function resolveFlowStageStatus(flow: LoginFlow, challenge: LoginChallenge | undefined, expired: boolean, t: IcqqText): QrStageStatus {
+  if (flow.state === 'failed') return { label: t('验证失败'), tone: 'danger', pulse: false };
+  if (expired) return { label: t('验证已过期'), tone: 'danger', pulse: false };
   switch (challenge?.kind) {
     case 'qrcode':
-      return { label: '等待手机 QQ 扫码', tone: 'warning', pulse: true };
+      return { label: t('等待手机 QQ 扫码'), tone: 'warning', pulse: true };
     case 'slider':
-      return { label: '等待滑块安全验证', tone: 'warning', pulse: true };
+      return { label: t('等待滑块安全验证'), tone: 'warning', pulse: true };
     case 'sms':
-      return { label: '等待短信验证码', tone: 'warning', pulse: true };
+      return { label: t('等待短信验证码'), tone: 'warning', pulse: true };
     case 'device':
     case 'auth':
-      return { label: '等待设备锁授权', tone: 'warning', pulse: true };
+      return { label: t('等待设备锁授权'), tone: 'warning', pulse: true };
     default:
-      return { label: '等待登录确认', tone: 'warning', pulse: true };
+      return { label: t('等待登录确认'), tone: 'warning', pulse: true };
   }
 }
 
-function renderNonQrVisual(kind: string | undefined) {
+function renderNonQrVisual(kind: string | undefined, t: IcqqText) {
   if (kind === 'slider' || kind === 'device' || kind === 'auth') {
     return (
       <div className="zhin-icqq-qr-non-qr">
         <IconShield />
-        <span className="zhin-icqq-qr-non-qr-label">{challengeKindLabel(kind)}</span>
-        <span className="zhin-icqq-qr-non-qr-sub">请在下方内联输入或开启辅助页</span>
+        <span className="zhin-icqq-qr-non-qr-label">{challengeKindLabel(kind, t)}</span>
+        <span className="zhin-icqq-qr-non-qr-sub">{t('请在下方内联输入或开启辅助页')}</span>
       </div>
     );
   }
@@ -117,16 +118,16 @@ function renderNonQrVisual(kind: string | undefined) {
     return (
       <div className="zhin-icqq-qr-non-qr">
         <IconMessage />
-        <span className="zhin-icqq-qr-non-qr-label">{challengeKindLabel(kind)}</span>
-        <span className="zhin-icqq-qr-non-qr-sub">请在下方直接完成验证动作</span>
+        <span className="zhin-icqq-qr-non-qr-label">{challengeKindLabel(kind, t)}</span>
+        <span className="zhin-icqq-qr-non-qr-sub">{t('请在下方直接完成验证动作')}</span>
       </div>
     );
   }
   return (
     <div className="zhin-icqq-qr-non-qr">
       <IconQrCode />
-      <span className="zhin-icqq-qr-non-qr-label">正在准备登录舞台</span>
-      <span className="zhin-icqq-qr-non-qr-sub">等待网关下发二维码或风控挑战</span>
+      <span className="zhin-icqq-qr-non-qr-label">{t('正在准备登录舞台')}</span>
+      <span className="zhin-icqq-qr-non-qr-sub">{t('等待网关下发二维码或风控挑战')}</span>
     </div>
   );
 }
@@ -142,6 +143,7 @@ export function LoginChallengeWorkbench({
   onRelogin,
   onLoadFullFlow,
 }: LoginChallengeWorkbenchProps) {
+  const t = useIcqqText();
   const [inputs, setInputs] = useState<Readonly<Record<string, string>>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [resendCooldownUntil, setResendCooldownUntil] = useState<Readonly<Record<string, number>>>({});
@@ -218,7 +220,7 @@ export function LoginChallengeWorkbench({
         setInputs((prev) => ({ ...prev, [targetTaskId]: filled }));
         setHelperNotice({
           tone: 'success',
-          text: `已从验证码辅助页自动回填账号 ${targetEndpointKey} 的滑块 Ticket`,
+          text: t('已从验证码辅助页自动回填账号 {0} 的滑块 Ticket', targetEndpointKey),
         });
         return;
       }
@@ -239,13 +241,13 @@ export function LoginChallengeWorkbench({
         setInputs((prev) => ({ ...prev, [sliderFlow.activeTaskId!]: filled }));
         setHelperNotice({
           tone: 'success',
-          text: `已从验证码辅助页自动回填账号 ${sliderFlow.endpointKey} 的滑块 Ticket`,
+          text: t('已从验证码辅助页自动回填账号 {0} 的滑块 Ticket', sliderFlow.endpointKey),
         });
       }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [activeFlows]);
+  }, [activeFlows, t]);
 
   if (activeFlows.length === 0 && unmatchedLegacyTasks.length === 0) {
     return null;
@@ -291,7 +293,7 @@ export function LoginChallengeWorkbench({
           const blockBody = (
             <ContentStack gap="tight">
               {block.redacted ? (
-                <p className="zhin-icqq-muted-meta">敏感内容已省略，请刷新验证详情后查看。</p>
+                <p className="zhin-icqq-muted-meta">{t('敏感内容已省略，请刷新验证详情后查看。')}</p>
               ) : (
                 <>
                   <pre className="zhin-icqq-copy-pre">{block.content}</pre>
@@ -303,13 +305,13 @@ export function LoginChallengeWorkbench({
                       onClick={() => { void handleCopy(block.id, block.content); }}
                     >
                       <IconCopy />
-                      {copiedId === block.id ? '已复制' : `复制${block.label}`}
+                      {copiedId === block.id ? t('已复制') : t('复制{0}', block.label)}
                     </Button>
                     {block.thenOpen && (
                       <Button asChild variant="soft" size="sm">
                         <a className="console-touch" href={block.thenOpen} target="_blank" rel="noopener noreferrer">
                           <IconExternalLink />
-                          打开验证页面
+                          {t('打开验证页面')}
                         </a>
                       </Button>
                     )}
@@ -323,7 +325,7 @@ export function LoginChallengeWorkbench({
               <Disclosure
                 key={block.id}
                 summary={block.collapsedLabel ?? block.label}
-                description={block.sensitive ? '含敏感设备参数，请勿泄露' : undefined}
+                description={block.sensitive ? t('含敏感设备参数，请勿泄露') : undefined}
               >
                 {blockBody}
               </Disclosure>
@@ -389,25 +391,25 @@ export function LoginChallengeWorkbench({
     return (
       <QrStageCard
         key={flow.id}
-        status={resolveFlowStageStatus(flow, challenge, expired)}
-        title={`账号 ${flow.endpointKey} · ${challenge ? challengeKindLabel(challenge.kind) : '登录流程'}`}
+        status={resolveFlowStageStatus(flow, challenge, expired, t)}
+        title={t('账号 {0} · {1}', flow.endpointKey, challenge ? challengeKindLabel(challenge.kind, t) : t('登录流程'))}
         description={
           challenge?.help?.short
           ?? (isSafeDisplayImage(qrSrc)
-            ? '请使用手机 QQ「扫一扫」扫描取景框二维码并在手机端确认登录。'
-            : '请直接在下方完成安全验证以恢复 QQ 会话。')
+            ? t('请使用手机 QQ「扫一扫」扫描取景框二维码并在手机端确认登录。')
+            : t('请直接在下方完成安全验证以恢复 QQ 会话。'))
         }
         qrContent={
           isSafeDisplayImage(qrSrc)
-            ? <img src={qrSrc} alt={`ICQQ 账号 ${flow.endpointKey} 登录二维码`} />
-            : renderNonQrVisual(challenge?.kind)
+            ? <img src={qrSrc} alt={t('ICQQ 账号 {0} 登录二维码', flow.endpointKey)} />
+            : renderNonQrVisual(challenge?.kind, t)
         }
         countdown={
           remainingSec !== undefined
             ? (expired
-                ? `已超时失效 · 第 ${flow.attempt} 次尝试`
-                : `有效倒计时 ${remainingSec}s · 第 ${flow.attempt} 次尝试`)
-            : `第 ${flow.attempt} 次尝试 · 更新于 ${formatTimestamp(flow.updatedAt)}`
+                ? t('已超时失效 · 第 {0} 次尝试', flow.attempt)
+                : t('有效倒计时 {0}s · 第 {1} 次尝试', remainingSec, flow.attempt))
+            : t('第 {0} 次尝试 · 更新于 {1}', flow.attempt, formatTimestamp(flow.updatedAt))
         }
         actions={
           <div className="zhin-icqq-qr-form">
@@ -421,8 +423,8 @@ export function LoginChallengeWorkbench({
               <Alert variant={flow.lastOutcome.result === 'rejected' || flow.lastOutcome.result === 'failed' ? 'warning' : 'default'}>
                 <AlertDescription>
                   {flow.lastOutcome.message}
-                  {flow.lastOutcome.next === 'relogin' && '（建议点击下方重新登录）'}
-                  {flow.lastOutcome.next === 'refresh_challenge' && '（建议刷新二维码或重试）'}
+                  {flow.lastOutcome.next === 'relogin' && t('（建议点击下方重新登录）')}
+                  {flow.lastOutcome.next === 'refresh_challenge' && t('（建议刷新二维码或重试）')}
                 </AlertDescription>
               </Alert>
             )}
@@ -441,7 +443,7 @@ export function LoginChallengeWorkbench({
                       if (!helperOrigin || !origin) {
                         setHelperNotice({
                           tone: 'warning',
-                          text: '无法打开验证码辅助页：辅助页地址或当前站点来源无效',
+                          text: t('无法打开验证码辅助页：辅助页地址或当前站点来源无效'),
                         });
                         return;
                       }
@@ -467,13 +469,13 @@ export function LoginChallengeWorkbench({
                       } catch (caught) {
                         setHelperNotice({
                           tone: 'warning',
-                          text: caught instanceof Error ? caught.message : '无法打开验证码辅助页',
+                          text: caught instanceof Error ? caught.message : t('无法打开验证码辅助页'),
                         });
                       }
                     }}
                   >
                     <IconShield />
-                    打开腾讯云滑块辅助页
+                    {t('打开腾讯云滑块辅助页')}
                   </Button>
                 )}
                 {challenge.media.link && (
@@ -498,7 +500,7 @@ export function LoginChallengeWorkbench({
                 htmlFor={`icqq-login-input-${taskId}`}
                 hint={
                   challenge.input.kind === 'ticket'
-                    ? '支持直接粘贴 ticket 字符串、JSON 响应或包含 ?ticket= 的回调链接（自动提取）'
+                    ? t('支持直接粘贴 ticket 字符串、JSON 响应或包含 ?ticket= 的回调链接（自动提取）')
                     : challenge.input.patternHint
                 }
               >
@@ -509,10 +511,10 @@ export function LoginChallengeWorkbench({
                   disabled={submitBusy || expired}
                   placeholder={
                     challenge.input.kind === 'ticket'
-                      ? '粘贴滑块 ticket / JSON / URL'
+                      ? t('粘贴滑块 ticket / JSON / URL')
                       : challenge.input.kind === 'code'
-                        ? '输入 6 位短信验证码'
-                        : '请输入验证内容'
+                        ? t('输入 6 位短信验证码')
+                        : t('请输入验证内容')
                   }
                   onChange={(e) => {
                     const next = e.target.value;
@@ -559,7 +561,7 @@ export function LoginChallengeWorkbench({
                   onClick={() => { void onRefreshChallenge(flow.endpointKey); }}
                 >
                   <IconRefresh />
-                  刷新二维码
+                  {t('刷新二维码')}
                 </Button>
               )}
 
@@ -571,7 +573,7 @@ export function LoginChallengeWorkbench({
                 aria-busy={reloginBusy || undefined}
                 onClick={() => { void onRelogin(flow.endpointKey); }}
               >
-                {challenge ? '重新登录' : '重新发起登录'}
+                {challenge ? t('重新登录') : t('重新发起登录')}
               </Button>
 
               {challenge && taskId && (
@@ -583,7 +585,7 @@ export function LoginChallengeWorkbench({
                   aria-busy={cancelBusy || undefined}
                   onClick={() => { void onCancelLogin({ taskId, endpointIdentity: flow.endpointIdentity }); }}
                 >
-                  取消验证
+                  {t('取消验证')}
                 </Button>
               )}
             </div>
@@ -593,9 +595,9 @@ export function LoginChallengeWorkbench({
           hasFooterContent ? (
             <div className="zhin-icqq-stage-footer">
               {flow.steps.length > 0 && (
-                <div className="zhin-icqq-step-list" aria-label="登录步骤进度">
+                <div className="zhin-icqq-step-list" aria-label={t('登录步骤进度')}>
                   {flow.steps.map((step) => {
-                    const info = stepStatusBadge(step.status);
+                    const info = stepStatusBadge(step.status, t);
                     return (
                       <Badge key={step.id} variant={info.tone === 'ok' ? 'success' : info.tone === 'danger' ? 'destructive' : info.tone === 'progress' ? 'info' : 'neutral'}>
                         {step.title} · {info.label}
@@ -642,19 +644,19 @@ export function LoginChallengeWorkbench({
     return (
       <QrStageCard
         key={task.id}
-        status={{ label: '待处理验证', tone: 'warning', pulse: true }}
-        title={`账号 ${task.endpointKey} · ${challengeKindLabel(task.type)}`}
+        status={{ label: t('待处理验证'), tone: 'warning', pulse: true }}
+        title={t('账号 {0} · {1}', task.endpointKey, challengeKindLabel(task.type, t))}
         description={
           task.type === 'qrcode'
-            ? '请使用手机 QQ 扫描取景框中的二维码并点击确认。'
-            : '请在下方直接提交验证码或票据以完成登录。'
+            ? t('请使用手机 QQ 扫描取景框中的二维码并点击确认。')
+            : t('请在下方直接提交验证码或票据以完成登录。')
         }
         qrContent={
           isSafeDisplayImage(image)
-            ? <img src={image} alt={`ICQQ 账号 ${task.endpointKey} 登录二维码`} />
-            : renderNonQrVisual(task.type)
+            ? <img src={image} alt={t('ICQQ 账号 {0} 登录二维码', task.endpointKey)} />
+            : renderNonQrVisual(task.type, t)
         }
-        countdown={remainingSec !== undefined ? `剩余有效期 ${remainingSec}s` : '等待人工验证响应'}
+        countdown={remainingSec !== undefined ? t('剩余有效期 {0}s', remainingSec) : t('等待人工验证响应')}
         actions={
           <div className="zhin-icqq-qr-form">
             {linkUrl && (
@@ -662,18 +664,18 @@ export function LoginChallengeWorkbench({
                 <Button asChild variant="outline" size="sm">
                   <a className="console-touch" href={linkUrl} target="_blank" rel="noopener noreferrer">
                     <IconExternalLink />
-                    打开验证链接
+                    {t('打开验证链接')}
                   </a>
                 </Button>
               </div>
             )}
 
             {task.type !== 'qrcode' && (
-              <FormField label="提交验证内容" htmlFor={`legacy-task-${task.id}`}>
+              <FormField label={t('提交验证内容')} htmlFor={`legacy-task-${task.id}`}>
                 <Input
                   id={`legacy-task-${task.id}`}
                   value={val}
-                  placeholder={task.type === 'slider' ? '粘贴滑块 ticket 或回调 URL' : '输入验证码或响应值'}
+                  placeholder={task.type === 'slider' ? t('粘贴滑块 ticket 或回调 URL') : t('输入验证码或响应值')}
                   onChange={(e) => {
                     const next = e.target.value;
                     setInputs((prev) => ({
@@ -702,7 +704,7 @@ export function LoginChallengeWorkbench({
                   });
                 }}
               >
-                {task.type === 'qrcode' ? '我已扫码确认' : '提交验证'}
+                {task.type === 'qrcode' ? t('我已扫码确认') : t('提交验证')}
               </Button>
               {task.type === 'device' && (
                 <Button
@@ -721,7 +723,7 @@ export function LoginChallengeWorkbench({
                     });
                   }}
                 >
-                  改用短信验证
+                  {t('改用短信验证')}
                 </Button>
               )}
               <Button
@@ -731,7 +733,7 @@ export function LoginChallengeWorkbench({
                 disabled={cancelBusy}
                 onClick={() => { void onCancelLogin({ taskId: task.id, endpointIdentity: task.endpointIdentity }); }}
               >
-                取消
+                {t('取消')}
               </Button>
             </div>
           </div>

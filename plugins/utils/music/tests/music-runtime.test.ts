@@ -53,8 +53,9 @@ describe('@zhin.js/plugin-music', () => {
     const context = { input, use: () => runtime, config: {}, params: {}, locale: 'en', formatCommand: (path: string) => `/music ${path}` };
     expect(await searchCommand.execute(context as never)).toContain('/music 点歌 <song>');
     const reply = await searchCommand.execute({ ...context, params: { keyword: '中文原名' } } as never);
-    expect(reply).toContain('中文原名');
-    expect(reply).toContain('"cancel"');
+    const replyText = Array.isArray(reply) ? String(reply[0]) : String(reply);
+    expect(replyText).toContain('中文原名');
+    expect(replyText).toContain('"cancel"');
     const next = vi.fn();
     // An ordinary sentence that merely contains a cancel word is not a cancellation.
     await selectionMiddleware.handle({ ...context, input: { ...input, content: '我不想取消', locale: 'zh-CN' } } as never, next);

@@ -8,6 +8,15 @@ import { dyn, harness, live, type Harness } from './fixtures.js';
 /** Fixture clock in seconds (see harness()). */
 const T = 1_800_000_000;
 
+function contentText(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (content && typeof content === 'object' && 'data' in content) {
+    const data = (content as { data?: { text?: unknown } }).data;
+    if (typeof data?.text === 'string') return data.text;
+  }
+  return String(content ?? '');
+}
+
 async function subscribe(h: Harness, uid: string, kinds = 'all', channelId = '10001') {
   await getBiliSubs(h.db)!.insert({
     uid, uname: `UP${uid}`, kinds, adapter_name: 'sandbox', endpoint_id: 'bot1',
@@ -28,8 +37,8 @@ describe('BilibiliWatcher', () => {
     expect(h.pushes).toHaveLength(2);
     expect(h.pushes.find(row => row.channelId === 'old')?.locale).toBe('zh-CN');
     expect(h.pushes.find(row => row.channelId === 'new')?.locale).toBe('en');
-    expect(h.pushes.find(row => row.channelId === 'old')?.content).toContain('【开播】');
-    expect(h.pushes.find(row => row.channelId === 'new')?.content).toContain('[Live]');
+    expect(contentText(h.pushes.find(row => row.channelId === 'old')?.content)).toContain('【开播】');
+    expect(contentText(h.pushes.find(row => row.channelId === 'new')?.content)).toContain('[Live]');
     expect(h.client.calls.live).toBe(2);
   });
 
@@ -61,8 +70,8 @@ describe('BilibiliWatcher', () => {
     await h.watcher.tick();
     await h.watcher.tick();
     expect(h.pushes).toHaveLength(1);
-    expect(h.pushes[0]!.content).toContain('【开播】UP1 开播啦！');
-    expect(h.pushes[0]!.content).toContain('https://live.bilibili.com/91');
+    expect(contentText(h.pushes[0]!.content)).toContain('【开播】UP1 开播啦！');
+    expect(contentText(h.pushes[0]!.content)).toContain('https://live.bilibili.com/91');
   });
 
   it('keeps a live notice while the account is offline and delivers it once it is back', async () => {
@@ -79,7 +88,7 @@ describe('BilibiliWatcher', () => {
       online = true;
       await vi.advanceTimersByTimeAsync(15_000);
       expect(h.pushes).toHaveLength(1);
-      expect(h.pushes[0]!.content).toContain('【开播】');
+      expect(contentText(h.pushes[0]!.content)).toContain('【开播】');
     } finally { retry.stop(); vi.useRealTimers(); }
   });
 
@@ -119,7 +128,7 @@ describe('BilibiliWatcher', () => {
 
     h.client.dynamics.set('1', [dyn('top', T + 50, { pinned: true }), dyn('c', T + 300), dyn('b', T + 200), dyn('a', T + 100)]);
     await h.watcher.tick();
-    expect(h.pushes.map((p) => p.content.split('\n')[0])).toEqual(['【动态】UP 动态 b', '【动态】UP 动态 c']);
+    expect(h.pushes.map((p) => contentText(p.content).split('\n')[0])).toEqual(['【动态】UP 动态 b', '【动态】UP 动态 c']);
     expect(h.pushes.every((p) => p.channelId === '10001')).toBe(true);
 
     await h.watcher.tick();
@@ -135,7 +144,7 @@ describe('BilibiliWatcher', () => {
     await h.watcher.tick();
     h.client.dynamics.set('1', [1, 2, 3, 4, 5].map((n) => dyn(`d${n}`, T + n * 10)).concat(dyn('broken', 0)));
     await h.watcher.tick();
-    expect(h.pushes.map((p) => p.content.split('\n')[0])).toEqual(['【动态】UP 动态 d3', '【动态】UP 动态 d4', '【动态】UP 动态 d5']);
+    expect(h.pushes.map((p) => contentText(p.content).split('\n')[0])).toEqual(['【动态】UP 动态 d3', '【动态】UP 动态 d4', '【动态】UP 动态 d5']);
     await h.watcher.tick();
     expect(h.pushes).toHaveLength(3);
   });

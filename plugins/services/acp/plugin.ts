@@ -20,6 +20,7 @@ const logger = getLogger('acp');
  */
 export default definePlugin<AcpPluginConfig>({
   name: 'acp',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [acpPoolStore, pluginConsoleRpcToken],
     features: {

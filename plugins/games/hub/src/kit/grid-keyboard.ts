@@ -7,7 +7,6 @@ import type { SendContent } from '@zhin.js/core/runtime';
 import type { Locale } from '@zhin.js/kernel';
 import { gameMessages } from './messages.js';
 import type { ChoiceOption } from './choice-keyboard.js';
-import { buildOrdinalFallbackMap } from './choice-label.js';
 
 import { applyInteractionProfile } from './interaction-profiles.js';
 
@@ -40,7 +39,7 @@ export interface GridKeyboardOptions<T = unknown> {
   terminal?: boolean;
   /** 完全不带文本棋盘。一般不需要设置：文本棋盘只在按钮降级为文本时出现。 */
   omitAsciiBoard?: boolean;
-  /** 文本棋盘渲染器（可选）：结果放进 `fallback.text`，只在端点不渲染按钮、键盘降级为文本时显示。 */
+  /** 文本棋盘渲染器（可选，空格子应显示其格子号）：结果放进 `fallback.text`，只在端点不渲染按钮、键盘降级为文本时显示。 */
   renderAscii?: (cells: GridCell<T>[], rows: number, cols: number, highlight?: number[]) => string;
   /** 高亮的单元格索引（胜利连线等） */
   highlight?: number[];
@@ -128,11 +127,12 @@ export function buildGridKeyboard<T>(options: GridKeyboardOptions<T>): SendConte
     buttonRows.push(row);
   }
 
-  const fallback = buildGridFallbackMap(gamePrefix, sessionId, cells, numbering);
+  const fallback = terminal ? {} : buildGridFallbackMap(gamePrefix, sessionId, cells, numbering);
 
   const textLines = [statusLine];
   // 前导换行：部分适配器把相邻文本段直接拼接，棋盘首行不能接在状态行后面。
   const boardText = !omitAsciiBoard && renderAscii ? `\n${renderAscii(cells, rows, cols, highlight)}` : undefined;
+  const postLabels = (postChoices ?? []).filter(choice => !choice.disabled).map(choice => choice.label).join('  ');
 
   if (postChoices?.length) {
     buttonRows.push(
@@ -152,25 +152,20 @@ export function buildGridKeyboard<T>(options: GridKeyboardOptions<T>): SendConte
         );
       }),
     );
-    // postChoices 编号从可落子格子数（按位置编号时从格子总数）后续起，避免覆盖格子数字映射
-    const after = numbering === 'position' ? cells.length + 1 : Object.keys(fallback).length + 1;
-    Object.assign(fallback, buildOrdinalFallbackMap(gamePrefix, sessionId, postChoices, after));
   }
 
   const actionable = (!terminal && cells.some(cell => !cell.disabled))
     || (postChoices ?? []).some(choice => !choice.disabled);
-  if (replyHint && actionable) textLines.push(gameMessages(options.locale)('replyOrdinalOrLabel'));
+  if (replyHint && actionable) textLines.push(gameMessages(options.locale)(Object.keys(fallback).length > 0 && !terminal ? 'replyOrdinalOrLabel' : 'replyLabel'));
 
   const parts = [
     segment.text(textLines.join('\n')),
     segment.keyboard(buttonRows, {
-      fallback: fallbackHint || boardText || Object.keys(fallback).length > 0
-        ? {
-            hint: fallbackHint ?? gameMessages(options.locale)('chooseNumber'),
-            map: fallback,
-            ...(boardText ? { text: boardText } : {}),
-          }
-        : undefined,
+      // 有文本棋盘时，棋盘本身就写明了格子号，不再逐格列一遍；终局选项只认按钮文字。
+      fallback: boardText
+        ? { hint: fallbackHint ?? '', map: fallback, numbering: 'own', layout: 'none',
+            text: postLabels ? `${boardText}\n${postLabels}` : boardText }
+        : { hint: fallbackHint ?? (terminal ? '' : gameMessages(options.locale)('chooseNumber')), map: fallback, numbering: 'own' },
     }).toElement(),
   ];
 

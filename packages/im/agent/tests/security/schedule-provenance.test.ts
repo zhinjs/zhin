@@ -76,6 +76,14 @@ describe('ADR 0067 D2.1: provenance kept by scheduled tasks', () => {
     expect(decodeScheduleJob({ ...row, provenance_json: '{not json' }).provenance).toEqual({ tainted: true, sources: [] });
   });
 
+  it('keeps the chat a job was created in through SQL encoding', () => {
+    const createdBy = { userId: 'u1', roles: ['user'] as const, name: 'Dana', chat: { endpointId: '10001',
+      conversation: { endpoint: { adapter: 'icqq', id: 'capability' }, kind: 'group' as const, id: '678' } } };
+    const row = encodeScheduleJob(baseJob({ createdBy }), 0);
+    expect(decodeScheduleJob(row).createdBy).toEqual(createdBy);
+    expect(decodeScheduleJob({ ...row, creator_chat_json: null }).createdBy).toEqual({ userId: 'u1', roles: ['user'], name: 'Dana' });
+  });
+
   it('keeps provenance through the JSON job file', async () => {
     const store = new ScheduleJobStore({ dataDir: mkdtempSync(join(tmpdir(), 'zhin-provenance-')) });
     await store.upsertJob(baseJob({ id: 'tainted', provenance: { tainted: true, sources: ['tool:weather:trusted'] } }));

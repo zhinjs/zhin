@@ -209,6 +209,23 @@ type AssistantRuntime = {
     }): Promise<Record<string, unknown> | null>;
     /** Triggers an immediate one-off run of a job without disturbing its recurring schedule. */
     runNow?(id: string): Promise<{ ok: boolean; runId?: string; error?: string }>;
+    /** Executes a non-mutating, non-delivering dry-run preview of a job. */
+    dryRun?(id: string): Promise<{
+      ok: boolean;
+      dryRun: true;
+      text?: string;
+      status?: string;
+      error?: string;
+      toolCalls?: readonly string[];
+      unattendedApproval?: unknown;
+      previewOnly?: boolean;
+      durationMs?: number;
+      deliveryPreview?: {
+        channel: string;
+        target?: string;
+        wouldSend: false;
+      };
+    }>;
   };
 };
 

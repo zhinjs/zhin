@@ -24,6 +24,7 @@ import {
   type IncomingContext,
   type SendContent,
 } from './contracts.js';
+import type { RememberKeyboardNumbers } from '../../built/interactive-segments/resolve.js';
 import { applyEndpointInteractiveLimits } from './endpoint-button-limits.js';
 import { JsxButtonRegistry } from './interactive-router.js';
 import {
@@ -128,7 +129,7 @@ export async function projectOutboundPayload(
   conversation: ConversationRef,
   snapshot: RuntimeSnapshot,
   options: {
-    readonly rememberFallback?: (map: Record<string, string>) => Record<string, string> | void;
+    readonly rememberFallback?: RememberKeyboardNumbers;
     readonly inheritedFallbacks?: readonly OutboundFallbackReason[];
     /** Keep keyboard payloads until outbound middleware has had a chance to replace them. */
     readonly deferInteractive?: boolean;
@@ -209,6 +210,7 @@ export interface OutboundRenderContext {
   readonly snapshot: RuntimeSnapshot;
   readonly conversation?: ConversationRef;
   readonly incoming?: IncomingContext;
+  readonly operatorTemplate?: boolean;
   readonly jsxCache?: WeakMap<JSXElement, Promise<unknown>>;
   readonly bindButton?: MessageRenderOptions['bindButton'];
   readonly signal?: AbortSignal;
@@ -262,7 +264,7 @@ export class OutboundRenderer {
     const host = resolveComponentHost(snapshot);
     // `SendRequest.locale` (from `$reply`: the message's language) first, then the project language.
     const locale = renderLocaleOf(context);
-    const ctx = conversation && host ? lazyTemplateContext(conversation, incoming, requester, snapshot, locale) : undefined;
+    const ctx = conversation && host && (context.operatorTemplate || !sendsLiteralText(snapshot, requester)) ? lazyTemplateContext(conversation, incoming, requester, snapshot, locale) : undefined;
     const operation: RenderOperation = { requester, snapshot, host, template: ctx,
       jsxCache: context.jsxCache ?? new WeakMap(), signal, bindButton, ...(conversation ? { conversation } : {}),
       ...(locale ? { locale } : {}) };
@@ -301,7 +303,9 @@ export class OutboundRenderer {
           if (rendered == null) return [];
           // Resolve every SendContent shape with the same depth and ancestry
           // guards as ComponentCall. Root raw payloads remain opaque.
-          return this.#render(rendered as SendContent, { ...traversal, depth: depth + 1, jsxAncestors: ancestors });
+          return this.#render(rendered as SendContent, {
+            ...traversal, operation: componentOperation(operation, components, name), depth: depth + 1, jsxAncestors: ancestors,
+          });
         };
         segments = typeof content.type === 'string' && !isNativeMessageTag(content.type)
           ? renderNamedComponent(content.type, content.props)
@@ -339,17 +343,32 @@ export class OutboundRenderer {
       return content;
     }
     if (isComponentCall(content)) {
-      const rendered = await requireComponents(snapshot).render<unknown, SendContent>(
+      const components = requireComponents(snapshot);
+      const rendered = await components.render<unknown, SendContent>(
         requester,
         content.name,
         content.props,
         { snapshot, ...(signal ? { signal } : {}) },
       );
       if (rendered == null) return [];
-      return this.#render(rendered, { ...traversal, depth: depth + 1 });
+      return this.#render(rendered, {
+        ...traversal, operation: componentOperation(operation, components, content.name), depth: depth + 1,
+      });
     }
     throw new TypeError('Unsupported SendContent');
   }
+}
+
+/** `definePlugin({ messageTemplates: false })`: text authored by `owner` is data, never a template. */
+function sendsLiteralText(snapshot: RuntimeSnapshot, owner: PluginId): boolean {
+  return snapshot.tree?.get(owner)?.messageTemplates === false;
+}
+
+/** A Component's output is authored by its owner, which may differ from the plugin that sends it. */
+function componentOperation(operation: RenderOperation, components: ComponentIndex, name: string): RenderOperation {
+  if (!operation.template) return operation;
+  const owner = components.ownerOf(operation.requester, name, operation.snapshot);
+  return owner && sendsLiteralText(operation.snapshot, owner) ? { ...operation, template: undefined } : operation;
 }
 
 function compileText(

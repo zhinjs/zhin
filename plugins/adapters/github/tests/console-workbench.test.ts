@@ -52,6 +52,7 @@ import {
 import { scanManagedWorkspaces } from '../src/workspace-manager.js';
 import GithubWorkbenchPage, { meta as githubPageMeta } from '../pages/index/index.js';
 import { buildScopeChatHref } from '../pages/index/GithubWorkbench.js';
+import type { AdapterDriftReport } from '../pages/index/types.js';
 import { AccountDialog } from '../pages/index/AccountDialog.js';
 import { SubscriptionDialog } from '../pages/index/SubscriptionDialog.js';
 
@@ -1083,6 +1084,49 @@ describe('github Console RPC compatibility & operations workbench', () => {
     expect(nullHtml).toContain('data-slot="adapter-empty-guide"');
     expect(nullHtml).not.toContain('data-slot="workbench-hero"');
     expect(nullHtml).toContain('zhin-github-wb');
+  });
+
+  it('does not report an account added in the Console as config drift', () => {
+    const banner = 'YAML 配置与数据库存在差异';
+    const consoleOnly = { id: 'web-added', kind: 'snapshot_only' as const, origin: 'console' as const };
+    const render = (entries: AdapterDriftReport['entries']) => renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(GithubWorkbenchPage, {
+          initialStatus: {
+            canAdd: true,
+            canRemove: true,
+            configStore: true,
+            fields: githubConsoleSpec.fields as any,
+            running: [{ id: 'web-added' }],
+            configured: [{ id: 'web-added', instanceId: 'inst-1', values: { app_id: '1001' } }],
+            runtime: {
+              adapterId: 'github',
+              generation: 1,
+              revision: 1,
+              needsMigration: false,
+              canManage: true,
+              canMigrate: true,
+              canUpdate: true,
+              canReplace: true,
+              mutableFields: [],
+              identityFields: ['id'],
+              endpoints: [{ revision: 1, epoch: 1, startAttempt: 1, endpointId: 'web-added', canonicalId: 'web-added', instanceId: 'inst-1', started: true, desiredEnabled: true, admitted: true }],
+            },
+          },
+          initialWorkbench: null,
+          initialDrift: { authority: 'snapshot', entries, canImport: true, canWriteback: true },
+        }),
+      ),
+    );
+
+    expect(render([consoleOnly])).not.toContain(banner);
+    // Removed from the file, or a real difference next to it: still reported.
+    expect(render([{ id: 'web-added', kind: 'snapshot_only' }])).toContain(banner);
+    const mixed = render([consoleOnly, { id: 'removed', kind: 'snapshot_only' }]);
+    expect(mixed).toContain(banner);
+    expect(mixed).toContain('写回 YAML (1)');
   });
 
   it('renders flagship Hero, 4-step PipelineFlow, Master-Detail Rail + Subscription Wall without duplicate texts or nested buttons', () => {

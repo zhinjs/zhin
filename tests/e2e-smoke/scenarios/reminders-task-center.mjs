@@ -64,14 +64,13 @@ try {
     const prompt = deliveryText(kit.deliveries[0].payload);
     assert.match(prompt, confirmationPrompt);
     assert.match(prompt, /^(?:• )?时间：2026-10-20 09:10:00 UTC\+08:00 \(Asia\/Shanghai\)$/mu);
-    assert.match(prompt, /^(?:• )?原会话：group smoke-group$/mu);
     assert.match(prompt, /^喝水$/mu);
     await say('确认');
     const created = await creation;
     assert.equal(created?.status, 'executed');
     const confirmation = deliveryText(kit.deliveries.at(-1).payload);
-    assert.match(confirmation, /^已创建个人提醒$/mu);
-    assert.match(confirmation, /待触发 \| 2026-10-20 09:10:00 \(Asia\/Shanghai\)/u);
+    assert.match(confirmation, /^已创建提醒$/mu);
+    assert.match(confirmation, /^2026-10-20 09:10 \(Asia\/Shanghai\)$/mu);
     reminderConversation = kit.deliveries.at(-1).conversation;
   });
 
@@ -81,7 +80,8 @@ try {
     assert.equal(kit.deliveries.length, 0);
     await clock.advance(2 * oneMinute);
     assert.equal(kit.deliveries.length, 1);
-    assert.equal(deliveryText(kit.deliveries[0].payload), '⏰ 提醒：喝水');
+    assert.equal(deliveryText(kit.deliveries[0].payload), '[mention] ⏰ 提醒：喝水');
+    assert.equal(kit.deliveries[0].payload[0].data.target, 'alice');
     assert.deepEqual(kit.deliveries[0].conversation, reminderConversation);
     await clock.advance(10 * oneMinute);
     assert.equal(kit.deliveries.length, 1);

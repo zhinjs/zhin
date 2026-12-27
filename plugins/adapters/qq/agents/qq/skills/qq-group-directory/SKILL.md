@@ -2,14 +2,16 @@
 name: qq-group-directory
 platforms:
   - qq
-description: 当前 QQ 群的群信息、成员列表与成员详情（官方白名单能力）。
+description: 当前 QQ 群的群信息、群公告列表、成员列表与成员详情（官方白名单能力）。
 keywords:
   - 群信息
+  - 群公告
   - 群成员
   - 成员列表
   - member_openid
 tools:
   - group_info
+  - group_announces
   - group_members
   - group_member_info
 scopes:

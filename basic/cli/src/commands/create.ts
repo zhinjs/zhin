@@ -9,6 +9,7 @@ import {
   conventionFeature,
   featureApiRange,
   resolveStackRange,
+  isHostProvidedFeature,
 } from './new-plugin-manifest.js';
 import { toCapitalizedName } from './new.js';
 
@@ -17,7 +18,10 @@ import { toCapitalizedName } from './new.js';
  * package and declare the Feature package it needs in `package.json#zhin.features`
  * (docs/authoring/conventions.md). Templates are the smallest default export of the authoring API.
  */
-export const CREATE_KINDS = ['command', 'middleware', 'handler', 'tool', 'component'] as const;
+export const CREATE_KINDS = [
+  'command', 'middleware', 'handler', 'tool', 'component',
+  'schedule', 'skill', 'agent',
+] as const;
 export type CreateKind = (typeof CREATE_KINDS)[number];
 
 export function isCreateKind(value: string): value is CreateKind {
@@ -27,7 +31,9 @@ export function isCreateKind(value: string): value is CreateKind {
 interface KindSpec {
   /** Convention directory; also the key of {@link CONVENTION_FEATURE_PACKAGES}. */
   readonly directory: string;
-  readonly file: 'index.ts' | 'index.tsx';
+  readonly file: string;
+  /** All files written under `<directory>/<name>/`; defaults to `[file]`. */
+  readonly files?: readonly string[];
   /** `commands/` and `handlers/` nest (`gh/issue`, `message/receive`); the others take one name. */
   readonly nested: boolean;
 }
@@ -38,6 +44,14 @@ const KIND_SPECS: Readonly<Record<CreateKind, KindSpec>> = {
   handler: { directory: 'handlers', file: 'index.ts', nested: true },
   tool: { directory: 'tools', file: 'index.ts', nested: false },
   component: { directory: 'components', file: 'index.tsx', nested: false },
+  schedule: { directory: 'schedules', file: 'index.ts', nested: false },
+  skill: { directory: 'skills', file: 'SKILL.md', nested: false },
+  agent: {
+    directory: 'agents',
+    file: 'agent.json',
+    files: ['agent.json', 'system.md', 'boundaries.md', 'conventions.md'],
+    nested: false,
+  },
 };
 
 const SEGMENT_PATTERN = /^[a-z][a-z0-9-]*$/;
@@ -63,8 +77,10 @@ export interface CreateConventionOptions {
 
 export interface CreateConventionResult {
   readonly pluginDirectory: string;
-  /** Package-relative (posix) path of the written file. */
+  /** Package-relative (posix) path of the primary written file. */
   readonly file: string;
+  /** Package-relative (posix) paths of all written files. */
+  readonly files: readonly string[];
   readonly overwritten: boolean;
   /** Human-readable `package.json` changes; empty when everything was already declared. */
   readonly manifestChanges: readonly string[];
@@ -246,7 +262,77 @@ export default component<${props}>({
 });
 `;
     }
+    case 'schedule': {
+      const name = segments[0];
+      return `import { schedule } from 'zhin.js/schedule';
+
+export default schedule({
+  cron: '0 9 * * *',
+  description: '${name} 定时任务',
+  execute() {
+    // TODO: 实现 ${name} 定时逻辑
+  },
+});
+`;
+    }
+    case 'skill': {
+      const name = segments[0];
+      return `---
+name: ${name}
+description: ${name} 技能
+keywords:
+  - "${name}"
+---
+
+# ${name}
+
+说明何时激活此技能以及执行步骤。
+`;
+    }
+    case 'agent': {
+      const name = segments[0];
+      return `${JSON.stringify({
+        name,
+        version: '1.0.0',
+        description: `${name} 子智能体`,
+        role: 'specialist',
+        entry_points: ['system.md', 'boundaries.md', 'conventions.md'],
+      }, null, 2)}\n`;
+    }
   }
+}
+
+export interface ConventionTemplateFile {
+  readonly name: string;
+  readonly content: string;
+}
+
+/** All files written for a convention kind (single file for most kinds, 4 files for `agent`). */
+export function conventionFiles(
+  kind: CreateKind,
+  segments: readonly string[],
+  options: { parameter?: string; event?: string } = {},
+): readonly ConventionTemplateFile[] {
+  const spec = KIND_SPECS[kind];
+  if (kind !== 'agent') {
+    return [{ name: spec.file, content: conventionTemplate(kind, segments, options) }];
+  }
+  const name = segments[0];
+  return [
+    { name: 'agent.json', content: conventionTemplate('agent', segments, options) },
+    {
+      name: 'system.md',
+      content: `# ${name}\n\n描述 ${name} 智能体的职责与工作流程。\n`,
+    },
+    {
+      name: 'boundaries.md',
+      content: `# Boundaries\n\n- 明确 ${name} 不应越界的操作与需要人类确认的场景。\n`,
+    },
+    {
+      name: 'conventions.md',
+      content: `# Conventions\n\n- 说明 ${name} 的输出格式与协作约定。\n`,
+    },
+  ];
 }
 
 function hasStackDependency(manifest: JsonObject, name: string): boolean {
@@ -260,7 +346,12 @@ function objectField(manifest: JsonObject, field: string): JsonObject {
 }
 
 /** The `zhin.features` entry alone; see {@link declareFeature}. */
-function declareFeatureEntry(manifest: JsonObject, featurePackage: string, feature?: string): string[] {
+function declareFeatureEntry(
+  manifest: JsonObject,
+  featurePackage: string,
+  feature?: string,
+  optional?: boolean,
+): string[] {
   const zhin = manifest.zhin as JsonObject;
   // Omitted features stay omitted: writing a list would make it authoritative and switch
   // convention inference off for the other directories.
@@ -270,16 +361,21 @@ function declareFeatureEntry(manifest: JsonObject, featurePackage: string, featu
   if (declared) return [];
   const label = feature === undefined ? featurePackage : `${featurePackage}#${feature}`;
   const api = featureApiRange(label);
-  features.push({ package: featurePackage, ...(feature !== undefined ? { feature } : {}), api });
-  return [`zhin.features 添加 ${label}（api ${api}）`];
+  features.push({
+    package: featurePackage,
+    ...(feature !== undefined ? { feature } : {}),
+    api,
+    ...(optional ? { optional: true } : {}),
+  });
+  return [`zhin.features 添加 ${label}（api ${api}${optional ? '，optional' : ''}）`];
 }
 
 /**
  * Declare the Feature in `zhin.features` (only when the manifest lists features: with
  * `zhin.features` omitted the Runtime infers it from the convention directory) and, when the
  * package does not already depend on it,
- * as an optional peer plus devDependency (the `zhin new` policy; the Runtime rejects features
- * that are not declared as dependencies). Ranges follow the package's own zhin.js spec:
+ * as a peer plus devDependency (the `zhin new` policy, see {@link isHostProvidedFeature}; the
+ * Runtime rejects features that are not declared as dependencies). Ranges follow the package's own zhin.js spec:
  * `workspace:` stays a workspace link, anything else gets the release range.
  */
 export function declareFeature(
@@ -288,8 +384,10 @@ export function declareFeature(
   pluginDirectory: string,
   /** `zhin.providers` name when the directory's provider is a named one (e.g. `schedule` of `@zhin.js/core`). */
   feature?: string,
+  /** True when the convention directory's Feature provider ships in an optional tier (e.g. `@zhin.js/agent`). */
+  optional?: boolean,
 ): string[] {
-  const changes = declareFeatureEntry(manifest, featurePackage, feature);
+  const changes = declareFeatureEntry(manifest, featurePackage, feature, optional);
   if (hasStackDependency(manifest, featurePackage)) return changes;
 
   const zhinSpec = ['peerDependencies', 'devDependencies', 'dependencies']
@@ -301,8 +399,9 @@ export function declareFeature(
   const devRange = workspace ? 'workspace:*' : release!;
 
   objectField(manifest, 'peerDependencies')[featurePackage] = peerRange;
-  objectField(manifest, 'peerDependenciesMeta')[featurePackage] = { optional: true };
-  changes.push(`peerDependencies 添加 ${featurePackage}@${peerRange}（optional）`);
+  const isOptionalPeer = isHostProvidedFeature(featurePackage) || optional === true;
+  if (isOptionalPeer) objectField(manifest, 'peerDependenciesMeta')[featurePackage] = { optional: true };
+  changes.push(`peerDependencies 添加 ${featurePackage}@${peerRange}${isOptionalPeer ? '（optional）' : ''}`);
   const devDependencies = objectField(manifest, 'devDependencies');
   if (!(featurePackage in devDependencies)) {
     devDependencies[featurePackage] = devRange;
@@ -325,9 +424,15 @@ function isApp(manifest: JsonObject, directory: string): boolean {
  * An app is run, not published: a Feature it needs is a plain dependency. As an optional peer plus
  * devDependency (the plugin policy) it would be missing after a production install.
  */
-export function declareAppFeature(manifest: JsonObject, featurePackage: string, directory: string, feature?: string): string[] {
+export function declareAppFeature(
+  manifest: JsonObject,
+  featurePackage: string,
+  directory: string,
+  feature?: string,
+  optional?: boolean,
+): string[] {
   if (APP_INHERITED_FEATURES.has(featurePackage)) return [];
-  const changes = declareFeatureEntry(manifest, featurePackage, feature);
+  const changes = declareFeatureEntry(manifest, featurePackage, feature, optional);
   const dependencies = manifest.dependencies as JsonObject;
   // `@zhin.js/core` (e.g. its `schedule` provider) comes with `zhin.js`, the platform carrier.
   if (featurePackage in dependencies || featurePackage === '@zhin.js/core') return changes;
@@ -339,7 +444,7 @@ export function declareAppFeature(manifest: JsonObject, featurePackage: string, 
   return changes;
 }
 
-/** Validate, write the convention file and update package.json. Throws {@link CreateConventionError}. */
+/** Validate, write the convention file(s) and update package.json. Throws {@link CreateConventionError}. */
 export function createConvention(options: CreateConventionOptions): CreateConventionResult {
   const { kind } = options;
   if (!isKind(kind)) {
@@ -365,24 +470,40 @@ export function createConvention(options: CreateConventionOptions): CreateConven
   }
 
   const plugin = findPluginPackage(options.cwd ?? process.cwd());
-  const file = [spec.directory, ...segments, spec.file].join('/');
-  const target = path.join(plugin.directory, ...file.split('/'));
-  const exists = fs.existsSync(target);
-  if (exists && !options.force) {
-    throw new CreateConventionError(`${file} 已存在；加 --force 覆盖`);
+  const templateFiles = conventionFiles(kind, segments, { parameter, event });
+  const targets = templateFiles.map((entry) => {
+    const rel = [spec.directory, ...segments, entry.name].join('/');
+    return {
+      rel,
+      abs: path.join(plugin.directory, ...rel.split('/')),
+      content: entry.content,
+    };
+  });
+  const existing = targets.filter((target) => fs.existsSync(target.abs));
+  if (existing.length > 0 && !options.force) {
+    throw new CreateConventionError(`${existing.map((item) => item.rel).join('、')} 已存在；加 --force 覆盖`);
   }
 
-  const { package: featurePackage, feature } = conventionFeature(spec.directory);
+  const { package: featurePackage, feature, optional } = conventionFeature(spec.directory);
   const manifest = structuredClone(plugin.manifest);
   const declare = isApp(manifest, plugin.directory) ? declareAppFeature : declareFeature;
-  const manifestChanges = declare(manifest, featurePackage, plugin.directory, feature);
+  const manifestChanges = declare(manifest, featurePackage, plugin.directory, feature, optional);
 
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, conventionTemplate(kind, segments, { parameter, event }), 'utf8');
+  for (const target of targets) {
+    fs.mkdirSync(path.dirname(target.abs), { recursive: true });
+    fs.writeFileSync(target.abs, target.content, 'utf8');
+  }
   if (manifestChanges.length > 0) {
     fs.writeFileSync(path.join(plugin.directory, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   }
-  return { pluginDirectory: plugin.directory, file, overwritten: exists, manifestChanges };
+  const files = targets.map((target) => target.rel);
+  return {
+    pluginDirectory: plugin.directory,
+    file: files[0]!,
+    files,
+    overwritten: existing.length > 0,
+    manifestChanges,
+  };
 }
 
 interface CreateCommandOptions {
@@ -406,12 +527,18 @@ export const createCommand = new Command('create')
     '  handler     handlers/<path>/index.ts      handler（zhin.js/handler）',
     '  tool        tools/<name>/index.ts         defineAgentTool（@zhin.js/tool）',
     '  component   components/<name>/index.tsx   component（zhin.js/component）',
+    '  schedule    schedules/<name>/index.ts     schedule（zhin.js/schedule）',
+    '  skill       skills/<name>/SKILL.md        Skill 提示文档（@zhin.js/skill）',
+    '  agent       agents/<name>/agent.json      子智能体清单与 system/boundaries/conventions.md（@zhin.js/agent）',
     '',
     '示例：',
     '  zhin create command gh/issue',
     '  zhin create command echo/[text]',
     '  zhin create handler message/receive',
     '  zhin create handler welcome --event notice.receive',
+    '  zhin create schedule daily-report',
+    '  zhin create skill weather-helper',
+    '  zhin create agent reviewer',
     '',
     '已存在的文件不会被覆盖（除非 --force）；已声明的 Feature 与依赖保持不变。',
     '创建插件用 zhin new；安装 / 卸载插件用 zhin install / zhin uninstall。',
@@ -420,7 +547,10 @@ export const createCommand = new Command('create')
     try {
       const result = createConvention({ kind, name, cwd: options.cwd, force: options.force, event: options.event });
       const relativeRoot = path.relative(process.cwd(), result.pluginDirectory) || '.';
-      logger.success(`${result.overwritten ? '已覆盖' : '已创建'} ${path.join(relativeRoot, result.file)}`);
+      const verb = result.overwritten ? '已覆盖' : '已创建';
+      for (const file of result.files) {
+        logger.success(`${verb} ${path.join(relativeRoot, file)}`);
+      }
       if (result.manifestChanges.length === 0) {
         output.line('  package.json 不需要修改');
       } else {

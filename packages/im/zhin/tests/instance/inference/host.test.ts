@@ -14,7 +14,7 @@ import {
   type ProviderGraph,
 } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
-import { HostInference } from '@zhin.js/agent/runtime';
+import { HostInference, resolveAiBudget } from '@zhin.js/agent/runtime';
 import { openHeadlessInferenceHost } from '@zhin.js/agent/runtime';
 
 it.each(['none', 'api-key'])(
@@ -57,6 +57,28 @@ it.each(['none', 'api-key'])(
     }
   }
 );
+it.each([
+  [{}, 'options.baseUrl'],
+  [{ baseUrl: 'not a url' }, 'options'],
+])('reports service options %j the Driver refuses as invalid input with a path, not as an unavailable Host', async (serviceOptions, path) => {
+  const directory = await mkdtemp(join(tmpdir(), 'inference-service-options-'));
+  const opened = await openHeadlessInferenceHost({
+    projectRoot: directory,
+    database: { dialect: 'sqlite', filename: join(directory, 'state.sqlite') },
+    resolveSource: vi.fn(),
+  });
+  const held = opened.host.acquireManagement();
+  try {
+    await expect(held.management.review(
+      { ownerId: opened.host.hostOwnerId, hostAdministrator: true },
+      { plan: { version: 1, services: { relay: { driver: 'openai-compatible', options: serviceOptions } } } },
+    )).rejects.toMatchObject({ name: 'ProviderError', code: 'invalid-plan', path });
+  } finally {
+    await held.release();
+    await opened.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 it('uses real operation leases while retaining only non-secret binding state across turns and isolating account replacement', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'inference-host-'));
   const db = createDatabaseHost({
@@ -207,6 +229,15 @@ it('uses real operation leases while retaining only non-secret binding state acr
     });
     expect((await generate('three')).base64).toBe('1');
     expect(disposed).toHaveBeenCalledOnce();
+
+    // `ai.budget` meters the same requests: the one that would pass the limit never reaches the service.
+    await host.spend.configure(resolveAiBudget({ maxCost: 1, prices: { image: { image: 0.5 } } }));
+    expect((await generate('four')).base64).toBe('2');
+    expect((await generate('five')).base64).toBe('3');
+    await expect(generate('six')).rejects.toMatchObject({ name: 'ProviderBudgetError' });
+    expect(await host.spend.report()).toMatchObject({ enabled: true, total: { cost: 1, images: 2, calls: 2 } });
+    await host.spend.configure(undefined);
+    expect((await generate('seven')).base64).toBe('4');
   } finally {
     await host.close();
     await snapshots.close();

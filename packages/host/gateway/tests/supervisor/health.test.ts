@@ -109,6 +109,12 @@ describe('GatewayHealthView', () => {
     expect(view.report().status).toBe('ok');
   });
 
+  it('is degraded while the instance runs without a failed plugin', () => {
+    const { supervisor, view } = setup();
+    supervisor.extra = { quarantined: [{ instanceKey: 'bad', packageName: 'zhin.js-bad', stage: 'setup', error: 'boom', at: 0 }] };
+    expect(view.report()).toMatchObject({ status: 'degraded', problems: [{ code: 'plugin_quarantined', plugin: 'bad' }] });
+  });
+
   it('reports memory and is degraded while the gateway.memoryAlert alert is raised', () => {
     const { supervisor, view } = setup();
     const memory: InstanceMemoryStatus = {

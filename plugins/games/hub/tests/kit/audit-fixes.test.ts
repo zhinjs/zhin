@@ -1,7 +1,7 @@
 import { channelKey } from '../../src/kit/board-sender.js';
 /**
  * 第二轮审计修复的回归测试
- * - grid-keyboard：postChoices 编号从可落子格子数后续起，不覆盖格子映射
+ * - grid-keyboard：postChoices 不编号，不覆盖格子映射
  * - game-session：boardMessageMatches 尾缀要求段边界
  * - memory-db：findAll/findOne 返回拷贝
  * - game-records：按 Host/插件作用域取库
@@ -16,7 +16,7 @@ import {
 } from '../../src/kit/game-records.js';
 
 describe('audit fixes: grid fallback 编号', () => {
-  it('postChoices 编号从可落子格子数后续起，不覆盖格子映射', () => {
+  it('postChoices 不编号，不覆盖格子映射', () => {
     // 3x3，其中 4 格已占用（disabled），剩 5 格可落子
     const cells: GridCell[] = Array(9)
       .fill(null)
@@ -39,9 +39,8 @@ describe('audit fixes: grid fallback 编号', () => {
     // 5 个可落子格子占 1..5
     expect(map['1']).toBe('ttt:s1:4');
     expect(map['5']).toBe('ttt:s1:8');
-    // postChoices 从 6 开始，不覆盖格子
-    expect(map['6']).toBe('ttt:s1:restart');
-    expect(Object.keys(map)).toHaveLength(6);
+    // postChoices 不占编号，靠按钮文字回复，不覆盖格子
+    expect(Object.keys(map)).toHaveLength(5);
   });
 });
 

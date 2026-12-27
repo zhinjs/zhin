@@ -138,6 +138,20 @@ function logIdentityFailure(
   }));
 }
 
+/** The platform's own words for the operator (read by shape: it may use another copy of this package). */
+function operatorMessageOf(cause: unknown): string | undefined {
+  const text = cause instanceof Error ? (cause as { operatorMessage?: unknown }).operatorMessage : undefined;
+  return typeof text === 'string' && text ? text : undefined;
+}
+
+/** What the person editing the account can do about each refusal. */
+const IDENTITY_TEXT = Object.freeze({
+  nextUnreachable: '用新填的信息连不上，没有保存。请检查填写的内容，并确认对方程序正在运行',
+  nextUnverifiable: '改成这样后没法确认还是不是同一个账号，没有保存。请新增一个账号，再删除旧的',
+  otherAccount: '新填的信息属于另一个平台账号，没有保存。要换号请新增一个账号，再删除旧的',
+  previousUnknown: '旧的登录信息已经连不上，没法确认改完还是不是同一个账号，没有保存。请新增一个账号，再删除旧的',
+});
+
 /** Read-only verification; callers own CAS admission and account replacement. */
 export async function sameConfigurationIdentity<Config>(input: {
   readonly previous: EndpointDesiredRecord;
@@ -150,6 +164,8 @@ export async function sameConfigurationIdentity<Config>(input: {
    * used as a fallback when `identify(previous, { role: 'previous' })` throws or returns `undefined`.
    */
   readonly previousVerifiedIdentity?: string;
+  /** Nothing is known about the previous account: accept the change instead of refusing it. */
+  readonly acceptUnknownPrevious?: boolean;
   /** Called with `role: 'previous'` for the saved configuration, then `role: 'next'` for the proposed one. */
   readonly identify: (config: Config, signal: AbortSignal, changedFields: readonly string[],
     context: ConfigurationIdentityContext) => Promise<string | undefined>;
@@ -195,11 +211,12 @@ export async function sameConfigurationIdentity<Config>(input: {
       signal.throwIfAborted();
       if (AdapterIdentityUnsupportedError.is(cause)) throw cause;
       logIdentityFailure(input, resolvedSecrets, cause);
-      throw new AdapterManagementError('unavailable', 'Account identity verification failed; configuration was not saved', { cause });
+      throw new AdapterManagementError('unavailable', 'Account identity verification failed; configuration was not saved',
+        { cause, operatorMessage: operatorMessageOf(cause) ?? IDENTITY_TEXT.nextUnreachable });
     }
     signal.throwIfAborted();
     if (next === undefined) {
-      throw new AdapterManagementError('unsupported', unsupportedMessage);
+      throw new AdapterManagementError('unsupported', unsupportedMessage, { operatorMessage: IDENTITY_TEXT.nextUnverifiable });
     }
     return next;
   };
@@ -222,21 +239,24 @@ export async function sameConfigurationIdentity<Config>(input: {
     throw new AdapterManagementError(
       'unsupported',
       'New credential identity conflicts with the previously verified account identity; use explicit account replacement / 替换账号',
-      hasPreviousFailure ? { cause: previousCause } : undefined,
+      { operatorMessage: IDENTITY_TEXT.otherAccount, ...(hasPreviousFailure ? { cause: previousCause } : {}) },
     );
   }
+
+  if (input.acceptUnknownPrevious) return true;
 
   if (hasPreviousFailure) {
     logIdentityFailure(input, resolvedSecrets, previousCause);
     throw new AdapterManagementError(
       'unavailable',
       'Account identity verification failed (if the old credential is already revoked or expired, use explicit account replacement / 替换账号); configuration was not saved',
-      { cause: previousCause },
+      { cause: previousCause, operatorMessage: IDENTITY_TEXT.previousUnknown },
     );
   }
 
   throw new AdapterManagementError(
     'unsupported',
     'Identity cannot be verified (if the old credential is already revoked or expired, use explicit account replacement / 替换账号)',
+    { operatorMessage: IDENTITY_TEXT.nextUnverifiable },
   );
 }

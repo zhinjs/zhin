@@ -17,7 +17,7 @@ export default defineCommand({
       const caller = ledgerCaller(input, locale);
       const period = parsePeriodWord(params.period, 'month', locale);
       if (!period) return t(locale)('periodInput');
-      return use(ledgerServiceToken).categoryStatistics(caller, period);
+      return use(ledgerServiceToken).categoryStatisticsCard(caller, period);
     });
   },
 });

@@ -68,7 +68,7 @@ it('keeps the opening language for the actual dungeon inactivity job', async () 
     has: (token: { id: string }) => values.has(token.id),
     use: (token: { id: string }) => values.get(token.id),
     provide: (token: { id: string }, value: unknown) => values.set(token.id, value),
-  }, lifecycle, addGame() {} } as never);
+  }, lifecycle, addGame() {}, addMiddleware() {} } as never);
   try {
     const sessions = values.get(gameServicesToken.id) as SessionService;
     for (const locale of ['en', 'zh-CN'] as const) {

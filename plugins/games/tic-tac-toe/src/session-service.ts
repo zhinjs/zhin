@@ -80,17 +80,28 @@ export class QueueService {
   }
 
   async list(channel: string): Promise<string[]> {
+    await this.pruneExpired(channel);
     const rows = await getModel(this.db, 'ttt_queue').findAll({ channel_key: channel });
-    return rows.map((r) => r.user_id);
+    return rows.sort((a, b) => a.joined_at - b.joined_at).map((r) => r.user_id);
   }
 
-  async tryMatch(channel: string): Promise<[TttPlayerRef, TttPlayerRef] | null> {
+  /** `isFree`: someone who started another game while waiting is dropped instead of blocking the pair. */
+  async tryMatch(
+    channel: string,
+    isFree: (userId: string) => Promise<boolean> = async () => true,
+  ): Promise<[TttPlayerRef, TttPlayerRef] | null> {
     // 读-删-读非原子：两个并发调用者可能拿到同一对玩家。按频道串行后，
     // 第二个调用者读到的是匹配后的队列（前两名已被删除），自然落空。
     return this.#matchGate.run(`ttt-queue:${channel}`, async () => {
       const q = getModel(this.db, 'ttt_queue');
-      const rows = await q.findAll({ channel_key: channel });
-      rows.sort((a, b) => a.joined_at - b.joined_at);
+      const waiting = await q.findAll({ channel_key: channel });
+      waiting.sort((a, b) => a.joined_at - b.joined_at);
+      const rows: typeof waiting = [];
+      for (const row of waiting) {
+        if (rows.length === 2) break;
+        if (await isFree(row.user_id)) rows.push(row);
+        else await q.deleteWhere({ channel_key: channel, user_id: row.user_id });
+      }
       if (rows.length < 2) return null;
       // 只删除匹配到的两人，保留队列中其余的等待者
       await q.deleteWhere({ channel_key: channel, user_id: rows[0]!.user_id });
@@ -107,8 +118,7 @@ export class QueueService {
   }
 
   async count(channel: string): Promise<number> {
-    const rows = await getModel(this.db, 'ttt_queue').findAll({ channel_key: channel });
-    return rows.length;
+    return (await this.list(channel)).length;
   }
 }
 
@@ -180,7 +190,8 @@ export class SessionService extends VersionedSessionService<TttSessionRow> {
       updated_at: now,
       created_at: now,
     };
-    return this.createRow({ target: input.message.target, fields: row });
+    return this.createRow({ target: input.message.target, fields: row, actorId: input.message.sender.id,
+      names: { [row.player_x]: row.player_x_name, [row.player_o]: row.player_o_name } });
   }
 
   /**

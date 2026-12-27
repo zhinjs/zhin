@@ -57,7 +57,7 @@ const answer = pickBookAnswer({ question: '今天出门吗', senderId: 'alice', 
 
 支持全部四个层级：
 
-- 适配器、账号层可以覆盖所有字段（写在 `answers.overrides`）。
+- 适配器、账号层可以覆盖所有字段（在 Console「功能」页修改，存在项目数据库里；聊天命令 `功能 设置` 只能改 `quizTimeoutSeconds` 和 `enableDrivingQuiz`；不要写进 `zhin.config.yml` 的 `answers.overrides`，已经在用的项目写了会启动失败）。
 - 会话层可以改 `dailyStable`、`quizTimeoutSeconds`、`enableDrivingQuiz`（`conversationFields`）；`timezone` 只到账号层。
 - 开启 `features.selfService.enabled` 后，群里的 `admin` 可以用 `功能 设置 answers quizTimeoutSeconds 60` 或 `功能 设置 answers enableDrivingQuiz false` 调整本群（`selfServiceFields`），用 `功能 关闭 answers` 关闭本群。
 - 命令按消息所在会话读取有效配置，改动原地生效，不重载插件。

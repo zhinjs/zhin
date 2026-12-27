@@ -10,6 +10,7 @@ import {
   type AdapterConsoleConnectionTest,
   type AdapterConsoleFieldView,
   type AdapterConsoleStatus,
+  type IntlMessageValues,
 } from '@zhin.js/client';
 import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console';
 import type { KookEndpointConfig, LogLevel as KookSdkLogLevel } from '../../src/protocol.js';
@@ -448,7 +449,7 @@ export interface KookFormValidationInput {
   readonly values: Readonly<Record<string, string>>;
   readonly originalValues?: Readonly<Record<string, string>>;
   readonly disablePrefix: boolean;
-  readonly t: (zh: string, ...args: readonly (string | number)[]) => string;
+  readonly t: (zh: string, values?: IntlMessageValues) => string;
 }
 
 const VALID_PORT = (raw: string): boolean => {

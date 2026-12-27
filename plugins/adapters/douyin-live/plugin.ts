@@ -9,6 +9,7 @@ import { createDouyinLiveConsoleRpc } from './src/console.js';
  */
 export default definePlugin({
   name: 'douyin-live',
+  messageTemplates: false,
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
   setup(context) {
     context.resources.provide(

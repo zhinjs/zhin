@@ -281,6 +281,12 @@ export function senderUserId(ev: OneBot11Event): string {
   return ev.user_id != null ? String(ev.user_id) : '';
 }
 
+/** 公开的 QQ 头像地址。OneBot v11 的事件不带头像，它的 user_id 就是 QQ 号；非数字号码（其他实现）不上报。 */
+export function senderAvatar(ev: OneBot11Event): string | undefined {
+  const id = senderUserId(ev);
+  return /^[1-9]\d{4,11}$/u.test(id) ? `https://q1.qlogo.cn/g?b=qq&nk=${id}&s=100` : undefined;
+}
+
 /**
  * ADR 0056 §1：群消息 `sender.role`（owner / admin / member）→ `sender.platform.standing`。
  * 私聊不上报；未知角色词不上报。OneBot v11 没有平台原生角色与权限位。

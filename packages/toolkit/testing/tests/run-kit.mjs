@@ -109,8 +109,10 @@ try {
     // Quoted keywords are literal (untrusted) segments of the reply (#1250): read the delivered text.
     await incoming('alpha keyword-list');for(let i=0;i<8;i++)assert.match(deliveredText(kit.deliveries.at(-1).payload),new RegExp(`k${i}`));
     // Identical group ids on two endpoint identities have separate check-in and teaching records.
-    await incoming('alpha checkin');assert.match(kit.deliveries.at(-1).payload,/签到成功/);
-    await incoming('alpha checkin',[],'g1','other');assert.match(kit.deliveries.at(-1).payload,/签到成功/);
+    // A new check-in is a picture card; without pictures the same reply arrives as text.
+    const checkedIn=payload=>{const [part]=payload;if(part.type==='image')assert.equal(part.data.media.file_name,'checkin.png');else assert.match(part.data.text,/签到成功/);};
+    await incoming('alpha checkin');checkedIn(kit.deliveries.at(-1).payload);
+    await incoming('alpha checkin',[],'g1','other');checkedIn(kit.deliveries.at(-1).payload);
     await incoming('alpha checkin');assert.match(kit.deliveries.at(-1).payload,/已经签到/);
     await incoming('alpha teach where|endpoint-one',['admin']);
     await incoming('alpha teach where|endpoint-two',['admin'],'g1','other');
@@ -124,7 +126,7 @@ try {
     kit.clearDeliveries();await kit.emit('notice.receive',{...notice,conversation:{kind:'private',id:'x'}});assert.equal(kit.deliveries.length,0);
     assert.equal(schedules.host.list().length,2);
     await schedules.tick();
-    await incoming('alpha stats-card');if(mode==='group'){assert.equal(renderCalls,1);assert.equal(kit.deliveries.at(-1).payload[0].type,'image');}else{assert.equal(renderCalls,0);assert.equal(kit.deliveries.at(-1).payload[0].type,'text');assert.match(kit.deliveries.at(-1).payload[0].data.text,/今日本群消息统计/);}
+    await incoming('alpha stats-card');if(mode==='group'){assert.equal(renderCalls,3);assert.equal(kit.deliveries.at(-1).payload[0].type,'image');}else{assert.equal(renderCalls,0);assert.equal(kit.deliveries.at(-1).payload[0].type,'text');assert.match(kit.deliveries.at(-1).payload[0].data.text,/今日本群消息统计/);}
     await assert.rejects(kit.patchConfig([{op:'set',path:['alpha','keywordReply'],value:'bad'}]));
     await incoming('hi');assert.equal(kit.deliveries.at(-1).payload,'hello');
     const source=join(temporary,'plugins/group-suite/commands/keyword-list/index.ts');

@@ -376,7 +376,7 @@ Lowercase tags map to segment types and their attributes to segment data, with t
 | Field | Description |
 | --- | --- |
 | `input` | A `Message` inbound; an `OutboundEnvelope` with `replace()` for `target: 'outbound'` |
-| `config` | This plugin's config |
+| `config` | This plugin's config; for a message, the [effective config](./define-plugin.md#layered-config) of its conversation |
 | `has(token)` | Check if an optional plugin service or Host token is available |
 | `use(token)` | Get plugin services |
 | `session` | Bound single-operation platform session for inbound messages (`adapter`, `endpoint`, `scene`, `sender`, `event`, `reply`) |

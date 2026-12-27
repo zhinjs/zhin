@@ -1,4 +1,5 @@
 import type { LlmCompletionPort } from '@zhin.js/ai';
+import { ProviderBudgetError } from '@zhin.js/ai/provider';
 /**
  * Perception pre-pass port (`ai.multimodal.perception`) against the real
  * transport and a mocked Gemini endpoint (#784 provider harness).
@@ -245,7 +246,7 @@ describe('perception fallback chain', () => {
       provider: 'primary', timeoutMs: 30,
       fallbacks: [{ provider: 'backup', model: backup.modelId }],
     }) });
-    return { port, primary, backup };
+    return { port, primary, backup, runtime };
   }
 
   it.each(['error', 'empty', 'hang', 'text-only'] as const)('falls back after %s and caches the actual provider', async (failure) => {
@@ -258,6 +259,16 @@ describe('perception fallback chain', () => {
     expect(backup.requests).toHaveLength(1);
     expect(await port.describe(image())).toEqual({ text: '一只猫的表情包', provider: 'backup', model: backup.modelId, cached: true });
     expect(backup.requests).toHaveLength(1);
+  });
+
+  it('does not switch models or count a call when ai.budget refuses the request', async () => {
+    const { runtime, backup } = await setup();
+    runtime.complete = () => { throw new ProviderBudgetError('customer-cost', 'tea'); };
+    const calls: MediaPerceptionCall[] = [];
+    const port = createLlmMediaPerceptionPort({ runtime, resilience: NO_RETRY, config: config({ provider: 'primary', fallbacks: [{ provider: 'backup', model: backup.modelId }] }) });
+    await expect(port.describe(image(), undefined, call => calls.push(call))).rejects.toMatchObject({ message: expect.stringContaining('AI 花费已达到上限') });
+    expect(calls).toEqual([]);
+    expect(backup.requests).toHaveLength(0);
   });
 
   it('does not call a backup when the primary succeeds', async () => {

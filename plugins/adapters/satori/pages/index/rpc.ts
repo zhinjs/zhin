@@ -5,6 +5,7 @@ import {
   resolveSyncPluginId,
   type ConsoleEndpointSummary,
   type ConsoleLocale,
+  getApiBase,
 } from '@zhin.js/client';
 import type {
   SatoriAccountFormState,
@@ -67,7 +68,7 @@ function nextRequestId(): string {
 }
 
 function captureAuthSnapshot(): NonNullable<AuthRequestSnapshot> {
-  const apiBase = typeof window !== 'undefined' ? window.location.origin : '';
+  const apiBase = getApiBase();
   let token: string | null = null;
   if (typeof localStorage !== 'undefined') {
     token = localStorage.getItem('zhin_api_token')?.trim() || null;
@@ -290,7 +291,7 @@ export function buildSatoriWsPreview(baseUrl: string): string {
 }
 
 export function buildSatoriWebhookPreview(path: string, origin?: string): string {
-  const resolvedOrigin = origin || (typeof window !== 'undefined' ? window.location.origin : 'https://your-bot-host');
+  const resolvedOrigin = origin || getApiBase() || 'https://your-bot-host';
   return `${resolvedOrigin.replace(/\/+$/u, '')}${normalizeWebhookPath(path)}`;
 }
 
@@ -496,11 +497,15 @@ export function buildSatoriAccountRows(
   return rows;
 }
 
-export function createEmptySatoriForm(status?: SatoriStatusView): SatoriAccountFormState {
-  const defaultConnection: SatoriConnectionMode = status?.extra?.connection === 'webhook' ? 'webhook' : 'ws';
-  const defaultHeartbeat = typeof status?.extra?.heartbeat_interval === 'number'
+/** Heartbeat interval (ms) shown for an account that does not set its own. */
+export function defaultSatoriHeartbeat(status?: SatoriStatusView): string {
+  return typeof status?.extra?.heartbeat_interval === 'number'
     ? String(status.extra.heartbeat_interval)
     : '10000';
+}
+
+export function createEmptySatoriForm(status?: SatoriStatusView): SatoriAccountFormState {
+  const defaultConnection: SatoriConnectionMode = status?.extra?.connection === 'webhook' ? 'webhook' : 'ws';
   const defaultPrefix = typeof status?.extra?.defaultCommandPrefix === 'string'
     ? status.extra.defaultCommandPrefix
     : '';
@@ -512,7 +517,7 @@ export function createEmptySatoriForm(status?: SatoriStatusView): SatoriAccountF
     connection: defaultConnection,
     baseUrl: 'http://127.0.0.1:5140',
     path: '/satori/webhook',
-    heartbeatInterval: defaultHeartbeat,
+    heartbeatInterval: defaultSatoriHeartbeat(status),
     token: '',
     commandPrefix: defaultPrefix,
   };

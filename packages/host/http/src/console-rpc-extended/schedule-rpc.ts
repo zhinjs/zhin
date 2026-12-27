@@ -7,6 +7,7 @@ import type {
   ExtendedRpcResult,
   ScheduleJobRow,
 } from './contracts.js';
+import { rpcFailure } from '../database-busy.js';
 import { errorMessage, strField } from './rpc-values.js';
 
 const CRON_NOT_WIRED =
@@ -87,9 +88,9 @@ export function listSchedule(ctx: ConsoleScheduleListCtx, d: Record<string, unkn
     const agents = ctx.resolveScheduleEngine?.()?.listAgents?.();
     return listPersistentJobs(ctx, agents).then((persistent) => ({ data: { memory, persistent,
       ...(agents ? { agents: [...agents] } : {}),
-      capabilities: { persistent: !!ctx.resolveScheduleEngine?.() && ctx.fullScope } } })).catch((error) => ({ error: errorMessage(error) }));
+      capabilities: { persistent: !!ctx.resolveScheduleEngine?.() && ctx.fullScope } } })).catch((error) => rpcFailure(error));
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }
 
@@ -152,7 +153,7 @@ async function listPersistentJobs(
       };
     });
   } catch (error) {
-    throw new Error(`读取持久化任务失败: ${errorMessage(error)}`);
+    throw new Error(`读取持久化任务失败: ${errorMessage(error)}`, { cause: error });
   }
 }
 
@@ -728,6 +729,7 @@ export async function addSchedule(
     const created = await engine.addJob(job);
     return { data: { job: created, success: true } };
   } catch (error) {
+    // Never `database_busy` ("retry"): the job may be stored already, and a retry adds a second one.
     return { error: errorMessage(error) };
   }
 }
@@ -924,18 +926,25 @@ export async function updateSchedule(
     return job ? { data: { job, success: true } } : { error: `任务不存在: ${id}` };
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
-    return { error: errorMessage(error), ...(typeof code === 'string' && code.startsWith('schedule_') ? { data: { code } } : {}) };
+    return { ...rpcFailure(error), ...(typeof code === 'string' && code.startsWith('schedule_') ? { data: { code } } : {}) };
   }
 }
 
-/** `schedule:run`: triggers an immediate one-off run of a persistent job. */
+/** `schedule:run`: triggers an immediate one-off run (or non-delivering dry-run preview) of a persistent job. */
 export async function runScheduleNow(
   d: Record<string, unknown>,
   ctx: ConsoleRpcExtendedCtx,
 ): Promise<ExtendedRpcResult> {
   const engine = ctx.resolveScheduleEngine?.();
   if (!engine) return { error: CRON_NOT_WIRED };
-  if (!engine.runJob) return { error: '运行中的 Agent 包不支持立即执行任务', data: { code: 'unsupported' } };
+  const dryRun = d.dryRun === true;
+  if (dryRun) {
+    if (!engine.dryRunJob) {
+      return { error: '当前 Host 暂不支持定时任务试运行预览', data: { code: 'unsupported' } };
+    }
+  } else if (!engine.runJob) {
+    return { error: '运行中的 Agent 包不支持立即执行任务', data: { code: 'unsupported' } };
+  }
   const id = String(d.id ?? '').trim();
   if (!id) return { error: 'id is required' };
   try {
@@ -944,7 +953,33 @@ export async function runScheduleNow(
     const notify = existing.notify as { channel?: unknown; target?: unknown } | undefined;
     const forbidden = deliveryForbidden(notify?.channel === 'im' ? notify.target : undefined, ctx);
     if (forbidden) return forbidden;
-    const result = await engine.runJob(id);
+    if (dryRun) {
+      const startedAt = Date.now();
+      const result = await engine.dryRunJob!(id);
+      const durationMs = typeof result.durationMs === 'number'
+        ? result.durationMs
+        : Math.max(0, Date.now() - startedAt);
+      if (!result.ok) {
+        return { error: result.error ?? `任务试运行失败: ${id}` };
+      }
+      const toolCalls = [...(result.toolCalls ?? [])];
+      return {
+        data: {
+          success: true,
+          id,
+          dryRun: true,
+          text: result.text ?? '',
+          toolCalls,
+          resolvedTools: toolCalls,
+          ...(result.unattendedApproval !== undefined ? { unattendedApproval: result.unattendedApproval } : {}),
+          ...(result.deliveryPreview !== undefined ? { deliveryPreview: result.deliveryPreview } : {}),
+          ...(result.previewOnly !== undefined ? { previewOnly: result.previewOnly } : {}),
+          ...(result.status !== undefined ? { status: result.status } : {}),
+          durationMs,
+        },
+      };
+    }
+    const result = await engine.runJob!(id);
     if (typeof result === 'boolean') {
       return result ? { data: { success: true, id } } : { error: `任务执行触发失败: ${id}` };
     }
@@ -992,7 +1027,7 @@ export async function setScheduleAgent(
   } catch (error) {
     // A profile routine (`schedule_agent_profile`) is changed in the Assistant Profile instead.
     const code = (error as { code?: unknown } | null)?.code;
-    return { error: errorMessage(error), ...(typeof code === 'string' && code.startsWith('schedule_agent_') ? { data: { code } } : {}) };
+    return { ...rpcFailure(error), ...(typeof code === 'string' && code.startsWith('schedule_agent_') ? { data: { code } } : {}) };
   }
 }
 
@@ -1023,7 +1058,7 @@ export async function mutateSchedule(
         : await engine.resumeJob(id);
     return ok ? { data: { success: true } } : { error: `任务不存在: ${id}` };
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }
 

@@ -14,24 +14,27 @@ import type { AnalysisReportData } from "./analysis.js";
 import {
   CARD_THEME,
   cardShell,
+  cardThemeFor,
   elevatedCard,
   formatCount,
+  type CardSkinName,
 } from "./card-layout.js";
 
 export const ANALYSIS_REPORT_CANVAS = CARD_THEME.canvas;
 
-const T = {
-  ...CARD_THEME,
-  accentMsg: CARD_THEME.accentMem,
-  accentPeople: CARD_THEME.accentCpu,
-  accentChars: CARD_THEME.accentDisk,
-  accentHour: CARD_THEME.barWarn,
-} as const;
-
 export async function buildAnalysisReportHtml(
   data: AnalysisReportData,
-  locale?: import('zhin.js/i18n').Locale
+  locale?: import('zhin.js/i18n').Locale,
+  skin?: CardSkinName,
 ): Promise<string> {
+  const palette = cardThemeFor(skin).palette;
+  const T = {
+    ...palette,
+    accentMsg: palette.accentMem,
+    accentPeople: palette.accentCpu,
+    accentChars: palette.accentDisk,
+    accentHour: palette.barWarn,
+  } as const;
   const { stats, channelName, days, startDate, endDate, llm } = data;
   const title = channelName ? t(locale)('analysisNamed', { name: channelName }) : t(locale)('analysis');
   const peakLabel = `${String(stats.mostActiveHour).padStart(2, "0")}:00`;
@@ -130,5 +133,5 @@ export async function buildAnalysisReportHtml(
     llmBlocks,
   ]);
 
-  return renderToHtml(cardShell(body));
+  return renderToHtml(cardShell(body, undefined, skin));
 }

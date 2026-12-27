@@ -6,6 +6,7 @@ import type { Model } from "../types/model.js";
 import type { LlmCompletionPort, StreamOptions } from "../llm-api-runtime.js";
 import {
   ATTEMPT_CALLER_SIGNALS,
+  ATTEMPT_RESILIENCE_CONTEXTS,
   AttemptTimeoutError,
   DEFAULT_PROVIDER_RESILIENCE,
   EmptyResponseError,
@@ -85,7 +86,8 @@ export function createResilientCompletionPort(
     model: Model,
     context: Context,
     streamOptions: StreamOptions | undefined,
-    attemptNumber: number
+    attemptNumber: number,
+    onDelegate?: () => void
   ): Promise<AssistantMessage> {
     const callerSignal = streamOptions?.signal;
     const timeoutMs =
@@ -93,7 +95,7 @@ export function createResilientCompletionPort(
     const firstResponseMs = config.firstResponseTimeoutMs;
     const controller =
       timeoutMs > 0 || firstResponseMs > 0 ? new AbortController() : undefined;
-    const timer =
+    let timer =
       controller && timeoutMs > 0
         ? timers.setTimeout(
             () => controller.abort(new AttemptTimeoutError(timeoutMs)),
@@ -107,6 +109,22 @@ export function createResilientCompletionPort(
             firstResponseMs
           )
         : undefined;
+    let delegated = false;
+    const clearTimers = (): void => {
+      if (timer !== undefined) {
+        timers.clearTimeout(timer);
+        timer = undefined;
+      }
+      if (firstTimer !== undefined) {
+        timers.clearTimeout(firstTimer);
+        firstTimer = undefined;
+      }
+    };
+    const cancelAttemptTimers = (): void => {
+      delegated = true;
+      onDelegate?.();
+      clearTimers();
+    };
     // The transport reports response headers / the first stream event; text also proves a response.
     const responded = (): void => {
       if (firstTimer !== undefined) {
@@ -121,6 +139,13 @@ export function createResilientCompletionPort(
       : callerSignal;
     if (controller && signal) {
       ATTEMPT_CALLER_SIGNALS.set(signal, callerSignal);
+      ATTEMPT_RESILIENCE_CONTEXTS.set(signal, {
+        callerSignal,
+        cancelAttemptTimers,
+        timers,
+        config,
+        onEvent: options.onEvent,
+      });
     }
     const onTextDelta = streamOptions?.onTextDelta;
     const onResponseStart = streamOptions?.onResponseStart;
@@ -149,7 +174,7 @@ export function createResilientCompletionPort(
       if (invalid) throw invalid;
       return message;
     } catch (error) {
-      if (controller?.signal.aborted && !callerSignal?.aborted) {
+      if (!delegated && controller?.signal.aborted && !callerSignal?.aborted) {
         const reason: unknown = controller.signal.reason;
         const isAbortFromAttempt = error === reason
           || (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'));
@@ -168,8 +193,7 @@ export function createResilientCompletionPort(
       }
       throw error;
     } finally {
-      if (timer !== undefined) timers.clearTimeout(timer);
-      if (firstTimer !== undefined) timers.clearTimeout(firstTimer);
+      clearTimers();
     }
   }
 
@@ -202,8 +226,11 @@ export function createResilientCompletionPort(
     const attemptOptions: StreamOptions = { ...streamOptions, willRetry };
     while (true) {
       attempts++;
+      let delegated = false;
       try {
-        const reply = await attempt(call, model, context, attemptOptions, attempts);
+        const reply = await attempt(call, model, context, attemptOptions, attempts, () => {
+          delegated = true;
+        });
         if (
           reply.stopReason === "error" &&
           finishFailureKind(reply.errorMessage) === "safety_block"
@@ -217,7 +244,7 @@ export function createResilientCompletionPort(
         }
         return reply;
       } catch (error) {
-        if (signal?.aborted) throw error;
+        if (signal?.aborted || delegated) throw error;
         const info = classifyProviderError(error);
         const quotaOrBilling =
           info.kind === "quota_exhausted" || info.kind === "billing";

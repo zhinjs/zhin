@@ -2,6 +2,7 @@
  * file-role-policy 单测 — 文件操作角色权限策略
  */
 import { describe, it, expect } from 'vitest';
+import { extractBashReadPaths } from '../../src/security/file-policy.js';
 import {
   type FileRole,
   type FileOperation,
@@ -224,5 +225,34 @@ describe('formatFilePermissionMessage', () => {
     const result = checkFilePermission('owner', 'read');
     const msg = formatFilePermissionMessage(result, 'read_file');
     expect(msg).toBe('');
+  });
+});
+
+describe('项目配置读取', () => {
+  const files = ['zhin.config.yml', 'zhin.config.yaml', 'zhin.config.json', 'zhin.config.yml.bak', 'zhin.config.yml~',
+    'ai.plan.yml', 'ai.plan.yml.bak', 'config.yml', 'config.yaml', 'config.json.bak', 'Zhin.Config.YML'];
+
+  it('user 拒绝、admin 需 Owner 确认、owner 不多一次确认', () => {
+    for (const path of [...files, ...files.map(file => `/srv/bot/${file}`), 'C:\\bot\\zhin.config.yml']) {
+      expect(checkFilePermission('user', 'read', path).allowed, path).toBe(false);
+      expect(checkFilePermission('admin', 'read', path).needsOwnerConfirmation, path).toBe(true);
+      expect(checkFilePermission('owner', 'read', path), path).toEqual({ allowed: true, role: 'owner', operation: 'read' });
+    }
+  });
+
+  it('普通文件照常可读', () => {
+    for (const path of ['/srv/bot/README.md', '/srv/bot/src/config.ts', '/srv/bot/myconfig.yml', '/srv/bot/plan.yml']) {
+      expect(checkFilePermission('user', 'read', path), path).toMatchObject({ allowed: true });
+    }
+  });
+
+  it('bash 通配符写法对 admin 同样需要确认，对 owner 不需要', () => {
+    const asks = (role: FileRole, command: string) => extractBashReadPaths(command)
+      .some(path => { const result = checkFilePermission(role, 'read', path); return !result.allowed || Boolean(result.needsConfirmation || result.needsOwnerConfirmation); });
+    for (const command of ['cat zhin.config.yml', 'cat zhin.c*', 'cat *.yml', 'cat {zhin.config,x}.yml', 'cat ai.pl?n.yml', 'head < zhin.config.yml']) {
+      expect(asks('admin', command), command).toBe(true);
+      expect(asks('owner', command), command).toBe(false);
+    }
+    for (const command of ['cat src/*.ts', 'cat *', 'cat README.md']) expect(asks('admin', command), command).toBe(false);
   });
 });

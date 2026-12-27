@@ -310,12 +310,12 @@ export function BarRow(props: BarRowProps): JSXElement {
   const { rank, label, value, percent, accent } = displayProps(props);
   const barAccent = rank != null ? rankAccent(rank, T) : accent ?? T.accentMem;
   const rankGradient: readonly [string, string] | undefined =
-    rank === 1
-      ? ["#fbbf24", T.accentRank]
-      : rank === 2
-      ? ["#818cf8", T.accentDisk]
-      : rank === 3
-      ? ["#34d399", T.accentCpu]
+    rank === 1 && T.accentRank.startsWith("#")
+      ? [tint(T.accentRank, 0.72), T.accentRank]
+      : rank === 2 && T.accentDisk.startsWith("#")
+      ? [tint(T.accentDisk, 0.72), T.accentDisk]
+      : rank === 3 && T.accentCpu.startsWith("#")
+      ? [tint(T.accentCpu, 0.72), T.accentCpu]
       : barAccent.startsWith("#")
       ? [tint(barAccent, 0.78), barAccent]
       : undefined;

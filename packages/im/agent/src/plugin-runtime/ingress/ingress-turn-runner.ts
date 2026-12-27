@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AITriggerConfig, VenueRouteResult, readOperationSession } from '@zhin.js/core';
+import { literalText } from '@zhin.js/core/runtime';
 import type {
   CapturedEndpointOperation,
   ImRuntime,
@@ -293,7 +294,7 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
         turnAccess.origin.kind === 'im' ? turnAccess.origin.platform : undefined,
       );
       if (trigger?.thinkingMessage && baseWorkingMode.streaming !== 'none' && !hooks.outboundBlocked('thinking')) {
-        message.$reply(trigger.thinkingMessage).catch((error: unknown) => {
+        message.$reply(literalText(trigger.thinkingMessage)).catch((error: unknown) => {
           logger.debug(formatCompact({
             op: 'agent_host_thinking_reply_failed',
             error: error instanceof Error ? error.message : String(error),

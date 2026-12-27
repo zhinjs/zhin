@@ -57,6 +57,8 @@
   /* ── Segmented control (sc-seg): sunken pill, pill segments, the selected one primary. ── */
   .console-segmented {
     display: inline-flex;
+    max-width: 100%;
+    overflow-x: auto;
     gap: var(--console-heading-gap);
     padding: var(--console-heading-gap);
     border-radius: var(--console-pill-radius);
@@ -73,6 +75,7 @@
     font-size: var(--console-text-md);
     font-weight: var(--console-weight-medium);
     line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color var(--console-motion-base) var(--console-ease-out), color var(--console-motion-base) var(--console-ease-out);
   }

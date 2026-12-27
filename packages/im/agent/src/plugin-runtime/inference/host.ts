@@ -17,6 +17,7 @@ import {
   ProviderBindingResourceOwner,
   ProviderError,
   type ProviderDefinition,
+  type ProviderSchema,
   type ProviderService,
   type InferenceOperationScope,
   type ProviderExecutionContext,
@@ -48,6 +49,8 @@ import { InferenceSessionManagement } from './session-management.js';
 import { createInferenceTargetsReader, readAgentPurposeTargets, type InferenceTargetsReader } from './targets.js';
 import { createPersonalSessionDirectory } from './session-directory.js';
 import { createCredentialRequestAccess, type CredentialTransportFact } from './request-access.js';
+import { meterTurnAllowance } from '../../spend/allowance-meter.js';
+import { SpendLedger } from '../../spend/ledger.js';
 import { probeLanguageProfile, type InferenceProbeResult } from './probe.js';
 
 export interface InferenceManagementLease {
@@ -147,6 +150,22 @@ export function ambientJudgeStatusView(graph: ProviderGraph, trigger: LegacyAmbi
   });
 }
 
+/**
+ * Driver options an operator typed (Console, CLI, import plan). A refused value is invalid input
+ * with its path, e.g. a service without its required `baseUrl`, never an unavailable Host. The
+ * driver's own message is not passed on: it may quote the value.
+ */
+function parseServiceOptions<T>(schema: ProviderSchema<T>, input: Readonly<Record<string, unknown>>): T {
+  try {
+    return schema.parse(input);
+  } catch (error) {
+    if (error instanceof ProviderError) throw error;
+    const required = schema.inputSchema?.required;
+    const missing = Array.isArray(required) ? required.find(name => typeof name === 'string' && input[name] === undefined) : undefined;
+    throw new ProviderError('invalid-plan', missing === undefined ? 'options' : `options.${missing}`);
+  }
+}
+
 /** One process owns encrypted authentication; each invocation borrows exactly its operation generation. */
 export class HostInference {
   readonly rootId: string;
@@ -154,6 +173,8 @@ export class HostInference {
   readonly repository: DatabaseInferenceRepository;
   readonly accounts: HostAccountRuntime;
   readonly sessions: PersonalSessionService;
+  /** `ai.budget`: meters every model request of this process once a generation configures it. */
+  readonly spend: SpendLedger;
   readonly #resources = new ProviderBindingResourceOwner(() =>
     getLogger('inference').warn('Provider state cleanup failed')
   );
@@ -165,6 +186,7 @@ export class HostInference {
       database: options.database,
       normalizeGraph: normalizeProviderGraph,
     });
+    this.spend = new SpendLedger({ database: options.database });
     this.sessions = new PersonalSessionService(
       new InferenceSessionRepository(() => options.database.state)
     );
@@ -455,6 +477,7 @@ export class HostInference {
       repository: this.repository,
       drivers: createSnapshotProviderResolver({ snapshots, lease }),
       resources: this.#resources,
+      meter: meterTurnAllowance(this.spend),
       generationIdentity: lease.value,
       credentials: (execution) => access(execution).credentials,
       fetch: (execution) => access(execution).fetch,
@@ -617,7 +640,7 @@ export class HostInference {
           reference.contractVersion !== entry.definition.contractVersion
         )
           throw new ProviderError('driver-contract-mismatch');
-        const options = entry.definition.serviceSchema.parse(input.options);
+        const options = parseServiceOptions(entry.definition.serviceSchema, input.options);
         const enrichedModels = Object.fromEntries(
           Object.entries(input.models).map(([id, model]) => [
             id,

@@ -204,5 +204,7 @@
   "提交结果尚未确认，请刷新核实后再操作。": "Commit outcome uncertain. Refresh to verify before retrying.",
   "没有执行此操作的权限。": "Permission denied for this operation.",
   "输入无效，请检查表单字段。": "Invalid input. Please review the highlighted fields.",
-  "配置已保存，但执行启动失败，请查看账号状态与密钥。": "Configuration saved, but execution failed. Check status and credentials."
+  "配置已保存，但执行启动失败，请查看账号状态与密钥。": "Configuration saved, but execution failed. Check status and credentials.",
+  "账号 {0} 只保存在数据库中，zhin.config.yml 里没有。可写回配置文件，或在不需要时删除账号。": "Account(s) {0} exist only in the database, not in zhin.config.yml. Write them back, or delete the ones you no longer need.",
+  "仅存在于数据库": "Database only"
 }

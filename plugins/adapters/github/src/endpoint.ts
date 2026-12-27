@@ -1,11 +1,12 @@
-import { createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSendRequest, type EndpointTransportState } from 'zhin.js/adapter';
+import { createEndpointSpecification, endpointSpec, endpointUnreachableError, type Endpoint, type EndpointSendRequest, type EndpointTransportState } from 'zhin.js/adapter';
 /**
  * GithubEndpoint — lifecycle, outbound send, inbound admit.
  */
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId, PluginDatabaseHost } from 'zhin.js';
-import { GhClient } from './gh-client.js';
+import { EndpointDeliveryError } from '@zhin.js/im';
+import { GhClient, isGhUnreachable } from './gh-client.js';
 import { createGithubSelfProfile } from './self-profile.js';
 import {
   enrichInboundContent,
@@ -130,9 +131,13 @@ export class GithubEndpoint extends GhClient implements Endpoint {
     const parsed = parseChannelId(conversation.id);
     if (!parsed) throw new Error(`无效的 GitHub conversation ID: ${conversation.id}`);
     const text = formatOutboundBody(payload);
-    const r = parsed.type === 'issue'
-      ? await this.createIssueComment({ repo: parsed.repo, number: parsed.number, body: text, signal })
-      : await this.createPRComment({ repo: parsed.repo, number: parsed.number, body: text, signal });
+    const comment = { repo: parsed.repo, number: parsed.number, body: text, signal };
+    const r = await (parsed.type === 'issue' ? this.createIssueComment(comment) : this.createPRComment(comment))
+      // A GitHub App first fetches its installation token itself.
+      .catch((error: unknown) => { throw endpointUnreachableError(error) ?? error; });
+    if (!r.ok && isGhUnreachable(r.data)) {
+      throw new EndpointDeliveryError('endpoint_disconnected', 'GitHub API could not be reached', 'not_sent');
+    }
     if (!r.ok) throw new Error(`发送失败: ${JSON.stringify(r.data)}`);
     this.#logger.debug(formatCompact({
       op: 'github_send',

@@ -4,6 +4,7 @@ import { formatDateTime } from '@zhin.js/kernel';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { startFailureSummary } from '../src/commands/doctor.js';
 import { findMissingEndpointFields, loadPluginSchemaJson } from '../src/utils/adapter-endpoints-check.js';
 
 // Built at run time so the source has no literal import of the removed subpath (check:agent-tool-authoring-boundaries).
@@ -66,6 +67,27 @@ describe('doctor with the project gateway running (#1250)', () => {
       expect(output).toContain('端口 8068: 由本项目的管理网关监听（pid 4242）');
       expect(output).not.toContain('kill <pid>');
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('says which plugin keeps the instance from starting', async () => {
+    const info = gatewayInfo(true);
+    runningGateway.current = { ...info, instance: { ...info.instance, state: 'backoff', lastFailure: {
+      reason: 'exit', message: 'Instance exited unexpectedly (code 1)', at: 0, exitCode: 1, signal: null,
+      logTail: ['Error: boom', '    at setup (plugin.ts:1:1)', 'zhin: 插件 badplug 启动失败：boom', '可以先停用它再启动：zhin disable badplug'],
+    } } };
+    const { output, directory } = await runDoctor(() => {});
+    try {
+      expect(output).toContain('实例：backoff\n    zhin: 插件 badplug 启动失败：boom\n    可以先停用它再启动：zhin disable badplug');
+      expect(output).not.toContain('at setup');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('does not blame a start failure of an earlier run, and keeps the hint of a long one', () => {
+    const line = 'zhin: 插件 badplug 启动失败：boom';
+    expect(startFailureSummary({ logTail: [line, '[2026-12-25 06:50:33.352][INFO] [setup] ready'] }, 'backoff')).toBe('');
+    const long = startFailureSummary({ logTail: [line, ...Array.from({ length: 20 }, (_, i) => `- issue ${i}`), 'zhin disable badplug'] }, 'crashed');
+    expect(long).toContain('zhin disable badplug');
+    expect(long.split('\n')).toHaveLength(9);
   });
 
   it('still warns when the port is taken but the gateway listens elsewhere', async () => {
@@ -654,6 +676,17 @@ describe('doctor: runtime health (#1250 doctor-blind-to-runtime-health)', () => 
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
   });
 
+  it('reports a changed http.port the running gateway does not serve yet', async () => {
+    runningGateway.current = { ...gatewayInfo(true), gateway: { ...gatewayInfo(true).gateway, mode: 'daemon', args: [], ports: [8068] } };
+    const { output, directory } = await runDoctor(dir => {
+      fs.writeFileSync(path.join(dir, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\nhttp:\n  port: 8069\n');
+    });
+    try {
+      expect(output).toContain('待生效的配置: http.port 已改为 8069，网关仍在监听 8068');
+      expect(output).toContain('zhin restart --gateway');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
   it('reports the gateway version skew with the exact restart command', async () => {
     runningGateway.current = { ...gatewayInfo(true), gateway: { ...gatewayInfo(true).gateway, version: '0.0.1' } };
     const { output, directory } = await runDoctor(dir => {
@@ -863,5 +896,57 @@ describe('doctor outside a project (#1250 doctor-non-project-advice)', () => {
       await diagnoseGatewayStorage(root);
       expect(fs.existsSync(path.join(root, '.zhin'))).toBe(false);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe('offline doctor --json', () => {
+  it('emits structured JSON without requiring --live', async () => {
+    const { output, directory } = await runDoctor(dir => {
+      fs.writeFileSync(path.join(dir, 'zhin.config.json'), JSON.stringify({
+        configVersion: 2,
+        plugins: {},
+        http: { token: '${HTTP_TOKEN}', corsOrigins: ['https://console.zhin.dev'] },
+      }));
+    }, ['--json']);
+    try {
+      const parsed = JSON.parse(output) as {
+        ok: boolean;
+        level: string;
+        counts: { ok: number; info: number; warn: number; error: number };
+        checks: Array<{ name: string; status: string; message: string }>;
+        summary: string[];
+      };
+      expect(typeof parsed.ok).toBe('boolean');
+      expect(['ok', 'warn', 'error']).toContain(parsed.level);
+      expect(Array.isArray(parsed.checks)).toBe(true);
+      expect(parsed.checks.length).toBeGreaterThan(0);
+      expect(parsed.checks.some(c => c.name === '配置文件')).toBe(true);
+      expect(parsed.counts.ok + parsed.counts.info + parsed.counts.warn + parsed.counts.error).toBe(parsed.checks.length);
+      expect(Array.isArray(parsed.summary)).toBe(true);
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('emits structured JSON with ok=false when run outside a project', async () => {
+    const emptyDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-json-non-project-')));
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(emptyDir);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('doctor exited'); });
+    try {
+      const { doctorCommand } = await import('../src/commands/doctor.js');
+      await doctorCommand.parseAsync(['node', 'zhin', '--json']).catch(() => {});
+      const parsed = JSON.parse(log.mock.calls.map(args => args.join(' ')).join('\n')) as {
+        ok: boolean;
+        level: string;
+        checks: Array<{ name: string; status: string }>;
+      };
+      expect(parsed.ok).toBe(false);
+      expect(parsed.level).toBe('error');
+      expect(parsed.checks.some(c => c.name === 'Zhin 项目' && c.status === 'error')).toBe(true);
+    } finally {
+      cwd.mockRestore();
+      log.mockRestore();
+      exit.mockRestore();
+      fs.rmSync(emptyDir, { recursive: true, force: true });
+    }
   });
 });

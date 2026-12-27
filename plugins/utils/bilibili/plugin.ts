@@ -24,6 +24,7 @@ import { createInMemoryBiliDb, defineBiliTables, type BiliDb } from './src/store
  */
 export default definePlugin<BilibiliConfig>({
   name: 'bilibili',
+  messageTemplates: false,
   setup(context) {
     const config = Object.freeze(resolveBilibiliConfig(context.config.get()));
     const database = context.resources.has(databaseHostToken) ? context.resources.use(databaseHostToken) : undefined;

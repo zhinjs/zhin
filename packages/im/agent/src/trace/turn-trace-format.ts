@@ -20,6 +20,12 @@ const TOOL_MARK: Record<TurnTraceToolCall['status'], string> = {
   cancelled: '-',
 };
 
+const UNEXECUTED_DELIVERY_LABEL: Record<NonNullable<TurnTrace['unexecuted_tool_notice']>['delivered'], string> = {
+  appended: '已附在回复后',
+  followup: '已补发提示',
+  failed: '提示发送失败',
+};
+
 export interface FormatTurnTraceOptions {
   /** Include the chronological timeline (default true). */
   readonly timeline?: boolean;
@@ -109,6 +115,14 @@ function renderTrace(
   if (failingTool) {
     lines.push(`${indent}  首个失败步骤: ${failingTool.tool_name} ${failingTool.status}${failingTool.error ? ` — ${failingTool.error}` : ''}`);
   }
+  if (trace.model_selection) {
+    const sel = trace.model_selection;
+    const model = modelDisplay(sel.account_id, sel.model, providerLabel);
+    const via = sel.source ? (sel.source_key ? `来源 ${sel.source}:${sel.source_key}` : `来源 ${sel.source}`) : undefined;
+    const agent = sel.agent ? `agent ${sel.agent}` : undefined;
+    const meta = [via, agent].filter(Boolean).join('，');
+    lines.push(`${indent}  模型选择: ${sel.purpose} → ${model}${meta ? `（${meta}）` : ''}`);
+  }
 
   // #1250: a call whose provider reported no usage (failed / cancelled perception, no usage in the reply) holds
   // an estimate: its tokens print as `?`, as `[ai.usage]` does, and the totals say they include estimates.
@@ -135,6 +149,21 @@ function renderTrace(
     const input = call.reported?.input === false ? '?' : call.prompt_tokens;
     const output = call.reported?.output === false ? '?' : call.completion_tokens;
     lines.push(`${indent}    #${call.index} in=${input} out=${output}${cache}${reasoning}${cacheWrite}${model}${purpose}`);
+  }
+  if (trace.model_fallbacks?.length) {
+    lines.push(`${indent}  模型回退 ${trace.model_fallbacks.length} 次`);
+    for (const fb of trace.model_fallbacks) {
+      const from = modelDisplay(fb.from_account_id, fb.from_model, providerLabel);
+      const to = modelDisplay(fb.to_account_id, fb.to_model, providerLabel);
+      lines.push(`${indent}    ${fb.purpose}: ${from} → ${to}（${fb.reason}，阶段 ${fb.phase}）`);
+    }
+  }
+  if (trace.model_fallback_skips?.length) {
+    lines.push(`${indent}  未切换备用模型 ${trace.model_fallback_skips.length} 次`);
+    for (const skip of trace.model_fallback_skips) {
+      const model = modelDisplay(skip.account_id, skip.model, providerLabel);
+      lines.push(`${indent}    ${skip.purpose}: ${model} 失败（${skip.kind}），未切换：${skip.reason}`);
+    }
   }
   if (trace.media?.length) {
     // #1250 trace-media-perception-provenance-clipped: which perception model described each item, and what it said.
@@ -163,6 +192,13 @@ function renderTrace(
     ].filter(Boolean).join(', ');
     lines.push(`${indent}    ${TOOL_MARK[tool.status]} ${tool.tool_name}${details ? ` (${details})` : ''} ${tool.args_summary}`.trimEnd());
     if (tool.error) lines.push(`${indent}      ${tool.error}`);
+  }
+  if (trace.claim_without_tool_call) {
+    lines.push(`${indent}  ⚠ 未调工具却声称已查证: ${JSON.stringify(stripControlCharacters(trace.claim_without_tool_call.phrase))}`);
+  }
+  if (trace.unexecuted_tool_notice) {
+    const { tools, delivered } = trace.unexecuted_tool_notice;
+    lines.push(`${indent}  ⚠ 未执行工具提示: ${tools.join(', ')}（${UNEXECUTED_DELIVERY_LABEL[delivered] ?? delivered}）`);
   }
 
   if (trace.budget.extensions.length > 0 || trace.budget.continuations > 0) {

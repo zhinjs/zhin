@@ -3,10 +3,12 @@ import type { Model } from "../types/model.js";
 import type { Context } from "../types/context.js";
 import type { AssistantMessage } from "../types/agent-message.js";
 import {
+  ATTEMPT_RESILIENCE_CONTEXTS,
   ProviderRequestError,
   callerSignalForAttempt,
   createResilientCompletionPort,
   resolveProviderResilienceConfig,
+  type AttemptResilienceContext,
   type ProviderErrorClassification,
 } from "../provider-resilience.js";
 import { ProviderProtocolError } from "../../providers/errors.js";
@@ -32,6 +34,13 @@ import {
   type FallbackUnfitReason,
   type ModelFallbackTarget,
 } from "./fitness.js";
+
+const FALLBACK_ACTIVE_ENDPOINTS = new WeakMap<LlmCompletionPort, () => ModelFallbackEndpoint>();
+
+/** Returns the endpoint currently active on a fallback completion port, if `port` was created by `createFallbackCompletionPort`. */
+export function activeFallbackEndpoint(port: LlmCompletionPort | undefined): ModelFallbackEndpoint | undefined {
+  return port ? FALLBACK_ACTIVE_ENDPOINTS.get(port)?.() : undefined;
+}
 
 function endpointKey(endpoint: ModelFallbackEndpoint): string {
   return JSON.stringify([endpoint.accountId, endpoint.model]);
@@ -148,17 +157,40 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
     && !registry.unavailable(candidate.endpoint.accountId, candidate.endpoint.model));
 
   /** The fallback's own execution policy and output limit; thinking off when the transcript requires it. */
-  const invoke = (method: keyof LlmCompletionPort, target: ActiveTarget, context: Context, streamOptions: StreamOptions | undefined) => {
+  const invoke = (
+    method: keyof LlmCompletionPort,
+    target: ActiveTarget,
+    context: Context,
+    streamOptions: StreamOptions | undefined,
+    outerResilience: AttemptResilienceContext | undefined,
+  ) => {
     if (!target.switched) {
       const adapted = pruned.has(endpointKey(target.endpoint)) ? stripUnsupportedOptions(target.model, streamOptions) : streamOptions;
       return target.completion[method](target.model, context, adapted);
     }
     const fit = fitFor(target.model, context);
-    const port = createResilientCompletionPort(target.completion, {
-      config: resolveProviderResilienceConfig(target.model.executionPolicy),
-    });
-    const adaptedOptions = pruneFallbackStreamOptions(target.model, streamOptions, {
+    // Cancel the primary attempt's timers so the fallback runs on its own fresh timeout budget
+    // and never gets starved or misattributed by the primary's expiring attempt signal.
+    outerResilience?.cancelAttemptTimers();
+    const fallbackSignal = outerResilience ? outerResilience.callerSignal : streamOptions?.signal;
+    const adaptedOptions = pruneFallbackStreamOptions(target.model, {
+      ...streamOptions,
+      signal: fallbackSignal,
+    }, {
       noThinking: fit.ok && fit.noThinking,
+    });
+    // The outer resilience wrapper sets `requestTimeoutMs: 0` when forwarding; clear it so the
+    // fallback's own resilience port applies a full fresh timeout budget.
+    if (outerResilience || adaptedOptions.requestTimeoutMs === 0) {
+      delete adaptedOptions.requestTimeoutMs;
+    }
+    const providerLabel = target.endpoint.serviceId ?? target.endpoint.accountId;
+    const port = createResilientCompletionPort(target.completion, {
+      config: resolveProviderResilienceConfig(outerResilience?.config, target.model.executionPolicy),
+      timers: outerResilience?.timers,
+      onEvent: outerResilience?.onEvent
+        ? (event) => outerResilience.onEvent!({ ...event, provider: providerLabel })
+        : undefined,
     });
     return port[method](target.model, context, adaptedOptions)
       .then(message => options.annotate ? options.annotate(message, target.endpoint) : message);
@@ -189,6 +221,9 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           if (target) switchTo(target, from.from, "timeout", registry.now(), from.until);
         }
       }
+      const outerResilience = streamOptions?.signal
+        ? ATTEMPT_RESILIENCE_CONTEXTS.get(streamOptions.signal)
+        : undefined;
       let attemptSignal = streamOptions?.signal;
       while (true) {
         await ensureFits(context);
@@ -208,7 +243,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
                   },
                 }
               : {}),
-          });
+          }, outerResilience);
           timeouts.delete(endpointKey(current.endpoint));
           return message;
         } catch (error) {
@@ -317,7 +352,9 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
       }
     };
 
-  return Object.freeze({ complete: run("complete"), completeSimple: run("completeSimple") });
+  const fallbackPort = Object.freeze({ complete: run("complete"), completeSimple: run("completeSimple") });
+  FALLBACK_ACTIVE_ENDPOINTS.set(fallbackPort, () => active.endpoint);
+  return fallbackPort;
 }
 
 /**
@@ -342,7 +379,9 @@ function reportUnswitched(options: FallbackCompletionOptions): LlmCompletionPort
         throw error;
       }
     };
-  return Object.freeze({ complete: run("complete"), completeSimple: run("completeSimple") });
+  const fallbackPort = Object.freeze({ complete: run("complete"), completeSimple: run("completeSimple") });
+  FALLBACK_ACTIVE_ENDPOINTS.set(fallbackPort, () => options.primary.endpoint);
+  return fallbackPort;
 }
 
 /** Failure kinds that count toward {@link CONSECUTIVE_TIMEOUTS_TO_SWITCH}. */

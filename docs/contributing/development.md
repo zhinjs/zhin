@@ -31,7 +31,7 @@ pnpm dev:full   # 启动 examples/full-bot（L4 参考）
 pnpm dev:test   # 启动 examples/test-bot（维护者厨房水槽）
 pnpm build      # turbo 按 basic → packages → plugins 顺序构建全部包
 pnpm test       # 全量 Vitest
-pnpm type-check # tsc --noEmit（tsconfig.typecheck.json）
+pnpm type-check # tsc --noEmit（tsconfig.typecheck.json，适配器页面用 tsconfig.typecheck-pages.json）
 pnpm lint       # ESLint
 ```
 
@@ -282,6 +282,8 @@ main 上已有的待发 changeset 不算：版本 PR 可能先把它们消费掉
 必需检查为 `checks`：它聚合分流、契约、构建、测试的真实结果，规划失败或任何应运行的任务失败都会阻止合并。合入 main 的**同一 SHA**已有成功的 CI 时复用结果；合并队列里的文件树如果和 24 小时内某次全绿的 PR 检查完全一致（即 PR 检查之后 main 没有变化），也复用那次结果。查询失败、没有证据或内容不同都继续验证。纯版本 PR 必须与从已验证基线重新执行 Changesets 得到的整棵文件树一致；不能只靠标题或分支名跳过检查。
 
 全量 Node 22/24/26 × Linux/Windows、覆盖率、数据库、四个平台安装、打包消费者、脚手架与文档浏览器验收保留在 `.github/workflows/full-validation.yml`，每天 02:00（Asia/Shanghai / Asia/Manila）执行，也可单独手动运行。完整发版批次也调用同一 workflow。发版批次只跑 Linux Node 24，nightly 再加其他系统和 Node 版本。nightly 只验证，不消费 changeset、不发布。
+
+另有两项检查用 npm 上已发布的版本，不用本仓库源码：`newcomer-smoke.yml` 每天在三个系统上走一遍快速开始；`memory-soak.yml` 每周六连续收发 5 小时消息，网关或实例的常驻内存在预热后再涨 40MB 以上就算失败。两者都可以手动运行，都不是 PR 必过项。
 
 ### 显式发版批次
 

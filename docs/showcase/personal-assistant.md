@@ -62,7 +62,7 @@ sandbox:
 ai:
   enabled: true
   knowledge:
-    baseDir: ./knowledge        # 我的笔记目录，knowledge_search 自动检索
+    baseDir: knowledge        # 我的笔记目录，knowledge_search 自动检索
 ```
 
 ```yaml

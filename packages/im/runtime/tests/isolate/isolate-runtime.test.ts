@@ -355,6 +355,22 @@ export default {
     }
   });
 
+  it.each<IsolateMode>(['worker', 'process'])('records messageTemplates: false of trusted and %s-isolated Plugins only', async mode => {
+    const project = await createProject();
+    await writeFile(join(project, 'plugins/child/plugin.mjs'), "export default { name: 'child', messageTemplates: false };\n");
+    const start = async (rootPlugin: Parameters<typeof definePlugin>[0]) => {
+      const modules = new FakeModuleRuntime(); modules.set(join(project, 'plugin.ts'), { default: definePlugin(rootPlugin) });
+      const runtime = new RootRuntime({ projectRoot: project, modules, config: { configVersion: 2, plugins: { child: '@test/child' } },
+        isolation: new NodeIsolatedPluginRuntime({ mode }), environment: { name: 'test', mode: 'test', platform: 'node' } });
+      try {
+        await runtime.start();
+        return [...runtime.snapshot.tree.values()].map(node => node.messageTemplates);
+      } finally { await runtime.stop(); }
+    };
+    expect(await start({ name: 'root', messageTemplates: true })).toEqual([undefined, false]);
+    expect(await start({ name: 'root', messageTemplates: false })).toEqual([false, false]);
+  });
+
   it('drains the old generation, rolls back a broken candidate, and never Host-imports it', async () => {
     const project = await createProject();
     const entry = join(project, 'plugins/child/plugin.mjs');

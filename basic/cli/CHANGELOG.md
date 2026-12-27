@@ -1,5 +1,124 @@
 # @zhin.js/cli
 
+## 1.10.28
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- d17d64a: Projects created by `create-zhin-app` 1.3.19 or earlier start again after an update.
+
+  - The runtime reads `@zhin.js/page` and `@zhin.js/layout` in `zhin.features` as the `@zhin.js/console` providers, and Console pages may still import `definePage` from `@zhin.js/console-contract` or `@zhin.js/page`, so `pnpm update` no longer breaks these projects.
+  - `zhin migrate` moves the imports, `zhin.features` and dependencies of these packages to `@zhin.js/console` itself.
+  - `zhin migrate` no longer prints 「迁移完成」 while edits are left to you or the configuration is still v1: it says what is left and exits with code 1.
+
+- 4b31380: Fewer silent failures while writing a plugin:
+
+  - An edit under `src/` takes effect even when the plugin has an older build in `lib/`, and `.tsx` capabilities reload when a module they import changes.
+  - A command that throws is logged with its name, plugin and stack, and the person who sent it gets a reply with the error number.
+  - Permission field names of commands, middlewares and tools are checked when they load; the error names the field to use.
+  - `config` in commands, middlewares and message handlers is the effective configuration of the conversation. A plugin that is switched off for one conversation no longer runs its message handlers there.
+  - `pages/` is loaded without listing the Console Feature, and convention directories or files that are not loaded are named in the log and by `zhin plugin check`.
+  - Writing an id that contains a NUL character to a plugin table is reported once per column.
+  - The in-memory database of `@zhin.js/testing` supports `transaction()`.
+  - `@zhin.js/schedule` ships as one bundled file, which makes an installation smaller.
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [d17d64a]
+- Updated dependencies [4b31380]
+  - @zhin.js/runtime@1.9.6
+  - @zhin.js/http@1.9.7
+  - @zhin.js/gateway@1.9.28
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/pagemanager@1.3.26
+  - create-zhin-app@1.3.28
+
+## 1.10.27
+
+### Patch Changes
+
+- b64284c: Fix several commands that reported success or asked questions they should not:
+
+  - `zhin setup -y --adapter <name>` and `create-zhin-app -y --adapter <name>` no longer prompt. Credentials stay empty in `.env` and are listed at the end; an adapter that is already configured, and values already in `.env`, are kept.
+  - `zhin install zhin.js-<name>` declares the plugin under a valid alias (`<name>`), never one the runtime rejects.
+  - `zhin create tool` and `zhin new` declare `@zhin.js/tool` and `@zhin.js/skill` as required peers, so an app that installs the plugin gets them and starts. The plugin check reports required Features that are only optional peers, and the startup error names the `pnpm add` command that fixes it.
+  - New projects and `zhin new` plugins use the same `@types/node` range, so a workspace plugin no longer installs a second copy of the Zhin packages.
+  - `zhin search` also reads the marketplace index, so Chinese names and descriptions match.
+
+- 92f1441: fix(ai): AI can be set up from the Console alone. Installing `@zhin.js/agent` (Console or `zhin install`) now adds the AI stack, its Features and an `ai` section instead of failing with "is a Feature package"; `/key/prepare` takes `replace: true` so a mistyped or rotated API key can be replaced after confirmation; a model service with missing or invalid options (e.g. no `baseUrl`) is refused with 400 and the option's path instead of 503
+- 64f3049: fix: a start that fails because of one plugin names the plugin and its package, prints the stack of the original error (it rejects with `PluginStartupError`, the original error is its `cause`), and suggests `zhin disable <name>`; `zhin status` and `zhin doctor` show the same lines, and a failed hot reload logs the plugin
+- 69ab28d: fix(cli): `zhin setup --enable-ai` no longer replaces the project's `database` or its existing `ai` settings, installs Feature packages such as `@zhin.js/agent` without an error, and a failed install rolls back even when the lockfile was older than package.json; the interactive database step first offers to keep the database in use
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [b64284c]
+- Updated dependencies [5d202a0]
+- Updated dependencies [92f1441]
+- Updated dependencies [e97b936]
+- Updated dependencies [64f3049]
+- Updated dependencies [69ab28d]
+  - @zhin.js/runtime@1.9.5
+  - @zhin.js/console@3.2.4
+  - create-zhin-app@1.3.27
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/gateway@1.9.27
+  - @zhin.js/pagemanager@1.3.25
+  - @zhin.js/http@1.9.6
+
+## 1.10.26
+
+### Patch Changes
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/runtime@1.9.4
+  - @zhin.js/http@1.9.5
+  - create-zhin-app@1.3.26
+  - @zhin.js/gateway@1.9.26
+  - @zhin.js/console@3.2.3
+  - @zhin.js/pagemanager@1.3.24
+
+## 1.10.25
+
+### Patch Changes
+
+- 24206f3: Node.js 低于 22.19.0 时，`npm create zhin-app` 和 `zhin` 命令直接提示需要升级，不再报依赖的语法错误或 `bad option: --experimental-strip-types`。
+
+  NapCat 适配器的 README 不再链接已下线的 NapCat 文档站。Slack 适配器的 README 补上 SDK 升级后的代理说明（只支持 Node.js）。
+
+- Updated dependencies [24206f3]
+- Updated dependencies [61204d3]
+  - create-zhin-app@1.3.25
+  - @zhin.js/runtime@1.9.3
+  - @zhin.js/gateway@1.9.25
+  - @zhin.js/pagemanager@1.3.23
+
+## 1.10.24
+
+### Patch Changes
+
+- 734d8da: chore(deps): upgrade the Lark adapter's Undici to 8 and generate new plugins with Vitest 5
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/gateway@1.9.24
+  - create-zhin-app@1.3.24
+  - @zhin.js/runtime@1.9.2
+  - @zhin.js/http@1.9.4
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+  - @zhin.js/pagemanager@1.3.22
+
 ## 1.10.23
 
 ### Patch Changes

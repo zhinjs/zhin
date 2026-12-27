@@ -1,16 +1,16 @@
+configVersion: 2
 log_level: info
+
+plugins:
+  sandbox: "@zhin.js/adapter-sandbox"
 
 http:
   host: 127.0.0.1
   port: 8068
   token: ${HTTP_TOKEN}
+  trustProxy: [loopback]
   corsOrigins:
     - https://console.zhin.dev
 
-database:
-  dialect: sqlite
-  filename: ./data/bot.db
-
-plugins:
-  sandbox:
-    endpoints: []
+sandbox:
+  endpoints: []

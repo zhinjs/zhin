@@ -202,6 +202,17 @@ describe('JuejinEndpoint review-only outbound', () => {
     }
   });
 
+  it('keeps the draft approvable when Juejin could not be reached at all', async () => {
+    const throws = new TypeError('fetch failed', { cause: Object.assign(new Error('dns'), { code: 'ENOTFOUND' }) });
+    const { harness, endpoint } = await setup({ pages: [[]], publish: { throws } });
+    await harness.send({ conversation: thread('7000000000000000100'), payload: 'hi' }).catch(() => undefined);
+    const id = endpoint.drafts.list()[0]!.id;
+    const error = await endpoint.approveDraft(id).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(JuejinReviewError);
+    expect(error).not.toMatchObject({ code: 'unknown_outcome' });
+    expect(endpoint.drafts.get(id)?.interrupted).not.toBe(true);
+  });
+
   it('trips the breaker when the write hits a verification page', async () => {
     const { harness, endpoint } = await setup({ pages: [[]], publish: { body: '<html>captcha</html>' } });
     await harness.send({ conversation: thread('7000000000000000100'), payload: 'hi' }).catch(() => undefined);

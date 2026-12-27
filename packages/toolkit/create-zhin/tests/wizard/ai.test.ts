@@ -1,5 +1,18 @@
-import { describe, it, expect } from 'vitest'
-import { generateAIConfigJSON, generateAIConfigYaml, generateAIEnvVars, PROVIDER_DEFAULT_BASE_URLS, providerSdkFor, RECOMMENDED_AI_DEFAULTS, materializeAIPlan, type AISetupConfig } from '../../src/wizard/ai';
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import {
+  configureAI,
+  generateAIConfigJSON,
+  generateAIConfigYaml,
+  generateAIEnvVars,
+  probeAIProviderConnectivity,
+  PROVIDER_DEFAULT_BASE_URLS,
+  providerEnvVarFor,
+  providerSdkFor,
+  RECOMMENDED_AI_DEFAULTS,
+  materializeAIPlan,
+  type AISetupConfig,
+} from '../../src/wizard/ai';
+import { inquirer } from '../../src/wizard/inquirer.js';
 
 const aiConfig: AISetupConfig = {
   enabled: true,
@@ -114,5 +127,124 @@ describe('generateAIEnvVars', () => {
 
   it('returns empty string when disabled', () => {
     expect(generateAIEnvVars({ enabled: false })).toBe('')
+  })
+
+  it('emits provider-scoped env var and empty placeholder when __envApiKey is blank', () => {
+    const env = generateAIEnvVars({
+      enabled: true,
+      providers: {
+        deepseek: { apiKey: '${DEEPSEEK_API_KEY}', __envApiKey: '' },
+      },
+    } as unknown as AISetupConfig)
+    expect(env).toContain('DEEPSEEK_API_KEY=')
+    expect(env).not.toContain('AI_API_KEY=')
+  })
+
+  it('derives provider-scoped env var names', () => {
+    expect(providerEnvVarFor('openai')).toBe('OPENAI_API_KEY')
+    expect(providerEnvVarFor('deepseek')).toBe('DEEPSEEK_API_KEY')
+    expect(providerEnvVarFor('anthropic')).toBe('ANTHROPIC_API_KEY')
+    expect(providerEnvVarFor('openai-compatible')).toBe('OPENAI_COMPATIBLE_API_KEY')
+  })
+})
+
+describe('probeAIProviderConnectivity', () => {
+  it('returns ok on 200 response for openai with bearer token', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: [] }), { status: 200 }))
+    const res = await probeAIProviderConnectivity({
+      provider: 'openai',
+      apiKey: 'sk-test',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+    expect(res.ok).toBe(true)
+    expect(res.status).toBe(200)
+    expect(res.endpoint).toBe('https://api.openai.com/v1/models')
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.openai.com/v1/models',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { authorization: 'Bearer sk-test' },
+      }),
+    )
+  })
+
+  it('returns ok: false on 401 authentication failure without throwing', async () => {
+    const fetchMock = vi.fn(async () => new Response('unauthorized', { status: 401 }))
+    const res = await probeAIProviderConnectivity({
+      provider: 'deepseek',
+      apiKey: 'sk-bad',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+    expect(res.ok).toBe(false)
+    expect(res.status).toBe(401)
+    expect(res.message).toContain('401')
+  })
+
+  it('returns ok: false on network or timeout error without throwing', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error('network timeout')
+    })
+    const res = await probeAIProviderConnectivity({
+      provider: 'ollama',
+      host: 'http://127.0.0.1:11434',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+    expect(res.ok).toBe(false)
+    expect(res.endpoint).toBe('http://127.0.0.1:11434/api/tags')
+    expect(res.message).toContain('network timeout')
+  })
+})
+
+describe('configureAI 3-step quickstart wizard', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('allows empty API key, skips probe, emits placeholder env var, and auto-applies recommended defaults', async () => {
+    const answers = [
+      { enableAI: true },
+      { provider: 'deepseek' },
+      { apiKey: '' },
+      { modelPreset: 'deepseek-chat' },
+      { customizeAdvanced: false },
+    ]
+    const promptSpy = vi.spyOn(inquirer, 'prompt').mockImplementation(async () => answers.shift() as never)
+    const fetchMock = vi.fn()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    const config = await configureAI('zh-CN', { fetchImpl: fetchMock as unknown as typeof fetch })
+
+    expect(promptSpy).toHaveBeenCalledTimes(5)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(config.enabled).toBe(true)
+    expect(config.agentProvider).toBe('deepseek')
+    expect(config.providers?.deepseek?.apiKey).toBe('${DEEPSEEK_API_KEY}')
+    expect(config.providers?.deepseek?.models).toEqual(['deepseek-chat'])
+    expect(config.agent?.execSecurity).toBe('deny')
+    expect(config.trigger?.respondToAt).toBe(true)
+    expect(generateAIEnvVars(config)).toContain('DEEPSEEK_API_KEY=')
+  })
+
+  it('runs connectivity probe when API key is provided and supports retry then pass', async () => {
+    const answers = [
+      { enableAI: true },
+      { provider: 'openai' },
+      { apiKey: 'sk-bad' },
+      { probeAction: 'retry' },
+      { apiKey: 'sk-good' },
+      { modelPreset: 'gpt-4o' },
+      { customizeAdvanced: false },
+    ]
+    vi.spyOn(inquirer, 'prompt').mockImplementation(async () => answers.shift() as never)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('bad key', { status: 401 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+
+    const config = await configureAI('en', { fetchImpl: fetchMock as unknown as typeof fetch })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(config.providers?.openai?.apiKey).toBe('${OPENAI_API_KEY}')
+    expect(generateAIEnvVars(config, 'en')).toContain('OPENAI_API_KEY=sk-good')
   })
 })

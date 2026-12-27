@@ -151,7 +151,12 @@ const RUNNING_STATES: ReadonlySet<InstanceState> = new Set(['running', 'starting
 interface TransactionExtras {
   readonly needsConfiguration?: readonly GatewayPluginConfigurationNeed[];
   readonly plugin?: GatewayPluginEnablement;
+  /** The one plugin instance a `declare` adds. */
+  readonly instanceKey?: string;
 }
+
+/** How pnpm, npm (`npm ci`), yarn and bun refuse a frozen install whose lockfile does not match package.json. */
+const STALE_LOCKFILE = /ERR_PNPM_OUTDATED_LOCKFILE|ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|can only install packages when your package\.json and|lockfile needs to be updated|lockfile would have been modified|lockfile had changes, but lockfile is frozen/u;
 
 /** Transactions that only write the configuration file: no package manager, no reinstall on rollback. */
 const CONFIG_ONLY_OPERATIONS: ReadonlySet<GatewayTransactionOperation> = new Set(['declare', 'enable', 'disable']);
@@ -219,8 +224,9 @@ export class GatewayPackageService {
   constructor(options: GatewayPackageServiceOptions) {
     this.#root = resolve(options.projectRoot);
     this.#options = options;
-    const streaming = createStreamingPackageManager(this.#relay.output);
-    this.#packageManager = this.#tolerateIgnoredBuilds(options.packageManager ?? ((args, root) => streaming(args, root)));
+    // Each run streams to the `output` it is given: the wrapper reads the manager's error codes from it.
+    this.#packageManager = this.#handleManagerErrors(options.packageManager
+      ?? ((args, root, output) => createStreamingPackageManager(output)(args, root)));
     this.#workflow = options.workflow ?? new PluginManagementWorkflow(this.#root, {
       ...options.workflowOptions,
       installDependencies: (args, root) => this.#packageManager(args, root, this.#relay.output),
@@ -231,9 +237,13 @@ export class GatewayPackageService {
    * pnpm 11 exits 1 with `ERR_PNPM_IGNORED_BUILDS` after a complete install whose dependency build
    * scripts were not allowed. With the dependencies in place that exit is recorded (reported as
    * `ignoredBuilds` with an allowBuilds hint) instead of failing — and rolling back — the transaction.
+   *
+   * A frozen (rollback) install refused because the lockfile is older than package.json runs again
+   * unfrozen: the project was already like that when the transaction started (`zhin setup` declares
+   * dependencies before installing them, and people edit package.json by hand).
    */
-  #tolerateIgnoredBuilds(manager: GatewayPackageManager): GatewayPackageManager {
-    return async (args, root, output) => {
+  #handleManagerErrors(manager: GatewayPackageManager): GatewayPackageManager {
+    const run: GatewayPackageManager = async (args, root, output) => {
       let captured = '';
       const tee: PackageManagerOutput = (stream, chunk) => {
         captured = (captured + chunk).slice(-IGNORED_BUILDS_OUTPUT_LIMIT);
@@ -245,6 +255,9 @@ export class GatewayPackageService {
         const detail = error && typeof error === 'object'
           ? ['message', 'stdout', 'stderr'].map(key => Reflect.get(error, key)).filter((value): value is string => typeof value === 'string').join('\n')
           : String(error);
+        if (args.includes('--frozen-lockfile') && STALE_LOCKFILE.test(`${captured}\n${detail}`)) {
+          return run(['install', '--no-frozen-lockfile'], root, output);
+        }
         const ignored = parseIgnoredBuilds(`${captured}\n${detail}`);
         if (!ignored || !await dependenciesInPlace(root, args)) {
           // #1250: "the registry has no such package" instead of only "pnpm add exited with code 1"
@@ -255,6 +268,7 @@ export class GatewayPackageService {
         for (const name of ignored) this.#ignoredBuilds.add(name);
       }
     };
+    return run;
   }
 
   /** Id of the running transaction, if any. */
@@ -366,7 +380,9 @@ export class GatewayPackageService {
     try { await workflow.planDeclaration(request.package, config, declareOptions); }
     catch (error) { throw declarationError(error); }
     return this.#transaction('declare', [request.package], options, async (ctx, authorized) => {
-      await ctx.workflow.declare!(authorized[0]!.name, config, declareOptions);
+      const declared = await ctx.workflow.declare!(authorized[0]!.name, config, declareOptions);
+      const instanceKey = declared && typeof declared === 'object' ? (declared as { readonly instanceKey?: unknown }).instanceKey : undefined;
+      return typeof instanceKey === 'string' ? { instanceKey } : undefined;
     });
   }
 
@@ -621,6 +637,10 @@ export class GatewayPackageService {
     const instance = this.#options.instance;
     const before = this.#instanceState();
     const wasRunning = instance !== undefined && this.#runs(instance.state);
+    // Broken before this transaction: not its fault, and no reason to refuse e.g. disabling another plugin.
+    // Only a running instance knows; otherwise only the requested packages can be held against the transaction.
+    const quarantinedBefore = instance?.state === 'running'
+      ? new Set((instance.status().quarantined ?? []).map(plugin => plugin.instanceKey)) : undefined;
     const startAfter = instance !== undefined && (options.startInstance ?? wasRunning);
     const run = async (args: readonly string[]): Promise<void> => {
       this.#workflow.invalidateCaches?.();
@@ -680,10 +700,12 @@ export class GatewayPackageService {
             await instance!.stop({ reason: `packages:${operation}:hot-fallback` });
             enter('start-instance');
             await this.#startInstance(instance!, logMark);
+            this.#refuseQuarantined(instance!, operation, authorized, extras?.instanceKey ?? extras?.plugin?.instanceKey, quarantinedBefore, logMark);
           } else applyMode = 'hot';
         } else if (startAfter) {
           enter('start-instance');
           await this.#startInstance(instance!, logMark);
+          this.#refuseQuarantined(instance!, operation, authorized, extras?.instanceKey ?? extras?.plugin?.instanceKey, quarantinedBefore, logMark);
         }
       } catch (error) {
         failure = error;
@@ -782,6 +804,30 @@ export class GatewayPackageService {
       return { reason: 'runtime-requires-restart', detail: `实例要求重启才能生效（${(outcome.reasons ?? []).join('、') || '未说明原因'}）` };
     }
     return { reason: 'hot-apply-failed', detail: `热应用失败，改为重启实例：${outcome.message ?? '未知错误'}` };
+  }
+
+  /**
+   * The instance starts without a plugin that fails (ADR 0072), which a transaction still has to
+   * take for a failed start: a plugin that broke with it, or the very plugin it was asked to bring
+   * up, rolls it back.
+   */
+  #refuseQuarantined(
+    instance: PackageTransactionInstance,
+    operation: GatewayTransactionOperation,
+    authorized: readonly GatewayAuthorizedPackage[],
+    /** The one instance an enable or declare is about; another instance of its package may have been broken before. */
+    instanceKey: string | undefined,
+    before: ReadonlySet<string> | undefined,
+    logMark: number,
+  ): void {
+    const bringsUp = operation !== 'uninstall' && operation !== 'disable';
+    const requested = (plugin: { readonly instanceKey: string; readonly packageName: string }): boolean => bringsUp
+      && (instanceKey === undefined ? authorized.some(item => item.name === plugin.packageName) : plugin.instanceKey === instanceKey);
+    const broken = (instance.status().quarantined ?? [])
+      .filter(plugin => (before !== undefined && !before.has(plugin.instanceKey)) || requested(plugin));
+    if (broken.length === 0) return;
+    throw new InstanceStartFailure(broken.map(plugin => `插件 ${plugin.instanceKey} 启动失败：${plugin.error}`).join('；'),
+      Object.freeze((instance.logs?.tail() ?? []).filter(line => line.seq > logMark).slice(-LOG_TAIL_LINES).map(line => line.line)));
   }
 
   /** Starts the instance, waits for `ready` within the timeout, then for the stability window. */

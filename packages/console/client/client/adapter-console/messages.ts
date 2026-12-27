@@ -21,7 +21,10 @@ export function adapterConsoleText(
 
 export const adapterConsoleLocale = detectDocumentLocale;
 
-/** 按语言挑选服务端返回的 i18n 文案；缺失时保留原文。 */
+/**
+ * 按语言挑选服务端返回的 i18n 文案；缺失时保留原文。
+ * 原文就是中文：语言链走到 zh-CN 就返回原文，不再落到末尾的 en 兜底。
+ */
 export function pickI18n(
   locale: ConsoleLocale,
   original: string | undefined,
@@ -31,6 +34,7 @@ export function pickI18n(
   for (const tag of resolveLocaleChain(locale)) {
     const hit = i18n[tag];
     if (hit) return hit;
+    if (tag === 'zh-CN') return original;
   }
   return original;
 }

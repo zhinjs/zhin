@@ -1,13 +1,14 @@
-import { childPluginId, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
+import { attributePluginFailure, childPluginId, pluginFailureOf, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { PLUGIN_INSTANCE_MIGRATION_GUIDE, readApplicationPluginDeclaration, type ApplicationPluginDeclaration } from './application-plugin-declaration.js';
 import {
   assertFeatureApi,
   assertPackageEngine,
   runtimeEngineVersion,
 } from './package-contract.js';
-import type {
-  ChildPluginReference,
-  PackageReference,
+import {
+  ManifestValidationError,
+  type ChildPluginReference,
+  type PackageReference,
 } from './manifest.js';
 import {
   PackageResolutionError,
@@ -15,12 +16,14 @@ import {
   type ResolvedPackage,
 } from './package-resolver.js';
 import {
+  MERGED_FEATURE_REFERENCES,
   PLATFORM_FEATURE_CARRIER,
   PLATFORM_FEATURE_FACADE,
   declaredPackageDependency,
   mergeFeatureReferences,
 } from './platform-features.js';
-import { inferConventionFeatureReferences } from './convention-features.js';
+import { conventionDiagnostics, type ConventionDiagnosticsNode } from './convention-diagnostics.js';
+import { featuresOmitted, inferConventionFeatureReferences } from './convention-features.js';
 import {
   featureProviderKey,
   featureReferenceLabel,
@@ -54,11 +57,15 @@ export interface ProjectGraph {
   readonly root: PluginGraphNode;
   readonly packages: ReadonlyMap<string, ResolvedPackage>;
   readonly buildOrder: readonly ResolvedPackage[];
+  /** Enabled instances left out because they failed (ADR 0072), by instance key; absent when none. */
+  readonly quarantined?: ReadonlyMap<string, ResolvedPackage>;
 }
 
 export interface ProjectGraphServiceOptions {
   readonly engineVersion?: string;
   readonly disabledPluginInstanceKeys?: readonly string[];
+  /** Instances to leave out of the tree although the configuration enables them. */
+  readonly quarantined?: ReadonlyMap<string, ResolvedPackage>;
 }
 
 export class ProjectGraphError extends Error {
@@ -72,6 +79,7 @@ export class ProjectGraphService {
   readonly #resolver: PackageResolver;
   readonly #engineVersion: string;
   readonly #disabledPluginInstanceKeys: ReadonlySet<string>;
+  readonly #quarantined: ReadonlyMap<string, ResolvedPackage>;
 
   constructor(
     resolver: PackageResolver,
@@ -86,6 +94,7 @@ export class ProjectGraphService {
         ? []
         : (engineVersionOrOptions.disabledPluginInstanceKeys ?? []),
     );
+    this.#quarantined = (typeof engineVersionOrOptions === 'string' ? undefined : engineVersionOrOptions.quarantined) ?? new Map();
   }
 
   async inspect(projectRoot: string, document: RuntimeConfigDocument = {}, pluginOrder?: readonly string[]): Promise<ProjectGraph> {
@@ -115,6 +124,7 @@ export class ProjectGraphService {
       root,
       packages,
       buildOrder: topologicalBuildOrder(packages),
+      ...(this.#quarantined.size > 0 ? { quarantined: this.#quarantined } : {}),
     });
   }
 
@@ -127,6 +137,8 @@ export class ProjectGraphService {
     packages: Map<string, ResolvedPackage>,
     isRoot: boolean,
     declaration: ApplicationPluginDeclaration,
+    /** The `zhin.js` of the project, for child plugins. */
+    projectFacade?: ResolvedPackage,
   ): Promise<PluginGraphNode> {
     if (ancestors.includes(pkg.root)) {
       throw new ProjectGraphError(
@@ -141,7 +153,7 @@ export class ProjectGraphService {
     let pluginFacade: ResolvedPackage | undefined;
     let featureRefs = manifest.features;
     const pluginRefs: readonly ChildPluginReference[] = isRoot
-      ? declaration.instances.filter(item => item.enabled).map(item => ({ package: item.package, instanceKey: item.instanceKey })) : [];
+      ? declaration.instances.filter(item => item.enabled && !this.#quarantined.has(item.instanceKey)).map(item => ({ package: item.package, instanceKey: item.instanceKey })) : [];
     if (isRoot && manifest.platformFeatures !== false) {
       const platform = await tryResolvePlatform(this.#resolver, pkg);
       featureCarrier = platform.featureCarrier;
@@ -154,6 +166,9 @@ export class ProjectGraphService {
       }
       if (pluginFacade) addPackage(packages, pluginFacade);
     }
+    const facade = pluginFacade ?? projectFacade;
+    const merged = await this.#replaceMergedFeatures(pkg, featureRefs, facade);
+    featureRefs = merged.references;
     // With zhin.features omitted, convention directories imply their Feature package unless the
     // Root already inherits it from the platform carrier (which keeps its api range).
     const inferredFrom = new Map<string, string>();
@@ -181,7 +196,12 @@ export class ProjectGraphService {
         const directory = inferredFrom.get(label);
         let resolved: ResolvedPackage | undefined;
         try {
-          resolved = await this.#resolveFeatureReference(pkg, reference, featureCarrier);
+          resolved = merged.resolved.get(reference)
+            ?? await this.#resolveFeatureReference(pkg, reference, featureCarrier);
+          // zhin.js brings the Console, so a project's own pages/ need no extra dependency.
+          if (!resolved && directory !== undefined && pluginFacade) {
+            resolved = await resolveReference(this.#resolver, pluginFacade, reference);
+          }
         } catch (error) {
           if (directory === undefined || !(error instanceof PackageResolutionError)) throw error;
           throw new PackageResolutionError(
@@ -206,6 +226,18 @@ export class ProjectGraphService {
       }),
     );
 
+    warnConventionProblems({
+      name: pkg.name,
+      root: pkg.root,
+      runtime: manifest.runtime,
+      inferred: featuresOmitted(manifest),
+      features: new Set([
+        ...features.filter(isDefined).map((item) => featureReferenceLabel(item.reference)),
+        // Declared by the author, just not installed here.
+        ...manifest.features.filter((item) => item.optional).map(featureReferenceLabel),
+      ]),
+    });
+
     const instanceKeys = new Set<string>();
     const children = await Promise.all(
       pluginRefs.map(async (reference) => {
@@ -215,19 +247,25 @@ export class ProjectGraphService {
           );
         }
         instanceKeys.add(reference.instanceKey);
-        const resolved = await resolveReference(this.#resolver, pkg, reference);
-        if (!resolved) return undefined;
-        assertPackageType(resolved, 'plugin');
-        return this.#visitPlugin(
-          resolved,
-          childPluginId(id, reference.instanceKey),
-          reference.instanceKey,
-          id,
-          [...ancestors, pkg.root],
-          packages,
-          false,
-          declaration,
-        );
+        const childId = childPluginId(id, reference.instanceKey);
+        try {
+          const resolved = await resolveReference(this.#resolver, pkg, reference);
+          if (!resolved) return undefined;
+          assertPackageType(resolved, 'plugin');
+          return await this.#visitPlugin(
+            resolved,
+            childId,
+            reference.instanceKey,
+            id,
+            [...ancestors, pkg.root],
+            packages,
+            false,
+            declaration,
+            facade,
+          );
+        } catch (error) {
+          throw attributePluginFailure(error, { owner: childId, stage: 'resolve', packageName: reference.package });
+        }
       }),
     );
 
@@ -239,6 +277,59 @@ export class ProjectGraphService {
       features: Object.freeze(features.filter(isDefined)),
       children: Object.freeze(children.filter(isDefined)),
     });
+  }
+
+  /**
+   * Reads references to merged Feature packages ({@link MERGED_FEATURE_REFERENCES}) as their
+   * successor, so an old manifest and a current plugin share one provider. The old reference stays
+   * when no package of the project brings the successor. `resolved` holds the package of each
+   * replaced reference: an old manifest does not declare the successor itself.
+   */
+  async #replaceMergedFeatures(
+    pkg: ResolvedPackage,
+    references: readonly PackageReference[],
+    facade: ResolvedPackage | undefined,
+  ): Promise<{ readonly references: readonly PackageReference[]; readonly resolved: ReadonlyMap<PackageReference, ResolvedPackage> }> {
+    const resolved = new Map<PackageReference, ResolvedPackage>();
+    const result: PackageReference[] = [];
+    for (const reference of references) {
+      const successor = reference.feature === undefined ? MERGED_FEATURE_REFERENCES.get(reference.package) : undefined;
+      const provider = successor && await this.#resolveSuccessor(pkg, successor, facade);
+      if (!successor || !provider) {
+        result.push(reference);
+        continue;
+      }
+      const replacement = Object.freeze({ ...reference, ...successor });
+      if (references.some(item => featureReferenceLabel(item) === featureReferenceLabel(replacement))) continue;
+      resolved.set(replacement, provider);
+      result.push(replacement);
+    }
+    return { references: resolved.size > 0 || result.length !== references.length ? Object.freeze(result) : references, resolved };
+  }
+
+  /**
+   * The successor package the project's `zhin.js` brings, else the one `pkg` declares. A candidate
+   * from before the merge (no manifest, or no such provider) counts as missing.
+   */
+  async #resolveSuccessor(
+    pkg: ResolvedPackage,
+    successor: Readonly<{ package: string; feature: string }>,
+    facade: ResolvedPackage | undefined,
+  ): Promise<ResolvedPackage | undefined> {
+    const attempt = async (name: string, from: ResolvedPackage | undefined): Promise<ResolvedPackage | undefined> => {
+      if (!from) return undefined;
+      try {
+        return await this.#resolver.resolve(name, from);
+      } catch (error) {
+        if (error instanceof PackageResolutionError || error instanceof ManifestValidationError) return undefined;
+        throw error;
+      }
+    };
+    for (const from of [facade ?? await attempt(PLATFORM_FEATURE_FACADE, pkg), pkg]) {
+      const candidate = await attempt(successor.package, from);
+      if (candidate && typeof selectFeatureProvider(candidate, successor) !== 'string') return candidate;
+    }
+    return undefined;
   }
 
   async #resolveFeatureReference(
@@ -266,6 +357,27 @@ export class ProjectGraphService {
       if (reference.optional) return undefined;
       throw error;
     }
+  }
+}
+
+/** Completes the attribution of an error from a place that knows only the owner's id (discovery). */
+export function nameFailedPackage(error: unknown, graph: ProjectGraph): void {
+  const failure = pluginFailureOf(error);
+  if (!failure || failure.packageName) return;
+  const find = (node: PluginGraphNode): PluginGraphNode | undefined =>
+    node.id === failure.owner ? node : node.children.map(find).find(isDefined);
+  const node = find(graph.root);
+  if (node) attributePluginFailure(error, { ...failure, packageName: node.package.name });
+}
+
+const reportedConventionProblems = new Set<string>();
+
+/** Once per process and message: the graph is inspected again on every topology change. */
+function warnConventionProblems(node: ConventionDiagnosticsNode): void {
+  for (const message of conventionDiagnostics(node)) {
+    if (reportedConventionProblems.has(message)) continue;
+    reportedConventionProblems.add(message);
+    process.emitWarning(message, { type: 'ZhinPluginWarning', code: 'ZHIN_CONVENTION_NOT_LOADED' });
   }
 }
 

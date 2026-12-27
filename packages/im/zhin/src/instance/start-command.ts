@@ -1,5 +1,6 @@
 import {
   createEnvironmentLookup,
+  findPluginFailure,
   findUnsetEnvironmentReferences,
   resolveHostCredentialSource,
   type CapabilityId,
@@ -113,7 +114,9 @@ import { installProcessRejectionHandler } from './process-rejections.js';
 import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/http/bridge';
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
 import { ALERT_SEND_FEATURE, installAlertSendChannel, startEndpointStateReporter } from './gateway-alert-channel.js';
+import { createPluginQuarantine, reportableQuarantine, undeclaredRequiredPlugins } from './plugin-quarantine-reporter.js';
 import { startupReport } from './startup-report.js';
+import { PluginStartupError, pluginStartupStack } from './plugin-startup-error.js';
 import { createProviderDisplayIndex } from './inference/provider-display.js';
 import {
   ProjectEnvironmentFileSource,
@@ -260,6 +263,9 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     projectRoot: options.root, config, configFile, logger: getLogger('feature'),
   });
   const rawConfigDocument = (await config.read()).document;
+  for (const key of undeclaredRequiredPlugins(rawConfigDocument)) {
+    getLogger('runtime').warn(`required_plugins 中的 ${key} 不是已声明的插件实例，这一条不起作用`);
+  }
   warnUnsetConfigEnvPlaceholders(rawConfigDocument, name => hostEnvironment.get(name), configFile);
   const hostConfig = hostEnvironment.expandMissingAsEmpty(rawConfigDocument);
   const pluginLifecycleFile = resolvePluginLifecycleFile(options.root);
@@ -342,7 +348,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
   const senderEnricher = createSenderEnricher({ roles: () => featureHost.roles, observe: sighting => featureHost.observe(sighting) });
   // #1250: claim-shaped messages are taken before anything records, logs or routes them; bind
   // messages (`绑定 <码>`) the same way, so neither needs the command prefix.
-  const im = new ImRuntime({ enrichSender: senderEnricher, inboundSecret: combineInboundSecretGuards(
+  const im = new ImRuntime({ enrichSender: senderEnricher, blockedSender: featureHost.blocks.blockedSender, inboundSecret: combineInboundSecretGuards(
     createChatOwnerClaimGuard({ claim: featureHost.claim }),
     ...(featureHost.stores.bindCodes ? [createChatIdentityBindGuard({ codes: featureHost.stores.bindCodes })] : [])) });
   im.loginAssist.configure({ captchaHelperUrl: readConsoleLoginAssistConfig(hostConfig).captchaHelperUrl });
@@ -453,6 +459,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     restart: () => requestProcessRestart('self-change'),
     snapshot: () => host.runtime.snapshot,
     ownership: () => host.runtime.sourceOwnership,
+    quarantined: () => reportableQuarantine(host.runtime.quarantinedPlugins),
     configuration: consoleConfigurationStore,
     configFile,
     restartSupported,
@@ -477,6 +484,11 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     environmentSource,
     configUpdates: [featureOverrideMigration.configUpdate],
     disabledPluginInstanceKeys: [],
+    pluginQuarantine: createPluginQuarantine({
+      channel: controlChannel, once: parsed.once, environment: process.env,
+      migrating: chatRoleMigration.pending.length > 0 || (!featureOverrideMigration.done && featureOverrideMigration.pending.length > 0),
+      logError: text => getLogger('runtime').error(text),
+    }),
     // Marketplace-only manifest metadata problems are dropped, not fatal; `zhin plugin check` stays strict.
     onManifestWarning: (warning) => {
       getLogger('runtime').warn(formatCompact({
@@ -657,6 +669,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     featureStores: featureHost.stores,
     ...(agentHost ? { agentInsights: agentHost } : {}),
     runtimeFailures,
+    quarantinedPlugins: () => reportableQuarantine(host.runtime.quarantinedPlugins),
     ...(speechHandle ? { speechIssues: () => speechHandle.dependencyIssues() } : {}),
   });
   const runtimeFailureSources = {
@@ -674,6 +687,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     },
   };
   const stopRuntimeFailureSync = startRuntimeFailureSync(runtimeFailureSources);
+  if (agentHost) assistantStatus.bindAiSpend(range => agentHost.spendReport(range));
   if (agentHost) assistantStatus.bindProviderDisplay(() => agentHost.providerDisplay());
   // `usage-stats` account labels: only each account's id, name and client adapter are read (#1250 第 58 批).
   // `endpoint.adapter` is what traces record as `origin.platform` (`row.adapter` is the package name).
@@ -847,10 +861,17 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     // run the full stop sequence instead of closing HTTP only. The start error wins.
     await control.stop().catch(() => undefined);
     // Annotate schema validation failures with the source config file name.
-    if (configFile && error instanceof ConfigValidationError) {
-      throw new ConfigValidationError(error.issues, configFile);
-    }
-    throw error;
+    const located = configFile && error instanceof ConfigValidationError
+      ? new ConfigValidationError(error.issues, configFile)
+      : error;
+    const failure = findPluginFailure(error);
+    if (!failure) throw located;
+    const named = new PluginStartupError(failure, located);
+    // The CLI prints the message only: the Plugin's stack goes to the log first, so the line that
+    // names the Plugin stays the last one (`zhin status` shows the end of the log).
+    const stack = pluginStartupStack(named);
+    if (stack) options.writeError(`${stack}\n`);
+    throw named;
   }
   // TTY 交互启动：统一走 logger；裸 JSON 留给 --once / 管道（stable-path、脚本）
   const interactiveOutput = interactiveTerminal();
@@ -997,6 +1018,8 @@ interface ConfiguredAgentHost {
   personalPrincipalSeeds(snapshot: import('@zhin.js/kernel').RuntimeSnapshot | undefined): readonly import('./chat-personal-principals.js').PersonalPrincipalSeed[];
   registerHttp(http: import('@zhin.js/http').HttpHost, base: string): void;
   ambientModels(input: Readonly<{ lease: import('@zhin.js/kernel').SnapshotLease; signal: AbortSignal }>): Promise<import('./console/module.js').AmbientJudgeView>;
+  /** Spend per customer from the `ai.budget` ledger. */
+  spendReport(range: Readonly<{ from?: string; to?: string }>): Promise<import('@zhin.js/agent/runtime').AiSpendReport>;
   /** Drops journaled account / model failures that are no longer current (#1270). */
   pruneFailureJournal(): Promise<void>;
   /** Host model accounts that need an operator (#1270). */
@@ -1139,6 +1162,7 @@ async function loadConfiguredAgentHost(options: Readonly<{
         ...(identity ? { identity } : {}), ...(owner.rootId !== inference.rootId ? { foreignRoot: true } : {}) });
     })),
     ambientModels: input => inference.ambientModels(input),
+    spendReport: range => inference.spend.report(range),
     accountAttention: () => inference.accountAttention(),
     pruneFailureJournal: () => inference.pruneFailureJournal(),
     // Only `agents.<key>` effects (the ambient / decision effects of ADR 0066 are in the management view).

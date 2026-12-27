@@ -296,7 +296,7 @@ export function WecomAccountForm({
           </Button>
         </div>
 
-        <Disclosure title={msg.formAdvancedToggle}>
+        <Disclosure summary={msg.formAdvancedToggle}>
           <Grid min="14rem">
             <FormField label={msg.formApiBaseLabel} htmlFor={`${baseId}-apiBase`}>
               <Input

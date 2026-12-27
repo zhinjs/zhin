@@ -1,5 +1,37 @@
 # @zhin.js/console
 
+## 3.2.5
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+  - @zhin.js/kernel@1.8.8
+
+## 3.2.4
+
+### Patch Changes
+
+- f3d8023: 新增「拉黑某人」：主人或管理员在聊天里发 `拉黑 @某人`（`block`），机器人就不再处理对方的消息，命令、插件和 AI 都不触发；`取消拉黑`（`unblock`）恢复。可按会话、账号、适配器或全局拉黑，项目自己已有同名指令时以项目的为准，本功能可用 `chat-block` / `chat-unblock` 调用。Console 可通过 `chat-blocks.list|add|remove` 管理。
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/kernel@1.8.7
+
+## 3.2.3
+
+### Patch Changes
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+
+## 3.2.2
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+
 ## 3.2.1
 
 ### Patch Changes

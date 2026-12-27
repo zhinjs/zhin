@@ -102,6 +102,10 @@ export class GatewayHealthView {
       }
     }
 
+    for (const plugin of running ? status.quarantined ?? [] : []) {
+      problems.push(Object.freeze({ code: 'plugin_quarantined', plugin: plugin.instanceKey }));
+    }
+
     const memoryStatus = running ? status.memory : undefined;
     if (memoryStatus?.alert) problems.push(Object.freeze({ code: 'memory_high' }));
     const memory = memoryStatus

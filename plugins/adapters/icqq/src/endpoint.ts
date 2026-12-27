@@ -81,6 +81,7 @@ import {
   icqqOutboundTarget,
   type IcqqInboundMessage,
   type ResolvedIcqqConfig,
+  qqAvatarUrl,
 } from './protocol.js';
 import type { SystemMessage as IcqqSystemMessage } from './types.js';
 import { ManagedIcqqClient, type IcqqBackgroundOperation } from './managed-client.js';
@@ -756,8 +757,13 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     if (this.#stopped || this.#retiring) return 'stopped';
     if (!this.#started) return 'idle';
     if (this.isOnline()) return 'open';
+    if (this.#login.awaitingPerson) return 'closed';
     if (!this.#everOnline) return 'connecting';
-    return this.#options.config.autoReconnect ? 'reconnecting' : 'closed';
+    if (!this.#options.config.autoReconnect) return 'closed';
+    if (this.#reloginAttempts >= ICQQ_RELOGIN_ATTEMPTS && !this.#reloginTimer && !this.#reloginHandshakeTimer && !this.#reloginInFlight) {
+      return 'closed';
+    }
+    return 'reconnecting';
   }
 
   async #startFramework(signal: AbortSignal): Promise<void> {
@@ -1454,6 +1460,7 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       sender: {
         id: normalized.userId,
         name: normalized.nickname || undefined,
+        avatar: qqAvatarUrl(normalized.userId),
         ...(normalized.senderRole ? { platform: { standing: normalized.senderRole } } : {}),
       },
       channelType: normalized.channelType,

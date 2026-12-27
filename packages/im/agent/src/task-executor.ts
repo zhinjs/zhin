@@ -1,10 +1,10 @@
 /** Delivery boundary for the independent schedule execution domain. */
-import { resolveLocale } from '@zhin.js/kernel';
+import { redactSecretText, resolveLocale } from '@zhin.js/kernel';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { EndpointDeliveryError, type DeliveryReceipt, type MessageRef } from '@zhin.js/im';
-import type { NotificationRouter } from './assistant/notification-router.js';
+import { describeNotifyTarget, type NotificationRouter } from './assistant/notification-router.js';
 import type { ScheduleJob, ScheduleJobExecutionPlan, ScheduleJobProvenance } from './assistant/types.js';
 import { scheduleJobCreatorFromPrincipal } from './assistant/job-creator.js';
 import type { ScheduleInvocationContext } from './assistant/schedule-job-service.js';
@@ -192,6 +192,17 @@ export function createTaskExecutor(deps: TaskExecutorDeps) {
               ...(error instanceof EndpointDeliveryError && error.parts?.length ? { messages: error.parts.map(() => null) } : {}),
               ...(error instanceof EndpointDeliveryError && error.disposition === 'unknown' ? { deliveryUnknown: true as const } : {}) };
           }
+          if (delivery.status === 'failed' || delivery.status === 'not_sent') {
+            const rawReason = delivery.message || `status ${delivery.status}`;
+            const redacted = redactSecretText(rawReason.replace(/\s+/g, ' ').trim()) || delivery.status;
+            logger.warn(formatCompact({
+              op: 'schedule_delivery_failed',
+              jobId: job.id,
+              status: delivery.status,
+              target: describeNotifyTarget(effectiveNotify),
+              reason: redacted.length > 200 ? `${redacted.slice(0, 200)}…` : redacted,
+            }));
+          }
           void attempt.history.observe({ type: 'attempt_progress', ...attempt.identity, at: Date.now(), phase: 'delivery', status: delivery.status });
         }
         event('finish');
@@ -326,11 +337,16 @@ export type TaskExecutor = Pick<ReturnType<typeof createTaskExecutor>, 'execute'
 
 function deliveryFromReceipt(receipt: DeliveryReceipt, channel: TaskDeliveryOutcome['channel']): TaskDeliveryOutcome {
   const messages = receipt.parts?.map(part => part.message ?? null) ?? (receipt.message ? [receipt.message] : []);
+  const failureMessage = receipt.failure
+    ? receipt.failure.code && receipt.failure.message && !receipt.failure.message.startsWith(`${receipt.failure.code}:`)
+      ? `${receipt.failure.code}: ${receipt.failure.message}`
+      : receipt.failure.message || receipt.failure.code
+    : undefined;
   return {
     status: receipt.status === 'sent' ? 'delivered' : messages.length ? 'partial'
       : receipt.failure?.deliveryUnknown ? 'unknown' : receipt.status === 'failed' || receipt.status === 'rejected' ? 'failed' : 'not_sent',
     channel, ...(messages.length ? { messages } : {}),
-    ...(receipt.failure?.message ? { message: receipt.failure.message } : {}),
+    ...(failureMessage ? { message: failureMessage } : {}),
     ...(receipt.failure?.deliveryUnknown ? { deliveryUnknown: true } : {}),
   };
 }

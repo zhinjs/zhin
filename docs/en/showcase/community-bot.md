@@ -43,27 +43,32 @@ in the config means one `icqq` plugin + 5 endpoints, not one plugin duplicated f
 ## Key Configuration (Sanitized)
 
 ```yaml
-plugins:
-  icqq:
-    endpoints:                        # One instance, five accounts
-      - name: "${ICQQ_ACCOUNT}"
-      - name: "${ICQQ_ACCOUNT_2}"
-      - name: "${ICQQ_ACCOUNT_3}"
-      - name: "${ICQQ_ACCOUNT_4}"
-      - name: "${ICQQ_ACCOUNT_5}"
+configVersion: 2
 
-  qq:
-    mode: websocket
-    intents: [GUILDS, GROUP_AND_C2C_EVENT]
-    endpoints:
-      - name: zhin                  # Main bot via self-hosted proxy gateway
-        appid: "${QQ_APPID_2}"
-        secret: "${QQ_SECRET_2}"
-        gatewayUrl: "https://bots.example.com/gateway/102005927"
-      - name: "102069707"           # Sandbox bot: per-item override
-        appid: "${QQ_102069707_APPID}"
-        secret: "${QQ_102069707_SECRET}"
-        sandbox: true
+plugins:
+  icqq: "@zhin.js/adapter-icqq"
+  qq: "@zhin.js/adapter-qq"
+
+icqq:
+  endpoints:                          # One instance, five accounts
+    - id: "${ICQQ_ACCOUNT}"
+    - id: "${ICQQ_ACCOUNT_2}"
+    - id: "${ICQQ_ACCOUNT_3}"
+    - id: "${ICQQ_ACCOUNT_4}"
+    - id: "${ICQQ_ACCOUNT_5}"
+
+qq:
+  mode: websocket
+  intents: [GUILDS, GROUP_AND_C2C_EVENT]
+  endpoints:
+    - id: zhin                        # Main bot via self-hosted proxy gateway
+      appid: "${QQ_APPID_2}"
+      secret: "${QQ_SECRET_2}"
+      gatewayUrl: "https://bots.example.com/gateway/102005927"
+    - id: "102069707"                 # Sandbox bot: per-item override
+      appid: "${QQ_102069707_APPID}"
+      secret: "${QQ_102069707_SECRET}"
+      sandbox: true
 ```
 
 ## Lessons Learned

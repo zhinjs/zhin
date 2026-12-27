@@ -50,8 +50,8 @@ const LOG_LEVELS: ReadonlySet<WeixinIlinkSdkLogLevel> = new Set([
 ]);
 
 const DRIFT_KINDS: ReadonlySet<WeixinConfigDriftEntry['kind']> = new Set([
-  'missing_in_directory',
-  'missing_in_config',
+  'config_only',
+  'snapshot_only',
   'changed',
 ]);
 
@@ -186,7 +186,7 @@ export function normalizeWeixinStatus(rawInput: unknown): WeixinNormalizedStatus
 
 export function normalizeWeixinDrift(rawInput: unknown): WeixinConfigDriftView {
   if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
-    return { inSync: true, canImport: false, canWriteback: false, entries: [] };
+    return { canImport: false, canWriteback: false, entries: [] };
   }
   const rec = rawInput as Record<string, unknown>;
   const rawEntries = Array.isArray(rec.entries) ? rec.entries : [];
@@ -199,8 +199,12 @@ export function normalizeWeixinDrift(rawInput: unknown): WeixinConfigDriftView {
       ? (entry.kind as WeixinConfigDriftEntry['kind'])
       : undefined;
     if (!kind) continue;
+    // Added in the Console and never in the file: runs as intended, not a difference.
+    if (kind === 'snapshot_only' && entry.origin === 'console') continue;
     const fields = Array.isArray(entry.fields)
-      ? entry.fields.filter((f): f is string => typeof f === 'string')
+      ? entry.fields
+          .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
+          .filter((path): path is string => typeof path === 'string' && path !== '')
       : undefined;
     entries.push({
       id: entry.id,
@@ -209,7 +213,6 @@ export function normalizeWeixinDrift(rawInput: unknown): WeixinConfigDriftView {
     });
   }
   return {
-    inSync: rec.inSync === false ? false : entries.length === 0,
     ...(typeof rec.configPath === 'string' && rec.configPath ? { configPath: rec.configPath } : {}),
     canImport: rec.canImport === true,
     canWriteback: rec.canWriteback === true,

@@ -207,7 +207,9 @@ export default command({
 });
 ```
 
-When unmet the command takes its denial reply: `platform:*` / `bot:*` conditions say what is missing (e.g. 「无法执行此指令。机器人不是本群管理员（或无法确认其身份）。」), zhin role conditions say where roles come from (「没有权限执行此指令。此功能需要 zhin 角色。请联系本机器人的主人授予，或由主人在 Console「聊天角色」页授予。」; a platform group owner / admin is also told that platform standing is not a zhin role; the reply never names the missing role or who holds it), `owner@global` says a global chat owner is needed and where one is granted (the same text as the checks inside `restart` / `config`, `describeGlobalOwnerRequired()`; its `bind <code>` needs no command prefix, like `claim <code>`), `private()` answers 「此指令只能在私聊中使用，请私聊机器人发送。」, and the other conversation conditions keep the generic 「没有权限执行此指令。」. These texts have one source, `describeCommandDenial()` in `@zhin.js/permission`; subscription commands that decide with `canManageConversation()` reply with `describeConversationManagerDenial()` (`zhin.js/command`).
+When unmet, a private chat gets a denial reply. **In groups and channels the bot stays silent if the unmet condition is about the sender (zhin role, platform standing, specific users)** and only logs `permission_denied`; look there first when a command seems to do nothing.
+
+The reply: `platform:*` / `bot:*` conditions say what is missing (e.g. 「无法执行此指令。机器人不是本群管理员（或无法确认其身份）。」), zhin role conditions say where roles come from (「没有权限执行此指令。此功能需要 zhin 角色。请联系本机器人的主人授予，或由主人在 Console「聊天角色」页授予。」; a platform group owner / admin is also told that platform standing is not a zhin role; the reply never names the missing role or who holds it), `owner@global` says a global chat owner is needed and where one is granted (the same text as the checks inside `restart` / `config`, `describeGlobalOwnerRequired()`; its `bind <code>` needs no command prefix, like `claim <code>`), `private()` answers 「此指令只能在私聊中使用，请私聊机器人发送。」, and the other conversation conditions keep the generic 「没有权限执行此指令。」. These texts have one source, `describeCommandDenial()` in `@zhin.js/permission`; subscription commands that decide with `canManageConversation()` reply with `describeConversationManagerDenial()` (`zhin.js/command`).
 
 Roles come from the actual message (`sender.chatRole`, set by the Runtime) and grants live in the project database: manage them in the **Roles** tab of the Console object pages or with the `role grant` chat command. A platform group owner / admin is **not** a zhin role — commands for zhin functions use `admin` / `owner`, commands for platform functions use `platform:*`. See [Chat roles](../concepts/chat-roles.md); the old `role(master)`, `scene_admin` and `platform(adapter,perm)` spellings map as listed in [Upgrading to chat roles](../migrations/chat-roles.md#permits).
 
@@ -523,18 +525,27 @@ The Sandbox that `npm create zhin-app` sets up uses `/`.
 
 ### Browse loaded commands
 
-With the Command Feature enabled, the built-in command menu responds out of the box to **`菜单`**, **`帮助`**, **`help`**, and **`menu`** (as well as `/help`, `/menu`, and `@Bot 菜单`)—no separate help plugin is needed. When total commands are **≤ 8**, the first page automatically flattens root commands so users can see them at a glance; with more than 8 commands, it browses by plugin layer and page. If the current account uses `commandPrefix: '/'`, you can also prefix these messages with `/`:
+With the Command Feature enabled, the built-in command menu responds out of the box to **`菜单`**, **`帮助`**, **`help`**, and **`menu`** (as well as `/help`, `/menu`, and `@Bot 菜单`)—no separate help plugin is needed. With **8 or fewer** available commands, the first page lists them all; with more, it lists plugins by category (Games, Entertainment, Community, Information & feeds, Utilities, …), each with up to 4 messages that work as they are. If the current account uses `commandPrefix: '/'`, you can also prefix these messages with `/`:
 
 | Message (without a prefix) | Result |
 | --- | --- |
-| `菜单` / `帮助` / `help` / `menu` | Commands, descriptions, and immediate child plugins of the root plugin (automatically flattens root commands when total ≤ 8) |
-| `菜单 rss` | Commands and immediate children of the plugin instance named `rss` |
-| `菜单 foo.bar` | Commands and children of nested plugin `bar` under `foo` |
+| `菜单` / `帮助` / `help` / `menu` | The root plugin's commands, and the plugins by category (all commands directly when there are 8 or fewer) |
+| `menu Rock Paper Scissors` | Every command and child plugin of that plugin; use its display name in any language, its instance key, or part of the name |
+| `menu Games` | The plugins of one category |
+| `菜单 foo.bar` | Opens nested plugin `bar` under `foo` by instance key |
 | `菜单 --page 2` | The second page of the root menu |
 | `菜单 rss --page 2` | The second page of the `rss` instance menu |
 | `remind --help` | A command's parameters, options, and usage, without executing it |
 
-Plugin names here are **instance keys**, not npm package names. Start with `菜单` or `help` and follow the child plugin names it returns. Only plugins whose subtree has a command you may run are listed: adapters and command-less service plugins are left out (`菜单 <instance key>` still shows them). The root menu is titled with the project's display name (`metadata.displayName`), or plain "Command menu".
+Names and categories come from `displayNameI18n` and `category` in the plugin package's `package.json#zhin.metadata`; a plugin without a name shows its instance key, one without a category is listed under Other. Only plugins whose subtree has a command you may run are listed: adapters and command-less service plugins are left out (`菜单 <instance key>` still shows them). The root menu is titled with the project's display name (`metadata.displayName`), or plain "Command menu".
+
+Command authors can make the menu more useful:
+
+- Declare a localized phrase with `alias` plus `preferredAliasI18n: { 'zh-CN': '天气' }`; the menu in that language shows it. Required parameters appear as `…`, optional ones are left out.
+- `menu: 'private'` lists the command only in private chats: for maintenance commands such as restart or account binding.
+- `menu: 'detail'` keeps the command off the overview's examples and lists it only at the end of the plugin's own page: for commands only administrators need.
+
+`menu` changes display only, never who may run the command; use `permit` for that.
 
 You can customize the primary menu keyword at the top level of the project's `zhin.config.yml`, alongside `plugins`:
 
@@ -555,7 +566,7 @@ commandSuggestion: false            # disable
 
 With `@zhin.js/components` and `@pixel.js/shotium` installed, the menu emits a styled HTML card through the unified outbound pipeline. Image-capable platforms receive a menu image; native HTML platforms follow their declared HTML policy. If rendering fails or the platform requires text or cannot accept the generated image, the original text menu is preserved. Without a renderer, it remains plain text. Browsing, prefixes and custom keywords are unchanged.
 
-Each page contains at most **30 entries**, counting commands and child plugins together. The menu shows totals, the current page and explicit previous/next messages, using the current prefix and keyword. Text fallback uses the same page; it never sends every page at once. Page numbers must be positive integers; out-of-range requests report the actual page count. Long names and descriptions in the image are limited to two lines; command help retains the full declaration.
+Each page contains at most **50 commands and 50 plugins**. The menu shows totals, the current page and explicit previous/next messages, using the current prefix and keyword. Text fallback uses the same page; it never sends every page at once. Page numbers must be positive integers; out-of-range requests report the actual page count. Long descriptions in the image are limited to three lines; command help retains the full declaration.
 
 On endpoints declaring **both native Markdown and native keyboard support**, a multi-page menu also includes a Markdown page indicator and **Previous / Next** buttons. Previous is disabled on the first page, Next on the last; a single-page menu omits the controls. Each click sends the requested page through the unified reply pipeline, preserving the custom keyword, prefix and plugin target. Callback bindings stay within the original conversation and generation; expired or retired-generation buttons cannot invoke old handlers. Endpoints missing either capability retain the textual navigation. Telegram's disabled button wire format requires Bot API 10.3+; see [DisabledButton](https://core.telegram.org/bots/api#disabledbutton).
 
@@ -646,7 +657,7 @@ Real examples: [QR code](https://github.com/zhinjs/zhin/tree/main/plugins/utils/
 | `options` | Declared options; `undefined` when unset without a default |
 | `args` | Words left after the command name (split on whitespace) |
 | `segments` | Remaining segments, keeping images, mentions and other non-text content |
-| `config` | This plugin's config |
+| `config` | This plugin's [effective config](./define-plugin.md#layered-config) in the message's conversation |
 | `input` | The message that triggered the command; may be absent for Host or programmatic calls |
 | `session` | Bound single-operation platform session (`adapter`, `endpoint`, `scene`, `sender`, `event`, `reply`) |
 | `$client` | Typed platform endpoint client when `adapter` is specified |
@@ -655,7 +666,7 @@ Real examples: [QR code](https://github.com/zhinjs/zhin/tree/main/plugins/utils/
 | `confirm(question, options?)` | Shorthand yes/no prompt; returns `boolean`, or `undefined` on timeout/cancel/headless |
 | `choose(question, choices, options?)` | Shorthand single-choice prompt accepting strings or `{ label, value }`; returns chosen `value`, or `undefined` on timeout/cancel/headless |
 | `reply(content)` | Sends a reply on the current message (`$replyFrom`, falling back to `$reply`); returns `undefined` only when invoked without an inbound message, and still throws if sending fails |
-| `adapter` | Adapter instance id, e.g. `root/icqq` |
+| `adapter` | Adapter type name, e.g. `icqq` or `onebot11`, regardless of the instance name used in `plugins` |
 | `endpoint` | Account / connection name |
 | `scene` | `{ id, type, name? }`: group, DM or channel |
 | `sender` | `{ id, name?, role: string[] }`: the sender and their roles |

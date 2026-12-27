@@ -139,6 +139,11 @@ export function gatewayRestartCommand(
   return manager ? managerRestartCommand(manager) : undefined;
 }
 
+/** A {@link gatewayRestartCommand} as an instruction, with the terminal steps when there is no command. */
+export function describeGatewayRestart(command: string | undefined): string {
+  return command ?? '在运行网关的终端按 Ctrl+C，然后重新执行 zhin start --foreground（沿用原参数）';
+}
+
 /** Explanation and replacement commands for `zhin restart --gateway` on a foreground gateway. */
 export function describeForegroundGatewayRestart(
   pid: number,

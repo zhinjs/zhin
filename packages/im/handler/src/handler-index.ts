@@ -115,6 +115,7 @@ export class HandlerIndex {
       const base = createCapabilityContext({
         snapshot: operationSnapshot,
         ownerId: record.owner,
+        input: args[0],
         admission: undefined,
         signal: options?.signal ?? session?.signal,
         ...(eventLocale ? { locale: eventLocale } : {}),

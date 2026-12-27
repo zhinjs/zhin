@@ -726,6 +726,9 @@ export class InferenceManagementService {
     const input = record(value);
     if (input.source !== undefined && input.key !== undefined)
       throw new InferenceManagementError('invalid-input');
+    // Another key than the stored one is refused (`identity-change`) until the caller confirms it.
+    if (input.replace !== undefined && typeof input.replace !== 'boolean')
+      throw new InferenceManagementError('invalid-input');
     const account = await this.account(principal, text(input.accountId));
     const graph = await this.graph();
     const service = graph.services[account.serviceId];
@@ -738,6 +741,7 @@ export class InferenceManagementService {
       ...(input.source === undefined ? { key: text(input.key) } : { source: environmentExpressionSource(input.source) }),
       expectedRevision: revision(input.expectedRevision),
       authContractVersion: this.options.authenticationContract(account, service),
+      ...(input.replace === true ? { replace: true } : {}),
     });
     return this.#prepare({
       kind: 'credential',

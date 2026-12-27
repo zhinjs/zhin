@@ -37,7 +37,7 @@ function harness() {
     agent: {
       service: {
         getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', providerAlias: 'fixture', model: 'fixture' }) }),
-        getTriggerConfig: () => ({ enabled: true }),
+        getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true }),
         getAgentConfig: () => ({}),
       },
       agent: {

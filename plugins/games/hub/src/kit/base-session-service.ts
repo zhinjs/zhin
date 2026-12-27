@@ -5,7 +5,8 @@ import {
   type GameEventSession,
   type GameOutcome,
 } from './game-events.js';
-import type { GameSessionAvailability, GameSessionProvider } from './session-coordinator.js';
+import { GameSessionConflictError } from './session-coordinator.js';
+import type { GameAvailabilityRequest, GameSessionAvailability, GameSessionProvider } from './session-coordinator.js';
 
 export interface BaseGameSessionRow extends GameEventSession {
   /** Captured when the game starts; legacy rows may not carry a locale. */
@@ -220,14 +221,36 @@ implements GameSessionProvider {
     this.#availability = availability;
   }
 
-  protected assertPlayersAvailable(channelKey: string, userIds: readonly string[]): Promise<void> {
-    return this.#availability.assertAvailable(this.gameId, channelKey, userIds);
+  /** Rejects with `GameSessionConflictError` when one of the players is busy in another game here. */
+  assertPlayersAvailable(channelKey: string, userIds: readonly string[], request?: GameAvailabilityRequest): Promise<void> {
+    return this.#availability.assertAvailable(this.gameId, channelKey, userIds, request);
+  }
+
+  async isPlayerFree(channelKey: string, userId: string): Promise<boolean> {
+    try {
+      await this.assertPlayersAvailable(channelKey, [userId]);
+      return true;
+    } catch (error) {
+      if (error instanceof GameSessionConflictError) return false;
+      throw error;
+    }
+  }
+
+  /**
+   * The game this player just finished here, for a typed 「再来一局」: it ended within `windowMs` and
+   * no other game was touched since. Anything else is ordinary chat.
+   */
+  async getJustFinishedForUser(channelKey: string, userId: string, windowMs: number): Promise<TRow | null> {
+    const latest = await this.getLatestForUser(channelKey, userId);
+    if (!latest || latest.status === this.#activeStatus || Date.now() - latest.updated_at > windowMs) return null;
+    const elsewhere = await this.#availability.lastPlayedElsewhere?.(this.gameId, channelKey, userId) ?? 0;
+    return elsewhere > latest.updated_at ? null : latest;
   }
 
   protected async createRow(input: Readonly<{
     target: DeliveryTarget;
     fields: Omit<TRow, 'channel_key' | 'adapter' | 'endpoint' | 'channel_type' | 'channel_id'>;
-  }>): Promise<TRow> {
+  }> & GameAvailabilityRequest): Promise<TRow> {
     const target = createDeliveryTarget({ conversation: input.target });
     const row = { ...input.fields, adapter: encodeStorageIdentity(target.endpoint.adapter), endpoint: encodeStorageIdentity(target.endpoint.id),
       channel_type: target.kind, channel_id: encodeStorageIdentity(target.id), channel_key: channelKey({ target }) } as TRow;
@@ -237,7 +260,7 @@ implements GameSessionProvider {
         const value: unknown = row[field];
         if (typeof value === 'string') userIds.push(value);
       }
-      await this.assertPlayersAvailable(row.channel_key, userIds);
+      await this.assertPlayersAvailable(row.channel_key, userIds, input);
       await this.#model.create(row);
       await this.events.emit('game:start', { gameId: this.gameId, session: row });
       return row;

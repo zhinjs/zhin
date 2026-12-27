@@ -225,6 +225,8 @@ export async function executeDeterministicAction(params: {
       label: job.label,
       locale: resolveLocale(job.locale),
       source: deliverSource,
+      // Tool and webhook output is data; only the operator's own template is one.
+      ...(action.kind === 'template' ? { template: true } : {}),
     });
     if (res.delivered || (effectiveNotify.channel === 'log' && !res.receipt?.failure)) {
       return {

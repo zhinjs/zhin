@@ -111,7 +111,7 @@ describe('create-zhin utils', () => {
     })
 
     it('never prints options.httpToken directly in the create summary', async () => {
-      const source = await readFile(new URL('../src/index.ts', import.meta.url), 'utf8')
+      const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')
       const consoleLines = source.split('\n').filter((line) => line.includes('console.log'))
       const leakingLines = consoleLines.filter((line) =>
         line.includes('options.httpToken') && !line.includes('describeStoredHttpToken(options.httpToken'))

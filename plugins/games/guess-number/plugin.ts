@@ -6,6 +6,8 @@ import {
   type GuessDatabase,
   type SessionService,
 } from './src/session-service.js';
+import { runGuessCommand } from './src/guess-command.js';
+import { handleGuessChoice } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -37,4 +39,10 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as GuessDatabase),
   session: (services) => services,
+  textWords: {
+    quit: ({ services, player }) => runGuessCommand(services, player, 'quit'),
+    restart: {
+      run: ({ services, player, session, choiceId }) => handleGuessChoice(services, player, session.id, choiceId),
+    },
+  },
 });

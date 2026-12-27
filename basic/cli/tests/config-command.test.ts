@@ -1,15 +1,15 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectIdentity } from '@zhin.js/gateway/project';
 import { CONFIG_EXIT_CODES, createConfigCommand } from '../src/commands/config.js';
 
 /** Whether this project's gateway "runs": its local-socket fetch delegates to the stubbed global fetch. */
-const gateway = vi.hoisted(() => ({ running: true }));
+const gateway = vi.hoisted(() => ({ running: true, info: { pid: 2 ** 30, mode: 'daemon' } }));
 vi.mock('@zhin.js/gateway/local', async (importOriginal) => ({
   ...await importOriginal<typeof import('@zhin.js/gateway/local')>(),
-  probeLocalGateway: async () => (gateway.running ? { ok: true } : undefined),
+  probeLocalGateway: async () => (gateway.running ? { gateway: gateway.info } : undefined),
   createLocalGatewayFetch: () => ((url: unknown, init?: RequestInit) => globalThis.fetch(url as string, init)),
 }));
 
@@ -17,6 +17,7 @@ const roots: string[] = [];
 const previousExitCode = process.exitCode;
 afterEach(async () => {
   gateway.running = true;
+  gateway.info = { pid: 2 ** 30, mode: 'daemon' };
   process.exitCode = previousExitCode;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -277,6 +278,68 @@ it.each([
   await run('set', 'log_level', 'debug');
   expect(last(output).status).toBe(data.status);
   expect(process.exitCode).toBe(code);
+});
+
+describe('a save that waits for a restart names the settings and the command', () => {
+  const pending = (paths: string[][], extra: Record<string, unknown> = {}) => ({ id: `host:${paths[0]?.join('/')}`, paths, status: 'restart-pending', effect: 'restart-process', reasonCode: 'host-update-unavailable', ...extra });
+  async function message(data: unknown, ...args: string[]): Promise<string> {
+    const { output } = await fixture();
+    fakeHost(() => data);
+    await runHuman('set', ...args);
+    expect(process.exitCode).toBe(CONFIG_EXIT_CODES.restartPending);
+    return output.mock.calls.map(call => String(call[0])).join('\n');
+  }
+
+  it('sends http.port to the gateway restart', async () => {
+    const text = await message(saved({ paths: [['http', 'port']], restartRequired: true,
+      application: receipt([pending([['http', 'port']])]) }), 'http.port', '8069');
+    expect(text).toContain('重启后才会生效：http.port');
+    expect(text).toContain('重启网关：zhin restart --gateway');
+  });
+
+  it('sends instance settings to the instance restart and lists earlier pending ones, not applied ones', async () => {
+    const text = await message(saved({ paths: [['ai', 'enabled']], restartRequired: true,
+      application: receipt([pending([['ai', 'enabled']]), pending([['database', 'dialect']]), { status: 'applied', paths: [['log_level']] }]) }), 'ai.enabled', 'true');
+    expect(text).toContain('重启后才会生效：ai.enabled、database.dialect\n  重启实例：zhin restart');
+    expect(text).not.toContain('--gateway');
+    expect(text).not.toContain('log_level');
+  });
+
+  it('asks for the gateway restart alone when both processes wait', async () => {
+    const text = await message(saved({ paths: [['ai', 'enabled']], restartRequired: true,
+      application: receipt([pending([['http', 'port']]), pending([['ai', 'enabled']])]) }), 'ai.enabled', 'true');
+    expect(text).toContain('http.port、ai.enabled\n  重启网关：zhin restart --gateway');
+    expect(text).not.toContain('重启实例：');
+  });
+
+  it('uses the saved field when only .env changed', async () => {
+    const application = receipt([pending([], { id: 'environment', reasonCode: 'environment-host-consumers' })]);
+    const token = await message(saved({ paths: [['http', 'token']], restartRequired: true, application }), 'http.token', 'x');
+    expect(token).toContain('重启后才会生效：.env 中的变量\n  重启网关：zhin restart --gateway');
+    const key = await message(saved({ paths: [['mcp', 'token']], restartRequired: true, application }), 'mcp.token', 'x');
+    // The variable may have been changed earlier or by hand, so the gateway case is spelled out.
+    expect(key).toContain('重启实例：zhin restart\n  如果改过 http 或 console 配置引用的变量，要重启网关：zhin restart --gateway');
+  });
+
+  it('does not ask for a restart for the gateway block, which the gateway re-reads', async () => {
+    const block = pending([['gateway', 'memoryAlert']]);
+    const alone = await message(saved({ paths: [['gateway', 'memoryAlert']], restartRequired: true, application: receipt([block]) }), 'gateway.memoryAlert', '512');
+    expect(alone).toContain('无需重启');
+    const mixed = await message(saved({ paths: [['ai', 'enabled']], restartRequired: true, application: receipt([block, pending([['ai', 'enabled']])]) }), 'ai.enabled', 'true');
+    expect(mixed).toContain('重启后才会生效：ai.enabled\n  重启实例：zhin restart');
+  });
+
+  it('falls back to the saved paths of a Host without groups', async () => {
+    expect(await message(saved({ paths: [['http', 'port']], restartRequired: true }), 'http.port', '8069'))
+      .toContain('http.port\n  重启网关：zhin restart --gateway');
+  });
+
+  it('explains how to restart a foreground gateway', async () => {
+    gateway.info = { pid: 2 ** 30, mode: 'foreground' };
+    const text = await message(saved({ paths: [['http', 'port']], restartRequired: true }), 'http.port', '8069');
+    expect(text).toContain('Ctrl+C');
+    expect(text).not.toContain('zhin restart --gateway');
+  });
 });
 
 it.each([401, 403])('an HTTP %i is an authentication failure (exit 1), distinct from unknown and never falls back', async status => {

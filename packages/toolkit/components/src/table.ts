@@ -47,15 +47,19 @@ export function Table(props: TableProps): JSXElement {
     children,
   ];
   const isFrosted =
-    palette.card === DEFAULT_CARD_THEME.card || palette.card === DARK_CARD_THEME.card;
+    theme.surface?.frosted ??
+    (palette.card === DEFAULT_CARD_THEME.card || palette.card === DARK_CARD_THEME.card);
   const isDark = theme.code.theme.includes("dark");
-  const tableBorder = isFrosted
-    ? isDark
-      ? "rgba(255,255,255,0.12)"
-      : "rgba(255,255,255,0.55)"
-    : palette.border;
+  const tableBorder =
+    theme.surface?.surfaceBorder ??
+    (isFrosted
+      ? isDark
+        ? "rgba(255,255,255,0.12)"
+        : "rgba(255,255,255,0.55)"
+      : palette.border);
+  const tableBlur = theme.surface?.surfaceBlur ?? 14;
   const tableBackdrop = isFrosted
-    ? "backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);"
+    ? `backdrop-filter:blur(${tableBlur}px) saturate(140%);-webkit-backdrop-filter:blur(${tableBlur}px) saturate(140%);`
     : "";
   const table = themedColumn(
     theme,
@@ -100,11 +104,14 @@ export function TableRow(props: TableRowProps): JSXElement {
         borderTop: border,
         background:
           header &&
-          (palette.surface === DEFAULT_CARD_THEME.surface ||
-            palette.surface === DARK_CARD_THEME.surface)
+          (theme.surface?.frosted ??
+            (palette.surface === DEFAULT_CARD_THEME.surface ||
+              palette.surface === DARK_CARD_THEME.surface))
             ? `linear-gradient(90deg, ${tint(palette.accentMem, 0.07)}, ${tint(palette.accentDisk, 0.06)}, ${tint(palette.accentSwap, 0.06)})`
             : header || selected
             ? palette.surface
+            : palette.card.includes("gradient(")
+            ? "transparent"
             : palette.card,
         color: header ? palette.text : palette.textSecondary,
         fontWeight: header
@@ -167,7 +174,7 @@ export function TableCell(props: TableCellProps): JSXElement {
               position: "sticky",
               left: 0,
               zIndex: header ? 3 : 2,
-              background: header ? palette.surface : palette.card,
+              background: header || palette.card.includes("gradient(") ? palette.surface : palette.card,
               borderRight: `${cssLength(theme.border.width)} ${theme.border.style} ${palette.divider}`,
             }
           : fixed === "right"
@@ -175,7 +182,7 @@ export function TableCell(props: TableCellProps): JSXElement {
               position: "sticky",
               right: 0,
               zIndex: header ? 3 : 2,
-              background: header ? palette.surface : palette.card,
+              background: header || palette.card.includes("gradient(") ? palette.surface : palette.card,
               borderLeft: `${cssLength(theme.border.width)} ${theme.border.style} ${palette.divider}`,
             }
           : {}),

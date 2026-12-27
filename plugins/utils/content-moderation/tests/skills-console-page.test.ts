@@ -343,6 +343,31 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
     }
   });
 
+  it('says it is not protecting while nothing is configured to check messages', async () => {
+    const engine = new ModerationEngine();
+    engine.configure({});
+    const render = (status: ModerationConsoleStatus, locale = 'zh-CN') =>
+      renderToStaticMarkup(React.createElement(Page, { initialData: status, locale }));
+    const empty = buildModerationConsoleStatus(engine);
+    expect(render(empty)).toContain('未生效：没有启用的审核源');
+    expect(render(empty)).toContain('所有消息都会直接放行');
+    expect(render(empty)).not.toContain('防护运行中');
+    expect(render(empty, 'en')).toContain('Not protecting: no active provider');
+    const context = { use: () => engine } as never;
+    expect(String(await moderationStatusTool.execute({}, context))).toContain('Not protecting');
+
+    // A disabled source checks nothing either; an active one does.
+    engine.configure({ sources: [{ id: 'local', type: 'local', enabled: false }] });
+    expect(render(buildModerationConsoleStatus(engine))).toContain('未生效：没有启用的审核源');
+    engine.configure({ sources: [{ id: 'local', type: 'local' }] });
+    expect(render(buildModerationConsoleStatus(engine))).toContain('防护运行中');
+    expect(String(await moderationStatusTool.execute({}, context))).not.toContain('Not protecting');
+    // A source checks nothing while neither direction is scanned; supervised groups need the inbound scan.
+    engine.configure({ sources: [{ id: 'local', type: 'local' }], inbound: { enabled: false }, outbound: { bypass: true } });
+    expect(render(buildModerationConsoleStatus(engine))).toContain('未生效：扫描已关闭');
+    expect(String(await moderationStatusTool.execute({}, context))).toContain('scans are both off');
+  });
+
   it('renders standalone TSX Console workbench without raw controls, localizes checkText verdict in zh-CN/en, and compiles cleanly', async () => {
     const engine = createConfiguredEngine();
     const status = buildModerationConsoleStatus(engine);
@@ -353,7 +378,7 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
     expect(html).toContain('data-slot="stat-card"');
     expect(html).toContain('data-slot="master-detail-workbench"');
     expect(html).toContain('data-slot="bot-rail-item"');
-    expect(html).toContain('high');
+    expect(html).toContain('灵敏度: 高');
 
     const rpc = createModerationConsoleRpc(engine);
     const checkAction = rpc.methods.get('check-text')!;

@@ -51,6 +51,7 @@ import { findMissingEndpointFields, loadPluginSchemaJson } from '../utils/adapte
 import { diagnoseApprovalChannelConfig } from '../utils/approval-config-check.js';
 import { describeDuplicateZhinInstances, formatDuplicateZhinInstances } from '../utils/dev-link.js';
 import { retiredPackagesResult } from '../utils/retired-packages-check.js';
+import { formatPendingGatewayPort, pendingGatewayPort } from '../utils/gateway-config-restart.js';
 import { formatGatewayVersionSkew, gatewayVersionSkew, installedGatewayVersion } from '../utils/gateway-version.js';
 import {
   formatRecordedFailure, readRuntimeFailureJournal, readRuntimeState, RUNTIME_FAILURES_FILE, type RuntimeState,
@@ -89,7 +90,7 @@ export const doctorCommand = new Command('doctor')
   .option('--verbose', '再次显示只提示一次的记录（如插话判断迁移结果）')
   .option('--upgrade-l4', '诊断 minimal→L4 升级路径（AI 栈 + optional peer）')
   .option('--live <host-url>', '检查运行中的 Host；自定义 API base 可包含在 URL 路径中')
-  .option('--json', '以 JSON 输出 --live 就绪报告')
+  .option('--json', '以 JSON 输出检查结果（支持离线诊断与 --live 就绪报告）')
   .action(async (options) => {
     if (options.live) {
       try {
@@ -111,9 +112,11 @@ export const doctorCommand = new Command('doctor')
       }
       return;
     }
-    if (options.json) throw new Error('--json requires --live <host-url>');
-    console.log(chalk.blue('🏥 Zhin.js 健康检查'));
-    console.log('');
+    const asJson = options.json === true;
+    if (!asJson) {
+      console.log(chalk.blue('🏥 Zhin.js 健康检查'));
+      console.log('');
+    }
 
     const results: CheckResult[] = [];
     const cwd = process.cwd();
@@ -127,7 +130,7 @@ export const doctorCommand = new Command('doctor')
       const location = diagnoseProjectLocation(cwd, ['zhin', 'doctor', '--upgrade-l4', ...(options.fix ? ['--fix'] : [])]);
       if (location) {
         // Outside a project root the environment checks still run (the L4 diagnosis needs the root).
-        printDoctorResults([...await diagnoseEnvironment(), location], options.fix === true);
+        printDoctorResults([...await diagnoseEnvironment(), location], options.fix === true, asJson);
         return;
       }
       const configPath = findConfigFile(cwd);
@@ -140,6 +143,28 @@ export const doctorCommand = new Command('doctor')
         }
       }
       const upgrade = diagnoseUpgradeToL4(cwd, config);
+      let fixed = false;
+      if (options.fix && upgrade.fixCommand) {
+        const deps: Record<string, string> = {};
+        for (const name of upgrade.missingAiDeps) {
+          deps[name] = scaffoldDependencyRange(name);
+        }
+        if (Object.keys(deps).length > 0) {
+          await mergeManifestDependencies(cwd, deps);
+        }
+        for (const peer of [upgrade.optionalPeers.speech, upgrade.optionalPeers.htmlRenderer]) {
+          if (peer && optionalPeersToDeclare(peer).length > 0) {
+            await mergeManifestDependencies(cwd, Object.fromEntries(
+              optionalPeersToDeclare(peer).map((name) => [name, scaffoldDependencyRange(name)]),
+            ));
+          }
+        }
+        fixed = true;
+      }
+      if (asJson) {
+        console.log(JSON.stringify({ mode: 'upgrade-l4', ...upgrade, fixed }, null, 2));
+        return;
+      }
       console.log(chalk.cyan('L4 升级诊断'));
       if (upgrade.missingAiDeps.length > 0) {
         console.log(chalk.yellow(`  缺少 AI 依赖: ${upgrade.missingAiDeps.join(', ')}`));
@@ -157,21 +182,7 @@ export const doctorCommand = new Command('doctor')
         console.log(chalk.gray(`  ${line}`));
       }
       console.log('');
-      if (options.fix && upgrade.fixCommand) {
-        const deps: Record<string, string> = {};
-        for (const name of upgrade.missingAiDeps) {
-          deps[name] = scaffoldDependencyRange(name);
-        }
-        if (Object.keys(deps).length > 0) {
-          await mergeManifestDependencies(cwd, deps);
-        }
-        for (const peer of [upgrade.optionalPeers.speech, upgrade.optionalPeers.htmlRenderer]) {
-          if (peer && optionalPeersToDeclare(peer).length > 0) {
-            await mergeManifestDependencies(cwd, Object.fromEntries(
-              optionalPeersToDeclare(peer).map((name) => [name, scaffoldDependencyRange(name)]),
-            ));
-          }
-        }
+      if (fixed) {
         console.log(chalk.green('已写入 package.json，请运行 pnpm install'));
       }
       return;
@@ -184,7 +195,7 @@ export const doctorCommand = new Command('doctor')
     const location = diagnoseProjectLocation(cwd, ['zhin', 'doctor', ...(options.fix ? ['--fix'] : [])]);
     if (location) {
       results.push(location);
-      printDoctorResults(results, options.fix === true);
+      printDoctorResults(results, options.fix === true, asJson);
       return;
     }
 
@@ -895,7 +906,7 @@ export const doctorCommand = new Command('doctor')
       results.push({
         name: '管理网关',
         status: gateway.instance.state === 'running' ? 'ok' : 'warn',
-        message: `运行中（pid ${gateway.gateway.pid}），实例：${gateway.instance.state}`,
+        message: `运行中（pid ${gateway.gateway.pid}），实例：${gateway.instance.state}${startFailureSummary(gateway.instance.lastFailure, gateway.instance.state)}`,
         fix: gateway.instance.state === 'running' ? undefined : 'zhin logs 查看实例日志，zhin restart 重启实例'
       });
       results.push({
@@ -916,6 +927,11 @@ export const doctorCommand = new Command('doctor')
         const [message, restart] = formatGatewayVersionSkew(skew);
         results.push({ name: '网关版本', status: 'warn', message: message!, fix: restart!.trim().replace(/^重启网关：/u, '') });
       }
+      const pendingPort = await pendingGatewayPort(cwd, gateway.gateway);
+      if (pendingPort) {
+        const [message, restart] = formatPendingGatewayPort(pendingPort);
+        results.push({ name: '待生效的配置', status: 'warn', message: message!, fix: restart!.trim().replace(/^重启网关：/u, '') });
+      }
       if (gateway.instance.state === 'running') results.push(...runtimeHealthResults(await readRuntimeState(cwd)));
     } else {
       results.push(...lastRunResults(cwd));
@@ -931,7 +947,7 @@ export const doctorCommand = new Command('doctor')
       results.push(check);
     }
 
-    printDoctorResults(results, options.fix === true);
+    printDoctorResults(results, options.fix === true, asJson);
   });
 
 /** Node.js and pnpm checks; they hold inside or outside a project. */
@@ -976,8 +992,26 @@ async function diagnoseEnvironment(): Promise<CheckResult[]> {
   return checks;
 }
 
-/** Prints the check list and the closing summary; exits 1 when an item is an error. */
-function printDoctorResults(results: readonly CheckResult[], fix: boolean): void {
+/** Prints the check list and the closing summary (or structured JSON); exits 1 when an item is an error. */
+function printDoctorResults(results: readonly CheckResult[], fix: boolean, asJson = false): void {
+  const summary = summarizeDoctorResults(results, fix);
+  if (asJson) {
+    const counts = {
+      ok: results.filter(result => result.status === 'ok').length,
+      info: results.filter(result => result.status === 'info').length,
+      warn: results.filter(result => result.status === 'warn').length,
+      error: results.filter(result => result.status === 'error').length,
+    };
+    console.log(JSON.stringify({
+      ok: summary.level !== 'error',
+      level: summary.level,
+      counts,
+      checks: results,
+      summary: summary.lines,
+    }, null, 2));
+    if (summary.level === 'error') process.exit(1);
+    return;
+  }
   console.log('');
   for (const result of results) {
     const icon = result.status === 'ok' ? '✅' : result.status === 'info' ? 'ℹ️' : result.status === 'warn' ? '⚠️' : '❌';
@@ -989,7 +1023,6 @@ function printDoctorResults(results: readonly CheckResult[], fix: boolean): void
     }
   }
   console.log('');
-  const summary = summarizeDoctorResults(results, fix);
   for (const line of summary.lines) {
     const color = summary.level === 'error' ? chalk.red : summary.level === 'warn' ? chalk.yellow : chalk.green;
     console.log(line.startsWith('提示') ? chalk.gray(line) : color(line));
@@ -1074,6 +1107,21 @@ export async function diagnoseTypeScript(
     return { name: 'TypeScript', status: 'info', message: `项目未安装 typescript；PATH 上的全局 tsc 是 ${global}，不代表项目使用的版本（需要时 pnpm add typescript）` };
   }
   return { name: 'TypeScript', status: 'warn', message: '未安装', fix: 'pnpm add typescript' };
+}
+
+/**
+ * Why the instance did not start, as the instance itself said it: the `zhin: …` line a failed start
+ * ends with and the lines after it (a Plugin failure adds the `zhin disable` hint). The log tail can
+ * reach back into earlier runs, so nothing is reported once ordinary log lines follow.
+ */
+export function startFailureSummary(failure: { readonly logTail: readonly string[] } | undefined, state: string): string {
+  if (!failure || state === 'running') return '';
+  const start = failure.logTail.map(line => line.startsWith('zhin: ')).lastIndexOf(true);
+  if (start < 0) return '';
+  const lines = failure.logTail.slice(start).filter(line => line.trim());
+  if (lines.some(line => /^\[\d{4}-\d{2}-\d{2} /u.test(line))) return '';
+  const shown = lines.length > 8 ? [...lines.slice(0, 6), '…', lines[lines.length - 1]!] : lines;
+  return `\n    ${shown.join('\n    ')}`;
 }
 
 /** Doctor results for a running instance: each attention item and each unreadable source is a warning. */

@@ -20,7 +20,7 @@ import {
   type PluginConfigResolver,
   type RootResourceInstaller,
 } from './plugin-scope-assembler.js';
-import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
+import { nameFailedPackage, type PluginGraphNode, type ProjectGraph } from './project-graph.js';
 import {
   prepareRuntimeGeneration,
   type PreparedRuntimeGeneration,
@@ -184,6 +184,7 @@ export class SubtreeGenerationPreparer {
         },
       );
     } catch (error) {
+      nameFailedPackage(error, this.graph);
       await rollback(
         plugins.createdScopeDisposers().map(([, dispose]) => dispose),
         [...projectionDisposers.values()],

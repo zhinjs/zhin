@@ -1,5 +1,35 @@
 # @zhin.js/skill
 
+## 1.1.38
+
+### Patch Changes
+
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+  - @zhin.js/kernel@1.8.8
+
+## 1.1.37
+
+### Patch Changes
+
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/kernel@1.8.7
+
+## 1.1.36
+
+### Patch Changes
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+
+## 1.1.35
+
+### Patch Changes
+
+- @zhin.js/kernel@1.8.5
+
 ## 1.1.34
 
 ### Patch Changes

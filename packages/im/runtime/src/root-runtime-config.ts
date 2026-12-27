@@ -25,6 +25,7 @@ import type { ModuleRuntime } from './module-runtime.js';
 import { NodePackageResolver } from './package-resolver.js';
 import { immutableConfigSchema } from './plugin-config-schema.js';
 import type { PluginConfigResolver, RootResourceInstaller } from './plugin-scope-assembler.js';
+import type { PluginQuarantine } from './plugin-quarantine.js';
 import { primaryConfigToken, type PrimaryConfig } from './primary-config.js';
 import { ProjectGraphService, type PluginGraphNode, type ProjectGraph } from './project-graph.js';
 import type { RuntimeGenerationModel, RuntimeGenerationState } from './runtime-generation.js';
@@ -119,6 +120,7 @@ export interface InspectProjectContext {
   readonly environment: RuntimeEnvironment;
   readonly disabledPluginInstanceKeys: readonly string[];
   readonly configResolver?: PluginConfigResolver;
+  readonly quarantine?: PluginQuarantine;
   readonly snapshot: RuntimeSnapshot;
   readonly getConfigDocument: () => RuntimeConfigDocument | undefined;
   readonly getConfigSnapshot: () => ConfigDocumentSnapshot | undefined;
@@ -142,6 +144,7 @@ export async function inspectRuntimeProject(
   const resolver = await NodePackageResolver.create(ctx.projectRoot, ctx.onManifestWarning ? { onManifestWarning: ctx.onManifestWarning } : {});
   const graph = await new ProjectGraphService(resolver, {
     disabledPluginInstanceKeys: ctx.disabledPluginInstanceKeys,
+    ...(ctx.quarantine && activeDocument ? { quarantined: ctx.quarantine.excluded(activeDocument) } : {}),
   }).inspect(ctx.projectRoot, activeDocument, pluginOrder ?? (ctx.snapshot.generation > 0 && activeDocument
     ? effectivePluginOrder(activeDocument, configSnapshot?.pluginOrder) : configSnapshot?.pluginOrder));
   if (ctx.configResolver) {

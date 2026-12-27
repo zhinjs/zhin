@@ -1,5 +1,95 @@
 # Changelog
 
+## 1.1.69
+
+### Patch Changes
+
+- 8d5b8b6: fix(adapters): 普通文字更完整地按原文显示；@ 全体请用 `mention` 段（`target: 'all'`，Slack、Discord 现已支持）；Satori 整段字符串和企业微信文字里的标记同样按原文发送
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/client@1.5.25
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/skill@1.1.38
+
+## 1.1.68
+
+### Patch Changes
+
+- feccc90: fix(console): 回调地址用机器人自己的地址，不再用 Console 网站的域名；NapCat、OneBot、Milky、Satori 账号页状态自动刷新，反向连接写明正在等对方连过来，常见连接错误改成中文
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [feccc90]
+- Updated dependencies [5d202a0]
+- Updated dependencies [02deb8d]
+- Updated dependencies [dca4baf]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/client@1.5.24
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/http@1.9.6
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
+## 1.1.67
+
+### Patch Changes
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/core@1.16.4
+  - @zhin.js/http@1.9.5
+  - @zhin.js/console@3.2.3
+  - @zhin.js/adapter@1.6.24
+  - @zhin.js/skill@1.1.36
+  - @zhin.js/tool@1.1.41
+  - @zhin.js/client@1.5.23
+
+## 1.1.66
+
+### Patch Changes
+
+- 24206f3: Node.js 低于 22.19.0 时，`npm create zhin-app` 和 `zhin` 命令直接提示需要升级，不再报依赖的语法错误或 `bad option: --experimental-strip-types`。
+
+  NapCat 适配器的 README 不再链接已下线的 NapCat 文档站。Slack 适配器的 README 补上 SDK 升级后的代理说明（只支持 Node.js）。
+
+## 1.1.65
+
+### Patch Changes
+
+- 43124dd: chore(deps): upgrade @slack/web-api to 8 and @slack/socket-mode to 3; Slack's loopback proxies now run on Undici dispatchers and refuse to start on runtimes that would bypass them
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/http@1.9.4
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+  - @zhin.js/client@1.5.22
+
 ## 1.1.64
 
 ### Patch Changes

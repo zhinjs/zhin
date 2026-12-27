@@ -496,12 +496,13 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
     if (selectedId === account.id) setSelectedId(null);
   };
 
-  const handleImportDrift = async (id: string) => {
+  /** `start: false` keeps the saved enabled state of an account that already exists. */
+  const handleImportDrift = async (id: string, start: boolean) => {
     setActionError(null);
     setActionNotice(null);
     setDriftBusyKey(`import:${id}`);
     try {
-      await runCasMutation('endpoint-import', { id, start: true });
+      await runCasMutation('endpoint-import', { id, start });
       setActionNotice(`${t('导入运行目录')}: ${id}`);
     } catch (error) {
       setActionError(errorText(error, i18n));
@@ -538,7 +539,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
 
   const writebackCandidateIds = useMemo(
     () => drift.entries
-      .filter((entry) => entry.kind === 'missing_in_config' || entry.kind === 'changed')
+      .filter((entry) => entry.kind === 'snapshot_only' || entry.kind === 'changed')
       .map((entry) => entry.id),
     [drift.entries],
   );
@@ -815,7 +816,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
         }
         extraSlot={
           <>
-            {!drift.inSync && drift.entries.length > 0 ? (
+            {drift.entries.length > 0 ? (
               <Disclosure
                 summary={t('检测到配置文件与持久化目录存在 {0} 项差异', { 0: drift.entries.length })}
                 description={drift.configPath ? t('配置路径：{0}', { 0: drift.configPath }) : undefined}
@@ -827,27 +828,27 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
                       <div className="zhin-ipad-pills">
                         <CodeText>{item.id}</CodeText>
                         <Badge variant="warning">
-                          {item.kind === 'missing_in_directory'
+                          {item.kind === 'config_only'
                             ? t('仅在配置文件中存在')
-                            : item.kind === 'missing_in_config'
+                            : item.kind === 'snapshot_only'
                               ? t('仅在运行目录中存在')
                               : t('字段差异：{0}', { 0: item.fields?.join(', ') ?? '' })}
                         </Badge>
                       </div>
                       <div className="zhin-ipad-row-actions">
-                        {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (canWrite || drift.canImport) ? (
+                        {(item.kind === 'config_only' || item.kind === 'changed') && (canWrite || drift.canImport) ? (
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             disabled={driftBusyKey === `import:${item.id}`}
                             aria-busy={driftBusyKey === `import:${item.id}` || undefined}
-                            onClick={() => void handleImportDrift(item.id)}
+                            onClick={() => void handleImportDrift(item.id, item.kind === 'config_only')}
                           >
                             {t('导入运行目录')}
                           </Button>
                         ) : null}
-                        {(item.kind === 'missing_in_config' || item.kind === 'changed') && (canWrite || drift.canWriteback) ? (
+                        {(item.kind === 'snapshot_only' || item.kind === 'changed') && (canWrite || drift.canWriteback) ? (
                           <Button
                             type="button"
                             size="sm"

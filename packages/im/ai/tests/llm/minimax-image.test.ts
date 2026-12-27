@@ -42,7 +42,7 @@ it('retains a default ratio and appends an explicit Profile style suffix', async
 it('reports native API failure without copying remote diagnostics', async () => {
   const f = fixture({ response: () => Response.json({ base_resp: { status_code: 1026, status_msg: 'synthetic-private-rejection' } }) });
   const error = await f.generate({ prompt: 'bad prompt' }).catch(error => error);
-  expect(error).toMatchObject({ code: 'invalid-response' }); expect(String(error)).not.toContain('synthetic-private');
+  expect(error).toMatchObject({ code: 'invalid-response', refused: true }); expect(String(error)).not.toContain('synthetic-private');
 });
 it('preserves HTTP rejection status without copying response contents or replaying a paid request', async () => {
   const f = fixture({ response: () => new Response('synthetic-private-error', { status: 401 }) });

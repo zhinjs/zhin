@@ -113,7 +113,7 @@ describe('group-suite checkin aliases', () => {
   });
 
   it('lists aliases on the command descriptors', () => {
-    const byName = new Map(groupSuiteIndex().list().map((command) => [command.name, command]));
+    const byName = new Map(groupSuiteIndex().list('en').map((command) => [command.name, command]));
     expect(byName.get('checkin')?.alias).toEqual(['checkin do', '签到']);
     expect(byName.get('mypoints')?.alias).toEqual(['checkin streak', '积分', '我的积分']);
     expect(byName.get('rank')?.alias).toEqual(['checkin rank', '积分排行', '排行榜']);

@@ -24,7 +24,8 @@ export class TelegramApiError extends EndpointDeliveryError {
     );
     super(disposition === 'rejected' ? 'platform_rejected'
       : kind === 'timeout' ? 'endpoint_timeout'
-        : kind === 'cancelled' ? 'endpoint_cancelled' : 'delivery_unconfirmed', message, disposition);
+        : kind === 'cancelled' ? 'endpoint_cancelled'
+          : kind === 'network' && disposition === 'not_sent' ? 'endpoint_disconnected' : 'delivery_unconfirmed', message, disposition);
     this.name = 'TelegramApiError';
     this.kind = kind;
     this.status = details.status;

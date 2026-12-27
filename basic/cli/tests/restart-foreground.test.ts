@@ -1,5 +1,8 @@
 // `zhin restart --gateway` with a foreground gateway: explain and name the replacement command,
 // exit non-zero, and never touch the gateway (#1250).
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const gateway = vi.hoisted(() => ({
@@ -69,5 +72,26 @@ describe('zhin restart --gateway on a foreground gateway', () => {
     expect(result.exitCode).toBeUndefined();
     expect(gateway.requests).toHaveLength(1);
     expect(result.stdout).toContain('实例已重启');
+  }, 30_000);
+
+  it('says that a changed http.port still needs a gateway restart', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'zhin-restart-port-'));
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    try {
+      await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'bot', dependencies: { 'zhin.js': '*' } }));
+      await writeFile(join(root, 'zhin.config.yml'), 'http:\n  port: 8069\n');
+      gateway.info = {
+        gateway: { pid: MISSING_PID, mode: 'daemon', args: [], ports: [8068], origins: [] },
+        instance: { state: 'running' },
+        consoleInitialized: true,
+      };
+      const result = await restart([]);
+      expect(result.exitCode).toBeUndefined();
+      expect(result.stdout).toContain('http.port 已改为 8069，网关仍在监听 8068');
+      expect(result.stdout).toContain('重启网关：zhin restart --gateway');
+    } finally {
+      cwd.mockRestore();
+      await rm(root, { recursive: true, force: true });
+    }
   }, 30_000);
 });

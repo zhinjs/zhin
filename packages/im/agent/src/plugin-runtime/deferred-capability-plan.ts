@@ -8,6 +8,7 @@ import {
   type DeferredToolSessionSnapshot,
 } from '@zhin.js/ai';
 import { COLLABORATION_TOOL_SOURCE } from '../collaboration/tools.js';
+import { RUNTIME_CONTROL_TOOL_SOURCE } from '../reserved-tools.js';
 import { currentMailTurn } from '../collaboration/mail-turn-context.js';
 import type { AgentDescriptor } from '../feature/agent/index.js';
 import {
@@ -896,7 +897,7 @@ function metaCapability(
     description,
     inputSchema,
     requiresApproval: 'never',
-    source: 'builtin:agent-runtime',
+    source: RUNTIME_CONTROL_TOOL_SOURCE,
     execute: <TInput = unknown, TResult = unknown>(input: TInput, context: ToolInvocationContext) =>
       execute(input, context) as Promise<TResult>,
   });

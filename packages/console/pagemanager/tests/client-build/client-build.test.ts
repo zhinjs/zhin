@@ -18,6 +18,20 @@ afterEach(async () => {
 });
 
 describe('Client build adapter', () => {
+  it.each(['@zhin.js/console-contract', '@zhin.js/page'])('builds pages of an old scaffold that import from %s', async (specifier) => {
+    const root = await temp();
+    const page = join(root, 'pages/status.tsx');
+    const blueprint = join(root, 'pages/overview.tsx');
+    await writeSource(page, `import { definePage } from '${specifier}';\nexport const meta = definePage({ title: 'Status' });\nexport default function Status() { return <main>Status</main>; }`);
+    await writeSource(blueprint, `import { definePage } from '${specifier}';\nexport const meta = definePage({ title: 'Overview' });\nexport const blueprint = { kind: 'zhin.console.page-blueprint', version: 1, title: 'Overview', subtitle: '', sections: [] };\nexport default () => blueprint;`);
+    const builder = new TypeScriptClientBuilder({ projectRoot: root, outDir: join(root, 'dist/client'), publicBase: '/assets/zhin' });
+    const { entries } = await builder.build([pageEntry(page), { ...pageEntry(blueprint), localName: 'overview' }]);
+    expect(entries.map(entry => (entry.metadata as { title: string }).title).sort()).toEqual(['Overview', 'Status']);
+    for (const entry of entries) {
+      expect(await readFile(join(root, 'dist/client', entry.module.split('/').at(-1)!), 'utf8')).not.toContain(`from "${specifier}"`);
+    }
+  });
+
   it('extracts literal Page metadata and writes deterministic ESM plus manifest', async () => {
     const root = await temp();
     const source = join(root, 'pages/status.tsx');

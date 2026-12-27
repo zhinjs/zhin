@@ -16,9 +16,8 @@ import {
   Input,
   Segmented,
   SelectField,
-  type AdapterConsoleFieldView,
 } from '@zhin.js/ui';
-import { SecretInput } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type IntlMessageValues } from '@zhin.js/client';
 import {
   BASIC_DISCORD_INTENT_BITS,
   buildInteractionsPreviewUrl,
@@ -57,7 +56,7 @@ export interface DiscordAccountFormProps {
   readonly copiedKey?: string;
   readonly onCopy: (key: string, value: string) => void;
   readonly onChange: React.Dispatch<React.SetStateAction<DiscordEditorState | undefined>>;
-  readonly t: (zh: string, ...args: readonly (string | number)[]) => string;
+  readonly t: (zh: string, values?: IntlMessageValues) => string;
 }
 
 export function DiscordAccountForm({
@@ -359,7 +358,7 @@ export function DiscordAccountForm({
                   if (serverOpts && serverOpts.length > 0) {
                     return serverOpts.map((opt) => ({
                       value: opt.value,
-                      label: pickI18nText(locale, opt.label, opt.labelI18n) ?? opt.label,
+                      label: pickI18nText(locale, opt.label, opt.labelI18n?.en ?? opt.label),
                     }));
                   }
                   return DISCORD_LOG_LEVEL_OPTIONS.map((opt) => ({

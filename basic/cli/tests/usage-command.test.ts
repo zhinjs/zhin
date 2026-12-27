@@ -47,8 +47,22 @@ describe('zhin usage report (ADR 0043 §6)', () => {
     expect(day!.segment_shares!.history).toBeCloseTo(600 / 1300);
     expect(day!.segment_shares!.fixed).toBeCloseTo(400 / 1300);
     expect(day!.segment_shares!.other).toBeCloseTo(100 / 1300);
+    expect(day!.input_tokens).toBe(16500);
+    expect(day!.output_tokens).toBe(5);
+    expect(day!.total_tokens).toBe(16505);
+    expect(report.totals).toEqual({
+      turns: 3,
+      model_calls: 5,
+      input_tokens: 16500,
+      output_tokens: 5,
+      total_tokens: 16505,
+      cache_read_tokens: 3000,
+    });
     expect(day!.top_sessions.map(s => s.session_key)).toEqual(['g:2', 'g:1', 'p:3']);
-    expect(formatUsageReport(report)).toContain('2026-10-28');
+    const formatted = formatUsageReport(report);
+    expect(formatted).toContain('2026-10-28');
+    expect(formatted).toContain('| 2026-10-28 | 3 | 5 | 16500 | 5 | 16505 |');
+    expect(formatted).toContain('窗口合计：3 回合，5 次调用，输入 16500 / 输出 5 / 合计 16505 tokens');
   });
 
   it('counts malformed lines and tolerates missing fields', async () => {
@@ -73,6 +87,16 @@ describe('zhin usage report (ADR 0043 §6)', () => {
       turn('icqq:1:group:10', [[100]], {}, T + 3 * 86_400_000),
     ]);
     expect((await buildUsageReport(dir, { session: 'group' })).days.map(d => d.turns)).toEqual([1, 1]);
+    const multiDay = await buildUsageReport(dir, { session: 'group' });
+    expect(multiDay.totals).toEqual({
+      turns: 2,
+      model_calls: 2,
+      input_tokens: 200,
+      output_tokens: 2,
+      total_tokens: 202,
+      cache_read_tokens: 0,
+    });
+    expect(formatUsageReport(multiDay)).toContain('窗口合计：2 回合，2 次调用，输入 200 / 输出 2 / 合计 202 tokens');
     expect((await buildUsageReport(dir, { session: '*:private:*' })).days[0]!.turns).toBe(1);
     const windowed = await buildUsageReport(dir, { since: new Date(2026, 9, 28).getTime(), until: new Date(2026, 9, 29).getTime() });
     expect(windowed.days.map(d => d.turns)).toEqual([2]);

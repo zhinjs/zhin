@@ -1,5 +1,50 @@
 # @zhin.js/plugin-60s
 
+## 1.1.45
+
+### Patch Changes
+
+- 1c7f31d: 群里发「菜单」时按分类列出插件的中文名和能直接发送的词，不再是英文实例名：
+
+  - `菜单 石头剪刀布`、`菜单 游戏`、`菜单 小游戏` 都能打开对应内容；重启、认领、绑定、拉黑、角色、功能开关、语言这类维护指令只在私聊的菜单里出现。
+  - 60 秒 API（菜单里改叫「每日资讯」）、群管套件补上中文说法（查天气、微博热搜、今日发言等），原来的指令照常可用。
+  - 指令定义新增可选的 `menu: 'private' | 'detail'`，只影响菜单展示；自定义菜单的页面模型里，插件多了 `label`、`category`、`phrases`、`commandTotal`。
+  - 内容少时菜单图片不再留大片空白。
+  - `翻译 hello world` 翻译整句，不再把第二个词当成目标语言；最后写语言代码（如 `en`、`ja`）时照旧指定译文语言。
+
+- Updated dependencies [4b31380]
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/skill@1.1.38
+
+## 1.1.44
+
+### Patch Changes
+
+- @zhin.js/skill@1.1.37
+- @zhin.js/tool@1.1.42
+
+## 1.1.43
+
+### Patch Changes
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+  - @zhin.js/skill@1.1.36
+  - @zhin.js/tool@1.1.41
+
+## 1.1.42
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+
 ## 1.1.41
 
 ### Patch Changes

@@ -1,5 +1,6 @@
 import { relative, sep } from 'node:path';
 import { capabilityId, rootPluginId, type CapabilityId, type PluginId } from '../identity.js';
+import { attributePluginFailure } from '../plugin-failure.js';
 import { createCapabilitySlot, type CapabilitySlot } from '../capability.js';
 import type {
   DiscoveredSource,
@@ -40,6 +41,15 @@ function namingSource(error: unknown, source: string, root: CapabilityRoot): unk
   return error;
 }
 
+/** Attributes an error of scanning one Plugin's convention directories to that Plugin. */
+async function* ownedBy<T>(root: CapabilityRoot, sources: AsyncIterable<T>): AsyncIterable<T> {
+  try {
+    yield* sources;
+  } catch (error) {
+    throw attributePluginFailure(error, { owner: root.owner, stage: 'capability' });
+  }
+}
+
 export class FeatureDiscovery {
   constructor(private readonly host: DiscoveryHost) {}
 
@@ -62,16 +72,16 @@ export class FeatureDiscovery {
     for (const root of roots) {
       const context = { ...root, host: this.host };
       for (const convention of provider.authoring.conventions) {
-        for await (const discovered of convention.discover(context)) {
+        for await (const discovered of ownedBy(root, convention.discover(context))) {
           const identity = `${root.owner}\0${discovered.localName}`;
           // One package source may back multiple mounted Plugin instances.
           // Source conflicts are therefore owner-scoped, not path-global.
           const sourceIdentity = `${root.owner}\0${discovered.source}`;
           if (identities.has(identity) || sources.has(sourceIdentity)) {
-            throw new DiscoveryConflictError(
+            throw attributePluginFailure(new DiscoveryConflictError(
               discovered.source,
               discovered.localName,
-            );
+            ), { owner: root.owner, stage: 'capability' });
           }
           identities.add(identity);
           sources.set(sourceIdentity, identity);
@@ -110,7 +120,10 @@ export class FeatureDiscovery {
           });
         } catch (error) {
           failed = true;
-          throw namingSource(error, item.discovered.source, item.context);
+          throw attributePluginFailure(
+            namingSource(error, item.discovered.source, item.context),
+            { owner: item.owner, stage: 'capability' },
+          );
         }
       }
     };

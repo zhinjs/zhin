@@ -32,7 +32,7 @@ const LINES: Readonly<Record<ChatFailureKind, readonly MessageKey[]>> = {
   empty_response: TRANSIENT_LINES, malformed_tool_call: TRANSIENT_LINES, provider_error: TRANSIENT_LINES,
   length: TRANSIENT_LINES, invalid_response: TRANSIENT_LINES, bad_request: TRANSIENT_LINES, unknown: TRANSIENT_LINES, format: TRANSIENT_LINES,
   turn_timeout: TRANSIENT_LINES, turn_error: TRANSIENT_LINES,
-  quota_exhausted: TIRED_LINES, billing: TIRED_LINES, auth: TIRED_LINES, non_json_response: TIRED_LINES,
+  quota_exhausted: TIRED_LINES, billing: TIRED_LINES, budget_exhausted: TIRED_LINES, auth: TIRED_LINES, non_json_response: TIRED_LINES,
   context_overflow: CONFUSED_LINES,
   safety_block: REFUSE_LINES,
   aborted: [],

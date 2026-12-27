@@ -6,6 +6,8 @@ import {
   type DiceDatabase,
   type SessionService,
 } from './src/session-service.js';
+import { runDiceCommand } from './src/dice-command.js';
+import { handleChoice } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -38,4 +40,10 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as DiceDatabase),
   session: (services) => services,
+  textWords: {
+    quit: ({ services, player }) => runDiceCommand(services, player, 'quit'),
+    restart: {
+      run: ({ services, player, session, choiceId }) => handleChoice(services, player, session.id, choiceId),
+    },
+  },
 });

@@ -3,36 +3,92 @@ import { messages as t } from '../i18n.js';
 import { asArray, asRecord, asString, type ApiPayload } from '../api.js';
 import type { SixtySClient } from '../client.js';
 
-export default async function (client: SixtySClient, locale?: Locale) {
+export interface MoyuCountdownItem {
+  readonly name: string;
+  readonly days: number;
+}
+
+export interface MoyuData {
+  readonly rawText?: string;
+  readonly gregorian: string;
+  readonly weekday: string;
+  readonly lunarMonth: string;
+  readonly lunarDay: string;
+  readonly lunarYear: string;
+  readonly holidayName: string;
+  readonly solarTerm: string;
+  readonly isWorkday?: boolean;
+  readonly festivals: readonly string[];
+  readonly countdown: readonly MoyuCountdownItem[];
+}
+
+export async function fetchMoyuData(client: SixtySClient, locale?: Locale): Promise<MoyuData> {
   const data = await client.fetch<ApiPayload | string>('/moyu', undefined, locale);
-  if (typeof data === 'string') return `${t(locale)('moyu')}\n\n${data}`;
-  const lines = [t(locale)('moyu'), ''];
+  if (typeof data === 'string') {
+    return {
+      rawText: data,
+      gregorian: '',
+      weekday: '',
+      lunarMonth: '',
+      lunarDay: '',
+      lunarYear: '',
+      holidayName: '',
+      solarTerm: '',
+      festivals: [],
+      countdown: [],
+    };
+  }
   const date = asRecord(data.date);
-  if (date.gregorian) lines.push(`📅 ${date.gregorian} ${asString(date.weekday)}`);
   const lunar = asRecord(date.lunar);
-  if (lunar.monthCN || lunar.dayCN) {
-    lines.push(t(locale)('lunar', { month: asString(lunar.monthCN), day: asString(lunar.dayCN), year: asString(lunar.yearGanZhi) }));
-  }
   const today = asRecord(data.today);
-  if (today.holidayName) lines.push(`🎉 ${today.holidayName}`);
-  if (today.solarTerm) lines.push(`🌿 ${today.solarTerm}`);
-  if (today.isWorkday !== undefined) {
-    lines.push(today.isWorkday ? t(locale)('workday') : t(locale)('dayoff'));
+  const festivals = Array.isArray(data.festivals)
+    ? data.festivals.map((f: unknown) => (typeof f === 'string' ? f : asString(asRecord(f).name ?? f))).filter(Boolean)
+    : [];
+  const countdown: MoyuCountdownItem[] = [];
+  for (const c of asArray(data.countdown)) {
+    const row = asRecord(c);
+    if (typeof row.name === 'string' && typeof row.days === 'number') {
+      countdown.push({ name: row.name, days: row.days });
+    }
   }
-  if (Array.isArray(data.festivals)) {
-    data.festivals.forEach((f: unknown) => {
-      lines.push(`🎊 ${typeof f === 'string' ? f : asString(asRecord(f).name ?? f)}`);
-    });
+  return {
+    gregorian: asString(date.gregorian),
+    weekday: asString(date.weekday),
+    lunarMonth: asString(lunar.monthCN),
+    lunarDay: asString(lunar.dayCN),
+    lunarYear: asString(lunar.yearGanZhi),
+    holidayName: asString(today.holidayName),
+    solarTerm: asString(today.solarTerm),
+    ...(typeof today.isWorkday === 'boolean' ? { isWorkday: today.isWorkday } : {}),
+    festivals,
+    countdown,
+  };
+}
+
+export function formatMoyuText(data: MoyuData, locale?: Locale): string {
+  if (data.rawText !== undefined) return `${t(locale)('moyu')}\n\n${data.rawText}`;
+  const lines = [t(locale)('moyu'), ''];
+  if (data.gregorian) lines.push(`📅 ${data.gregorian} ${data.weekday}`);
+  if (data.lunarMonth || data.lunarDay) {
+    lines.push(t(locale)('lunar', { month: data.lunarMonth, day: data.lunarDay, year: data.lunarYear }));
   }
-  const countdown = asArray(data.countdown);
-  if (countdown.length > 0) {
+  if (data.holidayName) lines.push(`🎉 ${data.holidayName}`);
+  if (data.solarTerm) lines.push(`🌿 ${data.solarTerm}`);
+  if (data.isWorkday !== undefined) {
+    lines.push(data.isWorkday ? t(locale)('workday') : t(locale)('dayoff'));
+  }
+  for (const f of data.festivals) {
+    lines.push(`🎊 ${f}`);
+  }
+  if (data.countdown.length > 0) {
     lines.push('');
-    countdown.forEach((c: unknown) => {
-      const row = asRecord(c);
-      if (typeof row.name === 'string' && typeof row.days === 'number') {
-        lines.push(t(locale)('countdown', { name: row.name, days: row.days }));
-      }
-    });
+    for (const c of data.countdown) {
+      lines.push(t(locale)('countdown', { name: c.name, days: c.days }));
+    }
   }
   return lines.join('\n');
+}
+
+export default async function (client: SixtySClient, locale?: Locale): Promise<string> {
+  return formatMoyuText(await fetchMoyuData(client, locale), locale);
 }

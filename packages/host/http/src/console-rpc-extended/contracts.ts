@@ -136,10 +136,27 @@ export interface ConsoleScheduleEngine {
   }): Promise<Record<string, unknown> | null>;
   /** Triggers an immediate one-off run of a persistent job. */
   runJob?(id: string): Promise<{ ok: boolean; runId?: string; error?: string } | boolean>;
+  /** Executes a non-mutating, non-delivering dry-run preview of a persistent job. */
+  dryRunJob?(id: string): Promise<{
+    ok: boolean;
+    dryRun: true;
+    text?: string;
+    status?: string;
+    error?: string;
+    toolCalls?: readonly string[];
+    unattendedApproval?: unknown;
+    previewOnly?: boolean;
+    durationMs?: number;
+    deliveryPreview?: {
+      channel: string;
+      target?: string;
+      wouldSend: false;
+    };
+  }>;
 }
 
 /** `data` next to `error` carries a machine-readable code (e.g. `{ code: 'unsupported' }`). */
-export type ExtendedRpcResult = { data: unknown } | { error: string; data?: unknown };
+export type ExtendedRpcResult = { data: unknown } | { error: string; code?: string; data?: unknown };
 
 /** Structural LoginAssist port (host/http must not import `@zhin.js/core`). */
 export interface ConsoleLoginAssistPort {

@@ -19,6 +19,7 @@ import {
   type ProviderTimers,
   type Usage,
   type UserMessage,
+  classifyProviderError,
 } from '@zhin.js/ai';
 import type { MediaBinaryPayload } from './media-types.js';
 import { estimatePromptTokens } from '../prompt/estimate-tokens.js';
@@ -280,6 +281,8 @@ export function createLlmMediaPerceptionPort(options: LlmMediaPerceptionOptions)
           remember(key, result);
           return { ...result, cached: false, ...totals() };
         } catch (error) {
+          // ai.budget 的拒绝没有发出请求：不计调用，也不换模型。
+          if (classifyProviderError(error).kind === 'budget_exhausted') { lastError = error; break; }
           // 取消属于当前回合，不能借备用模型启动新的请求；已发出的请求仍记一次调用。
           if (sentAt !== undefined) {
             record({ provider, model: candidate.model, status: signal?.aborted ? 'cancelled' : 'failed',

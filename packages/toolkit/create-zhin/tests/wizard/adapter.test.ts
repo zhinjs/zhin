@@ -214,6 +214,29 @@ describe('Sandbox seed config', () => {
   });
 });
 
+describe('buildDefaultAdapterSetup with yes', () => {
+  const all = ADAPTERS.map(adapter => adapter.value);
+
+  it.each(all)('%s: asks nothing', async (value) => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const prompt = vi.spyOn(inquirer, 'prompt').mockRejectedValue(new Error('prompted'));
+    const result = await buildDefaultAdapterSetup([value], 'zh-CN', { yes: true });
+    expect(prompt).not.toHaveBeenCalled();
+    expect(result.instances).toHaveLength(1);
+    // Every reference it writes has a line in `.env` to fill in, and no identifier is left blank.
+    const config = JSON.stringify(result.instances![0]!.config);
+    for (const [, key] of config.matchAll(/\$\{([A-Z0-9_]+)\}/gu)) expect(result.envVars).toHaveProperty(key!);
+    expect(config).not.toMatch(/"(?:id|platform|userId)":""/u);
+  });
+
+  it('lists the values to fill in', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const result = await buildDefaultAdapterSetup(['telegram', 'icqq'], 'zh-CN', { yes: true });
+    expect(result.envVars).toMatchObject({ TELEGRAM_TOKEN: '', ICQQ_ACCOUNT: '' });
+    expect(getAdapterSetupNotes(result)).toContain('启动前在 .env 中填写：TELEGRAM_TOKEN, ICQQ_ACCOUNT');
+  });
+});
+
 describe('collectAdapterPluginConfigs', () => {
   it('maps instances to plugins.<instanceKey> config blocks', () => {
     const plugins = collectAdapterPluginConfigs({

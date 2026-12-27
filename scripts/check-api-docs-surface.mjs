@@ -145,7 +145,7 @@ const expectedMembers = new Map([
     'forwarded', 'mentioned', 'message', 'metadata', 'origin', 'replyTo', 'segments', 'sender',
     'locale', 'formatCommand', 'commandPrefix', 'commandMenu',
   ]],
-  ['zhin.js.PluginDefinition', ['capabilityGraph', 'config', 'configUpdate', 'metadata', 'name', 'requires', 'setup']],
+  ['zhin.js.PluginDefinition', ['capabilityGraph', 'config', 'configUpdate', 'messageTemplates', 'metadata', 'name', 'requires', 'setup']],
   ['zhin.js.PluginConfigSchema', ['output', 'toJsonSchema']],
   ['zhin.js.PluginConfigUpdateDeclaration', ['featurePaths']],
   ['zhin.js.PluginDatabaseHost', [
@@ -166,7 +166,7 @@ const expectedMembers = new Map([
   ]],
   ['zhin.js/command.CommandDefinition', [
     'adapter', 'alias', 'description', 'execute', 'execution', 'options', 'params', 'permit', 'shortcut',
-    'descriptionI18n', 'preferredAliasI18n', 'match', 'reply',
+    'descriptionI18n', 'preferredAliasI18n', 'match', 'menu', 'reply',
   ]],
   ['zhin.js/command.CommandExecutionPolicy', ['cooldownMs', 'maxConcurrent', 'progressAfterMs']],
   ['zhin.js/command.CommandExecutionLimit', ['reason', 'retryAfterMs']],

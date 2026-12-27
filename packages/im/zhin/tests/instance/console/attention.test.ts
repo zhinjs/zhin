@@ -705,3 +705,19 @@ describe('mcp.unbound (#1250 第 41 批 mcp-connected-but-unbound)', () => {
     expect((await collectAttention(sources, { allows: allowsFor([]) })).items).toEqual([]);
   });
 });
+
+describe('endpoint.offline interactive login flow hardening', () => {
+  it('surfaces endpoint.offline when !connected and loginFlowState is failed or expired even if phase is reconnecting', async () => {
+    const list = await collectAttention({
+      endpoints: () => [
+        { adapter: 'icqq', name: 'expired-zombie', connected: false, phase: 'reconnecting', transportState: 'reconnecting', loginFlowState: 'expired' },
+        { adapter: 'icqq', name: 'failed-zombie', connected: false, phase: 'reconnecting', transportState: 'reconnecting', loginFlowState: 'failed' },
+        { adapter: 'icqq', name: 'normal-reconnecting', connected: false, phase: 'reconnecting', transportState: 'reconnecting', loginFlowState: 'active' },
+        { adapter: 'icqq', name: 'stopped-failed', connected: false, phase: 'offline', transportState: 'stopped', loginFlowState: 'failed' },
+      ],
+    }, { allows: owner, now: () => NOW });
+    const offline = list.items.filter(item => item.kind === 'endpoint.offline');
+    expect(offline.map(item => item.subject?.endpointKey).sort()).toEqual(['expired-zombie', 'failed-zombie']);
+    expect(offline.every(item => item.severity === 'warning')).toBe(true);
+  });
+});

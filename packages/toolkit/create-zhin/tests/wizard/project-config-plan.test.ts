@@ -1,3 +1,4 @@
+import { readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
@@ -116,6 +117,14 @@ describe('packageToInstanceKey', () => {
     expect(packageToInstanceKey('@zhin.js/plugin-game-hub')).toBe('game-hub');
     expect(packageToInstanceKey('@zhin.js/service-activity-feedback')).toBe('activity-feedback');
     expect(packageToInstanceKey('example')).toBe('example');
+    expect(packageToInstanceKey('zhin.js-lucky')).toBe('lucky');
+    expect(packageToInstanceKey('@demo/zhin.js-adapter-foo')).toBe('foo');
+  });
+
+  it.each(['zhin.js-lucky', 'my.plugin_two', '@demo/plugin-http', '@demo/adapter-database', 'zhin.js-ai'])('%s gets an alias the runtime accepts', (packageName) => {
+    const instanceKey = packageToInstanceKey(packageName);
+    expect(readApplicationPluginDeclaration({ configVersion: 2, plugins: { [instanceKey]: packageName } }, 'test')?.instances)
+      .toMatchObject([{ instanceKey, package: packageName }]);
   });
 });
 

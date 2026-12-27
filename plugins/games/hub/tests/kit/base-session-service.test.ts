@@ -207,6 +207,7 @@ describe('BaseSessionService', () => {
       lifecycle,
       handoff: {} as never,
       addGame: vi.fn(),
+      addMiddleware: vi.fn(),
     });
     await scheduled?.execute();
 

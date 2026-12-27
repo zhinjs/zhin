@@ -1,6 +1,6 @@
 import type { Locale } from 'zhin.js/i18n';
 import { reminderMessages as t } from './i18n.js';
-import type { ReminderTask } from './service.js';
+import type { ReminderService, ReminderTask } from './service.js';
 
 /** Shortest ID prefix accepted by `remind cancel` (#1250). */
 export const MIN_REMINDER_ID_PREFIX = 6;
@@ -9,9 +9,9 @@ export type ReminderRefResolution =
   | { readonly kind: 'found'; readonly task: ReminderTask }
   | { readonly kind: 'error'; readonly message: string };
 
-/** `remind list` numbering: one line block per task, `#1`, `#2`, … in list order. */
+/** `remind list` numbering: one line block per task, `#1 [shortId]`, `#2 [shortId]`, … in list order. */
 export function numberedReminderList(tasks: readonly ReminderTask[], describe: (task: ReminderTask) => string): string {
-  return tasks.map((task, index) => `#${index + 1} ${describe(task)}`).join('\n\n');
+  return tasks.map((task, index) => `#${index + 1} [${task.id.slice(0, 8)}] ${describe(task)}`).join('\n\n');
 }
 
 /**
@@ -36,12 +36,9 @@ export function resolveReminderRef(tasks: readonly ReminderTask[], input: string
   return { kind: 'error', message: t(locale)('refAmbiguous', { candidates }) };
 }
 
-/** The account a reminder belongs to, as the user knows it: the Endpoint instance name, never internal IDs. */
-export function reminderAccountName(input: unknown, endpoint: Readonly<{ id: string }>): string {
-  const named = input && typeof input === 'object' ? (input as { endpointId?: unknown }).endpointId : undefined;
-  if (typeof named === 'string' && named.trim()) return named.trim();
-  // Canonical endpoint ids end with `~<instance>`; capability segments are separated by NUL.
-  const last = endpoint.id.split('\0').pop() ?? endpoint.id;
-  const instance = last.includes('~') ? last.slice(last.lastIndexOf('~') + 1) : last;
-  return instance || endpoint.id;
+/** The chat's answer to a new reminder: when, what and how to undo it. */
+export function createdReply(context: Readonly<{ formatCommand(command: string): string | undefined }>, service: ReminderService,
+  task: ReminderTask, title: 'created' | 'createdPeriodic', locale: Locale | undefined): string {
+  const command = context.formatCommand('remind cancel');
+  return [t(locale)(title), service.summary(task, locale), command ? t(locale)('undo', { command: `${command} ${task.id.slice(0, 8)}` }) : ''].filter(Boolean).join('\n');
 }

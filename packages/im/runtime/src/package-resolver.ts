@@ -1,6 +1,15 @@
-import { access, readFile, readdir, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs';
+import { access, readFile, readdir } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { parsePackageJson, type ManifestWarning, type PackageJson, type ZhinFeatureProviderEntry } from './manifest.js';
+
+/**
+ * Same algorithm as Node's module loader (`fs.realpathSync`): follows links but keeps Windows 8.3
+ * short names. `fs.promises.realpath` is the native call and expands them, so a project under
+ * `C:\Users\RUNNER~1` would get package roots the loader never uses and load packages twice.
+ */
+const loaderRealpath = promisify(realpath);
 
 export interface ResolvedPackage {
   readonly name: string;
@@ -131,7 +140,7 @@ export class NodePackageResolver implements PackageResolver {
     throw new PackageResolutionError(
       specification.startsWith('workspace:')
         ? `Workspace dependency ${request} declared by ${from.name} is missing`
-        : `Cannot resolve ${request} from ${from.name}: it is declared but not installed; run pnpm install`,
+        : `Cannot resolve ${request} from ${from.name}: it is declared but not installed; ${installHint(request, from.packageJson)}`,
       request,
     );
   }
@@ -148,7 +157,7 @@ export class NodePackageResolver implements PackageResolver {
     packageRoot: string,
     source: ResolvedPackage['source'],
   ): Promise<ResolvedPackage> {
-    const normalized = await realpath(resolve(packageRoot));
+    const normalized = await loaderRealpath(resolve(packageRoot));
     const cached = this.#cache.get(normalized);
     if (cached) return cached;
     const file = join(normalized, 'package.json');
@@ -218,6 +227,11 @@ async function resolveRuntimeEntry(
     if (await exists(candidate)) return `./${relative(packageRoot, candidate).replaceAll('\\', '/')}`;
   }
   return declaredEntry;
+}
+
+/** `pnpm install` may skip a peer (an optional one always): the app then has to depend on it itself. */
+function installHint(request: string, pkg: PackageJson): string {
+  return pkg.dependencies?.[request] || pkg.optionalDependencies?.[request] ? 'run pnpm install' : `run pnpm add ${request}`;
 }
 
 function declaredDependency(request: string, pkg: PackageJson): string {

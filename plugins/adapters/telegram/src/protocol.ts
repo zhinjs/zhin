@@ -555,7 +555,13 @@ function buildOutboundActions(
     : payload && typeof payload === 'object' && 'type' in (payload as object)
       ? [payload as TelegramWireSegment]
       : [];
-  const hasMarkdown = items.some((item) => typeof item !== 'string' && ['markdown', 'share'].includes(item.type));
+  // A user without a public @username is only notified through a link to their id.
+  const mentionedUserId = (item: TelegramWireSegment): string | undefined => {
+    const id = ['at', 'mention'].includes(item.type) ? String(item.data?.target ?? item.data?.id ?? '') : '';
+    return /^[1-9]\d*$/u.test(id) ? id : undefined;
+  };
+  const hasMarkdown = items.some((item) => typeof item !== 'string'
+    && (['markdown', 'share'].includes(item.type) || mentionedUserId(item) !== undefined));
   const appendPlain = (value: unknown): string => hasMarkdown
     ? escapeTelegramHtml(String(value ?? ''))
     : String(value ?? '');
@@ -665,7 +671,9 @@ function buildOutboundActions(
       case 'at':
       case 'mention': {
         const target = data.target ?? data.id;
-        if (target) textContent += `@${appendPlain(data.name || target)}`;
+        const userId = mentionedUserId(item);
+        const label = `@${appendPlain(data.name || target)}`;
+        if (target) textContent += userId ? `<a href="tg://user?id=${userId}">${label}</a>` : label;
         break;
       }
       case 'reply': {

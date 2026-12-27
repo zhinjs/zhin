@@ -5,11 +5,11 @@
  * contract here: one reply, no `next()`, outcome `handler_replied` / `game_input`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { channelKey, createMemoryGameServices } from '@zhin.js/plugin-game-hub/kit';
+import { channelKey, createMemoryGameServices, handleGameTextWords, type GameTextWords } from '@zhin.js/plugin-game-hub/kit';
 import { InboundOutcomeLedger, inboundOutcomeSink } from '@zhin.js/core/runtime';
 import digit from '../middlewares/guess-digit/index.ts';
 import choice from '../middlewares/guess-choice/index.ts';
-import { startGame } from '../src/game-flow.js';
+import { handleGuessChoice, startGame } from '../src/game-flow.js';
 import { createServices, type SessionService } from '../src/session-service.js';
 
 const conversation = { endpoint: { adapter: 'test', id: 'default' }, kind: 'group' as const, id: 'g1' };
@@ -71,6 +71,16 @@ describe('guess-number game input ends dispatch (#1250)', () => {
   });
 });
 
+const words: GameTextWords<SessionService> = {
+  quit: async () => null,
+  restart: { run: ({ player, session, choiceId }) => handleGuessChoice(services, player, session.id, choiceId) },
+};
+
+async function textWords(content: string) {
+  const input = makeInput(content);
+  if (!await handleGameTextWords({ words, sessions: services, services, context: makeCtx(input), input: input as never })) await next();
+}
+
 describe('guess-number 「再来一局」 is bounded to a recent game (#1250 review)', () => {
   beforeEach(() => {
     replies.length = 0;
@@ -84,7 +94,7 @@ describe('guess-number 「再来一局」 is bounded to a recent game (#1250 rev
     await choice.handle(makeCtx(makeInput('放弃')), next);
     replies.length = 0;
 
-    await choice.handle(makeCtx(makeInput('再来一局')), next);
+    await textWords('再来一局');
     expect(nextCalls).toBe(0);
     expect(replies).toHaveLength(1);
   });
@@ -96,7 +106,7 @@ describe('guess-number 「再来一局」 is bounded to a recent game (#1250 rev
     const ended = (await services.getLatestForUser(channelKey({ target: conversation }), 'u1'))!;
     vi.spyOn(Date, 'now').mockReturnValue(ended.updated_at + 60 * 60_000);
 
-    await choice.handle(makeCtx(makeInput('再来一局')), next);
+    await textWords('再来一局');
     expect(nextCalls).toBe(1);
     expect(replies).toHaveLength(0);
   });
@@ -114,11 +124,5 @@ describe('guess-number choice middleware skips the session lookup for plain chat
     for (const text of ['今天天气不错', 'ping', '1']) await choice.handle(makeCtx(makeInput(text)), next);
     expect(nextCalls).toBe(3);
     expect(lookup).not.toHaveBeenCalled();
-  });
-
-  it('still looks the session up for 「再来一局」', async () => {
-    const lookup = vi.spyOn(services, 'getLatestForUser');
-    await choice.handle(makeCtx(makeInput('🔄 再来一局')), next);
-    expect(lookup).toHaveBeenCalledTimes(1);
   });
 });

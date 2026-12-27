@@ -6,7 +6,7 @@
  *
  * 词分两档：
  * - **基础词**：在任何"等待确认 / 可取消"的场景都认，比如 `确认`、`ok`、`取消`、`退出`。
- * - **是非答语**（`yesNo: true`）：`是`、`好`、`不`、`否`、`no`、`n`、`拒绝` 等，只在明确的是非问答
+ * - **是非答语**（`yesNo: true`）：`是`、`好`、`好的`、`可以`、`不`、`不用`、`否`、`no`、`n`、`拒绝` 等，只在明确的是非问答
  *   （confirm 提问、布尔列表）里才算；普通对话里一句"不"或"no"不会被当成取消。
  * - **审批**（`purpose: 'approval'` 的选项题）更严：只认明确的批准 / 拒绝词（见文件末尾），
  *   `好` / `是` / `ok` / `y` / `确定` 都不算批准。
@@ -18,11 +18,11 @@
 /** 基础确认词：任何等待确认的地方都认。 */
 const CONFIRM_WORDS: ReadonlySet<string> = new Set(['确认', '确定', '同意', 'confirm', 'yes', 'y', 'ok', 'agree']);
 /** 只在是非问答里才算确认的词。 */
-const YES_NO_CONFIRM_WORDS: ReadonlySet<string> = new Set(['是', '好', 'true']);
+const YES_NO_CONFIRM_WORDS: ReadonlySet<string> = new Set(['是', '好', '好的', '行', '可以', 'true']);
 /** 基础取消词：任何可取消的地方都认（离开提问、停止正在执行的任务、退出多轮对话）。 */
 const CANCEL_WORDS: ReadonlySet<string> = new Set(['取消', '退出', '算了', 'cancel', 'quit', 'exit']);
 /** 只在是非问答里才算否定 / 取消的词。 */
-const YES_NO_CANCEL_WORDS: ReadonlySet<string> = new Set(['不', '否', '拒绝', 'no', 'n', 'reject', 'false']);
+const YES_NO_CANCEL_WORDS: ReadonlySet<string> = new Set(['不', '不用', '不用了', '否', '拒绝', 'no', 'n', 'reject', 'false']);
 
 /** 末尾可去掉的标点（NFKC 之后，全角 `！？，` 已是半角）；空白另由 {@link isTrailingStrippable} 判断。 */
 const TRAILING_PUNCTUATION: ReadonlySet<string> = new Set(['!', '.', '?', '~', ',', ';', ':', '。', '、', '…', '～']);

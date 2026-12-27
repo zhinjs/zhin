@@ -25,6 +25,7 @@ export interface IsolatedPluginDescriptor {
   readonly name: string;
   readonly metadata?: PluginMetadata;
   readonly capabilityGraph?: PluginCapabilityGraphDeclaration;
+  readonly messageTemplates?: boolean;
 }
 
 export interface IsolatedResourceBinding<T = unknown> {

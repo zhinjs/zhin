@@ -1078,3 +1078,143 @@ describe('graded fallback over account pools', () => {
     expect(primary.calls).toHaveLength(1);
   });
 });
+
+describe('fallback fresh timeout budget and timeout attribution', () => {
+  function virtualClock() {
+    let now = 0;
+    let nextId = 0;
+    const queue = new Map<number, { fn: () => void; at: number; ms: number }>();
+    const timers = {
+      setTimeout: (fn: () => void, ms: number) => {
+        const id = ++nextId;
+        queue.set(id, { fn, at: now + ms, ms });
+        return id;
+      },
+      clearTimeout: (handle: unknown) => { queue.delete(handle as number); },
+    };
+    const advanceBy = async (deltaMs: number) => {
+      const target = now + deltaMs;
+      while (true) {
+        const due = [...queue.entries()]
+          .filter(([, entry]) => entry.at <= target)
+          .sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        const [id, entry] = due;
+        queue.delete(id);
+        now = entry.at;
+        entry.fn();
+        await Promise.resolve();
+      }
+      now = target;
+      await Promise.resolve();
+    };
+    return { timers, advanceBy, pending: () => [...queue.values()].map(e => e.ms) };
+  }
+
+  it('gives a fallback candidate its own full timeout budget after the primary spends most of its budget and fails', async () => {
+    const clock = virtualClock();
+    let failPrimary!: (err: Error) => void;
+    let resolveFallback!: (msg: AssistantMessage) => void;
+    let fallbackSignal: AbortSignal | undefined;
+
+    const primaryModel = model('primary-model', 'primary-acc');
+    const primaryPort: LlmCompletionPort = {
+      complete: (_m, _c, opts) => {
+        opts?.onResponseStart?.();
+        return new Promise<AssistantMessage>((_res, rej) => { failPrimary = rej; });
+      },
+      completeSimple: async () => { throw new Error('unused'); },
+    };
+    const fallbackPort: LlmCompletionPort = {
+      complete: (_m, _c, opts) => {
+        fallbackSignal = opts?.signal;
+        opts?.onResponseStart?.();
+        return new Promise<AssistantMessage>((res, rej) => {
+          resolveFallback = res;
+          opts?.signal?.addEventListener('abort', () => rej(opts.signal!.reason));
+        });
+      },
+      completeSimple: async () => { throw new Error('unused'); },
+    };
+
+    const fallback = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry: new ModelAvailabilityRegistry({ now: () => 0 }),
+      primary: { endpoint: { profileId: 'p1', accountId: 'primary-acc', serviceId: 'primary-svc', model: 'primary-model' }, model: primaryModel, completion: primaryPort },
+      fallbacks: [{
+        endpoint: { profileId: 'p2', accountId: 'backup-acc', serviceId: 'backup-svc', model: 'backup-model' },
+        resolve: async () => ({ model: model('backup-model', 'backup-acc'), completion: fallbackPort }),
+      }],
+    });
+    const events: unknown[] = [];
+    const resilient = createResilientCompletionPort(fallback, {
+      config: { maxRetries: 0, requestTimeoutMs: 1_000, firstResponseTimeoutMs: 500 },
+      timers: clock.timers,
+      onEvent: (event) => events.push(event),
+    });
+
+    const call = resilient.complete(primaryModel, context);
+    // Primary spends 800ms of its 1000ms budget, then fails with 503.
+    await clock.advanceBy(800);
+    failPrimary(serverError);
+    await vi.waitFor(() => expect(resolveFallback).toBeTypeOf('function'));
+
+    // Advance 600ms (total 1400ms, well past primary's 1000ms deadline, but within fallback's fresh 1000ms budget).
+    await clock.advanceBy(600);
+    expect(fallbackSignal?.aborted).toBe(false);
+    resolveFallback(reply('backup ok', 'backup-svc'));
+
+    const result = await call;
+    expect(result.provider).toBe('backup-svc');
+    expect(events).toEqual([]);
+  });
+
+  it('attributes fallback timeouts to the actual fallback candidate provider and model, not the primary', async () => {
+    const clock = virtualClock();
+    const primaryModel = model('primary-model', 'primary-acc');
+    const primaryPort: LlmCompletionPort = {
+      complete: async () => { throw geminiDaily; },
+      completeSimple: async () => { throw geminiDaily; },
+    };
+    let fallbackStarted = false;
+    const fallbackPort: LlmCompletionPort = {
+      complete: (_m, _c, opts) => {
+        fallbackStarted = true;
+        return new Promise<AssistantMessage>((_res, rej) => {
+          opts?.signal?.addEventListener('abort', () => rej(opts.signal!.reason));
+        });
+      },
+      completeSimple: async () => { throw new Error('unused'); },
+    };
+
+    const fallback = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry: new ModelAvailabilityRegistry({ now: () => 0 }),
+      primary: { endpoint: { profileId: 'p1', accountId: 'primary-acc', serviceId: 'primary-svc', model: 'primary-model' }, model: primaryModel, completion: primaryPort },
+      fallbacks: [{
+        endpoint: { profileId: 'p2', accountId: 'backup-acc', serviceId: 'backup-svc', model: 'backup-model' },
+        resolve: async () => ({ model: model('backup-model', 'backup-acc'), completion: fallbackPort }),
+      }],
+    });
+    const events: Array<{ type: string; provider?: string; model: string; phase?: string }> = [];
+    const resilient = createResilientCompletionPort(fallback, {
+      config: { maxRetries: 0, requestTimeoutMs: 2_000, firstResponseTimeoutMs: 500 },
+      timers: clock.timers,
+      onEvent: (event) => events.push(event),
+    });
+
+    const call = resilient.complete(primaryModel, context);
+    call.catch(() => {});
+    await vi.waitFor(() => expect(fallbackStarted).toBe(true));
+
+    await clock.advanceBy(500);
+    await expect(call).rejects.toMatchObject({ kind: 'no_response' });
+
+    const timeouts = events.filter(e => e.type === 'timeout');
+    expect(timeouts).toEqual([
+      expect.objectContaining({ type: 'timeout', provider: 'backup-svc', model: 'backup-model', phase: 'first_response' }),
+    ]);
+    // Primary model must not receive a duplicate timeout or give_up event.
+    expect(events.some(e => e.model === 'primary-model')).toBe(false);
+  });
+});

@@ -1,3 +1,6 @@
+import { icqqSourceText, type IcqqText } from './i18n.js';
+import type { IcqqConfigDriftEntry, IcqqConfigDriftView } from './types.js';
+
 export class PluginRpcError extends Error {
   constructor(
     message: string,
@@ -220,27 +223,55 @@ export function extractSliderTicket(rawInput: string): string {
   return trimmed;
 }
 
-export function describeError(error: unknown, fallbackContext: string): string {
+export function describeError(error: unknown, fallbackContext: string, t: IcqqText = icqqSourceText): string {
   if (error instanceof PluginRpcError) {
-    if (error.code === 'forbidden') return `${fallbackContext}：权限不足，请联系管理员或切换高权限令牌`;
-    if (error.code === 'conflict') return `${fallbackContext}：${error.message}`;
-    if (error.code === 'unavailable' || error.code === 'timeout') return `${fallbackContext}：Host 暂时未响应，请稍后重试`;
-    return `${fallbackContext}：${error.message}`;
+    if (error.code === 'forbidden') return t('{0}：权限不足，请联系管理员或切换高权限令牌', fallbackContext);
+    if (error.code === 'conflict') return t('{0}：{1}', fallbackContext, t(error.message));
+    if (error.code === 'unavailable' || error.code === 'timeout') return t('{0}：Host 暂时未响应，请稍后重试', fallbackContext);
+    return t('{0}：{1}', fallbackContext, t(error.message));
   }
-  if (error instanceof Error && error.message) return `${fallbackContext}：${error.message}`;
-  return `${fallbackContext}：发生未知错误`;
+  if (error instanceof Error && error.message) return t('{0}：{1}', fallbackContext, t(error.message));
+  return t('{0}：发生未知错误', fallbackContext);
 }
 
-export function formatDurationMs(ms: number): string {
+const DRIFT_KINDS: ReadonlySet<IcqqConfigDriftEntry['kind']> = new Set(['config_only', 'snapshot_only', 'changed']);
+
+/** `endpoint-drift` reply: configuration file accounts versus persisted accounts. */
+export function normalizeIcqqDrift(rawInput: unknown): IcqqConfigDriftView {
+  const rec = (rawInput && typeof rawInput === 'object' ? rawInput : {}) as Record<string, unknown>;
+  const entries: IcqqConfigDriftEntry[] = [];
+  for (const item of Array.isArray(rec.entries) ? rec.entries : []) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    const kind = entry.kind as IcqqConfigDriftEntry['kind'];
+    if (typeof entry.id !== 'string' || !entry.id || !DRIFT_KINDS.has(kind)) continue;
+    // Added in the Console and never in the file: runs as intended, not a difference.
+    if (kind === 'snapshot_only' && entry.origin === 'console') continue;
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields
+          .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
+          .filter((path): path is string => typeof path === 'string' && path !== '')
+      : [];
+    entries.push({ id: entry.id, kind, ...(fields.length ? { fields } : {}) });
+  }
+  return {
+    ...(typeof rec.configPath === 'string' && rec.configPath ? { configPath: rec.configPath } : {}),
+    canImport: rec.canImport === true,
+    canWriteback: rec.canWriteback === true,
+    entries,
+  };
+}
+
+export function formatDurationMs(ms: number, t: IcqqText = icqqSourceText): string {
   if (!Number.isFinite(ms) || ms <= 0) return '—';
   const totalSec = Math.floor(ms / 1000);
   const days = Math.floor(totalSec / 86_400);
   const hours = Math.floor((totalSec % 86_400) / 3_600);
   const mins = Math.floor((totalSec % 3_600) / 60);
-  if (days > 0) return `${days}天 ${hours}小时`;
-  if (hours > 0) return `${hours}小时 ${mins}分`;
-  if (mins > 0) return `${mins}分 ${totalSec % 60}秒`;
-  return `${totalSec}秒`;
+  if (days > 0) return t('{0}天 {1}小时', days, hours);
+  if (hours > 0) return t('{0}小时 {1}分', hours, mins);
+  if (mins > 0) return t('{0}分 {1}秒', mins, totalSec % 60);
+  return t('{0}秒', totalSec);
 }
 
 export function formatTimestamp(ts: number | undefined): string {

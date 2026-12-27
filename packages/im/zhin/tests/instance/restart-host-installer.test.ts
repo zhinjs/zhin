@@ -264,7 +264,7 @@ describe('installRestartHost & deliverPendingRestartReceipt', () => {
       expect(f.audit).toHaveBeenLastCalledWith(expect.objectContaining({
         actor: 'chat:platform:stranger', outcome: 'denied', detail: { reason: 'not-global-owner' } }));
       await f.receive('!!重启', { sender: 'alice', kind: 'group', conversationId: 'group-777' });
-      expect(lastReplyText(f.client)).toContain('60 秒内回复 !!restart confirm');
+      expect(lastReplyText(f.client)).toContain('60 秒内回复 !!重启 确认');
       const sent = f.client.sendNative.mock.calls.length;
       // Another member cannot confirm alice's request in the same group: a non-owner is not answered.
       await f.receive('!!restart confirm', { sender: 'stranger', kind: 'group', conversationId: 'group-777' });
@@ -320,7 +320,7 @@ describe('installRestartHost & deliverPendingRestartReceipt', () => {
     try {
       await f.receive('!!重启', { sender: 'alice', kind: 'private', conversationId: 'alice-dm' });
       expect(lastReplyText(f.client)).toContain('将重启实例');
-      expect(lastReplyText(f.client)).toContain('60 秒内回复 !!restart confirm');
+      expect(lastReplyText(f.client)).toContain('60 秒内回复 !!重启 确认');
       await waitForRestartTimer();
       expect(f.requestRestart).not.toHaveBeenCalled();
       expect(await consumePendingRestartReceipt(f.project)).toBeNull();

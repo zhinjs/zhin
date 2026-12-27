@@ -21,7 +21,7 @@ pnpm test:watch         # Watch mode
 pnpm test:coverage      # Coverage report
 pnpm test:e2e:gateway   # Slow process-level gateway suite (tests/e2e-gateway, after pnpm build); skipped by pnpm test, run in full-validation.yml and on PRs that affect minimal-bot
 pnpm lint               # ESLint (.ts,.tsx)
-pnpm type-check         # tsc --noEmit -p tsconfig.typecheck.json
+pnpm type-check         # tsc --noEmit -p tsconfig.typecheck.json, then tsconfig.typecheck-pages.json (adapter pages)
 pnpm dev                # Start minimal-bot (examples/minimal-bot); use pnpm dev:test for test-bot
 pnpm clean              # Clean all lib/ dist/ directories
 pnpm eval:chat --workspace <dir> --model <profile-id> --judge <profile-id>  # Real-model chat quality eval (local, not CI); takes runtime Profile IDs
@@ -170,7 +170,7 @@ All packages extend `tsconfig.base.json`（根目录，相对路径按包深度�
 }
 ```
 
-`pnpm type-check` uses a separate `tsconfig.typecheck.json` with explicit path aliases and limited scope — see its `include` list (selected `basic/` and `packages/im/` sources, examples, plugin convention directories, docs snippets and type fixtures), not every workspace package.
+`pnpm type-check` uses a separate `tsconfig.typecheck.json` with explicit path aliases and limited scope — see its `include` list (selected `basic/` and `packages/im/` sources, examples, plugin convention directories, docs snippets and type fixtures), not every workspace package. Adapter Console pages (`plugins/adapters/*/pages`) use the React JSX runtime and are checked by `tsconfig.typecheck-pages.json` in the same command.
 
 ## Testing
 

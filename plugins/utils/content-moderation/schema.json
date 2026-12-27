@@ -116,10 +116,10 @@
         "closed"
       ],
       "default": "open",
-      "description": "审查源失败策略（open 通过 / closed 拦截）",
+      "description": "审核源失败策略（open 通过 / closed 拦截）",
       "x-i18n": {
         "zh-CN": {
-          "title": "审查失败策略"
+          "title": "审核失败策略"
         },
         "en": {
           "title": "On review error",
@@ -175,7 +175,7 @@
       "type": "object",
       "x-i18n": {
         "zh-CN": {
-          "title": "入站审查"
+          "title": "入站审核"
         },
         "en": {
           "title": "Inbound review"
@@ -187,7 +187,7 @@
           "type": "boolean",
           "x-i18n": {
             "zh-CN": {
-              "title": "启用入站审查"
+              "title": "启用入站审核"
             },
             "en": {
               "title": "Enable inbound review"
@@ -233,7 +233,7 @@
               "x-i18n": {
                 "zh-CN": {
                   "title": "用户 ID",
-                  "description": "这些用户发送的消息不审查"
+                  "description": "这些用户发送的消息不审核"
                 },
                 "en": {
                   "title": "User IDs",
@@ -250,7 +250,7 @@
               "x-i18n": {
                 "zh-CN": {
                   "title": "会话 ID",
-                  "description": "这些会话中的消息不审查"
+                  "description": "这些会话中的消息不审核"
                 },
                 "en": {
                   "title": "Conversation IDs",
@@ -275,7 +275,7 @@
       "type": "object",
       "x-i18n": {
         "zh-CN": {
-          "title": "出站审查"
+          "title": "出站审核"
         },
         "en": {
           "title": "Outbound review"
@@ -287,7 +287,7 @@
           "type": "boolean",
           "x-i18n": {
             "zh-CN": {
-              "title": "启用出站审查"
+              "title": "启用出站审核"
             },
             "en": {
               "title": "Enable outbound review"
@@ -298,10 +298,10 @@
         "bypass": {
           "type": "boolean",
           "default": false,
-          "description": "为 true 时跳过出站审查",
+          "description": "为 true 时跳过出站审核",
           "x-i18n": {
             "zh-CN": {
-              "title": "跳过出站审查"
+              "title": "跳过出站审核"
             },
             "en": {
               "title": "Skip outbound review",
@@ -531,8 +531,8 @@
       "type": "array",
       "x-i18n": {
         "zh-CN": {
-          "title": "审查源",
-          "description": "按顺序执行的审查源：本地词库或 HTTP 审查服务"
+          "title": "审核源",
+          "description": "按顺序执行的审核源：本地词库或 HTTP 审核服务"
         },
         "en": {
           "title": "Review sources",
@@ -565,7 +565,7 @@
             "x-i18n": {
               "zh-CN": {
                 "title": "类型",
-                "description": "local 为本地词库，http 为外部审查服务"
+                "description": "local 为本地词库，http 为外部审核服务"
               },
               "en": {
                 "title": "Type",
@@ -594,7 +594,7 @@
             "x-i18n": {
               "zh-CN": {
                 "title": "失败策略",
-                "description": "此审查源失败时的策略，未填写时使用全局设置"
+                "description": "此审核源失败时的策略，未填写时使用全局设置"
               },
               "en": {
                 "title": "On error",
@@ -754,7 +754,7 @@
             "x-i18n": {
               "zh-CN": {
                 "title": "服务地址",
-                "description": "HTTP 审查服务的地址"
+                "description": "HTTP 审核服务的地址"
               },
               "en": {
                 "title": "Service URL",
@@ -767,7 +767,7 @@
             "x-i18n": {
               "zh-CN": {
                 "title": "请求头",
-                "description": "发送给审查服务的附加请求头"
+                "description": "发送给审核服务的附加请求头"
               },
               "en": {
                 "title": "Headers",
@@ -783,7 +783,7 @@
             "x-i18n": {
               "zh-CN": {
                 "title": "超时（毫秒）",
-                "description": "单次审查请求的超时"
+                "description": "单次审核请求的超时"
               },
               "en": {
                 "title": "Timeout (ms)",

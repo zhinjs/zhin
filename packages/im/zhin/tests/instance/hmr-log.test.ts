@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { attributePluginFailure, type PluginId } from '@zhin.js/kernel';
 import { formatCompact } from '@zhin.js/logger';
 import { ConfigValidationError, type GenerationInvalidationPlan, type HmrReloadReport, type ProcessInvalidationPlan } from '@zhin.js/runtime';
 import { describeHmrFailureLog, describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from '../../src/instance/hmr-log.js';
@@ -133,5 +134,10 @@ describe('hmr_failed log', () => {
       'hmr_failed | error: ConfigValidationError | message: Invalid Plugin config in /srv/bot/zhin.config.yml:'
       + ' | file: zhin.config.yml | issues: /http/port must be number',
     );
+  });
+
+  it('names the plugin a failed reload belongs to', () => {
+    const error = attributePluginFailure(new Error('boom'), { owner: 'root/badplug' as PluginId, stage: 'setup' });
+    expect(formatCompact(describeHmrFailureLog(root, error))).toBe('hmr_failed | error: Error | message: boom | plugin: root/badplug');
   });
 });

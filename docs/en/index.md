@@ -4,10 +4,7 @@ layout: home
 
 <ZhinHero tagline="Write once in TypeScript. Run your bot on QQ, WeChat, Lark, DingTalk, Discord, Telegram, and 20+ chat platforms. File-based commands, cross-platform JSX cards, leak-free hot reload, and opt-in AI agents — managed from the browser." />
 
-<ZhinTerminal>
-<b>$</b> npm create zhin-app my-bot -- -y && cd my-bot && pnpm dev<br>
-<span>✔ Bot started — open the Console link in the terminal and chat in the Sandbox (no platform account or model key needed)</span>
-</ZhinTerminal>
+<ZhinTerminal />
 
 <ZhinRolePaths heading="Start With What You Need" intro="No need to learn everything upfront — pick a goal and go." :items="[
   { eyebrow: 'SINGLE FILE', title: 'Start in 10 lines', description: 'Write commands in one plugin.ts — no config file, database, or API key.', href: '/en/getting-started/#start-simple', action: 'See 10-line example' },
@@ -22,7 +19,7 @@ layout: home
   { title: 'Generation-isolated hot reload', desc: 'Save to hot-reload. In-flight messages finish on the old version, and if new code throws on startup, the previous version keeps serving.' },
   { title: 'Develop with zero accounts', desc: 'Every new project comes with the Sandbox, a simulated chat window — build and test everything without a platform account or model key.' },
   { title: 'Managed in the browser', desc: 'Connect <code>console.zhin.dev</code> to your bot: send test messages, inspect logs, edit schema forms, and manage plugins with zero frontend deployment.' },
-  { title: 'Opt-in AI (<10MB core)', desc: 'The default install is a lean IM core under 10MB. Run <code>npx zhin setup --ai</code> to add LLMs, tools, 3-layer memory, and MCP.' },
+  { title: 'Opt-in AI', desc: 'The default install has no LLM dependencies. Run <code>npx zhin setup --ai</code> to add LLMs, tools, 3-layer memory, and MCP.' },
 ]" />
 
 <ZhinDuo heading="What building with Zhin.js feels like">
@@ -35,7 +32,7 @@ import { command } from 'zhin.js/command';
 
 export default command({
   description: 'Start a quick poll',
-  params: { topic: { type: 'text', default: 'Ship v1.2 today?' } },
+  params: { topic: { type: 'text', default: 'Ship v1.12 today?' } },
   execute: ({ params }) => (
     <card title={`📊 ${params.topic}`}>
       <text>Click a button (or reply with its number):</text>
@@ -74,11 +71,14 @@ cd my-bot && pnpm dev
 **Where to go next**
 
 - New to Zhin terms? → [Core concepts at a glance](/en/getting-started/concepts)
+- Want to see it in action first? → [1-minute demo](/en/getting-started/introduction#demo)
 - Add commands, JSX cards, and AI tools → [Quick Start (with 1→2 examples)](/en/getting-started/)
 - Extract a reusable sub-plugin package → [Write your first plugin](/en/getting-started/first-plugin)
 - Connect Discord / Telegram / QQ / Lark → [Platform adapters](/en/adapters/)
 - Add LLMs and tools → [AI overview](/en/ai/)
 - Non-coder operator or group admin? → [Operator guide](/en/customer/)
+- Compared with Koishi, NoneBot2 and AstrBot → [How Zhin.js compares](/en/getting-started/comparison)
+- Questions and ideas → [GitHub Discussions](https://github.com/zhinjs/zhin/discussions)
 
 </template>
 </ZhinDuo>

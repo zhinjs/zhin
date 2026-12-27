@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/github/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/github/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=7cfd6662d7623bd4 -->
+<!-- sync-adapter-docs:sha256=b9a1e883367dc455 -->
 
 # @zhin.js/adapter-github
 
@@ -82,6 +82,14 @@ github:
 
 - **`ai.githubMcp.enabled` / `ai.githubMcp.token`**：Plugin Runtime 迁移后 `register-github-mcp`（stdio `@modelcontextprotocol/server-github`，PAT 人身份）已移除，该配置不再生效。如需 MCP 工具，请按 `mcps/<name>/index.ts`（`@zhin.js/agent` 的 `mcp` Feature）约定自行装配。
 - 轮询降级已删除，入站只通过 Webhook；没有保留无效的轮询配置字段。
+
+## 在评论里 @ 人
+
+评论里的文字和 Markdown 按原文显示，其中的 `@` 不会通知任何人。要 @ 用户或团队，请用 `mention` 段，`target` 写 GitHub 登录名或 `org/team`：
+
+```ts
+[{ type: 'mention', data: { target: 'octocat' } }, { type: 'text', data: { text: ' 已修复' } }]
+```
 
 ## Channel ID
 

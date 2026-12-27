@@ -3,6 +3,7 @@ import fs from 'fs-extra';
 import path from 'node:path';
 import yaml from 'yaml';
 import {
+  APPLICATION_PLUGIN_RESERVED_KEYS,
   createConfigDocument,
   JsonConfigDocument,
   readApplicationPluginDeclaration,
@@ -24,12 +25,21 @@ import {
 const CONSOLE_URL = 'https://console.zhin.dev';
 const SANDBOX_PLUGIN = '@zhin.js/adapter-sandbox';
 
-/** 由插件包名推导默认 instanceKey（@zhin.js/adapter-telegram → telegram） */
+/**
+ * 由插件包名推导默认 instanceKey（@zhin.js/adapter-telegram → telegram，zhin.js-lucky → lucky）。
+ * 结果总是合法的实例别名：只含小写字母、数字和连字符，且不与主配置的保留键重名。
+ */
 export function packageToInstanceKey(packageName: string): string {
   const name = packageName.includes('/')
     ? packageName.split('/').pop() ?? packageName
     : packageName;
-  return name.replace(/^(adapter|plugin|service)-/, '');
+  const key = name
+    .replace(/^zhin\.js-/, '')
+    .replace(/^(adapter|plugin|service)-/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/gu, '-')
+    .replace(/^-+/u, '');
+  return APPLICATION_PLUGIN_RESERVED_KEYS.includes(key) ? `${key}-plugin` : key;
 }
 
 export type ProjectConfigFormat = RootConfigFormat;

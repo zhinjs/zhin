@@ -247,3 +247,13 @@ describe('gold prices (#1250 60s-gold-currency-mixed)', () => {
     expect(text).not.toContain('¥3839.45');
   });
 });
+
+describe('translation words', () => {
+  it('translates the whole sentence, and takes only a language code at the end as the target', async () => {
+    const { readTranslation } = await import('../src/handlers/translate.js');
+    expect(readTranslation(['hello', 'world'])).toEqual({ text: 'hello world' });
+    expect(readTranslation(['你好', 'ja'])).toEqual({ text: '你好', to: 'ja' });
+    expect(readTranslation(['good', 'morning', 'zh-CHS'])).toEqual({ text: 'good morning', to: 'zh-CHS' });
+    expect(readTranslation(['en'])).toEqual({ text: 'en' });
+  });
+});

@@ -8,6 +8,7 @@ import ZhinDuo from './components/ZhinDuo.vue'
 import ZhinSidebarFoot from './components/ZhinSidebarFoot.vue'
 import ZhinRolePaths from './components/ZhinRolePaths.vue'
 import DocsInsightsConsent from './components/DocsInsightsConsent.vue'
+import ZhinFluidNav from './components/ZhinFluidNav.vue'
 import { installDocsInsights } from './docs-insights.js'
 import './custom.css'
 
@@ -15,6 +16,7 @@ export default {
   extends: DefaultTheme,
   Layout: () => {
     return h(DefaultTheme.Layout, null, {
+      'layout-top': () => h(ZhinFluidNav),
       'sidebar-nav-after': () => h(ZhinSidebarFoot),
       'layout-bottom': () => h(DocsInsightsConsent),
     })

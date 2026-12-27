@@ -35,7 +35,8 @@ describe('Music flow identity at command and middleware boundaries', () => {
     };
     const runtime = { sessions, services: { qq: service } };
     const first = input(original, 'music search first', 'en');
-    expect(await searchCommand.execute(context(runtime, first, { keyword: 'first' }) as never)).toContain('"cancel"');
+    const firstReply = await searchCommand.execute(context(runtime, first, { keyword: 'first' }) as never);
+    expect(Array.isArray(firstReply) ? String(firstReply[0]) : String(firstReply)).toContain('"cancel"');
     const firstKey = sessionKey(original, 'same-sender');
     const secondKey = sessionKey(other, 'same-sender');
     for (const content of ['1', 'cancel']) {

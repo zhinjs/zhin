@@ -19,6 +19,7 @@ import {
 } from 'zhin.js/adapter';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
+import { createOneBotConnectionHealth, type OneBotConnectionHealth } from '@zhin.js/adapter/onebot';
 import { createOneBot11EndpointManagement } from './endpoint-management.js';
 import {
   buildSendAction,
@@ -30,6 +31,7 @@ import {
   onebot11InboundConversation,
   senderDisplayName,
   onebot11SenderStanding,
+  senderAvatar,
   senderUserId,
   type OneBot11Event,
   type OneBot11WsConfig,
@@ -70,6 +72,7 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
   readonly #content;
   readonly #releaseClientEvents: () => void;
   readonly #lifecycle: EndpointLifecycle;
+  readonly #health: OneBotConnectionHealth;
   #ws?: OneBot11WsSocket;
   #stopped = false;
   readonly #rpc: OneBot11Rpc;
@@ -87,7 +90,13 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
     this.#management = createOneBot11EndpointManagement({ callApi });
     this.#content = createOneBot11ContentPort(callApi);
     this.#profile = createOnebot11SelfProfile({ call: callApi, reportAccount: id => this[endpointSpec].reportSelfUserId(id) });
-    const readTransportState = () => this.#lifecycle.state;
+    this.#health = createOneBotConnectionHealth({
+      peer: 'OneBot 程序',
+      ...(options.probeLoginInfo ? { query: () => callApi({ action: 'get_status' }) } : {}),
+      log: (level, fields) => this.#logger[level](formatCompact({ ...fields, endpoint: options.config.id })),
+    });
+    const readTransportState = () => this.#health.transportState(this.#lifecycle.state);
+    const readConnectionIssue = () => this.#health.issue;
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       // Media URLs the protocol server hands out may use its own port (#1250 第 48 批).
@@ -96,6 +105,7 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
       close: () => { this.#open = false; }, stop: () => this.#stop(),
       send: request => this.#send(request),
       get transportState() { return readTransportState(); },
+      get connectionIssue() { return readConnectionIssue(); },
       management: this.#management, control: this.#control, content: this.#content,
       profile: this.#profile,
     });
@@ -152,6 +162,7 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
     // 基座负责：清重连/心跳定时器、强关 ws、唤醒 stop-during-connect 竞态
     try { await this.#lifecycle.stop(); }
     finally {
+      this.#health.disconnected();
       this.#rpc.dispose();
       this.#releaseClientEvents();
       this.#ws = undefined;
@@ -199,6 +210,7 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
     const content = formatInboundContent(ev);
     const inbound = formatInboundMetadata(ev, this.#options.config.id);
     const platform = onebot11SenderStanding(ev);
+    const avatar = senderAvatar(ev);
     void this[endpointSpec].events.message({
       event: ev,
       ...(typeof ev.time === 'number' ? { platformSentAt: ev.time * 1000 } : {}),
@@ -208,6 +220,7 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
       sender: {
         id: senderUserId(ev),
         name: senderDisplayName(ev) || undefined,
+        ...(avatar ? { avatar } : {}),
         ...(platform ? { platform } : {}),
       },
       endpointId: inbound.endpointId,
@@ -282,6 +295,7 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
           url: safeUrl,
         }));
         this.#lifecycle.startHeartbeat(() => this.#ws?.ping?.());
+        this.#health.connected();
         resolve();
       });
 
@@ -291,12 +305,15 @@ export class OneBot11WsEndpoint extends Onebot11Client implements Endpoint {
       ws.on('message', (data) => {
         if (this.#ws !== ws || ws.readyState !== 1 || !this.#lifecycle.started) return;
         this.#lifecycle.notifyHeartbeatAck();
-        this.#rpc.receive(data, (ev) => this.ingest(ev as Parameters<Onebot11Client['ingest']>[0]));
+        this.#rpc.receive(data, (ev) => {
+          if (!this.#health.observe(ev)) this.ingest(ev as Parameters<Onebot11Client['ingest']>[0]);
+        });
       });
 
       ws.on('close', (code, reason) => {
         if (this.#ws !== ws) return;
         this.#ws = undefined;
+        this.#health.disconnected();
         this.#rpc.disconnect();
         const reasonStr = typeof reason === 'string'
           ? reason

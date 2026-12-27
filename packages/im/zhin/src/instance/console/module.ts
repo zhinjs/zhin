@@ -38,6 +38,7 @@ export {
   type ToolApprovalCardOrigin,
 } from './tool-approvals.js';
 export { HostSelfChanges, type SelfChangeCard } from './self-changes.js';
+export { attentionFailureReason } from './attention.js';
 export { readScheduleJobLabels } from './schedule-job-labels.js';
 export { defineWorkspaceConversationTable, readWorkspaceConversationNames } from './workspace-conversations.js';
 export type { ConsoleIamInstallation, InstallConsoleIamOptions } from '@zhin.js/gateway/iam';

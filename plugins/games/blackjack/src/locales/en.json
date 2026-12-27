@@ -10,13 +10,13 @@
     "text8": "Invalid action."
   },
   "view": {
-    "text1": "🃏 **Blackjack**",
+    "text1": "🃏 Blackjack",
     "text2": "Your hand: {p0}",
     "text3": "Dealer: {p0}",
-    "text4": "🎉 **You won!**",
-    "text5": "💀 **You lost**",
-    "text6": "🤝 **Draw**",
-    "text7": "🏳️ **You quit this game.**",
+    "text4": "🎉 You won!",
+    "text5": "💀 You lost",
+    "text6": "🤝 Draw",
+    "text7": "🏳️ You quit this game.",
     "text8": "Choose “Play again” to start a new game.",
     "text9": "Get as close to {p0} as possible without going over.",
     "text10": "🔄 Play again",

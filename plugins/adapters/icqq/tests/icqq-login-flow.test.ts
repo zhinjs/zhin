@@ -767,5 +767,44 @@ describe('icqq login flow (ADR 0058)', () => {
       expect(pickIcqqCodeTarget(one, ['10001', '654321'])).toMatchObject({ value: '654321' });
       expect(pickIcqqCodeTarget(new Map(), ['1']).text).toBe('ICQQ 适配器还没有启动');
     });
+
+    it('reports closed transportState and offline phase when awaiting human login intervention or relogin retries are exhausted', async () => {
+      vi.useFakeTimers();
+      const s = await setup({ autoReconnect: true });
+      vi.mocked(s.client.login).mockImplementationOnce(async () => { s.client.emit('system.online'); });
+      await s.fixture.start(new AbortController().signal);
+      s.fixture.open();
+      expect(s.fixture.transportState).toBe('open');
+      expect(s.fixture.index.describe()[0]!.phase).toBe('online');
+
+      // Drop offline with an expired QR challenge (awaitingPerson = true): must not stay 'reconnecting'.
+      const query = vi.fn(async () => ({ retcode: 17 }));
+      const qrcodeLogin = vi.fn(async () => undefined);
+      const fetchQrcode = vi.fn(async () => { s.client.emit('system.login.qrcode', { image: Buffer.from('qr') }); });
+      Object.assign(s.client, { queryQrcodeResult: query, qrcodeLogin, fetchQrcode });
+      s.client.emit('system.offline.kickoff', { message: 'kicked' });
+      expect(s.fixture.transportState).toBe('reconnecting');
+      vi.mocked(s.client.login).mockImplementationOnce(async () => {
+        s.client.emit('system.login.qrcode', { image: Buffer.from('qr-0') });
+      });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(s.flow().state).toBe('expired');
+      expect(s.fixture.transportState).toBe('closed');
+      expect(s.fixture.index.describe()[0]!.phase).toBe('offline');
+
+      // Exhaust all automatic relogin retries with no active timer or in-flight relogin: must be 'closed' / 'offline'.
+      vi.mocked(s.client.login).mockRejectedValue(new Error('network down'));
+      const manual = s.client.relogin().catch(() => undefined);
+      await manual;
+      for (let i = 0; i < 8; i++) {
+        await vi.advanceTimersByTimeAsync(300_000);
+      }
+      expect(s.flow().state).toBe('failed');
+      expect(s.fixture.transportState).toBe('closed');
+      expect(s.fixture.index.describe()[0]!.phase).toBe('offline');
+    });
   });
 });

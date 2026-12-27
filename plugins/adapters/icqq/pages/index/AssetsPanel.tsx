@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@zhin.js/ui';
+import { useIcqqText, type IcqqText } from './i18n.js';
 import { IconMessage, IconShield, IconUsers } from './icons.js';
 import { navigateSpa } from './rpc.js';
 import type { IcqqAssetAccount, IcqqAssetGroup } from './types.js';
@@ -36,13 +37,14 @@ interface FlatGroupRow {
   readonly group: IcqqAssetGroup;
 }
 
-function roleBadge(role: IcqqAssetGroup['role']) {
-  if (role === 'owner') return <Badge variant="warning">群主</Badge>;
-  if (role === 'admin') return <Badge variant="info">管理员</Badge>;
-  return <Badge variant="neutral">成员</Badge>;
+function roleBadge(role: IcqqAssetGroup['role'], t: IcqqText) {
+  if (role === 'owner') return <Badge variant="warning">{t('群主')}</Badge>;
+  if (role === 'admin') return <Badge variant="info">{t('管理员')}</Badge>;
+  return <Badge variant="neutral">{t('成员')}</Badge>;
 }
 
 export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpointId }: AssetsPanelProps) {
+  const t = useIcqqText();
   const safeAccounts: readonly IcqqAssetAccount[] = Array.isArray(accounts) ? accounts : [];
   const [viewMode, setViewMode] = useState<'groups' | 'accounts'>('groups');
   const [accountFilter, setAccountFilter] = useState<string>(selectedEndpointId || 'all');
@@ -58,23 +60,23 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
 
   const accountOptions = useMemo(
     () => [
-      { value: 'all', label: `全部账号 (${safeAccounts.length})` },
+      { value: 'all', label: t('全部账号 ({0})', safeAccounts.length) },
       ...safeAccounts.map((account) => ({
         value: account.endpointId,
         label: account.nickname ? `${account.endpointId} (${account.nickname})` : account.endpointId,
       })),
     ],
-    [safeAccounts],
+    [safeAccounts, t],
   );
 
   const roleOptions = useMemo(
     () => [
-      { value: 'all', label: '全部群角色' },
-      { value: 'owner', label: '仅群主' },
-      { value: 'admin', label: '仅管理员' },
-      { value: 'member', label: '普通成员' },
+      { value: 'all', label: t('全部群角色') },
+      { value: 'owner', label: t('仅群主') },
+      { value: 'admin', label: t('仅管理员') },
+      { value: 'member', label: t('普通成员') },
     ],
-    [],
+    [t],
   );
 
   const scopedAccounts = useMemo(
@@ -115,8 +117,8 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
   return (
     <ContentStack gap="section">
       <Section
-        title="群聊与好友资产"
-        description={`当前范围共 ${scopedGroupCount} 个群聊与 ${scopedFriendCount} 位好友，可一键进入群会话、群管或加群/好友审批。`}
+        title={t('群聊与好友资产')}
+        description={t('当前范围共 {0} 个群聊与 {1} 位好友，可一键进入群会话、群管或加群/好友审批。', scopedGroupCount, scopedFriendCount)}
         actions={
           <div className="zhin-icqq-row-actions">
             <Button
@@ -126,7 +128,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
               aria-pressed={viewMode === 'groups'}
               onClick={() => setViewMode('groups')}
             >
-              群聊目录 ({filteredRows.length})
+              {t('群聊目录 ({0})', filteredRows.length)}
             </Button>
             <Button
               type="button"
@@ -135,7 +137,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
               aria-pressed={viewMode === 'accounts'}
               onClick={() => setViewMode('accounts')}
             >
-              好友与会话入口 ({scopedAccounts.length})
+              {t('好友与会话入口 ({0})', scopedAccounts.length)}
             </Button>
           </div>
         }
@@ -146,16 +148,16 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
               {viewMode === 'groups' && (
                 <div className="zhin-icqq-search-box">
                   <Input
-                    aria-label="搜索群号或群名称"
+                    aria-label={t('搜索群号或群名称')}
                     value={query}
-                    placeholder="搜索群名称或群号…"
+                    placeholder={t('搜索群名称或群号…')}
                     onChange={(e) => setQuery(e.target.value)}
                   />
                 </div>
               )}
               <div className="zhin-icqq-select-box">
                 <SelectField
-                  aria-label="按账号筛选资产"
+                  aria-label={t('按账号筛选资产')}
                   options={accountOptions}
                   value={accountFilter}
                   onValueChange={setAccountFilter}
@@ -164,7 +166,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
               {viewMode === 'groups' && (
                 <div className="zhin-icqq-select-box">
                   <SelectField
-                    aria-label="按群角色筛选"
+                    aria-label={t('按群角色筛选')}
                     options={roleOptions}
                     value={roleFilter}
                     onValueChange={setRoleFilter}
@@ -173,8 +175,8 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
               )}
             </div>
             <div className="zhin-icqq-pills">
-              <Badge variant="neutral">群聊 {filteredRows.length}</Badge>
-              <Badge variant="info">好友 {scopedFriendCount}</Badge>
+              <Badge variant="neutral">{t('群聊 {0}', filteredRows.length)}</Badge>
+              <Badge variant="info">{t('好友 {0}', scopedFriendCount)}</Badge>
             </div>
           </div>
 
@@ -182,8 +184,8 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
             scopedAccounts.length === 0 ? (
               <EmptyState
                 icon={IconUsers as never}
-                title="暂无可查看的好友资产"
-                description="添加并上线 QQ 账号后，将自动汇总好友规模与私聊审批直达入口。"
+                title={t('暂无可查看的好友资产')}
+                description={t('添加并上线 QQ 账号后，将自动汇总好友规模与私聊审批直达入口。')}
               />
             ) : (
               <Grid min="18rem">
@@ -195,13 +197,13 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                         <CodeText>{account.endpointId}</CodeText>
                         {account.nickname && <span>{account.nickname}</span>}
                         <StatusBadge status={account.online ? 'ok' : 'neutral'}>
-                          {account.online ? '在线' : '离线'}
+                          {account.online ? t('在线') : t('离线')}
                         </StatusBadge>
                       </div>
                     }
                     fields={[
-                      { key: 'friends', label: '好友数', value: account.online ? `${account.friendCount} 位` : '离线待同步' },
-                      { key: 'groups', label: '已加群', value: account.online ? `${account.groupCount} 个` : '离线待同步' },
+                      { key: 'friends', label: t('好友数'), value: account.online ? t('{0} 位', account.friendCount) : t('离线待同步') },
+                      { key: 'groups', label: t('已加群'), value: account.online ? t('{0} 个', account.groupCount) : t('离线待同步') },
                     ]}
                     actions={
                       <div className="zhin-icqq-row-actions">
@@ -212,7 +214,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                             onClick={(e) => { e.preventDefault(); navigateSpa(account.chatUrl); }}
                           >
                             <IconMessage />
-                            进入聊天
+                            {t('进入聊天')}
                           </a>
                         </Button>
                         <Button asChild variant="soft" size="sm">
@@ -222,7 +224,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                             onClick={(e) => { e.preventDefault(); navigateSpa(account.approvalUrl); }}
                           >
                             <IconShield />
-                            入站审批
+                            {t('入站审批')}
                           </a>
                         </Button>
                       </div>
@@ -234,11 +236,11 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
           ) : filteredRows.length === 0 ? (
             <EmptyState
               icon={IconUsers as never}
-              title={scopedGroupCount === 0 ? '当前范围暂无在线群聊' : '没有符合筛选条件的群聊'}
+              title={scopedGroupCount === 0 ? t('当前范围暂无在线群聊') : t('没有符合筛选条件的群聊')}
               description={
                 scopedGroupCount === 0
-                  ? '账号上线后将自动同步已加入群聊、成员数与 Bot 权限角色。'
-                  : '请清空搜索词或切换账号/角色过滤条件。'
+                  ? t('账号上线后将自动同步已加入群聊、成员数与 Bot 权限角色。')
+                  : t('请清空搜索词或切换账号/角色过滤条件。')
               }
             />
           ) : (
@@ -247,12 +249,12 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                 <Table density="compact">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>群聊</TableHead>
-                      <TableHead priority="secondary">所属账号</TableHead>
-                      <TableHead>Bot 角色</TableHead>
-                      <TableHead numeric>成员数</TableHead>
-                      <TableHead priority="secondary">禁言状态</TableHead>
-                      <TableHead>快捷入口</TableHead>
+                      <TableHead>{t('群聊')}</TableHead>
+                      <TableHead priority="secondary">{t('所属账号')}</TableHead>
+                      <TableHead>{t('Bot 角色')}</TableHead>
+                      <TableHead numeric>{t('成员数')}</TableHead>
+                      <TableHead priority="secondary">{t('禁言状态')}</TableHead>
+                      <TableHead>{t('快捷入口')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -267,7 +269,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                         <TableCell priority="secondary">
                           <CodeText>{account.endpointId}</CodeText>
                         </TableCell>
-                        <TableCell>{roleBadge(group.role)}</TableCell>
+                        <TableCell>{roleBadge(group.role, t)}</TableCell>
                         <TableCell numeric>
                           {group.maxMemberCount > 0
                             ? `${group.memberCount} / ${group.maxMemberCount}`
@@ -275,11 +277,11 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                         </TableCell>
                         <TableCell priority="secondary">
                           {group.meMuted ? (
-                            <Badge variant="destructive">Bot 被禁言</Badge>
+                            <Badge variant="destructive">{t('Bot 被禁言')}</Badge>
                           ) : group.wholeMute ? (
-                            <Badge variant="warning">全员禁言</Badge>
+                            <Badge variant="warning">{t('全员禁言')}</Badge>
                           ) : (
-                            <Badge variant="success">正常</Badge>
+                            <Badge variant="success">{t('正常')}</Badge>
                           )}
                         </TableCell>
                         <TableCell>
@@ -290,7 +292,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                                 href={group.chatUrl}
                                 onClick={(e) => { e.preventDefault(); navigateSpa(group.chatUrl); }}
                               >
-                                群聊
+                                {t('群聊')}
                               </a>
                             </Button>
                             <Button asChild variant="ghost" size="sm">
@@ -299,7 +301,7 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpo
                                 href={group.manageUrl}
                                 onClick={(e) => { e.preventDefault(); navigateSpa(group.manageUrl); }}
                               >
-                                群管
+                                {t('群管')}
                               </a>
                             </Button>
                           </div>

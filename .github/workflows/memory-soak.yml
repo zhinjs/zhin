@@ -1,0 +1,61 @@
+name: Memory soak
+
+# Keeps a freshly created project from npm running for hours under steady messages and fails when
+# resident memory keeps growing, a message goes unanswered or a process restarts. Not a PR gate:
+# pull requests run a short version only when the check itself changes.
+on:
+  schedule:
+    - cron: '0 16 * * 5' # Saturday 00:00 Asia/Shanghai
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'create-zhin-app version or dist-tag'
+        required: false
+        default: latest
+      minutes:
+        description: 'How long to keep sending messages (at most 330: a job ends after 6 hours)'
+        required: false
+        default: '300'
+  pull_request:
+    paths:
+      - 'scripts/newcomer-smoke.mjs'
+      - '.github/workflows/memory-soak.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: memory-soak-${{ github.event_name }}-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: true
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Send messages and watch memory
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          CREATE_VERSION: ${{ inputs.version || 'latest' }}
+          SOAK_MINUTES: ${{ github.event_name == 'pull_request' && '10' || inputs.minutes || '300' }}
+        run: |
+          # A longer run would be killed by the job limit before the samples are written.
+          if ! [[ "$SOAK_MINUTES" =~ ^[0-9]{1,3}$ ]] || (( 10#$SOAK_MINUTES > 330 )); then echo "::error::minutes must be a whole number, at most 330"; exit 1; fi
+          node "$GITHUB_WORKSPACE/scripts/newcomer-smoke.mjs" "--version=$CREATE_VERSION" "--soak-minutes=$SOAK_MINUTES" "--json=$RUNNER_TEMP/memory-soak.json"
+      - name: Upload memory samples
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: memory-soak
+          path: ${{ runner.temp }}/memory-soak.json
+          if-no-files-found: ignore

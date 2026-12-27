@@ -103,6 +103,18 @@ describe('InstanceSupervisor', () => {
     await expect(silent.applyPlugin({ instanceKey: 'game', enabled: true, revision: 'r' }, 100)).resolves.toMatchObject({ outcome: 'failed', message: expect.stringContaining('100 ms') });
   });
 
+  it('knows by ready which plugins the instance started without (ADR 0072)', async () => {
+    const plugins = [{ instanceKey: 'bad', packageName: 'zhin.js-bad', stage: 'setup', error: 'boom', at: 1 }];
+    const supervisor = supervise({ FAKE_QUARANTINE: JSON.stringify(plugins) });
+    const reported = new Promise((resolve) => { supervisor.once('quarantine', resolve); });
+    await supervisor.start();
+    expect(supervisor.status().quarantined).toEqual(plugins);
+    expect(await reported).toEqual(plugins);
+    await waitFor(() => supervisor.logs.tail().some((line) => line.line === 'quarantine=1') || undefined);
+    await supervisor.stop();
+    expect(supervisor.status().quarantined).toBeUndefined();
+  });
+
   it('relays account state reports and sends alerts through an instance that announced alert.send', async () => {
     const endpoints = [{ id: 'icqq\u0000main', adapter: 'icqq', name: 'main', online: false, phase: 'retrying', error: 'auth: expired' }];
     const supervisor = supervise({ FAKE_ALERT_SEND: 'sent', FAKE_ENDPOINTS: JSON.stringify(endpoints) });

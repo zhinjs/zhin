@@ -173,7 +173,7 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
 }
 
 export function WeixinIlinkWorkbench() {
-  const locale = useCurrentLocale();
+  const locale = useCurrentLocale() === 'en' ? 'en' : 'zh-CN';
   const msg = WEIXIN_WORKBENCH_MESSAGES[locale];
 
   const [pluginId, setPluginId] = useState<string>('weixin-ilink');
@@ -631,14 +631,15 @@ export function WeixinIlinkWorkbench() {
     await loadAll({ silent: true });
   };
 
-  const handleImportDrift = async (id: string) => {
+  /** `start: false` keeps the saved enabled state of an account that already exists. */
+  const handleImportDrift = async (id: string, start: boolean) => {
     const cas = casFields();
     if (!cas) return;
     setBusyKey(`import:${id}`);
     try {
       await callPluginRpc<unknown>(pluginId, 'endpoint-import', {
         id,
-        start: true,
+        start,
         ...cas,
       });
       pushNotice('ok', `${msg.driftImport}: ${id}`);
@@ -684,7 +685,7 @@ export function WeixinIlinkWorkbench() {
 
   const writebackCandidateIds = useMemo(
     () => drift.entries
-      .filter(entry => entry.kind === 'missing_in_config' || entry.kind === 'changed')
+      .filter(entry => entry.kind === 'snapshot_only' || entry.kind === 'changed')
       .map(entry => entry.id),
     [drift.entries],
   );
@@ -984,6 +985,7 @@ export function WeixinIlinkWorkbench() {
     const remainingSec = formatCountdownSec(challenge?.expiresAt ?? challenge?.media?.expiresAt, nowMs);
     const expired = remainingSec !== undefined && remainingSec === 0;
     const flowBusy = flowBusyId === flow.id;
+    const feedback = testFeedback[account.id];
     const items: TimelineItem[] = (flow.steps ?? []).map(step => ({
       id: step.id,
       title: step.title,
@@ -1055,9 +1057,14 @@ export function WeixinIlinkWorkbench() {
           </div>
         }
         footer={
-          items.length > 0 ? (
+          items.length > 0 || feedback ? (
             <div className="zhin-ilink-stage-footer">
-              <Timeline items={items} />
+              {feedback ? (
+                <Alert variant={feedback.ok ? 'success' : 'destructive'}>
+                  <AlertDescription>{feedback.message}</AlertDescription>
+                </Alert>
+              ) : null}
+              {items.length > 0 ? <Timeline items={items} /> : null}
             </div>
           ) : undefined
         }
@@ -1196,6 +1203,23 @@ export function WeixinIlinkWorkbench() {
     );
   };
 
+  const isConsoleQrTargeting = (account: WeixinMergedAccount): boolean => Boolean(
+    account.instanceId
+    && status.qr.targetInstanceId === account.instanceId
+    && (status.qr.state === 'waiting'
+      || status.qr.state === 'scanned'
+      || status.qr.state === 'needs_save'
+      || status.qr.state === 'expired'
+      || status.qr.state === 'failed'),
+  );
+
+  /** QR stage of an account waiting for a scan: its own login flow, unless the Console QR targets it. */
+  const renderPendingQrStage = (account: WeixinMergedAccount) => (
+    account.loginFlow?.state === 'active' && !isConsoleQrTargeting(account)
+      ? renderFlowStage(account.loginFlow, account)
+      : renderConsoleQrStage(account)
+  );
+
   const renderSelectedStage = () => {
     const showGlobalOnboarding = qrFocusGlobal
       || !selectedAccount
@@ -1207,15 +1231,7 @@ export function WeixinIlinkWorkbench() {
       }
 
       const info = accountStatusInfo(selectedAccount, isAccountPendingQr(selectedAccount), msg);
-      const isTargetingThis = Boolean(
-        selectedAccount.instanceId
-        && status.qr.targetInstanceId === selectedAccount.instanceId
-        && (status.qr.state === 'waiting'
-          || status.qr.state === 'scanned'
-          || status.qr.state === 'needs_save'
-          || status.qr.state === 'expired'
-          || status.qr.state === 'failed'),
-      );
+      const isTargetingThis = isConsoleQrTargeting(selectedAccount);
       const activeFlow = selectedAccount.loginFlow?.state === 'active' ? selectedAccount.loginFlow : undefined;
       const toggleBusy = busyKey === `toggle:${selectedAccount.id}`;
       const effectivePrefix = selectedAccount.health?.commandPrefix ?? selectedAccount.values.commandPrefix;
@@ -1366,8 +1382,8 @@ export function WeixinIlinkWorkbench() {
   const pendingCount = stats.pendingQr + failedCount;
   const statusSummary = accounts.length > 0
     ? pendingCount > 0
-      ? `${stats.online} 在线 · ${pendingCount} 待处理`
-      : `${stats.online} / ${accounts.length} 在线`
+      ? msg.summaryPending.replace('{online}', String(stats.online)).replace('{pending}', String(pendingCount))
+      : msg.summaryOnline.replace('{online}', String(stats.online)).replace('{total}', String(accounts.length))
     : msg.heroStatusIdle;
 
   const topAlert: AdapterWorkbenchAlert | null = pageError
@@ -1381,7 +1397,7 @@ export function WeixinIlinkWorkbench() {
       ? {
           tone: 'warning',
           message: msg.heroStatusPending.replace('{count}', String(stats.pendingQr)),
-          actionLabel: '扫码登录',
+          actionLabel: msg.qrLogin,
           onAction: handleJumpToPending,
         }
       : status.needsMigration && !migrationConfirmed
@@ -1397,7 +1413,7 @@ export function WeixinIlinkWorkbench() {
     ? {
         tone: notice.kind === 'error' ? 'destructive' : notice.kind === 'warn' ? 'warning' : 'success',
         message: notice.text,
-        actionLabel: '知道了',
+        actionLabel: msg.dismiss,
         onAction: () => setNotice(null),
       }
     : null;
@@ -1416,9 +1432,9 @@ export function WeixinIlinkWorkbench() {
       <style>{weixinIlinkWorkbenchStyles}</style>
       <AdapterWorkbenchShell
         icon={<IconWechatBrand />}
-        title="微信 iLink"
+        title={msg.shellTitle}
         statusSummary={statusSummary}
-        addLabel={qrBusy ? msg.qrStartingButton : '扫码添加账号'}
+        addLabel={qrBusy ? msg.qrStartingButton : msg.shellAddQr}
         onAdd={status.canManage ? () => { setQrFocusGlobal(true); setQrModalOpen(true); void handleStartQr(); } : undefined}
         addDisabled={qrBusy || !status.canManage}
         secondaryAction={
@@ -1444,7 +1460,7 @@ export function WeixinIlinkWorkbench() {
             icon={<IconWechatBrand />}
             title={msg.railEmptyTitle}
             description={msg.railEmptyDesc}
-            actionLabel={status.canManage ? '扫码添加微信账号' : undefined}
+            actionLabel={status.canManage ? msg.emptyAddQr : undefined}
             onAction={status.canManage ? () => { setQrFocusGlobal(true); setQrModalOpen(true); void handleStartQr(); } : undefined}
             actionDisabled={qrBusy || !status.canManage}
             secondaryAction={
@@ -1458,7 +1474,7 @@ export function WeixinIlinkWorkbench() {
         }
         extraSlot={
           <>
-            {!drift.inSync && drift.entries.length > 0 ? (
+            {drift.entries.length > 0 ? (
               <Disclosure
                 summary={msg.driftSummary.replace('{count}', String(drift.entries.length))}
                 description={drift.configPath ? msg.driftConfigPath.replace('{path}', drift.configPath) : undefined}
@@ -1470,27 +1486,27 @@ export function WeixinIlinkWorkbench() {
                       <div className="zhin-ilink-pills">
                         <CodeText>{item.id}</CodeText>
                         <Badge variant="warning">
-                          {item.kind === 'missing_in_directory'
+                          {item.kind === 'config_only'
                             ? msg.driftOnlyConfig
-                            : item.kind === 'missing_in_config'
+                            : item.kind === 'snapshot_only'
                               ? msg.driftOnlyDir
                               : msg.driftChangedFields.replace('{fields}', item.fields?.join(', ') ?? '')}
                         </Badge>
                       </div>
                       <div className="zhin-ilink-row-actions">
-                        {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (status.canManage || drift.canImport) ? (
+                        {(item.kind === 'config_only' || item.kind === 'changed') && (status.canManage || drift.canImport) ? (
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             disabled={busyKey === `import:${item.id}`}
                             aria-busy={busyKey === `import:${item.id}` || undefined}
-                            onClick={() => void handleImportDrift(item.id)}
+                            onClick={() => void handleImportDrift(item.id, item.kind === 'config_only')}
                           >
                             {msg.driftImport}
                           </Button>
                         ) : null}
-                        {(item.kind === 'missing_in_config' || item.kind === 'changed') && (status.canManage || drift.canWriteback) ? (
+                        {(item.kind === 'snapshot_only' || item.kind === 'changed') && (status.canManage || drift.canWriteback) ? (
                           <Button
                             type="button"
                             size="sm"
@@ -1531,14 +1547,14 @@ export function WeixinIlinkWorkbench() {
             <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>微信 iLink 扫码登录</DialogTitle>
+                  <DialogTitle>{msg.qrDialogTitle}</DialogTitle>
                   <DialogDescription>
-                    使用微信扫描下方二维码确认授权，授权成功后将自动上线。
+                    {msg.qrDialogDesc}
                   </DialogDescription>
                 </DialogHeader>
                 {qrFocusGlobal || !selectedAccount || !isAccountPendingQr(selectedAccount)
                   ? renderConsoleQrStage(qrFocusGlobal ? undefined : selectedAccount ?? undefined)
-                  : renderRuntimeQrStage(selectedAccount)}
+                  : renderPendingQrStage(selectedAccount)}
               </DialogContent>
             </Dialog>
 
@@ -1575,18 +1591,18 @@ export function WeixinIlinkWorkbench() {
           const info = accountStatusInfo(account, pending, msg);
           const cardState = toWeixinCardState(account, pending);
           const toggleBusy = busyKey === `toggle:${account.id}`;
-          const probeBusy = busyKey === `probe:${account.id}`;
+          const probeBusy = busyKey === `test:${account.id}`;
           const statsObj = account.summary?.messageStats;
 
           const metrics: AdapterAccountMetric[] = [
             ...(statsObj
               ? [
-                  { label: '发送 ↑', value: statsObj.sent },
-                  { label: '接收 ↓', value: statsObj.received },
+                  { label: msg.metricSent, value: statsObj.sent },
+                  { label: msg.metricReceived, value: statsObj.received },
                 ]
               : []),
             ...(account.health?.pollingState
-              ? [{ label: '长轮询', value: pollingLabel(account.health.pollingState, msg) }]
+              ? [{ label: msg.cardPolling, value: pollingLabel(account.health.pollingState, msg) }]
               : []),
           ];
 
@@ -1599,7 +1615,7 @@ export function WeixinIlinkWorkbench() {
                     disabled: toggleBusy,
                     onSelect: () => {
                       setSelectedId(account.id);
-                      openEditDrawer(account);
+                      openEditDrawer(account, 'edit');
                     },
                   },
                 ]
@@ -1608,7 +1624,7 @@ export function WeixinIlinkWorkbench() {
               ? [
                   {
                     key: 'qr',
-                    label: '扫码登录 / 重绑',
+                    label: msg.qrLoginOrRebind,
                     onSelect: () => {
                       setSelectedId(account.id);
                       setQrFocusGlobal(false);
@@ -1624,8 +1640,9 @@ export function WeixinIlinkWorkbench() {
               disabled: probeBusy,
               onSelect: () => {
                 setSelectedId(account.id);
-                setStageTab('diagnostics');
-                void handleProbeAccount(account);
+                setQrFocusGlobal(false);
+                setStageTab('stage');
+                void handleTestAccount(account);
               },
             },
             ...(account.instanceId && status.canManage
@@ -1662,8 +1679,8 @@ export function WeixinIlinkWorkbench() {
               }}
               menuItems={menuItems}
               metrics={metrics}
-              healthySummary="微信 iLink 长轮询运行正常，可正常收发消息。"
-              verifyMessage="需要扫描微信登录二维码以完成授权上线。"
+              healthySummary={msg.cardHealthy}
+              verifyMessage={msg.cardVerify}
               errorMessage={errorMsg}
               footerMeta={account.health?.baseUrl || 'iLink Bot API'}
               secondaryAction={
@@ -1672,14 +1689,14 @@ export function WeixinIlinkWorkbench() {
                       label: msg.actionEdit,
                       variant: 'soft',
                       disabled: toggleBusy,
-                      onClick: () => openEditDrawer(account),
+                      onClick: () => openEditDrawer(account, 'edit'),
                     }
                   : undefined
               }
               primaryAction={
                 cardState === 'verify'
                   ? {
-                      label: '扫码登录',
+                      label: msg.qrLogin,
                       variant: 'primary',
                       onClick: () => {
                         setSelectedId(account.id);
@@ -1699,7 +1716,7 @@ export function WeixinIlinkWorkbench() {
                       }
                     : cardState === 'error' && account.instanceId && status.canManage
                       ? {
-                          label: '重试',
+                          label: msg.retry,
                           variant: 'primary',
                           disabled: toggleBusy,
                           loading: toggleBusy,

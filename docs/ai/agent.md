@@ -258,7 +258,7 @@ ai:
 
 嵌入方自行装配时（#1250 第 84 批）：`createRuntimeManagementCommands()` 必须配合 Agent Host 的操作资源使用——同一个 `createHostOperationResources()` 实例的 `im` 端口提供给 Root 的 `imOperationResourcesToken`，它的 `isDispatchLease` 传给 `createRuntimeManagementCommands({ …, isDispatchLease })`。命令只认这个实例签发的分发租约（插件自己调用公开的 `createHostOperationResources()` 签出的不算），Host 侧还会用真实快照存储校验租约。缺了 Host 资源时，`/models`、`/health`、`/tree`、`/fork`、`/compact`、`/reset` 即使直接发送也不执行，回复「管理命令在此实例不可用。」（结局 `refused`，原因 `management_unavailable`）；`zhin start` 装配的实例总是带着它们。Host 接好资源后还要传 `createRuntimeManagementCommands({ …, hostResourcesInstalled: true })`（第 85 批；`imOperationResourcesToken` 是 Root 私有 token，命令从运行时快照里看不到它，所以由 Host 显式声明）：这样调用方自传的 `operation` 即使不提供任何资源，结局也是「请直接发送」（`direct_command_required`）；不传时按未接线处理（`management_unavailable`）。Host 侧只认本 Host 分发交出的租约（第 85 批）：嵌入方必须把同一个 `createHostOperationResources()` 实例的 `holdsDispatchLease` 传给 `new AgentTurnIngressRoute({ …, holdsDispatchLease })`——**这是行为变化**：不传时 `/models`、`/health`、`/tree`、`/fork`、`/compact`、`/reset` 一律不执行。其他租约（包括直接从快照存储 `acquire()` 来的）或没有租约时，命令同样不执行，回复「这条管理命令没有通过本实例 Agent Host 的分发校验，没有执行。」（结局 `refused`，原因 `dispatch_lease_rejected`）。`ingressRouteToken` 是 Root 私有 token：插件作用域读不到它，运行时快照的公开资源里也没有它，只有 IM 运行时经 Root 的真实快照存储读取；它承载的也只是入站钩子的窄外观（`preRoute` / `shouldRouteBeforeDispatch` / `route`），不是路由对象本身。路由的入站钩子只处理 Root 真实快照存储签发且仍有效的租约，伪造的租约不会被路由（静默不处理）。
 
-**清空对话上下文**：私聊里直接发，群里 @ 机器人再发 `清空`、`重置`、`clear`，或 `/clear`、`/new`、`/reset`（大小写不限，半角或全角斜杠都行，整条消息只有这个词；Telegram 群里也可以发 `/clear@<本机器人用户名>`，@ 的是别的机器人时不算）。机器人归档你在这个会话里的 AI 多轮上下文（私聊是你和机器人的私聊会话，群里是你自己在这个群的会话，不影响别人），回复「已清空本会话的 AI 多轮上下文。长期记忆和定时任务不受影响。」——长期记忆（`/memory`）、定时任务和会话设置都不动。插件命令先认领了这条消息时按插件命令处理。命令前缀为 `/` 时 `/reset` 是 Agent 的 Root 管理命令：有聊天角色的人发它直接归档会话（见上文）；其他人发它与 `/clear` 完全一样——同一条清空路径、同样的触发与 @ 要求、确认冷却和闸门，不会收到无权限回复——清空了时消息结局记 `command_replied`（附带 `cleared`；冷却期内没有再发确认时记 `cleared`）；没有清空时结局如实记录：群里未 @ 等 AI 不回应你的情况记 `not_addressed`（原因 `clear_command`），控制面停了出站记 `filtered_by_policy`（原因 `outbound_stopped`），直播间里记 `not_addressed`（原因 `live_room_clear`）。清空只在机器人会回应你的地方生效：私聊或 @ 机器人，并经过控制面与发言闸门（控制面没有停用 / 禁言这个会话、机器人能发言、AI 触发开着且会回应私聊或 @）；`ai.access` 不参与判定。直播间和插话（机器人主动接话）里不触发清空——那里的会话是大家共享的——`清空`、`/clear` 这类文字照旧当普通消息处理；没有聊天角色的人在直播间里发 `/reset`（Root 命令）则不清空也不进 AI 回合，静默不回复。控制面拦了出站时既不清空也不回复。短时间重复发送不会刷屏：已经没有可清空的内容时，同一会话同一个人 60 秒内只确认一次。
+**清空对话上下文**：私聊里直接发，群里 @ 机器人再发 `清空`、`重置`、`clear`，或 `/clear`、`/new`、`/reset`（大小写不限，半角或全角斜杠都行，整条消息只有这个词；Telegram 群里也可以发 `/clear@<本机器人用户名>`，@ 的是别的机器人时不算）。机器人归档你在这个会话里的 AI 多轮上下文（私聊是你和机器人的私聊会话，群里是你自己在这个群的会话，不影响别人），回复「已清空本会话的 AI 多轮上下文。长期记忆和定时任务不受影响。」——长期记忆（`/memory`）、定时任务和会话设置都不动。插件命令先认领了这条消息时按插件命令处理。命令前缀为 `/` 时 `/reset` 是 Agent 的 Root 管理命令：有聊天角色的人发它直接归档会话（见上文）；其他人发它与 `/clear` 完全一样——同一条清空路径、同样的触发与 @ 要求、确认冷却和闸门，不会收到无权限回复——清空了时消息结局记 `command_replied`（附带 `cleared`；冷却期内没有再发确认时记 `cleared`）；没有清空时结局如实记录：群里未 @ 等 AI 不回应你的情况记 `not_addressed`（原因 `clear_command`），控制面停了出站记 `filtered_by_policy`（原因 `outbound_stopped`），直播间里记 `not_addressed`（原因 `live_room_clear`）。清空只在机器人会回应你的地方生效：私聊或 @ 机器人，并经过控制面与发言闸门（控制面没有停用 / 禁言这个会话、机器人能发言、AI 触发开着且会回应私聊或 @，且 `ai.access` 允许你使用 AI）。直播间和插话（机器人主动接话）里不触发清空——那里的会话是大家共享的——`清空`、`/clear` 这类文字照旧当普通消息处理；没有聊天角色的人在直播间里发 `/reset`（Root 命令）则不清空也不进 AI 回合，静默不回复。控制面拦了出站时既不清空也不回复。短时间重复发送不会刷屏：已经没有可清空的内容时，同一会话同一个人 60 秒内只确认一次。
 
 主人或有聊天角色的用户还可以使用：`/models`（列出语言模型）、`/health`（AI 服务健康状态）。
 
@@ -331,7 +331,7 @@ Anthropic 在已有 system、tools 缓存标记之外，分别在当前输入末
 |------|----|------|
 | `owner` | 主人（`master` 角色） | 不额外限制，按配置策略 |
 | `trusted_member` | `trigger.trusted` 信任名单里的成员；非 IM 入口（HTTP、CLI、定时任务等）也按这一级处理 | 不额外限制，按配置策略 |
-| `group_member` | IM 上既不是主人、也不在信任名单里的人：群聊、频道里的其他人，以及**私聊**的陌生人 | 不提供 `bash`；文件只读；不提供向其他会话发消息的工具 |
+| `group_member` | IM 上既不是主人、也不在信任名单里的人：群聊、频道里的其他人，以及**私聊**的陌生人 | 不提供 `bash`；文件只读，不能读项目配置；不提供向其他会话发消息的工具；不提供修改 Bot 资料、头像、签名的工具，也不会为此发起审批 |
 | `external_content` | 不发起回合，只用来标注回合里的数据 | 同 `group_member`，且永远不能提升权限 |
 
 级别只由接入层给出的角色和会话场景决定，消息内容或昵称里自称“主人”不会改变级别。
@@ -491,7 +491,7 @@ ai:
 - 声明了 `tags: ['admin_approvable']` 的工具（Host 自带的 `schedule_add`、`schedule_update` 已声明）的普通审批；读过外部内容后这类工具的确认，一次回答同时覆盖意图与授权。
 - 写本会话的 `session` 记忆；写自己的 `user` 记忆前的意图确认（见[语义记忆](#语义记忆)的审批等级）。
 
-其余都需要主人，管理员本人不能批：敏感文件与受保护路径（如读取 `.git/config`、`.env`，文件策略的「需 Owner 确认」）、Shell 命令（exec 策略）、写 `global` / `platform` 记忆（ADR 0056 §2）、未声明 `admin_approvable` 的插件工具（`always` / `once` / `on-risk`）、自动审核 Agent 升级给人的审批、`requiresApproval: 'human'` 与危险工具硬闸。这些请求带 `requiresOwner`，或缺少 `adminMayApprove`，管理员的确认渠道直接返回「需要主人」，不弹提示。会话层 `admin`、被降级的会话层 owner 不算管理员审批人；读过外部内容后，若调用本身需要主人批准，管理员对意图的确认也不会代替主人。
+其余都需要主人，管理员本人不能批：敏感文件与受保护路径（如读取 `.git/config`、`.env`、`zhin.config.yml` 等项目配置，文件策略的「需 Owner 确认」）、Shell 命令（exec 策略）、写 `global` / `platform` 记忆（ADR 0056 §2）、未声明 `admin_approvable` 的插件工具（`always` / `once` / `on-risk`）、自动审核 Agent 升级给人的审批、`requiresApproval: 'human'` 与危险工具硬闸。这些请求带 `requiresOwner`，或缺少 `adminMayApprove`，管理员的确认渠道直接返回「需要主人」，不弹提示。会话层 `admin`、被降级的会话层 owner 不算管理员审批人；读过外部内容后，若调用本身需要主人批准，管理员对意图的确认也不会代替主人。
 
 只认同一平台用户 ID、同一会话（同一端点、会话、话题）里的回复或按钮回调。审批只认明确的答语（中英文均可）：批准是「确认 / 同意 / 批准 / confirm / approve / yes」，拒绝是「拒绝 / 否 / no / deny / reject」，以及选项名与序号；回复取消词（「取消 / 退出 / cancel」等）离开提问，同样按拒绝处理。「好」「是」「ok」「y」「确定」这类随口应答不算批准，按无效回答重问；别人回复、别的会话、过期按钮都不算，超时按拒绝处理。合流、旁听、直播间与弹幕回合不请发起人确认。每次确认写决策审计 `tool_approval`（`payload.channel: turn_prompt`，`purpose: intent | authorization`；无人可问记 `tool_approval_unavailable`）。
 
@@ -570,6 +570,39 @@ ai:
       perGroupRequestsPerMinute: 20       # 0 不限（默认）
       exemptOwner: true
 ```
+
+## 按客户核算与花费上限 {#ai-budget}
+
+`usageQuota` 按用户和群限流，计数在内存里，而且只管一部分请求。要知道每个客户花了多少钱、到上限就停，用 `ai.budget`。它在模型请求发出前的唯一出口计费，对话、插话判断、决策模型、生图、定时任务、记忆整理和插件里的模型调用都算在内，主人也不例外。不配置 `ai.budget` 时什么都不变。
+
+```yaml
+ai:
+  budget:
+    currency: CNY
+    timeZone: Asia/Shanghai
+    period: month                       # 或 day，按自然月 / 自然日
+    maxCost: 300                         # 整个部署的上限，0 或不写表示不限
+    prices:                             # 每一百万 token 的价格，按服务商价目表填
+      DeepSeek/deepseek-chat: { input: 2, cacheRead: 0.2, output: 3 }
+      some-image-model: { image: 0.2 }
+    customers:
+      - id: milk-tea                     # 花费按 id 记录，定了不要改
+        name: 张三奶茶店
+        accounts: ["icqq:123456"]         # 只服务这个客户的机器人账号
+        maxCost: 50
+      - id: gym
+        conversations: ["icqq:group:678", "icqq:private:999"]  # 单个群或私聊，优先于 accounts
+        maxCost: 20
+```
+
+- **归属**：先看群或私聊（`conversations`），再看它所在的群或频道服务器，最后看机器人账号（`accounts`）。定时任务算在创建它的会话上（升级前创建的任务没有记录会话，算未归属，重新创建即可）。都对不上的记为「未归属」，仍计入总上限；Console 会列出花费最高的未归属会话，地址可以直接填进 `conversations`。插件用 `aiCompletionToken` 时要传 `onBehalfOf`，否则只能记为未归属。
+- **上限**：客户和整个部署都可以设 `maxCost`（金额）和 `maxTokens`。每次请求先按估算的输入加最多 4096 个输出 token 预留额度，放不下就不发送，回复「AI 花费已达到上限」一类的提示，不重试，也不换模型；拿到实际用量后改记实际花费。所以可能在离上限还差一次请求时就停；多条请求同时抢最后一点额度时，会短暂重试，仍可能都被拒绝。某一次回答超过 4096 token，最多超出这一次多出来的部分。用到 80% 和用完时各记一条 `[ai.budget]` 警告日志。
+- **没有价格的模型**：受金额上限约束时直接拒绝，日志会写要补哪一条价格；没有金额上限时照常使用，只记 token。价格键取最具体的一条：`服务名/模型`、`模型`、`*`，服务名以 Console 花费明细里显示的为准。免费模型写 `{ input: 0, output: 0 }`。
+- **多实例**：记录在项目数据库的 `ai_spend_calls` 表（SQLite、MySQL、PostgreSQL），重启不清零。多个实例、包括用完即停的短时实例，共用同一个数据库时一起算，不会各花各的；这时请写明 `timeZone`，否则各实例按自己的时区切换周期。有上限而账本读写失败时，请求会被拒绝。
+- **估算**：服务商没有回报用量，请求中途取消、连接断开或返回无法使用的结果时，按估算的 token 计费并标为「估算」；没有送达（如断网）或被服务商明确拒绝（如限流、鉴权失败）的请求不计。阶梯价、折扣、按搜索次数收费等不在内，请以服务商账单为准。语音识别、语音合成和用户自己的模型账号不计。
+- 记录默认保留 400 天（`retentionDays`，至少 62 天），只存数量、金额、模型和会话地址，不存消息内容。
+
+`ai.budget` 属于安全配置，Agent 不能自己修改。写错键名或数值时启动、重载会失败，不会在没有上限的情况下运行。
 
 ## 语义记忆
 
@@ -796,6 +829,7 @@ assistant:
 
 - **选工具**：任务有执行计划（`schedule_preview` 预演后保存，或 `schedule_add` 传 `tools` / `skills`）时按计划给工具；没有计划，或计划里工具和技能都为空时，按提示词自动挑选（trace 里 `capability_resolution` 的 `resolvedBy: affinity`，空计划另带 `warnings: ["empty_execution_plan"]`）。一个工具都没选到时带 `no_tools` 警告。`schedule_add` 收到空计划不会拒绝，但会在结果里提示先预演。
 - **审批**：定时任务是无人值守的回合，没有人能当场确认。`execApprovalMode: auto`（默认）时，需要审批的工具交给审核 Agent 判断：批准才执行；拒绝、要求转问人、超时或出错都按拒绝处理，不会去问任何人。判断结果写进 trace（`unattended_review`）。`ask` / `bypass` 下仍直接拒绝。必须人工确认的工具（`requiresApproval: 'human'`）、危险工具硬闸和「读取外部内容后的高危动作」确认在无人值守时一律拒绝。
+- **定时任务读项目配置要审批**：定时任务不以主人的完整权限运行，主人创建的任务读取 `zhin.config.yml`、`ai.plan.yml` 等项目配置时也按下面的无人值守审批处理；主人在聊天里直接让 AI 读不需要确认。
 - **无人值守自动审核默认开启**：`execApprovalMode` 的默认值就是 `auto`，所以不做任何配置时，定时任务里需要审批的工具都会交给审核 Agent 判断。不想让审核 Agent 替人批准，就在 `zhin.config.yml` 里设 `ai.agent.execApprovalMode: ask`（人工审批）：无人值守回合里需要审批的工具会直接拒绝，实时回合照常问人；没有单独的开关只关掉无人值守审核。只要 `ai.agent.injectionGuard.confirmHighRisk` 没有关闭，无论哪种 `execApprovalMode`，本回合读取过外部内容（网页、文件、工具结果、子 Agent 报告、群聊背景等）之后，高危动作（执行命令、写文件、发往其他会话、改配置、管理定时任务）在无人值守时一律拒绝，审核 Agent 也不能放行；判断时取配置级别与默认级别中较严的一个，所以单独关掉某个类别也不会让审核 Agent 放行。例外是定时任务类：只读过第一方只读工具的结果（如天气）时不算被污染（ADR 0067）。反过来，模型在读过任何内容（含天气这类受信输出）之后创建的任务，到点运行时一开始就按读过外部内容处理：上面这些高危动作一律拒绝。需要无人值守写文件或外发的任务，请在 Console 里创建，或在没读过任何工具结果的回合里创建。声明了 `readOnly: true` 的插件工具不需要审批，见[只读工具不需要审批](../authoring/agent-tools.md#只读工具不需要审批)。
 - **预演**：`schedule_preview` 的结果列出到点时会被拒的工具（`unattended_approval.denied`）和要交给审核 Agent 的工具（`unattended_approval.reviewed`）。只是提示，实际以每次调用的判断为准。
 - **任务状态**：一次运行用了兜底文案、没有任何工具结果且回复为空，或有工具被拒时，记为 `degraded`（未完成），`last_error` 写明原因和 `zhin trace <回合 id>`；`zhin watch` 显示 `last:degraded` 和原因，`zhin schedule list` 显示「上次」一行。开启 `notifyOnFailure` 时会发「[任务未完成]」提醒；如果送达的回复本身就是兜底说明，不再重复提醒。
@@ -910,6 +944,7 @@ ai:
 - **上下文超长**：重试层与压缩共用同一个判定（`llm/context-overflow.ts`），覆盖 OpenAI、Anthropic "prompt is too long"、Gemini "input token count (N) exceeds the maximum number of tokens allowed" 与 Vertex "input token count is N but model only supports up to M"；超长不重试、不降级，交给压缩后重问一次。
 - **Groq**：每分钟限额（RPM / TPM）的 429 按 `retry-after` 重试；429 消息里写明是按天的限额（`requests per day (RPD)` / `tokens per day (TPD)`）时归为 `quota_exhausted`，不重试，提示今天的调用额度已用完，不切换模型。
 - **余额不足**：402、OpenAI `insufficient_quota`、Anthropic "credit balance is too low"、DeepSeek "Insufficient Balance"、OpenRouter "Insufficient credits" 归为 `billing`：**不重试、不切换模型或 provider**，提示"模型服务账户余额不足或额度已用完，请联系管理员充值或检查账单"。
+- **达到自己设的花费上限**：[`ai.budget`](#ai-budget) 在发送前拒绝的请求归为 `budget_exhausted`：不重试、不切换模型。
 - **工具参数解析失败**：模型给出的参数不是合法 JSON 对象时，保留原文与解析错误（`inputError`），工具结果把原文（最多 500 字符）回给模型，让它重发正确的调用，而不是对着 `{}` 报"缺少字段"。
 - **Gemini**：429 `RESOURCE_EXHAUSTED` 按 `RetryInfo.retryDelay` 重试；按天的配额（`QuotaFailure` 的 `quotaId` 含 `PerDay`）当天重试也没用，不重试，提示"今天的调用额度已用完"，不切换模型。503 `UNAVAILABLE` 在同一模型上退避重试，用尽后反馈错误；504 `DEADLINE_EXCEEDED` 按超时处理。安全拦截（finishReason `SAFETY` / `PROHIBITED_CONTENT` / `BLOCKLIST` / `SPII` / `IMAGE_SAFETY` / `RECITATION`，或提示词的 `blockReason`）**不重试、不降级**，直接给用户一句礼貌的拒答，并记一条 `provider_refused` 日志：同样的内容再问一次结果相同，换模型绕过拒答等于绕过运营方配置的 `safetySettings`，还会把被拦截的内容发给更多模型。
 

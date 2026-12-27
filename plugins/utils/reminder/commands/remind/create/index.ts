@@ -1,6 +1,7 @@
 import { defineCommand, type CommandMessage } from 'zhin.js/command';
 import type { ReminderConfig } from '../../../src/config.js';
 import { createPersonalReminder } from '../../../src/create-reminder.js';
+import { REMINDER_PHRASE } from '../../../src/phrase.js';
 import { reminderText } from '../../../src/literal.js';
 import type { SendContent } from 'zhin.js';
 
@@ -10,8 +11,11 @@ const params = {
 } as const;
 
 export default defineCommand<ReminderConfig, SendContent | undefined, CommandMessage, typeof params>({
+  alias: ['新建提醒'],
+  preferredAliasI18n: { 'zh-CN': '新建提醒' },
   description: '逐步补全时间和正文，明确确认后创建一次性个人提醒', descriptionI18n: { en: "Complete the time and text, then explicitly confirm a one-time personal reminder" },
   params,
+  match: REMINDER_PHRASE,
   execute: async context => {
     const reply = await createPersonalReminder(context, context.params);
     return reply === undefined ? undefined : reminderText(reply);

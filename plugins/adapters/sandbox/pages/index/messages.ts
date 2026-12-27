@@ -321,6 +321,7 @@ export const sandboxEnglish: Readonly<Record<string, string>> = {
   "会话历史": "Session history",
   "决策回放": "Decision replay",
   "相关日志": "Related logs",
+  "这条消息没有回复": "No reply to this message",
 };
 
 export function sandboxText(locale: ConsoleLocale, message: string, values: readonly unknown[] = []): string {

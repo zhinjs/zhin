@@ -36,13 +36,15 @@ import type {
   ScheduleObservationOwner,
   ScheduleRunContext,
 } from '../schedule-domain/execution-history.js';
-import type { TaskExecutionResult } from '../task-executor.js';
+import type { TaskExecutionResult, TaskExecutor } from '../task-executor.js';
+import type { ScheduleAuditRecord } from '../schedule-domain/audit-logger.js';
+import type { ScheduleInvocationContext } from './schedule-job-service.js';
 import type { ScheduleJobStore } from './job-store.js';
 import type { ScheduleJob, ScheduleJobState, ScheduleJobUpdate, JobSchedule } from './types.js';
 import { DEFAULT_HEARTBEAT_PROMPT } from './profile-types.js';
 import { scheduleEveryMsError } from './schedule-limits.js';
 import { ScheduleJobAgentError, profileJobAgentMessage } from './schedule-agent.js';
-import { type DeliverResult, type NotificationRouter, parseJobNotify, resolveEffectiveNotify } from './notification-router.js';
+import { describeNotifyTarget, type DeliverResult, type NotificationRouter, parseJobNotify, resolveEffectiveNotify } from './notification-router.js';
 import { type AssistantQueueConfig, resolveAssistantQueueConfig } from './config.js';
 import { SCHEDULE_MODEL_RETRY_DELAYS_MS, scheduleModelFailureNotice } from './schedule-model-failure.js';
 import {
@@ -84,12 +86,13 @@ function withFailureNoticeNote(lastError: string | undefined, kind: keyof typeof
   return `${head ? `${head}；` : ''}${note}${pending ? pending[0] : ''}`;
 }
 
-/** A log-safe description of a notice target: routing kind and masked conversation id, no content. */
-export function describeNotifyTarget(notify: ScheduleJob['notify']): string {
-  if (notify.channel !== 'im') return notify.channel === 'ha' ? `ha:${notify.service}` : notify.channel;
-  const scene = notify.target.scene;
-  const id = scene.sceneId ? `${String(scene.sceneId).slice(0, 2)}***` : '-';
-  return `im:${scene.platform || '-'}/${scene.endpointKey || '-'}/${scene.kind || '-'}:${id}`;
+export { describeNotifyTarget };
+
+/** Format a schedule delivery failure (`failed` / `not_sent`) for `lastError` and failure notices. */
+function formatDeliveryFailureReason(delivery: NonNullable<TaskExecutionResult['delivery']>): string {
+  const detail = delivery.message ? redactSecretText(delivery.message.replace(/\s+/g, ' ').trim()) : '';
+  const bounded = detail.length > 200 ? `${detail.slice(0, 200)}…` : detail;
+  return bounded ? `消息投递失败（${delivery.status}: ${bounded}）` : `消息投递失败（${delivery.status}）`;
 }
 
 /** How a failure notice ended when it was not plainly sent (#1250 b111). */
@@ -261,9 +264,50 @@ export interface TimerDueHandler {
   ): Promise<TaskExecutionResult>;
 }
 
+/** Delivery preview returned by {@link TimerScheduler.dryRunJob} without sending anything. */
+export interface ScheduleDryRunDeliveryPreview {
+  readonly channel: ScheduleJob['notify']['channel'];
+  readonly target?: string;
+  readonly wouldSend: false;
+}
+
+/** Non-mutating, non-delivering preview result returned by {@link TimerScheduler.dryRunJob}. */
+export interface ScheduleDryRunResult {
+  readonly ok: boolean;
+  readonly dryRun: true;
+  readonly text?: string;
+  readonly status?: TaskExecutionResult['status'];
+  readonly error?: string;
+  readonly toolCalls?: readonly string[];
+  readonly unattendedApproval?: ScheduleAuditRecord['unattendedApproval'];
+  readonly previewOnly?: true;
+  readonly deliveryPreview?: ScheduleDryRunDeliveryPreview;
+}
+
+function describeDryRunDeliveryPreview(notify: ScheduleJob['notify']): ScheduleDryRunDeliveryPreview {
+  if (notify.channel === 'im') {
+    const { platform, endpointKey, kind, sceneId } = notify.target.scene;
+    return {
+      channel: 'im',
+      target: `${platform}:${endpointKey}:${kind}:${sceneId}`,
+      wouldSend: false,
+    };
+  }
+  if (notify.channel === 'ha') {
+    return {
+      channel: 'ha',
+      target: notify.target ? `${notify.service}:${notify.target}` : notify.service,
+      wouldSend: false,
+    };
+  }
+  return { channel: notify.channel, wouldSend: false };
+}
+
 export interface TimerSchedulerOptions {
   store: ScheduleJobStore;
   due: TimerDueHandler;
+  /** Optional TaskExecutor used for safe non-delivering dry-run previews of agent/heartbeat jobs. */
+  executor?: Pick<TaskExecutor, 'execute'>;
   /** Retry / concurrency defaults (internal; `assistant.queue` config is rejected at startup). */
   queue?: AssistantQueueConfig;
   history?: ScheduleHistoryObserver;
@@ -289,6 +333,7 @@ export class TimerScheduler {
   readonly #scheduler = new ScheduleEngine();
   private store: ScheduleJobStore;
   private due: TimerDueHandler;
+  private executor?: Pick<TaskExecutor, 'execute'>;
   private disposes = new Map<string, () => void>();
   readonly #unschedulable = new Map<string, UnschedulableJob>();
   private notifyOnFailure: boolean;
@@ -317,6 +362,7 @@ export class TimerScheduler {
   constructor(options: TimerSchedulerOptions) {
     this.store = options.store;
     this.due = options.due;
+    this.executor = options.executor;
     this.notifyOnFailure = options.notifyOnFailure === true;
     this.router = options.router;
     this.defaultNotify = options.defaultNotify;
@@ -473,6 +519,118 @@ export class TimerScheduler {
     return { ok: true, runId };
   }
 
+  /**
+   * Executes a non-mutating, non-delivering dry-run preview of a job.
+   * Never mutates `job.state`, `nextRunAtMs`, retries, or `deleteAfterRun`, and never delivers.
+   */
+  async dryRunJob(jobId: string): Promise<ScheduleDryRunResult> {
+    const job = await this.store.getJob(jobId);
+    if (!job) {
+      return { ok: false, dryRun: true, error: `任务不存在: ${jobId}` };
+    }
+    const effectiveNotify = resolveEffectiveNotify(job.notify, this.defaultNotify);
+    const deliveryPreview = describeDryRunDeliveryPreview(effectiveNotify);
+
+    if (job.action.kind === 'template') {
+      return {
+        ok: true,
+        dryRun: true,
+        text: job.action.template,
+        status: 'succeeded',
+        deliveryPreview,
+      };
+    }
+
+    if (job.action.kind === 'webhook') {
+      return {
+        ok: true,
+        dryRun: true,
+        previewOnly: true,
+        text: `[dry-run] webhook ${job.action.method ?? 'POST'} ${job.action.url}`,
+        deliveryPreview,
+      };
+    }
+
+    if (job.action.kind === 'tool') {
+      return {
+        ok: true,
+        dryRun: true,
+        previewOnly: true,
+        text: `[dry-run] tool ${job.action.tool}`,
+        deliveryPreview,
+      };
+    }
+
+    if (job.action.kind !== 'agent' && job.action.kind !== 'heartbeat') {
+      return {
+        ok: false,
+        dryRun: true,
+        error: `任务类型不支持演练: ${jobId}`,
+        deliveryPreview,
+      };
+    }
+
+    if (!this.executor) {
+      return {
+        ok: false,
+        dryRun: true,
+        error: '未配置任务执行器，无法演练任务',
+        deliveryPreview,
+      };
+    }
+
+    const previewJob: ScheduleJob = {
+      ...structuredClone(job),
+      notify: { channel: 'silent' },
+    };
+    const previewSource: ScheduleInvocationContext = {
+      origin: { kind: 'schedule', jobId: job.id },
+      principal: {
+        subjectId: job.createdBy?.userId ?? 'schedule',
+        ...(job.createdBy?.name ? { displayName: job.createdBy.name } : {}),
+        roles: [...(job.createdBy?.roles ?? [])],
+      },
+      sessionKey: `schedule:dry-run:${job.id}`,
+      locale: resolveLocale(job.locale),
+    };
+
+    try {
+      const result = await this.executor.execute(previewJob, { previewSource });
+      return {
+        ok: result.success,
+        dryRun: true,
+        text: result.responseText || result.output,
+        status: result.status,
+        ...(result.error ? { error: result.error } : {}),
+        toolCalls: [...result.toolsUsed],
+        ...(result.audit.unattendedApproval ? { unattendedApproval: result.audit.unattendedApproval } : {}),
+        deliveryPreview,
+      };
+    } catch (cause) {
+      if (cause instanceof ScheduleAttemptFailure && cause.result) {
+        const result = cause.result;
+        return {
+          ok: false,
+          dryRun: true,
+          text: result.responseText || result.output,
+          status: result.status ?? 'failed',
+          error: result.error ?? (cause instanceof Error ? cause.message : String(cause)),
+          toolCalls: [...result.toolsUsed],
+          ...(result.audit.unattendedApproval ? { unattendedApproval: result.audit.unattendedApproval } : {}),
+          deliveryPreview,
+        };
+      }
+      return {
+        ok: false,
+        dryRun: true,
+        status: 'failed',
+        error: cause instanceof Error ? cause.message : String(cause),
+        toolCalls: [],
+        deliveryPreview,
+      };
+    }
+  }
+
   /** Jobs with an automatic retry pending after a transient model failure (#1250 b40). */
   pendingModelRetries(): readonly string[] {
     return Object.freeze([...this.#modelRetries.keys()]);
@@ -528,6 +686,8 @@ export class TimerScheduler {
     });
 
     const modelFailure = result.success ? undefined : result.modelFailure;
+    const deliveryFailed = result.success && (result.delivery?.status === 'failed' || result.delivery?.status === 'not_sent');
+    const deliveryError = deliveryFailed && result.delivery ? formatDeliveryFailureReason(result.delivery) : undefined;
     // The run's own state writes, under the job's lock (#1250 b90 review): a change made in between
     // waits for them, or is read by them, never half of each.
     const { retryInMs, lastExecutedAt: ranAt } = await this.#withJobLock(jobId, async () => {
@@ -551,10 +711,14 @@ export class TimerScheduler {
       // Paused or removed while it ran: no longer registered, so no next run.
       const regularNext = this.#trackNextRun({ ...current, enabled: registered, state: { ...current.state, lastExecutedAt } });
       const nextRunAtMs = retryAt !== undefined && (regularNext === undefined || retryAt < regularNext) ? retryAt : regularNext;
-      const lastError = !result.success || result.status === 'degraded'
+      const lastError = !result.success || result.status === 'degraded' || deliveryFailed
         ? retryInMs !== undefined
           ? `${result.error ?? 'unknown error'}${pendingModelRetryNote(retryInMs, retried + 1)}`
-          : modelFailure && retried > 0 ? `${result.error ?? 'unknown error'}；已自动重试 ${retried} 次，不再重试` : result.error
+          : modelFailure && retried > 0
+            ? `${result.error ?? 'unknown error'}；已自动重试 ${retried} 次，不再重试`
+            : result.error && deliveryError
+              ? `${result.error}；${deliveryError}`
+              : result.error ?? deliveryError
         : undefined;
       if (retryInMs !== undefined) {
         logger.warn(formatCompact({ op: 'schedule_model_retry', job: jobId, kind: modelFailure!.kind,
@@ -572,8 +736,9 @@ export class TimerScheduler {
 
       await this.store.updateJobState(jobId, {
         lastExecutedAt,
-        // #1250 b33: a run that finished without doing what was asked is `degraded`, with its cause.
-        lastStatus: !result.success ? 'error' : result.status === 'degraded' ? 'degraded' : 'ok',
+        // #1250 b33: a run that finished without doing what was asked (including failed/not_sent
+        // delivery) is `degraded`, with its cause, never silently marked `ok`.
+        lastStatus: !result.success ? 'error' : (result.status === 'degraded' || deliveryFailed) ? 'degraded' : 'ok',
         lastError,
         nextRunAtMs,
         retryCount: retryInMs !== undefined ? retried + 1 : !result.success && retried > 0 ? retried : undefined,
@@ -603,9 +768,10 @@ export class TimerScheduler {
         });
         await this.#deliverFailureNotice(job, notify, content, ranAt);
       }
-    } else if ((!result.success || (degraded && !alreadyExplained)) && notifyFailures) {
+    } else if ((!result.success || (degraded && !alreadyExplained) || deliveryFailed) && notifyFailures) {
       if (deliverable) {
-        const msg = messages(job.locale)(degraded ? 'degraded' : 'failed', { label: job.label || jobId, error: result.error || 'unknown error' });
+        const failureError = result.error || deliveryError || 'unknown error';
+        const msg = messages(job.locale)(degraded || deliveryFailed ? 'degraded' : 'failed', { label: job.label || jobId, error: failureError });
         await this.#deliverFailureNotice(job, notify, msg, ranAt);
       }
     }

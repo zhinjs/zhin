@@ -36,7 +36,7 @@ Skill 和 Agent 是例外：它们用 Markdown / JSON 描述，入口分别是 `
 | `command('hello', fn, { description })` | `commands/hello/index.ts`：`export default command(fn, { description })` |
 | `component('status-card', render)` | `components/status-card/index.tsx`：`export default component(render)` |
 | `middleware('audit', fn)` | `middlewares/audit/index.ts`：`export default middleware(fn)` |
-| `handler('on-join', 'notice.group.increase', fn)` | `handlers/on-join/index.ts`：`export default handler('notice.group.increase', fn)` |
+| `handler('on-join', 'notice.receive', fn)` | `handlers/on-join/index.ts`：`export default handler('notice.receive', fn)` |
 | `schedule('morning', '0 0 9 * * *', fn)` | `schedules/morning/index.ts`：`export default schedule('0 0 9 * * *', fn)` |
 
 ```ts
@@ -48,7 +48,7 @@ command('hello', () => '你好', { description: '打招呼' });
 
 - `command`、`component`、`middleware`、`handler`、`schedule` 都从 `zhin.js` 导入。
 - `plugin.ts` 同时 `export default definePlugin({ ... })` 时，顶层 `command('hello', ...)` 照样注册。`setup` 里把同一个定义对象再 `addCommand` 一次不会重复注册；名字相同但定义不同会启动报错。
-- 单文件里名字必须写在第一个参数：不带名字的 `handler('notice.group.increase', fn)`、`schedule('0 0 9 * * *', fn)` 只返回定义、不会注册（除非把它命名导出）。`command` 的第一个字符串是命令名，不是触发模式；别名写在 `alias` 里。
+- 单文件里名字必须写在第一个参数：不带名字的 `handler('notice.receive', fn)`、`schedule('0 0 9 * * *', fn)` 只返回定义、不会注册（除非把它命名导出）。`command` 的第一个字符串是命令名，不是触发模式；别名写在 `alias` 里。
 - 也可以用命名导出：`export const hello = command(...)`，导出名就是名字（驼峰转连字符）。
 - 带空格的子命令（`commands/group/mute/`）和参数目录（`[name]/`）只能用目录表达；名字要运行时才知道时用 `setup({ addCommand })`。
 
@@ -155,6 +155,20 @@ export default handler({
 | `request.receive` | 需要审批的申请：好友请求、入群申请 |
 | `system.receive` | 系统事件：登录、上线、下线 |
 
+`event` 只能写表里这几个名字（平台原生事件除外，见下面的细节）。具体是哪种通知看 `event.payload.name`，直接写 `handler('notice.group.member_increase', …)` 不会触发。例如监听入群：
+
+```ts
+// handlers/on-join/index.ts
+import { handler } from 'zhin.js/handler';
+
+export default handler('notice.receive', async ({ payload: notice }) => {
+  if (notice.name !== 'notice.group.member_increase') return;
+  console.log(`${notice.target?.id} 加入了 ${notice.conversation?.id}`);
+});
+```
+
+常见的 `name`：`notice.group.member_increase`（入群）、`notice.group.member_decrease`（退群）、`notice.group.recall`（撤回）、`notice.group.poke`（戳一戳）、`notice.group.ban`（禁言）。`target` 是入群或退群的人；LINE 目前只提供 `actor`。平台没有上报的事件不会触发。
+
 ::: details Handler 的更多细节
 - 省略 `event` 时，目录名就是事件名；`handlers/<name>/` 只能是一级目录，所以监听 `message.receive` 这类带点的事件时必须显式声明 `event`。
 - `this.interaction` 用来向用户提问、确认或让其选择，与命令里的交互能力相同。Notice / Request 只有在有真实会话时才提供；SystemEvent 不提供。
@@ -164,7 +178,7 @@ export default handler({
   - Notice / Request 的 `conversation?`、`actor?`、`target?` 只在实际存在时提供；Request 的 `actor` 必有。SystemEvent 没有这三个字段。
 - `$client`、Request 的 `$approve()` / `$reject()` 只在本次处理期间有效，处理结束后失效。平台原始字段从 `metadata` 读取；需要平台 SDK 的强类型事件时，使用带 `adapter` 的原生事件 handler。
 - 适配器统一通过 `endpoint[endpointSpec].events` 上报事件，由运行时构造上面这些标准对象。
-- 单文件里写 `handler('on-join', 'notice.group.increase', fn)`，效果相同。
+- 单文件里写 `handler('on-join', 'notice.receive', fn)`，效果相同。
 :::
 
 ### components/：消息卡片
@@ -302,7 +316,7 @@ flowchart LR
 - `zhin.features` 可以省略：省略时按存在的约定目录推断 Feature 包（见 [definePlugin · 由约定目录推断 features](./define-plugin.md#infer-features)）。想固定 `api` 范围时再显式写。
 - `zhin.features` 里出现的包（以及省略时推断出的包），必须同时写在 `dependencies` / `peerDependencies` / `optionalDependencies` 之一，否则启动报 `PackageResolutionError`。
 - 子插件对 Stable Feature（command / middleware / component / handler）声明为**可选 peer**，由 Bot 统一提供，不要装进自己的 `dependencies`，避免出现两份。
-- `@zhin.js/adapter`、`@zhin.js/tool` 等按需放进 `dependencies` 或非可选 peer。
+- `@zhin.js/tool`、`@zhin.js/skill` 不随 `zhin.js` 安装，要写成**非可选 peer**（或放进 `dependencies`）。写成可选 peer 时没有人安装它，没装它的 Bot 会无法启动，`zhin plugin check` 会报错。`zhin new` 和 `zhin create` 生成的清单已按此处理。
 
 ::: details 完整的目录 ↔ Feature 对照表
 能力的完整 id 形如 `owner\0feature\0localName`（`\0` 分隔）。`target: server` 的模块在 Node 侧执行；`target: client` 的页面由构建产物在浏览器加载。

@@ -17,6 +17,8 @@ Edit a command file and there is no process restart, and messages being handled 
 | Have messages in flight during the switch | They finish on the old version; new messages use the new one |
 | Add or remove child plugins, or change the structure in `package.json#zhin` | Beyond what hot reload can safely handle — the CLI restarts the process |
 
+**Starting is different**: there is no previous generation to keep serving, so an error that belongs to one plugin leaves out that plugin and the rest starts, see [plugins that fail to start](../operations/production.md#plugin-quarantine).
+
 Plugin authors have one obligation: **resources acquired in `setup` (timers, connections, registrations) must be released through `context.lifecycle` or the function `setup` returns.** See [Why resources must be attached to lifecycle](#why-resources-must-be-attached-to-lifecycle).
 
 The rest of this page explains how the mechanism works, for readers who want the details or plan to contribute.

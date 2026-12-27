@@ -206,6 +206,7 @@ export function createTurnCompletionPort(input: {
     config,
     timers: host.config.providerTimers,
     onEvent: (event) => {
+      const provider = event.provider ?? input.providerAlias;
       if (event.type === 'timeout') {
         // Identifiers only: provider alias, model, purpose and turn; never request content or keys.
         logger.warn(formatCompact({
@@ -213,14 +214,14 @@ export function createTurnCompletionPort(input: {
           session: sessionId,
           turn: input.turnId,
           purpose: input.purpose ?? 'chat',
-          provider: input.providerAlias,
+          provider,
           model: event.model,
           phase: event.phase,
           timeout_ms: event.timeoutMs,
           attempt: event.attempt,
         }));
         noteTurnTrace(input.turnId, { kind: 'model_timeout', phase: event.phase, timeout_ms: event.timeoutMs,
-          attempt: event.attempt, provider: input.providerAlias, model: event.model });
+          attempt: event.attempt, provider, model: event.model });
         return;
       }
       const { type, error, ...fields } = event;
@@ -228,6 +229,7 @@ export function createTurnCompletionPort(input: {
         op: `provider_${type}`,
         session: sessionId,
         ...fields,
+        provider,
         error: truncatePreview(error, 200),
       }));
     },

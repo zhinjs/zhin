@@ -8,12 +8,13 @@ import {
 } from '@zhin.js/kernel';
 import { adapterFeatureId, isAdapterIndex } from '@zhin.js/adapter';
 import {
+  type CommandDispatchResult,
   type CommandMatchInput,
   type CommandSegment,
 } from '@zhin.js/command';
 import type { UserInteractionFactory } from '@zhin.js/im';
 import { formatCompact, getLogger, truncatePreview } from '@zhin.js/logger';
-import type { Message, MessageDispatchResult, SendContent } from './contracts.js';
+import { literalText, type Message, type MessageDispatchResult, type SendContent } from './contracts.js';
 import { commandMenuReply, renderCommandFeedback } from './command-feedback.js';
 import { gatedCommandIndex } from './feature-gate.js';
 import { isNonHumanOrigin } from './inbound-origin.js';
@@ -32,7 +33,10 @@ export interface MessageDispatchOutcome {
   readonly reply?: { readonly owner: PluginId; readonly content: SendContent };
 }
 
-function dispatchOutcome(result: MessageDispatchResult, replyOwner = result.owner): MessageDispatchOutcome {
+function dispatchOutcome(dispatched: CommandDispatchResult | MessageDispatchResult, replyOwner = dispatched.owner): MessageDispatchOutcome {
+  // A refusal (UserFacingError) or a menu error quotes user input: sent as written, never a template.
+  const result: MessageDispatchResult = 'literal' in dispatched && dispatched.literal && typeof dispatched.value === 'string'
+    ? Object.freeze({ ...dispatched, value: literalText(dispatched.value) }) : dispatched;
   return { dispatch: result, ...(result.value !== undefined && replyOwner
     ? { reply: { owner: replyOwner, content: result.value as SendContent } } : {}) };
 }

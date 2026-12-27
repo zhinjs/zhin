@@ -8,42 +8,11 @@ import { CommandIndex, commandFeatureId, isCommandIndex } from '@zhin.js/command
 import { HandlerIndex, handlerFeatureId, isHandlerIndex } from '@zhin.js/handler';
 import { MiddlewareIndex, middlewareFeatureId, isMiddlewareIndex } from '@zhin.js/middleware';
 import {
-  disabledFeatureOwners, resolveEndpointFeatureKey,
+  disabledFeatureOwners, featureKeyOf,
   type FeatureId, type PluginId, type RuntimeSnapshot,
 } from '@zhin.js/kernel';
 
-function record(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object';
-}
-
-interface FeatureInputEndpoint {
-  readonly id: string;
-  readonly endpointId?: string;
-  readonly conversation?: Readonly<{ kind?: unknown; id?: unknown }>;
-}
-
-function endpointOf(value: unknown): FeatureInputEndpoint | undefined {
-  if (!record(value)) return undefined;
-  const conversation = record(value.conversation) ? value.conversation : undefined;
-  const fromConversation = conversation && record(conversation.endpoint) ? conversation.endpoint.id : undefined;
-  const fromEvent = record(value.endpoint) ? value.endpoint.id : undefined;
-  const id = typeof fromConversation === 'string' ? fromConversation : typeof fromEvent === 'string' ? fromEvent : undefined;
-  if (id !== undefined) {
-    return { id, ...(typeof value.endpointId === 'string' ? { endpointId: value.endpointId } : {}),
-      // ADR 0055: inputs with a conversation resolve down to the conversation level.
-      ...(typeof fromConversation === 'string' && conversation ? { conversation: { kind: conversation.kind, id: conversation.id } } : {}) };
-  }
-  return 'payload' in value ? endpointOf(value.payload) : undefined;
-}
-
-/**
- * Resolution key of a message, side event or endpoint event: `<alias>/<endpointId>/<kind>:<id>`
- * with a conversation, `<alias>/<endpointId>` without one; undefined when unknown.
- */
-export function featureKeyOf(value: unknown, snapshot: RuntimeSnapshot): string | undefined {
-  const endpoint = endpointOf(value);
-  return endpoint ? resolveEndpointFeatureKey(snapshot, endpoint.id, endpoint.endpointId, endpoint.conversation) : undefined;
-}
+export { featureKeyOf };
 
 /** Plugin owners switched off for this input's endpoint in `snapshot`. */
 export function disabledOwnersOf(value: unknown, snapshot: RuntimeSnapshot): ReadonlySet<PluginId> {

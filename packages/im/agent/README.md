@@ -208,9 +208,11 @@ import { SessionSystem } from '@zhin.js/agent/session'
 ## 安装
 
 ```bash
-pnpm add @zhin.js/agent zod ai
+pnpm add @zhin.js/agent @zhin.js/tool zod ai
 pnpm add @ai-sdk/openai   # 示例：按厂商安装 provider SDK
 ```
+
+脚手架生成的项目是 pnpm 工作区，两条命令都要加 `-w`。安装后还要在 `package.json#zhin.features` 声明 `@zhin.js/tool`，并在配置里打开 `ai.enabled`，完整步骤见[手动安装](https://zhin.js.org/ai/#manual-install)；用 `npx zhin setup --ai` 可以自动完成。
 
 仅 IM、不需要 Agent 时可只装 `zhin.js`（见 ADR 0019）。
 

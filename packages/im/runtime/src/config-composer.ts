@@ -1,5 +1,5 @@
 import {
-  FEATURE_OVERRIDES_KEY, escapeJsonPointerSegment, readPluginConfigBlock,
+  FEATURE_OVERRIDES_KEY, attributePluginFailure, childPluginId, escapeJsonPointerSegment, readPluginConfigBlock, rootPluginId,
   type RuntimeConfigDocument, type PluginId,
 } from '@zhin.js/kernel';
 import {
@@ -15,7 +15,7 @@ import { readPluginConfigSchema } from './plugin-config-schema.js';
 import { CONFIG_SECRET_KEYWORD } from './config-secrets.js';
 import { canValidateNatively, validateConfigNatively } from './lite-config-validator.js';
 import type { ModuleRuntime } from './module-runtime.js';
-import { readApplicationPluginDeclaration } from './application-plugin-declaration.js';
+import { readApplicationPluginDeclaration, type ApplicationPluginDeclaration } from './application-plugin-declaration.js';
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -96,7 +96,9 @@ export class ConfigComposer {
     if (this.inactivePluginInstanceKeys.length > 0) {
       throw new TypeError('Legacy disabled Plugin state must move to disable_plugins; see docs/migrations/plugin-instance-declarations.md');
     }
-    const enabledKeys = new Set(declaration.instances.filter(instance => instance.enabled).map(instance => instance.instanceKey));
+    // A quarantined Plugin (ADR 0072) is not composed, so its block is not validated either.
+    const enabledKeys = new Set(declaration.instances.filter(instance => instance.enabled && !graph.quarantined?.has(instance.instanceKey))
+      .map(instance => instance.instanceKey));
     if (enabledKeys.size !== graph.root.children.length
       || graph.root.children.some(child => !enabledKeys.has(child.instanceKey))) {
       throw new TypeError('Compose configuration against its candidate application graph before loading Plugin schemas');
@@ -107,10 +109,13 @@ export class ConfigComposer {
     const rootOwn = await readOwnSchema(graph.root, this.modules, this.validatedSchemas);
     ownSchemas.set(graph.root.id, rootOwn);
     const childSchemas = await Promise.all(
-      graph.root.children.map(async (child) => [
-        child.instanceKey,
-        await composeNode(child, ownSchemas, this.modules, this.validatedSchemas),
-      ] as const),
+      graph.root.children.map(async (child) => {
+        try {
+          return [child.instanceKey, await composeNode(child, ownSchemas, this.modules, this.validatedSchemas)] as const;
+        } catch (error) {
+          throw attributePluginFailure(error, { owner: child.id, stage: 'config', packageName: child.package.name });
+        }
+      }),
     );
     const childSchemaByKey = new Map(childSchemas);
     // Host-level keys (`http`, `database`, `ai`, `mcp`, `a2a`, `speech`,
@@ -128,8 +133,8 @@ export class ConfigComposer {
         disable_plugins: { type: 'array', items: { type: 'string' }, default: [] },
         ...Object.fromEntries(declaration.instances.map(instance => {
           const schema = childSchemaByKey.get(instance.instanceKey);
-          if (instance.enabled && !schema) throw new TypeError(`Candidate graph is missing enabled Plugin ${instance.instanceKey}`);
-          return [instance.instanceKey, instance.enabled && schema ? withDefault(schema) : { type: 'object' }];
+          if (enabledKeys.has(instance.instanceKey) && !schema) throw new TypeError(`Candidate graph is missing enabled Plugin ${instance.instanceKey}`);
+          return [instance.instanceKey, schema ? withDefault(schema) : { type: 'object' }];
         })),
       },
     });
@@ -138,16 +143,18 @@ export class ConfigComposer {
     if (canValidateNatively(effectiveSchema)) {
       const errors = validateConfigNatively(effectiveSchema, document);
       if (errors.length > 0) {
-        throw new ConfigValidationError(formatErrors(errors), source);
+        throw attributeConfigFailure(new ConfigValidationError(formatErrors(errors), source), errors, declaration);
       }
     } else {
       const ajv = configurationValidator();
       const validate = ajv.compile(effectiveSchema);
       if (!validate(document)) {
-        throw new ConfigValidationError(formatErrors(validate.errors ?? []), source);
+        const errors = validate.errors ?? [];
+        throw attributeConfigFailure(new ConfigValidationError(formatErrors(errors), source), errors, declaration);
       }
     }
     const overrideIssues: string[] = [];
+    const overrideErrors: Array<{ instancePath: string }> = [];
     const warnings: FeatureOverrideWarning[] = [];
     for (const node of descendants(graph.root)) {
       const path = String(node.id).split('/').slice(1);
@@ -156,10 +163,11 @@ export class ConfigComposer {
       const pointer = `/${path.map(escapeJsonPointerSegment).join('/')}`;
       for (const issue of validateFeatureOverrides(requireOwnSchema(ownSchemas, node.id), block)) {
         overrideIssues.push(`${pointer}${issue.path} ${issue.message}`);
+        overrideErrors.push({ instancePath: pointer });
       }
       warnings.push(...collectFeatureOverrideWarnings(document, path.join('/'), block[FEATURE_OVERRIDES_KEY]));
     }
-    if (overrideIssues.length) throw new ConfigValidationError(overrideIssues, source);
+    if (overrideIssues.length) throw attributeConfigFailure(new ConfigValidationError(overrideIssues, source), overrideErrors, declaration);
     // Globally disabled instances are not composed, but their stored switches are still reported.
     for (const instance of declaration.instances.filter(item => !item.enabled)) {
       const block = document[instance.instanceKey];
@@ -191,6 +199,27 @@ export class ConfigComposer {
       warnings: Object.freeze(warnings),
     });
   }
+}
+
+/**
+ * A configuration error belongs to a Plugin instance only when every issue lies in Plugin blocks;
+ * a Host issue (`http`, `database`, …) is the operator's to fix. With several broken blocks the
+ * first one is named: the others are reported in the message.
+ */
+function attributeConfigFailure(
+  error: ConfigValidationError,
+  issues: readonly Readonly<{ instancePath: string }>[],
+  declaration: ApplicationPluginDeclaration,
+): unknown {
+  const owners = issues.map((issue) => {
+    const key = issue.instancePath.split('/')[1];
+    return declaration.instances.find((instance) => instance.instanceKey === key);
+  });
+  const first = owners[0];
+  if (!first || owners.some((owner) => !owner)) return error;
+  return attributePluginFailure(error, {
+    owner: childPluginId(rootPluginId(), first.instanceKey), stage: 'config', packageName: first.package,
+  });
 }
 
 function descendants(node: PluginGraphNode): readonly PluginGraphNode[] {
@@ -282,7 +311,16 @@ async function readOwnSchema(node: PluginGraphNode, modules?: Pick<ModuleRuntime
     return schema;
   }
   const file = `${node.package.name} config`;
-  const value: unknown = await readPluginConfigSchema(node.package, modules)
+  const value: unknown = await readPluginConfigSchema(node.package, modules && {
+    // Composition is the first to run the entry module: an error it throws is a load failure.
+    load: async (source) => {
+      try {
+        return await modules.load(source);
+      } catch (error) {
+        throw attributePluginFailure(error, { owner: node.id, stage: 'load', packageName: node.package.name });
+      }
+    },
+  })
     ?? { type: 'object', additionalProperties: false, properties: {} };
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError(`${file} must contain a JSON Schema object`);

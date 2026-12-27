@@ -1,6 +1,6 @@
 import type { AssistantEventResult } from './event-types.js';
 import type { JobNotify, ScheduleJob, ScheduleJobUpdate } from './types.js';
-import type { UnschedulableJob } from './timer-scheduler.js';
+import type { ScheduleDryRunResult, UnschedulableJob } from './timer-scheduler.js';
 
 export type AssistantScheduleJobInput = Omit<
   ScheduleJob,
@@ -47,5 +47,7 @@ export interface AssistantRuntimeHandle {
     update?(id: string, update: ScheduleJobUpdate): Promise<ScheduleJob | null>;
     /** Triggers an immediate one-off run of a job without disturbing its recurring schedule. */
     runNow?(id: string): Promise<{ ok: boolean; runId?: string; error?: string }>;
+    /** Executes a non-mutating, non-delivering dry-run preview of a job. */
+    dryRun?(id: string): Promise<ScheduleDryRunResult>;
   };
 }

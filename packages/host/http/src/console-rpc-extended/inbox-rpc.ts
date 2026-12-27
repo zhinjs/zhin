@@ -1,4 +1,6 @@
 import type { ConsoleRpcExtendedCtx, EndpointManagementPort, ExtendedRpcResult, InboxModel, InboxSelection } from './contracts.js';
+import { formatCompact, getLogger } from '@zhin.js/logger';
+import { isDatabaseBusyError, rpcFailure } from '../database-busy.js';
 import {
   boundedIntegerField, boolField, errorMessage, numArrayField, numField, optionalNum,
   strField, withLiveEndpoint,
@@ -15,6 +17,8 @@ const MAX_REACTION_ACTORS = 20;
 const MAX_INBOX_OFFSET = 10_000;
 const CONSUMED_NOT_WIRED =
   '收件箱已读标记未接线：unified_inbox_request/notice 表未注册或 DatabaseHost 未启动';
+
+const logger = getLogger('console');
 
 function getInboxModel(ctx: ConsoleRpcExtendedCtx, table: string): InboxModel | undefined {
   const model = ctx.databaseHost?.models?.get(table) as InboxModel | undefined;
@@ -56,7 +60,9 @@ async function readInboxRows(
     }
     const rows = await selection;
     return { rows: Array.isArray(rows) ? rows : [], enabled: true, offsetApplied };
-  } catch {
+  } catch (error) {
+    // 数据库忙不是「收件箱未启用」：交给 RPC 路由回 503 database_busy。
+    if (isDatabaseBusyError(error)) throw error;
     // 表未创建 / 方言未启动等场景降级为空，不向上抛。
     return { rows: [], enabled: false, offsetApplied: false };
   }
@@ -590,7 +596,7 @@ export async function markInboxConsumed(
     }
     return { data: { success: true, updated: ids.length } };
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }
 
@@ -623,9 +629,14 @@ export async function actOnRequest(
     else await management.rejectRequest!({ requestId, reason: extra || undefined });
     const model = getInboxModel(ctx, TABLE_REQUEST);
     if (model && typeof model.update === 'function') {
-      await model.update({resolved: 1, resolved_at: Date.now()}).where({
-        adapter, endpoint_id: endpointKey, platform_request_id: requestId,
-      });
+      try {
+        await model.update({resolved: 1, resolved_at: Date.now()}).where({
+          adapter, endpoint_id: endpointKey, platform_request_id: requestId,
+        });
+      } catch (error) {
+        // The platform already accepted the decision: a failed inbox write must not report it as undone.
+        logger.warn(formatCompact({ op: 'console_request_resolve_failed', adapter, endpoint: endpointKey, error: errorMessage(error) }));
+      }
     }
     return { data: { success: true } };
   });

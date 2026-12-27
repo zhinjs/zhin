@@ -48,6 +48,12 @@
     "categoryCountTotal": "{count} categories · total {amount}",
     "emptyList": "🧾 {period}: no entries ({range}).",
     "listHeader": "🧾 {period} entries ({range})",
-    "more": "… {count} more entries not shown"
+    "more": "… {count} more entries not shown",
+    "cardTotalLabel": "Total",
+    "cardCountLabel": "Entries",
+    "cardAvgLabel": "Avg / Entry",
+    "cardCategorySection": "By Category",
+    "cardCountUnit": "{count} entries",
+    "cardBarValue": "{amount} ({share}%)"
   }
 }

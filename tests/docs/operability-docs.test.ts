@@ -69,10 +69,11 @@ describe('product documentation operability', () => {
       path.join(repoRoot, 'docs/snippets/production/zhin.config.yml'),
     ).read();
     const config = snapshot.document;
-    expect(Object.keys(config).sort()).toEqual(['database', 'http', 'log_level', 'plugins']);
+    expect(Object.keys(config).sort()).toEqual(['configVersion', 'http', 'log_level', 'plugins', 'sandbox']);
     expect(config).toMatchObject({
-      http: { host: '127.0.0.1', port: 8068 },
-      database: { dialect: 'sqlite', filename: './data/bot.db' },
+      configVersion: 2,
+      http: { host: '127.0.0.1', port: 8068, trustProxy: ['loopback'] },
+      plugins: { sandbox: '@zhin.js/adapter-sandbox' },
     });
 
     const nodeRequirements = read('packages/im/kernel/src/js-runtime/adapters/node.ts');

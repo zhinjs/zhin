@@ -207,7 +207,9 @@ export default command({
 });
 ```
 
-不满足时走命令的拒绝回复：`platform:*` / `bot:*` 条件会说明缺哪一项（如「无法执行此指令。机器人不是本群管理员（或无法确认其身份）。」），zhin 角色条件说明角色从哪里来（「没有权限执行此指令。此功能需要 zhin 角色。请联系本机器人的主人授予，或由主人在 Console「聊天角色」页授予。」，平台群主 / 管理员另说明平台身份不等于 zhin 角色；不点名缺哪个角色或谁持有），`owner@global` 说明需要全局聊天主人以及去哪里授予（与 `restart` / `config` 内部校验同一段文案，`describeGlobalOwnerRequired()`；其中的 `绑定 <码>` 不需要命令前缀，与 `认领 <码>` 相同），`private()` 提示「此指令只能在私聊中使用，请私聊机器人发送。」，其余会话条件保持通用的「没有权限执行此指令。」。这些文案只有一处来源：`@zhin.js/permission` 的 `describeCommandDenial()`；订阅类命令用 `canManageConversation()` 判定时，拒绝回复用 `describeConversationManagerDenial()`（`zhin.js/command`）。
+不满足时，私聊会收到拒绝回复。**在群聊和频道里，如果没满足的是对发言者的要求（zhin 角色、平台身份、指定用户），机器人不回复**，只在日志记 `permission_denied`；调试「发了命令没反应」时先看这里。
+
+回复内容：`platform:*` / `bot:*` 条件会说明缺哪一项（如「无法执行此指令。机器人不是本群管理员（或无法确认其身份）。」），zhin 角色条件说明角色从哪里来（「没有权限执行此指令。此功能需要 zhin 角色。请联系本机器人的主人授予，或由主人在 Console「聊天角色」页授予。」，平台群主 / 管理员另说明平台身份不等于 zhin 角色；不点名缺哪个角色或谁持有），`owner@global` 说明需要全局聊天主人以及去哪里授予（与 `restart` / `config` 内部校验同一段文案，`describeGlobalOwnerRequired()`；其中的 `绑定 <码>` 不需要命令前缀，与 `认领 <码>` 相同），`private()` 提示「此指令只能在私聊中使用，请私聊机器人发送。」，其余会话条件保持通用的「没有权限执行此指令。」。这些文案只有一处来源：`@zhin.js/permission` 的 `describeCommandDenial()`；订阅类命令用 `canManageConversation()` 判定时，拒绝回复用 `describeConversationManagerDenial()`（`zhin.js/command`）。
 
 角色来自当前真实消息（Runtime 写入的 `sender.chatRole`），授予记录存在项目数据库：在 Console 对象页的「角色」页签或聊天命令 `角色 授予` 中管理。平台群主 / 管理员**不会**自动成为 zhin 角色——管 zhin 功能的命令写 `admin` / `owner`，管平台功能的命令写 `platform:*`。详见[聊天角色](../concepts/chat-roles.md)；旧写法 `role(master)`、`scene_admin`、`platform(adapter,perm)` 的对照见[升级到聊天角色](../migrations/chat-roles.md#permits)。
 
@@ -525,18 +527,27 @@ qq:
 
 ### 查看已加载的指令菜单 {#menu}
 
-菜单只列出当前发送者在本会话可用的命令（按 `permit` 与 `adapter` 过滤）。启用 Command Feature 后，内置菜单开箱即响应 **`菜单`**、**`帮助`**、**`help`**、**`menu`**（以及带前缀的 `/help`、`/menu` 或 `@Bot 菜单`），不需要另装帮助插件。当命令总数 **≤ 8** 时，首页会自动扁平化展示根命令，方便一眼看完；超过 8 条时按插件分层分页展示。当前账号配置了 `commandPrefix: '/'` 时，也可以加 `/` 发送：
+菜单只列出当前发送者在本会话可用的命令（按 `permit` 与 `adapter` 过滤）。启用 Command Feature 后，内置菜单开箱即响应 **`菜单`**、**`帮助`**、**`help`**、**`menu`**（以及带前缀的 `/help`、`/menu` 或 `@Bot 菜单`），不需要另装帮助插件。可用命令总数 **≤ 8** 时，首页直接列出全部命令；超过 8 条时按插件分类展示（游戏、娱乐互动、群组运营、资讯订阅、实用工具……），每个插件给出最多 4 个能直接发送的词。当前账号配置了 `commandPrefix: '/'` 时，也可以加 `/` 发送：
 
 | 消息（无前缀时） | 返回内容 |
 | --- | --- |
-| `菜单` / `帮助` / `help` / `menu` | 根插件的指令、说明和直接子插件列表（总数 ≤ 8 时自动展开根指令） |
-| `菜单 rss` | 实例键为 `rss` 的插件所拥有的指令和直接子插件 |
-| `菜单 foo.bar` | 嵌套插件 `foo` 下的 `bar` 的指令和子插件 |
+| `菜单` / `帮助` / `help` / `menu` | 根插件的指令，和按分类列出的插件（总数 ≤ 8 时直接列出全部指令） |
+| `菜单 石头剪刀布` | 这个插件的全部指令和子插件；插件名可以是任一语言的显示名、实例键，或名字的一部分 |
+| `菜单 游戏` | 一个分类下的插件（`菜单 小游戏` 也能找到） |
+| `菜单 foo.bar` | 按实例键打开嵌套插件 `foo` 下的 `bar` |
 | `菜单 --page 2` | 根菜单的第 2 页 |
 | `菜单 rss --page 2` | `rss` 实例菜单的第 2 页 |
 | `remind --help` | 某条命令的参数、选项和用法；不会执行该命令 |
 
-这里的插件名是**实例键**，不是 npm 包名；先发 `菜单`，再按返回的子插件列表继续查看。子插件列表只含子树里有你可用指令的插件，适配器和没有指令的服务插件不列出（仍可用 `菜单 <实例键>` 直接查看）。根菜单标题用项目的显示名（`metadata.displayName`），没有时显示「指令菜单」。
+插件的名字和分类来自插件包 `package.json#zhin.metadata` 的 `displayNameI18n` 与 `category`；没有名字时显示实例键，没有分类时归「其他」。插件列表只含子树里有你可用指令的插件，适配器和没有指令的服务插件不列出（仍可用 `菜单 <实例键>` 直接查看）。根菜单标题用项目的显示名（`metadata.displayName`），没有时显示「指令菜单」。
+
+指令作者可以让菜单更好用：
+
+- 用 `alias` 加 `preferredAliasI18n: { 'zh-CN': '天气' }` 声明中文说法，中文菜单优先展示它；必填参数显示为 `…`，可选参数不显示。
+- `menu: 'private'`：只在私聊的菜单里列出，适合重启、绑定这类维护指令。
+- `menu: 'detail'`：不作为首页的示例，只在这个插件自己的页面末尾列出，适合只有管理员用得上的指令。
+
+`menu` 只影响展示，不影响谁能执行；限制执行用 `permit`。
 
 可以在项目根 `zhin.config.yml` 的顶层自定义菜单主关键词（与 `plugins` 同级）：
 
@@ -557,7 +568,7 @@ commandSuggestion: false            # 关闭
 
 安装 `@zhin.js/components` 与 `@pixel.js/shotium` 后，菜单通过统一发送链输出 HTML 样式卡片：图片平台渲染为菜单图，原生 HTML 平台遵循自身声明的策略。渲染失败、平台要求纯文本或不能接收生成的图片时，保留原菜单文本；未安装渲染器时仍返回文本。插件浏览、命令前缀和自定义关键词保持一致。
 
-每页最多 **30 项**，指令与子插件合计。菜单显示总数、当前页和可以直接发送的上一页／下一页消息，沿用当前前缀和关键词。文本降级也只返回同一页，不会一次发送所有分页。页码必须为正整数；超出范围时提示实际总页数。图片中的长名称和说明最多显示两行，完整的指令声明仍可通过 `--help` 查看。
+每页最多 **50 条指令和 50 个插件**。菜单显示总数、当前页和可以直接发送的上一页／下一页消息，沿用当前前缀和关键词。文本降级也只返回同一页，不会一次发送所有分页。页码必须为正整数；超出范围时提示实际总页数。图片中的长说明最多显示三行，完整的指令声明仍可通过 `--help` 查看。
 
 当端点同时声明支持**原生 Markdown 和原生按钮**时，多页菜单还会附上 Markdown 页码和“上一页 / 下一页”按钮：第一页禁用上一页，最后一页禁用下一页，只有一页时不显示翻页控件。点击后通过统一回复链发送目标页，保留自定义关键词、前缀和插件路径；回调只在原会话和当前 generation 内有效，过期或旧代按钮不能调用旧处理器。缺少任意一项能力的端点继续使用文本导航。Telegram 的禁用按钮映射需要 Bot API 10.3+，见 [DisabledButton](https://core.telegram.org/bots/api#disabledbutton)。
 
@@ -648,7 +659,7 @@ Session 是当前操作的只读视图。账号停止或重连会取消它的 `s
 | `options` | 声明的选项；未设置且无默认值时为 `undefined` |
 | `args` | 匹配命令名之后剩余的词（按空白切分） |
 | `segments` | 剩余的消息段，保留图片、@ 等非文本内容 |
-| `config` | 本插件的配置 |
+| `config` | 本插件在消息所在会话的[有效配置](./define-plugin.md#layered-config) |
 | `input` | 触发命令的消息；由 Host 或程序调用时可能不存在 |
 | `session` | 绑定的单次平台操作视图（含 `adapter`、`endpoint`、`scene`、`sender`、`event`、`reply`） |
 | `$client` | 声明 `adapter` 后，对应平台的强类型原生 Endpoint 客户端 |
@@ -657,7 +668,7 @@ Session 是当前操作的只读视图。账号停止或重连会取消它的 `s
 | `confirm(question, options?)` | 快捷确认追问，返回 `boolean`；超时 / 取消 / 无交互宿主时返回 `undefined` |
 | `choose(question, choices, options?)` | 快捷单选追问，支持字符串或 `{ label, value }`；超时 / 取消 / 无交互宿主时返回 `undefined` |
 | `reply(content)` | 通过当前消息回复（优先 `$replyFrom`，回退 `$reply`），仅在无入站消息时返回 `undefined`，发送失败仍会抛错 |
-| `adapter` | 适配器实例 id，如 `root/icqq` |
+| `adapter` | 适配器类型名，如 `icqq`、`onebot11`，与 `plugins` 里起的实例名无关 |
 | `endpoint` | 账号 / 连接名 |
 | `scene` | `{ id, type, name? }`：群、私聊或频道 |
 | `sender` | `{ id, name?, role: string[] }`：发送者及其角色 |

@@ -45,6 +45,23 @@ describe('testing fakes', () => {
     expect(createFakePlugin({ config: { limit: 3 } }).context.configFor('a')).toEqual({ limit: 3 });
     expect(createFakePlugin().context.isEnabledFor('a')).toBe(true);
   });
+  it('runs database transactions one after another and undoes a failed one', async () => {
+    const { context } = createFakePlugin();
+    const db = context.resources.use(databaseHostToken);
+    db.define('scores', { user: { type: 'text' }, points: { type: 'integer' } });
+    await db.models.get('scores')!.insert({ user: 'a', points: 1 });
+    const add = () => db.transaction(async (tx) => {
+      const [row] = await tx.model('scores').select('points').where({ user: 'a' });
+      await tx.model('scores').update({ points: Number(row!.points) + 1 }).where({ user: 'a' });
+    });
+    await Promise.all([add(), add()]);
+    await expect(db.transaction(async (tx) => {
+      await tx.model('scores').update({ points: 99 }).where({ user: 'a' });
+      await tx.model('scores').insert({ user: 'b', points: 5 });
+      throw new Error('stop');
+    })).rejects.toThrow('stop');
+    expect(await db.models.get('scores')!.select('user', 'points')).toEqual([{ user: 'a', points: 3 }]);
+  });
   it('does not manufacture an operation Session for direct fake runners', async () => {
     const fake = createFakePlugin();
     expect(createCommandContext(fake).session).toBeUndefined();

@@ -115,7 +115,7 @@ https://console.zhin.dev/?apiBaseUrl=https%3A%2F%2Fdemo-api.example.org
 - [ ] **初始化之后再公开**：先创建所有者再开放端口；初始化完成后 `http.token` 在所有接口上失效。初始化令牌用随机值，不要写进公开的 README、镜像或演示页面。
 - [ ] **反向代理**：Host 绑定 `127.0.0.1`，由 nginx / Caddy / Cloudflare Tunnel 提供 HTTPS；保留 `Authorization` 头、SSE 流式响应（不要缓存 `/api/events`）与 WebSocket Upgrade。
 - [ ] **限速**：网关自带登录限速（同一 IP 与用户名 15 分钟内 5 次失败后指数退避，返回 `429`）。默认不读取 `X-Forwarded-For`，经代理进来的请求共用代理的地址——登录限速会对所有访客一起生效，审计里的 IP 也是代理地址。设置 `http.trustProxy`（如 `[loopback]`，见[生产部署](./production.md#_2-网络与鉴权)）后网关按受信任代理的转发头取客户端地址；同时仍在反向代理上按客户端 IP 给 `/api/auth/login` 与 `/api/*` 加限速，日志里保留真实 IP。
-- [ ] **反向 WebSocket 配 `access_token`**：演示里用到 OneBot / NapCat / Milky 的反向 WebSocket 时必须配 `access_token`。没配时网关只接受回环连接，而经同机反向代理进来的连接看起来正是回环。
+- [ ] **反向 WebSocket 配 `access_token`**：演示里用到 OneBot / NapCat / Milky 的反向 WebSocket 时必须配 `access_token`。没配时网关只接受回环连接：带转发头的代理请求会被拒绝，没加转发头的同机代理则会被当成本机连接放行。
 - [ ] **CORS 只列需要的源**：`http.corsOrigins` 只写演示 Console 的域名（`console.zhin.dev` 自动并入）。
 - [ ] **只暴露需要的路由**：在反向代理上只转发 `/api/*`、`/pub/*` 与演示需要的页面 / WebSocket，其余返回 404。
 - [ ] **定期重置与轮换**：按计划恢复干净快照、轮换演示密码，并检查审计日志里的异常拒绝。

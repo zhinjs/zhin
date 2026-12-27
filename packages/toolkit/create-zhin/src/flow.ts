@@ -61,8 +61,8 @@ export function databaseDefaults(dialect: DatabaseConfig['dialect']): DatabaseCo
 }
 
 /** Non-interactive `--adapter <name>` (shared with `zhin setup --adapter`). */
-export function buildAdapterSetup(values: readonly string[], locale: Locale): Promise<AdapterSetupResult> {
-  return buildDefaultAdapterSetup(values, locale);
+export function buildAdapterSetup(values: readonly string[], locale: Locale, options: { readonly yes?: boolean } = {}): Promise<AdapterSetupResult> {
+  return buildDefaultAdapterSetup(values, locale, options);
 }
 
 export interface ResolvedCreate {
@@ -125,7 +125,7 @@ export async function resolveCreateOptions(
 
   if (args.adapters === 'interactive') options.adapters = await deps.configureAdapters(locale);
   // The Sandbox needs no credentials and is where the first message is sent, so it is there unless --adapter picks others.
-  else options.adapters = await buildAdapterSetup(args.adapters?.length ? args.adapters : ['sandbox'], locale);
+  else options.adapters = await buildAdapterSetup(args.adapters?.length ? args.adapters : ['sandbox'], locale, { yes: args.yes });
 
   if (args.ai) options.ai = await deps.configureAI(locale);
 

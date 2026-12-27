@@ -9,7 +9,7 @@ import {
   type GridCell,
 } from '@zhin.js/plugin-game-hub/kit';
 import {
-  asciiBoard,
+  textBoard,
   cellLabel,
   type Board,
   type Cell,
@@ -36,17 +36,6 @@ function boardToCells(board: Board, highlight?: number[]): GridCell<Cell>[] {
   }));
 }
 
-/** 井字棋 ASCII 棋盘渲染器（适配 GridCell） */
-function renderTttAscii(
-  cells: GridCell<Cell>[],
-  rows: number,
-  cols: number,
-  highlight?: number[],
-): string {
-  const board = cells.map((c) => c.state);
-  return asciiBoard(board as Board, highlight);
-}
-
 export function buildBoardInteractive(options: {
   locale?: Locale;
   sessionId: string;
@@ -69,7 +58,7 @@ export function buildBoardInteractive(options: {
     // 进行中：明说回复 1–9 按棋盘位置落子（#1250 game-button-label-text-not-accepted）。
     statusLine: terminal ? statusLine : `${statusLine}\n${messages(options.locale)('text1')}`,
     terminal,
-    renderAscii: renderTttAscii,
+    renderAscii: cells => textBoard(cells.map(cell => cell.state) as Board, !terminal),
     highlight,
     numbering: 'position',
     replyHint: terminal ? 'ordinal-or-label' : false,

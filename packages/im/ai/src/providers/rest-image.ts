@@ -59,11 +59,11 @@ export function restImageExecution(input: ProviderCreateExecutionOptions<Standar
     let base64: unknown;
     if (configuration.protocol === 'minimax') {
       const record = value as { base_resp?: { status_code?: number }; data?: { image_base64?: unknown[] } };
-      if (record.base_resp?.status_code) throw new ProviderProtocolError('invalid-response');
+      if (record.base_resp?.status_code) throw new ProviderProtocolError('invalid-response', undefined, true);
       base64 = record.data?.image_base64?.[0];
     } else {
       const record = value as { success?: boolean; result?: { image?: unknown } };
-      if (record.success === false) throw new ProviderProtocolError('invalid-response');
+      if (record.success === false) throw new ProviderProtocolError('invalid-response', undefined, true);
       base64 = record.result?.image;
     }
     if (typeof base64 !== 'string' || !base64) throw new ProviderProtocolError('invalid-response');

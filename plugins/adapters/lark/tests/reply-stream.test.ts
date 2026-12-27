@@ -4,9 +4,10 @@ import { createHttpHost } from '@zhin.js/http/node';
 import { LarkEndpoint } from '../src/endpoint.js';
 import { resolveLarkConfig } from '../src/protocol.js';
 import type { EndpointStreamRequest } from 'zhin.js/adapter';
+import { refusedFetch } from '../../test-utils/connection-failure.js';
 import { coreReplyFixture } from '../../test-utils/reply-stream.js';
 
-async function setup(streaming?: boolean, fail?: 'card' | 'message' | 'card-capacity' | 'settings') {
+async function setup(streaming?: boolean, fail?: 'card' | 'message' | 'card-capacity' | 'settings', connectionLost: () => Promise<never> = async () => { throw new Error('connection lost'); }) {
   const calls: { path: string; method: string; body: Record<string, unknown> }[] = [];
   let cardCount = 0, messageCount = 0;
   const fetch = vi.fn(async (url: string, init?: { method?: string; body?: unknown }) => {
@@ -15,7 +16,7 @@ async function setup(streaming?: boolean, fail?: 'card' | 'message' | 'card-capa
     calls.push({ path, method: init?.method ?? 'GET', body: JSON.parse(String(init?.body)) });
     if (fail === 'card-capacity' && path.endsWith('/cards')) return new Response(JSON.stringify({ code: 200860 }), { status: 400 });
     if (fail === 'card' && path.endsWith('/cards') || fail === 'message' && path.includes('/im/v1/messages')
-      || fail === 'settings' && path.endsWith('/settings')) throw new Error('connection lost');
+      || fail === 'settings' && path.endsWith('/settings')) return connectionLost();
     return new Response(JSON.stringify({ code: 0, data: path.endsWith('/cards') ? { card_id: `card-${++cardCount}` }
       : path.includes('/im/v1/messages') ? { message_id: `om-${++messageCount}` } : {} }));
   });
@@ -225,4 +226,14 @@ it('keeps initial capacity rejection and a manually closed stream distinct from 
     await expect(stream.finish('confirmed tail')).rejects.toMatchObject({ disposition: 'rejected' });
     expect(closed.fetch).toHaveBeenCalledTimes(count);
   } finally { await closed.close(); }
+});
+
+it.each([['card', { code: 'endpoint_disconnected', disposition: 'not_sent' }], ['message', { code: 'endpoint_disconnected', disposition: 'not_sent' }],
+  ['settings', { disposition: 'unknown' }]] as const)('reports an unreachable platform at the %s step by whether the card was already in the chat', async (step, outcome) => {
+  const s = await setup(true, step, refusedFetch);
+  try {
+    const stream = s.lease.streaming!.open(s.request)!;
+    const reply = async () => { await stream.write('first'); await stream.finish('first'); };
+    await expect(reply()).rejects.toMatchObject(outcome);
+  } finally { await s.close(); }
 });

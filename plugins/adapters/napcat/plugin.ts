@@ -3,6 +3,7 @@ import { createNapcatConsoleRpc } from './src/console.js';
 
 export default definePlugin({
   name: 'napcat',
+  messageTemplates: false,
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
   setup(context) {
     return {

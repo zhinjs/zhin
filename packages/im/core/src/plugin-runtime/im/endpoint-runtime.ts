@@ -31,7 +31,7 @@ import {
   type EndpointFetchedMedia,
   type EndpointLoginControl,
 } from '@zhin.js/adapter';
-import type { LoginFlowSnapshot } from '../../built/login-assist.js';
+import type { LoginFlowSnapshot, LoginFlowState } from '../../built/login-assist.js';
 import { normalizeDeliveryTarget, type DeliveryTarget, type CapabilityId, type PluginId, type RuntimeSnapshot, type SnapshotLease, type Locale } from '@zhin.js/kernel';
 import {
   EndpointDeliveryError,
@@ -83,6 +83,8 @@ export interface EndpointRuntimeSummary {
   readonly lastError?: EndpointRuntimeFailure;
   /** ADR 0058: an unfinished login flow of this Endpoint waits for a person. */
   readonly pendingLogin: boolean;
+  /** ADR 0058: latest interactive login flow state of this Endpoint, when any. */
+  readonly loginFlowState?: LoginFlowState;
   /** ADR 0058: where the unfinished login flow is (1-based step of the timeline). */
   readonly loginStep?: Readonly<{ index: number; total: number; title: string }>;
   /** ADR 0058: the Adapter's login declaration (absent = no Console login actions). */
@@ -132,6 +134,10 @@ export interface EndpointLoginAccess {
 export type EndpointRuntimeDetail = Omit<EndpointRuntimeSummary, 'id' | 'owner'>;
 
 export interface RuntimeEndpointSendInput {
+  /** The author of the content; defaults to the plugin that owns the endpoint. */
+  readonly requester?: PluginId;
+  /** See {@link SendRequest.operatorTemplate}. */
+  readonly operatorTemplate?: boolean;
   readonly locale?: Locale;
   readonly adapter: string;
   readonly endpointKey: string;
@@ -436,7 +442,7 @@ export class EndpointRuntime {
       const index = requireAdapters(lease.value);
       const resolved = index.resolve(input.adapter, input.endpointKey);
       if (!resolved) throw new Error('endpoint not found');
-      const requester = index.owner(resolved);
+      const requester = input.requester ?? index.owner(resolved);
       const conversation: ConversationRef = {
         ...input.conversation,
         endpoint: { id: String(resolved), adapter: index.clientAdapter(resolved) },
@@ -446,6 +452,7 @@ export class EndpointRuntime {
         conversation,
         requester,
         locale: input.locale,
+        ...(input.operatorTemplate ? { operatorTemplate: true } : {}),
         content: input.replyTo ? withQuoteReply(index, resolved, conversation, content, input.replyTo) : content,
       }, lease.value);
       return requireSentReceipt(result);
@@ -910,13 +917,21 @@ function loginFlowOf(
       && (item.endpointKey === row.name || item.endpointKey === String(row.id)));
 }
 
-/** A starting account whose login flow is active waits for a person, not for the platform. */
+/**
+ * A starting account whose login flow is active waits for a person, not for the platform.
+ * An offline account whose login flow failed or expired is no longer reconnecting or starting.
+ */
 function runtimePhase(
   flows: readonly LoginFlowSnapshot[],
-  row: Pick<AdapterEndpointSummary, 'id' | 'name' | 'phase'>,
+  row: Pick<AdapterEndpointSummary, 'id' | 'name' | 'phase' | 'connected'>,
   adapter: string,
 ): EndpointRuntimePhase {
-  return row.phase === 'starting' && loginFlowOf(flows, row, adapter)?.state === 'active' ? 'awaiting_assist' : row.phase;
+  const flowState = loginFlowOf(flows, row, adapter)?.state;
+  if (row.phase === 'starting' && flowState === 'active') return 'awaiting_assist';
+  if (!row.connected && (row.phase === 'reconnecting' || row.phase === 'starting') && (flowState === 'failed' || flowState === 'expired')) {
+    return 'offline';
+  }
+  return row.phase;
 }
 
 function startFacts(row: AdapterEndpointSummary): Pick<EndpointRuntimeSummary, 'startAttempt' | 'startFailure' | 'nextRetryAt' | 'lastError'> {
@@ -935,12 +950,13 @@ function loginFacts(
   row: { readonly id: CapabilityId | string; readonly name: string; readonly connected?: boolean; readonly startFailure?: AdapterEndpointSummary['startFailure'] },
   adapter: string,
   declaration: AdapterLoginDeclaration | undefined,
-): Pick<EndpointRuntimeSummary, 'pendingLogin' | 'loginStep' | 'login' | 'loginFailure'> {
+): Pick<EndpointRuntimeSummary, 'pendingLogin' | 'loginFlowState' | 'loginStep' | 'login' | 'loginFailure'> {
   const flow = loginFlowOf(flows, row, adapter);
   const unfinished = !!flow && (flow.state === 'active' || flow.state === 'expired');
   const index = unfinished && flow.currentStep ? flow.steps.findIndex((step) => step.id === flow.currentStep) : -1;
   return {
     pendingLogin: unfinished && !!flow.activeTaskId,
+    ...(flow ? { loginFlowState: flow.state } : {}),
     ...(index >= 0 ? { loginStep: Object.freeze({ index: index + 1, total: flow!.steps.length, title: flow!.steps[index]!.title }) } : {}),
     ...(declaration ? { login: declaration } : {}),
     ...(declaration?.mode === 'credential' && !row.connected && row.startFailure?.category === 'auth'

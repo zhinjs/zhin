@@ -35,6 +35,7 @@ async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
   readonly nullPropsHtml: string;
   readonly populatedHtml: string;
   readonly formHtml: string;
+  readonly logLevelHtml: { readonly en: string; readonly zh: string; readonly enUntranslated: string };
 }> {
   const esbuildPath = resolveFirst('esbuild');
   const esbuild = require(esbuildPath) as typeof import('esbuild');
@@ -150,27 +151,41 @@ async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
             },
           };
 
-          const formHtml = wrap(
+          const formProps = {
+            editor: {
+              mode: 'add',
+              id: 'kook-new',
+              values: { connection: 'webhook', webhookPath: '/kook/hook', logLevel: 'info' },
+              originalValues: {},
+              disablePrefix: false,
+              baseGeneration: 1,
+              baseRevision: 1,
+            },
+            error: 'Verify Token missing',
+            locale: 'zh-CN',
+            fieldLookup: new Map(),
+            onSave: () => {},
+            onCancel: () => {},
+            onCopyUrl: () => {},
+            onChange: () => {},
+            t: (zh: string) => zh,
+          };
+          const formHtml = wrap(React.createElement(KookAccountForm, formProps));
+          // Server options as the adapter console RPC returns them: labelI18n is a locale map.
+          const renderLogLevel = (locale: string, option: object) => wrap(
             React.createElement(KookAccountForm, {
-              editor: {
-                mode: 'add',
-                id: 'kook-new',
-                values: { connection: 'webhook', webhookPath: '/kook/hook', logLevel: 'info' },
-                originalValues: {},
-                disablePrefix: false,
-                baseGeneration: 1,
-                baseRevision: 1,
-              },
-              error: 'Verify Token missing',
-              locale: 'zh-CN',
-              fieldLookup: new Map(),
-              onSave: () => {},
-              onCancel: () => {},
-              onCopyUrl: () => {},
-              onChange: () => {},
-              t: (zh: string) => zh,
+              ...formProps,
+              locale,
+              editor: { ...formProps.editor, values: { ...formProps.editor.values, logLevel: 'info' } },
+              fieldLookup: new Map([['logLevel', { key: 'logLevel', options: [{ value: 'info', ...option }] }]]),
             }),
           );
+          const translated = { label: '信息 (info，默认)', labelI18n: { en: 'Info (info, default)' } };
+          const logLevelHtml = {
+            en: renderLogLevel('en', translated),
+            zh: renderLogLevel('zh-CN', translated),
+            enUntranslated: renderLogLevel('en', { label: '信息 (info，默认)' }),
+          };
 
           return {
             noPropsHtml: wrap(React.createElement(Page)),
@@ -178,6 +193,7 @@ async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
             nullPropsHtml: wrap(React.createElement(Page, null)),
             populatedHtml: wrap(React.createElement(Page, populatedProps)),
             formHtml,
+            logLevelHtml,
           };
         }
       `,
@@ -366,7 +382,7 @@ describe('KOOK custom TSX console workbench', () => {
   });
 
   it('mounts cleanly for empty/null props and renders soft-card AdapterWorkbenchShell, AdapterAccountCard, AdapterEmptyGuide, 8-level logs & proxies', async () => {
-    const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml } =
+    const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml, logLevelHtml } =
       await renderPageVariantsInSingleBundle(path.join(pagesDir, 'index.tsx'));
 
     for (const html of [noPropsHtml, emptyObjHtml, nullPropsHtml]) {
@@ -407,6 +423,11 @@ describe('KOOK custom TSX console workbench', () => {
     expect(formHtml).toContain('role="alert"');
     expect(formHtml).toContain('Verify Token missing');
     expect(formHtml).toContain('console-touch');
+
+    const trigger = (html: string) => html.match(/<button[^>]*id="kook-field-logLevel"[^>]*>.*?<\/button>/su)?.[0];
+    expect(trigger(logLevelHtml.en)).toContain('Info (info, default)');
+    expect(trigger(logLevelHtml.zh)).toContain('信息 (info，默认)');
+    expect(trigger(logLevelHtml.enUntranslated)).toContain('信息 (info，默认)');
   });
 
   it('defensively normalizes {} status, handles 401/non-JSON responses, generates CSPRNG secrets, and validates forms', async () => {

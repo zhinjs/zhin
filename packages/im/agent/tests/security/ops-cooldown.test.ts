@@ -183,7 +183,7 @@ describe('ToolHardGate × ops cooldown (ADR 0037 §3, slice E)', () => {
     const h = harness();
     await h.gate().check({ name: 'kick_member' }, { user_id: 'a' }, 'a');
     const other = [
-      await h.gate().check({ name: 'mute_member' }, { user_id: 'b' }, 'b'),
+      await h.gate().check({ name: 'ban_member' }, { user_id: 'b' }, 'b'),
       await h.gate({ sceneId: 'group:43' }).check({ name: 'kick_member' }, { user_id: 'c' }, 'c'),
       await h.gate({ platform: 'qq' }).check({ name: 'kick_member' }, { user_id: 'd' }, 'd'),
     ];
@@ -212,7 +212,7 @@ describe('ToolHardGate × ops cooldown (ADR 0037 §3, slice E)', () => {
     await h.gate().check({ name: 'kick_member' }, {}, 'a');
     const gate = h.gate();
     expect(await gate.check({ name: 'kick_member' }, {}, 'b')).toMatchObject({ reasonCode: 'ops_cooldown_hit' });
-    expect(await gate.check({ name: 'mute_member' }, {}, 'c')).toMatchObject({ reasonCode: 'tool_hard_gate_latched' });
+    expect(await gate.check({ name: 'ban_member' }, {}, 'c')).toMatchObject({ reasonCode: 'tool_hard_gate_latched' });
   });
 
   it('runs after control-plane / funds checks and does not start the timer when those deny', async () => {

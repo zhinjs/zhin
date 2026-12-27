@@ -332,6 +332,7 @@ describe('SceneEventIngress write-through hook', () => {
     const ingress = new SceneEventIngress({
       projectRoot: '/tmp/project',
       triggerConfig: () => ({ enabled: false }),
+      accessConfig: () => undefined,
       reader: () => undefined,
       sessions: () => undefined,
       sceneFacts: () => env.store,

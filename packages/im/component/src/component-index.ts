@@ -56,6 +56,11 @@ export class ComponentIndex {
     return this.#resolve(requester, name) !== undefined;
   }
 
+  /** The plugin whose Component `requester` gets for `name` (its own, else the nearest ancestor's). */
+  ownerOf(requester: PluginId, name: string, snapshot?: RuntimeSnapshot): PluginId | undefined {
+    return this.#resolve(requester, name, snapshot)?.owner;
+  }
+
   async render<TProps = unknown, TResult = unknown>(
     requesterId: PluginId,
     name: string,

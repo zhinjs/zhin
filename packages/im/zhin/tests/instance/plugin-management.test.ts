@@ -189,6 +189,8 @@ describe('Shared CLI and Console plugin workflow', () => {
     try {
       await runtime.start();
       const workflow = new PluginManagementWorkflow(root, { snapshots: runtime.snapshots });
+      expect(await new PluginManagementWorkflow(root, { snapshots: runtime.snapshots, quarantined: () => [{ instanceKey: 'reminder', error: 'boom' }] }).inspect('reminder'))
+        .toMatchObject({ status: 'degraded', issues: ['Failed to start, the bot runs without it: boom'] });
       expect(await workflow.inspect('reminder')).toMatchObject({ published: true, readiness: 'ready' });
       expect(await workflow.inspect('preferences')).toMatchObject({ published: true, readiness: 'degraded' });
       for (const transportState of ['connecting', 'reconnecting', 'idle'] as const) {
@@ -615,11 +617,18 @@ it('keeps a disabled sibling and its dependency when removing the active alias, 
   expect(JSON.parse(await readFile(configFile, 'utf8'))).toEqual({configVersion: 2, plugins: {parked: 'reminder'}, disable_plugins: ['parked'], parked: {token: '${UNSET_TOKEN}'}});
 });
 
-it('rejects reserved implicit aliases before the package manager runs', async () => {
-  const root = await fixture(); const runner = vi.fn(runPackageManager);
-  const workflow = new PluginManagementWorkflow(root, {installDependencies: runner});
-  await expect(workflow.install('@zhin.js/plugin-ai')).rejects.toThrow(/reserved/);
-  expect(runner).not.toHaveBeenCalled();
+it('mounts a package whose short name is a reserved key under a usable alias', async () => {
+  const root = await fixture();
+  const workflow = new PluginManagementWorkflow(root, {installDependencies: async () => {
+    const manifestFile = join(root, 'package.json');
+    const project = JSON.parse(await readFile(manifestFile, 'utf8'));
+    await writeFile(manifestFile, JSON.stringify({...project, dependencies: {...project.dependencies, '@zhin.js/plugin-ai': '1.0.0'}}));
+    await packageInstalled(root, '@zhin.js/plugin-ai');
+  }});
+  expect(await workflow.install('@zhin.js/plugin-ai')).toMatchObject({state: {installed: true, declared: true}});
+  const config = JSON.parse(await readFile(join(root, 'zhin.config.json'), 'utf8'));
+  expect(config.plugins).toEqual({'ai-plugin': '@zhin.js/plugin-ai'});
+  expect(config).not.toHaveProperty('ai');
 });
 
 describe('#1250 batch 39: status reflects the running instance, or says it was not observed', () => {

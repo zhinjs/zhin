@@ -1,6 +1,7 @@
 import { defineCommand } from 'zhin.js/command';
 import { gameFeatureId, type GameIndex } from '../../../src/kit/index.js';
 import { createTranslator } from 'zhin.js/i18n';
+import { buildGameHubListing } from '../../../src/hub-launcher.js';
 import localeZhCN from '../../../src/locales/zh-CN.json' with { type: 'json' };
 import localeEn from '../../../src/locales/en.json' with { type: 'json' };
 
@@ -27,6 +28,6 @@ export default defineCommand({
           title: game.titleI18n?.[locale] ?? game.title });
       }
     }
-    return games.formatHelp(locale, formatCommand);
+    return buildGameHubListing(games, { locale, formatCommand, project });
   },
 });

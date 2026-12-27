@@ -108,6 +108,7 @@ export {
   type HttpResponseStream,
   type HttpResponseStreamOptions,
 } from './contract/index.js';
+export { DATABASE_BUSY_CODE, DATABASE_BUSY_MESSAGE, DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from './database-busy.js';
 export { invalidLocaleResponse } from './locale-response.js';
 export { isRuntimeConsoleRpcType, RUNTIME_CONSOLE_RPC_TYPES } from './console-rpc-types.js';
 export { createUnknownRpcLog, unknownRpcLog, type UnknownRpcLog, type UnknownRpcLogEntry } from './unknown-rpc.js';

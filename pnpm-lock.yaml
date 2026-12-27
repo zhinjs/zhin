@@ -3001,8 +3001,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/im/tool
       qq-official-bot:
-        specifier: ^1.3.3
-        version: 1.3.5
+        specifier: ^1.3.6
+        version: 1.3.6
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3989,6 +3989,12 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
+      '@zhin.js/components':
+        specifier: workspace:*
+        version: link:../../../packages/toolkit/components
+      '@zhin.js/jsx':
+        specifier: workspace:*
+        version: link:../../../packages/im/jsx
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4036,9 +4042,18 @@ importers:
 
   plugins/utils/bilibili:
     dependencies:
+      '@zhin.js/components':
+        specifier: workspace:*
+        version: link:../../../packages/toolkit/components
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
+      '@zhin.js/jsx':
+        specifier: workspace:*
+        version: link:../../../packages/im/jsx
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/skill':
         specifier: workspace:*
         version: link:../../../packages/im/skill
@@ -4248,6 +4263,9 @@ importers:
       '@zhin.js/jsx':
         specifier: workspace:*
         version: link:../../../packages/im/jsx
+      '@zhin.js/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/im/kernel
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
@@ -4273,6 +4291,9 @@ importers:
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
+      '@zhin.js/components':
+        specifier: workspace:*
+        version: link:../../../packages/toolkit/components
       '@zhin.js/console':
         specifier: workspace:*
         version: link:../../../packages/console/console
@@ -4396,6 +4417,9 @@ importers:
       '@zhin.js/im':
         specifier: workspace:*
         version: link:../../../packages/im/im
+      '@zhin.js/jsx':
+        specifier: workspace:*
+        version: link:../../../packages/im/jsx
       '@zhin.js/middleware':
         specifier: workspace:^
         version: link:../../../packages/im/middleware
@@ -9064,8 +9088,8 @@ packages:
     resolution: {integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==}
     engines: {node: '>=20'}
 
-  qq-official-bot@1.3.5:
-    resolution: {integrity: sha512-iSq79W6fcfQFSDU5xHEJNqa1rB6/F0A/wnHi9SvWDmILLjKfrn3FLUX+3xS/U/B3yGBEsHXvGW6L2e8AucSSmA==}
+  qq-official-bot@1.3.6:
+    resolution: {integrity: sha512-5lWV6FRHeHvk1eX9pQCzK6AhB500xmWHnzSm2vRAgtCCtfAB8xYy247QbNeceCRpWmObdCXeE3KUMBpMT5bV9w==}
     engines: {node: '>=20.12'}
 
   qrcode@1.5.4:
@@ -14462,7 +14486,7 @@ snapshots:
     dependencies:
       hookified: 2.2.0
 
-  qq-official-bot@1.3.5:
+  qq-official-bot@1.3.6:
     dependencies:
       '@noble/curves': 1.9.7
       axios: 1.20.0

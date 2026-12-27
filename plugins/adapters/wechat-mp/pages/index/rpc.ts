@@ -191,7 +191,7 @@ export function buildWebhookCallbackUrl(webhookPath?: string, originOverride?: s
   const normalized = normalizeWebhookPathClient(webhookPath);
   const origin = originOverride !== undefined
     ? originOverride
-    : (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '');
+    : getApiBase();
   const cleanOrigin = origin.replace(/\/+$/, '');
   return cleanOrigin ? `${cleanOrigin}${normalized}` : normalized;
 }

@@ -4,6 +4,7 @@ import { registerIcqqExecRule } from './src/exec-rule-registration.js';
 
 export default definePlugin({
   name: 'icqq',
+  messageTemplates: false,
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
   async setup(context) {
     const disposeExecRule = await registerIcqqExecRule();

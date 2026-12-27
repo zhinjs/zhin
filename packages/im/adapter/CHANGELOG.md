@@ -1,5 +1,38 @@
 # @zhin.js/adapter
 
+## 1.6.26
+
+### Patch Changes
+
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+  - @zhin.js/kernel@1.8.8
+
+## 1.6.25
+
+### Patch Changes
+
+- feccc90: fix(adapter): QQ 被踢下线、access_token 不对时，账号会变成离线并写明原因（账号卡片、待处理、告警、`zhin status`、日志），重新登录后自动恢复；access_token 可以直接在网页上改；刚装好的适配器（`napcat: {}`）不再带一个坏账号；账号会记住登录的是哪个 QQ，停用后也不会被换成另一个；启动失败、正在重试的账号会发离线告警
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/kernel@1.8.7
+
+## 1.6.24
+
+### Patch Changes
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+
+## 1.6.23
+
+### Patch Changes
+
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/kernel@1.8.5
+
 ## 1.6.22
 
 ### Patch Changes

@@ -2,7 +2,7 @@ import { messages, commandHint } from '../../../src/i18n.js';
 import { defineCommand } from 'zhin.js/command';
 import { BiliApiError, parseRoomId } from '../../../src/api.js';
 import type { BilibiliConfig } from '../../../src/config.js';
-import { formatRoom } from '../../../src/format.js';
+import { buildRoomSegment, embedCoverImage } from '../../../src/live-card.js';
 import { bilibiliRuntimeToken } from '../../../src/runtime.js';
 
 export default defineCommand<BilibiliConfig>({
@@ -16,12 +16,15 @@ export default defineCommand<BilibiliConfig>({
       const room = await client.getRoomInfo(roomId);
       let uname = '';
       let liveTime = 0;
+      let cover = room.cover;
       if (room.uid) {
         const info = (await client.getLiveStatus([room.uid]).catch(() => new Map())).get(room.uid);
         uname = info?.uname ?? '';
         liveTime = info?.liveTime ?? 0;
+        if (info?.cover) cover = info.cover;
       }
-      return formatRoom(room, uname, liveTime, Date.now(), locale);
+      const coverDataUrl = await embedCoverImage(cover);
+      return buildRoomSegment(room, uname, liveTime, coverDataUrl, Date.now(), locale);
     } catch (error) {
       if (error instanceof BiliApiError && error.kind === 'not_found') return messages(locale)('missingRoom', { room: roomId });
       return messages(locale)('failed', { error: (error as Error).message });

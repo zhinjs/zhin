@@ -17,7 +17,7 @@ import {
   runtimeEngineVersion,
   type PackageJson,
 } from '@zhin.js/runtime';
-import { findInstalledVersion } from '../commands/new-plugin-manifest.js';
+import { findInstalledVersion, isHostProvidedFeature } from '../commands/new-plugin-manifest.js';
 import { semver } from './semver.js';
 import type { PluginCheckProblems } from './source-checks.js';
 
@@ -68,6 +68,7 @@ export function checkZhinManifest(
     }
     checkReferencesAreDeclared(parsed, problems);
     checkInferredFeaturesAreDeclared(pluginDirectory, parsed, problems);
+    checkRequiredFeaturesAreInstalled(pluginDirectory, manifest, parsed, problems);
   }
   return parsed;
 }
@@ -98,6 +99,29 @@ function checkInferredFeaturesAreDeclared(
     }
     problems.errors.push(
       `约定目录 ${reference.directory}/ 推断出 Feature ${reference.package}，但它未在 dependencies / peerDependencies 中声明（Runtime 会拒绝加载）`,
+    );
+  }
+}
+
+/**
+ * A required Feature that is only an optional peer is not installed with the plugin, and an app
+ * without it does not start. The Features `zhin.js` brings along are always there.
+ */
+function checkRequiredFeaturesAreInstalled(
+  pluginDirectory: string,
+  manifest: Record<string, unknown>,
+  parsed: PackageJson,
+  problems: PluginCheckProblems,
+): void {
+  if (parsed.zhin.type !== 'plugin') return;
+  const meta = (manifest.peerDependenciesMeta ?? {}) as Record<string, { optional?: unknown } | undefined>;
+  const required = [...parsed.zhin.features, ...inferConventionFeatureReferences(pluginDirectory, parsed.zhin)]
+    .filter(reference => !reference.optional).map(reference => reference.package);
+  for (const name of new Set(required)) {
+    if (isHostProvidedFeature(name) || name.startsWith('./') || name === parsed.name) continue;
+    if (parsed.dependencies?.[name] || parsed.optionalDependencies?.[name] || meta[name]?.optional !== true) continue;
+    problems.errors.push(
+      `Feature ${name} 是必需的，却声明为可选 peer：没有安装它的 Bot 会无法启动。请删除 peerDependenciesMeta["${name}"].optional；如果没有它也能工作，在 zhin.features 中给它加 "optional": true`,
     );
   }
 }

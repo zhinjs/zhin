@@ -1,5 +1,51 @@
 # @zhin.js/host-http
 
+## 1.9.7
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/schedule@1.1.8
+
+## 1.9.6
+
+### Patch Changes
+
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/console@3.2.4
+  - @zhin.js/kernel@1.8.7
+
+## 1.9.5
+
+### Patch Changes
+
+- 801ea11: fix(console): instance RPCs answer an exhausted SQLite busy retry with `503 database_busy` and `Retry-After`, like the management gateway, instead of the raw driver error
+
+  Approving or rejecting a friend / group request also no longer reports a failure when the platform accepted it and only the inbox row could not be updated.
+
+  A committed Console schema change is no longer reported as failed when only re-reading the tables fails afterwards.
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/console@3.2.3
+
+## 1.9.4
+
+### Patch Changes
+
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/console@3.2.2
+
 ## 1.9.3
 
 ### Patch Changes

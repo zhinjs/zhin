@@ -26,6 +26,12 @@ function replaceMarkdownLinks(text: string): string {
     }
     const urlEnd = text.indexOf(')', labelEnd + 2);
     if (urlEnd < 0) break;
+    // `<!…>` is Slack's channel-wide mention, never a link: such a "link" stays as written.
+    if (/^\s*!/.test(text.slice(labelEnd + 2, urlEnd))) {
+      out += text.slice(cursor, urlEnd + 1);
+      cursor = urlEnd + 1;
+      continue;
+    }
     out += text.slice(cursor, labelStart);
     out += `<${text.slice(labelEnd + 2, urlEnd)}|${text.slice(labelStart + 1, labelEnd)}>`;
     cursor = urlEnd + 1;

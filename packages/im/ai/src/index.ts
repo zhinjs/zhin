@@ -126,7 +126,10 @@ export { renderContextMessage } from './llm/index.js';
 export {
   DEFAULT_PROVIDER_RESILIENCE,
   ProviderRequestError,
+  callerSignalForAttempt,
   classifyProviderError,
+  hasAttemptResilienceContext,
+  isUnsentRequestError,
   createResilientCompletionPort,
   describeProviderFailure,
   providerFailureKind,
@@ -154,6 +157,7 @@ export {
   TIMEOUT_FALLBACK_COOLDOWN_MS,
   TIMEOUT_GLOBAL_OPERATIONS,
   TIMEOUT_GLOBAL_WINDOW_MS,
+  activeFallbackEndpoint,
   createFallbackCompletionPort,
   estimateRequestTokens,
   fallbackTranscriptFit,

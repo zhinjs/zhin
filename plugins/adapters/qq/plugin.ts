@@ -5,6 +5,7 @@ import { cancelQqConsoleBind } from './src/qq-console.js';
 
 export default definePlugin({
   name: 'qq',
+  messageTemplates: false,
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
   setup(context) {
     const state = qqRuntimeStateStore.provide(context, createQqRuntimeState());

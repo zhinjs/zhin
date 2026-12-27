@@ -54,6 +54,8 @@ export interface DayUsage {
   readonly calls_per_turn: Distribution;
   readonly input_per_call: Distribution;
   readonly input_tokens: number;
+  readonly output_tokens: number;
+  readonly total_tokens: number;
   readonly cache_read_tokens: number;
   /** cache_read / input over calls; undefined without input. */
   readonly cache_read_share?: number;
@@ -65,9 +67,19 @@ export interface DayUsage {
   readonly models: readonly ModelUsage[];
 }
 
+export interface UsageTotals {
+  readonly turns: number;
+  readonly model_calls: number;
+  readonly input_tokens: number;
+  readonly output_tokens: number;
+  readonly total_tokens: number;
+  readonly cache_read_tokens: number;
+}
+
 export interface UsageReport {
   readonly time_zone: string;
   readonly days: readonly DayUsage[];
+  readonly totals: UsageTotals;
   readonly files: number;
   readonly lines: number;
   readonly malformed_lines: number;
@@ -92,6 +104,7 @@ interface DayAcc {
   callsPerTurn: number[];
   inputs: number[];
   input: number;
+  output: number;
   cache: number;
   segments: { history: number; fixed: number; user: number; other: number };
   budgetTurns: number;
@@ -119,17 +132,20 @@ export async function buildUsageReport(dir: string, options: UsageReportOptions 
     const day = dayKeyOf(startedAt, timeZone);
     let acc = days.get(day);
     if (!acc) {
-      acc = { turns: 0, callsPerTurn: [], inputs: [], input: 0, cache: 0, segments: { history: 0, fixed: 0, user: 0, other: 0 }, budgetTurns: 0, limitTurns: 0, sessions: new Map(), models: new Map() };
+      acc = { turns: 0, callsPerTurn: [], inputs: [], input: 0, output: 0, cache: 0, segments: { history: 0, fixed: 0, user: 0, other: 0 }, budgetTurns: 0, limitTurns: 0, sessions: new Map(), models: new Map() };
       days.set(day, acc);
     }
     const calls: unknown[] = Array.isArray(trace.model_calls) ? trace.model_calls : [];
     let turnInput = 0;
+    let turnOutput = 0;
     let turnCalls = 0;
     for (const call of calls) {
       const prompt = num((call as any)?.prompt_tokens);
       if (prompt === undefined) continue;
+      const completion = num((call as any)?.completion_tokens) ?? 0;
       turnCalls++;
       turnInput += prompt;
+      turnOutput += completion;
       acc.inputs.push(prompt);
       acc.cache += num((call as any)?.cache_read_tokens) ?? 0;
       const provider = typeof (call as any)?.provider === 'string' ? (call as any).provider as string : '';
@@ -140,12 +156,13 @@ export async function buildUsageReport(dir: string, options: UsageReportOptions 
       const row = acc.models.get(key) ?? { name: usageModelDisplayName(provider, model, service?.label), calls: 0, input: 0, output: 0 };
       row.calls++;
       row.input += prompt;
-      row.output += num((call as any)?.completion_tokens) ?? 0;
+      row.output += completion;
       acc.models.set(key, row);
     }
     acc.turns++;
     acc.callsPerTurn.push(turnCalls);
     acc.input += turnInput;
+    acc.output += turnOutput;
 
     const segments = trace.context_budget?.segments;
     if (segments && typeof segments === 'object') {
@@ -178,6 +195,8 @@ export async function buildUsageReport(dir: string, options: UsageReportOptions 
       calls_per_turn: distribution(acc.callsPerTurn),
       input_per_call: distribution(acc.inputs),
       input_tokens: acc.input,
+      output_tokens: acc.output,
+      total_tokens: acc.input + acc.output,
       cache_read_tokens: acc.cache,
       cache_read_share: acc.input > 0 ? acc.cache / acc.input : undefined,
       segment_shares: segTotal > 0
@@ -194,7 +213,18 @@ export async function buildUsageReport(dir: string, options: UsageReportOptions 
         .sort((a, b) => b.input_tokens - a.input_tokens),
     };
   });
-  return { time_zone: timeZone, days: result, files: scan.files, lines: scan.lines, malformed_lines: scan.malformed,
+  const totals: UsageTotals = result.reduce(
+    (sum, d) => ({
+      turns: sum.turns + d.turns,
+      model_calls: sum.model_calls + d.model_calls,
+      input_tokens: sum.input_tokens + d.input_tokens,
+      output_tokens: sum.output_tokens + d.output_tokens,
+      total_tokens: sum.total_tokens + d.total_tokens,
+      cache_read_tokens: sum.cache_read_tokens + d.cache_read_tokens,
+    }),
+    { turns: 0, model_calls: 0, input_tokens: 0, output_tokens: 0, total_tokens: 0, cache_read_tokens: 0 },
+  );
+  return { time_zone: timeZone, days: result, totals, files: scan.files, lines: scan.lines, malformed_lines: scan.malformed,
     prompt_cache_hints: cacheProbe.hints() };
 }
 
@@ -207,12 +237,14 @@ export function formatUsageReport(report: UsageReport): string {
   if (report.days.length === 0) {
     out.push('没有符合条件的 trace 记录。');
   } else {
-    out.push('| 日期 | 回合 | 模型调用 | 调用/回合 p50/p90/max | 单次输入 p50/p90/max | 缓存命中 | 历史 | 固定 | 用户 | 撞迭代上限 |');
-    out.push('|---|---:|---:|---|---|---:|---:|---:|---:|---:|');
+    out.push('| 日期 | 回合 | 模型调用 | 输入 tokens | 输出 tokens | 合计 tokens | 调用/回合 p50/p90/max | 单次输入 p50/p90/max | 缓存命中 | 历史 | 固定 | 用户 | 撞迭代上限 |');
+    out.push('|---|---:|---:|---:|---:|---:|---|---|---:|---:|---:|---:|---:|');
     for (const d of report.days) {
       const s = d.segment_shares;
-      out.push(`| ${d.day} | ${d.turns} | ${d.model_calls} | ${dist(d.calls_per_turn)} | ${dist(d.input_per_call)} | ${pct(d.cache_read_share)} | ${pct(s?.history)} | ${pct(s?.fixed)} | ${pct(s?.user)} | ${d.iteration_limit_turns} |`);
+      out.push(`| ${d.day} | ${d.turns} | ${d.model_calls} | ${d.input_tokens} | ${d.output_tokens} | ${d.total_tokens} | ${dist(d.calls_per_turn)} | ${dist(d.input_per_call)} | ${pct(d.cache_read_share)} | ${pct(s?.history)} | ${pct(s?.fixed)} | ${pct(s?.user)} | ${d.iteration_limit_turns} |`);
     }
+    const t = report.totals;
+    out.push('', `窗口合计：${t.turns} 回合，${t.model_calls} 次调用，输入 ${t.input_tokens} / 输出 ${t.output_tokens} / 合计 ${t.total_tokens} tokens`);
     for (const d of report.days) {
       if (d.models.length) {
         out.push('', `模型（${d.day}，服务 · 模型，按输入 token）`, '', '| 模型 | 调用 | 输入 tokens | 输出 tokens |', '|---|---:|---:|---:|');

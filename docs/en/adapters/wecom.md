@@ -104,7 +104,7 @@ protocol does not read them directly.
 
 | Outbound Wire | Description |
 |---------------|-------------|
-| text | Supports `<@userid>` |
+| text | Sent as written; a `mention` segment becomes `<@userid>` |
 | image | Requires `media_id` |
 | markdown | WeCom native Markdown |
 | news | Link segment mapping |

@@ -5,6 +5,7 @@ import type { AgentStartupConfig } from './config/agent-startup.js';
  */
 
 import { type AITriggerConfig, type AIAccessConfig } from '@zhin.js/core';
+import { aiAccessConfigWarning } from './plugin-runtime/ingress/ai-access.js';
 import type { ContextConfig } from '@zhin.js/ai';
 import { R2ImageAssetPublisher } from './media/r2-image-assets.js';
 import type { ImageAssetPublisher, R2ImageStorageConfig } from './media/image-assets.js';
@@ -53,6 +54,8 @@ export class AIService {
     this.contextConfig = config.context || {};
     this.triggerConfig = config.trigger || {};
     this.accessConfig = config.access || {};
+    const accessWarning = aiAccessConfigWarning(config.access);
+    if (accessWarning) logger.warn(accessWarning);
     this.agentConfig = config.agent;
     for (const { agent, key, reason } of findDeprecatedAgentBindingKeys(config.agents)) {
       logger.warn(`ai.agents.${agent}.${key} 已弃用，${reason}`);

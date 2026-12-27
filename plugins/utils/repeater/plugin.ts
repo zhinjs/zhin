@@ -5,6 +5,7 @@ import type { RepeaterConfig } from './src/config.js';
 
 export default definePlugin({
   name: 'repeater',
+  messageTemplates: false,
   setup(context) {
     repeaterEngineToken.provide(context, () => new RepeaterEngine());
     // `threshold` etc. may be overridden per adapter / endpoint / conversation (in place, no reload).

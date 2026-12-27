@@ -630,6 +630,76 @@ describe('dispatchExtendedConsoleRpc', () => {
         makeCtx({ resolveScheduleEngine: () => ({ ...engine, runJob: undefined }) }))).toMatchObject({ data: { code: 'unsupported' } });
     });
 
+    it('schedule:run supports dryRun: true with permission checks and unsupported fallback', async () => {
+      const scene = (endpointKey: string) => ({ channel: 'im', scene: { platform: 'sandbox', endpointKey, sceneId: 'g1', kind: 'group' } });
+      const rows = [
+        { id: 'a', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'im', target: scene('bot-a') } },
+        { id: 'b', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'im', target: scene('bot-b') } },
+        { id: 'fail-job', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'silent' } },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        addJob: vi.fn(),
+        removeJob: vi.fn(),
+        pauseJob: vi.fn(),
+        resumeJob: vi.fn(),
+        runJob: vi.fn(async (id: string) => ({ ok: true, runId: `run-${id}` })),
+        dryRunJob: vi.fn(async (id: string) => (
+          id === 'fail-job'
+            ? { ok: false, dryRun: true as const, error: 'model failed' }
+            : {
+                ok: true,
+                dryRun: true as const,
+                text: `preview:${id}`,
+                status: 'succeeded',
+                toolCalls: ['weather'],
+                unattendedApproval: 'reviewer',
+                deliveryPreview: { channel: 'im', target: 'sandbox:bot-a:group:g1', wouldSend: false as const },
+              }
+        )),
+      };
+      const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'sandbox' && endpoint === 'bot-a');
+      const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
+
+      // Unsupported older engine
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'a', dryRun: true },
+        makeCtx({ resolveScheduleEngine: () => ({ ...engine, dryRunJob: undefined }) }))).toEqual({
+        error: '当前 Host 暂不支持定时任务试运行预览',
+        data: { code: 'unsupported' },
+      });
+
+      // Missing job & permission check
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'ghost', dryRun: true }, ctx)).toEqual({ error: '任务不存在: ghost' });
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'b', dryRun: true }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 sandbox / bot-b 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      expect(engine.dryRunJob).not.toHaveBeenCalled();
+
+      // Successful dry-run preview
+      const res = await dispatchExtendedConsoleRpc('schedule:run', { id: 'a', dryRun: true }, ctx) as {
+        data: Record<string, unknown>;
+      };
+      expect(res.data).toMatchObject({
+        success: true,
+        id: 'a',
+        dryRun: true,
+        text: 'preview:a',
+        toolCalls: ['weather'],
+        resolvedTools: ['weather'],
+        unattendedApproval: 'reviewer',
+        deliveryPreview: { channel: 'im', target: 'sandbox:bot-a:group:g1', wouldSend: false },
+        status: 'succeeded',
+      });
+      expect(typeof res.data.durationMs).toBe('number');
+      expect(engine.runJob).not.toHaveBeenCalled();
+
+      // Failed dry-run returns error
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'fail-job', dryRun: true }, ctx)).toEqual({
+        error: 'model failed',
+      });
+    });
+
     it('supports zero-LLM action kinds (template, tool, webhook) in list, add, update, and run', async () => {
       const rows = [
         { id: 't1', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'template', template: '早安 {{date}} <card>Hi</card>' }, notify: { channel: 'silent' } },

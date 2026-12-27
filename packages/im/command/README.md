@@ -80,13 +80,13 @@ PermissionHost 或缺少身份依据均不能被展示为“已授权”或“�
 
 ## 集中声明参数、选项与帮助
 
-**列出指令**：中文操作使用 `菜单`，英文操作使用 `menu`，每次只接受该操作语言的默认关键词。列出根插件的指令和直接子插件；`菜单 <插件实例键>` 查看子插件，嵌套实例用 `菜单 foo.bar`（英文对应 `menu foo.bar`）。菜单逐层浏览，不一次展开全树。账号设有命令前缀时同样要加前缀，如 `/菜单`。项目根配置的顶层 `menuKeyword` 可显式修改关键词，不随语言翻译；`false` 或空字符串关闭。详见[指令菜单](../../../docs/authoring/commands.md#查看已加载的指令菜单)。
+**列出指令**：中文操作使用 `菜单`，英文操作使用 `menu`，每次只接受该操作语言的默认关键词。列出根插件的指令，并按分类列出插件和能直接发送的词；`菜单 <插件名或分类>` 查看某个插件或某一类，嵌套实例用 `菜单 foo.bar`（英文对应 `menu foo.bar`）。指令定义里的 `menu: 'private'`／`'detail'` 控制在哪里列出。菜单逐层浏览，不一次展开全树。账号设有命令前缀时同样要加前缀，如 `/菜单`。项目根配置的顶层 `menuKeyword` 可显式修改关键词，不随语言翻译；`false` 或空字符串关闭。详见[指令菜单](../../../docs/authoring/commands.md#查看已加载的指令菜单)。
 
 命令、参数和选项保留 `description` 原文，可额外声明 `descriptionI18n: { en: 'English description' }`。菜单、`--help` 与 `CommandIndex.list(locale)` 使用对应说明，缺失时保留作者原文，不自动翻译机器名称、用户内容或参数值。参数错误带稳定的 `code` 与 `parameters`，`message` 是当前语言的展示；自定义 `validate` 返回的文本仍由作者负责。
 
 安装 `@zhin.js/components` 与 `@pixel.js/shotium` 后，菜单发出带原始文本备用内容的 HTML 段，复用统一发送链的图片渲染和平台策略。渲染失败或平台无法消费图片时保留原文本；无渲染器时直接返回文本。Command Feature 不调用渲染器，也不新增 Core 或样式组件依赖。
 
-菜单每页最多 30 项（指令与子插件合计），`菜单 --page 2` 或 `菜单 rss --page 2` 翻页，图片与文本返回同一页。三列分区、内置背景与图标不需要外部素材；根配置 `menuStyle` 可设置 `title`、`subtitle`、六位 hex `accentColor` 以及 HTTP(S)／PNG/JPEG/WebP data URL 的 `backgroundImage`。同时支持原生 Markdown 与原生按钮时附加翻页控件：首页禁用上一页、末页禁用下一页，单页省略控件；不支持时保留文本导航。回调复用原会话、当前 generation 的 JSX 按钮机制。完整配置和边界见上述指令菜单文档。
+菜单每页最多 50 条指令和 50 个插件，`菜单 --page 2` 或 `菜单 rss --page 2` 翻页，图片与文本返回同一页。按分类分区、内置背景与图标不需要外部素材；根配置 `menuStyle` 可设置 `title`、`subtitle`、六位 hex `accentColor` 以及 HTTP(S)／PNG/JPEG/WebP data URL 的 `backgroundImage`。同时支持原生 Markdown 与原生按钮时附加翻页控件：首页禁用上一页、末页禁用下一页，单页省略控件；不支持时保留文本导航。回调复用原会话、当前 generation 的 JSX 按钮机制。完整配置和边界见上述指令菜单文档。
 
 目录提供静态命令路径。静态 `commands/remind/index.ts` 可集中声明任意数量的位置参数；
 现有 `commands/foo/[id]/index.ts` 仍绑定同名 `params.id`，后面的参数无需额外动态目录。

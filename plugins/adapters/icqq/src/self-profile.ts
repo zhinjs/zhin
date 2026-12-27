@@ -1,6 +1,7 @@
 import type { Client } from '@icqqjs/icqq';
 import { createEndpointOperation, type EndpointProfile } from 'zhin.js/adapter';
 import type { SelfProfile } from '@zhin.js/im';
+import { qqAvatarUrl } from './protocol.js';
 
 type IcqqProfileClient = Pick<Client,
   'uin' | 'nickname' | 'isOnline' | 'getProfile' | 'setNickname' | 'setGender' |
@@ -15,7 +16,7 @@ export function createIcqqSelfProfile(client: IcqqProfileClient): EndpointProfil
       return {
         nickname: client.nickname,
         ...(Number.isSafeInteger(client.uin) && client.uin > 0
-          ? { avatar: `https://q1.qlogo.cn/g?b=qq&nk=${client.uin}&s=100` }
+          ? { avatar: qqAvatarUrl(client.uin) }
           : {}),
       };
     },

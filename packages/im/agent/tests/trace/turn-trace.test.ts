@@ -298,4 +298,58 @@ describe('file store', () => {
     expect(text).not.toContain('services:3f0c9a1e');
     expect(text).toContain('model=openai/gpt-mini');
   });
+
+  it('surfaces model_selection, model_fallbacks, model_fallback_skips, claim_without_tool_call and unexecuted_tool_notice', () => {
+    const trace = collector();
+    trace.note({
+      kind: 'model_selection',
+      selection: {
+        purpose: 'chat',
+        profile_id: 'profiles:1',
+        account_id: 'accounts:1',
+        model: 'deepseek-v4-flash',
+        source: 'adapter',
+        source_key: 'qq',
+      },
+    });
+    trace.note({
+      kind: 'model_fallback',
+      fallback: {
+        purpose: 'chat',
+        from_profile_id: 'profiles:1',
+        from_account_id: 'accounts:1',
+        from_model: 'deepseek-v4-flash',
+        to_profile_id: 'profiles:2',
+        to_account_id: 'accounts:2',
+        to_model: 'gpt-6-luna',
+        reason: 'timeout',
+        phase: 'request',
+        notice: '本轮由备用模型回答',
+      },
+    });
+    trace.note({
+      kind: 'model_fallback_skipped',
+      skip: {
+        purpose: 'summary',
+        profile_id: 'profiles:1',
+        account_id: 'accounts:1',
+        model: 'deepseek-v4-flash',
+        kind: 'network',
+        reason: 'no_fallbacks',
+      },
+    });
+    trace.note({ kind: 'final_reply', text: '我查了一下最新数据，今天晴天。' });
+    trace.note({ kind: 'unexecuted_tool_notice', tools: ['schedule_add', 'send_message'], delivered: 'appended' });
+    trace.finalize({ status: 'completed' });
+
+    const label = (id: string) => (id === 'accounts:1' ? 'CNB2API' : id === 'accounts:2' ? 'Codex' : undefined);
+    const text = formatTurnTrace(trace.snapshot(), { providerLabel: label, timeline: false });
+    expect(text).toContain('模型选择: chat → CNB2API · deepseek-v4-flash（来源 adapter:qq）');
+    expect(text).toContain('模型回退 1 次');
+    expect(text).toContain('chat: CNB2API · deepseek-v4-flash → Codex · gpt-6-luna（timeout，阶段 request）');
+    expect(text).toContain('未切换备用模型 1 次');
+    expect(text).toContain('summary: CNB2API · deepseek-v4-flash 失败（network），未切换：no_fallbacks');
+    expect(text).toContain('⚠ 未调工具却声称已查证:');
+    expect(text).toContain('⚠ 未执行工具提示: schedule_add, send_message（已附在回复后）');
+  });
 });

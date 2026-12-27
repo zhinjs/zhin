@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { accountRows, describeProbe, runAccountAdd, runAccountList, runAccountTest, runRenameEnv, runRevertAmbientJudge, aiCommand } from '../src/commands/ai.js';
+import { accountRows, describeProbe, formatPurposeList, purposeRows, runAccountAdd, runAccountList, runAccountTest, runPurposeList, runRenameEnv, runRevertAmbientJudge, aiCommand } from '../src/commands/ai.js';
 import type { HostHttpConfig } from '../src/utils/host-http.js';
 
 function client(handler: (path: string, body: Record<string, unknown>) => { status: number; body: unknown }) {
@@ -161,9 +161,10 @@ describe('zhin ai purposes revert ambient-judge (ADR 0066 D5.5, R2)', () => {
   }
   const pathsOf = (requests: Array<{ path: string; body: Record<string, unknown> }>) => requests.map(request => [request.path.replace('/api/agent/inference', ''), request.body]);
 
-  it('is registered under purposes', () => {
+  it('is registered under purposes alongside list', () => {
     const purposes = aiCommand.commands.find(command => command.name() === 'purposes')!;
-    expect(purposes.commands.map(command => command.name())).toEqual(['revert']);
+    expect(purposes.commands.map(command => command.name()).sort()).toEqual(['list', 'revert']);
+    expect(purposes.options.map(option => option.long)).toEqual(expect.arrayContaining(['--json', '--cwd']));
   });
 
   it('marks pending, dry-runs, reverts, then clears the mark', async () => {
@@ -390,5 +391,77 @@ describe('zhin ai purposes revert ambient-judge (ADR 0066 D5.5, R2)', () => {
       expect(out.errors.join('\n')).toContain('ai.trigger.ambient.mode 改回 "shadow" 后，就可以回退');
       expect(process.exitCode).toBe(1);
     });
+  });
+});
+
+describe('zhin ai purposes list', () => {
+  const view = {
+    services: {
+      'svc:1': { label: 'CNB2API' },
+      'svc:2': { label: 'Codex' },
+      'svc:3': { label: 'Claude' },
+    },
+    accounts: {
+      'acc:1': { id: 'acc:1', serviceId: 'svc:1' },
+      'acc:2': { id: 'acc:2', serviceId: 'svc:2' },
+      'acc:3': { id: 'acc:3', serviceId: 'svc:3' },
+    },
+    profiles: {
+      'prof:chat': { id: 'prof:chat', accountId: 'acc:1', model: 'deepseek-v4-flash' },
+      'prof:codex': { id: 'prof:codex', accountId: 'acc:2', model: 'gpt-6-luna' },
+      'prof:haiku': { id: 'prof:haiku', accountId: 'acc:3', model: 'claude-haiku-5.5' },
+    },
+    purposes: {
+      defaults: {
+        chat: 'prof:chat',
+        chatFallbacks: ['prof:codex'],
+        summary: 'prof:chat',
+      },
+      ambient: {
+        profile: 'prof:haiku',
+        fallbacks: ['prof:chat'],
+        mode: 'active' as const,
+        minConfidence: 0.5,
+      },
+      agents: {
+        briefing: 'prof:haiku',
+      },
+      adapters: {
+        qq: { chat: 'prof:codex', chatFallbacks: ['prof:chat'] },
+      },
+    },
+  };
+
+  it('formats active purpose bindings and fallback chains as a table', async () => {
+    const { config, requests } = client(() => ({ status: 200, body: { success: true, data: view } }));
+    const out = output();
+    expect(await runPurposeList({ client: config, output: out.sink })).toBe(true);
+    expect(requests.map(request => request.path)).toEqual(['/api/agent/inference']);
+    const text = out.lines.join('\n');
+    expect(text).toContain('| 用途 | 主模型 | 备用模型 | 说明 |');
+    expect(text).toContain('| 默认聊天 (defaults.chat) | CNB2API · deepseek-v4-flash | Codex · gpt-6-luna | - |');
+    expect(text).toContain('| 插话判断 (ambient) | Claude · claude-haiku-5.5 | CNB2API · deepseek-v4-flash | 模式 active，门槛 0.5 |');
+    expect(text).toContain('| Agent · briefing (agents.briefing) | Claude · claude-haiku-5.5 | - | - |');
+    expect(text).toContain('| 适配器 · qq（聊天） (adapters.qq.chat) | Codex · gpt-6-luna | CNB2API · deepseek-v4-flash | - |');
+  });
+
+  it('emits structured JSON rows with --json', async () => {
+    const { config } = client(() => ({ status: 200, body: { success: true, data: view } }));
+    const out = output();
+    expect(await runPurposeList({ client: config, json: true, output: out.sink })).toBe(true);
+    const parsed = JSON.parse(out.lines.join('\n'));
+    expect(parsed).toEqual(purposeRows(view));
+    expect(parsed[0]).toEqual({
+      purpose: 'defaults.chat',
+      label: '默认聊天',
+      profileId: 'prof:chat',
+      model: 'CNB2API · deepseek-v4-flash',
+      fallbacks: ['Codex · gpt-6-luna'],
+      fallbackProfileIds: ['prof:codex'],
+    });
+  });
+
+  it('shows a helpful empty message when no purposes are configured', () => {
+    expect(formatPurposeList([])).toContain('当前未配置任何模型用途绑定');
   });
 });

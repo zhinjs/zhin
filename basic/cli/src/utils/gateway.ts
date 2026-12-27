@@ -143,6 +143,10 @@ export function renderStatus(result: LocalGatewayInfoResult, now = Date.now(), o
   lines.push(`实例：${describeInstance(instance)}`);
   const memory = describeInstanceMemory(instance);
   if (memory) lines.push(`  ${memory}`);
+  for (const plugin of instance.quarantined ?? []) {
+    lines.push(`  ⚠ 插件 ${plugin.instanceKey} 启动失败，已在没有它的情况下运行：${plugin.error}`);
+    lines.push(`    修好后 zhin restart；不再需要就停用它：zhin disable ${plugin.instanceKey}`);
+  }
   if (instance.lastFailure && instance.state !== 'running') {
     lines.push(`  最近失败：${instance.lastFailure.message}`);
     for (const line of instance.lastFailure.logTail.slice(-10)) lines.push(`    ${line}`);

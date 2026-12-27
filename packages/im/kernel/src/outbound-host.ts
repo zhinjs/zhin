@@ -150,7 +150,8 @@ export interface OutboundHost {
 }
 
 /** Root-only process port: requester is supplied by the owner-bound facade. */
-export interface OutboundRootHost extends Omit<OutboundHost, 'sendTarget' | 'captureOperation'> {
+export interface OutboundRootHost extends Omit<OutboundHost, 'send' | 'sendTarget' | 'captureOperation'> {
+  send(input: OutboundSendInput, requester?: PluginId): Promise<string | null>;
   captureOperation?(input: OutboundCaptureInput, requester: PluginId): CapturedOutboundOperation;
   sendTarget?(target: DeliveryTarget, content: unknown, requester: PluginId, options?: Readonly<{ locale?: Locale }>): Promise<string | null>;
 }
@@ -202,7 +203,7 @@ export class PluginOutboundHost implements OutboundHost {
   get owner(): PluginId { return this.#owner; }
 
   async send(input: OutboundSendInput): Promise<string | null> {
-    return this.#run(() => this.#host.send(input));
+    return this.#run(() => this.#host.send(input, this.#owner));
   }
 
   /** @internal Bound by generation publication. */

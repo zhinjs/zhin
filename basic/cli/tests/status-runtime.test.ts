@@ -189,6 +189,57 @@ describe('zhin status runtime state', () => {
   });
 });
 
+describe('zhin status: a saved http.port the running gateway does not serve yet', () => {
+  it('names the port and the gateway restart, in --json too', async () => {
+    gateway.info = running;
+    gateway.reply = healthy;
+    const root = await project();
+    await writeFile(path.join(root, 'zhin.config.yml'), 'http:\n  port: 8069\n');
+    const { stdout } = await status(root);
+    expect(stdout).toContain('http.port 已改为 8069，网关仍在监听 8086');
+    expect(stdout).toContain('重启网关：zhin restart --gateway');
+    expect(JSON.parse((await status(root, ['--json'])).stdout).gateway.pendingPort)
+      .toEqual({ running: 8086, configured: 8069, restart: 'zhin restart --gateway' });
+  });
+
+  it('expands ${VAR} from the .env layers of the environment the gateway runs with', async () => {
+    gateway.info = { ...running, gateway: { ...running.gateway, args: ['--mode', 'production', '--environment', 'production'] } };
+    gateway.reply = healthy;
+    const root = await project();
+    await writeFile(path.join(root, 'zhin.config.yml'), 'http:\n  port: ${ZHIN_TEST_PORT}\n');
+    await writeFile(path.join(root, '.env'), 'ZHIN_TEST_PORT=8086\n');
+    await writeFile(path.join(root, '.env.production'), 'ZHIN_TEST_PORT=8069\n');
+    expect((await status(root)).stdout).toContain('http.port 已改为 8069，网关仍在监听 8086');
+  });
+
+  it('compares the primary port only, not http.listeners', async () => {
+    gateway.info = { ...running, gateway: { ...running.gateway, ports: [8086, 8443] } };
+    gateway.reply = healthy;
+    const root = await project();
+    await writeFile(path.join(root, 'zhin.config.yml'), 'http:\n  port: 8443\n');
+    expect((await status(root)).stdout).toContain('http.port 已改为 8443，网关仍在监听 8086；');
+  });
+
+  it.each([['8086'], ['0'], ['${ZHIN_TEST_UNDEFINED_PORT}'], ['${ZHIN_TEST_UNDEFINED_PORT:-8069}'], ['[broken']])('stays quiet for http.port: %s', async (port) => {
+    gateway.info = running;
+    gateway.reply = healthy;
+    const root = await project();
+    await writeFile(path.join(root, 'zhin.config.yml'), `http:\n  port: ${port}\n`);
+    expect((await status(root)).stdout).not.toContain('http.port 已改为');
+  });
+});
+
+describe('isGatewayHeldPath', () => {
+  it.each([
+    [['http', 'port'], true], [['http'], true], [['http', 'readiness', 'endpoints'], false],
+    [['console', 'terminal', 'enabled'], true], [['console', 'loginTickets'], true], [['console', 'loginAssist'], false],
+    [['gateway', 'readyTimeout'], false], [['database', 'dialect'], false], [['ai'], false],
+  ])('%j → %s', async (configPath, expected) => {
+    const { isGatewayHeldPath } = await import('../src/utils/gateway-config-restart.js');
+    expect(isGatewayHeldPath(configPath as string[])).toBe(expected);
+  });
+});
+
 describe('zhin update: gateway restart notice (#1250 gateway-version-skew-after-update)', () => {
   it('prints the restart command when the gateway package changed under a running gateway', async () => {
     const { updateGatewayNotice } = await import('../src/commands/lifecycle.js');

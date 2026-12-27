@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { callNapCatHttpAction, readNapCatActionResponse, type NapCatEvent, type ResolvedNapCatConfig } from './protocol.js';
 import { createNapCatRpc, type NapCatRpc } from './ws-transport.js';
 import { EndpointDeliveryError, type SelfProfile } from '@zhin.js/im';
-import type { PendingRpcRequest } from 'zhin.js/adapter';
+import { endpointUnreachableError, type PendingRpcRequest } from 'zhin.js/adapter';
 import type { NapCatWsSocket } from './ws-types.js';
 
 export type NapcatApiCall = (
@@ -95,7 +95,7 @@ export class NapcatClient extends EventEmitter<Record<string, [NapCatEvent]>> {
         return data;
       } catch (cause) {
         if (cause instanceof EndpointDeliveryError) throw cause;
-        throw new EndpointDeliveryError('delivery_unconfirmed', cause instanceof Error ? cause.message : String(cause), 'unknown', { cause });
+        throw endpointUnreachableError(cause) ?? new EndpointDeliveryError('delivery_unconfirmed', cause instanceof Error ? cause.message : String(cause), 'unknown', { cause });
       }
     }
     const response = await this.rpc.call({ ...request, signal });

@@ -30,8 +30,8 @@ describe('satori element codec', () => {
     ])).toBe('<at type="all"/>a&lt;b&amp;c');
   });
 
-  it('leaves a raw string payload untouched', () => {
-    expect(formatSatoriOutbound('<at id="already"/>')).toBe('<at id="already"/>');
+  it('sends a string payload as text, like text inside a segment list', () => {
+    expect(formatSatoriOutbound('<at id="user-1"/> a<b')).toBe('&lt;at id="user-1"/&gt; a&lt;b');
   });
 
   it('decodes at, img and emoji, including paired tags and entities', () => {

@@ -226,13 +226,13 @@ describe('GatewayPackageService transactions', () => {
     const calls: string[][] = [];
     const instance = new FakeInstance('running');
     const packageJson = await readFile(join(root, 'package.json'), 'utf8');
-    const pm = fakePackageManager({ calls, fail: args => args.includes('@zhin.js/agent') });
+    const pm = fakePackageManager({ calls, fail: args => args.some(arg => arg.startsWith('@zhin.js/agent')) });
     const packages = service({ instance, pm });
     const events: GatewayPackageEvent[] = [];
     const result = await packages.install(['pg', '@zhin.js/agent'], { principal: owner, onEvent: event => events.push(event) });
     expect(result).toMatchObject({ ok: false, status: 'rolledBack', failedPhase: 'package-manager', error: 'fake pnpm add failed', instance: { before: 'running', after: 'running' } });
     expect(result.rollbackError).toBeUndefined();
-    expect(calls.map(call => call.join(' '))).toEqual(['add pg@^8.22.0', 'add @zhin.js/agent', 'install --frozen-lockfile']);
+    expect(calls.map(call => call.join(' '))).toEqual(['add pg@^8.22.0', expect.stringMatching(/^add @zhin\.js\/agent@\S+ /u), 'install --frozen-lockfile']);
     expect(await readFile(join(root, 'package.json'), 'utf8')).toBe(packageJson);
     expect(await readFile(join(root, 'pnpm-lock.yaml'), 'utf8')).toBe(LOCK);
     expect(await exists(join(root, 'node_modules/pg'))).toBe(false);
@@ -241,6 +241,32 @@ describe('GatewayPackageService transactions', () => {
     expect(events.filter(event => event.type === 'phase').map(event => (event as { phase: string }).phase))
       .toEqual(['snapshot', 'stop-instance', 'package-manager', 'rollback', 'restore-files', 'reinstall', 'restart-instance', 'done']);
     expect(events).toContainEqual(expect.objectContaining({ type: 'output', stream: 'stderr', chunk: 'ERR_PNPM_FAKE\n' }));
+  });
+
+  it('rolls back a project whose lockfile was already older than its package.json', async () => {
+    // `zhin setup --enable-ai --install` declares the dependencies before the gateway installs them.
+    const calls: string[][] = [];
+    const instance = new FakeInstance('running');
+    const fake = fakePackageManager({ calls, fail: args => args[0] === 'add' || args.includes('--frozen-lockfile') });
+    const pm: GatewayPackageManager = async (args, projectRoot, output) => {
+      if (args.includes('--frozen-lockfile')) output('stdout', ' ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with "frozen-lockfile"\n');
+      await fake(args, projectRoot, output);
+    };
+    const result = await service({ instance, pm }).install(['pg'], { principal: owner });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', instance: { after: 'running' } });
+    expect(result.rollbackError).toBeUndefined();
+    expect(calls.map(call => call.join(' '))).toEqual(['add pg@^8.22.0', 'install --frozen-lockfile', 'install --no-frozen-lockfile']);
+  });
+
+  it.runIf(process.platform !== 'win32')('reads the output of the real package-manager process', async () => {
+    const bin = join(root, 'bin');
+    await mkdir(bin);
+    await writeFile(join(bin, 'pnpm'), '#!/bin/sh\necho " ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/pg: Not Found - 404"\nexit 1\n', { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    try {
+      const packages = new GatewayPackageService({ projectRoot: root, hasOwner: () => true });
+      expect((await packages.install(['pg'], { principal: owner })).error).toContain('registry 上找不到这个包（404）：pg');
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it('rolls back when the instance never becomes ready after the install', async () => {
@@ -262,6 +288,40 @@ describe('GatewayPackageService transactions', () => {
       expect((await readJson(join(root, 'package.json'))).dependencies.pg).toBeUndefined();
       expect(instance.state).toBe('running');
     }
+  });
+
+  describe('an instance that starts without a failing plugin (ADR 0072)', () => {
+    /** Reports `lists[n]` as quarantined after its n-th start; the last one repeats. */
+    class QuarantiningInstance extends FakeInstance {
+      constructor(readonly before: readonly string[], readonly lists: readonly (readonly string[])[]) { super('running'); }
+      override status(): InstanceStatus {
+        const keys = this.starts.length === 0 ? this.before : this.lists[Math.min(this.starts.length, this.lists.length) - 1]!;
+        return { ...super.status(), quarantined: keys.map(key => ({ instanceKey: key, packageName: key, stage: 'setup', error: 'boom', at: 0 })) };
+      }
+    }
+
+    it('rolls an install back when it broke a plugin, and brings the instance back', async () => {
+      const instance = new QuarantiningInstance([], [['other'], []]);
+      const result = await service({ instance }).install(['pg'], { principal: owner });
+      expect(result).toMatchObject({ ok: false, status: 'rolledBack', failedPhase: 'start-instance', error: '插件 other 启动失败：boom' });
+      expect((await readJson(join(root, 'package.json'))).dependencies.pg).toBeUndefined();
+      expect(instance.state).toBe('running');
+    });
+
+    it('goes on when the plugin was already broken, unless it is the one being installed', async () => {
+      expect(await service({ instance: new QuarantiningInstance(['other'], [['other']]) }).install(['pg'], { principal: owner })).toMatchObject({ ok: true });
+      expect(await service({ instance: new QuarantiningInstance(['pg'], [['pg']]) }).install(['pg'], { principal: owner })).toMatchObject({ ok: false, status: 'rolledBack' });
+    });
+  });
+
+  it('does not blame a stopped instance\'s broken plugin on the operation that starts it (ADR 0072)', async () => {
+    const report = (key: string) => [{ instanceKey: key, packageName: key, stage: 'setup', error: 'boom', at: 0 }];
+    class StoppedInstance extends FakeInstance {
+      constructor(readonly broken: string) { super('stopped'); }
+      override status(): InstanceStatus { return { ...super.status(), ...(this.starts.length ? { quarantined: report(this.broken) } : {}) }; }
+    }
+    expect(await service({ instance: new StoppedInstance('old') }).install(['pg'], { principal: owner, startInstance: true })).toMatchObject({ ok: true });
+    expect(await service({ instance: new StoppedInstance('mysql2') }).install(['mysql2'], { principal: owner, startInstance: true })).toMatchObject({ ok: false, status: 'rolledBack' });
   });
 
   it('names the instance\'s own fatal error in the failure, not only the exit code', async () => {
@@ -306,7 +366,7 @@ describe('GatewayPackageService transactions', () => {
   it('starts the previously running instance even when the rollback reinstall fails (#1250)', async () => {
     // The install fails, then the rollback reinstall fails too (pnpm 11 exit 1): the bot must not stay stopped.
     const instance = new FakeInstance('running');
-    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.includes('@zhin.js/agent') });
+    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.some(arg => arg.startsWith('@zhin.js/agent')) });
     const events: GatewayPackageEvent[] = [];
     const result = await service({ instance, pm }).install(['@zhin.js/agent'], { principal: owner, onEvent: event => events.push(event) });
     expect(result).toMatchObject({ ok: false, status: 'rollbackFailed', failedPhase: 'package-manager', rollbackError: 'fake pnpm install failed', instance: { before: 'running', after: 'running' } });
@@ -318,7 +378,7 @@ describe('GatewayPackageService transactions', () => {
 
   it('reports a failed restart apart from the rollback error', async () => {
     const instance = new FakeInstance('running', () => 'fail');
-    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.includes('@zhin.js/agent') });
+    const pm = fakePackageManager({ fail: args => args[0] === 'install' || args.some(arg => arg.startsWith('@zhin.js/agent')) });
     const result = await service({ instance, pm }).install(['@zhin.js/agent'], { principal: owner });
     expect(result).toMatchObject({ status: 'rollbackFailed', rollbackError: 'fake pnpm install failed', restartError: 'Instance exited unexpectedly (code 1)', logTail: ['boom from instance'] });
   });
@@ -846,6 +906,35 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
       .toEqual(['snapshot', 'stop-instance', 'configure', 'start-instance', 'rollback', 'restore-files', 'restart-instance', 'done']);
     expect(await readFile(join(root, 'zhin.config.json'), 'utf8')).toBe(before);
     expect(calls.map(call => call[0])).toEqual(['add']);
+  });
+});
+
+describe('a second instance of a package whose first one is broken (ADR 0072)', () => {
+  const ADAPTER = '@zhin.js/adapter-telegram';
+  const schema = { type: 'object', properties: {} };
+
+  it.each([['first', true], ['second', false]])('declaring and enabling it while %s fails: ok %s', async (failing, ok) => {
+    class Broken extends FakeInstance {
+      failing: string | undefined;
+      override status(): InstanceStatus {
+        const keys = this.failing && (this.failing === 'first' || this.starts.length > this.quietStarts) ? [this.failing] : [];
+        return { ...super.status(), quarantined: keys.map(key => ({ instanceKey: key, packageName: ADAPTER, stage: 'setup', error: 'boom', at: 0 })) };
+      }
+      quietStarts = 0;
+      fail(key: string): void { this.failing = key; this.quietStarts = this.starts.length; }
+    }
+    const instance = new Broken('running');
+    const subject = new GatewayPackageService({
+      projectRoot: root, instance, packageManager: fakePackageManager({ plugins: { [ADAPTER]: schema } }), hasOwner: () => true, readyTimeoutMs: 200, stableMs: 30,
+    });
+    await subject.install([ADAPTER], { principal: owner });
+    instance.fail(failing);
+    expect(await subject.declare({ package: ADAPTER, config: {}, instanceKey: 'second' }, { principal: owner })).toMatchObject({ ok });
+    instance.failing = undefined;
+    if (!ok) await subject.declare({ package: ADAPTER, config: {}, instanceKey: 'second' }, { principal: owner });
+    await subject.setEnabled({ plugin: 'second' }, false, { principal: owner });
+    instance.fail(failing);
+    expect(await subject.setEnabled({ plugin: 'second' }, true, { principal: owner })).toMatchObject({ ok });
   });
 });
 

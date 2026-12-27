@@ -31,7 +31,7 @@ pnpm dev:full   # Start examples/full-bot (L4 reference)
 pnpm dev:test   # Start examples/test-bot (maintainer kitchen sink)
 pnpm build      # Turbo builds all packages in order: basic -> packages -> plugins
 pnpm test       # Full Vitest run
-pnpm type-check # tsc --noEmit (tsconfig.typecheck.json)
+pnpm type-check # tsc --noEmit (tsconfig.typecheck.json; adapter pages use tsconfig.typecheck-pages.json)
 pnpm lint       # ESLint
 ```
 
@@ -312,6 +312,8 @@ Everyday PRs and the merge queue use a fast CI that aims to finish the real chec
 The required check is `checks`: it aggregates the real results of planning, contracts, build, and test, and a planning failure or any task that should have run and failed blocks the merge. When the **same SHA** merged into main already has a successful CI run, the result is reused; the merge queue also reuses a pull request run that passed within 24 hours on exactly the same file tree (that is, main has not changed since). A failed lookup, missing evidence, or different content all continue to validate. A pure version PR must match the whole file tree produced by re-running Changesets from the validated baseline; a title or branch name alone never skips checks.
 
 The full Node 22/24/26 × Linux/Windows matrix, coverage, databases, four-platform installs, packed consumers, scaffolding, and the documentation browser acceptance stay in `.github/workflows/full-validation.yml`, which runs daily at 02:00 (Asia/Shanghai / Asia/Manila) and can be started manually. A full release batch calls the same workflow. The release batch covers Node 24 on Linux; nightly adds the other systems and Node versions. Nightly only validates; it consumes no changesets and publishes nothing.
+
+Two more checks use the versions published on npm instead of this repository's sources: `newcomer-smoke.yml` walks the quick start on three systems every day, and `memory-soak.yml` keeps exchanging messages for five hours every Saturday and fails when the resident memory of the gateway or the instance grows by more than 40MB after warm-up. Both can be started manually, and neither is required for a PR.
 
 ### Explicit release batch
 

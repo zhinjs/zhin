@@ -21,6 +21,7 @@ import {
   type UserInteractionProgress,
   type UserInteractionView,
 } from '../../built/user-interaction.js';
+import { normalizeReplyWord } from '../../built/confirm-words.js';
 import { tagInteractionOwner } from './interaction-end.js';
 import { refuseInteraction } from './interaction-refusal.js';
 import { isInteractionCancelFirst, isInteractionCancelReply } from '../../built/interaction-cancel.js';
@@ -69,6 +70,8 @@ interface InteractionClaimRequest {
    * buttons still answer. Absent: a new id, for a card that is (re)sent.
    */
   readonly id?: string;
+  /** When the card on screen was sent, in the router's message order: numbers shown later are not its own. */
+  readonly shownAt: number;
 }
 
 /** Authority belongs to the participant and captured operation, never to rendered text. */
@@ -90,6 +93,7 @@ interface UserInteractionClaim {
   readonly actions: ReadonlyMap<string, string>;
   /** The options are numbered in the prompt text itself (no keyboard), and it is not an approval. */
   readonly printsOwnNumbers: boolean;
+  readonly shownAt: number;
   readonly classify?: (raw: string, action: boolean) => boolean;
   readonly owner?: string;
   readonly accept: (raw: string, action?: boolean) => boolean;
@@ -118,6 +122,22 @@ export interface PendingUserInteraction {
 const ASK_ACTION_PREFIX = 'zhin:ask:';
 /** Stands in for a number that belongs to another keyboard; no option label or answer word equals it. */
 const OTHERS_NUMBER = `${ASK_ACTION_PREFIX}other-keyboard`;
+
+/**
+ * The option number a reply stands for, as loosely as answers are parsed (`1`, `01`, `+1`, `1。`), whether
+ * the mention of the bot is part of the text or only of the segments.
+ */
+function typedOrdinal(message: Message): string | undefined {
+  for (const text of [stripInteractiveCommandText(message.content), textWithoutMentions(message)]) {
+    if (!text) continue;
+    const bare = text.replace(/^ttt\s+/iu, '');
+    for (const candidate of [bare, normalizeReplyWord(bare)]) {
+      const value = candidate ? Number(candidate) : Number.NaN;
+      if (Number.isInteger(value) && value > 0) return String(value);
+    }
+  }
+  return undefined;
+}
 /** Claim subject of a prompt that anyone in the conversation may answer (`answeredBy: 'anyone'`). */
 const ANYONE_SUBJECT = '\u0000anyone';
 
@@ -279,6 +299,11 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     return this.#router.resolveQuickReply(message, snapshot, addressed);
   }
 
+  /** See {@link RuntimeInteractiveRouter.rememberOwnNumbers}. */
+  rememberOwnNumbers(conversation: ConversationRef, numbers: readonly string[], card: string, askedBy?: string): void {
+    this.#router.rememberOwnNumbers(conversation, numbers, card, askedBy);
+  }
+
   /** See {@link RuntimeInteractiveRouter.releaseQuickReplyNumbers}. */
   releaseQuickReplyNumbers(conversation: ConversationRef, payload: unknown): void {
     this.#router.releaseQuickReplyNumbers(conversation, payload);
@@ -353,7 +378,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     const effectiveGeneration = claimLive && claim?.generation !== undefined
       ? claim.generation
       : message.generation;
-    const payload = this.#router.resolvePayload(message, {
+    let payload = this.#router.resolvePayload(message, {
       fallbackGeneration: effectiveGeneration,
       snapshot: effectiveSnapshot,
     });
@@ -371,14 +396,26 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       const answerLike = classify(raw, action);
       return claim.accept(raw, action) ? Object.freeze({ answerLike, ...(claim.owner ? { owner: claim.owner } : {}) }) : false;
     };
-    const askAction = payload?.startsWith(ASK_ACTION_PREFIX) === true && claim.actions.has(payload);
     // "@bot 2" in a group answers the prompt: the mention itself is not part of the answer.
     // A typed number that labels another live keyboard: a prompt without options reads it as typed. A prompt
     // with options must neither take that keyboard's payload nor guess that its own 「1」 was meant, because
     // that could confirm or approve something: it stays unanswered and is asked again. A list that prints its
     // own numbers in the text means those numbers, except for approvals, which are answered by name then.
-    const othersNumber = payload !== undefined && !explicit && !claim.actions.has(payload)
-      && claim.actions.size > 0 && !claim.printsOwnNumbers && /^\d+$/u.test(stripInteractiveCommandText(message.content));
+    // The same goes for a number on a live game card (`fallback.numbering: 'own'`), unless the prompt printed
+    // that number after the card, and for a number the prompt could have printed but did not (it shows 5 and 6).
+    const typedNumber = explicit || claim.actions.size === 0 || claim.printsOwnNumbers ? undefined : typedOrdinal(message);
+    let othersNumber = false;
+    if (typedNumber !== undefined) {
+      const numbers = this.#router.printedNumbers(message, effectiveGeneration, effectiveSnapshot);
+      const labelled = numbers[typedNumber];
+      const promptsOwn = labelled !== undefined && claim.actions.has(labelled);
+      othersNumber = labelled !== undefined && !promptsOwn
+        || this.#router.ownNumberShownSince(message.conversation, typedNumber, claim.shownAt)
+        || !promptsOwn && this.#router.ownNumberShownSince(message.conversation, typedNumber, 0)
+        || !promptsOwn && Number(typedNumber) <= claim.actions.size && Object.values(numbers).some(value => claim.actions.has(value));
+      if (promptsOwn) payload = labelled;
+    }
+    const askAction = payload?.startsWith(ASK_ACTION_PREFIX) === true && claim.actions.has(payload);
     const plain = payload?.startsWith(ASK_ACTION_PREFIX) ? payload : message.content;
     const text = othersNumber ? OTHERS_NUMBER : message.mentioned === true && !classify(plain, false) ? textWithoutMentions(message) ?? plain : plain;
     // An answer already taken (waiting for the prompt's delivery) is never displaced by a later message.
@@ -532,6 +569,8 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       // once; later invalid answers get a short reminder, at most REMINDER_LIMIT times and
       // REMINDER_INTERVAL_MS apart, instead of waiting silently until the deadline.
       let invalidAnswers = 0;
+      // A game card took over the prompt's numbers: the prompt goes out again with numbers of its own.
+      let renumber = false;
       let reminders = 0;
       let lastReminderAt = Number.NEGATIVE_INFINITY;
       const reminderText = t(locale)(request.type === 'select' || request.type === 'multiselect' ? 'waitingSelect'
@@ -548,14 +587,17 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       // Claim id of the card on screen: a reminder re-claims with it, so that card's native buttons
       // keep answering instead of being told they expired (#1250 b90 review).
       let shownId: string | undefined;
+      let shownAt = 0;
       const settleShown = () => {
         if (shown.length) this.#router.settleFallback(shown, source.conversation);
         shown = [];
       };
       try {
         while (true) {
-          const resend = invalidAnswers <= 1;
-          const claim = this.#reserveClaim({ deadline, timeoutText, prompt, locale, actions: view.actions, classify,
+          const resend = invalidAnswers <= 1 || renumber;
+          renumber = false;
+          if (resend) shownAt = this.#router.mark();
+          const claim = this.#reserveClaim({ deadline, timeoutText, prompt, locale, actions: view.actions, classify, shownAt,
             ...(operation?.owner ? { owner: String(operation.owner) } : {}),
             ...(!resend && shownId !== undefined ? { id: shownId } : {}) }, {
             conversation: source.conversation, subjectId: answeredBy ?? subjectId ?? source.sender?.id ?? '',
@@ -591,7 +633,8 @@ export class RuntimeInteractionCoordinator<Admission = never> {
             const result = parseUserInteractionAnswer(request, raw.value, locale, raw.action);
             if (result.ok) return result.value as UserInteractionValue<Request>;
             if (isInteractionCancelReply(request, raw.value, raw.action)) throw new UserInteractionCancelledError('cancelled');
-            invalidAnswers += 1;
+            renumber = raw.value === OTHERS_NUMBER && this.#router.ownNumberShownSince(source.conversation, undefined, shownAt);
+            if (!renumber) invalidAnswers += 1;
             prompt = {
               ...view,
               tip: [request.invalidText ?? result.message, view.tip].filter(Boolean).join('\n'),
@@ -727,6 +770,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       isLiveFor,
       actions: answers,
       printsOwnNumbers: prompt.optionsInDescription === true && prompt.purpose !== 'approval',
+      shownAt: request.shownAt,
       ...(request.classify ? { classify: request.classify } : {}),
       ...(request.owner ? { owner: request.owner } : {}),
       answer,

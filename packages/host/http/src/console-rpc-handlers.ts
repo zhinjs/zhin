@@ -15,6 +15,7 @@ import type {
   RuntimeConsoleRpcMessage,
   RuntimeConsoleRpcReply,
 } from './console-rpc.js';
+import { rpcFailure } from './database-busy.js';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 const sendLogger = getLogger('console');
@@ -347,7 +348,7 @@ export async function dispatchHostResourceConsoleRpc(
         } catch (error) {
           emit({
             requestId,
-            error: error instanceof Error ? error.message : String(error),
+            ...rpcFailure(error),
           });
         }
         return true;
@@ -370,7 +371,7 @@ export async function dispatchHostResourceConsoleRpc(
       } catch (error) {
         emit({
           requestId,
-          error: error instanceof Error ? error.message : String(error),
+          ...rpcFailure(error),
         });
       }
       return true;
@@ -395,7 +396,7 @@ export async function dispatchHostResourceConsoleRpc(
         const orderBy = order ? { column: order.column as string, direction: order.direction as 'asc' | 'desc' } : undefined;
         emit({ requestId, data: await ctx.database.select(table, page, pageSize, where, orderBy) });
       } catch (error) {
-        emit({ requestId, error: `Failed to select: ${errorMessage(error)}`, ...refusalData(error) });
+        emit({ requestId, ...rpcFailure(error, 'Failed to select: '), ...refusalData(error) });
       }
       return true;
     }
@@ -407,7 +408,7 @@ export async function dispatchHostResourceConsoleRpc(
         const maxRows = typeof message.maxRows === 'number' ? message.maxRows : undefined;
         emit({ requestId, data: await ctx.database.query(sql, maxRows ? { maxRows } : undefined) });
       } catch (error) {
-        emit({ requestId, error: errorMessage(error), ...refusalData(error) });
+        emit({ requestId, ...rpcFailure(error), ...refusalData(error) });
       }
       return true;
     }
@@ -418,7 +419,7 @@ export async function dispatchHostResourceConsoleRpc(
       try {
         emit({ requestId, data: await ctx.database.execute(sql, { dryRun: message.dryRun === true }) });
       } catch (error) {
-        emit({ requestId, error: errorMessage(error), ...refusalData(error) });
+        emit({ requestId, ...rpcFailure(error), ...refusalData(error) });
       }
       return true;
     }
@@ -429,7 +430,7 @@ export async function dispatchHostResourceConsoleRpc(
       try {
         emit({ requestId, data: await ctx.database.describe(table) });
       } catch (error) {
-        emit({ requestId, error: errorMessage(error), ...refusalData(error) });
+        emit({ requestId, ...rpcFailure(error), ...refusalData(error) });
       }
       return true;
     }
@@ -445,7 +446,7 @@ export async function dispatchHostResourceConsoleRpc(
           : await database.previewSchema(change);
         emit({ requestId, data: plan });
       } catch (error) {
-        emit({ requestId, error: errorMessage(error), ...refusalData(error) });
+        emit({ requestId, ...rpcFailure(error), ...refusalData(error) });
       }
       return true;
     }
@@ -458,7 +459,7 @@ export async function dispatchHostResourceConsoleRpc(
         await ctx.database.insert(table, row);
         emit({ requestId, data: { success: true } });
       } catch (error) {
-        emit({ requestId, error: `Failed to insert: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to insert: ') });
       }
       return true;
     }
@@ -475,7 +476,7 @@ export async function dispatchHostResourceConsoleRpc(
         const affected = await ctx.database.update(table, row, where);
         emit({ requestId, data: { success: true, affected } });
       } catch (error) {
-        emit({ requestId, error: `Failed to update: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to update: ') });
       }
       return true;
     }
@@ -488,7 +489,7 @@ export async function dispatchHostResourceConsoleRpc(
         const deleted = await ctx.database.delete(table, where);
         emit({ requestId, data: { success: true, deleted } });
       } catch (error) {
-        emit({ requestId, error: `Failed to delete: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to delete: ') });
       }
       return true;
     }
@@ -500,7 +501,7 @@ export async function dispatchHostResourceConsoleRpc(
         await ctx.database.dropTable(table);
         emit({ requestId, data: { success: true } });
       } catch (error) {
-        emit({ requestId, error: `Failed to drop table: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to drop table: ') });
       }
       return true;
     }
@@ -515,7 +516,7 @@ export async function dispatchHostResourceConsoleRpc(
       try {
         emit({ requestId, data: { key, value: await ctx.database.kvGet(table, key) } });
       } catch (error) {
-        emit({ requestId, error: `Failed to get kv: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to get kv: ') });
       }
       return true;
     }
@@ -531,7 +532,7 @@ export async function dispatchHostResourceConsoleRpc(
         await ctx.database.kvSet(table, key, message.value, ttl);
         emit({ requestId, data: { success: true } });
       } catch (error) {
-        emit({ requestId, error: `Failed to set kv: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to set kv: ') });
       }
       return true;
     }
@@ -544,7 +545,7 @@ export async function dispatchHostResourceConsoleRpc(
         await ctx.database.kvDelete(table, key);
         emit({ requestId, data: { success: true } });
       } catch (error) {
-        emit({ requestId, error: `Failed to delete kv: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to delete kv: ') });
       }
       return true;
     }
@@ -558,7 +559,7 @@ export async function dispatchHostResourceConsoleRpc(
       try {
         emit({ requestId, data: { entries: await ctx.database.kvEntries(table) } });
       } catch (error) {
-        emit({ requestId, error: `Failed to get entries: ${errorMessage(error)}` });
+        emit({ requestId, ...rpcFailure(error, 'Failed to get entries: ') });
       }
       return true;
     }

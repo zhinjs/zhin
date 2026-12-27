@@ -13,6 +13,7 @@ export type GatewayAlertKind =
   | 'instance.down'
   | 'instance.crashed'
   | 'instance.recovered'
+  | 'plugin.quarantined'
   | 'endpoint.offline'
   | 'endpoint.recovered'
   | 'memory.high'

@@ -61,7 +61,7 @@ sandbox:
 ai:
   enabled: true
   knowledge:
-    baseDir: ./knowledge        # My notes directory; knowledge_search auto-indexes
+    baseDir: knowledge        # My notes directory; knowledge_search auto-indexes
 ```
 
 ```yaml

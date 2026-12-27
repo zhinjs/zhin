@@ -5,7 +5,7 @@ description: "Run the bot as a recoverable service: release checks, reverse prox
 
 # Run Zhin as a recoverable service
 
-Use this for a single Bot, a multi-Bot collaboration venue, or Remote Console. The goal is explicit ownership for process, ingress, secrets, state, monitoring, backup, and recovery.
+Use this for a single Bot, a multi-Bot collaboration venue, or Remote Console. The goal is explicit ownership for process, ingress, secrets, state, monitoring, backup, and recovery. No machine yet? See [No server?](./without-server.md).
 
 ## Six things to have before going live
 
@@ -47,6 +47,53 @@ flowchart LR
 
 The proxy must preserve Authorization, raw Webhook bodies, SSE streaming, and WebSocket Upgrade. Never cache `/api/events` or rewrite a body that a platform signature covers.
 
+Replace `bot.example.com` with your domain (pointing at this server). Caddy obtains the certificate itself; for nginx you provide one:
+
+::: code-group
+```text [Caddy]
+# /etc/caddy/Caddyfile
+bot.example.com {
+	reverse_proxy 127.0.0.1:8068
+}
+```
+
+```nginx [nginx]
+# /etc/nginx/conf.d/zhin.conf
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 443 ssl;
+  server_name bot.example.com;
+  ssl_certificate     /etc/ssl/bot.example.com/fullchain.pem;
+  ssl_certificate_key /etc/ssl/bot.example.com/privkey.pem;
+  client_max_body_size 64m;
+
+  location / {
+    proxy_pass http://127.0.0.1:8068;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+  }
+}
+```
+:::
+
+Reload the proxy and check; a 200 means it works:
+
+```bash
+curl -i https://bot.example.com/pub/health
+```
+
+Open the Console at `https://console.zhin.dev/?apiBaseUrl=https%3A%2F%2Fbot.example.com` and sign in with the owner account.
+
 Behind a reverse proxy, set `http.trustProxy`; otherwise login rate limiting and audit IPs only see the proxy:
 
 ```yaml
@@ -54,6 +101,8 @@ http:
   host: 127.0.0.1
   trustProxy: [loopback]   # trust the same-host proxy only; also accepts IPs / CIDRs, a hop count, or true
 ```
+
+When Zhin runs in a container and the proxy on the host, the peer is the Docker bridge address: use `trustProxy: [private]`.
 
 It is off by default: the TCP peer is the client and any client-supplied `X-Forwarded-For` / `Forwarded` is ignored. When on, forwarding headers count only when sent by a trusted proxy, walked from the proxy towards the client up to the first untrusted hop. A proxied request (one carrying a forwarding header) never counts as local: adapter reverse WebSockets without `access_token` and the MCP / A2A localhost exemption refuse it, so endpoints exposed through a same-host proxy need credentials.
 
@@ -136,6 +185,8 @@ printf '%s\n' "$OWNER_PASSWORD" | docker compose exec -T zhin ./node_modules/.bi
 ```
 
 The image's `CMD` is `pnpm start`, the foreground `zhin start --foreground --mode production --no-watch`: the container's main process is the management gateway, which supervises and restarts the instance. Compose injects Provider, Adapter, and other secrets from `.env`, while requiring `HTTP_TOKEN`. It runs as non-root with a read-only root filesystem. Only `data/`, `.zhin/`, and the temporary directory are writable, and both state directories use named volumes. Database-consistent backups are still required.
+
+Because the project directory is read-only, changing configuration or installing plugins from the Console or the CLI fails. Change the project and rebuild the image; to install plugins on a running deployment use the [official image](#official-image), whose whole project lives in a writable volume. The systemd template likewise allows writes only to `.zhin/` and `data/`, so change configuration and plugins outside the service.
 
 ::: tip Using ICQQ / iPad WeChat (private packages)
 The template Dockerfile installs dependencies from `package.json` and the lockfile alone, so `@icqqjs/*` / `@wchats/*` fail to install where the build has no private-registry token. Run [`zhin vendor`](../cli/index.md#vendor) on a machine with the token to pack them into `vendor/`, then add one line after `COPY … package.json pnpm-lock.yaml ./` in the Dockerfile:
@@ -251,11 +302,39 @@ The gateway (ADR 0054) is long-lived and supervises the instance: Console restar
 | Runtime-private state | `.zhin/` | Select by feature; never expose through Agent file tools |
 | Secrets | Secret manager / environment injection | Rotate separately; exclude from normal backup archives |
 
-Use a database snapshot or stop writes before copying SQLite. Use the native backup tool for external databases and rehearse restoration regularly.
+Use a database snapshot or stop writes before copying SQLite. Without the `sqlite3` command, Node can make an online backup while the bot runs:
+
+```bash
+mkdir -p backup
+for db in data.sqlite gateway.db; do
+  node -e "const{DatabaseSync,backup}=require('node:sqlite');const[,src,dest]=process.argv;backup(new DatabaseSync(src,{readOnly:true}),dest)" ".zhin/$db" "backup/$db"
+done
+```
+
+Use the native backup tool for external databases and rehearse restoration regularly.
 
 **Persist `.zhin/`** (container volume, Kubernetes PVC). The marker table `zhin_gateway_store` in the project database records the id of gateway.db: if gateway.db is lost the Console stays closed instead of reopening setup — restore a backup or run `zhin console init --reset-store`; redis / memory projects have no marker and rely on `.zhin/` alone. losing `.zhin/gateway.db` loses every Console account, session, token and audit entry; losing `.zhin/keys/` makes account and model credentials undecryptable. When upgrading to a release with ADR 0059, the gateway's first start moves the Console account tables an earlier version kept in the project database into `gateway.db`; Console sign-in answers 503 until it finishes — see the [upgrade notes](../migrations/gateway-storage.md). Before downgrading run `zhin console migrate --revert`.
 
 To use the Console SQL editor on PostgreSQL / MySQL, create the restricted account with `zhin db console-role` (`--print-sql` for a DBA when a managed database does not let the main account create accounts) and allow it to log in only from the instance's host (`pg_hba.conf`, MySQL account host); see [configuration: `database.console`](../configuration/index.md#database-console).
+
+### Moving to another machine {#move-host}
+
+Accounts, conversations and configuration all live in the project directory, so move the whole directory. The archive contains `.env` and the Console accounts: treat it as a secret and delete it afterwards:
+
+```bash
+# Old machine, inside the project
+npx zhin stop
+tar --exclude=node_modules -czf ../my-bot.tgz .
+
+# New machine, with a Node version that meets the requirement above
+mkdir my-bot && tar -xzf my-bot.tgz -C my-bot && cd my-bot
+pnpm install --frozen-lockfile
+npx zhin start
+```
+
+- Never run both copies at once: the same platform account would be kicked off repeatedly and the data would diverge.
+- If you installed the boot service, remove it on the old machine first: `npx zhin service uninstall --user` on Linux, without `--user` on macOS; on Windows also run the commands it prints. Install it again on the new machine.
+- With an external database, migrate it separately or let the new machine reach the old one.
 
 ## 6. Monitoring and alerts
 
@@ -287,7 +366,7 @@ Then run `zhin alert test`: every channel gets a test notification and the comma
 
 | Event | When |
 | --- | --- |
-| `crash` | The instance exited unexpectedly and the gateway restarted it: one alert once it is back (crashes within the cooldown are folded, with the last log lines). A crash storm that stops the restarts (`crashed`), or a crash not recovered within `downAfter` (default 300 s), is reported at once as critical |
+| `crash` | The instance exited unexpectedly and the gateway restarted it: one alert once it is back (crashes within the cooldown are folded, with the last log lines). A crash storm that stops the restarts (`crashed`), or a crash not recovered within `downAfter` (default 300 s), is reported at once as critical Also one alert per [plugin that failed to start](#plugin-quarantine) while the bot runs without it |
 | `offline` | An account stays not online longer than `offlineAfter` (default 120 s): dropped, kicked, login expired, waiting for a QR scan, or never came up after a start. A short reconnect is not reported |
 | `memory` | Above [`gateway.memoryAlert`](./memory.md) |
 | `recovery` | Something that was alerted is back: the instance runs again, the account is online, memory dropped |
@@ -300,6 +379,19 @@ Stopping or restarting the instance from the Console or with `zhin stop` / `zhin
 - `type: bot` is sent by the running instance through the named account along the regular send chain, so any adapter works (QQ, Telegram, the email adapter for e-mail …). It cannot send while the instance is down or when that account is the one offline: configure a webhook as well.
 
 Webhook URLs usually carry the receiver's key: write `${VARIABLE}` and keep it in `.env`; it expands like `http.*`, and the Console masks `url`, `secret` and `headers` as secrets. A failed delivery is only logged by the gateway (`gateway_alert_failed`, without the URL) and never affects the instance. Changes to `gateway.alerts` need no restart: they apply within a minute (and before every instance start or restart). All fields: [configuration reference](../configuration/generated.md).
+
+### Plugins that fail to start {#plugin-quarantine}
+
+When a plugin fails to start, the bot starts without it; other plugins and accounts are unaffected. `zhin status`, the Console, the [health endpoint](#instance-health) and alerts name the plugin and the reason, and `zhin logs` has the full stack. Run `zhin restart` once it is fixed, or `zhin disable <instance>` when you no longer need it.
+
+Without a moderation or authorization plugin the bot would let through what should be stopped, so such plugins must be declared as required. The official content moderation plugin already is; list others by instance name in `zhin.config.yml`, and the whole start fails when one of them does:
+
+```yaml
+required_plugins:
+  - my-guard
+```
+
+An error that cannot be traced to one plugin, or a declared package that is not installed, still fails the whole start. An install, update or enable that keeps a plugin from starting is rolled back. `--standalone`, `--once` and starts with an unfinished migration of old configuration never leave a plugin out.
 
 ### Health details {#instance-health}
 
@@ -314,10 +406,10 @@ It returns `{ success, data }`; `data.status` is the verdict:
 | `status` | HTTP | Meaning |
 | --- | --- | --- |
 | `ok` | 200 | The instance runs, every account is online (or stopped in the Console), memory is below `gateway.memoryAlert` |
-| `degraded` | 200 | The instance runs, but an account has not been online for `gateway.alerts.offlineAfter` (default 120 s), or the memory alert is raised |
+| `degraded` | 200 | The instance runs, but an account has not been online for `gateway.alerts.offlineAfter` (default 120 s), the memory alert is raised, or a [plugin failed to start](#plugin-quarantine) |
 | `down` | 503 | The instance does not run: crashed, restarting, starting, or stopped on purpose |
 
-The rules are those of [crash and offline alerts](#alerts): a short reconnect is not offline, and memory counts only once it stays above the threshold. `data.problems` lists the causes (`instance_not_running`, `endpoint_offline`, `memory_high`), `data.instance` the process (PID, uptime, recent restarts, last failure without its log lines), `data.endpoints` the accounts (adapter, name, `phase`, `offlineSince`) and `data.memory` the latest sample (RSS, heap, peak, threshold). `endpoints` is `null` while the instance does not run or has not reported yet. `/pub/health` stays the liveness probe and `/pub/ready` the readiness probe; neither needs a token or shows accounts.
+The rules are those of [crash and offline alerts](#alerts): a short reconnect is not offline, and memory counts only once it stays above the threshold. `data.problems` lists the causes (`instance_not_running`, `endpoint_offline`, `memory_high`, `plugin_quarantined`), `data.instance` the process (PID, uptime, recent restarts, last failure without its log lines), `data.endpoints` the accounts (adapter, name, `phase`, `offlineSince`) and `data.memory` the latest sample (RSS, heap, peak, threshold). `endpoints` is `null` while the instance does not run or has not reported yet. `/pub/health` stays the liveness probe and `/pub/ready` the readiness probe; neither needs a token or shows accounts.
 
 Alerts need the gateway: when the gateway itself or the whole machine is down, an external probe (`/pub/health`, or an uptime service) still has to notice. `--standalone` and `--once` send no alerts.
 

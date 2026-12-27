@@ -15,7 +15,7 @@ export default defineAgentTool<{ user_id: number; title: string; duration?: numb
   requiresCapabilities: ['actions.setTitle'],
   scopes:['group'],
   permissions: ['platform:admin', 'bot:owner'],
-  requiresApproval: 'always',
+  requiresApproval: 'on-risk',
   async execute({ user_id, title, duration }, context) {
     const group_id = currentGroup(context);
     const client = context.$client;

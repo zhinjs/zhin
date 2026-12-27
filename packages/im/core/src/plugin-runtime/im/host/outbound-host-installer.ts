@@ -8,6 +8,7 @@ import {
   PluginOutboundHost,
   rootPluginId,
   type OutboundRootHost,
+  type PluginId,
   type OutboundSendInput,
   type Locale,
   type CapturedOutboundOperation,
@@ -85,7 +86,7 @@ export function createOutboundHost(im: OutboundRuntimePort): OutboundRootHost {
         ...(capabilities?.kinds ? { kinds: capabilities.kinds } : {}),
       };
     },
-    async send(input: OutboundSendInput): Promise<string | null> {
+    async send(input: OutboundSendInput, requester?: PluginId): Promise<string | null> {
       try {
         const result = await im.endpoints.send({
           adapter: input.adapter,
@@ -93,6 +94,7 @@ export function createOutboundHost(im: OutboundRuntimePort): OutboundRootHost {
           conversation: input.conversation,
           content: input.content,
           ...(input.locale ? { locale: input.locale } : {}),
+          ...(requester ? { requester } : {}),
         });
         return result.messageId || null;
       } catch (error) {

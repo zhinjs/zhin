@@ -16,7 +16,7 @@ import {
   Segmented,
   SelectField,
 } from '@zhin.js/ui';
-import { SecretInput, type AdapterConsoleFieldView } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type IntlMessageValues } from '@zhin.js/client';
 import {
   buildWebhookPreviewUrl,
   generateCryptoSecret,
@@ -50,7 +50,7 @@ export interface KookAccountFormProps {
   readonly onCopyUrl: (key: string, url: string) => void;
   readonly fieldLookup: ReadonlyMap<string, AdapterConsoleFieldView>;
   readonly locale: ConsoleLocale;
-  readonly t: (zh: string, ...args: readonly (string | number)[]) => string;
+  readonly t: (zh: string, values?: IntlMessageValues) => string;
 }
 
 export function KookAccountForm({
@@ -276,7 +276,7 @@ export function KookAccountForm({
                 if (serverOpts && serverOpts.length > 0) {
                   return serverOpts.map((opt) => ({
                     value: opt.value,
-                    label: pickI18nText(locale, opt.label, opt.labelI18n) ?? opt.label,
+                    label: pickI18nText(locale, opt.label, opt.labelI18n?.en ?? opt.label),
                   }));
                 }
                 return KOOK_LOG_LEVEL_OPTIONS.map((opt) => ({

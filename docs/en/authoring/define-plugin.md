@@ -201,7 +201,7 @@ With an inline `config`, add the same `x-zhin-config.levels` to the root of what
 - Plugins without a config schema still get the three-level enable switch.
 - With a MongoDB, Redis or memory project database the overrides cannot be saved and writes are refused.
 
-**3. Read the effective config in code.** `context.config` stays the global view and never contains `overrides`:
+**3. Read the effective config in code.** Commands, middlewares and message handlers run for a message already receive the effective config of its conversation as `config`; just use it. The `context.config` of `setup` stays the global view and never contains `overrides`; schedules, background polling and Agent tools read the effective config with `configFor`:
 
 ```ts
 setup(context) {
@@ -224,9 +224,9 @@ setup(context) {
 
 The Console feature page reads and writes the global block and the three stored levels through the `feature.*` RPC (`feature.list` / `feature.matrix` / `feature.get` / `feature.set-override` / `feature.remove-override` / `feature.set-enabled` / `feature.conversations`). activity-feedback keeps its existing `platforms` / `endpoints`; new plugins should declare `x-zhin-config.levels` and use the layered overrides.
 
-### Use the database
+### Use the database {#database}
 
-Once `database:` is configured in `zhin.config.yml`, a plugin can define its own tables:
+A new project already has a SQLite database (`.zhin/data.sqlite`) without any configuration; write `database:` only to switch to PostgreSQL or MySQL. A plugin declares its tables in `setup` with `define(table, columns)`, and they are created at startup:
 
 ```ts
 // plugin.ts
@@ -234,28 +234,72 @@ import { databaseHostToken, definePlugin } from 'zhin.js';
 
 export default definePlugin({
   name: 'counter',
-  setup(context) {
-    if (!context.resources.has(databaseHostToken)) return; // skip when no database is configured
-    const db = context.resources.use(databaseHostToken);
-    db.define('counter', { /* column definitions */ });
-    const counter = db.models.get('counter'); // select / insert / update / delete / count
-  },
-});
-```
-
-Table names are private to the plugin; Zhin maps them to non-conflicting physical names, so plugins can't see each other's tables.
-
-`context.resources` is where a plugin gets framework capabilities: check with `has(token)`, then take it with `use(token)`. If the plugin **cannot work without** the database, declare it in `requires` and startup refuses when it's missing:
-
-```ts
-export default definePlugin({
-  name: 'counter',
   requires: [databaseHostToken],
   setup(context) {
-    const db = context.resources.use(databaseHostToken); // guaranteed to exist
+    const db = context.resources.use(databaseHostToken);
+    db.define('counter', {
+      id: { type: 'text', primary: true },
+      user_id: { type: 'text', nullable: false },
+      count: { type: 'integer', default: 0 },
+      updated_at: { type: 'bigint', default: 0 },
+    });
   },
 });
 ```
+
+Read and write it from a command:
+
+```ts
+// commands/count/index.ts
+import { databaseHostToken } from 'zhin.js';
+import { command } from 'zhin.js/command';
+
+export default command({
+  description: 'Count how often you sent this',
+  async execute({ use, adapter, sender }) {
+    if (!sender) return 'Only available in a chat';
+    const userId = `${adapter}:${sender.id}`;
+    const next = await use(databaseHostToken).transaction!(async (tx) => {
+      const counter = tx.model('counter');
+      const [row] = await counter.select('count').where({ id: userId });
+      const count = Number(row?.count ?? 0) + 1;
+      if (row) await counter.update({ count, updated_at: Date.now() }).where({ id: userId });
+      else await counter.insert({ id: userId, user_id: userId, count, updated_at: Date.now() });
+      return count;
+    });
+    return `Time number ${next}`;
+  },
+});
+```
+
+Each person sending `count` gets "Time number 1", then "Time number 2".
+
+- **Column types**: `text`, `integer`, `bigint`, `float`, `boolean`, `date`, `json`. A column can also set `nullable`, `default`, `primary`, `unique`, `autoIncrement` and `length`.
+- **Reading and writing**: `select` needs column names; `*` is not supported. There is no upsert, so read first and then write inside a transaction as above.
+- **Table names** are private to the plugin; Zhin maps them to non-conflicting physical names, so plugins can't see each other's tables.
+
+`requires` means the plugin cannot work without the database, and startup is refused when it is missing. If the database is optional, drop `requires` and check `context.resources.has(databaseHostToken)` in `setup` first.
+
+**Encode conversation and account ids with `encodeStorageIdentity` (from `zhin.js`) before using them as keys.** Ids such as `conversation.endpoint.id` may contain a NUL character: SQLite stores it but reads the text back cut off there, and PostgreSQL refuses it. Use the encoded value when writing and querying, and restore it with `decodeStorageIdentity` after reading. Writing an unencoded value is reported in the log once per column.
+
+A transaction makes several writes all happen or none, but it is not a queue: on MySQL and PostgreSQL two of them may read the same old value. Where that matters, make the key column `primary` or `unique` and retry on conflict.
+
+#### Add a column to an existing table {#add-column}
+
+Once a table exists, changing the column definition alone does not alter it, and using the new column fails with `no such column`. List the new column in the third argument, `addColumns`, as well:
+
+```ts
+// plugin.ts
+db.define('counter', {
+  id: { type: 'text', primary: true },
+  user_id: { type: 'text', nullable: false },
+  count: { type: 'integer', default: 0 },
+  updated_at: { type: 'bigint', default: 0 },
+  medal: { type: 'text', nullable: true }, // new column
+}, { addColumns: ['medal'] });
+```
+
+A new column must be nullable or have a `default`, and cannot be a primary key. Then run `npx zhin restart`; existing data is kept. Hot reload cannot change tables: changing an existing one fails with `Table 'counter' already defined with a different definition`, adding one with `DatabaseHost already started`. A restart resolves both.
 
 ### Register a scheduled job
 
@@ -377,6 +421,7 @@ async setup(context) {
 | --- | --- |
 | `metadata.displayName` / `icon` / `order` | Name, icon and sort order on the Console plugin card; no runtime effect |
 | `metadata.displayNameI18n` | Name per Console interface locale, such as `{ 'zh-CN': '复读机', en: 'Repeater' }`; see [Language and localization](../configuration/localization.md#plugin-integration). Plugins published to npm should declare it in `package.json#zhin.metadata` so the plugin market can read it |
+| `messageTemplates` | Default `true`: `${…}` in text this plugin sends is expanded as a [message template](../reference/message-templates.md). With `false` everything is sent as written; recommended for plugins whose replies carry user input or text from external services |
 | `requires` | Resource tokens that must exist; startup refuses if any is missing |
 | `capabilityGraph` | Explicitly declares the plugin's capability graph via `definePluginCapabilityGraph({ provides, injects, features })` (provided tokens, injected tokens, and feature-grouped capabilities) for static governance and Console observability |
 
@@ -404,7 +449,7 @@ All come from `zhin.js` except `httpHostToken` (from `@zhin.js/http`). A token i
 
 | Token | Available when | Main methods |
 | --- | --- | --- |
-| `databaseHostToken` | `database:` is configured | `define(name, columns)` defines this plugin's tables; `models.get(name)` reads/writes (`select` / `insert` / `update` / `delete` / `count`) |
+| `databaseHostToken` | Available by default (SQLite) | `define(name, columns)` defines this plugin's tables; `models.get(name)` reads/writes (`select` / `insert` / `update` / `delete` / `count`) |
 | `scheduleHostToken` | Always | `register(job)` registers a 6-field cron (`sec min hour day month weekday`) and returns a cancel function; `list()` lists this plugin's jobs |
 | `outboundHostToken` | An adapter is available | `send(input)` pushes a message and returns the platform message id or `null`; some platforms support `addReaction` / `removeReaction` / `recall` |
 | `htmlRendererToken` | `@zhin.js/components` and `@pixel.js/shotium` are installed | `render(html, { width, format, backgroundColor })` outputs PNG; fall back to plain text when missing |
@@ -488,6 +533,7 @@ Plugins and Feature packages declare their packaging contract in the top-level `
 | `runtime` | No | `isolated` runs the plugin in an isolated environment: child plugins only, no Host Features, and an isolation adapter is required |
 | `platformFeatures` | No | Default `true`: the Root plugin gets the official Stable Features even without declaring them |
 | `toggle` | No | Plugin only: `"hot"` (default) or `"restart"`. While the instance runs, `zhin enable` / `zhin disable` and the Console's global switch apply in place by default (a new generation, no instance restart). Declare `"restart"` when the plugin's `setup` holds state that cannot be retired in-process (process-wide singletons, native handles); the gateway then restarts the instance instead |
+| `required` | No | Plugin only: `true` means the bot must not run without it. By default a plugin that fails to start is left out and the rest starts. Declare `true` for moderation, authorization and any other plugin whose absence lets things through: when it fails, the whole start fails |
 | `metadata` | No | Display information: `displayName`, `displayNameI18n`, `icon` (Console), `descriptionI18n`, `category` (plugin market, manifest only). `displayName` / `displayNameI18n` / `icon` go here or in `definePlugin({ metadata })`, not both. Locale keys are `zh-CN` / `en` only, with non-empty strings; see [Marketplace metadata](./plugin-delivery.md#marketplace-metadata) for `category` values |
 | `features` | No | Feature packages depended on. `package` is an npm name or a `./` relative path; `api` is a range on its `featureApi`; `optional` allows degrading when missing. [Inferred from convention directories](#infer-features) when omitted |
 
@@ -514,13 +560,15 @@ A plugin truly requires only two fields; the minimal manifest is `"zhin": { "pro
 | `adapters/` | `@zhin.js/adapter` |
 | `skills/` | `@zhin.js/skill` |
 | `agents/` | `@zhin.js/agent` (`feature: 'agent'`, optional) |
+| `pages/` | `@zhin.js/console` (`feature: 'page'`, optional; `pages/nav` and `pages/footer` use `feature: 'layout'`) |
 
 `hooks/` is not in the table: no Feature package loads it yet, so the folder neither implies a dependency nor runs its `defineHook()` modules.
 
 The table exists once, in `@zhin.js/runtime` (`CONVENTION_FEATURE_PACKAGES`, with named providers in `CONVENTION_FEATURES`); `zhin plugin check`, `zhin create` and the repository checks all read it. A row with `feature` refers to a named provider in that package's `zhin.providers`; the inferred reference is `{ package, feature }`.
 
-- **`features` omitted**: every directory present requires its Feature package. Inferred references carry no `api` range and accept the installed version; the package must still be listed in `dependencies` / `peerDependencies`. A missing one fails with `PackageResolutionError`, like a missing declared Feature, and the message names the directory that implied it. The exception is the three directories marked optional: their providers ship with the optional `@zhin.js/agent` tier, so the inferred reference is `optional` and a project without the Agent skips the directory (plugins usually list `@zhin.js/agent` as an optional peer).
-- **`features` written** (even `[]`): the list is complete and nothing is inferred, exactly as before. Entries apply as written (`api` and `optional` kept); a directory the list does not cover does not mount its Feature (`zhin plugin check` warns).
+- **`features` omitted**: every directory present requires its Feature package. Inferred references carry no `api` range and accept the installed version; the package must still be listed in `dependencies` / `peerDependencies`. A missing one fails with `PackageResolutionError`, like a missing declared Feature, and the message names the directory that implied it. The exception is the directories marked optional: the inferred reference is `optional`, and the directory is skipped when the package cannot be found. The first three have their providers in the optional `@zhin.js/agent` tier (plugins usually list it as an optional peer). For `pages/` a plugin lists `@zhin.js/console` in `peerDependencies`; a project's own `pages/` use the copy `zhin.js` brings and need nothing extra.
+- **`features` written** (even `[]`): the list is complete and nothing is inferred, exactly as before. Entries apply as written (`api` and `optional` kept); a directory the list does not cover does not mount its Feature.
+- When a local plugin has a convention directory that is not loaded, or a file in the wrong place (such as `commands/hello.ts` instead of `commands/hello/index.ts`), startup logs a `ZHIN_CONVENTION_NOT_LOADED` warning and `zhin plugin check` lists it.
 - Stable Features the Root inherits from `zhin.js` / `@zhin.js/core` take precedence over inference; `platformFeatures` is unchanged.
 - Plugins with `runtime: "isolated"` never infer (isolated plugins cannot mount Host Features).
 - Write `features` explicitly to **pin an `api` range**, mark a Feature `optional`, or when the Feature comes from a package other than the one in the table (for example a local workspace Feature).

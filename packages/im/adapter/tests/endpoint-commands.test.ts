@@ -158,7 +158,7 @@ describe('createEndpointCommands uses actual owned Adapter persistence', () => {
     const allowed = f.commandContext({ input: { sender: { id: 'alice', chatRole: 'owner', chatRoleLevels: { owner: 'global' } } }, params: { id: 'bot' }, args: ['token=synthetic'] });
     expect(await commands.add.execute(allowed)).toContain('尚未启动'); expect(f.adapter.list().map(row => row.endpointId)).toEqual(['bot']);
   });
-  it('rejects missing/empty/undeclared/malformed fields without writing and keeps duplicate CAS conflicts separate', async () => {
+  it('rejects missing/empty/undeclared/malformed fields without writing and names a duplicate id', async () => {
     const f = await accountRuntimeFixture(), commands = createEndpointCommands(demoSpec, defineCommand);
     for (const args of [[], ['token='], ['token'], ['token=synthetic', 'ghost=x']]) {
       const text = await commands.add.execute(f.commandContext({ params: { id: 'bot' }, args })); expect(text).not.toContain('配置已保存');
@@ -167,7 +167,8 @@ describe('createEndpointCommands uses actual owned Adapter persistence', () => {
     expect(await commands.add.execute(f.commandContext({ params: { id: 'bot' }, args: ['token=synthetic', 'ghost=x'] }))).toContain('未声明'); expect(f.repository.compareAndSet).not.toHaveBeenCalled();
     await commands.add.execute(f.commandContext({ params: { id: 'bot' }, args: ['token=synthetic'] }));
     const duplicate = await commands.add.execute(f.commandContext({ params: { id: 'bot' }, args: ['token=another-secret'] }));
-    expect(duplicate).toContain('配置已变化'); expect(duplicate).not.toContain('another-secret'); expect(f.repository.compareAndSet).toHaveBeenCalledTimes(1);
+    expect(await commands.add.execute(f.commandContext({ locale: 'en', params: { id: 'bot' }, args: ['token=another-secret'] }))).toBe('Account ID "bot" already exists. Check the account list or choose another ID.');
+    expect(duplicate).toBe('账号 ID「bot」已存在，请核对账号清单或换一个 ID。'); expect(duplicate).not.toContain('another-secret'); expect(f.repository.compareAndSet).toHaveBeenCalledTimes(1);
   });
   it('uses operation locale and verified mounted command hints without claiming an unbound command entry', async () => {
     const f = await accountRuntimeFixture(), commands = createEndpointCommands(demoSpec, defineCommand), paths: string[] = [];

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Retries `pnpm pub` (`changeset publish`) on transient npm / Sigstore Rekor
  * transparency-log errors (e.g. `TLOG_CREATE_ENTRY_ERROR` HTTP 500).
@@ -8,7 +7,6 @@
  * so `changesets/action` still captures all `New tag:` lines across retries.
  */
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 
 // pnpm 11 publishes natively (no npm CLI): its `--json` error carries `code` and
 // `message` but no `summary`, so `changeset publish` prints
@@ -99,11 +97,12 @@ export function extractAlreadyPublishedPackages(rawOutput) {
   return skipped;
 }
 
-function defaultRunAttempt() {
+/** `only`: the package names `changeset publish` may publish (patch-changesets-for-pnpm11.mjs reads the variable). */
+function runChangesetPublish(only) {
   return new Promise((resolve) => {
     const child = spawn('pnpm', ['pub'], {
       stdio: ['inherit', 'pipe', 'pipe'],
-      env: process.env,
+      env: { ...process.env, ZHIN_PUBLISH_ONLY: only.join(',') },
     });
     let combined = '';
     child.stdout.on('data', (chunk) => {
@@ -130,7 +129,8 @@ function defaultSleep(ms) {
 }
 
 export async function runPublishWithRetry({
-  runAttempt = defaultRunAttempt,
+  only = [],
+  runAttempt = () => runChangesetPublish(only),
   sleep = defaultSleep,
   maxAttempts = 4,
   baseDelayMs = 15_000,
@@ -181,15 +181,4 @@ export async function runPublishWithRetry({
     await sleep(delayMs);
   }
   return lastCode;
-}
-
-const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (isMain) {
-  const maxAttempts = Number(process.env.PUBLISH_MAX_ATTEMPTS || 4);
-  const baseDelayMs = Number(process.env.PUBLISH_RETRY_DELAY_MS || 15_000);
-  const exitCode = await runPublishWithRetry({
-    maxAttempts: Number.isInteger(maxAttempts) && maxAttempts >= 1 ? maxAttempts : 4,
-    baseDelayMs: Number.isFinite(baseDelayMs) && baseDelayMs >= 0 ? baseDelayMs : 15_000,
-  });
-  process.exit(exitCode);
 }

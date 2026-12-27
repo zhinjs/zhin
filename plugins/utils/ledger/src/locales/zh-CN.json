@@ -48,6 +48,12 @@
     "categoryCountTotal": "共 {count} 个类别 · 合计 {amount}",
     "emptyList": "🧾 {period}没有账目（{range}）",
     "listHeader": "🧾 {period}账单（{range}）",
-    "more": "……另有 {count} 笔未显示"
+    "more": "……另有 {count} 笔未显示",
+    "cardTotalLabel": "总支出",
+    "cardCountLabel": "记账笔数",
+    "cardAvgLabel": "单笔均价",
+    "cardCategorySection": "分类构成",
+    "cardCountUnit": "{count} 笔",
+    "cardBarValue": "{amount} ({share}%)"
   }
 }

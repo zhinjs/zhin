@@ -35,11 +35,14 @@ import {
   AdapterWorkbenchShell,
   PluginRpcError,
   resolvePluginId,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
   type AdapterAccountMetric,
   type AdapterWorkbenchAlert,
+  getApiBase,
 } from '@zhin.js/client';
 import {
   IconActivity,
@@ -210,7 +213,7 @@ export function QqWorkbench({
   localeOverride,
 }: QqWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
-  const locale = localeOverride ?? detectedLocale;
+  const locale = (localeOverride ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = QQ_WORKBENCH_MESSAGES[locale];
   const hasInitialSnapshot = initialStatus !== undefined
     || initialProfiles !== undefined
@@ -262,6 +265,7 @@ export function QqWorkbench({
   );
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const fetchSeqRef = useRef(0);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -507,6 +511,7 @@ export function QqWorkbench({
           drawerValues,
           { ...cas, ...(confirmMigration ? { confirmMigration: true } : {}) },
           effectiveOp === 'add' ? undefined : targetInstanceId,
+          drawerState.account ? formValuesFromAccount(drawerState.account) : undefined,
         );
         const res = await callPluginRpc<{
           message?: string;
@@ -675,16 +680,19 @@ export function QqWorkbench({
     const execute = async (confirmMigration: boolean) => {
       setDriftBusy(true);
       try {
-        for (const entry of targets) {
-          await importQqEndpoint(pluginId, {
-            id: entry.id,
-            start: entry.desiredEnabled ?? false,
-            expectedGeneration: cas.generation,
-            expectedRevision: cas.revision,
-            ...(confirmMigration ? { confirmMigration: true } : {}),
-          });
+        const { imported, failed } = await configuredImport.run({
+          targets: targets.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? false })),
+          expectedGeneration: cas.generation,
+          expectedRevision: cas.revision,
+          confirmMigration,
+          importOne: (input) => importQqEndpoint(pluginId, input),
+        });
+        if (failed) {
+          if (imported.length === 0) throw failed.error;
+          setRowError(describePartialEndpointImport(locale, imported, failed.id, formatError(failed.error)));
+        } else {
+          setActionNotice(msg.driftImportSuccess);
         }
-        setActionNotice(msg.driftImportSuccess);
         await loadAll({ silent: true });
       } finally {
         if (mountedRef.current) setDriftBusy(false);
@@ -754,7 +762,7 @@ export function QqWorkbench({
     ? Math.max(0, Math.floor((nowMs - status.bind.startedAt) / 1000))
     : 0;
   const remainingSec = Math.max(0, ESTIMATED_BIND_TTL_SEC - elapsedSec);
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = getApiBase();
 
   const qrStageStatus = useMemo((): { readonly label: string; readonly tone: WorkbenchStatusTone; readonly pulse: boolean } => {
     switch (status.bind.state) {
@@ -1036,8 +1044,8 @@ export function QqWorkbench({
 
   const statusSummary = accounts.length > 0
     ? stats.failed > 0
-      ? `${stats.online} 在线 · ${stats.failed} 异常`
-      : `${stats.online} / ${accounts.length} 在线`
+      ? msg.summaryIssues.replace('{online}', String(stats.online)).replace('{failed}', String(stats.failed))
+      : msg.summaryOnline.replace('{online}', String(stats.online)).replace('{total}', String(accounts.length))
     : msg.heroStatusIdle;
 
   const topAlert: AdapterWorkbenchAlert | null = pageError
@@ -1051,8 +1059,11 @@ export function QqWorkbench({
       ? {
           tone: 'destructive',
           message: rowError,
-          actionLabel: '知道了',
-          onAction: () => setRowError(null),
+          actionLabel: msg.dismiss,
+          onAction: () => {
+            setRowError(null);
+            configuredImport.acknowledge();
+          },
         }
       : status.needsMigration
         ? {
@@ -1083,7 +1094,7 @@ export function QqWorkbench({
     ? {
         tone: 'success',
         message: actionNotice,
-        actionLabel: '知道了',
+        actionLabel: msg.dismiss,
         onAction: () => setActionNotice(null),
       }
     : null;
@@ -1091,9 +1102,9 @@ export function QqWorkbench({
   return (
     <AdapterWorkbenchShell
       icon={<IconQqBot />}
-      title="QQ 官方机器人"
+      title={msg.shellTitle}
       statusSummary={statusSummary}
-      addLabel="添加账号"
+      addLabel={msg.shellAdd}
       onAdd={openAddDrawer}
       onRefresh={() => void loadAll()}
       refreshing={refreshing}
@@ -1493,12 +1504,12 @@ export function QqWorkbench({
         const metrics: AdapterAccountMetric[] = [
           ...(statsObj
             ? [
-                { label: '发送 ↑', value: statsObj.sent },
-                { label: '接收 ↓', value: statsObj.received },
+                { label: msg.metricSent, value: statsObj.sent },
+                { label: msg.metricReceived, value: statsObj.received },
               ]
             : []),
-          { label: '连接模式', value: modeShortBadge(mode, msg) },
-          { label: '环境', value: sandbox ? msg.envBadgeSandbox : msg.envBadgeProd },
+          { label: msg.fieldMode, value: modeShortBadge(mode, msg) },
+          { label: msg.metricEnvironment, value: sandbox ? msg.envBadgeSandbox : msg.envBadgeProd },
         ];
 
         const menuItems: AdapterAccountMenuItem[] = [
@@ -1510,7 +1521,7 @@ export function QqWorkbench({
                   disabled: busy,
                   onSelect: () => {
                     setSelectedKey(key);
-                    openEditDrawer(account);
+                    openEditDrawer(account, 'edit');
                   },
                 },
               ]
@@ -1522,7 +1533,7 @@ export function QqWorkbench({
             onSelect: () => {
               setSelectedKey(key);
               setStageTab('runtime');
-              void handleProbeAccount(account);
+              void handleTestAccount(account);
             },
           },
           ...(account.instanceId && status.canManage
@@ -1561,7 +1572,7 @@ export function QqWorkbench({
             }
             menuItems={menuItems}
             metrics={metrics}
-            healthySummary="QQ 官方机器人已在线，可正常收发消息。"
+            healthySummary={msg.cardHealthy}
             errorMessage={errorMsg}
             footerMeta={`${modeLabel(mode, msg)} · ${sandbox ? msg.envBadgeSandbox : msg.envBadgeProd}`}
             secondaryAction={
@@ -1570,7 +1581,7 @@ export function QqWorkbench({
                     label: msg.actionEdit,
                     variant: 'soft',
                     disabled: busy,
-                    onClick: () => openEditDrawer(account),
+                    onClick: () => openEditDrawer(account, 'edit'),
                   }
                 : undefined
             }
@@ -1587,7 +1598,7 @@ export function QqWorkbench({
                   }
                 : cardState === 'error' && account.instanceId && status.canManage
                   ? {
-                      label: '重试',
+                      label: msg.retry,
                       variant: 'primary',
                       disabled: busy,
                       loading: busy,

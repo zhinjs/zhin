@@ -11,6 +11,7 @@ import { answersConfigStore, quizServiceStore } from './src/runtime.js';
  */
 export default definePlugin<AnswersConfig>({
   name: 'answers',
+  messageTemplates: false,
   setup(context) {
     quizServiceStore.provide(context, new QuizService());
     // ADR 0050 / 0055: quiz settings may differ per adapter / account / conversation (in place, no reload).

@@ -9,6 +9,7 @@ import {
   resolveFeatureTargetKey,
   formatList,
   isLocale,
+  normalizePluginCategory,
   projectLocale,
   type CapabilityId,
   type CapabilitySlot,
@@ -31,11 +32,15 @@ import {
 import { commandAdapterMatches, toCommandPermissionSubject } from './permission-explanation.js';
 import { commandUsage, commandHelp, parseCommandArguments, requestsCommandHelp, commandValidationIssue, type CommandValidationIssue } from './arguments.js';
 import { commandDescription, commandMessages } from './messages.js';
+import { rememberCommandFailure } from './command-failure.js';
 import { userFacingErrorText, userFacingRefusalReason } from './user-facing-error.js';
 import { rankCommandSuggestions, rankDisplayNameSuggestions, resolveCommandSuggestionConfig, type CommandNameCandidate, type DisplayNameCandidate } from './command-suggestion.js';
 export type { CommandSuggestionConfig } from './command-suggestion.js';
-import { MENU_PAGE_SIZE, readMenuAppearance, renderCommandMenu, type CommandMenuSegment, type CommandMenuEntry, type CommandMenuAppearance } from './command-menu.js';
-export type { CommandMenuEntry, CommandMenuAppearance } from './command-menu.js';
+import { MENU_FLAT_SIZE, MENU_PAGE_SIZE, MENU_PHRASES, readMenuAppearance, renderCommandMenu, type CommandMenuSegment, type CommandMenuEntry, type CommandMenuPluginEntry, type CommandMenuAppearance } from './command-menu.js';
+export type { CommandMenuEntry, CommandMenuPluginEntry, CommandMenuAppearance } from './command-menu.js';
+import {
+  pickPhrases, pluginCategoryLabel, pluginLabel, resolveMenuTarget, sortByCategory, type MenuPhrase,
+} from './command-menu-catalog.js';
 import { admitCommandExecution, admitDirectCommandExecution } from './execution-runtime.js';
 import { CommandExecutionLimitedError, normalizeExecutionPolicy, type CommandExecutionLimit } from './execution-policy.js';
 export { CommandExecutionLimitedError } from './execution-policy.js';
@@ -162,6 +167,8 @@ export interface CommandDispatchResult {
   readonly refused?: true;
   /** With `refused`: the error's closed refusal code ({@link UserFacingError.reason}), when it has one. */
   readonly refusalReason?: string;
+  /** `value` may quote user input: send it as written, never as a message template. */
+  readonly literal?: true;
 }
 
 /** Semantic menu navigation; the IM composition layer supplies platform controls. */
@@ -177,7 +184,7 @@ export interface CommandMenuPage extends CommandMenuNavigation {
   readonly locale: Locale;
   readonly title: string;
   readonly commands: readonly CommandMenuEntry[];
-  readonly plugins: readonly CommandMenuEntry[];
+  readonly plugins: readonly CommandMenuPluginEntry[];
   readonly commandTotal: number;
   readonly pluginTotal: number;
   readonly hint?: string;
@@ -187,6 +194,7 @@ export interface CommandMenuPage extends CommandMenuNavigation {
 
 interface CommandMenuResult {
   readonly value: string | CommandMenuSegment;
+  readonly literal?: true;
   readonly menu?: CommandMenuPage;
 }
 
@@ -285,7 +293,7 @@ export class CommandIndex {
 
     // #1250 duplicate-command-route-crashes-instance: a route claimed by two *plugins* is kept by
     // the earlier claim and reported; it never fails the whole projection (and so the instance).
-    const claim = (keys: readonly string[], claimant: CommandRouteClaimant): boolean => {
+    const claim = (keys: readonly string[], claimant: CommandRouteClaimant, report = true): boolean => {
       let conflict: { readonly key: string; readonly kept: CommandRouteClaimant } | undefined;
       for (const key of keys) {
         for (const [existing, kept] of occupancy) {
@@ -294,6 +302,7 @@ export class CommandIndex {
         if (conflict) break;
       }
       if (conflict) {
+        if (!report) return false;
         const { key, kept } = conflict;
         conflicts.push(Object.freeze({
           route: key, skipped: claimant, kept,
@@ -366,7 +375,10 @@ export class CommandIndex {
     // Two routes of the same plugin colliding is that plugin's own authoring error: it throws, so
     // the plugin's tests catch it. Checked per plugin against its own routes only, so the result
     // never depends on which other plugins are loaded, enabled or gated for an endpoint.
-    assertNoSamePluginOverlap(declared.flatMap((entry) => [entry.primary, ...entry.aliases, ...entry.shortcuts]));
+    // A Host built-in shares the root owner with the project's own commands, so its aliases are left
+    // out: a project that already uses such a name keeps it (pass 4).
+    assertNoSamePluginOverlap(declared.flatMap((entry) =>
+      [entry.primary, ...(entry.slot.definition.$builtin ? [] : entry.aliases), ...entry.shortcuts]));
 
     interface Admitted extends Declared {
       readonly aliasRoutes: { readonly entry: string; readonly segments: readonly string[] }[];
@@ -381,12 +393,14 @@ export class CommandIndex {
     }
     // Pass 2: aliases, after every primary route, so an alias never costs another command its
     // name; a taken alias skips only that alias.
-    for (const entry of admitted) {
+    const claimAliases = (entry: Admitted) => {
       for (const alias of entry.aliases) {
-        if (!claim(alias.keys, alias.claimant)) continue;
+        // A Host built-in giving a name up is by design, not a conflict to look at.
+        if (!claim(alias.keys, alias.claimant, !entry.slot.definition.$builtin)) continue;
         entry.aliasRoutes.push({ entry: alias.entry, segments: alias.segments });
       }
-    }
+    };
+    for (const entry of admitted) if (!entry.slot.definition.$builtin) claimAliases(entry);
     // Pass 3: shortcuts; a taken trigger skips only that shortcut.
     for (const entry of admitted) {
       for (const shortcut of entry.shortcuts) {
@@ -394,6 +408,8 @@ export class CommandIndex {
         entry.shortcutEntries.push({ trigger: shortcut.trigger, key: shortcut.key, prefill: shortcut.prefill });
       }
     }
+    // Pass 4: aliases of Host built-ins take only what nobody else declared.
+    for (const entry of admitted) if (entry.slot.definition.$builtin) claimAliases(entry);
 
     for (const { slot, namespace, primarySegments, parameter, name, aliasRoutes, shortcutEntries } of admitted) {
       const alias = aliasRoutes.length > 0 ? Object.freeze(aliasRoutes.map(route => route.entry)) : undefined;
@@ -734,13 +750,16 @@ export class CommandIndex {
       // An expected, sender-caused refusal (UserFacingError) becomes this command's reply through the
       // normal outbound chain; every other failure keeps propagating to the inbound runtime's logs.
       const text = userFacingErrorText(error, locale);
-      if (text === undefined) throw error;
+      if (text === undefined) {
+        rememberCommandFailure(error, { command: match.command.name, owner: match.command.slot.owner });
+        throw error;
+      }
       const refusalReason = userFacingRefusalReason((error as { reason?: unknown }).reason);
       if (sourceResources) {
         reportOperationInputOutcome(source, { outcome: 'refused', reason: refusalReason ?? 'user_facing_error', stage: 'command',
           command: match.command.name, owner: match.command.slot.owner });
       }
-      return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value: text, refused: true,
+      return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value: text, refused: true, literal: true,
         ...(refusalReason ? { refusalReason } : {}) });
     } finally {
       try { await operation?.resources?.close(); } catch { /* Cleanup never replaces the command's actual outcome. */ }
@@ -992,11 +1011,11 @@ export class CommandIndex {
       const flag = args.indexOf('--page');
       if (flag !== -1) {
         const pageText = args[flag + 1] ?? '';
-        if (flag > 1 || args.length !== flag + 2 || !/^[1-9]\d*$/u.test(pageText)
+        if (args.length !== flag + 2 || !/^[1-9]\d*$/u.test(pageText)
           || !Number.isSafeInteger(Number(pageText))) {
           return { value: commandMessages(locale)('invalidPage', { command: `${commandPrefix}${keyword}` }) };
         }
-        return this.#buildMenu({ pluginKey: flag === 1 ? args[0] : undefined, page: Number(pageText) }, context);
+        return this.#buildMenu({ pluginKey: args.slice(0, flag).join(' ') || undefined, page: Number(pageText) }, context);
       }
       if (key) return this.#buildMenu({ pluginKey: key }, context);
       return this.#buildMenu({}, context);
@@ -1004,106 +1023,142 @@ export class CommandIndex {
     return undefined;
   }
 
-  async #buildMenu({ pluginKey, page = 1 }: CommandMenuSelection, { commandPrefix, keyword, snapshot, locale, source }: CommandMenuContext): Promise<CommandMenuResult> {
+  async #buildMenu({ pluginKey: requested, page = 1 }: CommandMenuSelection, { commandPrefix, keyword, snapshot, locale, source }: CommandMenuContext): Promise<CommandMenuResult> {
     const root = snapshot.root;
-    const targetId = pluginKey
-      ? `${root}/${pluginKey.split('.').join('/')}` as PluginId
-      : root;
-
-    const node = snapshot.tree.get(targetId);
-    if (!node) return { value: commandMessages(locale)('missingPlugin', { plugin: pluginKey ?? '' }) };
-
-    const listable = await Promise.all(this.#commands.map(async (cmd) => (await this.#listable(cmd, source, snapshot)) ? cmd : undefined));
+    const messages = commandMessages(locale);
+    const menuCommand = `${commandPrefix}${keyword}`;
+    const isPrivate = sourceIsPrivate(source);
+    const listable = await Promise.all(this.#commands.map(async (cmd) => (cmd.slot.definition.menu !== 'private' || isPrivate)
+      && (await this.#listable(cmd, source, snapshot)) ? cmd : undefined));
     const available = listable.filter((cmd): cmd is CommandRecord => cmd !== undefined);
-    const directCommands = available.filter((cmd) => cmd.slot.owner === targetId);
-    // Navigable children: plugins whose subtree has a command this sender may run here. Adapters
+    // Navigable plugins: their subtree has a command this sender may run here. Adapters
     // (transports) and command-less service plugins are not menu entries.
     const adapters = new Set([...snapshot.capabilities.values()].filter(slot => String(slot.feature) === ADAPTER_FEATURE).map(slot => slot.owner));
-    const withCommands = new Set<PluginId>();
+    const commandsIn = new Map<PluginId, CommandRecord[]>();
     for (const cmd of available) {
-      for (let id: PluginId | undefined = cmd.slot.owner; id && !withCommands.has(id); id = snapshot.tree.get(id)?.parent) withCommands.add(id);
+      for (let id: PluginId | undefined = cmd.slot.owner; id; id = snapshot.tree.get(id)?.parent) {
+        const subtree = commandsIn.get(id);
+        if (subtree) subtree.push(cmd);
+        else commandsIn.set(id, [cmd]);
+      }
     }
-    const children = node.children
+    const listed = new Set([...commandsIn.keys()].filter(id => !adapters.has(id)));
+
+    const target = requested ? resolveMenuTarget(requested, snapshot, listed) : undefined;
+    if (requested && !target) return { value: messages('missingPlugin', { plugin: requested, command: menuCommand }), literal: true };
+    const category = target?.kind === 'category' ? target.category : undefined;
+    const pluginKey = target?.kind === 'plugin' ? target.key : undefined;
+    const targetId = target?.kind === 'plugin' ? target.id : root;
+    const node = snapshot.tree.get(targetId)!;
+
+    const children = sortByCategory(node.children
       .map((childId) => snapshot.tree.get(childId))
-      .filter((child): child is NonNullable<typeof child> => !!child && withCommands.has(child.id) && !adapters.has(child.id));
-    const effectiveCommands = targetId === root
-      && directCommands.length === 0
-      && available.length > 0
-      && available.length <= MENU_PAGE_SIZE
-      ? available
-      : directCommands;
+      .filter((child): child is NonNullable<typeof child> => !!child && listed.has(child.id)
+        && (!category || normalizePluginCategory(child.metadata?.category) === category)));
+    const ownCommands = category ? [] : available.filter((cmd) => cmd.slot.owner === targetId);
+    // A project with only a few commands shows them all at once instead of by plugin.
+    const flat = !requested && available.length <= MENU_FLAT_SIZE;
+    // Commands for a few after the ones people came for, setup and maintenance last.
+    const menuRank = (cmd: CommandRecord) => ({ detail: 1, private: 2 })[cmd.slot.definition.menu!] ?? 0;
+    const commands = [...flat ? available : ownCommands].sort((left, right) => menuRank(left) - menuRank(right));
+    const plugins = flat ? [] : children;
 
     const pages = Math.max(
       1,
-      Math.ceil(effectiveCommands.length / MENU_PAGE_SIZE),
-      Math.ceil(children.length / MENU_PAGE_SIZE),
+      Math.ceil(commands.length / MENU_PAGE_SIZE),
+      Math.ceil(plugins.length / MENU_PAGE_SIZE),
     );
-    const invocation = `${commandPrefix}${keyword}${pluginKey ? ` ${pluginKey}` : ''}`;
-    if (page > pages) return { value: commandMessages(locale)('pageOutOfRange', { pages, command: invocation }) };
+    // Paging buttons and hints send this back: the instance path or the category name, never a partial match.
+    const selection = pluginKey ?? (category && pluginCategoryLabel(plugins[0]!, locale));
+    const invocation = `${menuCommand}${selection ? ` ${selection}` : ''}`;
+    if (page > pages) return { value: messages('pageOutOfRange', { pages, command: invocation }) };
     const offset = (page - 1) * MENU_PAGE_SIZE;
-    const pageCommands = effectiveCommands.slice(offset, offset + MENU_PAGE_SIZE);
-    const pageChildren = children.slice(offset, offset + MENU_PAGE_SIZE);
+    const pageCommands = commands.slice(offset, offset + MENU_PAGE_SIZE);
+    const pageChildren = plugins.slice(offset, offset + MENU_PAGE_SIZE);
 
     // The Root's internal instance key ("root") is not a name: use the project's display name, else a plain title.
-    const rootName = targetId === root ? node.metadata?.displayName : undefined;
-    const displayKey = pluginKey ?? (targetId === root ? rootName ?? commandMessages(locale)('rootMenuName') : node.instanceKey);
-    const lines: string[] = [targetId === root && !rootName
-      ? commandMessages(locale)('rootMenuTitle') : commandMessages(locale)('menuTitle', { plugin: displayKey })];
-    if (pages > 1) lines.push(commandMessages(locale)('menuSummary', { page, pages, commands: effectiveCommands.length, plugins: children.length }));
-
-    if (pageCommands.length > 0) {
-      lines.push('');
-      for (const cmd of pageCommands) {
-        const description = commandDescription(cmd.slot.definition, locale);
-        const desc = description ? `  - ${description}` : '';
-        lines.push(`  ${commandPrefix}${commandDisplayName(cmd, locale)}${desc}`);
-      }
-    }
-
-    if (pageChildren.length > 0) {
-      lines.push('');
-      lines.push(commandMessages(locale)('childPlugins'));
-      for (const child of pageChildren) {
-        const childKey = pluginKey ? `${pluginKey}.${child.instanceKey}` : child.instanceKey;
-        const label = child.metadata?.displayName ?? child.instanceKey;
-        lines.push(`  ${childKey}  (${label})`);
-      }
-    }
-
-    if (effectiveCommands.length === 0 && children.length === 0) {
-      lines.push('');
-      lines.push(commandMessages(locale)('emptyMenu'));
-    }
-
-    const hints: string[] = [];
-    if (children.length > 0) hints.push(commandMessages(locale)('pluginHint', { command: `${commandPrefix}${keyword}` }));
-    if (page > 1) hints.push(commandMessages(locale)('previousPage', { command: `${invocation} --page ${page - 1}` }));
-    if (page < pages) hints.push(commandMessages(locale)('nextPage', { command: `${invocation} --page ${page + 1}` }));
-    const hint = hints.length ? hints.join('\n') : undefined;
-    if (hint) {
-      lines.push('');
-      lines.push(hint);
-    }
-
-    const text = lines.join('\n');
-    const config = snapshot.config.get(root) as Record<string, unknown> | undefined;
-    const menu: CommandMenuPage = Object.freeze({
-      keyword, ...(pluginKey ? { pluginKey } : {}), page, pages, locale, title: displayKey,
-      commands: Object.freeze(pageCommands.map(cmd => Object.freeze({
-        name: `${commandPrefix}${commandDisplayName(cmd, locale)}`, description: commandDescription(cmd.slot.definition, locale),
-      }))),
-      plugins: Object.freeze(pageChildren.map(child => Object.freeze({
+    const rootName = targetId === root ? node.metadata?.displayNameI18n?.[locale] ?? node.metadata?.displayName : undefined;
+    const title = category ? selection! : targetId === root ? rootName ?? messages('rootMenuName') : pluginLabel(node, locale);
+    const entries = Object.freeze(pageCommands.map(cmd => Object.freeze({
+      name: menuPhrase(cmd, commandPrefix, locale).text, description: menuDescription(cmd, locale),
+    })));
+    const labels = pageChildren.map(child => pluginLabel(child, locale));
+    const pluginEntries: readonly CommandMenuPluginEntry[] = Object.freeze(pageChildren.map((child, index) => {
+      const owned = commandsIn.get(child.id)!;
+      return Object.freeze({
         name: pluginKey ? `${pluginKey}.${child.instanceKey}` : child.instanceKey,
         description: child.metadata?.displayName ?? child.instanceKey,
-      }))),
-      commandTotal: effectiveCommands.length, pluginTotal: children.length, hint, text,
+        // Two instances of one plugin share a name: the instance key tells them apart.
+        label: labels.indexOf(labels[index]!) === labels.lastIndexOf(labels[index]!) ? labels[index]! : `${labels[index]} (${child.instanceKey})`,
+        category: pluginCategoryLabel(child, locale) ?? messages('otherCategory'),
+        phrases: Object.freeze(pickPhrases(owned.map(cmd => menuPhrase(cmd, commandPrefix, locale)), locale, MENU_PHRASES)),
+        commandTotal: owned.length,
+      });
+    }));
+
+    const commandLines = entries.map(({ name, description }) => `  ${name}${description ? `  - ${description}` : ''}`);
+    const pluginLines = pluginEntries.flatMap((entry, index) => {
+      const heading = entry.category === pluginEntries[index - 1]?.category ? [] : [...(index > 0 ? [''] : []), `【${entry.category}】`];
+      const phrases = entry.phrases.join(messages('phraseSeparator'));
+      const more = entry.commandTotal > entry.phrases.length ? ` ${messages('phraseMore', { count: entry.commandTotal })}` : '';
+      return [...heading, `  ${messages('pluginLine', { name: entry.label, phrases })}${more}`];
+    });
+    // The project's own commands lead; when only setup commands are left they close the page.
+    const commandsLast = pluginEntries.length > 0 && pageCommands.every(cmd => cmd.slot.definition.menu === 'private');
+    if (commandsLast && commandLines.length > 0) commandLines.unshift(`【${messages('moreCommands')}】`);
+
+    const hints: string[] = [];
+    if (pluginEntries.length > 0) {
+      const example = pluginEntries.reduce((most, entry) => entry.commandTotal > most.commandTotal ? entry : most);
+      hints.push(messages('pluginHint', { command: `${menuCommand} ${example.label}` }));
+    }
+    if (page > 1) hints.push(messages('previousPage', { command: `${invocation} --page ${page - 1}` }));
+    if (page < pages) hints.push(messages('nextPage', { command: `${invocation} --page ${page + 1}` }));
+    const hint = hints.length ? hints.join('\n') : undefined;
+
+    const heading = category ? messages('categoryTitle', { category: title })
+      : targetId === root && !rootName ? messages('rootMenuTitle') : messages('menuTitle', { plugin: title });
+    const summary = pages > 1 ? [messages('menuSummary', { page, pages, commands: commands.length, plugins: plugins.length })] : [];
+    const blocks = commandsLast ? [pluginLines, commandLines] : [commandLines, pluginLines];
+    const body = commands.length === 0 && plugins.length === 0 ? [[messages('emptyMenu')]] : blocks.filter(lines => lines.length > 0);
+    const text = [[heading, ...summary], ...body, ...(hint ? [[hint]] : [])].map(lines => lines.join('\n')).join('\n\n');
+
+    const config = snapshot.config.get(root) as Record<string, unknown> | undefined;
+    const menu: CommandMenuPage = Object.freeze({
+      keyword, ...(selection ? { pluginKey: selection } : {}), page, pages, locale, title,
+      commands: entries, plugins: pluginEntries,
+      commandTotal: commands.length, pluginTotal: plugins.length, hint, text,
       appearance: Object.freeze(readMenuAppearance(config?.menuStyle)),
     });
     if (!snapshot.resources.get(root)?.has(htmlRendererToken.id)) return { value: text, menu };
-    return { menu, value: renderCommandMenu(displayKey, menu.commands, menu.plugins, hint, text, {
-      page, pages, locale, commandTotal: menu.commandTotal, pluginTotal: menu.pluginTotal, appearance: menu.appearance,
+    const helpHint = entries.length > 0 ? messages('menuHelpHint', { command: entries[0]!.name.replace(/ …$/u, '') }) : undefined;
+    return { menu, value: renderCommandMenu(title, menu.commands, menu.plugins, hint ?? helpHint, text, {
+      page, pages, locale, commandTotal: menu.commandTotal, pluginTotal: menu.pluginTotal, appearance: menu.appearance, commandsLast,
     }) };
   }
+}
+
+/** The command as someone would type it: `天气 …`, never `天气 <city>` or `玩猜数字 [action]`. */
+function menuPhrase(record: CommandRecord, commandPrefix: string, locale: Locale): MenuPhrase {
+  const words = commandDisplaySegments(record, locale).filter(segment => !segment.startsWith('$'));
+  const needsInput = record.parameters.some(parameter => parameter.required);
+  return { text: `${commandPrefix}${words.join(' ')}${needsInput ? ' …' : ''}`, needsInput,
+    secondary: !!record.permit?.length || record.slot.definition.menu === 'detail' };
+}
+
+/** What the command does, and the words that can follow it when it declares `suggestions` (`开始`, `继续`, `退出`). */
+function menuDescription(record: CommandRecord, locale: Locale): string | undefined {
+  const description = commandDescription(record.slot.definition, locale);
+  const values = suggestedValues(record, locale);
+  if (!values?.length) return description;
+  const messages = commandMessages(locale);
+  return messages('menuSuggestions', { description: description ?? '', values: values.join(messages('valueSeparator')) }).trim();
+}
+
+/** A private chat, or a caller without a conversation (a list requested by the project itself). */
+function sourceIsPrivate(source: unknown): boolean {
+  const conversation = source && typeof source === 'object' ? (source as { readonly conversation?: { readonly kind?: unknown } }).conversation : undefined;
+  return !conversation || conversation.kind === 'private';
 }
 
 interface GroupHelpContext {
@@ -1131,14 +1186,18 @@ function commandDisplayName(record: CommandRecord, locale: Locale): string {
   return displayName(commandDisplaySegments(record, locale), record.parameter);
 }
 
+function suggestedValues(record: CommandRecord, locale: Locale) {
+  const schema = record.parameter ? record.slot.definition.params?.[record.parameter.name] : undefined;
+  return schema?.suggestionsI18n?.[locale] ?? schema?.suggestions;
+}
+
 /**
- * The near-miss form of a command: a parameter that declares `suggestions` shows them
+ * The form of a command shown to people choosing one (near misses): a parameter that declares `suggestions` shows them
  * (`玩石头剪刀布 开始|继续|退出`) instead of `[action]`, which reads like "what to play". #1250
  */
 function commandSuggestionName(record: CommandRecord, locale: Locale): string {
   const parameter = record.parameter;
-  const schema = parameter ? record.slot.definition.params?.[parameter.name] : undefined;
-  const values = schema?.suggestionsI18n?.[locale] ?? schema?.suggestions;
+  const values = suggestedValues(record, locale);
   if (!parameter || !values?.length) return commandDisplayName(record, locale);
   return commandDisplaySegments(record, locale)
     .map(segment => segment === `$${parameter.name}` ? values.join('|') : segment).join(' ');

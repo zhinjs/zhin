@@ -1,5 +1,38 @@
 # @zhin.js/plugin-test-kit
 
+## 1.0.20
+
+### Patch Changes
+
+- 4b31380: Fewer silent failures while writing a plugin:
+
+  - An edit under `src/` takes effect even when the plugin has an older build in `lib/`, and `.tsx` capabilities reload when a module they import changes.
+  - A command that throws is logged with its name, plugin and stack, and the person who sent it gets a reply with the error number.
+  - Permission field names of commands, middlewares and tools are checked when they load; the error names the field to use.
+  - `config` in commands, middlewares and message handlers is the effective configuration of the conversation. A plugin that is switched off for one conversation no longer runs its message handlers there.
+  - `pages/` is loaded without listing the Console Feature, and convention directories or files that are not loaded are named in the log and by `zhin plugin check`.
+  - Writing an id that contains a NUL character to a plugin table is reported once per column.
+  - The in-memory database of `@zhin.js/testing` supports `transaction()`.
+  - `@zhin.js/schedule` ships as one bundled file, which makes an installation smaller.
+
+## 1.0.19
+
+### Patch Changes
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+## 1.0.18
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+
 ## 1.0.17
 
 ### Patch Changes

@@ -74,6 +74,9 @@ export class DroppingIndex<S extends Record<string, object>, T extends keyof S,C
   }
 }
 
+/** Attempts at one CREATE TABLE while other instances create the same table. */
+const CREATE_ATTEMPTS = 5;
+
 export class Creation<S extends Record<string, object>, T extends keyof S, C = any, D = string> extends ThenableQuery<void,S,T, C, D> {
   constructor(
     database: Database<C, S, D>,
@@ -89,6 +92,25 @@ export class Creation<S extends Record<string, object>, T extends keyof S, C = a
       tableName: this.tableName,
       definition: this.definition
     };
+  }
+
+  /**
+   * Instances starting together on an empty database create the same tables. PostgreSQL's
+   * IF NOT EXISTS does not cover that race: the loser fails once the winner has committed, so the
+   * same statement then finds the table.
+   */
+  protected override async execute<U = void>(): Promise<U> {
+    let conflict: unknown;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await super.execute<U>();
+      } catch (error) {
+        // A transaction the conflict aborted cannot be retried here; report the conflict itself.
+        if (conflict !== undefined && (error as { code?: unknown } | undefined)?.code === '25P02') throw conflict;
+        if (attempt === CREATE_ATTEMPTS || !this.dialect.isConcurrentCreateConflict(error)) throw error;
+        conflict = error;
+      }
+    }
   }
 }
 

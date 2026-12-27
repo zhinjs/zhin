@@ -302,11 +302,9 @@ export function buildWebhookUrl(origin: string, rawPath: string): string {
   return `${base}${normalizeWebhookPath(rawPath)}`;
 }
 
+/** Address of the bot Host the Console is connected to; the Console page itself may be served from another site. */
 export function defaultPreviewOrigin(): string {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin;
-  }
-  return 'https://your-bot-domain.com';
+  return getApiBase() || 'https://your-bot-domain.com';
 }
 
 export function isLocalOrPrivateOrigin(originUrl: string): boolean {

@@ -65,7 +65,7 @@ export function MilkyAccountForm({
   onSubmit,
 }: MilkyAccountFormProps) {
   const detectedLocale = useCurrentLocale();
-  const locale = localeOverride ?? detectedLocale;
+  const locale = (localeOverride ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = MILKY_WORKBENCH_MESSAGES[locale];
 
   const [form, setForm] = useState<MilkyAccountFormState>(initialForm);

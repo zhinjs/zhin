@@ -331,6 +331,8 @@ export default definePlugin({
   metadata: {
     displayName,
   },
+  // 回复按原文发送；只有自己写的文案需要 \${…} 占位符时才改为 true
+  messageTemplates: false,
   setup(context) {
     if (context.resources.has(databaseHostToken)) {
       // const db = context.resources.use(databaseHostToken);
@@ -362,6 +364,8 @@ export default definePlugin({
   metadata: {
     displayName,
   },
+  // 回复按原文发送；只有自己写的文案需要 \${…} 占位符时才改为 true
+  messageTemplates: false,
 });
 `;
     await fs.writeFile(path.join(pluginDir, 'plugin.ts'), pluginTs, 'utf8');
@@ -380,6 +384,8 @@ export default definePlugin({
   metadata: {
     displayName,
   },
+  // 回复按原文发送；只有自己写的文案需要 \${…} 占位符时才改为 true
+  messageTemplates: false,
 });
 `;
     await fs.writeFile(path.join(pluginDir, 'plugin.ts'), pluginTs, 'utf8');

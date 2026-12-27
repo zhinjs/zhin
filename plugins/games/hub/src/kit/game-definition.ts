@@ -29,6 +29,8 @@ export interface GameDefinition extends RuntimeRegisteredGame {
   readonly $feature: typeof gameBrand;
   readonly records: GameRecordPort;
   readonly sessions: GameSessionProvider;
+  /** Players can type 「退出」 to end it (`defineGamePlugin({ textWords })`), so refusals may say so. */
+  readonly quitsByText?: boolean;
 }
 
 declare module '@zhin.js/kernel' {
@@ -41,6 +43,7 @@ export function defineGame(
   game: RuntimeRegisteredGame,
   records: GameRecordPort,
   sessions: GameSessionProvider,
+  options: Readonly<{ quitsByText?: boolean }> = {},
 ): Readonly<GameDefinition> {
   if (!game.id.trim()) throw new TypeError('Game id cannot be empty');
   if (!game.title.trim()) throw new TypeError('Game title cannot be empty');
@@ -53,6 +56,7 @@ export function defineGame(
     $feature: gameBrand,
     records,
     sessions,
+    ...(options.quitsByText ? { quitsByText: true } : {}),
   });
 }
 

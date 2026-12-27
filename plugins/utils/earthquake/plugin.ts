@@ -29,6 +29,7 @@ import { createMemoryState, SubscriptionStore, subscriptionKey, type KeyValueSta
  */
 export default definePlugin<EarthquakeConfig>({
   name: 'earthquake',
+  messageTemplates: false,
   setup(context) {
     const config = resolveEarthquakeConfig(context.config.get());
     assertEarthquakeTimezone(config.timezone);

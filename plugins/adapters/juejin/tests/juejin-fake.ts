@@ -33,7 +33,7 @@ export interface FakeOptions {
   /** comment/list 第二次及以后返回的错误。 */
   readonly pollError?: { status?: number; errNo?: number; errMsg?: string; body?: string };
   /** reply/publish 的响应。 */
-  readonly publish?: { status?: number; body?: string; throws?: boolean };
+  readonly publish?: { status?: number; body?: string; throws?: boolean | Error };
 }
 
 export function fakeFetch(options: FakeOptions = {}) {
@@ -68,7 +68,7 @@ export function fakeFetch(options: FakeOptions = {}) {
     if (url.includes('/interact_api/v1/reply/publish')) {
       posts.push(JSON.parse(init?.body ?? '{}') as Record<string, unknown>);
       const publish = options.publish;
-      if (publish?.throws) throw new Error('socket hang up');
+      if (publish?.throws) throw publish.throws === true ? new Error('socket hang up') : publish.throws;
       if (publish?.body !== undefined || publish?.status !== undefined) return respond(publish.body ?? '', publish.status ?? 200);
       nextReply += 1n;
       return respond(`{"err_no":0,"err_msg":"success","data":{"reply_id":"${nextReply}"}}`);

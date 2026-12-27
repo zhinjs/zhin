@@ -164,6 +164,7 @@
       "turn_timeout": "处理超时",
       "quota_exhausted": "模型额度用完了",
       "billing": "模型账户欠费",
+      "budget_exhausted": "AI 花费到上限了（ai.budget）",
       "auth": "模型 API 密钥有问题",
       "non_json_response": "服务返回的不是 JSON（可能少了 /v1）",
       "invalid_response": "模型回的格式不对",
@@ -307,7 +308,8 @@
       "unified-mailbox-spine": {
         "stopped": "好的，已停止当前回复。",
         "queue_full": "前面还有几条消息在处理，请稍后再发。",
-        "expired": "这条消息排队太久，已跳过，需要的话请重新发送。"
+        "expired": "这条消息排队太久，已跳过，需要的话请重新发送。",
+        "ai_access_denied": "当前会话未开放 AI 功能。"
       }
     }
   },

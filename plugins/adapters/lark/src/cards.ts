@@ -1,6 +1,7 @@
 import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
 import { EndpointDeliveryError } from '@zhin.js/im';
+import { larkMentionTarget, literalLarkText, withoutLarkBroadcast } from './mention-text.js';
 import type { LarkSendBody, LarkWireSegment } from './protocol.js';
 
 /** Feishu JSON card v1: ordered native rich text, link and button components. */
@@ -14,10 +15,10 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
     switch (item.type) {
       case 'reply': replyTo = String(data.message_id ?? '') || undefined; break;
       case 'text': elements.push({ tag: 'div', text: { tag: 'plain_text', content: String(data.text ?? data.content ?? '') } }); break;
-      case 'markdown': elements.push({ tag: 'div', text: { tag: 'lark_md', content: hasActions ? boldHeadings(String(data.content ?? data.text ?? '')) : String(data.content ?? data.text ?? '') } }); break;
+      case 'markdown': elements.push({ tag: 'div', text: { tag: 'lark_md', content: withoutLarkBroadcast(hasActions ? boldHeadings(String(data.content ?? data.text ?? '')) : String(data.content ?? data.text ?? '')) } }); break;
       case 'at':
       case 'mention': {
-        const target = String(data.target ?? data.id ?? '').trim();
+        const target = larkMentionTarget(data.target ?? data.id);
         if (!target) throw unsupported();
         elements.push({ tag: 'div', text: { tag: 'lark_md', content: `<at id=${target}></at>` } });
         break;
@@ -61,7 +62,7 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
       const row = element as { tag: string; text?: { tag: string; content: string } };
       if (row.tag !== 'div') return element;
       const text = row.text!;
-      return { tag: 'markdown', content: text.tag === 'lark_md' ? text.content : text.content.replace(/[\\`*_{}[\]()#+.!|>~-]/g, '\\$&') };
+      return { tag: 'markdown', content: text.tag === 'lark_md' ? text.content : literalLarkText(text.content).replace(/[\\`*_{}[\]()#+.!|>~-]/g, '\\$&') };
     });
     return { msg_type: 'interactive', content: JSON.stringify({ schema: '2.0', body: { elements: bodyElements } }), ...(replyTo ? { replyTo } : {}) };
   }

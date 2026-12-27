@@ -16,6 +16,7 @@ import type { ReplyPhaseFacts } from './reply-phase.js';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import { tokenUsageToLegacy } from './agent-run-shared.js';
 import type { ToolCallRecord } from './tool-calls-user-format.js';
+import { currentTurnAllowance } from '../turn/turn-allowance.js';
 import { summarizeExhaustedTurn } from './exhausted-turn-reply.js';
 import { turnReplyMessages } from './turn-reply-messages.js';
 import { logPhase, tokenUsageLogFields, logAgentLoopIterationEnd } from '../internal/phase-trace.js';
@@ -527,6 +528,7 @@ export async function* runAgentLoopTextTurnRun(
         sessionId,
         signal,
       });
+      if (!checkpoint.assistant) currentTurnAllowance()?.noteUnanswered();
       if (!checkpoint.assistant || signal?.aborted) break;
       conversationBatches.at(-1)?.messages.push(checkpoint.assistant);
       conversationBatches.at(-1)?.messageExtras.push(undefined);

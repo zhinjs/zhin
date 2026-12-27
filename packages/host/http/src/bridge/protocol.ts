@@ -41,7 +41,8 @@ import type { RouteMeta } from '../openapi.js';
  * - `alert.send` / `alert.send.result`: deliver a `gateway.alerts` notification through one of
  *   the instance's bot accounts (the regular outbound send chain).
  *
- * Instance → gateway reports the gateway may not know are ignored by it (`memory`, `endpoints`).
+ * Instance → gateway reports the gateway may not know are ignored by it (`memory`, `endpoints`,
+ * `quarantine`).
  */
 export const INSTANCE_BRIDGE_PROTOCOL_VERSION = 3;
 
@@ -76,6 +77,13 @@ export const INSTANCE_CHILD_ENV = 'ZHIN_RUNTIME_CHILD';
  * shell tools away from it. Absent when the gateway runs without a local socket.
  */
 export const GATEWAY_SOCKET_ENV = 'ZHIN_GATEWAY_SOCKET';
+
+/**
+ * Set to `1` on the instance child process by a gateway that understands `quarantine` (ADR 0072).
+ * Without it the instance must not start without a failing plugin: an older gateway would take
+ * that start for a successful install and never roll it back.
+ */
+export const PLUGIN_QUARANTINE_ENV = 'ZHIN_PLUGIN_QUARANTINE';
 
 export class BridgeProtocolMismatchError extends Error {
   readonly code = 'ZHIN_BRIDGE_PROTOCOL_MISMATCH';
@@ -295,6 +303,25 @@ export interface InstanceEndpointsPayload {
   readonly endpoints: readonly InstanceEndpointState[];
 }
 
+/** A plugin the running instance left out because it failed (ADR 0072). */
+export interface InstanceQuarantinedPlugin {
+  readonly instanceKey: string;
+  readonly packageName: string;
+  /** Where it failed: `resolve`, `config`, `load`, `setup`, `capability`. */
+  readonly stage: string;
+  readonly error: string;
+  /** Epoch ms of the failure (instance clock). */
+  readonly at: number;
+}
+
+/**
+ * Every plugin the instance currently runs without. Sent before `ready` when a start left one out,
+ * and again whenever the list changes.
+ */
+export interface InstanceQuarantinePayload {
+  readonly plugins: readonly InstanceQuarantinedPlugin[];
+}
+
 /** Outcome of one `alert.send`; `message` is a redacted failure text. */
 export interface AlertSendResultPayload {
   readonly outcome: 'sent' | 'failed';
@@ -303,6 +330,7 @@ export interface AlertSendResultPayload {
 
 export type InstanceCatalogMessage = BridgeMessage<'catalog', InstanceCatalogPayload>;
 export type InstanceEndpointsMessage = BridgeMessage<'endpoints', InstanceEndpointsPayload>;
+export type InstanceQuarantineMessage = BridgeMessage<'quarantine', InstanceQuarantinePayload>;
 /** Answer to the gateway's `alert.send` with the same `id`. */
 export type InstanceAlertSendResultMessage = BridgeStreamMessage<'alert.send.result', AlertSendResultPayload>;
 export type InstanceMemoryMessage = BridgeMessage<'memory', InstanceMemoryPayload>;
@@ -316,6 +344,7 @@ export type InstanceToGatewayMessage =
   | InstanceAuditMessage
   | InstanceMemoryMessage
   | InstanceEndpointsMessage
+  | InstanceQuarantineMessage
   | InstancePluginApplyResultMessage
   | InstanceAlertSendResultMessage
   | InstanceRestartRequestMessage
@@ -600,6 +629,15 @@ function isEndpointState(value: unknown): value is InstanceEndpointState {
   return value.error === undefined || isText(value.error);
 }
 
+/** Longest plugin error text in `quarantine`; the full error is in the instance log. */
+export const MAX_QUARANTINE_ERROR_LENGTH = 512;
+const MAX_QUARANTINED_PLUGINS = 1024;
+
+function isQuarantinedPlugin(value: unknown): value is InstanceQuarantinedPlugin {
+  return isRecord(value) && isText(value.instanceKey, 256) && isText(value.packageName, 256) && isText(value.stage, 64)
+    && isText(value.error, MAX_QUARANTINE_ERROR_LENGTH) && isFiniteNonNegative(value.at);
+}
+
 function isOptionalPrincipal(value: unknown): boolean {
   return value === undefined || parseBridgePrincipal(value) !== undefined;
 }
@@ -644,6 +682,10 @@ export function parseInstanceMessage(
     case 'endpoints':
       return Array.isArray(payload.endpoints) && payload.endpoints.length <= MAX_ENDPOINT_STATES && payload.endpoints.every(isEndpointState)
         ? value as unknown as InstanceEndpointsMessage
+        : undefined;
+    case 'quarantine':
+      return Array.isArray(payload.plugins) && payload.plugins.length <= MAX_QUARANTINED_PLUGINS && payload.plugins.every(isQuarantinedPlugin)
+        ? value as unknown as InstanceQuarantineMessage
         : undefined;
     default:
       break;

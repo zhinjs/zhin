@@ -2,6 +2,7 @@ import type { ProviderFixtureConfig } from './provider-fixture-config.js';
 /** Synthetic transport fixture using real product Drivers and explicit fixed Profiles.
  * Metadata here declares what each test intends to exercise, not verified provider capabilities. */
 import { openAiProvider, anthropicProvider, googleProvider, deepSeekProvider, miniMaxProvider, ollamaProvider, openAiCompatibleProvider } from '../../src/providers/api-key.js';
+import type { InferenceMeter } from '../../src/provider/meter.js';
 import { createInferenceRuntime } from '../../src/provider/runtime.js';
 import { normalizeProviderGraph } from '../../src/provider/graph.js';
 import { providerStateScope } from '../../src/provider/state.js';
@@ -16,7 +17,7 @@ export function profileModel(alias: string, config: ProviderFixtureConfig, id: s
     reasoning: true, contextWindow: config.contextWindow ?? 0, maxTokens: config.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
     ...(config.firstChunkTimeoutMs || config.chunkTimeoutMs ? { streamTimeout: { firstChunkMs: config.firstChunkTimeoutMs, chunkMs: config.chunkTimeoutMs } } : {}) };
 }
-export function createProfileRuntime(input: { alias: string; config: ProviderFixtureConfig; models: readonly string[]; fetch: typeof globalThis.fetch }) {
+export function createProfileRuntime(input: { alias: string; config: ProviderFixtureConfig; models: readonly string[]; fetch: typeof globalThis.fetch; meter?: InferenceMeter }) {
   const { alias, config } = input;
   const definition = config.sdk === 'google' ? googleProvider : config.sdk === 'anthropic' ? anthropicProvider : config.sdk === 'deepseek' ? deepSeekProvider
     : config.sdk === 'minimax' ? miniMaxProvider : config.sdk === 'ollama' ? ollamaProvider : config.sdk === 'openai-compatible' ? openAiCompatibleProvider : openAiProvider;
@@ -40,7 +41,8 @@ export function createProfileRuntime(input: { alias: string; config: ProviderFix
     profiles: Object.fromEntries(input.models.map(id => [id, { ...base, id, accountId: 'account', model: id, parameters }])), purposes: { defaults: { chat: input.models[0] } } });
   const context = { rootId: 'fixture', ownerId: 'fixture', hostOwnerId: 'fixture', operationId: 'fixture', sessionKey: 'fixture' };
   const runtime = createInferenceRuntime({ repository: { readGraph: async () => graph }, drivers: { acquire: async ({ service }) => ({ reference: service.driver, definition, release() {} }) },
-    credentials: () => ({ bindRequest: ({ request }) => request, authorize: async () => ({ token: config.apiKey, headers: {}, revision: 'fixture' }) }), fetch: () => input.fetch });
+    credentials: () => ({ bindRequest: ({ request }) => request, authorize: async () => ({ token: config.apiKey, headers: {}, revision: 'fixture' }) }), fetch: () => input.fetch,
+    ...(input.meter ? { meter: input.meter } : {}) });
   const opened = runtime.openOperation({ context });
   const binding = (model: Model) => {
     if (model.provider !== alias || !input.models.includes(model.id)) throw new Error('Model is outside this fixed test Profile directory');

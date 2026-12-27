@@ -161,8 +161,7 @@ export interface ClearCommandPolicy {
 /**
  * #1250: an untriggered clear command only acts where the bot answers this sender: the AI trigger is
  * on and answers private chats, or mentions in a group (`/clear@<bot>` counts as one). The
- * control-plane and speaking gates already ran. `ai.access` is not consulted: no IM ingress path
- * enforces it, so it does not narrow clearing either.
+ * control-plane, speaking and `ai.access` gates already ran.
  */
 export function clearCommandAllowed(
   message: Pick<Message, 'content' | 'conversation' | 'mentioned' | 'metadata'>,

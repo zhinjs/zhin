@@ -80,10 +80,12 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
     const store = createScheduleJobStoreFromConfig(dir);
     const dueRun = vi.fn();
     const sent: string[] = [];
+    const templates: unknown[] = [];
     const router = createNotificationRouter({
       resolveAdapter: () => undefined,
-      sendIm: async (_notify, content) => {
+      sendIm: async (_notify, content, _source, options) => {
         sent.push(content);
+        templates.push(options?.template);
         return { status: 'sent' };
       },
     });
@@ -104,6 +106,7 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
     await scheduler.runJobNow('tpl-1');
     expect(dueRun).not.toHaveBeenCalled();
     expect(sent).toEqual(['早安 ${bot.prefix} <text>记得喝水</text>']);
+    expect(templates).toEqual([true]);
     const updated = (await scheduler.listJobs()).find(j => j.id === 'tpl-1');
     expect(updated?.state.lastStatus).toBe('ok');
     expect(updated?.state.lastExecutedAt).toBeTypeOf('number');
@@ -117,10 +120,12 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
     const store = createScheduleJobStoreFromConfig(dir);
     const dueRun = vi.fn();
     const sent: string[] = [];
+    const templates: unknown[] = [];
     const router = createNotificationRouter({
       resolveAdapter: () => undefined,
-      sendIm: async (_notify, content) => {
+      sendIm: async (_notify, content, _source, options) => {
         sent.push(content);
+        templates.push(options?.template);
         return { status: 'sent' };
       },
     });
@@ -156,6 +161,8 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
     expect(invokeTool).toHaveBeenCalledWith('weather', { city: 'Beijing' }, expect.objectContaining({ job: expect.objectContaining({ id: 'tool-ok' }) }));
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain('"city": "Beijing"');
+    // Tool output is data, not a template.
+    expect(templates).toEqual([undefined]);
     expect((await scheduler.listJobs()).find(j => j.id === 'tool-ok')?.state.lastStatus).toBe('ok');
 
     await scheduler.runJobNow('tool-bad');
@@ -172,10 +179,12 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
     const store = createScheduleJobStoreFromConfig(dir);
     const dueRun = vi.fn();
     const sent: string[] = [];
+    const templates: unknown[] = [];
     const router = createNotificationRouter({
       resolveAdapter: () => undefined,
-      sendIm: async (_notify, content) => {
+      sendIm: async (_notify, content, _source, options) => {
         sent.push(content);
+        templates.push(options?.template);
         return { status: 'sent' };
       },
     });
@@ -211,6 +220,7 @@ describe('deterministic schedule actions (template / tool / webhook)', () => {
     // The request may only connect to the address that was checked.
     expect(pinnedAddresses.at(-1)).toEqual(['93.184.216.34']);
     expect(sent).toEqual(['ok-body']);
+    expect(templates).toEqual([undefined]);
     expect((await scheduler.listJobs()).find(j => j.id === 'wh-1')?.state.lastStatus).toBe('ok');
 
     await scheduler.runJobNow('wh-1');

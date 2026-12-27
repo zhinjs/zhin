@@ -1,5 +1,118 @@
 # zhin.js
 
+## 1.11.29
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- 1c7f31d: 群里发「菜单」时按分类列出插件的中文名和能直接发送的词，不再是英文实例名：
+
+  - `菜单 石头剪刀布`、`菜单 游戏`、`菜单 小游戏` 都能打开对应内容；重启、认领、绑定、拉黑、角色、功能开关、语言这类维护指令只在私聊的菜单里出现。
+  - 60 秒 API（菜单里改叫「每日资讯」）、群管套件补上中文说法（查天气、微博热搜、今日发言等），原来的指令照常可用。
+  - 指令定义新增可选的 `menu: 'private' | 'detail'`，只影响菜单展示；自定义菜单的页面模型里，插件多了 `label`、`category`、`phrases`、`commandTotal`。
+  - 内容少时菜单图片不再留大片空白。
+  - `翻译 hello world` 翻译整句，不再把第二个词当成目标语言；最后写语言代码（如 `en`、`ja`）时照旧指定译文语言。
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/http@1.9.7
+  - @zhin.js/console@3.2.5
+  - @zhin.js/command@1.5.19
+  - @zhin.js/kernel@1.8.8
+  - @zhin.js/core@1.16.6
+  - @zhin.js/schedule@1.1.8
+  - @zhin.js/permission@1.3.18
+  - @zhin.js/middleware@1.1.40
+  - @zhin.js/adapter@1.6.26
+  - @zhin.js/component@1.2.18
+
+## 1.11.28
+
+### Patch Changes
+
+- 06e23cf: fix(a2a): the remote mailbox accepts the credentials its documentation names (`a2a.token` and Console API tokens with `a2a.access`), so peers can be given a `token`; `mailbox.secret` keeps working as Bearer and peers without a `token` are named in a startup warning. Upgrade the receiving Host before giving its peers a `token`. Replay protection now lasts for the whole timestamp window and survives hot reloads and restarts (`.zhin/a2a-mailbox-nonces`), a peer with its own `secret` is no longer sent this Host's one (if you configured such a peer without a `token`, rotate `a2a.mailbox.secret`), and an over-nested envelope is answered with 400. `verifyMailboxEnvelope` no longer trims a plain `Set` passed as `seenNonces`; pass an `A2AMailboxNonceCache` for a bounded one
+- 78e7900: fix(a2a): 接收方真正执行远程调用随信给出的工具范围和预算（`modelCalls`、`tokens`、`sideEffects`），与文档一致；此前只执行时长和网络范围。发送方没有给远程 Agent 声明工具范围时，这一轮不再有任何工具；回给发送方的用量改为实际用量。需要同时升级 `@zhin.js/a2a` 和 `@zhin.js/agent`。
+- feccc90: fix(attention): 账号启动后才掉线时，待处理事项写「原因」，不再写成「最近一次启动失败」
+- f3d8023: 新增「拉黑某人」：主人或管理员在聊天里发 `拉黑 @某人`（`block`），机器人就不再处理对方的消息，命令、插件和 AI 都不触发；`取消拉黑`（`unblock`）恢复。可按会话、账号、适配器或全局拉黑，项目自己已有同名指令时以项目的为准，本功能可用 `chat-block` / `chat-unblock` 调用。Console 可通过 `chat-blocks.list|add|remove` 管理。
+- 92f1441: fix(ai): AI can be set up from the Console alone. Installing `@zhin.js/agent` (Console or `zhin install`) now adds the AI stack, its Features and an `ai` section instead of failing with "is a Feature package"; `/key/prepare` takes `replace: true` so a mistyped or rotated API key can be replaced after confirmation; a model service with missing or invalid options (e.g. no `baseUrl`) is refused with 400 and the option's path instead of 503
+- f6ddaef: 修正 README 里照着做会出错的说明：平台群主、管理员要先被授予 zhin 聊天角色；手动安装 AI 要声明 `@zhin.js/tool`；功能覆盖存在项目数据库里，不再写进配置文件的 `overrides`；示例配置改为 `configVersion: 2`；数据库列类型改为实际支持的名称。
+- 64f3049: fix: a start that fails because of one plugin names the plugin and its package, prints the stack of the original error (it rejects with `PluginStartupError`, the original error is its `cause`), and suggests `zhin disable <name>`; `zhin status` and `zhin doctor` show the same lines, and a failed hot reload logs the plugin
+- f6358fa: docs: the package README and description no longer suggest that a whole project fits in 10MB; that budget covers `zhin.js` and its dependencies only
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [f6ddaef]
+- Updated dependencies [feccc90]
+- Updated dependencies [64f3049]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/command@1.5.18
+  - @zhin.js/console@3.2.4
+  - @zhin.js/database@1.2.15
+  - @zhin.js/kernel@1.8.7
+  - @zhin.js/adapter@1.6.25
+  - @zhin.js/http@1.9.6
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/component@1.2.17
+  - @zhin.js/middleware@1.1.39
+  - @zhin.js/permission@1.3.17
+
+## 1.11.27
+
+### Patch Changes
+
+- d6f6d7c: feat(ai): price every model request, split the spend by customer and refuse requests past `ai.budget` limits; the ledger lives in the project database, so several instances share one limit; scheduled jobs in a SQL database now keep the chat they were created in, so a due run also re-reads the creator's current role as documented
+- 801ea11: fix(console): instance RPCs answer an exhausted SQLite busy retry with `503 database_busy` and `Retry-After`, like the management gateway, instead of the raw driver error
+
+  Approving or rejecting a friend / group request also no longer reports a failure when the platform accepted it and only the inbox row could not be updated.
+
+  A committed Console schema change is no longer reported as failed when only re-reading the tables fails afterwards.
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/database@1.2.14
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/core@1.16.4
+  - @zhin.js/http@1.9.5
+  - @zhin.js/command@1.5.17
+  - @zhin.js/component@1.2.16
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/console@3.2.3
+  - @zhin.js/adapter@1.6.24
+  - @zhin.js/middleware@1.1.38
+  - @zhin.js/permission@1.3.16
+
+## 1.11.26
+
+### Patch Changes
+
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/database@1.2.13
+  - @zhin.js/http@1.9.4
+  - @zhin.js/adapter@1.6.23
+  - @zhin.js/core@1.16.3
+  - @zhin.js/kernel@1.8.5
+  - @zhin.js/harness@1.1.6
+  - @zhin.js/console@3.2.2
+  - @zhin.js/command@1.5.16
+  - @zhin.js/component@1.2.15
+  - @zhin.js/middleware@1.1.37
+  - @zhin.js/permission@1.3.15
+
 ## 1.11.25
 
 ### Patch Changes

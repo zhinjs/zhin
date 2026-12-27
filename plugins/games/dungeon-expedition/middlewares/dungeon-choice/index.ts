@@ -58,11 +58,11 @@ export default defineMiddleware<Message>({
     // card (1 确认结束 / 2 继续远征). It exists only at the revision the request created (#1250).
     const confirming = state.ownerId === message.sender.id && hasPendingAbort(session, state);
     // Everyone else answers the shared card (same buttons and numbers for all, #1250). 群里远征队是
-    // 整频道共享的：不在队伍里的人只能用文字「加入」，其余文字（攻击、防御、序号…）按普通聊天放行，
+    // 整频道共享的：不在队伍里的人只能用文字「加入队伍」「加入」，其余文字（攻击、防御、序号…）按普通聊天放行，
     // 不被别人的对局截走（#1250）。
     const member = state.players.some(player => player.id === message.sender.id);
     const full = buildChoiceFallbackMap(DUNGEON_PREFIX, token, confirming ? abortConfirmChoices() : choicesForState(state));
-    // Filtering never renumbers: 「1」 is 加入 on everyone's card; a member's 「1」 / 「加入队伍」 is chat.
+    // 「加入」 carries no number on the card, so a bystander's 「扣1」 never joins anybody's party.
     const map = Object.fromEntries(Object.entries(full).filter(([, value]) => value.endsWith(':join') !== member));
     const payload = resolveGameTextPayload(raw, map);
     const parsed = payload ? parseChoicePayload(payload, DUNGEON_PREFIX) : null;

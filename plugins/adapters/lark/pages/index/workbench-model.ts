@@ -1,6 +1,6 @@
+import { getApiBase } from '@zhin.js/client';
 import type {
   AdapterConsoleConfiguredEndpoint,
-  AdapterConsoleEndpoint,
   AdapterConsoleFieldView,
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
@@ -14,7 +14,10 @@ export const FEISHU_OPEN_PLATFORM_URL = 'https://open.feishu.cn/app';
 export const LARK_OPEN_PLATFORM_URL = 'https://open.larksuite.com/app';
 
 export type LarkRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;
-export type LarkRuntimeEndpoint = AdapterConsoleEndpoint & LarkRuntimeView['endpoints'][number];
+export type LarkRuntimeEndpoint = LarkRuntimeView['endpoints'][number] & {
+  readonly startPhase?: 'failed' | 'retrying';
+  readonly startFailure?: Readonly<{ readonly code?: string; readonly message?: string; readonly at?: number }>;
+};
 
 export interface LarkMutationResult {
   readonly saved: true;
@@ -174,11 +177,9 @@ export function normalizeLarkWebhookPath(path?: string): string {
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 }
 
+/** Address of the bot Host the Console is connected to; the Console page itself may be served from another site. */
 export function resolveCurrentOrigin(): string {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin.replace(/\/+$/, '');
-  }
-  return '';
+  return getApiBase().replace(/\/+$/, '');
 }
 
 export function buildLarkWebhookUrl(webhookPath?: string, originOverride?: string): string {
@@ -251,7 +252,7 @@ function resolveLogLevel(raw: unknown): LarkSdkLogLevel {
 }
 
 export function createLarkEditBaseline(
-  endpoint: LarkRuntimeEndpoint,
+  endpoint: Pick<LarkRuntimeEndpoint, 'endpointId' | 'instanceId'>,
   configured?: AdapterConsoleConfiguredEndpoint,
 ): LarkEditBaseline {
   const values = configured?.values ?? {};
@@ -666,6 +667,8 @@ export const LARK_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
   '当前账号没有执行该操作的权限。': 'You do not have permission to perform this action.',
   '提交结果尚未确认，请先刷新核实，切勿重复提交。': 'Submission outcome unknown; refresh to confirm before retrying.',
   '服务端返回了非 JSON 响应，请检查网关状态后重试。': 'Server returned a non-JSON response; check gateway status.',
+  '操作失败，请刷新状态后重试。': 'Action failed; refresh status and retry.',
+  '提交请求失败，请检查网络连接并刷新状态。': 'Request could not be submitted; check the network connection and refresh status.',
   '留空保持已配置密钥不变': 'Leave blank to keep stored secret',
   '命令前缀：': 'Prefix: ',
   '事件加密与可选回调参数': 'Event Encryption & Optional Callback Settings',
@@ -915,7 +918,7 @@ export function normalizeLarkDrift(raw: unknown): LarkDriftStatus {
     )
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
   const hasDivergence = entries.some(
-    (entry) => entry.kind === 'config_only' || entry.kind === 'snapshot_only' || entry.kind === 'changed',
+    (entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'),
   );
   return {
     authority,

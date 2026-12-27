@@ -1,4 +1,5 @@
 import { normalizeSourcePath } from './source-path.js';
+import { transpileSource } from './typescript-specifier-remap.js';
 import { access, readFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -119,6 +120,11 @@ export class ModuleDependencyIndex {
     for (const entry of this.#entriesByDependency.get(normalized) ?? []) {
       this.#dirtyEntries.add(entry);
     }
+  }
+
+  /** Drops the entry's imports: they are unknown. */
+  forget(entry: string): void {
+    this.#remove(normalizeSourcePath(entry));
   }
 
   /** Drops entries that no longer belong to the successfully committed generation. */
@@ -244,13 +250,11 @@ export class ModuleDependencyIndex {
     if (commonJs) commonJsSources.add(source);
     const specifiers = commonJs ? commonJsSpecifiers(text) : [];
     try {
-      const [imports] = this.#lexerParse!(text, source);
-      specifiers.push(...imports.flatMap((imported) => imported.n ? [imported.n] : []));
-    } catch {
-      // Import analysis is an HMR optimization. Module loading remains the
-      // authority for syntax diagnostics and must not be hidden by the index.
-      // CommonJS requires were already collected by the tolerant lexer above.
-      if (!commonJs) return;
+      specifiers.push(...this.#importSpecifiers(source, text));
+    } catch (error) {
+      // CommonJS requires were already collected by the tolerant lexer above. Anything else has
+      // unknown imports: the caller must not take that for "no imports".
+      if (!commonJs) throw error;
     }
     for (const specifier of specifiers) {
       const dependency = await resolveLocalImport(source, specifier);
@@ -262,6 +266,19 @@ export class ModuleDependencyIndex {
       if (packaged && (this.#followPackageImport?.(packaged) ?? true)) {
         await this.#visit(entry, packaged, dependencies, commonJsSources, crossings, visited, [...hops, packaged]);
       }
+    }
+  }
+
+  /** The lexer reads JavaScript: JSX, and TypeScript it stumbles over, are transpiled first. */
+  #importSpecifiers(source: string, text: string): readonly string[] {
+    const parse = (code: string) => this.#lexerParse!(code, source)[0].flatMap((imported) => imported.n ? [imported.n] : []);
+    if (/\.[jt]sx$/u.test(source)) return parse(transpileSource(source, text) ?? text);
+    try {
+      return parse(text);
+    } catch (error) {
+      const code = /\.m?ts$/u.test(source) ? transpileSource(source, text) : undefined;
+      if (code === undefined) throw error;
+      return parse(code);
     }
   }
 

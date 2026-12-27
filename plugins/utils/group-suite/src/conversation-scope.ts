@@ -5,7 +5,7 @@ import type { ToolInvocationOrigin } from '@zhin.js/tool';
 export interface ConversationInput {
   readonly locale?: import('zhin.js/i18n').Locale;
   readonly conversation?: DeliveryTarget;
-  readonly sender?: Readonly<{ id: string; name?: string }>;
+  readonly sender?: Readonly<{ id: string; name?: string; avatar?: string }>;
   readonly content?: unknown;
   readonly metadata?: Readonly<Record<string, unknown>>;
 }

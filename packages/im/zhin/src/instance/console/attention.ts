@@ -91,6 +91,8 @@ export interface AttentionEndpoint {
   readonly transportState: string;
   /** An unfinished login flow of this account waits for a person (ADR 0058). */
   readonly pendingLogin?: boolean;
+  /** Latest interactive login flow state of this account (ADR 0058). */
+  readonly loginFlowState?: 'active' | 'online' | 'failed' | 'cancelled' | 'expired';
   /** Started and accepting events (the Adapter admitted it), whatever its transport reports (#1250). */
   readonly admitted?: boolean;
   /** Start attempts of the current background supervision (0 = none pending). */
@@ -842,14 +844,21 @@ export async function collectAttention(sources: AttentionSources, options: Colle
       // Offline for real: not connecting / reconnecting, not stopped on purpose, not waiting for a login step.
       // #1250: an account whose start failed (`failed`, or `retrying` with back-off) is offline too,
       // whatever its transport says; its `lastError` says why.
+      // Interactive login flows that ended in `failed` or `expired` also surface as offline even if the
+      // adapter still reports `reconnecting`, so the operator is never left with a silent zombie account.
+      const isLoginFlowBlocked = (row: AttentionEndpoint) =>
+        (row.loginFlowState === 'failed' || row.loginFlowState === 'expired') && row.transportState !== 'stopped';
       return rows.filter(row => !row.connected
-        && (START_FAILED_PHASES.has(row.phase) || (row.phase === 'offline' && row.transportState !== 'stopped'))
+        && (START_FAILED_PHASES.has(row.phase)
+          || (row.phase === 'offline' && row.transportState !== 'stopped')
+          || isLoginFlowBlocked(row))
         && !row.pendingLogin && !waiting.has(accountKey(row.adapter, row.name))).map((row): AttentionDraft => {
         const account = `${row.adapter} / ${row.name}`;
         const gap = locale === 'en' ? ' ' : '';
+        const loginFlowBlocked = isLoginFlowBlocked(row);
         // #1250 (`console-offline-no-reason`): an admitted account whose adapter reports no transport
         // state and that has no failure is "not reported", never "offline"; title and detail agree.
-        const unreported = !TRANSPORT_STATES.has(row.transportState) && !row.lastError && !START_FAILED_PHASES.has(row.phase) && row.admitted !== false;
+        const unreported = !TRANSPORT_STATES.has(row.transportState) && !row.lastError && !START_FAILED_PHASES.has(row.phase) && !loginFlowBlocked && row.admitted !== false;
         if (unreported) {
           return {
             kind: 'endpoint.offline',
@@ -872,16 +881,24 @@ export async function collectAttention(sources: AttentionSources, options: Colle
           : '';
         const failedAt = row.lastError?.at !== undefined ? t('endpoint.failedAt', { at: when(row.lastError.at) }) : '';
         const facts = [failedAt, retries].filter(Boolean).join(gap);
+        // An account that started and dropped later (QQ kicked offline, a refused peer) had no failed start.
+        const reason = row.lastError ? t(row.phase !== 'offline' || row.lastError.restored ? 'endpoint.reason'
+          : row.lastError.category === 'unknown' ? 'endpoint.problem' : 'endpoint.problemOf',
+          { category: row.lastError.category, message: attentionFailureReason(row.lastError.message) }) : '';
         return {
           kind: 'endpoint.offline',
           severity: 'warning',
           subject: { adapter: row.adapter, endpointKey: row.name },
-          state: { transportState: row.transportState, ...(START_FAILED_PHASES.has(row.phase) ? { phase: row.phase } : {}) },
+          state: {
+            transportState: row.transportState,
+            ...(START_FAILED_PHASES.has(row.phase) ? { phase: row.phase } : {}),
+            ...(loginFlowBlocked ? { loginFlowState: row.loginFlowState } : {}),
+          },
           title: t('endpoint.title', { account }),
           // #1250: the classified, redacted reason of the last failed start, when there is one, with
           // when it failed and the automatic retries.
           detail: row.lastError
-            ? `${detail} ${t('endpoint.reason', { category: row.lastError.category, message: attentionFailureReason(row.lastError.message) })}${row.lastError.restored ? t('restored') : ''}${facts ? `${locale === 'en' ? '. ' : '。'}${facts}` : ''}`
+            ? `${detail} ${reason}${row.lastError.restored ? t('restored') : ''}${facts ? `${locale === 'en' ? '. ' : '。'}${facts}` : ''}`
             : facts ? `${detail}${gap}${facts}` : detail,
           ...(row.lastError ? { reason: {
             category: row.lastError.category, code: 'start-failed', message: attentionFailureReason(row.lastError.message),

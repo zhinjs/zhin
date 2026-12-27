@@ -1,7 +1,7 @@
 import { messages as t, sourceName, usage } from '../../../src/i18n.js';
 import { defineCommand } from 'zhin.js/command';
-import type { Message } from '@zhin.js/core/runtime';
-import { searchMusic, formatSearchResults } from '../../../src/music-lib.js';
+import type { Message, SendContent } from '@zhin.js/core/runtime';
+import { searchMusic, buildSearchResultsReply } from '../../../src/music-lib.js';
 import { resolveSourceAlias } from '../../../src/config.js';
 import { sessionKey, resolveMessageIds } from '../../../src/session.js';
 import type { MusicSource } from '../../../src/types.js';
@@ -12,7 +12,7 @@ interface MusicConfig {
   pageSize?: number;
 }
 
-export default defineCommand<MusicConfig, string, Message>({
+export default defineCommand<MusicConfig, SendContent, Message>({
   alias: ['music search'],
   preferredAliasI18n: { en: 'music search' },
   description: '搜索音乐并点歌（支持QQ/网易云/酷我/酷狗）', descriptionI18n: { en: "Search for music and play a track (QQ, NetEase, Kuwo and Kugou)" },
@@ -56,8 +56,9 @@ export default defineCommand<MusicConfig, string, Message>({
       if (!keyword) return t(locale)('keyword');
     }
 
+    const runtime = use(musicRuntimeToken);
     const pageSize = (config as MusicConfig | undefined)?.pageSize ?? 5;
-    const result = await searchMusic(use(musicRuntimeToken), keyword, source, pageSize, locale);
+    const result = await searchMusic(runtime, keyword, source, pageSize, locale);
     if (!result.success) {
       return t(locale)('searchFailed', { source: sourceName(source, locale), error: result.error });
     }
@@ -68,7 +69,7 @@ export default defineCommand<MusicConfig, string, Message>({
     const ids = input ? resolveMessageIds(input) : null;
     if (ids) {
       const key = sessionKey(ids.conversation, ids.senderId);
-      use(musicRuntimeToken).sessions.set(key, {
+      runtime.sessions.set(key, {
         locale,
         results: result.results,
         source: result.source,
@@ -77,6 +78,14 @@ export default defineCommand<MusicConfig, string, Message>({
       });
     }
 
-    return formatSearchResults(result.results, result.source, locale);
+    return buildSearchResultsReply({
+      runtime,
+      keyword,
+      results: result.results,
+      source: result.source,
+      pageSize,
+      locale,
+      ids,
+    });
   },
 });

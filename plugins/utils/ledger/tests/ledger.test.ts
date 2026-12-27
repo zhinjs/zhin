@@ -96,6 +96,14 @@ async function createFixture(options: { config?: Partial<LedgerConfig>; outbound
     async run(text, message) {
       const result = await index.dispatch({ input: text, source: message });
       expect(result.status).toBe('executed');
+      if (
+        typeof result.value === 'object'
+        && result.value !== null
+        && 'type' in result.value
+        && (result.value as { type?: unknown }).type === 'html'
+      ) {
+        return String((result.value as { data?: { text?: unknown } }).data?.text ?? '');
+      }
       return String(result.value);
     },
     privateMessagesTo(userId) {

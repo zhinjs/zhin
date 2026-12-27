@@ -355,7 +355,7 @@ export function LineAccountForm({
             id={`${baseId}-channelSecret`}
             autoComplete="off"
             value={values.channelSecret ?? ''}
-            placeholder={isEdit ? '••••••' : '32 位 Channel Secret'}
+            placeholder={isEdit ? '••••••' : t('32 位 Channel Secret')}
             onChange={(e) => setFieldValue('channelSecret', e.target.value)}
           />
         </FormField>

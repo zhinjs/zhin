@@ -214,6 +214,7 @@ describe('kook protocol helpers', () => {
       { type: 'text', data: { text: 'hi ' } },
       { type: 'at', data: { id: 'u1' } },
     ])).toBe('hi (met)u1(met)');
+    expect(formatOutboundKmarkdown([{ type: 'mention', data: { target: 'u1', name: 'Ann' } }, { type: 'text', data: { text: ' hi' } }])).toBe('(met)u1(met) hi');
     expect(formatOutboundKmarkdown([
       { type: 'markdown', data: { content: '# 标题\n\n**重点**' } },
     ])).toBe('# 标题\n\n**重点**');

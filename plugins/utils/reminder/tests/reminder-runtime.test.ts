@@ -1,4 +1,4 @@
-import { reminderText } from '../src/literal.js';
+import { reminderNotification } from '../src/literal.js';
 import { literalText } from './literal-text.js';
 import { DatabaseSync } from 'node:sqlite';
 import { createReminderState } from '../src/storage.js';
@@ -57,7 +57,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       await f.restart('en');
       expect((await f.service('alpha').list({ senderId: 'alice', target, locale: 'en' }))[0]!.locale).toBe('zh-CN');
       clock.mockReturnValue(start + 60_000); await [...f.active][0]!.execute();
-      expect(f.send.mock.calls.map(call => literalText(call[1]))).toEqual(expect.arrayContaining(['⏰ 提醒：legacy-chat', '⏰ 提醒：legacy-admin']));
+      expect(f.send.mock.calls.map(call => literalText(call[1]))).toEqual(expect.arrayContaining(['@alice ⏰ 提醒：legacy-chat', '⏰ 提醒：legacy-admin']));
       expect(f.send.mock.calls.every(call => call[3]?.locale === 'zh-CN')).toBe(true);
     } finally { await f.runtime.stop(); await f.db.stop(); }
   });
@@ -114,7 +114,7 @@ describe('persistent reminder through real Runtime discovery', () => {
         expect(f.send.mock.calls.length - before).toBeLessThanOrEqual(1);
         if (tick === 1) expect(literalText(f.send.mock.calls[1]![1])).toBe('⏰ 提醒：administrator-fairness');
       }
-      expect(literalText(f.send.mock.calls[0]![1])).toBe('⏰ 提醒：chat-0');
+      expect(literalText(f.send.mock.calls[0]![1])).toBe('@sender-0 ⏰ 提醒：chat-0');
       expect(f.send.mock.calls.filter(call => literalText(call[1]) === '⏰ 提醒：administrator-fairness')).toHaveLength(1);
       expect((await provider.read()).tasks.find(task => task.id === created.tasks[0]!.id)!.state).toBe('succeeded');
     } finally { await f.runtime.stop(); await f.db.stop(); }
@@ -241,7 +241,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       const created = await provider.create(input);
       await expect(provider.create({ ...input, requestId: randomUUID(), expectedRevision: created.revision })).rejects.toThrow('管理员提醒池');
       await f.command('a remind after 1 chat'); clock.mockReturnValue(Date.now() + 1000);
-      await f.jobs[0]!.execute(); expect(f.send).toHaveBeenCalledTimes(1); expect(literalText(f.send.mock.calls[0]![1])).toBe('⏰ 提醒：chat');
+      await f.jobs[0]!.execute(); expect(f.send).toHaveBeenCalledTimes(1); expect(literalText(f.send.mock.calls[0]![1])).toBe('@alice ⏰ 提醒：chat');
       const transaction = f.db.transaction!.bind(f.db);
       const crash = vi.spyOn(f.db, 'transaction').mockImplementation(async callback => {
         const result = await transaction(callback);
@@ -298,15 +298,48 @@ describe('persistent reminder through real Runtime discovery', () => {
       try { await hmr.enqueue(join(f.project, 'plugins/reminder/schedules/poll/index.ts')); } finally { await hmr.stop(); }
       expect(f.active.size).toBe(2);
       expect(() => f.jobs[0]!.execute()).toThrow('inactive generation');
-      expect(await f.command('a remind list')).toContain(task.id);
+      expect(await f.command('a remind list')).toContain('hello world');
       await f.runtime.stop(); await f.db.stop(); await f.db.start(); await f.restart();
       clock.mockReturnValue(task.nextRunAt + 600_000);
       await Promise.all([...f.active].map(job => job.execute()));
       expect(f.send).toHaveBeenCalledTimes(1);
-      expect(f.send).toHaveBeenCalledWith(target, reminderText('⏰ 提醒：hello world'), childPluginId(rootPluginId(), 'alpha'), { locale: 'zh-CN' });
+      expect(f.send).toHaveBeenCalledWith(target, reminderNotification('⏰ 提醒：hello world', { target: 'alice' }), childPluginId(rootPluginId(), 'alpha'), { locale: 'zh-CN' });
       await Promise.all([...f.active].map(job => job.execute()));
       expect(f.send).toHaveBeenCalledTimes(1);
-      expect(await f.command('a remind list')).toContain('已完成');
+      const listAfterDelivery = String(await f.command('a remind list'));
+      expect(listAfterDelivery).toContain('已完成');
+      expect(listAfterDelivery).toContain(`[${task.id.slice(0, 8)}]`);
+      // Cancelling an already-delivered reminder must return false and preserve 'delivered' status.
+      expect(await f.service('alpha').cancel({ senderId: 'alice', target }, task.id)).toBe(false);
+      expect((await f.service('alpha').list({ senderId: 'alice', target })).find(item => item.id === task.id)!.status).toBe('delivered');
+    } finally { await f.runtime.stop(); await f.db.stop(); }
+  });
+
+  it.skipIf(!sqliteAvailable)('does not overwrite delivered, failed, or already-cancelled reminders on cancel()', async () => {
+    const f = await fixture();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    try {
+      await f.runtime.start();
+      const actor = { senderId: 'alice', target };
+      const svc = f.service('alpha');
+      const delivered = await svc.add(actor, 'already-delivered', Date.now() + 1_000, null);
+      const failed = await svc.add(actor, 'already-failed', Date.now() + 1_000, null);
+      const cancelled = await svc.add(actor, 'already-cancelled', Date.now() + 60_000, null);
+      expect(await svc.cancel(actor, cancelled.id)).toBe(true);
+      // Cancelling an already-cancelled reminder returns false.
+      expect(await svc.cancel(actor, cancelled.id)).toBe(false);
+
+      f.send.mockResolvedValueOnce('msg-1');
+      f.send.mockRejectedValueOnce(new EndpointDeliveryError('rejected', 'not sent', 'rejected'));
+      clock.mockReturnValue(Date.now() + 1_000);
+      await f.jobs[0]!.execute();
+
+      expect(await svc.cancel(actor, delivered.id)).toBe(false);
+      expect(await svc.cancel(actor, failed.id)).toBe(false);
+      const tasks = await svc.list(actor);
+      expect(tasks.find(t => t.id === delivered.id)!.status).toBe('delivered');
+      expect(tasks.find(t => t.id === failed.id)!.status).toBe('failed');
+      expect(tasks.find(t => t.id === cancelled.id)!.status).toBe('cancelled');
     } finally { await f.runtime.stop(); await f.db.stop(); }
   });
 
@@ -320,7 +353,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       clock.mockReturnValue(Date.now() + 600_000);
       await f.jobs[0]!.execute();
       expect(f.send).toHaveBeenCalledTimes(1);
-      expect(literalText(f.send.mock.calls[0]![1])).toBe('⏰ 提醒：due-after-cycles');
+      expect(literalText(f.send.mock.calls[0]![1])).toBe('@alice ⏰ 提醒：due-after-cycles');
       const host = f.runtime.snapshot.resources.get(childPluginId(rootPluginId(), 'alpha'))!.get(databaseHostToken.id) as PluginDatabaseHost;
       const book = (await createReminderState(host).get<ReminderBook>(REMINDER_STATE_KEY))!;
       expect(book.tasks.filter(task => task.intervalMs !== null && task.nextRunAt > Date.now())).toHaveLength(30);

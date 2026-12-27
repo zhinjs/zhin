@@ -24,6 +24,7 @@ import {
   type AccountRuntimeContext,
   type AccountRuntimeOptions,
   classifyAccountCall,
+  clearJournaledFailure,
   type AccountStatusView,
   type Flight,
   type LoginChallengeView,
@@ -241,7 +242,11 @@ export class HostAccountRuntime {
       const active = AbortSignal.any([init?.signal ?? request.signal, signal, this.#closed.signal]);
       retainTransportState?.(request);
       retainTransportState?.(active);
-      if (active.aborted) return Promise.reject(active.reason);
+      if (active.aborted) {
+        const { reason } = active;
+        // Unlike a request cut off in flight, this one was never sent.
+        return Promise.reject(reason instanceof InferenceAuthenticationError ? new InferenceAuthenticationError(reason.code) : reason);
+      }
       return fetch(request, { signal: active });
     };
   }
@@ -359,6 +364,8 @@ export class HostAccountRuntime {
       account: ProviderAccount;
       expectedRevision: number;
       authContractVersion: string;
+      /** The operator confirmed that another key replaces the stored one. */
+      replace?: boolean;
     }> & ApiKeyMaterial
   ): Promise<void> {
     const write = await this.prepareKey(input);
@@ -375,7 +382,15 @@ export class HostAccountRuntime {
           : 'unavailable'
       );
     this.#uncertain.delete(accountKey(input.account));
+    this.#forgetFailures(input.account);
     this.#renewSignal(input.account);
+  }
+
+  /** A key someone just saved starts clean: calls that failed with the previous one say nothing about it. */
+  #forgetFailures(account: ProviderAccount): void {
+    this.#lastCalls.delete(accountKey(account));
+    clearJournaledFailure(this.#context(), 'account', account);
+    clearJournaledFailure(this.#context(), 'model', account);
   }
 
   /** Prepare an encrypted CAS write for the management mutation transaction; does not save or contact providers. */
@@ -384,6 +399,8 @@ export class HostAccountRuntime {
       account: ProviderAccount;
       expectedRevision: number;
       authContractVersion: string;
+      /** The operator confirmed that another key replaces the stored one. */
+      replace?: boolean;
     }> & ApiKeyMaterial
   ): Promise<ProviderCredentialWrite> {
     return prepareAccountKey(this.#context(), input);
@@ -418,7 +435,7 @@ export class HostAccountRuntime {
       this.#signal(input.account);
       this.#accounts
         .get(accountKey(input.account))!
-        .abort(new InferenceAuthenticationError('disconnected'));
+        .abort(new InferenceAuthenticationError('disconnected', undefined, true));
       const starting = this.#loginStarts.get(accountKey(input.account));
       this.#loginStarts.delete(accountKey(input.account));
       starting?.controller.abort();
@@ -555,7 +572,7 @@ export class HostAccountRuntime {
   }
 
   async close(): Promise<void> {
-    this.#closed.abort(new InferenceAuthenticationError('operation-closed'));
+    this.#closed.abort(new InferenceAuthenticationError('operation-closed', undefined, true));
     for (const entry of this.#loginStarts.values()) entry.controller.abort();
     this.#loginStarts.clear();
     const logins = [...this.#logins.values()];
@@ -578,7 +595,7 @@ export class HostAccountRuntime {
   ): Promise<void> {
     for (const account of input.removedAccounts) {
       const key = accountKey(account);
-      this.#accounts.get(key)?.abort(new InferenceAuthenticationError('disconnected'));
+      this.#accounts.get(key)?.abort(new InferenceAuthenticationError('disconnected', undefined, true));
       this.#accounts.delete(key);
       this.#uncertain.delete(key);
       const starting = this.#loginStarts.get(key);
@@ -600,6 +617,7 @@ export class HostAccountRuntime {
         const open = await this.options.credentials.read(account);
         if (open?.record.revision === write.record.revision && open.payload.status === 'ready') {
           this.#uncertain.delete(accountKey(account));
+          if (open.payload.method === 'api-key') this.#forgetFailures(account);
           this.#renewSignal(account);
         }
       }

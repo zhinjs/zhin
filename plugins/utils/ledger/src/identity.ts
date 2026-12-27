@@ -1,6 +1,6 @@
 import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
-import { createDeliveryTarget, type DeliveryTarget } from 'zhin.js';
+import { createDeliveryTarget, type DeliveryTarget, type SendContent } from 'zhin.js';
 import type { CommandMessage } from 'zhin.js/command';
 
 /** The person using a ledger command and where they are talking from. */
@@ -44,7 +44,7 @@ export function ledgerCaller(input: CommandMessage | undefined, locale: Locale =
 }
 
 /** Turns expected input problems into a reply and lets real failures surface. */
-export async function replyLedger(operation: () => Promise<string>): Promise<string> {
+export async function replyLedger<T extends SendContent = string>(operation: () => Promise<T>): Promise<T | string> {
   try {
     return await operation();
   } catch (error) {

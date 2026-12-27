@@ -101,6 +101,23 @@ it('checks the trusted owner on every personal management route before performin
 });
 
 
+it('replaces a mistyped API key only after an explicit confirmation', async () => {
+  const f = await setup('api-key');
+  try {
+    const save = async (key: string, expectedRevision: number, extra: object = {}) => {
+      const prepared = await f.call('/key/prepare', { accountId: 'account', key, expectedRevision, ...extra });
+      if (prepared.status !== 200) return prepared;
+      return f.call('/apply', { prepared: prepared.payload.data.prepared, mutationId: `key-${key}` });
+    };
+    expect((await save('mistyped', 0)).payload).toMatchObject({ success: true, data: { status: 'committed' } });
+    const refused = await save('corrected', 1);
+    expect(refused).toMatchObject({ status: 409, payload: { code: 'identity-change', error: expect.stringContaining('replace: true') } });
+    expect(refused.payload.nextStep).toBeUndefined();
+    expect((await save('corrected', 1, { replace: 'yes' })).payload).toMatchObject({ code: 'invalid-input' });
+    expect((await save('corrected', 1, { replace: true })).payload).toMatchObject({ success: true, data: { status: 'committed' } });
+  } finally { await f.close(); }
+});
+
 it('marks only proven pre-persistence apply rejections as not committed', async () => {
   const fixture = await setup();
   try {

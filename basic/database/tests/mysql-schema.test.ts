@@ -36,6 +36,12 @@ describe('MySQL schema generation', () => {
     } }).query).toContain('VARCHAR(1024)');
   });
 
+  it('compares exact text byte for byte', () => {
+    expect(db.buildQuery({ type: 'create', tableName: 'keys', definition: {
+      owner: { type: 'text', length: 64, exact: true, nullable: false },
+    } }).query).toContain('`owner` VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL');
+  });
+
   it.each([4096, 8192])('rejects unsupported index lengths before creating tables on %s-byte InnoDB pages', async pageSize => {
     const smallPages = new MySQL({}, { events: { event_id: { type: 'text', unique: true } } });
     vi.spyOn(smallPages.dialect, 'connect').mockResolvedValue();

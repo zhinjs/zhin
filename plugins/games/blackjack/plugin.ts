@@ -6,6 +6,8 @@ import {
   type BjDatabase,
   type SessionService,
 } from './src/session-service.js';
+import { runBjCommand } from './src/bj-command.js';
+import { handleChoice } from './src/game-flow.js';
 
 /**
  * Plugin Runtime:
@@ -37,4 +39,10 @@ export default defineGamePlugin<SessionService>({
   createServices: (database: InMemoryGameDb) =>
     createServices(database as unknown as BjDatabase),
   session: (services) => services,
+  textWords: {
+    quit: ({ services, player }) => runBjCommand(services, player, 'quit'),
+    restart: {
+      run: ({ services, player, session, choiceId }) => handleChoice(services, player, session.id, choiceId),
+    },
+  },
 });

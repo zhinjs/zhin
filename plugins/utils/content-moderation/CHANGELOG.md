@@ -1,5 +1,77 @@
 # @zhin.js/plugin-content-moderation
 
+## 1.1.66
+
+### Patch Changes
+
+- 266f756: feat: a plugin that fails to start no longer keeps the whole bot down (ADR 0072): the bot starts without it, and `zhin status`, the Console, the health endpoint and alerts name the plugin and the error. Plugins the bot must not run without declare `zhin.required: true` in `package.json` (content moderation does), or are listed in `required_plugins`; when one of them fails, the start fails as before. Installs, updates and enables that break a plugin are still rolled back
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/console@3.2.5
+  - @zhin.js/core@1.16.6
+  - @zhin.js/permission@1.3.18
+  - @zhin.js/tool@1.1.43
+  - @zhin.js/client@1.5.25
+  - @zhin.js/skill@1.1.38
+
+## 1.1.65
+
+### Patch Changes
+
+- 02deb8d: fix(content-moderation): the Console page and `moderation_status` say the plugin is not protecting while no review source, runtime word or supervised group exists, instead of showing 「防护运行中」; the README explains that nothing is checked right after installation
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [feccc90]
+- Updated dependencies [5d202a0]
+- Updated dependencies [02deb8d]
+- Updated dependencies [dca4baf]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/client@1.5.24
+  - @zhin.js/permission@1.3.17
+  - @zhin.js/skill@1.1.37
+  - @zhin.js/tool@1.1.42
+
+## 1.1.64
+
+### Patch Changes
+
+- a596d27: 官方插件的回复不再按消息模板展开：回复里带的用户输入和外部接口文字按原文发出。
+
+  - `definePlugin()` 新增 `messageTemplates`（默认 `true`）；写 `false` 后该插件发出的所有文字按原文发送。除 `group-suite` 外的官方插件都已关闭。
+  - 命令报错、`UserFacingError` 文字、菜单提示、会话管理和功能设置命令的回复，以及定时任务中除 `template` 模式外的输出，都按原文发送；Agent 的 `thinkingMessage` 与 `errorTemplate` 也不再展开 `${…}`（`{error}` 照常替换）。
+  - 出站中间件改写消息并加入组件时，已经展开过的文字不再被二次展开。
+  - 新增 `literalText()`；`zhin new` 生成的插件默认带 `messageTemplates: false`。
+  - 需要同时升级 `zhin.js` 和插件才会生效。仍使用模板的第三方插件，回复里引用的外部文字要用 `untrustedContent()` 单独分段，或关闭模板。
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/core@1.16.4
+  - @zhin.js/console@3.2.3
+  - @zhin.js/permission@1.3.16
+  - @zhin.js/skill@1.1.36
+  - @zhin.js/tool@1.1.41
+  - @zhin.js/client@1.5.23
+
+## 1.1.63
+
+### Patch Changes
+
+- 8a98271: chore(deps): upgrade chalk 6, cross-spawn 8, dotenv 18, entities 9, he 2, marked 18, shiki 4 and string-width 9, and align lucide-react on 1.x
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [8a98271]
+  - @zhin.js/logger@1.3.4
+  - @zhin.js/core@1.16.3
+  - @zhin.js/console@3.2.2
+  - @zhin.js/permission@1.3.15
+  - @zhin.js/skill@1.1.35
+  - @zhin.js/tool@1.1.40
+  - @zhin.js/client@1.5.22
+
 ## 1.1.62
 
 ### Patch Changes

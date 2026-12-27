@@ -125,6 +125,7 @@ export function createAttentionSources(composition: ConsoleRpcComposition, optio
             id: row.id, adapter: row.adapter, name: row.name, connected: row.connected, phase: row.phase,
             ...(typeof row.endpoint?.adapter === 'string' ? { adapterType: row.endpoint.adapter } : {}),
             transportState: row.transportState, pendingLogin: row.pendingLogin,
+            ...(row.loginFlowState ? { loginFlowState: row.loginFlowState } : {}),
             admitted: row.admitted, startAttempt: row.startAttempt,
             ...(row.nextRetryAt !== undefined ? { nextRetryAt: row.nextRetryAt } : {}),
             ...(lastError ? { lastError } : {}),

@@ -62,7 +62,6 @@ export function buildChainView(
     choices,
     terminal,
     buttonsPerRow: 3,
-    fallbackHint: messages(session.locale ?? undefined)('text12'),
     locale: session.locale ?? undefined,
     interactionProfile: terminal ? 'terminal' : 'gameplay',
     channelType,

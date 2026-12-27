@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PluginConsoleRpcCall, PluginStateStore } from 'zhin.js';
 import { createReminderConsoleRpc } from '../src/console.js';
 import { reminderServiceToken } from '../src/runtime.js';
+import { ReminderTimezone } from '../src/timezone.js';
 import { ReminderService } from '../src/service.js';
 import ReminderPage, { meta as reminderPageMeta } from '../pages/index/index.js';
 
@@ -78,6 +79,7 @@ describe('reminder Console RPC and declarative page', () => {
     const snapshot = await statusMethod!.handler({}, call);
     expect(snapshot).toEqual({
       timezone: 'Asia/Shanghai',
+      timezoneSource: 'config',
       maxPerUser: 8,
       activeCount: 1,
       totalCount: 2,
@@ -144,6 +146,30 @@ describe('reminder Console RPC and declarative page', () => {
 
     service.stop();
     vi.restoreAllMocks();
+  });
+
+  it('keeps the browser timezone of the first reminder made on the page, and lets an operator change it', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 9, 21, 10, 0, 0));
+    const state = createMemoryStateStore();
+    const config = { maxTasks: 20, adminMaxTasks: 20, maxTasksPerSender: 8, batchSize: 5, missedGraceSeconds: 15 };
+    const outbound = { send: vi.fn().mockResolvedValue(null), sendTarget: vi.fn().mockResolvedValue('msg-1') };
+    const service = new ReminderService(state, outbound, config, 'zh-CN', undefined, new ReminderTimezone(undefined, state));
+    const rpc = createReminderConsoleRpc(service);
+    const run = (name: string, input: Record<string, unknown>) => rpc.methods.get(name)!.handler(input, { signal: new AbortController().signal }) as Promise<Record<string, unknown>>;
+    const conversation = JSON.stringify({ endpoint: { adapter: 'sandbox', id: 'bot' }, kind: 'group', id: 'g1' });
+    // A form that failed saves nothing.
+    await expect(run('create', { content: 'x', when: '下辈子', conversation, timezone: 'Asia/Shanghai' })).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(await service.getConsoleSnapshot()).toMatchObject({ timezone: 'UTC', timezoneSource: 'default' });
+    await run('create', { content: '站会', when: '明天 9 点', conversation, timezone: 'Asia/Shanghai' });
+    expect(await service.getConsoleSnapshot()).toMatchObject({ timezone: 'Asia/Shanghai', timezoneSource: 'saved', reminders: [{ nextFireAt: '2026-10-22T01:00:00.000Z' }] });
+    // Someone else's browser does not move a timezone that is already set; only the explicit action does.
+    await run('create', { content: '周会', when: '明天 10 点', conversation, timezone: 'Europe/Berlin' });
+    expect((await service.getConsoleSnapshot()).timezone).toBe('Asia/Shanghai');
+    await expect(run('set-timezone', { timezone: 'Mars/Base' })).rejects.toMatchObject({ code: 'invalid_input' });
+    await run('set-timezone', { timezone: 'Europe/Berlin' });
+    expect(await service.getConsoleSnapshot()).toMatchObject({ timezone: 'Europe/Berlin', reminders: [{ nextFireAt: '2026-10-22T01:00:00.000Z' }, {}] });
+    const pinned = createReminderConsoleRpc(new ReminderService(state, outbound, { ...config, timezone: 'UTC' }));
+    await expect(pinned.methods.get('set-timezone')!.handler({ timezone: 'Asia/Shanghai' }, { signal: new AbortController().signal })).rejects.toMatchObject({ code: 'invalid_input' });
   });
 
   it('creates with a natural time and repeat, and edits a pending reminder from the Console', async () => {

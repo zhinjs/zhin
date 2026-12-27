@@ -29,7 +29,7 @@ export interface WorkbenchI18n {
 const translatorFactory = createTranslator({ 'zh-CN': { ...KIT_MESSAGES['zh-CN'], ...localeZhCN }, en: { ...KIT_MESSAGES.en, ...localeEn } });
 
 export function createTelegramTranslator(locale: ConsoleLocale): WorkbenchI18n {
-  const t = translatorFactory(locale);
+  const t = translatorFactory(locale) as IntlTranslator;
   return { locale: t.locale, t };
 }
 
@@ -45,6 +45,7 @@ export type TelegramMode = 'polling' | 'webhook';
 export interface TelegramAccountView {
   readonly id: string;
   readonly instanceId?: string;
+  readonly desiredEnabled: boolean;
   readonly configuredValues: Readonly<Record<string, string>>;
   readonly mode: TelegramMode;
   readonly webhookDomain: string;
@@ -63,9 +64,15 @@ export interface TelegramAccountView {
   readonly lastErrorMessage?: string;
 }
 
+export interface TelegramDriftEntry {
+  readonly id: string;
+  readonly state: string;
+  readonly origin?: string;
+}
+
 export interface TelegramDriftInfo {
   readonly hasDrift: boolean;
-  readonly entries: readonly { readonly id: string; readonly state: string }[];
+  readonly entries: readonly TelegramDriftEntry[];
 }
 
 export type TelegramEndpointConfigShape = TelegramEndpointConfig;
@@ -171,7 +178,7 @@ export async function importTelegramEndpoint(
   params: {
     readonly id: string;
     readonly start?: boolean;
-    readonly expectedGeneration: number;
+    readonly expectedGeneration?: number;
     readonly expectedRevision: number | null;
     readonly confirmMigration?: boolean;
   },
@@ -284,18 +291,20 @@ export function normalizeDrift(raw: unknown): TelegramDriftInfo {
   const rawEntries = Array.isArray(r.entries) ? r.entries : [];
   const entries = rawEntries
     .map((entry) => asRecord(entry))
-    .map((entry) => {
+    .map((entry): TelegramDriftEntry | null => {
       const id = typeof entry.id === 'string' ? entry.id : '';
       const state = typeof entry.kind === 'string'
         ? entry.kind
         : typeof entry.state === 'string'
           ? entry.state
           : '';
-      return id && state ? { id, state } : null;
+      if (!id || !state) return null;
+      return { id, state, ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}) };
     })
-    .filter((entry): entry is { readonly id: string; readonly state: string } => entry !== null);
+    .filter((entry): entry is TelegramDriftEntry => entry !== null);
   return {
-    hasDrift: r.hasDrift === true || entries.length > 0,
+    hasDrift: r.hasDrift === true
+      || entries.some((entry) => !(entry.state === 'snapshot_only' && entry.origin === 'console')),
     entries,
   };
 }
@@ -310,11 +319,9 @@ export function buildWebhookUrl(origin: string, rawPath: string): string {
   return `${base}${normalizeWebhookPath(rawPath)}`;
 }
 
+/** Address of the bot Host the Console is connected to; the Console page itself may be served from another site. */
 export function defaultPreviewOrigin(): string {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin;
-  }
-  return 'https://your-bot-domain.com';
+  return getApiBase() || 'https://your-bot-domain.com';
 }
 
 const SECRET_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
@@ -420,6 +427,7 @@ export function buildAccountViews(
     list.push({
       id,
       ...(cfg?.instanceId ?? rt?.instanceId ? { instanceId: cfg?.instanceId ?? rt?.instanceId } : {}),
+      desiredEnabled: rt?.desiredEnabled ?? running,
       configuredValues,
       mode,
       webhookDomain: configuredValues['webhook.domain'] ?? '',

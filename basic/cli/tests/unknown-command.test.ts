@@ -47,13 +47,13 @@ describe('unknown subcommands (#1250 cli-unknown-command-help-exit0)', () => {
     expect(closestCommand('xyzzy', ['restart', 'status'])).toBeUndefined();
   });
 
-  it('the real CLI exits 1 for `zhin endpoint --help` (not the root help with exit 0)', () => {
+  it('the real CLI exits 1 for `zhin unknown-subcommand --help` (not the root help with exit 0)', () => {
     const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
-    const result = spawnSync(process.execPath, ['--conditions=development', '--import', 'tsx', cli, 'endpoint', '--help'], {
+    const result = spawnSync(process.execPath, ['--conditions=development', '--import', 'tsx', cli, 'unknown-subcommand', '--help'], {
       encoding: 'utf8', timeout: 60_000, cwd: fileURLToPath(new URL('..', import.meta.url)),
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("unknown command 'endpoint'");
+    expect(result.stderr).toContain("unknown command 'unknown-subcommand'");
     expect(result.stdout).not.toContain('Usage: zhin');
   }, 60_000);
 });

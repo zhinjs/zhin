@@ -18,9 +18,9 @@ import {
   packagePersonName,
   readPackageCapabilities,
 } from '../src/utils/package-capabilities.js';
-import { NpmViewError, npmViewFailure } from '../src/utils/plugin-registry.js';
+import { marketSearchResults, NpmViewError, npmViewFailure } from '../src/utils/plugin-registry.js';
 
-const plugin = vi.hoisted(() => ({ info: undefined as unknown, search: {} as Record<string, unknown[] | Error>, queries: [] as string[] }));
+const plugin = vi.hoisted(() => ({ info: undefined as unknown, search: {} as Record<string, unknown[] | Error>, market: undefined as unknown, queries: [] as string[] }));
 vi.mock('../src/utils/plugin-registry.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/utils/plugin-registry.js')>(),
   npmView: () => {
@@ -28,6 +28,10 @@ vi.mock('../src/utils/plugin-registry.js', async (importOriginal) => ({
     return plugin.info;
   },
   fetchWeeklyDownloads: async () => null,
+  marketSearch: async () => {
+    if (plugin.market === undefined) throw new Error('offline');
+    return marketSearchResults(plugin.market);
+  },
   npmSearch: (query: string) => {
     plugin.queries.push(query);
     const page = plugin.search[query];
@@ -54,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  plugin.market = undefined;
   setCliFlags({ verbose: false, debug: false });
   process.chdir(prevCwd);
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -223,6 +228,30 @@ describe('zhin packages info', () => {
     expect(text).toContain('安装: zhin install @zhin.js/plugin-60s');
     expect(text).toContain('使用 zhin info <包名> 查看插件详情');
     expect(text).not.toContain('zhin packages');
+  });
+
+  it('zhin search: finds a plugin by its Chinese name in the market index, also without npm', async () => {
+    plugin.market = { plugins: [
+      { name: '@zhin.js/plugin-checkin', version: '1.0.0', displayName: 'Check-in', displayNameI18n: { 'zh-CN': '每日签到' }, category: 'game', author: 'lc-cn', tags: ['zhin.js'], downloads: { weekly: 5 } },
+      { name: '@zhin.js/plugin-rss', version: '1.0.0', displayName: 'RSS', tags: ['zhin.js'] },
+    ] };
+    plugin.search = { 'zhin.js 签到': new Error('E429'), '@zhin.js 签到': new Error('E429') };
+    const { runPluginSearch } = await import('../src/commands/search.js');
+    await runPluginSearch('签到', { limit: 20 });
+    const text = stdout.join('\n');
+    expect(text).toContain('[official] [plugin] @zhin.js/plugin-checkin\n');
+    expect(text).not.toContain('plugin-rss');
+    expect(stderr.join('')).toContain('部分 npm 搜索失败');
+    expect(process.exitCode ?? 0).toBe(0);
+  });
+
+  it('zhin search: npm decides version and order, the market adds the localized description', async () => {
+    plugin.market = { plugins: [{ name: '@zhin.js/plugin-rss', version: '1.0.0', descriptionI18n: { 'zh-CN': '订阅推送' }, tags: [], downloads: { weekly: 900 } }] };
+    plugin.search = { 'zhin.js plugin': [{ name: 'zhin.js-lucky', version: '2.0.0' }, { name: '@zhin.js/plugin-rss', version: '1.4.0' }] };
+    const { runPluginSearch } = await import('../src/commands/search.js');
+    await runPluginSearch(undefined, { limit: 20 });
+    const text = stdout.join('\n');
+    expect(text).toMatch(/1\. .*zhin\.js-lucky@2\.0\.0[\s\S]*2\. .*@zhin\.js\/plugin-rss@1\.4\.0\n {3}订阅推送/u);
   });
 
   it('zhin search: a failing scope query keeps the text query results', async () => {

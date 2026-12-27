@@ -21,12 +21,42 @@
  * 缺字段仍 not_sent，避免静默丢掉标题、描述或 URL。
  * 其他未识别段保持既有 data.text fallback；正常发送另受声明的 supported 白名单约束。
  */
+import type { SuggestPrompt } from 'qq-official-bot';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { OutboundMediaFetcher } from '@zhin.js/core';
 import { EndpointDeliveryError, isMediaRef } from '@zhin.js/im';
 import type { QqWireSegment } from './protocol.js';
 import { probeImageSize, type QqImageSize } from './image-size.js';
+import { continueQqText, literalQqText, withoutQqBroadcast } from './mention-text.js';
 import { QQ_AT_EVERYONE, parseQqTuwenContent, qqAtUserMarkup, type QqTuwenContent } from './qq-v2.js';
+
+/**
+ * Extract optional `suggest_prompt` segments from a canonical payload (qq-official-bot ≥ 1.3.6 C2C auto-suggestions).
+ * Clamps to QQ's official limit of 3 non-empty prompts; non-QQ adapters ignore unknown custom segments,
+ * and QQ only attaches them on C2C text/Markdown sends.
+ */
+export function extractSuggestPrompts(payload: unknown): readonly (string | SuggestPrompt)[] | undefined {
+  const list = Array.isArray(payload) ? payload : payload && typeof payload === 'object' ? [payload] : [];
+  const prompts: Array<string | SuggestPrompt> = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const seg = item as { type?: unknown; data?: Record<string, unknown> };
+    if (seg.type !== 'suggest_prompt' || !seg.data) continue;
+    const raw = seg.data.prompts ?? seg.data.items;
+    if (!Array.isArray(raw)) continue;
+    for (const entry of raw) {
+      if (prompts.length >= 3) break;
+      if (typeof entry === 'string') {
+        const trimmed = entry.trim();
+        if (trimmed) prompts.push(trimmed);
+      } else if (entry && typeof entry === 'object' && typeof (entry as { text?: unknown }).text === 'string') {
+        const trimmed = (entry as { text: string }).text.trim();
+        if (trimmed) prompts.push({ text: trimmed });
+      }
+    }
+  }
+  return prompts.length > 0 ? prompts : undefined;
+}
 
 export { QQ_AT_EVERYONE };
 
@@ -100,6 +130,14 @@ function markdownTemplateId(data: Record<string, unknown>): string | undefined {
       : undefined;
 }
 
+/** `{ key, values }` of a Markdown template: the values are text. */
+function literalParam(param: unknown): unknown {
+  const values = param && typeof param === 'object' ? (param as { values?: unknown }).values : undefined;
+  return Array.isArray(values)
+    ? { ...param as object, values: values.map(value => typeof value === 'string' ? literalQqText(value) : value) }
+    : param;
+}
+
 function normalizeMarkdownSegment(seg: QqWireSegment): QqOutboundElem | null {
   const data = seg.data ?? {};
   const templateId = markdownTemplateId(data);
@@ -108,7 +146,7 @@ function normalizeMarkdownSegment(seg: QqWireSegment): QqOutboundElem | null {
       type: 'markdown',
       data: {
         custom_template_id: templateId,
-        params: Array.isArray(data.params) ? data.params : [],
+        params: Array.isArray(data.params) ? data.params.map(literalParam) : [],
       },
     };
   }
@@ -245,10 +283,10 @@ function textFromUnknownSegment(seg: QqWireSegment): string {
 
 /**
  * 渲染后 payload → QQ Sendable。
- * 纯文本输入原样返回（与既有行为一致）；含富媒体段时返回段数组。
+ * 纯文本输入返回字符串（文字里的 QQ 标记按原文显示）；含富媒体段时返回段数组。
  */
 export function formatOutbound(payload: unknown): QqOutboundMessage {
-  if (typeof payload === 'string') return payload;
+  if (typeof payload === 'string') return literalQqText(payload);
 
   const segments = toSegmentList(payload);
   const card = cardMessage(segments);
@@ -256,9 +294,7 @@ export function formatOutbound(payload: unknown): QqOutboundMessage {
   if (segments.length === 0) {
     return payload == null
       ? ''
-      : typeof payload === 'object'
-        ? JSON.stringify(payload)
-        : String(payload);
+      : literalQqText(typeof payload === 'object' ? JSON.stringify(payload) : String(payload));
   }
 
   // 一条 QQ 消息只有一个 markdown 字段（SDK handleMarkdown 后者覆盖前者），且 msg_type=2
@@ -296,14 +332,18 @@ export function formatOutbound(payload: unknown): QqOutboundMessage {
     const needsBreak = current.trim() !== '' && (isMarkdown || lastPieceWasMarkdown);
     markdownSlot.data.content = needsBreak
       ? `${current.replace(/\s+$/, '')}\n\n${piece.replace(/^\s+/, '')}`
-      : current + piece;
+      : current + continueQqText(current, piece);
     lastPieceWasMarkdown = isMarkdown;
   };
   let textBuf = '';
+  /** Text sent since the last mention, possibly before an image or a reply. */
+  let textBefore = '';
   const flushText = (): void => {
     if (!textBuf) return;
-    if (mergeIntoMarkdown) appendMarkdown(textBuf, false);
-    else parts.push(textBuf);
+    const text = literalQqText(textBuf);
+    if (mergeIntoMarkdown) appendMarkdown(text, false);
+    else parts.push(continueQqText(textBefore, text));
+    textBefore = text;
     textBuf = '';
   };
 
@@ -331,6 +371,7 @@ export function formatOutbound(payload: unknown): QqOutboundMessage {
           break;
         }
         parts.push({ type: 'at', data: { user_id: userId } });
+        textBefore = '';
         break;
       }
       case 'image':
@@ -347,7 +388,7 @@ export function formatOutbound(payload: unknown): QqOutboundMessage {
         if (!markdown) break;
         flushText();
         if (mergeIntoMarkdown && typeof markdown.data.content === 'string') {
-          appendMarkdown(markdown.data.content, true);
+          appendMarkdown(withoutQqBroadcast(markdown.data.content), true);
           break;
         }
         parts.push(markdown);
@@ -370,6 +411,9 @@ export function formatOutbound(payload: unknown): QqOutboundMessage {
         });
         break;
       }
+      case 'suggest_prompt':
+        // 由 extractSuggestPrompts 提取并在单聊文本/Markdown 发送时附带，其它场景静默降级
+        break;
       default:
         // 未识别段：保持既有文本降级
         textBuf += textFromUnknownSegment(item);

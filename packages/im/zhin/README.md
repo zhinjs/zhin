@@ -1,6 +1,6 @@
 # zhin.js
 
-Zhin.js **IM 核心**主入口（1.x 稳定线）：多通道 **Endpoint**、Plugin、Adapter、命令与热重载。**production 安装预算 <10MB**。
+Zhin.js **IM 核心**主入口（1.x 稳定线）：多通道 **Endpoint**、Plugin、Adapter、命令与热重载。`zhin.js` 包连同依赖的 production 安装预算 **<10MB**（不含命令行、管理网关和适配器）。
 
 AI / Agent 能力在 **`@zhin.js/agent`**（及 `@zhin.js/ai`），须显式安装或通过 `npm create zhin-app` 向导写入依赖。详见 ADR 0019（安装体积分层）。
 
@@ -11,7 +11,7 @@ AI / Agent 能力在 **`@zhin.js/agent`**（及 `@zhin.js/ai`），须显式安�
 | 档位 | 安装 | 能力 |
 |------|------|------|
 | **IM** | `pnpm add zhin.js` | `@zhin.js/core` 全部 API |
-| **AI** | `+ @zhin.js/agent zod ai` | ZhinAgent、`ctx.ai`、会话与工具 |
+| **AI** | `+ @zhin.js/agent @zhin.js/tool zod ai` | ZhinAgent、`ctx.ai`、会话与工具 |
 | **Provider** | `+ @ai-sdk/openai` 等 | 大模型调用 |
 | **Host** | 无需安装，由 `zhin.js/instance` 自动装配 | Console API（可选 peer） |
 
@@ -71,34 +71,22 @@ pnpm dev          # zhin start --foreground：管理网关 + 实例，热重载
 
 ```yaml
 # zhin.config.yml
-endpoints: []
+configVersion: 2
 
 plugins:
-  - "@zhin.js/adapter-sandbox"
-  - hello
+  sandbox: "@zhin.js/adapter-sandbox"
 
-ai:
-  enabled: false   # 仅 IM；启用 AI 见下节
+sandbox:
+  endpoints: []
 ```
 
 ### 启用 AI
 
 ```bash
-pnpm add @zhin.js/agent zod ai @ai-sdk/openai
+npx zhin setup --ai
 ```
 
-```yaml
-ai:
-  enabled: true
-  providers:
-    openai-main:
-      sdk: openai
-      apiKey: "${OPENAI_API_KEY}"
-  agents:
-    zhin:
-      provider: openai-main
-      model: gpt-4o
-```
+向导安装依赖、声明 AI 目录、写入 `ai.enabled: true` 和 `ai.plan.yml`；模型和 Key 之后在 Console「AI 与模型」页修改。不用向导时按[手动安装](https://zhin.js.org/ai/#manual-install)的三步做。
 
 参考：[examples/full-bot](../../../examples/full-bot/)、[AI 模块文档](https://zhin.js.org/ai/)。
 

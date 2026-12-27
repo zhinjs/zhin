@@ -24,6 +24,8 @@ import {
   filterSearchResults,
   formatPackageBadge,
   adapterConfigHintForPackage,
+  marketSearch,
+  withMarketMetadata,
   mergeSearchResults,
   npmSearch,
   npmView,
@@ -51,9 +53,21 @@ export async function runPluginSearch(keyword: string | undefined, options: Sear
       // A text query plus the official scope (#1250): official packages stay findable now that the
       // ecosystem filter no longer accepts the generic `plugin` keyword.
       // One failing query (rate limit, transient registry error) keeps the other's results.
-      const { pages, failed } = runSearchQueries(zhinSearchQueries(keyword, options.official), npmSearch);
-      if (failed.length > 0) logger.warn(`部分 npm 搜索失败（${failed.join('、')}），结果可能不完整`);
-      const results = mergeSearchResults(pages);
+      // Only the market index has the localized names and descriptions.
+      const market = await marketSearch().catch((error: unknown) => {
+        logger.debug(`market index: ${error instanceof Error ? error.message : String(error)}`);
+        return undefined;
+      });
+      let npm: ReturnType<typeof runSearchQueries>;
+      try {
+        npm = runSearchQueries(zhinSearchQueries(keyword, options.official), npmSearch);
+      } catch (error) {
+        if (!market) throw error;
+        npm = { pages: [], failed: ['npm'] };
+      }
+      if (npm.failed.length > 0) logger.warn(`部分 npm 搜索失败（${npm.failed.join('、')}），结果可能不完整`);
+      if (!market) logger.warn('插件市场索引读取失败，只搜索了 npm：按中文名称可能搜不到');
+      const results = withMarketMetadata(mergeSearchResults(npm.pages), market ?? []);
       const limit = parseInt(String(options.limit) || '20', 10);
       const filteredResults = filterSearchResults(
         options.official ? results.filter((pkg) => classifyPackage(pkg).official) : results,
@@ -81,13 +95,13 @@ export async function runPluginSearch(keyword: string | undefined, options: Sear
         const description = pickLocalizedText(market.descriptionI18n, 'zh-CN', pkg.description) || '无描述';
         // 作者取 package.json 的 author / maintainers；publisher 是发布账号（CI 发布时为机器人），不显示。
         const author = packageAuthorName(pkg) || '未知';
-        const date = pkg.date ? formatDateTime(new Date(pkg.date), undefined, { part: 'date' }) : '未知';
+        const date = pkg.date ? formatDateTime(new Date(pkg.date), undefined, { part: 'date' }) : undefined;
 
         const badge = formatPackageBadge(classifyPackage(pkg));
 
-        output.line(`${index + 1}. ${badge} ${name}@${version}`);
+        output.line(`${index + 1}. ${badge} ${version ? `${name}@${version}` : name}`);
         output.line(`   ${description}`);
-        output.line(`   作者: ${author} | 更新: ${date}`);
+        output.line(`   作者: ${author}${date ? ` | 更新: ${date}` : ''}`);
 
         // 显示安装命令（#1250：zhin packages install 已弃用）
         output.line(`   安装: zhin install ${name}`);

@@ -6,7 +6,14 @@ import type { SendContent } from '../../../../packages/im/core/src/plugin-runtim
 
 /** The text of a reply or push the plugin sends literal (never template-compiled); other values as given. */
 export function literalText(value: unknown): unknown {
-  return isUntrustedContent(value) ? value.content : value;
+  if (Array.isArray(value)) {
+    const parts = value.filter(item => isUntrustedContent(item)).map(item => String(literalText(item)));
+    if (parts.length > 0) return parts.join('');
+    return value;
+  }
+  if (!isUntrustedContent(value)) return value;
+  // A due reminder in a shared conversation: `[@creator, text]`, read as `@creator text`.
+  return Array.isArray(value.content) ? value.content.map(segment => segment.type === 'mention' ? `@${segment.data.target}` : segment.data.text).join('') : value.content;
 }
 
 /** Renders content as the outbound chain does, with template compilation on (`${process.pid}` → a number). */

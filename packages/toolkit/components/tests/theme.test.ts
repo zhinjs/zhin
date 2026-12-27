@@ -5,19 +5,31 @@ import {
   Badge,
   BarChart,
   BarRow,
+  Button,
+  CARD_SKINS,
   Card,
   CardCanvas,
   CardFooter,
   CardHeader,
+  Checkbox,
+  CYBER_NEON_THEME,
   createCardTheme,
   DARK_THEME,
+  DEFAULT_THEME,
+  EDITORIAL_THEME,
   EmptyState,
   KvGrid,
+  LIQUID_GLASS_THEME,
+  MarkdownView,
   MetricBlock,
   QuoteCard,
   RadarChart,
+  Radio,
+  SAKURA_THEME,
   Section,
   StatChip,
+  Switch,
+  Table,
   ThemeProvider,
   UsageBar,
 } from "../src/index.js";
@@ -392,5 +404,193 @@ describe("component theme scopes", () => {
     expect(html).toContain("Apple M4");
     expect(html).toContain("10 核");
     expect(html).toContain("+4.2/min");
+  });
+
+  it("supports named C-end card skins (liquid-glass, cyber-neon, editorial, sakura) via createCardTheme", async () => {
+    expect(Object.keys(CARD_SKINS)).toEqual([
+      "aurora",
+      "aurora-dark",
+      "liquid-glass",
+      "cyber-neon",
+      "editorial",
+      "sakura",
+    ]);
+
+    const liquid = createCardTheme({ skin: "liquid-glass", brandName: "Zhin" });
+    const cyber = createCardTheme({ skin: "cyber-neon", accent: "#22d3ee" });
+    const editorial = createCardTheme({ skin: "editorial" });
+    const sakura = createCardTheme({ skin: "sakura" });
+
+    expect(liquid.palette.text).toBe(LIQUID_GLASS_THEME.palette.text);
+    expect(cyber.code.theme).toBe("github-dark");
+    expect(cyber.palette.accentMem).toBe("#22d3ee");
+    expect(editorial.surface?.frosted).toBe(false);
+    expect(sakura.palette.accentMem).toBe(SAKURA_THEME.palette.accentMem);
+
+    const [liquidHtml, cyberHtml, editorialHtml, sakuraHtml] = await Promise.all([
+      renderToHtml(
+        withTheme(
+          liquid,
+          jsx(CardCanvas, {
+            children: jsx(Card, {
+              children: [
+                jsx(CardHeader, { title: "Liquid Glass", badge: "在线" }),
+                jsx(CardFooter, {}),
+              ],
+            }),
+          })
+        )
+      ),
+      renderToHtml(
+        withTheme(
+          cyber,
+          jsx(CardCanvas, {
+            children: jsx(Card, {
+              children: jsx(CardHeader, { title: "Cyber Neon", badge: "LIVE" }),
+            }),
+          })
+        )
+      ),
+      renderToHtml(
+        withTheme(
+          editorial,
+          jsx(CardCanvas, {
+            children: jsx(Card, {
+              children: [
+                jsx(CardHeader, { title: "Editorial Paper" }),
+                jsx(CardFooter, { left: "Zhin Press" }),
+              ],
+            }),
+          })
+        )
+      ),
+      renderToHtml(
+        withTheme(
+          sakura,
+          jsx(CardCanvas, {
+            children: jsx(Card, {
+              children: jsx(CardHeader, { title: "Sakura Glass" }),
+            }),
+          })
+        )
+      ),
+    ]);
+
+    expect(liquidHtml).toContain("blur(24px)");
+    expect(liquidHtml).toContain("Zhin");
+    expect(cyberHtml).toContain("#060914");
+    expect(cyberHtml).toContain("rgba(56,189,248,0.26)");
+    expect(editorialHtml).toContain("#fffdf9");
+    expect(editorialHtml).not.toContain("backdrop-filter");
+    expect(sakuraHtml).toContain("#fff1f5");
+
+    // Explicit palette.canvas override clears inherited skin canvasBg gradient
+    const customCanvasHtml = await renderToHtml(
+      withTheme(
+        createCardTheme({
+          skin: "liquid-glass",
+          overrides: { palette: { canvas: "#123456" } },
+        }),
+        jsx(CardCanvas, { children: "custom" })
+      )
+    );
+    expect(customCanvasHtml).toContain("background: #123456");
+    expect(customCanvasHtml).not.toContain("#dff4ff");
+
+    // Audit regression checks across skins:
+    // 1. Checkbox/Radio SVG fill must never receive a CSS linear-gradient(...)
+    // 2. Switch unchecked thumb uses high-contrast text color in cyber-neon
+    // 3. Editorial MarkdownView blockquote & CardHeader badge do not emit frosted glass
+    // 4. Section panel & Table respect theme.surface frosted blur
+    const [cyberControlsHtml, editorialRichHtml, liquidPanelTableHtml] = await Promise.all([
+      renderToHtml(
+        withTheme(cyber, [
+          jsx(Checkbox, { checked: false, label: "A" }),
+          jsx(Radio, { checked: false, label: "B" }),
+          jsx(Switch, { checked: false, label: "C" }),
+        ])
+      ),
+      renderToHtml(
+        withTheme(editorial, [
+          jsx(CardHeader, { title: "日报", badge: "已发布" }),
+          jsx(MarkdownView, { source: "> 引用内容" }),
+        ])
+      ),
+      renderToHtml(
+        withTheme(liquid, [
+          jsx(Section, { title: "面板", variant: "panel", children: "ok" }),
+          jsx(Table, { headers: ["列"], rows: [["值"]] }),
+        ])
+      ),
+    ]);
+
+    expect(cyberControlsHtml).not.toContain('fill="linear-gradient');
+    expect(cyberControlsHtml).toContain(`fill="${cyber.palette.text}"`);
+    expect(editorialRichHtml).not.toContain("backdrop-filter");
+    expect(editorialRichHtml).not.toContain("rgba(255,255,255,0.82)");
+    expect(liquidPanelTableHtml).toContain("blur(14px)");
+
+    // Round-2 regression checks:
+    // 1. Nested ThemeProvider switching from editorial -> DARK_THEME or cyber-neon -> DEFAULT_THEME does not leak surface
+    const [editorialToDarkHtml, cyberToDefaultHtml] = await Promise.all([
+      renderToHtml(
+        withTheme(
+          EDITORIAL_THEME,
+          withTheme(
+            DARK_THEME,
+            jsx(Card, {
+              children: [
+                jsx(CardHeader, { title: "暗色嵌套" }),
+                jsx(CardFooter, { left: "Zhin" }),
+              ],
+            })
+          )
+        )
+      ),
+      renderToHtml(
+        withTheme(
+          CYBER_NEON_THEME,
+          withTheme(
+            DEFAULT_THEME,
+            jsx(Card, {
+              children: [
+                jsx(CardHeader, { title: "浅色嵌套" }),
+                jsx(CardFooter, { left: "Zhin" }),
+              ],
+            })
+          )
+        )
+      ),
+    ]);
+    expect(editorialToDarkHtml).not.toContain("#faf6ee");
+    expect(editorialToDarkHtml).not.toContain("#f8f4ec");
+    expect(cyberToDefaultHtml).not.toContain("rgba(15,23,42,0.62)");
+    expect(cyberToDefaultHtml).not.toContain("rgba(15,23,42,0.52)");
+
+    // 2. Custom dark accent on cyber-neon computes high-contrast white onAccent
+    const cyberDarkAccent = createCardTheme({ skin: "cyber-neon", accent: "#1d4ed8" });
+    expect(cyberDarkAccent.palette.onAccent).toBe("#ffffff");
+    const cyberBtnHtml = await renderToHtml(
+      withTheme(cyberDarkAccent, jsx(Button, { children: "确认" }))
+    );
+    expect(cyberBtnHtml).toContain("color: #ffffff");
+
+    // 3. Overrides surface.frosted = false removes backdrop-filter on cyber-neon
+    const cyberFlatHtml = await renderToHtml(
+      withTheme(
+        createCardTheme({ skin: "cyber-neon", overrides: { surface: { frosted: false } } }),
+        jsx(Card, {
+          children: [
+            jsx(CardHeader, { title: "无模糊", avatar: "https://example.com/a.png" }),
+            jsx(Section, { title: "面板", variant: "panel", children: "ok" }),
+            jsx(Table, { headers: ["列"], rows: [["值"]] }),
+            jsx(MarkdownView, { source: "> 引用" }),
+            jsx(CardFooter, { left: "Zhin" }),
+          ],
+        })
+      )
+    );
+    expect(cyberFlatHtml).not.toContain("backdrop-filter");
+    expect(cyberFlatHtml).toContain("linear-gradient(135deg, #22d3ee 0%, #a855f7 52%, #f43f5e 100%)");
   });
 });

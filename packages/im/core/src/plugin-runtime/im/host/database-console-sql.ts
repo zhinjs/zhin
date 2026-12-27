@@ -343,13 +343,13 @@ const SYSTEM_TABLES: ReadonlySet<string> = new Set([
   'agent_schedule_attempts', 'agent_schedule_jobs', 'agent_schedule_runs',
   'agent_task_prompts', 'agent_tasks', 'agent_turn_checkpoints', 'agent_turn_continuations',
   'agent_usage_calls', 'agent_usage_turns',
-  'chat_identities', 'chat_principal_console_links', 'chat_principals', 'chat_roles',
+  'chat_blocks', 'chat_identities', 'chat_principal_console_links', 'chat_principals', 'chat_roles',
   'conversation_event_cursors', 'conversation_events', 'engagement_board', 'engagement_events',
   'feature_conversation_overrides', 'feature_overrides', 'memory_entries',
   // Agent persistence (packages/im/agent: announcements, control plane, decision / session events,
   // group rules, scene members, session ops, profiles and relations).
   'ai_announcements', 'ai_control_state', 'ai_decision_events', 'ai_group_rules', 'ai_scene_members',
-  'ai_session_events', 'ai_session_ops', 'ai_session_profiles', 'ai_user_profiles', 'ai_user_relations',
+  'ai_session_events', 'ai_session_ops', 'ai_session_profiles', 'ai_spend_calls', 'ai_user_profiles', 'ai_user_relations',
   // Instance-owned: the Console logs page, the unified inbox (plugin-runtime).
   'systemlog', 'unified_inbox_message', 'unified_inbox_notice', 'unified_inbox_reaction',
   'unified_inbox_request',

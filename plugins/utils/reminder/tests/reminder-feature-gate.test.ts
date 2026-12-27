@@ -47,7 +47,7 @@ describe('reminder layered feature switch (ADR 0050 / 0055)', () => {
         intervalMs: null, state: 'scheduled', claimId: null, lastRunAt: null, detail: '', detailKey: 'waiting' }] });
       clock.mockReturnValue(start + 60_000);
       await f.service.tick();
-      expect(f.sendTarget.mock.calls.map(call => literalText(call[1]))).toEqual(['⏰ 提醒：kept']);
+      expect(f.sendTarget.mock.calls.map(call => literalText(call[1]))).toEqual(['@alice ⏰ 提醒：kept']);
       expect(f.checked.map(target => target.id).sort()).toEqual(['off', 'off', 'off', 'on']);
       const book = await f.state.get<ReminderBook>(REMINDER_STATE_KEY);
       const byText = Object.fromEntries(book!.tasks.map(task => [task.text, task]));
@@ -73,7 +73,8 @@ describe('reminder layered feature switch (ADR 0050 / 0055)', () => {
       await f.service.tick(); await f.service.tick();
       const rendered = await Promise.all(f.sendTarget.mock.calls.map(call => renderOutbound(call[1])));
       expect(rendered.map(value => JSON.stringify(value)).sort()).toEqual([
-        JSON.stringify([`⏰ 提醒：admin ${TEMPLATE_PROBE}`]), JSON.stringify([`⏰ 提醒：chat ${TEMPLATE_PROBE}`])]);
+        JSON.stringify([`⏰ 提醒：admin ${TEMPLATE_PROBE}`]),
+        JSON.stringify([{ type: 'mention', data: { target: 'alice' } }, { type: 'text', data: { text: ` ⏰ 提醒：chat ${TEMPLATE_PROBE}` } }])]);
     } finally { await f.database.stop(); }
   });
 });

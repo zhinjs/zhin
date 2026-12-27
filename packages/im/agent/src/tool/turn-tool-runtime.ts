@@ -3,6 +3,8 @@ import type { ToolCapability } from '../plugin-runtime/capability-ingress.js';
 import { describeApprovalAction, markdownLiteral, markdownLiteralLines, type ApprovalActionTool } from './approval-presentation.js';
 import { toolInvocationFromTurn } from '../plugin-runtime/capability-tools.js';
 import type { TurnIngress } from '../turn/turn-ingress.js';
+import { currentTurnAllowance } from '../turn/turn-allowance.js';
+import { RUNTIME_CONTROL_TOOL_SOURCE } from '../reserved-tools.js';
 import {
   formatApprovalBlocked,
   formatApprovalDenial,
@@ -404,6 +406,10 @@ export class TurnToolRuntime {
     if (!humanOnly && highRisk === 'outbound' && this.#leakInspector) {
       // #727 M3.4: messages to other conversations go through the same leak check as replies.
       effectiveInput = this.#leakInspector.inspectArguments(effectiveInput).input;
+    }
+
+    if (tool.readOnly !== true && tool.source !== RUNTIME_CONTROL_TOOL_SOURCE && currentTurnAllowance()?.takeSideEffect() === false) {
+      return this.#deny(name, toolUseId, 'allowance', 'The caller of this turn granted no further tool calls with side effects', causedBy);
     }
 
     // Keep the policy-approved identity even if a tool mutates its input while executing.

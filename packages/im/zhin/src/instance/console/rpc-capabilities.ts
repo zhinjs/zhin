@@ -17,6 +17,7 @@ import {
   isConsoleAttentionRpcType,
   isConsoleChatPrincipalsRpcType,
   isConsoleChatRolesRpcType,
+  isConsoleChatBlocksRpcType,
   isConsoleFeatureRpcType,
   type ConsoleCapabilities,
 } from '@zhin.js/console';
@@ -30,6 +31,7 @@ function isBuiltinInstanceRpcType(type: string): boolean {
     || IAM_RPC_TYPES.has(type)
     || isConsoleFeatureRpcType(type)
     || isConsoleChatRolesRpcType(type)
+    || isConsoleChatBlocksRpcType(type)
     || isConsoleChatPrincipalsRpcType(type)
     || isConsoleAttentionRpcType(type)
     || AGENT_COLLABORATION_TYPES.has(type);

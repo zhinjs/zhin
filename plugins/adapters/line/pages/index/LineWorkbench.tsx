@@ -17,6 +17,8 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -190,6 +192,7 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
   const [pendingMutation, setPendingMutation] = useState<(() => Promise<void>) | null>(null);
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -493,16 +496,19 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
     const execute = async (confirmMigration: boolean) => {
       setDriftBusy(true);
       try {
-        for (const entry of targets) {
-          await importLineEndpoint(pluginId, {
-            id: entry.id,
-            start: entry.desiredEnabled ?? false,
-            expectedGeneration: runtime?.generation ?? 0,
-            expectedRevision: runtime?.revision ?? null,
-            ...(confirmMigration ? { confirmMigration: true } : {}),
-          });
+        const { imported, failed } = await configuredImport.run({
+          targets: targets.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? false })),
+          expectedGeneration: runtime?.generation ?? 0,
+          expectedRevision: runtime?.revision ?? null,
+          confirmMigration,
+          importOne: (input) => importLineEndpoint(pluginId, input),
+        });
+        if (failed) {
+          if (imported.length === 0) throw failed.error;
+          setActionError(describePartialEndpointImport(i18n.locale, imported, failed.id, errorText(failed.error, i18n)));
+        } else {
+          setActionNotice(t('从配置导入完成'));
         }
-        setActionNotice(t('从配置导入完成'));
         await fetchAll(false);
       } finally {
         if (mountedRef.current) setDriftBusy(false);
@@ -578,6 +584,8 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
   const selectedProbeBusy = Boolean(selectedAccount && probeBusyId === selectedAccount.id);
   const selectedWebhookUrl = selectedAccount ? buildWebhookUrl(origin, selectedAccount.webhookPath) : activeWebhookUrl;
   const importTargets = drift.entries.filter((e) => e.kind === 'config_only' || e.kind === 'changed');
+  // Accounts added in the Console were never in the file: not a difference to report.
+  const driftCount = drift.entries.filter((e) => !(e.kind === 'snapshot_only' && e.origin === 'console')).length;
 
   const stageKvItems: KeyValueItem[] = selectedAccount
     ? [
@@ -671,7 +679,10 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
           tone: 'destructive',
           message: actionError,
           actionLabel: t('知道了'),
-          onAction: () => setActionError(null),
+          onAction: () => {
+            setActionError(null);
+            configuredImport.acknowledge();
+          },
         }
       : needsMigration
         ? {
@@ -909,8 +920,8 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
                         {t('前往 LINE Developers Console 管理频道凭据，或处理运行时快照与 zhin.config.yml 的差异同步。')}
                       </p>
                       <p className="text-sm text-foreground">
-                        {drift.entries.length > 0
-                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', { 0: drift.entries.length })
+                        {driftCount > 0
+                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', { 0: driftCount })
                           : t('当前运行时目录与配置文件保持一致。')}
                       </p>
                     </ContentStack>

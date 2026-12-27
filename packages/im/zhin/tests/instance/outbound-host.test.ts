@@ -40,6 +40,13 @@ describe('OutboundHost', () => {
     sendTarget.mockRejectedValueOnce(failure);
     await expect(host.sendTarget!(target, 'reminder')).rejects.toBe(failure);
   });
+  it('names the sending plugin as the author of an alias send', async () => {
+    const send = vi.fn().mockResolvedValue({ messageId: 'm1' });
+    const owner = childPluginId(rootPluginId(), 'rss');
+    const input = { adapter: 'sandbox', endpointKey: 'bot', conversation: { kind: 'private' as const, id: 'u1' }, content: 'hello' };
+    await new PluginOutboundHost(owner, createOutboundHost(createRuntime({ send }))).send(input);
+    expect(send).toHaveBeenCalledWith({ ...input, requester: owner });
+  });
   it('delegates to the Endpoint runtime', async () => {
     const sendEndpointMessage = vi.fn().mockResolvedValue({ messageId: 'm1' });
     const host = createOutboundHost(createRuntime({ send: sendEndpointMessage }));

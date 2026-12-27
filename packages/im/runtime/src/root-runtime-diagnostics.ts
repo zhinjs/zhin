@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import {
+  attributePluginFailure,
   DisposeStack,
   createSnapshotView,
   rootPluginId,
@@ -42,7 +43,7 @@ import { NodeDiscoveryHost } from './node-discovery-host.js';
 import { pluginEventInstances, type PluginEventInstance } from './plugin-events.js';
 import { PluginScopeAssembler, type PluginConfigResolver, type RootResourceInstaller } from './plugin-scope-assembler.js';
 import { createPrimaryConfig } from './primary-config.js';
-import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
+import { nameFailedPackage, type PluginGraphNode, type ProjectGraph } from './project-graph.js';
 import { RestartBoundaryPlanner } from './restart-boundary.js';
 import {
   graphNodes,
@@ -435,6 +436,7 @@ export class GenerationAssembler {
         },
       );
     } catch (error) {
+      nameFailedPackage(error, this.graph);
       await disposePreparedParts(
         this.#plugins.createdScopeDisposers().map(([, dispose]) => dispose),
         [...this.#projectionDisposers.values()],
@@ -446,6 +448,16 @@ export class GenerationAssembler {
 
   async #loadProviders(node: PluginGraphNode, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
+    try {
+      await this.#loadNodeProviders(node, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw attributePluginFailure(error, { owner: node.id, stage: 'load', packageName: node.package.name });
+    }
+    for (const child of node.children) await this.#loadProviders(child, signal);
+  }
+
+  async #loadNodeProviders(node: PluginGraphNode, signal: AbortSignal): Promise<void> {
     for (const requirement of node.features) {
       const module = await this.modules.load<ModuleNamespace>(resolve(requirement.package.root, requirement.provider.entry));
       signal.throwIfAborted();
@@ -464,7 +476,6 @@ export class GenerationAssembler {
       roots.push({ owner: node.id, packageRoot: node.package.root });
       this.#rootsByFeature.set(provider.id, roots);
     }
-    for (const child of node.children) await this.#loadProviders(child, signal);
   }
 
   #registerBuiltinFeatures(): void {

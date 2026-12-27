@@ -15,6 +15,7 @@ import { createGameHubScopeTracker, gameHubScopeStore } from './src/scope-tracke
  */
 export default definePlugin({
   name: 'game-hub',
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [pluginConsoleRpcToken, gameHubScopeStore],
     injects: [gameIndexStore, databaseHostToken, messageBusToken],

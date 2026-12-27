@@ -1,6 +1,6 @@
 import { resolveLocale, type Locale } from 'zhin.js/i18n';
 import { messages as t } from './i18n.js';
-import { getLogger, type DeliveryRetryQueue, type DeliveryTarget, type OutboundHost, type PluginDatabaseHost } from 'zhin.js';
+import { getLogger, type DeliveryRetryQueue, type DeliveryTarget, type OutboundHost, type PluginDatabaseHost, type SendContent } from 'zhin.js';
 import type { ResolvedLedgerConfig } from './config.js';
 import { parseEntryInput } from './entry-input.js';
 import type { LedgerCaller } from './identity.js';
@@ -13,6 +13,7 @@ import {
   summarize,
   type LedgerReply,
 } from './report-format.js';
+import { buildSpendingCardSegment } from './spending-card.js';
 import { LedgerStore, type LedgerEntry } from './store.js';
 
 const logger = getLogger('ledger');
@@ -156,9 +157,33 @@ export class LedgerService {
     return this.#deliver(caller, reply, t(caller.locale)('spending', { period: periodLabel(period, caller.locale) }));
   }
 
+  /** Visual spending card for private chats with entries; falls back to text or group privacy flow otherwise. */
+  async periodSummaryCard(caller: LedgerCaller, period: LedgerPeriod): Promise<SendContent> {
+    const entries = await this.#entriesIn(caller.ownerKey, period);
+    const summary = summarize(entries, period, this.#now(), this.#config.timezone, caller.locale);
+    const reply = formatPeriodSummary(summary, caller.locale);
+    if (caller.isPrivate && summary.count > 0) {
+      await this.#rememberPrivate(caller);
+      return buildSpendingCardSegment(summary, 'summary', reply.full, caller.locale);
+    }
+    return this.#deliver(caller, reply, t(caller.locale)('spending', { period: periodLabel(period, caller.locale) }));
+  }
+
   async categoryStatistics(caller: LedgerCaller, period: LedgerPeriod): Promise<string> {
     const entries = await this.#entriesIn(caller.ownerKey, period);
     const reply = formatCategoryStatistics(summarize(entries, period, this.#now(), this.#config.timezone, caller.locale), caller.locale);
+    return this.#deliver(caller, reply, t(caller.locale)('statistics'));
+  }
+
+  /** Visual category statistics card for private chats with entries; falls back to text or group privacy flow otherwise. */
+  async categoryStatisticsCard(caller: LedgerCaller, period: LedgerPeriod): Promise<SendContent> {
+    const entries = await this.#entriesIn(caller.ownerKey, period);
+    const summary = summarize(entries, period, this.#now(), this.#config.timezone, caller.locale);
+    const reply = formatCategoryStatistics(summary, caller.locale);
+    if (caller.isPrivate && summary.count > 0) {
+      await this.#rememberPrivate(caller);
+      return buildSpendingCardSegment(summary, 'stats', reply.full, caller.locale);
+    }
     return this.#deliver(caller, reply, t(caller.locale)('statistics'));
   }
 

@@ -59,7 +59,7 @@ export function SatoriAccountForm({
   onSubmit,
 }: SatoriAccountFormProps) {
   const detectedLocale = useCurrentLocale();
-  const locale = localeOverride ?? detectedLocale;
+  const locale = (localeOverride ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = SATORI_WORKBENCH_MESSAGES[locale];
 
   const [form, setForm] = useState<SatoriAccountFormState>(initialForm);

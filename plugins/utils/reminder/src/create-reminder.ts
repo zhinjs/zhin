@@ -4,7 +4,8 @@ import { reminderMessages as t } from './i18n.js';
 import type { CommandContext } from 'zhin.js/command';
 import type { ReminderConfig } from './config.js';
 import { reminderActor } from './caller.js';
-import { reminderAccountName } from './task-ref.js';
+import { createdReply } from './task-ref.js';
+import { readReminderPhrase } from './phrase.js';
 import { reminderServiceToken } from './runtime.js';
 import { ReminderInputError } from './service.js';
 import { ReminderTimeInputError, parseNaturalReminderTime, formatReminderTime } from './natural-time.js';
@@ -31,9 +32,15 @@ export async function createPersonalReminder(
   try {
     const actor = reminderActor(context.input, locale);
     const interaction = context.interaction;
-    const timezone = context.config.timezone;
+    const service = context.use(reminderServiceToken);
+    await service.ready();
+    const timezone = service.timezone;
     const steps = new Map<string, number>();
-    const commandHeads = ['create', 'after', 'at', 'every', 'list', 'cancel'].map(name => context.formatCommand(`remind ${name}`)).filter((value): value is string => !!value);
+    const { commandPrefix = '' } = context.input as { readonly commandPrefix?: string };
+    // The displayed name is translated (`新建提醒`); people also repeat the one they typed.
+    const commandHeads = ['create', 'after', 'at', 'every', 'list', 'cancel']
+      .flatMap(name => [context.formatCommand(`remind ${name}`), `${commandPrefix}remind ${name}`])
+      .filter((value): value is string => !!value);
     const isCommand = (value: string) => commandHeads.some(head => value === head || value.startsWith(`${head} `));
     const checkDeadline = () => {
       context.signal.throwIfAborted();
@@ -63,49 +70,54 @@ export async function createPersonalReminder(
     };
     // #1250 第 74 批审查 L2: command arguments are data — only answers to a waiting question cancel,
     // so `/remind create 明天9点 退出` creates a reminder whose text is 退出.
-    let expression = parameters.when?.trim();
+    // A whole sentence (`提醒我十分钟后喝水`) already says everything, so it is created at once and the
+    // answer shows the resolved time. A wall-clock time while nobody has set the timezone is still
+    // confirmed: UTC is probably not what the sender means. So is an hour that may be the morning or the afternoon.
+    const phrase = readReminderPhrase(context.match);
+    let expression = phrase?.when ?? parameters.when?.trim();
     let parsed: ReturnType<typeof parseNaturalReminderTime> | undefined;
     let timeError = '';
     while (!parsed) {
       checkDeadline();
       if (!expression) expression = await ask('time', t(locale)('askWhen'), [timeError, t(locale)('whenHelp', { timezone })].filter(Boolean).join('\n'), 200);
       try {
-        parsed = parseNaturalReminderTime(expression, { now: Date.now(), timezone, locale });
+        parsed = parseNaturalReminderTime(expression, { now: Date.now(), timezone, locale: expression === phrase?.when ? phrase.locale : locale });
       }
       catch (error) {
         if (!(error instanceof ReminderTimeInputError)) throw error;
         timeError = error.message; expression = undefined;
       }
     }
-    let text = parameters.text?.trim();
+    let text = phrase?.text ?? parameters.text?.trim();
     let textError = '';
     while (!text || text.length > 500 || isCommand(text)) {
       if (text) textError = isCommand(text) ? t(locale)('bodyCommand') : t(locale)('bodyLimit');
       text = await ask('body', t(locale)('askBody'), [textError, t(locale)('bodyHelp')].filter(Boolean).join('\n'), 500);
     }
-    const target = actor.target;
-    const scene = `${target.kind} ${target.id}${target.parent ? `; ${t(locale)('parent')} ${target.parent.kind} ${target.parent.id}` : ''}${target.threadId ? `; ${t(locale)('thread')} ${target.threadId}` : ''}`;
-    // #1250: the account's name, not its internal adapter / capability IDs.
-    const account = reminderAccountName(context.input, target.endpoint);
-    // #1250 (reminder-confirm-text-only): the preview is the confirmation prompt itself — one message,
-    // so other chat cannot land between them — and Core's `confirm` type gives 确认 / 取消 buttons
-    // where the platform has them and numbered text options elsewhere. Values from the sender or the
-    // platform are code, so the prompt's Markdown never interprets them (shown verbatim on both).
-    const preview = t(locale)('preview', { time: formatReminderTime(parsed.at, parsed.timezone),
-      scene: markdownCode(scene), account: markdownCode(account), text: markdownFence(text) });
-    // ADR 0061 P5: only the person who started the reminder answers; anything that is not an
-    // explicit confirmation or cancellation keeps the prompt waiting (re-sent at most once by Core).
-    const confirmed = await interaction.ask({ type: 'confirm', title: t(locale)('askConfirm'),
-      description: `${preview}\n\n${checkExisting}`, tip: t(locale)('confirmHelp'), answeredBy: 'target',
-      invalidText: t(locale)('confirmInvalid'), timeout: stepRemaining('confirmation'), timeoutText, signal: context.signal,
-    });
-    if (!confirmed) throw new ReminderCreationCancelled();
+    // Relative times and ISO times with an offset mean the same instant in every timezone.
+    const guessedZone = service.timezoneSource === 'default' && !/后$|^in |(?:Z|[+-]\d{2}:\d{2})$/iu.test(parsed.expression);
+    if (!phrase || guessedZone || expression !== phrase.when || phrase.unclearHour) {
+      // #1250 (reminder-confirm-text-only): the preview is the confirmation prompt itself — one message,
+      // so other chat cannot land between them — and Core's `confirm` type gives 确认 / 取消 buttons
+      // where the platform has them and numbered text options elsewhere. The text is code, so the
+      // prompt's Markdown never interprets it (shown verbatim on both).
+      const preview = [
+        t(locale)('preview', { time: formatReminderTime(parsed.at, parsed.timezone), text: markdownFence(text) }),
+        guessedZone ? t(locale)('timezoneUnset') : '',
+      ].filter(Boolean).join('\n\n');
+      // ADR 0061 P5: only the person who started the reminder answers; anything that is not an
+      // explicit confirmation or cancellation keeps the prompt waiting (re-sent at most once by Core).
+      const confirmed = await interaction.ask({ type: 'confirm', title: t(locale)('askConfirm'),
+        description: preview, answeredBy: 'target',
+        invalidText: t(locale)('confirmInvalid'), timeout: stepRemaining('confirmation'), timeoutText, signal: context.signal,
+      });
+      if (!confirmed) throw new ReminderCreationCancelled();
+    }
     checkDeadline();
     if (parsed.at <= Date.now()) return `${t(locale)('expired')} ${restart}`;
-    const service = context.use(reminderServiceToken);
     creating = true;
     const task = await service.add(actor, text, parsed.at, null);
-    return `${t(locale)('personalCreated')}\n${service.describe(task, locale)}`;
+    return createdReply(context, service, task, 'created', locale);
   } catch (error) {
     if (error instanceof ReminderCreationCancelled) return t(locale)('flowCancelled');
     if (error instanceof ReminderInputError) return t(locale)('notCreated', { error: error.message });
@@ -118,13 +130,6 @@ export async function createPersonalReminder(
     if (error instanceof Error && error.name === 'UserInteractionDeliveryError') return t(locale)('previewFailed');
     throw error;
   }
-}
-
-/** Inline code that no backtick run in `value` can close (CommonMark), kept verbatim in text fallback. */
-function markdownCode(value: string): string {
-  const fence = '`'.repeat(longestBacktickRun(value) + 1);
-  const padded = value.startsWith('`') || value.endsWith('`') ? ` ${value} ` : value;
-  return `${fence}${padded}${fence}`;
 }
 
 /** A fenced block no line of `value` can close: multi-line reminder text stays literal. */

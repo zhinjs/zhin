@@ -59,7 +59,7 @@ const TabsTrigger = forwardRef<
       ref={ref}
       value={value}
       className={cn(
-        "console-tabs-trigger console-touch console-segment inline-flex items-center justify-center whitespace-nowrap disabled:pointer-events-none disabled:opacity-40 hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
+        "console-tabs-trigger console-touch console-segment inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:pointer-events-none disabled:opacity-40 hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
         fill && "flex-1",
         className
       )}

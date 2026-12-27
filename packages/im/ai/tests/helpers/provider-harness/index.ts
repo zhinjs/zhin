@@ -1,3 +1,4 @@
+import type { InferenceMeter } from '../../../src/provider/meter.js';
 import type { ProviderFixtureConfig } from '../provider-fixture-config.js';
 import { createProfileRuntime } from '../profile-runtime.js';
 /**
@@ -67,6 +68,8 @@ export interface ProviderHarnessOptions {
   readonly alias?: string;
   /** Initial response queue. More can be added with `reply()`. */
   readonly responses?: readonly Responder[];
+  /** Accounts for (and may refuse) every request, as the Host's meter does. */
+  readonly meter?: InferenceMeter;
 }
 
 /** Input accepted by `complete()` / `events()`: a user text, or a (partial) context. */
@@ -133,7 +136,8 @@ export function createProviderHarness(options: ProviderHarnessOptions): Provider
   const modelId = options.model ?? defaults.model;
   const config: ProviderFixtureConfig = { ...defaults.config, ...options.config, sdk: options.sdk };
   const server = createMockFetch(options.responses ?? []);
-  const runtime = createProfileRuntime({ alias, config, models: [modelId], fetch: server.fetch });
+  const runtime = createProfileRuntime({ alias, config, models: [modelId], fetch: server.fetch,
+    ...(options.meter ? { meter: options.meter } : {}) });
   const model = runtime.model(alias, modelId);
 
   const context = (input: HarnessInput): Context => {

@@ -158,9 +158,9 @@ describe('operation-scoped command localization', () => {
     const htmlState = { ...state, resources: new Map(state.resources).set(root, new Map([[htmlRendererToken.id, {}]])) };
     const response = await new CommandIndex(slots, htmlState, {}).dispatch({ input: 'menu reminders', source: message('en'), commandPrefix: '!' });
     const html = response.value as { data: { html: string; text: string } };
-    expect(html.data.html).toContain('<html lang="en">');
+    expect(html.data.html).toContain('<main lang="en">');
     expect(html.data.html).toContain('List reminders');
-    expect(html.data.html).not.toContain('指令指南');
+    expect(html.data.html).not.toMatch(/\p{Script=Han}/u);
     expect(html.data.text).toBe(response.menu?.text);
     expect(renderCommandMenu('root', [], [], undefined, '', { locale: 'en', appearance: { title: '自定义标题' } }).data.html).toContain('自定义标题');
   });
@@ -246,7 +246,7 @@ it('selects explicit localized aliases in help, menu and references without chan
   expect((await index.dispatch({ input: 'daily reference', source: message('en'), commandPrefix: '!!' })).value).toBe('!!daily reminder detail');
   expect((await index.dispatch({ input: 'daily reference', source: message('zh-CN'), commandPrefix: '!!' })).value).toBe('!!daily 提醒 详情');
   expect((await index.dispatch({ input: 'daily reminder detail --help', source: message('en'), commandPrefix: '!!' })).value).toContain('!!daily reminder detail <id>');
-  expect((await index.dispatch({ input: 'menu reminders', source: message('en'), commandPrefix: '!!' })).menu?.commands).toContainEqual(expect.objectContaining({ name: '!!daily reminder detail <id>' }));
+  expect((await index.dispatch({ input: 'menu reminders', source: message('en'), commandPrefix: '!!' })).menu?.commands).toContainEqual(expect.objectContaining({ name: '!!daily reminder detail …' }));
   expect(index.list('en').find(item => item.alias)?.name).toBe('daily reminder detail <id>');
   expect((await index.dispatch({ input: 'daily reminder detail 42', source: message('zh-CN'), commandPrefix: '!!' })).value).toBe(42);
   expect((await index.dispatch({ input: 'daily 提醒 详情 43', source: message('en'), commandPrefix: '!!' })).value).toBe(43);
@@ -263,11 +263,11 @@ it('rejects display aliases that do not exist and preserves route collision chec
 
 it('lays the command menu out in one column at narrow widths instead of one character per line (#1250)', () => {
   const menu = renderCommandMenu('zhin-workspace', [{ name: 'config set', description: 'x' }], [], undefined, '', { locale: 'zh-CN' });
-  expect(menu.data.width).toBe(780);
+  expect(menu.data.width).toBe(560);
   const html = String(menu.data.html);
   expect(html).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
-  expect(html).toMatch(/@media \(max-width:600px\)\{\.grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/u);
-  expect(html).toMatch(/@media \(max-width:440px\)\{[^\n]*\.grid\{grid-template-columns:minmax\(0,1fr\)\}/u);
+  expect(html).toMatch(/@media \(max-width:600px\)\{\.grid\.three\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/u);
+  expect(html).toMatch(/@media \(max-width:440px\)\{[^\n]*\.grid\.three,\.grid\.two\{grid-template-columns:minmax\(0,1fr\)\}/u);
   // Narrow widths wrap names between words, not after every character.
-  expect(html).toContain('.name{font-size:14px;overflow-wrap:break-word}');
+  expect(html).toContain('.name{overflow-wrap:break-word}');
 });

@@ -164,6 +164,8 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
+const POLL_INTERVAL_MS = 8_000;
+
 export function MilkyWorkbench({
   initialStatus,
   initialEndpoints,
@@ -177,7 +179,7 @@ export function MilkyWorkbench({
   initialStageTab,
 }: MilkyWorkbenchProps = {}) {
   const detectedLocale = useCurrentLocale();
-  const locale: ConsoleLocale = localeOverride ?? initialLocale ?? detectedLocale;
+  const locale = (localeOverride ?? initialLocale ?? detectedLocale) === 'en' ? 'en' : 'zh-CN';
   const msg = MILKY_WORKBENCH_MESSAGES[locale];
 
   const hasInitialSnapshot = initialStatus !== undefined
@@ -260,6 +262,15 @@ export function MilkyWorkbench({
     if (!hasInitialSnapshot) {
       void refreshAll(undefined, { silent: true });
     }
+  }, [hasInitialSnapshot, refreshAll]);
+
+  // Connections come up (and drop) on their own; keep the cards current without a click.
+  useEffect(() => {
+    if (hasInitialSnapshot) return;
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) void refreshAll(undefined, { silent: true });
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
   }, [hasInitialSnapshot, refreshAll]);
 
   const rows = useMemo(

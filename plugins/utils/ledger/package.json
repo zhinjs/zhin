@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/plugin-ledger",
-  "version": "1.0.29",
+  "version": "1.0.33",
   "description": "Per-user expense records with daily, weekly and monthly category summaries, amounts hidden in groups, and an opt-in daily report.",
   "keywords": [
     "zhin.js",
@@ -45,6 +45,7 @@
     "postpack": "node ../../../scripts/build-plugin-runtime-entries.mjs --clean"
   },
   "dependencies": {
+    "@zhin.js/components": "workspace:*",
     "@zhin.js/console": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",

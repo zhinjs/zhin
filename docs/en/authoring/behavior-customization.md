@@ -37,7 +37,7 @@ Root is the author of custom content. Registered components resolve in Root's sc
 
 ## Menu pages
 
-The presenter receives `{ page, conversation, generation }`. The frozen page contains `commands` and `plugins` entries with `name/description`, directory-wide `commandTotal/pluginTotal`, `page/pages`, `keyword/pluginKey`, `title/appearance`, and the same page's `text/hint` fallback.
+The presenter receives `{ page, conversation, generation }`. The frozen page contains `commands` entries with `name/description`, `plugins` entries with `name` (instance path), `label` (display name), `category` (heading; entries of one category are adjacent), `phrases` (messages that work as they are), `commandTotal` and `description`, directory-wide `commandTotal/pluginTotal`, `page/pages`, `keyword/pluginKey`, `title/appearance`, and the same page's `text/hint` fallback.
 
 Return only the current page content. Initial display and button navigation use the same presenter. The framework appends native controls where supported and retains first/last-page disabling and callback expiry. For a custom HTML layout, pass `page.text` as the readable fallback to `segment.html`; HTML JSX needs the explicit `<html>` / `<Html>` boundary described in [Middleware & Components](./middleware-components.md).
 

@@ -909,6 +909,11 @@ function sensitiveNamesFor(parent: string, component: string, last: boolean): re
   if (!last) return [];
   if (parent === '/etc/') return ['passwd', 'shadow', 'gshadow', 'sudoers', 'hosts'];
   if (PROC_PROCESS_DIR.test(parent)) return ['environ'];
+  // Project config: only non-owners need approval to read it, so this never adds a prompt for the owner.
+  if (/^[zac]|ya?ml|config|plan/iu.test(component)) {
+    const config = ['zhin.config.yml', 'zhin.config.yaml', 'zhin.config.json', 'ai.plan.yml', 'config.yml', 'config.yaml'];
+    if (config.some(name => globMatches(component, name))) return config;
+  }
   // Bare `*` or `*.json` would match key names too; only patterns that spell part of one count.
   return /^id|rsa|dsa|ed25519|^cred/iu.test(component)
     ? ['id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa', 'credentials', 'credentials.json'] : [];

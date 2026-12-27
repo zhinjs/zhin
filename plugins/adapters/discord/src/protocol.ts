@@ -145,6 +145,8 @@ export interface DiscordOutboundActionRow {
 export interface DiscordOutboundBody {
   readonly reply?: { readonly messageReference: string; readonly failIfNotExists: boolean };
   readonly content?: string;
+  /** Everyone and roles named by a segment. */
+  readonly mentions?: { readonly everyone?: true; readonly roles?: readonly string[] };
   readonly embeds?: ReadonlyArray<Record<string, unknown>>;
   readonly files?: ReadonlyArray<{
     name: string;
@@ -436,6 +438,8 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
   const files: Array<{ name: string; url?: string; file?: string; base64?: string }> = [];
   let components: DiscordOutboundBody['components'];
   const longReplies: string[] = [];
+  let everyone = false;
+  const roles = new Set<string>();
   let reply: DiscordOutboundBody['reply'];
 
   for (const item of segments) {
@@ -454,7 +458,10 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
       case 'at':
       case 'mention': {
         const target = data.target ?? data.id;
-        if (target != null && String(target)) content += `<@${String(target)}>`;
+        if (target === 'all') {
+          everyone = true;
+          content += '@everyone';
+        } else if (target != null && String(target)) content += `<@${String(target)}>`;
         break;
       }
       case 'channel_mention':
@@ -462,6 +469,7 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
         break;
       case 'role_mention':
         content += `<@&${String(data.id ?? '')}>`;
+        if (data.id != null && String(data.id)) roles.add(String(data.id));
         break;
       case 'emoji':
         content += data.animated
@@ -572,6 +580,7 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
 
   return {
     ...(content ? { content } : {}),
+    ...(everyone || roles.size > 0 ? { mentions: { ...(everyone ? { everyone: true as const } : {}), ...(roles.size > 0 ? { roles: [...roles] } : {}) } } : {}),
     ...(embeds.length > 0 ? { embeds: embeds.slice(0, 10) } : {}),
     ...(files.length > 0 ? { files } : {}),
     ...(components ? { components } : {}),

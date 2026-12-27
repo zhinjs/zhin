@@ -63,6 +63,7 @@ export interface RoomInfo {
   readonly area: string;
   readonly online: number;
   readonly url: string;
+  readonly cover?: string;
 }
 
 export interface DynamicItem {
@@ -248,6 +249,7 @@ export class BiliClient {
     );
     if (!isRecord(data) || !str(data.room_id)) throw new BiliApiError('shape', '直播间接口格式异常');
     const realId = str(data.room_id);
+    const cover = str(data.user_cover) || str(data.keyframe);
     return {
       uid: str(data.uid),
       roomId: realId,
@@ -256,6 +258,7 @@ export class BiliClient {
       area: str(data.area_name),
       online: int(data.online),
       url: `https://live.bilibili.com/${realId}`,
+      ...(cover ? { cover } : {}),
     };
   }
 

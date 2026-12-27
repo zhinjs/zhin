@@ -3,7 +3,7 @@
  * @module @zhin.js/core
  */
 export { defineComponent, type ComponentDefinition, type ComponentContext } from '@zhin.js/component'
-export { component, type ComponentCall, raw, type RawContent, untrustedContent, isUntrustedContent, type UntrustedContent } from './plugin-runtime/im/contracts.js'
+export { component, type ComponentCall, raw, type RawContent, literalText, untrustedContent, isUntrustedContent, type UntrustedContent } from './plugin-runtime/im/contracts.js'
 export {
   checkUntrustedMediaRef,
   DEFAULT_UNTRUSTED_INLINE_MEDIA_BYTES,

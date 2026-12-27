@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { createServer, type AddressInfo } from 'node:net';
+import { classifyProviderError } from '@zhin.js/ai';
 import type { ProviderAccount, ProviderDefinition, ProviderService } from '@zhin.js/ai/provider';
 import { createProviderNetwork, matchesProviderTarget } from '@zhin.js/agent/runtime';
 const account: ProviderAccount = { id: 'a', rootId: 'r', ownerId: 'host', revision: 1, serviceId: 's', incarnation: 'first', authentication: { method: 'api-key' } };
@@ -38,4 +41,20 @@ it('uses personal egress policy for a personal Account even when it references a
   expect(factory).toHaveBeenCalledWith('https://provider.test'); expect(host).not.toHaveBeenCalled();
   await expect(network('https://elsewhere.test/v1')).rejects.toMatchObject({ code: 'target-denied' });
   expect(personal).toHaveBeenCalledOnce();
+});
+
+it('says when a request never reached the service, without exposing the original error', async () => {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  await new Promise(resolve => server.close(resolve));
+  const closed: ProviderDefinition<unknown, unknown> = { ...definition, targets: () => ({ authentication: [], inference: [base] }) };
+  const network = createProviderNetwork({ account, service, definition: closed, hostOwnerId: 'host', purpose: 'inference' });
+  const failure = await network(`${base}/messages`, { method: 'POST', body: 'x' }).catch((error: unknown) => error);
+  expect(failure).toMatchObject({ code: 'transport', unsent: true });
+  expect((failure as Error).cause).toBeUndefined();
+  expect(classifyProviderError(failure)).toEqual({ kind: 'network', retryable: true, unsent: true });
+  const reset = createProviderNetwork({ account, service, definition, hostOwnerId: 'host', purpose: 'inference',
+    hostFetch: async () => { throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }); } });
+  expect(classifyProviderError(await reset('https://provider.test/v1/x').catch((error: unknown) => error))).toEqual({ kind: 'network', retryable: true });
 });

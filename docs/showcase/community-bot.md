@@ -42,27 +42,32 @@ GitHub 仓库通知。以前是每个平台一个进程一套代码，现在要�
 ## 关键配置（脱敏）
 
 ```yaml
-plugins:
-  icqq:
-    endpoints:                        # 一个实例，五个账号
-      - name: "${ICQQ_ACCOUNT}"
-      - name: "${ICQQ_ACCOUNT_2}"
-      - name: "${ICQQ_ACCOUNT_3}"
-      - name: "${ICQQ_ACCOUNT_4}"
-      - name: "${ICQQ_ACCOUNT_5}"
+configVersion: 2
 
-  qq:
-    mode: websocket
-    intents: [GUILDS, GROUP_AND_C2C_EVENT]
-    endpoints:
-      - name: zhin                  # 主 bot 走自建代理网关
-        appid: "${QQ_APPID_2}"
-        secret: "${QQ_SECRET_2}"
-        gatewayUrl: "https://bots.example.com/gateway/102005927"
-      - name: "102069707"           # 沙箱 bot：逐项覆盖
-        appid: "${QQ_102069707_APPID}"
-        secret: "${QQ_102069707_SECRET}"
-        sandbox: true
+plugins:
+  icqq: "@zhin.js/adapter-icqq"
+  qq: "@zhin.js/adapter-qq"
+
+icqq:
+  endpoints:                          # 一个实例，五个账号
+    - id: "${ICQQ_ACCOUNT}"
+    - id: "${ICQQ_ACCOUNT_2}"
+    - id: "${ICQQ_ACCOUNT_3}"
+    - id: "${ICQQ_ACCOUNT_4}"
+    - id: "${ICQQ_ACCOUNT_5}"
+
+qq:
+  mode: websocket
+  intents: [GUILDS, GROUP_AND_C2C_EVENT]
+  endpoints:
+    - id: zhin                        # 主 bot 走自建代理网关
+      appid: "${QQ_APPID_2}"
+      secret: "${QQ_SECRET_2}"
+      gatewayUrl: "https://bots.example.com/gateway/102005927"
+    - id: "102069707"                 # 沙箱 bot：逐项覆盖
+      appid: "${QQ_102069707_APPID}"
+      secret: "${QQ_102069707_SECRET}"
+      sandbox: true
 ```
 
 ## 踩过的坑

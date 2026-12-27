@@ -5,7 +5,12 @@ import { Checkbox } from "./controls.js";
 import { CodeBlock } from "./code-block.js";
 import { List, ListItem } from "./list.js";
 import { Table, TableCell, TableRow } from "./table.js";
-import { themeOf, type ComponentTheme } from "./theme.js";
+import {
+  DARK_CARD_THEME,
+  DEFAULT_CARD_THEME,
+  themeOf,
+  type ComponentTheme,
+} from "./theme.js";
 import { cssLength, customizeRoot, themedDiv } from "./styles.js";
 import { tint } from "./utilities.js";
 import type { MarkdownViewProps } from "./markdown-props.js";
@@ -132,7 +137,7 @@ class MarkdownTree {
               color: theme.palette.text,
               padding: "0 4px",
               borderRadius: 4,
-              border: `1px solid ${theme.palette.border}`,
+              border: `1px solid ${theme.palette.divider}`,
             },
             children: (token as Tokens.Codespan).text,
           });
@@ -223,7 +228,15 @@ class MarkdownTree {
             language: code.lang?.split(/\s+/)[0],
           });
         }
-        case "blockquote":
+        case "blockquote": {
+          const isFrosted =
+            theme.surface?.frosted ??
+            (theme.palette.surface === DEFAULT_CARD_THEME.surface ||
+              theme.palette.surface === DARK_CARD_THEME.surface);
+          const blur = theme.surface?.surfaceBlur ?? 10;
+          const backdrop = isFrosted
+            ? `backdrop-filter:blur(${blur}px) saturate(140%);-webkit-backdrop-filter:blur(${blur}px) saturate(140%);`
+            : "";
           return themedDiv(
             theme,
             `display:flex;flex-direction:column;margin:${
@@ -234,9 +247,10 @@ class MarkdownTree {
               theme.border.style
             } ${tint(theme.palette.accentMem, 0.55)};background:${
               tint(theme.palette.accentMem, 0.08)
-            };backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);border-radius:${cssLength(theme.radii.surface)}`,
+            };${backdrop}border-radius:${cssLength(theme.radii.surface)}`,
             this.blocks((token as Tokens.Blockquote).tokens, depth + 1)
           );
+        }
         case "hr":
           return themedDiv(
             theme,

@@ -25,7 +25,7 @@ it('identifies an unaddressed group participant from the original native account
     ingress: { read: async () => ({ agents: [], tools: [] }) } as never,
     agent: { service: {
       getBindingRegistry: () => ({ requireZhinBinding: () => ({ name: 'zhin', nickname: 'Configured AI nickname', mcpServers: [] }) }),
-      getTriggerConfig: () => ({ enabled: true, ambient: { conversations: ['*'], quietMs: 0, cooldownMs: 0, judgeIntervalMs: 0 } }),
+      getAccessConfig: () => ({}), getTriggerConfig: () => ({ enabled: true, ambient: { conversations: ['*'], quietMs: 0, cooldownMs: 0, judgeIntervalMs: 0 } }),
       getAgentConfig: () => ({}),
     }, agent: {} } as never,
   });

@@ -35,7 +35,6 @@ import {
   configureDatabaseOptions,
   configureAdapters,
   configureAI,
-  finalizeWizardOptions,
   applyWizardOptionsToConfig,
   appendWizardEnvVars,
   collectWizardDependencies,
@@ -47,8 +46,8 @@ import {
 典型流程（与 `create-zhin-app` / `zhin setup` 一致）：
 
 1. 交互调用 `configureDatabaseOptions` / `configureAdapters` / `configureAI`
-2. `finalizeWizardOptions(options)` — 补全 AI / GitHub 等所需的 SQLite
-3. `applyWizardOptionsToConfig(config, options)` — 合并进配置对象
+2. 仅新建项目：`ensureDatabaseForAI` / `ensureDatabaseForAdapters` 补全 SQLite。已有项目不补：没写 `database` 时运行时用 `.zhin/data.sqlite`，补上别的文件等于换库
+3. `applyWizardOptionsToConfig(config, options)` — 合并进配置对象；已有的 `ai` 段只改向导问过的键，`--enable-ai` 不改已有值
 4. `appendWizardEnvVars` + `mergeDependenciesIntoPackageJson` — 写 `.env` 与依赖
 
 数据库方言的字段 Schema、默认值、环境变量校验、驱动版本和实机验收基线统一由

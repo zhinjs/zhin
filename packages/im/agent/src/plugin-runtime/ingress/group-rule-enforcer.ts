@@ -466,7 +466,7 @@ export class GroupRuleEnforcer {
     const notAdmin = await this.#botNotAdmin(ctx);
     if (notAdmin) return notAdmin;
     const verdict = this.#gate(ctx).checkPreApproved(
-      { name: GROUP_RULE_MUTE_TOOL_NAME },
+      { name: GROUP_RULE_MUTE_TOOL_NAME, risk: 'dangerous', riskCategory: 'member' },
       { groupId: ctx.target.groupId, target: ctx.violation.memberId, durationSec },
       `group-rule:${ctx.rule.id}:${ctx.turnId}`,
       {

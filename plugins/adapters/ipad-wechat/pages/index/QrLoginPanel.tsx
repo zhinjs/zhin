@@ -128,11 +128,11 @@ export function QrLoginPanel({
     return (
       <QrStageCard
         status={{ label: t('需要设备安全验证'), tone: 'warning', pulse: true }}
-        title={`${selectedAccount.id} · ${verify.title}`}
+        title={`${selectedAccount.id} · ${t(verify.title)}`}
         description={verify.shortHelp || t('打开手机微信扫描下方二维码，并在手机端确认登录')}
         qrContent={
           verifyQrSrc ? (
-            <img src={verifyQrSrc} alt={`${selectedAccount.id} ${verify.title}`} />
+            <img src={verifyQrSrc} alt={`${selectedAccount.id} ${t(verify.title)}`} />
           ) : (
             <div className="zhin-ipad-qr-non-qr">
               <IconShield />
@@ -228,7 +228,7 @@ export function QrLoginPanel({
     return (
       <QrStageCard
         status={qrStatus}
-        title={`${selectedAccount.id} · ${qr.title}`}
+        title={`${selectedAccount.id} · ${t(qr.title)}`}
         description={qr.detail || t('打开手机微信扫描下方二维码，并在手机端确认登录')}
         qrContent={<img src={qr.qrImage} alt={`${selectedAccount.id} ${t('微信扫码登录')}`} />}
         countdown={

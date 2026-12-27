@@ -1,4 +1,5 @@
 import { definePluginStore, type DeliveryTarget } from 'zhin.js';
+import type { CardSkinName } from '@zhin.js/components';
 import { normalizeWelcomeConversations } from './welcome-scope.js';
 
 export interface GroupSuiteConfig {
@@ -7,8 +8,18 @@ export interface GroupSuiteConfig {
   ephemeralKeywords: boolean;
   /** Empty disables group member welcomes. An outbound template: `${sender.name}` is the new member, `${bot.menu}` the account's menu entry. */
   welcomeMessage: string;
-  /** Omitted preserves all groups; [] disables welcomes. Each address matches exactly. */
+  /** Send a visual welcome card image + quick check-in button instead of plain text (off by default). */
+  welcomeCard: boolean;
+  /** Empty disables group member leave broadcasts. An outbound template: `${sender.name}` is the member who left. */
+  leaveMessage: string;
+  /** Minimum interval (ms) between member join/leave broadcasts per group & event kind (0 = no throttle). */
+  memberNoticeCooldownMs: number;
+  /** Omitted preserves all groups; [] disables member join/leave broadcasts. Each address matches exactly. */
   welcomeConversations?: readonly DeliveryTarget[];
+  /** Forward incoming group join requests into the target group so group owners & admins can approve/reject them. */
+  joinRequestApproval: boolean;
+  /** Retention window (ms) for pending in-group join requests before automatic expiry. */
+  joinRequestTtlMs: number;
   basePointsMin: number;
   basePointsMax: number;
   streakBonus: number;
@@ -18,12 +29,19 @@ export interface GroupSuiteConfig {
   teachCooldownMs: number;
   teachAllowRegex: boolean;
   teachPageSize: number;
+  /** Visual card skin preset for check-in, stats, and analysis cards. */
+  cardSkin: CardSkinName;
 }
 
 export const DEFAULT_GROUP_SUITE_CONFIG: GroupSuiteConfig = {
   keywordReply: false,
   ephemeralKeywords: false,
   welcomeMessage: '',
+  welcomeCard: false,
+  leaveMessage: '',
+  memberNoticeCooldownMs: 0,
+  joinRequestApproval: false,
+  joinRequestTtlMs: 24 * 60 * 60 * 1000,
   basePointsMin: 10,
   basePointsMax: 30,
   streakBonus: 5,
@@ -33,6 +51,7 @@ export const DEFAULT_GROUP_SUITE_CONFIG: GroupSuiteConfig = {
   teachCooldownMs: 3000,
   teachAllowRegex: false,
   teachPageSize: 10,
+  cardSkin: 'aurora',
 };
 
 export function resolveGroupSuiteConfig(

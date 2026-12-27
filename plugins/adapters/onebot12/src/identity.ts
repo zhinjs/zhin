@@ -3,11 +3,14 @@ import { redactSecretText } from '@zhin.js/logger';
 import { buildWsConnectOptions, callOneBot12Action, type OneBot12ActionResponse, type OneBot12WebhookConfig, type OneBot12WsConfig } from './protocol.js';
 import { createOneBot12Rpc } from './ws-transport.js';
 
+/** Someone waits for the answer in the Console; an unreachable address must not hold the save. */
+const IDENTITY_HANDSHAKE_TIMEOUT_MS = 5_000;
+
 /** Separate read-only connection: never changes credentials or state of the running Endpoint. */
 export async function probeOnebot12Identity(config: OneBot12WsConfig, signal: AbortSignal): Promise<string | undefined> {
   signal.throwIfAborted();
   const { url, headers } = buildWsConnectOptions(config);
-  const socket = new WebSocket(url, { headers });
+  const socket = new WebSocket(url, { headers, handshakeTimeout: IDENTITY_HANDSHAKE_TIMEOUT_MS });
   const rpc = createOneBot12Rpc({ endpointId: config.id, signal, socket: () => socket, self: { platform: config.platform, user_id: config.userId }, });
   let rejectOpen: (error: unknown) => void = () => undefined;
   const abort = () => { rejectOpen(signal.reason); rpc.disconnect(); socket.terminate(); };

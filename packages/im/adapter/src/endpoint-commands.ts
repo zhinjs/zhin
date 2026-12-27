@@ -330,6 +330,7 @@ async function runtimeCommandMutation(runtime: NonNullable<ReturnType<typeof com
     if (missing.length) return endpointCommandMessages(locale)('missingFields', {
       fields: formatList(locale, missing.map(field => field.key)), usage: '',
     });
+    if (runtime.adapter.list().some(entry => entry.endpointId === id)) return endpointCommandMessages(locale)('runtimeIdTaken', { id });
   }
   try {
     await mutateConsoleAdapter(runtime.consoleSpec, runtime.call, action, {

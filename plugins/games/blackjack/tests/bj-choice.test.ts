@@ -77,7 +77,7 @@ describe('blackjack bj-choice middleware (text fallback)', () => {
     if (fresh) expect(fresh.id).not.toBe(session.id);
   });
 
-  it('终局后回复 1 可再来一局（restart 分支可达）', async () => {
+  it('终局后的「1」是普通聊天，不会重开', async () => {
     const probe = makeInput('');
     const session = await services.createSession(probe as never);
     await services.updateSession(session.id, { status: 'won' });
@@ -85,14 +85,9 @@ describe('blackjack bj-choice middleware (text fallback)', () => {
 
     await middleware.handle(makeCtx(input), next);
 
-    expect(nextCalls).toBe(0);
-    expect(replies.length).toBe(1);
-    // 旧局保持已完成状态，最近一局是新局
-    const old = await services.getById(session.id);
-    expect(old?.status).toBe('won');
-    const latest = await services.getLatestForUser(session.channel_key, 'u1');
-    expect(latest).not.toBeNull();
-    expect(latest!.id).not.toBe(session.id);
+    expect(nextCalls).toBe(1);
+    expect(replies).toHaveLength(0);
+    expect((await services.getLatestForUser(session.channel_key, 'u1'))!.id).toBe(session.id);
   });
 
   it('直接 payload 文本走 payload 分支', async () => {
@@ -196,11 +191,5 @@ describe('plain chat skips the session lookup', () => {
     expect(nextCalls).toBe(4);
     expect(replies).toHaveLength(0);
     for (const lookup of lookups) expect(lookup).not.toHaveBeenCalled();
-  });
-
-  it('still looks the session up for a choice text (再来一局)', async () => {
-    const lookup = vi.spyOn(services, 'getLatestForUser');
-    await middleware.handle(makeCtx(makeInput('再来一局')), next);
-    expect(lookup).toHaveBeenCalledTimes(1);
   });
 });

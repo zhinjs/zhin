@@ -83,6 +83,7 @@ describe('@zhin.js/plugin-tic-tac-toe runtime (slice-2)', () => {
       lifecycle,
       handoff: {} as never,
       addGame: vi.fn(),
+      addMiddleware: vi.fn(),
     });
     const message = { target: { endpoint: { adapter: 'sandbox', id: 'default' }, kind: 'group', id: 'room' },
 sender: { id: 'alice', name: 'Alice' } };
@@ -101,7 +102,7 @@ sender: { id: 'alice', name: 'Alice' } };
       move_count: 1,
     });
 
-    expect(send).toHaveBeenCalledWith({ endpoint: message.target.endpoint, kind: 'private', id: 'watcher' }, expect.stringContaining('-+-+-'));
+    expect(send).toHaveBeenCalledWith({ endpoint: message.target.endpoint, kind: 'private', id: 'watcher' }, expect.stringContaining('1️⃣2️⃣3️⃣\n4️⃣5️⃣6️⃣'));
     await lifecycle.dispose();
   });
 });

@@ -14,6 +14,7 @@ import { defineLedgerTables } from './src/store.js';
 
 export default definePlugin<LedgerConfig>({
   name: 'ledger',
+  messageTemplates: false,
   requires: [databaseHostToken],
   capabilityGraph: definePluginCapabilityGraph({
     provides: [ledgerServiceStore, pluginConsoleRpcToken],

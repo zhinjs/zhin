@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type {
   OAuthAuthentication, OAuthCredential, ProviderAccount, ProviderDefinition, ProviderDriverLease, ProviderExecutionContext, ProviderGraph,
 } from '@zhin.js/ai/provider';
+import { failureOutcome } from '@zhin.js/ai/provider';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { DatabaseInferenceRepository } from '@zhin.js/agent/runtime';
 import { InferenceAuthenticationError, InferenceCredentialStore, credentialMaterialFingerprint, type CredentialPayload, type EnvironmentExpressionSource } from '@zhin.js/agent/runtime';
@@ -328,6 +329,44 @@ it('does not replace a disconnected account identity with an unverified differen
     await expect(fixture.host.putKey({ account: fixture.account, key: 'changed-key', expectedRevision: 2, authContractVersion: '1' }))
       .rejects.toMatchObject({ code: 'identity-change' });
     expect(await fixture.host.status(fixture.account)).toMatchObject({ status: 'disconnected' });
+    // The operator confirmed the change: the new key becomes the account's identity.
+    await fixture.host.putKey({ account: fixture.account, key: 'changed-key', expectedRevision: 2, authContractVersion: '1', replace: true });
+    expect(await fixture.host.status(fixture.account)).toMatchObject({ status: 'ready' });
+    expect(await fixture.host.createPort(fixture.execution).authorize(fixture.request())).toMatchObject({ token: 'changed-key' });
+    await expect(fixture.host.putKey({ account: fixture.account, key: 'first-key', expectedRevision: 3, authContractVersion: '1' }))
+      .rejects.toMatchObject({ code: 'identity-change' });
+  } finally { await fixture.close(); }
+});
+
+it('takes the identity of an environment expression that replaces a stored key', async () => {
+  const fixture = await setup('api-key');
+  fixture.resolveSource.mockImplementation(() => fixture.environment.key);
+  try {
+    await fixture.host.putKey({ account: fixture.account, key: 'first-key', expectedRevision: 0, authContractVersion: '1' });
+    await fixture.host.putKey({ account: fixture.account, key: '${SYNTHETIC:-fallback}', expectedRevision: 1, authContractVersion: '1', replace: true });
+    expect(await fixture.host.createPort(fixture.execution).authorize(fixture.request())).toMatchObject({ token: 'environment-key-one' });
+    expect(await fixture.host.status(fixture.account)).toMatchObject({ status: 'ready' });
+  } finally { await fixture.close(); }
+});
+
+it.each(['putKey', 'committed'] as const)('forgets the failures of the previous key once another is saved (%s)', async via => {
+  const cleared: string[] = [];
+  const journal = { record: vi.fn(), get: () => undefined, clear: (source: string) => { cleared.push(source); } } as unknown as InferenceFailureJournal;
+  const fixture = await setup('api-key', undefined, { failureJournal: () => journal });
+  try {
+    await fixture.host.putKey({ account: fixture.account, key: 'mistyped-key', expectedRevision: 0, authContractVersion: '1' });
+    await fixture.host.observeCalls(fixture.account, async () => new Response('', { status: 401 }))('https://provider.example/v1/request');
+    expect(await fixture.host.status(fixture.account)).toMatchObject({ lastCall: { status: 401 } });
+    cleared.length = 0;
+    const input = { account: fixture.account, key: 'right-key', expectedRevision: 1, authContractVersion: '1', replace: true };
+    if (via === 'putKey') await fixture.host.putKey(input);
+    else {
+      const write = await fixture.host.prepareKey(input);
+      expect(await fixture.repo.commitCredential({ rootId: '/root', write })).toEqual({ status: 'committed' });
+      await fixture.host.committed({ graph: fixture.graph, removedAccounts: [], credentials: [write] });
+    }
+    expect((await fixture.host.status(fixture.account)).lastCall).toBeUndefined();
+    expect(cleared.sort()).toEqual(['account', 'model']);
   } finally { await fixture.close(); }
 });
 
@@ -823,4 +862,27 @@ describe('legacy sha256 material fingerprint migration', () => {
       expect(fixture.resolveSource).not.toHaveBeenCalled();
     } finally { await fixture.close(); }
   });
+});
+
+it('charges requests that a disconnect or shutdown cuts off, but not those refused afterwards', async () => {
+  for (const cut of ['disconnect', 'close'] as const) {
+    const fixture = await setup('api-key');
+    try {
+      const sent = deferred<void>();
+      const fetch = fixture.host.bindFetch(fixture.account, (async (_, init) => new Promise((_, reject) => {
+        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        sent.resolve();
+      })) as typeof globalThis.fetch);
+      const failure = fetch('https://example.test').catch(error => error);
+      await sent.promise;
+      if (cut === 'disconnect') await fixture.host.disconnect({ account: fixture.account, expectedRevision: 0, authContractVersion: '1' });
+      else await fixture.host.close();
+      const signal = new AbortController().signal, error = await failure;
+      expect(error).toBeInstanceOf(InferenceAuthenticationError);
+      expect(failureOutcome(error, signal)).toEqual({ kind: 'interrupted' });
+      expect(failureOutcome(await fetch('https://example.test').catch(error => error), signal)).toEqual({ kind: 'rejected' });
+      const refused = await fixture.host.createPort(fixture.execution).authorize(fixture.request()).catch(error => error);
+      expect(failureOutcome(refused, signal)).toEqual({ kind: 'rejected' });
+    } finally { await fixture.close(); }
+  }
 });

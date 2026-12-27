@@ -363,7 +363,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.githubMcp.token` | string | no | — | — |
 | `ai.githubMcp.enabled` | boolean \| string | no | — | 为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具 |
 | `ai.mcpServers` | array \| null | no | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
-| `ai.access` | object \| null | no | — | AI 访问控制（平台 AIGC 合规；Endpoint 可用 aiAccess 覆盖） |
+| `ai.access` | object \| null | no | — | AI 访问控制（平台 AIGC 合规）；whitelist 模式下 users 与 groups 命中任一即放行 |
 | `ai.access.mode` | string | no | — | open \| closed \| whitelist，默认 open |
 | `ai.access.users` | array&lt;string&gt; | no | — | 允许触发 AI 的 sender.id |
 | `ai.access.groups` | array&lt;string&gt; | no | — | 允许触发 AI 的 group/channel id |
@@ -393,6 +393,26 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.trigger.sceneEvents.minIntervalMs` | number \| string | no | — | Minimum gap between two wakes in one scene in ms (default 15000); early batches are deferred, not dropped |
 | `ai.usage` | object \| null | no | — | 结构化用量存储（SQLite、MySQL、PostgreSQL）；独立于日志级别，不保存正文或工具参数。 |
 | `ai.usage.retentionDays` | integer \| string | no | `30` | 用量明细保留天数，正整数，默认 30 天；按回合结束时间清理，子调用与所属回合一起删除。 |
+| `ai.budget` | object \| null | no | — | Prices, customers and hard spending limits of every model request. Absent: nothing is priced, recorded or limited. Needs a SQLite, MySQL or PostgreSQL project database. |
+| `ai.budget.currency` | string | no | `"CNY"` | Currency of every price and limit. A label only; nothing is converted. |
+| `ai.budget.timeZone` | string | no | — | IANA time zone the period starts in. Default: the process time zone. |
+| `ai.budget.period` | string: `"day"`, `"month"` | no | `"month"` | Calendar period the limits cover. |
+| `ai.budget.maxCost` | number \| string | no | `0` | Money the whole deployment may spend per period, chats of no customer included; 0 = unlimited. |
+| `ai.budget.maxTokens` | integer \| string | no | `0` | Tokens the whole deployment may use per period; 0 = unlimited. |
+| `ai.budget.retentionDays` | integer \| string | no | `400` | Days the per-request ledger is kept. |
+| `ai.budget.prices` | object | no | — | Price by model: `&lt;service&gt;/&lt;model&gt;`, `&lt;model&gt;` or `*`; the most specific key applies. |
+| `ai.budget.prices.<key>.input` | number \| string | no | — | Uncached input tokens. Needs `output` too. |
+| `ai.budget.prices.<key>.output` | number \| string | no | — | Output tokens, reasoning included. |
+| `ai.budget.prices.<key>.cacheRead` | number \| string | no | — | Input tokens read from the cache. Default: `input`. |
+| `ai.budget.prices.<key>.cacheWrite` | number \| string | no | — | Input tokens written to the cache. Default: `input`. |
+| `ai.budget.prices.<key>.image` | number \| string | no | — | One generated image. |
+| `ai.budget.customers` | array&lt;object&gt; | no | — | Customers the spend is split by. |
+| `ai.budget.customers[].id` | string | yes | — | Stable id the spend is recorded under; do not change it later. |
+| `ai.budget.customers[].name` | string | no | — | Display name. Default: `id`. |
+| `ai.budget.customers[].accounts` | array&lt;string&gt; | no | — | Bot accounts used only for this customer: `&lt;platform&gt;:&lt;account id&gt;`. |
+| `ai.budget.customers[].conversations` | array&lt;string&gt; | no | — | Single chats of this customer: `&lt;platform&gt;:&lt;chat id&gt;` or `&lt;platform&gt;:&lt;private\|group\|channel&gt;:&lt;chat id&gt;`. Wins over `accounts`. |
+| `ai.budget.customers[].maxCost` | number \| string | no | `0` | Money this customer may spend per period; 0 = unlimited. |
+| `ai.budget.customers[].maxTokens` | integer \| string | no | `0` | Tokens this customer may use per period; 0 = unlimited. |
 | `ai.audit` | object \| null | no | — | 决策审计 ai_decision_events（ADR 0036）：每次进不进模型、说不说话、调不调工具都记一行，在 Console「机器人状态 → 决策回放」查看与导出；不保存正文、提示词或密钥。 |
 | `ai.audit.retentionDays` | integer \| string | no | `14` | 决策审计保留天数，正整数，默认 14 天；启动时与之后每小时按事件时间清理过期行。 |
 | `ai.imageStorage` | object | no | — | Optional public R2 storage for generated images. Bucket access and lifecycle are managed by the operator. |
@@ -410,6 +430,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `menuStyle.subtitle` | string | no | — | Menu subtitle. |
 | `menuStyle.accentColor` | string | no | — | Six-digit hex accent color; invalid values use the renderer default. |
 | `menuStyle.backgroundImage` | string | no | — | HTTP(S) image or PNG/JPEG/WebP data URL; unsupported values use the renderer default. |
+| `menuStyle.skin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | no | — | Visual card skin preset for the rendered command menu (default: aurora). |
 | `mcp` | object | no | — | Expose Bot tools through an MCP Server. |
 | `mcp.enabled` | boolean \| string | no | — | — |
 | `mcp.path` | string \| null | no | — | — |
@@ -508,6 +529,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `features` | object | no | — | Feature configuration beyond the plugin blocks (ADR 0055): in-chat self-service. Restart to apply. |
 | `features.selfService` | object | no | — | In-chat `feature` / `功能` and `role` / `角色` commands for chat role admins (ADR 0055 / 0056). Off by default. Platform group owners / admins are not zhin roles: grant them admin explicitly. |
 | `features.selfService.enabled` | boolean | no | `false` | Register the in-chat feature and role commands. |
+| `required_plugins` | array&lt;string&gt; | no | — | Plugin instances the bot must not run without (ADR 0072): when one fails to start, the start fails instead of leaving it out. Restart to apply. |
 
 ## Standalone AI import proposal
 
@@ -2550,10 +2572,11 @@ _This Schema declares no fields._
 
 [`plugins/utils/group-suite/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/group-suite/schema.json)
 
-> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; global only (other fields can be overridden per adapter / account): `keywordReply`, `teachAllowRegex`, `welcomeConversations`, `ephemeralKeywords`; conversation fields: `welcomeMessage`, `basePointsMin`, `basePointsMax`, `streakBonus`, `streakCap`, `rankSize`, `teachMaxPerGroup`, `teachCooldownMs`, `teachPageSize`; in-chat self-service: `welcomeMessage`, `rankSize`, `teachCooldownMs`, `teachPageSize`
+> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; global only (other fields can be overridden per adapter / account): `keywordReply`, `teachAllowRegex`, `welcomeConversations`, `ephemeralKeywords`; conversation fields: `welcomeMessage`, `welcomeCard`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `joinRequestTtlMs`, `basePointsMin`, `basePointsMax`, `streakBonus`, `streakCap`, `rankSize`, `teachMaxPerGroup`, `teachCooldownMs`, `teachPageSize`, `cardSkin`; in-chat self-service: `welcomeMessage`, `welcomeCard`, `leaveMessage`, `memberNoticeCooldownMs`, `joinRequestApproval`, `rankSize`, `teachCooldownMs`, `teachPageSize`, `cardSkin`
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `group-suite.cardSkin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | no | `"aurora"` | Visual card skin preset for check-in, stats, and analysis cards. |
 | `group-suite.keywordReply` | boolean | no | `false` | Reply automatically to messages that match the keyword list (global only). |
 | `group-suite.basePointsMin` | number | no | `10` | Lower bound of the random base points for one check-in. |
 | `group-suite.basePointsMax` | number | no | `30` | Upper bound of the random base points for one check-in. |
@@ -2565,6 +2588,7 @@ _This Schema declares no fields._
 | `group-suite.teachAllowRegex` | boolean | no | `false` | Allow regex teach rules (off by default; safe patterns only, ≤200 chars). |
 | `group-suite.teachPageSize` | number | no | `10` | Rules shown per page by teach-list. |
 | `group-suite.welcomeMessage` | string | no | `""` | Group welcome template (empty disables; supports ${sender.name}, ${sender.id}, ${bot.prefix}). |
+| `group-suite.welcomeCard` | boolean | no | `false` | Send a visual welcome card with avatar and a quick check-in button on member join (off by default). |
 | `group-suite.welcomeConversations` | array&lt;object&gt; | no | — | Target groups for welcome messages (omitted=all groups, []=none). |
 | `group-suite.welcomeConversations[].endpoint` | object | yes | — | — |
 | `group-suite.welcomeConversations[].endpoint.adapter` | string | yes | — | — |
@@ -2575,6 +2599,10 @@ _This Schema declares no fields._
 | `group-suite.welcomeConversations[].parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `group-suite.welcomeConversations[].parent.id` | string | yes | — | — |
 | `group-suite.welcomeConversations[].threadId` | string | no | — | — |
+| `group-suite.leaveMessage` | string | no | `""` | Template sent when a member leaves a group (supports ${sender.name} / ${sender.id}; empty disables). |
+| `group-suite.memberNoticeCooldownMs` | number | no | `0` | Minimum interval between join/leave broadcasts per group to avoid flooding (0 = disabled). |
+| `group-suite.joinRequestApproval` | boolean | no | `false` | Forward incoming group join requests into the target group so group owners and admins can approve or reject them. |
+| `group-suite.joinRequestTtlMs` | number | no | `86400000` | How long pending in-group join requests stay reviewable before expiring (default 24h). |
 | `group-suite.ephemeralKeywords` | boolean | no | `false` | Use in-memory volatile keywords instead of persistent storage. |
 
 ### ledger
@@ -2662,7 +2690,7 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `reminder.timezone` | string | no | `"UTC"` | IANA timezone for natural times and display. |
+| `reminder.timezone` | string | no | — | IANA timezone for natural times and display, such as Asia/Shanghai. Empty: the one set on the Reminders page, else UTC. |
 | `reminder.maxTasks` | number | no | `20` | Max active personal chat reminders per instance. |
 | `reminder.adminMaxTasks` | number | no | `20` | Max active admin reminders per instance (separate pool). |
 | `reminder.maxTasksPerSender` | number | no | `10` | Max tasks per sender per conversation. |

@@ -122,3 +122,17 @@ export interface EndpointEventSink {
 
 /** Local transport facts; generation admission is tracked separately. */
 export type EndpointTransportState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed' | 'stopped';
+
+/**
+ * Why a started Endpoint is not usable although no start failed: the platform account behind a live
+ * connection went offline, an inbound peer presents a wrong token. Operators see it as the account's
+ * `lastError` while the Endpoint is not connected, so `message` is a fixed text without credentials.
+ */
+export interface EndpointConnectionIssue {
+  /** Stable machine code, e.g. `account_offline`. */
+  readonly code: string;
+  readonly category: import('./adapter-types.js').EndpointFailureCategory;
+  readonly message: string;
+  /** Epoch milliseconds when it was first observed. */
+  readonly at: number;
+}

@@ -17,7 +17,7 @@ import {
   type RegisteredAdapterName,
   type CapabilityContext,
 } from '@zhin.js/kernel';
-import { assertPermitSyntax } from '@zhin.js/permission';
+import { assertPermitField, assertPermitSyntax } from '@zhin.js/permission';
 import { validateArgumentSchemas } from './arguments.js';
 import type { UserInteraction } from '@zhin.js/im';
 import { normalizeExecutionPolicy, type CommandExecutionPolicy } from './execution-policy.js';
@@ -377,6 +377,8 @@ export interface CommandDefinition<
   readonly $feature: typeof commandBrand;
   /** @internal Convention-derived parameter metadata. */
   readonly $parameter?: CommandParameterDefinition;
+  /** @internal Host built-in: its aliases give way to every other command, the project's own included. */
+  readonly $builtin?: true;
   readonly description?: string;
   readonly descriptionI18n?: Readonly<Partial<Record<Locale, string>>>;
   /** Restrict this command to one adapter and infer `context.$client`. */
@@ -399,6 +401,12 @@ export interface CommandDefinition<
    * 例：`adapter(icqq)`、`owner`、`trusted`、`platform:admin`、`group(123,456)`。
    */
   readonly permit?: readonly string[];
+  /**
+   * Where the built-in menu shows this command; where it can run does not change.
+   * `'private'`: only in private chats, for setup and maintenance that is noise to a group.
+   * `'detail'`: only on the plugin's own page, never among its examples in the overview.
+   */
+  readonly menu?: 'private' | 'detail';
   /** Optional full-operation cooldown, concurrency and one-shot progress feedback. */
   readonly execution?: Readonly<CommandExecutionPolicy>;
   /**
@@ -613,6 +621,7 @@ export function defineCommand(
   validateDescriptionI18n(definition.descriptionI18n);
   validateCommandAlias(definition.alias);
   validatePreferredAliases(definition);
+  assertPermitField(definition, 'permit', 'Command');
   validateCommandPermit(definition.permit);
   validateCommandShortcutShape(definition.shortcut);
   validateCommandMatch(definition.match);
@@ -887,7 +896,7 @@ export function createCommandContext(operation: CommandInvocationOperation, invo
   const { snapshot, ownerId, input, interaction, adapter, presentation } = operation;
   const { args, params = {}, options = {}, segments = [], match } = invocation;
   const resolvedLocale = presentation?.locale ?? resolveLocale((snapshot.config.get(snapshot.root) as { locale?: unknown } | undefined)?.locale);
-  const context = createCapabilityContext({ snapshot, ownerId, signal: readOperationInputSignal(input), operation: operation.operation, locale: resolvedLocale });
+  const context = createCapabilityContext({ snapshot, ownerId, input, signal: readOperationInputSignal(input), operation: operation.operation, locale: resolvedLocale });
   const session = resolveCommandSession(input);
   const parameterValues: Record<string, CommandParameterValue> = { __proto__: null, ...params };
   const optionValues: Record<string, CommandParameterValue> = { __proto__: null, ...options };

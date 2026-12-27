@@ -27,6 +27,9 @@ import { CREATE_NODE_REQUIREMENT } from './node-requirement.js';
 import { CREATE_BOT_SCRIPTS } from './scripts.js';
 import { SOUL_MD_TEMPLATE, TOOLS_MD_TEMPLATE } from './templates/bootstrap.js';
 
+/** `@types/node` of a scaffolded project; `zhin new` writes the same range (checked by a test). */
+export const NODE_TYPES_RANGE = '^26.1.2';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const BASE_SKILL_NAMES = ['skill-creator', 'summarize', 'github'] as const;
@@ -151,7 +154,8 @@ export async function createWorkspace(projectPath: string, projectName: string, 
       'typescript': '^6.0.0',
     }),
     devDependencies: withScaffoldVersionRanges({
-      '@types/node': '^25.0.0',
+      // The same major as `zhin new` plugins: two copies make pnpm install every Zhin package twice.
+      '@types/node': NODE_TYPES_RANGE,
       ...(extras.pm2 ? { 'pm2': '^6.0.0' } : {}),
     }),
     engines: {

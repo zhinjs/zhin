@@ -19,9 +19,10 @@ export interface EndpointDesiredRecord {
   readonly config: Readonly<Record<string, unknown>>;
   readonly secretRefs?: Readonly<Record<string, string>>;
   /**
-   * `console`: created through account management (`add`, the Console's 「新增账号」), never seeded
-   * or imported from `zhin.config.yml`. Such an account missing from the file is not configuration
-   * drift (#1250). Absent: seeded / imported from the file, or saved by an older version.
+   * `console`: owned by account management — created there (`add`, the Console's 「新增账号」), or
+   * imported from `zhin.config.yml` by a Host that clears imported entries from the file (ADR 0069).
+   * Such an account missing from the file is not configuration drift (#1250). Absent: the file has
+   * the account (written back, or imported without clearing), or it was saved by an older version.
    */
   readonly origin?: 'console';
 }
@@ -41,11 +42,16 @@ export interface EndpointDesiredRepository {
     endpoints: readonly EndpointDesiredRecord[], commitId?: string): Promise<EndpointDesiredSnapshot>;
 }
 
+/** `operatorMessage`: fixed, credential-free text for the person editing the account; Console shows it as is. */
+export interface AdapterManagementErrorOptions extends ErrorOptions { readonly operatorMessage?: string; }
+
 export class AdapterManagementError extends Error {
+  readonly operatorMessage?: string;
   constructor(readonly code: 'conflict' | 'unavailable' | 'closed' | 'not_found' | 'duplicate_entry'
-    | 'inactive' | 'invalid_configuration' | 'commit_unknown' | 'integrity' | 'unsupported', message: string, options?: ErrorOptions) {
+    | 'inactive' | 'invalid_configuration' | 'commit_unknown' | 'integrity' | 'unsupported', message: string, options?: AdapterManagementErrorOptions) {
     super(message, options);
     this.name = 'AdapterManagementError';
+    if (options?.operatorMessage !== undefined) this.operatorMessage = options.operatorMessage;
   }
 }
 

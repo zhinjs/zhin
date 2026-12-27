@@ -465,6 +465,7 @@ export function registerAssistantJobRoutes(options: Readonly<{
           webhook?: AssistantWebhookInput;
         }): Promise<Record<string, unknown> | null>;
         runNow?(id: string): Promise<{ ok: boolean; runId?: string; error?: string }>;
+        dryRun?(id: string): Promise<Record<string, unknown>>;
       },
       body: unknown,
       principal: ConsolePrincipal | undefined,
@@ -759,12 +760,23 @@ export function registerAssistantJobRoutes(options: Readonly<{
     http.route('POST', path, updateJobHandler, { summary: 'Update the schedule, label, enabled state or action of an assistant job', tags: ['assistant'] });
   }
 
-  // `zhin schedule run`: trigger an immediate one-off run of a persistent job.
+  // `zhin schedule run`: trigger an immediate one-off run (or non-delivering dry-run preview) of a persistent job.
   const runJobHandler = guarded(async (jobs, body, principal) => {
-    const id = typeof record(body).id === 'string' ? (record(body).id as string).trim() : '';
+    const data = record(body);
+    const id = typeof data.id === 'string' ? data.id.trim() : '';
+    const dryRun = data.dryRun === true;
     if (!id) return { status: 400, body: { success: false, code: 'invalid_argument', error: '缺少任务 ID（id）' } };
-    if (!jobs.runNow || (!jobs.list && principal)) {
-      return { status: 404, body: { success: false, code: 'unavailable', error: '运行中的 Agent 包不支持立即执行任务，请升级 @zhin.js/agent' } };
+    if ((!dryRun && !jobs.runNow) || (dryRun && !jobs.dryRun) || (!jobs.list && principal)) {
+      return {
+        status: 404,
+        body: {
+          success: false,
+          code: 'unavailable',
+          error: dryRun
+            ? '运行中的 Agent 包不支持任务演练（dryRun），请升级 @zhin.js/agent'
+            : '运行中的 Agent 包不支持立即执行任务，请升级 @zhin.js/agent',
+        },
+      };
     }
     const existing = (await jobs.list?.())?.find(job => job.id === id);
     if (jobs.list && !existing) {
@@ -773,7 +785,17 @@ export function registerAssistantJobRoutes(options: Readonly<{
     const notify = record(existing?.notify);
     const target = notify.channel === 'im' ? notify.target : undefined;
     if (target && !mayDeliverTo(principal, target)) return { status: 403, body: targetForbiddenBody(target) };
-    const result = await jobs.runNow(id);
+    if (dryRun) {
+      const result = await jobs.dryRun!(id);
+      if (result.ok === false && !jobs.list && typeof result.error === 'string' && result.error.includes('不存在')) {
+        return {
+          status: 404,
+          body: { success: false, code: 'not_found', error: result.error },
+        };
+      }
+      return { status: 200, body: { success: true, data: { id, ...result } } };
+    }
+    const result = await jobs.runNow!(id);
     if (!result.ok) {
       const notFound = !jobs.list && typeof result.error === 'string' && result.error.includes('不存在');
       return {

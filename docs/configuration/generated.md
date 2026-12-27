@@ -363,7 +363,7 @@ outline: [2, 3]
 | `ai.githubMcp.token` | string | 否 | — | — |
 | `ai.githubMcp.enabled` | boolean \| string | 否 | — | 为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具 |
 | `ai.mcpServers` | array \| null | 否 | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
-| `ai.access` | object \| null | 否 | — | AI 访问控制（平台 AIGC 合规；Endpoint 可用 aiAccess 覆盖） |
+| `ai.access` | object \| null | 否 | — | AI 访问控制（平台 AIGC 合规）；whitelist 模式下 users 与 groups 命中任一即放行 |
 | `ai.access.mode` | string | 否 | — | open \| closed \| whitelist，默认 open |
 | `ai.access.users` | array&lt;string&gt; | 否 | — | 允许触发 AI 的 sender.id |
 | `ai.access.groups` | array&lt;string&gt; | 否 | — | 允许触发 AI 的 group/channel id |
@@ -393,6 +393,26 @@ outline: [2, 3]
 | `ai.trigger.sceneEvents.minIntervalMs` | number \| string | 否 | — | 同一场景两次唤醒的最短间隔（毫秒，默认 15000）；未到时间的批次顺延，不丢 |
 | `ai.usage` | object \| null | 否 | — | 结构化用量存储（SQLite、MySQL、PostgreSQL）；独立于日志级别，不保存正文或工具参数。 |
 | `ai.usage.retentionDays` | integer \| string | 否 | `30` | 用量明细保留天数，正整数，默认 30 天；按回合结束时间清理，子调用与所属回合一起删除。 |
+| `ai.budget` | object \| null | 否 | — | 模型价格、客户划分和花费硬上限，对所有模型请求生效。不配置就不计价、不记录、不限制。需要 SQLite、MySQL 或 PostgreSQL 项目数据库。 |
+| `ai.budget.currency` | string | 否 | `"CNY"` | 价格和上限用的币种，只作标注，不做换算。 |
+| `ai.budget.timeZone` | string | 否 | — | 周期按哪个时区的零点切换（IANA 名称）；默认用进程所在时区。 |
+| `ai.budget.period` | string: `"day"`, `"month"` | 否 | `"month"` | 上限按自然日还是自然月计算。 |
+| `ai.budget.maxCost` | number \| string | 否 | `0` | 整个部署每个周期最多花多少钱，含未归属客户的部分；0 不限。 |
+| `ai.budget.maxTokens` | integer \| string | 否 | `0` | 整个部署每个周期最多用多少 token；0 不限。 |
+| `ai.budget.retentionDays` | integer \| string | 否 | `400` | 每次请求的花费记录保留多少天。 |
+| `ai.budget.prices` | object | 否 | — | 按模型定价：键写 `&lt;服务&gt;/&lt;模型&gt;`、`&lt;模型&gt;` 或 `*`，取最具体的一条。 |
+| `ai.budget.prices.<key>.input` | number \| string | 否 | — | 未命中缓存的输入 token；要和 output 一起填。 |
+| `ai.budget.prices.<key>.output` | number \| string | 否 | — | 输出 token，含思考。 |
+| `ai.budget.prices.<key>.cacheRead` | number \| string | 否 | — | 命中缓存的输入 token；默认同 input。 |
+| `ai.budget.prices.<key>.cacheWrite` | number \| string | 否 | — | 写入缓存的输入 token；默认同 input。 |
+| `ai.budget.prices.<key>.image` | number \| string | 否 | — | 生成一张图片。 |
+| `ai.budget.customers` | array&lt;object&gt; | 否 | — | 花费按哪些客户拆分。 |
+| `ai.budget.customers[].id` | string | 是 | — | 客户标识，花费按它记录，定了就不要再改。 |
+| `ai.budget.customers[].name` | string | 否 | — | 显示名称；默认同 id。 |
+| `ai.budget.customers[].accounts` | array&lt;string&gt; | 否 | — | 只服务这个客户的机器人账号，写成 `&lt;平台&gt;:&lt;账号&gt;`。 |
+| `ai.budget.customers[].conversations` | array&lt;string&gt; | 否 | — | 属于这个客户的群或私聊，写成 `&lt;平台&gt;:&lt;会话 id&gt;` 或 `&lt;平台&gt;:&lt;private\|group\|channel&gt;:&lt;会话 id&gt;`；优先于 accounts。 |
+| `ai.budget.customers[].maxCost` | number \| string | 否 | `0` | 这个客户每个周期最多花多少钱；0 不限。 |
+| `ai.budget.customers[].maxTokens` | integer \| string | 否 | `0` | 这个客户每个周期最多用多少 token；0 不限。 |
 | `ai.audit` | object \| null | 否 | — | 决策审计 ai_decision_events（ADR 0036）：每次进不进模型、说不说话、调不调工具都记一行，在 Console「机器人状态 → 决策回放」查看与导出；不保存正文、提示词或密钥。 |
 | `ai.audit.retentionDays` | integer \| string | 否 | `14` | 决策审计保留天数，正整数，默认 14 天；启动时与之后每小时按事件时间清理过期行。 |
 | `ai.imageStorage` | object | 否 | — | Optional public R2 storage for generated images. Bucket access and lifecycle are managed by the operator. |
@@ -410,6 +430,7 @@ outline: [2, 3]
 | `menuStyle.subtitle` | string | 否 | — | 菜单副标题。 |
 | `menuStyle.accentColor` | string | 否 | — | 六位十六进制强调色；无效值使用渲染器默认值。 |
 | `menuStyle.backgroundImage` | string | 否 | — | HTTP(S) 图片或 PNG/JPEG/WebP data URL；不支持的值使用渲染器默认值。 |
+| `menuStyle.skin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | 否 | — | 指令菜单卡片的视觉皮肤预设（默认 aurora）。 |
 | `mcp` | object | 否 | — | 把 Bot 工具公开为 MCP Server。 |
 | `mcp.enabled` | boolean \| string | 否 | — | — |
 | `mcp.path` | string \| null | 否 | — | — |
@@ -508,6 +529,7 @@ outline: [2, 3]
 | `features` | object | 否 | — | 插件配置块之外的功能配置（ADR 0055）：群内自助。修改后需重启。 |
 | `features.selfService` | object | 否 | — | 聊天角色 admin 在聊天中使用的 `功能` / `feature` 与 `角色` / `role` 命令（ADR 0055 / 0056），默认关闭。平台群主 / 管理员不是 zhin 角色，需要显式授予 admin。 |
 | `features.selfService.enabled` | boolean | 否 | `false` | 注册群内功能自助与角色命令。 |
+| `required_plugins` | array&lt;string&gt; | 否 | — | 机器人不能缺少的插件实例（ADR 0072）：其中任何一个启动失败时，整个启动失败，而不是停用它继续运行。修改后需重启。 |
 
 ## 独立 AI 导入提案
 
@@ -2487,37 +2509,37 @@ _该 Schema 没有声明字段。_
 | `content-moderation.groupModeration[].account` | string | 是 | — | — |
 | `content-moderation.groupModeration[].group` | string | 是 | — | — |
 | `content-moderation.enabled` | boolean | 否 | `true` | 总开关 |
-| `content-moderation.onError` | string: `"open"`, `"closed"` | 否 | `"open"` | 审查源失败策略（open 通过 / closed 拦截） |
+| `content-moderation.onError` | string: `"open"`, `"closed"` | 否 | `"open"` | 审核源失败策略（open 通过 / closed 拦截） |
 | `content-moderation.maskChar` | string | 否 | `"*"` | 文本打码字符 |
 | `content-moderation.replyTemplate` | string | 否 | — | reply 动作提示文案（留空按消息语言自动选择） |
 | `content-moderation.inbound` | object | 否 | — | — |
 | `content-moderation.inbound.enabled` | boolean | 否 | `true` | — |
 | `content-moderation.inbound.bypass` | array&lt;string&gt; | 否 | `["owner","platform:admin"]` | 免审发送者 permit 表达式（默认 owner、platform:admin；[] 表示全审） |
 | `content-moderation.inbound.whitelist` | object | 否 | — | — |
-| `content-moderation.inbound.whitelist.userIds` | array&lt;string&gt; | 否 | `[]` | 这些用户发送的消息不审查 |
-| `content-moderation.inbound.whitelist.conversationIds` | array&lt;string&gt; | 否 | `[]` | 这些会话中的消息不审查 |
+| `content-moderation.inbound.whitelist.userIds` | array&lt;string&gt; | 否 | `[]` | 这些用户发送的消息不审核 |
+| `content-moderation.inbound.whitelist.conversationIds` | array&lt;string&gt; | 否 | `[]` | 这些会话中的消息不审核 |
 | `content-moderation.outbound` | object | 否 | — | — |
 | `content-moderation.outbound.enabled` | boolean | 否 | `true` | — |
-| `content-moderation.outbound.bypass` | boolean | 否 | `false` | 为 true 时跳过出站审查 |
+| `content-moderation.outbound.bypass` | boolean | 否 | `false` | 为 true 时跳过出站审核 |
 | `content-moderation.actions` | object | 否 | — | severity → 动作（字符串或数组）；缺省用偏严默认表 |
 | `content-moderation.actions.pass` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.low` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.medium` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.high` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
 | `content-moderation.actions.critical` | string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"` \| array&lt;string: `"allow"`, `"log"`, `"reply"`, `"redact"`, `"drop"`, `"recall"`&gt; | 否 | — | — |
-| `content-moderation.sources` | array&lt;object&gt; | 否 | `[]` | 按顺序执行的审查源：本地词库或 HTTP 审查服务 |
+| `content-moderation.sources` | array&lt;object&gt; | 否 | `[]` | 按顺序执行的审核源：本地词库或 HTTP 审核服务 |
 | `content-moderation.sources[].id` | string | 是 | — | — |
-| `content-moderation.sources[].type` | string: `"local"`, `"http"` | 是 | — | local 为本地词库，http 为外部审查服务 |
+| `content-moderation.sources[].type` | string: `"local"`, `"http"` | 是 | — | local 为本地词库，http 为外部审核服务 |
 | `content-moderation.sources[].enabled` | boolean | 否 | `true` | — |
-| `content-moderation.sources[].onError` | string: `"open"`, `"closed"` | 否 | — | 此审查源失败时的策略，未填写时使用全局设置 |
+| `content-moderation.sources[].onError` | string: `"open"`, `"closed"` | 否 | — | 此审核源失败时的策略，未填写时使用全局设置 |
 | `content-moderation.sources[].includeBuiltin` | boolean | 否 | `true` | 是否合并内置分级违禁词词库 |
 | `content-moderation.sources[].words` | array&lt;string \| object&gt; | 否 | `[]` | 自定义词：字符串（用 defaultSeverity）或 { word, severity } |
 | `content-moderation.sources[].wordFiles` | array&lt;string&gt; | 否 | `[]` | 词库文件；行格式 word / severity:word / word\|severity |
 | `content-moderation.sources[].defaultSeverity` | string: `"low"`, `"medium"`, `"high"`, `"critical"` | 否 | `"high"` | 未标注分级的自定义词默认 severity |
 | `content-moderation.sources[].severity` | string: `"low"`, `"medium"`, `"high"`, `"critical"` | 否 | `"high"` | 兼容旧字段，等同 defaultSeverity |
-| `content-moderation.sources[].url` | string | 否 | — | HTTP 审查服务的地址 |
-| `content-moderation.sources[].headers` | object | 否 | — | 发送给审查服务的附加请求头 |
-| `content-moderation.sources[].timeoutMs` | number | 否 | `5000` | 单次审查请求的超时 |
+| `content-moderation.sources[].url` | string | 否 | — | HTTP 审核服务的地址 |
+| `content-moderation.sources[].headers` | object | 否 | — | 发送给审核服务的附加请求头 |
+| `content-moderation.sources[].timeoutMs` | number | 否 | `5000` | 单次审核请求的超时 |
 | `content-moderation.sources[].forceUpload` | boolean | 否 | `false` | 强制下载图片后上传，不传 URL |
 
 ### earthquake
@@ -2550,10 +2572,11 @@ _该 Schema 没有声明字段。_
 
 [`plugins/utils/group-suite/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/group-suite/schema.json)
 
-> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；仅全局（其余字段可在适配器 / 账号层覆盖）: `keywordReply`、`teachAllowRegex`、`welcomeConversations`、`ephemeralKeywords`；会话层字段: `welcomeMessage`、`basePointsMin`、`basePointsMax`、`streakBonus`、`streakCap`、`rankSize`、`teachMaxPerGroup`、`teachCooldownMs`、`teachPageSize`；群内自助: `welcomeMessage`、`rankSize`、`teachCooldownMs`、`teachPageSize`
+> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；仅全局（其余字段可在适配器 / 账号层覆盖）: `keywordReply`、`teachAllowRegex`、`welcomeConversations`、`ephemeralKeywords`；会话层字段: `welcomeMessage`、`welcomeCard`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`joinRequestTtlMs`、`basePointsMin`、`basePointsMax`、`streakBonus`、`streakCap`、`rankSize`、`teachMaxPerGroup`、`teachCooldownMs`、`teachPageSize`、`cardSkin`；群内自助: `welcomeMessage`、`welcomeCard`、`leaveMessage`、`memberNoticeCooldownMs`、`joinRequestApproval`、`rankSize`、`teachCooldownMs`、`teachPageSize`、`cardSkin`
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
+| `group-suite.cardSkin` | string: `"aurora"`, `"aurora-dark"`, `"liquid-glass"`, `"cyber-neon"`, `"editorial"`, `"sakura"` | 否 | `"aurora"` | 签到、群统计与日报卡片的视觉皮肤预设 |
 | `group-suite.keywordReply` | boolean | 否 | `false` | 开启后按词库自动回复匹配的消息（只能在全局修改） |
 | `group-suite.basePointsMin` | number | 否 | `10` | 每次签到随机获得的基础积分下限 |
 | `group-suite.basePointsMax` | number | 否 | `30` | 每次签到随机获得的基础积分上限 |
@@ -2565,6 +2588,7 @@ _该 Schema 没有声明字段。_
 | `group-suite.teachAllowRegex` | boolean | 否 | `false` | 允许成员添加正则问答（默认关闭；仅接受安全正则，限 200 字内消息） |
 | `group-suite.teachPageSize` | number | 否 | `10` | teach-list 每页显示的问答条数 |
 | `group-suite.welcomeMessage` | string | 否 | `""` | 新成员入群欢迎模板（留空关闭；支持 ${sender.name}、${sender.id}、${bot.prefix}） |
+| `group-suite.welcomeCard` | boolean | 否 | `false` | 开启后新成员入群发送带头像与快速签到按钮的视觉欢迎卡片（默认关闭，仅发纯文本） |
 | `group-suite.welcomeConversations` | array&lt;object&gt; | 否 | — | 发送欢迎语的群名单（不填为全部群，[] 为不发送） |
 | `group-suite.welcomeConversations[].endpoint` | object | 是 | — | — |
 | `group-suite.welcomeConversations[].endpoint.adapter` | string | 是 | — | — |
@@ -2575,6 +2599,10 @@ _该 Schema 没有声明字段。_
 | `group-suite.welcomeConversations[].parent.kind` | string: `"private"`, `"group"`, `"channel"` | 是 | — | — |
 | `group-suite.welcomeConversations[].parent.id` | string | 是 | — | — |
 | `group-suite.welcomeConversations[].threadId` | string | 否 | — | — |
+| `group-suite.leaveMessage` | string | 否 | `""` | 成员退群/被移出时在群内播报的模板（支持 ${sender.name} / ${sender.id}；留空关闭） |
+| `group-suite.memberNoticeCooldownMs` | number | 否 | `0` | 同群同类成员变更播报的最小间隔，避免大群批量进出时刷屏（0 为不限制） |
+| `group-suite.joinRequestApproval` | boolean | 否 | `false` | 开启后将收到的加群申请转发到对应群内，群主与管理员均可直接审批（兼容全适配器） |
+| `group-suite.joinRequestTtlMs` | number | 否 | `86400000` | 群内待审加群申请的保留时长，超时自动清理（默认 24 小时） |
 | `group-suite.ephemeralKeywords` | boolean | 否 | `false` | 使用内存临时词库（不持久化） |
 
 ### ledger
@@ -2662,7 +2690,7 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `reminder.timezone` | string | 否 | `"UTC"` | 自然时间解析与显示的 IANA 时区 |
+| `reminder.timezone` | string | 否 | — | 自然时间解析与显示的 IANA 时区，例如 Asia/Shanghai；留空时用提醒页里设的时区，都没设按 UTC |
 | `reminder.maxTasks` | number | 否 | `20` | 聊天个人提醒活跃任务上限 |
 | `reminder.adminMaxTasks` | number | 否 | `20` | 管理员提醒活跃任务上限（与聊天池独立） |
 | `reminder.maxTasksPerSender` | number | 否 | `10` | 单会话每人任务上限 |

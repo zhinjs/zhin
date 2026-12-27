@@ -7,6 +7,7 @@ import {
   type Token,
 } from '@zhin.js/kernel';
 import { join } from 'node:path';
+import { getLogger } from '@zhin.js/logger';
 import { DEFAULT_HTTP_PORT, type ConsolePrincipal, type ConsoleRequestMeta, type HttpHost, type HttpHostOptions } from '@zhin.js/http';
 import type { A2AMailboxTransport, RuntimeA2aConfig } from '@zhin.js/a2a/runtime';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
@@ -189,6 +190,10 @@ export function installProtocolHosts(options: InstallProtocolHostsOptions): Root
           http,
           agentHost: resources.use(agentHostToken),
           config: mailbox,
+          ...(typeof resolved.a2a.token === 'string' && resolved.a2a.token ? { protocolToken: resolved.a2a.token } : {}),
+          authenticateBearer: (token, request, remoteAddress, principal) => bearerAllowed(http, token, 'a2a.access', () => requestMeta(request, remoteAddress), principal),
+          nonceFile: join(options.projectRoot, '.zhin', 'a2a-mailbox-nonces'),
+          warn: message => getLogger('a2a').warn(message),
           // Without this the transport's production check (a mailbox must have a secret) never runs.
           production: options.production,
         });

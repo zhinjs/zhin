@@ -149,7 +149,15 @@ export async function toMessageCreateOptions(
   body: DiscordOutboundBody,
   { signal, fetchMedia = fetchOutboundMedia }: DiscordMessageCreateOptions = {},
 ): Promise<MessageCreateOptions> {
-  const options: MessageCreateOptions = {};
+  const options: MessageCreateOptions = {
+    // Everyone and roles are mentioned by their segments, not by text.
+    allowedMentions: {
+      parse: body.mentions?.everyone ? ['users', 'everyone'] : ['users'],
+      // Discord accepts at most 100 role ids.
+      ...(body.mentions?.roles?.length ? { roles: body.mentions.roles.slice(0, 100) } : {}),
+      repliedUser: true,
+    },
+  };
   const notices: string[] = [];
   if (body.reply) options.reply = { ...body.reply };
   if (body.content) options.content = body.content;
@@ -281,6 +289,8 @@ export interface DiscordGatewayConnectHandlers {
   onGuildMemberAdd?(member: { guildId: string; userId: string; userName?: string }): void;
   onGuildMemberRemove?(member: { guildId: string; userId: string; userName?: string }): void;
   onReaction?(reaction: DiscordReactionInbound): void;
+  /** A shard was closed with a code discord.js never reconnects after. */
+  onDisconnect?(code: number): void;
 }
 
 /** One reaction added to / removed from a message (gateway `MESSAGE_REACTION_ADD` / `_REMOVE`). */
@@ -453,6 +463,8 @@ export async function connectDiscordGatewayClient(
         });
       }).catch(() => logger.debug('Native callback was not admitted'));
     });
+
+    client.on('shardDisconnect', event => handlers.onDisconnect?.(event.code));
 
     client.once('clientReady', () => {
       if (signal?.aborted) return;

@@ -10,6 +10,7 @@ import {
   type AdapterConsoleConnectionTest,
   type AdapterConsoleFieldView,
   type AdapterConsoleStatus,
+  type IntlMessageValues,
 } from '@zhin.js/client';
 
 export type AdapterConsoleRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;
@@ -84,6 +85,7 @@ export type DiscordPermissionPreset = keyof typeof DISCORD_PERMISSION_PRESETS;
 export interface DiscordDriftEntry {
   readonly id: string;
   readonly kind?: 'config_only' | 'snapshot_only' | 'changed';
+  readonly origin?: string;
   readonly fields?: readonly string[];
   readonly path?: string;
 }
@@ -362,7 +364,7 @@ export function normalizeDriftSummary(raw: unknown): DiscordDriftSummary | undef
   ): DiscordDriftEntry[] => {
     if (!Array.isArray(items)) return [];
     return items
-      .map((item) => {
+      .map((item): DiscordDriftEntry | null => {
         if (typeof item === 'string' && item) return { id: item, kind };
         const entry = asRecord(item);
         const id = asString(entry.id);
@@ -393,6 +395,7 @@ export function normalizeDriftSummary(raw: unknown): DiscordDriftSummary | undef
       const parsed: DiscordDriftEntry = {
         id,
         ...(kind ? { kind } : {}),
+        ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
         ...(Array.isArray(entry.fields)
           ? { fields: entry.fields.filter((f): f is string => typeof f === 'string') }
           : {}),
@@ -406,7 +409,7 @@ export function normalizeDriftSummary(raw: unknown): DiscordDriftSummary | undef
     const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
     const hasDivergence = typeof rec.hasDivergence === 'boolean'
       ? rec.hasDivergence
-      : entries.length > 0;
+      : entries.some((entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'));
     return {
       configOnly,
       persistedOnly,
@@ -543,7 +546,7 @@ export interface DiscordFormValidationInput {
   readonly values: Readonly<Record<string, string>>;
   readonly originalValues?: Readonly<Record<string, string>>;
   readonly disablePrefix: boolean;
-  readonly t: (zh: string, ...args: readonly (string | number)[]) => string;
+  readonly t: (zh: string, values?: IntlMessageValues) => string;
 }
 
 const VALID_PORT = (raw: string): boolean => {

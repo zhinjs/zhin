@@ -7,6 +7,7 @@ export interface SixtySConfig {
 
 export default definePlugin<SixtySConfig>({
   name: 'sixty-s',
+  messageTemplates: false,
   setup(context) {
     sixtySClientStore.provide(
       context,

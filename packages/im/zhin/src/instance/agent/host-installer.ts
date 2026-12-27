@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import yaml from 'yaml';
-import { createHostOperationResources } from '@zhin.js/agent/runtime';
+import { createHostOperationResources, resolveAiBudget } from '@zhin.js/agent/runtime';
 import {
   describeSnapshotAiProvider,
   legacyAmbientTriggerKeys,
@@ -33,6 +33,7 @@ import {
   createVenueProjector,
   createVenueRegistry,
   venueProjectorToken,
+  literalText,
   untrustedContent,
   venueRegistryToken,
 } from '@zhin.js/core';
@@ -174,6 +175,14 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
   return async ({ signal, resources, lifecycle, handoff, admission, events, readCandidateSnapshot, config: primaryConfig, addFeature, hasFeature, watchProjectFiles }) => {
     const aiConfig = primaryConfig.get<AIConfig>('ai');
     const assistantConfig = primaryConfig.get<AssistantConfig>('assistant');
+    // A budget that does not parse stops the start or reload: running without the limit is worse.
+    const budget = resolveAiBudget(aiConfig && typeof aiConfig === 'object' ? aiConfig.budget : undefined);
+    let previousBudget: ReturnType<typeof resolveAiBudget>;
+    let budgetApplied = false;
+    handoff.add({
+      async activateNext() { previousBudget = await options.inference.spend.configure(budget); budgetApplied = true; },
+      async deactivateNext() { if (budgetApplied) await options.inference.spend.configure(previousBudget); },
+    });
     if (!aiConfig || typeof aiConfig !== 'object') return;
     provideAiProviders(resources, builtinAiProviders);
     const mcpEntries = resolveAgentHostMcpServers(aiConfig);
@@ -230,7 +239,7 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
               id: input.conversation.sceneId,
               ...(input.conversation.threadId ? { threadId: input.conversation.threadId } : {}),
             },
-            content: input.text,
+            content: literalText(input.text),
           });
         },
       });

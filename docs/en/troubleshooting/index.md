@@ -11,9 +11,13 @@ Start from the symptom. Change one condition at a time and retain startup logs, 
 
 ## Quick index
 
+- [Node.js >=22.19.0 is required, or startup reports bad option](#node-version-too-old)
+- [Startup says the port is already in use](#port-in-use)
+- [The Console rejects the bootstrap token](#bootstrap-token-rejected)
 - [Console cannot connect to the Runtime](#console-cannot-connect)
 - [Console returns 401 or 403](#console-auth-failed)
 - [Endpoint remains offline](#endpoint-offline)
+- [A platform account fails to sign in](#adapter-login-failed)
 - [Messages or notices are missing after refresh](#messages-missing-after-refresh)
 - [Configuration is rejected at startup](#configuration-rejected)
 - [Startup fails with configVersion must be 2 after an upgrade](#config-v1-rejected)
@@ -21,6 +25,80 @@ Start from the symptom. Change one condition at a time and retain startup logs, 
 - [Agent has no available model or provider](#agent-provider-unavailable)
 - [Tool is awaiting approval or denied by policy](#tool-approval-stuck)
 - [Container restarts or health checks fail](#container-not-healthy)
+
+<section id="node-version-too-old">
+
+## Node.js >=22.19.0 is required, or startup reports bad option
+
+### Symptom
+
+Creating or starting a project says Node.js >=22.19.0 is required. Earlier scaffolder and CLI releases report `bad option: --experimental-strip-types` or `SyntaxError: Invalid regular expression flags` instead.
+
+### Cause
+
+- The Node.js in this terminal is older than 22.19.0.
+- A newer version is installed, but nvm, fnm or the system service still points to the old one.
+
+### Action
+
+- Check with `node -v`, then install a newer version from [nodejs.org](https://nodejs.org) or run `nvm install 22`.
+- If you installed the service with `zhin service install`, run it again so the service uses the new Node.js.
+
+### Verification
+
+- `node -v` shows v22.19.0 or later, and the Node.js check in `npx zhin doctor` passes.
+
+</section>
+
+<section id="port-in-use">
+
+## Startup says the port is already in use
+
+### Symptom
+
+`zhin start` fails and says port 127.0.0.1:8068 is already used by another program.
+
+### Cause
+
+- Another Zhin project is still running.
+- Another program uses the same port, or an old gateway process of this project is still there but no longer answers `zhin status`.
+
+### Action
+
+- Run `npx zhin status` in the project you started earlier, and `npx zhin stop` if it is still running.
+- If you cannot tell which project it is, find the process with `lsof -i :8068` (`netstat -ano` on Windows), and end it once you are sure it is an old gateway.
+- To run several projects at once, change `http.port` in one project's `zhin.config.yml`.
+
+### Verification
+
+- `npx zhin status` shows the gateway and the instance running, with the address in use.
+
+</section>
+
+<section id="bootstrap-token-rejected">
+
+## The Console rejects the bootstrap token
+
+### Symptom
+
+The setup link or the `HTTP_TOKEN` value does not open the setup wizard.
+
+### Cause
+
+- The owner account already exists. The bootstrap token only works until the first owner is created.
+- The value is not the `HTTP_TOKEN` in this project's `.env`, or the API Base points to another project's port.
+
+### Action
+
+- Run `npx zhin console init --status` to see whether setup is done. If it is, sign in with the account.
+- If you forgot the password, run `npx zhin console user passwd <username>`.
+- If setup is not done, use the address shown by `npx zhin status` as the API Base and copy the token from `.env` again.
+
+### Verification
+
+- You can sign in to the Console as the owner, and the home page shows the instance running.
+
+</section>
 
 <section id="console-cannot-connect">
 
@@ -91,6 +169,32 @@ The adapter is installed, but its Endpoint is offline and cannot receive or send
 ### Verification
 
 - After reload, the Endpoint should become online; send a real direct-message probe to verify both directions.
+
+</section>
+
+<section id="adapter-login-failed">
+
+## A platform account fails to sign in
+
+### Symptom
+
+The instance is running, but `npx zhin status` shows the platform account offline or waiting to sign in.
+
+### Cause
+
+- The credential is wrong or expired, or `.env` changed without a restart.
+- The account is waiting for a QR code, slider, SMS or device verification.
+- The platform's admin site lacks the permissions, event subscriptions or IP allowlist the bot needs.
+
+### Action
+
+- Open the account's Access tab in the Console, select Test connection to see the reason, and finish any pending verification.
+- Run `npx zhin restart` after changing `.env`.
+- Compare the platform's admin settings with its page under [Platform Adapters](/en/adapters/).
+
+### Verification
+
+- `npx zhin status` shows the account online, and it can receive and answer one message on the real platform.
 
 </section>
 

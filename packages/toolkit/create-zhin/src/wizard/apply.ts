@@ -7,13 +7,14 @@ import { readApplicationPluginDeclaration, updateDotenvFile } from '@zhin.js/run
 import type { AdapterSetupResult, AISetupConfig, DatabaseConfig, InitOptions } from './types.js';
 import {
   collectAdapterPluginManifest,
+  filledEnvKeys,
   generateAdapterEnvVars,
   getAdapterDependencies,
 } from './adapter.js';
 import { generateAIEnvVars, materializeAIConfig, materializeAIPlan } from './ai.js';
 import { generateDatabaseEnvVars, mergeEnvText } from './env.js';
 import { getDatabaseDialectDefinition } from './database-definitions.js';
-import { ensureDatabaseForAdapters, ensureDatabaseForAI, getAIDependencies } from './project-deps.js';
+import { getAIDependencies } from './project-deps.js';
 import { DEFAULT_CREATE_BOT_HTTP_PORT, ZHIN_STACK_VERSIONS } from './zhin-stack-deps.js';
 import { withScaffoldVersionRanges } from './stack-version-ranges.js';
 
@@ -107,8 +108,44 @@ function mergeAdapterInstanceConfig(
   return merged;
 }
 
+/** The `ai` keys the wizard asks about; every other key it writes is a recommended default. */
+const ANSWERED_AI_KEYS: readonly (readonly string[])[] = [
+  ['agent', 'execSecurity'], ['agent', 'execPreset'], ['agent', 'phaseTrace'],
+  ['trigger', 'respondToAt'], ['trigger', 'respondToPrivate'], ['trigger', 'prefixes'],
+  ['memoryMcp'],
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Turns AI on. The recommended defaults are only for a project without an `ai` section: in an
+ * existing one (access lists, budgets, MCP servers …) an absent key already has its runtime
+ * default, so only the keys the person was asked about change.
+ */
 export function applyAIToConfig(config: Record<string, unknown>, ai: AISetupConfig): void {
-  config.ai = materializeAIConfig(ai);
+  const next = materializeAIConfig(ai);
+  const existing = config.ai;
+  if (!isRecord(existing) || Object.keys(existing).every(key => key === 'enabled')) {
+    config.ai = next;
+    return;
+  }
+  const merged: Record<string, unknown> = { ...existing };
+  if (merged.enabled === false) merged.enabled = true;
+  if (ai.answered) {
+    for (const [section, key] of ANSWERED_AI_KEYS) {
+      if (key === undefined) {
+        if (next[section] !== undefined) merged[section] = next[section];
+        continue;
+      }
+      const answers = next[section];
+      if (!isRecord(answers) || answers[key] === undefined) continue;
+      const current = merged[section];
+      merged[section] = { ...(isRecord(current) ? current : {}), [key]: answers[key] };
+    }
+  }
+  config.ai = merged;
 }
 
 /** Read the standalone proposal, never a startup seed or active runtime snapshot. */
@@ -158,13 +195,17 @@ export async function appendWizardEnvVars(
 ): Promise<void> {
   // AI may start without a model (added later in Console); only a chosen provider yields a plan.
   if (ai?.enabled && Object.keys(ai.providers ?? {}).length) await saveAIPlanProposal(projectDir, materializeAIPlan(ai));
-  const extra =
-    (database ? generateDatabaseEnvVars(database, locale) : '') +
-    (adapters ? generateAdapterEnvVars(adapters, locale) : '') +
-    (ai ? generateAIEnvVars(ai, locale) : '');
-  if (extra.trim()) {
+  const extraFor = (existing: string) => {
+    // An empty credential is a placeholder to fill in: it never blanks a value that is already there.
+    const filled = filledEnvKeys(existing);
+    const envVars = Object.fromEntries(Object.entries(adapters?.envVars ?? {}).filter(([key, value]) => value !== '' || !filled.has(key)));
+    return (database ? generateDatabaseEnvVars(database, locale) : '') +
+      (adapters ? generateAdapterEnvVars({ ...adapters, envVars }, locale) : '') +
+      (ai ? generateAIEnvVars(ai, locale) : '');
+  };
+  if (extraFor('').trim()) {
     // 按 KEY 覆盖而非追加：重复运行向导幂等，不产生重复行；加锁原子写，新文件为 0600（ADR 0057）
-    await updateDotenvFile(path.join(projectDir, '.env'), existing => mergeEnvText(existing, extra));
+    await updateDotenvFile(path.join(projectDir, '.env'), existing => mergeEnvText(existing, extraFor(existing)));
   }
 
 
@@ -247,12 +288,6 @@ export async function mergeDependenciesIntoPackageJson(
     await fs.writeJson(pkgPath, pkg, { spaces: 2 });
   }
   return changed;
-}
-
-/** 交互向导结果写入 InitOptions 并补全 database 等前置条件 */
-export function finalizeWizardOptions(options: InitOptions): void {
-  ensureDatabaseForAI(options);
-  ensureDatabaseForAdapters(options);
 }
 
 /** 将 InitOptions 中的 wizard 结果合并进已有 zhin 配置对象 */

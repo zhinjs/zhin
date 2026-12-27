@@ -21,6 +21,7 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { AIService } from '../service.js';
 import { renderExternalContent } from '../security/trust-level.js';
 import { beginQuotaUsage, type UsageQuotaPort } from '../security/usage-accounting.js';
+import { runWithSpendTarget, subjectSpendTarget } from '../spend/target.js';
 import { estimatePromptTokens } from '../prompt/estimate-tokens.js';
 
 /**
@@ -89,9 +90,10 @@ export function createAiCompletion(options: AiCompletionOptions): AiCompletion {
             scope.chat.model.executionPolicy,
             { requestTimeoutMs: input.timeoutMs }),
         });
-        const answer = await completion.complete(scope.chat.model,
+        const { chat } = scope;
+        const answer = await runWithSpendTarget(subjectSpendTarget(input.usageShares?.map(share => share.subject) ?? (input.onBehalfOf ? [input.onBehalfOf] : [])), () => completion.complete(chat.model,
           { systemPrompt: input.system ?? '', messages: [createUserMessage(user)], tools: [] },
-          { temperature: input.temperature, maxTokens: input.maxTokens, signal: input.signal });
+          { temperature: input.temperature, maxTokens: input.maxTokens, signal: input.signal }));
         // A purpose fallback may have answered (#1250): report the model and service that did.
         if (answer.model) model = answer.model;
         if (answer.provider) provider = answer.provider === scope.chat.binding.account.id ? scope.chat.binding.service.id : answer.provider;

@@ -1,5 +1,47 @@
 # @zhin.js/plugin-dungeon-expedition
 
+## 1.1.65
+
+### Patch Changes
+
+- Updated dependencies [1c7f31d]
+- Updated dependencies [4b31380]
+- Updated dependencies [7f11750]
+  - @zhin.js/core@1.16.6
+  - @zhin.js/plugin-game-hub@1.1.65
+
+## 1.1.64
+
+### Patch Changes
+
+- dca4baf: fix(games): on platforms without buttons every game card numbers its options from 1 and the printed numbers work (`fallback.numbering: 'own'`); a bystander's 「1」 no longer joins a dungeon party; 「不玩了」, 「退出」 and 「再来一局」 work without the command; a busy player is named with the game they are in instead of blaming the sender; wrong-length words during idiom chain and riddles are ordinary chat; game texts no longer show raw Markdown marks. Games outside this repository: keyboards from `buildChoiceKeyboard` / `buildGridKeyboard` print the numbers of their own map, so resolve typed numbers with `buildChoiceFallbackMap` + `resolveGameTextPayload`; end-of-game buttons are offered by their text only
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [5d202a0]
+- Updated dependencies [dca4baf]
+- Updated dependencies [02deb8d]
+  - @zhin.js/core@1.16.5
+  - @zhin.js/plugin-game-hub@1.1.64
+
+## 1.1.63
+
+### Patch Changes
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [801ea11]
+- Updated dependencies [a596d27]
+  - @zhin.js/core@1.16.4
+  - @zhin.js/plugin-game-hub@1.1.63
+
+## 1.1.62
+
+### Patch Changes
+
+- 9255720: chore(deps): develop and test with Vitest 5; no runtime change
+- Updated dependencies [9255720]
+  - @zhin.js/plugin-game-hub@1.1.62
+  - @zhin.js/core@1.16.3
+
 ## 1.1.61
 
 ### Patch Changes

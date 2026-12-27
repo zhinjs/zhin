@@ -1,9 +1,13 @@
 import {
   auditActor,
   authorizeConsoleRpc,
+  DATABASE_BUSY_CODE,
+  DATABASE_BUSY_MESSAGE,
+  DATABASE_BUSY_RETRY_AFTER_SECONDS,
   dispatchRuntimeConsoleRpc,
   HttpBodyError,
   isAuditedRpcDenial,
+  isDatabaseBusyError,
   isUserPrincipal,
   jsonResponse,
   loginAuditDetail,
@@ -31,6 +35,7 @@ import { createFeatureRpcContext, dispatchFeatureConsoleRpc } from './console-fe
 
 const IAM_RPC_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
 import { dispatchChatRolesConsoleRpc } from './chat-roles-rpc.js';
+import { dispatchChatBlocksConsoleRpc } from './chat-blocks-rpc.js';
 import { dispatchChatRoleImportsConsoleRpc } from './chat-role-imports-rpc.js';
 import { chatGrantorName, dispatchChatPrincipalsConsoleRpc } from './chat-principals-rpc.js';
 import { simulatedAdapterAliases } from '../chat-role-migration.js';
@@ -117,6 +122,10 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
       return jsonResponse(status, body, headers);
     };
     const noStore = { 'cache-control': 'no-store' };
+    // SQLite stayed locked past the retry budget: the reply the management gateway gives.
+    const databaseBusy = (requestId: unknown, data?: unknown) => reply(503, {
+      success: false, code: DATABASE_BUSY_CODE, error: DATABASE_BUSY_MESSAGE, ...(data !== undefined ? { data } : {}), requestId,
+    }, { ...noStore, 'retry-after': String(DATABASE_BUSY_RETRY_AFTER_SECONDS) });
     try {
       message = (await readJsonBody<Record<string, unknown>>(request)) ?? {};
       principal = rpcPrincipal(http, context.principal);
@@ -180,6 +189,7 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
         consoleOverrideOperator(authorizedPrincipal),
         // Sandbox workspace names are shown where the workspace directory is (`endpoint.view`).
         () => principalAllows(authorizedPrincipal, CONSOLE_PERMISSIONS.ENDPOINT_VIEW)));
+      if (featureReply?.body.code === DATABASE_BUSY_CODE) return databaseBusy(message.requestId);
       if (featureReply) {
         return reply(featureReply.status, featureReply.body, noStore);
       }
@@ -212,6 +222,16 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
       });
       if (chatRolesReply) {
         return reply(chatRolesReply.status, chatRolesReply.body, noStore);
+      }
+      const chatBlocksReply = await dispatchChatBlocksConsoleRpc(message, {
+        ...(options.featureStores?.blocks ? { blocks: options.featureStores.blocks } : {}),
+        ...(options.featureStores?.roles ? { roles: options.featureStores.roles } : {}),
+        authorize: request => principalAllows(authorizedPrincipal, CONSOLE_PERMISSIONS.IAM_MANAGE, featureScopeTarget(request.level, request.key)),
+        actor: auditActor(principal),
+        publishEvent: (type, data) => options.hub.publish(type, data),
+      });
+      if (chatBlocksReply) {
+        return reply(chatBlocksReply.status, chatBlocksReply.body, noStore);
       }
       // 「需要你处理」: every item is filtered by what this principal may view.
       const attentionReply = await dispatchAttentionConsoleRpc(message, {
@@ -278,6 +298,9 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
         unknownRpcLog.note(message.type);
         return reply(404, { success: false, code: CONSOLE_UNKNOWN_RPC_CODE, error: unknownConsoleRpcError(message.type), requestId: match.requestId });
       }
+      if (match.code === DATABASE_BUSY_CODE) {
+        return databaseBusy(match.requestId, match.data);
+      }
       if (match.error) {
         return reply(400, {
           success: false,
@@ -299,6 +322,7 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
       if (error instanceof HttpBodyError) {
         return jsonResponse(error.statusCode, { success: false, error: error.message });
       }
+      if (isDatabaseBusyError(error)) return databaseBusy(message.requestId);
       if (decision?.allowed && decision.write) audit('error');
       return internalErrorResponse(500, 'console_rpc_failed', error);
     }

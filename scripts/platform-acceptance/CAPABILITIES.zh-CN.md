@@ -28,5 +28,5 @@ Email reply 原先落入 formatter 的 default 分支而被丢弃；已交由 Em
 
 - [RFC 5322 第 3.6.4 节：Message-ID / In-Reply-To / References](https://www.rfc-editor.org/rfc/rfc5322.html#section-3.6.4)
 - [OneBot11 标准消息段](https://github.com/botuniverse/onebot-11/blob/master/message/segment.md)
-- [NapCat 消息兼容表](https://napneko.github.io/develop/msg)
+- NapCat 消息兼容表（原文档站 napneko.github.io 已下线，以 [NapCat 仓库](https://github.com/NapNeko/NapCatQQ) 为准）
 - [钉钉机器人发送消息入口](https://open.dingtalk.com/document/orgapp/robot-send-message)与仓库模板指南。官方页面动态内容不能在本次文本抓取中核验完整媒体、引用及撤回 API；这些项保留为未实现 / 待合同核验，不作平台不支持结论。

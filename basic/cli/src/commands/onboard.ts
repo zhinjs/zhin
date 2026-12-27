@@ -124,12 +124,13 @@ async function loadExistingState(dir: string): Promise<{
 // 最小默认配置（重置时使用）
 // ---------------------------------------------------------------------------
 
-function getMinimalConfig(): any {
+/** Without `database` the runtime uses `.zhin/data.sqlite`; a reset keeps the project's own section, so its data stays reachable. */
+function getMinimalConfig(database?: unknown): any {
   // 新 Plugin Runtime 形态：plugins 为 instanceKey → 配置 映射；
   // Console Host 由 CLI composition root 装配，无需 services/hostApi/plugin_dirs
   return {
     log_level: 1,
-    database: { dialect: 'sqlite', filename: './data/bot.db', mode: 'wal' },
+    ...(database === undefined ? {} : { database }),
     configVersion: 2,
     plugins: {sandbox: '@zhin.js/adapter-sandbox'},
     disable_plugins: [],
@@ -244,7 +245,7 @@ async function runInProject(_checks: ReturnType<typeof checkEnvironment>): Promi
   }
 
   if (action === 'reset' && hasExistingConfig && state) {
-    const minimal = getMinimalConfig();
+    const minimal = getMinimalConfig(state.config.database);
     // Never while a dependency transaction may restore the file on rollback.
     await withDependencyTransactionLock(path.dirname(state.configPath), () => saveConfig(state.configPath, minimal));
     console.log(chalk.yellow('已写入最小默认配置，接下来运行配置向导。'));

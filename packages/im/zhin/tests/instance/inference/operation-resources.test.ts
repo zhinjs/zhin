@@ -292,7 +292,8 @@ it('uses personal IM ownership, token-only admitted Tool accounting and independ
     expect(generated.base64).not.toBe(f.host.hostOwnerId);
     // Normal Command admission counts the group request once; submit rechecks tokens only.
     expect(f.quota.check).toHaveBeenCalledOnce(); expect(f.quota.checkTokens).toHaveBeenCalledTimes(1);
-    expect(f.quota.check.mock.calls[0]?.[0]).toEqual({ userId: 'alice', groupId: 'qq:account:group', owner: false });
+    expect(f.quota.check.mock.calls[0]?.[0]).toEqual({ userId: 'alice', groupId: 'qq:account:group', owner: false,
+      chat: { platform: 'qq', account: 'account', kind: 'group', id: 'group' } });
     await im.close();
     await expect(toolClient.generateImage({ request: { prompt: 'second synthetic image' } })).resolves.toMatchObject({ base64: f.host.hostOwnerId });
     // The admitted Tool checks tokens at begin and submit, never a second group-rate slot.
@@ -355,7 +356,8 @@ it('uses the official Command and Tool contexts through the real OpenAI SDK, Hos
     }, operation: factory('agent') });
     expect(invoked).toMatchObject({ content: [{ text: 'synthetic SDK result' }], usage: { totalTokens: 10 } });
     expect(f.quota.check).toHaveBeenCalledTimes(1); expect(f.quota.checkTokens).toHaveBeenCalledTimes(3);
-    expect(f.quota.check.mock.calls[0]![0]).toEqual({ userId: 'alice', groupId: 'qq:account:group', owner: false });
+    expect(f.quota.check.mock.calls[0]![0]).toEqual({ userId: 'alice', groupId: 'qq:account:group', owner: false,
+      chat: { platform: 'qq', account: 'account', kind: 'group', id: 'group' } });
     expect(commandClose).toHaveBeenCalledTimes(1); expect(toolClose).toHaveBeenCalledTimes(1); expect(f.requests).toHaveBeenCalledTimes(2);
     for (const [input, init] of f.requests.mock.calls) {
       const wire = new Request(input, init);

@@ -1,3 +1,4 @@
+import { endpointUnreachableError } from 'zhin.js/adapter';
 import { botApiUrl, type ResolvedTelegramConfig, type TelegramChatMember } from './protocol.js';
 import { TelegramApiError } from './api-error.js';
 
@@ -146,7 +147,8 @@ export class TelegramClient implements TelegramClientApi {
       // Network exceptions can contain credential-bearing URLs. Keep those out of errors/logs.
       const detail = error instanceof Error
         ? error.message.replaceAll(this.#options.config.token, '[redacted]') : 'transport failure';
-      throw new TelegramApiError('network', `Telegram API ${method} network request failed: ${detail}`);
+      throw new TelegramApiError('network', `Telegram API ${method} network request failed: ${detail}`,
+        endpointUnreachableError(error) ? { disposition: 'not_sent' } : {});
     } finally {
       clearTimeout(timer);
       for (const source of sources) source.removeEventListener('abort', onCancel);

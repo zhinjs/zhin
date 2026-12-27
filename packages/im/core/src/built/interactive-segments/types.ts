@@ -35,9 +35,17 @@ export type KeyboardFallback = {
   /**
    * Text rendering on endpoints without buttons (`interactive: 'text'`): `list` (default) puts
    * one option per line; `inline` puts the options on one line (`1. 要牌  2. 停牌  3. 放弃`) and
-   * prints the hint line only when it is non-empty.
+   * prints the hint line only when it is non-empty; `none` lists no options, because `text`
+   * already describes them (a numbered game board).
    */
-  layout?: 'list' | 'inline';
+  layout?: 'list' | 'inline' | 'none';
+  /**
+   * Who understands a typed number. `runtime` (default): the runtime gives each option the next
+   * free number of the conversation and resolves it. `own`: the plugin that sent the keyboard reads
+   * the reply itself, so the numbers of `map` are printed exactly as written (every card starts at 1)
+   * and an enabled button that `map` leaves out is listed by its label alone.
+   */
+  numbering?: 'runtime' | 'own';
   /**
    * Text printed above the hint only when the keyboard goes out as text, for what the buttons
    * themselves show (a game board). Endpoints that render the buttons never show it.

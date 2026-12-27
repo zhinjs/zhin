@@ -151,5 +151,6 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
       }),
     } : {}),
     ...(jobs.runNow ? { runJob: (id: string) => jobs.runNow!(id) } : {}),
+    ...(jobs.dryRun ? { dryRunJob: (id: string) => jobs.dryRun!(id) } : {}),
   };
 }

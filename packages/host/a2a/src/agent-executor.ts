@@ -18,7 +18,10 @@ import type { AgentHostProtocolPort } from '@zhin.js/agent/runtime';
 import type { ActivityPort, TurnOutcome, TurnRequest } from '@zhin.js/agent/turn';
 import { agentTextMessage, partsToPromptText, textPart } from './a2a-parts.js';
 import {
+  resolveInboundToolScope,
   resolveInboundTurnNetworkPolicy,
+  sanitizeBudget,
+  wallTimeSignal,
   type A2aInboundPropagationContext,
   type A2aServerNetworkPolicy,
   type ZhinServerCallContext,
@@ -401,6 +404,11 @@ function createA2aTurnRequest(
 ): TurnRequest {
   const propagation = extractPropagation(context);
   const network = buildTurnNetworkPolicy(propagation, serverNetworkPolicy);
+  const { wallMs, ...budget } = sanitizeBudget(propagation?.remainingBudget) ?? {};
+  const allowance = {
+    ...(propagation?.authorityCeiling ? { tools: resolveInboundToolScope(propagation.authorityCeiling.tools) } : {}),
+    ...(Object.keys(budget).length > 0 ? { budget: Object.freeze(budget) } : {}),
+  };
   const msgMeta = context.userMessage.metadata;
   const inputMetadata = propagation || msgMeta
     ? Object.freeze({
@@ -423,8 +431,9 @@ function createA2aTurnRequest(
       permissions: Object.freeze(['user']),
       unattended: true,
       network,
+      ...(Object.keys(allowance).length > 0 ? { allowance: Object.freeze(allowance) } : {}),
     }),
-    signal,
+    signal: wallMs === undefined ? signal : AbortSignal.any([signal, wallTimeSignal(wallMs)]),
     ports: Object.freeze({ activity }),
   });
 }

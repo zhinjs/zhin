@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { getLogger } from '@zhin.js/logger';
 import { createTaskExecutor } from '../src/task-executor.js';
 import {
   createNotificationRouter,
@@ -289,5 +290,76 @@ describe('task executor outbound seam', () => {
 
     await expect(execution).rejects.toThrow('generation retired');
     expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('logs a structured warning when scheduled delivery fails or is not_sent (and redacts secrets)', async () => {
+    const warn = vi.spyOn(getLogger('task-executor'), 'warn');
+    try {
+      const notify = {
+        channel: 'im' as const,
+        target: {
+          channel: 'im' as const,
+          scene: { platform: 'icqq', endpointKey: '8596238', sceneId: 'group-99999', kind: 'group' as const },
+        },
+      };
+      const executor = createTaskExecutor({
+        domain: { execute: vi.fn(async () => domainResult('daily report')) },
+        router: createNotificationRouter({
+          resolveAdapter: () => undefined,
+          sendIm: async () => ({
+            status: 'rejected',
+            failure: { code: 'endpoint_inactive', message: 'endpoint offline (Bearer secret_token_1234567890)' },
+          }),
+        }),
+      });
+      const result = await executor.execute(job(notify));
+      expect(result.delivery?.status).toBe('failed');
+      expect(result.delivery?.message).toContain('endpoint_inactive');
+      const deliveryWarns = warn.mock.calls.map(c => String(c[0])).filter(line => line.includes('schedule_delivery_failed'));
+      expect(deliveryWarns).toHaveLength(1);
+      expect(deliveryWarns[0]).toContain('jobId: sched-1');
+      expect(deliveryWarns[0]).toContain('status: failed');
+      expect(deliveryWarns[0]).toContain('im:icqq/8596238/group:gr***');
+      expect(deliveryWarns[0]).toContain('endpoint_inactive');
+      expect(deliveryWarns[0]).not.toContain('secret_token_1234567890');
+      expect(deliveryWarns[0]).not.toContain('group-99999');
+      await executor.dispose();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs a structured warning when scheduled delivery returns not_sent, and stays silent for channel=silent', async () => {
+    const warn = vi.spyOn(getLogger('task-executor'), 'warn');
+    try {
+      const imExecutor = createTaskExecutor({
+        domain: { execute: vi.fn(async () => domainResult('ping')) },
+        router: createNotificationRouter({ resolveAdapter: () => undefined }),
+      });
+      const imResult = await imExecutor.execute(job({
+        channel: 'im',
+        target: {
+          channel: 'im',
+          scene: { platform: 'qq', endpointKey: 'bot1', sceneId: 'user-42', kind: 'private' },
+        },
+      }));
+      expect(imResult.delivery?.status).toBe('not_sent');
+      const imWarns = warn.mock.calls.map(c => String(c[0])).filter(line => line.includes('schedule_delivery_failed'));
+      expect(imWarns).toHaveLength(1);
+      expect(imWarns[0]).toContain('status: not_sent');
+      await imExecutor.dispose();
+
+      warn.mockClear();
+      const silentExecutor = createTaskExecutor({
+        domain: { execute: vi.fn(async () => domainResult('quiet')) },
+        router: silentRouter(),
+      });
+      const silentResult = await silentExecutor.execute(job({ channel: 'silent' }));
+      expect(silentResult.delivery?.status).toBe('not_requested');
+      expect(warn.mock.calls.map(c => String(c[0])).filter(line => line.includes('schedule_delivery_failed'))).toHaveLength(0);
+      await silentExecutor.dispose();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

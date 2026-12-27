@@ -86,6 +86,8 @@ interface Child<E extends AnyEndpoint> {
   /** Wakes the current retry wait early (stop cancels it, relogin retries immediately). */
   retry?: AbortController;
   start?: StartState;
+  /** Platform account last reported by an Endpoint of this child; survives its stop. */
+  accountId?: string;
 }
 interface MutationRequest<E extends AnyEndpoint> {
   readonly instanceId: string;
@@ -125,11 +127,27 @@ export interface AdapterInitialization<E extends AnyEndpoint> {
 export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Readonly<Record<string, unknown>>, Events extends object = Record<string, unknown>> {
   declare readonly adapterEvents: Events;
   protected validateConfiguration(_config: Config): void {}
+  /** @internal Whether this configuration passes {@link validateConfiguration}. */
+  acceptsConfiguration(config: Readonly<Record<string, unknown>>): boolean {
+    try { this.validateConfiguration(config as Config); return true; } catch { return false; }
+  }
   /** Platforms must explicitly declare fields safe to update and fields defining identity. */
   get configurationUpdateFields(): readonly string[] | undefined { return undefined; }
   get configurationIdentityFields(): readonly string[] | undefined { return undefined; }
   /** Opaque identity-bearing credential paths; changes require verified read-only identity. */
   get configurationIdentityProbeFields(): readonly string[] { return []; }
+  /**
+   * Probe fields whose change can actually point the account at another platform account. A platform whose
+   * credential only protects the connection (e.g. the token an inbound peer must present) drops them here,
+   * so they are saved without a lookup. Receives the stored configurations (`${VAR}` references unresolved).
+   */
+  protected identityRelevantFields(_previous: Readonly<Record<string, unknown>>, _next: Readonly<Record<string, unknown>>,
+    changedFields: readonly string[]): readonly string[] { return changedFields; }
+  /**
+   * Whether an account whose platform identity was never learned (it never connected, and the saved
+   * configuration cannot be looked up) may still be corrected in place. `false` refuses such a change.
+   */
+  protected get acceptsUnknownPreviousIdentity(): boolean { return false; }
   /**
    * Credential paths whose values are masked in start-failure reasons (besides credential-like key
    * names and resolved `${VAR}` references). Defaults to the identity probe fields; platforms with
@@ -345,9 +363,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         const committed = await this.#commit({
           expectedRevision,
           next: () => this.#replace(instanceId, record => {
-            // The file has the account now: missing from it later is drift again (no `origin`).
             const { secretRefs: _previous, origin: _origin, ...rest } = record;
-            return { ...rest, config, ...(secretRefs ? { secretRefs } : {}),
+            return { ...rest, config, ...(secretRefs ? { secretRefs } : {}), ...this.#importedOrigin(),
               desiredEnabled: start === true ? true : record.desiredEnabled, revision: record.revision + 1 };
           }),
           execution: { instanceId, action: start === true ? 'start' : 'update', child: existing, run: async () => {
@@ -367,7 +384,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         Readonly<Record<string, unknown>>;
       await this.#validateConfigurationWithSecrets(config, secretRefs, instanceId, options.signal);
       const record: EndpointDesiredRecord = Object.freeze({ instanceId, canonicalId,
-        endpointId, revision: 1, desiredEnabled: start === true, config, ...(secretRefs ? { secretRefs } : {}) });
+        endpointId, revision: 1, desiredEnabled: start === true, config, ...(secretRefs ? { secretRefs } : {}),
+        ...this.#importedOrigin() });
       const committed = await this.#commit({
         expectedRevision,
         next: () => [...this.#desired(), record],
@@ -377,6 +395,16 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       await this.#clearImportedFromConfig([endpointId], document.revision, options.signal);
       return committed;
     });
+  }
+
+  /**
+   * ADR 0069: importing takes an account out of `zhin.config.yml`, so it is account-managed from that
+   * commit on and its absence from the file is not drift. Marked in the import commit itself, also
+   * when the file then cannot be cleared: deleting the leftover entry by hand finishes the import.
+   * A Host that never clears the file keeps file ownership (no `origin`).
+   */
+  #importedOrigin(): Pick<EndpointDesiredRecord, 'origin'> {
+    return this.#options.configSource?.clearImportedEndpoints ? { origin: 'console' } : {};
   }
 
   /**
@@ -444,8 +472,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       if (index >= 0) entries[index] = written.entry; else entries.push(written.entry);
     }
     options.signal?.throwIfAborted();
-    // The file has these accounts now: like `importConfigured`, drop `origin: 'console'` so that
-    // removing one from the file later is drift again. Dropped before the file write (a saved file
+    // The file has these accounts now: drop `origin: 'console'` so that removing one from the file
+    // later is drift again. Dropped before the file write (a saved file
     // reloads this Adapter instance) and put back if the write certainly did not happen.
     const marked = new Set([...this.#children.values()]
       .filter(child => ids.includes(child.desired.endpointId) && child.desired.origin === 'console')
@@ -625,30 +653,35 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
           instanceId, action: 'update', child: target,
           ...(profileOnly ? {} : { run: async () => {
             const child = this.#require(instanceId);
-            await this.#stop(child);
+            const stopped = this.#stop(child);
+            // Accepted while unknown: a late report of the previous connection must not name the new one.
+            if (!child.desired.platformUserId) child.accountId = undefined;
+            await stopped;
             if (child.desired.desiredEnabled) await this.#supervise(child);
           } }),
         },
       }, options);
-      const changedFields = this.configurationIdentityProbeFields.filter(field =>
+      const changedFields = this.identityRelevantFields(target.desired.config, input.config, this.configurationIdentityProbeFields.filter(field =>
         !isDeepStrictEqual(readConfigurationPath(target.desired.config, field), readConfigurationPath(input.config, field))
-        || target.desired.secretRefs?.[field] !== input.secretRefs?.[field]);
+        || target.desired.secretRefs?.[field] !== input.secretRefs?.[field]));
       if (!changedFields.length) return commit();
       this.#assertOpen();
       if (!this.canManage) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable');
       if (this.#uncertain) throw unknownCommit();
       if (this.#mutation || this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
       const signal = options?.signal ? AbortSignal.any([options.signal, this.#verificationAbort.signal]) : this.#verificationAbort.signal;
-      const currentEndpoint = target.current && !target.current.retired ? target.current.endpoint : undefined;
-      const previousVerifiedIdentity = target.desired.platformUserId?.trim()
-        || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
-      return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
+      const verify = (previousVerifiedIdentity: string | undefined): Promise<AdapterMutationResult> => sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
         ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
+        acceptUnknownPrevious: this.acceptsUnknownPreviousIdentity,
         secrets: this.#options.secrets, identify: (config, signal, changed, context) => this.identifyConfiguration(config, signal, changed, context),
       }).then(same => {
         signal.throwIfAborted();
+        // The account may have come online during the check: what was unknown is known now, so check against it.
+        const known = this.#knownAccount(target);
+        if (previousVerifiedIdentity === undefined && known !== undefined) return verify(known);
         return same ? commit() : this.replace(instanceId, expectedRevision, { endpointId: target.desired.endpointId, ...input }, options);
       });
+      return verify(this.#knownAccount(target));
     };
     const validation = this.#validateConfigurationWithSecrets(input.config, input.secretRefs, instanceId, options?.signal);
     return validation ? validation.then(proceed) : proceed();
@@ -1030,6 +1063,24 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     });
   }
 
+  /**
+   * Which platform account a child turned out to be, for adapters that accept an unknown one: without
+   * it, a stopped account could silently become another. What was seen last wins over what was saved.
+   * An account seen but never changed is unknown again after a restart, until it is back online.
+   */
+  #knownAccount(child: Child<E>): string | undefined {
+    const saved = child.desired.platformUserId?.trim() || undefined;
+    if (this.acceptsUnknownPreviousIdentity) return child.accountId ?? saved;
+    const endpoint = child.current && !child.current.retired ? child.current.endpoint : undefined;
+    return saved ?? (endpoint ? endpointRuntimeOf(endpoint).selfUserId : undefined);
+  }
+
+  /** Saves the known account together with a requested change; an observation alone never writes. */
+  #withKnownAccount(record: EndpointDesiredRecord): EndpointDesiredRecord {
+    const accountId = this.acceptsUnknownPreviousIdentity ? this.#children.get(record.instanceId)?.accountId : undefined;
+    return accountId === undefined || record.platformUserId === accountId ? record : { ...record, platformUserId: accountId };
+  }
+
   #assertOpen(): void {
     if (this.#closed) throw new AdapterManagementError('closed', 'Adapter is closed');
   }
@@ -1163,7 +1214,9 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (options?.waitForExecution !== false && request.action !== 'start' && request.child?.current?.endpoint && apply) {
       endpointRuntimeOf(request.child.current.endpoint).assertExternalLifecycle('stop');
     }
-    const endpoints = next().map(freezeRecord);
+    // The first commit imports every startup seed and clears them from the file (below).
+    const seedImport = expectedRevision === null && this.#options.initial.length > 0 ? this.#importedOrigin() : {};
+    const endpoints = next().map(record => freezeRecord({ ...this.#withKnownAccount(record), ...seedImport }));
     assertSnapshot({ revision: expectedRevision ?? 0, endpoints });
     const commitId = randomUUID();
     const commit = Promise.resolve().then(async () => {
@@ -1254,6 +1307,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       });
       if (!isEndpoint(endpoint)) throw new TypeError('Adapter factory result must implement Endpoint');
       epoch.endpoint = endpoint;
+      endpointRuntimeOf(endpoint).observeAccount?.(accountId => { if (!epoch.retired) child.accountId = accountId; });
       epoch.operations = this.#options.bind(endpoint, desired, cancellation.signal);
       if (epoch.retired || cancellation.signal.aborted || this.#closed) {
         cancellation.signal.throwIfAborted();

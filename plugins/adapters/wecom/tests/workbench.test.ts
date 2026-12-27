@@ -389,6 +389,38 @@ describe('wecom workbench SSR, drift normalizers, and endpointKey RPC contract',
     );
   }
 
+  it('does not report an account added in the Console as config drift', () => {
+    const banner = '检测到配置文件与数据库快照存在漂移';
+    const consoleOnly = { id: 'web-added', kind: 'snapshot_only', origin: 'console' };
+    const render = (entries: readonly unknown[]) => renderWorkbench({
+      pluginId: 'wecom',
+      initialStatus: {
+        canAdd: true,
+        canRemove: true,
+        configStore: true,
+        configured: [{ id: 'web-added', instanceId: 'inst-1', values: { corpId: 'ww1', agentId: '1' } }],
+        runtime: {
+          adapterId: 'wecom',
+          generation: 1,
+          revision: 1,
+          needsMigration: false,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          endpoints: [{ endpointId: 'web-added', canonicalId: 'web-added', instanceId: 'inst-1', started: true, desiredEnabled: true, admitted: true }],
+        },
+      },
+      initialDrift: { authority: 'snapshot', entries, canImport: true, canWriteback: true },
+    });
+
+    expect(normalizeWecomDrift({ authority: 'snapshot', entries: [consoleOnly] }).hasDivergence).toBe(false);
+    expect(render([consoleOnly])).not.toContain(banner);
+    // Removed from the file, or a real difference next to it: still reported.
+    expect(render([{ id: 'web-added', kind: 'snapshot_only' }])).toContain(banner);
+    expect(render([consoleOnly, { id: 'yaml-only', kind: 'config_only' }])).toContain(banner);
+  });
+
   it('normalizes empty, null, and populated status, summaries, and drift payloads safely', () => {
     const emptyStatus = normalizeWecomStatus({});
     expect(emptyStatus.configured).toEqual([]);

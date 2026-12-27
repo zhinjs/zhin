@@ -74,13 +74,13 @@ export async function CodeBlock(input: CodeBlockProps): Promise<JSXElement> {
     background: highlighted.bg ?? theme.palette.surface,
     color: highlighted.fg ?? theme.palette.textSecondary,
     fontFamily: theme.code.fontFamily, fontSize: theme.code.fontSize, lineHeight: 1.6,
-    border: `${cssLength(theme.border.width)} ${theme.border.style} ${theme.palette.border}`,
+    border: `${cssLength(theme.border.width)} ${theme.border.style} ${theme.palette.divider}`,
     borderRadius: cssLength(theme.radii.surface), boxShadow: theme.palette.shadowSm,
   }, [
     themedDiv(theme, {
       display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm,
       padding: `${theme.spacing.sm}px ${theme.spacing.md}px`,
-      borderBottom: `${cssLength(theme.border.width)} ${theme.border.style} ${theme.palette.border}`,
+      borderBottom: `${cssLength(theme.border.width)} ${theme.border.style} ${theme.palette.divider}`,
       fontFamily: rootOverride.fontFamily ?? theme.typography.fontFamily,
       fontSize: rootOverride.fontSize ?? theme.typography.sizes.small,
     }, [

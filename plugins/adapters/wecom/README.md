@@ -92,7 +92,7 @@ wecom:
 
 | 出站 wire | 说明 |
 |-----------|------|
-| text | 支持 `<@userid>` |
+| text | 按原文发送；`mention` 段编成 `<@userid>` |
 | image | 需 `media_id` |
 | markdown | 企业微信原生 Markdown |
 | news | link 段映射 |

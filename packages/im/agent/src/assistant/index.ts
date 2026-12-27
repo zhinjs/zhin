@@ -57,7 +57,13 @@ export {
   registerJobSchedule,
   TimerScheduler,
 } from './timer-scheduler.js';
-export type { ScheduleDispose, TimerDueHandler, TimerSchedulerOptions } from './timer-scheduler.js';
+export type {
+  ScheduleDispose,
+  ScheduleDryRunDeliveryPreview,
+  ScheduleDryRunResult,
+  TimerDueHandler,
+  TimerSchedulerOptions,
+} from './timer-scheduler.js';
 export { createTimerMailDueHandler } from './timer-due.js';
 export { validateHomeMcpServer, listConfiguredMcpServerNames } from './home-mcp-bridge.js';
 

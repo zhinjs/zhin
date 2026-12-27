@@ -7,9 +7,10 @@ import { createEcho } from '../../src/echo.js';
 
 export default defineCommand<GroupSuiteConfig, SendContent, Message>({
   permit: ['group()'],
-  description: '查看当前群关键词回复对（包含匹配；teach 问答见 teach-list）', descriptionI18n: { en: "List this group's keyword replies (contains match; teach Q&A pairs are in teach-list)" },
-  alias: ['keyword list'],
-  preferredAliasI18n: { 'zh-CN': 'keyword list', en: 'keyword list' },
+  description: '查看本群的关键词回复（消息里带关键词就回复）', descriptionI18n: { en: "List this group's keyword replies (contains match; teach Q&A pairs are in teach-list)" },
+  alias: ['keyword list', '关键词列表'],
+  preferredAliasI18n: { 'zh-CN': '关键词列表', en: 'keyword list' },
+  menu: 'detail',
   async execute(context) {
     const repository = keywordsForCommand(context.input, context);
     if (typeof repository === 'string') return repository;

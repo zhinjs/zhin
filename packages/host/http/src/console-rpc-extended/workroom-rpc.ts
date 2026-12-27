@@ -1,6 +1,7 @@
 import type { ConsoleRpcExtendedCtx, ExtendedRpcResult } from './contracts.js';
+import { rpcFailure } from '../database-busy.js';
 import {
-  errorMessage, optionalRpcText, optionalRpcTextArray, requiredRpcBoolean, requiredRpcInteger,
+  optionalRpcText, optionalRpcTextArray, requiredRpcBoolean, requiredRpcInteger,
   requiredRpcText, requiredRpcValue,
 } from './rpc-values.js';
 
@@ -25,7 +26,7 @@ export async function mutateWorkroomProfile(
         ctx.authenticatedPrincipal,
       ) };
     } catch (error) {
-      return { error: errorMessage(error) };
+      return rpcFailure(error);
     }
   }
   const principal = ctx.authenticatedPrincipal;
@@ -77,7 +78,7 @@ export async function mutateWorkroomProfile(
         }), principal) }
       : { data: await control.publishProfile(Object.freeze(common), principal) };
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }
 
@@ -111,6 +112,6 @@ export async function mutateWorkroomKnowledge(
     if (!Array.isArray(data.entries)) throw new Error('entries is invalid');
     return { data: await control.publish(Object.freeze({ ...common, entries: structuredClone(data.entries) }), principal) };
   } catch (error) {
-    return { error: errorMessage(error) };
+    return rpcFailure(error);
   }
 }

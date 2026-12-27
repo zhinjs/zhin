@@ -31,14 +31,13 @@
   <a href="https://zhin.js.org/en/">Documentation</a> ·
   <a href="./docs/en/authoring/define-plugin.md">Plugin Authoring</a> ·
   <a href="./docs/en/customer/index.md">Operator Guide</a> ·
-  <a href="https://demo.zhin.dev">Live Demo</a> ·
   <a href="https://console.zhin.dev">Remote Console</a> ·
   <a href="./docs/contributing/development.md">Contributing</a>
 </p>
 
 ---
 
-> **Running a bot without writing code?** Jump to the [Operator & Group Admin Guide](./docs/en/customer/index.md) or try the [Live Demo](https://demo.zhin.dev). Building plugins or adapters in TypeScript? Start right below or browse [Plugin Authoring](./docs/en/authoring/define-plugin.md).
+> **Running a bot without writing code?** Jump to the [Operator & Group Admin Guide](./docs/en/customer/index.md). Building plugins or adapters in TypeScript? Start right below or browse [Plugin Authoring](./docs/en/authoring/define-plugin.md).
 
 ## Start in 10 Lines
 
@@ -60,7 +59,7 @@ command(
 ```
 
 Grow only when you need to:
-- **More commands & platforms** → `npm create zhin-app` (`<10MB` IM core · [Quick start](./docs/en/getting-started/index.md))
+- **More commands & platforms** → `npm create zhin-app` (no AI dependencies · [Quick start](./docs/en/getting-started/index.md))
 - **Add AI** → `npx zhin setup --ai` (paste one API key · [AI overview](./docs/en/ai/index.md))
 - **Manage groups in a browser** → [Remote Console](https://console.zhin.dev) ([Operator guide](./docs/en/customer/index.md))
 
@@ -92,7 +91,7 @@ Zhin.js is a TypeScript framework for **bots that live in chat apps** — commun
 - **One codebase, 20+ platforms.** Adapters translate each platform into one unified message model. One bot can host multiple accounts across multiple platforms simultaneously.
 - **A feature is a file.** Drop a file in `commands/`, `middlewares/`, `components/`, `schedules/`, or `tools/` and it registers automatically — zero wiring boilerplate.
 - **Generation-isolated hot reload.** Save a file and Zhin atomically swaps in a new Generation. In-flight messages finish on the previous version; if new code throws on startup, the previous version keeps serving without downtime.
-- **Small by default (<10MB), AI when you want it.** The IM core needs no LLM dependencies. Add AI agents, tools, 3-layer Markdown memory, and MCP anytime with `npx zhin setup --ai`.
+- **Small by default, AI when you want it.** The `zhin.js` package with its dependencies is under 10MB and needs no LLM libraries. A new project with the CLI, the management gateway and the web components takes about 200MB. Add AI agents, tools, 3-layer Markdown memory, and MCP anytime with `npx zhin setup --ai`.
 - **Browser Console & Server-Driven Blueprints included.** Manage accounts, edit schema-driven forms, replay AI decisions, and trigger emergency stops from [console.zhin.dev](https://console.zhin.dev). Plugins author pure TypeScript `definePageBlueprint` pages (`pages/<name>/index.ts` — zero `.tsx`, zero `esbuild` bundling) that render in Web Console and project into IM cards (`projectBlueprintToImCard`) or CLI TUI panels (`projectBlueprintToCliPanel`).
 
 > Zhin is **not** an in-editor coding agent (like Cursor or Claude Code). Its AI stack is purpose-built for chat platforms, group permissions, and multi-user conversations.
@@ -219,7 +218,15 @@ pnpm install && pnpm dev
 | LINE | `@zhin.js/adapter-line` | NapCat / Milky / Satori | `napcat` / `milky` / `satori` |
 | Email | `@zhin.js/adapter-email` | GitHub | `@zhin.js/adapter-github` |
 
-Each adapter has a maturity tier (Stable / Advanced / Experimental) and its own setup guide: [Adapters overview](./docs/en/adapters/index.md).
+"20+ platforms" means an adapter exists, not that every platform is equally mature. Check the tier before you commit to one:
+
+| Tier | What it means | Adapters |
+|------|---------------|----------|
+| **Stable** | Send and receive are verified continuously in CI | Sandbox (local testing, no real platform) |
+| **Advanced** | Used regularly by the maintainers, with integration tests; verify with your own account before production | QQ Official, ICQQ, OneBot v11, Discord, Telegram, Slack, KOOK, DingTalk, Lark, WeChat MP |
+| **Experimental** | Depends heavily on your deployment; verify it yourself | NapCat, OneBot v12, Milky, Satori, WeCom, WeChat iLink, iPad WeChat, LINE, Email, GitHub, Bilibili comments, Bilibili Live, Juejin comments, Douyin Live |
+
+No real platform has passed the [platform stability certification](./docs/contributing/platform-acceptance.md) yet. Setup guides: [Adapters overview](./docs/en/adapters/index.md). Other boundaries: [Known limitations](./docs/en/operations/limitations.md).
 
 ## Add AI (Optional)
 
@@ -269,7 +276,7 @@ Next: [AI overview](./docs/en/ai/index.md) · [Agent tools, Skills and Prompt Se
 
 | Tier | Install | Adds |
 |------|---------|------|
-| **IM** (default) | `zhin.js` + `@zhin.js/cli` + an adapter; the CLI provides `zhin start` and the management gateway `@zhin.js/gateway`, needed in development and in production | Built-in commands, components, middleware, schedules, hot reload — **<10MB** |
+| **IM** (default) | `zhin.js` + `@zhin.js/cli` + an adapter; the CLI provides `zhin start` and the management gateway `@zhin.js/gateway`, needed in development and in production | Built-in commands, components, middleware, schedules, hot reload — **<10MB** for the `zhin.js` package with its dependencies |
 | **AI** | `npx zhin setup --ai` (installs `@zhin.js/agent` and features) | Agent, sessions, memory, tools, compaction |
 | **Provider** | `@ai-sdk/openai` etc. | Calls to a specific LLM vendor |
 | **MCP** | `@modelcontextprotocol/sdk` | Use tools from external MCP servers |
@@ -354,6 +361,13 @@ All commands: [CLI reference](./docs/en/cli/index.md).
 | [`plugins/`](./plugins) | Official plugins: games, reminders, RSS, calendar, moderation… |
 
 How the layers fit together: [architecture](./docs/en/concepts/architecture.md) · [repo structure](./docs/contributing/repo-structure.md).
+
+## Getting Help
+
+- Choosing between Koishi, NoneBot2, AstrBot and Zhin.js: [How Zhin.js compares](./docs/en/getting-started/comparison.md)
+- Questions and ideas: [GitHub Discussions](https://github.com/zhinjs/zhin/discussions)
+- Bugs: [open an issue](https://github.com/zhinjs/zhin/issues/new/choose) and attach the output of `npx zhin doctor`
+- Vulnerabilities: report privately, see [SECURITY.md](./SECURITY.md)
 
 ## Contributing
 

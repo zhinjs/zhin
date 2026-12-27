@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ import {
 } from '../src/index.js';
 
 async function realpathResolved(path: string): Promise<string> {
-  return realpath(path);
+  return realpathSync(path);
 }
 
 const temporary: string[] = [];
@@ -64,6 +65,61 @@ describe('static Project Graph', () => {
       '@test/child',
       '@test/root',
     ]);
+  });
+
+  it('reads @zhin.js/page and @zhin.js/layout of an old scaffold as the @zhin.js/console its zhin.js brings', async () => {
+    const old = (name: string) => ({
+      directory: name, json: { name: `@zhin.js/${name}`, zhin: { protocol: 1, type: 'feature', entry: './index.js', featureApi: '1.0.0' } },
+    });
+    const root = await project({
+      root: {
+        name: 'old-bot',
+        dependencies: { 'zhin.js': 'workspace:*', '@zhin.js/page': 'workspace:*', '@zhin.js/layout': 'workspace:*', '@test/child': 'workspace:*', '@test/old-child': 'workspace:*' },
+        zhin: {
+          protocol: 1, type: 'plugin', entry: './plugin.ts',
+          features: [{ package: '@zhin.js/page', api: '^1.0.0' }, { package: '@zhin.js/layout', api: '^1.0.0' }],
+          plugins: [{ package: '@test/child', instanceKey: 'child' }, { package: '@test/old-child', instanceKey: 'old-child' }],
+        },
+      },
+      features: [old('page'), old('layout'), {
+        directory: 'console',
+        json: { name: '@zhin.js/console', zhin: { protocol: 1, type: 'feature', featureApi: '1.0.0', providers: { page: { entry: './page.js' }, layout: { entry: './layout.js' } } } },
+      }, {
+        directory: 'core',
+        json: { name: '@zhin.js/core', zhin: { protocol: 1, type: 'plugin', entry: './index.js' } },
+      }, {
+        directory: 'zhin',
+        json: { name: 'zhin.js', dependencies: { '@zhin.js/core': 'workspace:*', '@zhin.js/console': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './index.js' } },
+      }],
+      plugins: [{
+        directory: 'child',
+        json: { name: '@test/child', peerDependencies: { '@zhin.js/console': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@zhin.js/console', feature: 'page' }] } },
+      }, {
+        // Published before the merge, and it does not declare zhin.js.
+        directory: 'old-child',
+        json: { name: '@test/old-child', dependencies: { '@zhin.js/page': 'workspace:*' }, zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@zhin.js/page' }] } },
+      }],
+    });
+    const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
+    expect(graph.root.features.map(item => [item.package.name, item.provider.feature])).toEqual([['@zhin.js/console', 'page'], ['@zhin.js/console', 'layout']]);
+    // One provider for the project and a current plugin: no "Conflicting Feature provider".
+    expect(new Set(graph.root.children.map(child => child.features[0]!.key))).toEqual(new Set([graph.root.features[0]!.key]));
+  });
+
+  it.each([
+    ['no zhin manifest', undefined],
+    ['no such provider', { protocol: 1, type: 'feature', entry: './index.js' }],
+  ])('keeps @zhin.js/page when the installed @zhin.js/console has %s', async (_label, zhin) => {
+    const root = await project({
+      root: {
+        name: 'old-bot', dependencies: { '@zhin.js/page': '*', '@zhin.js/console': '*' },
+        zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts', features: [{ package: '@zhin.js/page' }] },
+      },
+    });
+    await writeJson(join(root, 'node_modules/@zhin.js/page/package.json'), { name: '@zhin.js/page', zhin: { protocol: 1, type: 'feature', entry: './index.js' } });
+    await writeJson(join(root, 'node_modules/@zhin.js/console/package.json'), { name: '@zhin.js/console', version: '3.1.0', ...(zhin ? { zhin } : {}) });
+    const graph = await new ProjectGraphService(await NodePackageResolver.create(root)).inspect(root, await application(root));
+    expect(graph.root.features.map(item => item.package.name)).toEqual(['@zhin.js/page']);
   });
 
   it('omits a disabled root child from the logical tree before module setup', async () => {

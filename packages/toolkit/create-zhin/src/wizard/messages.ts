@@ -10,6 +10,13 @@ export const WIZARD_MESSAGES = {
   "模型支持工具调用？": {"zh-CN": "模型支持工具调用？", "en": "Does this model support tool calling?"},
   "模型支持流式输出？": {"zh-CN": "模型支持流式输出？", "en": "Does this model support streaming?"},
   "模型支持的输入类型：": {"zh-CN": "模型支持的输入类型：", "en": "Supported model inputs:"},
+  "自定义触发/安全/MCP? (y/N)": {"zh-CN": "自定义触发/安全/MCP? (y/N)", "en": "Customize triggers / safety / MCP? (y/N)"},
+  "连通性检测通过": {"zh-CN": "连通性检测通过", "en": "Connectivity check passed"},
+  "连通性检测未通过": {"zh-CN": "连通性检测未通过", "en": "Connectivity check failed"},
+  "连通性检测失败，如何继续？": {"zh-CN": "连通性检测失败，如何继续？", "en": "Connectivity check failed. How would you like to proceed?"},
+  "继续保存配置（稍后排查）": {"zh-CN": "继续保存配置（稍后排查）", "en": "Continue and save config (troubleshoot later)"},
+  "重新输入并重试": {"zh-CN": "重新输入并重试", "en": "Re-enter and retry"},
+  "已跳过连通性检测；将在 .env 中写入占位符": {"zh-CN": "已跳过连通性检测；将在 .env 中写入占位符", "en": "Skipped connectivity check; will write placeholder to .env:"},
 
   "IMAP 服务器:": {
     "zh-CN": "IMAP 服务器:",
@@ -123,9 +130,25 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "GitHub gh CLI: 运行 gh auth login 完成认证",
     "en": "GitHub gh CLI: run gh auth login to authenticate"
   },
-  "已选适配器需要 database：脚手架将自动配置 SQLite": {
-    "zh-CN": "已选适配器需要 database：脚手架将自动配置 SQLite",
-    "en": "Selected adapters require database; the scaffold will configure SQLite automatically"
+  "项目正在使用数据库 {v0}，继续使用？（换库后看不到原来的数据）": {
+    "zh-CN": "项目正在使用数据库 {v0}，继续使用？（换库后看不到原来的数据）",
+    "en": "The project uses the database {v0}. Keep it? (Another database does not contain the existing data)"
+  },
+  "  ✓ 已保留现有的 ai 配置": {
+    "zh-CN": "  ✓ 已保留现有的 ai 配置",
+    "en": "  ✓ Kept the existing ai configuration"
+  },
+  "启动前在 .env 中填写：{v0}": {
+    "zh-CN": "启动前在 .env 中填写：{v0}",
+    "en": "Fill these in .env before starting: {v0}"
+  },
+  "  已有 {v0} 配置，保持不变": {
+    "zh-CN": "  已有 {v0} 配置，保持不变",
+    "en": "  {v0} is already configured; left unchanged"
+  },
+  "已选适配器需要 database：没有配置时使用默认的 SQLite": {
+    "zh-CN": "已选适配器需要 database：没有配置时使用默认的 SQLite",
+    "en": "Selected adapters require database; the default SQLite is used if none is configured"
   },
   "OpenAI (GPT-4o, 推荐)": {
     "zh-CN": "OpenAI (GPT-4o, 推荐)",
@@ -187,9 +210,9 @@ export const WIZARD_MESSAGES = {
     "zh-CN": "  启用后将自动写入 package.json：@zhin.js/agent、zod、ai、所选 @ai-sdk/*（启用 memory MCP 时另加 @modelcontextprotocol/sdk）。",
     "en": "  Enabling AI adds @zhin.js/agent, zod, ai and the selected @ai-sdk/* to package.json (plus @modelcontextprotocol/sdk for memory MCP)."
   },
-  "  会话持久化默认开启，将自动配置 SQLite 数据库（若尚未选择）。": {
-    "zh-CN": "  会话持久化默认开启，将自动配置 SQLite 数据库（若尚未选择）。",
-    "en": "  Session persistence is enabled by default; SQLite is configured automatically if no database was selected."
+  "  会话持久化默认开启；没有配置数据库时使用默认的 SQLite。": {
+    "zh-CN": "  会话持久化默认开启；没有配置数据库时使用默认的 SQLite。",
+    "en": "  Session persistence is enabled by default; the default SQLite is used if no database is configured."
   },
   "是否启用 AI 智能体？（大模型对话 + 工具调用）": {
     "zh-CN": "是否启用 AI 智能体？（大模型对话 + 工具调用）",
@@ -1726,6 +1749,18 @@ export const WIZARD_MESSAGES = {
   "或访问: https://pnpm.io/installation": {
     "zh-CN": "或访问: https://pnpm.io/installation",
     "en": "Or visit: https://pnpm.io/installation"
+  },
+  "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...": {
+    "zh-CN": "新版本正在发布到 npm，还差 {v0}。通常几分钟内完成，正在等待，完成后会自动继续安装...",
+    "en": "A new release is being published to npm; still missing: {v0}. This usually takes a few minutes; the install continues by itself once it is complete..."
+  },
+  "等了很久，npm 上仍没有 {v0} 的新版本，这次发布可能中断了。下面的安装如果失败，请稍后重试。": {
+    "zh-CN": "等了很久，npm 上仍没有 {v0} 的新版本，这次发布可能中断了。下面的安装如果失败，请稍后重试。",
+    "en": "npm still has no new version of {v0}; the release may have been interrupted. If the install below fails, try again later."
+  },
+  "刚发布的版本可能还没同步完，{v0} 秒后重试安装...": {
+    "zh-CN": "刚发布的版本可能还没同步完，{v0} 秒后重试安装...",
+    "en": "The new release may not have reached every npm server yet; retrying the install in {v0} seconds..."
   },
   "执行: pnpm install": {
     "zh-CN": "执行: pnpm install",

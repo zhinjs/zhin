@@ -66,11 +66,61 @@ export interface AccountListRow {
   readonly status: string;
 }
 
+interface ScopedPurposeSlice {
+  readonly chat?: string;
+  readonly chatFallbacks?: readonly string[];
+  readonly perception?: { readonly profile: string; readonly fallbacks?: readonly string[] };
+}
+
+interface AmbientPurposeSlice {
+  readonly profile?: string;
+  readonly fallbacks?: readonly string[];
+  readonly compare?: string;
+  readonly minConfidence?: number;
+  readonly mode?: 'active' | 'shadow';
+}
+
+interface DecisionPurposeSlice {
+  readonly profile?: string;
+  readonly mode?: string;
+  readonly minConfidence?: number;
+}
+
+interface PurposesViewSlice {
+  readonly defaults?: ScopedPurposeSlice & {
+    readonly summary?: string;
+    readonly summaryFallbacks?: readonly string[];
+    readonly image?: string;
+    readonly ambient?: string;
+    readonly ambientFallbacks?: readonly string[];
+  };
+  readonly ambient?: AmbientPurposeSlice;
+  readonly decisions?: Readonly<Record<string, DecisionPurposeSlice | undefined>>;
+  readonly agents?: Readonly<Record<string, string>>;
+  readonly agentFallbacks?: Readonly<Record<string, readonly string[]>>;
+  readonly adapters?: Readonly<Record<string, ScopedPurposeSlice>>;
+  readonly endpoints?: Readonly<Record<string, ScopedPurposeSlice>>;
+  readonly scenes?: Readonly<Record<string, Pick<ScopedPurposeSlice, 'chat' | 'chatFallbacks'>>>;
+}
+
 interface InferenceViewSlice {
   readonly services?: Readonly<Record<string, { readonly label?: string }>>;
   readonly accounts?: Readonly<Record<string, { readonly id: string; readonly label?: string; readonly serviceId: string;
     readonly authentication?: { readonly method?: string; readonly source?: string } }>>;
+  readonly profiles?: Readonly<Record<string, { readonly id: string; readonly label?: string; readonly accountId: string; readonly model: string }>>;
   readonly statuses?: Readonly<Record<string, { readonly status?: string; readonly environment?: 'present' | 'missing' }>>;
+  readonly purposes?: PurposesViewSlice;
+}
+
+/** One active model-purpose binding as `zhin ai purposes [list]` shows it. */
+export interface PurposeListRow {
+  readonly purpose: string;
+  readonly label: string;
+  readonly profileId?: string;
+  readonly model?: string;
+  readonly fallbacks: readonly string[];
+  readonly fallbackProfileIds?: readonly string[];
+  readonly note?: string;
 }
 
 /** Variable names an `env://NAME` source or the `${NAME}` / `${NAME:-…}` references in an expression read. */
@@ -128,6 +178,132 @@ export async function runAccountList(input: Readonly<{ client: HostHttpConfig; j
     output.log(`  认证：${row.method}${row.env.length ? `，读取环境变量 ${row.env.join(', ')}` : ''}`);
     output.log(`  状态：${statusText(row.status)}`);
   }
+  return true;
+}
+
+function resolveProfileDisplay(view: InferenceViewSlice, profileId: string): string {
+  const profile = view.profiles?.[profileId];
+  if (!profile) return profileId;
+  const account = view.accounts?.[profile.accountId];
+  const service = account ? view.services?.[account.serviceId] : undefined;
+  const serviceLabel = service?.label?.trim();
+  return serviceLabel ? `${serviceLabel} · ${profile.model}` : profile.model;
+}
+
+/** Flattens the instance's `purposes` policy into human-readable rows. */
+export function purposeRows(view: InferenceViewSlice): PurposeListRow[] {
+  const purposes = view.purposes;
+  if (!purposes) return [];
+  const rows: PurposeListRow[] = [];
+  const push = (
+    purpose: string,
+    label: string,
+    profileId: string | undefined,
+    fallbackIds: readonly string[] | undefined,
+    note?: string,
+  ): void => {
+    const cleanFallbacks = (fallbackIds ?? []).filter(Boolean);
+    rows.push({
+      purpose,
+      label,
+      ...(profileId ? { profileId, model: resolveProfileDisplay(view, profileId) } : {}),
+      fallbacks: cleanFallbacks.map(id => resolveProfileDisplay(view, id)),
+      ...(cleanFallbacks.length ? { fallbackProfileIds: cleanFallbacks } : {}),
+      ...(note ? { note } : {}),
+    });
+  };
+
+  const defaults = purposes.defaults;
+  if (defaults?.chat || defaults?.chatFallbacks?.length) {
+    push('defaults.chat', '默认聊天', defaults.chat, defaults.chatFallbacks);
+  }
+  if (defaults?.summary || defaults?.summaryFallbacks?.length) {
+    push('defaults.summary', '摘要', defaults.summary, defaults.summaryFallbacks);
+  }
+  if (defaults?.perception?.profile || defaults?.perception?.fallbacks?.length) {
+    push('defaults.perception', '识图', defaults.perception.profile, defaults.perception.fallbacks);
+  }
+  if (defaults?.image) {
+    push('defaults.image', '生图', defaults.image, undefined);
+  }
+  if (purposes.ambient) {
+    const notes: string[] = [];
+    if (purposes.ambient.mode) notes.push(`模式 ${purposes.ambient.mode}`);
+    if (purposes.ambient.minConfidence !== undefined) notes.push(`门槛 ${purposes.ambient.minConfidence}`);
+    if (!purposes.ambient.profile) notes.push('跟随默认聊天');
+    if (purposes.ambient.compare) notes.push(`对照 ${resolveProfileDisplay(view, purposes.ambient.compare)}`);
+    push('ambient', '插话判断', purposes.ambient.profile, purposes.ambient.fallbacks, notes.join('，') || undefined);
+  } else if (defaults?.ambient || defaults?.ambientFallbacks?.length) {
+    push('defaults.ambient', '旁听（旧）', defaults.ambient, defaults.ambientFallbacks);
+  }
+
+  for (const task of Object.keys(purposes.decisions ?? {}).sort()) {
+    const decision = purposes.decisions?.[task];
+    if (!decision) continue;
+    const notes: string[] = [];
+    if (decision.mode) notes.push(`模式 ${decision.mode}`);
+    if (decision.minConfidence !== undefined) notes.push(`门槛 ${decision.minConfidence}`);
+    push(`decisions.${task}`, `决策 · ${task}`, decision.profile, undefined, notes.join('，') || undefined);
+  }
+
+  for (const agent of Object.keys(purposes.agents ?? {}).sort()) {
+    const profileId = purposes.agents?.[agent];
+    if (!profileId) continue;
+    push(`agents.${agent}`, `Agent · ${agent}`, profileId, purposes.agentFallbacks?.[agent]);
+  }
+
+  const pushScoped = (scope: 'adapters' | 'endpoints', scopeLabel: string, map: Readonly<Record<string, ScopedPurposeSlice>> | undefined) => {
+    for (const key of Object.keys(map ?? {}).sort()) {
+      const entry = map?.[key];
+      if (!entry) continue;
+      if (entry.chat || entry.chatFallbacks?.length) {
+        push(`${scope}.${key}.chat`, `${scopeLabel} · ${key}（聊天）`, entry.chat, entry.chatFallbacks);
+      }
+      if (entry.perception?.profile || entry.perception?.fallbacks?.length) {
+        push(`${scope}.${key}.perception`, `${scopeLabel} · ${key}（识图）`, entry.perception.profile, entry.perception.fallbacks);
+      }
+    }
+  };
+  pushScoped('adapters', '适配器', purposes.adapters);
+  pushScoped('endpoints', '端点', purposes.endpoints);
+
+  for (const key of Object.keys(purposes.scenes ?? {}).sort()) {
+    const entry = purposes.scenes?.[key];
+    if (!entry) continue;
+    if (entry.chat || entry.chatFallbacks?.length) {
+      push(`scenes.${key}.chat`, `场景 · ${key}（聊天）`, entry.chat, entry.chatFallbacks);
+    }
+  }
+
+  return rows;
+}
+
+export function formatPurposeList(rows: readonly PurposeListRow[]): string {
+  if (!rows.length) return '当前未配置任何模型用途绑定。请在 Console「模型 → 用途」中配置。';
+  const lines = [
+    '| 用途 | 主模型 | 备用模型 | 说明 |',
+    '|---|---|---|---|',
+  ];
+  for (const row of rows) {
+    const model = row.model ?? '-';
+    const fallbacks = row.fallbacks.length ? row.fallbacks.join(' → ') : '-';
+    const note = row.note ?? '-';
+    lines.push(`| ${row.label} (${row.purpose}) | ${model} | ${fallbacks} | ${note} |`);
+  }
+  return lines.join('\n');
+}
+
+export async function runPurposeList(input: Readonly<{ client: HostHttpConfig; json?: boolean; output?: AiOutput }>): Promise<boolean> {
+  const output = input.output ?? processOutput;
+  const root = { ...input.client, baseUrl: input.client.baseUrl.replace(/\/agent\/inference$/u, '') };
+  const viewed = await hostGet<InferenceViewSlice>(root, '/agent/inference');
+  if (!viewed.ok || !viewed.data) { fail(output, viewed); return false; }
+  const rows = purposeRows(viewed.data);
+  if (input.json) {
+    output.log(JSON.stringify(rows, null, 2));
+    return true;
+  }
+  output.log(formatPurposeList(rows));
   return true;
 }
 
@@ -487,7 +663,23 @@ function createAccountCommand(): Command {
 }
 
 function createPurposesCommand(): Command {
-  const purposesCommand = new Command('purposes').description('模型用途（本机）');
+  const purposesCommand = new Command('purposes')
+    .description('模型用途（本机）：查看当前用途与主备模型绑定，或回退迁移')
+    .option('--json', '以 JSON 输出')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { json?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runPurposeList({ client, json: options.json });
+    });
+
+  purposesCommand.command('list')
+    .description('列出当前生效的模型用途、主模型与备用模型链')
+    .option('--json', '以 JSON 输出')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { json?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runPurposeList({ client, json: options.json });
+    });
 
   purposesCommand.command('revert')
     .description('回退一次配置迁移：ambient-judge 把插话判断恢复为迁移前的旧写法（降级到旧版本前运行）')

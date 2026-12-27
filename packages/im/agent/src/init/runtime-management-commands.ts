@@ -36,7 +36,7 @@
  * `dispatch_lease_rejected` 拒绝（这是第 85 批的行为变化）。
  */
 import { defineCommand, UserFacingError, type CommandContext, type CommandDefinition } from '@zhin.js/core/feature/command';
-import type { Message } from '@zhin.js/core/runtime';
+import { literalText, type Message } from '@zhin.js/core/runtime';
 import type { InferenceClient } from '@zhin.js/ai/provider';
 import type { Locale, SnapshotLease } from '@zhin.js/kernel';
 import { managementMessages as t } from './management-messages.js';
@@ -298,12 +298,13 @@ export function createRuntimeManagementCommands(host: RuntimeManagementCommandHo
         execute: command => open('tree', command, async operation => {
           const index = command.params.index;
           if (typeof index === 'number') {
-            return withModelScope(operation, () => jumpSessionTree(agent(), operation.sessionKey, index, command.locale));
+            return literalText(await withModelScope(operation, () => jumpSessionTree(agent(), operation.sessionKey, index, command.locale)));
           }
           const tree = command.formatCommand('tree');
           const fork = command.formatCommand('fork');
-          return listSessionTree(agent(), operation.sessionKey, { locale: command.locale,
-            ...(tree !== undefined && fork !== undefined ? { references: { tree, fork } } : {}) });
+          // Branch points preview chat messages.
+          return literalText(await listSessionTree(agent(), operation.sessionKey, { locale: command.locale,
+            ...(tree !== undefined && fork !== undefined ? { references: { tree, fork } } : {}) }));
         }),
       }),
     },
@@ -312,9 +313,9 @@ export function createRuntimeManagementCommands(host: RuntimeManagementCommandHo
       definition: define({
         ...described('fork'), permit: [RUNTIME_MANAGEMENT_PERMIT], options: {},
         params: { index: { type: 'integer', min: 1, description: '分支点编号', descriptionI18n: { en: 'Branch point number' } } },
-        execute: command => open('fork', command, operation =>
+        execute: command => open('fork', command, async operation =>
           // `index` is a required `integer` param: the command module parses it before `execute` runs.
-          withModelScope(operation, () => jumpSessionTree(agent(), operation.sessionKey, command.params.index as number, command.locale))),
+          literalText(await withModelScope(operation, () => jumpSessionTree(agent(), operation.sessionKey, command.params.index as number, command.locale)))),
       }),
     },
     {
@@ -381,10 +382,11 @@ function memoryCommands(runtime: SemanticMemoryRuntime): RuntimeManagementComman
           }
           const entries = await runtime.list({ ...scope, limit: MEMORY_LIST_LIMIT }, command.signal);
           if (entries.length === 0) return t(command.locale)('noMemory');
-          return [t(command.locale)('memories', { count: entries.length })]
+          // Memory content and the target come from chat.
+          return literalText([t(command.locale)('memories', { count: entries.length })]
             .concat(entries.map((entry, index) => `${index + 1}. ${entry.key}: ${entry.content}  [id ${entry.id}]`))
             .concat(t(command.locale)('forgetHint', { command: forgetCommand(command) }))
-            .join('\n');
+            .join('\n'));
         },
       }),
     },
@@ -401,7 +403,7 @@ function memoryCommands(runtime: SemanticMemoryRuntime): RuntimeManagementComman
           const matches = target.toLowerCase() === 'all'
             ? entries
             : entries.filter(entry => entry.id === target || entry.key === target);
-          if (matches.length === 0) return t(command.locale)('noMatch', { target });
+          if (matches.length === 0) return literalText(t(command.locale)('noMatch', { target }));
           for (const entry of matches) await runtime.delete(entry.id, command.signal);
           // A count only (also in a group): the forgotten entries are never echoed.
           return t(command.locale)('forgotten', { count: matches.length });

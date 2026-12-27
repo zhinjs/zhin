@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/plugin-60s",
-  "version": "1.1.41",
+  "version": "1.1.45",
   "description": "Daily news, weather, trending lists, quotes and more — 17 tools for commands and the AI.",
   "keywords": [
     "zhin.js",
@@ -43,6 +43,8 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@zhin.js/components": "workspace:*",
+    "@zhin.js/jsx": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "zod": "^4.6.7"
@@ -104,7 +106,7 @@
     "metadata": {
       "displayName": "60s API",
       "displayNameI18n": {
-        "zh-CN": "60 秒 API",
+        "zh-CN": "每日资讯",
         "en": "60s API"
       },
       "descriptionI18n": {

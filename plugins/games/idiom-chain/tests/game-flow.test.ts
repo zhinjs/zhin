@@ -26,7 +26,7 @@ describe('idiom-chain game-flow (plugin=null)', () => {
     expect(Array.isArray(reply)).toBe(true);
   });
 
-  it('格式不合规（非四字）只提示不扣失误', async () => {
+  it('非四字的话是普通聊天：不回复、不扣失误', async () => {
     const message = smokeGameMessage();
     await startGame(services, message as never);
     const ch = channelKey(message as never);
@@ -34,7 +34,7 @@ describe('idiom-chain game-flow (plugin=null)', () => {
 
     const reply = await processIdiomText(services, message as never, '好的');
 
-    expect(reply).toMatch(/不算失误/);
+    expect(reply).toBeNull();
     const after = (await services.getById(before.id))!;
     expect(after.wrong_count).toBe(0);
     expect(after.status).toBe('active');

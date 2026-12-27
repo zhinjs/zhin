@@ -96,6 +96,7 @@ export * from './feature/index.js';
 
 // ── Errors ──
 export { ZhinError } from './errors.js';
+export * from './plugin-failure.js';
 
 // ── Schedule engine ──
 export {

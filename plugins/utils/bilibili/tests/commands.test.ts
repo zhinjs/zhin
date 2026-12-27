@@ -30,7 +30,9 @@ describe('@zhin.js/plugin-bilibili commands', () => {
     expect((await getBiliSubs(h.db)!.select())[0]).toMatchObject({ locale: 'en' });
     h.client.liveStatus.set('1', live('1', 1, 2000));
     await h.watcher.tick();
-    expect(h.pushes[0]?.content).toContain('[Live] UP1 is streaming!');
+    const pushContent = h.pushes[0]?.content;
+    const pushText = typeof pushContent === 'string' ? pushContent : String(pushContent?.data.text ?? '');
+    expect(pushText).toContain('[Live] UP1 is streaming!');
   });
 
   it('brands every command', () => {
@@ -124,7 +126,9 @@ describe('@zhin.js/plugin-bilibili commands', () => {
     expect(String(await unsubCommand.execute({ ...priv, params: { uid: '1' } }))).toContain('已取消订阅');
 
     const member = commandContext(h.runtime, {}, biliMessage('group', '10001', null));
-    expect(String(await liveCommand.execute({ ...member, params: { room: 'https://live.bilibili.com/100' } }))).toContain('的直播间 100');
+    const liveReply = await liveCommand.execute({ ...member, params: { room: 'https://live.bilibili.com/100' } }) as { type: string; data: { text: string } };
+    expect(liveReply.type).toBe('html');
+    expect(liveReply.data.text).toContain('的直播间 100');
   });
 
   it('validates input, limits and unknown users', async () => {
@@ -154,9 +158,13 @@ describe('@zhin.js/plugin-bilibili commands', () => {
     const h = harness();
     h.client.liveStatus.set('1', live('1', 1, Math.floor(h.clock.now / 1000)));
     const ctx = commandContext(h.runtime);
-    const reply = String(await liveCommand.execute({ ...ctx, params: { room: 'https://live.bilibili.com/100' } }));
-    expect(reply).toContain('UP1 的直播间 100：直播中');
-    expect(reply).toContain('https://live.bilibili.com/100');
+    const reply = await liveCommand.execute({ ...ctx, params: { room: 'https://live.bilibili.com/100' } }) as { type: string; data: { html: string; text: string; width: number; fileName: string } };
+    expect(reply.type).toBe('html');
+    expect(reply.data.width).toBe(480);
+    expect(reply.data.fileName).toBe('bili-live.png');
+    expect(reply.data.text).toContain('UP1 的直播间 100：直播中');
+    expect(reply.data.text).toContain('https://live.bilibili.com/100');
+    expect(reply.data.html).toContain('房间');
     expect(String(await liveCommand.execute({ ...ctx, params: { room: 'x' } }))).toContain('请提供直播间号');
     h.client.room = new BiliApiError('not_found', '未找到', 1);
     expect(String(await liveCommand.execute({ ...ctx, params: { room: '5' } }))).toContain('直播间 5 不存在');

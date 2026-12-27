@@ -414,6 +414,7 @@ export function getAIDependencies(ai?: AISetupConfig): Record<string, string> {
 
 /**
  * AI 会话持久化默认开启时，若用户未选数据库则自动补 SQLite（零配置、与 inbox 一致）。
+ * 只用于新建项目：已有项目没写 `database` 时数据在 `.zhin/data.sqlite`，补别的文件等于换库。
  * `-y` Stable 路径 intentionally 无数据库，与 examples/minimal-bot 对齐，此处跳过。
  */
 export function ensureDatabaseForAI(options: InitOptions): void {
@@ -432,7 +433,7 @@ export function ensureDatabaseForAI(options: InitOptions): void {
 }
 
 /**
- * 所选适配器（如 GitHub）需要 database 时自动补 SQLite。
+ * 所选适配器（如 GitHub）需要 database 时自动补 SQLite。只用于新建项目，原因同 {@link ensureDatabaseForAI}。
  */
 export function ensureDatabaseForAdapters(options: InitOptions): void {
   if (options.yes) return;

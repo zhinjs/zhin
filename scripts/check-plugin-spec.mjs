@@ -7,6 +7,8 @@
  * - 检查插件是否有测试文件
  * - 检查 plugins/ 下公开插件的市场元数据（zhin.metadata 的 descriptionI18n / category、
  *   author、有信息量的 keywords），插件市场直接展示这些字段
+ * - plugins/ 下的插件必须在 plugin.ts 里明确声明 messageTemplates：回复里常带用户输入或外部接口的文字，
+ *   默认会按消息模板展开（docs/reference/message-templates.md）
  * - 官方插件页面的 UI 门禁（ADR 0063 D19）：zhin plugin check 第 1–6 条，门禁名单
  *   scripts/plugin-ui-gate.json 中 gated 的插件违规即失败，pending 的只出报告；摘要列出所有豁免
  */
@@ -118,6 +120,11 @@ function checkPlugin(pluginPath, pluginName) {
     }
   }
 
+  if (packageJson.zhin?.type === 'plugin' && relativePath.startsWith('plugins')) {
+    const issue = messageTemplatesIssue(pluginPath);
+    if (issue) violations.push({ plugin: relativePath, issue });
+  }
+
   // 检查是否有 main 或 exports 字段
   if (!packageJson.main && !packageJson.exports) {
     violations.push({
@@ -170,6 +177,19 @@ function checkPlugin(pluginPath, pluginName) {
       issue: 'Missing README.md',
     });
   }
+}
+
+/**
+ * 官方插件要明确选择回复是否按消息模板展开；`defineGamePlugin()` 已统一声明为 false。
+ * @param {string} pluginPath
+ * @returns {string | undefined}
+ */
+function messageTemplatesIssue(pluginPath) {
+  const entry = path.join(pluginPath, 'plugin.ts');
+  const source = fs.existsSync(entry) ? fs.readFileSync(entry, 'utf8') : '';
+  if (/^\s*messageTemplates: (?:true|false),/mu.test(source) || /\bdefineGamePlugin\s*[<(]/u.test(source)) return undefined;
+  return 'plugin.ts must declare messageTemplates: use `messageTemplates: false` so replies are sent as written, '
+    + 'or `true` if the plugin sends operator-written templates and wraps every quoted user/external text in untrustedContent()';
 }
 
 /** Release bot accounts that must never appear as a package author. */

@@ -83,6 +83,7 @@ export class NodeIsolatedPluginRuntime implements IsolatedPluginRuntimePort {
       const descriptor = await instance.requestAbortable<{
         name: string;
         metadata?: PluginMetadata;
+        messageTemplates?: boolean;
       }>('prepare', {
         ...request,
         ...(request.entry !== undefined ? { entry: pathToFileURL(request.entry).href } : {}),

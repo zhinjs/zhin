@@ -51,7 +51,7 @@ import type { HttpHost } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger, truncatePreview } from '@zhin.js/logger';
 import type { OutboundMediaFetcher } from '@zhin.js/core';
 import type { CapabilityId } from 'zhin.js';
-import { collectOutboundImageSizes, formatOutboundMessages } from './outbound.js';
+import { collectOutboundImageSizes, extractSuggestPrompts, formatOutboundMessages } from './outbound.js';
 import { QqActiveMessageGate, QqPassiveReplyLedger } from './passive-reply.js';
 import { sendQqMessages } from './qq-send.js';
 import { QqSentMessageIds } from './reaction.js';
@@ -81,6 +81,7 @@ import {
 import {
   bindQqBotSideEvents,
   receiveQqSideEvent,
+  syncQqGroupStatusFromNotice,
   type QqSideEventCaller,
 } from './side-event-dispatch.js';
 
@@ -233,6 +234,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
     // 拿不到 URL/尺寸的媒体降级为独立消息先发
     const operation = createEndpointOperation({ signal });
     const messages = formatOutboundMessages(payload, { imageSizes: await operation.prepare(() => collectOutboundImageSizes(payload, { signal, ...(this.#options.fetchMedia ? { fetchMedia: this.#options.fetchMedia } : {}) })) });
+    const suggestPrompt = extractSuggestPrompts(payload);
     const body = messages[messages.length - 1]!;
     const kind = qqOutboundKind(conversation);
     const bot = this.#requireBot();
@@ -243,7 +245,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
         ledger: this.#passiveReplies,
         activeGate: this.#activeGate,
         log: fields => this.#logger.warn(formatCompact(fields)),
-      }, { conversation, messages, signal });
+      }, { conversation, messages, ...(suggestPrompt ? { suggestPrompt } : {}), signal });
     } catch (error) {
       const { failure, diagnostic } = qqDeliveryFailure(error);
       this.#logger.warn(formatCompact(diagnostic));
@@ -372,6 +374,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
     bindQqBotSideEvents(bot, (eventName, raw) => {
       void this[endpointSpec].events.run(() => {
         if (this.#connection === undefined) return;
+        syncQqGroupStatusFromNotice(eventName, raw, this.#passiveReplies, this.#activeGate);
         this.#emitPlatformEvent(eventName, raw);
         if (this.admitInteraction(raw)) return;
         receiveQqSideEvent(
@@ -541,6 +544,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
     // 拿不到 URL/尺寸的媒体降级为独立消息先发
     const operation = createEndpointOperation({ signal });
     const messages = formatOutboundMessages(payload, { imageSizes: await operation.prepare(() => collectOutboundImageSizes(payload, { signal, ...(this.#options.fetchMedia ? { fetchMedia: this.#options.fetchMedia } : {}) })) });
+    const suggestPrompt = extractSuggestPrompts(payload);
     const body = messages[messages.length - 1]!;
     const kind = qqOutboundKind(conversation);
     const bot = this.#requireBot();
@@ -551,7 +555,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
         ledger: this.#passiveReplies,
         activeGate: this.#activeGate,
         log: fields => this.#logger.warn(formatCompact(fields)),
-      }, { conversation, messages, signal });
+      }, { conversation, messages, ...(suggestPrompt ? { suggestPrompt } : {}), signal });
     } catch (error) {
       const { failure, diagnostic } = qqDeliveryFailure(error);
       this.#logger.warn(formatCompact(diagnostic));
@@ -679,6 +683,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
     bindQqBotSideEvents(bot, (eventName, raw) => {
       void this[endpointSpec].events.run(() => {
         if (this.#connection === undefined) return;
+        syncQqGroupStatusFromNotice(eventName, raw, this.#passiveReplies, this.#activeGate);
         this.#emitPlatformEvent(eventName, raw);
         if (this.admitInteraction(raw)) return;
         receiveQqSideEvent(

@@ -20,13 +20,30 @@ export interface EndpointConfigureContext {
   readonly locale?: Locale;
   envVars: Record<string, string>;
   markRequiresDatabase: () => void;
+  /** `-y`: ask nothing. Questions take their default; credentials stay empty in `.env`, to be filled in later. */
+  readonly acceptDefaults?: boolean;
+}
+
+interface Question { readonly name: string; readonly default?: unknown }
+
+/** Asks the questions of one step, or answers them with their defaults under `-y`. */
+async function ask(ctx: EndpointConfigureContext, questions: readonly (Question & Record<string, unknown>)[]): Promise<Record<string, any>> {
+  if (ctx.acceptDefaults) return Object.fromEntries(questions.map(question => [question.name, question.default ?? '']));
+  return inquirer.prompt(questions as never);
+}
+
+/** An identifier the configuration needs as a literal: under `-y` an `${ENV}` reference to fill in. */
+function identifier(ctx: EndpointConfigureContext, value: string, envKey: string): string {
+  if (!ctx.acceptDefaults) return value.trim();
+  ctx.envVars[envKey] = '';
+  return `\${${envKey}}`;
 }
 
 export async function configureTelegramEndpoint(ctx: EndpointConfigureContext): Promise<Record<string, unknown>> {
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('telegram')));
 
-  const { endpointId } = await inquirer.prompt([
+  const { endpointId } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -36,7 +53,7 @@ export async function configureTelegramEndpoint(ctx: EndpointConfigureContext): 
     },
   ]);
 
-  const { token } = await inquirer.prompt([
+  const { token } = await ask(ctx, [
     {
       type: 'password',
       name: 'token',
@@ -46,7 +63,7 @@ export async function configureTelegramEndpoint(ctx: EndpointConfigureContext): 
   ]);
   ctx.envVars.TELEGRAM_TOKEN = token;
 
-  const { transport } = await inquirer.prompt([
+  const { transport } = await ask(ctx, [
     {
       type: 'select',
       name: 'transport',
@@ -77,7 +94,7 @@ export async function configureTelegramEndpoint(ctx: EndpointConfigureContext): 
     console.log(chalk.gray(wizardText(locale, "     • Endpoint 进程需绑定可被 Telegram 访问的 HTTPS 域名（有效 TLS 证书）")));
     console.log(chalk.gray(wizardText(locale, "     • Webhook 由内置 HTTP Host（zhin start）承接，防火墙/反向代理需放行 http 端口")));
 
-    const webhook = await inquirer.prompt([
+    const webhook = await ask(ctx, [
       {
         type: 'input',
         name: 'domain',
@@ -111,7 +128,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('github')));
   ctx.markRequiresDatabase();
 
-  const { endpointId } = await inquirer.prompt([
+  const { endpointId } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -121,7 +138,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
     },
   ]);
 
-  const { authMode } = await inquirer.prompt([
+  const { authMode } = await ask(ctx, [
     {
       type: 'select',
       name: 'authMode',
@@ -149,7 +166,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
   if (authMode === 'github_app') {
     console.log(chalk.gray(wizardText(locale, "     在 github.com/settings/apps 创建 App，记录 App ID 并下载 .pem 私钥")));
 
-    const appConfig = await inquirer.prompt([
+    const appConfig = await ask(ctx, [
       {
         type: 'input',
         name: 'app_id',
@@ -172,7 +189,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
     console.log(chalk.gray(wizardText(locale, "     请确保已执行 gh auth login，且 gh 在 PATH 中")));
   }
 
-  const { eventsMode } = await inquirer.prompt([
+  const { eventsMode } = await ask(ctx, [
     {
       type: 'select',
       name: 'eventsMode',
@@ -197,7 +214,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
     console.log(chalk.gray(wizardText(locale, "     • Webhook 由内置 HTTP Host（zhin start 的 http 配置）承接")));
     console.log(chalk.gray(wizardText(locale, "     • GitHub App Webhook URL 填 https://<你的域名>/github/webhook")));
 
-    const webhook = await inquirer.prompt([
+    const webhook = await ask(ctx, [
       {
         type: 'password',
         name: 'webhook_secret',
@@ -216,7 +233,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
     endpointConfig.webhook_secret = '${GITHUB_WEBHOOK_SECRET}';
     sharedConfig.webhook_path = webhook.webhook_path.trim();
   } else {
-    const { poll_interval } = await inquirer.prompt([
+    const { poll_interval } = await ask(ctx, [
       {
         type: 'input',
         name: 'poll_interval',
@@ -232,7 +249,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
     sharedConfig.poll_interval = parseInt(poll_interval, 10);
   }
 
-  const { enableMcp } = await inquirer.prompt([
+  const { enableMcp } = await ask(ctx, [
     {
       type: 'confirm',
       name: 'enableMcp',
@@ -242,7 +259,7 @@ export async function configureGitHubEndpoint(ctx: EndpointConfigureContext): Pr
   ]);
 
   if (enableMcp) {
-    const { pat } = await inquirer.prompt([
+    const { pat } = await ask(ctx, [
       {
         type: 'password',
         name: 'pat',
@@ -260,7 +277,7 @@ export async function configureOneBot11Bot(ctx: EndpointConfigureContext): Promi
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('onebot11')));
 
-  const { connection } = await inquirer.prompt([
+  const { connection } = await ask(ctx, [
     {
       type: 'select',
       name: 'connection',
@@ -273,7 +290,7 @@ export async function configureOneBot11Bot(ctx: EndpointConfigureContext): Promi
     },
   ]);
 
-  const { endpointId } = await inquirer.prompt([
+  const { endpointId } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -289,7 +306,7 @@ export async function configureOneBot11Bot(ctx: EndpointConfigureContext): Promi
   };
 
   if (connection === 'ws') {
-    const { url } = await inquirer.prompt([
+    const { url } = await ask(ctx, [
       {
         type: 'input',
         name: 'url',
@@ -301,7 +318,7 @@ export async function configureOneBot11Bot(ctx: EndpointConfigureContext): Promi
     endpointConfig.url = url.trim();
   } else {
     console.log(chalk.gray(wizardText(locale, "     反向 WS 由内置 HTTP Host 承接，OneBot 实现配置连接到此 Bot")));
-    const { path: wsPath } = await inquirer.prompt([
+    const { path: wsPath } = await ask(ctx, [
       {
         type: 'input',
         name: 'path',
@@ -313,7 +330,7 @@ export async function configureOneBot11Bot(ctx: EndpointConfigureContext): Promi
     endpointConfig.path = wsPath.trim();
   }
 
-  const { accessToken } = await inquirer.prompt([
+  const { accessToken } = await ask(ctx, [
     {
       type: 'password',
       name: 'accessToken',
@@ -333,7 +350,7 @@ export async function configureQQBot(ctx: EndpointConfigureContext): Promise<Rec
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('qq')));
 
-  const credentials = await inquirer.prompt([
+  const credentials = await ask(ctx, [
     {
       type: 'input',
       name: 'name',
@@ -358,7 +375,7 @@ export async function configureQQBot(ctx: EndpointConfigureContext): Promise<Rec
   ctx.envVars.QQ_APP_ID = credentials.appID.trim();
   ctx.envVars.QQ_SECRET = credentials.secret;
 
-  const { mode, sandbox, botKind } = await inquirer.prompt([
+  const { mode, sandbox, botKind } = await ask(ctx, [
     {
       type: 'select',
       name: 'mode',
@@ -423,7 +440,7 @@ export async function configureDiscordEndpoint(ctx: EndpointConfigureContext): P
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('discord')));
 
-  const { connection } = await inquirer.prompt([
+  const { connection } = await ask(ctx, [
     {
       type: 'select',
       name: 'connection',
@@ -436,7 +453,7 @@ export async function configureDiscordEndpoint(ctx: EndpointConfigureContext): P
     },
   ]);
 
-  const { endpointId, token } = await inquirer.prompt([
+  const { endpointId, token } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -461,7 +478,7 @@ export async function configureDiscordEndpoint(ctx: EndpointConfigureContext): P
 
   if (connection === 'interactions') {
     console.log(chalk.gray(wizardText(locale, "     Interactions 模式由内置 HTTP Host 承接，需 Developer Portal 中的公钥")));
-    const interactions = await inquirer.prompt([
+    const interactions = await ask(ctx, [
       {
         type: 'input',
         name: 'applicationId',
@@ -493,7 +510,7 @@ export async function configureSlackEndpoint(ctx: EndpointConfigureContext): Pro
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('slack')));
 
-  const { socketMode } = await inquirer.prompt([
+  const { socketMode } = await ask(ctx, [
     {
       type: 'select',
       name: 'socketMode',
@@ -506,7 +523,7 @@ export async function configureSlackEndpoint(ctx: EndpointConfigureContext): Pro
     },
   ]);
 
-  const { endpointId, token, signingSecret } = await inquirer.prompt([
+  const { endpointId, token, signingSecret } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -539,7 +556,7 @@ export async function configureSlackEndpoint(ctx: EndpointConfigureContext): Pro
   };
 
   if (socketMode === 'true') {
-    const { appToken } = await inquirer.prompt([
+    const { appToken } = await ask(ctx, [
       {
         type: 'password',
         name: 'appToken',
@@ -560,7 +577,7 @@ export async function configureNapcatBot(ctx: EndpointConfigureContext): Promise
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('napcat')));
 
-  const { connection } = await inquirer.prompt([
+  const { connection } = await ask(ctx, [
     {
       type: 'select',
       name: 'connection',
@@ -574,7 +591,7 @@ export async function configureNapcatBot(ctx: EndpointConfigureContext): Promise
     },
   ]);
 
-  const { endpointId } = await inquirer.prompt([
+  const { endpointId } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -590,7 +607,7 @@ export async function configureNapcatBot(ctx: EndpointConfigureContext): Promise
   };
 
   if (connection === 'ws') {
-    const { url } = await inquirer.prompt([
+    const { url } = await ask(ctx, [
       {
         type: 'input',
         name: 'url',
@@ -602,7 +619,7 @@ export async function configureNapcatBot(ctx: EndpointConfigureContext): Promise
     endpointConfig.url = url.trim();
   } else if (connection === 'wss') {
     console.log(chalk.gray(wizardText(locale, "     反向 WS 由内置 HTTP Host 承接，NapCat 配置连接到此 Bot")));
-    const { path: wsPath } = await inquirer.prompt([
+    const { path: wsPath } = await ask(ctx, [
       {
         type: 'input',
         name: 'path',
@@ -613,7 +630,7 @@ export async function configureNapcatBot(ctx: EndpointConfigureContext): Promise
     ]);
     endpointConfig.path = wsPath.trim();
   } else {
-    const http = await inquirer.prompt([
+    const http = await ask(ctx, [
       {
         type: 'input',
         name: 'http_url',
@@ -633,7 +650,7 @@ export async function configureNapcatBot(ctx: EndpointConfigureContext): Promise
     endpointConfig.post_path = http.post_path.trim();
   }
 
-  const { accessToken } = await inquirer.prompt([
+  const { accessToken } = await ask(ctx, [
     {
       type: 'password',
       name: 'accessToken',
@@ -653,7 +670,7 @@ export async function configureOneBot12Bot(ctx: EndpointConfigureContext): Promi
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('onebot12')));
 
-  const { connection } = await inquirer.prompt([
+  const { connection } = await ask(ctx, [
     {
       type: 'select',
       name: 'connection',
@@ -667,7 +684,7 @@ export async function configureOneBot12Bot(ctx: EndpointConfigureContext): Promi
     },
   ]);
 
-  const { endpointId } = await inquirer.prompt([
+  const { endpointId } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -677,7 +694,7 @@ export async function configureOneBot12Bot(ctx: EndpointConfigureContext): Promi
     },
   ]);
 
-  const { platform, userId } = await inquirer.prompt([
+  const { platform, userId } = await ask(ctx, [
     { type: 'input', name: 'platform', message: '  OneBot12 platform:',
       validate: (value: string) => value.trim() ? true : wizardText(locale, "platform 不能为空") },
     { type: 'input', name: 'userId', message: '  OneBot12 userId:',
@@ -687,12 +704,12 @@ export async function configureOneBot12Bot(ctx: EndpointConfigureContext): Promi
   // One shared transport may serve many bots; each Endpoint selects exactly one.
   const endpointConfig: Record<string, unknown> = {
     id: endpointId.trim(),
-    platform: platform.trim(),
-    userId: userId.trim(),
+    platform: identifier(ctx, platform, 'ONEBOT12_PLATFORM'),
+    userId: identifier(ctx, userId, 'ONEBOT12_USER_ID'),
   };
 
   if (connection === 'ws') {
-    const { url } = await inquirer.prompt([
+    const { url } = await ask(ctx, [
       {
         type: 'input',
         name: 'url',
@@ -703,7 +720,7 @@ export async function configureOneBot12Bot(ctx: EndpointConfigureContext): Promi
     ]);
     endpointConfig.url = url.trim();
   } else if (connection === 'webhook') {
-    const webhook = await inquirer.prompt([
+    const webhook = await ask(ctx, [
       {
         type: 'input',
         name: 'path',
@@ -723,7 +740,7 @@ export async function configureOneBot12Bot(ctx: EndpointConfigureContext): Promi
     endpointConfig.api_url = webhook.api_url.trim();
   } else {
     console.log(chalk.gray(wizardText(locale, "     反向 WS 由内置 HTTP Host 承接，OneBot 实现配置连接到此 Bot")));
-    const { path: wsPath } = await inquirer.prompt([
+    const { path: wsPath } = await ask(ctx, [
       {
         type: 'input',
         name: 'path',
@@ -735,7 +752,7 @@ export async function configureOneBot12Bot(ctx: EndpointConfigureContext): Promi
     endpointConfig.path = wsPath.trim();
   }
 
-  const { accessToken } = await inquirer.prompt([
+  const { accessToken } = await ask(ctx, [
     {
       type: 'password',
       name: 'accessToken',
@@ -755,7 +772,7 @@ export async function configureMilkyBot(ctx: EndpointConfigureContext): Promise<
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('milky')));
 
-  const { connection } = await inquirer.prompt([
+  const { connection } = await ask(ctx, [
     {
       type: 'select',
       name: 'connection',
@@ -770,7 +787,7 @@ export async function configureMilkyBot(ctx: EndpointConfigureContext): Promise<
     },
   ]);
 
-  const { endpointId, baseUrl } = await inquirer.prompt([
+  const { endpointId, baseUrl } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -794,7 +811,7 @@ export async function configureMilkyBot(ctx: EndpointConfigureContext): Promise<
   };
 
   if (connection === 'webhook' || connection === 'wss') {
-    const { path: hookPath } = await inquirer.prompt([
+    const { path: hookPath } = await ask(ctx, [
       {
         type: 'input',
         name: 'path',
@@ -806,7 +823,7 @@ export async function configureMilkyBot(ctx: EndpointConfigureContext): Promise<
     endpointConfig.path = hookPath.trim();
   }
 
-  const { accessToken } = await inquirer.prompt([
+  const { accessToken } = await ask(ctx, [
     {
       type: 'password',
       name: 'accessToken',
@@ -826,7 +843,7 @@ export async function configureSatoriBot(ctx: EndpointConfigureContext): Promise
   const locale = ctx.locale;
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('satori')));
 
-  const { connection } = await inquirer.prompt([
+  const { connection } = await ask(ctx, [
     {
       type: 'select',
       name: 'connection',
@@ -839,7 +856,7 @@ export async function configureSatoriBot(ctx: EndpointConfigureContext): Promise
     },
   ]);
 
-  const { endpointId, baseUrl, platform, userId } = await inquirer.prompt([
+  const { endpointId, baseUrl, platform, userId } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -867,13 +884,13 @@ export async function configureSatoriBot(ctx: EndpointConfigureContext): Promise
   // schema：connection 为顶层共享字段；id / baseUrl / token / path 为 endpoint 级
   const endpointConfig: Record<string, unknown> = {
     id: endpointId.trim(),
-    platform: platform.trim(),
-    userId: userId.trim(),
+    platform: identifier(ctx, platform, 'SATORI_PLATFORM'),
+    userId: identifier(ctx, userId, 'SATORI_USER_ID'),
     baseUrl: baseUrl.trim(),
   };
 
   if (connection === 'webhook') {
-    const { path: hookPath } = await inquirer.prompt([
+    const { path: hookPath } = await ask(ctx, [
       {
         type: 'input',
         name: 'path',
@@ -885,7 +902,7 @@ export async function configureSatoriBot(ctx: EndpointConfigureContext): Promise
     endpointConfig.path = hookPath.trim();
   }
 
-  const { token } = await inquirer.prompt([
+  const { token } = await ask(ctx, [
     {
       type: 'password',
       name: 'token',
@@ -910,7 +927,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('icqq')));
   console.log(chalk.gray(wizardText(locale, "     直连 @icqqjs/icqq 协议库，启动时自动登录")));
 
-  const basic = await inquirer.prompt([
+  const basic = await ask(ctx, [
     {
       type: 'input',
       name: 'id',
@@ -919,7 +936,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
     },
   ]);
 
-  const { loginMethod } = await inquirer.prompt([
+  const { loginMethod } = await ask(ctx, [
     {
       type: 'select',
       name: 'loginMethod',
@@ -934,7 +951,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
 
   let password: string | undefined;
   if (loginMethod === 'password') {
-    const { pwd } = await inquirer.prompt([
+    const { pwd } = await ask(ctx, [
       {
         type: 'password',
         name: 'pwd',
@@ -946,7 +963,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
     password = `\${ICQQ_PASSWORD_${basic.id.trim()}}`;
   }
 
-  const { platform } = await inquirer.prompt([
+  const { platform } = await ask(ctx, [
     {
       type: 'select',
       name: 'platform',
@@ -963,7 +980,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
     },
   ]);
 
-  const { signApiAddr } = await inquirer.prompt([
+  const { signApiAddr } = await ask(ctx, [
     {
       type: 'input',
       name: 'signApiAddr',
@@ -972,7 +989,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
     },
   ]);
 
-  const { wantAdvanced } = await inquirer.prompt([
+  const { wantAdvanced } = await ask(ctx, [
     {
       type: 'confirm',
       name: 'wantAdvanced',
@@ -983,7 +1000,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
 
   const advanced: Record<string, unknown> = {};
   if (wantAdvanced) {
-    const opts = await inquirer.prompt([
+    const opts = await ask(ctx, [
       {
         type: 'input',
         name: 'ver',
@@ -1018,7 +1035,7 @@ export async function configureIcqqBot(ctx: EndpointConfigureContext): Promise<R
   ctx.envVars.ICQQ_ACCOUNT = basic.id.trim();
 
   const endpointConfig: Record<string, unknown> = {
-    id: basic.id.trim(),
+    id: identifier(ctx, basic.id, 'ICQQ_ACCOUNT'),
     ...(password ? { password } : {}),
     ...advanced,
   };
@@ -1045,7 +1062,7 @@ export async function configureWeixinIlinkBot(ctx: EndpointConfigureContext): Pr
   console.log(chalk.gray(wizardText(locale, "     文档: ") + adapterDocsUrl('weixin-ilink')));
   console.log(chalk.gray(wizardText(locale, "     需最新版微信 + ClawBot 灰度资格（仅私聊）")));
 
-  const { endpointId } = await inquirer.prompt([
+  const { endpointId } = await ask(ctx, [
     {
       type: 'input',
       name: 'endpointId',
@@ -1055,7 +1072,7 @@ export async function configureWeixinIlinkBot(ctx: EndpointConfigureContext): Pr
     },
   ]);
 
-  const { method } = await inquirer.prompt([
+  const { method } = await ask(ctx, [
     {
       type: 'select',
       name: 'method',
@@ -1064,7 +1081,7 @@ export async function configureWeixinIlinkBot(ctx: EndpointConfigureContext): Pr
         { name: wizardText(locale, "扫码绑定（微信 ClawBot 入口扫码，自动获取 bot_token）"), value: 'qr' },
         { name: wizardText(locale, "手动输入 bot_token"), value: 'manual' },
       ],
-      default: 'qr',
+      default: ctx.acceptDefaults ? 'manual' : 'qr',
     },
   ]);
 
@@ -1078,7 +1095,7 @@ export async function configureWeixinIlinkBot(ctx: EndpointConfigureContext): Pr
     console.log(chalk.yellow(wizardText(locale, "     扫码未完成，降级为手动输入 bot_token")));
   }
 
-  const { token } = await inquirer.prompt([
+  const { token } = await ask(ctx, [
     {
       type: 'password',
       name: 'token',
@@ -1128,7 +1145,7 @@ async function tryQrLogin(ctx: EndpointConfigureContext): Promise<boolean> {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.log(chalk.yellow(wizardText(locale, "     扫码登录失败：{v0}", [message])));
-      const { retry } = await inquirer.prompt([
+      const { retry } = await ask(ctx, [
         {
           type: 'confirm',
           name: 'retry',

@@ -31,14 +31,14 @@
   <a href="https://zhin.js.org">文档</a> ·
   <a href="./docs/authoring/define-plugin.md">插件开发</a> ·
   <a href="./docs/customer/index.md">运营指南</a> ·
-  <a href="https://demo.zhin.dev">在线 Demo</a> ·
+  <a href="https://zhin.js.org/getting-started/introduction#demo">1 分钟演示</a> ·
   <a href="https://console.zhin.dev">Remote Console</a> ·
   <a href="./docs/contributing/development.md">贡献指南</a>
 </p>
 
 ---
 
-> **不写代码，只想管好群和 Bot？** 直接阅读 [运营与群管指南](./docs/customer/index.md) 或体验 [在线 Demo](https://demo.zhin.dev)。用 TypeScript 写命令、插件与 AI 工具？直接看下方快速开始或 [插件开发指南](./docs/authoring/define-plugin.md)。
+> **不写代码，只想管好群和 Bot？** 直接阅读 [运营与群管指南](./docs/customer/index.md) 或看 [1 分钟演示](https://zhin.js.org/getting-started/introduction#demo)。用 TypeScript 写命令、插件与 AI 工具？直接看下方快速开始或 [插件开发指南](./docs/authoring/define-plugin.md)。
 
 ## 10 行代码跑起来
 
@@ -60,7 +60,7 @@ command(
 ```
 
 需要时再按需扩展：
-- **多命令与多平台** → `npm create zhin-app`（`<10MB` 纯 IM 核心 · [快速开始](./docs/getting-started/index.md)）
+- **多命令与多平台** → `npm create zhin-app`（不装 AI 依赖 · [快速开始](./docs/getting-started/index.md)）
 - **接入大模型** → `npx zhin setup --ai`（填一个 Key 即可聊 · [AI 总览](./docs/ai/index.md)）
 - **多群管理与网页后台** → [Remote Console](https://console.zhin.dev)（按需打开 · [运营指南](./docs/customer/index.md)）
 
@@ -92,7 +92,7 @@ Zhin.js 是面向**聊天平台机器人**的 TypeScript 框架——社群运�
 - **一套代码，20+ 平台。** 适配器抹平平台协议差异，业务层只处理统一消息模型；一个 Bot 进程可同时挂载多个平台的多个账号。
 - **写功能 = 放一个文件。** 把文件放进 `commands/`、`middlewares/`、`components/`、`schedules/`、`tools/` 即自动发现注册，零样板代码。
 - **Generation 级无感热重载。** 保存文件即后台装配新 Generation 并原子切换；处理中的消息在旧代跑完，新代码出错时旧版本继续服务，绝不把 Bot 弄挂。
-- **默认核心 <10MB，按需加装 AI。** 纯 IM 场景不装任何大模型依赖；随时用 `npx zhin setup --ai` 一键接入大模型、工具、三层 Markdown 记忆与 MCP。
+- **默认轻量，按需加装 AI。** `zhin.js` 包连同依赖不到 10MB，纯 IM 场景不装任何大模型依赖（加上命令行、管理网关和网页组件，新项目整体约 200MB）；随时用 `npx zhin setup --ai` 一键接入大模型、工具、三层 Markdown 记忆与 MCP。
 - **浏览器管理后台与 Server-Driven Blueprints。** 在 [console.zhin.dev](https://console.zhin.dev) 查看账号状态、表单化改配置、回放 AI 决策、一键紧急止损。插件只需用纯 TypeScript 编写 `definePageBlueprint`（`pages/<name>/index.ts`——零 `.tsx`、零 `esbuild` 预打包），即可在 Web Console 统一渲染，并自动投影为跨平台 IM 卡片消息（`projectBlueprintToImCard`）或终端 CLI TUI 面板（`projectBlueprintToCliPanel`）。
 
 > Zhin **不是** Cursor / Claude Code 那类代码编辑器里的编程 Agent。它的 AI 能力专为聊天平台、群聊权限和多用户交互设计。
@@ -219,7 +219,15 @@ pnpm install && pnpm dev
 | LINE | `@zhin.js/adapter-line` | NapCat / Milky / Satori | `napcat` / `milky` / `satori` |
 | Email | `@zhin.js/adapter-email` | GitHub | `@zhin.js/adapter-github` |
 
-每个适配器都标注了成熟度（Stable / Advanced / Experimental）并有独立接入文档：[平台适配器概览](./docs/adapters/index.md)。
+「支持 20+ 平台」指有适配器可用，不代表每个平台都同样成熟。选型前先看档位：
+
+| 档位 | 含义 | 适配器 |
+|------|------|--------|
+| **Stable** | CI 持续验证收发 | Sandbox（本地测试用，不连真实平台） |
+| **Advanced** | 维护者常用，有集成测试；上线前请用自己的账号验收一遍 | QQ 官方、ICQQ、OneBot v11、Discord、Telegram、Slack、KOOK、钉钉、飞书、微信公众号 |
+| **Experimental** | 能否用好取决于你的部署环境，需要自行验证 | NapCat、OneBot v12、Milky、Satori、企业微信、微信 iLink、微信 iPad、LINE、Email、GitHub、Bilibili 评论、Bilibili 直播弹幕、掘金评论、抖音直播弹幕 |
+
+目前还没有真实平台通过[平台稳定认证](./docs/contributing/platform-acceptance.md)。各平台的接入步骤见[平台适配器概览](./docs/adapters/index.md)，其他边界见[已知限制](./docs/operations/limitations.md)。
 
 ## 接入 AI（可选）
 
@@ -273,8 +281,8 @@ defaults:
 
 | 档位 | 安装 | 约 production 体积 | 能力 |
 |------|------|-------------------|------|
-| **IM** | `pnpm add zhin.js @zhin.js/cli` + 适配器（如 `@zhin.js/adapter-sandbox`）；`@zhin.js/cli` 提供 `zhin start` 与管理网关 `@zhin.js/gateway`，开发与运行都需要 | **<10MB**（库包） | 内置命令、组件、中间件、定时任务与热重载运行时（按需在 `zhin.config.yml` 挂载适配器与插件，详见 [插件模型](https://zhin.js.org/concepts/plugin-model)） |
-| **AI** | `+ @zhin.js/agent zod ai` | +~12–15MB | ZhinAgent、会话、工具、压缩 |
+| **IM** | `pnpm add zhin.js @zhin.js/cli` + 适配器（如 `@zhin.js/adapter-sandbox`）；`@zhin.js/cli` 提供 `zhin start` 与管理网关 `@zhin.js/gateway`，开发与运行都需要 | **<10MB**（只算 `zhin.js` 包和它的依赖） | 内置命令、组件、中间件、定时任务与热重载运行时（按需在 `zhin.config.yml` 挂载适配器与插件，详见 [插件模型](https://zhin.js.org/concepts/plugin-model)） |
+| **AI** | `+ @zhin.js/agent @zhin.js/tool zod ai` | +~12–15MB | ZhinAgent、会话、工具、压缩 |
 | **Provider** | `+ @ai-sdk/openai` 等 | 按厂商 | 大模型调用 |
 | **MCP** | `+ @modelcontextprotocol/sdk` | +~数 MB | MCP Client |
 | **Rich media** | `+ @zhin.js/components @pixel.js/shotium` | 按平台（含原生引擎） | 出站 `html` / `markdown` 转 PNG（未装则降级 text） |
@@ -358,6 +366,13 @@ npx zhin install <插件名>  # 安装并挂载插件
 | [`plugins/`](./plugins) | 官方插件：小游戏、提醒、RSS、日历、内容审核…… |
 
 各层如何组合：[分层架构](./docs/concepts/architecture.md) · [仓库结构](./docs/contributing/repo-structure.md)。
+
+## 交流与反馈
+
+- 和 Koishi、NoneBot2、AstrBot 怎么选：[同类框架对比](./docs/getting-started/comparison.md)
+- 提问和讨论：[GitHub Discussions](https://github.com/zhinjs/zhin/discussions)
+- 报告问题：[新建 issue](https://github.com/zhinjs/zhin/issues/new/choose)，附上 `npx zhin doctor` 的输出
+- 安全漏洞请私下报告，见 [SECURITY.md](./SECURITY.md)
 
 ## 参与贡献
 

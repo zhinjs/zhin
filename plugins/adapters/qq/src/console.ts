@@ -3,9 +3,11 @@
  * （以及公域 / 私域选择、取消）搬到 Console 页面。
  */
 import {
+  AdapterManagementError,
   prepareConsoleAdapterMutation,
   ownedConsoleAdapter,
   createAdapterConsoleRpc,
+  SELF_PROFILE_FIELDS,
   type AdapterConsoleSpec,
 } from 'zhin.js/adapter';
 import { PluginConsoleRpcError, type PluginConsoleRpc } from 'zhin.js';
@@ -34,8 +36,15 @@ const QQ_INTENT_SET: ReadonlySet<string> = new Set<QqIntent>([
   'GROUP_MEMBER',
 ]);
 
-const ENV_REF_RE = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
+const ENV_REF_RE = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;
 const MASKED_SECRET_VALUE = '••••••';
+/** Fields a replacement keeps from the replaced account (value or environment reference) when they are not sent. */
+const REPLACE_KEEPS_FIELDS = ['mode', 'botKind', 'sandbox', 'streaming', 'streamingIntervalMs', 'webhookPath', 'accessTokenUrl',
+  'gatewayUrl', 'logLevel', 'commandPrefix'] as const;
+/** Kept too, though the page does not show them. One path per value: an environment reference is stored under its own path. */
+const REPLACE_KEEPS_NOTIFY = ['notify.adapter', 'notify.endpoint', 'notify.kind', 'notify.id', 'notify.parent.kind', 'notify.parent.id'] as const;
+/** What the bot says about itself: kept only while the AppID stays the same bot. */
+const REPLACE_KEEPS_PROFILE = SELF_PROFILE_FIELDS.map(field => field === 'nickname' ? field : `profile.${field}`);
 
 type RpcJsonValue = string | number | boolean | null | readonly RpcJsonValue[] | { readonly [key: string]: RpcJsonValue };
 
@@ -46,8 +55,8 @@ function parseSecretValue(raw: unknown):
   if (typeof raw !== 'string') return { kind: 'blank' };
   const trimmed = raw.trim();
   if (!trimmed || trimmed === MASKED_SECRET_VALUE) return { kind: 'blank' };
-  const ref = ENV_REF_RE.exec(trimmed);
-  if (ref) return { kind: 'ref', ref: ref[1] };
+  // `secretRefs` hold the whole `${VAR}`: the resolver refuses a bare variable name.
+  if (ENV_REF_RE.test(trimmed)) return { kind: 'ref', ref: trimmed };
   return { kind: 'literal', value: trimmed };
 }
 
@@ -124,6 +133,13 @@ function validateStreamProxyInput(values: Record<string, unknown>): { port: numb
     throw new PluginConsoleRpcError('invalid_input', '网关 TLS 主机名格式无效');
   }
   return { port, serverName };
+}
+
+/** Checked after the revision, so the list is current and refreshing cannot help: the ID itself is taken. */
+function duplicateIdError(error: unknown, id: string): unknown {
+  return error instanceof AdapterManagementError && error.code === 'duplicate_entry'
+    ? new PluginConsoleRpcError('invalid_input', `账号 ID「${id}」已存在，未保存。请换一个 ID，或直接编辑已有账号`)
+    : error;
 }
 
 export function createQqConsoleRpc(
@@ -204,9 +220,13 @@ export function createQqConsoleRpc(
         handler: async (input, call) => {
           const admission = prepareConsoleAdapterMutation(spec, call, input);
           const operation = input.operation === 'update' || input.operation === 'replace' ? input.operation : 'add';
-          const values = input.values && typeof input.values === 'object' && !Array.isArray(input.values)
+          const submitted = input.values && typeof input.values === 'object' && !Array.isArray(input.values)
             ? input.values as Record<string, unknown>
             : {};
+          // A mask stands for a value the page cannot see: an update keeps what is saved.
+          const values = operation === 'update'
+            ? Object.fromEntries(Object.entries(submitted).filter(([, value]) => value !== MASKED_SECRET_VALUE))
+            : submitted;
           const rawId = typeof input.id === 'string' ? input.id.trim() : '';
           const instanceId = typeof input.instanceId === 'string' ? input.instanceId.trim() : '';
 
@@ -277,14 +297,27 @@ export function createQqConsoleRpc(
             if (secretParsed.kind === 'ref') secretRefs.secret = secretParsed.ref;
             else if (secretParsed.kind === 'literal') config.secret = secretParsed.value;
             else inheritSecretFields.push('secret');
+            if (operation === 'replace') {
+              const kept: string[] = REPLACE_KEEPS_FIELDS.filter(field => !Object.hasOwn(values, field));
+              // Without explicit intents, a new bot kind subscribes to that kind's list.
+              if (!intents?.length && kept.includes('botKind')) kept.push('intents');
+              if (!['streamProxy', 'streamProxy.port', 'streamProxy.serverName'].some(field => Object.hasOwn(values, field))) {
+                kept.push('streamProxy.port', 'streamProxy.serverName');
+              }
+              for (const field of kept) delete config[field];
+              const replaced = admission.adapter.configurationView([{ key: 'appid' }]).find(entry => entry.instanceId === instanceId);
+              inheritSecretFields.push(...kept, ...REPLACE_KEEPS_NOTIFY,
+                ...(replaced?.values.appid?.trim() === appidText ? REPLACE_KEEPS_PROFILE : []));
+            }
 
-            const mutation = operation === 'add'
-              ? await admission.adapter.add(
+            // Async, so a rejection thrown before the first await is mapped too.
+            const save = async () => operation === 'add'
+              ? admission.adapter.add(
                 admission.revision,
                 { endpointId: rawId, config, ...(Object.keys(secretRefs).length ? { secretRefs } : {}) },
                 admission.options,
               )
-              : await admission.adapter.replace(
+              : admission.adapter.replace(
                 instanceId,
                 admission.revision,
                 {
@@ -295,6 +328,7 @@ export function createQqConsoleRpc(
                 },
                 admission.options,
               );
+            const mutation = await save().catch((error: unknown) => { throw duplicateIdError(error, rawId); });
             return {
               message: operation === 'add' ? `已添加 QQ 账号「${rawId}」` : `已替换 QQ 账号「${rawId}」`,
               saved: true,
@@ -308,14 +342,18 @@ export function createQqConsoleRpc(
             throw new PluginConsoleRpcError('invalid_input', '修改为环境变量引用请使用「替换账号」操作');
           }
           const patch: Record<string, unknown> = {};
-          if (appidText) patch.appid = appidText;
+          // AppID is the account's identity: the form always sends it, but only a replacement may change it.
+          const current = admission.adapter.configurationView([{ key: 'appid' }]).find(entry => entry.instanceId === instanceId);
+          if (current && appidText && appidText !== current.values.appid?.trim()) {
+            throw new PluginConsoleRpcError('invalid_input', '修改 AppID 请使用「替换账号」操作');
+          }
           if (secretParsed.kind === 'literal') patch.secret = secretParsed.value;
           if (rawMode !== undefined) patch.mode = rawMode;
           if (rawBotKind !== undefined && rawBotKind !== '') patch.botKind = parseQqBotKind(rawBotKind);
           if (intents !== undefined) patch.intents = [...intents];
           if (values.sandbox !== undefined) patch.sandbox = Boolean(values.sandbox);
           if (values.streaming !== undefined) patch.streaming = Boolean(values.streaming);
-          if (streamingIntervalMs !== undefined) patch.streamingIntervalMs = streamingIntervalMs;
+          if (streamingIntervalMs !== undefined || streamingIntervalRaw === null) patch.streamingIntervalMs = streamingIntervalMs;
           if (typeof values.webhookPath === 'string') patch.webhookPath = values.webhookPath.trim() || undefined;
           if (typeof values.accessTokenUrl === 'string') patch.accessTokenUrl = values.accessTokenUrl.trim() || undefined;
           if (typeof values.gatewayUrl === 'string') patch.gatewayUrl = values.gatewayUrl.trim() || undefined;
@@ -368,8 +406,16 @@ export function createQqConsoleRpc(
         ],
         handler: async (input, call) => {
           const captured = state.consoleAdmission;
+          if (captured) {
+            const adapter = ownedConsoleAdapter(spec, call);
+            // The scan is bound to the list it started from: refreshing cannot make it valid again. The change may
+            // also be this scan's own save whose outcome was unknown, so the list has to be checked first.
+            if (captured.generation !== call.runtime?.generation || captured.revision !== adapter.revision) {
+              throw new PluginConsoleRpcError('conflict', '扫码期间账号清单已变化。请取消绑定，核对清单里没有这个账号后再重新扫码');
+            }
+          }
           if (!captured || captured.generation !== input.expectedGeneration || captured.revision !== input.expectedRevision) {
-            throw new PluginConsoleRpcError('conflict', '扫码期间账号清单已变化，请刷新核实');
+            throw new PluginConsoleRpcError('conflict', '账号清单已变化，请刷新核实');
           }
           const admission = prepareConsoleAdapterMutation(spec, call, input);
           if (admission.adapter.descriptor.id !== captured.adapterId) throw new PluginConsoleRpcError('conflict', '扫码所属 Adapter 已变化');

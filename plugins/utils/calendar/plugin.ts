@@ -34,6 +34,7 @@ export type { CalendarConsoleEventItem };
 
 export default definePlugin<CalendarConfig>({
   name: "calendar",
+  messageTemplates: false,
   capabilityGraph: definePluginCapabilityGraph({
     provides: [calendarRuntimeStore, pluginConsoleRpcToken],
     injects: [databaseHostToken, outboundHostToken, httpHostToken, projectLocaleToken],

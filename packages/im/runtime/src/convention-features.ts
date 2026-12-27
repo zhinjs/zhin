@@ -8,7 +8,7 @@
  * The module is dependency-free apart from `node:fs` / `node:path` and uses only erasable
  * TypeScript, so repository `.mjs` scripts can import the source file directly.
  */
-import { statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The Feature provider a convention directory needs: a package, plus a `zhin.providers` name for a named one. */
@@ -28,7 +28,12 @@ export const CONVENTION_FEATURES: Readonly<Record<string, ConventionFeature>> = 
   'prompt-sections': Object.freeze({ package: '@zhin.js/agent', feature: 'prompt-section', optional: true }),
   mcps: Object.freeze({ package: '@zhin.js/agent', feature: 'mcp', optional: true }),
   agents: Object.freeze({ package: '@zhin.js/agent', feature: 'agent', optional: true }),
+  pages: Object.freeze({ package: '@zhin.js/console', feature: 'page', optional: true }),
 });
+
+/** `pages/nav` and `pages/footer` are Console layout slots, loaded by another provider than pages. */
+const PAGE_LAYOUT_DIRECTORIES: ReadonlySet<string> = new Set(['nav', 'footer']);
+const PAGE_LAYOUT_FEATURE: ConventionFeature = Object.freeze({ package: '@zhin.js/console', feature: 'layout', optional: true });
 
 /**
  * Package that ships the Feature provider of each convention directory (the dependency a Plugin
@@ -49,6 +54,7 @@ export const CONVENTION_FEATURE_PACKAGES: Readonly<Record<string, string>> = Obj
   adapters: '@zhin.js/adapter',
   skills: '@zhin.js/skill',
   agents: '@zhin.js/agent',
+  pages: '@zhin.js/console',
 });
 
 /** A Feature reference implied by a convention directory rather than written in `zhin.features`. */
@@ -85,7 +91,8 @@ export function featuresOmitted(manifest: ConventionFeatureManifest): boolean {
  * - Inferred references carry no `api` range, so the installed Feature version is accepted, and
  *   they are required: an unresolvable one fails like a missing declared Feature. The exception is
  *   a directory whose provider ships with `@zhin.js/agent` (`agents/`, `mcps/`, `prompt-sections/`):
- *   its reference is optional, so a project without the Agent tier skips that directory.
+ *   its reference is optional, so a project without the Agent tier skips that directory. `pages/` is
+ *   optional too: a Plugin works without its Console pages.
  */
 export function inferConventionFeatureReferences(
   packageRoot: string,
@@ -96,9 +103,26 @@ export function inferConventionFeatureReferences(
   }
   const inferred: InferredFeatureReference[] = [];
   for (const directory of Object.keys(CONVENTION_FEATURE_PACKAGES)) {
-    if (isDirectory(join(packageRoot, directory))) inferred.push(Object.freeze({ ...conventionFeature(directory), directory }));
+    for (const feature of conventionDirectoryFeatures(packageRoot, directory)) {
+      inferred.push(Object.freeze({ ...feature, directory }));
+    }
   }
   return Object.freeze(inferred);
+}
+
+/**
+ * The Feature provider references the convention directory at `packageRoot` needs; none when it does
+ * not exist. Only `pages/` can need two: pages, and the `nav` / `footer` layout slots.
+ */
+export function conventionDirectoryFeatures(packageRoot: string, directory: string): readonly ConventionFeature[] {
+  const path = join(packageRoot, directory);
+  if (!isDirectory(path)) return [];
+  if (directory !== 'pages') return [conventionFeature(directory)];
+  const names = readdirSync(path, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  return [
+    ...(names.some((name) => !PAGE_LAYOUT_DIRECTORIES.has(name)) ? [conventionFeature(directory)] : []),
+    ...(names.some((name) => PAGE_LAYOUT_DIRECTORIES.has(name)) ? [PAGE_LAYOUT_FEATURE] : []),
+  ];
 }
 
 /** The Feature provider reference a convention directory implies. */

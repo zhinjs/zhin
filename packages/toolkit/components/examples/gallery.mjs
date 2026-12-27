@@ -9,7 +9,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { jsx, rawHtml, renderToHtml } from '@zhin.js/jsx';
 import {
-  ThemeProvider, CardCanvas, Card, CardHeader, Surface, Section, Row, Col,
+  ThemeProvider, createCardTheme, CardCanvas, Card, CardHeader, Surface, Section, Row, Col,
   Divider, KvTable, MetricBlock, StatChip, Badge, UsageBar, BarChart,
   RadarChart, Sparkline, TopicItem, ProfileRow, QuoteCard, EmptyState,
   Table, TableRow, TableCell, Checkbox, Radio, Switch, Button,
@@ -392,8 +392,12 @@ const html = await renderToHtml(node('html', { lang: 'zh-CN' }, [
       node('p', {}, '展示能力说明：这些控件用于 HTML 展示或截图，不处理点击、输入或提交；平台交互请使用 interaction / action。页面不加载远端图片、脚本或字体。'),
     ]),
     node('main', { className: 'gallery' }, [
-      node('article', { id: 'theme-default' }, [node('h2', { className: 'theme-label' }, '默认主题'), themeCard('Default', {}, '未设置共享覆盖')]),
+      node('article', { id: 'theme-default' }, [node('h2', { className: 'theme-label' }, '默认主题 (Aurora)'), themeCard('Default', {}, '未设置共享覆盖')]),
       node('article', { id: 'theme-dark' }, [node('h2', { className: 'theme-label' }, '暗色共享主题'), themeCard('Dark', dark, '整棵组件树共享配色')]),
+      node('article', { id: 'theme-liquid-glass' }, [node('h2', { className: 'theme-label' }, 'Liquid Glass 液态玻璃'), themeCard('Liquid Glass', createCardTheme({ skin: 'liquid-glass' }), '冰川浅蓝极光 + 高透液态玻璃')]),
+      node('article', { id: 'theme-cyber-neon' }, [node('h2', { className: 'theme-label' }, 'Cyber Neon 赛博霓虹'), themeCard('Cyber Neon', createCardTheme({ skin: 'cyber-neon' }), '深空曜石 + 青紫霓虹遥测')]),
+      node('article', { id: 'theme-editorial' }, [node('h2', { className: 'theme-label' }, 'Editorial 暖纸印刷'), themeCard('Editorial', createCardTheme({ skin: 'editorial' }), '暖白艺术纸 + 细墨线无模糊')]),
+      node('article', { id: 'theme-sakura' }, [node('h2', { className: 'theme-label' }, 'Sakura 樱花漫霞'), themeCard('Sakura', createCardTheme({ skin: 'sakura' }), '樱粉暖桃漫霞 + 柔雾玻璃')]),
       node('article', { id: 'theme-project' }, [node('h2', { className: 'theme-label' }, '项目共享主题 + 局部覆盖'), themeCard('Project', project, '共享 typography / spacing / components')]),
     ]),
   ]),
@@ -436,9 +440,13 @@ if (serveMode) {
       </label>
       <label>主题过滤：
         <select id="dev-theme">
-          <option value="all">三套主题并排对比</option>
-          <option value="theme-default">仅 Default</option>
+          <option value="all">全部主题并排对比</option>
+          <option value="theme-default">仅 Default (Aurora)</option>
           <option value="theme-dark">仅 Dark</option>
+          <option value="theme-liquid-glass">仅 Liquid Glass</option>
+          <option value="theme-cyber-neon">仅 Cyber Neon</option>
+          <option value="theme-editorial">仅 Editorial</option>
+          <option value="theme-sakura">仅 Sakura</option>
           <option value="theme-project">仅 Project</option>
         </select>
       </label>

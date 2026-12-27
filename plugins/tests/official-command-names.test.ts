@@ -89,6 +89,7 @@ describe('official plugin command names', () => {
     ['utils/group-suite', { 'keyword add 早': 'keyword-add <keyword>', 'keyword list': 'keyword-list', 'keyword remove 早': 'keyword-remove <keyword>',
       'stats card': 'stats-card', 'stats rank': 'stats-rank', 'stats week': 'stats-week', stats: 'stats',
       'teach regex': 'teach-regex', 'keyword-list': 'keyword-list',
+      'join approve': 'join-approve', 'join reject': 'join-reject', 'join requests': 'join-requests', '同意入群': 'join-approve',
       // `teach <question> <answer>` takes free text, so `teach list` stays the hyphen name only.
       'teach-list 2': 'teach-list [page]' }],
     ['utils/ledger', { 'ledger add': 'ledger-add', 'ledger list': 'ledger-list', 'ledger delete': 'ledger-delete', 'ledger today': 'ledger-today',

@@ -16,6 +16,13 @@ export interface ChoiceOption {
   style?: 'primary' | 'danger' | 'secondary';
   /** 终局菜单（如「再来一局」）保持可点 */
   keepEnabledWhenTerminal?: boolean;
+  /**
+   * `false`：不给序号，只能点按钮或回复按钮文字。用于群里任何人都可能随口说出数字的场合
+   * （加入队伍、再来一局），免得闲聊的「1」被当成操作。终局选项默认就不编号。
+   */
+  numbered?: boolean;
+  /** 除按钮文字外还接受的说法（如「准备/取消」也接受「准备」），只用于入站解析。 */
+  words?: readonly string[];
 }
 
 export interface ChoiceKeyboardOptions {
@@ -48,7 +55,7 @@ function choiceReplyHintLine(kind: 'ordinal-or-label' | 'label', locale?: Locale
 }
 
 /**
- * 入站文本 → payload 映射：序号（从 `startIndex` 起，跳过 disabled）与按钮文字
+ * 入站文本 → payload 映射：序号（从 `startIndex` 起，跳过 disabled 与 `numbered: false`）与按钮文字
  * （去 emoji / 空白、不区分大小写，见 {@link resolveGameTextPayload}）都能命中。
  */
 export function buildChoiceFallbackMap(
@@ -61,8 +68,10 @@ export function buildChoiceFallbackMap(
   const map = buildOrdinalFallbackMap(gamePrefix, sessionId, choices, startIndex);
   for (const choice of choices) {
     if (choice.disabled) continue;
-    const key = normalizeChoiceLabel(choice.label);
-    if (key && !/^\d+$/u.test(key) && !(key in map)) map[key] = `${gamePrefix}:${sessionId}:${choice.id}`;
+    for (const text of [choice.label, ...(choice.words ?? [])]) {
+      const key = normalizeChoiceLabel(text);
+      if (key && !/^\d+$/u.test(key) && !(key in map)) map[key] = `${gamePrefix}:${sessionId}:${choice.id}`;
+    }
   }
   return map;
 }
@@ -112,17 +121,19 @@ export function buildChoiceKeyboard(options: ChoiceKeyboardOptions): SendContent
     }),
   );
 
-  const fallback = buildOrdinalFallbackMap(gamePrefix, sessionId, choices, 1);
+  const labelsOnly = replyHint === 'label';
+  const fallback = buildOrdinalFallbackMap(gamePrefix, sessionId, choices.map(choice =>
+    labelsOnly || choice.keepEnabledWhenTerminal ? { ...choice, numbered: false } : choice), 1);
   const actionable = enabled.length > 0 && !(terminal && enabled.every(choice => !choice.keepEnabledWhenTerminal));
-  const text = replyHint && actionable ? `${narrative}\n${choiceReplyHintLine(replyHint, locale)}` : narrative;
+  const text = replyHint && actionable
+    ? `${narrative}\n${choiceReplyHintLine(Object.keys(fallback).length > 0 ? replyHint : 'label', locale)}` : narrative;
 
   return [
     segment.text(text),
     segment.keyboard(buttonRows, {
       // 不支持按钮的端点（能力画像 interactive: 'text'）把按钮渲染成一行『1. 要牌  2. 停牌』。
-      fallback: Object.keys(fallback).length > 0
-        ? { hint: fallbackHint ?? '', map: fallback, layout: 'inline' }
-        : undefined,
+      // 序号由游戏的中间件自己解析，所以每张卡都从 1 开始、照原样显示，不由 Runtime 接着上一张往后编。
+      fallback: { hint: fallbackHint ?? '', map: fallback, layout: 'inline', numbering: 'own' },
     }).toElement(),
   ];
 }

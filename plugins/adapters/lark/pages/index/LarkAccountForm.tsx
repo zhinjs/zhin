@@ -244,7 +244,7 @@ export function LarkAccountForm({
           </FormField>
         </Grid>
 
-        <Disclosure title={msg.formCryptoDisclosure} defaultOpen={values.mode === 'webhook'}>
+        <Disclosure summary={msg.formCryptoDisclosure} defaultOpen={values.mode === 'webhook'}>
           <ContentStack gap="stack">
             {values.mode === 'websocket' ? (
               <span className="text-xs text-muted-foreground">{msg.formWsOptionalHint}</span>
@@ -329,7 +329,7 @@ export function LarkAccountForm({
           </ContentStack>
         </Disclosure>
 
-        <Disclosure title={msg.formAdvancedDisclosure}>
+        <Disclosure summary={msg.formAdvancedDisclosure}>
           <ContentStack gap="stack">
             <Grid min="14rem">
               <FormField label={msg.formLogLevelLabel} htmlFor={`${baseId}-logLevel`}>

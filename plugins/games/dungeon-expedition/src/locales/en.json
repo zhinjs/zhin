@@ -14,7 +14,8 @@
     "potion": "Use a potion",
     "status": "View current status",
     "abort": "Leader ends the expedition",
-    "empty": "This channel has no expedition party."
+    "empty": "This channel has no expedition party.",
+    "leave": "Leave the party"
   },
   "engine": {
     "otherPlayer": "another player",
@@ -62,7 +63,9 @@
     "text41": "Skeleton Patrol",
     "text42": "Shadow Hunter",
     "text43": "Rampaging Golem",
-    "text44": "The entire party fell. The expedition failed."
+    "text44": "The entire party fell. The expedition failed.",
+    "left": "{p0} left the party.",
+    "leaderCannotLeave": "The leader cannot leave alone; end the expedition instead."
   },
   "game-flow": {
     "confirmExpired": "That end confirmation has lapsed (the party has acted or chose to keep going). Choose End again to end the expedition.",

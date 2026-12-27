@@ -5,6 +5,7 @@ import {
   resolveSyncPluginId,
   type ConsoleEndpointSummary,
   type ConsoleLocale,
+  getApiBase,
 } from '@zhin.js/client';
 import type {
   MilkyAccountFormState,
@@ -58,7 +59,7 @@ function nextRequestId(): string {
 }
 
 function captureAuthSnapshot(): NonNullable<AuthRequestSnapshot> {
-  const apiBase = typeof window !== 'undefined' ? window.location.origin : '';
+  const apiBase = getApiBase();
   let token: string | null = null;
   if (typeof localStorage !== 'undefined') {
     token = localStorage.getItem('zhin_api_token')?.trim() || null;
@@ -281,7 +282,7 @@ export function buildMilkyEventPreview(
   origin?: string,
 ): string {
   const cleanBase = normalizeBaseUrl(baseUrl) || 'http://127.0.0.1:3000';
-  const cleanOrigin = (origin || (typeof window !== 'undefined' ? window.location.origin : 'https://your-bot-host'))
+  const cleanOrigin = (origin || getApiBase() || 'https://your-bot-host')
     .replace(/\/+$/u, '');
   const cleanPath = normalizeIngressPath(path);
 

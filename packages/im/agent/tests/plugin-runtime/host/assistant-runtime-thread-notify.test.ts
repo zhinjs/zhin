@@ -2,6 +2,8 @@
  * A scheduled job created inside a thread/topic saves `target.threadId`; its notification must be
  * delivered back into that thread, not to the parent conversation.
  */
+import { isUntrustedContent } from '@zhin.js/core/runtime';
+import { rootPluginId } from '@zhin.js/kernel';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -47,6 +49,18 @@ describe('scheduled notification thread target', () => {
     expect(result.delivered).toBe(true);
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0]![0]).toMatchObject({ adapter: 'discord', endpointKey: 'bot1', conversation: { kind: 'channel', id: 'c1', threadId: 't9' } });
+  });
+
+  it('only an operator template reaches the outbound chain as a template', async () => {
+    const { router, send } = setup();
+    const notify = { channel: 'im' as const, target: { channel: 'im' as const, scene } };
+    await router.deliver({ notify, content: '${1+1}', source: 'scheduled', template: true });
+    await router.deliver({ notify, content: '${1+1}', source: 'scheduled' });
+    const [template, output] = send.mock.calls.map(call => call[0] as { content: unknown });
+    expect(template!.content).toBe('${1+1}');
+    expect(isUntrustedContent(output!.content)).toBe(true);
+    // Expanded whatever the adapter or the root plugin declares in `messageTemplates`.
+    expect(template).toMatchObject({ requester: rootPluginId(), operatorTemplate: true });
   });
 
   it('a target without a thread is sent to the conversation itself', async () => {

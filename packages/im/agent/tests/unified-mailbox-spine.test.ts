@@ -18,7 +18,7 @@ function createMinimalIngressDeps(sharedMailbox?: HostMailbox) {
     agent: {
       service: {
         getAgentConfig: () => undefined,
-        getTriggerConfig: () => undefined,
+        getAccessConfig: () => ({}), getTriggerConfig: () => undefined,
         getBindingRegistry: () => ({
           requireZhinBinding: () => ({ name: 'zhin', nickname: [] }),
         }),

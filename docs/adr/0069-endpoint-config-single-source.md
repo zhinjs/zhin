@@ -50,6 +50,7 @@ sidebar: false
 
 - 当 `zhin.config.yml` 中某适配器块缺失、为空对象（如 `kook: {}`）、或 `endpoints: []`，且不包含任何账号级字段（`id` 或凭据字段）时，在 `authority === 'snapshot'`（数据库已有账号）下**不合成默认单账号种子**，避免产生虚假的 `config_only: [<adapter>]` 漂移。
 - 无需配置即可运行的适配器（如 `sandbox`）在尚无数据库快照（`authority === 'config'`）时的冷启动默认单账号行为保持不变。
+- 冷启动（`authority === 'config'`）时，块里没有任何账号级字段、且适配器自己的配置校验不接受空配置（如刚从 Console 装好的 `napcat: {}`），同样**不创建默认账号**：适配器以零账号运行，账号在 Console 里新增。
 
 ### 2.4 退役「写回配置文件」与幽灵 `${VAR}` 占位符
 

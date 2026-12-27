@@ -15,9 +15,10 @@ import { messages } from './i18n.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { BiliApiError, type BiliClient, type DynamicItem, type LiveInfo } from './api.js';
 import type { ResolvedBilibiliConfig } from './config.js';
-import { formatDynamic, formatLiveStart } from './format.js';
+import { formatDynamic } from './format.js';
+import { buildLiveStartSegment, embedCoverImage } from './live-card.js';
 import type { DeliveryRetryQueue } from 'zhin.js';
-import type { BiliOutboundPush } from './runtime.js';
+import type { BiliOutboundContent, BiliOutboundPush } from './runtime.js';
 import {
   emptyState,
   getBiliState,
@@ -130,7 +131,7 @@ export class BilibiliWatcher {
       .map(([key, entry]) => messages(locale)('backoff', {key, minutes: Math.ceil((entry.until - now) / 60_000), reason: entry.reason}));
   }
 
-  async #push(rows: readonly BiliRow[], content: (locale: Locale) => string): Promise<number> {
+  async #push(rows: readonly BiliRow[], content: (locale: Locale) => BiliOutboundContent | Promise<BiliOutboundContent>): Promise<number> {
     const push = this.#options.outbound;
     if (!push) return 0;
     let pushed = 0;
@@ -142,7 +143,9 @@ export class BilibiliWatcher {
       try {
         const target = row.target_json == null ? undefined
           : decodeTaskTarget(JSON.parse(String(row.target_json)) as Record<string, unknown>);
-        const send = () => push({ ...(target ? { target } : {}), adapterName, endpointKey, channelType, channelId, locale: resolveLocale(row.locale), content: content(resolveLocale(row.locale)) });
+        const locale = resolveLocale(row.locale);
+        const payload = await content(locale);
+        const send = () => push({ ...(target ? { target } : {}), adapterName, endpointKey, channelType, channelId, locale, content: payload });
         // The watch position advances either way, so a push that finds the account offline must be kept.
         const outcome = this.#options.retry
           ? await this.#options.retry.deliver({ key: JSON.stringify([endpointKey, channelType, channelId, row.target_json ?? null]), send,
@@ -227,7 +230,11 @@ export class BilibiliWatcher {
             liveChecked += 1;
             const state = (await loadState(State, uid)) ?? emptyState(uid);
             if (shouldPushLive(state, info)) {
-              pushed += await this.#push(byUid.get(uid)!.filter((s) => wantsLive(s.kinds)), locale => formatLiveStart(info, locale));
+              const coverDataUrl = await embedCoverImage(info.cover);
+              pushed += await this.#push(
+                byUid.get(uid)!.filter((s) => wantsLive(s.kinds)),
+                locale => buildLiveStartSegment(info, locale, coverDataUrl),
+              );
             }
             if (state.liveStatus !== info.liveStatus || state.liveTime !== info.liveTime) {
               state.liveStatus = info.liveStatus;

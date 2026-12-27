@@ -17,6 +17,8 @@ import {
   AdapterEmptyGuide,
   AdapterWorkbenchShell,
   PluginRpcError,
+  describePartialEndpointImport,
+  useConfiguredEndpointImport,
   useCurrentLocale,
   type AdapterAccountCardState,
   type AdapterAccountMenuItem,
@@ -71,6 +73,7 @@ import {
   importSlackEndpoint,
   normalizeDriftReport,
   normalizeEndpointSummaries,
+  navigateTo,
   normalizeStatus,
   resolveSlackPluginId,
   shouldPollSlackAccounts,
@@ -196,6 +199,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
   const [pendingMutation, setPendingMutation] = useState<(() => Promise<void>) | null>(null);
 
   const mountedRef = useRef(true);
+  const configuredImport = useConfiguredEndpointImport();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchInFlightRef = useRef(false);
 
@@ -509,16 +513,19 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
     const execute = async (confirmMigration: boolean) => {
       setDriftBusy(true);
       try {
-        for (const entry of targets) {
-          await importSlackEndpoint(pluginId, {
-            id: entry.id,
-            start: entry.desiredEnabled ?? false,
-            expectedGeneration: runtime?.generation ?? 0,
-            expectedRevision: runtime?.revision ?? null,
-            ...(confirmMigration ? { confirmMigration: true } : {}),
-          });
+        const { imported, failed } = await configuredImport.run({
+          targets: targets.map((entry) => ({ id: entry.id, start: entry.desiredEnabled ?? false })),
+          expectedGeneration: runtime?.generation ?? 0,
+          expectedRevision: runtime?.revision ?? null,
+          confirmMigration,
+          importOne: (input) => importSlackEndpoint(pluginId, input),
+        });
+        if (failed) {
+          if (imported.length === 0) throw failed.error;
+          setActionError(describePartialEndpointImport(i18n.locale, imported, failed.id, errorText(failed.error, i18n)));
+        } else {
+          setActionNotice(t('从配置导入完成'));
         }
-        setActionNotice(t('从配置导入完成'));
         await fetchAll(false);
       } finally {
         if (mountedRef.current) setDriftBusy(false);
@@ -587,6 +594,8 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
   const selectedProbeBusy = Boolean(selectedAccount && probeBusyId === selectedAccount.id);
   const selectedWebhookUrl = selectedAccount ? buildWebhookUrl(origin, selectedAccount.webhookPath) : activeWebhookUrl;
   const importTargets = drift.entries.filter((e) => e.kind === 'config_only' || e.kind === 'changed');
+  // Accounts added in the Console were never in the file: not a difference to report.
+  const driftCount = drift.entries.filter((e) => !(e.kind === 'snapshot_only' && e.origin === 'console')).length;
 
   const stageKvItems: KeyValueItem[] = selectedAccount
     ? [
@@ -720,7 +729,10 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
           tone: 'destructive',
           message: actionError,
           actionLabel: t('知道了'),
-          onAction: () => setActionError(null),
+          onAction: () => {
+            setActionError(null);
+            configuredImport.acknowledge();
+          },
         }
       : needsMigration
         ? {
@@ -960,8 +972,8 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
                         {t('在 Slack API 控制台管理应用权限，或处理运行时目录与 zhin.config.yml 的差异同步。')}
                       </p>
                       <p className="text-sm text-foreground">
-                        {drift.entries.length > 0
-                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', { 0: drift.entries.length })
+                        {driftCount > 0
+                          ? t('检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。', { 0: driftCount })
                           : t('当前运行时目录与配置文件保持一致。')}
                       </p>
                     </ContentStack>
@@ -1095,7 +1107,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
             onSelect: () => {
               setSelectedId(account.id);
               setStageTab('runtime');
-              void handleProbe(account);
+              void handleTestConnection(account);
             },
           },
           ...(canWrite && account.instanceId
@@ -1141,7 +1153,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
             menuItems={menuItems}
             metrics={metrics}
             healthySummary={t('Slack 通道运行正常，已准备好收发消息。')}
-            errorMessage={account.lastError?.message || t('连接启动失败，请检查 Token 凭据后重试。')}
+            errorMessage={account.lastErrorMessage || t('连接启动失败，请检查 Token 凭据后重试。')}
             footerMeta={`${account.mode === 'socket' ? 'Socket Mode' : 'Events API'} · ping ${account.clientPingTimeout}ms`}
             secondaryAction={
               cardState === 'error' && canWrite && account.instanceId
@@ -1163,8 +1175,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
                     variant: 'secondary',
                     onClick: () => {
                       setSelectedId(account.id);
-                      const href = `/scope/chat?adapter=${encodeURIComponent(adapterKey)}&endpoint=${encodeURIComponent(account.id)}`;
-                      if (typeof window !== 'undefined') window.location.assign(href);
+                      navigateTo(accountChatHref(account.id));
                     },
                   }
                 : cardState === 'error' && canWrite && account.instanceId

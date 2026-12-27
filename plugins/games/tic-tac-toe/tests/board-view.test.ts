@@ -42,8 +42,8 @@ describe('board-view', () => {
     const content = buildBoardInteractive({ sessionId: 's1', board, statusLine: '平局。', turnMark: 1, terminal: true });
     const parts = content as Array<{ data: { text?: string; fallback?: { text?: string } } }>;
     // 终局只剩「再来一局」按钮：只有统一回复提示，没有落子说明（#1250）。
-    expect(parts[0]!.data.text).toBe('平局。\n回复序号或按钮文字也可以');
-    expect(parts[1]!.data.fallback!.text).toContain('-+-+-');
+    expect(parts[0]!.data.text).toBe('平局。\n回复按钮文字也可以');
+    expect(parts[1]!.data.fallback!.text).toContain('❌');
   });
 
   it('shows the board once, on buttons or as text, following the interactive policy (ADR 0044)', () => {
@@ -53,8 +53,8 @@ describe('board-view', () => {
     const content = buildBoardInteractive({ sessionId: 's1', board, statusLine: '轮到你', turnMark: 1 });
     const text = (policy: 'native' | 'text') => (resolveKeyboardSegments(content, policy) as Array<{ type: string; data: { text?: string } }>)
       .map(part => part.type === 'text' ? part.data.text : `<${part.type}>`).join('');
-    expect(text('native')).not.toContain('-+-+-');
+    expect(text('native')).not.toContain('❌');
     expect(text('native')).toContain('<keyboard>');
-    expect(text('text')).toContain('\n ✕ | · | · \n-+-+-\n · | ○ | · \n-+-+-\n · | · | · \n');
+    expect(text('text')).toContain('\n❌2️⃣3️⃣\n4️⃣⭕6️⃣\n7️⃣8️⃣9️⃣');
   });
 });

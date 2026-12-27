@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  childPluginId,
   componentHostToken,
   createCapabilitySlot,
   createSnapshotView,
@@ -9,9 +10,10 @@ import {
   renderTemplatePaths,
 } from '@zhin.js/kernel';
 import { ComponentIndex, componentFeatureId, defineComponent } from '@zhin.js/component';
+import { jsx } from '@zhin.js/jsx';
 import type { ConversationRef } from '@zhin.js/im';
 import { OutboundRenderer } from '../../src/plugin-runtime/im/outbound-renderer.js';
-import { component, type IncomingContext, type SendContent } from '../../src/plugin-runtime/im/contracts.js';
+import { component, literalText, type IncomingContext, type SendContent } from '../../src/plugin-runtime/im/contracts.js';
 
 const rootId = 'plugin:root';
 
@@ -52,6 +54,55 @@ const incoming: IncomingContext = {
   endpointId: 'test-bot',
   mentioned: true,
 };
+
+describe('definePlugin({ messageTemplates: false })', () => {
+  const root = rootPluginId();
+  const literal = childPluginId(root, 'literal');
+  const compute = '${1+1}';
+  function snapshotWith(flags: Readonly<Record<string, boolean>>): RuntimeSnapshot {
+    const node = (id: typeof root, children: (typeof root)[] = []) => ({ id, ...(id === root ? {} : { parent: root }), instanceKey: id, packageName: `@test/${id}`,
+      packageRoot: '/project', children, ...(flags[id] === false ? { messageTemplates: false as const } : {}) });
+    const slot = (owner: typeof root, localName: string) => createCapabilitySlot({ owner, feature: componentFeatureId, localName,
+      source: `/components/${localName}/index.tsx`, definition: defineComponent({ render: () => `card ${compute}` }) });
+    const slots = [slot(root, 'root-card'), slot(literal, 'own-card')];
+    const state = { root, tree: new Map([[root, node(root, [literal])], [literal, node(literal)]]), config: new Map(),
+      resources: new Map([[root, new Map([[componentHostToken.id, createHost()]])], [literal, new Map()]]),
+      capabilities: new Map(slots.map(item => [item.id, item])), projections: new Map() };
+    const view = createSnapshotView(0, state as never);
+    return createSnapshotView(0, { ...view, projections: new Map([[componentFeatureId, new ComponentIndex(slots, view)]]) } as never);
+  }
+  const render = (content: SendContent, owner: typeof root, flags: Readonly<Record<string, boolean>>) =>
+    new OutboundRenderer().render(content, { requester: owner, snapshot: snapshotWith(flags), conversation, incoming });
+
+  it('sends strings, text segments and nested parts of that plugin as written', async () => {
+    const flags = { [literal]: false };
+    expect(await render(`a ${compute}`, literal, flags)).toBe(`a ${compute}`);
+    expect(await render({ type: 'text', data: { text: compute } }, literal, flags)).toEqual({ type: 'text', data: { text: compute } });
+    expect(JSON.stringify(await render(['a ', [compute]], literal, flags))).toContain(compute);
+    expect(await render(component('own-card', {}), literal, flags)).toBe(`card ${compute}`);
+    // Other plugins of the same instance are unaffected.
+    expect(await render(`a ${compute}`, root, flags)).toBe('a 2');
+  });
+
+  it('does not expand the output of a component whose owner declared it, whoever sends it', async () => {
+    expect(await render(component('root-card', {}), literal, {})).toBe('card 2');
+    expect(await render(component('root-card', {}), literal, { [root]: false })).toBe(`card ${compute}`);
+    expect(JSON.stringify(await render(jsx('root-card', {}) as never, literal, { [root]: false }))).toContain(compute);
+    // The sender's own text around it is still a template.
+    expect(JSON.stringify(await render([`sum ${compute} `, component('root-card', {})], literal, { [root]: false }))).toMatch(/sum 2 .*card \$\{1\+1\}/u);
+  });
+
+  it('keeps expanding an operator template sent in the name of a plugin that declared it', async () => {
+    const context = { requester: root, snapshot: snapshotWith({ [root]: false }), conversation };
+    expect(await new OutboundRenderer().render(compute, { ...context, operatorTemplate: true })).toBe('2');
+    expect(await new OutboundRenderer().render(compute, context)).toBe(compute);
+  });
+
+  it('literalText() marks only text that carries a placeholder', async () => {
+    expect(literalText('plain')).toBe('plain');
+    expect(await render(literalText(compute), root, {})).toEqual([compute]);
+  });
+});
 
 describe('OutboundRenderer template compilation', () => {
   const renderer = new OutboundRenderer();

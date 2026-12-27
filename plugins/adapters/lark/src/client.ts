@@ -12,6 +12,7 @@ import { basename } from 'node:path';
 import {
   createEndpointLifecycle,
   createEndpointOperation,
+  endpointUnreachableError,
   type EndpointLifecycle,
   type EndpointTransportState,
   createRecallEndpointControl,
@@ -438,7 +439,7 @@ export class LarkClient extends SdkClient {
   /** Upload must succeed before issuing a message; dropped media is never confirmed. */
   async uploadImage(media: Parameters<typeof resolveMediaBinary>[0], request: EndpointManagementRequest = {}): Promise<string> {
     const operation = createEndpointOperation(request);
-    const token = await operation.prepare(() => this.#ensureAccessToken());
+    const token = await operation.prepare(() => this.#ensureAccessToken()).catch(rethrowUnreachable);
     const binary = await operation.prepare(() => resolveMediaBinary(media, {
       ...(request.signal ? { signal: request.signal } : {}),
       ...(this.#options.fetchMedia ? { fetchMedia: this.#options.fetchMedia } : {}),
@@ -449,7 +450,7 @@ export class LarkClient extends SdkClient {
       headers: { Authorization: `Bearer ${token}` },
       body: form,
       signal: request.signal ? AbortSignal.any([request.signal, AbortSignal.timeout(OUTBOUND_TIMEOUT_MS)]) : AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
-    });
+    }).catch(rethrowUnreachable);
     const data = await response.json().catch(() => undefined) as LarkApiResponse | undefined;
     const code = typeof data?.code === 'number' && Number.isFinite(data.code) ? data.code : undefined;
     if (!response.ok) throw new LarkRequestError(response.status, code, response.status >= 400 && response.status < 500 && response.status !== 408);
@@ -868,7 +869,7 @@ export class LarkClient extends SdkClient {
   ): Promise<LarkApiResponse> {
     const operation = createEndpointOperation(options);
     // TokenManager refresh is shared by the account; cancel this waiter, not that shared refresh.
-    const token = await operation.prepare(() => this.#ensureAccessToken());
+    const token = await operation.prepare(() => this.#ensureAccessToken()).catch(rethrowUnreachable);
     const { method = 'GET', params = {}, body } = options;
     const urlParams = new URLSearchParams(
       Object.fromEntries(
@@ -885,7 +886,7 @@ export class LarkClient extends SdkClient {
       },
       body: body && method !== 'GET' ? JSON.stringify(body) : undefined,
       signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(OUTBOUND_TIMEOUT_MS)]) : AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
-    });
+    }).catch(rethrowUnreachable);
     const data = await response.json().catch(() => undefined) as LarkApiResponse | undefined;
     const platformCode = typeof data?.code === 'number' && Number.isFinite(data.code) ? data.code : undefined;
     if (!response.ok) {
@@ -935,6 +936,9 @@ export class LarkClient extends SdkClient {
   async #refreshAccessToken(): Promise<void> { await this.#ensureAccessToken(); }
 
 }
+
+/** Any other failure keeps its own evidence; the request may have left this host. */
+function rethrowUnreachable(error: unknown): never { throw endpointUnreachableError(error) ?? error; }
 
 function requireMessageId(value: unknown): string {
   if (typeof value === 'string' && value.trim().length > 0) return value;

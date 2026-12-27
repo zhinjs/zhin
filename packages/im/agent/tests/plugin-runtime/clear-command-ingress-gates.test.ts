@@ -37,7 +37,7 @@ describe('untriggered clear command placement in the ingress gates (#1250)', () 
           getControlPlane: () => options.control,
           getUserProfiles: () => (sessions ? { sessions } : undefined),
         },
-        service: { getTriggerConfig: () => undefined },
+        service: { getAccessConfig: () => ({}), getTriggerConfig: () => undefined },
       } as never,
       assistantStatus: undefined,
       ambientEngagement: null,
@@ -45,6 +45,8 @@ describe('untriggered clear command placement in the ingress gates (#1250)', () 
       audit: NO_DECISION_AUDIT,
       withInference: async (_input, run) => run({} as never),
       onUnmatched: options.onUnmatched,
+      onAccessDenied: async () => undefined,
+      clearCommand: false,
     });
   }
 

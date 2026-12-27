@@ -15,6 +15,7 @@ import {
   handleUnauthorized,
   resolveApiUrl,
 } from '../console-utils/remoteApi.js';
+import { publishPageReloadHold } from './page-reload-hold.js';
 import { applyConsoleEvent } from "../persistence/idb-store.js";
 import { fetchConsoleEventHistory } from '../console-events.js';
 import {
@@ -90,6 +91,7 @@ export class ConsoleTransport {
   private packageTransactions = new Map<string, ReturnType<typeof setTimeout>>();
   /** A page reload asked for while held: done once nothing holds it any more. */
   private pendingReload = false;
+  private withdrawReloadHold: (() => void) | undefined;
 
   constructor(config: ConsoleTransportConfig = {}, callbacks: ConsoleTransportCallbacks = {}) {
     this.config = {
@@ -138,6 +140,7 @@ export class ConsoleTransport {
   connect(): void {
     this.assertActive();
     if (this.state === ConnectionState.CONNECTED || this.state === ConnectionState.CONNECTING) return;
+    this.withdrawReloadHold ??= publishPageReloadHold(() => this.holdReload());
     const generation = ++this.connectionGeneration;
     void this.connectSse(generation);
   }
@@ -496,6 +499,7 @@ export class ConsoleTransport {
     for (const timer of this.packageTransactions.values()) clearTimeout(timer);
     this.packageTransactions.clear();
     this.reloadHolds.clear();
+    this.withdrawReloadHold?.();
     this.pendingReload = false;
     this.connectedListeners.clear();
     this.eventListeners.clear();

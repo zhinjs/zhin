@@ -95,6 +95,7 @@ describe('SceneEventIngress state recording', () => {
     const ingress = new SceneEventIngress({
       projectRoot: '/tmp/project',
       triggerConfig: () => ({ sceneEvents: { conversations } }),
+      accessConfig: () => undefined,
       reader: () => store,
       sessions: () => undefined,
       recordState,

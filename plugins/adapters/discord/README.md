@@ -124,7 +124,7 @@ MIT License
 只接受此格式的 loopback origin；REST API 仍走 SDK 默认路径。入口通过正式 `ws.buildStrategy`
 使用已验证的 `@discordjs/ws` 1.2.3，SDK 继续负责心跳、Identify 和 Resume，初连及平台返回的
 区域 `resume_gateway_url` 均转到本地代理。Endpoint 的启动、停止和失败复位统一使用
-`createEndpointLifecycle`，SDK 断线恢复状态由 `isReady()` 投影为 `reconnecting`。
+`createEndpointLifecycle`，连接状态取自各 shard：断线恢复期间为 `reconnecting`；Discord 以无法重试的关闭码（Token、Intents 或分片配置错误，如 4004、4014）关闭时 SDK 不再重连，状态为 `closed`，日志 `discord_gateway_closed` 写明关闭码。修正配置后需重启账号。
 
 代理启动、切断与恢复见仓库 `scripts/platform-acceptance/FAULT-PROXY.md`。
 本地 SDK 测试不能替代真实 Discord 消息及断线恢复验收。

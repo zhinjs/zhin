@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/plugin-music",
-  "version": "1.1.61",
+  "version": "1.1.65",
   "description": "Search QQ Music and NetEase Cloud Music and share song cards.",
   "keywords": [
     "zhin.js",
@@ -48,6 +48,7 @@
     "@zhin.js/console": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/im": "workspace:*",
+    "@zhin.js/jsx": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*"
   },

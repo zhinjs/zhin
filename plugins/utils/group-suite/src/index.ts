@@ -39,6 +39,16 @@ export {
   weekStartStr,
 } from './stats-lib.js';
 export {
+  buildJoinRequestPrompt,
+  handleJoinRequestDecision,
+  isGroupManagerSender,
+  JoinRequestStore,
+  listPendingJoinRequestsText,
+  resolveEndpointManagement,
+  settleJoinRequestOnPlatform,
+} from './join-request.js';
+export type { JoinDecisionContext, JoinRequestRecord, JoinRequestStatus } from './join-request.js';
+export {
   createGroupSuiteConsoleRpc,
   GROUP_SUITE_CONSOLE_PAGE,
   GROUP_SUITE_READ_PERMISSION,

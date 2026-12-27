@@ -430,7 +430,7 @@ export function SegmentedChoices({ value, options, onValueChange, 'aria-label': 
           key={option.value}
           type="button"
           size="sm"
-          variant={option.value === value ? 'soft' : 'outline'}
+          variant={option.value === value ? 'primary' : 'outline'}
           aria-pressed={option.value === value}
           disabled={option.disabled}
           onClick={() => onValueChange(option.value)}

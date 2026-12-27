@@ -1,3 +1,4 @@
+import { holdConsolePageReload } from './page-reload-hold.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockApplyConsoleEvent = vi.fn(async () => undefined);
@@ -385,6 +386,19 @@ describe("ConsoleTransport REST/SSE transport", () => {
       broadcast('gateway.packages.progress', { type: 'result', id: 't1', result: {} });
       expect(reload).toHaveBeenCalledTimes(1);
       expect(manager.reloadDeferred).toBe(false);
+    });
+
+    it('lets plugin pages, which bundle their own client, hold the reload of the connected transport', () => {
+      const { manager, reload, broadcast } = setup();
+      holdConsolePageReload()();
+      manager.connect();
+      const release = holdConsolePageReload();
+      broadcast('hmr:reload', { generation: 1 });
+      expect(reload).not.toHaveBeenCalled();
+      release();
+      expect(reload).toHaveBeenCalledTimes(1);
+      manager.dispose();
+      expect((globalThis as Record<string, unknown>).__ZHIN_CONSOLE_HOLD_RELOAD__).toBeUndefined();
     });
 
     it('keeps the page while a hold is taken, reloading once the last hold is released', () => {

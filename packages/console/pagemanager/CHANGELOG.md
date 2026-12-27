@@ -1,5 +1,61 @@
 # @zhin.js/pagemanager
 
+## 1.3.26
+
+### Patch Changes
+
+- d17d64a: Projects created by `create-zhin-app` 1.3.19 or earlier start again after an update.
+
+  - The runtime reads `@zhin.js/page` and `@zhin.js/layout` in `zhin.features` as the `@zhin.js/console` providers, and Console pages may still import `definePage` from `@zhin.js/console-contract` or `@zhin.js/page`, so `pnpm update` no longer breaks these projects.
+  - `zhin migrate` moves the imports, `zhin.features` and dependencies of these packages to `@zhin.js/console` itself.
+  - `zhin migrate` no longer prints 「迁移完成」 while edits are left to you or the configuration is still v1: it says what is left and exits with code 1.
+
+- Updated dependencies [266f756]
+- Updated dependencies [1c7f31d]
+- Updated dependencies [d17d64a]
+- Updated dependencies [4b31380]
+  - @zhin.js/runtime@1.9.6
+  - @zhin.js/console@3.2.5
+  - @zhin.js/kernel@1.8.8
+
+## 1.3.25
+
+### Patch Changes
+
+- Updated dependencies [b457d14]
+- Updated dependencies [f3d8023]
+- Updated dependencies [b64284c]
+- Updated dependencies [5d202a0]
+- Updated dependencies [64f3049]
+  - @zhin.js/runtime@1.9.5
+  - @zhin.js/console@3.2.4
+  - @zhin.js/kernel@1.8.7
+
+## 1.3.24
+
+### Patch Changes
+
+- Updated dependencies [d6f6d7c]
+- Updated dependencies [a596d27]
+  - @zhin.js/kernel@1.8.6
+  - @zhin.js/runtime@1.9.4
+  - @zhin.js/console@3.2.3
+
+## 1.3.23
+
+### Patch Changes
+
+- Updated dependencies [61204d3]
+  - @zhin.js/runtime@1.9.3
+
+## 1.3.22
+
+### Patch Changes
+
+- @zhin.js/runtime@1.9.2
+- @zhin.js/kernel@1.8.5
+- @zhin.js/console@3.2.2
+
 ## 1.3.21
 
 ### Patch Changes
