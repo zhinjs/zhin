@@ -348,7 +348,16 @@ Default MySQL 8 accounts (`caching_sha2_password`) need the server's RSA public 
 3.26 and later refuse to fetch it without TLS. Zhin allows it automatically when `host` is `localhost`,
 `127.x.x.x` or `::1`. For any other host (including a Docker Compose service name), if you see
 `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`, configure `ssl` under `database`; set `allowPublicKeyRetrieval: true` only
-on a network you trust.
+on a network you trust. `ssl` must be an object (not `true`) and verifies the certificate by default; for a
+self-signed server certificate, put the CA certificate's content in `ca`:
+
+```yaml
+database:
+  dialect: mysql
+  host: db.example.com
+  ssl:
+    ca: ${DB_SSL_CA}
+```
 
 The network database drivers are `mysql2`, `pg`, `mongodb`, and `redis`. When you select a database in
 project creation or `zhin setup --database`, the CLI writes the accepted driver version shown above to

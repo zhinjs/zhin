@@ -27,15 +27,29 @@ export interface MySQLDialectConfig extends ConnectionOptions {
 const CLIENT_LOCAL_FILES = 0x80;
 const CLIENT_MULTI_STATEMENTS = 0x10000;
 
+const PUBLIC_KEY_REFUSED = 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED';
+
 /**
  * mysql2 >= 3.26 refuses to fetch the server's RSA key without TLS, which MySQL 8 accounts
- * (`caching_sha2_password`) need for their first login. On loopback nobody can swap that key, so
- * it is allowed there; every other host needs `ssl`, `serverPublicKey` or an explicit
- * `allowPublicKeyRetrieval`. A `uri` or custom `stream` hides the real host and gets no default.
+ * (`caching_sha2_password`) need for their first login. A loopback connection does not cross the
+ * network, so it is allowed there unless configured; every other host needs `ssl`,
+ * `serverPublicKey` or an explicit `allowPublicKeyRetrieval`.
  */
-function loopbackDefaults(config: MySQLDialectConfig): ConnectionOptions {
-  if (config.uri || config.stream) return {};
-  const host = config.host || 'localhost';
+function loopbackKeyRetrieval(config: MySQLDialectConfig): ConnectionOptions {
+  if (config.stream || (config.allowPublicKeyRetrieval ?? undefined) !== undefined) return {};
+  let host = config.host;
+  if (config.uri) {
+    let uri: URL;
+    try {
+      uri = new URL(config.uri);
+    } catch {
+      return {}; // mysql2 reports the invalid URI.
+    }
+    // mysql2 lets explicit fields win over the URI, so a default would hide the URI's own setting.
+    if (uri.searchParams.has('allowPublicKeyRetrieval')) return {};
+    host ||= uri.hostname.replace(/^\[|\]$/gu, '');
+  }
+  host ||= 'localhost';
   return host === 'localhost' || host === '::1' || /^127(?:\.\d{1,3}){3}$/u.test(host)
     ? { allowPublicKeyRetrieval: true }
     : {};
@@ -66,8 +80,8 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
         const { createPool } = await import('mysql2/promise');
         const { pool, resetSession: _reset, ...connectionOptions } = this.config;
         const poolConfig: PoolOptions = {
-          ...loopbackDefaults(this.config),
           ...connectionOptions,
+          ...loopbackKeyRetrieval(this.config),
           waitForConnections: true,
           connectionLimit: pool?.max ?? 10,
           queueLimit: 0,
@@ -78,9 +92,12 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
       } else {
       const { createConnection } = await import('mysql2/promise');
       const { resetSession: _reset, ...connectionOptions } = this.config;
-      this.connection = await createConnection({ ...loopbackDefaults(this.config), ...connectionOptions });
+      this.connection = await createConnection({ ...connectionOptions, ...loopbackKeyRetrieval(this.config) });
       }
     } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === PUBLIC_KEY_REFUSED) {
+        throw new Error(`MySQL 连接失败（${PUBLIC_KEY_REFUSED}）：没有 TLS 时，mysql2 拒绝获取服务器公钥。请在 database 下配置 ssl，或在可信网络里设置 allowPublicKeyRetrieval: true`, { cause: error });
+      }
       logger.error('forgot install mysql2 ?');
       throw new Error(`MySQL 连接失败: ${error}`);
     }

@@ -637,7 +637,7 @@ export interface ConsoleCredential {
 }
 
 /** Query parameters of a MySQL `uri` the restricted connection keeps (no credentials, flags or statements switches). */
-const MYSQL_URI_KEPT_PARAMS: ReadonlySet<string> = new Set(['charset', 'timezone', 'connectTimeout', 'ssl', 'supportBigNumbers', 'bigNumberStrings', 'dateStrings', 'decimalNumbers']);
+const MYSQL_URI_KEPT_PARAMS: ReadonlySet<string> = new Set(['charset', 'timezone', 'connectTimeout', 'ssl', 'supportBigNumbers', 'bigNumberStrings', 'dateStrings', 'decimalNumbers', 'allowPublicKeyRetrieval', 'serverPublicKey']);
 
 /**
  * Connection options of the restricted Console account, built from the main connection's options
