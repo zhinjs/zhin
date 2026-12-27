@@ -1,5 +1,19 @@
 # @zhin.js/core
 
+## 1.16.7
+
+### Patch Changes
+
+- d759940: 修复特制邮件会让机器人卡死、崩溃或漏收的问题：升级 mailparser，并改用耗时随正文长度线性增长的方式把 HTML 正文转成文字，层级再深、内容再多的邮件也能正常收下。只有 HTML 正文的邮件，转出的文字格式略有变化：标题以 `#` 开头，链接写成「文字 (网址)」，图片写成「[图片：说明]」。只有 HTML 版本又带纯文本页脚的邮件，以前只能读到页脚，现在能读到正文。HTML 卡片转文字时遇到超长空白也不再变慢，含 `İ` 等特殊字母时不再错位。
+- 9ebcb90: Fix ICQQ silent zombie `reconnecting` state when waiting on human login intervention or after relogin retries are exhausted, harden framework `EndpointRuntime` and `collectAttention` to surface `endpoint.offline` for `failed`/`expired` interactive login flows, add `zhin endpoint relogin|refresh <adapter> <endpointKey>` CLI commands, and guard `ReminderService.cancel()` against overwriting non-active reminders while showing 8-char short IDs in `numberedReminderList`.
+- Updated dependencies [e76fd8d]
+- Updated dependencies [bb8e1a0]
+- Updated dependencies [b11da3e]
+- Updated dependencies [b54f7ef]
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/command@1.5.20
+  - @zhin.js/database@1.2.16
+
 ## 1.16.6
 
 ### Patch Changes

@@ -1,5 +1,34 @@
 # @zhin.js/adapter-qq
 
+## 1.1.71
+
+### Patch Changes
+
+- 0b44f9b: 修复适配器页面批量导入账号和配置差异提醒：
+
+  - 从 `zhin.config.yml` 一次导入多个账号时，不再从第二个账号起报「账号清单已变化」或「运行代次已变化」。中途失败时，页面会写明哪些账号已经导入、在哪个账号失败；批量导入期间页面不会自动刷新。
+  - Discord、KOOK、OneBot 12：账号从配置文件里删掉后，现在会计入差异提醒。
+  - Email、LINE、Slack 的指引卡片不再把在控制台添加的账号算成差异。
+  - Telegram：唯一的差异是账号从配置文件里删掉时，指引卡片不再说「保持一致」；还没有任何已保存账号、配置文件里却有账号时，页面会提示并提供导入按钮。
+
+- ca88cb1: 英文界面下，QQ 官方机器人和微信 iLink 页面的标题、按钮、账号卡片和扫码弹窗，以及邮件、LINE、GitHub 的密钥输入提示和 iPad 微信的扫码和设备验证标题改为显示英文；这些文案原来写死为中文。中文界面不变。
+- 51089e1: 修复适配器页面几处显示和行为错误：飞书、企业微信账号表单的高级选项折叠栏显示标题；Slack 账号启动失败时，卡片显示实际原因；Telegram 替换一个已启用但启动失败的账号后，会自动启动新账号；Console 语言既不是中文也不是英文时，B 站直播、钉钉、Milky、QQ、Satori、微信公众号、微信 iLink 页面显示中文，不再报错。
+- b93a04a: 在 Console 扫码绑定一个已保存的 QQ 机器人时，不再误报「账号清单已变化，请刷新核实」，改为说明该账号已存在，并提示取消绑定后使用已有账号，或先删除再重新扫码。
+- d6ebfa8: 修复在 Console 编辑 QQ 账号时不填新密钥就无法保存的问题，不改身份和密钥的编辑只保存改动过的字段，不覆盖其他用环境变量配置的值；账号卡片菜单里的「测试」恢复可用，「编辑」按编辑模式打开。添加或改名撞上已有 ID 时说明是哪个 ID 重复；扫码期间账号清单有变化时，提示取消绑定、核对清单后再重新扫码。
+- 088ba35: 修复在 Console 改过 QQ 机器人类型或事件列表后收不到频道表态事件的问题：页面和适配器改用同一份默认事件列表。已经保存过缺少这一项的账号，需要在事件列表里勾选「频道消息表态」再保存一次。替换账号（填新密钥、改 ID 或 AppID）时只写入改动过的字段，其他字段保留原来的值或环境变量写法，断线通知也会保留；AppID 不变时昵称和资料也保留。编辑时清空流式刷新间隔现在会恢复默认值。
+- ee3e006: 在 Console 添加或替换 QQ 账号时，AppSecret 填 `${QQ_SECRET}` 这样的环境变量引用可以正常保存并启动，不再报 “Endpoint credential reference is invalid”。
+- Updated dependencies [e76fd8d]
+- Updated dependencies [0b44f9b]
+- Updated dependencies [5e2355a]
+- Updated dependencies [da745d6]
+- Updated dependencies [d759940]
+- Updated dependencies [b11da3e]
+- Updated dependencies [9ebcb90]
+  - @zhin.js/client@1.5.26
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/http@1.9.8
+  - @zhin.js/core@1.16.7
+
 ## 1.1.70
 
 ### Patch Changes

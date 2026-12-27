@@ -1,5 +1,11 @@
 # @zhin.js/ai
 
+## 1.9.28
+
+### Patch Changes
+
+- 0c1374f: Fix silent schedule delivery failures being marked `ok` without warning logs or failure notifications, and ensure model fallbacks receive a fresh per-attempt timeout budget with accurate provider/model timeout and trace attribution.
+
 ## 1.9.27
 
 ### Patch Changes

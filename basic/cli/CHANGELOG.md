@@ -1,5 +1,30 @@
 # @zhin.js/cli
 
+## 1.10.29
+
+### Patch Changes
+
+- bef1abd: Surface hidden `TurnTrace` diagnostics (`model_selection`, `model_fallbacks`, `model_fallback_skips`, `claim_without_tool_call`, `unexecuted_tool_notice`) in `formatTurnTrace()`, add `zhin ai purposes [list]` with `--json` support, include daily & window token totals in `zhin usage report`, and allow offline `zhin doctor --json`.
+- 18a1b44: `zhin config set` / `unset` 保存后需要重启时，列出待生效的配置项并给出确切命令：`http.port` 等由网关读取的配置用 `zhin restart --gateway`，其余用 `zhin restart`。`http.port` 已改而网关仍在监听旧端口时，`zhin restart`、`zhin status` 和 `zhin doctor` 会提示重启网关。
+- da745d6: Wave-2 DX, onboarding, and schedule dry-run backend upgrades:
+
+  - Add non-mutating, non-delivering `TimerScheduler.dryRunJob` / `AssistantRuntimeHandle.jobs.dryRun`, `dryRun?: boolean` support on `POST /api/schedules/run`, and WS Console RPC `schedule:run` (`dryRun: true`).
+  - Extend `zhin create` with `schedule`, `skill`, and multi-file `agent` scaffolding with atomic existence checks and optional peer declarations.
+  - Streamline `configureAI` into a 3-step quickstart with empty API key placeholder support, provider-scoped env vars, and a non-blocking live connectivity probe.
+
+- 9ebcb90: Fix ICQQ silent zombie `reconnecting` state when waiting on human login intervention or after relogin retries are exhausted, harden framework `EndpointRuntime` and `collectAttention` to surface `endpoint.offline` for `failed`/`expired` interactive login flows, add `zhin endpoint relogin|refresh <adapter> <endpointKey>` CLI commands, and guard `ReminderService.cancel()` against overwriting non-active reminders while showing 8-char short IDs in `numberedReminderList`.
+- 9fbb8dc: `zhin start` 和 `zhin runtime start` 的参数写错时，改为用中文说明原因和可选值，提示相近的选项（如 `--forground` → `--foreground`），并给出查看用法的命令。
+- Updated dependencies [bb8e1a0]
+- Updated dependencies [da745d6]
+- Updated dependencies [c2d3c1a]
+- Updated dependencies [b54f7ef]
+- Updated dependencies [9fbb8dc]
+  - @zhin.js/runtime@1.9.7
+  - @zhin.js/http@1.9.8
+  - create-zhin-app@1.3.29
+  - @zhin.js/gateway@1.9.29
+  - @zhin.js/pagemanager@1.3.27
+
 ## 1.10.28
 
 ### Patch Changes

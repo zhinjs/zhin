@@ -1,5 +1,12 @@
 # @zhin.js/components
 
+## 1.2.9
+
+### Patch Changes
+
+- bb8e1a0: Add `menuStyle.skin` to built-in command menus and `cardSkin` (per-global / adapter / endpoint / conversation) to `@zhin.js/plugin-group-suite` cards, supporting all 6 built-in card skins (`aurora`, `aurora-dark`, `liquid-glass`, `cyber-neon`, `editorial`, `sakura`).
+- 3fe97c4: Add four built-in C-end card skins (`liquid-glass`, `cyber-neon`, `editorial`, `sakura`) via `CARD_SKINS` and `createCardTheme({ skin })`, plus `ComponentTheme.surface` finish tokens and cross-skin rendering fixes for `Checkbox`, `Radio`, `Switch`, `Section`, `Table`, `MarkdownView`, `CardHeader`, `CardFooter`, `BarRow`, and `CodeBlock`.
+
 ## 1.2.8
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @zhin.js/adapter-process
 
+## 1.3.35
+
+### Patch Changes
+
+- ee1fd4c: 补齐适配器页面词典里缺失的英文翻译：英文界面下，账号卡片、菜单、表单和错误提示中原本因缺少翻译而显示中文的文案改为英文。
+- 51089e1: 修复适配器页面几处显示和行为错误：飞书、企业微信账号表单的高级选项折叠栏显示标题；Slack 账号启动失败时，卡片显示实际原因；Telegram 替换一个已启用但启动失败的账号后，会自动启动新账号；Console 语言既不是中文也不是英文时，B 站直播、钉钉、Milky、QQ、Satori、微信公众号、微信 iLink 页面显示中文，不再报错。
+- Updated dependencies [e76fd8d]
+- Updated dependencies [0b44f9b]
+- Updated dependencies [5e2355a]
+- Updated dependencies [da745d6]
+- Updated dependencies [d759940]
+- Updated dependencies [b11da3e]
+- Updated dependencies [9ebcb90]
+  - @zhin.js/client@1.5.26
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/http@1.9.8
+  - @zhin.js/core@1.16.7
+
 ## 1.3.34
 
 ### Patch Changes

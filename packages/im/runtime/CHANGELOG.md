@@ -1,5 +1,12 @@
 # @zhin.js/runtime
 
+## 1.9.7
+
+### Patch Changes
+
+- bb8e1a0: Add `menuStyle.skin` to built-in command menus and `cardSkin` (per-global / adapter / endpoint / conversation) to `@zhin.js/plugin-group-suite` cards, supporting all 6 built-in card skins (`aurora`, `aurora-dark`, `liquid-glass`, `cyber-neon`, `editorial`, `sakura`).
+- 9fbb8dc: `zhin start` 和 `zhin runtime start` 的参数写错时，改为用中文说明原因和可选值，提示相近的选项（如 `--forground` → `--foreground`），并给出查看用法的命令。
+
 ## 1.9.6
 
 ### Patch Changes

@@ -1,5 +1,30 @@
 # zhin.js
 
+## 1.11.30
+
+### Patch Changes
+
+- da745d6: Wave-2 DX, onboarding, and schedule dry-run backend upgrades:
+
+  - Add non-mutating, non-delivering `TimerScheduler.dryRunJob` / `AssistantRuntimeHandle.jobs.dryRun`, `dryRun?: boolean` support on `POST /api/schedules/run`, and WS Console RPC `schedule:run` (`dryRun: true`).
+  - Extend `zhin create` with `schedule`, `skill`, and multi-file `agent` scaffolding with atomic existence checks and optional peer declarations.
+  - Streamline `configureAI` into a 3-step quickstart with empty API key placeholder support, provider-scoped env vars, and a non-blocking live connectivity probe.
+
+- 9ebcb90: Fix ICQQ silent zombie `reconnecting` state when waiting on human login intervention or after relogin retries are exhausted, harden framework `EndpointRuntime` and `collectAttention` to surface `endpoint.offline` for `failed`/`expired` interactive login flows, add `zhin endpoint relogin|refresh <adapter> <endpointKey>` CLI commands, and guard `ReminderService.cancel()` against overwriting non-active reminders while showing 8-char short IDs in `numberedReminderList`.
+- Updated dependencies [e76fd8d]
+- Updated dependencies [bb8e1a0]
+- Updated dependencies [da745d6]
+- Updated dependencies [d759940]
+- Updated dependencies [b11da3e]
+- Updated dependencies [9ebcb90]
+- Updated dependencies [b54f7ef]
+  - @zhin.js/adapter@1.6.27
+  - @zhin.js/command@1.5.20
+  - @zhin.js/http@1.9.8
+  - @zhin.js/core@1.16.7
+  - @zhin.js/database@1.2.16
+  - @zhin.js/harness@1.1.6
+
 ## 1.11.29
 
 ### Patch Changes

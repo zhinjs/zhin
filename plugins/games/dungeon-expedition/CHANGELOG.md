@@ -1,5 +1,15 @@
 # @zhin.js/plugin-dungeon-expedition
 
+## 1.1.66
+
+### Patch Changes
+
+- Updated dependencies [d759940]
+- Updated dependencies [9ebcb90]
+- Updated dependencies [b7054e4]
+  - @zhin.js/core@1.16.7
+  - @zhin.js/plugin-game-hub@1.1.66
+
 ## 1.1.65
 
 ### Patch Changes

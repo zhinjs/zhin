@@ -1,5 +1,24 @@
 # create-zhin-app
 
+## 1.3.29
+
+### Patch Changes
+
+- da745d6: Wave-2 DX, onboarding, and schedule dry-run backend upgrades:
+
+  - Add non-mutating, non-delivering `TimerScheduler.dryRunJob` / `AssistantRuntimeHandle.jobs.dryRun`, `dryRun?: boolean` support on `POST /api/schedules/run`, and WS Console RPC `schedule:run` (`dryRun: true`).
+  - Extend `zhin create` with `schedule`, `skill`, and multi-file `agent` scaffolding with atomic existence checks and optional peer declarations.
+  - Streamline `configureAI` into a 3-step quickstart with empty API key placeholder support, provider-scoped env vars, and a non-blocking live connectivity probe.
+
+- c2d3c1a: Replace polynomial trim regular expressions in AI wizard with linear-time trimming.
+- b54f7ef: MySQL 驱动 `mysql2` 的最低版本提高到 3.25.0，修复服务器开启 `NO_BACKSLASH_ESCAPES` 模式时的 SQL 注入漏洞（GHSA-f763-mv98-7rv9）。新建项目和在 Console 里安装 MySQL 驱动时改用 `^3.27.0`。已经装了旧版的项目，请先升级 `@zhin.js/database`，再在项目目录运行 `pnpm add mysql2@^3.27.0`。
+
+  `mysql2` 3.26 起，没有 TLS 时默认拒绝 MySQL 8 默认账号的首次登录。数据库在本机时 Zhin 会自动处理，不需要改配置；数据库在其他主机（包括 Docker Compose 里的服务名）且报 `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` 时，请在 `database` 下配置 `ssl`，或在可信网络里设置 `allowPublicKeyRetrieval: true`。
+
+- Updated dependencies [bb8e1a0]
+- Updated dependencies [9fbb8dc]
+  - @zhin.js/runtime@1.9.7
+
 ## 1.3.28
 
 ### Patch Changes

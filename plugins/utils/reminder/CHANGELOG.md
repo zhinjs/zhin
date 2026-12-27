@@ -1,5 +1,15 @@
 # @zhin.js/plugin-reminder
 
+## 1.0.44
+
+### Patch Changes
+
+- 9ebcb90: Fix ICQQ silent zombie `reconnecting` state when waiting on human login intervention or after relogin retries are exhausted, harden framework `EndpointRuntime` and `collectAttention` to surface `endpoint.offline` for `failed`/`expired` interactive login flows, add `zhin endpoint relogin|refresh <adapter> <endpointKey>` CLI commands, and guard `ReminderService.cancel()` against overwriting non-active reminders while showing 8-char short IDs in `numberedReminderList`.
+- b7054e4: Upgrade C-end chat experience across reminder, game-hub, and ledger plugins:
+  - `@zhin.js/plugin-reminder`: add one-tap interactive Snooze 10m and Cancel buttons to `remind list` with strict owner verification and full plain-text fallback.
+  - `@zhin.js/plugin-game-hub`: add clickable game launcher buttons to the `games` / `游戏大厅` listing that dispatch game quick-start commands while keeping plain-text fallback intact.
+  - `@zhin.js/plugin-ledger`: render visual spending summary cards (`segment.html` with `@zhin.js/components`) for `ledger-stats`, `ledger-month`, and `ledger-week` in private chats while preserving exact plain-text fallback and group privacy.
+
 ## 1.0.43
 
 ### Patch Changes
