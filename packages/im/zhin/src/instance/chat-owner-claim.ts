@@ -299,7 +299,6 @@ export class ChatOwnerClaim {
   }
 
   async attempt(attempt: ChatOwnerClaimAttempt): Promise<ChatOwnerClaimOutcome> {
-    await this.#options.roles.store.settled();
     const current = this.#code;
     if (!current || this.#hasOwner()) return 'inactive';
     // Only exactly one code grants: one attempt compares one candidate, so the failure limits bound guessing.
@@ -343,6 +342,9 @@ export class ChatOwnerClaim {
       return 'invalid';
     }
     if (!this.#options.roles.store.persistent) return 'unpersisted';
+    // After the checks above, so an exposed code is burned even while the stored roles cannot be read.
+    await this.#options.roles.store.settled();
+    if (this.#code !== current || this.#hasOwner()) return 'inactive';
     // One-time: consumed before the write, so a concurrent second claim finds nothing.
     this.#code = undefined;
     try {

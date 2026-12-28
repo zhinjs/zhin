@@ -8,6 +8,9 @@ import { ChatOwnerClaim } from '../../src/instance/chat-owner-claim.js';
 import { ChatPeople } from '../../src/instance/chat-people.js';
 import { defineChatPrincipalTables } from '../../src/instance/chat-principals.js';
 import { CHAT_ROLE_READ_BACK_DELAYS_MS, ChatRoleService, ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
+import { dispatchChatPrincipalsConsoleRpc } from '../../src/instance/console/chat-principals-rpc.js';
+import { dispatchChatRolesConsoleRpc } from '../../src/instance/console/chat-roles-rpc.js';
+import { executeRoleChat } from '../../src/instance/feature-self-service.js';
 import { sqliteAvailable } from './sqlite-availability.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -334,5 +337,89 @@ describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the
     await store.exclusive(async () => undefined);
     expect((await stored()).identities.find(identity => identity.userId === 'x')).toMatchObject({
       principalId: other.principalOf(qq('alice'))!.id, lastScopeKey: 'tg/bot/private:x' });
+  });
+
+  /** The next commit is stored but its answer is lost, and nothing can be read until `recover`. */
+  function outage(database: Awaited<ReturnType<typeof setup>>['database']): () => void {
+    const models = database.models as { get: typeof database.models.get };
+    const get = models.get;
+    const transaction = database.transaction!;
+    database.transaction = async work => {
+      database.transaction = transaction;
+      await transaction.call(database, work);
+      models.get = name => {
+        const model = get.call(models, name);
+        return model && { ...model, select: () => { throw new Error('unreachable'); } } as never;
+      };
+      throw new Error('connection lost');
+    };
+    return () => { models.get = get; };
+  }
+
+  it('permission decisions wait for the read-back: an owner grant in doubt cannot be removed without global rights', async () => {
+    const { database, store, roles, people } = await setup();
+    await store.grant({ level: 'adapter', key: 'qq', ...qq('manager'), role: 'admin' });
+    const recover = outage(database);
+    await expect(store.grant({ level: 'adapter', key: 'qq', ...qq('alice'), role: 'owner' })).rejects.toThrow('connection lost');
+    recover();
+    expect(roles.roleAt(qq('alice'), 'qq')).toBeUndefined();
+    const authorize = ({ level }: { level: string }) => level !== 'global';
+    const reply = await dispatchChatRolesConsoleRpc({ type: 'chat-roles.revoke', data: { level: 'adapter', key: 'qq', ...qq('alice') } }, { roles, authorize });
+    expect(reply?.status).toBe(403);
+    expect(roles.roleAt(qq('alice'), 'qq')).toBe('owner');
+
+    const again = outage(database);
+    await store.load();
+    await expect(store.grant({ level: 'global', key: '', ...qq('bob'), role: 'owner' })).rejects.toThrow('connection lost');
+    again();
+    const merge = await dispatchChatPrincipalsConsoleRpc({ type: 'chat-principals.merge', data: { into: qq('manager'), from: qq('bob') } }, { people, authorize });
+    expect(merge?.status).toBe(403);
+
+    const third = outage(database);
+    await store.load();
+    await expect(store.grant({ level: 'adapter', key: 'qq', ...qq('carol'), role: 'owner' })).rejects.toThrow('connection lost');
+    third();
+    await executeRoleChat({ actor: { identity: qq('manager'), conversationKey: 'qq/bot/group:1', endpointKey: 'qq/bot', kind: 'group', context: { conversationKey: 'qq/bot/group:1' } },
+      tokens: ['revoke', 'carol', 'owner', 'adapter'], locale: 'zh-CN' } as never, { roles, config: { enabled: true } } as never);
+    expect(roles.roleAt(qq('carol'), 'qq')).toBe('owner');
+  });
+
+  it('a claim code seen by a group is burned even while the stored roles cannot be read', async () => {
+    const { database, roles } = await setup();
+    const codes = ['AAAA2222', 'BBBB3333', 'CCCC4444'];
+    const claim = new ChatOwnerClaim({ roles, logger: { info: () => undefined, warn: () => undefined }, code: () => codes.shift()! });
+    await claim.refresh();
+    const recover = outage(database);
+    const attempt = (code: string, userId: string, kind: 'private' | 'group' = 'private') =>
+      claim.attempt({ code, identity: qq(userId), kind, adapterKind: 'platform' } as never);
+    await expect(attempt('AAAA2222', 'alice')).rejects.toThrow('connection lost');
+    expect(await attempt('BBBB3333', 'alice', 'group')).toBe('not-private');
+    await expect(attempt('CCCC4444', 'eve')).rejects.toThrow('unreachable');
+    recover();
+    // The first claim was stored: nobody becomes a second owner.
+    expect(await attempt('CCCC4444', 'eve')).toBe('inactive');
+    expect(roles.roleAt(qq('alice'), '')).toBe('owner');
+    expect(roles.roleAt(qq('eve'), '')).toBeUndefined();
+    await claim.dispose();
+  });
+
+  it('a Console user removed while its link is in doubt loses the link', async () => {
+    const { database, store, people } = await setup();
+    const recover = outage(database);
+    await expect(people.linkConsole({ principal: qq('alice'), consoleUserId: 'u1', via: 'manual', actor: 'user:op' })).rejects.toThrow('connection lost');
+    recover();
+    expect(await people.consoleUserRemoved('u1', 'deleted')).toBe('saved');
+    expect(store.principals.linkOfConsoleUser('u1')).toBeUndefined();
+  });
+
+  it('a read-back migrates nothing', async () => {
+    const { database, store } = await setup();
+    const rows = () => database.models.get('chat_roles')!.select('id', 'principal_id').where({ user_id: 'legacy' });
+    await database.models.get('chat_roles')!.insert({ id: 'legacy', level: 'global', scope_key: '', adapter: 'qq', user_id: 'legacy', principal_id: null, role: 'trusted', granted_by: null, granted_at: 1 });
+    const recover = outage(database);
+    await expect(store.grant({ level: 'global', key: '', ...qq('alice'), role: 'admin' })).rejects.toThrow('connection lost');
+    recover();
+    await store.settled();
+    expect(await rows()).toEqual([{ id: 'legacy', principal_id: null }]);
   });
 });

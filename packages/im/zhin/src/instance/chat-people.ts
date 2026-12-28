@@ -244,7 +244,6 @@ export class ChatPeople {
 
   /** ADR 0060 §2.4: the gateway deleted or disabled a Console user — its link goes (roles stay). */
   async consoleUserRemoved(consoleUserId: string, reason: string): Promise<'saved' | 'unchanged'> {
-    if (!this.#store.principals.linkOfConsoleUser(consoleUserId)) return 'unchanged';
     return this.unlinkConsole({ consoleUserId, actor: 'gateway', reason });
   }
 
