@@ -14,6 +14,7 @@ import { createConsoleEventHub, type ConsoleAuditEntry, type HttpHost } from '@z
 import { createHttpHost } from '@zhin.js/http/node';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import type { ImRuntime, RuntimeMessageEvent } from '@zhin.js/core/runtime';
+import { summarizeEngagementEvents, type EngagementEvent } from '@zhin.js/harness';
 import {
   createCapabilitySlot,
   featureId,
@@ -661,23 +662,17 @@ describe('console REST routes', () => {
     await import('@zhin.js/agent/runtime');
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     const root = rootPluginId();
-    const summary = {
-      engagementId: 'eng-1',
-      status: 'completed' as const,
-      startedAt: 1000,
-      endedAt: 2000,
-      eventCount: 2,
-      hops: 1,
-      turns: 2,
-      tokensUsed: 42,
-      wallClockMs: 1000,
-      participants: ['root', 'reviewer'],
-    };
-    const detail = {
-      summary,
-      events: [],
-      board: [{ key: 'plan', value: 'ship it', version: 1, updatedBy: { kind: 'agent' as const, name: 'root' }, updatedAt: 1500 }],
-    };
+    // The summary the Agent really hands over (`actors`), not one already in the Console protocol's shape.
+    const events: readonly EngagementEvent[] = [
+      { engagementId: 'eng-1', seq: 0, at: 1000, type: 'engagement_opened', data: { entry: 'root', principal: 'u-1' } },
+      { engagementId: 'eng-1', seq: 1, at: 1000, type: 'mail_admitted', data: { mailId: 'm-1', kind: 'human', from: 'human:u-1', to: 'root' } },
+      { engagementId: 'eng-1', seq: 2, at: 1200, type: 'mail_sent', data: { mailId: 'm-2', kind: 'ask', from: 'root', to: 'reviewer' } },
+      { engagementId: 'eng-1', seq: 3, at: 2000, type: 'engagement_closed', data: { status: 'completed' } },
+    ];
+    const summary = summarizeEngagementEvents('eng-1', events);
+    const detail = { summary, events, board: [] };
+    const sentSummary = { ...summary, participants: ['root', 'reviewer'] };
+    const sentDetail = { ...detail, summary: sentSummary };
     const venues = [{
       key: 'dev-room',
       channel: { endpoint: { adapter: 'sandbox', id: 'bot' }, kind: 'group' as const, id: 'room-1' },
@@ -712,12 +707,12 @@ describe('console REST routes', () => {
 
     const listRes = await fetch(`http://127.0.0.1:${port}/api/agent/engagements?limit=10`, { headers });
     expect(listRes.status).toBe(200);
-    await expect(listRes.json()).resolves.toEqual({ success: true, data: { engagements: [summary] } });
+    await expect(listRes.json()).resolves.toEqual({ success: true, data: { engagements: [sentSummary] } });
     expect(listEngagements).toHaveBeenCalledWith(10);
 
     const detailRes = await fetch(`http://127.0.0.1:${port}/api/agent/engagements/eng-1`, { headers });
     expect(detailRes.status).toBe(200);
-    await expect(detailRes.json()).resolves.toEqual({ success: true, data: detail });
+    await expect(detailRes.json()).resolves.toEqual({ success: true, data: sentDetail });
 
     const missingRes = await fetch(`http://127.0.0.1:${port}/api/agent/engagements/missing`, { headers });
     expect(missingRes.status).toBe(404);
@@ -734,7 +729,7 @@ describe('console REST routes', () => {
     expect(rpcList.status).toBe(200);
     await expect(rpcList.json()).resolves.toMatchObject({
       success: true,
-      data: { engagements: [summary] },
+      data: { engagements: [sentSummary] },
       type: 'agent.engagements.list',
       requestId: 101,
     });
@@ -747,7 +742,7 @@ describe('console REST routes', () => {
     expect(rpcGet.status).toBe(200);
     await expect(rpcGet.json()).resolves.toMatchObject({
       success: true,
-      data: detail,
+      data: sentDetail,
       type: 'agent.engagements.get',
       requestId: 102,
     });

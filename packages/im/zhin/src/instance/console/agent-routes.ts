@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { SnapshotReader } from '@zhin.js/kernel';
 import { agentConsoleDisabledReason, withGenerationAgentConsole } from './agent-console.js';
+import { engagementSummaryView } from './engagement-view.js';
 import { consoleFeatureDisabled, type ConsoleFeatureDisabledReason } from '@zhin.js/console';
 import { parseBoundedInteger } from '@zhin.js/gateway/http';
 import { registerTraceArchiveRoutes } from './trace-archive-routes.js';
@@ -156,7 +157,7 @@ export function registerAgentConsoleRoutes(
       if (!engagements) {
         return jsonResponse(200, { success: true, data: { engagements: [] } });
       }
-      const list = await engagements.list(limit);
+      const list = (await engagements.list(limit)).map(engagementSummaryView);
       return jsonResponse(200, { success: true, data: { engagements: list } });
     });
     if (!handled) {
@@ -194,7 +195,7 @@ export function registerAgentConsoleRoutes(
       if (!detail) {
         return jsonResponse(404, { success: false, error: 'Engagement 不存在' });
       }
-      return jsonResponse(200, { success: true, data: detail });
+      return jsonResponse(200, { success: true, data: { ...detail, summary: engagementSummaryView(detail.summary) } });
     });
     if (!handled) {
       return jsonResponse(503, {
