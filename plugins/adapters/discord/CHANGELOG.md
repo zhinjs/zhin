@@ -1,5 +1,11 @@
 # @zhin.js/adapter-discord
 
+## 1.1.73
+
+### Patch Changes
+
+- @zhin.js/core@1.16.8
+
 ## 1.1.72
 
 ### Patch Changes

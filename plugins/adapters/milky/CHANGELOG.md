@@ -1,5 +1,11 @@
 # @zhin.js/adapter-milky
 
+## 1.1.72
+
+### Patch Changes
+
+- @zhin.js/core@1.16.8
+
 ## 1.1.71
 
 ### Patch Changes

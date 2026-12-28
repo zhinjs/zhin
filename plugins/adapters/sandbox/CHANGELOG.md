@@ -1,5 +1,11 @@
 # @zhin.js/adapter-process
 
+## 1.3.37
+
+### Patch Changes
+
+- @zhin.js/core@1.16.8
+
 ## 1.3.36
 
 ### Patch Changes

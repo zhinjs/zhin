@@ -1,5 +1,11 @@
 # @zhin.js/adapter-onebot11
 
+## 1.1.71
+
+### Patch Changes
+
+- @zhin.js/core@1.16.8
+
 ## 1.1.70
 
 ### Patch Changes
