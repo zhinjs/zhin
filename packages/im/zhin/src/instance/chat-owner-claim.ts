@@ -349,7 +349,9 @@ export class ChatOwnerClaim {
         grantedBy: `claim:${attempt.identity.adapter}:${attempt.identity.userId}`.slice(0, 256) });
     } catch (error) {
       this.#audit(attempt, 'error', 'grant-failed', code);
-      await this.rotate();
+      // The grant may have been stored all the same (the answer to its commit got lost).
+      if (this.#hasOwner()) await this.close();
+      else await this.rotate();
       throw error;
     }
     this.#audit(attempt, 'ok', 'claimed', code);

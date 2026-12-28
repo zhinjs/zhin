@@ -227,7 +227,7 @@ export class ChatPeople {
   }
 
   async unlinkConsole(input: Readonly<{ principalId?: string; consoleUserId?: string; actor: string; reason?: string }>): Promise<'saved' | 'unchanged'> {
-    const removed = await this.#store.exclusive(async () => {
+    const removed = await this.#store.atomic(async () => {
       const principals = this.#store.principals;
       const link = input.principalId ? principals.linkOf(input.principalId)
         : input.consoleUserId ? principals.linkOfConsoleUser(input.consoleUserId) : undefined;

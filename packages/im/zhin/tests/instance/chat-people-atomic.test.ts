@@ -1,15 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
 import { ChatPeople } from '../../src/instance/chat-people.js';
 import { defineChatPrincipalTables } from '../../src/instance/chat-principals.js';
-import { ChatRoleService, ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
+import { CHAT_ROLE_READ_BACK_DELAYS_MS, ChatRoleService, ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
 import { sqliteAvailable } from './sqlite-availability.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
-afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
+afterEach(async () => {
+  vi.useRealTimers();
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
 
 const qq = (userId: string) => ({ adapter: 'qq', userId });
 const tg = (userId: string) => ({ adapter: 'tg', userId });
@@ -170,5 +173,54 @@ describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the
     expect(roles.roleAt(qq('alice'), '')).toBe('owner');
     database.transaction = original;
     expect(await grant()).toBe('unchanged');
+  });
+
+  it('a lost commit answer while the database stays unreachable: writes are refused, then the view catches up', async () => {
+    const { database, store, roles, state, stored } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('alice'), role: 'owner' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { transaction, models } = database as { transaction: NonNullable<typeof database.transaction>; models: typeof database.models };
+    const get = models.get.bind(models);
+    let down = false;
+    models.get = name => {
+      const model = get(name);
+      return model && down ? { ...model, select: () => { throw new Error('unreachable'); } } as never : model;
+    };
+    database.transaction = async work => { await transaction.call(database, work); down = true; throw new Error('connection lost'); };
+    // Taking the role away was stored, but nobody can tell yet.
+    await expect(store.revoke({ level: 'global', key: '', ...qq('alice') })).rejects.toThrow('connection lost');
+    database.transaction = transaction;
+    await expect(store.grant({ level: 'global', key: '', ...qq('bob'), role: 'admin' })).rejects.toThrow('unreachable');
+    await vi.advanceTimersByTimeAsync(CHAT_ROLE_READ_BACK_DELAYS_MS[0]!);
+    await store.load().catch(() => undefined);
+    expect(roles.roleAt(qq('alice'), '')).toBe('owner');
+    down = false;
+    await vi.advanceTimersByTimeAsync(CHAT_ROLE_READ_BACK_DELAYS_MS[1]!);
+    await vi.waitFor(() => expect(roles.roleAt(qq('alice'), '')).toBeUndefined());
+    expect(state(store)).toEqual(await stored());
+    expect(await store.grant({ level: 'global', key: '', ...qq('bob'), role: 'admin' })).toBe('saved');
+  });
+
+  it('a commit applied after the first read-back is picked up by the next one', async () => {
+    const { database, store, roles } = await setup();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const transaction = database.transaction!.bind(database);
+    let late!: () => Promise<unknown>;
+    database.transaction = async work => {
+      // The client sees the connection die; the server commits the same statements afterwards.
+      await transaction(async tx => { await work(tx); throw new Error('connection lost'); }).catch(() => undefined);
+      late = async () => {
+        const other = new ChatRoleStore({ database });
+        database.transaction = transaction;
+        await other.load();
+        await other.grant({ level: 'global', key: '', ...qq('alice'), role: 'owner' });
+      };
+      throw new Error('connection lost');
+    };
+    await expect(store.grant({ level: 'global', key: '', ...qq('alice'), role: 'owner' })).rejects.toThrow('connection lost');
+    expect(roles.roleAt(qq('alice'), '')).toBeUndefined();
+    await late();
+    await vi.advanceTimersByTimeAsync(CHAT_ROLE_READ_BACK_DELAYS_MS[0]!);
+    await vi.waitFor(() => expect(roles.roleAt(qq('alice'), '')).toBe('owner'));
   });
 });

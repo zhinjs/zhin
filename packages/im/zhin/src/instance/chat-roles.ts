@@ -125,6 +125,9 @@ export class ChatRoleStorageUnavailableError extends Error {
   }
 }
 
+/** When to read the stored roles back after a commit with an unknown outcome (the last delay repeats). */
+export const CHAT_ROLE_READ_BACK_DELAYS_MS: readonly number[] = [2_000, 10_000, 30_000, 60_000];
+
 class SerialQueue {
   #queue: Promise<unknown> = Promise.resolve();
   run<T>(work: () => Promise<T>): Promise<T> {
@@ -160,6 +163,9 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   #committed = new Map<string, HeldGrant>();
   /** The working copy, seen only by the operation that runs in {@link #staged}. */
   readonly #working = new AsyncLocalStorage<Map<string, HeldGrant>>();
+  /** The outcome of a commit is unknown: the view may differ from the database ({@link #doubt}). */
+  #doubtful = false;
+  #readBackTimer: NodeJS.Timeout | undefined;
   readonly #queue = new SerialQueue();
   readonly #listeners = new Set<(change: ChatRoleChange) => void>();
   /** People and identities (ADR 0060 §2); writes go through {@link exclusive}. */
@@ -187,8 +193,13 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   /** Throws {@link ChatRoleStorageUnavailableError} when writes would not be saved. */
   assertPersistent(): void { this.#writableModel(); }
 
-  /** Runs `work` in the write queue shared by grants and people. For a single write; several belong in {@link atomic}. */
-  exclusive<T>(work: () => Promise<T>): Promise<T> { return this.#queue.run(work); }
+  /** Runs `work` in the write queue shared by grants and people. For a single write that carries no permission; everything else belongs in {@link atomic}. */
+  exclusive<T>(work: () => Promise<T>): Promise<T> {
+    return this.#queue.run(async () => {
+      await this.#settle();
+      return work();
+    });
+  }
 
   get #grants(): Map<string, HeldGrant> { return this.#working.getStore() ?? this.#committed; }
 
@@ -206,13 +217,14 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   }
 
   /**
-   * {@link exclusive} for operations of several writes (merge, split, bind, import, grant): one
+   * {@link exclusive} for operations of several writes (merge, split, bind, import, grant) and those that
+   * take a role or link away (a lost answer must not leave it usable): one
    * database transaction, so an identity never ends up at one person and its roles at another. The
    * models used in `work` run in the transaction. Notify and audit after it returns, never inside:
    * only then is the change committed and visible.
    */
   atomic<T>(work: () => Promise<T>): Promise<T> {
-    return this.#queue.run(async () => {
+    return this.exclusive(async () => {
       // Without tables to write to (in-memory store, non-relational database) there is only the view.
       const database = this.#database;
       if (!database || !modelOf(database, CHAT_ROLE_TABLE)) return this.#staged(work);
@@ -226,12 +238,50 @@ export class ChatRoleStore implements ChatRoleGrantStore {
           return result;
         }));
       } catch (error) {
-        // A COMMIT that failed may still have been applied (its answer got lost): read back what is
-        // stored. When that fails too, the view before the operation stays.
-        if (committing) await this.#staged(() => this.#loadUnlocked()).catch(() => undefined);
+        if (committing) await this.#doubt();
         throw error;
       }
     });
+  }
+
+  /** Reads back what is stored; throws (and keeps the current view) when the database cannot tell. */
+  async #readBack(): Promise<void> {
+    await this.#staged(async () => {
+      this.#writableModel();
+      await this.#loadUnlocked();
+    });
+  }
+
+  /** While the view is in doubt nothing is written on top of it: read back first, or refuse. */
+  async #settle(): Promise<void> {
+    if (this.#doubtful) await this.#readBack();
+  }
+
+  /**
+   * A COMMIT failed, but the database may still have applied it (its answer got lost), even after
+   * a read-back that came too early. Read back now and keep the doubt until a later read-back
+   * ({@link CHAT_ROLE_READ_BACK_DELAYS_MS}) succeeded as well.
+   */
+  async #doubt(): Promise<void> {
+    this.#doubtful = true;
+    await this.#readBack().catch(() => undefined);
+    this.#scheduleReadBack(0);
+  }
+
+  #scheduleReadBack(attempt: number): void {
+    clearTimeout(this.#readBackTimer);
+    const delays = CHAT_ROLE_READ_BACK_DELAYS_MS;
+    this.#readBackTimer = setTimeout(() => {
+      void this.#queue.run(async () => {
+        // Stopped: the next load() reads everything again.
+        if (!this.#doubtful || !this.#database?.started) return;
+        try {
+          await this.#readBack();
+          this.#doubtful = false;
+        } catch { this.#scheduleReadBack(attempt + 1); }
+      });
+    }, delays[Math.min(attempt, delays.length - 1)]);
+    this.#readBackTimer.unref();
   }
 
   // ---------------------------------------------------------------------- reads (ChatRoleGrantStore)
@@ -298,7 +348,12 @@ export class ChatRoleStore implements ChatRoleGrantStore {
     });
   }
 
-  async load(): Promise<void> { await this.#queue.run(() => this.#staged(() => this.#loadUnlocked())); }
+  async load(): Promise<void> {
+    await this.#queue.run(async () => {
+      await this.#staged(() => this.#loadUnlocked());
+      this.#doubtful = false;
+    });
+  }
 
   async #loadUnlocked(): Promise<void> {
     await this.principals.load();
@@ -403,19 +458,21 @@ export class ChatRoleStore implements ChatRoleGrantStore {
     this.#hold(value, id);
   }
 
-  revoke(input: Readonly<{ level: FeatureConfigLevel; key: string }> & ChatIdentity): Promise<'saved' | 'unchanged'> {
-    return this.#queue.run(async () => {
+  async revoke(input: Readonly<{ level: FeatureConfigLevel; key: string }> & ChatIdentity): Promise<'saved' | 'unchanged'> {
+    const change = await this.atomic(async (): Promise<ChatRoleChange | undefined> => {
       const key = normalizeChatRoleScope(input.level, input.key);
       const identity = { adapter: input.adapter, userId: input.userId };
       const model = this.#writableModel();
       const principalId = this.principals.principalOf(identity)?.id;
       const held = principalId ? this.#grants.get(logicalKey(input.level, key, principalId)) : undefined;
-      if (!held || !chatRoleEntryAppliesTo(held.entry, identity)) return 'unchanged' as const;
+      if (!held || !chatRoleEntryAppliesTo(held.entry, identity)) return undefined;
       await model?.delete().where({ id: held.rowId });
       this.#grants.delete(logicalKey(input.level, key, held.entry.principalId));
-      this.notify(Object.freeze({ kind: 'revoke', identity: Object.freeze(identity), principalId: held.entry.principalId, level: input.level, key }));
-      return 'saved' as const;
+      return Object.freeze({ kind: 'revoke', identity: Object.freeze(identity), principalId: held.entry.principalId, level: input.level, key });
     });
+    if (!change) return 'unchanged';
+    this.notify(change);
+    return 'saved';
   }
 
   // ---------------------------------------------------------------------- primitives for people operations (inside atomic)
