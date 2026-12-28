@@ -163,8 +163,9 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   #committed = new Map<string, HeldGrant>();
   /** The working copy, seen only by the operation that runs in {@link #staged}. */
   readonly #working = new AsyncLocalStorage<Map<string, HeldGrant>>();
-  /** The outcome of a commit is unknown: the view may differ from the database ({@link #doubt}). */
-  #doubtful = false;
+  /** Number of the last commit with an unknown outcome while the view may differ from the database, else 0. */
+  #doubt = 0;
+  #doubts = 0;
   #readBackTimer: NodeJS.Timeout | undefined;
   readonly #queue = new SerialQueue();
   readonly #listeners = new Set<(change: ChatRoleChange) => void>();
@@ -238,23 +239,42 @@ export class ChatRoleStore implements ChatRoleGrantStore {
           return result;
         }));
       } catch (error) {
-        if (committing) await this.#doubt();
+        if (committing) await this.#commitUnknown();
         throw error;
       }
     });
   }
 
-  /** Reads back what is stored; throws (and keeps the current view) when the database cannot tell. */
+  /**
+   * Reads back what is stored, in one transaction (a commit landing meanwhile is seen whole or not
+   * at all) and without writing. Throws and keeps the current view when the database cannot tell.
+   * Subscribers hear about grants that turned out different.
+   */
   async #readBack(): Promise<void> {
+    const before = this.#committed;
     await this.#staged(async () => {
       this.#writableModel();
-      await this.#loadUnlocked();
+      await this.#database!.transaction!(() => this.#loadUnlocked({ readOnly: true }));
     });
+    const change = ({ entry }: HeldGrant) => ({ identity: Object.freeze({ adapter: entry.adapter, userId: entry.userId }),
+      principalId: entry.principalId, level: entry.level, key: entry.key });
+    for (const [key, held] of before) if (!this.#committed.has(key)) this.notify(Object.freeze({ kind: 'revoke', ...change(held) }));
+    for (const [key, held] of this.#committed) {
+      if (before.get(key)?.entry.role !== held.entry.role) this.notify(Object.freeze({ kind: 'grant', ...change(held), role: held.entry.role }));
+    }
   }
 
   /** While the view is in doubt nothing is written on top of it: read back first, or refuse. */
   async #settle(): Promise<void> {
-    if (this.#doubtful) await this.#readBack();
+    if (this.#doubt > 0) await this.#readBack();
+  }
+
+  /**
+   * For decisions made before a write is queued (may this actor change that role?): waits until the
+   * view was read back when it is in doubt, and throws when it cannot be. Immediate otherwise.
+   */
+  async settled(): Promise<void> {
+    if (this.#doubt > 0) await this.exclusive(async () => undefined);
   }
 
   /**
@@ -262,23 +282,23 @@ export class ChatRoleStore implements ChatRoleGrantStore {
    * a read-back that came too early. Read back now and keep the doubt until a later read-back
    * ({@link CHAT_ROLE_READ_BACK_DELAYS_MS}) succeeded as well.
    */
-  async #doubt(): Promise<void> {
-    this.#doubtful = true;
+  async #commitUnknown(): Promise<void> {
+    this.#doubt = ++this.#doubts;
     await this.#readBack().catch(() => undefined);
-    this.#scheduleReadBack(0);
+    this.#scheduleReadBack(this.#doubt, 0);
   }
 
-  #scheduleReadBack(attempt: number): void {
+  #scheduleReadBack(doubt: number, attempt: number): void {
     clearTimeout(this.#readBackTimer);
     const delays = CHAT_ROLE_READ_BACK_DELAYS_MS;
     this.#readBackTimer = setTimeout(() => {
       void this.#queue.run(async () => {
-        // Stopped: the next load() reads everything again.
-        if (!this.#doubtful || !this.#database?.started) return;
+        // A newer doubt has its own timer. Stopped: the next load() reads everything again.
+        if (this.#doubt !== doubt || !this.#database?.started) return;
         try {
           await this.#readBack();
-          this.#doubtful = false;
-        } catch { this.#scheduleReadBack(attempt + 1); }
+          this.#doubt = 0;
+        } catch { this.#scheduleReadBack(doubt, attempt + 1); }
       });
     }, delays[Math.min(attempt, delays.length - 1)]);
     this.#readBackTimer.unref();
@@ -351,11 +371,11 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   async load(): Promise<void> {
     await this.#queue.run(async () => {
       await this.#staged(() => this.#loadUnlocked());
-      this.#doubtful = false;
+      this.#doubt = 0;
     });
   }
 
-  async #loadUnlocked(): Promise<void> {
+  async #loadUnlocked(options: Readonly<{ readOnly?: boolean }> = {}): Promise<void> {
     await this.principals.load();
     const model = modelOf(this.#database, CHAT_ROLE_TABLE);
     this.#grants.clear();
@@ -363,7 +383,7 @@ export class ChatRoleStore implements ChatRoleGrantStore {
     const rows = await model.select(...FIELDS);
     const unmigrated = rows.filter(row => typeof row.principal_id !== 'string' || !this.principals.stored(row.principal_id));
     let backup: string | undefined;
-    if (unmigrated.length > 0 && this.#options.projectRoot) backup = await this.#backup(rows);
+    if (!options.readOnly && unmigrated.length > 0 && this.#options.projectRoot) backup = await this.#backup(rows);
     let migrated = 0;
     for (const row of rows) {
       try {
@@ -374,6 +394,7 @@ export class ChatRoleStore implements ChatRoleGrantStore {
         if (!isChatIdentity(identity) || !isChatRole(role) || !chatRoleEntryAppliesTo({ key }, identity)) continue;
         let principalId = typeof row.principal_id === 'string' && this.principals.stored(row.principal_id) ? row.principal_id : undefined;
         if (!principalId) {
+          if (options.readOnly) continue;
           // ADR 0060 §2.3 migration (idempotent: only rows without a known person): the identity's
           // person — its own new single-identity person unless it already belongs to one.
           principalId = await this.ensurePrincipalUnlocked(identity, { method: 'implicit', by: 'migration' });
@@ -389,7 +410,7 @@ export class ChatRoleStore implements ChatRoleGrantStore {
           // rollback): the higher role stays, the other row goes. Never lowers.
           const keepNew = !chatRoleIncludes(existing.entry.role, role) || (existing.entry.role === role && (entry.grantedAt ?? 0) > (existing.entry.grantedAt ?? 0));
           const loser = keepNew ? existing.rowId : String(row.id);
-          await model.delete().where({ id: loser });
+          if (!options.readOnly) await model.delete().where({ id: loser });
           if (!keepNew) continue;
         }
         this.#hold(entry, String(row.id));

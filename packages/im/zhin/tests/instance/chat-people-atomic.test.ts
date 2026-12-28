@@ -1,8 +1,10 @@
+import { AsyncResource } from 'node:async_hooks';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDatabaseHost } from '@zhin.js/core/runtime';
+import { ChatOwnerClaim } from '../../src/instance/chat-owner-claim.js';
 import { ChatPeople } from '../../src/instance/chat-people.js';
 import { defineChatPrincipalTables } from '../../src/instance/chat-principals.js';
 import { CHAT_ROLE_READ_BACK_DELAYS_MS, ChatRoleService, ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
@@ -166,12 +168,11 @@ describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the
   it('a commit whose answer got lost: the view follows what the database stored, and a retry works', async () => {
     const { database, store, roles, state, stored } = await setup();
     const original = database.transaction!.bind(database);
-    database.transaction = async work => { await original(work); throw new Error('connection lost'); };
+    database.transaction = async work => { database.transaction = original; await original(work); throw new Error('connection lost'); };
     const grant = () => store.grant({ level: 'global', key: '', ...qq('alice'), role: 'owner' });
     await expect(grant()).rejects.toThrow('connection lost');
     expect(state(store)).toEqual(await stored());
     expect(roles.roleAt(qq('alice'), '')).toBe('owner');
-    database.transaction = original;
     expect(await grant()).toBe('unchanged');
   });
 
@@ -222,5 +223,116 @@ describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the
     await late();
     await vi.advanceTimersByTimeAsync(CHAT_ROLE_READ_BACK_DELAYS_MS[0]!);
     await vi.waitFor(() => expect(roles.roleAt(qq('alice'), '')).toBe('owner'));
+  });
+
+  it('a commit landing in the middle of a read-back is seen whole, and the read-back writes nothing', async () => {
+    const { database, store, roles, people, state, stored } = await setup();
+    await store.grant({ level: 'adapter', key: 'qq', ...qq('alice'), role: 'admin' });
+    await people.merge({ into: tg('alice-tg'), from: qq('alice'), actor: 'user:op' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const other = new ChatRoleStore({ database });
+    await other.load();
+    const transaction = database.transaction!.bind(database);
+    const models = database.models as { get: typeof database.models.get };
+    const get = models.get.bind(models);
+    // Another connection's work: not part of the transaction it happens to be started from.
+    const splitElsewhere = AsyncResource.bind(() => new ChatPeople({ store: other }).split({ identity: qq('alice'), actor: 'user:op' }));
+    let late: Promise<unknown> | undefined;
+    let calls = 0;
+    database.transaction = async work => {
+      calls += 1;
+      if (calls === 1) { await transaction(async tx => { await work(tx); throw new Error('rolled back here'); }).catch(() => undefined); throw new Error('connection lost'); }
+      return transaction(work);
+    };
+    // The split reaches the database between reading the identities and reading the roles.
+    models.get = name => {
+      if (name === 'chat_principal_console_links' && calls >= 2 && !late) late = splitElsewhere();
+      return get(name);
+    };
+    await expect(people.split({ identity: qq('alice'), actor: 'user:op' })).rejects.toThrow('connection lost');
+    await late;
+    expect(late).toBeDefined();
+    await vi.advanceTimersByTimeAsync(CHAT_ROLE_READ_BACK_DELAYS_MS[0]!);
+    await store.exclusive(async () => undefined);
+    expect(roles.roleAt(qq('alice'), 'qq')).toBe('admin');
+    expect(state(store)).toEqual(state(other));
+    expect(await stored()).toEqual(state(other));
+  });
+
+  it('an older read-back does not settle a newer doubt', async () => {
+    const { database, store, roles } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('alice'), role: 'owner' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const transaction = database.transaction!.bind(database);
+    const lose = (before?: Promise<void>) => {
+      database.transaction = async work => {
+        database.transaction = transaction;
+        await transaction(async tx => { await work(tx); throw new Error('not yet'); }).catch(() => undefined);
+        await before;
+        throw new Error('connection lost');
+      };
+    };
+    lose();
+    await expect(store.grant({ level: 'global', key: '', ...qq('bob'), role: 'admin' })).rejects.toThrow('connection lost');
+    // The second operation hangs at COMMIT while the first read-back comes due and queues behind it.
+    let fail!: () => void;
+    const original = database.transaction!;
+    let reads = 0;
+    const hanging = new Promise<void>(resolve => { fail = resolve; });
+    database.transaction = async work => {
+      reads += 1;
+      if (reads === 1) return original(work);
+      database.transaction = original;
+      await original(async tx => { await work(tx); throw new Error('not yet'); }).catch(() => undefined);
+      await hanging;
+      throw new Error('connection lost');
+    };
+    const revoking = expect(store.revoke({ level: 'global', key: '', ...qq('alice') })).rejects.toThrow('connection lost');
+    await vi.advanceTimersByTimeAsync(CHAT_ROLE_READ_BACK_DELAYS_MS[0]!);
+    fail();
+    await revoking;
+    await vi.advanceTimersByTimeAsync(0);
+    // Now the server applies the revocation after all.
+    const other = new ChatRoleStore({ database });
+    await other.load();
+    await other.revoke({ level: 'global', key: '', ...qq('alice') });
+    expect(roles.roleAt(qq('alice'), '')).toBe('owner');
+    await vi.advanceTimersByTimeAsync(CHAT_ROLE_READ_BACK_DELAYS_MS[0]!);
+    await vi.waitFor(() => expect(roles.roleAt(qq('alice'), '')).toBeUndefined());
+  });
+
+  it('a claim or unlink whose answer got lost: the claim closes, the link is gone, subscribers are told', async () => {
+    const { database, store, roles, people } = await setup();
+    const changes: { kind: string }[] = [];
+    store.subscribe(change => { changes.push(change); });
+    const transaction = database.transaction!.bind(database);
+    const loseOnce = () => { database.transaction = async work => { database.transaction = transaction; await transaction(work); throw new Error('connection lost'); }; };
+    const claim = new ChatOwnerClaim({ roles, logger: { info: () => undefined, warn: () => undefined }, code: () => 'AAAA2222' });
+    await claim.refresh();
+    expect(claim.active).toBe(true);
+    loseOnce();
+    await expect(claim.attempt({ code: 'AAAA2222', identity: qq('alice'), kind: 'private', adapterKind: 'platform' } as never)).rejects.toThrow('connection lost');
+    expect(roles.roleAt(qq('alice'), '')).toBe('owner');
+    expect(claim.active).toBe(false);
+    expect(changes).toMatchObject([{ kind: 'grant', role: 'owner' }]);
+    await people.linkConsole({ principal: qq('alice'), consoleUserId: 'u1', via: 'manual', actor: 'user:op' });
+    await store.load();
+    loseOnce();
+    await expect(people.unlinkConsole({ consoleUserId: 'u1', actor: 'user:op' })).rejects.toThrow('connection lost');
+    expect(store.principals.linkOfConsoleUser('u1')).toBeUndefined();
+    await claim.dispose();
+  });
+
+  it('a sighting never writes whose identity it is', async () => {
+    const { database, store, people, stored } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('alice'), role: 'owner' });
+    await store.exclusive(() => store.principals.recordSighting(tg('x'), { at: 1 }));
+    const other = new ChatRoleStore({ database });
+    await other.load();
+    await new ChatPeople({ store: other }).merge({ into: qq('alice'), from: tg('x'), actor: 'user:op' });
+    people.observe({ identity: tg('x'), scopeKey: 'tg/bot/private:x' });
+    await store.exclusive(async () => undefined);
+    expect((await stored()).identities.find(identity => identity.userId === 'x')).toMatchObject({
+      principalId: other.principalOf(qq('alice'))!.id, lastScopeKey: 'tg/bot/private:x' });
   });
 });

@@ -299,6 +299,7 @@ export class ChatOwnerClaim {
   }
 
   async attempt(attempt: ChatOwnerClaimAttempt): Promise<ChatOwnerClaimOutcome> {
+    await this.#options.roles.store.settled();
     const current = this.#code;
     if (!current || this.#hasOwner()) return 'inactive';
     // Only exactly one code grants: one attempt compares one candidate, so the failure limits bound guessing.

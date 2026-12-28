@@ -306,16 +306,17 @@ export class ChatPrincipalStore {
     this.#principals.delete(id);
   }
 
-  async #upsertIdentity(next: StoredChatIdentity): Promise<void> {
+  async #upsertIdentity(next: StoredChatIdentity, only?: 'sighting'): Promise<void> {
     const key = identityKey(next);
     const model = this.#model(CHAT_IDENTITY_TABLE);
     if (model) {
+      const sighting = { last_seen_at: next.lastSeenAt ?? null, last_display_name: next.lastDisplayName ?? null, last_scope_key: next.lastScopeKey ?? null };
       const row = {
         adapter: next.adapter, user_id: next.userId, principal_id: next.principalId ?? null, link_method: next.linkMethod ?? null,
-        linked_by: next.linkedBy ?? null, linked_at: next.linkedAt ?? null, last_seen_at: next.lastSeenAt ?? null,
-        last_display_name: next.lastDisplayName ?? null, last_scope_key: next.lastScopeKey ?? null,
+        linked_by: next.linkedBy ?? null, linked_at: next.linkedAt ?? null, ...sighting,
       };
-      if (this.#identities.has(key)) await model.update(row).where({ id: identityRowId(next) });
+      // A sighting never writes whose identity it is.
+      if (this.#identities.has(key)) await model.update(only === 'sighting' ? sighting : row).where({ id: identityRowId(next) });
       else await model.insert({ id: identityRowId(next), ...row });
     }
     this.#identities.set(key, this.#freezeIdentity(next));
@@ -336,7 +337,7 @@ export class ChatPrincipalStore {
     const { lastDisplayName: _name, lastScopeKey: _scope, ...rest } = current ?? { adapter: identity.adapter, userId: identity.userId };
     await this.#upsertIdentity({ ...rest, adapter: identity.adapter, userId: identity.userId, lastSeenAt: sighting.at,
       ...(displayName ? { lastDisplayName: displayName } : current?.lastDisplayName ? { lastDisplayName: current.lastDisplayName } : {}),
-      ...(sighting.scopeKey ? { lastScopeKey: sighting.scopeKey.slice(0, 512) } : {}) });
+      ...(sighting.scopeKey ? { lastScopeKey: sighting.scopeKey.slice(0, 512) } : {}) }, 'sighting');
   }
 
   /**
@@ -356,7 +357,7 @@ export class ChatPrincipalStore {
       }
       if (identity.lastDisplayName === undefined && identity.lastScopeKey === undefined) continue;
       const { lastDisplayName: _name, lastScopeKey: _scope, ...rest } = identity;
-      await this.#upsertIdentity(rest);
+      await this.#upsertIdentity(rest, 'sighting');
       changed += 1;
     }
     return changed;
