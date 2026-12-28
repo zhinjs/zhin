@@ -8,6 +8,9 @@ import { capRows } from '../base/statement-rows.js';
 
 const logger = getLogger('database');
 
+/** How long queries fail with the last reconnect error before the next attempt. */
+const RECONNECT_COOLDOWN_MS = 1000;
+
 export interface PostgreSQLDialectConfig extends ClientConfig {
   /**
    * 连接池配置
@@ -37,9 +40,10 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
   private connection: any = null;
   private pool: any = null;
   private usePool: boolean = false;
-  /** Single-connection mode: the client the server or network dropped; the next query replaces it. */
-  private lostConnection: any = null;
+  /** Single-connection mode: why a client is unusable; the next query replaces the current one if listed. */
+  private readonly lostClients = new WeakMap<object, Error>();
   private reconnecting: Promise<any> | null = null;
+  private reconnectFailure: { readonly error: Error; readonly at: number } | null = null;
 
   constructor(config: PostgreSQLDialectConfig) {
     super('pg', config);
@@ -100,12 +104,15 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
     const { pool: _pool, resetSession: _reset, ...clientOptions } = this.config;
     const client = new Client({ ...defaults, ...clientOptions });
     client.on('error', (error: Error) => {
-      if (this.connection !== client || this.lostConnection === client) return;
-      this.lostConnection = client;
-      logger.warn(`PostgreSQL 连接已断开，下次查询时自动重连: ${error.message}`);
+      if (this.lostClients.has(client)) return;
+      this.lostClients.set(client, error);
+      if (this.connection === client) logger.warn(`PostgreSQL 连接已断开，下次查询时自动重连: ${error.message}`);
     });
     try {
       await client.connect();
+      // The server may drop the client in the same packet that completes the handshake.
+      const lost = this.lostClients.get(client);
+      if (lost) throw lost;
     } catch (error) {
       void client.end().catch(() => undefined);
       throw error;
@@ -113,15 +120,22 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
     return client;
   }
 
-  /** Replaces the dropped client; concurrent queries share one attempt, and a failed one is retried by the next query. */
-  private reconnect(): Promise<any> {
+  /**
+   * Replaces the dropped client. `Database` runs queries one at a time in this mode, so the ones
+   * queued behind a failed attempt fail with it instead of each waiting for its own timeout.
+   */
+  private async reconnect(): Promise<any> {
+    const failure = this.reconnectFailure;
+    if (failure && performance.now() - failure.at < RECONNECT_COOLDOWN_MS) throw failure.error;
     return this.reconnecting ??= (async () => {
       const lost = this.connection;
       let client: any;
       try {
         client = await this.openConnection({ connectionTimeoutMillis: 10000 });
       } catch (error) {
-        throw new Error(`PostgreSQL 重新连接失败: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        const failed = new Error(`PostgreSQL 重新连接失败: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        this.reconnectFailure = { error: failed, at: performance.now() };
+        throw failed;
       }
       if (this.connection !== lost) {
         // Disconnected meanwhile: do not leave a connection nobody closes.
@@ -129,7 +143,9 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
         throw new Error('PostgreSQL 连接已关闭');
       }
       this.connection = client;
-      this.lostConnection = null;
+      this.reconnectFailure = null;
+      // After a protocol error the old socket is still open, and its session may hold locks.
+      void lost.end().catch(() => undefined);
       logger.info('PostgreSQL 已重新连接');
       return client;
     })().finally(() => { this.reconnecting = null; });
@@ -143,7 +159,7 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
     } else if (this.connection) {
       const client = this.connection;
       this.connection = null;
-      this.lostConnection = null;
+      this.reconnectFailure = null;
       await client.end();
     }
   }
@@ -171,7 +187,7 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
       const result = await this.pool.query(sql, params);
       return this.normalizeResult(result) as U;
     } else {
-      const client = this.connection !== null && this.connection === this.lostConnection
+      const client = this.connection && this.lostClients.has(this.connection)
         ? await this.reconnect()
         : this.connection;
       const result = await client.query(sql, params);

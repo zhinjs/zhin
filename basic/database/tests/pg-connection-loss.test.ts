@@ -48,13 +48,14 @@ beforeEach(() => {
 });
 
 describe('PostgreSQL connection loss', () => {
-  it('survives a dropped single connection and reconnects once for concurrent queries', async () => {
+  it('survives a dropped single connection and reconnects once, closing the old client', async () => {
     const db = new PG<any>({});
     await db.start();
     expect(() => driver.clients[0].drop()).not.toThrow();
     expect(db.isStarted).toBe(true);
-    await Promise.all([db.dialect.query('INSERT 1'), db.dialect.query('INSERT 2')]);
+    await Promise.all([db.query('INSERT 1'), db.query('INSERT 2')]);
     expect(driver.clients).toHaveLength(2);
+    expect(driver.clients[0].ended).toBe(true);
     expect(sentUser(driver.clients[1])).toEqual(['INSERT 1', 'INSERT 2']);
     await db.stop();
     expect(driver.clients[1].ended).toBe(true);
@@ -65,10 +66,30 @@ describe('PostgreSQL connection loss', () => {
     await db.start();
     driver.clients[0].drop();
     driver.connect = async () => { throw new Error('ECONNREFUSED'); };
-    await expect(db.query('INSERT 1')).rejects.toThrow(/ECONNREFUSED/u);
-    driver.connect = async () => undefined;
-    await db.query('INSERT 2');
-    expect(sentUser(driver.clients.at(-1))).toEqual(['INSERT 2']);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000_000);
+    try {
+      // Queued queries share the failed attempt.
+      const queued = await Promise.allSettled([db.query('INSERT 1'), db.query('INSERT 2'), db.query('INSERT 3')]);
+      expect(queued.map(result => result.status)).toEqual(['rejected', 'rejected', 'rejected']);
+      expect(String((queued[2] as PromiseRejectedResult).reason)).toMatch(/ECONNREFUSED/u);
+      expect(driver.clients).toHaveLength(2);
+      driver.connect = async () => undefined;
+      now.mockReturnValue(1_001_000);
+      await db.query('INSERT 4');
+      expect(sentUser(driver.clients.at(-1))).toEqual(['INSERT 4']);
+      await db.stop();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('does not install a client dropped while its handshake completed', async () => {
+    const db = new PG<any>({});
+    await db.start();
+    driver.clients[0].drop();
+    driver.connect = async () => { driver.clients.at(-1).drop(); };
+    await expect(db.query('INSERT 1')).rejects.toThrow(/重新连接失败.*terminated unexpectedly/u);
+    expect(driver.clients[1].ended).toBe(true);
     await db.stop();
   });
 
