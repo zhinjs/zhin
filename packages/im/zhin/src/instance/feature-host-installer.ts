@@ -16,7 +16,7 @@ import {
   type DatabaseHost, type PluginId, type RuntimeSnapshot, type SnapshotReader,
 } from '@zhin.js/kernel';
 import type { RootResourceInstaller } from '@zhin.js/runtime';
-import { ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from './chat-roles.js';
+import { ChatRoleStore, defineChatRoleTable, loadChatRoles, type InstanceChatRoleService } from './chat-roles.js';
 import { ChatBlockStore, defineChatBlockTable } from './chat-blocks.js';
 import { installChatBlockCommands } from './chat-block-command.js';
 import { defineChatPrincipalTables } from './chat-principals.js';
@@ -174,6 +174,7 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
   const roles: InstanceChatRoleService = new ChatRoleService({ store: new ChatRoleStore({
     database: options.database,
     ...(options.projectRoot ? { projectRoot: options.projectRoot } : {}),
+    onMalformed: ids => getLogger('chat-roles').warn(`聊天角色：${ids.length} 条已保存的授予格式不对，不生效（chat_roles 行 ${ids.slice(0, 5).join('、')}${ids.length > 5 ? ' 等' : ''}）`),
     onMigrated: ({ migrated, backup }) => getLogger('chat-roles').info(`聊天角色：${migrated} 条授予已迁移为「人」模型（ADR 0060）`
       + (backup ? `；迁移前的数据已导出到 ${backup}` : '')),
   }) });
@@ -300,7 +301,7 @@ export function createFeatureHost(options: FeatureHostOptions): FeatureHost {
         try { candidate = context.readCandidateSnapshot?.(); } catch { candidate = undefined; }
         if (!loaded) {
           await overrides.load(id => getLogger('feature').warn(`Skipped malformed feature override ${id}`));
-          await roles.store.load();
+          await loadChatRoles(roles.store, { signal, warn: message => getLogger('chat-roles').warn(message) });
           await blocks.load();
           await options.afterLoad?.(roles, candidate, overrides, audit);
           loaded = true;
