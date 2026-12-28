@@ -148,6 +148,7 @@ export async function dispatchChatRolesConsoleRpc(message: Record_, context: Cha
       const identity = readIdentity(input, scope);
       const granting = type === 'chat-roles.grant' ? input.role : undefined;
       if (type === 'chat-roles.grant' && !isChatRole(granting)) throw new FeatureRpcError(400, 'role 只能是 owner、admin 或 trusted');
+      await roles.store.settled();
       const before = roles.store.get(level, scope, identity);
       // The owner role is host-wide: granting it, or replacing / removing an owner grant, needs global iam.manage.
       const touchesOwner = [granting as ChatRole | undefined, before?.role].some(role => role !== undefined && chatRoleIncludes(role, 'owner'));

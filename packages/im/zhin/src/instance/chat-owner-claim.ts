@@ -342,6 +342,9 @@ export class ChatOwnerClaim {
       return 'invalid';
     }
     if (!this.#options.roles.store.persistent) return 'unpersisted';
+    // After the checks above, so an exposed code is burned even while the stored roles cannot be read.
+    await this.#options.roles.store.settled();
+    if (this.#code !== current || this.#hasOwner()) return 'inactive';
     // One-time: consumed before the write, so a concurrent second claim finds nothing.
     this.#code = undefined;
     try {
@@ -349,7 +352,9 @@ export class ChatOwnerClaim {
         grantedBy: `claim:${attempt.identity.adapter}:${attempt.identity.userId}`.slice(0, 256) });
     } catch (error) {
       this.#audit(attempt, 'error', 'grant-failed', code);
-      await this.rotate();
+      // The grant may have been stored all the same (the answer to its commit got lost).
+      if (this.#hasOwner()) await this.close();
+      else await this.rotate();
       throw error;
     }
     this.#audit(attempt, 'ok', 'claimed', code);

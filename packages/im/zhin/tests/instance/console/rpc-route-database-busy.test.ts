@@ -88,7 +88,7 @@ describe('Console RPC route: a SQLite database locked by another process', () =>
 
   it('answers the same from a dispatcher with its own error replies (chat roles)', async () => {
     const grant = async () => { await dialect.query("INSERT INTO notes (text) VALUES ('x')"); };
-    const roles = { store: { persistent: true, get: () => undefined, grant } };
+    const roles = { store: { persistent: true, settled: async () => undefined, get: () => undefined, grant } };
     const request = await start({ featureStores: { roles } });
     other.exec('BEGIN IMMEDIATE');
     const busy = await request({ type: 'chat-roles.grant', requestId: 8, data: { level: 'global', adapter: 'qq', userId: 'u1', role: 'trusted' } });

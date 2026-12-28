@@ -111,6 +111,10 @@ function readRef(value: unknown, field: string): ChatPrincipalRef {
   return readIdentityInput(value);
 }
 
+/** Operations that decide on stored roles and links before they write. */
+const WRITES: ReadonlySet<string> = new Set([CHAT_PRINCIPALS_RPC.MERGE, CHAT_PRINCIPALS_RPC.SPLIT, CHAT_PRINCIPALS_RPC.RENAME,
+  CHAT_PRINCIPALS_RPC.LINK_CONSOLE, CHAT_PRINCIPALS_RPC.UNLINK_CONSOLE, CHAT_PRINCIPALS_RPC.IMPORT, CHAT_PRINCIPALS_RPC.SIMULATED_ENSURE]);
+
 /** Dispatches `chat-principals.*` / `chat-identities.*`; null means the type belongs elsewhere. */
 export async function dispatchChatPrincipalsConsoleRpc(message: Record_, context: ChatPrincipalsRpcContext): Promise<FeatureRpcReply | null> {
   const type = message.type;
@@ -123,6 +127,7 @@ export async function dispatchChatPrincipalsConsoleRpc(message: Record_, context
     if (!people) throw new FeatureRpcError(503, '聊天身份不可用');
     const store = people.store;
     const principals = store.principals;
+    if (WRITES.has(type)) await store.settled();
     const cache = new Map<string, boolean>();
     const allowed = async (level: ConsoleFeatureLevel, key?: string): Promise<boolean> => {
       const id = `${level}\u0000${key ?? ''}`;

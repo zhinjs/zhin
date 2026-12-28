@@ -13,6 +13,7 @@
  * This module only stores; the operations that also move role grants (merge, split, bind, import)
  * run through {@link ChatRoleStore} under its write queue.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
 import { assertInstanceTable } from '@zhin.js/database';
 import type { ChatIdentity, ChatPrincipalRecord } from '@zhin.js/core';
@@ -140,17 +141,25 @@ const time = (value: unknown): number | undefined => {
   return value !== null && value !== undefined && Number.isFinite(number) && number > 0 ? number : undefined;
 };
 
+interface ChatPrincipalView {
+  readonly principals: Map<string, StoredChatPrincipal>;
+  readonly identities: Map<string, StoredChatIdentity>;
+  readonly links: Map<string, StoredChatConsoleLink>;
+}
+
 /**
  * In-memory view of the three tables with write-through. Writes go to the database when the tables
  * exist and stay in memory otherwise (a non-relational project database: the role store refuses
- * the operations that must persist). Callers serialize writes ({@link ChatRoleStore.exclusive}).
+ * the operations that must persist). Callers serialize writes ({@link ChatRoleStore.exclusive}) and
+ * wrap operations of several writes in {@link ChatRoleStore.atomic}.
  */
 export class ChatPrincipalStore {
   readonly #database?: DatabaseHost;
   readonly #now: () => number;
-  readonly #principals = new Map<string, StoredChatPrincipal>();
-  readonly #identities = new Map<string, StoredChatIdentity>();
-  readonly #links = new Map<string, StoredChatConsoleLink>();
+  /** What everyone reads: committed state only. */
+  #committed: ChatPrincipalView = { principals: new Map(), identities: new Map(), links: new Map() };
+  /** The working copy, seen only by the operation that runs in {@link stage}. */
+  readonly #staged = new AsyncLocalStorage<ChatPrincipalView>();
 
   constructor(options: Readonly<{ database?: DatabaseHost; now?: () => number }> = {}) {
     this.#database = options.database;
@@ -158,6 +167,20 @@ export class ChatPrincipalStore {
   }
 
   now(): number { return this.#now(); }
+
+  get #view(): ChatPrincipalView { return this.#staged.getStore() ?? this.#committed; }
+  get #principals(): Map<string, StoredChatPrincipal> { return this.#view.principals; }
+  get #identities(): Map<string, StoredChatIdentity> { return this.#view.identities; }
+  get #links(): Map<string, StoredChatConsoleLink> { return this.#view.links; }
+
+  /**
+   * A working copy: what runs in `run` reads and writes the copy, everyone else keeps reading the
+   * committed state until `publish` (call it once the database committed; drop the stage otherwise).
+   */
+  stage(): Readonly<{ run: <T>(work: () => Promise<T>) => Promise<T>; publish: () => void }> {
+    const view: ChatPrincipalView = { principals: new Map(this.#principals), identities: new Map(this.#identities), links: new Map(this.#links) };
+    return { run: work => this.#staged.run(view, work), publish: () => { this.#committed = view; } };
+  }
 
   #model(table: string): DatabaseHostModel | undefined { return modelOf(this.#database, table); }
 
@@ -283,16 +306,17 @@ export class ChatPrincipalStore {
     this.#principals.delete(id);
   }
 
-  async #upsertIdentity(next: StoredChatIdentity): Promise<void> {
+  async #upsertIdentity(next: StoredChatIdentity, only?: 'sighting'): Promise<void> {
     const key = identityKey(next);
     const model = this.#model(CHAT_IDENTITY_TABLE);
     if (model) {
+      const sighting = { last_seen_at: next.lastSeenAt ?? null, last_display_name: next.lastDisplayName ?? null, last_scope_key: next.lastScopeKey ?? null };
       const row = {
         adapter: next.adapter, user_id: next.userId, principal_id: next.principalId ?? null, link_method: next.linkMethod ?? null,
-        linked_by: next.linkedBy ?? null, linked_at: next.linkedAt ?? null, last_seen_at: next.lastSeenAt ?? null,
-        last_display_name: next.lastDisplayName ?? null, last_scope_key: next.lastScopeKey ?? null,
+        linked_by: next.linkedBy ?? null, linked_at: next.linkedAt ?? null, ...sighting,
       };
-      if (this.#identities.has(key)) await model.update(row).where({ id: identityRowId(next) });
+      // A sighting never writes whose identity it is.
+      if (this.#identities.has(key)) await model.update(only === 'sighting' ? sighting : row).where({ id: identityRowId(next) });
       else await model.insert({ id: identityRowId(next), ...row });
     }
     this.#identities.set(key, this.#freezeIdentity(next));
@@ -313,7 +337,7 @@ export class ChatPrincipalStore {
     const { lastDisplayName: _name, lastScopeKey: _scope, ...rest } = current ?? { adapter: identity.adapter, userId: identity.userId };
     await this.#upsertIdentity({ ...rest, adapter: identity.adapter, userId: identity.userId, lastSeenAt: sighting.at,
       ...(displayName ? { lastDisplayName: displayName } : current?.lastDisplayName ? { lastDisplayName: current.lastDisplayName } : {}),
-      ...(sighting.scopeKey ? { lastScopeKey: sighting.scopeKey.slice(0, 512) } : {}) });
+      ...(sighting.scopeKey ? { lastScopeKey: sighting.scopeKey.slice(0, 512) } : {}) }, 'sighting');
   }
 
   /**
@@ -333,7 +357,7 @@ export class ChatPrincipalStore {
       }
       if (identity.lastDisplayName === undefined && identity.lastScopeKey === undefined) continue;
       const { lastDisplayName: _name, lastScopeKey: _scope, ...rest } = identity;
-      await this.#upsertIdentity(rest);
+      await this.#upsertIdentity(rest, 'sighting');
       changed += 1;
     }
     return changed;

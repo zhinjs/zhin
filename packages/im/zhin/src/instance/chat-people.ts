@@ -1,7 +1,8 @@
 /**
  * ADR 0060 §2 / §4.5 / §5.2: operations on people — merge, split, rename, Console links, bind by
  * code, the sighting cache and export / import. Every write runs in the role store's queue
- * ({@link ChatRoleStore.exclusive}) because people and grants change together.
+ * ({@link ChatRoleStore.exclusive}); operations of several writes are one transaction
+ * ({@link ChatRoleStore.atomic}) because people and grants change together or not at all.
  *
  * Rules kept here (authorization thresholds are the callers'):
  * - one identity belongs to at most one person; one Console user links to at most one person and
@@ -117,7 +118,7 @@ export class ChatPeople {
   }
 
   async merge(input: Readonly<{ into: ChatPrincipalRef; from: ChatPrincipalRef; actor: string }>): Promise<Readonly<{ status: 'saved' | 'unchanged'; principalId: string }>> {
-    const result = await this.#store.exclusive(async () => {
+    const result = await this.#store.atomic(async () => {
       this.#store.assertPersistent();
       const into = await this.#resolveUnlocked(input.into, input.actor);
       const from = await this.#resolveUnlocked(input.from, input.actor);
@@ -140,7 +141,7 @@ export class ChatPeople {
    * merge with `link_method: import`.
    */
   async mergeConfigured(identities: readonly ChatIdentity[], actor: string): Promise<string | undefined> {
-    const result = await this.#store.exclusive(async () => {
+    const result = await this.#store.atomic(async () => {
       if (identities.length < 2 || !this.#store.persistent) return undefined;
       const principals = this.#store.principals;
       const singles = identities.map(identity => principals.principalOf(identity))
@@ -165,7 +166,7 @@ export class ChatPeople {
    * count for nobody else). The dual-written identity of grants that stay is moved off it.
    */
   async split(input: Readonly<{ identity: ChatIdentity; actor: string }>): Promise<Readonly<{ status: 'saved' | 'unchanged'; principalId?: string; from?: string }>> {
-    const result = await this.#store.exclusive(async () => {
+    const result = await this.#store.atomic(async () => {
       this.#store.assertPersistent();
       const principals = this.#store.principals;
       const from = principals.principalOf(input.identity);
@@ -206,7 +207,7 @@ export class ChatPeople {
   /** Operator link (`manual`) or import; one-to-one (Q3). */
   async linkConsole(input: Readonly<{ principal: ChatPrincipalRef; consoleUserId: string; consoleDisplayName?: string; via: ChatConsoleLinkVia; actor: string }>): Promise<Readonly<{ status: 'saved' | 'unchanged'; principalId: string }>> {
     if (!input.consoleUserId || input.consoleUserId.length > 128) throw new ChatPeopleError('invalid', 'consoleUserId 无效');
-    const result = await this.#store.exclusive(async () => {
+    const result = await this.#store.atomic(async () => {
       this.#store.assertPersistent();
       const principalId = await this.#resolveUnlocked(input.principal, input.actor);
       const principals = this.#store.principals;
@@ -226,7 +227,7 @@ export class ChatPeople {
   }
 
   async unlinkConsole(input: Readonly<{ principalId?: string; consoleUserId?: string; actor: string; reason?: string }>): Promise<'saved' | 'unchanged'> {
-    const removed = await this.#store.exclusive(async () => {
+    const removed = await this.#store.atomic(async () => {
       const principals = this.#store.principals;
       const link = input.principalId ? principals.linkOf(input.principalId)
         : input.consoleUserId ? principals.linkOfConsoleUser(input.consoleUserId) : undefined;
@@ -243,7 +244,6 @@ export class ChatPeople {
 
   /** ADR 0060 §2.4: the gateway deleted or disabled a Console user — its link goes (roles stay). */
   async consoleUserRemoved(consoleUserId: string, reason: string): Promise<'saved' | 'unchanged'> {
-    if (!this.#store.principals.linkOfConsoleUser(consoleUserId)) return 'unchanged';
     return this.unlinkConsole({ consoleUserId, actor: 'gateway', reason });
   }
 
@@ -266,7 +266,7 @@ export class ChatPeople {
    */
   async bindByCode(input: Readonly<{ consoleUserId: string; consoleDisplayName?: string; identity: ChatIdentity; canManageGlobal: boolean; codeHash: string }>): Promise<Readonly<{ outcome: ChatBindOutcome; principalId?: string }>> {
     const actor = `chat:${identityText(input.identity)}`;
-    const result = await this.#store.exclusive(async (): Promise<{ outcome: ChatBindOutcome; principalId?: string; merged?: string }> => {
+    const result = await this.#store.atomic(async (): Promise<{ outcome: ChatBindOutcome; principalId?: string; merged?: string }> => {
       this.#store.assertPersistent();
       const principals = this.#store.principals;
       const mine = principals.linkOfConsoleUser(input.consoleUserId)?.principalId;
@@ -322,7 +322,7 @@ export class ChatPeople {
   }>> {
     if (!input.consoleUserId || input.consoleUserId.length > 128) throw new ChatPeopleError('invalid', 'consoleUserId 无效');
     const identities = input.identities.filter(isChatIdentity);
-    const result = await this.#store.exclusive(async () => {
+    const result = await this.#store.atomic(async () => {
       this.#store.assertPersistent();
       const principals = this.#store.principals;
       const holdsGrants = (principalId: string) => this.#store.grantsOf(principalId).length > 0;
@@ -379,7 +379,7 @@ export class ChatPeople {
   async ensureSimulatedIdentities(input: Readonly<{ consoleUserId: string; consoleDisplayName?: string; aliases: readonly string[]; canManageGlobal: boolean }>): Promise<Readonly<{ status: 'saved' | 'unchanged'; principalId: string; identities: readonly ChatIdentity[] }>> {
     if (!input.consoleUserId || input.consoleUserId.length > 128) throw new ChatPeopleError('invalid', 'consoleUserId 无效');
     const by = `console:user:${input.consoleUserId}`;
-    const result = await this.#store.exclusive(async () => {
+    const result = await this.#store.atomic(async () => {
       this.#store.assertPersistent();
       const principals = this.#store.principals;
       let changed = false;
@@ -473,7 +473,7 @@ export class ChatPeople {
     if (!isConsoleChatRolesExport(data)) throw new ChatPeopleError('invalid', `不是 ${CHAT_ROLES_EXPORT_FORMAT} v${CHAT_ROLES_EXPORT_VERSION} 导出文件`);
     const list = (value: unknown) => Array.isArray(value) ? value.filter(record).slice(0, 100_000) : [];
     const exportedIdentities = list(data.identities);
-    await this.#store.exclusive(async () => {
+    await this.#store.atomic(async () => {
       this.#store.assertPersistent();
       const principals = this.#store.principals;
       const mapped = new Map<string, string>();

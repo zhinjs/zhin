@@ -647,6 +647,8 @@ export async function runRoleChat(input: FeatureChatInput, deps: FeatureSelfServ
     lines.push(messages(locale)('yourRoles', { roles: describeEntries(deps.roles.entriesFor(actor.identity, actor.conversationKey), locale) }));
     return lines.join('\n');
   }
+  try { await deps.roles.store.settled(); }
+  catch (error) { return refuse('failed', messages(locale)('failed', { error: (error as Error).message })); }
   const user = input.tokens[1];
   const userId = typeof user === 'object' ? ('user' in user ? user.user : user.text) : user;
   if (!userId) return refuse('usage', messages(locale)('userMissing'));
