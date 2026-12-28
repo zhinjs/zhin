@@ -2,7 +2,7 @@
 
 优先阅读根目录 `AGENTS.md`。它是仓库级入口。
 
-> **Plugin Runtime 为准。** 新插件只用 `definePlugin` + 约定目录（`command` 等）。  
+> **Plugin Runtime 为准。** 新插件只用顶层 `command` 等短名（单文件）或 `definePlugin` + 约定目录。  
 > **禁止**教 / 写 `usePlugin()`、`MessageCommand`、`bootstrapNode` / `zhin.js/node`。  
 > 插件创作面：`.github/instructions/zhin-plugin.instructions.md`  
 > 标准流程：skill `zhin-plugin-standard-development`  
@@ -12,7 +12,7 @@
 
 - pnpm workspace monorepo，不用 git submodule。
 - TypeScript 本地相对导入必须带 `.js` 扩展名。
-- 新插件：`plugin.ts`（如果有）default-export `definePlugin()`；只有约定目录时可省略 `plugin.ts` 与 `zhin.entry`；能力按目录发现。
+- 新插件：`plugin.ts`（如果有）可以 default-export `definePlugin()`，也可以只在顶层调用 `command` / `handler` / `middleware` / `component` / `schedule`（名字在前），两者可并存，都没有才报错；只有约定目录时可省略 `plugin.ts` 与 `zhin.entry`；拆成多文件时能力按目录发现。
 - IM 出站：`Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件 → 平台 `Endpoint`；禁止旁路。
 - 分层：`basic → kernel → ai → core → agent → zhin`（实例装配根 `packages/im/zhin/src/instance/` 可跨层装配；`@zhin.js/cli` 与 `@zhin.js/gateway` 不得导入 IM 层，ADR 0054）。
 - 启动：`zhin start`（ADR 0054）启动管理网关 `@zhin.js/gateway`，由网关监管 Zhin 实例；默认后台运行，`--foreground` 前台运行（生产模板、`pnpm start`）；`zhin runtime start` 是前台别名；`--standalone` 只用于测试与开发。Console 认证与项目数据库的 `console_*` 表归网关，实例只接收网关转发的主体并做授权。

@@ -107,7 +107,18 @@ packages/toolkit/{create-zhin,components}                                # 脚�
 
 ### Plugin system (Plugin Runtime — current)
 
-Start a project with **`zhin start`** (ADR 0054): it runs the management gateway (`@zhin.js/gateway`) and the gateway supervises the Zhin instance (`zhin.js/instance`). `zhin start` runs in the background by default (`zhin status` / `logs` / `stop` / `restart` reach it over `.zhin/gateway.sock`); `--foreground` attaches (production templates and `pnpm start` use it); `zhin runtime start` is an alias for `zhin start --foreground`; `--standalone` (instance with its own HTTP server, no gateway) is for tests and development only. The gateway owns the HTTP port, the Console account store `.zhin/gateway.db` and Console authentication (`/auth/*`, `iam.*`, terminal, audit); the instance never authenticates — it only authorizes the principal the gateway forwards. Plugins are **packages**: `package.json#zhin` declares the manifest (`entry`, `engine`, `runtime`, `features`, `plugins`), and `plugin.ts` (if present) must **default-export a `definePlugin()` definition** — `PluginScopeAssembler` throws `does not default-export a Plugin definition` otherwise. A `type: "plugin"` package may omit `plugin.ts` (no `zhin.entry` / `exports["./zhin"]`): it is assembled as `definePlugin({ name: <unscoped package name> })` and contributes only its convention directories.
+Start a project with **`zhin start`** (ADR 0054): it runs the management gateway (`@zhin.js/gateway`) and the gateway supervises the Zhin instance (`zhin.js/instance`). `zhin start` runs in the background by default (`zhin status` / `logs` / `stop` / `restart` reach it over `.zhin/gateway.sock`); `--foreground` attaches (production templates and `pnpm start` use it); `zhin runtime start` is an alias for `zhin start --foreground`; `--standalone` (instance with its own HTTP server, no gateway) is for tests and development only. The gateway owns the HTTP port, the Console account store `.zhin/gateway.db` and Console authentication (`/auth/*`, `iam.*`, terminal, audit); the instance never authenticates — it only authorizes the principal the gateway forwards. Plugins are **packages**: `package.json#zhin` declares the manifest (`entry`, `engine`, `runtime`, `features`, `plugins`), and `plugin.ts` (if present) must **default-export a `definePlugin()` definition**, or **declare capabilities at top level** with `command` / `handler` / `middleware` / `component` / `schedule`, or both. Without a default export the loader assembles the declared capabilities as `definePlugin({ name: <unscoped package name> })`; `PluginScopeAssembler` throws `does not default-export a Plugin definition` only when there is neither. A `type: "plugin"` package may omit `plugin.ts` (no `zhin.entry` / `exports["./zhin"]`): it is assembled as `definePlugin({ name: <unscoped package name> })` and contributes only its convention directories.
+
+Single-file plugin (complete, no default export; see `examples/single-file-bot`):
+
+```ts
+// plugin.ts
+import { command } from 'zhin.js';
+
+command('hello', () => 'Hello!', { description: 'Say hello' });   // name first
+```
+
+Plugin with resources or lifecycle:
 
 ```ts
 // plugin.ts — thin wiring only
@@ -124,14 +135,15 @@ export default definePlugin({
 });
 ```
 
-Capabilities are **discovered from convention directories**, not registered imperatively — one per file, default-exported:
+When a plugin is split into files, capabilities are **discovered from convention directories** — one per file, default-exported. It is the same call without the name, which comes from the directory: `export default command(fn, opts)`. The short names are the public authoring API; `defineCommand()` and the other `defineX()` counterparts are the lower-level API underneath. Use `setup({ addCommand })` only for names computed at runtime.
 
 | Directory | Authoring API |
 |---|---|
-| `commands/**/index.ts` | `defineCommand()` (`zhin.js/command`) — directory path is the route; Next.js-style param directories `[name]/` / `[[name]]/` (optional) / `[...name]/` (catch-all), type and default declared in `defineCommand({ params })` |
-| `middlewares/<name>/index.ts` | `defineMiddleware()` (`zhin.js/middleware`) |
-| `handlers/**/index.ts` | `defineHandler()` (`zhin.js/handler`) — path uses `/` (e.g. `handlers/message/receive/index.ts` → localName `message/receive` → event `message.receive` when `event` omitted); `this.prompt` available |
-| `components/<name>/index.tsx` | `defineComponent()` (`zhin.js/component`) |
+| `commands/**/index.ts` | `command()` (`zhin.js/command`) — directory path is the route; Next.js-style param directories `[name]/` / `[[name]]/` (optional) / `[...name]/` (catch-all), type and default declared in `command({ params })` |
+| `middlewares/<name>/index.ts` | `middleware()` (`zhin.js/middleware`) |
+| `handlers/**/index.ts` | `handler()` (`zhin.js/handler`) — path uses `/` (e.g. `handlers/message/receive/index.ts` → localName `message/receive` → event `message.receive` when `event` omitted); `this.prompt` available |
+| `components/<name>/index.tsx` | `component()` (`zhin.js/component`) |
+| `schedules/<name>/index.ts` | `schedule()` (`zhin.js/schedule`) |
 | `tools/<name>/index.ts` | `defineAgentTool()` (`@zhin.js/tool`) |
 | `pages/<name>/index.tsx` | `definePage()` (`nav/index.tsx` / `footer/index.tsx` for chrome) |
 | `skills/<name>/SKILL.md` | Markdown Skill package |
@@ -255,7 +267,7 @@ These rules are non-negotiable — violating them will break the project:
 
 1. **Never bypass the send chain** — All outbound messages must flow through `Message.$reply` / Runtime outbound port → `OutboundRenderer` → outbound middleware → platform `Endpoint`.
 2. **Respect the dependency direction** — `basic → kernel → ai → core → agent → zhin`. Lower layers must never import from higher layers. Exception: the Zhin instance composition root `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0) assembles IM/Agent/Console hosts and may import every `packages/im` layer, the protocol Hosts and the Console stack; this exception is scoped to that directory only. `@zhin.js/cli` and `@zhin.js/gateway` must not import `zhin.js` or IM layers (only `@zhin.js/kernel` contracts and `@zhin.js/runtime` config / project-file tools); the CLI resolves `zhin.js/instance` from the project at run time (`check:architecture` enforces both).
-3. **`plugin.ts`, if present, must default-export `definePlugin()`** — The Plugin Runtime loader requires it (an entry-less plugin omits `plugin.ts` and its entry entirely); capabilities belong in convention directories (`commands/`, `middlewares/`, `tools/`, …), not in imperative top-level registration.
+3. **`plugin.ts`, if present, must be a Plugin Runtime entry** — it default-exports `definePlugin()`, declares capabilities with top-level `command` / `handler` / `middleware` / `component` / `schedule` calls (name first), or does both; the loader rejects an entry with neither (an entry-less plugin omits `plugin.ts` and its entry entirely). The single-file form is supported and recommended: do not "fix" it by adding `definePlugin()`. Everything else belongs in convention directories (`commands/`, `middlewares/`, `tools/`, …); never register through removed Plugin APIs or outside the Plugin Runtime.
 4. **Legacy startup is removed** — `zhin.js/node` / `bootstrapNode` and Plugin lookup APIs no longer exist; use `definePlugin()` + `zhin start` (gateway + supervised instance; `zhin runtime start` is its foreground alias) only. `check:no-removed-plugin-api` prevents their reintroduction.
 5. **Use `.js` extensions in imports** — TypeScript local imports require `.js` suffix (`import { x } from './y.js'`).
 6. **Build order matters** — When building incrementally, follow: logger/schema/database → kernel → ai → core → agent → zhin.

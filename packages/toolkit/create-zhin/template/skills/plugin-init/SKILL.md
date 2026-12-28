@@ -18,7 +18,7 @@ tags:
 
 # Zhin 插件初始化（Plugin Runtime）
 
-引导创建一个符合 **Plugin Runtime** 的新插件。唯一启动路径是 `zhin start`（开发时 `pnpm dev`）；插件即 package，`plugin.ts` 必须 default-export `definePlugin()`。
+引导创建一个符合 **Plugin Runtime** 的新插件。唯一启动路径是 `zhin start`（开发时 `pnpm dev`）；插件即 package，`plugin.ts` 可以 default-export `definePlugin()`，也可以只在顶层调用 `command` 等短名声明能力（单文件写法）。
 
 **禁止**再脚手架 `usePlugin()` / `MessageCommand` / `src/index.ts` 命令式注册——`zhin.js/node` 与 `bootstrapNode` 已删除，唯一入口是 Plugin Runtime。
 
@@ -73,7 +73,7 @@ plugins/{name}/
         └── SKILL.md
 ```
 
-**单文件入门**（不必先拆目录）：见仓库 `examples/single-file-bot/plugin.ts`——在单文件里直接注册命令。
+**单文件入门**（不必先拆目录）：`plugin.ts` 里直接写 `command('hello', () => 'Hello!', { description: '打招呼' })`（从 `zhin.js` 导入，名字在前），不需要 default export；`handler` / `middleware` / `component` / `schedule` 同理。完整示例见仓库 `examples/single-file-bot/plugin.ts`。
 
 **按需增加约定目录（一个文件一个能力，default export）：**
 
@@ -130,13 +130,13 @@ export default definePlugin({
     // 读配置：context.config.get()
     // 挂资源：context.resources.provide(token, value)
     // 清理：context.lifecycle.add(() => { ... })
-    // 命令/中间件放到约定目录，不要在此命令式注册（单文件 demo 可用 addCommand）
+    // 命令/中间件放到约定目录，或在本文件顶层写 command('名字', fn)；addCommand 只用于运行时才确定名字的注册
   },
 });
 ```
 
 **关键约定：**
-- `plugin.ts` **必须** default-export `definePlugin()`，否则装配抛 `does not default-export a Plugin definition`
+- `plugin.ts` 要么 default-export `definePlugin()`，要么在顶层声明能力，也可以两者都有；都没有时装配抛 `does not default-export a Plugin definition`
 - 回复里会带用户输入或外部接口文字的插件写 `messageTemplates: false`；需要 `${…}` 占位符时不写它，并把这些文字用 `untrustedContent(...)` 单独分段
 - 新代码**不要**调用 `usePlugin()` / `getPlugin()` / `MessageCommand`
 - TS 文件间互导使用 `.js` 扩展名
