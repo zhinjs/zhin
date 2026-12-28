@@ -26,7 +26,7 @@ import {
 } from '@zhin.js/core';
 import type { DatabaseHost, DatabaseHostModel, FeatureConfigLevel } from '@zhin.js/kernel';
 import { CHAT_ROLES_BACKUP_DIRECTORY_SEGMENTS, CHAT_ROLES_EXPORT_FORMAT, CHAT_ROLES_EXPORT_VERSION, chatRolesBackupFileName } from '@zhin.js/console';
-import { ChatPrincipalStore, type ChatIdentityLinkMethod } from './chat-principals.js';
+import { ChatPrincipalStore, refill, type ChatIdentityLinkMethod } from './chat-principals.js';
 
 export {
   CHAT_ROLES, ChatRoleService, chatRoleIncludes, chatRoleMessageContext, chatScopeChain, chatScopeCovers, chatScopeLevel,
@@ -183,8 +183,32 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   /** Throws {@link ChatRoleStorageUnavailableError} when writes would not be saved. */
   assertPersistent(): void { this.#writableModel(); }
 
-  /** Runs `work` in the write queue shared by grants and people (merge, split, bind, import). */
+  /** Runs `work` in the write queue shared by grants and people. For a single write; several belong in {@link atomic}. */
   exclusive<T>(work: () => Promise<T>): Promise<T> { return this.#queue.run(work); }
+
+  /**
+   * {@link exclusive} for operations of several writes (merge, split, bind, import, grant): one
+   * database transaction, and when any write or the commit fails the in-memory view goes back to
+   * what it was, so an identity never ends up at one person and its roles at another. The models
+   * used in `work` run in the transaction. Notify and audit after it returns, never inside: only
+   * then is the change committed.
+   */
+  atomic<T>(work: () => Promise<T>): Promise<T> {
+    return this.#queue.run(async () => {
+      const grants = [...this.#grants];
+      const restorePrincipals = this.principals.checkpoint();
+      try {
+        // Without tables to write to (in-memory store, non-relational database) there is only the view.
+        if (!this.#database || !modelOf(this.#database, CHAT_ROLE_TABLE)) return await work();
+        if (!this.#database.transaction) throw new ChatRoleStorageUnavailableError();
+        return await this.#database.transaction(work);
+      } catch (error) {
+        refill(this.#grants, grants);
+        restorePrincipals();
+        throw error;
+      }
+    });
+  }
 
   // ---------------------------------------------------------------------- reads (ChatRoleGrantStore)
 
@@ -318,8 +342,8 @@ export class ChatRoleStore implements ChatRoleGrantStore {
 
   // ---------------------------------------------------------------------- grants
 
-  grant(input: Readonly<{ level: FeatureConfigLevel; key: string; role: ChatRole; grantedBy?: string }> & ChatIdentity): Promise<'saved' | 'unchanged'> {
-    return this.#queue.run(async () => {
+  async grant(input: Readonly<{ level: FeatureConfigLevel; key: string; role: ChatRole; grantedBy?: string }> & ChatIdentity): Promise<'saved' | 'unchanged'> {
+    const change = await this.atomic(async (): Promise<ChatRoleChange | undefined> => {
       const key = normalizeChatRoleScope(input.level, input.key);
       const identity = { adapter: input.adapter, userId: input.userId };
       if (!isChatIdentity(identity) || !isChatRole(input.role)) throw new TypeError('invalid chat role grant');
@@ -328,13 +352,15 @@ export class ChatRoleStore implements ChatRoleGrantStore {
       const model = this.#writableModel();
       const principalId = await this.ensurePrincipalUnlocked(identity, { method: 'implicit', by: input.grantedBy ?? 'grant' });
       const current = this.#grants.get(logicalKey(input.level, key, principalId));
-      if (current?.entry.role === input.role) return 'unchanged' as const;
+      if (current?.entry.role === input.role) return undefined;
       const value = { ...identity, principalId, level: input.level, key, role: input.role, source: 'grant' as const,
         ...(input.grantedBy ? { grantedBy: input.grantedBy.slice(0, 256) } : {}), grantedAt: Date.now() };
       await this.#writeUnlocked(model, current, value);
-      this.notify(Object.freeze({ kind: 'grant', identity: Object.freeze({ ...identity }), principalId, level: input.level, key, role: input.role }));
-      return 'saved' as const;
+      return Object.freeze({ kind: 'grant', identity: Object.freeze({ ...identity }), principalId, level: input.level, key, role: input.role });
     });
+    if (!change) return 'unchanged';
+    this.notify(change);
+    return 'saved';
   }
 
   /** Writes `value` as the person's grant at its scope, replacing `current` (row id follows the dual-written identity). */
@@ -368,7 +394,7 @@ export class ChatRoleStore implements ChatRoleGrantStore {
     });
   }
 
-  // ---------------------------------------------------------------------- primitives for people operations (inside exclusive)
+  // ---------------------------------------------------------------------- primitives for people operations (inside atomic)
 
   /**
    * The person `identity` belongs to; creates its single-identity person when it has none

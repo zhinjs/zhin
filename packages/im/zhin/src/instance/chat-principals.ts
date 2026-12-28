@@ -140,10 +140,17 @@ const time = (value: unknown): number | undefined => {
   return value !== null && value !== undefined && Number.isFinite(number) && number > 0 ? number : undefined;
 };
 
+/** Replaces the contents of `map` in place. */
+export function refill<K, V>(map: Map<K, V>, entries: Iterable<readonly [K, V]>): void {
+  map.clear();
+  for (const [key, value] of entries) map.set(key, value);
+}
+
 /**
  * In-memory view of the three tables with write-through. Writes go to the database when the tables
  * exist and stay in memory otherwise (a non-relational project database: the role store refuses
- * the operations that must persist). Callers serialize writes ({@link ChatRoleStore.exclusive}).
+ * the operations that must persist). Callers serialize writes ({@link ChatRoleStore.exclusive}) and
+ * wrap operations of several writes in {@link ChatRoleStore.atomic}.
  */
 export class ChatPrincipalStore {
   readonly #database?: DatabaseHost;
@@ -158,6 +165,18 @@ export class ChatPrincipalStore {
   }
 
   now(): number { return this.#now(); }
+
+  /** The in-memory view as it is now; the returned function puts it back (the database rolled the writes back). */
+  checkpoint(): () => void {
+    const principals = [...this.#principals];
+    const identities = [...this.#identities];
+    const links = [...this.#links];
+    return () => {
+      refill(this.#principals, principals);
+      refill(this.#identities, identities);
+      refill(this.#links, links);
+    };
+  }
 
   #model(table: string): DatabaseHostModel | undefined { return modelOf(this.#database, table); }
 

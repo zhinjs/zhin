@@ -1,0 +1,122 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createDatabaseHost } from '@zhin.js/core/runtime';
+import { ChatPeople } from '../../src/instance/chat-people.js';
+import { defineChatPrincipalTables } from '../../src/instance/chat-principals.js';
+import { ChatRoleService, ChatRoleStore, defineChatRoleTable, type InstanceChatRoleService } from '../../src/instance/chat-roles.js';
+import { sqliteAvailable } from './sqlite-availability.js';
+
+const cleanups: (() => Promise<unknown>)[] = [];
+afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
+
+const qq = (userId: string) => ({ adapter: 'qq', userId });
+const tg = (userId: string) => ({ adapter: 'tg', userId });
+
+async function setup() {
+  const root = await mkdtemp(join(tmpdir(), 'zhin-chat-people-atomic-'));
+  cleanups.push(() => rm(root, { recursive: true, force: true }));
+  const filename = join(root, 'bot.db');
+  const database = createDatabaseHost({ dialect: 'sqlite', filename });
+  defineChatRoleTable(database);
+  defineChatPrincipalTables(database);
+  await database.start();
+  cleanups.push(() => database.stop());
+  const store = new ChatRoleStore({ database });
+  await store.load();
+  const roles: InstanceChatRoleService = new ChatRoleService({ store });
+  const audits: unknown[] = [];
+  const changes: unknown[] = [];
+  store.subscribe(change => { changes.push(change); });
+  const people = new ChatPeople({ store, audit: () => entry => { audits.push(entry); } });
+  const run = async (sql: string) => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const connection = new DatabaseSync(filename);
+    try { connection.exec(sql); } finally { connection.close(); }
+  };
+  /** Everything readers see, and what a restart would read back. */
+  const state = (from: ChatRoleStore) => ({ people: from.principals.principals(), identities: from.principals.identities(), links: from.principals.links(),
+    grants: [...from.list()].sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right))) });
+  const stored = async () => {
+    const reloaded = new ChatRoleStore({ database });
+    await reloaded.load();
+    return state(reloaded);
+  };
+  /** Runs `work` while the database refuses `operation` on `table`: it must fail and change nothing. */
+  const failsWithoutChange = async (operation: 'INSERT' | 'UPDATE' | 'DELETE', table: string, work: () => Promise<unknown>) => {
+    const before = state(store);
+    expect(await stored()).toEqual(before);
+    audits.length = 0;
+    changes.length = 0;
+    await run(`CREATE TRIGGER refuse BEFORE ${operation} ON ${table} BEGIN SELECT RAISE(ABORT, 'disk trouble'); END`);
+    await expect(work()).rejects.toThrow('disk trouble');
+    await run('DROP TRIGGER refuse');
+    expect(state(store)).toEqual(before);
+    expect(await stored()).toEqual(before);
+    expect(changes).toEqual([]);
+    expect(audits).toEqual([]);
+  };
+  return { store, roles, people, state, stored, failsWithoutChange };
+}
+
+describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the database fails halfway', () => {
+  it('split: identity and role stay together, and a retry moves both', async () => {
+    const { store, roles, people, state, stored, failsWithoutChange } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('alice'), role: 'trusted' });
+    await store.grant({ level: 'adapter', key: 'qq', ...qq('alice'), role: 'admin' });
+    await people.merge({ into: tg('alice-tg'), from: qq('alice'), actor: 'user:op' });
+    const split = () => people.split({ identity: qq('alice'), actor: 'user:op' });
+    await failsWithoutChange('UPDATE', 'chat_roles', split);
+    // The global grant's dual-written identity is rewritten with delete + insert.
+    await failsWithoutChange('INSERT', 'chat_roles', split);
+    expect(roles.roleAt(qq('alice'), 'qq')).toBe('admin');
+    expect((await split()).status).toBe('saved');
+    expect(roles.roleAt(qq('alice'), 'qq')).toBe('admin');
+    expect(roles.roleAt(qq('alice'), '')).toBeUndefined();
+    expect(roles.roleAt(tg('alice-tg'), '')).toBe('trusted');
+    expect(await stored()).toEqual(state(store));
+  });
+
+  it('merge: identities, roles and the Console link stay together, and a retry moves all of them', async () => {
+    const { store, roles, people, state, stored, failsWithoutChange } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('alice'), role: 'trusted' });
+    await store.grant({ level: 'global', key: '', ...tg('alice-tg'), role: 'admin' });
+    await store.grant({ level: 'adapter', key: 'tg', ...tg('alice-tg'), role: 'owner' });
+    await people.linkConsole({ principal: tg('alice-tg'), consoleUserId: 'u1', via: 'manual', actor: 'user:op' });
+    const merge = () => people.merge({ into: qq('alice'), from: tg('alice-tg'), actor: 'user:op' });
+    await failsWithoutChange('UPDATE', 'chat_roles', merge);
+    await failsWithoutChange('DELETE', 'chat_roles', merge);
+    await failsWithoutChange('INSERT', 'chat_principal_console_links', merge);
+    await failsWithoutChange('DELETE', 'chat_principals', merge);
+    expect(roles.roleAt(qq('alice'), '')).toBe('trusted');
+    expect((await merge()).status).toBe('saved');
+    expect(roles.roleAt(qq('alice'), '')).toBe('admin');
+    expect(roles.roleAt(tg('alice-tg'), 'tg')).toBe('owner');
+    expect(store.principals.linkOfConsoleUser('u1')?.principalId).toBe(roles.principalOf(qq('alice')).id);
+    expect(await stored()).toEqual(state(store));
+  });
+
+  it('grant: changing a role through another identity of the person never drops the old role', async () => {
+    const { store, people, failsWithoutChange } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('alice'), role: 'admin' });
+    await people.merge({ into: qq('alice'), from: tg('alice-tg'), actor: 'user:op' });
+    await failsWithoutChange('INSERT', 'chat_roles', () => store.grant({ level: 'global', key: '', ...tg('alice-tg'), role: 'owner' }));
+    // A first grant leaves no person behind either.
+    await failsWithoutChange('INSERT', 'chat_roles', () => store.grant({ level: 'global', key: '', ...qq('bob'), role: 'trusted' }));
+  });
+
+  it('linking, binding, simulated identities and imports leave nothing half-written', async () => {
+    const { store, people, failsWithoutChange } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('alice'), role: 'admin' });
+    const file = people.export();
+    const links = 'chat_principal_console_links';
+    await failsWithoutChange('INSERT', links, () => people.linkConsole({ principal: qq('new'), consoleUserId: 'u1', via: 'manual', actor: 'user:op' }));
+    await failsWithoutChange('INSERT', links, () => people.bindByCode({ consoleUserId: 'u1', identity: qq('new'), canManageGlobal: false, codeHash: 'h' }));
+    await failsWithoutChange('INSERT', 'chat_identities', () => people.ensureSimulatedIdentities({ consoleUserId: 'u1', aliases: ['sandbox'], canManageGlobal: false }));
+    await failsWithoutChange('INSERT', 'chat_identities', () => people.importPersonalPrincipal({ consoleUserId: 'u1', identities: [qq('new')], actor: 'op' }));
+    await store.revoke({ level: 'global', key: '', ...qq('alice') });
+    await failsWithoutChange('INSERT', links, () => people.import({ ...file,
+      consoleLinks: [{ principalId: file.principals[0]!.id, consoleUserId: 'u1', linkedAt: 1, linkedVia: 'manual' }] }, 'op'));
+  });
+});
