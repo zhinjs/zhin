@@ -11,7 +11,7 @@ my-plugin/
 └── schema.json        # 可选：插件配置
 ```
 
-`plugin.ts` default-export `definePlugin()`，只负责资源装配与生命周期。业务能力放在约定目录，普通依赖模块可放 `src/`。
+拆成目录后，`plugin.ts` default-export `definePlugin()`，只负责资源装配与生命周期（单文件插件可在 `plugin.ts` 顶层直接调用 `command` 等短名，见 SKILL.md）。业务能力放在约定目录，普通依赖模块可放 `src/`。
 
 ## 模块化插件
 

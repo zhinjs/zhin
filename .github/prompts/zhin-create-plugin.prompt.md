@@ -13,7 +13,7 @@ Implement the requested Zhin.js plugin work using the repository's standard plug
 - First classify the plugin capability type (commands, middleware, events, cron, components, AI tools, services, database, web) and choose an appropriate structure
 - Use the skill assets and references when needed instead of inventing ad hoc layouts
 - Prefer minimal viable structure before expanding directories
-- Keep implementation aligned with repository conventions, especially `.js` import extensions, `plugin.ts` default-exporting `definePlugin()`, config declared in `schema.json` and read through `context.config`, and shared services passed through `context.resources`
+- Keep implementation aligned with repository conventions, especially `.js` import extensions, `plugin.ts` default-exporting `definePlugin()` or declaring capabilities with top-level `command()` and friends (single-file form), config declared in `schema.json` and read through `context.config`, and shared services passed through `context.resources`
 - When relevant, include commands, middleware, events, components, cron jobs, Contexts, database, router, web console integration, or AI tools
 - Validate the critical path after changes
 

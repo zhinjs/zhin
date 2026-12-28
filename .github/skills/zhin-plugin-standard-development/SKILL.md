@@ -10,10 +10,16 @@ user-invocable: true
 把需求落成符合仓库约定的可运行插件。**唯一创作面是 Plugin Runtime**。
 
 `zhin start` 是唯一启动路径（ADR 0054：管理网关监管 Zhin 实例；开发 / 容器用 `zhin start --foreground`）。插件即 package：`package.json#zhin` 声明 manifest，
-`plugin.ts` **必须** default-export `definePlugin()`，否则装配抛
-`does not default-export a Plugin definition`。
+`plugin.ts` 可以 default-export `definePlugin()`，也可以只在顶层调用 `command` / `handler` /
+`middleware` / `component` / `schedule`（名字在前，如 `command('hello', fn, opts)`，见
+`examples/single-file-bot`），两者可并存；都没有时装配抛
+`does not default-export a Plugin definition`。省略 default export 时插件名取去掉 scope 的包名，
+包名不合法（如 `zhin.js-foo` 含点）时要补 `export default definePlugin({ name: 'foo' })`。
+子插件用到的 Feature 要写进 `zhin.features`。各短名的参数顺序见
+[单文件写法](../../../docs/authoring/conventions.md#single-file)。
 
-能力**按命名目录发现**（每个能力固定入口并 default export），不要命令式注册。
+拆成多文件时，能力**按命名目录发现**（每个能力固定入口并 default export 同一个调用，去掉名字）；
+`setup({ addCommand })` 只用于运行时才确定名字的注册。
 服务端命令、中间件、组件的 provider 支持 `index.tsx`；其他服务端能力使用 `index.ts`，
 不能把 JSX 入口约定推广到所有能力。浏览器 `pages` 使用 Client Build 编译 `index.tsx`：
 
@@ -72,8 +78,8 @@ Sass/SCSS、Less、Stylus、PostCSS 等样式构建；使用内联 style、主�
 
 ## 完成标准
 
-- `plugin.ts` default-export `definePlugin`；`package.json#zhin` 正确
-- 能力在约定目录，default export 对应 `define*` API
+- `plugin.ts` default-export `definePlugin`，或在顶层声明能力；`package.json#zhin` 正确
+- 能力在 `plugin.ts` 顶层（名字在前），或在约定目录 default export 对应 API
 - 无新增 `usePlugin` / `MessageCommand` / 经典 `Plugin` 生命周期
 - 相对导入带 `.js`；Host token 先 `has` 再 `use`
 - 清理走 `context.lifecycle`（或 setup 返回 disposer）
@@ -121,7 +127,7 @@ Host（database / schedule / outbound / agentTools）一律可选：`has(token)`
 
 ### 第 1 步：最小功能面
 
-明确职责、用户入口（命令 / 中间件 / 页）、是否持久化。无复杂度时也直接使用最小约定入口，例如 `commands/<name>/index.ts`，不要先写命令式注册再迁移。
+明确职责、用户入口（命令 / 中间件 / 页）、是否持久化。无复杂度时可以只写单文件 `plugin.ts`（顶层 `command('hello', fn, opts)`），或直接使用最小约定入口，例如 `commands/<name>/index.ts`；不要写旧 API 的命令式注册。
 
 ### 第 2 步：入口与骨架
 
@@ -129,7 +135,7 @@ Host（database / schedule / outbound / agentTools）一律可选：`has(token)`
 - 模块化：[模块化入口](./assets/modular-plugin-entry-template.ts)
 - 定时 / 组件 / 钩子 / AI / DB / 页：用对应 assets
 
-`plugin.ts` 只装配与生命周期，业务在约定目录。
+拆成多文件时，`plugin.ts` 只装配与生命周期，业务在约定目录。
 
 ### 第 3 步：命令与中间件
 
@@ -150,7 +156,7 @@ Host（database / schedule / outbound / agentTools）一律可选：`has(token)`
 
 ### 第 5 步：验证
 
-1. `package.json#zhin` + `plugin.ts` default export
+1. `package.json#zhin` + `plugin.ts` 有 default export 或顶层能力声明
 2. 相对导入 `.js`
 3. 无 `usePlugin` / `MessageCommand` 新增
 4. lifecycle / Host has-use
@@ -168,7 +174,7 @@ Host（database / schedule / outbound / agentTools）一律可选：`has(token)`
 | 触发 | 一线 | 仍失败 |
 |------|------|--------|
 | 命令无响应 | 查路径路由、`zhin.features` 是否含 `@zhin.js/command`、前缀配置 | 对照 minimal-bot / first-plugin 文档 |
-| `does not default-export a Plugin definition` | 改成 `export default definePlugin(...)` | 查 entry 路径 |
+| `does not default-export a Plugin definition` | `export default definePlugin(...)`，或在顶层声明至少一个带名字的能力 | 查 entry 路径 |
 | Host use 炸 | 先 `has(token)`；确认 Host 插件已装 | 查精简安装分档 |
 | `tsc` 导入错 | 加 `.js`；查 exports | 对照官方插件 package.json |
 | 控制台页 404 | 查 `definePage` / catalog 注册 | 查 Host entries API |

@@ -44,8 +44,8 @@ pnpm check:plugin-capability-publish
 
 ## 3. Zhin 当前不变量
 
-- Plugin Runtime：`plugin.ts` default-export `definePlugin()`；能力位于命名目录的
-  `index.ts(x)`。已移除的 `usePlugin/getPlugin` 不得回归。
+- Plugin Runtime：`plugin.ts` default-export `definePlugin()`，或在顶层调用 `command` 等短名声明能力
+  （单文件写法，不算问题）；拆成多文件时能力位于命名目录的 `index.ts(x)`。已移除的 `usePlugin/getPlugin` 不得回归。
 - Resource：setup 使用 `context.resources`；能力执行上下文直接 `context.use(token)`。
   generation 状态不能退回模块级 latest-value 单例。
 - Tool：声明字段是 `requiresApproval: never | on-risk | once | always`；权限、审批与

@@ -31,9 +31,9 @@ tags:
 
 | 项目 | 要求 | 严重程度 |
 |------|------|----------|
-| 入口 | `plugin.ts` default-export `definePlugin()` | 🔴 严重 |
+| 入口 | `plugin.ts` default-export `definePlugin()`，或在顶层调用 `command` 等短名声明能力（单文件写法合规）；两者都没有才是缺陷 | 🔴 严重 |
 | manifest | `package.json#zhin`（protocol、entry、features） | 🔴 严重 |
-| 能力放置 | 约定目录 + default export；非业务堆在 `plugin.ts` | 🔴 严重 |
+| 能力放置 | `plugin.ts` 顶层带名字的声明，或约定目录 + default export；业务逻辑不堆在 `setup()` 里 | 🔴 严重 |
 | 旧 API | 新代码无 `usePlugin` / `getPlugin` / `MessageCommand` | 🔴 严重 |
 | 导入路径 | 相对导入带 `.js` | 🔴 严重 |
 | Feature 依赖 | 用到的能力已在 `zhin.features` 声明 | 🟡 中等 |

@@ -18,7 +18,7 @@ tags:
 
 # Zhin 插件初始化（Plugin Runtime）
 
-引导创建一个符合 **Plugin Runtime** 的新插件。唯一启动路径是 `zhin start`（开发时 `pnpm dev`）；插件即 package，`plugin.ts` 必须 default-export `definePlugin()`。
+引导创建一个符合 **Plugin Runtime** 的新插件。唯一启动路径是 `zhin start`（开发时 `pnpm dev`）；插件即 package，`plugin.ts` 可以 default-export `definePlugin()`，也可以只在顶层调用 `command` 等短名声明能力（单文件写法）。
 
 **禁止**再脚手架 `usePlugin()` / `MessageCommand` / `src/index.ts` 命令式注册——`zhin.js/node` 与 `bootstrapNode` 已删除，唯一入口是 Plugin Runtime。
 
@@ -65,7 +65,8 @@ plugins/{name}/
 ├── tsconfig.json
 ├── README.md
 ├── commands/             # command，路径即路由
-│   └── hello.ts
+│   └── hello/
+│       └── index.ts
 ├── tests/
 │   └── hello.test.ts
 └── skills/               # 可选：给 AI 用的 SKILL
@@ -73,7 +74,7 @@ plugins/{name}/
         └── SKILL.md
 ```
 
-**单文件入门**（不必先拆目录）：见仓库 `examples/single-file-bot/plugin.ts`——在单文件里直接注册命令。
+**单文件入门**（不必先拆目录）：`plugin.ts` 里直接写 `command('hello', () => 'Hello!', { description: '打招呼' })`（从 `zhin.js` 导入）。其他能力也是名字写在第一个参数，漏写名字不会注册：`handler('on-join', 'notice.receive', fn)`、`middleware('audit', fn)`、`component('card', render)`、`schedule('morning', '0 0 9 * * *', fn)`。用到的 Feature 都要写进 `zhin.features`。包名去掉 scope 后是合法插件名（小写字母、数字、连字符）时可以不写 default export；`zhin.js-{name}` 这类带点的包名要同时写 `export default definePlugin({ name: '{name}' })`。完整示例见仓库 `examples/single-file-bot/plugin.ts`。
 
 **按需增加约定目录（一个文件一个能力，default export）：**
 
@@ -98,7 +99,7 @@ plugins/{name}/
     "protocol": 1,
     "type": "plugin",
     "entry": "./plugin.ts",
-    "features": ["@zhin.js/command"]
+    "features": [{ "package": "@zhin.js/command" }]
   },
   "exports": {
     ".": "./plugin.ts"
@@ -117,7 +118,7 @@ plugins/{name}/
 
 ### 第 4 步：生成入口 plugin.ts
 
-**只做装配与生命周期，不堆业务：**
+**约定目录插件的入口只做装配与生命周期，不堆业务：**
 
 ```typescript
 import { definePlugin } from 'zhin.js';
@@ -130,13 +131,13 @@ export default definePlugin({
     // 读配置：context.config.get()
     // 挂资源：context.resources.provide(token, value)
     // 清理：context.lifecycle.add(() => { ... })
-    // 命令/中间件放到约定目录，不要在此命令式注册（单文件 demo 可用 addCommand）
+    // 命令/中间件放到约定目录，或在本文件顶层写 command('名字', fn)；addCommand 只用于运行时才确定名字的注册
   },
 });
 ```
 
 **关键约定：**
-- `plugin.ts` **必须** default-export `definePlugin()`，否则装配抛 `does not default-export a Plugin definition`
+- `plugin.ts` 要么 default-export `definePlugin()`，要么在顶层声明能力，也可以两者都有；都没有时装配抛 `does not default-export a Plugin definition`。包名带点（如 `zhin.js-{name}`）时必须写 `definePlugin({ name })`
 - 回复里会带用户输入或外部接口文字的插件写 `messageTemplates: false`；需要 `${…}` 占位符时不写它，并把这些文字用 `untrustedContent(...)` 单独分段
 - 新代码**不要**调用 `usePlugin()` / `getPlugin()` / `MessageCommand`
 - TS 文件间互导使用 `.js` 扩展名

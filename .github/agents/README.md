@@ -14,8 +14,9 @@
 
 ## 当前创作契约
 
-- `plugin.ts` default-export `definePlugin()`，只负责 Resource 与生命周期装配。
-- 代码能力使用命名目录与固定入口，例如 `commands/**/index.ts`、
+- `plugin.ts` default-export `definePlugin()`（负责 Resource 与生命周期装配），或在顶层调用
+  `command` 等短名声明能力（单文件写法），两者可并存。
+- 拆成多文件时，代码能力使用命名目录与固定入口，例如 `commands/**/index.ts`、
   `tools/<name>/index.ts`、`schedules/<name>/index.ts`。
 - Skill 使用 `skills/<name>/SKILL.md`；具名 Agent 使用
   `agents/<name>/agent.json` 加 `system.md`、`boundaries.md`、`conventions.md`。

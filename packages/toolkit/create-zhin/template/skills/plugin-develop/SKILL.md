@@ -44,7 +44,7 @@ tags:
 | 组件 | `component()` | `components/*/index.tsx` |
 | 定时任务 | `schedule()`（或 `scheduleHostToken.register(...)`） | `schedules/<name>/index.ts` |
 | 控制台页 | `definePage()` | `pages/*/index.tsx` |
-| 单文件 demo | `setup({ addCommand })` | 仅 `examples/single-file-bot` 风格 |
+| 单文件插件 | 顶层 `command('hello', fn, opts)`（名字在前） | `plugin.ts`；`setup({ addCommand })` 只用于运行时才确定名字 |
 
 3. 确认 `package.json#zhin.features` 已挂对应 Feature（如 `@zhin.js/command`）
 4. 输出：要新增/修改的文件清单
