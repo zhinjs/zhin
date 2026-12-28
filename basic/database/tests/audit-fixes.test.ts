@@ -214,6 +214,7 @@ describe('audit fixes: driver normalization', () => {
       if (sql.includes('SELECT MAX')) return [{ max_value: '9007199254740993' }];
       return [];
     };
+    (dialect as any).connection = { query: async (sql: string, params?: any[]) => ({ rows: await (dialect as any).query(sql, params) }) };
     await dialect.reconcileDefinitions(new Map([
       ['events', { id: { type: 'bigint', autoIncrement: true } }],
     ]) as any);
