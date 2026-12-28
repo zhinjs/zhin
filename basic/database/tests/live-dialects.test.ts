@@ -3,6 +3,7 @@ import { MongoDB } from '../src/dialects/mongodb.js';
 import { MySQL } from '../src/dialects/mysql.js';
 import { PG } from '../src/dialects/pg.js';
 import { Redis } from '../src/dialects/redis.js';
+import { livePgBase } from './support/live-database.js';
 
 const live = process.env.ZHIN_TEST_EXTERNAL_DATABASES === '1';
 
@@ -44,6 +45,30 @@ interface ReconcileSchema extends Record<string, object> {
 }
 
 describe.skipIf(!live)('live database dialects', () => {
+  it.each([{ mode: 'single connection' }, { mode: 'pool', pool: { max: 2 } }])('survives a terminated PostgreSQL backend ($mode)', async ({ pool }) => {
+    const db = new PG({ ...livePgBase(), ...(pool ? { pool } : {}) } as never);
+    const admin = new PG(livePgBase() as never);
+    await db.start();
+    await admin.start();
+    const pid = async (on: { query(sql: string): Promise<unknown> }) => (await on.query('SELECT pg_backend_pid() AS pid') as Array<{ pid: number }>)[0]!.pid;
+    const terminate = async (backend: number) => {
+      await admin.query('SELECT pg_terminate_backend($1)', [backend] as never[]);
+      await new Promise(resolve => setTimeout(resolve, 200));
+    };
+    try {
+      await terminate(await pid(db));
+      await expect(db.query('SELECT 1 AS ok')).resolves.toEqual([{ ok: 1 }]);
+      await expect(db.transaction(async trx => {
+        await terminate(await pid(trx));
+        await trx.query('SELECT 1');
+      })).rejects.toThrow();
+      await expect(db.query('SELECT 1 AS ok')).resolves.toEqual([{ ok: 1 }]);
+    } finally {
+      await db.stop();
+      await admin.stop();
+    }
+  });
+
   describe.each([
     {
       name: 'mysql',

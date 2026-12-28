@@ -37,6 +37,9 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
   private connection: any = null;
   private pool: any = null;
   private usePool: boolean = false;
+  /** Single-connection mode: the client the server or network dropped; the next query replaces it. */
+  private lostConnection: any = null;
+  private reconnecting: Promise<any> | null = null;
 
   constructor(config: PostgreSQLDialectConfig) {
     super('pg', config);
@@ -72,17 +75,64 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
           connectionTimeoutMillis: pool?.acquireTimeoutMillis ?? 10000,
         };
         this.pool = new Pool(poolConfig);
+        // An 'error' event without a listener ends the process. The pool reports idle clients it has
+        // already discarded; a client in use has no listener of the pool, and its caller gets the
+        // failure from its own query.
+        this.pool.on('error', (error: Error) => {
+          logger.warn(`PostgreSQL 空闲连接已断开，下次查询时自动重连: ${error.message}`);
+        });
+        this.pool.on('connect', (client: { on(event: 'error', listener: () => void): unknown }) => {
+          client.on('error', () => undefined);
+        });
         logger.debug(`PostgreSQL 连接池已创建 (max: ${poolConfig.max})`);
       } else {
-      const { Client } = await import('pg');
-      const { resetSession: _reset, ...clientOptions } = this.config;
-      this.connection = new Client(clientOptions);
-      await this.connection.connect();
+        this.connection = await this.openConnection();
       }
     } catch (error) {
       logger.error('forgot install pg ?');
       throw new Error(`PostgreSQL 连接失败: ${error}`);
     }
+  }
+
+  /** Opens a client of single-connection mode and watches it for a dropped connection. */
+  private async openConnection(defaults: ClientConfig = {}): Promise<any> {
+    const { Client } = await import('pg');
+    const { pool: _pool, resetSession: _reset, ...clientOptions } = this.config;
+    const client = new Client({ ...defaults, ...clientOptions });
+    client.on('error', (error: Error) => {
+      if (this.connection !== client || this.lostConnection === client) return;
+      this.lostConnection = client;
+      logger.warn(`PostgreSQL 连接已断开，下次查询时自动重连: ${error.message}`);
+    });
+    try {
+      await client.connect();
+    } catch (error) {
+      void client.end().catch(() => undefined);
+      throw error;
+    }
+    return client;
+  }
+
+  /** Replaces the dropped client; concurrent queries share one attempt, and a failed one is retried by the next query. */
+  private reconnect(): Promise<any> {
+    return this.reconnecting ??= (async () => {
+      const lost = this.connection;
+      let client: any;
+      try {
+        client = await this.openConnection({ connectionTimeoutMillis: 10000 });
+      } catch (error) {
+        throw new Error(`PostgreSQL 重新连接失败: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      }
+      if (this.connection !== lost) {
+        // Disconnected meanwhile: do not leave a connection nobody closes.
+        await client.end();
+        throw new Error('PostgreSQL 连接已关闭');
+      }
+      this.connection = client;
+      this.lostConnection = null;
+      logger.info('PostgreSQL 已重新连接');
+      return client;
+    })().finally(() => { this.reconnecting = null; });
   }
 
   async disconnect(): Promise<void> {
@@ -91,8 +141,10 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
       this.pool = null;
       logger.debug('PostgreSQL 连接池已关闭');
     } else if (this.connection) {
-      await this.connection.end();
-    this.connection = null;
+      const client = this.connection;
+      this.connection = null;
+      this.lostConnection = null;
+      await client.end();
     }
   }
 
@@ -119,8 +171,11 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
       const result = await this.pool.query(sql, params);
       return this.normalizeResult(result) as U;
     } else {
-    const result = await this.connection.query(sql, params);
-    return this.normalizeResult(result) as U;
+      const client = this.connection !== null && this.connection === this.lostConnection
+        ? await this.reconnect()
+        : this.connection;
+      const result = await client.query(sql, params);
+      return this.normalizeResult(result) as U;
     }
   }
 
@@ -448,22 +503,27 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
       // 开始事务（可以带隔离级别）
       const beginSql = this.formatBegin(options);
       await this.query(beginSql);
+      // The transaction stays on the client that ran BEGIN: after a dropped connection its
+      // statements must fail, not run (and commit one by one) on the replacement.
+      const client = this.connection;
+      const run = async (sql: string, params?: any[]): Promise<Record<string, unknown>[]> =>
+        dialect.normalizeResult(await client.query(sql, params));
       
       return {
         async commit(): Promise<void> {
-          await dialect.query('COMMIT');
+          await run('COMMIT');
         },
         
         async rollback(): Promise<void> {
-          await dialect.query('ROLLBACK');
+          await run('ROLLBACK');
         },
         
         async query<T = any>(sql: string, params?: any[]): Promise<T> {
-          return dialect.query<T>(sql, params);
+          return await run(sql, params) as T;
         },
 
         async queryStatement<T = any>(sql: string, options?: StatementQueryOptions): Promise<T> {
-          return await dialect.queryStatementOn(dialect.connection, sql, options) as T;
+          return await dialect.queryStatementOn(client, sql, options) as T;
         }
       };
     }
