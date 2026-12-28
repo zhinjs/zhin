@@ -106,8 +106,12 @@ describe('MySQL connection loss', () => {
       driver.connections[0].drop();
       await running;
     })).rejects.toThrow('Connection lost');
+    await expect(db.transaction(async trx => {
+      driver.connections[1].drop();
+      await trx.queryStatement('SELECT 1', { maxRows: 1 });
+    })).rejects.toThrow('MySQL 连接已断开');
     await db.query('INSERT 1');
-    expect(sentUser(driver.connections[1])).toEqual(['INSERT 1']);
+    expect(sentUser(driver.connections[2])).toEqual(['INSERT 1']);
     await db.stop();
   });
 

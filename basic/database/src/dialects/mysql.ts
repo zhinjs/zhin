@@ -268,6 +268,8 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
       const extra = rows.length > maxRows;
       return markTruncated(this.processQueryResults(rows.slice(0, maxRows), fields) as unknown[], extra);
     }
+    // On a closed connection mysql2 reports the failure before the listeners below are attached.
+    if (this.isLost(connection)) throw new Error('MySQL 连接已断开');
     const { rows, fields, truncated, header } = await new Promise<{ rows: unknown[]; fields: unknown; truncated: boolean; header?: unknown }>((resolve, reject) => {
       const rows: unknown[] = [];
       let fields: unknown;
