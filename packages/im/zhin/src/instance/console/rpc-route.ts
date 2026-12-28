@@ -27,6 +27,7 @@ import {
   ConsoleRpcRequestScope,
 } from './rpc-context.js';
 import type { AgentConsolePort } from './agent-console.js';
+import { engagementSummaryView } from './engagement-view.js';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import { dispatchPluginConsoleRpcRequest } from './plugin-console-rpc.js';
 import { IAM_RPC } from '@zhin.js/console';
@@ -397,7 +398,9 @@ async function dispatchAgentCollaborationRpc(
   if (type === 'agent.engagements.list') {
     const rawLimit = Number(payload.limit ?? 50);
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(200, Math.floor(rawLimit)) : 50;
-    const engagements = agent.engagements ? await agent.engagements.list(limit) : [];
+    const engagements = agent.engagements
+      ? (await agent.engagements.list(limit)).map(engagementSummaryView)
+      : [];
     return {
       status: 200,
       body: {
@@ -440,7 +443,7 @@ async function dispatchAgentCollaborationRpc(
       status: 200,
       body: {
         success: true,
-        data: detail,
+        data: { ...detail, summary: engagementSummaryView(detail.summary) },
         type,
         requestId: message.requestId,
       },
