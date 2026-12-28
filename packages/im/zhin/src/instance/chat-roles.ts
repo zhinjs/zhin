@@ -128,6 +128,31 @@ export class ChatRoleStorageUnavailableError extends Error {
 /** When to read the stored roles back after a commit with an unknown outcome (the last delay repeats). */
 export const CHAT_ROLE_READ_BACK_DELAYS_MS: readonly number[] = [2_000, 10_000, 30_000, 60_000];
 
+/** Waits between the attempts of {@link loadChatRoles}. */
+export const CHAT_ROLE_LOAD_RETRY_DELAYS_MS: readonly number[] = [500, 2_000, 5_000];
+
+/**
+ * Loads the stored roles at startup. A passing database error is retried; a lasting one is thrown
+ * (the start fails visibly) rather than running with people silently missing their roles.
+ */
+export async function loadChatRoles(store: Pick<ChatRoleStore, 'load'>, options: Readonly<{ signal?: AbortSignal; warn?: (message: string) => void }> = {}): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    options.signal?.throwIfAborted();
+    try { return await store.load(); } catch (error) {
+      const delay = CHAT_ROLE_LOAD_RETRY_DELAYS_MS[attempt];
+      const reason = error instanceof Error ? error.message : String(error);
+      if (delay === undefined) throw new Error(`加载聊天角色失败，已停止启动，避免有人丢失角色：${reason}`, { cause: error });
+      options.warn?.(`加载聊天角色失败，${delay / 1_000} 秒后重试：${reason}`);
+      await new Promise<void>(resolve => {
+        const done = () => { clearTimeout(timer); options.signal?.removeEventListener('abort', done); resolve(); };
+        const timer = setTimeout(done, delay);
+        // A stop during the wait ends it at once; the loop then throws the abort reason.
+        options.signal?.addEventListener('abort', done);
+      });
+    }
+  }
+}
+
 class SerialQueue {
   #queue: Promise<unknown> = Promise.resolve();
   run<T>(work: () => Promise<T>): Promise<T> {
@@ -135,6 +160,17 @@ class SerialQueue {
     this.#queue = run.catch(() => undefined);
     return run;
   }
+}
+
+/** What a stored row grants, or undefined when it is malformed. */
+function grantOfRow(row: Readonly<Record<string, unknown>>): Readonly<{ level: FeatureConfigLevel; key: string; identity: ChatIdentity; role: ChatRole }> | undefined {
+  const level = String(row.level) as FeatureConfigLevel;
+  let key: string;
+  try { key = normalizeChatRoleScope(level, String(row.scope_key)); } catch { return undefined; }
+  const identity = { adapter: String(row.adapter), userId: String(row.user_id) };
+  const role = String(row.role);
+  if (!isChatIdentity(identity) || !isChatRole(role) || !chatRoleEntryAppliesTo({ key }, identity)) return undefined;
+  return { level, key, identity, role };
 }
 
 interface HeldGrant {
@@ -149,6 +185,8 @@ export interface ChatRoleStoreOptions {
   readonly now?: () => number;
   /** Told about the migration of rows without a person (count and backup file). */
   readonly onMigrated?: (result: Readonly<{ migrated: number; backup?: string }>) => void;
+  /** Told by {@link ChatRoleStore.load} about stored rows that are malformed and therefore grant nothing (row ids). */
+  readonly onMalformed?: (rowIds: readonly string[]) => void;
 }
 
 /**
@@ -167,6 +205,8 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   #doubt = 0;
   #doubts = 0;
   #readBackTimer: NodeJS.Timeout | undefined;
+  /** The pre-migration backup of this process: a repeated {@link load} does not export the same rows again. */
+  #backupFile: string | undefined;
   readonly #queue = new SerialQueue();
   readonly #listeners = new Set<(change: ChatRoleChange) => void>();
   /** People and identities (ADR 0060 §2); writes go through {@link exclusive}. */
@@ -368,55 +408,62 @@ export class ChatRoleStore implements ChatRoleGrantStore {
     });
   }
 
+  /**
+   * Reads the stored people and grants. When the database fails, this throws and the previous view
+   * stays; call it again. The migration of older rows is one transaction (where the host has them),
+   * so nothing is left half-migrated.
+   */
   async load(): Promise<void> {
-    await this.#queue.run(async () => {
-      await this.#staged(() => this.#loadUnlocked());
+    const { migrated, backup, malformed } = await this.#queue.run(async () => {
+      const transaction = modelOf(this.#database, CHAT_ROLE_TABLE) && this.#database!.transaction?.bind(this.#database);
+      const result = await this.#staged(() => transaction ? transaction(() => this.#loadUnlocked()) : this.#loadUnlocked());
       this.#doubt = 0;
+      return result;
     });
+    if (malformed.length > 0) this.#options.onMalformed?.(Object.freeze(malformed));
+    if (migrated > 0) this.#options.onMigrated?.(Object.freeze({ migrated, ...(backup ? { backup } : {}) }));
   }
 
-  async #loadUnlocked(options: Readonly<{ readOnly?: boolean }> = {}): Promise<void> {
+  async #loadUnlocked(options: Readonly<{ readOnly?: boolean }> = {}): Promise<{ migrated: number; backup?: string; malformed: string[] }> {
     await this.principals.load();
     const model = modelOf(this.#database, CHAT_ROLE_TABLE);
     this.#grants.clear();
-    if (!model) return;
+    const malformed: string[] = [];
+    if (!model) return { migrated: 0, malformed };
     const rows = await model.select(...FIELDS);
     const unmigrated = rows.filter(row => typeof row.principal_id !== 'string' || !this.principals.stored(row.principal_id));
     let backup: string | undefined;
-    if (!options.readOnly && unmigrated.length > 0 && this.#options.projectRoot) backup = await this.#backup(rows);
+    if (!options.readOnly && unmigrated.length > 0 && this.#options.projectRoot) backup = this.#backupFile ??= await this.#backup(rows);
     let migrated = 0;
     for (const row of rows) {
-      try {
-        const level = String(row.level) as FeatureConfigLevel;
-        const key = normalizeChatRoleScope(level, String(row.scope_key));
-        const identity = { adapter: String(row.adapter), userId: String(row.user_id) };
-        const role = String(row.role);
-        if (!isChatIdentity(identity) || !isChatRole(role) || !chatRoleEntryAppliesTo({ key }, identity)) continue;
-        let principalId = typeof row.principal_id === 'string' && this.principals.stored(row.principal_id) ? row.principal_id : undefined;
-        if (!principalId) {
-          if (options.readOnly) continue;
-          // ADR 0060 §2.3 migration (idempotent: only rows without a known person): the identity's
-          // person — its own new single-identity person unless it already belongs to one.
-          principalId = await this.ensurePrincipalUnlocked(identity, { method: 'implicit', by: 'migration' });
-          await model.update({ principal_id: principalId }).where({ id: String(row.id) });
-          migrated += 1;
-        }
-        const entry = { ...identity, principalId, level, key, role, source: 'grant' as const,
-          ...(typeof row.granted_by === 'string' && row.granted_by ? { grantedBy: row.granted_by } : {}), grantedAt: Number(row.granted_at) };
-        const logical = logicalKey(level, key, principalId);
-        const existing = this.#grants.get(logical);
-        if (existing) {
-          // Two rows for one person and scope (an older release granted a merged identity after a
-          // rollback): the higher role stays, the other row goes. Never lowers.
-          const keepNew = !chatRoleIncludes(existing.entry.role, role) || (existing.entry.role === role && (entry.grantedAt ?? 0) > (existing.entry.grantedAt ?? 0));
-          const loser = keepNew ? existing.rowId : String(row.id);
-          if (!options.readOnly) await model.delete().where({ id: loser });
-          if (!keepNew) continue;
-        }
-        this.#hold(entry, String(row.id));
-      } catch { /* malformed rows grant nothing */ }
+      const grant = grantOfRow(row);
+      // Malformed rows grant nothing. Database errors below are not caught: they must fail the load.
+      if (!grant) { malformed.push(String(row.id)); continue; }
+      const { identity, level, key, role } = grant;
+      let principalId = typeof row.principal_id === 'string' && this.principals.stored(row.principal_id) ? row.principal_id : undefined;
+      if (!principalId) {
+        if (options.readOnly) continue;
+        // ADR 0060 §2.3 migration (idempotent: only rows without a known person): the identity's
+        // person — its own new single-identity person unless it already belongs to one.
+        principalId = await this.ensurePrincipalUnlocked(identity, { method: 'implicit', by: 'migration' });
+        await model.update({ principal_id: principalId }).where({ id: String(row.id) });
+        migrated += 1;
+      }
+      const entry = { ...identity, principalId, level, key, role, source: 'grant' as const,
+        ...(typeof row.granted_by === 'string' && row.granted_by ? { grantedBy: row.granted_by } : {}), grantedAt: Number(row.granted_at) };
+      const logical = logicalKey(level, key, principalId);
+      const existing = this.#grants.get(logical);
+      if (existing) {
+        // Two rows for one person and scope (an older release granted a merged identity after a
+        // rollback): the higher role stays, the other row goes. Never lowers.
+        const keepNew = !chatRoleIncludes(existing.entry.role, role) || (existing.entry.role === role && (entry.grantedAt ?? 0) > (existing.entry.grantedAt ?? 0));
+        const loser = keepNew ? existing.rowId : String(row.id);
+        if (!options.readOnly) await model.delete().where({ id: loser });
+        if (!keepNew) continue;
+      }
+      this.#hold(entry, String(row.id));
     }
-    if (migrated > 0) this.#options.onMigrated?.(Object.freeze({ migrated, ...(backup ? { backup } : {}) }));
+    return { migrated, ...(backup ? { backup } : {}), malformed };
   }
 
   /** ADR 0060 §4.5: the rows as they were before the migration, in the export format. */

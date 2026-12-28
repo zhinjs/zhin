@@ -368,15 +368,15 @@ describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the
     expect(reply?.status).toBe(403);
     expect(roles.roleAt(qq('alice'), 'qq')).toBe('owner');
 
-    const again = outage(database);
     await store.load();
+    const again = outage(database);
     await expect(store.grant({ level: 'global', key: '', ...qq('bob'), role: 'owner' })).rejects.toThrow('connection lost');
     again();
     const merge = await dispatchChatPrincipalsConsoleRpc({ type: 'chat-principals.merge', data: { into: qq('manager'), from: qq('bob') } }, { people, authorize });
     expect(merge?.status).toBe(403);
 
-    const third = outage(database);
     await store.load();
+    const third = outage(database);
     await expect(store.grant({ level: 'adapter', key: 'qq', ...qq('carol'), role: 'owner' })).rejects.toThrow('connection lost');
     third();
     await executeRoleChat({ actor: { identity: qq('manager'), conversationKey: 'qq/bot/group:1', endpointKey: 'qq/bot', kind: 'group', context: { conversationKey: 'qq/bot/group:1' } },

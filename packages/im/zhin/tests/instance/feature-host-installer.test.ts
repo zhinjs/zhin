@@ -85,4 +85,27 @@ describe('feature host generations (#1250)', () => {
     expect(refresh).toHaveBeenCalledTimes(2);
     expect(host.roles.store.load).toHaveBeenCalledTimes(1);
   });
+
+  it('retries a passing role load failure before the owner claim is considered', async () => {
+    const host = createFeatureHost({ database: { dialect: 'memory', started: false } as never, hostConfig: {},
+      snapshots: () => ({ acquire: () => ({ value: { tree: new Map(), projections: new Map() }, release() {} }) }) as never });
+    const refresh = vi.spyOn(host.claim, 'refresh').mockResolvedValue(undefined);
+    const load = vi.spyOn(host.roles.store, 'load').mockRejectedValueOnce(new Error('disk trouble'));
+    const handoffs: { activateNext(signal: AbortSignal): Promise<void> }[] = [];
+    host.install({ context: {} as never })({
+      resources: { provide: () => undefined },
+      handoff: { add: (handoff: typeof handoffs[number]) => { handoffs.push(handoff); } },
+      hasFeature: () => false, addFeature: () => undefined, readCandidateSnapshot: () => undefined,
+    } as never);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const activating = handoffs[0]!.activateNext(new AbortController().signal);
+      await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+      expect(refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(500);
+      await activating;
+    } finally { vi.useRealTimers(); }
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
 });
