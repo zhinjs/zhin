@@ -1,5 +1,13 @@
 # @zhin.js/adapter-process
 
+## 1.3.36
+
+### Patch Changes
+
+- Updated dependencies [51748b5]
+- Updated dependencies [db2fecd]
+  - @zhin.js/client@1.5.27
+
 ## 1.3.35
 
 ### Patch Changes
