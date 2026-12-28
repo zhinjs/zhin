@@ -15,7 +15,7 @@ describe('declared read-only transactions', () => {
 
     const single = new PostgreSQLDialect<any>({});
     const direct: string[] = [];
-    (single as any).query = async (sql: string) => { direct.push(sql); return []; };
+    (single as any).connection = { query: async (sql: string) => { direct.push(sql); return { rows: [], fields: [] }; } };
     await (await single.beginTransaction({ readOnly: true })).commit();
     expect(direct).toEqual(['BEGIN READ ONLY', 'COMMIT']);
   });
