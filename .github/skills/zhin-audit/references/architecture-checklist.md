@@ -10,7 +10,7 @@
 ## Plugin Runtime 与 Resource
 
 - [ ] 生产代码没有恢复 `usePlugin()`、`getPlugin()`、`createGenerationStore` 或模块级 latest-value stack。
-- [ ] `plugin.ts` 只做装配；能力位于 `<kind>/<name>/index.ts(x)` 并 default-export 单一定义。
+- [ ] 单文件插件在 `plugin.ts` 顶层带名字地声明能力；拆分后的插件 `plugin.ts` 只做装配，能力位于 `<kind>/<name>/index.ts(x)` 并 default-export 单一定义。
 - [ ] setup 通过 `context.resources` provide/use；能力通过执行上下文的 `context.use(token)`。
 - [ ] listener、timer、route、socket、Host registration 都有 generation-owned disposer。
 - [ ] 运行 `pnpm check:no-removed-plugin-api`、`pnpm check:plugin-runtime-api` 与相关 authoring boundary 门禁。

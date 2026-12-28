@@ -40,7 +40,7 @@ pnpm test:coverage
 | 命令逻辑 | `command` 的 `execute` | 直接调用 definition，传入 mock `params`/`args`/`input` |
 | 工具逻辑 | `defineAgentTool` 的 `execute` | 同上，mock `inputSchema` 入参 |
 | 纯函数 / 服务 | 业务模块 | 普通单元测，不碰 Runtime |
-| 装配契约 | package `zhin` manifest、default export | 轻量：import default 是 PluginDefinition |
+| 装配契约 | package `zhin` manifest、default export | 轻量：import default 是 PluginDefinition（没有 default export 的单文件插件改测命令行为） |
 
 集成级「起完整 bot」成本高；优先单测 execute。需要端到端时用 `examples/minimal-bot` / Sandbox 手测，或仓库已有 Runtime 测试 helper（搜 `definePlugin` / `PluginScope` 相关测试）。
 

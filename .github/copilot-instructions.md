@@ -12,7 +12,7 @@
 
 - pnpm workspace monorepo，不用 git submodule。
 - TypeScript 本地相对导入必须带 `.js` 扩展名。
-- 新插件：`plugin.ts`（如果有）可以 default-export `definePlugin()`，也可以只在顶层调用 `command` / `handler` / `middleware` / `component` / `schedule`（名字在前），两者可并存，都没有才报错；只有约定目录时可省略 `plugin.ts` 与 `zhin.entry`；拆成多文件时能力按目录发现。
+- 新插件：`plugin.ts`（如果有）可以 default-export `definePlugin()`，也可以只在顶层调用 `command` / `handler` / `middleware` / `component` / `schedule`（名字在前，如 `handler('on-join', 'notice.receive', fn)`），两者可并存，都没有会报错；包名去掉 scope 后不是合法插件名（如 `zhin.js-foo`）时必须写 `definePlugin({ name })`；只有约定目录时可省略 `plugin.ts` 与 `zhin.entry`；拆成多文件时能力按目录发现。
 - IM 出站：`Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件 → 平台 `Endpoint`；禁止旁路。
 - 分层：`basic → kernel → ai → core → agent → zhin`（实例装配根 `packages/im/zhin/src/instance/` 可跨层装配；`@zhin.js/cli` 与 `@zhin.js/gateway` 不得导入 IM 层，ADR 0054）。
 - 启动：`zhin start`（ADR 0054）启动管理网关 `@zhin.js/gateway`，由网关监管 Zhin 实例；默认后台运行，`--foreground` 前台运行（生产模板、`pnpm start`）；`zhin runtime start` 是前台别名；`--standalone` 只用于测试与开发。Console 认证与项目数据库的 `console_*` 表归网关，实例只接收网关转发的主体并做授权。

@@ -12,8 +12,11 @@ user-invocable: true
 `zhin start` 是唯一启动路径（ADR 0054：管理网关监管 Zhin 实例；开发 / 容器用 `zhin start --foreground`）。插件即 package：`package.json#zhin` 声明 manifest，
 `plugin.ts` 可以 default-export `definePlugin()`，也可以只在顶层调用 `command` / `handler` /
 `middleware` / `component` / `schedule`（名字在前，如 `command('hello', fn, opts)`，见
-`examples/single-file-bot`），两者可并存；都没有时装配才抛
-`does not default-export a Plugin definition`。
+`examples/single-file-bot`），两者可并存；都没有时装配抛
+`does not default-export a Plugin definition`。省略 default export 时插件名取去掉 scope 的包名，
+包名不合法（如 `zhin.js-foo` 含点）时要补 `export default definePlugin({ name: 'foo' })`。
+子插件用到的 Feature 要写进 `zhin.features`。各短名的参数顺序见
+[单文件写法](../../../docs/authoring/conventions.md#single-file)。
 
 拆成多文件时，能力**按命名目录发现**（每个能力固定入口并 default export 同一个调用，去掉名字）；
 `setup({ addCommand })` 只用于运行时才确定名字的注册。
@@ -132,7 +135,7 @@ Host（database / schedule / outbound / agentTools）一律可选：`has(token)`
 - 模块化：[模块化入口](./assets/modular-plugin-entry-template.ts)
 - 定时 / 组件 / 钩子 / AI / DB / 页：用对应 assets
 
-`plugin.ts` 只装配与生命周期，业务在约定目录。
+拆成多文件时，`plugin.ts` 只装配与生命周期，业务在约定目录。
 
 ### 第 3 步：命令与中间件
 
@@ -153,7 +156,7 @@ Host（database / schedule / outbound / agentTools）一律可选：`has(token)`
 
 ### 第 5 步：验证
 
-1. `package.json#zhin` + `plugin.ts` default export
+1. `package.json#zhin` + `plugin.ts` 有 default export 或顶层能力声明
 2. 相对导入 `.js`
 3. 无 `usePlugin` / `MessageCommand` 新增
 4. lifecycle / Host has-use

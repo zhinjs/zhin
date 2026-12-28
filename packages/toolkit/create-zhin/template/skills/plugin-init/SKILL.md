@@ -73,7 +73,7 @@ plugins/{name}/
         └── SKILL.md
 ```
 
-**单文件入门**（不必先拆目录）：`plugin.ts` 里直接写 `command('hello', () => 'Hello!', { description: '打招呼' })`（从 `zhin.js` 导入，名字在前），不需要 default export；`handler` / `middleware` / `component` / `schedule` 同理。完整示例见仓库 `examples/single-file-bot/plugin.ts`。
+**单文件入门**（不必先拆目录）：`plugin.ts` 里直接写 `command('hello', () => 'Hello!', { description: '打招呼' })`（从 `zhin.js` 导入）。其他能力也是名字写在第一个参数，漏写名字不会注册：`handler('on-join', 'notice.receive', fn)`、`middleware('audit', fn)`、`component('card', render)`、`schedule('morning', '0 0 9 * * *', fn)`。用到的 Feature 都要写进 `zhin.features`。包名去掉 scope 后是合法插件名（小写字母、数字、连字符）时可以不写 default export；`zhin.js-{name}` 这类带点的包名要同时写 `export default definePlugin({ name: '{name}' })`。完整示例见仓库 `examples/single-file-bot/plugin.ts`。
 
 **按需增加约定目录（一个文件一个能力，default export）：**
 
@@ -117,7 +117,7 @@ plugins/{name}/
 
 ### 第 4 步：生成入口 plugin.ts
 
-**只做装配与生命周期，不堆业务：**
+**约定目录插件的入口只做装配与生命周期，不堆业务：**
 
 ```typescript
 import { definePlugin } from 'zhin.js';
@@ -136,7 +136,7 @@ export default definePlugin({
 ```
 
 **关键约定：**
-- `plugin.ts` 要么 default-export `definePlugin()`，要么在顶层声明能力，也可以两者都有；都没有时装配抛 `does not default-export a Plugin definition`
+- `plugin.ts` 要么 default-export `definePlugin()`，要么在顶层声明能力，也可以两者都有；都没有时装配抛 `does not default-export a Plugin definition`。包名带点（如 `zhin.js-{name}`）时必须写 `definePlugin({ name })`
 - 回复里会带用户输入或外部接口文字的插件写 `messageTemplates: false`；需要 `${…}` 占位符时不写它，并把这些文字用 `untrustedContent(...)` 单独分段
 - 新代码**不要**调用 `usePlugin()` / `getPlugin()` / `MessageCommand`
 - TS 文件间互导使用 `.js` 扩展名
