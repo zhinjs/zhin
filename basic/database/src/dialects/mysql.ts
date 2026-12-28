@@ -27,6 +27,9 @@ export interface MySQLDialectConfig extends ConnectionOptions {
 const CLIENT_LOCAL_FILES = 0x80;
 const CLIENT_MULTI_STATEMENTS = 0x10000;
 
+/** How long queries fail with the last reconnect error before the next attempt. */
+const RECONNECT_COOLDOWN_MS = 1000;
+
 const PUBLIC_KEY_REFUSED = 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED';
 
 /**
@@ -59,6 +62,8 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
   private connection: any = null;
   private pool: any = null;
   private usePool: boolean = false;
+  private reconnecting: Promise<any> | null = null;
+  private reconnectFailure: { readonly error: Error; readonly at: number } | null = null;
   private readonly booleanColumns = new Set<string>();
   private readonly bigintColumns = new Set<string>();
   /** `SELECT VERSION()` of the server, read once at connect ('' when it could not be read). */
@@ -90,9 +95,7 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
         this.pool = createPool(poolConfig);
         logger.debug(`MySQL 连接池已创建 (max: ${poolConfig.connectionLimit})`);
       } else {
-      const { createConnection } = await import('mysql2/promise');
-      const { resetSession: _reset, ...connectionOptions } = this.config;
-      this.connection = await createConnection({ ...connectionOptions, ...loopbackKeyRetrieval(this.config) });
+        this.connection = await this.openConnection();
       }
     } catch (error) {
       if ((error as { code?: unknown } | null)?.code === PUBLIC_KEY_REFUSED) {
@@ -127,14 +130,72 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
     return Number.isFinite(major) && major > 0 && major < 8 ? 'utf8mb4_bin' : 'utf8mb4_0900_bin';
   }
 
+  /** Opens the connection of single-connection mode. */
+  private async openConnection(): Promise<any> {
+    const { createConnection } = await import('mysql2/promise');
+    const { pool: _pool, resetSession: _reset, ...connectionOptions } = this.config;
+    const connection = await createConnection({ ...connectionOptions, ...loopbackKeyRetrieval(this.config) });
+    // Emitted when the connection drops between queries. mysql2 absorbs only the first 'error' of a
+    // connection (its connect listener stays attached); a second one without a listener ends the process.
+    connection.on('error', (error: Error) => {
+      if (this.connection === connection) logger.warn(`MySQL 连接已断开，下次查询时自动重连: ${error.message}`);
+    });
+    return connection;
+  }
+
+  /**
+   * mysql2 never revives a dropped connection: every later command fails. A drop during a query
+   * reaches only that query, not the 'error' event, so the driver's own closed state is read.
+   */
+  private isLost(connection: any): boolean {
+    const core = connection?.connection;
+    return core?._closing === true || core?.stream?.destroyed === true;
+  }
+
+  /** The connection of single-connection mode, replaced first when it was dropped. */
+  private async liveConnection(): Promise<any> {
+    return this.isLost(this.connection) ? await this.reconnect() : this.connection;
+  }
+
+  /**
+   * Replaces the dropped connection. `Database` runs queries one at a time in this mode, so the
+   * ones queued behind a failed attempt fail with it instead of each waiting for its own timeout.
+   */
+  private async reconnect(): Promise<any> {
+    const failure = this.reconnectFailure;
+    if (failure && performance.now() - failure.at < RECONNECT_COOLDOWN_MS) throw failure.error;
+    return this.reconnecting ??= (async () => {
+      const lost = this.connection;
+      let connection: any;
+      try {
+        connection = await this.openConnection();
+      } catch (error) {
+        const failed = new Error(`MySQL 重新连接失败: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        this.reconnectFailure = { error: failed, at: performance.now() };
+        throw failed;
+      }
+      if (this.connection !== lost) {
+        // Disconnected meanwhile: do not leave a connection nobody closes.
+        await connection.end();
+        throw new Error('MySQL 连接已关闭');
+      }
+      this.connection = connection;
+      this.reconnectFailure = null;
+      logger.info('MySQL 已重新连接');
+      return connection;
+    })().finally(() => { this.reconnecting = null; });
+  }
+
   async disconnect(): Promise<void> {
     if (this.usePool && this.pool) {
       await this.pool.end();
       this.pool = null;
       logger.debug('MySQL 连接池已关闭');
     } else if (this.connection) {
-      await this.connection.end();
-    this.connection = null;
+      const connection = this.connection;
+      this.connection = null;
+      this.reconnectFailure = null;
+      await connection.end();
     }
   }
 
@@ -187,8 +248,9 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
       const [rows, fields] = await this.pool.execute(sql, params);
       return this.processQueryResults(rows, fields) as U;
     } else {
-    const [rows, fields] = await this.connection.execute(sql, params);
-    return this.processQueryResults(rows, fields) as U;
+      const connection = await this.liveConnection();
+      const [rows, fields] = await connection.execute(sql, params);
+      return this.processQueryResults(rows, fields) as U;
     }
   }
 
@@ -211,6 +273,9 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
       let fields: unknown;
       let header: unknown;
       let truncated = false;
+      // A command without a callback is not told when the connection drops: only the connection is.
+      const onLost = (error: Error): void => reject(error);
+      core.on('error', onLost);
       const command = core.execute(sql, []);
       command.on('error', reject);
       command.on('fields', (value: unknown) => { fields = value; });
@@ -219,7 +284,10 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
         if (rows.length < maxRows) rows.push(row);
         else truncated = true;
       });
-      command.on('end', () => resolve({ rows, fields, truncated, header }));
+      command.on('end', () => {
+        core.removeListener('error', onLost);
+        resolve({ rows, fields, truncated, header });
+      });
     });
     if (fields === undefined && header !== undefined) return header;
     return markTruncated(this.processQueryResults(rows, fields) as unknown[], truncated);
@@ -505,15 +573,17 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
         }
       };
     } else {
+      // The transaction stays on the connection that began it: after a drop its statements must
+      // fail, not run (and commit one by one) on the replacement.
+      const connection = await this.liveConnection();
       // 设置隔离级别
       if (options?.isolationLevel) {
-        await this.connection.query(`SET TRANSACTION ISOLATION LEVEL ${this.formatIsolationLevel(options.isolationLevel)}`);
+        await connection.query(`SET TRANSACTION ISOLATION LEVEL ${this.formatIsolationLevel(options.isolationLevel)}`);
       }
       
       // 开始事务；声明只读时数据库拒绝写入
-      if (options?.readOnly) await this.connection.query('START TRANSACTION READ ONLY');
-      else await this.connection.beginTransaction();
-      const connection = this.connection;
+      if (options?.readOnly) await connection.query('START TRANSACTION READ ONLY');
+      else await connection.beginTransaction();
       
       return {
         async commit(): Promise<void> {
