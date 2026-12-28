@@ -358,6 +358,7 @@ export class ConsoleTransport {
     const body = { ...(message as Record<string, unknown>), requestId };
     const timeoutMs = options.timeoutMs ?? this.config.requestTimeout;
     const deadline = options.renewOn ? this.renewableDeadline(timeoutMs, options.renewOn) : undefined;
+    let httpStatus: number | undefined;
     try {
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
@@ -369,6 +370,7 @@ export class ConsoleTransport {
         body: JSON.stringify(body),
         signal: deadline?.signal ?? AbortSignal.timeout(timeoutMs),
       });
+      httpStatus = res.status;
       const json = (await res.json()) as {
         success?: boolean;
         data?: T;
@@ -377,13 +379,13 @@ export class ConsoleTransport {
       };
       if (!res.ok || json.success === false) {
         if (res.status === 401) handleUnauthorized(auth);
-        throw new ConsoleTransportError(json.error ?? `HTTP ${res.status}`, "SERVER_ERROR", undefined, readConsoleErrorDetails(json));
+        throw new ConsoleTransportError(json.error ?? `HTTP ${res.status}`, "SERVER_ERROR", undefined, readConsoleErrorDetails(json, res.status));
       }
       return json.data as T;
     } catch (error) {
       if (error instanceof ConsoleTransportError) throw error;
       if (deadline?.expired) throw new ConsoleTransportError(PACKAGE_RESULT_UNKNOWN_MESSAGE, "RESULT_UNKNOWN", error as Error);
-      throw new MessageError("REST request failed", error as Error);
+      throw new MessageError("REST request failed", error as Error, readConsoleErrorDetails(undefined, httpStatus));
     } finally {
       deadline?.dispose();
     }
@@ -798,7 +800,7 @@ export class ConsoleTransport {
     const body = await response.json() as { success?: boolean; data?: T; error?: string };
     if (!response.ok || body.success === false) {
       if (response.status === 401) handleUnauthorized(auth);
-      throw new ConsoleTransportError(body.error ?? `HTTP ${response.status}`, 'SERVER_ERROR', undefined, readConsoleErrorDetails(body));
+      throw new ConsoleTransportError(body.error ?? `HTTP ${response.status}`, 'SERVER_ERROR', undefined, readConsoleErrorDetails(body, response.status));
     }
     return body.data as T;
   }

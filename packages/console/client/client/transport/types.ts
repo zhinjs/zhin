@@ -51,8 +51,10 @@ export enum ConnectionState {
   ERROR = "error",
 }
 
-/** Structured validation feedback a Host error reply may carry (e.g. `gateway.plugins.declare`). */
+/** What a failed reply said: its HTTP status and the structured fields of a Host error body. */
 export interface ConsoleTransportErrorDetails {
+  /** HTTP status of the reply. Absent when no reply arrived (timeout, network failure). */
+  readonly httpStatus?: number;
   /** The Host's own error code (`invalid_input`, `forbidden`, …), when it sent one. */
   readonly serverCode?: string;
   readonly errors?: readonly { readonly path: string; readonly message: string }[];
@@ -71,9 +73,13 @@ export class ConsoleTransportError extends Error {
   }
 }
 
-/** Reads the structured fields of a Host error body; unknown shapes are dropped. */
-export function readConsoleErrorDetails(body: unknown): ConsoleTransportErrorDetails {
-  if (!body || typeof body !== 'object') return {};
+/**
+ * Reads the structured fields of a Host error body; unknown shapes are dropped. `httpStatus` is the
+ * reply's status, kept even when the body says nothing.
+ */
+export function readConsoleErrorDetails(body: unknown, httpStatus?: number): ConsoleTransportErrorDetails {
+  const status = httpStatus === undefined ? {} : { httpStatus };
+  if (!body || typeof body !== 'object') return status;
   const record = body as Record<string, unknown>;
   const errors = Array.isArray(record.errors)
     ? record.errors.flatMap(item => item && typeof item === 'object'
@@ -86,6 +92,7 @@ export function readConsoleErrorDetails(body: unknown): ConsoleTransportErrorDet
     ? record.missingEnv.filter((item): item is string => typeof item === 'string')
     : [];
   return {
+    ...status,
     ...(typeof record.code === 'string' ? { serverCode: record.code } : {}),
     ...(errors.length ? { errors } : {}),
     ...(missingEnv.length ? { missingEnv } : {}),
@@ -99,8 +106,8 @@ export class ConnectionError extends ConsoleTransportError {
 }
 
 export class MessageError extends ConsoleTransportError {
-  constructor(message: string, originalError?: Error) {
-    super(message, "MESSAGE_ERROR", originalError);
+  constructor(message: string, originalError?: Error, details?: ConsoleTransportErrorDetails) {
+    super(message, "MESSAGE_ERROR", originalError, details);
   }
 }
 

@@ -332,6 +332,25 @@ describe("ConsoleTransport REST/SSE transport", () => {
     expect(win.dispatchEvent).not.toHaveBeenCalled();
   });
 
+  it('keeps the HTTP status of a refused or unreadable reply on the error', async () => {
+    installBrowserGlobals();
+    const reply = vi.fn<() => Promise<Response>>();
+    const manager = new ConsoleTransport({ fetch: reply });
+
+    reply.mockResolvedValueOnce(Response.json({ success: false, code: 'forbidden', error: '没有操作权限' }, { status: 403 }));
+    await expect(manager.getConfig('sandbox')).rejects.toMatchObject({
+      code: 'SERVER_ERROR', message: '没有操作权限', details: { httpStatus: 403, serverCode: 'forbidden' },
+    });
+
+    reply.mockResolvedValueOnce(new Response('<html>Bad Gateway</html>', { status: 502 }));
+    await expect(manager.getConfig('sandbox')).rejects.toMatchObject({ code: 'MESSAGE_ERROR', details: { httpStatus: 502 } });
+
+    reply.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const noReply = await manager.getConfig('sandbox').catch((error: unknown) => error);
+    expect(noReply).toMatchObject({ code: 'MESSAGE_ERROR', details: {} });
+    expect((noReply as { details: object }).details).not.toHaveProperty('httpStatus');
+  });
+
   it("stops reconnecting after maxReconnectAttempts", async () => {
     installBrowserGlobals();
     const fetchMock = mockConsoleTransport(() => sseResponse(500, null));

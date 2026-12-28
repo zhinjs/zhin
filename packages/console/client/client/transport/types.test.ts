@@ -22,6 +22,11 @@ describe('readConsoleErrorDetails', () => {
     expect(readConsoleErrorDetails(null)).toEqual({});
   });
 
+  it('keeps the HTTP status whatever the body says', () => {
+    expect(readConsoleErrorDetails({ code: 'forbidden' }, 403)).toEqual({ httpStatus: 403, serverCode: 'forbidden' });
+    expect(readConsoleErrorDetails(null, 502)).toEqual({ httpStatus: 502 });
+  });
+
   it('exposes the details on the transport error', () => {
     const error = new ConsoleTransportError('x', 'SERVER_ERROR', undefined, readConsoleErrorDetails({ missingEnv: ['A'] }));
     expect(error.details.missingEnv).toEqual(['A']);
