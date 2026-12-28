@@ -67,6 +67,6 @@ export function boardEntryView(entry: Record<string, unknown>): BoardEntryView {
     key: String(entry.key ?? ''),
     version: counter(entry.version) ?? 1,
     author: entry.updatedBy ?? entry.author,
-    value: entry.value ?? entry.content,
+    value: 'value' in entry ? entry.value : entry.content,
   };
 }

@@ -33,7 +33,8 @@ function protocolDetail() {
       hops: 3, turns: 2, tokensUsed: 42, wallClockMs: 1000, participants: ['root', 'reviewer'], stopReason: 'done',
     },
     events: [{ kind: 'mail.sent', envelope: { from: { kind: 'agent', name: 'root' }, to: { kind: 'agent', name: 'reviewer' }, kind: 'ask' } }],
-    board: [{ key: 'plan', value: { step: 1 }, version: 1, updatedBy: { kind: 'agent', name: 'root' }, updatedAt: 1500 }],
+    board: [{ key: 'plan', value: { step: 1 }, version: 1, updatedBy: { kind: 'agent', name: 'root' }, updatedAt: 1500 },
+      { key: 'cleared', value: null, version: 2, updatedBy: { kind: 'agent', name: 'root' }, updatedAt: 1600 }],
   };
 }
 
@@ -105,8 +106,9 @@ describe('WorkroomRunsPage', () => {
     await page.click('eng-1');
     expect(page.html()).toContain('agent:root -&gt; agent:reviewer [ask]');
     expect(page.html()).toContain('终止原因: done');
-    await page.click('共享黑板 (1)');
+    await page.click('共享黑板 (2)');
     expect(page.html()).toContain('v1 · agent:root');
+    expect(page.html()).toContain('>null</pre>');
     page.unmount();
   });
 
