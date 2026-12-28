@@ -1,5 +1,16 @@
 # @zhin.js/agent
 
+## 1.12.9
+
+### Patch Changes
+
+- Updated dependencies [0261eba]
+- Updated dependencies [ac435a0]
+  - @zhin.js/database@1.2.17
+  - @zhin.js/ai@1.9.28
+  - @zhin.js/core@1.16.8
+  - @zhin.js/harness@1.1.6
+
 ## 1.12.8
 
 ### Patch Changes

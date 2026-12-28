@@ -1,5 +1,11 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.68
+
+### Patch Changes
+
+- @zhin.js/core@1.16.8
+
 ## 1.1.67
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.40
+
+### Patch Changes
+
+- @zhin.js/core@1.16.8
+
 ## 1.2.39
 
 ### Patch Changes

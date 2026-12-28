@@ -1,5 +1,16 @@
 # @zhin.js/gateway
 
+## 1.9.30
+
+### Patch Changes
+
+- Updated dependencies [0261eba]
+- Updated dependencies [ac435a0]
+- Updated dependencies [67c38d2]
+  - @zhin.js/database@1.2.17
+  - create-zhin-app@1.3.30
+  - @zhin.js/runtime@1.9.7
+
 ## 1.9.29
 
 ### Patch Changes

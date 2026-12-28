@@ -1,5 +1,11 @@
 # @zhin.js/adapter-weixin-ilink
 
+## 1.2.35
+
+### Patch Changes
+
+- @zhin.js/core@1.16.8
+
 ## 1.2.34
 
 ### Patch Changes
