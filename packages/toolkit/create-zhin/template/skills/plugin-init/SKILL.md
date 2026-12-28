@@ -65,7 +65,8 @@ plugins/{name}/
 ├── tsconfig.json
 ├── README.md
 ├── commands/             # command，路径即路由
-│   └── hello.ts
+│   └── hello/
+│       └── index.ts
 ├── tests/
 │   └── hello.test.ts
 └── skills/               # 可选：给 AI 用的 SKILL
@@ -98,7 +99,7 @@ plugins/{name}/
     "protocol": 1,
     "type": "plugin",
     "entry": "./plugin.ts",
-    "features": ["@zhin.js/command"]
+    "features": [{ "package": "@zhin.js/command" }]
   },
   "exports": {
     ".": "./plugin.ts"
