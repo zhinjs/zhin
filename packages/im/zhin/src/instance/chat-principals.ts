@@ -13,6 +13,7 @@
  * This module only stores; the operations that also move role grants (merge, split, bind, import)
  * run through {@link ChatRoleStore} under its write queue.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
 import { assertInstanceTable } from '@zhin.js/database';
 import type { ChatIdentity, ChatPrincipalRecord } from '@zhin.js/core';
@@ -140,10 +141,10 @@ const time = (value: unknown): number | undefined => {
   return value !== null && value !== undefined && Number.isFinite(number) && number > 0 ? number : undefined;
 };
 
-/** Replaces the contents of `map` in place. */
-export function refill<K, V>(map: Map<K, V>, entries: Iterable<readonly [K, V]>): void {
-  map.clear();
-  for (const [key, value] of entries) map.set(key, value);
+interface ChatPrincipalView {
+  readonly principals: Map<string, StoredChatPrincipal>;
+  readonly identities: Map<string, StoredChatIdentity>;
+  readonly links: Map<string, StoredChatConsoleLink>;
 }
 
 /**
@@ -155,9 +156,10 @@ export function refill<K, V>(map: Map<K, V>, entries: Iterable<readonly [K, V]>)
 export class ChatPrincipalStore {
   readonly #database?: DatabaseHost;
   readonly #now: () => number;
-  readonly #principals = new Map<string, StoredChatPrincipal>();
-  readonly #identities = new Map<string, StoredChatIdentity>();
-  readonly #links = new Map<string, StoredChatConsoleLink>();
+  /** What everyone reads: committed state only. */
+  #committed: ChatPrincipalView = { principals: new Map(), identities: new Map(), links: new Map() };
+  /** The working copy, seen only by the operation that runs in {@link stage}. */
+  readonly #staged = new AsyncLocalStorage<ChatPrincipalView>();
 
   constructor(options: Readonly<{ database?: DatabaseHost; now?: () => number }> = {}) {
     this.#database = options.database;
@@ -166,16 +168,18 @@ export class ChatPrincipalStore {
 
   now(): number { return this.#now(); }
 
-  /** The in-memory view as it is now; the returned function puts it back (the database rolled the writes back). */
-  checkpoint(): () => void {
-    const principals = [...this.#principals];
-    const identities = [...this.#identities];
-    const links = [...this.#links];
-    return () => {
-      refill(this.#principals, principals);
-      refill(this.#identities, identities);
-      refill(this.#links, links);
-    };
+  get #view(): ChatPrincipalView { return this.#staged.getStore() ?? this.#committed; }
+  get #principals(): Map<string, StoredChatPrincipal> { return this.#view.principals; }
+  get #identities(): Map<string, StoredChatIdentity> { return this.#view.identities; }
+  get #links(): Map<string, StoredChatConsoleLink> { return this.#view.links; }
+
+  /**
+   * A working copy: what runs in `run` reads and writes the copy, everyone else keeps reading the
+   * committed state until `publish` (call it once the database committed; drop the stage otherwise).
+   */
+  stage(): Readonly<{ run: <T>(work: () => Promise<T>) => Promise<T>; publish: () => void }> {
+    const view: ChatPrincipalView = { principals: new Map(this.#principals), identities: new Map(this.#identities), links: new Map(this.#links) };
+    return { run: work => this.#staged.run(view, work), publish: () => { this.#committed = view; } };
   }
 
   #model(table: string): DatabaseHostModel | undefined { return modelOf(this.#database, table); }

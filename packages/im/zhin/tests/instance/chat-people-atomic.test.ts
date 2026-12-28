@@ -57,7 +57,7 @@ async function setup() {
     expect(changes).toEqual([]);
     expect(audits).toEqual([]);
   };
-  return { store, roles, people, state, stored, failsWithoutChange };
+  return { database, store, roles, people, state, stored, failsWithoutChange };
 }
 
 describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the database fails halfway', () => {
@@ -118,5 +118,57 @@ describe.skipIf(!sqliteAvailable)('people operations are all or nothing when the
     await store.revoke({ level: 'global', key: '', ...qq('alice') });
     await failsWithoutChange('INSERT', links, () => people.import({ ...file,
       consoleLinks: [{ principalId: file.principals[0]!.id, consoleUserId: 'u1', linkedAt: 1, linkedVia: 'manual' }] }, 'op'));
+  });
+
+  it('authorization reads only committed state while an operation is running', async () => {
+    const { database, store, roles, people, state } = await setup();
+    await store.grant({ level: 'global', key: '', ...qq('boss'), role: 'owner' });
+    await store.grant({ level: 'adapter', key: 'tg', ...tg('x'), role: 'trusted' });
+    const before = state(store);
+    // Network databases yield before COMMIT is answered: hold the operation there.
+    const original = database.transaction!.bind(database);
+    let reached!: () => void;
+    let release!: (error?: Error) => void;
+    const hold = () => {
+      const atCommit = new Promise<void>(resolve => { reached = resolve; });
+      const answer = new Promise<void>((resolve, reject) => { release = error => error ? reject(error) : resolve(); });
+      database.transaction = work => original(async transaction => {
+        const result = await work(transaction);
+        reached();
+        await answer;
+        return result;
+      });
+      return atCommit;
+    };
+    const merge = () => people.merge({ into: qq('boss'), from: tg('x'), actor: 'user:op' });
+    for (const work of [merge, () => store.grant({ level: 'global', key: '', ...tg('x'), role: 'owner' })]) {
+      const atCommit = hold();
+      const running = expect(work()).rejects.toThrow('commit refused');
+      await atCommit;
+      expect(roles.roleAt(tg('x'), 'tg')).toBe('trusted');
+      expect(state(store)).toEqual(before);
+      release(new Error('commit refused'));
+      await running;
+      expect(state(store)).toEqual(before);
+    }
+    const atCommit = hold();
+    const running = merge();
+    await atCommit;
+    expect(roles.roleAt(tg('x'), 'tg')).toBe('trusted');
+    release();
+    await running;
+    expect(roles.roleAt(tg('x'), 'tg')).toBe('owner');
+  });
+
+  it('a commit whose answer got lost: the view follows what the database stored, and a retry works', async () => {
+    const { database, store, roles, state, stored } = await setup();
+    const original = database.transaction!.bind(database);
+    database.transaction = async work => { await original(work); throw new Error('connection lost'); };
+    const grant = () => store.grant({ level: 'global', key: '', ...qq('alice'), role: 'owner' });
+    await expect(grant()).rejects.toThrow('connection lost');
+    expect(state(store)).toEqual(await stored());
+    expect(roles.roleAt(qq('alice'), '')).toBe('owner');
+    database.transaction = original;
+    expect(await grant()).toBe('unchanged');
   });
 });

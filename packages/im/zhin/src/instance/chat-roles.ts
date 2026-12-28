@@ -15,6 +15,7 @@
  * The role model and the resolution along the scope chain live in `@zhin.js/core`
  * ({@link ChatRoleService}); this module only stores.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -26,7 +27,7 @@ import {
 } from '@zhin.js/core';
 import type { DatabaseHost, DatabaseHostModel, FeatureConfigLevel } from '@zhin.js/kernel';
 import { CHAT_ROLES_BACKUP_DIRECTORY_SEGMENTS, CHAT_ROLES_EXPORT_FORMAT, CHAT_ROLES_EXPORT_VERSION, chatRolesBackupFileName } from '@zhin.js/console';
-import { ChatPrincipalStore, refill, type ChatIdentityLinkMethod } from './chat-principals.js';
+import { ChatPrincipalStore, type ChatIdentityLinkMethod } from './chat-principals.js';
 
 export {
   CHAT_ROLES, ChatRoleService, chatRoleIncludes, chatRoleMessageContext, chatScopeChain, chatScopeCovers, chatScopeLevel,
@@ -155,7 +156,10 @@ export interface ChatRoleStoreOptions {
 export class ChatRoleStore implements ChatRoleGrantStore {
   readonly #database?: DatabaseHost;
   readonly #options: ChatRoleStoreOptions;
-  readonly #grants = new Map<string, HeldGrant>();
+  /** What authorization reads: committed grants only. */
+  #committed = new Map<string, HeldGrant>();
+  /** The working copy, seen only by the operation that runs in {@link #staged}. */
+  readonly #working = new AsyncLocalStorage<Map<string, HeldGrant>>();
   readonly #queue = new SerialQueue();
   readonly #listeners = new Set<(change: ChatRoleChange) => void>();
   /** People and identities (ADR 0060 §2); writes go through {@link exclusive}. */
@@ -186,25 +190,45 @@ export class ChatRoleStore implements ChatRoleGrantStore {
   /** Runs `work` in the write queue shared by grants and people. For a single write; several belong in {@link atomic}. */
   exclusive<T>(work: () => Promise<T>): Promise<T> { return this.#queue.run(work); }
 
+  get #grants(): Map<string, HeldGrant> { return this.#working.getStore() ?? this.#committed; }
+
+  /**
+   * Runs `work` on a working copy of people and grants, published in one step when it succeeds and
+   * dropped when it fails. Authorization never sees a role the database has not committed.
+   */
+  async #staged<T>(work: () => Promise<T>): Promise<T> {
+    const grants = new Map(this.#grants);
+    const principals = this.principals.stage();
+    const result = await principals.run(() => this.#working.run(grants, work));
+    principals.publish();
+    this.#committed = grants;
+    return result;
+  }
+
   /**
    * {@link exclusive} for operations of several writes (merge, split, bind, import, grant): one
-   * database transaction, and when any write or the commit fails the in-memory view goes back to
-   * what it was, so an identity never ends up at one person and its roles at another. The models
-   * used in `work` run in the transaction. Notify and audit after it returns, never inside: only
-   * then is the change committed.
+   * database transaction, so an identity never ends up at one person and its roles at another. The
+   * models used in `work` run in the transaction. Notify and audit after it returns, never inside:
+   * only then is the change committed and visible.
    */
   atomic<T>(work: () => Promise<T>): Promise<T> {
     return this.#queue.run(async () => {
-      const grants = [...this.#grants];
-      const restorePrincipals = this.principals.checkpoint();
+      // Without tables to write to (in-memory store, non-relational database) there is only the view.
+      const database = this.#database;
+      if (!database || !modelOf(database, CHAT_ROLE_TABLE)) return this.#staged(work);
+      const transaction = database.transaction?.bind(database);
+      if (!transaction) throw new ChatRoleStorageUnavailableError();
+      let committing = false;
       try {
-        // Without tables to write to (in-memory store, non-relational database) there is only the view.
-        if (!this.#database || !modelOf(this.#database, CHAT_ROLE_TABLE)) return await work();
-        if (!this.#database.transaction) throw new ChatRoleStorageUnavailableError();
-        return await this.#database.transaction(work);
+        return await this.#staged(() => transaction(async () => {
+          const result = await work();
+          committing = true;
+          return result;
+        }));
       } catch (error) {
-        refill(this.#grants, grants);
-        restorePrincipals();
+        // A COMMIT that failed may still have been applied (its answer got lost): read back what is
+        // stored. When that fails too, the view before the operation stays.
+        if (committing) await this.#staged(() => this.#loadUnlocked()).catch(() => undefined);
         throw error;
       }
     });
@@ -274,49 +298,49 @@ export class ChatRoleStore implements ChatRoleGrantStore {
     });
   }
 
-  async load(): Promise<void> {
-    await this.#queue.run(async () => {
-      await this.principals.load();
-      const model = modelOf(this.#database, CHAT_ROLE_TABLE);
-      this.#grants.clear();
-      if (!model) return;
-      const rows = await model.select(...FIELDS);
-      const unmigrated = rows.filter(row => typeof row.principal_id !== 'string' || !this.principals.stored(row.principal_id));
-      let backup: string | undefined;
-      if (unmigrated.length > 0 && this.#options.projectRoot) backup = await this.#backup(rows);
-      let migrated = 0;
-      for (const row of rows) {
-        try {
-          const level = String(row.level) as FeatureConfigLevel;
-          const key = normalizeChatRoleScope(level, String(row.scope_key));
-          const identity = { adapter: String(row.adapter), userId: String(row.user_id) };
-          const role = String(row.role);
-          if (!isChatIdentity(identity) || !isChatRole(role) || !chatRoleEntryAppliesTo({ key }, identity)) continue;
-          let principalId = typeof row.principal_id === 'string' && this.principals.stored(row.principal_id) ? row.principal_id : undefined;
-          if (!principalId) {
-            // ADR 0060 §2.3 migration (idempotent: only rows without a known person): the identity's
-            // person — its own new single-identity person unless it already belongs to one.
-            principalId = await this.ensurePrincipalUnlocked(identity, { method: 'implicit', by: 'migration' });
-            await model.update({ principal_id: principalId }).where({ id: String(row.id) });
-            migrated += 1;
-          }
-          const entry = { ...identity, principalId, level, key, role, source: 'grant' as const,
-            ...(typeof row.granted_by === 'string' && row.granted_by ? { grantedBy: row.granted_by } : {}), grantedAt: Number(row.granted_at) };
-          const logical = logicalKey(level, key, principalId);
-          const existing = this.#grants.get(logical);
-          if (existing) {
-            // Two rows for one person and scope (an older release granted a merged identity after a
-            // rollback): the higher role stays, the other row goes. Never lowers.
-            const keepNew = !chatRoleIncludes(existing.entry.role, role) || (existing.entry.role === role && (entry.grantedAt ?? 0) > (existing.entry.grantedAt ?? 0));
-            const loser = keepNew ? existing.rowId : String(row.id);
-            await model.delete().where({ id: loser });
-            if (!keepNew) continue;
-          }
-          this.#hold(entry, String(row.id));
-        } catch { /* malformed rows grant nothing */ }
-      }
-      if (migrated > 0) this.#options.onMigrated?.(Object.freeze({ migrated, ...(backup ? { backup } : {}) }));
-    });
+  async load(): Promise<void> { await this.#queue.run(() => this.#staged(() => this.#loadUnlocked())); }
+
+  async #loadUnlocked(): Promise<void> {
+    await this.principals.load();
+    const model = modelOf(this.#database, CHAT_ROLE_TABLE);
+    this.#grants.clear();
+    if (!model) return;
+    const rows = await model.select(...FIELDS);
+    const unmigrated = rows.filter(row => typeof row.principal_id !== 'string' || !this.principals.stored(row.principal_id));
+    let backup: string | undefined;
+    if (unmigrated.length > 0 && this.#options.projectRoot) backup = await this.#backup(rows);
+    let migrated = 0;
+    for (const row of rows) {
+      try {
+        const level = String(row.level) as FeatureConfigLevel;
+        const key = normalizeChatRoleScope(level, String(row.scope_key));
+        const identity = { adapter: String(row.adapter), userId: String(row.user_id) };
+        const role = String(row.role);
+        if (!isChatIdentity(identity) || !isChatRole(role) || !chatRoleEntryAppliesTo({ key }, identity)) continue;
+        let principalId = typeof row.principal_id === 'string' && this.principals.stored(row.principal_id) ? row.principal_id : undefined;
+        if (!principalId) {
+          // ADR 0060 §2.3 migration (idempotent: only rows without a known person): the identity's
+          // person — its own new single-identity person unless it already belongs to one.
+          principalId = await this.ensurePrincipalUnlocked(identity, { method: 'implicit', by: 'migration' });
+          await model.update({ principal_id: principalId }).where({ id: String(row.id) });
+          migrated += 1;
+        }
+        const entry = { ...identity, principalId, level, key, role, source: 'grant' as const,
+          ...(typeof row.granted_by === 'string' && row.granted_by ? { grantedBy: row.granted_by } : {}), grantedAt: Number(row.granted_at) };
+        const logical = logicalKey(level, key, principalId);
+        const existing = this.#grants.get(logical);
+        if (existing) {
+          // Two rows for one person and scope (an older release granted a merged identity after a
+          // rollback): the higher role stays, the other row goes. Never lowers.
+          const keepNew = !chatRoleIncludes(existing.entry.role, role) || (existing.entry.role === role && (entry.grantedAt ?? 0) > (existing.entry.grantedAt ?? 0));
+          const loser = keepNew ? existing.rowId : String(row.id);
+          await model.delete().where({ id: loser });
+          if (!keepNew) continue;
+        }
+        this.#hold(entry, String(row.id));
+      } catch { /* malformed rows grant nothing */ }
+    }
+    if (migrated > 0) this.#options.onMigrated?.(Object.freeze({ migrated, ...(backup ? { backup } : {}) }));
   }
 
   /** ADR 0060 §4.5: the rows as they were before the migration, in the export format. */
