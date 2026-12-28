@@ -6,6 +6,7 @@ import {
   type ConsoleVenueDefinition,
 } from '@zhin.js/console';
 import { apiFetch, consoleRpc } from '../console-utils/remoteApi.js';
+import { boardEntryView, engagementSummaryView, recordsOf, venueLabel } from './engagementView.js';
 
 export function useEngagements(limit = 50) {
   const [engagements, setEngagements] = useState<readonly ConsoleEngagementSummary[]>([]);
@@ -190,9 +191,13 @@ export function useVenues() {
 export default function WorkroomRunsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<'graph' | 'board' | 'events'>('graph');
-  const { engagements, loading: listLoading, error: listError, reload: reloadList } = useEngagements(50);
+  const { engagements: rawEngagements, loading: listLoading, error: listError, reload: reloadList } = useEngagements(50);
   const { detail, loading: detailLoading, error: detailError } = useEngagementDetail(selectedId);
   const { venues } = useVenues();
+  const engagements = rawEngagements.map(engagementSummaryView);
+  const summary = engagementSummaryView(detail?.summary);
+  const events = recordsOf(detail?.events);
+  const board = recordsOf(detail?.board).map(boardEntryView);
 
   const error = listError || detailError;
   const loading = listLoading || detailLoading;
@@ -287,7 +292,7 @@ export default function WorkroomRunsPage() {
                     </div>
                     <div className="mt-1.5 text-xs tabular-nums text-muted-foreground">
                       {item.venue ? `venue: ${item.venue} · ` : ''}
-                      {item.hops} hops · {item.turns} turns · {item.tokensUsed} tokens · {item.wallClockMs}ms
+                      {count(item.hops)} hops · {count(item.turns)} turns · {count(item.tokensUsed)} tokens · {duration(item.wallClockMs)}
                     </div>
                     {item.participants.length > 0 ? (
                       <div className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
@@ -305,8 +310,8 @@ export default function WorkroomRunsPage() {
           <div className="flex items-center justify-between border-b border-foreground/[0.07] pb-3">
             <h2 className="text-sm font-semibold tracking-tight">Engagement 协作详情</h2>
             {detail ? (
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusTone(detail.summary.status)}`}>
-                {detail.summary.status}
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusTone(summary.status)}`}>
+                {summary.status}
               </span>
             ) : null}
           </div>
@@ -316,11 +321,11 @@ export default function WorkroomRunsPage() {
             <>
               <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-foreground/[0.07] bg-background/45 p-3.5 text-sm">
                 <div>
-                  <code className="font-mono text-xs font-semibold">{detail.summary.engagementId}</code>
+                  <code className="font-mono text-xs font-semibold">{summary.engagementId}</code>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {detail.summary.venue ? `Venue: ${detail.summary.venue} · ` : 'DM / Ephemeral · '}
-                    参与方: {detail.summary.participants.join(', ') || '—'}
-                    {detail.summary.stopReason ? ` · 终止原因: ${detail.summary.stopReason}` : ''}
+                    {summary.venue ? `Venue: ${summary.venue} · ` : 'DM / Ephemeral · '}
+                    参与方: {summary.participants.join(', ') || '—'}
+                    {summary.stopReason ? ` · 终止原因: ${summary.stopReason}` : ''}
                   </div>
                 </div>
               </div>
@@ -328,19 +333,19 @@ export default function WorkroomRunsPage() {
               <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-foreground/[0.07] bg-background/40 text-sm sm:grid-cols-4">
                 <div className="p-3">
                   <dt className="text-xs text-muted-foreground">Hops</dt>
-                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.hops}</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{count(summary.hops)}</dd>
                 </div>
                 <div className="border-l border-foreground/[0.07] p-3">
                   <dt className="text-xs text-muted-foreground">Turns</dt>
-                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.turns}</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{count(summary.turns)}</dd>
                 </div>
                 <div className="border-t border-foreground/[0.07] p-3 sm:border-l sm:border-t-0">
                   <dt className="text-xs text-muted-foreground">Tokens</dt>
-                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.tokensUsed}</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{count(summary.tokensUsed)}</dd>
                 </div>
                 <div className="border-l border-t border-foreground/[0.07] p-3 sm:border-t-0">
                   <dt className="text-xs text-muted-foreground">Wall clock</dt>
-                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.wallClockMs}ms</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{duration(summary.wallClockMs)}</dd>
                 </div>
               </dl>
 
@@ -361,8 +366,8 @@ export default function WorkroomRunsPage() {
                     {tab === 'graph'
                       ? '协作链路'
                       : tab === 'board'
-                        ? `共享黑板 (${detail.board.length})`
-                        : `事件流 (${detail.events.length})`}
+                        ? `共享黑板 (${board.length})`
+                        : `事件流 (${events.length})`}
                   </button>
                 ))}
               </div>
@@ -378,10 +383,10 @@ export default function WorkroomRunsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-foreground/[0.06] font-mono">
-                      {detail.events.map((event, idx) => (
+                      {events.map((event, idx) => (
                         <tr key={idx} className="transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]">
                           <td className="px-3.5 py-2.5 tabular-nums text-muted-foreground">{idx + 1}</td>
-                          <td className="whitespace-nowrap px-3.5 py-2.5 font-semibold text-foreground">{String(event.kind ?? 'event')}</td>
+                          <td className="whitespace-nowrap px-3.5 py-2.5 font-semibold text-foreground">{String(event.kind ?? event.type ?? 'event')}</td>
                           <td className="px-3.5 py-2.5 text-muted-foreground">{formatCollaborationEvent(event)}</td>
                         </tr>
                       ))}
@@ -392,15 +397,15 @@ export default function WorkroomRunsPage() {
 
               {detailTab === 'board' && (
                 <ul className="space-y-2.5 text-sm">
-                  {detail.board.length === 0 ? (
+                  {board.length === 0 ? (
                     <li className="py-8 text-center text-muted-foreground">黑板暂无键值</li>
                   ) : (
-                    detail.board.map((entry) => (
+                    board.map((entry) => (
                       <li key={entry.key} className="space-y-2 rounded-2xl border border-foreground/[0.07] bg-background/45 p-3.5">
                         <div className="flex items-center justify-between gap-2">
                           <code className="font-mono text-xs font-semibold">{entry.key}</code>
                           <span className="console-glass-pill rounded-full px-2.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
-                            v{entry.version} · {formatActorRef(entry.updatedBy)}
+                            v{entry.version} · {formatActorRef(entry.author)}
                           </span>
                         </div>
                         <pre className="overflow-auto rounded-xl border border-foreground/[0.06] bg-background/60 p-2.5 font-mono text-xs">
@@ -414,7 +419,7 @@ export default function WorkroomRunsPage() {
 
               {detailTab === 'events' && (
                 <pre className="max-h-96 overflow-auto rounded-2xl border border-foreground/[0.07] bg-background/50 p-4 font-mono text-xs">
-                  {JSON.stringify(detail.events, null, 2)}
+                  {JSON.stringify(events, null, 2)}
                 </pre>
               )}
             </>
@@ -425,7 +430,11 @@ export default function WorkroomRunsPage() {
   );
 }
 
+const count = (value: number | undefined): string => value === undefined ? '—' : String(value);
+const duration = (ms: number | undefined): string => ms === undefined ? '—' : `${ms}ms`;
+
 function formatActorRef(actor: unknown): string {
+  if (typeof actor === 'string' && actor) return actor;
   if (!actor || typeof actor !== 'object') return 'unknown';
   const rec = actor as Record<string, unknown>;
   if (rec.kind === 'agent') return `agent:${String(rec.name ?? '')}`;
@@ -437,7 +446,7 @@ function formatActorRef(actor: unknown): string {
 function formatCollaborationEvent(event: Record<string, unknown>): string {
   switch (event.kind) {
     case 'engagement.started':
-      return `initiator=${formatActorRef(event.initiator)}${event.venue ? ` venue=${String(event.venue)}` : ''}`;
+      return `initiator=${formatActorRef(event.initiator)}${venueLabel(event.venue) ? ` venue=${venueLabel(event.venue)}` : ''}`;
     case 'mail.sent': {
       const env = (event.envelope ?? {}) as Record<string, unknown>;
       return `${formatActorRef(env.from)} -> ${formatActorRef(env.to)} [${String(env.kind ?? 'mail')}]`;
@@ -449,13 +458,14 @@ function formatCollaborationEvent(event: Record<string, unknown>): string {
       return `${String(entry.key ?? '')} (v${String(entry.version ?? 1)}) by ${formatActorRef(entry.updatedBy)}`;
     }
     case 'floor.granted':
-      return `${String(event.venue ?? '')}: speaker=${formatActorRef(event.speaker)}`;
+      return `${venueLabel(event.venue) ?? ''}: speaker=${formatActorRef(event.speaker)}`;
     case 'budget.recorded':
       return `hops=${String(event.hops ?? 0)} turns=${String(event.turns ?? 0)} tokens=${String(event.tokensUsed ?? 0)}`;
     case 'engagement.stopped':
       return `status=${String(event.status ?? '')}${event.reason ? ` reason=${String(event.reason)}` : ''}`;
     default:
-      return JSON.stringify(event);
+      // Journal events (`{ type, data, … }`): the type has its own column.
+      return JSON.stringify(event.data ?? event);
   }
 }
 
@@ -463,10 +473,10 @@ function statusTone(status: string): string {
   if (/completed|accepted|approved|passed/u.test(status)) {
     return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
   }
-  if (/failed|lost|rejected|expired/u.test(status)) {
+  if (/failed|lost|rejected|expired|blocked|escalated/u.test(status)) {
     return 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
   }
-  if (/pending|waiting|paused/u.test(status)) {
+  if (/pending|waiting|paused|cancelled/u.test(status)) {
     return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
   }
   return 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';

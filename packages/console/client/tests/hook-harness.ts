@@ -5,6 +5,7 @@ import ts from 'typescript';
 
 const nodeRequire = createRequire(import.meta.url);
 const consoleUiEntry = resolve(dirname(nodeRequire.resolve('@zhin.js/ui/package.json')), 'client/index.ts');
+const consoleContractEntry = resolve(import.meta.dirname, '../../console/src/index.ts');
 
 export type ElementNode = { type?: string | { name?: string }; props?: Record<string, unknown> };
 
@@ -129,6 +130,8 @@ export function createHookEnv() {
       }
       // @zhin.js/ui runs from source with the fake hooks too (usePageChrome, RefreshControl, …).
       if (name === '@zhin.js/ui') return load(consoleUiEntry);
+      // Its source uses `.js` specifiers for `.ts` files, which a plain require cannot follow.
+      if (name === '@zhin.js/console') return load(consoleContractEntry);
       return createRequire(file)(name);
     };
     fn(req, module, module.exports);
