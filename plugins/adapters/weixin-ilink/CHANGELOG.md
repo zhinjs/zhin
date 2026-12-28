@@ -1,5 +1,13 @@
 # @zhin.js/adapter-weixin-ilink
 
+## 1.2.34
+
+### Patch Changes
+
+- Updated dependencies [51748b5]
+- Updated dependencies [db2fecd]
+  - @zhin.js/client@1.5.27
+
 ## 1.2.33
 
 ### Patch Changes

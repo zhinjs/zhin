@@ -1,5 +1,13 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.39
+
+### Patch Changes
+
+- Updated dependencies [51748b5]
+- Updated dependencies [db2fecd]
+  - @zhin.js/client@1.5.27
+
 ## 1.2.38
 
 ### Patch Changes

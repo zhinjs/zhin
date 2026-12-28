@@ -1,5 +1,13 @@
 # @zhin.js/adapter-douyin-live
 
+## 0.1.48
+
+### Patch Changes
+
+- Updated dependencies [51748b5]
+- Updated dependencies [db2fecd]
+  - @zhin.js/client@1.5.27
+
 ## 0.1.47
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @zhin.js/client
 
+## 1.5.27
+
+### Patch Changes
+
+- 51748b5: Console 请求失败时，错误的 `details.httpStatus` 带上 HTTP 状态码（例如 403 没有权限、502 网关错误），页面不用再按错误文字猜原因。`code` 仍是 `SERVER_ERROR` / `MESSAGE_ERROR`；没有收到回复（超时、断网）时没有这个字段。
+- db2fecd: 修复 `WorkroomRunsPage`（以及 `TraceArchivePage` 的「多 Agent 协作图谱」视图）有协作记录时整页崩溃：页面现在能显示 Host 实际返回的协作摘要、事件和共享黑板。
+
 ## 1.5.26
 
 ### Patch Changes
