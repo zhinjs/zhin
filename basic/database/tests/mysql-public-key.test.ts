@@ -9,7 +9,7 @@ const account = { user: 'zhin', password: 'zhin', database: 'zhin' };
 describe('MySQL server public key retrieval', () => {
   beforeEach(() => {
     const execute = async () => [[{ v: '8.4.0' }], []];
-    driver.createConnection.mockReset().mockResolvedValue({ execute });
+    driver.createConnection.mockReset().mockResolvedValue({ execute, on: () => undefined });
     driver.createPool.mockReset().mockReturnValue({ execute });
   });
 

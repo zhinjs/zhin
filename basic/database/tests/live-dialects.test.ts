@@ -3,7 +3,7 @@ import { MongoDB } from '../src/dialects/mongodb.js';
 import { MySQL } from '../src/dialects/mysql.js';
 import { PG } from '../src/dialects/pg.js';
 import { Redis } from '../src/dialects/redis.js';
-import { livePgBase } from './support/live-database.js';
+import { liveMysqlBase, livePgBase } from './support/live-database.js';
 
 const live = process.env.ZHIN_TEST_EXTERNAL_DATABASES === '1';
 
@@ -45,6 +45,37 @@ interface ReconcileSchema extends Record<string, object> {
 }
 
 describe.skipIf(!live)('live database dialects', () => {
+  it.each([{ mode: 'single connection' }, { mode: 'pool', pool: { max: 2 } }])('survives a killed MySQL connection ($mode)', async ({ pool }) => {
+    const db = new MySQL({ ...liveMysqlBase(), ...(pool ? { pool } : {}) } as never);
+    const admin = new MySQL(liveMysqlBase() as never);
+    await db.start();
+    await admin.start();
+    const id = async (on: { query(sql: string): Promise<unknown> }) => (await on.query('SELECT CONNECTION_ID() AS id') as Array<{ id: number }>)[0]!.id;
+    const kill = async (connection: number) => {
+      await admin.query(`KILL ${Number(connection)}`);
+      await new Promise(resolve => setTimeout(resolve, 200));
+    };
+    const alive = () => expect(db.query('SELECT 1 AS ok')).resolves.toEqual([{ ok: 1 }]);
+    try {
+      await kill(await id(db));
+      await alive();
+      await expect(db.transaction(async trx => {
+        await kill(await id(trx));
+        await trx.query('SELECT 1');
+      })).rejects.toThrow();
+      await alive();
+      // Dropped while a row-capped statement runs.
+      await expect(db.transaction(async trx => {
+        const connection = await id(trx);
+        await Promise.all([trx.queryStatement('SELECT SLEEP(5)', { maxRows: 1 }), new Promise(resolve => setTimeout(resolve, 200)).then(() => kill(connection))]);
+      })).rejects.toThrow();
+      await alive();
+    } finally {
+      await db.stop();
+      await admin.stop();
+    }
+  });
+
   it.each([{ mode: 'single connection' }, { mode: 'pool', pool: { max: 2 } }])('survives a terminated PostgreSQL backend ($mode)', async ({ pool }) => {
     const db = new PG({ ...livePgBase(), ...(pool ? { pool } : {}) } as never);
     const admin = new PG(livePgBase() as never);

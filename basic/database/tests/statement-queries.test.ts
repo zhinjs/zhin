@@ -34,7 +34,7 @@ describe('Transaction.queryStatement: one statement per protocol', () => {
 
   it('runs MySQL statements as prepared statements and streams past the cap', async () => {
     const executed: string[] = [];
-    const core = {
+    const core = Object.assign(new EventEmitter(), {
       execute(sql: string, values: unknown[]) {
         executed.push(sql);
         expect(values).toEqual([]);
@@ -46,7 +46,7 @@ describe('Transaction.queryStatement: one statement per protocol', () => {
         });
         return command;
       },
-    };
+    });
     const connection = {
       connection: core,
       query: async () => [[], []],
@@ -62,6 +62,7 @@ describe('Transaction.queryStatement: one statement per protocol', () => {
     expect(rows).toEqual([{ x: 1 }, { x: 2 }, { x: 3 }]);
     expect(rows.truncated).toBe(true);
     expect(executed).toEqual(['SELECT x FROM t']);
+    expect(core.listenerCount('error')).toBe(0);
     await trx.rollback();
   });
 
