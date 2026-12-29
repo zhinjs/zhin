@@ -3,6 +3,7 @@ import { outboundMessageToken, raw } from "zhin.js/core/runtime";
 import {
   buildZtReportHtml,
   ZT_REPORT_CANVAS,
+  ZT_REPORT_WIDTH,
 } from "../../lib/zt-report-card.js";
 import {
   buildZtReportText,
@@ -57,7 +58,7 @@ export default command({
       type: "html",
       data: {
         html: await buildZtReportHtml(data),
-        width: 540,
+        width: ZT_REPORT_WIDTH,
         backgroundColor: ZT_REPORT_CANVAS,
         fileName: "system-status.png",
         text: buildZtReportText(data),
