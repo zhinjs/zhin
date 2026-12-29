@@ -438,7 +438,9 @@ export class WecomClient extends EventEmitter {
       return;
     }
     // `token (…)`, not `token: …`: secret-text masking reads `token: <word>` as a credential (#1250 b111).
-    throw new Error(this.#safeReason(`Failed to get access token (errcode ${data.errcode}): ${platformMessage(data.errmsg)}`));
+    const error = new Error(this.#safeReason(`Failed to get access token (errcode ${data.errcode}): ${platformMessage(data.errmsg)}`));
+    // The code lets the Runtime classify the refusal as `auth` whatever the errmsg says.
+    throw CREDENTIAL_ERRCODES.has(Number(data.errcode)) ? Object.assign(error, { code: 'invalid_credential' }) : error;
   }
 
   /**
@@ -456,6 +458,9 @@ export class WecomClient extends EventEmitter {
 
 /** Any other failure keeps its own evidence; the request may have left this host. */
 function rethrowUnreachable(error: unknown): never { throw endpointUnreachableError(error) ?? error; }
+
+/** `gettoken` refused the corpSecret (40001) or the corpId (40013). */
+const CREDENTIAL_ERRCODES: ReadonlySet<number> = new Set([40001, 40013]);
 
 /** Longest error text {@link WecomClient} builds from a platform message (#1250 b111). */
 const MAX_REASON_CHARS = 400;

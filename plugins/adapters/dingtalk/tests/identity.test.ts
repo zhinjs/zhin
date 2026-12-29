@@ -163,3 +163,20 @@ it('hands the injected fetch to the endpoint, so startup does not fall back to t
     expect(global).not.toHaveBeenCalled();
   } finally { await h.stop(); await http.close(); vi.unstubAllGlobals(); }
 });
+
+// ADR 0058 P5: a refused appKey / appSecret must reach the Console as an `auth` start failure.
+it.each([
+  [40089, '不合法的corpid或corpsecret', { category: 'auth', code: 'invalid_credential' }],
+  [40096, '不合法的appKey或appSecret', { category: 'auth', code: 'invalid_credential' }],
+  [-1, '系统繁忙', { category: 'unknown' }],
+])('classifies a webhook start refused with errcode %s', async (errcode, errmsg, expected) => {
+  const fetch = vi.fn<DingTalkFetch>(async () => reply({ errcode, errmsg }));
+  const http = createHttpHost({ host: '127.0.0.1', port: 0 });
+  const h = await createAdapterHarness(defineAdapter({ capabilities: ['inbound'], createAdapter: context => new DingTalkAdapter(context, { fetch }) }),
+    { id: 'bot', appKey: 'ding-app-key', appSecret: SECRET, mode: 'webhook', webhookPath: '/dingtalk' },
+    { name: 'dingtalk', resources: new Map([[httpHostToken.id, http]]) });
+  try {
+    await h.index.activate(new AbortController().signal);
+    expect(h.index.describe()[0]?.startFailure).toMatchObject(expected);
+  } finally { await h.stop(); await http.close(); }
+});

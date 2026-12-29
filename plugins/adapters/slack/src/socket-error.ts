@@ -92,6 +92,16 @@ function extractHttpStatus(chain: readonly SlackErrorLike[]): number | undefined
   return undefined;
 }
 
+/**
+ * `auth.test` refused the Bot Token: an error the Runtime classifies as `auth`, so the Console asks for new
+ * credentials. Anything else (network, rate limit, other API errors) keeps its own evidence.
+ */
+export function slackBotTokenError(error: unknown): unknown {
+  const apiError = extractSafeApiError(errorChain(error));
+  if (!apiError || !AUTH_API_ERRORS.has(apiError)) return error;
+  return Object.assign(new Error(`Slack Bot Token auth failed (${apiError}): verify Bot Token (401)`), { code: apiError });
+}
+
 export function slackSocketConnectionError(value: unknown): Error {
   const proxyReason = 'Slack Stream proxy gateway identity changed; update fixed upstream before retrying';
   const chain = errorChain(value);
