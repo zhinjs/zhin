@@ -48,8 +48,9 @@ it.each(['http', 'socket'] as const)('classifies a refused Bot Token as auth in 
   expect(JSON.stringify(failure)).not.toContain(TOKEN);
 });
 
-it('does not blame the credentials for another API error', async () => {
-  const failure = await startFailure('http', { body: { ok: false, error: 'internal_error' } });
+// `org_login_required`: the workspace is being migrated, the token is still valid.
+it.each(['internal_error', 'org_login_required'])('does not blame the credentials for %s', async (error) => {
+  const failure = await startFailure('http', { body: { ok: false, error } });
   expect(failure).toMatchObject({ category: 'unknown', code: 'slack_webapi_platform_error' });
 });
 

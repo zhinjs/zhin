@@ -1,12 +1,17 @@
-/** SDK can reject start() with undefined; never pass raw URL-bearing SDK errors to logs. */
-const AUTH_API_ERRORS = new Set([
+/** The token itself is wrong, revoked or expired: only new credentials help. */
+const CREDENTIAL_API_ERRORS = [
   'invalid_auth',
   'not_authed',
   'token_revoked',
   'token_expired',
   'account_inactive',
-  'missing_scope',
   'not_allowed_token_type',
+];
+
+/** SDK can reject start() with undefined; never pass raw URL-bearing SDK errors to logs. */
+const AUTH_API_ERRORS = new Set([
+  ...CREDENTIAL_API_ERRORS,
+  'missing_scope',
   'ekm_access_denied',
   'team_access_not_granted',
   'invalid_refresh_token',
@@ -94,11 +99,11 @@ function extractHttpStatus(chain: readonly SlackErrorLike[]): number | undefined
 
 /**
  * `auth.test` refused the Bot Token: an error the Runtime classifies as `auth`, so the Console asks for new
- * credentials. Anything else (network, rate limit, other API errors) keeps its own evidence.
+ * credentials. Anything else (network, rate limit, a workspace being migrated) keeps its own evidence.
  */
 export function slackBotTokenError(error: unknown): unknown {
   const apiError = extractSafeApiError(errorChain(error));
-  if (!apiError || !AUTH_API_ERRORS.has(apiError)) return error;
+  if (!apiError || !CREDENTIAL_API_ERRORS.includes(apiError)) return error;
   return Object.assign(new Error(`Slack Bot Token auth failed (${apiError}): verify Bot Token (401)`), { code: apiError });
 }
 
