@@ -549,8 +549,13 @@ export async function requestDingTalkAccessToken(
   if (!response.ok) throw new Error(`Failed to get access token: HTTP ${response.status}`);
   const data = await response.json() as DingTalkApiResponse;
   if (data.errcode === 0 && data.access_token) return data as DingTalkApiResponse & { access_token: string };
-  throw new Error(`Failed to get access token: ${dingtalkFailureReason(data, [appSecret])}`);
+  const error = new Error(`Failed to get access token: ${dingtalkFailureReason(data, [appSecret])}`);
+  // The errmsg is Chinese, so the Runtime can only classify the refusal as `auth` by this code.
+  throw CREDENTIAL_ERRCODES.has(Number(data.errcode)) ? Object.assign(error, { code: 'invalid_credential' }) : error;
 }
+
+/** `gettoken` refused the appKey / appSecret (不合法的corpid或corpsecret, 不合法的appKey或appSecret). */
+const CREDENTIAL_ERRCODES: ReadonlySet<number> = new Set([40089, 40096]);
 
 const MAX_REASON_CHARS = 300;
 

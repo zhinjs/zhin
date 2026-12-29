@@ -6,7 +6,7 @@ import { SocketModeClient } from '@slack/socket-mode';
 import { EndpointDeliveryError } from '@zhin.js/im';
 import type { SlackWebApiTransport } from './web-api-proxy.js';
 import { createSlackStreamDispatcher } from './stream-proxy.js';
-import { slackSocketConnectionError } from './socket-error.js';
+import { slackBotTokenError, slackSocketConnectionError } from './socket-error.js';
 import { createSlackSelfProfile, readSlackSenderProfile } from './self-profile.js';
 import { slackWebClientOptions, slackDeliveryError } from './web-client.js';
 import { bridgeSlackSdkLogger, DEFAULT_SLACK_SDK_LOG_LEVEL } from './sdk-logger.js';
@@ -203,7 +203,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
         }));
       }
 
-      const authTest = await this.auth.test();
+      const authTest = await this.auth.test().catch((error: unknown) => { throw slackBotTokenError(error); });
       if (authTest.user_id) this.#botUserId = String(authTest.user_id);
       if (this.#botUserId) this[endpointSpec].reportSelfUserId(this.#botUserId);
 
