@@ -9,6 +9,7 @@ import {
   buildZtReportText,
   collectZtFallbackData,
   collectZtReportData,
+  ZT_REPORT_WIDTH,
   ztReportReply,
 } from "../lib/zt-report.js";
 import {
@@ -33,6 +34,7 @@ describe("zt-report", () => {
     const data = collectZtFallbackData(counts);
     const reply = await ztReportReply(data);
     expect(reply).toMatchObject({ type: "html" });
+    expect(reply.data.width).toBe(ZT_REPORT_WIDTH);
     expect(reply.data.html).toContain("系统状态");
   });
 

@@ -5,6 +5,7 @@ import {
   CardHeader,
   Col,
   DEFAULT_CARD_THEME,
+  DEFAULT_THEME,
   DualSection,
   KvTable,
   LABEL_W,
@@ -22,6 +23,7 @@ import {
 } from "./zt-report-data.js";
 
 export const ZT_REPORT_CANVAS = DEFAULT_CARD_THEME.canvas;
+export const ZT_REPORT_WIDTH = DEFAULT_THEME.layout.cardWidth;
 
 const T = DEFAULT_CARD_THEME;
 
