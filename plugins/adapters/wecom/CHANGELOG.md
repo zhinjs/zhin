@@ -1,5 +1,14 @@
 # @zhin.js/adapter-wecom
 
+## 1.1.73
+
+### Patch Changes
+
+- dc3f3f0: Slack 的 Bot Token、钉钉（webhook 模式）的 AppKey / AppSecret、企业微信的 CorpID / Secret 填错或失效时，账号启动失败现在归为「凭据被拒绝」，Console 账号行会提示重新填写凭据，不再只显示未知错误。
+- Updated dependencies [5539398]
+  - @zhin.js/adapter@1.6.28
+  - @zhin.js/core@1.16.9
+
 ## 1.1.72
 
 ### Patch Changes
