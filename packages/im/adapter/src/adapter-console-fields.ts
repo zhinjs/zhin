@@ -5,10 +5,12 @@ export interface AdapterConsoleFieldOption {
   readonly labelI18n?: Readonly<Partial<Record<string, string>>>;
 }
 
+export type AdapterConsoleFieldType = 'string' | 'number' | 'boolean' | 'json';
+
 /** 适配器 Console 页面字段；`env` 和 `secret` 都声明需要遮蔽的敏感字段。 */
 export interface AdapterConsoleField {
   readonly key: string;
-  readonly type?: 'string' | 'number' | 'boolean';
+  readonly type?: AdapterConsoleFieldType;
   readonly required?: boolean;
   /** 凭据字段；由所属 Adapter 保存到 Host 私有持久库。 */
   readonly env?: boolean;

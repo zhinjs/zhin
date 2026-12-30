@@ -161,7 +161,7 @@ interface StatusView {
 
 interface AdapterConsoleFieldView {
   key: string;
-  type?: 'string' | 'number' | 'boolean';
+  type?: 'string' | 'number' | 'boolean' | 'json';
   required: boolean;
   env: boolean;
   secret: boolean;

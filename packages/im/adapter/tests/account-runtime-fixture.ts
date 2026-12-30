@@ -16,7 +16,7 @@ class AccountEndpoint extends NativeClient implements Endpoint {
 class AccountAdapter extends Adapter<AccountEndpoint> {
   readonly created: AccountEndpoint[] = [];
   override get configurationIdentityFields(): readonly string[] { return ['id']; }
-  override get configurationUpdateFields(): readonly string[] { return ['token', 'baseUrl', 'label', 'smtp.port', 'smtp.secure']; }
+  override get configurationUpdateFields(): readonly string[] { return ['token', 'baseUrl', 'label', 'smtp.port', 'smtp.secure', 'metadata']; }
   protected createEndpoint(config: Readonly<Record<string, unknown>>): AccountEndpoint { const endpoint = new AccountEndpoint(config); this.created.push(endpoint); return endpoint; }
 }
 export class AccountRepository implements EndpointDesiredRepository {
