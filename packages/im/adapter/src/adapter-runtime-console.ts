@@ -298,6 +298,56 @@ function requireRuntimeId(spec: AdapterConsoleSpec, raw: unknown): string {
   return id;
 }
 
+const UNSAFE_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizeJsonValue(value: unknown, depth = 0): unknown {
+  if (depth > 16) throw new PluginConsoleRpcError('invalid_input', 'JSON 字段嵌套层级过深');
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new PluginConsoleRpcError('invalid_input', 'JSON 字段包含无效数字');
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(item => sanitizeJsonValue(item, depth + 1));
+  if (typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) {
+      throw new PluginConsoleRpcError('invalid_input', 'JSON 字段必须是普通对象或数组');
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (UNSAFE_JSON_KEYS.has(k)) throw new PluginConsoleRpcError('invalid_input', 'JSON 字段包含不安全的键名');
+      if (v === undefined) continue;
+      out[k] = sanitizeJsonValue(v, depth + 1);
+    }
+    return out;
+  }
+  throw new PluginConsoleRpcError('invalid_input', 'JSON 字段包含不支持的值类型');
+}
+
+function parseJsonFieldValue(key: string, value: unknown, mode: 'add' | 'update' | 'replace'): { skip: true } | { skip: false; value: unknown } {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) {
+      if (mode !== 'update') return { skip: true };
+      throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效 JSON 对象或数组`);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效 JSON 对象或数组`);
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效 JSON 对象或数组`);
+    }
+    return { skip: false, value: sanitizeJsonValue(parsed) };
+  }
+  if (!value || typeof value !== 'object') {
+    throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效 JSON 对象或数组`);
+  }
+  return { skip: false, value: sanitizeJsonValue(value) };
+}
+
 /** UI values are parsed using only explicitly declared account fields. */
 function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, mode: 'add' | 'update' | 'replace'): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new PluginConsoleRpcError('invalid_input', '缺少账号字段');
@@ -331,6 +381,11 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, mode: 'add' | 'up
       if (!text && mode !== 'update') continue;
       if (text !== 'true' && text !== 'false') throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要 true 或 false`);
       values[key] = text === 'true';
+      continue;
+    }
+    if (field.type === 'json') {
+      const parsed = parseJsonFieldValue(key, value, mode);
+      if (!parsed.skip) values[key] = parsed.value;
       continue;
     }
     if (typeof value !== 'string') throw new PluginConsoleRpcError('invalid_input', '账号字段必须是字符串');

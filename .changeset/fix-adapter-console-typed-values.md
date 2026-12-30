@@ -1,6 +1,5 @@
 ---
 "@zhin.js/adapter": patch
-"@zhin.js/adapter-icqq": patch
 ---
 
-Accept native number and boolean values for typed adapter console account fields (`endpoint-add` / `endpoint-update` / `endpoint-replace`) and serialize ICQQ account form values consistently for older hosts.
+Unify typed field handling (`string` / `number` / `boolean` / `json`) in adapter console RPC (`endpoint-add` / `endpoint-update` / `endpoint-replace`) so callers can pass native typed values directly while remaining backward-compatible with string-encoded values.

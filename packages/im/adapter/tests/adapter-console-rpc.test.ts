@@ -484,6 +484,7 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
         { key: 'token', required: true, env: true },
         { key: 'smtp.port', type: 'number' },
         { key: 'smtp.secure', type: 'boolean' },
+        { key: 'metadata', type: 'json' },
       ],
     };
     const f = await accountRuntimeFixture();
@@ -492,28 +493,31 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
 
     await rpc.methods.get('endpoint-add')!.handler(f.request({
       id: 'bot-typed',
-      values: { token: 'synthetic', 'smtp.port': 465, 'smtp.secure': true },
+      values: { token: 'synthetic', 'smtp.port': 465, 'smtp.secure': true, metadata: { tags: ['a', 'b'], retries: 3 } },
     }), call);
     const row = f.adapter.list()[0]!;
     expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).toMatchObject({
       token: 'synthetic',
       smtp: { port: 465, secure: true },
+      metadata: { tags: ['a', 'b'], retries: 3 },
     });
 
     await rpc.methods.get('endpoint-update')!.handler(f.request({
       instanceId: row.instanceId,
-      values: { 'smtp.port': 587, 'smtp.secure': false },
+      values: { 'smtp.port': 587, 'smtp.secure': false, metadata: ['one', 'two'] },
     }), call);
     expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).toMatchObject({
       smtp: { port: 587, secure: false },
+      metadata: ['one', 'two'],
     });
 
     await rpc.methods.get('endpoint-update')!.handler(f.request({
       instanceId: row.instanceId,
-      values: { 'smtp.port': '2525', 'smtp.secure': 'true' },
+      values: { 'smtp.port': '2525', 'smtp.secure': 'true', metadata: '{"ok":true}' },
     }), call);
     expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).toMatchObject({
       smtp: { port: 2525, secure: true },
+      metadata: { ok: true },
     });
 
     await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
@@ -523,6 +527,14 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
     await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
       instanceId: row.instanceId,
       values: { 'smtp.secure': 1 },
+    }), call)).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
+      instanceId: row.instanceId,
+      values: { metadata: '{invalid' },
+    }), call)).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
+      instanceId: row.instanceId,
+      values: { metadata: '{"__proto__":{"polluted":true}}' },
     }), call)).rejects.toMatchObject({ code: 'invalid_input' });
     await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
       instanceId: row.instanceId,
