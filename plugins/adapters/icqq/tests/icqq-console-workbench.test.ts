@@ -191,11 +191,26 @@ describe('ICQQ Console Workbench RPC surface', () => {
       expectedGeneration: 1,
       expectedRevision: harness.adapter.revision,
       id: '10001',
-      values: { commandPrefix: '$', logLevel: 'debug' },
+      values: {
+        platform: 2,
+        ver: '9.3.50',
+        qqnt: true,
+        ntLogin: true,
+        autoReconnect: true,
+        autoServer: true,
+        commandPrefix: '$',
+        logLevel: 'debug',
+      },
     }, call) as Record<string, unknown>;
     expect(updateRes).toMatchObject({ saved: true });
     const persisted = repository.snapshot?.endpoints.find((entry) => entry.endpointId === '10001');
     expect(persisted?.config).toMatchObject({
+      platform: 2,
+      ver: '9.3.50',
+      qqnt: true,
+      ntLogin: true,
+      autoReconnect: true,
+      autoServer: true,
       commandPrefix: '$',
       logLevel: 'debug',
     });

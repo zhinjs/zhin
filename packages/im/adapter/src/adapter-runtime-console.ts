@@ -307,6 +307,32 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, mode: 'add' | 'up
   for (const [key, value] of Object.entries(raw)) {
     const field = known.get(key);
     if (!field || key === 'id') throw new PluginConsoleRpcError('invalid_input', '包含未声明或不可修改的字段');
+    if (field.type === 'number') {
+      if (typeof value === 'number') {
+        if (!Number.isFinite(value)) throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效数字`);
+        values[key] = value;
+        continue;
+      }
+      if (typeof value !== 'string') throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效数字`);
+      const text = value.trim();
+      if (!text && mode !== 'update') continue;
+      const number = Number(text);
+      if (!text || !Number.isFinite(number)) throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效数字`);
+      values[key] = number;
+      continue;
+    }
+    if (field.type === 'boolean') {
+      if (typeof value === 'boolean') {
+        values[key] = value;
+        continue;
+      }
+      if (typeof value !== 'string') throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要 true 或 false`);
+      const text = value.trim();
+      if (!text && mode !== 'update') continue;
+      if (text !== 'true' && text !== 'false') throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要 true 或 false`);
+      values[key] = text === 'true';
+      continue;
+    }
     if (typeof value !== 'string') throw new PluginConsoleRpcError('invalid_input', '账号字段必须是字符串');
     // Preserve meaningful trailing whitespace (e.g. "/ ") in commandPrefix while treating whitespace-only as empty.
     const text = key === 'commandPrefix' ? (value.trim() === '' ? '' : value) : value.trim();
@@ -316,14 +342,7 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, mode: 'add' | 'up
     }
     // Preserve explicit empty commandPrefix on add/replace so callers can clear/override YAML creationDefaults.
     if (!text && (field.secret || field.env || (mode !== 'update' && key !== 'commandPrefix'))) continue;
-    if (field.type === 'number') {
-      const number = Number(text);
-      if (!text || !Number.isFinite(number)) throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效数字`);
-      values[key] = number;
-    } else if (field.type === 'boolean') {
-      if (text !== 'true' && text !== 'false') throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要 true 或 false`);
-      values[key] = text === 'true';
-    } else values[key] = text;
+    values[key] = text;
   }
   if (mode === 'add' && fields.some(field => field.required && values[field.key] === undefined)) {
     throw new PluginConsoleRpcError('invalid_input', '缺少必填账号字段');

@@ -475,6 +475,60 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
     expect(replaced.config).toMatchObject({ id: 'bot-b', token: 'literal-bot-token', label: 'after' });
     expect(replaced.secretRefs).toEqual({ signingSecret: '${SIGNING_SECRET}' });
   });
+
+  it('accepts native number and boolean values for typed fields while rejecting invalid types', async () => {
+    const typedSpec: AdapterConsoleSpec = {
+      adapterKey: 'typed-demo',
+      adapterDisplayName: 'Typed Demo',
+      fields: [
+        { key: 'token', required: true, env: true },
+        { key: 'smtp.port', type: 'number' },
+        { key: 'smtp.secure', type: 'boolean' },
+      ],
+    };
+    const f = await accountRuntimeFixture();
+    const rpc = createAdapterConsoleRpc(typedSpec);
+    const call = f.call();
+
+    await rpc.methods.get('endpoint-add')!.handler(f.request({
+      id: 'bot-typed',
+      values: { token: 'synthetic', 'smtp.port': 465, 'smtp.secure': true },
+    }), call);
+    const row = f.adapter.list()[0]!;
+    expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).toMatchObject({
+      token: 'synthetic',
+      smtp: { port: 465, secure: true },
+    });
+
+    await rpc.methods.get('endpoint-update')!.handler(f.request({
+      instanceId: row.instanceId,
+      values: { 'smtp.port': 587, 'smtp.secure': false },
+    }), call);
+    expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).toMatchObject({
+      smtp: { port: 587, secure: false },
+    });
+
+    await rpc.methods.get('endpoint-update')!.handler(f.request({
+      instanceId: row.instanceId,
+      values: { 'smtp.port': '2525', 'smtp.secure': 'true' },
+    }), call);
+    expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).toMatchObject({
+      smtp: { port: 2525, secure: true },
+    });
+
+    await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
+      instanceId: row.instanceId,
+      values: { 'smtp.port': Number.NaN },
+    }), call)).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
+      instanceId: row.instanceId,
+      values: { 'smtp.secure': 1 },
+    }), call)).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(rpc.methods.get('endpoint-update')!.handler(f.request({
+      instanceId: row.instanceId,
+      values: { token: 123 },
+    }), call)).rejects.toMatchObject({ code: 'invalid_input' });
+  });
 });
 
 it('does not use the removed configuration-file account writer when a runtime directory is absent', async () => {

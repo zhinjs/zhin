@@ -218,14 +218,14 @@ function accountPayloadFromForm(
   form: IcqqAccountFormValues,
   mode: 'add' | 'edit',
   previous?: IcqqConfiguredEndpoint,
-): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
-    platform: Number.parseInt(form.platform, 10) || 2,
+): Record<string, string> {
+  const payload: Record<string, string> = {
+    platform: String(Number.parseInt(form.platform, 10) || 2),
     ver: form.ver.trim() || '9.1.70',
-    qqnt: form.qqnt,
-    ntLogin: form.ntLogin,
-    autoReconnect: form.autoReconnect,
-    autoServer: form.autoServer,
+    qqnt: String(Boolean(form.qqnt)),
+    ntLogin: String(Boolean(form.ntLogin)),
+    autoReconnect: String(Boolean(form.autoReconnect)),
+    autoServer: String(Boolean(form.autoServer)),
     logLevel: form.logLevel || 'warn',
   };
   if (form.commandPrefix.trim()) {
