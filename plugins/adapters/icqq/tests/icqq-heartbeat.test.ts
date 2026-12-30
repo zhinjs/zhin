@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -186,5 +186,70 @@ describe('ICQQ background heartbeat ownership with the real SDK', () => {
     expect(login).toHaveBeenCalledTimes(2);
     expect(networkErrors).toHaveBeenCalledOnce();
     expect(endpoint.transportState).toBe('stopped');
+  });
+
+  it('preserves saved disk token across network outage token.expire bursts and recovers online without QR', async () => {
+    const tokenFile = join(directory, '10001_token');
+    writeFileSync(tokenFile, Buffer.from('saved-session-token'));
+
+    let online = true;
+    let attempt = 0;
+    const login = vi.spyOn(Client.prototype, 'login').mockImplementation(async function (this: Client) {
+      attempt += 1;
+      if (attempt === 1) {
+        online = true;
+        this.emit('system.online');
+        return;
+      }
+      if (attempt === 2) {
+        // Simulate SDK register() timeout during ongoing outage:
+        // SDK sets token_retry_count = token_retry_num and emits internal.error.network(-101) -> system.token.expire.
+        const sig = (this as unknown as { sig: { token_retry_count: number } }).sig;
+        sig.token_retry_count = 2;
+        this.emit('internal.error.network', -101, 'register timeout');
+        return;
+      }
+      // On attempt 3, network is back: token_retry_count must have been reset to 0 so disk token is reused!
+      const sig = (this as unknown as { sig: { token_retry_count: number } }).sig;
+      expect(sig.token_retry_count).toBe(0);
+      online = true;
+      this.emit('system.online');
+    });
+
+    const endpoint = await icqqFixture({
+      id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'icqq'),
+      config: resolveIcqqConfig({ id: '10001', dataDir: directory, autoReconnect: true, qqnt: true }),
+      loginAssist: new LoginAssist(null),
+    }, { receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined);
+    vi.spyOn(endpoint.endpoint, 'isOnline').mockImplementation(() => online);
+    vi.spyOn(endpoint.endpoint, 'terminate').mockImplementation(() => { online = false; });
+    vi.spyOn(endpoint.endpoint, 'getSystemMsg').mockResolvedValue([]);
+
+    try {
+      await endpoint.start(new AbortController().signal);
+      endpoint.open();
+      expect(endpoint.transportState).toBe('open');
+
+      // Heartbeat / network drop triggers offline.network -> managed exponential backoff (5s).
+      endpoint.endpoint.emit('internal.error.network', -2, 'heartbeat lost');
+      expect(endpoint.transportState).toBe('reconnecting');
+
+      // After 5s, attempt 2 runs and triggers false system.token.expire during outage.
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(login).toHaveBeenCalledTimes(2);
+      // SDK's 3s login_timer must have been neutralized (not firing at +3s), replaced by 10s backoff.
+      await vi.advanceTimersByTimeAsync(3_500);
+      expect(login).toHaveBeenCalledTimes(2);
+      const sigAfterExpire = (endpoint.endpoint as unknown as { sig: { token_retry_count: number } }).sig;
+      expect(sigAfterExpire.token_retry_count).toBe(0);
+
+      // After remaining backoff (~6.5s more = 10s total), attempt 3 runs with token_retry_count === 0 and recovers!
+      await vi.advanceTimersByTimeAsync(7_000);
+      expect(login).toHaveBeenCalledTimes(3);
+      expect(endpoint.transportState).toBe('open');
+      expect(endpoint.endpoint.getOpsSnapshot().recentEvents.some((e) => e.kind === 'token.recovery')).toBe(true);
+    } finally {
+      await endpoint.stop();
+    }
   });
 });

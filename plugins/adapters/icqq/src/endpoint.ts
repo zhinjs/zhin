@@ -159,6 +159,7 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
   #retirementArmed = false;
   #disposeNativeEvents?: () => void;
   #disposeQrcodeError?: () => void;
+  #disposeTokenExpire?: () => void;
   #resolveStartOnline?: () => void;
   #heldInbound: IcqqInboundMessage[] = [];
   readonly #inflightInbound = new Set<Promise<void>>();
@@ -170,6 +171,10 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
   #reloginHandshakeTimer?: ReturnType<typeof setTimeout>;
   #pendingReloginReason?: 'kickoff' | 'login_network' | 'login_failed' | 'relogin_failed';
   #reloginAttempts = 0;
+  /** True after a network drop while previously online; cleared on next system.online. */
+  #networkOutageActive = false;
+  /** Number of times we protected a saved disk token from false expiry during a network outage. */
+  #networkTokenRecoveryAttempts = 0;
   /** Error code of the failure the automatic relogin is retrying (reported when it gives up). */
   #lastAutoFailure: 'network' | 'unknown' = 'network';
   #reloginInFlight?: Promise<void>;
@@ -559,6 +564,12 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
   async #performRelogin(manual: boolean): Promise<void> {
     this.#clearReloginTimer();
     this.cancelReconnect();
+    // During network outage recovery (or manual relogin with a saved disk token),
+    // reset SDK token_retry_count so Client.login() reuses the persisted token
+    // just like a fresh process restart instead of forcing a QR rescan.
+    if (this.#networkOutageActive || (manual && this.hasSavedToken() && !this.#login.awaitingPerson)) {
+      this.resetTokenRetryState();
+    }
     this.#logger.info(formatCompact({ op: 'icqq_relogin', endpoint: this.endpointName, manual }));
     // A requested relogin is a new attempt; an automatic retry continues the current timeline.
     if (manual) this.#login.begin(t(this.#options.locale)('loginReconnecting'));
@@ -833,6 +844,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     this.#assertExternalLifecycle('stop');
     this.#stopped = true;
     this.#clearReloginTimer();
+    this.#networkOutageActive = false;
+    this.#networkTokenRecoveryAttempts = 0;
     this.#login.invalidate();
     this.#armRetirementFence();
     await Promise.allSettled([...this.#inflightInbound]);
@@ -843,6 +856,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     this.#disposeNativeEvents = undefined;
     this.#disposeQrcodeError?.();
     this.#disposeQrcodeError = undefined;
+    this.#disposeTokenExpire?.();
+    this.#disposeTokenExpire = undefined;
     for (const event of BOUND_EVENTS) {
       // The retirement guard owns this matcher until a late login handshake
       // has finished. start()/open() replace it with the normal listener.
@@ -1145,7 +1160,54 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     this.on('system.offline.network', (event) => {
       this.#logSystemEvent('offline.network', event);
       this.#notifyOffline('network', this.#options.config.autoReconnect);
+      if (this.#everOnline && this.#options.config.autoReconnect && !this.#stopped && !this.#retiring) {
+        this.#networkOutageActive = true;
+        // Take over reconnect with exponential backoff so transient outages do not
+        // exhaust the SDK's 2-attempt token_retry_num and force a QR rescan.
+        this.cancelReconnect();
+        this.#lastAutoFailure = 'network';
+        this.#scheduleRelogin('login_network');
+      }
     });
+    this.#disposeTokenExpire?.();
+    const disposeTokenExpire = this.on('system.token.expire', () => {
+      if (this.#retiring || this.#stopped || this.#options.signal?.aborted) return;
+      if (
+        this.#networkOutageActive
+        && this.#options.config.autoReconnect
+        && this.hasSavedToken()
+        && this.#networkTokenRecoveryAttempts < ICQQ_NETWORK_TOKEN_RECOVERY_LIMIT
+      ) {
+        this.#networkTokenRecoveryAttempts += 1;
+        const attempt = this.#networkTokenRecoveryAttempts;
+        // The SDK emits system.token.expire *before* incrementing token_retry_count and
+        // scheduling its 3s login_timer. Reset both synchronously and in a microtask so
+        // the SDK's immediate follow-up mutations are neutralized before its timer fires.
+        this.cancelReconnect();
+        this.resetTokenRetryState();
+        queueMicrotask(() => {
+          if (this.#stopped || this.#retiring || this.isOnline()) return;
+          this.cancelReconnect();
+          this.resetTokenRetryState();
+          this.#scheduleRelogin('login_network');
+        });
+        this.#logger.warn(formatCompact({
+          op: 'icqq_network_token_recovery',
+          endpoint: this.endpointName,
+          attempt,
+          limit: ICQQ_NETWORK_TOKEN_RECOVERY_LIMIT,
+        }));
+        this.#recordOpsEvent(
+          'token.recovery',
+          'warn',
+          `断网重连期间触发 token 过期信号，保留本地会话并在退避后重试恢复登录（第 ${attempt}/${ICQQ_NETWORK_TOKEN_RECOVERY_LIMIT} 次）`,
+          { attempt },
+        );
+        return;
+      }
+      this.#logSystemEvent('token.expire', null, { reason: 'token_expired' });
+    });
+    this.#disposeTokenExpire = () => { disposeTokenExpire(); };
     this.on('system.offline.kickoff', (event) => {
       this.#logSystemEvent('offline.kickoff', event);
       this.#notifyOffline('kickoff', this.#options.config.autoReconnect);
@@ -1187,6 +1249,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     this.on('system.online', (event) => {
       if (this.#retiring) return;
       this.#everOnline = true;
+      this.#networkOutageActive = false;
+      this.#networkTokenRecoveryAttempts = 0;
       this.#login.online();
       this.#clearReloginTimer();
       this.#reloginAttempts = 0;
@@ -1858,6 +1922,8 @@ function serializeIcqqEvent(event: unknown): Record<string, unknown> | null {
 const INBOUND_HOLD_LIMIT = 32;
 /** Automatic backoff relogins before the attempt fails and waits for the person. */
 const ICQQ_RELOGIN_ATTEMPTS = 8;
+/** Max times to preserve a saved disk token when register timeouts trigger false token.expire during a network outage. */
+const ICQQ_NETWORK_TOKEN_RECOVERY_LIMIT = 5;
 
 const ICQQ_MAX_OPS_EVENTS = 20;
 

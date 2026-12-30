@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { Client, type Config } from '@icqqjs/icqq';
 
 export type IcqqBackgroundOperation = 'sso-heartbeat' | 'login';
@@ -48,5 +50,36 @@ export class ManagedIcqqClient extends Client {
     if (!this.login_timer) return;
     clearTimeout(this.login_timer);
     this.login_timer = null;
+  }
+
+  /**
+   * Reset SDK-internal token & register retry counters so a network-recovery relogin
+   * reuses the persisted disk token instead of prematurely falling back to QR login.
+   */
+  resetTokenRetryState(): void {
+    const sig = (this as unknown as { sig?: { token_retry_count?: number; register_retry_count?: number } }).sig;
+    if (!sig || typeof sig !== 'object') return;
+    sig.token_retry_count = 0;
+    sig.register_retry_count = 0;
+  }
+
+  /** Whether a persisted ICQQ session token file exists on disk for this account. */
+  hasSavedToken(): boolean {
+    const dir = (this as unknown as { dir?: unknown }).dir;
+    const uin = (this as unknown as { uin?: unknown }).uin;
+    if (typeof dir !== 'string' || !dir || !uin) return false;
+    const apkId = (this as unknown as { apk?: { id?: unknown } }).apk?.id;
+    const apkSuffix = typeof apkId === 'string' ? apkId.split('.').slice(2).join('-') : '';
+    const candidates = [
+      ...(apkSuffix ? [path.join(dir, `${uin}_${apkSuffix}_token`), path.join(dir, `${uin}_${apkSuffix}_token_bak`)] : []),
+      path.join(dir, `${uin}_token`),
+    ];
+    return candidates.some((candidate) => {
+      try {
+        return fs.existsSync(candidate);
+      } catch {
+        return false;
+      }
+    });
   }
 }
