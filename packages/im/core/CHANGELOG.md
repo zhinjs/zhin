@@ -1,5 +1,12 @@
 # @zhin.js/core
 
+## 1.16.9
+
+### Patch Changes
+
+- Updated dependencies [5539398]
+  - @zhin.js/adapter@1.6.28
+
 ## 1.16.8
 
 ### Patch Changes

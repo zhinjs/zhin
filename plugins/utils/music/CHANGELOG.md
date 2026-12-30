@@ -1,5 +1,11 @@
 # @zhin.js/plugin-music
 
+## 1.1.68
+
+### Patch Changes
+
+- @zhin.js/core@1.16.9
+
 ## 1.1.67
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @zhin.js/adapter
 
+## 1.6.28
+
+### Patch Changes
+
+- 5539398: Unify typed field handling (`string` / `number` / `boolean` / `json`) in adapter console RPC (`endpoint-add` / `endpoint-update` / `endpoint-replace`) so callers can pass native typed values directly while remaining backward-compatible with string-encoded values.
+
 ## 1.6.27
 
 ### Patch Changes
