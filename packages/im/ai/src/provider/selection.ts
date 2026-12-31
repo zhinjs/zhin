@@ -26,6 +26,11 @@ function selectedProfiles(graph: ProviderGraph, context: ProviderCallContext, pu
     return own ? chain(own, policy.defaults.summaryFallbacks, { level: 'default', purpose })
       : chain(policy.defaults.chat, policy.defaults.chatFallbacks, { level: 'default', purpose, inheritedFrom: 'chat' });
   }
+  if (purpose === 'delegate') {
+    const own = policy.defaults.delegate;
+    if (own) return chain(own, policy.defaults.delegateFallbacks, { level: 'default', purpose });
+    return selectedProfiles(graph, context, 'chat');
+  }
   if (purpose === 'ambient') {
     // ADR 0066: the interjection judge chain (language and decision Profiles mixed), or chat's.
     const judge = ambientJudgeChain(policy);
@@ -117,7 +122,8 @@ export function resolveProviderProfile<K extends ModelKind>(input: ResolveProvid
   const { graph, context, kind } = input;
   if (graph.rootId !== context.rootId) throw new ProviderError('forbidden');
   const reference = input.profile;
-  const selection = input.purpose === 'chat' && !reference ? context.sessionChat : undefined;
+  const effectiveChat = input.purpose === 'chat' || (input.purpose === 'delegate' && !graph.purposes.defaults.delegate);
+  const selection = effectiveChat && !reference ? context.sessionChat : undefined;
   const selected = input.purpose ? selectedProfiles(graph, context, input.purpose)[0] : undefined;
   const id = reference?.id ?? selection?.id ?? selected?.id;
   const source: ProviderSelectionSource | undefined = reference ? { level: 'profile', profileId: reference.id }
@@ -138,7 +144,7 @@ export function resolveProviderProfile<K extends ModelKind>(input: ResolveProvid
   if ((profile.ownerId !== context.ownerId && profile.ownerId !== context.hostOwnerId)
     || profile.ownerId !== account.ownerId
     || (service.ownerId !== account.ownerId && service.ownerId !== context.hostOwnerId)) throw new ProviderError('forbidden');
-  if (input.purpose && input.purpose !== 'chat' && profile.ownerId !== context.hostOwnerId) throw new ProviderError('forbidden');
+  if (input.purpose && !effectiveChat && profile.ownerId !== context.hostOwnerId) throw new ProviderError('forbidden');
   if (reference && (reference.rootId !== graph.rootId || reference.kind !== kind || reference.revision !== profile.revision
     || reference.accountId !== account.id || reference.accountIncarnation !== account.incarnation)) throw new ProviderError('stale-reference');
   if (selection && (selection.rootId !== graph.rootId || selection.kind !== kind

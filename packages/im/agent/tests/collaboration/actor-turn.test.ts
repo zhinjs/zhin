@@ -793,10 +793,43 @@ describe('#1250 actor turns own their model operation and trace', () => {
     // Own purpose: one profile, no fallbacks; never the root's chain for another model.
     expect(actorModelSelection(fakeScope('gemini', 'g', 'agent:researcher').scope, root))
       .toEqual({ modelId: 'gemini', modelCandidates: ['gemini'] });
+    // Delegate purpose is its own purpose and never inherits the root's chat candidates, even on the same model id.
+    expect(actorModelSelection(fakeScope('deepseek', 'd', 'delegate').scope, root))
+      .toEqual({ modelId: 'deepseek', modelCandidates: ['deepseek'] });
+    expect(actorModelSelection(fakeScope('deepseek', 'd', 'delegate').scope, root, true))
+      .toEqual({ modelId: 'deepseek', modelCandidates: ['deepseek'] });
     // Chat on another model than the root (root ran a binding purpose): the root's chain does not apply.
     expect(actorModelSelection(fakeScope('glm', 'c', 'chat').scope, root)).toEqual({ modelId: 'glm', modelCandidates: ['glm'] });
     expect(actorModelSelection(fakeScope('deepseek', 'c', 'chat').scope, undefined))
       .toEqual({ modelId: 'deepseek', modelCandidates: ['deepseek'] });
+  });
+
+  it('passes delegated: true for ephemeral workers and omits agent for entry self-workers', async () => {
+    const delegScope = fakeScope('claude', 'delegate-profile', 'delegate');
+    const acquire = vi.fn<ActorModelSource['acquire']>(async () => delegScope.scope);
+    const ctx = setup({
+      agents: [agentDef('support', ALL), agentDef('researcher', ALL, { qualifiedName: 'tools__researcher' })],
+      tools: [],
+      models: { acquire },
+    });
+    const { root } = await ctx.attach();
+
+    // Ephemeral self-worker of a non-zhin entry binding (`support#w1`): omits `agent`, passes `delegated: true`.
+    await ctx.runner('support#w1', [mailFrom(root, { to: 'support#w1', kind: 'delegate', body: { kind: 'delegate', brief: 'work' } } as Partial<Mail>)], new AbortController().signal);
+    expect(acquire.mock.calls[0]![0]).not.toHaveProperty('agent');
+    expect(acquire.mock.calls[0]![0]).toMatchObject({ delegated: true });
+
+    // Ephemeral named sub-agent worker (`researcher#w1`): passes both `agent` and `delegated: true`.
+    await ctx.runner('researcher#w1', [mailFrom(root, { to: 'researcher#w1', kind: 'delegate', body: { kind: 'delegate', brief: 'research' } } as Partial<Mail>)], new AbortController().signal);
+    expect(acquire.mock.calls[1]![0]).toMatchObject({
+      agent: { name: 'researcher', qualifiedName: 'tools__researcher' },
+      delegated: true,
+    });
+
+    // Non-ephemeral ask to sub-agent (`researcher`): passes `agent`, does NOT pass `delegated`.
+    await ctx.runner('researcher', [mailFrom(root, { to: 'researcher', kind: 'ask', body: { kind: 'ask', question: 'q' } } as Partial<Mail>)], new AbortController().signal);
+    expect(acquire.mock.calls[2]![0]).toMatchObject({ agent: { name: 'researcher', qualifiedName: 'tools__researcher' } });
+    expect(acquire.mock.calls[2]![0]).not.toHaveProperty('delegated');
   });
 
   it('keeps the root purpose for the entry actor continuing with results', async () => {

@@ -9,7 +9,7 @@ export type ModelKind = 'language' | 'decision' | 'image';
 export type AuthenticationMethod = 'none' | 'api-key' | 'oauth';
 /** Decision purposes (ADR 0047 §7). `ambient` moved to the interjection judge `purposes.ambient` (ADR 0066 D1). */
 export type DecisionPurpose = 'skills' | 'tools' | 'memory' | 'agents' | 'approval';
-export type LanguagePurpose = 'chat' | 'summary' | 'perception' | 'ambient';
+export type LanguagePurpose = 'chat' | 'summary' | 'perception' | 'ambient' | 'delegate';
 export type InferencePurpose = LanguagePurpose | 'image' | `decision:${DecisionPurpose}` | `agent:${string}`;
 
 /** Public resource identity. Labels and import aliases never confer ownership. */
@@ -112,6 +112,7 @@ export interface AmbientJudgePolicy {
 export interface PurposePolicy {
   readonly defaults: ScopedModelSelection & Readonly<{
     summary?: string; summaryFallbacks?: readonly string[];
+    delegate?: string; delegateFallbacks?: readonly string[];
     image?: string;
     /** @deprecated ADR 0066: legacy language ambient purpose, migrated into {@link PurposePolicy.ambient}. */
     ambient?: string;

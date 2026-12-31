@@ -316,6 +316,9 @@
         "summary": {
           "$ref": "#/$defs/aiPlanLanguagePurpose"
         },
+        "delegate": {
+          "$ref": "#/$defs/aiPlanLanguagePurpose"
+        },
         "ambient": {
           "$ref": "#/$defs/aiPlanAmbientJudge"
         },

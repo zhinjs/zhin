@@ -259,7 +259,7 @@ export async function reviewProviderPlan(options: ReviewProviderPlanOptions): Pr
   const warnings: ProviderPlanWarning[] = [];
   if (input.purposes !== undefined) {
     if (!isHost) throw new ProviderError('forbidden');
-    const raw = record(input.purposes); keys(raw, ['chat', 'summary', 'ambient', 'perception', 'image', 'decisions', 'agents', 'adapters', 'endpoints', 'scenes']);
+    const raw = record(input.purposes); keys(raw, ['chat', 'summary', 'delegate', 'ambient', 'perception', 'image', 'decisions', 'agents', 'adapters', 'endpoints', 'scenes']);
     /**
      * A language purpose: a Profile alias string or `{ profile, fallbacks? }` (#1250
      * chat-purpose-no-fallback). Writing a purpose replaces its whole chain; `null` clears both.
@@ -422,6 +422,7 @@ export async function reviewProviderPlan(options: ReviewProviderPlanOptions): Pr
     purposes = compact({ ...purposes, ...(ambient !== undefined ? { ambient: ambient ?? undefined } : {}), defaults: compact({ ...purposes.defaults,
       ...languageFields('chat', raw.chat, 'purposes.chat'),
       ...languageFields('summary', raw.summary, 'purposes.summary'),
+      ...languageFields('delegate', raw.delegate, 'purposes.delegate'),
       // Image generation has no fallback chain: a different image model is a different result.
       ...(raw.image !== undefined ? { image: raw.image === null ? undefined : (() => {
         if (typeof raw.image !== 'string') {
@@ -474,6 +475,7 @@ export async function reviewProviderPlan(options: ReviewProviderPlanOptions): Pr
     .flatMap(policy => [policy.chat, ...(policy.chatFallbacks ?? []), policy.perception?.profile, ...(policy.perception?.fallbacks ?? [])]);
   const defaults = next.purposes.defaults;
   const hostProfiles = [defaults.chat, ...(defaults.chatFallbacks ?? []), defaults.summary, ...(defaults.summaryFallbacks ?? []),
+    defaults.delegate, ...(defaults.delegateFallbacks ?? []),
     defaults.ambient, ...(defaults.ambientFallbacks ?? []), defaults.image,
     next.purposes.ambient?.profile, ...(next.purposes.ambient?.fallbacks ?? []), next.purposes.ambient?.compare,
     defaults.perception?.profile, ...(defaults.perception?.fallbacks ?? []),
@@ -503,8 +505,8 @@ export function changedPurposeProfileIds(before: PurposePolicy, after: PurposePo
       value?.fallbacks?.forEach((id, index) => put([...path, 'fallbacks', index], id));
     };
     const chain = (path: readonly string[], ids: readonly string[] | undefined) => ids?.forEach((id, index) => put([...path, index], id));
-    for (const key of ['chat', 'summary', 'ambient', 'image'] as const) put(['defaults', key], policy.defaults[key]);
-    for (const key of ['chatFallbacks', 'summaryFallbacks', 'ambientFallbacks'] as const) chain(['defaults', key], policy.defaults[key]);
+    for (const key of ['chat', 'summary', 'delegate', 'ambient', 'image'] as const) put(['defaults', key], policy.defaults[key]);
+    for (const key of ['chatFallbacks', 'summaryFallbacks', 'delegateFallbacks', 'ambientFallbacks'] as const) chain(['defaults', key], policy.defaults[key]);
     perception(['defaults', 'perception'], policy.defaults.perception);
     for (const [name, id] of Object.entries(policy.agents ?? {})) put(['agents', name], id);
     for (const [name, ids] of Object.entries(policy.agentFallbacks ?? {})) chain(['agentFallbacks', name], ids);

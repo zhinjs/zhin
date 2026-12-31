@@ -218,8 +218,11 @@ async function runActorTurn(
   } });
   const isEphemeralWorker = actor.includes('#');
   const isEntryActor = !isEphemeralWorker && agent.name === options.directory.entry.name;
+  const isEntrySelfWorker = isEphemeralWorker && (agent.name === options.directory.entry.name || agent.name === 'self');
   // The entry actor continues the root turn (its binding and routed specialist): no key of its own.
-  const modelKey: SubAgentModelKey | undefined = isEntryActor ? undefined : Object.freeze({
+  // An ephemeral self-worker of the entry binding also omits `agent` so non-`zhin` entry bindings
+  // keep their `bindingName` fallback when `purposes.delegate` is unset.
+  const modelKey: SubAgentModelKey | undefined = isEntryActor || isEntrySelfWorker ? undefined : Object.freeze({
     name: agent.name,
     ...(agent.qualifiedName ? { qualifiedName: agent.qualifiedName } : {}),
     ...(agent.bareNameShared ? { bareNameShared: true } : {}),
@@ -229,6 +232,7 @@ async function runActorTurn(
     try {
       models = await options.models.acquire({
         ...(modelKey ? { agent: modelKey } : {}),
+        ...(isEphemeralWorker ? { delegated: true } : {}),
         operationId: turnId,
         sessionKey,
         signal: lifecycleSignal,
@@ -288,7 +292,8 @@ export function actorModelSelection(
   entryActor = false,
 ): ActorModelSelection {
   const modelId = models.chat.model.id;
-  const rootPurpose = entryActor || (models.purpose ?? 'chat') === 'chat';
+  const purpose = models.purpose ?? 'chat';
+  const rootPurpose = (entryActor && purpose !== 'delegate') || purpose === 'chat';
   const inherited = rootPurpose && root?.modelId === modelId ? root.modelCandidates : [];
   return { modelId, modelCandidates: [...new Set([modelId, ...inherited])] };
 }
