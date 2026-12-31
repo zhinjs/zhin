@@ -1,5 +1,12 @@
 # @zhin.js/gateway
 
+## 1.9.31
+
+### Patch Changes
+
+- 538718e: Coalesce and cache project-wide dependency graph checks (`#checkDependencies`) by `(resolver, projectRevision)` in `PluginManagementWorkflow` so concurrent `GET /api/plugins` inspections execute `ProjectGraphService.inspect()` once instead of $O(N^2)$ per enabled plugin while keeping `dependencies` and `restartRequired` statuses accurate.
+  - @zhin.js/runtime@1.9.7
+
 ## 1.9.30
 
 ### Patch Changes
