@@ -1210,6 +1210,9 @@ export class AmbientEngagement {
         signal: AbortSignal.any([sleepSignal, AbortSignal.timeout(JUDGE_TIMEOUT_MS)]),
       });
     } catch (error) {
+      if (this.#disposed || sleepSignal.aborted || input.signal?.aborted || this.#latest.get(input.key) !== ticket) {
+        return { kind: 'skipped', reason: 'superseded' };
+      }
       return { kind: 'skipped', reason: 'judge_failed', failure: engagementJudgeFailure(error) };
     }
     // ADR 0066 D4: one threshold, applied once, the same for language and decision judges. The
