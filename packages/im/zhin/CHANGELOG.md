@@ -1,5 +1,12 @@
 # zhin.js
 
+## 1.11.34
+
+### Patch Changes
+
+- Updated dependencies [ddeea51]
+  - @zhin.js/harness@1.1.7
+
 ## 1.11.33
 
 ### Patch Changes
