@@ -104,6 +104,23 @@ function createHost(completion: LlmCompletionPort, contextRepository = createMem
   };
 }
 
+function singleReturnRun<T>(fn: () => Promise<T>) {
+  return {
+    async next() {
+      return { done: true as const, value: await fn() };
+    },
+    async return(value: T) {
+      return { done: true as const, value };
+    },
+    async throw(err: unknown) {
+      throw err;
+    },
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+  };
+}
+
 describe('ephemeral subagent overhaul', () => {
   it('1. solo entry agent (no peer agents) gets delegate and runs an ephemeral self worker cleanly', async () => {
     const owner = rootPluginId();
@@ -112,16 +129,14 @@ describe('ephemeral subagent overhaul', () => {
     const core = {
       runText(input: Record<string, any>) {
         seenInputs.push(input);
-        return (async function* () {
-          return {
-            reply: 'worker result 42',
-            usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
-            path: 'agent',
-            iterations: 1,
-            model: 'm1',
-            toolCalls: [],
-          };
-        })();
+        return singleReturnRun(async () => ({
+          reply: 'worker result 42',
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+          path: 'agent',
+          iterations: 1,
+          model: 'm1',
+          toolCalls: [],
+        }));
       },
     };
     const host = createHost({ complete: async () => assistantReply('unused') });
@@ -250,16 +265,14 @@ describe('ephemeral subagent overhaul', () => {
     const core = {
       runText(input: Record<string, any>) {
         seenInputs.push(input);
-        return (async function* () {
-          return {
-            reply: 'scoped worker ok',
-            usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
-            path: 'agent',
-            iterations: 1,
-            model: 'm1',
-            toolCalls: [],
-          };
-        })();
+        return singleReturnRun(async () => ({
+          reply: 'scoped worker ok',
+          usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
+          path: 'agent',
+          iterations: 1,
+          model: 'm1',
+          toolCalls: [],
+        }));
       },
     };
     const host = createHost({ complete: async () => assistantReply('unused') });
@@ -327,7 +340,7 @@ describe('ephemeral subagent overhaul', () => {
     const core = {
       runText(input: Record<string, any>) {
         seenInputs.push(input);
-        return (async function* () {
+        return singleReturnRun(async () => {
           // Exercise load_skill directly through the child's TurnToolExecutionAuthority.
           const loadSkillTool = input.resolvedTools.find((t: { name: string }) => t.name === 'load_skill');
           const publicLoad = await input.toolExecution.execute(loadSkillTool, { name: 'public-skill' }, 'tc-1');
@@ -342,7 +355,7 @@ describe('ephemeral subagent overhaul', () => {
             model: 'm1',
             toolCalls: [],
           };
-        })();
+        });
       },
     };
     const host = createHost({ complete: async () => assistantReply('unused') });
@@ -408,16 +421,14 @@ describe('ephemeral subagent overhaul', () => {
     const core = {
       runText(input: Record<string, any>) {
         seenInputs.push(input);
-        return (async function* () {
-          return {
-            reply: 'narrowed ok',
-            usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
-            path: 'agent',
-            iterations: 1,
-            model: 'm1',
-            toolCalls: [],
-          };
-        })();
+        return singleReturnRun(async () => ({
+          reply: 'narrowed ok',
+          usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
+          path: 'agent',
+          iterations: 1,
+          model: 'm1',
+          toolCalls: [],
+        }));
       },
     };
     const host = createHost({ complete: async () => assistantReply('unused') });
@@ -698,7 +709,7 @@ describe('ephemeral subagent overhaul', () => {
     let toolOutput = '';
     const core = {
       runText(input: Record<string, any>) {
-        return (async function* () {
+        return singleReturnRun(async () => {
           const tool = input.allTools.find((t: { name: string }) => t.name === 'echo_role');
           const res = await input.toolExecution.execute(tool, {}, 'tc-role-1');
           toolOutput = String(res.output ?? '');
@@ -710,7 +721,7 @@ describe('ephemeral subagent overhaul', () => {
             model: 'm1',
             toolCalls: [],
           };
-        })();
+        });
       },
     };
     const host = createHost({ complete: async () => assistantReply('unused') });
@@ -763,16 +774,14 @@ describe('ephemeral subagent overhaul', () => {
     const core = {
       runText(input: Record<string, any>) {
         seenInputs.push(input);
-        return (async function* () {
-          return {
-            reply: 'unified ok',
-            usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
-            path: 'agent',
-            iterations: 1,
-            model: 'm1',
-            toolCalls: [],
-          };
-        })();
+        return singleReturnRun(async () => ({
+          reply: 'unified ok',
+          usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
+          path: 'agent',
+          iterations: 1,
+          model: 'm1',
+          toolCalls: [],
+        }));
       },
     };
     const host = createHost({ complete: async () => assistantReply('unused') });
