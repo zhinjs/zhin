@@ -414,7 +414,7 @@ export const createCollaborationTools: CreateCollaborationTools = (binding, opti
         agent: { type: 'string', description: 'Agent name (optional; omit or pass "self" to run an isolated worker of your own agent)' },
         brief: { type: 'string', description: 'Self-contained task description' },
         deliverable: { type: 'string', description: 'What you expect back' },
-        worker: { type: 'string', description: 'Optional persistent worker name (e.g. "chess-1", "research-a") to keep and resume this worker\'s memory across multiple user turns in the same chat; omit for a one-off stateless worker.' },
+        worker: { type: 'string', description: 'Optional persistent worker name (e.g. "task-1", "research-a") to keep and resume an isolated worker\'s memory across multiple user turns in the same chat — use for multi-turn stateful tasks even when each reply is short; omit for a one-off stateless worker.' },
         role: { type: 'string', description: 'Optional temporary role / focus instructions for an ephemeral worker (cannot override safety rules or permissions).' },
         tools: { type: 'array', items: { type: 'string' }, description: 'Optional subset of your allowed tools for this worker; pass [] for pure reasoning with no tools.' },
         wait: { type: 'boolean', description: `Wait up to ${DEFAULT_DELEGATE_WAIT_MS / 1000} s for the result in this turn (default true); false for long background work` },

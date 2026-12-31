@@ -2,7 +2,12 @@
  * Memory bounds of the ambient throttle maps: a group leaves them once nothing about it can affect
  * a later decision, instead of staying for the life of the process.
  */
-import { AmbientEngagement, type EngagementJudge } from '../../src/plugin-runtime/ingress/ambient-engagement.js';
+import {
+  AmbientEngagement,
+  LlmEngagementJudge,
+  type EngagementJudge,
+} from '../../src/plugin-runtime/ingress/ambient-engagement.js';
+import { EMPTY_TOKEN_USAGE, type LlmCompletionPort, type Model } from '@zhin.js/ai';
 
 function engagement(engage: boolean, clock: { now: number }) {
   const judge: EngagementJudge = { judge: async () => ({ engage, confidence: 0.9, reason: 'test' }) };
@@ -39,5 +44,60 @@ describe('AmbientEngagement bounds', () => {
     expect((await consider(target, 'g0')).kind).toBe('engage');
     expect(target.trackedGroupCounts.judged).toBe(1);
     expect(target.trackedGroupCounts.pending).toBe(0);
+  });
+
+  it('respects configured maxPerHour above the 30/hour conversation floor during active conversations', async () => {
+    const clock = { now: 1_000_000 };
+    const judge: EngagementJudge = { judge: async () => ({ engage: true, confidence: 0.9, reason: 'active turn' }) };
+    const target = new AmbientEngagement({
+      config: { conversations: ['*'], quietMs: 0, cooldownMs: 0, judgeIntervalMs: 0, conversationWindowMs: 600_000, maxPerHour: 45 },
+      judge,
+      now: () => clock.now,
+      sleep: async () => undefined,
+    });
+
+    // First reply is an interjection; subsequent replies within conversationWindowMs count as conversation replies.
+    expect((await consider(target, 'g1')).kind).toBe('engage');
+    for (let i = 0; i < 45; i += 1) {
+      clock.now += 1_000;
+      expect((await consider(target, 'g1')).kind).toBe('engage');
+    }
+    clock.now += 1_000;
+    expect(await consider(target, 'g1')).toEqual({ kind: 'skipped', reason: 'hourly_cap' });
+  });
+
+  it('disables thinking tokens in LlmEngagementJudge and frames plain-text name/turn handoffs neutrally', async () => {
+    const seenOptions: Array<Record<string, unknown>> = [];
+    const seenSystemPrompts: string[] = [];
+    const completion: LlmCompletionPort = {
+      complete: async () => { throw new Error('unused'); },
+      completeSimple: async (_model, context, options) => {
+        seenOptions.push((options ?? {}) as Record<string, unknown>);
+        seenSystemPrompts.push(String(context.systemPrompt ?? ''));
+        return {
+          role: 'assistant',
+          content: [{ type: 'text', text: '{"engage":true,"confidence":0.9,"reason":"named directly"}' }],
+          api: 'test',
+          provider: 'test',
+          model: 'm1',
+          usage: EMPTY_TOKEN_USAGE,
+          stopReason: 'stop',
+          timestamp: Date.now(),
+        };
+      },
+    };
+    const model = { id: 'm1', provider: 'test', api: 'test', input: ['text'], contextWindow: 64_000, maxTokens: 512 } as unknown as Model;
+    const judge = new LlmEngagementJudge(completion, model);
+
+    const verdict = await judge.judge({
+      botName: 'XiaoZhi',
+      recent: ['Host: Next turn goes to XiaoZhi'],
+      inConversation: true,
+    });
+    expect(verdict.engage).toBe(true);
+    expect(seenOptions[0]?.thinkingLevel).toBe('off');
+    expect(seenSystemPrompts[0]).not.toContain('Nobody addressed it.');
+    expect(seenSystemPrompts[0]).toContain('calls on the bot by name');
+    expect(seenSystemPrompts[0]).toContain('under 25 words');
   });
 });
