@@ -310,6 +310,17 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     readonly fingerprint: FileFingerprint | undefined;
     readonly promise: Promise<NodePackageResolver>;
   };
+  #dependencyCheckCacheEpoch = 0;
+  #dependencyCheckCache?: {
+    readonly projectRevision: string;
+    readonly resolver: NodePackageResolver;
+    readonly result: { readonly ok: true } | { readonly ok: false; readonly error: unknown };
+  };
+  #dependencyCheckInFlight?: {
+    readonly projectRevision: string;
+    readonly resolver: NodePackageResolver;
+    readonly promise: Promise<{ readonly ok: true } | { readonly ok: false; readonly error: unknown }>;
+  };
   #declarationsBySnapshot = new WeakMap<RuntimeSnapshot, {
     readonly resolver: NodePackageResolver;
     readonly promise: Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>;
@@ -320,6 +331,12 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     this.#options = options;
   }
 
+  #invalidateDependencyCheckCache(): void {
+    this.#dependencyCheckCacheEpoch += 1;
+    this.#dependencyCheckCache = undefined;
+    this.#dependencyCheckInFlight = undefined;
+  }
+
   #invalidateConfigCache(): void {
     this.#configCacheEpoch += 1;
     this.#cachedConfigPath = undefined;
@@ -327,12 +344,14 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     this.#cachedConfigDoc = undefined;
     this.#configReadCache = undefined;
     this.#configReadInFlight = undefined;
+    this.#invalidateDependencyCheckCache();
   }
 
   #invalidateProjectCache(): void {
     this.#projectCacheEpoch += 1;
     this.#projectCache = undefined;
     this.#projectInFlight = undefined;
+    this.#invalidateDependencyCheckCache();
   }
 
   #invalidateResolverCache(): void {
@@ -340,6 +359,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     this.#resolverCache = undefined;
     this.#resolverInFlight = undefined;
     this.#declarationsBySnapshot = new WeakMap();
+    this.#invalidateDependencyCheckCache();
   }
 
   #invalidateAllCaches(): void {
@@ -677,16 +697,61 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     } catch (error) { return { installed: true, plugin: false, version, error: errorMessage(error) }; }
   }
 
-  async #checkDependencies(candidate?: { packageName: string; instanceKey: string }, capturedDocument?: RuntimeConfigDocument) {
+  async #checkDependencies(
+    candidate?: { packageName: string; instanceKey: string },
+    capturedDocument?: RuntimeConfigDocument,
+    cacheProjectRevision?: string,
+  ) {
     const resolver = await this.#getResolver();
-    const root = await resolver.root(this.#root);
-    if (root.packageJson.zhin.type !== 'plugin') throw new Error('Project root is not a Plugin');
-    const configuration = capturedDocument ? undefined : await this.#configuration();
-    const document = capturedDocument ?? (configuration ? (await configuration.document.read()).document : {});
-    readApplicationPluginDeclaration(document);
-    const next = candidate ? { ...document, plugins: {...document.plugins as Record<string, unknown>, [candidate.instanceKey]: candidate.packageName} } : document;
-    readApplicationPluginDeclaration(next);
-    await new ProjectGraphService(resolver).inspect(this.#root, next);
+    const runInspect = async (): Promise<void> => {
+      const root = await resolver.root(this.#root);
+      if (root.packageJson.zhin.type !== 'plugin') throw new Error('Project root is not a Plugin');
+      const configuration = capturedDocument ? undefined : await this.#configuration();
+      const document = capturedDocument ?? (configuration ? (await configuration.document.read()).document : {});
+      readApplicationPluginDeclaration(document);
+      const next = candidate ? { ...document, plugins: {...document.plugins as Record<string, unknown>, [candidate.instanceKey]: candidate.packageName} } : document;
+      readApplicationPluginDeclaration(next);
+      await new ProjectGraphService(resolver).inspect(this.#root, next);
+    };
+
+    if (candidate || !cacheProjectRevision) {
+      await runInspect();
+      return;
+    }
+
+    const cached = this.#dependencyCheckCache;
+    if (cached && cached.projectRevision === cacheProjectRevision && cached.resolver === resolver) {
+      if (!cached.result.ok) throw cached.result.error;
+      return;
+    }
+    const inFlight = this.#dependencyCheckInFlight;
+    if (inFlight && inFlight.projectRevision === cacheProjectRevision && inFlight.resolver === resolver) {
+      const outcome = await inFlight.promise;
+      if (!outcome.ok) throw outcome.error;
+      return;
+    }
+
+    const epoch = this.#dependencyCheckCacheEpoch;
+    const promise = (async (): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: unknown }> => {
+      try {
+        await runInspect();
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error };
+      }
+    })().then((result) => {
+      if (this.#dependencyCheckCacheEpoch === epoch) {
+        this.#dependencyCheckCache = { projectRevision: cacheProjectRevision, resolver, result };
+      }
+      return result;
+    }).finally(() => {
+      if (this.#dependencyCheckInFlight?.promise === promise) {
+        this.#dependencyCheckInFlight = undefined;
+      }
+    });
+    this.#dependencyCheckInFlight = { projectRevision: cacheProjectRevision, resolver, promise };
+    const outcome = await promise;
+    if (!outcome.ok) throw outcome.error;
   }
 
   async #revisions() {
@@ -710,8 +775,9 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   async checkDependencies(): Promise<PluginDependencyCheck> {
     const configuration = await this.#configuration();
     const document = configuration ? (await configuration.document.read()).document : {};
+    const { projectRevision } = await this.#revisions();
     try {
-      await this.#checkDependencies(undefined, document);
+      await this.#checkDependencies(undefined, document, projectRevision);
       return Object.freeze({ status: 'passed' as const });
     } catch (error) {
       return Object.freeze({ status: 'failed' as const, error: errorMessage(error) });
@@ -738,7 +804,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const disabled = declaration.disabled.includes(target.instanceKey);
     if (installed.plugin && declared && !disabled) {
       if (options.dependencies !== 'skip') {
-        try { await this.#checkDependencies(undefined, document); dependencies = 'passed'; }
+        try { await this.#checkDependencies(undefined, document, projectRevision); dependencies = 'passed'; }
         catch (error) { dependencies = 'failed'; issues.push(errorMessage(error)); }
       }
       validation = await configuration.store.validatePluginConfig(target.instanceKey, config[target.instanceKey] ?? {}, document);
