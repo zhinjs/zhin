@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   NodePackageResolver,
+  ProjectGraphService,
   RootRuntime,
   YamlConfigDocument,
   createConfigDocument,
@@ -411,5 +412,57 @@ describe('PluginManagementWorkflow concurrent inspect caching', () => {
     });
     const state = await workflow.inspect('plugin-01', { dependencies: 'skip' });
     expect(state).toMatchObject({ declared: true, status: 'enabled' });
+  });
+
+  it('coalesces and caches full dependency graph checks across concurrent inspect() calls without skipping dependencies', async () => {
+    const { keys, configPath, workflow } = await createMultiPluginProject(PLUGIN_COUNT);
+    const graphInspectSpy = vi.spyOn(ProjectGraphService.prototype, 'inspect');
+
+    // Simulate GET /api/plugins: 25 concurrent inspect() calls with default dependency checks enabled.
+    const first = await Promise.all(keys.map(key => workflow.inspect(key)));
+    expect(graphInspectSpy).toHaveBeenCalledTimes(1);
+    for (const state of first) {
+      expect(state).toMatchObject({
+        status: 'enabled',
+        dependencies: 'passed',
+        restartRequired: false,
+      });
+    }
+
+    // Immediate follow-up inspect() batch and checkDependencies() reuse the same cached graph result.
+    const second = await Promise.all(keys.map(key => workflow.inspect(key)));
+    expect(await workflow.checkDependencies()).toEqual({ status: 'passed' });
+    expect(graphInspectSpy).toHaveBeenCalledTimes(1);
+    expect(second.every(state => state.status === 'enabled' && state.dependencies === 'passed')).toBe(true);
+
+    // Mutating zhin.config.yml advances projectRevision and triggers a fresh graph check (still coalesced to 1).
+    await writeFile(configPath, buildYamlConfig(keys, { 'plugin-01': { label: 'updated' } }));
+    const afterEdit = await Promise.all(keys.map(key => workflow.inspect(key)));
+    expect(graphInspectSpy).toHaveBeenCalledTimes(2);
+    expect(afterEdit.find(s => s.instanceKey === 'plugin-01')).toMatchObject({
+      dependencies: 'passed',
+      restartRequired: true,
+    });
+
+    // Explicit cache invalidation also forces a fresh graph check.
+    workflow.invalidateCaches();
+    await workflow.checkDependencies();
+    expect(graphInspectSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('coalesces failed dependency graph checks across concurrent inspect() calls', async () => {
+    const { configPath, keys, workflow } = await createMultiPluginProject(6);
+    // Declare an uninstalled plugin in zhin.config.yml so the project dependency graph fails.
+    await writeFile(configPath, `${buildYamlConfig(keys).replace('plugins:\n', 'plugins:\n  ghost: ghost\n')}`);
+    workflow.invalidateCaches();
+    const graphInspectSpy = vi.spyOn(ProjectGraphService.prototype, 'inspect');
+
+    const results = await Promise.all(keys.map(key => workflow.inspect(key)));
+    expect(graphInspectSpy).toHaveBeenCalledTimes(1);
+    for (const state of results) {
+      expect(state.dependencies).toBe('failed');
+      expect(state.status).toBe('degraded');
+      expect(state.issues.length).toBeGreaterThan(0);
+    }
   });
 });
