@@ -100,4 +100,36 @@ describe('AmbientEngagement bounds', () => {
     expect(seenSystemPrompts[0]).toContain('calls on the bot by name');
     expect(seenSystemPrompts[0]).toContain('under 25 words');
   });
+
+  it('classifies a superseded in-flight judge abort as superseded instead of judge_failed', async () => {
+    const clock = { now: 1_000_000 };
+    let callCount = 0;
+    let firstJudgeEntered!: () => void;
+    const entered = new Promise<void>(resolve => { firstJudgeEntered = resolve; });
+    const judge: EngagementJudge = {
+      judge: async (input) => {
+        callCount += 1;
+        if (callCount === 1) {
+          firstJudgeEntered();
+          return await new Promise((_, reject) => {
+            input.signal.addEventListener('abort', () => reject(input.signal.reason ?? new Error('aborted')), { once: true });
+          });
+        }
+        return { engage: true, confidence: 0.9, reason: 'latest burst' };
+      },
+    };
+    const target = new AmbientEngagement({
+      config: { conversations: ['*'], quietMs: 0, cooldownMs: 0, judgeIntervalMs: 0, maxPerHour: 10 },
+      judge,
+      now: () => clock.now,
+      sleep: async () => undefined,
+    });
+
+    const first = target.consider({ key: 'g1', botName: 'bot', readRecent: async () => ['msg 1'] });
+    await entered;
+    const second = target.consider({ key: 'g1', botName: 'bot', readRecent: async () => ['msg 1', 'msg 2'] });
+
+    await expect(first).resolves.toEqual({ kind: 'skipped', reason: 'superseded' });
+    await expect(second).resolves.toMatchObject({ kind: 'engage', judgment: { reason: 'latest burst' } });
+  });
 });

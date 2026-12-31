@@ -83,10 +83,13 @@ jobs:
       contents: write
       pull-requests: write
       packages: read
+      # Dispatch CI on the version PR branch when it was pushed with GITHUB_TOKEN.
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       NPM_TOKEN: ''
+      HAS_RELEASE_PR_TOKEN: ${{ secrets.RELEASE_PR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4.2.2
         with:
@@ -119,6 +122,17 @@ jobs:
           createGithubReleases: false
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || secrets.GITHUB_TOKEN }}
+      # PRs opened with GITHUB_TOKEN do not start pull_request workflows (GitHub
+      # only queues them as "action_required"). workflow_dispatch is the one
+      # event GITHUB_TOKEN may start: the run checks out the branch head, which
+      # is the PR head SHA, so the required `checks` status lands on the PR.
+      - name: dispatch CI for version PR
+        if: >-
+          env.HAS_RELEASE_PR_TOKEN != 'true'
+          && steps.changesets.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref changeset-release/main
       # Auto-merge is restricted strictly to the generated version PR ("chore: update versions").
       # GitHub starts no workflow for events caused by GITHUB_TOKEN. A version PR queued by
       # github-actions[bot] therefore gets no merge_group run and holds the head of the merge
@@ -130,7 +144,7 @@ jobs:
           PR_NUMBER: ${{ steps.changesets.outputs.pullRequestNumber }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            message="Version PR #$PR_NUMBER is ready: approve its workflow runs, then have a maintainer add it to the merge queue. RELEASE_PR_TOKEN is not set, and an entry queued by github-actions[bot] never gets a CI run."
+            message="Version PR #$PR_NUMBER is ready: CI has been dispatched automatically; once checks pass, have a maintainer add it to the merge queue. RELEASE_PR_TOKEN is not set, and an entry queued by github-actions[bot] never gets a CI run."
             echo "::notice::$message"
             echo "$message" >> "$GITHUB_STEP_SUMMARY"
             exit 0
