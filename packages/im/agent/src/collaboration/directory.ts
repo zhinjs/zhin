@@ -35,6 +35,19 @@ export interface CollaborationDirectoryInput {
 export type BuildCollaborationDirectoryInput = CollaborationDirectoryInput;
 
 const COLLABORATION_TOOLS: readonly string[] = Object.values(COLLABORATION_TOOL_NAMES);
+const SOLO_ENTRY_COLLAB_TOOLS: readonly string[] = [
+  COLLABORATION_TOOL_NAMES.delegate,
+  COLLABORATION_TOOL_NAMES.followUp,
+  COLLABORATION_TOOL_NAMES.cancel,
+  COLLABORATION_TOOL_NAMES.boardRead,
+  COLLABORATION_TOOL_NAMES.boardWrite,
+  COLLABORATION_TOOL_NAMES.escalate,
+];
+const SELF_WORKER_COLLAB_TOOLS: readonly string[] = [
+  COLLABORATION_TOOL_NAMES.boardRead,
+  COLLABORATION_TOOL_NAMES.boardWrite,
+  COLLABORATION_TOOL_NAMES.escalate,
+];
 const EGRESS = Object.freeze({ network: true, hosts: ALL });
 
 function normalizeDefaultBudget(raw?: AgentCollaborationBudget): Partial<BudgetAmounts> | undefined {
@@ -131,7 +144,11 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
       ? ['human', ...names, entryName, 'self']
       : ['human', ...names];
   const entryDefaultBudget = normalizeDefaultBudget(entryDescriptor?.collaboration?.budget);
-  const entryHasCollabTools = names.length > 0 || entrySelfAllowed;
+  const entryCollabTools: readonly string[] = names.length > 0
+    ? COLLABORATION_TOOLS
+    : entrySelfAllowed
+      ? SOLO_ENTRY_COLLAB_TOOLS
+      : [];
   const entry: CollaborationAgent = Object.freeze({
     name: entryName,
     displayName: input.entry.displayName ?? entryDescriptor?.displayName ?? entryName,
@@ -139,7 +156,7 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
     instructions: input.entry.instructions ?? entryDescriptor?.instructions ?? '',
     ceiling: Object.freeze({
       agent: entryName,
-      tools: only([...entryToolNames, ...(entryHasCollabTools ? COLLABORATION_TOOLS : [])]),
+      tools: only([...entryToolNames, ...entryCollabTools]),
       contacts: only(entryContacts),
       maxTrust: 'master',
       egress: EGRESS,
@@ -159,7 +176,7 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
     instructions: entry.instructions,
     ceiling: Object.freeze({
       agent: 'self',
-      tools: only(entryToolNames),
+      tools: only([...entryToolNames, ...SELF_WORKER_COLLAB_TOOLS]),
       contacts: only([]),
       maxTrust: 'master',
       egress: EGRESS,

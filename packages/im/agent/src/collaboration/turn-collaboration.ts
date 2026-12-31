@@ -100,13 +100,17 @@ export type TurnCollaborationSession = TurnCollaboration;
  */
 export async function startTurnCollaboration(input: TurnCollaborationInput): Promise<TurnCollaboration | undefined> {
   const { turn, capabilities } = input;
-  const hasPeersOrSelf = capabilities.agents.some(
-    (agent) =>
-      agent.name !== input.entry
-      || agent.collaboration?.contacts?.includes('self')
-      || agent.collaboration?.contacts?.includes(input.entry),
+  const entryDescriptor = capabilities.agents.find(
+    (agent) => agent.name === input.entry || agent.qualifiedName === input.entry,
   );
-  if (!hasPeersOrSelf) return undefined;
+  const hasPeers = capabilities.agents.some(
+    (agent) => agent.name !== input.entry && agent.qualifiedName !== input.entry,
+  );
+  const selfDelegationDisabled = Array.isArray(entryDescriptor?.collaboration?.contacts)
+    && entryDescriptor.collaboration.contacts.length === 0;
+  if (!hasPeers && (selfDelegationDisabled || (capabilities.tools.length === 0 && capabilities.skills.length === 0 && !entryDescriptor))) {
+    return undefined;
+  }
   const mailTurn = currentMailTurn();
   if (!mailTurn) {
     logger.debug('collaboration skipped: the turn does not run inside the host mailbox');
@@ -120,7 +124,7 @@ export async function startTurnCollaboration(input: TurnCollaborationInput): Pro
   const harness = mailTurn.mailbox.harness;
   const catalogTools = capabilities.tools.map((tool) => tool.name);
   const directory = createCollaborationDirectory({
-    entry: { name: input.entry, toolNames: catalogTools, allowSelfDelegation: true },
+    entry: { name: input.entry, toolNames: catalogTools, allowSelfDelegation: !selfDelegationDisabled },
     agents: capabilities.agents,
     catalogTools,
   });

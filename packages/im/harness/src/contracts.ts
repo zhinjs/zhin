@@ -258,7 +258,16 @@ export type MailBody =
        */
       readonly attachMedia?: true;
     }
-  | { readonly kind: 'delegate'; readonly brief: string; readonly deliverable?: string; readonly attachMedia?: true }
+  | {
+      readonly kind: 'delegate';
+      readonly brief: string;
+      readonly deliverable?: string;
+      readonly attachMedia?: true;
+      /** Optional concise task-role focus for ephemeral workers (capped at 2000 chars). */
+      readonly role?: string;
+      /** Whether to persist the worker's conversation history across human turns. */
+      readonly persistSession?: boolean;
+    }
   | { readonly kind: 'tell'; readonly content: string }
   | {
       readonly kind: 'result';

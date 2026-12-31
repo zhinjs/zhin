@@ -7,6 +7,8 @@ import {
   type TextContentBlock,
   type DeferredToolSessionSnapshot,
 } from '@zhin.js/ai';
+import { agentOf } from '@zhin.js/harness';
+import { COLLABORATION_TOOL_NAMES } from '../collaboration/contracts.js';
 import { COLLABORATION_TOOL_SOURCE } from '../collaboration/tools.js';
 import { RUNTIME_CONTROL_TOOL_SOURCE } from '../reserved-tools.js';
 import { currentMailTurn } from '../collaboration/mail-turn-context.js';
@@ -338,10 +340,25 @@ export function createDeferredCapabilityPlan(
   );
   const storedSnapshot = options.sessionSnapshot;
   const projectedSnapshot = projectSessionSnapshot(storedSnapshot, projected);
-  if (shouldPinCollaborationTools(options, projected, projectedSnapshot)) {
-    // Pin collaboration tools when toolTier is not casual chat, or when collaboration/venue/peer mention is active.
+  const pinMode = collaborationPinMode(options, projected, projectedSnapshot);
+  if (pinMode === 'all') {
+    // Pin collaboration tools when peer collaboration is active or toolTier is not casual chat.
     for (const tool of publicCapabilities) {
       if (tool.source === COLLABORATION_TOOL_SOURCE) alwaysLoaded.add(tool.name);
+    }
+  } else if (pinMode === 'delegate') {
+    // Solo self-delegation only: pin `delegate` when present; inside a solo self-worker turn
+    // (where `delegate` is stripped), pin `board_read` / `board_write` so long artifacts work cleanly.
+    const hasDelegate = publicCapabilities.some(
+      tool => tool.source === COLLABORATION_TOOL_SOURCE && tool.name === COLLABORATION_TOOL_NAMES.delegate,
+    );
+    for (const tool of publicCapabilities) {
+      if (tool.source !== COLLABORATION_TOOL_SOURCE) continue;
+      if (hasDelegate) {
+        if (tool.name === COLLABORATION_TOOL_NAMES.delegate) alwaysLoaded.add(tool.name);
+      } else if (tool.name === COLLABORATION_TOOL_NAMES.boardRead || tool.name === COLLABORATION_TOOL_NAMES.boardWrite) {
+        alwaysLoaded.add(tool.name);
+      }
     }
   }
   // Plugin authors may opt a tool into the resident set (#857 P1-10).
@@ -587,6 +604,52 @@ interface MetaCapabilityOptions {
 export function mergeDiscoverRows<T extends { readonly name: string }>(ranked: readonly T[], keyword: readonly T[]): T[] {
   const seen = new Set<string>();
   return [...ranked, ...keyword].filter(row => !seen.has(row.name) && (seen.add(row.name), true));
+}
+
+function hasPeerAgents(
+  options: DeferredCapabilityPlanOptions,
+  projected: Readonly<Pick<AgentCapabilities, 'tools' | 'skills'>> & { readonly agents?: readonly AgentDescriptor[] },
+): boolean {
+  const agents = options.capabilities.agents ?? projected.agents ?? [];
+  const mailTurn = currentMailTurn();
+  const entryActor = mailTurn ? agentOf(mailTurn.mail.to) : undefined;
+  return agents.some(agent =>
+    Boolean(agent.name)
+    && (!entryActor || (agent.name !== entryActor && agent.qualifiedName !== entryActor))
+    && (!agent.platforms?.length || !options.platform || agent.platforms.includes(options.platform)),
+  );
+}
+
+function hasSoloDelegationIntent(text: string, tools: readonly ToolCapability[]): boolean {
+  if (!tools.some(tool => !tool.hidden && tool.source === COLLABORATION_TOOL_SOURCE && tool.name === COLLABORATION_TOOL_NAMES.delegate)) {
+    return false;
+  }
+  const normalized = text.normalize('NFKC').trim();
+  if (!normalized) return false;
+  return GENERIC_DELEGATION_EN_RE.test(normalized) || GENERIC_DELEGATION_ZH_RE.test(normalized);
+}
+
+function collaborationPinMode(
+  options: DeferredCapabilityPlanOptions,
+  projected: Readonly<Pick<AgentCapabilities, 'tools' | 'skills'>> & { readonly agents?: readonly AgentDescriptor[] },
+  snapshot: DeferredToolSessionSnapshot,
+): 'none' | 'delegate' | 'all' {
+  if (options.config.deferredTools?.alwaysLoadedMode === 'replace') return 'none';
+  if (!hasPeerAgents(options, projected)) {
+    if (projected.tools.some(tool => !tool.hidden && tool.source === COLLABORATION_TOOL_SOURCE && tool.name in snapshot.loadedTools)) {
+      return 'delegate';
+    }
+    const mailTurn = currentMailTurn();
+    if (!mailTurn) return 'none';
+    const { mail, mailbox } = mailTurn;
+    const graph = mailbox.harness.graph(mail.engagementId);
+    if ((graph?.mails.length ?? 0) > 1) return 'delegate';
+    if (mail.body.kind === 'human' && hasSoloDelegationIntent(mail.body.text, projected.tools)) {
+      return 'delegate';
+    }
+    return 'none';
+  }
+  return shouldPinCollaborationTools(options, projected, snapshot) ? 'all' : 'none';
 }
 
 function shouldPinCollaborationTools(

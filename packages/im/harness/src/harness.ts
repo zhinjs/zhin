@@ -132,6 +132,10 @@ export interface SendRequest {
   readonly timeoutMs?: number;
   /** For `ask` / `delegate`: the sender asks for the root turn's media to be attached (`MailBody.attachMedia`). */
   readonly attachMedia?: boolean;
+  /** For `delegate`: optional concise task-role focus for ephemeral workers (trimmed & capped at 2000 chars). */
+  readonly role?: string;
+  /** For `delegate`: whether to persist the worker's conversation history across human turns. */
+  readonly persistSession?: boolean;
 }
 
 export interface OpenEngagementInput {
@@ -683,11 +687,20 @@ export function createHarness(options: HarnessOptions): Harness {
     const budgetRequest = request.budget ?? ceiling.defaultBudget ?? {};
     const granted = options.ledger.grant(current.grantId, budgetRequest);
     const grantId: GrantId = granted.ok ? granted.value : current.grantId;
+    const trimmedRole = request.kind === 'delegate' && typeof request.role === 'string'
+      ? request.role.trim().slice(0, 2_000)
+      : '';
     const body: MailBody = request.kind === 'ask'
       ? { kind: 'ask', question: request.text, ...(request.attachMedia ? { attachMedia: true as const } : {}) }
       : request.kind === 'delegate'
-        ? { kind: 'delegate', brief: request.text, ...(request.deliverable ? { deliverable: request.deliverable } : {}),
-            ...(request.attachMedia ? { attachMedia: true as const } : {}) }
+        ? {
+            kind: 'delegate',
+            brief: request.text,
+            ...(request.deliverable ? { deliverable: request.deliverable } : {}),
+            ...(request.attachMedia ? { attachMedia: true as const } : {}),
+            ...(trimmedRole ? { role: trimmedRole } : {}),
+            ...(request.persistSession ? { persistSession: true } : {}),
+          }
         : { kind: 'tell', content: request.text };
     const mail: Mail = Object.freeze({
       id: newId(),

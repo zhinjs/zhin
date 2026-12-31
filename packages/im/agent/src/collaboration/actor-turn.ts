@@ -61,6 +61,8 @@ import {
   takeDelegatedMediaSkips,
   type DelegatedMediaSkipReason,
 } from './delegated-media-notice.js';
+import { renderSkillCatalog, skillPromptName } from '../skill/capability-catalog.js';
+import { SKILL_DISCLOSURE_PROMPT_HINT } from '../skill/progressive-disclosure.js';
 import type { FileRole } from '../security/file-role-policy.js';
 import { createTurnIngress, type TurnIngress, type TurnMedia, type TurnPolicyContext } from '../turn/turn-ingress.js';
 import type {
@@ -207,16 +209,17 @@ async function runActorTurn(
     options.engagementSignal,
   ]);
   const turnId = `${rootTurn.identity.turnId}:actor:${actor}:${mail.id}`;
-  const rootSessionKey = rootTurn.session.key.replace(/#actor:[^#]+$/u, '');
+  const rootSessionKey = rootTurn.session.key.replace(/#actor:.+$/u, '');
   const sessionKey = `${rootSessionKey}#actor:${actor}`;
   const trace = options.tracing?.open({ turnId, sessionKey, principal: {
     subjectId: rootTurn.principal.subjectId,
     ...(rootTurn.principal.displayName ? { displayName: rootTurn.principal.displayName } : {}),
     roles: rootTurn.principal.roles,
   } });
-  const entryActor = agent.name === options.directory.entry.name;
+  const isEphemeralWorker = actor.includes('#');
+  const isEntryActor = !isEphemeralWorker && agent.name === options.directory.entry.name;
   // The entry actor continues the root turn (its binding and routed specialist): no key of its own.
-  const modelKey: SubAgentModelKey | undefined = entryActor ? undefined : Object.freeze({
+  const modelKey: SubAgentModelKey | undefined = isEntryActor ? undefined : Object.freeze({
     name: agent.name,
     ...(agent.qualifiedName ? { qualifiedName: agent.qualifiedName } : {}),
     ...(agent.bareNameShared ? { bareNameShared: true } : {}),
@@ -239,7 +242,7 @@ async function runActorTurn(
   }
   try {
     return await runActorTurnWithModel(options, {
-      actor, batch, signal: lifecycleSignal, background, agent, mail, harness, remainingCalls, turnId, sessionKey, trace, models,
+      actor, isEphemeralWorker, isEntryActor, batch, signal: lifecycleSignal, background, agent, mail, harness, remainingCalls, turnId, sessionKey, trace, models,
       ...(runOptions?.preface ? { preface: runOptions.preface } : {}),
       ...(runOptions?.delegatedReads ? { delegatedReads: runOptions.delegatedReads } : {}),
     });
@@ -252,6 +255,8 @@ async function runActorTurn(
 
 interface ActorTurnRun {
   readonly actor: ActorId;
+  readonly isEphemeralWorker: boolean;
+  readonly isEntryActor: boolean;
   readonly batch: readonly Mail[];
   readonly signal: AbortSignal;
   readonly background: boolean;
@@ -297,9 +302,9 @@ function recordModelSelection(trace: SubTurnTrace | undefined, models: ModelExec
 
 async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: ActorTurnRun): Promise<ActorTurnOutcome> {
   const { host, rootTurn } = options;
-  const { actor, batch, signal, agent, mail, harness, remainingCalls, turnId, sessionKey, trace, models } = run;
+  const { actor, isEphemeralWorker, isEntryActor, batch, signal, agent, mail, harness, remainingCalls, turnId, sessionKey, trace, models } = run;
   const model: ActorModelSelection | undefined = models
-    ? actorModelSelection(models, options.resolveModel(), agent.name === options.directory.entry.name)
+    ? actorModelSelection(models, options.resolveModel(), isEntryActor)
     : options.resolveModel();
   if (!model) {
     trace?.close({ status: 'failed', code: 'model_unavailable' });
@@ -339,10 +344,30 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
     ...projected.filter(tool => !collaborationNames.has(tool.name)),
     ...collaboration,
   ]);
+  const childSkills = Object.freeze(
+    options.capabilities.skills.filter(skill => !skill.agentName || skill.agentName === agent.name),
+  );
+  const taskRole = isEphemeralWorker && mail.body.kind === 'delegate'
+    ? mail.body.role?.trim()
+    : undefined;
+  const persistSession = isEphemeralWorker && mail.body.kind === 'delegate' && mail.body.persistSession === true;
 
   const rendered = renderMailBatch(batch, harness);
   const text = run.preface ? `${run.preface}\n\n${rendered}` : rendered;
-  const persona = actorPersona(agent.displayName || agent.name, agent.instructions, agent.name === options.directory.entry.name);
+  const basePersona = actorPersona(agent.displayName || agent.name, agent.instructions, isEntryActor);
+  const persona = taskRole
+    ? actorPersona(agent.displayName || agent.name, agent.instructions, isEntryActor, taskRole)
+    : basePersona;
+  const skillCatalog = childSkills.length > 0
+    ? renderSkillCatalog(childSkills.map(skill => ({
+        name: skillPromptName(skill, childSkills),
+        description: skill.description,
+        ...(skill.keywords?.length ? { keywords: skill.keywords } : {}),
+      })))
+    : undefined;
+  const capabilityTail = skillCatalog
+    ? `${SKILL_DISCLOSURE_PROMPT_HINT}\n\n${skillCatalog}`
+    : undefined;
   // Budget is enforced per model request and wallMs, not only by the iteration cap (invariant 2).
   const budgetStop = new AbortController();
   const allowance = harness.remaining(mail);
@@ -375,7 +400,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
     policy,
     capabilities: Object.freeze({
       tools: Object.freeze(childTools.map(tool => tool.name)),
-      skills: Object.freeze([]),
+      skills: Object.freeze(childSkills.map(skill => skill.name)),
     }),
     signal: turnSignal,
     hostProtectedPaths: rootTurn.hostProtectedPaths,
@@ -391,7 +416,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
     }),
   });
   const plan = createDeferredCapabilityPlan({
-    capabilities: Object.freeze({ ...options.capabilities, tools: childTools, skills: Object.freeze([]) }),
+    capabilities: Object.freeze({ ...options.capabilities, tools: childTools, skills: childSkills }),
     sessionSnapshot: structuredClone(EMPTY_DEFERRED_TOOL_SNAPSHOT),
     config: host.config,
     platform: rootTurn.origin.kind === 'im' ? rootTurn.origin.platform : undefined,
@@ -400,7 +425,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
   // Preserve external taint across actor turns via shared root provenance.
   const provenance = options.provenance ?? new TurnProvenance();
   const leakInspector = new OutboundLeakInspector({
-    promptTexts: [persona, options.bootstrapContext ?? ''],
+    promptTexts: [basePersona, options.bootstrapContext ?? ''],
   });
   const audit = (host as { readonly decisionEvents?: Partial<DecisionAuditSink> }).decisionEvents;
   const controlPlane = hostControlPlaneSource(host);
@@ -489,6 +514,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
       promptRuntime: {
         bootstrapContext: options.bootstrapContext?.trim() ?? '',
         contextFiles: options.contextFiles,
+        ...(capabilityTail ? { capabilityTail } : {}),
         agentNickname: host.activeBinding?.nickname,
         modelId: model.modelId,
         providerAlias: models?.chat.binding.account.id ?? host.getTurnExecution().binding.account.id,
@@ -503,7 +529,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
       toolCatalog: plan.catalog,
       ...(plan.toolDisplayNames ? { toolDisplayNames: plan.toolDisplayNames } : {}),
       toolLoading: 'deferred',
-      conversationPersistence: 'none',
+      conversationPersistence: persistSession ? 'session' : 'none',
       maxIterations,
       maxTotalIterations: Math.min(maxIterations, resolveToolBudget(host.config.toolBudget).maxSubagentTotalIterations),
       autoContinuation: false,
@@ -527,6 +553,9 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
       : turnSignal.aborted
         ? { status: 'cancelled', content: abortReason(turnSignal) }
         : { status: 'completed', content: reply || EMPTY_REPLY_NOTE, ...(reply ? { reply } : {}) };
+    if (persistSession && (outcome.status === 'completed' || outcome.status === 'budget_exceeded')) {
+      await result.projectConversation?.();
+    }
     // Actor turns record no `turn_end`: their reply is checked for an unbacked lookup claim here.
     if (outcome.status === 'completed' && result.reply.trim()) trace?.note({ kind: 'final_reply', text: result.reply });
   } catch (error) {
@@ -703,21 +732,21 @@ async function delegatedRootMedia(
   modelInput: readonly ModelInputModality[] | undefined,
   signal: AbortSignal,
 ): Promise<DelegatedMediaGrant> {
-  const { rootTurn, directory } = options;
+  const { rootTurn } = options;
   const requested = run.batch.some(requestsRootMedia);
   if (!requested) return noGrant();
   const media = rootTurn.input.media?.filter(item => item.kind !== 'audio');
   if (!media?.length) return noGrant('no_media');
-  if (run.agent.name === directory.entry.name) return noGrant('entry_agent');
+  if (run.isEntryActor) return noGrant('entry_agent');
   const state = delegatedMediaState(rootTurn);
-  if (state.attachedTo.has(run.agent.name)) return noGrant('already_attached');
+  const mediaTarget = run.isEphemeralWorker ? run.actor : run.agent.name;
+  if (state.attachedTo.has(mediaTarget)) return noGrant('already_attached');
   const input = new Set<ModelInputModality>(modelInput ?? ['text']);
   const wanted = (rootTurn.input.media ?? []).flatMap((item, index) =>
     item.kind !== 'audio' && input.has(item.kind) ? [{ item, index }] : []);
   if (!wanted.length) return noGrant('model_input');
   const skipped = new Set<DelegatedMediaSkipReason>(wanted.length < media.length ? ['model_input'] : []);
-  const agentName = run.agent.name;
-  state.attachedTo.add(agentName);
+  state.attachedTo.add(mediaTarget);
   const blocks: MediaContentBlock[] = [];
   let items = 0;
   let bytes = 0;
@@ -726,7 +755,7 @@ async function delegatedRootMedia(
   const release = (): void => {
     if (released) return;
     released = true;
-    state.attachedTo.delete(agentName);
+    state.attachedTo.delete(mediaTarget);
     state.items -= items;
     state.bytes -= bytes;
   };
@@ -797,9 +826,18 @@ function narrowNetwork(policy: Readonly<TurnPolicyContext>, authority: Authority
   return Object.freeze({ ...policy, network: Object.freeze({ ...policy.network, allowedDomains: Object.freeze(allowed) }) });
 }
 
-function actorPersona(name: string, instructions: string, entry: boolean): string {
+function actorPersona(name: string, instructions: string, entry: boolean, taskRole?: string): string {
+  const role = !entry && taskRole ? taskRole.trim() : '';
   return [
     instructions.trim() || GENERIC_PERSONA,
+    ...(role
+      ? [
+          '',
+          '[Task role for this delegation]',
+          role,
+          '[/Task role]',
+        ]
+      : []),
     '',
     `You are ${name}, collaborating with other agents on behalf of a human.`,
     'Your final message is returned to whoever asked you; make it a complete answer or report.',

@@ -121,6 +121,8 @@ function renderEntries(
  */
 export function toolIndexGroup(item: { readonly owner?: string; readonly mcpServer?: string; readonly fullTool: { readonly source?: string } }): string {
   if (item.mcpServer) return `mcp:${item.mcpServer}`;
+  const source = item.fullTool.source?.trim();
+  if (source === 'builtin:collaboration') return source;
   if (item.owner) {
     const trimmed = item.owner.trim();
     if (trimmed) {
@@ -129,7 +131,6 @@ export function toolIndexGroup(item: { readonly owner?: string; readonly mcpServ
     }
   }
   // Legacy catalogs carry semantic sources; entry paths are diagnostics, never domains.
-  const source = item.fullTool.source?.trim();
   if (source?.startsWith('plugin:')) return source.slice('plugin:'.length) || TOOL_INDEX_UNGROUPED;
   if (source?.startsWith('builtin:') || source?.startsWith('mcp:')) return source;
   return TOOL_INDEX_UNGROUPED;
