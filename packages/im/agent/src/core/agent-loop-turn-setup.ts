@@ -182,7 +182,8 @@ export async function prepareAgentLoopTurnSetup(
   const configuredSchema = host.config.outputSchema ?? 'segments';
   const messagePreset = configuredSchema === true || configuredSchema === 'segments';
   const imReply = messagePreset && input.turnContext.origin.kind === 'im'
-    && input.conversationPersistence !== 'none';
+    && input.conversationPersistence !== 'none'
+    && input.promptProfile.kind !== 'delegated';
   const replyPhases = imReply ? input.replyPhases : undefined;
   const initialReplyPhase = replyPhases?.open();
   const initialReplyRun = imReply && (initialReplyPhase?.stream ?? input.replyStream)

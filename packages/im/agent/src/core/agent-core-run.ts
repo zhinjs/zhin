@@ -487,7 +487,9 @@ export async function* runAgentLoopTextTurnRun(
               msg.role === 'user' && i === 0 && state.continuations === 0 ? effectiveUserMessageExtra : undefined
             ));
             if (persistentConversation) {
-              const messages = input.turnContext.origin.kind === 'im' ? stampAssistantHeaders(batch, input.turnContext.input?.contextState?.bot) : batch;
+              const messages = input.turnContext.origin.kind === 'im' && input.promptProfile.kind !== 'delegated'
+                ? stampAssistantHeaders(batch, input.turnContext.input?.contextState?.bot)
+                : batch;
               for (const [index, source] of batch.entries()) {
                 if (messages[index] === source) continue;
                 const copies = conversationProjectionCopies.get(source) ?? [];

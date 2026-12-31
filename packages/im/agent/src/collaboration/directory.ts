@@ -35,6 +35,11 @@ export interface CollaborationDirectoryInput {
 export type BuildCollaborationDirectoryInput = CollaborationDirectoryInput;
 
 const COLLABORATION_TOOLS: readonly string[] = Object.values(COLLABORATION_TOOL_NAMES);
+const SELF_WORKER_COLLAB_TOOLS: readonly string[] = [
+  COLLABORATION_TOOL_NAMES.boardRead,
+  COLLABORATION_TOOL_NAMES.boardWrite,
+  COLLABORATION_TOOL_NAMES.escalate,
+];
 const EGRESS = Object.freeze({ network: true, hosts: ALL });
 
 function normalizeDefaultBudget(raw?: AgentCollaborationBudget): Partial<BudgetAmounts> | undefined {
@@ -159,7 +164,7 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
     instructions: entry.instructions,
     ceiling: Object.freeze({
       agent: 'self',
-      tools: only(entryToolNames),
+      tools: only([...entryToolNames, ...SELF_WORKER_COLLAB_TOOLS]),
       contacts: only([]),
       maxTrust: 'master',
       egress: EGRESS,
