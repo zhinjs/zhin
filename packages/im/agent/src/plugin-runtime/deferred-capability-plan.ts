@@ -347,9 +347,16 @@ export function createDeferredCapabilityPlan(
       if (tool.source === COLLABORATION_TOOL_SOURCE) alwaysLoaded.add(tool.name);
     }
   } else if (pinMode === 'delegate') {
-    // Solo self-delegation only: pin `delegate` when delegation is active or requested, never all 9 tools.
+    // Solo self-delegation only: pin `delegate` when present; inside a solo self-worker turn
+    // (where `delegate` is stripped), pin `board_read` / `board_write` so long artifacts work cleanly.
+    const hasDelegate = publicCapabilities.some(
+      tool => tool.source === COLLABORATION_TOOL_SOURCE && tool.name === COLLABORATION_TOOL_NAMES.delegate,
+    );
     for (const tool of publicCapabilities) {
-      if (tool.source === COLLABORATION_TOOL_SOURCE && tool.name === COLLABORATION_TOOL_NAMES.delegate) {
+      if (tool.source !== COLLABORATION_TOOL_SOURCE) continue;
+      if (hasDelegate) {
+        if (tool.name === COLLABORATION_TOOL_NAMES.delegate) alwaysLoaded.add(tool.name);
+      } else if (tool.name === COLLABORATION_TOOL_NAMES.boardRead || tool.name === COLLABORATION_TOOL_NAMES.boardWrite) {
         alwaysLoaded.add(tool.name);
       }
     }

@@ -61,6 +61,8 @@ import {
   takeDelegatedMediaSkips,
   type DelegatedMediaSkipReason,
 } from './delegated-media-notice.js';
+import { renderSkillCatalog, skillPromptName } from '../skill/capability-catalog.js';
+import { SKILL_DISCLOSURE_PROMPT_HINT } from '../skill/progressive-disclosure.js';
 import type { FileRole } from '../security/file-role-policy.js';
 import { createTurnIngress, type TurnIngress, type TurnMedia, type TurnPolicyContext } from '../turn/turn-ingress.js';
 import type {
@@ -207,7 +209,7 @@ async function runActorTurn(
     options.engagementSignal,
   ]);
   const turnId = `${rootTurn.identity.turnId}:actor:${actor}:${mail.id}`;
-  const rootSessionKey = rootTurn.session.key.replace(/#actor:[^#]+$/u, '');
+  const rootSessionKey = rootTurn.session.key.replace(/#actor:.+$/u, '');
   const sessionKey = `${rootSessionKey}#actor:${actor}`;
   const trace = options.tracing?.open({ turnId, sessionKey, principal: {
     subjectId: rootTurn.principal.subjectId,
@@ -352,7 +354,20 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
 
   const rendered = renderMailBatch(batch, harness);
   const text = run.preface ? `${run.preface}\n\n${rendered}` : rendered;
-  const persona = actorPersona(agent.displayName || agent.name, agent.instructions, isEntryActor, taskRole);
+  const basePersona = actorPersona(agent.displayName || agent.name, agent.instructions, isEntryActor);
+  const persona = taskRole
+    ? actorPersona(agent.displayName || agent.name, agent.instructions, isEntryActor, taskRole)
+    : basePersona;
+  const skillCatalog = childSkills.length > 0
+    ? renderSkillCatalog(childSkills.map(skill => ({
+        name: skillPromptName(skill, childSkills),
+        description: skill.description,
+        ...(skill.keywords?.length ? { keywords: skill.keywords } : {}),
+      })))
+    : undefined;
+  const capabilityTail = skillCatalog
+    ? `${SKILL_DISCLOSURE_PROMPT_HINT}\n\n${skillCatalog}`
+    : undefined;
   // Budget is enforced per model request and wallMs, not only by the iteration cap (invariant 2).
   const budgetStop = new AbortController();
   const allowance = harness.remaining(mail);
@@ -410,7 +425,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
   // Preserve external taint across actor turns via shared root provenance.
   const provenance = options.provenance ?? new TurnProvenance();
   const leakInspector = new OutboundLeakInspector({
-    promptTexts: [persona, options.bootstrapContext ?? ''],
+    promptTexts: [basePersona, options.bootstrapContext ?? ''],
   });
   const audit = (host as { readonly decisionEvents?: Partial<DecisionAuditSink> }).decisionEvents;
   const controlPlane = hostControlPlaneSource(host);
@@ -499,6 +514,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
       promptRuntime: {
         bootstrapContext: options.bootstrapContext?.trim() ?? '',
         contextFiles: options.contextFiles,
+        ...(capabilityTail ? { capabilityTail } : {}),
         agentNickname: host.activeBinding?.nickname,
         modelId: model.modelId,
         providerAlias: models?.chat.binding.account.id ?? host.getTurnExecution().binding.account.id,

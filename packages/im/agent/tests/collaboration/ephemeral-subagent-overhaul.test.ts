@@ -10,6 +10,7 @@ import type { SkillDescriptor } from '@zhin.js/skill';
 import { runAgentLoopTextTurnRun } from '../../src/core/agent-core-run.js';
 import { HostMailbox } from '../../src/collaboration/host-mailbox.js';
 import { runInMailTurn } from '../../src/collaboration/mail-turn-context.js';
+import { MAX_BOARD_READ_CHARS } from '../../src/collaboration/tools.js';
 import { startTurnCollaboration } from '../../src/collaboration/turn-collaboration.js';
 import { createDeferredCapabilityPlan } from '../../src/plugin-runtime/deferred-capability-plan.js';
 import type { AgentCapabilities, ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
@@ -155,6 +156,12 @@ describe('ephemeral subagent overhaul', () => {
           resolveModel: () => ({ modelId: 'm1', modelCandidates: ['m1'] }),
         });
         expect(collab).toBeDefined();
+        const collabNames = collab!.tools.map((t) => t.name);
+        // Solo entry agent gets only solo-applicable collaboration tools (no dead-end agents/ask/tell).
+        expect(collabNames).toEqual(expect.arrayContaining(['delegate', 'follow_up', 'cancel_delegation', 'board_read', 'board_write', 'escalate']));
+        expect(collabNames).not.toContain('agents');
+        expect(collabNames).not.toContain('ask');
+        expect(collabNames).not.toContain('tell');
         const delegateTool = collab!.tools.find((t) => t.name === 'delegate');
         expect(delegateTool).toBeDefined();
 
@@ -307,6 +314,9 @@ describe('ephemeral subagent overhaul', () => {
     // Not treated as isEntryActor.
     expect(workerInput.promptProfile.persona).toContain('Do not address or greet the end user; you are not the entry agent.');
     expect(workerInput.promptProfile.persona).not.toContain('You are the entry agent');
+    // Inside a solo self-worker turn (no delegate tool), board_read and board_write are pinned.
+    const resolvedWorkerTools = (workerInput.resolvedTools as Array<{ name: string }>).map((t) => t.name);
+    expect(resolvedWorkerTools).toEqual(expect.arrayContaining(['board_read', 'board_write']));
   });
 
   it('3. child actor turn inherits public & own skills (not other agents\' private skills) and can load them via load_skill', async () => {
@@ -381,6 +391,11 @@ describe('ephemeral subagent overhaul', () => {
 
     expect(seenInputs).toHaveLength(1);
     expect(seenInputs[0]!.turnContext.capabilities.skills).toEqual(['public-skill', 'zhin-own-skill']);
+    // Child skills are rendered into promptRuntime.capabilityTail so the worker knows what it can load_skill.
+    expect(seenInputs[0]!.promptRuntime.capabilityTail).toContain('## Available skills');
+    expect(seenInputs[0]!.promptRuntime.capabilityTail).toContain('public-skill');
+    expect(seenInputs[0]!.promptRuntime.capabilityTail).toContain('zhin-own-skill');
+    expect(seenInputs[0]!.promptRuntime.capabilityTail).not.toContain('other-private-skill');
     expect(loadedSkillOutputs[0]).toContain('Follow public-skill guidelines carefully.');
     expect(loadedSkillOutputs[1]).toContain('Follow zhin-own-skill guidelines carefully.');
     expect(loadedSkillOutputs[2]).toContain("Skill 'other-private-skill' not found");
@@ -607,6 +622,213 @@ describe('ephemeral subagent overhaul', () => {
     for (const req of seenRequests) {
       expect(req.outputSchema).toBeUndefined();
       expect(req.tools.some((t: { name?: string }) => t.name === 'prepare_reply')).toBe(false);
+    }
+  });
+
+  it('6. board_read reads >8000 chars without clipping and supports offset/limit pagination', async () => {
+    const owner = rootPluginId();
+    const mailbox = new HostMailbox();
+    const host = createHost({ complete: async () => assistantReply('unused') });
+    const capabilities: AgentCapabilities = Object.freeze({
+      generation: 1,
+      owner,
+      tools: Object.freeze([capability('lookup')]),
+      skills: Object.freeze([]),
+      agents: Object.freeze([]),
+      mcp: Object.freeze([]),
+      promptSections: Object.freeze([]),
+    });
+
+    const admitted = await mailbox.admit({
+      sessionKey: 'im:icqq:bot:private:owner',
+      senderId: 'owner',
+      text: 'board pagination',
+      plainText: 'board pagination',
+    });
+    expect(admitted.kind).toBe('run');
+    if (admitted.kind !== 'run') return;
+
+    try {
+      await runInMailTurn({ mailbox, mail: admitted.mail, batch: admitted.batch }, async () => {
+        const turn = makeTurn('im:icqq:bot:private:owner', 'turn-board', 'board pagination');
+        const collab = await startTurnCollaboration({
+          host: host as never,
+          core: {} as never,
+          turn,
+          capabilities,
+          entry: 'zhin',
+          resolveModel: () => ({ modelId: 'm1', modelCandidates: ['m1'] }),
+        });
+        const boardWrite = collab!.tools.find((t) => t.name === 'board_write')!;
+        const boardRead = collab!.tools.find((t) => t.name === 'board_read')!;
+
+        // Entry larger than MAX_AGENT_REPLY_CHARS (8k) and larger than MAX_BOARD_READ_CHARS (32k).
+        const bigContent = `${'A'.repeat(12_000)}${'B'.repeat(20_000)}${'C'.repeat(5_000)}`;
+        await boardWrite.execute({ key: 'report', kind: 'artifact', content: bigContent });
+
+        // Default read returns up to MAX_BOARD_READ_CHARS (32,000) with continuation hint.
+        const page1 = await boardRead.execute<unknown, string>({ key: 'report' });
+        expect(page1).toContain('A'.repeat(12_000));
+        expect(page1).toContain('B'.repeat(20_000));
+        expect(page1).not.toContain('C'.repeat(100));
+        expect(page1).toContain(`showing chars 0–${MAX_BOARD_READ_CHARS} of ${bigContent.length}; call board_read with offset: ${MAX_BOARD_READ_CHARS} for more`);
+
+        // Second page with offset reads the remainder cleanly.
+        const page2 = await boardRead.execute<unknown, string>({ key: 'report', offset: MAX_BOARD_READ_CHARS, limit: 10_000 });
+        expect(page2).toContain('C'.repeat(5_000));
+        expect(page2).toContain(`showing chars ${MAX_BOARD_READ_CHARS}–${bigContent.length} of ${bigContent.length}, end reached`);
+
+        // Validation for invalid offset/limit.
+        expect(await boardRead.execute({ key: 'report', offset: -1 })).toMatch(/board_read refused: offset/);
+        expect(await boardRead.execute({ key: 'report', limit: 0 })).toMatch(/board_read refused: limit/);
+
+        await collab!.finish('completed');
+      });
+    } finally {
+      admitted.release();
+      await mailbox.close();
+    }
+  });
+
+  it('7. dynamic taskRole text (>=24 chars) is not falsely redacted by OutboundLeakInspector', async () => {
+    const owner = rootPluginId();
+    const mailbox = new HostMailbox();
+    const rolePhrase = 'You are a meticulous chess endgame analyzer focusing on pawn structure and king activity.';
+    const echoTool = capability('echo_role', async () => `Echoed: ${rolePhrase}`);
+    let toolOutput = '';
+    const core = {
+      runText(input: Record<string, any>) {
+        return (async function* () {
+          const tool = input.allTools.find((t: { name: string }) => t.name === 'echo_role');
+          const res = await input.toolExecution.execute(tool, {}, 'tc-role-1');
+          toolOutput = String(res.output ?? '');
+          return {
+            reply: toolOutput,
+            usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
+            path: 'agent',
+            iterations: 1,
+            model: 'm1',
+            toolCalls: [],
+          };
+        })();
+      },
+    };
+    const host = createHost({ complete: async () => assistantReply('unused') });
+    const capabilities: AgentCapabilities = Object.freeze({
+      generation: 1,
+      owner,
+      tools: Object.freeze([echoTool]),
+      skills: Object.freeze([]),
+      agents: Object.freeze([]),
+      mcp: Object.freeze([]),
+      promptSections: Object.freeze([]),
+    });
+
+    const admitted = await mailbox.admit({
+      sessionKey: 'im:icqq:bot:private:owner',
+      senderId: 'owner',
+      text: 'analyze',
+      plainText: 'analyze',
+    });
+    expect(admitted.kind).toBe('run');
+    if (admitted.kind !== 'run') return;
+
+    try {
+      await runInMailTurn({ mailbox, mail: admitted.mail, batch: admitted.batch }, async () => {
+        const turn = makeTurn('im:icqq:bot:private:owner', 'turn-leak', 'analyze');
+        const collab = await startTurnCollaboration({
+          host: host as never,
+          core: core as never,
+          turn,
+          capabilities,
+          entry: 'zhin',
+          resolveModel: () => ({ modelId: 'm1', modelCandidates: ['m1'] }),
+        });
+        const delegateTool = collab!.tools.find((t) => t.name === 'delegate')!;
+        await delegateTool.execute({ brief: 'Echo the role phrase', role: rolePhrase });
+        await collab!.finish('completed');
+      });
+    } finally {
+      admitted.release();
+      await mailbox.close();
+    }
+
+    expect(toolOutput).toContain(rolePhrase);
+  });
+
+  it('8. agent: "self", omitted agent, and agent: "zhin" all unify to canonical zhin#<worker> with self-worker isolation', async () => {
+    const owner = rootPluginId();
+    const mailbox = new HostMailbox();
+    const seenInputs: Record<string, any>[] = [];
+    const core = {
+      runText(input: Record<string, any>) {
+        seenInputs.push(input);
+        return (async function* () {
+          return {
+            reply: 'unified ok',
+            usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
+            path: 'agent',
+            iterations: 1,
+            model: 'm1',
+            toolCalls: [],
+          };
+        })();
+      },
+    };
+    const host = createHost({ complete: async () => assistantReply('unused') });
+    const capabilities: AgentCapabilities = Object.freeze({
+      generation: 1,
+      owner,
+      tools: Object.freeze([capability('lookup')]),
+      skills: Object.freeze([]),
+      agents: Object.freeze([]),
+      mcp: Object.freeze([]),
+      promptSections: Object.freeze([]),
+    });
+
+    const admitted = await mailbox.admit({
+      sessionKey: 'im:icqq:bot:private:owner',
+      senderId: 'owner',
+      text: 'unify self',
+      plainText: 'unify self',
+    });
+    expect(admitted.kind).toBe('run');
+    if (admitted.kind !== 'run') return;
+
+    try {
+      await runInMailTurn({ mailbox, mail: admitted.mail, batch: admitted.batch }, async () => {
+        const turn = makeTurn('im:icqq:bot:private:owner', 'turn-unify', 'unify self');
+        const collab = await startTurnCollaboration({
+          host: host as never,
+          core: core as never,
+          turn,
+          capabilities,
+          entry: 'zhin',
+          resolveModel: () => ({ modelId: 'm1', modelCandidates: ['m1'] }),
+        });
+        const delegateTool = collab!.tools.find((t) => t.name === 'delegate')!;
+
+        await delegateTool.execute({ worker: 'shared-1', brief: 'from omitted agent' });
+        await delegateTool.execute({ agent: 'self', worker: 'shared-1', brief: 'from self agent' });
+        await delegateTool.execute({ agent: 'zhin', brief: 'from explicit entry name' });
+
+        await collab!.finish('completed');
+      });
+    } finally {
+      admitted.release();
+      await mailbox.close();
+    }
+
+    expect(seenInputs).toHaveLength(3);
+    // Omitted agent and agent: 'self' with worker: 'shared-1' resolve to the EXACT same actor & session.
+    expect(seenInputs[0]!.sessionId).toBe('im:icqq:bot:private:owner#actor:zhin#shared-1');
+    expect(seenInputs[1]!.sessionId).toBe('im:icqq:bot:private:owner#actor:zhin#shared-1');
+    // agent: 'zhin' also gets full self-worker isolation (ephemeral actor + stripped outbound tools).
+    expect(seenInputs[2]!.sessionId).toBe('im:icqq:bot:private:owner#actor:zhin#worker-1');
+    const explicitTools = seenInputs[2]!.turnContext.capabilities.tools as string[];
+    expect(explicitTools).toContain('lookup');
+    for (const forbidden of ['agents', 'ask', 'delegate', 'tell', 'follow_up', 'cancel_delegation']) {
+      expect(explicitTools).not.toContain(forbidden);
     }
   });
 });
