@@ -1,5 +1,12 @@
 # @zhin.js/adapter-kook
 
+## 1.1.73
+
+### Patch Changes
+
+- Updated dependencies [af9b616]
+  - @zhin.js/http@1.9.9
+
 ## 1.1.72
 
 ### Patch Changes

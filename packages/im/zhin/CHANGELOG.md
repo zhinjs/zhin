@@ -1,5 +1,13 @@
 # zhin.js
 
+## 1.11.35
+
+### Patch Changes
+
+- af9b616: Console 文件页保存文件（`files:save`）后，回复会说明运行中的实例是否要重启才会用上这次修改（`restartRequired`），配置没通过校验时返回 `applicationError: 'invalid'`。实例以 `--watch` 监听对应范围、或改动不影响运行（例如只改注释、README）时不提示重启。
+- Updated dependencies [af9b616]
+  - @zhin.js/http@1.9.9
+
 ## 1.11.34
 
 ### Patch Changes
