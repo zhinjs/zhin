@@ -91,7 +91,7 @@ it('asks for a restart for files the instance loads at start', async () => {
 it('does not ask for a restart for files read on use, or never', async () => {
   const { save } = await instance();
   for (const path of ['SOUL.md', 'HEARTBEAT.md', 'README.md', 'tsconfig.json', 'knowledge/faq.md',
-    'skills/demo/references/a.md', 'skills/demo/references/data.json',
+    'agents/demo/knowledge/deep/faq.md', 'skills/demo/references/a.md', 'skills/demo/references/data.json',
     'skills/demo/scripts/run.mjs', 'agents/demo/skills/s/scripts/run.mjs', 'plugins/child/README.md', 'plugins/child/tests/a.test.ts', 'plugins/unused/plugin.js']) {
     expect(await save(path, '{}'), path).toEqual(unaffected);
   }
@@ -123,7 +123,7 @@ it('looks at the changed fields of package.json', async () => {
   expect(await save('package.json', manifest('fixture', { dependencies: { a: '1.0.0' } }))).toEqual(restart);
   // Compared with what the instance loaded, not with the previous save.
   expect(await save('package.json', manifest('fixture', { dependencies: { a: '1.0.0' }, scripts: {} }))).toEqual(restart);
-  expect(await save('package.json', '{')).toEqual(invalid);
+  for (const broken of ['{', 'null', '[]']) expect(await save('package.json', broken)).toEqual(invalid);
   expect(await save('package.json', manifest('fixture'))).toEqual(unaffected);
   expect(await save('plugins/child/package.json', manifest('child', { version: '2.0.0' }))).toEqual(restart);
 });
@@ -132,6 +132,8 @@ it('leaves watched files to the watcher, per scope', async () => {
   const changed = CONFIG.replace('菜单', 'help');
   const config = await instance(['config']);
   expect(await config.save('zhin.config.yml', changed)).toEqual(unaffected);
+  // The watcher cannot load it either.
+  expect(await config.save('zhin.config.yml', 'plugins: [\n')).toEqual(invalid);
   expect(await config.save('plugin.js', '// x')).toEqual(restart);
   const source = await instance(['source']);
   expect(await source.save('plugin.js', '// x')).toEqual(unaffected);

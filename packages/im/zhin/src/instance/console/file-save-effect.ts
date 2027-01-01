@@ -93,7 +93,7 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
     await save();
     if (!loadedManifests.has(file)) loadedManifests.set(file, before);
     const after = readManifest(file);
-    if (after === undefined) return INVALID;
+    if (asRecord(after) === undefined) return INVALID;
     const extra = runtime.sourceOwnership.isChildPluginManifest(file) ? PLUGIN_PACKAGE_RUNTIME_MANIFEST_FIELDS : [];
     return changedManifestFields(loadedManifests.get(file), after).some(field => isRuntimeManifestField(field, extra)) ? RESTART : UNAFFECTED;
   }
@@ -101,8 +101,11 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
   return async (filePath, save) => {
     const file = resolve(projectRoot, filePath);
     if (runtime.isConfigurationSource(file)) {
-      if (!options.watch.includes('config')) return saveConfiguration(save);
-    } else if (!options.watch.includes('source') && (
+      const effect = await saveConfiguration(save);
+      // The watcher reloads (or restarts) for a valid change; an invalid one leaves the old configuration running.
+      return effect === undefined || effect.applicationError || !options.watch.includes('config') ? effect : UNAFFECTED;
+    }
+    if (!options.watch.includes('source') && (
       (options.agent === true && isBotInstructionFile(projectRoot, file)) || isLoadedSource(projectRoot, file, runtime.sourceOwnership))) {
       if (basename(file) === 'package.json') return saveManifest(file, save);
       await save();
@@ -138,7 +141,8 @@ function isLoadedSource(
   const name = basename(file);
   const parts = relative(packageRoot, file).split(sep);
   // Agent packages are read whole at load: agent.json, Markdown, workflows/ and knowledge/.
-  if (parts[0] === 'agents' && (parts.length === 3 || parts[2] === 'workflows' || parts[2] === 'knowledge')) return true;
+  if (parts[0] === 'agents' && (parts.length === 3
+    || (parts.length === 4 && (parts[2] === 'workflows' || parts[2] === 'knowledge')))) return true;
   // Of a Skill only SKILL.md and its private tools are loaded; references and scripts are read on use.
   const skill = parts[0] === 'skills' ? parts.slice(2) : parts[0] === 'agents' && parts[2] === 'skills' ? parts.slice(4) : undefined;
   if (skill && skill[0] !== 'tools') return skill.length === 1 && name === 'SKILL.md';
