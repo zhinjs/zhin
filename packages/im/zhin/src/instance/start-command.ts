@@ -667,7 +667,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     snapshots: host.runtime.snapshots,
     onRestart: () => requestProcessRestart('console'),
     observeFileSave: createProjectFileSaveObserver({
-      projectRoot: options.root, watch: parsed.once ? [] : parsed.watch, readConfig: () => config.read(), runtime: host.runtime,
+      projectRoot: options.root, watch: parsed.once ? [] : parsed.watch, agent: agentHost !== undefined,
+      readConfig: () => config.read(), runtime: host.runtime,
     }),
     consoleIam: consoleIamService,
     featureStores: featureHost.stores,

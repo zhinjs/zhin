@@ -16,7 +16,7 @@ const manifest = (name: string, extra: object = {}) => JSON.stringify({ name, ty
   zhin: { protocol: 1, type: 'plugin', entry: './plugin.js', features: [] } });
 
 /** A running instance over a real project directory; `save` is what the Console's `files:save` runs. */
-async function instance(watch: readonly RuntimeWatchScope[] = []) {
+async function instance(watch: readonly RuntimeWatchScope[] = [], extra: { agent?: boolean; configCheckTimeoutMs?: number } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'zhin-file-save-')));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const files: Record<string, string> = {
@@ -41,7 +41,7 @@ async function instance(watch: readonly RuntimeWatchScope[] = []) {
   const host = new RootHost({ projectRoot: root, modules, config, watch });
   cleanups.push(() => host.stop());
   await host.start();
-  const observe = createProjectFileSaveObserver({ projectRoot: root, watch, readConfig: () => config.read(), runtime: host.runtime });
+  const observe = createProjectFileSaveObserver({ projectRoot: root, watch, readConfig: () => config.read(), runtime: host.runtime, ...extra });
   const save = (path: string, content: string) => observe(path, () => saveProjectFile(root, path, content));
   return { root, host, save };
 }
@@ -83,24 +83,48 @@ it('ignores a configuration file the instance does not use', async () => {
 it('asks for a restart for files the instance loads at start', async () => {
   const { save } = await instance();
   for (const path of ['plugin.js', 'plugins/child/plugin.js', 'plugins/child/src/helper.ts', 'commands/hello/index.ts',
-    'schema.json', 'skills/demo/SKILL.md', 'agents/demo/AGENTS.md', 'agents/demo/agent.json', 'agents/demo/knowledge/faq.md']) {
+    'schema.json', 'skills/demo/SKILL.md', 'skills/demo/tools/run/index.ts', 'agents/demo/skills/s/SKILL.md', 'agents/demo/AGENTS.md', 'agents/demo/agent.json', 'agents/demo/knowledge/faq.md']) {
     expect(await save(path, path.endsWith('.json') ? '{}' : '// x'), path).toEqual(restart);
   }
 });
 
 it('does not ask for a restart for files read on use, or never', async () => {
   const { save } = await instance();
-  for (const path of ['AGENTS.md', 'BOT.md', 'SOUL.md', 'TOOLS.md', 'HEARTBEAT.md', 'README.md', 'tsconfig.json', 'knowledge/faq.md',
-    'skills/demo/references/a.md', 'plugins/child/README.md', 'plugins/child/tests/a.test.ts', 'plugins/unused/plugin.js']) {
+  for (const path of ['SOUL.md', 'HEARTBEAT.md', 'README.md', 'tsconfig.json', 'knowledge/faq.md',
+    'skills/demo/references/a.md', 'skills/demo/references/data.json',
+    'skills/demo/scripts/run.mjs', 'agents/demo/skills/s/scripts/run.mjs', 'plugins/child/README.md', 'plugins/child/tests/a.test.ts', 'plugins/unused/plugin.js']) {
     expect(await save(path, '{}'), path).toEqual(unaffected);
   }
+});
+
+it('asks for a restart for the instructions a running bot keeps from its start', async () => {
+  const { save } = await instance([], { agent: true });
+  for (const path of ['SOUL.md', 'TOOLS.md', 'AGENTS.md', 'BOT.md']) expect(await save(path, 'text'), path).toEqual(restart);
+  // BOT.md replaces AGENTS.md; HEARTBEAT.md is read when the heartbeat runs.
+  for (const path of ['AGENTS.md', 'HEARTBEAT.md', 'README.md']) expect(await save(path, 'text'), path).toEqual(unaffected);
+  const watched = await instance(['source'], { agent: true });
+  expect(await watched.save('SOUL.md', 'text')).toEqual(unaffected);
+});
+
+it('answers a written configuration without waiting for a busy Runtime', async () => {
+  const { root, host, save } = await instance([], { configCheckTimeoutMs: 20 });
+  let release!: () => void;
+  const busy = host.runtime.control(() => new Promise<void>(done => { release = done; }));
+  const changed = CONFIG.replace('菜单', 'help');
+  expect(await save('zhin.config.yml', changed)).toBeUndefined();
+  expect(await readFile(join(root, 'zhin.config.yml'), 'utf8')).toBe(changed);
+  release();
+  await busy;
 });
 
 it('looks at the changed fields of package.json', async () => {
   const { save } = await instance();
   expect(await save('package.json', manifest('fixture', { scripts: { dev: 'zhin dev' } }))).toEqual(unaffected);
   expect(await save('package.json', manifest('fixture', { dependencies: { a: '1.0.0' } }))).toEqual(restart);
+  // Compared with what the instance loaded, not with the previous save.
+  expect(await save('package.json', manifest('fixture', { dependencies: { a: '1.0.0' }, scripts: {} }))).toEqual(restart);
   expect(await save('package.json', '{')).toEqual(invalid);
+  expect(await save('package.json', manifest('fixture'))).toEqual(unaffected);
   expect(await save('plugins/child/package.json', manifest('child', { version: '2.0.0' }))).toEqual(restart);
 });
 

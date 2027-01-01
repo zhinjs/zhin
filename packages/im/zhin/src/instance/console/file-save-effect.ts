@@ -17,16 +17,20 @@ import {
   type SourceOwnershipIndex,
 } from '@zhin.js/runtime';
 
-/** Saves a file and says what that did to the running instance. */
+/** Saves a file and says what that did to the running instance; `undefined` when that is not known (in time). */
 export type ProjectFileSaveObserver = (
   filePath: string,
   save: () => Promise<void>,
-) => Promise<RuntimeProjectFileSaveEffect>;
+) => Promise<RuntimeProjectFileSaveEffect | undefined>;
 
 export interface ProjectFileSaveObserverOptions {
   readonly projectRoot: string;
   /** What this instance watches: a change in a watched scope reloads (or restarts) on its own. */
   readonly watch: readonly RuntimeWatchScope[];
+  /** The Agent Host runs: it keeps the bot's root instruction files as they were at start. */
+  readonly agent?: boolean;
+  /** Longest wait for the check of a saved configuration (default {@link CONFIG_CHECK_TIMEOUT_MS}). */
+  readonly configCheckTimeoutMs?: number;
   readonly readConfig: () => Promise<ConfigDocumentSnapshot>;
   readonly runtime: {
     isConfigurationSource(source: string): boolean;
@@ -35,6 +39,12 @@ export interface ProjectFileSaveObserverOptions {
     readonly sourceOwnership: Pick<SourceOwnershipIndex, 'ownersForPath' | 'recordsFor' | 'isChildPluginManifest'>;
   };
 }
+
+/**
+ * The check waits for the Runtime's control queue, which a start or a long apply holds. The file is
+ * written by then, so the reply must not wait past the Console's own request timeout (10 s).
+ */
+const CONFIG_CHECK_TIMEOUT_MS = 3_000;
 
 const UNAFFECTED: RuntimeProjectFileSaveEffect = Object.freeze({ restartRequired: false });
 const RESTART: RuntimeProjectFileSaveEffect = Object.freeze({ restartRequired: true });
@@ -45,6 +55,8 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
   const { projectRoot, runtime } = options;
   /** The configuration the instance runs, remembered while later saves move the file away from it. */
   let running: ConfigDocumentSnapshot | undefined;
+  /** Each `package.json` as it was before its first save here, i.e. as the instance loaded it. */
+  const loadedManifests = new Map<string, unknown>();
 
   const runningConfig = (candidate: ConfigDocumentSnapshot | undefined): ConfigDocumentSnapshot | undefined => {
     const revision = runtime.configurationApplication.sourceRevision;
@@ -52,9 +64,18 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
     return running?.revision === revision ? running : undefined;
   };
 
-  async function saveConfiguration(save: () => Promise<void>): Promise<RuntimeProjectFileSaveEffect> {
+  async function saveConfiguration(save: () => Promise<void>): Promise<RuntimeProjectFileSaveEffect | undefined> {
     runningConfig(await options.readConfig().catch(() => undefined));
     await save();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<undefined>(done => {
+      timer = setTimeout(() => done(undefined), options.configCheckTimeoutMs ?? CONFIG_CHECK_TIMEOUT_MS);
+    });
+    try { return await Promise.race([checkConfiguration(), timeout]); }
+    finally { clearTimeout(timer); }
+  }
+
+  async function checkConfiguration(): Promise<RuntimeProjectFileSaveEffect> {
     let saved: ConfigDocumentSnapshot;
     try {
       saved = await options.readConfig();
@@ -70,17 +91,19 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
   async function saveManifest(file: string, save: () => Promise<void>): Promise<RuntimeProjectFileSaveEffect> {
     const before = readManifest(file);
     await save();
+    if (!loadedManifests.has(file)) loadedManifests.set(file, before);
     const after = readManifest(file);
     if (after === undefined) return INVALID;
     const extra = runtime.sourceOwnership.isChildPluginManifest(file) ? PLUGIN_PACKAGE_RUNTIME_MANIFEST_FIELDS : [];
-    return changedManifestFields(before, after).some(field => isRuntimeManifestField(field, extra)) ? RESTART : UNAFFECTED;
+    return changedManifestFields(loadedManifests.get(file), after).some(field => isRuntimeManifestField(field, extra)) ? RESTART : UNAFFECTED;
   }
 
   return async (filePath, save) => {
     const file = resolve(projectRoot, filePath);
     if (runtime.isConfigurationSource(file)) {
       if (!options.watch.includes('config')) return saveConfiguration(save);
-    } else if (!options.watch.includes('source') && isLoadedSource(projectRoot, file, runtime.sourceOwnership)) {
+    } else if (!options.watch.includes('source') && (
+      (options.agent === true && isBotInstructionFile(projectRoot, file)) || isLoadedSource(projectRoot, file, runtime.sourceOwnership))) {
       if (basename(file) === 'package.json') return saveManifest(file, save);
       await save();
       return RESTART;
@@ -88,6 +111,14 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
     await save();
     return UNAFFECTED;
   };
+}
+
+/** Root Markdown the Agent Host reads at start; a non-empty `BOT.md` replaces `AGENTS.md`. */
+function isBotInstructionFile(projectRoot: string, file: string): boolean {
+  if (dirname(file) !== resolve(projectRoot)) return false;
+  const name = basename(file);
+  if (name !== 'AGENTS.md') return name === 'SOUL.md' || name === 'TOOLS.md' || name === 'BOT.md';
+  try { return !readFileSync(join(projectRoot, 'BOT.md'), 'utf8').trim(); } catch { return true; }
 }
 
 const MODULE_EXTENSIONS = new Set(['.cjs', '.cts', '.js', '.json', '.jsx', '.mjs', '.mts', '.ts', '.tsx']);
@@ -108,8 +139,9 @@ function isLoadedSource(
   const parts = relative(packageRoot, file).split(sep);
   // Agent packages are read whole at load: agent.json, Markdown, workflows/ and knowledge/.
   if (parts[0] === 'agents' && (parts.length === 3 || parts[2] === 'workflows' || parts[2] === 'knowledge')) return true;
-  // A Skill's other Markdown (references) is read when the Skill is used.
-  if (name === 'SKILL.md') return parts.includes('skills');
+  // Of a Skill only SKILL.md and its private tools are loaded; references and scripts are read on use.
+  const skill = parts[0] === 'skills' ? parts.slice(2) : parts[0] === 'agents' && parts[2] === 'skills' ? parts.slice(4) : undefined;
+  if (skill && skill[0] !== 'tools') return skill.length === 1 && name === 'SKILL.md';
   if (!MODULE_EXTENSIONS.has(extname(name))) return false;
   // At the root only the entry, schema.json and package.json are loaded; those have ownership records.
   if (parts.length === 1 && extname(name) === '.json') return name === 'package.json' || name === 'schema.json';
