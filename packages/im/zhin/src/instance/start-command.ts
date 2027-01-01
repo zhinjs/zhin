@@ -78,6 +78,7 @@ import {
   startRuntimeFailureSync,
   syncRuntimeFailures,
   readScheduleJobLabels,
+  createProjectFileSaveObserver,
 } from './console/module.js';
 import { DEFAULT_HTTP_PORT, installHttpHost, resolveHttpConfig } from '@zhin.js/http';
 import { createDatabaseHost, installDatabaseHost, resolveDatabaseConfig } from '@zhin.js/core/runtime';
@@ -665,6 +666,10 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     snapshot: () => host.runtime.snapshot,
     snapshots: host.runtime.snapshots,
     onRestart: () => requestProcessRestart('console'),
+    observeFileSave: createProjectFileSaveObserver({
+      projectRoot: options.root, watch: parsed.once ? [] : parsed.watch, agent: agentHost !== undefined,
+      readConfig: () => config.read(), runtime: host.runtime,
+    }),
     consoleIam: consoleIamService,
     featureStores: featureHost.stores,
     ...(agentHost ? { agentInsights: agentHost } : {}),

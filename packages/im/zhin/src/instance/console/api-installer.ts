@@ -36,6 +36,8 @@ export interface ConsoleControlPlaneOptions {
   readonly snapshots?: SnapshotReader;
   readonly scheduleHost?: unknown;
   readonly onRestart?: () => void;
+  /** Says what a `files:save` did to the running instance; without it the reply only confirms the write. */
+  readonly observeFileSave?: import('./file-save-effect.js').ProjectFileSaveObserver;
   readonly pluginLifecycleFile?: string;
   readonly pluginLifecycleStore: PluginLifecycleStore;
   readonly eventHub?: ConsoleEventHub;
@@ -97,6 +99,7 @@ export function startConsoleControlPlane(options: StartConsoleControlPlaneOption
       apiBase,
       im: options.im,
       onRestart: options.onRestart,
+      ...(options.observeFileSave ? { observeFileSave: options.observeFileSave } : {}),
       pluginManagementActivity: options.pluginManagementActivity,
       databaseHost: options.databaseHost,
       snapshot: options.snapshot,
