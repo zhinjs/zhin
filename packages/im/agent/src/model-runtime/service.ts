@@ -42,11 +42,11 @@ export const MAX_DELEGATION_RETENTION_MS = 30 * 60_000;
  */
 export function selectLanguagePurpose(
   graph: InferenceOperationScope['graph'],
-  input: Readonly<{ bindingName?: string; agent?: SubAgentModelKey }>,
+  input: Readonly<{ bindingName?: string; agent?: SubAgentModelKey; delegated?: boolean }>,
   bindingNames: ReadonlySet<string>,
-): 'chat' | `agent:${string}` {
+): 'chat' | 'delegate' | `agent:${string}` {
   const agent = input.agent;
-  if (agent && agent.name !== 'zhin') {
+  if (agent && agent.name !== 'zhin' && agent.name !== 'self') {
     const agents = graph.purposes.agents ?? {};
     const configured = new Set(Object.keys(agents).filter(key => Boolean(agents[key])));
     const effect = subAgentPurposeEffect(configured, agent, bindingNames);
@@ -62,9 +62,10 @@ export function selectLanguagePurpose(
         : `sub-agent ${agent.name}: purposes.agents.${effect.key} is ambiguous (several sub-agents share the name); `
           + `key it by the qualified name${qualified ? ` (${qualified})` : ''}; ${fallback}`);
     }
-    // Without a usable key of its own: a sub-agent (no binding name) runs on chat; a turn routed to a
-    // specialist keeps its binding's purpose.
+    // Without a usable key of its own: a sub-agent (no binding name) runs on delegate (when delegated)
+    // or chat; a turn routed to a specialist keeps its binding's purpose.
   }
+  if (input.delegated && graph.purposes.defaults.delegate) return 'delegate';
   return !input.bindingName || input.bindingName === 'zhin' ? 'chat' : `agent:${input.bindingName}`;
 }
 
@@ -194,11 +195,13 @@ export class ModelRuntimeService {
               const child: Promise<ModelExecutionScope> = this.#acquire({ lease: retained, snapshots: input.snapshots,
                 context: { ...context, operationId: childInput.operationId, sessionKey: childInput.sessionKey,
                   ...(childInput.epoch !== undefined ? { epoch: childInput.epoch } : {}) },
-                // A child without a sub-agent continues the root turn (the entry actor's aggregation turn):
-                // it keeps the root's binding and routed specialist, so the root's purpose, not `chat`.
+                // A child without a sub-agent continues the root turn (the entry actor's aggregation turn,
+                // or an ephemeral self-worker of the entry binding): it keeps the root's binding and
+                // routed specialist, so non-zhin bindings keep `agent:<binding>` when `defaults.delegate` is unset.
                 bindingName: childInput.bindingName ?? (childInput.agent ? undefined : input.bindingName),
                 ...((childInput.agent ?? (childInput.bindingName ? undefined : input.agent))
                   ? { agent: childInput.agent ?? input.agent } : {}),
+                ...(childInput.delegated ? { delegated: true } : {}),
                 signal: childInput.signal, inferenceSnapshot: scope.snapshot,
               }, true).then(acquired => {
                 let childRelease: Promise<void> | undefined;

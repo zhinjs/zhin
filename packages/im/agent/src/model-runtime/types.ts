@@ -75,17 +75,20 @@ export interface ModelDelegationAuthority {
     bindingName?: string;
     /**
      * Sub-agent: selects its `agent:<key>` purpose when one is configured,
-     * otherwise the chat purpose (#1250 agent-purpose-binding-ignored).
+     * otherwise `delegate` (when `delegated` is true and configured) or the chat purpose
+     * (#1250 agent-purpose-binding-ignored).
      */
     agent?: SubAgentModelKey;
+    /** Ephemeral `delegate` worker turn: selects `purposes.delegate` when no sub-agent purpose applies. */
+    delegated?: boolean;
     signal?: AbortSignal;
   }>): Promise<ModelExecutionScope>;
   release(): Promise<void>;
 }
 export interface ModelExecutionScope {
   readonly chat: ModelExecutionBundle;
-  /** Purpose `chat` was selected for (`chat` or `agent:<name>`). */
-  readonly purpose?: 'chat' | `agent:${string}`;
+  /** Purpose `chat` was selected for (`chat`, `delegate` or `agent:<name>`). */
+  readonly purpose?: 'chat' | 'delegate' | `agent:${string}`;
   readonly perception?: ModelExecutionCandidate;
   readonly perceptionFallbacks?: readonly ModelExecutionCandidate[];
   readonly summary?: ModelExecutionCandidate;
@@ -130,8 +133,10 @@ export interface ModelContextAcquireInput {
   readonly snapshots: SnapshotReader;
   readonly context: ProviderCallContext;
   readonly bindingName?: string;
-  /** See {@link ModelDelegationAuthority.acquire}: configured `agent:<key>` purpose, else chat. */
+  /** See {@link ModelDelegationAuthority.acquire}: configured `agent:<key>` purpose, else `delegate` / chat. */
   readonly agent?: SubAgentModelKey;
+  /** Ephemeral `delegate` worker turn: selects `purposes.delegate` when no sub-agent purpose applies. */
+  readonly delegated?: boolean;
   readonly signal?: AbortSignal;
 }
 /**

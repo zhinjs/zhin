@@ -146,14 +146,15 @@ function withFallbacks(raw: Record<string, unknown>, key: string, path: string):
   const fallbacks = fallbackChain(raw[`${key}Fallbacks`], primary, `${path}.${key}.fallbacks`);
   return { ...(primary !== undefined ? { [key]: primary } : {}), ...(fallbacks ? { [`${key}Fallbacks`]: fallbacks } : {}) };
 }
-function scoped(input: unknown, defaults = false, path = 'purposes'): ScopedModelSelection & { summary?: string; image?: string; ambient?: string } {
+function scoped(input: unknown, defaults = false, path = 'purposes'): ScopedModelSelection & { summary?: string; delegate?: string; image?: string; ambient?: string } {
   const raw = object(input);
   fields(raw, defaults
-    ? ['chat', 'chatFallbacks', 'perception', 'summary', 'summaryFallbacks', 'image', 'ambient', 'ambientFallbacks']
+    ? ['chat', 'chatFallbacks', 'perception', 'summary', 'summaryFallbacks', 'delegate', 'delegateFallbacks', 'image', 'ambient', 'ambientFallbacks']
     : ['chat', 'chatFallbacks', 'perception']);
   return Object.freeze({ ...withFallbacks(raw, 'chat', path),
     ...(raw.perception !== undefined ? { perception: perception(raw.perception) } : {}),
     ...(defaults ? withFallbacks(raw, 'summary', path) : {}),
+    ...(defaults ? withFallbacks(raw, 'delegate', path) : {}),
     ...(defaults ? withFallbacks(raw, 'ambient', path) : {}), ...(raw.image !== undefined ? { image: text(raw.image) } : {}) });
 }
 function decision(input: unknown): DecisionPurposePolicy {
@@ -257,6 +258,7 @@ export function normalizeProviderGraph(input: unknown): ProviderGraph {
   const defaults = graph.purposes.defaults;
   checkScoped(defaults, 'purposes');
   check(defaults.summary, 'language', 'purposes.summary'); chain(defaults.summaryFallbacks, 'purposes.summary.fallbacks');
+  check(defaults.delegate, 'language', 'purposes.delegate'); chain(defaults.delegateFallbacks, 'purposes.delegate.fallbacks');
   check(defaults.ambient, 'language', 'purposes.ambient'); chain(defaults.ambientFallbacks, 'purposes.ambient.fallbacks');
   // ADR 0066 D1.6: the interjection judge takes language or decision Profiles, never image ones.
   const judge = (id: string | undefined, path: string): void => {

@@ -212,4 +212,83 @@ describe('#1250 actor turns run on their own delegated model operations', () => 
     ])).resolves.toBe('closed');
     expect(() => delegation.acquire({ operationId: 'late', sessionKey: 's' })).toThrow(/invalid-context/u);
   });
+
+  it('routes ephemeral delegate workers to purposes.delegate with sub-agent precedence and preserves non-zhin binding fallback', async () => {
+    const f = modelRuntimeFixture({ bindingNames: ['support'] });
+    const graph = f.graph;
+    f.update({
+      ...graph,
+      profiles: {
+        ...graph.profiles,
+        deleg: { ...graph.profiles.text, id: 'deleg' },
+        agentProf: { ...graph.profiles.text, id: 'agentProf' },
+        supportProf: { ...graph.profiles.text, id: 'supportProf' },
+        adapterProf: { ...graph.profiles.text, id: 'adapterProf' },
+      },
+      purposes: {
+        ...graph.purposes,
+        defaults: { ...graph.purposes.defaults, delegate: 'deleg' },
+        agents: { researcher: 'agentProf', support: 'supportProf', self: 'agentProf' },
+        adapters: { sandbox: { chat: 'adapterProf' } },
+      },
+    });
+    const root = await f.acquire({ adapterKey: 'sandbox' });
+    expect([root.chat.binding.profile.id, root.purpose]).toEqual(['adapterProf', 'chat']);
+    const delegation = root.retainDelegation();
+
+    // Ephemeral self-worker uses purposes.delegate (wins over adapter chat override).
+    const selfWorker = await delegation.acquire({ operationId: 'w1', sessionKey: 's#actor:zhin#w1', delegated: true });
+    expect([selfWorker.chat.binding.profile.id, selfWorker.purpose, selfWorker.chat.binding.source])
+      .toEqual(['deleg', 'delegate', { level: 'default', purpose: 'delegate' }]);
+
+    // Named sub-agent worker: configured purposes.agents.researcher wins over purposes.delegate.
+    const namedWorker = await delegation.acquire({
+      operationId: 'w2', sessionKey: 's#actor:researcher#w1', agent: { name: 'researcher' }, delegated: true,
+    });
+    expect([namedWorker.chat.binding.profile.id, namedWorker.purpose]).toEqual(['agentProf', 'agent:researcher']);
+
+    // Unconfigured named sub-agent worker falls back to purposes.delegate.
+    const unconfiguredWorker = await delegation.acquire({
+      operationId: 'w3', sessionKey: 's#actor:planner#w1', agent: { name: 'planner' }, delegated: true,
+    });
+    expect([unconfiguredWorker.chat.binding.profile.id, unconfiguredWorker.purpose]).toEqual(['deleg', 'delegate']);
+
+    // Non-delegated ask to unconfigured sub-agent still uses scoped chat (not delegate).
+    const askSubagent = await delegation.acquire({
+      operationId: 'a1', sessionKey: 's#actor:planner', agent: { name: 'planner' },
+    });
+    expect([askSubagent.chat.binding.profile.id, askSubagent.purpose]).toEqual(['adapterProf', 'chat']);
+
+    // `agent: { name: 'self' }` never resolves to `purposes.agents.self`.
+    const explicitSelf = await delegation.acquire({
+      operationId: 'w4', sessionKey: 's#actor:self#w1', agent: { name: 'self' }, delegated: true,
+    });
+    expect([explicitSelf.chat.binding.profile.id, explicitSelf.purpose]).toEqual(['deleg', 'delegate']);
+
+    await delegation.release();
+    await root.release();
+
+    // Non-zhin binding (`support`): uses purposes.delegate when configured.
+    const supportRoot = await f.acquire({}, 'support');
+    const supportDelegation = supportRoot.retainDelegation();
+    const supportWorkerWithDelegate = await supportDelegation.acquire({
+      operationId: 'sw1', sessionKey: 's#actor:support#w1', delegated: true,
+    });
+    expect([supportWorkerWithDelegate.chat.binding.profile.id, supportWorkerWithDelegate.purpose]).toEqual(['deleg', 'delegate']);
+    await supportDelegation.release();
+    await supportRoot.release();
+
+    // When purposes.delegate is unset, non-zhin binding self-worker keeps `agent:support` fallback!
+    const withoutDelegate = f.graph;
+    const { delegate: _removed, ...restDefaults } = withoutDelegate.purposes.defaults;
+    f.update({ ...withoutDelegate, purposes: { ...withoutDelegate.purposes, defaults: restDefaults } });
+    const supportRoot2 = await f.acquire({}, 'support');
+    const supportDelegation2 = supportRoot2.retainDelegation();
+    const supportWorkerFallback = await supportDelegation2.acquire({
+      operationId: 'sw2', sessionKey: 's#actor:support#w1', delegated: true,
+    });
+    expect([supportWorkerFallback.chat.binding.profile.id, supportWorkerFallback.purpose]).toEqual(['supportProf', 'agent:support']);
+    await supportDelegation2.release();
+    await supportRoot2.release();
+  });
 });

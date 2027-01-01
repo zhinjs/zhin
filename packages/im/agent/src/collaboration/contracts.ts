@@ -28,6 +28,8 @@ export interface ActorModelSource {
   acquire(input: Readonly<{
     /** Sub-agent purpose key; omitted for the entry actor, which keeps the root turn's purpose. */
     agent?: SubAgentModelKey;
+    /** Ephemeral `delegate` worker turn: uses `purposes.delegate` when no sub-agent purpose applies. */
+    delegated?: boolean;
     operationId: string;
     sessionKey: string;
     signal: AbortSignal;

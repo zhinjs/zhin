@@ -25,6 +25,7 @@ const document = {
   purposes: {
     chat: { profile: 'free', fallbacks: ['cnb', 'deep'] },
     summary: { profile: 'free', fallbacks: ['deep'] },
+    delegate: { profile: 'cnb', fallbacks: ['deep'] },
     ambient: 'free',
     agents: { researcher: { profile: 'free', fallbacks: ['cnb'] } },
     adapters: { qq: { chat: { profile: 'free', fallbacks: ['deep'] } } },
@@ -50,6 +51,8 @@ describe('purpose fallbacks in the plan and graph (#1250)', () => {
     expect(purposes.defaults.chat).toBe(id('free'));
     expect(purposes.defaults.chatFallbacks).toEqual([id('cnb'), id('deep')]);
     expect(purposes.defaults.summaryFallbacks).toEqual([id('deep')]);
+    expect(purposes.defaults.delegate).toBe(id('cnb'));
+    expect(purposes.defaults.delegateFallbacks).toEqual([id('deep')]);
     // ADR 0066: `purposes.ambient: free` is the interjection judge `{ profile: free }`.
     expect(purposes.ambient).toEqual({ profile: id('free') });
     expect(purposes.defaults.ambient).toBeUndefined();
@@ -68,9 +71,11 @@ describe('purpose fallbacks in the plan and graph (#1250)', () => {
     expect(rewritten.graph.purposes.agentFallbacks).toBeUndefined();
     // Untouched purposes keep their chains.
     expect(rewritten.graph.purposes.defaults.summaryFallbacks).toEqual([id('deep')]);
-    const cleared = await reviewer(first.graph)({ version: 1, purposes: { summary: null, agents: { researcher: null } } }, first.bindings);
+    const cleared = await reviewer(first.graph)({ version: 1, purposes: { summary: null, delegate: null, agents: { researcher: null } } }, first.bindings);
     expect(cleared.graph.purposes.defaults.summary).toBeUndefined();
     expect(cleared.graph.purposes.defaults.summaryFallbacks).toBeUndefined();
+    expect(cleared.graph.purposes.defaults.delegate).toBeUndefined();
+    expect(cleared.graph.purposes.defaults.delegateFallbacks).toBeUndefined();
     expect(cleared.graph.purposes.agentFallbacks).toBeUndefined();
   });
 
@@ -119,6 +124,8 @@ describe('purpose fallbacks in the plan and graph (#1250)', () => {
     const graph = withChains();
     const changed = normalizeProviderGraph({ ...graph, purposes: { ...graph.purposes, defaults: { ...graph.purposes.defaults, chatFallbacks: ['d'] } } });
     expect(changedPurposeProfileIds(graph.purposes, changed.purposes)).toEqual(['d']);
+    const withDelegate = normalizeProviderGraph({ ...graph, purposes: { ...graph.purposes, defaults: { ...graph.purposes.defaults, delegate: 'b', delegateFallbacks: ['c'] } } });
+    expect(changedPurposeProfileIds(graph.purposes, withDelegate.purposes)).toEqual(['b', 'c']);
   });
 });
 
@@ -130,6 +137,29 @@ describe('purpose fallback selection (#1250)', () => {
     expect(providerPurposeProfiles({ graph, context, purpose: 'summary' })).toEqual(['text', 'b', 'c']);
     expect(providerPurposeProfiles({ graph, context, purpose: 'agent:researcher' })).toEqual(['b', 'c']);
     expect(providerPurposeSelections({ graph, context, purpose: 'agent:researcher' })[1]?.source).toEqual({ level: 'agent', name: 'researcher' });
+  });
+  it('selects delegate chain when configured and falls back to scoped chat when unset', () => {
+    const base = withChains();
+    // Unset delegate falls through to scoped chat (default, adapter, scene, session).
+    expect(providerPurposeProfiles({ graph: base, context, purpose: 'delegate' })).toEqual(['text', 'b', 'c']);
+    expect(providerPurposeProfiles({ graph: base, context: { ...context, adapterKey: 'qq' }, purpose: 'delegate' })).toEqual(['d', 'c']);
+    expect(providerPurposeSelections({ graph: base, context: { ...context, adapterKey: 'qq' }, purpose: 'delegate' })[0]?.source)
+      .toEqual({ level: 'adapter', key: 'qq' });
+    expect(providerPurposeProfiles({ graph: base, context: { ...context, adapterKey: 'qq', sceneKey: 'scene' }, purpose: 'delegate' }))
+      .toEqual(['c', 'd']);
+    const sessionChat = { id: 'b', rootId: 'root', accountId: 'account', accountIncarnation: 'inc-1', kind: 'language' as const };
+    expect(providerPurposeProfiles({ graph: base, context: { ...context, adapterKey: 'qq', sessionChat }, purpose: 'delegate' }))
+      .toEqual(['b']);
+    expect(providerPurposeSelections({ graph: base, context: { ...context, adapterKey: 'qq', sessionChat }, purpose: 'delegate' })[0]?.source)
+      .toEqual({ level: 'session' });
+
+    // Configured delegate wins over adapter/scene/session chat overrides and carries its own fallbacks.
+    const withDelegate = normalizeProviderGraph({ ...base,
+      purposes: { ...base.purposes, defaults: { ...base.purposes.defaults, delegate: 'b', delegateFallbacks: ['d'] } } });
+    expect(providerPurposeProfiles({ graph: withDelegate, context: { ...context, adapterKey: 'qq', sceneKey: 'scene', sessionChat }, purpose: 'delegate' }))
+      .toEqual(['b', 'd']);
+    expect(providerPurposeSelections({ graph: withDelegate, context: { ...context, adapterKey: 'qq' }, purpose: 'delegate' })[0]?.source)
+      .toEqual({ level: 'default', purpose: 'delegate' });
   });
   it('honours an adapter / scene override with its own chain, never an outer layer’s', () => {
     const graph = withChains();

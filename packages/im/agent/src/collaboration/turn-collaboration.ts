@@ -175,6 +175,7 @@ export async function startTurnCollaboration(input: TurnCollaborationInput): Pro
       operationId: request.operationId,
       sessionKey: request.sessionKey,
       ...(request.agent ? { agent: request.agent } : {}),
+      ...(request.delegated ? { delegated: true } : {}),
       signal: request.signal,
     }),
   }) : undefined;

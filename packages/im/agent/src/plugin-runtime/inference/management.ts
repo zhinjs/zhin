@@ -1062,6 +1062,9 @@ export class InferenceManagementService {
       ...(graph.purposes.defaults.summary
         ? { summary: reference(graph.purposes.defaults.summary, graph.purposes.defaults.summaryFallbacks) }
         : {}),
+      ...(graph.purposes.defaults.delegate
+        ? { delegate: reference(graph.purposes.defaults.delegate, graph.purposes.defaults.delegateFallbacks) }
+        : {}),
       ...(Object.keys(ambientJudge).length ? { ambient: { ...ambientJudge, ...(ambientJudge.fallbacks ? { fallbacks: [...ambientJudge.fallbacks] } : {}) } } : {}),
       ...(graph.purposes.defaults.image ? { image: reference(graph.purposes.defaults.image) } : {}),
       ...(decisions && Object.keys(decisions).length ? { decisions } : {}),
