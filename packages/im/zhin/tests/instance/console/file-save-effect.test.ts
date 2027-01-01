@@ -31,18 +31,22 @@ async function instance(watch: readonly RuntimeWatchScope[] = [], extra: { agent
     await mkdir(dirname(join(root, name)), { recursive: true });
     await writeFile(join(root, name), content);
   }
+  const watchers = new Set<(source: string) => void>();
   const modules: ModuleRuntime = {
     load: async <T>(source: string) => ({ default: definePlugin({ name: source.includes('child') ? 'child' : 'fixture' }) }) as T,
     invalidate: () => {},
-    watch: () => () => {},
+    watch: listener => { watchers.add(listener); return () => { watchers.delete(listener); }; },
     close: async () => {},
   };
   const config = createConfigDocument(join(root, 'zhin.config.yml'));
-  const host = new RootHost({ projectRoot: root, modules, config, watch });
+  const host = new RootHost({ projectRoot: root, modules, config, watch, installResources: () => {} });
   cleanups.push(() => host.stop());
   await host.start();
   const observe = createProjectFileSaveObserver({ projectRoot: root, watch, readConfig: () => config.read(), runtime: host.runtime, ...extra });
-  const save = (path: string, content: string) => observe(path, () => saveProjectFile(root, path, content));
+  const save = (path: string, content: string) => observe(path, async () => {
+    await saveProjectFile(root, path, content);
+    for (const notify of watchers) notify(join(root, path));
+  });
   return { root, host, save };
 }
 
@@ -91,7 +95,7 @@ it('asks for a restart for files the instance loads at start', async () => {
 it('does not ask for a restart for files read on use, or never', async () => {
   const { save } = await instance();
   for (const path of ['SOUL.md', 'HEARTBEAT.md', 'README.md', 'tsconfig.json', 'knowledge/faq.md',
-    'agents/demo/knowledge/deep/faq.md', 'skills/demo/references/a.md', 'skills/demo/references/data.json',
+    'agents/demo/knowledge/deep/faq.md', 'agents/demo/knowledge/deep/data.json', 'agents/demo/workflows/deep/x.json', 'skills/demo/references/a.md', 'skills/demo/references/data.json',
     'skills/demo/scripts/run.mjs', 'agents/demo/skills/s/scripts/run.mjs', 'plugins/child/README.md', 'plugins/child/tests/a.test.ts', 'plugins/unused/plugin.js']) {
     expect(await save(path, '{}'), path).toEqual(unaffected);
   }
@@ -138,6 +142,16 @@ it('leaves watched files to the watcher, per scope', async () => {
   const source = await instance(['source']);
   expect(await source.save('plugin.js', '// x')).toEqual(unaffected);
   expect(await source.save('zhin.config.yml', changed)).toEqual(restart);
+});
+
+it('asks for a restart when the watcher cannot apply a Host setting', async () => {
+  const { host, save } = await instance(['source', 'config']);
+  const port = `${CONFIG}http:\n  port: 9999\n`;
+  expect(await save('zhin.config.yml', port)).toEqual(restart);
+  expect(host.runtime.configurationApplication.groups).toMatchObject([{ status: 'restart-pending' }]);
+  // Still waiting after a comment-only save; gone once the file is back to what runs.
+  expect(await save('zhin.config.yml', `# note\n${port}`)).toEqual(restart);
+  expect(await save('zhin.config.yml', CONFIG)).toEqual(unaffected);
 });
 
 it('a failed write is an error, never an effect', async () => {

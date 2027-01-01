@@ -5,11 +5,13 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import type { RuntimeProjectFileSaveEffect } from '@zhin.js/http';
 import type { ConfigDocumentSnapshot, RuntimeConfigDocument } from '@zhin.js/kernel';
 import {
   changedManifestFields,
+  HOST_RESOURCE_CONFIG_KEYS,
   isRuntimeManifestField,
   PLUGIN_PACKAGE_RUNTIME_MANIFEST_FIELDS,
   type ConfigApplicationResult,
@@ -45,6 +47,7 @@ export interface ProjectFileSaveObserverOptions {
  * written by then, so the reply must not wait past the Console's own request timeout (10 s).
  */
 const CONFIG_CHECK_TIMEOUT_MS = 3_000;
+const RELOAD_POLL_MS = 50;
 
 const UNAFFECTED: RuntimeProjectFileSaveEffect = Object.freeze({ restartRequired: false });
 const RESTART: RuntimeProjectFileSaveEffect = Object.freeze({ restartRequired: true });
@@ -67,25 +70,42 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
   async function saveConfiguration(save: () => Promise<void>): Promise<RuntimeProjectFileSaveEffect | undefined> {
     runningConfig(await options.readConfig().catch(() => undefined));
     await save();
+    const expired = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<undefined>(done => {
-      timer = setTimeout(() => done(undefined), options.configCheckTimeoutMs ?? CONFIG_CHECK_TIMEOUT_MS);
+      timer = setTimeout(() => { expired.abort(); done(undefined); }, options.configCheckTimeoutMs ?? CONFIG_CHECK_TIMEOUT_MS);
     });
-    try { return await Promise.race([checkConfiguration(), timeout]); }
+    try { return await Promise.race([checkConfiguration(expired.signal), timeout]); }
     finally { clearTimeout(timer); }
   }
 
-  async function checkConfiguration(): Promise<RuntimeProjectFileSaveEffect> {
+  async function checkConfiguration(expired: AbortSignal): Promise<RuntimeProjectFileSaveEffect | undefined> {
     let saved: ConfigDocumentSnapshot;
     try {
       saved = await options.readConfig();
       await runtime.validateConfiguration(saved.document);
     } catch { return INVALID; }
+    if (options.watch.includes('config')) return watchedConfiguration(saved, expired);
     // An earlier write may still wait for a restart (or may have failed to apply).
     if (runtime.configurationApplication.groups.some(group => group.status !== 'applied')) return RESTART;
     const current = runningConfig(saved);
     return current && isDeepStrictEqual(current.document, saved.document)
       && isDeepStrictEqual(current.pluginOrder, saved.pluginOrder) ? UNAFFECTED : RESTART;
+  }
+
+  /**
+   * The watcher applies Plugin settings by itself, but Host resources (`http`, `database`, ...) may
+   * still need a restart. Only its reload can tell, so wait for that when one of them is involved.
+   */
+  async function watchedConfiguration(saved: ConfigDocumentSnapshot, expired: AbortSignal): Promise<RuntimeProjectFileSaveEffect | undefined> {
+    const settled = () => runtime.configurationApplication.groups.every(group => group.status === 'applied');
+    const current = runningConfig(saved);
+    if (settled() && current && HOST_RESOURCE_CONFIG_KEYS.every(key => isDeepStrictEqual(current.document[key], saved.document[key]))) return UNAFFECTED;
+    while (runtime.configurationApplication.sourceRevision !== saved.revision) {
+      if (expired.aborted) return undefined;
+      await delay(RELOAD_POLL_MS);
+    }
+    return settled() ? UNAFFECTED : RESTART;
   }
 
   async function saveManifest(file: string, save: () => Promise<void>): Promise<RuntimeProjectFileSaveEffect> {
@@ -100,11 +120,7 @@ export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOp
 
   return async (filePath, save) => {
     const file = resolve(projectRoot, filePath);
-    if (runtime.isConfigurationSource(file)) {
-      const effect = await saveConfiguration(save);
-      // The watcher reloads (or restarts) for a valid change; an invalid one leaves the old configuration running.
-      return effect === undefined || effect.applicationError || !options.watch.includes('config') ? effect : UNAFFECTED;
-    }
+    if (runtime.isConfigurationSource(file)) return saveConfiguration(save);
     if (!options.watch.includes('source') && (
       (options.agent === true && isBotInstructionFile(projectRoot, file)) || isLoadedSource(projectRoot, file, runtime.sourceOwnership))) {
       if (basename(file) === 'package.json') return saveManifest(file, save);
@@ -141,8 +157,8 @@ function isLoadedSource(
   const name = basename(file);
   const parts = relative(packageRoot, file).split(sep);
   // Agent packages are read whole at load: agent.json, Markdown, workflows/ and knowledge/.
-  if (parts[0] === 'agents' && (parts.length === 3
-    || (parts.length === 4 && (parts[2] === 'workflows' || parts[2] === 'knowledge')))) return true;
+  if (parts[0] === 'agents' && parts.length === 3) return true;
+  if (parts[0] === 'agents' && (parts[2] === 'workflows' || parts[2] === 'knowledge')) return parts.length === 4;
   // Of a Skill only SKILL.md and its private tools are loaded; references and scripts are read on use.
   const skill = parts[0] === 'skills' ? parts.slice(2) : parts[0] === 'agents' && parts[2] === 'skills' ? parts.slice(4) : undefined;
   if (skill && skill[0] !== 'tools') return skill.length === 1 && name === 'SKILL.md';
