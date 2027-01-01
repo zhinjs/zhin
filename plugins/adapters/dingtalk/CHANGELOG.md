@@ -1,5 +1,12 @@
 # @zhin.js/adapter-dingtalk
 
+## 1.1.74
+
+### Patch Changes
+
+- Updated dependencies [af9b616]
+  - @zhin.js/http@1.9.9
+
 ## 1.1.73
 
 ### Patch Changes

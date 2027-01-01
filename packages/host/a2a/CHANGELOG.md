@@ -1,5 +1,12 @@
 # @zhin.js/a2a
 
+## 1.1.47
+
+### Patch Changes
+
+- Updated dependencies [af9b616]
+  - @zhin.js/http@1.9.9
+
 ## 1.1.46
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @zhin.js/agent
 
+## 1.12.13
+
+### Patch Changes
+
+- fa58a09: Classify superseded in-flight ambient engagement judge aborts as `superseded` instead of `judge_failed`.
+
 ## 1.12.12
 
 ### Patch Changes
