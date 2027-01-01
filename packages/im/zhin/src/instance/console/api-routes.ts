@@ -66,6 +66,8 @@ export interface RegisterConsoleRoutesOptions {
   readonly apiBase?: string;
   readonly im?: ImRuntime;
   readonly onRestart?: () => void;
+  /** Says what a `files:save` did to the running instance; without it the reply only confirms the write. */
+  readonly observeFileSave?: import('./file-save-effect.js').ProjectFileSaveObserver;
   readonly databaseHost?: DatabaseHost;
   readonly snapshot?: () => RuntimeSnapshot | undefined;
   readonly scheduleHost?: unknown;
@@ -171,6 +173,7 @@ export function registerConsoleRoutes(options: RegisterConsoleRoutesOptions): vo
     pluginManagement,
     im,
     onRestart,
+    ...(options.observeFileSave ? { observeFileSave: options.observeFileSave } : {}),
     databaseHost,
     scheduleHost,
     snapshots,

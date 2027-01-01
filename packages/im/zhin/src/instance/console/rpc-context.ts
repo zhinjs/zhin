@@ -115,7 +115,9 @@ function createRpcContext(
     searchProjectFiles: (query) => searchProjectFiles(projectRoot, query),
     readProjectFile: (filePath: string) => readProjectFile(projectRoot, filePath),
     saveProjectFile: (filePath: string, content: string) =>
-      saveProjectFile(projectRoot, filePath, content),
+      composition.observeFileSave
+        ? composition.observeFileSave(filePath, () => saveProjectFile(projectRoot, filePath, content))
+        : saveProjectFile(projectRoot, filePath, content),
     listEnvFiles: () => listEnvFiles(projectRoot),
     // `env:*` never sees the file as written: masked view, single reveal, per-key save (issue #1250).
     readEnvFileView: configuration.readEnvironmentView

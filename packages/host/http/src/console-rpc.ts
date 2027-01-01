@@ -174,6 +174,14 @@ export interface PluginConfigValidation {
   readonly missingEnv: readonly string[];
 }
 
+/** What a `files:save` did to the running instance (part of its reply). */
+export interface RuntimeProjectFileSaveEffect {
+  /** The running instance keeps what it loaded before until it is restarted. */
+  readonly restartRequired: boolean;
+  /** `invalid`: the saved file does not validate, so a restart would not load it either. */
+  readonly applicationError?: 'invalid';
+}
+
 export type RuntimeConsolePage = {
   readonly id: string;
   readonly localName: string;
@@ -238,7 +246,8 @@ export type RuntimeConsoleRpcContext = {
   /** Bounded file-name search across allowed paths (`files:tree` with `query`). */
   searchProjectFiles?(query: string): Promise<Readonly<{ matches: readonly unknown[]; truncated: boolean }>>;
   readProjectFile?(filePath: string): Promise<{ content: string; size: number }>;
-  saveProjectFile?(filePath: string, content: string): Promise<void>;
+  /** May say what the save did to the running instance; `files:save` passes it on. */
+  saveProjectFile?(filePath: string, content: string): Promise<RuntimeProjectFileSaveEffect | void>;
   listEnvFiles?(): Promise<readonly { name: string; exists: boolean }[]>;
   /**
    * @deprecated Not used any more: `env:get` answers {@link readEnvFileView} only, so the file as

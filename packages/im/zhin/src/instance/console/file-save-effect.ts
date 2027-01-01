@@ -1,0 +1,139 @@
+/**
+ * What saving a project file in the Console file manager (`files:save`) did to the running
+ * instance. The file manager only writes the file; a watching instance picks the change up by
+ * itself, any other instance keeps running what it loaded until it is restarted.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import type { RuntimeProjectFileSaveEffect } from '@zhin.js/http';
+import type { ConfigDocumentSnapshot, RuntimeConfigDocument } from '@zhin.js/kernel';
+import {
+  changedManifestFields,
+  isRuntimeManifestField,
+  PLUGIN_PACKAGE_RUNTIME_MANIFEST_FIELDS,
+  type ConfigApplicationResult,
+  type RuntimeWatchScope,
+  type SourceOwnershipIndex,
+} from '@zhin.js/runtime';
+
+/** Saves a file and says what that did to the running instance. */
+export type ProjectFileSaveObserver = (
+  filePath: string,
+  save: () => Promise<void>,
+) => Promise<RuntimeProjectFileSaveEffect>;
+
+export interface ProjectFileSaveObserverOptions {
+  readonly projectRoot: string;
+  /** What this instance watches: a change in a watched scope reloads (or restarts) on its own. */
+  readonly watch: readonly RuntimeWatchScope[];
+  readonly readConfig: () => Promise<ConfigDocumentSnapshot>;
+  readonly runtime: {
+    isConfigurationSource(source: string): boolean;
+    validateConfiguration(document: RuntimeConfigDocument): Promise<void>;
+    readonly configurationApplication: Pick<ConfigApplicationResult, 'sourceRevision' | 'groups'>;
+    readonly sourceOwnership: Pick<SourceOwnershipIndex, 'ownersForPath' | 'recordsFor' | 'isChildPluginManifest'>;
+  };
+}
+
+const UNAFFECTED: RuntimeProjectFileSaveEffect = Object.freeze({ restartRequired: false });
+const RESTART: RuntimeProjectFileSaveEffect = Object.freeze({ restartRequired: true });
+/** A restart would load a file the Runtime rejects, so none is suggested. */
+const INVALID: RuntimeProjectFileSaveEffect = Object.freeze({ restartRequired: false, applicationError: 'invalid' });
+
+export function createProjectFileSaveObserver(options: ProjectFileSaveObserverOptions): ProjectFileSaveObserver {
+  const { projectRoot, runtime } = options;
+  /** The configuration the instance runs, remembered while later saves move the file away from it. */
+  let running: ConfigDocumentSnapshot | undefined;
+
+  const runningConfig = (candidate: ConfigDocumentSnapshot | undefined): ConfigDocumentSnapshot | undefined => {
+    const revision = runtime.configurationApplication.sourceRevision;
+    if (candidate?.revision === revision) running = candidate;
+    return running?.revision === revision ? running : undefined;
+  };
+
+  async function saveConfiguration(save: () => Promise<void>): Promise<RuntimeProjectFileSaveEffect> {
+    runningConfig(await options.readConfig().catch(() => undefined));
+    await save();
+    let saved: ConfigDocumentSnapshot;
+    try {
+      saved = await options.readConfig();
+      await runtime.validateConfiguration(saved.document);
+    } catch { return INVALID; }
+    // An earlier write may still wait for a restart (or may have failed to apply).
+    if (runtime.configurationApplication.groups.some(group => group.status !== 'applied')) return RESTART;
+    const current = runningConfig(saved);
+    return current && isDeepStrictEqual(current.document, saved.document)
+      && isDeepStrictEqual(current.pluginOrder, saved.pluginOrder) ? UNAFFECTED : RESTART;
+  }
+
+  async function saveManifest(file: string, save: () => Promise<void>): Promise<RuntimeProjectFileSaveEffect> {
+    const before = readManifest(file);
+    await save();
+    const after = readManifest(file);
+    if (after === undefined) return INVALID;
+    const extra = runtime.sourceOwnership.isChildPluginManifest(file) ? PLUGIN_PACKAGE_RUNTIME_MANIFEST_FIELDS : [];
+    return changedManifestFields(before, after).some(field => isRuntimeManifestField(field, extra)) ? RESTART : UNAFFECTED;
+  }
+
+  return async (filePath, save) => {
+    const file = resolve(projectRoot, filePath);
+    if (runtime.isConfigurationSource(file)) {
+      if (!options.watch.includes('config')) return saveConfiguration(save);
+    } else if (!options.watch.includes('source') && isLoadedSource(projectRoot, file, runtime.sourceOwnership)) {
+      if (basename(file) === 'package.json') return saveManifest(file, save);
+      await save();
+      return RESTART;
+    }
+    await save();
+    return UNAFFECTED;
+  };
+}
+
+const MODULE_EXTENSIONS = new Set(['.cjs', '.cts', '.js', '.json', '.jsx', '.mjs', '.mts', '.ts', '.tsx']);
+
+/** Whether the instance reads this file when it loads the project, rather than when it is used (or never). */
+function isLoadedSource(
+  projectRoot: string,
+  file: string,
+  ownership: ProjectFileSaveObserverOptions['runtime']['sourceOwnership'],
+): boolean {
+  if (ownership.recordsFor(file).length > 0) return true;
+  if (ownership.ownersForPath(file).length === 0) return false;
+  const packageRoot = nearestPackageRoot(projectRoot, file);
+  // A Plugin package in the project that the configuration does not mount is not loaded.
+  if (packageRoot !== resolve(projectRoot) && !isMounted(packageRoot, ownership)
+    && asRecord(readManifest(join(packageRoot, 'package.json')))?.zhin !== undefined) return false;
+  const name = basename(file);
+  const parts = relative(packageRoot, file).split(sep);
+  // Agent packages are read whole at load: agent.json, Markdown, workflows/ and knowledge/.
+  if (parts[0] === 'agents' && (parts.length === 3 || parts[2] === 'workflows' || parts[2] === 'knowledge')) return true;
+  // A Skill's other Markdown (references) is read when the Skill is used.
+  if (name === 'SKILL.md') return parts.includes('skills');
+  if (!MODULE_EXTENSIONS.has(extname(name))) return false;
+  // At the root only the entry, schema.json and package.json are loaded; those have ownership records.
+  if (parts.length === 1 && extname(name) === '.json') return name === 'package.json' || name === 'schema.json';
+  return !parts.includes('tests') && !/\.(?:test|spec)\.[cm]?[jt]sx?$|\.d\.[cm]?ts$/u.test(name);
+}
+
+function isMounted(packageRoot: string, ownership: ProjectFileSaveObserverOptions['runtime']['sourceOwnership']): boolean {
+  const manifest = join(packageRoot, 'package.json');
+  return ownership.recordsFor(manifest).length > 0 || ownership.isChildPluginManifest(manifest);
+}
+
+function nearestPackageRoot(projectRoot: string, file: string): string {
+  const root = resolve(projectRoot);
+  for (let directory = dirname(file); directory !== root && directory !== dirname(directory); directory = dirname(directory)) {
+    if (existsSync(join(directory, 'package.json'))) return directory;
+  }
+  return root;
+}
+
+/** The parsed manifest; `undefined` when it is missing or not valid JSON. */
+function readManifest(file: string): unknown {
+  try { return JSON.parse(readFileSync(file, 'utf8')) as unknown; } catch { return undefined; }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}

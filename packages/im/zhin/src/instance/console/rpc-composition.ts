@@ -20,6 +20,8 @@ export interface ConsoleRpcComposition {
   readonly pluginManagement?: PluginManagementPort;
   readonly im?: ImRuntime;
   readonly onRestart?: () => void;
+  /** Says what a `files:save` did to the running instance; without it the reply only confirms the write. */
+  readonly observeFileSave?: import('./file-save-effect.js').ProjectFileSaveObserver;
   readonly databaseHost?: DatabaseHost;
   readonly scheduleHost?: unknown;
   readonly snapshots?: SnapshotReader;

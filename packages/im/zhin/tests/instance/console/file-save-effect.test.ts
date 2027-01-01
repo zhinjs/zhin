@@ -1,0 +1,120 @@
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, expect, it } from 'vitest';
+import { definePlugin } from '@zhin.js/kernel';
+import { createConfigDocument, type ModuleRuntime, type RuntimeWatchScope } from '@zhin.js/runtime';
+import { saveProjectFile } from '@zhin.js/http';
+import { createProjectFileSaveObserver } from '../../../src/instance/console/file-save-effect.js';
+import { RootHost } from '../../../src/instance/root-host.js';
+
+const cleanups: Array<() => Promise<void>> = [];
+afterEach(async () => { for (const dispose of cleanups.splice(0).reverse()) await dispose(); });
+
+const CONFIG = 'configVersion: 2\nplugins:\n  child: ./plugins/child\nmenuKeyword: 菜单\n';
+const manifest = (name: string, extra: object = {}) => JSON.stringify({ name, type: 'module', ...extra,
+  zhin: { protocol: 1, type: 'plugin', entry: './plugin.js', features: [] } });
+
+/** A running instance over a real project directory; `save` is what the Console's `files:save` runs. */
+async function instance(watch: readonly RuntimeWatchScope[] = []) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'zhin-file-save-')));
+  cleanups.push(() => rm(root, { recursive: true, force: true }));
+  const files: Record<string, string> = {
+    'package.json': manifest('fixture'),
+    'plugin.js': 'export default {};',
+    'zhin.config.yml': CONFIG,
+    'plugins/child/package.json': manifest('child'),
+    'plugins/child/plugin.js': 'export default {};',
+    'plugins/unused/package.json': manifest('unused'),
+  };
+  for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(root, name)), { recursive: true });
+    await writeFile(join(root, name), content);
+  }
+  const modules: ModuleRuntime = {
+    load: async <T>(source: string) => ({ default: definePlugin({ name: source.includes('child') ? 'child' : 'fixture' }) }) as T,
+    invalidate: () => {},
+    watch: () => () => {},
+    close: async () => {},
+  };
+  const config = createConfigDocument(join(root, 'zhin.config.yml'));
+  const host = new RootHost({ projectRoot: root, modules, config, watch });
+  cleanups.push(() => host.stop());
+  await host.start();
+  const observe = createProjectFileSaveObserver({ projectRoot: root, watch, readConfig: () => config.read(), runtime: host.runtime });
+  const save = (path: string, content: string) => observe(path, () => saveProjectFile(root, path, content));
+  return { root, host, save };
+}
+
+const unaffected = { restartRequired: false };
+const restart = { restartRequired: true };
+const invalid = { restartRequired: false, applicationError: 'invalid' };
+
+it('asks for a restart when a saved configuration differs from the running one', async () => {
+  const { root, save } = await instance();
+  const changed = CONFIG.replace('菜单', 'help');
+  expect(await save('zhin.config.yml', changed)).toEqual(restart);
+  expect(await readFile(join(root, 'zhin.config.yml'), 'utf8')).toBe(changed);
+  // A later comment-only save does not hide that the first change still waits.
+  expect(await save('zhin.config.yml', `# note\n${changed}`)).toEqual(restart);
+  // Back to what the instance runs: nothing waits for a restart any more.
+  expect(await save('zhin.config.yml', CONFIG)).toEqual(unaffected);
+});
+
+it('does not ask for a restart when only comments changed, or once the change is applied', async () => {
+  const { host, save } = await instance();
+  expect(await save('zhin.config.yml', `# note\n${CONFIG}`)).toEqual(unaffected);
+  expect(await save('zhin.config.yml', CONFIG.replace('菜单', 'help'))).toEqual(restart);
+  await host.runtime.applyConfiguration();
+  expect(await save('zhin.config.yml', `# note\n${CONFIG.replace('菜单', 'help')}`)).toEqual(unaffected);
+});
+
+it('reports an invalid configuration instead of suggesting a restart', async () => {
+  const { save } = await instance();
+  expect(await save('zhin.config.yml', 'plugins: [\n')).toEqual(invalid);
+  expect(await save('zhin.config.yml', CONFIG.replace('./plugins/child', './plugins/missing'))).toEqual(invalid);
+});
+
+it('ignores a configuration file the instance does not use', async () => {
+  const { save } = await instance();
+  expect(await save('config.json', '{"a":1}')).toEqual(unaffected);
+});
+
+it('asks for a restart for files the instance loads at start', async () => {
+  const { save } = await instance();
+  for (const path of ['plugin.js', 'plugins/child/plugin.js', 'plugins/child/src/helper.ts', 'commands/hello/index.ts',
+    'schema.json', 'skills/demo/SKILL.md', 'agents/demo/AGENTS.md', 'agents/demo/agent.json', 'agents/demo/knowledge/faq.md']) {
+    expect(await save(path, path.endsWith('.json') ? '{}' : '// x'), path).toEqual(restart);
+  }
+});
+
+it('does not ask for a restart for files read on use, or never', async () => {
+  const { save } = await instance();
+  for (const path of ['AGENTS.md', 'BOT.md', 'SOUL.md', 'TOOLS.md', 'HEARTBEAT.md', 'README.md', 'tsconfig.json', 'knowledge/faq.md',
+    'skills/demo/references/a.md', 'plugins/child/README.md', 'plugins/child/tests/a.test.ts', 'plugins/unused/plugin.js']) {
+    expect(await save(path, '{}'), path).toEqual(unaffected);
+  }
+});
+
+it('looks at the changed fields of package.json', async () => {
+  const { save } = await instance();
+  expect(await save('package.json', manifest('fixture', { scripts: { dev: 'zhin dev' } }))).toEqual(unaffected);
+  expect(await save('package.json', manifest('fixture', { dependencies: { a: '1.0.0' } }))).toEqual(restart);
+  expect(await save('package.json', '{')).toEqual(invalid);
+  expect(await save('plugins/child/package.json', manifest('child', { version: '2.0.0' }))).toEqual(restart);
+});
+
+it('leaves watched files to the watcher, per scope', async () => {
+  const changed = CONFIG.replace('菜单', 'help');
+  const config = await instance(['config']);
+  expect(await config.save('zhin.config.yml', changed)).toEqual(unaffected);
+  expect(await config.save('plugin.js', '// x')).toEqual(restart);
+  const source = await instance(['source']);
+  expect(await source.save('plugin.js', '// x')).toEqual(unaffected);
+  expect(await source.save('zhin.config.yml', changed)).toEqual(restart);
+});
+
+it('a failed write is an error, never an effect', async () => {
+  const { save } = await instance();
+  await expect(save('.env', 'A=1')).rejects.toThrow(/\.env/u);
+});

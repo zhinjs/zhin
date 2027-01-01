@@ -250,7 +250,7 @@ http:
 | 运行日志 | `GET /api/logs`、`GET /api/logs/stats`、`DELETE /api/logs`、`POST /api/logs/cleanup` | 系统日志（`SystemLog` 表，需 Database 启动） |
 | 定时任务 | RPC `cron:*`、`GET /api/tasks/*`、`POST /api/tasks/create` / `change` | 「全部任务」总览；管理员任务、定时提醒、助手任务、执行记录各一个页签 |
 | 数据库 | RPC `db:info` / `db:tables` / `db:select` / `db:insert` / `db:update` / `db:delete` / `db:kv:*` | 数据库浏览与编辑、KV 存储 |
-| 项目文件 / 环境变量 | RPC `files:tree` / `files:read` / `files:save`、`env:list` / `env:save` | 项目文件树与 `.env` 管理 |
+| 项目文件 / 环境变量 | RPC `files:tree` / `files:read` / `files:save`、`env:list` / `env:save` | 项目文件树与 `.env` 管理；`files:save` 的回复用 `restartRequired` 说明运行中的实例是否要重启才会用上这次修改（以 `--watch` 监听对应范围时会自动重载，为 `false`） |
 | 实例 | RPC `gateway.instance.status` / `logs` / `start` / `stop` / `restart`、`gateway.packages.*` | 运行状态的唯一详情页：状态、起停、实例日志、项目依赖 |
 | 运行时能力 | `GET /api/introspection/{commands,middlewares,components,tools,prompt-sections,endpoints,bindings,mcp}`、`POST /api/introspection/components/render` | 当前 generation 的能力契约、owner、中间件顺序、组件渲染实验台与 Prompt Section 治理信息 |
 | 聊天记录 | `GET/POST /api/agent/sessions/*`、`GET /api/conversations/history?sessionKey=...&beforeSequence=...` | AI 会话树查看与分支切换；渠道会话尚未产生 AI 对话时，GET 返回 `state: not_started` 空树。实际收发的 canonical 记录与 Agent 内部会话树分开，不要求曾触发 AI |

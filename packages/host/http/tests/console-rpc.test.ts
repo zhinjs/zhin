@@ -806,6 +806,20 @@ describe('runtime console RPC', () => {
       requestId: 22,
       data: { success: true },
     });
+    expect(pickRpcReply({ type: 'files:save', requestId: 22 }, saved)?.data).not.toHaveProperty('restartRequired');
+  });
+
+  it('files:save passes on what the save did to the running instance', async () => {
+    const save = async (effect: { restartRequired: boolean; applicationError?: 'invalid' }) => {
+      const message = { type: 'files:save', requestId: 23, filePath: 'zhin.config.yml', content: 'ok' };
+      return pickRpcReply(message, await dispatchRuntimeConsoleRpc(message, {
+        authScope: 'full', listPages: async () => [], saveProjectFile: async () => effect,
+      }))?.data;
+    };
+    expect(await save({ restartRequired: true })).toMatchObject({ success: true, restartRequired: true });
+    expect(await save({ restartRequired: false })).toMatchObject({ success: true, restartRequired: false });
+    expect(await save({ restartRequired: false, applicationError: 'invalid' }))
+      .toMatchObject({ success: true, restartRequired: false, applicationError: 'invalid' });
   });
 
   it('keeps dotenv files out of files:* even for owners and points at the environment page (issue #1250)', async () => {

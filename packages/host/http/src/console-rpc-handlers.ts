@@ -194,8 +194,16 @@ export async function dispatchHostResourceConsoleRpc(
           emit({ requestId, error: 'File write is not configured' });
           return true;
         }
-        await ctx.saveProjectFile(filePath, content);
-        emit({ requestId, data: { success: true, message: `文件已保存: ${filePath}` } });
+        const effect = await ctx.saveProjectFile(filePath, content);
+        emit({
+          requestId,
+          data: {
+            success: true,
+            message: `文件已保存: ${filePath}`,
+            ...(effect ? { restartRequired: effect.restartRequired } : {}),
+            ...(effect?.applicationError ? { applicationError: effect.applicationError } : {}),
+          },
+        });
       } catch (error) {
         emit({
           requestId,
