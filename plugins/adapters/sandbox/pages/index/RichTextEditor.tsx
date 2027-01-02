@@ -727,6 +727,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
         // 处理键盘事件
         const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+            if (disabled) return
             if (e.nativeEvent.isComposing || isComposingRef.current) return
             if (onCommandKeyDown?.(e)) {
                 e.preventDefault()
