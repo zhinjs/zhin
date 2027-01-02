@@ -1,5 +1,16 @@
 # zhin.js
 
+## 1.11.37
+
+### Patch Changes
+
+- 71159e2: Console 的「需要你处理」、插件页和插件相关接口不再显示服务器上的绝对路径：项目内的文件显示相对路径（`./plugins/…`），项目外的只显示文件名。插件循环依赖的报错改为列出插件包名。
+- Updated dependencies [01f939e]
+  - @zhin.js/adapter@1.6.29
+  - @zhin.js/core@1.16.10
+  - @zhin.js/console@3.2.6
+  - @zhin.js/http@1.9.10
+
 ## 1.11.36
 
 ### Patch Changes

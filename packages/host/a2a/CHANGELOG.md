@@ -1,5 +1,11 @@
 # @zhin.js/a2a
 
+## 1.1.48
+
+### Patch Changes
+
+- @zhin.js/http@1.9.10
+
 ## 1.1.47
 
 ### Patch Changes

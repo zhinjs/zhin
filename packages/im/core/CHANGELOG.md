@@ -1,5 +1,13 @@
 # @zhin.js/core
 
+## 1.16.10
+
+### Patch Changes
+
+- 01f939e: `zhin status` 把手动停用的适配器账号显示为「- 已停用」，不再显示成「✗ 离线」或（重启实例后）「✗ 等待启动」；汇总行注明停用个数，`--json` 的账号行带 `disabled: true`。实例的 `endpoint.list` / `endpoint.info` 增加 `desiredEnabled`，表示账号是否应当运行（`false` 为已手动停用）。
+- Updated dependencies [01f939e]
+  - @zhin.js/adapter@1.6.29
+
 ## 1.16.9
 
 ### Patch Changes

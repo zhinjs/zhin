@@ -1,5 +1,12 @@
 # @zhin.js/plugin-bilibili
 
+## 0.2.21
+
+### Patch Changes
+
+- Updated dependencies [01f939e]
+  - @zhin.js/console@3.2.6
+
 ## 0.2.20
 
 ### Patch Changes

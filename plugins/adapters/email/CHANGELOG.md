@@ -1,5 +1,16 @@
 # @zhin.js/adapter-email
 
+## 1.1.73
+
+### Patch Changes
+
+- b6a0f56: 适配器设置里的字段说明补齐中文：sandbox、telegram、discord、qq、飞书、钉钉等 20 个适配器原来只有英文的字段，在中文 Console 里显示中文名称和说明，英文界面仍显示原来的英文；iPad 微信、QQ、ICQQ 缺的英文说明也已补上。「禁用的命令」现在显示中文字段名，不再显示 `disabledCommands`；「命令前缀」的字段名不再带上半截说明。
+- Updated dependencies [01f939e]
+  - @zhin.js/adapter@1.6.29
+  - @zhin.js/core@1.16.10
+  - @zhin.js/console@3.2.6
+  - @zhin.js/client@1.5.28
+
 ## 1.1.72
 
 ### Patch Changes

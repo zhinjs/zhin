@@ -1,5 +1,13 @@
 # @zhin.js/plugin-dice-duel
 
+## 1.1.69
+
+### Patch Changes
+
+- Updated dependencies [01f939e]
+  - @zhin.js/core@1.16.10
+  - @zhin.js/plugin-game-hub@1.1.69
+
 ## 1.1.68
 
 ### Patch Changes

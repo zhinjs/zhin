@@ -1,5 +1,15 @@
 # @zhin.js/plugin-calendar
 
+## 0.1.60
+
+### Patch Changes
+
+- 0c36775: 日历插件的 Google 客户端 ID、客户端密钥和 Microsoft 客户端 ID 补上中英文说明，不再只显示环境变量名。
+- Updated dependencies [01f939e]
+  - @zhin.js/console@3.2.6
+  - @zhin.js/client@1.5.28
+  - @zhin.js/http@1.9.10
+
 ## 0.1.59
 
 ### Patch Changes
