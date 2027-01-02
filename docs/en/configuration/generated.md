@@ -2469,14 +2469,14 @@ _This Schema declares no fields._
 | `calendar.caldav.password` | string | no | `""` | Prefer an env var reference. |
 | `calendar.google` | object | no | — | — |
 | `calendar.google.enabled` | boolean | no | `false` | — |
-| `calendar.google.client_id` | string | no | `""` | ${GOOGLE_CALENDAR_CLIENT_ID} |
-| `calendar.google.client_secret` | string | no | `""` | ${GOOGLE_CALENDAR_CLIENT_SECRET} |
+| `calendar.google.client_id` | string | no | `""` | OAuth client ID created in Google Cloud. Prefer ${GOOGLE_CALENDAR_CLIENT_ID} with the value in .env. |
+| `calendar.google.client_secret` | string | no | `""` | OAuth client secret created in Google Cloud. Prefer ${GOOGLE_CALENDAR_CLIENT_SECRET} with the value in .env. |
 | `calendar.google.refresh_token` | string | no | `""` | ${GOOGLE_CALENDAR_REFRESH_TOKEN} (via auth google). |
 | `calendar.google.calendar_id` | string | no | `"primary"` | Calendar ID (default: primary). |
 | `calendar.google.token_file` | string | no | `""` | Optional JSON path for rotated refresh_token. |
 | `calendar.microsoft` | object | no | — | — |
 | `calendar.microsoft.enabled` | boolean | no | `false` | — |
-| `calendar.microsoft.client_id` | string | no | `""` | ${MS_GRAPH_CLIENT_ID} |
+| `calendar.microsoft.client_id` | string | no | `""` | Client ID of the Microsoft Entra (Azure) app registration. Prefer ${MS_GRAPH_CLIENT_ID} with the value in .env. |
 | `calendar.microsoft.client_secret` | string | no | `""` | Optional for public clients. ${MS_GRAPH_CLIENT_SECRET} |
 | `calendar.microsoft.refresh_token` | string | no | `""` | ${MS_GRAPH_REFRESH_TOKEN} (via auth microsoft). |
 | `calendar.microsoft.tenant` | string | no | `"common"` | Azure tenant (default: common). |
