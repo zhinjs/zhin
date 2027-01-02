@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import { attributePluginFailure, childPluginId, pluginFailureOf, rootPluginId, type PluginId, type RuntimeConfigDocument } from '@zhin.js/kernel';
 import { PLUGIN_INSTANCE_MIGRATION_GUIDE, readApplicationPluginDeclaration, type ApplicationPluginDeclaration } from './application-plugin-declaration.js';
 import {
@@ -141,8 +142,10 @@ export class ProjectGraphService {
     projectFacade?: ResolvedPackage,
   ): Promise<PluginGraphNode> {
     if (ancestors.includes(pkg.root)) {
+      // Names, not directories: the message is shown in the Console.
+      const names = new Map([...packages.values(), pkg].map((item) => [item.root, item.name]));
       throw new ProjectGraphError(
-        `Plugin cycle detected: ${[...ancestors, pkg.root].join(' -> ')}`,
+        `Plugin cycle detected: ${[...ancestors, pkg.root].map((root) => names.get(root) ?? basename(root)).join(' -> ')}`,
       );
     }
     const manifest = assertPackageType(pkg, 'plugin');
