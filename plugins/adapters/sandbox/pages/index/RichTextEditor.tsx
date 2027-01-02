@@ -707,11 +707,18 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
         // 拖放文件
         const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+            if (disabled) {
+                // Otherwise the browser opens the dropped file and leaves the Console.
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'none'
+                return
+            }
             if (!onFiles || !Array.from(e.dataTransfer.types ?? []).includes('Files')) return
             e.preventDefault()
             e.dataTransfer.dropEffect = 'copy'
         }
         const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+            if (disabled) { e.preventDefault(); return }
             const dropped = onFiles ? filesOfTransfer(e.dataTransfer) : []
             if (!dropped.length) return
             e.preventDefault()

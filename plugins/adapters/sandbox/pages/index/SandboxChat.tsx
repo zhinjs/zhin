@@ -741,7 +741,10 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             void checkAccess(captureSandboxRequestContext()).then((status) => {
                 if (closed) return
                 setRecheckingAccess(false)
-                if (status === 'allowed' || status === 'unknown') reconnectRef.current?.()
+                if (status !== 'allowed' && status !== 'unknown') return
+                // Not refused any more, or nobody can say: the old reason no longer holds, so try the socket.
+                setSendDenial(null)
+                reconnectRef.current?.()
             })
         }
         connect()
@@ -1453,7 +1456,7 @@ ${sandboxStyles}`}</style>
 
                 {sendDenial && notice('send-denied', {
                     title: sandboxText(locale, "当前身份只能查看"),
-                    message: `${sendDenialText(sendDenial, locale)}${sandboxText(locale, "发消息需要全局的 endpoint.operate 权限（内置的「运营」「管理员」「所有者」角色都有），请联系管理员在「访问控制」里调整。")}`,
+                    message: sendDenialText(sendDenial, locale),
                     action: <Button type="button" size="sm" variant="outline" disabled={recheckingAccess} onClick={() => recheckAccessRef.current?.()}>{recheckingAccess ? sandboxText(locale, "正在检查…") : sandboxText(locale, "重新检查权限")}</Button>,
                 })}
 
@@ -2146,13 +2149,14 @@ function useMediaQuery(media: string): boolean {
     return matches
 }
 
-/** Names the identity that may not send; the caller adds what sending needs. */
+/** Names the identity that may not send, and what it takes to change that. */
 function sendDenialText(denial: SandboxSendDenial, locale: ConsoleLocale): string {
-    if (denial.kind === 'api-token') return sandboxText(locale, "当前使用的 API Token 只能查看，不能发消息。")
-    if (denial.kind === 'user') return denial.name
-        ? sandboxText(locale, "当前登录的账号「{0}」只能查看，不能发消息。", [denial.name])
+    // A token's permissions are fixed when it is created, and never exceed those of its user.
+    if (denial.kind === 'api-token') return `${sandboxText(locale, "当前使用的 API Token 只能查看，不能发消息。")}${sandboxText(locale, "发消息需要全局的 endpoint.operate 权限，请换用带这个权限的 Token，或用有权限的账号登录。")}`
+    const who = denial.kind === 'unknown' ? sandboxText(locale, "当前身份只能查看，不能发消息。")
+        : denial.name ? sandboxText(locale, "当前登录的账号「{0}」只能查看，不能发消息。", [denial.name])
         : sandboxText(locale, "当前登录的账号只能查看，不能发消息。")
-    return sandboxText(locale, "当前身份只能查看，不能发消息。")
+    return `${who}${sandboxText(locale, "发消息需要全局的 endpoint.operate 权限（例如内置的「运营」角色），请联系所有者在「访问控制」里调整。")}`
 }
 
 function taskStatusLabel(status: 'running' | 'completed' | 'failed' | 'cancelled', locale: ConsoleLocale = 'zh-CN'): string {

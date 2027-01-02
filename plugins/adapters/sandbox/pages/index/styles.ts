@@ -401,6 +401,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-editor-row { display: flex; align-items: flex-start; gap: var(--console-space-2); }
 .zhin-sandbox .sandbox-editor-wrap { position: relative; flex: 1; min-width: 0; }
 .zhin-sandbox [contenteditable="true"] { min-height: 44px; padding: var(--console-space-3) var(--console-space-4) var(--console-space-2); background: transparent; border: 0; border-radius: var(--console-radius-3) var(--console-radius-3) 0 0; line-height: 1.6; overflow-y: auto; outline: none; }
+.zhin-sandbox .rich-text-editor[aria-disabled="true"] { overflow-y: auto; color: var(--sb-muted-fg); cursor: not-allowed; }
 .zhin-sandbox [contenteditable="true"]:focus-visible { outline: 2px solid var(--sb-primary); outline-offset: -2px; border-radius: var(--console-radius-3); }
 .zhin-sandbox [contenteditable="true"]:empty::before { content: attr(data-placeholder); color: var(--sb-muted-fg); pointer-events: none; }
 .zhin-sandbox .editor-face { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }

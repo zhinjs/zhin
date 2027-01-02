@@ -260,11 +260,11 @@ describe('Sandbox server conversation directory handlers', () => {
 
 describe('Sandbox identity without endpoint.operate', () => {
   const viewer = { kind: 'user', user: { username: 'kan', displayName: '小看' }, permissions: ['endpoint.view', 'agent.view'] };
-  /** `/auth/me` answers what `me()` returns; everything else answers an empty list. */
+  /** `/api/auth/me` answers what `me()` returns; everything else answers an empty list. */
   const stubMe = (me: () => unknown, status = 200) => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => {
-      if (!String(url).endsWith('/auth/me')) return { ok: true, status: 200, json: async () => [] };
+      if (!String(url).endsWith('/api/auth/me')) return { ok: true, status: 200, json: async () => [] };
       calls.push(String(url));
       return { ok: status === 200, status, json: async () => ({ success: true, data: me() }) };
     }));
@@ -281,7 +281,7 @@ describe('Sandbox identity without endpoint.operate', () => {
       (document as unknown as { documentElement: unknown }).documentElement = { lang: 'en' };
       f.socket().close();
       await vi.advanceTimersByTimeAsync(0); f.render();
-      expect(calls).toEqual(['http://localhost/auth/me']);
+      expect(calls).toEqual(['http://localhost/api/auth/me']);
       expect(f.view.sendDenial).toEqual({ kind: 'user', name: '小看' });
       expect(f.view.locale).toBe('en');
       expect(f.view.canExecute).toBe(false);
@@ -306,7 +306,7 @@ describe('Sandbox identity without endpoint.operate', () => {
     ['an identity that may send', () => ({ ...viewer, permissions: ['endpoint.operate'] }), 200],
     ['a signed-out visitor', () => ({ kind: 'anonymous', permissions: [] }), 200],
     ['a Host before setup', () => ({ kind: 'bootstrap', open: false, permissions: [] }), 200],
-    ['a Host without /auth/me', () => ({}), 404],
+    ['a Host without /api/auth/me', () => ({}), 404],
     ['a failing Host', () => ({}), 502],
   ])('keeps reconnecting for %s', async (_label, me, status) => {
     const f = fixture();
@@ -361,6 +361,34 @@ describe('Sandbox identity without endpoint.operate', () => {
       f.ready();
       expect(f.view.sendDenial).toBeNull();
       expect(f.view.canExecute).toBe(true);
+    } finally { f.close(); }
+  });
+
+  it('drops the old reason when a recheck gets no answer, and reconnects', async () => {
+    const f = fixture();
+    try {
+      stubMe(() => viewer);
+      f.socket().close();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      const opened = sockets();
+      stubMe(() => ({ kind: 'anonymous', permissions: [] }));
+      f.view.recheckAccessRef.current();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(f.view.sendDenial).toBeNull();
+      expect(sockets()).toBe(opened + 1);
+    } finally { f.close(); }
+  });
+
+  it('drops an answer about credentials that were replaced while it was read', async () => {
+    const f = fixture();
+    try {
+      let answer!: (value: unknown) => void;
+      vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { answer = resolve; })));
+      f.socket().close();
+      f.storage.set('zhin_api_token', 'operator-token');
+      answer({ ok: true, json: async () => ({ data: viewer }) });
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(f.view.sendDenial).toBeNull();
     } finally { f.close(); }
   });
 

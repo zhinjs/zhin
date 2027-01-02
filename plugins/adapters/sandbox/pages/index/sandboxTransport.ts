@@ -217,13 +217,13 @@ export type SandboxSendAccess =
 const SANDBOX_ACCESS_TIMEOUT_MS = 8_000;
 
 /**
- * Why `/sandbox` refuses this identity, from `GET /auth/me`: a browser cannot tell a refused upgrade
+ * Why `/sandbox` refuses this identity, from `GET /api/auth/me`: a browser cannot tell a refused upgrade
  * from a network failure. It only explains the Host's decision and never grants anything; the
  * reported `permissions` are the global ones, which is what the Host checks for the socket.
  */
 export async function readSandboxSendAccess(context: SandboxRequestContext): Promise<SandboxSendAccess> {
   try {
-    const response = await fetch(resolveSandboxApiUrl('/auth/me', context.apiBase), {
+    const response = await fetch(resolveSandboxApiUrl('/api/auth/me', context.apiBase), {
       headers: context.headers, cache: 'no-store', signal: AbortSignal.timeout(SANDBOX_ACCESS_TIMEOUT_MS),
     });
     if (!response.ok) return { status: 'unknown' };
