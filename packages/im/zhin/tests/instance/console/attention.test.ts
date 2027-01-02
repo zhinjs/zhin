@@ -182,6 +182,8 @@ describe('attention.list sources', () => {
     expect(attentionFailureReason(new Error('bad config password: "hunter2" and apiKey=xyz'))).toBe('bad config password: *** and apiKey=***');
     expect(attentionFailureReason(new Error("ELOOP, open './node_modules/@zhin.js/adapter-icqq2/package.json'"))).toBe("ELOOP, open './node_modules/@zhin.js/adapter-icqq2/package.json'");
     expect(attentionFailureReason('at ./cache/a1b2c3d4e5f6a7b8c9d0e1f2a3b4/x')).toBe('at ./cache/***/x');
+    expect(attentionFailureReason('failed ./aws.json:wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY')).toBe('failed ./aws.json:***');
+    expect(attentionFailureReason('./x?t=abcdefghijklmnop12/abcdefghijklmnop34')).toBe('./x?***');
     expect(attentionFailureReason('plain text')).toBe('plain text');
     expect(attentionFailureReason(undefined)).toBe('unknown error');
     expect(attentionFailureReason(new Error('x'.repeat(500))).length).toBe(200);

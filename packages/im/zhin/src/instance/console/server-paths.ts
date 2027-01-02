@@ -8,11 +8,11 @@ import { resolve, sep } from 'node:path';
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 /** A quoted absolute path, up to its closing quote: directories may contain spaces, commas or apostrophes. */
-const QUOTED_PATH = /(['"`])((?:\/(?!\/)|[A-Za-z]:[\\/]|\\\\)[^\r\n]{1,1024}?)\1(?![\p{L}\p{N}])/gu;
-/** `<file>.json#<field>` of a manifest problem: everything before the file name is its directory. */
-const MANIFEST_PATH = /(?<![\p{L}\p{N}_.~…@<\]/\\])(?:\/(?!\/)|(?<![\p{L}\p{N}_])[A-Za-z]:[\\/](?![\\/])|\\\\(?=[^\s\\]))[^\r\n#'"`]{0,1024}?[^\s\\/#'"`]+\.json(?=#)/gu;
+const QUOTED_PATH = /(?<![A-Za-z0-9_])(['"`])((?:\/(?![/'"`])|[A-Za-z]:[\\/]|\\\\)[^\r\n]{1,1024}?)\1(?![A-Za-z0-9_])/gu;
+/** A line of a manifest problem, `- <file>.json#<field> …`: everything before the file name is its directory. */
+const MANIFEST_PATH = /(?<=^(?:- )?)(?:\/(?!\/)|[A-Za-z]:[\\/]|\\\\)[^\r\n#]{0,1024}?\.json(?=#)/gmu;
 /** Starts outside a longer path, a URL, a package name and an already shortened path. */
-const POSIX_PATH = /(?<![\p{L}\p{N}_.~…@<\]/\\])(?:\/(?:[^\s'"`/\\()<>,;，；。：]|\([^\s'"`/\\()]*\))+)+\/?/gu;
+const POSIX_PATH = /(?<![\p{L}\p{N}_.~…@<\]/\\]|[A-Za-z0-9_]>)(?:\/(?:[^\s'"`/\\()<>,;，；。：]|\([^\s'"`/\\()]*\))+)+\/?/gu;
 const WINDOWS_PATH = /(?<![\p{L}\p{N}_])(?:[A-Za-z]:[\\/](?![\\/])|\\\\(?=[^\s\\]))[^\s'"`<>,;，；。：]*/gu;
 
 const lastSegment = (path: string) => path.split(/[\\/]/u).filter(Boolean).pop() ?? '';
@@ -37,11 +37,12 @@ export function hideServerPaths(text: string, projectRoot?: string): string {
   let out = text.replace(/\bfile:\/\/(?:\/(?=[A-Za-z]:)|(?=\/))/gu, '');
   for (const prefix of projectRoot === undefined ? [] : rootSpellings(projectRoot)) {
     // Matched as a whole, so a root with spaces is removed too; `/srv/bot-old` is not `/srv/bot`.
-    out = out.replace(new RegExp(`(?<![A-Za-z0-9_.~/\\\\-])${escapeRegExp(prefix)}(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])([\\\\/][^\\s'"\`]*)?`, 'gu'),
-      (_match, rest: string | undefined) => `.${(rest ?? '').replaceAll('\\', '/')}`);
+    out = out.replace(new RegExp(`(?<![A-Za-z0-9_.~/\\\\-])${escapeRegExp(prefix)}(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])`, 'gu'), '.');
   }
   const shorten = (path: string) => `…${/^[/]/u.test(path) ? '/' : '\\'}${lastSegment(path)}`;
   return out
+    // Project paths read the same on Windows.
+    .replace(/(?<![\w.\\/])\.\\[^\s'"`]*/gu, path => path.replaceAll('\\', '/'))
     .replace(QUOTED_PATH, (_match, quote: string, path: string) => `${quote}${shorten(path)}${quote}`)
     .replace(MANIFEST_PATH, shorten)
     .replace(WINDOWS_PATH, shorten)
@@ -58,7 +59,10 @@ export function hideManagementPaths<T>(answer: T, projectRoot: string): T {
     if (Array.isArray(record[key])) changes[key] = Object.freeze((record[key] as unknown[]).map(hide));
   }
   if (typeof record.error === 'string') changes.error = hide(record.error);
-  if (record.state && typeof record.state === 'object') changes.state = hideManagementPaths(record.state, projectRoot);
+  // An operation answers with the state after it, an installation also with its plan.
+  for (const key of ['state', 'plan']) {
+    if (record[key] && typeof record[key] === 'object') changes[key] = hideManagementPaths(record[key], projectRoot);
+  }
   return Object.keys(changes).length > 0 ? Object.freeze({ ...record, ...changes }) as T : answer;
 }
 

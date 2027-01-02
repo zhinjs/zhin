@@ -458,7 +458,7 @@ export function attentionFailureReason(error: unknown): string {
     .replace(/(^|[\s'"`(=])((?:\/[^\s'"`/)]+)+\/?)/gu, (_match, before: string, path: string) => `${before}…/${path.split('/').filter(Boolean).pop() ?? ''}`)
     // Token-like: 24+ token characters with at least one digit (plain hyphenated codes stay readable).
     // A project-relative path (`./plugins/…`) is checked one segment at a time, not as one long run.
-    .replace(/(?<![\w./])\.\/[^\s'"`]+|(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}/gu, match => match.startsWith('./')
+    .replace(/(?<![\w./])\.\/[\w@./-]+|(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}/gu, match => match.startsWith('./')
       ? match.split('/').map(segment => segment.replace(/(?=[A-Za-z0-9_\-+=]*\d)[A-Za-z0-9_\-+=]{24,}/gu, '***')).join('/')
       : '***');
   if (!text) return 'unknown error';
