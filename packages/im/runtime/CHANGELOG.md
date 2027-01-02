@@ -1,5 +1,13 @@
 # @zhin.js/runtime
 
+## 1.9.8
+
+### Patch Changes
+
+- b6a0f56: 适配器设置里的字段说明补齐中文：sandbox、telegram、discord、qq、飞书、钉钉等 20 个适配器原来只有英文的字段，在中文 Console 里显示中文名称和说明，英文界面仍显示原来的英文；iPad 微信、QQ、ICQQ 缺的英文说明也已补上。「禁用的命令」现在显示中文字段名，不再显示 `disabledCommands`；「命令前缀」的字段名不再带上半截说明。
+- 71159e2: Console 的「需要你处理」、插件页和插件相关接口不再显示服务器上的绝对路径：项目内的文件显示相对路径（`./plugins/…`），项目外的只显示文件名。插件循环依赖的报错改为列出插件包名。
+- a0555ee: 基础配置（数据库、AI、A2A、语音）里只有英文的 28 处字段说明补上中文，中文 Console 和中文配置参考文档不再显示英文，英文说明保留。同时按实际行为更正过时或不准确的说明：`ai.githubMcp` 已不再生效，`ai.personalPrincipals` 只用于首次导入，媒体识别预处理使用 `perception` 用途选定的模型，`database.ssl.servername` 只在 PostgreSQL 主机填 IP 时生效，重试等待和自动压缩的说明补充了实际规则。
+
 ## 1.9.7
 
 ### Patch Changes

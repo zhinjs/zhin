@@ -1,5 +1,12 @@
 # @zhin.js/plugin-earthquake
 
+## 0.2.20
+
+### Patch Changes
+
+- Updated dependencies [01f939e]
+  - @zhin.js/console@3.2.6
+
 ## 0.2.19
 
 ### Patch Changes

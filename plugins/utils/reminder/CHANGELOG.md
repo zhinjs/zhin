@@ -1,5 +1,12 @@
 # @zhin.js/plugin-reminder
 
+## 1.0.45
+
+### Patch Changes
+
+- Updated dependencies [01f939e]
+  - @zhin.js/console@3.2.6
+
 ## 1.0.44
 
 ### Patch Changes

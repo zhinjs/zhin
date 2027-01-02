@@ -1,5 +1,13 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.70
+
+### Patch Changes
+
+- Updated dependencies [01f939e]
+  - @zhin.js/core@1.16.10
+  - @zhin.js/console@3.2.6
+
 ## 1.1.69
 
 ### Patch Changes

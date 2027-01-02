@@ -1,5 +1,12 @@
 # @zhin.js/plugin-rss
 
+## 1.1.47
+
+### Patch Changes
+
+- Updated dependencies [01f939e]
+  - @zhin.js/console@3.2.6
+
 ## 1.1.46
 
 ### Patch Changes

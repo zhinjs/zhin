@@ -1,5 +1,18 @@
 # @zhin.js/adapter-process
 
+## 1.3.40
+
+### Patch Changes
+
+- b6a0f56: 适配器设置里的字段说明补齐中文：sandbox、telegram、discord、qq、飞书、钉钉等 20 个适配器原来只有英文的字段，在中文 Console 里显示中文名称和说明，英文界面仍显示原来的英文；iPad 微信、QQ、ICQQ 缺的英文说明也已补上。「禁用的命令」现在显示中文字段名，不再显示 `disabledCommands`；「命令前缀」的字段名不再带上半截说明。
+- 57bfa7e: 没有 `endpoint.operate` 权限的身份（例如内置「只读」角色）打开 Sandbox 试聊时，页面会说明当前身份只能查看、发消息需要什么权限，并禁用输入框、示例和附件按钮；被 Host 拒绝后不再无限重连，可点「重新检查权限」恢复。权限规则不变。
+- Updated dependencies [01f939e]
+  - @zhin.js/adapter@1.6.29
+  - @zhin.js/core@1.16.10
+  - @zhin.js/console@3.2.6
+  - @zhin.js/client@1.5.28
+  - @zhin.js/http@1.9.10
+
 ## 1.3.39
 
 ### Patch Changes
