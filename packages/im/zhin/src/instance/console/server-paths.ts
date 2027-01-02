@@ -11,8 +11,8 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$
 const QUOTED_PATH = /(?<![A-Za-z0-9_])(['"`])((?:\/(?![/'"`])|[A-Za-z]:[\\/]|\\\\)[^\r\n]{1,1024}?)\1(?![A-Za-z0-9_])/gu;
 /** A line of a manifest problem, `- <file>.json#<field> …`: everything before the file name is its directory. */
 const MANIFEST_PATH = /(?<=^(?:- )?)(?:\/(?!\/)|[A-Za-z]:[\\/]|\\\\)[^\r\n#]{0,1024}?\.json(?=#)/gmu;
-/** Starts outside a longer path, a URL, a package name and an already shortened path. */
-const POSIX_PATH = /(?<![\p{L}\p{N}_.~…@<\]/\\]|[A-Za-z0-9_]>)(?:\/(?:[^\s'"`/\\()<>,;，；。：]|\([^\s'"`/\\()]*\))+)+\/?/gu;
+/** Starts outside a longer path, a URL, a package name and an already shortened path; `//host/share/…` included. */
+const POSIX_PATH = /(?<![\p{L}\p{N}_.~…@<\]/\\]|[A-Za-z0-9_]>)(?:(?<!:)\/)?(?:\/(?:[^\s'"`/\\()<>,;，；。：]|\([^\s'"`/\\()]*\))+)+\/?/gu;
 const WINDOWS_PATH = /(?<![\p{L}\p{N}_])(?:[A-Za-z]:[\\/](?![\\/])|\\\\(?=[^\s\\]))[^\s'"`<>,;，；。：]*/gu;
 
 const lastSegment = (path: string) => path.split(/[\\/]/u).filter(Boolean).pop() ?? '';
@@ -34,7 +34,10 @@ function rootSpellings(projectRoot: string): readonly string[] {
  * absolute path keeps its last segment only (`…/package.json`). Applying it again changes nothing.
  */
 export function hideServerPaths(text: string, projectRoot?: string): string {
-  let out = text.replace(/\bfile:\/\/(?:\/(?=[A-Za-z]:)|(?=\/))/gu, '');
+  let out = text
+    .replace(/\bfile:\/\/(?:\/(?=[A-Za-z]:)|(?=\/))/gu, '')
+    // `file://host/share/…` is a network path.
+    .replace(/\bfile:(?=\/\/[^\s/])/gu, '');
   for (const prefix of projectRoot === undefined ? [] : rootSpellings(projectRoot)) {
     // Matched as a whole, so a root with spaces is removed too; `/srv/bot-old` is not `/srv/bot`.
     out = out.replace(new RegExp(`(?<![A-Za-z0-9_.~/\\\\-])${escapeRegExp(prefix)}(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])`, 'gu'), '.');

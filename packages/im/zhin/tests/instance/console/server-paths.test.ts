@@ -14,6 +14,7 @@ describe('server paths in Console text', () => {
     ['at file:///opt/x/one.js:3:4', 'at …/one.js:3:4'],
     ['failed:/opt/x/one.js', 'failed:…/one.js'],
     ['/srv/my', '…/my'],
+    ['open //host/share/a.js, file://host/share/b.js:3', 'open …/a.js, …/b.js:3'],
     [`${ROOT}/a.json和${ROOT}/b.json:${ROOT}/c`, './a.json和./b.json:./c'],
     ["读取 '/opt/Acme Corp/a.json'失败", "读取 '…/a.json'失败"],
     ["- /opt/o'brien corp/x/package.json#zhin", '- …/package.json#zhin'],
