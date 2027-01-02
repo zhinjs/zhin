@@ -1,4 +1,5 @@
 ---
+"@zhin.js/agent": patch
 "@zhin.js/runtime": patch
 ---
 

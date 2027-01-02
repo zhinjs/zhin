@@ -62,8 +62,8 @@ export interface AgentStartupConfig {
     outbound?: { splitMessages?: 'auto' | 'single' | 'always_split' };
     /**
      * Perception pre-pass: when the turn's model cannot take an image / video / PDF,
-     * this media-capable model describes it and the description is injected as
-     * untrusted text (`[图片描述] …`). Unset = off (placeholders as before).
+     * the model selected for the `perception` purpose describes it and the description is
+     * injected as untrusted text (`[图片描述] …`). Without a selected model the placeholder is kept.
      */
     perception?: {
       /** Kinds to describe. Default `['image']`; `file` covers PDFs only. */
@@ -112,10 +112,9 @@ export interface AgentStartupConfig {
     /** 项目根目录内的知识库目录路径。配置该段时必须显式声明。 */
     baseDir: string;
   };
-  /** PAT for adapter-github auto-registered server-github MCP (overrides env when set). */
+  /** 已不再生效：自动注册 server-github MCP 的功能已移除，请改用 `mcpServers` 并在 `ai.agents.<name>.mcpServers` 中绑定。 */
   githubMcp?: {
     token?: string;
-    /** 为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具 */
     enabled?: boolean;
   };
   /**
