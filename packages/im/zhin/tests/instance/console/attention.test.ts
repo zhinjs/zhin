@@ -180,9 +180,27 @@ describe('attention.list sources', () => {
     expect(attentionFailureReason(new Error('ENOENT: no such file, stat C:\\Users\\me\\bot\\zhin.config.yml'))).toBe('ENOENT: no such file, stat …\\zhin.config.yml');
     expect(attentionFailureReason(new Error('fetch https://user:pa55@example.com/x failed: Authorization: Bearer abc.def'))).toBe('fetch https://***@example.com/x failed: Authorization: Bearer ***');
     expect(attentionFailureReason(new Error('bad config password: "hunter2" and apiKey=xyz'))).toBe('bad config password: *** and apiKey=***');
+    expect(attentionFailureReason(new Error("ELOOP, open './node_modules/@zhin.js/adapter-icqq2/package.json'"))).toBe("ELOOP, open './node_modules/@zhin.js/adapter-icqq2/package.json'");
+    expect(attentionFailureReason('at ./cache/a1b2c3d4e5f6a7b8c9d0e1f2a3b4/x')).toBe('at ./cache/***/x');
+    expect(attentionFailureReason('failed ./aws.json:wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY')).toBe('failed ./aws.json:***');
+    expect(attentionFailureReason('./x?t=abcdefghijklmnop12/abcdefghijklmnop34')).toBe('./x?***');
     expect(attentionFailureReason('plain text')).toBe('plain text');
     expect(attentionFailureReason(undefined)).toBe('unknown error');
     expect(attentionFailureReason(new Error('x'.repeat(500))).length).toBe(200);
+  });
+
+  it('shows plugin dependency failures and plugin issues without server paths', async () => {
+    const sources: AttentionSources = {
+      plugins: async () => ({
+        dependencies: { status: 'failed', error: 'Invalid Zhin package manifest:\n- /srv/customers/acme/plugins/a/package.json#zhin.entry must be a string' },
+        states: [{ status: 'fulfilled', value: plugin({ instanceKey: 'weather', status: 'degraded', issues: ["ENOENT: no such file or directory, access '/srv/customers/acme/plugins/weather/plugin.js'"] }) }],
+      }),
+    };
+    const { items } = await collectAttention(sources, { allows: owner, now: () => NOW });
+    expect(items.map(item => item.kind).sort()).toEqual(['plugin.dependencies', 'plugin.error']);
+    expect(JSON.stringify(items)).not.toContain('/srv');
+    expect(items.find(item => item.kind === 'plugin.dependencies')!.detail).toContain('…/package.json#zhin.entry must be a string');
+    expect(items.find(item => item.kind === 'plugin.error')!.detail).toContain("access '…/plugin.js'");
   });
 
   it('keeps a source all or nothing: a read failing midway contributes no items and no observations', async () => {
