@@ -1,0 +1,39 @@
+import { adapterSchemaLanguageIssues } from './lib/adapter-schema-language.mjs';
+
+const bilingual = { description: '账号标识', 'x-i18n': { en: { description: 'Account id' } } };
+
+describe('adapter schema language', () => {
+  it('accepts Chinese descriptions with an English translation, and fields without a description', () => {
+    expect(adapterSchemaLanguageIssues({
+      type: 'object',
+      properties: { id: { type: 'string', ...bilingual }, port: { type: 'integer' } },
+    })).toEqual([]);
+  });
+
+  it('reports English-only descriptions in nested account fields and $defs', () => {
+    const english = { type: 'string', description: 'Bot token' };
+    const issues = adapterSchemaLanguageIssues({
+      properties: { endpoints: { type: 'array', items: { properties: { token: english } } } },
+      $defs: { media: english },
+    });
+    expect(issues.filter(issue => issue.includes('must be Chinese'))).toEqual([
+      expect.stringContaining('#/properties/endpoints/items/properties/token:'),
+      expect.stringContaining('#/$defs/media:'),
+    ]);
+  });
+
+  it('reports a Chinese description without English', () => {
+    expect(adapterSchemaLanguageIssues({ properties: { id: { description: '账号标识' } } }))
+      .toEqual([expect.stringContaining('missing English')]);
+  });
+
+  it('treats a field named like a keyword as a field and ignores default values', () => {
+    expect(adapterSchemaLanguageIssues({
+      properties: { description: { type: 'string', ...bilingual }, default: { description: 'English' } },
+      default: { nested: { description: 'English' } },
+    })).toEqual([
+      expect.stringContaining('#/properties/default:'),
+      expect.stringContaining('#/properties/default:'),
+    ]);
+  });
+});

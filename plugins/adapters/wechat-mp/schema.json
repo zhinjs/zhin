@@ -18,7 +18,12 @@
         "compatible",
         "secure"
       ],
-      "description": "Default follows encrypt: 'plain' when encrypt=false, 'compatible' when encrypt=true"
+      "description": "消息加密模式。不填时跟随 encrypt：false 为 plain，true 为 compatible",
+      "x-i18n": {
+        "en": {
+          "description": "Default follows encrypt: 'plain' when encrypt=false, 'compatible' when encrypt=true"
+        }
+      }
     },
     "replyMode": {
       "type": "string",
@@ -41,19 +46,39 @@
         "properties": {
           "appId": {
             "type": "string",
-            "description": "WeChat MP app ID"
+            "description": "微信公众号 AppID",
+            "x-i18n": {
+              "en": {
+                "description": "WeChat MP app ID"
+              }
+            }
           },
           "appSecret": {
             "type": "string",
-            "description": "WeChat MP app secret"
+            "description": "微信公众号 AppSecret",
+            "x-i18n": {
+              "en": {
+                "description": "WeChat MP app secret"
+              }
+            }
           },
           "token": {
             "type": "string",
-            "description": "WeChat MP callback token"
+            "description": "微信公众号回调 Token",
+            "x-i18n": {
+              "en": {
+                "description": "WeChat MP callback token"
+              }
+            }
           },
           "encodingAESKey": {
             "type": "string",
-            "description": "WeChat MP encoding AES key"
+            "description": "微信公众号消息加解密密钥（EncodingAESKey）",
+            "x-i18n": {
+              "en": {
+                "description": "WeChat MP encoding AES key"
+              }
+            }
           },
           "path": {
             "type": "string"
@@ -84,7 +109,12 @@
           },
           "id": {
             "type": "string",
-            "description": "WeChat MP bot name"
+            "description": "微信公众号机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "WeChat MP bot name"
+              }
+            }
           },
           "nickname": {
             "type": [

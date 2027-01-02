@@ -980,7 +980,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `icqq.endpoints[].notify.endpoint` | string | yes | — | Endpoint id of that adapter. |
 | `icqq.endpoints[].notify.kind` | string: `"private"`, `"group"`, `"channel"` | no | `"private"` | Conversation kind; defaults to private. |
 | `icqq.endpoints[].notify.id` | string \| number | yes | — | Master conversation id on that platform (openid for QQ official, QQ number for ICQQ). |
-| `icqq.endpoints[].notify.parent` | object | no | — | 可选的父频道/群容器 |
+| `icqq.endpoints[].notify.parent` | object | no | — | Optional parent channel or group container. |
 | `icqq.endpoints[].notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `icqq.endpoints[].notify.parent.id` | string \| number | yes | — | — |
 | `icqq.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
@@ -998,7 +998,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `icqq.notify.endpoint` | string | yes | — | Endpoint id of that adapter. |
 | `icqq.notify.kind` | string: `"private"`, `"group"`, `"channel"` | no | `"private"` | Conversation kind; defaults to private. |
 | `icqq.notify.id` | string \| number | yes | — | Master conversation id on that platform (openid for QQ official, QQ number for ICQQ). |
-| `icqq.notify.parent` | object | no | — | 可选的父频道/群容器 |
+| `icqq.notify.parent` | object | no | — | Optional parent channel or group container. |
 | `icqq.notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `icqq.notify.parent.id` | string \| number | yes | — | — |
 | `icqq.nickname` | string \| null | no | — | Fallback account nickname |
@@ -1017,36 +1017,36 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `ipad-wechat.dataDir` | string | no | `"data/ipad-wechat"` | SDK 状态根目录（勿多进程共用） |
-| `ipad-wechat.loginTimeoutMs` | integer | no | `600000` | 首次扫码/恢复登录的超时 |
-| `ipad-wechat.qrPollIntervalMs` | integer | no | `1000` | 扫码状态轮询间隔 |
-| `ipad-wechat.heartbeatIntervalSeconds` | integer | no | — | 业务心跳间隔；不填使用 SDK 默认值 |
-| `ipad-wechat.reconnect` | boolean | no | `true` | 长链断开后由 SDK 自动重连 |
-| `ipad-wechat.ignoreSelfMessages` | boolean | no | `true` | 忽略本账号在其他设备发出的消息 |
-| `ipad-wechat.downloadImages` | boolean | no | `true` | 收到图片时先下载到本地再分发 |
+| `ipad-wechat.dataDir` | string | no | `"data/ipad-wechat"` | SDK state root directory (do not share it between processes). |
+| `ipad-wechat.loginTimeoutMs` | integer | no | `600000` | Timeout for the first QR login or for restoring a session. |
+| `ipad-wechat.qrPollIntervalMs` | integer | no | `1000` | QR status polling interval. |
+| `ipad-wechat.heartbeatIntervalSeconds` | integer | no | — | Application heartbeat interval; the SDK default is used when omitted. |
+| `ipad-wechat.reconnect` | boolean | no | `true` | Let the SDK reconnect after the long connection drops. |
+| `ipad-wechat.ignoreSelfMessages` | boolean | no | `true` | Ignore messages this account sends from other devices. |
+| `ipad-wechat.downloadImages` | boolean | no | `true` | Download incoming images locally before dispatching them. |
 | `ipad-wechat.verification` | object | no | — | Device verification page (slider / face), used only when WeChat asks to verify the device. |
-| `ipad-wechat.verification.key` | string | yes | — | 页面 TLS 私钥 PEM 文件路径 |
-| `ipad-wechat.verification.cert` | string | yes | — | 页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin） |
-| `ipad-wechat.verification.host` | string | no | `"127.0.0.1"` | 监听地址；手机访问时用 0.0.0.0 |
+| `ipad-wechat.verification.key` | string | yes | — | PEM file path of the page's TLS private key. |
+| `ipad-wechat.verification.cert` | string | yes | — | PEM file path of the page's TLS certificate (its SAN must match publicOrigin). |
+| `ipad-wechat.verification.host` | string | no | `"127.0.0.1"` | Listening address; use 0.0.0.0 to open the page from a phone. |
 | `ipad-wechat.verification.port` | integer | no | `8443` | — |
-| `ipad-wechat.verification.publicOrigin` | string | no | — | 手机可访问的 https 源，如 https://192.168.1.10:8443 |
-| `ipad-wechat.verification.timeoutMs` | integer | no | `600000` | 等待完成验证的时长 |
+| `ipad-wechat.verification.publicOrigin` | string | no | — | HTTPS origin reachable from the phone, e.g. https://192.168.1.10:8443. |
+| `ipad-wechat.verification.timeoutMs` | integer | no | `600000` | How long to wait for the verification to finish. |
 | `ipad-wechat.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
-| `ipad-wechat.endpoints[].id` | string | yes | — | 账号名（Endpoint id） |
-| `ipad-wechat.endpoints[].dataDir` | string | no | — | SDK 状态根目录（勿多进程共用） |
-| `ipad-wechat.endpoints[].loginTimeoutMs` | integer | no | — | 首次扫码/恢复登录的超时 |
-| `ipad-wechat.endpoints[].qrPollIntervalMs` | integer | no | — | 扫码状态轮询间隔 |
-| `ipad-wechat.endpoints[].heartbeatIntervalSeconds` | integer | no | — | 业务心跳间隔；不填使用 SDK 默认值 |
-| `ipad-wechat.endpoints[].reconnect` | boolean | no | — | 长链断开后由 SDK 自动重连 |
-| `ipad-wechat.endpoints[].ignoreSelfMessages` | boolean | no | — | 忽略本账号在其他设备发出的消息 |
-| `ipad-wechat.endpoints[].downloadImages` | boolean | no | — | 收到图片时先下载到本地再分发 |
+| `ipad-wechat.endpoints[].id` | string | yes | — | Account name (Endpoint id). |
+| `ipad-wechat.endpoints[].dataDir` | string | no | — | SDK state root directory (do not share it between processes). |
+| `ipad-wechat.endpoints[].loginTimeoutMs` | integer | no | — | Timeout for the first QR login or for restoring a session. |
+| `ipad-wechat.endpoints[].qrPollIntervalMs` | integer | no | — | QR status polling interval. |
+| `ipad-wechat.endpoints[].heartbeatIntervalSeconds` | integer | no | — | Application heartbeat interval; the SDK default is used when omitted. |
+| `ipad-wechat.endpoints[].reconnect` | boolean | no | — | Let the SDK reconnect after the long connection drops. |
+| `ipad-wechat.endpoints[].ignoreSelfMessages` | boolean | no | — | Ignore messages this account sends from other devices. |
+| `ipad-wechat.endpoints[].downloadImages` | boolean | no | — | Download incoming images locally before dispatching them. |
 | `ipad-wechat.endpoints[].verification` | object | no | — | Device verification page (slider / face), used only when WeChat asks to verify the device. |
-| `ipad-wechat.endpoints[].verification.key` | string | yes | — | 页面 TLS 私钥 PEM 文件路径 |
-| `ipad-wechat.endpoints[].verification.cert` | string | yes | — | 页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin） |
-| `ipad-wechat.endpoints[].verification.host` | string | no | `"127.0.0.1"` | 监听地址；手机访问时用 0.0.0.0 |
+| `ipad-wechat.endpoints[].verification.key` | string | yes | — | PEM file path of the page's TLS private key. |
+| `ipad-wechat.endpoints[].verification.cert` | string | yes | — | PEM file path of the page's TLS certificate (its SAN must match publicOrigin). |
+| `ipad-wechat.endpoints[].verification.host` | string | no | `"127.0.0.1"` | Listening address; use 0.0.0.0 to open the page from a phone. |
 | `ipad-wechat.endpoints[].verification.port` | integer | no | `8443` | — |
-| `ipad-wechat.endpoints[].verification.publicOrigin` | string | no | — | 手机可访问的 https 源，如 https://192.168.1.10:8443 |
-| `ipad-wechat.endpoints[].verification.timeoutMs` | integer | no | `600000` | 等待完成验证的时长 |
+| `ipad-wechat.endpoints[].verification.publicOrigin` | string | no | — | HTTPS origin reachable from the phone, e.g. https://192.168.1.10:8443. |
+| `ipad-wechat.endpoints[].verification.timeoutMs` | integer | no | `600000` | How long to wait for the verification to finish. |
 | `ipad-wechat.endpoints[].commandPrefix` | string | no | — | Command prefix for this endpoint. |
 | `ipad-wechat.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `ipad-wechat.endpoints[].profile` | object | no | — | Fallback account profile |
@@ -1454,7 +1454,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.endpoints[].notify.endpoint` | string | yes | — | Endpoint id of that adapter. |
 | `qq.endpoints[].notify.kind` | string: `"private"`, `"group"`, `"channel"` | no | `"private"` | Conversation kind; defaults to private. |
 | `qq.endpoints[].notify.id` | string \| number | yes | — | Master conversation id on that platform (openid for QQ official, QQ number for ICQQ). |
-| `qq.endpoints[].notify.parent` | object | no | — | 可选的父频道/群容器 |
+| `qq.endpoints[].notify.parent` | object | no | — | Optional parent channel or group container. |
 | `qq.endpoints[].notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `qq.endpoints[].notify.parent.id` | string \| number | yes | — | — |
 | `qq.endpoints[].streaming` | boolean | no | — | Stream replies while generating (false sends only final replies). |
@@ -1477,7 +1477,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.notify.endpoint` | string | yes | — | Endpoint id of that adapter. |
 | `qq.notify.kind` | string: `"private"`, `"group"`, `"channel"` | no | `"private"` | Conversation kind; defaults to private. |
 | `qq.notify.id` | string \| number | yes | — | Master conversation id on that platform (openid for QQ official, QQ number for ICQQ). |
-| `qq.notify.parent` | object | no | — | 可选的父频道/群容器 |
+| `qq.notify.parent` | object | no | — | Optional parent channel or group container. |
 | `qq.notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `qq.notify.parent.id` | string \| number | yes | — | — |
 | `qq.streaming` | boolean | no | `true` | Stream replies while generating (false sends only final replies). |

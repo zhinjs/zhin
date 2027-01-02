@@ -6,7 +6,12 @@
     "socketMode": {
       "type": "boolean",
       "default": true,
-      "description": "Prefer Socket Mode (default). Set false for HTTP Events via httpHostToken."
+      "description": "使用 Socket Mode（默认开启，false 改由 HTTP 服务接收 Events API）",
+      "x-i18n": {
+        "en": {
+          "description": "Prefer Socket Mode (default). Set false for HTTP Events via httpHostToken."
+        }
+      }
     },
     "webhookPath": {
       "type": "string",
@@ -15,7 +20,12 @@
     "clientPingTimeout": {
       "type": "number",
       "default": 15000,
-      "description": "Socket Mode client ping timeout (ms)"
+      "description": "Socket Mode 客户端 Ping 超时（毫秒）",
+      "x-i18n": {
+        "en": {
+          "description": "Socket Mode client ping timeout (ms)"
+        }
+      }
     },
     "logLevel": {
       "type": "string",
@@ -42,15 +52,30 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "Bot User OAuth Token (xoxb-...)"
+            "description": "机器人 Token（Bot User OAuth Token，以 xoxb- 开头）",
+            "x-i18n": {
+              "en": {
+                "description": "Bot User OAuth Token (xoxb-...)"
+              }
+            }
           },
           "signingSecret": {
             "type": "string",
-            "description": "Required for HTTP Events API (socketMode: false)"
+            "description": "签名密钥（Signing Secret，socketMode 为 false 时必填）",
+            "x-i18n": {
+              "en": {
+                "description": "Required for HTTP Events API (socketMode: false)"
+              }
+            }
           },
           "appToken": {
             "type": "string",
-            "description": "App-Level Token (xapp-...) for Socket Mode"
+            "description": "应用级 Token（以 xapp- 开头，Socket Mode 使用）",
+            "x-i18n": {
+              "en": {
+                "description": "App-Level Token (xapp-...) for Socket Mode"
+              }
+            }
           },
           "socketMode": {
             "type": "boolean"
@@ -81,7 +106,12 @@
           },
           "id": {
             "type": "string",
-            "description": "Slack bot name"
+            "description": "Slack 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Slack bot name"
+              }
+            }
           },
           "streamProxy": {
             "type": "object",
@@ -131,12 +161,22 @@
           },
           "streaming": {
             "type": "boolean",
-            "description": "Use native streaming replies when the target supports them."
+            "description": "渐进流式发送回复（目标支持时使用原生流式回复）",
+            "x-i18n": {
+              "en": {
+                "description": "Use native streaming replies when the target supports them."
+              }
+            }
           },
           "streamingIntervalMs": {
             "type": "integer",
             "minimum": 0,
-            "description": "Reply stream update interval in milliseconds."
+            "description": "流式回复更新间隔（毫秒）",
+            "x-i18n": {
+              "en": {
+                "description": "Reply stream update interval in milliseconds."
+              }
+            }
           },
           "nickname": {
             "type": [
@@ -184,12 +224,22 @@
     "streaming": {
       "type": "boolean",
       "default": true,
-      "description": "Use native streaming replies when the target supports them."
+      "description": "渐进流式发送回复（目标支持时使用原生流式回复）",
+      "x-i18n": {
+        "en": {
+          "description": "Use native streaming replies when the target supports them."
+        }
+      }
     },
     "streamingIntervalMs": {
       "type": "integer",
       "minimum": 0,
-      "description": "Reply stream update interval in milliseconds.",
+      "description": "流式回复更新间隔（毫秒）",
+      "x-i18n": {
+        "en": {
+          "description": "Reply stream update interval in milliseconds."
+        }
+      },
       "default": 1000
     },
     "nickname": {

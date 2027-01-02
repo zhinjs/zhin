@@ -20,11 +20,21 @@
         "properties": {
           "channelSecret": {
             "type": "string",
-            "description": "LINE channel secret"
+            "description": "LINE 频道密钥（Channel Secret）",
+            "x-i18n": {
+              "en": {
+                "description": "LINE channel secret"
+              }
+            }
           },
           "channelAccessToken": {
             "type": "string",
-            "description": "LINE channel access token"
+            "description": "LINE 频道访问令牌（Channel Access Token）",
+            "x-i18n": {
+              "en": {
+                "description": "LINE channel access token"
+              }
+            }
           },
           "webhookPath": {
             "type": "string"
@@ -37,7 +47,12 @@
           },
           "id": {
             "type": "string",
-            "description": "LINE bot name"
+            "description": "LINE 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "LINE bot name"
+              }
+            }
           },
           "nickname": {
             "type": [

@@ -10,12 +10,22 @@
         "webhook"
       ],
       "default": "ws",
-      "description": "ws (default) or webhook (httpHostToken POST route)"
+      "description": "连接方式。ws 主动连接（默认）；webhook 由 HTTP 服务的 POST 路由接收",
+      "x-i18n": {
+        "en": {
+          "description": "ws (default) or webhook (httpHostToken POST route)"
+        }
+      }
     },
     "heartbeat_interval": {
       "type": "number",
       "default": 10000,
-      "description": "WS PING interval in milliseconds"
+      "description": "WebSocket PING 间隔（毫秒）",
+      "x-i18n": {
+        "en": {
+          "description": "WS PING interval in milliseconds"
+        }
+      }
     },
     "endpoints": {
       "type": "array",
@@ -26,7 +36,12 @@
         "properties": {
           "baseUrl": {
             "type": "string",
-            "description": "Satori SDK HTTP/WS base URL (e.g. http://127.0.0.1:5140)"
+            "description": "Satori SDK 的 HTTP / WS 基础地址（如 http://127.0.0.1:5140）",
+            "x-i18n": {
+              "en": {
+                "description": "Satori SDK HTTP/WS base URL (e.g. http://127.0.0.1:5140)"
+              }
+            }
           },
           "connection": {
             "type": "string",
@@ -37,11 +52,21 @@
           },
           "token": {
             "type": "string",
-            "description": "Bearer token for API and WS IDENTIFY"
+            "description": "Bearer Token（用于 API 和 WebSocket IDENTIFY 鉴权）",
+            "x-i18n": {
+              "en": {
+                "description": "Bearer token for API and WS IDENTIFY"
+              }
+            }
           },
           "path": {
             "type": "string",
-            "description": "Webhook POST path (connection: webhook)"
+            "description": "Webhook POST 路径（webhook 模式）",
+            "x-i18n": {
+              "en": {
+                "description": "Webhook POST path (connection: webhook)"
+              }
+            }
           },
           "heartbeat_interval": {
             "type": "number"
@@ -51,17 +76,32 @@
           },
           "id": {
             "type": "string",
-            "description": "Satori bot name"
+            "description": "Satori 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Satori bot name"
+              }
+            }
           },
           "platform": {
             "type": "string",
             "minLength": 1,
-            "description": "Selected Satori login platform"
+            "description": "选用的 Satori 登录号平台",
+            "x-i18n": {
+              "en": {
+                "description": "Selected Satori login platform"
+              }
+            }
           },
           "userId": {
             "type": "string",
             "minLength": 1,
-            "description": "Selected Satori login user ID"
+            "description": "选用的 Satori 登录号用户 ID",
+            "x-i18n": {
+              "en": {
+                "description": "Selected Satori login user ID"
+              }
+            }
           },
           "nickname": {
             "type": [

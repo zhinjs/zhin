@@ -171,7 +171,12 @@
           "id": {
             "type": "string",
             "pattern": "^[0-9]+$",
-            "description": "QQ uin"
+            "description": "QQ 号（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "QQ uin"
+              }
+            }
           },
           "password": {
             "type": "string",
@@ -409,7 +414,12 @@
                   "kind",
                   "id"
                 ],
-                "description": "可选的父频道/群容器"
+                "description": "可选的父频道/群容器",
+                "x-i18n": {
+                  "en": {
+                    "description": "Optional parent channel or group container."
+                  }
+                }
               }
             },
             "required": [
@@ -538,7 +548,12 @@
             "kind",
             "id"
           ],
-          "description": "可选的父频道/群容器"
+          "description": "可选的父频道/群容器",
+          "x-i18n": {
+            "en": {
+              "description": "Optional parent channel or group container."
+            }
+          }
         }
       },
       "required": [

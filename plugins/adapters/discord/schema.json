@@ -10,7 +10,12 @@
         "interactions"
       ],
       "default": "gateway",
-      "description": "Gateway WebSocket (default). interactions uses httpHostToken POST + Ed25519 verify."
+      "description": "连接方式。gateway 使用 WebSocket（默认）；interactions 由 HTTP 服务接收 POST 回调并做 Ed25519 验签",
+      "x-i18n": {
+        "en": {
+          "description": "Gateway WebSocket (default). interactions uses httpHostToken POST + Ed25519 verify."
+        }
+      }
     },
     "intents": {
       "type": "array",
@@ -60,16 +65,31 @@
     },
     "applicationId": {
       "type": "string",
-      "description": "Required when connection is interactions."
+      "description": "应用 ID（interactions 模式必填）",
+      "x-i18n": {
+        "en": {
+          "description": "Required when connection is interactions."
+        }
+      }
     },
     "publicKey": {
       "type": "string",
-      "description": "Required when connection is interactions (hex Ed25519 public key)."
+      "description": "应用公钥（interactions 模式必填，十六进制 Ed25519 公钥）",
+      "x-i18n": {
+        "en": {
+          "description": "Required when connection is interactions (hex Ed25519 public key)."
+        }
+      }
     },
     "interactionsPath": {
       "type": "string",
       "default": "/discord/interactions",
-      "description": "POST path on httpHostToken when connection is interactions."
+      "description": "交互回调路径（interactions 模式下 HTTP 服务接收 POST 的路径）",
+      "x-i18n": {
+        "en": {
+          "description": "POST path on httpHostToken when connection is interactions."
+        }
+      }
     },
     "logLevel": {
       "type": "string",
@@ -96,7 +116,12 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "Discord bot token"
+            "description": "Discord 机器人 Token",
+            "x-i18n": {
+              "en": {
+                "description": "Discord bot token"
+              }
+            }
           },
           "connection": {
             "type": "string",
@@ -178,12 +203,22 @@
           },
           "id": {
             "type": "string",
-            "description": "Discord bot name"
+            "description": "Discord 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Discord bot name"
+              }
+            }
           },
           "gatewayFaultProxyUrl": {
             "type": "string",
             "pattern": "^(?:ws://127\\.0\\.0\\.1:[0-9]+/?|\\$\\{[A-Za-z_][A-Za-z0-9_]*\\})$",
-            "description": "Isolated acceptance only: loopback Gateway fault proxy; REST unchanged."
+            "description": "Gateway 故障代理地址（仅隔离验收使用，只接受本机回环地址，不影响 REST）",
+            "x-i18n": {
+              "en": {
+                "description": "Isolated acceptance only: loopback Gateway fault proxy; REST unchanged."
+              }
+            }
           },
           "restApiProxy": {
             "type": "object",
@@ -251,7 +286,12 @@
     "gatewayFaultProxyUrl": {
       "type": "string",
       "pattern": "^(?:ws://127\\.0\\.0\\.1:[0-9]+/?|\\$\\{[A-Za-z_][A-Za-z0-9_]*\\})$",
-      "description": "Isolated acceptance only: loopback Gateway fault proxy; REST unchanged."
+      "description": "Gateway 故障代理地址（仅隔离验收使用，只接受本机回环地址，不影响 REST）",
+      "x-i18n": {
+        "en": {
+          "description": "Isolated acceptance only: loopback Gateway fault proxy; REST unchanged."
+        }
+      }
     },
     "nickname": {
       "type": [

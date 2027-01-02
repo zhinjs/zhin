@@ -7,40 +7,75 @@
       "type": "string",
       "minLength": 1,
       "default": "data/ipad-wechat",
-      "description": "SDK 状态根目录（勿多进程共用）"
+      "description": "SDK 状态根目录（勿多进程共用）",
+      "x-i18n": {
+        "en": {
+          "description": "SDK state root directory (do not share it between processes)."
+        }
+      }
     },
     "loginTimeoutMs": {
       "type": "integer",
       "minimum": 1,
       "default": 600000,
-      "description": "首次扫码/恢复登录的超时"
+      "description": "首次扫码/恢复登录的超时",
+      "x-i18n": {
+        "en": {
+          "description": "Timeout for the first QR login or for restoring a session."
+        }
+      }
     },
     "qrPollIntervalMs": {
       "type": "integer",
       "minimum": 100,
       "maximum": 30000,
       "default": 1000,
-      "description": "扫码状态轮询间隔"
+      "description": "扫码状态轮询间隔",
+      "x-i18n": {
+        "en": {
+          "description": "QR status polling interval."
+        }
+      }
     },
     "heartbeatIntervalSeconds": {
       "type": "integer",
       "minimum": 1,
-      "description": "业务心跳间隔；不填使用 SDK 默认值"
+      "description": "业务心跳间隔；不填使用 SDK 默认值",
+      "x-i18n": {
+        "en": {
+          "description": "Application heartbeat interval; the SDK default is used when omitted."
+        }
+      }
     },
     "reconnect": {
       "type": "boolean",
       "default": true,
-      "description": "长链断开后由 SDK 自动重连"
+      "description": "长链断开后由 SDK 自动重连",
+      "x-i18n": {
+        "en": {
+          "description": "Let the SDK reconnect after the long connection drops."
+        }
+      }
     },
     "ignoreSelfMessages": {
       "type": "boolean",
       "default": true,
-      "description": "忽略本账号在其他设备发出的消息"
+      "description": "忽略本账号在其他设备发出的消息",
+      "x-i18n": {
+        "en": {
+          "description": "Ignore messages this account sends from other devices."
+        }
+      }
     },
     "downloadImages": {
       "type": "boolean",
       "default": true,
-      "description": "收到图片时先下载到本地再分发"
+      "description": "收到图片时先下载到本地再分发",
+      "x-i18n": {
+        "en": {
+          "description": "Download incoming images locally before dispatching them."
+        }
+      }
     },
     "verification": {
       "type": "object",
@@ -59,17 +94,32 @@
         "key": {
           "type": "string",
           "minLength": 1,
-          "description": "页面 TLS 私钥 PEM 文件路径"
+          "description": "页面 TLS 私钥 PEM 文件路径",
+          "x-i18n": {
+            "en": {
+              "description": "PEM file path of the page's TLS private key."
+            }
+          }
         },
         "cert": {
           "type": "string",
           "minLength": 1,
-          "description": "页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin）"
+          "description": "页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin）",
+          "x-i18n": {
+            "en": {
+              "description": "PEM file path of the page's TLS certificate (its SAN must match publicOrigin)."
+            }
+          }
         },
         "host": {
           "type": "string",
           "default": "127.0.0.1",
-          "description": "监听地址；手机访问时用 0.0.0.0"
+          "description": "监听地址；手机访问时用 0.0.0.0",
+          "x-i18n": {
+            "en": {
+              "description": "Listening address; use 0.0.0.0 to open the page from a phone."
+            }
+          }
         },
         "port": {
           "type": "integer",
@@ -79,13 +129,23 @@
         },
         "publicOrigin": {
           "type": "string",
-          "description": "手机可访问的 https 源，如 https://192.168.1.10:8443"
+          "description": "手机可访问的 https 源，如 https://192.168.1.10:8443",
+          "x-i18n": {
+            "en": {
+              "description": "HTTPS origin reachable from the phone, e.g. https://192.168.1.10:8443."
+            }
+          }
         },
         "timeoutMs": {
           "type": "integer",
           "minimum": 1,
           "default": 600000,
-          "description": "等待完成验证的时长"
+          "description": "等待完成验证的时长",
+          "x-i18n": {
+            "en": {
+              "description": "How long to wait for the verification to finish."
+            }
+          }
         }
       }
     },
@@ -99,40 +159,80 @@
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_.-]+$",
-            "description": "账号名（Endpoint id）"
+            "description": "账号名（Endpoint id）",
+            "x-i18n": {
+              "en": {
+                "description": "Account name (Endpoint id)."
+              }
+            }
           },
           "dataDir": {
             "type": "string",
             "minLength": 1,
-            "description": "SDK 状态根目录（勿多进程共用）"
+            "description": "SDK 状态根目录（勿多进程共用）",
+            "x-i18n": {
+              "en": {
+                "description": "SDK state root directory (do not share it between processes)."
+              }
+            }
           },
           "loginTimeoutMs": {
             "type": "integer",
             "minimum": 1,
-            "description": "首次扫码/恢复登录的超时"
+            "description": "首次扫码/恢复登录的超时",
+            "x-i18n": {
+              "en": {
+                "description": "Timeout for the first QR login or for restoring a session."
+              }
+            }
           },
           "qrPollIntervalMs": {
             "type": "integer",
             "minimum": 100,
             "maximum": 30000,
-            "description": "扫码状态轮询间隔"
+            "description": "扫码状态轮询间隔",
+            "x-i18n": {
+              "en": {
+                "description": "QR status polling interval."
+              }
+            }
           },
           "heartbeatIntervalSeconds": {
             "type": "integer",
             "minimum": 1,
-            "description": "业务心跳间隔；不填使用 SDK 默认值"
+            "description": "业务心跳间隔；不填使用 SDK 默认值",
+            "x-i18n": {
+              "en": {
+                "description": "Application heartbeat interval; the SDK default is used when omitted."
+              }
+            }
           },
           "reconnect": {
             "type": "boolean",
-            "description": "长链断开后由 SDK 自动重连"
+            "description": "长链断开后由 SDK 自动重连",
+            "x-i18n": {
+              "en": {
+                "description": "Let the SDK reconnect after the long connection drops."
+              }
+            }
           },
           "ignoreSelfMessages": {
             "type": "boolean",
-            "description": "忽略本账号在其他设备发出的消息"
+            "description": "忽略本账号在其他设备发出的消息",
+            "x-i18n": {
+              "en": {
+                "description": "Ignore messages this account sends from other devices."
+              }
+            }
           },
           "downloadImages": {
             "type": "boolean",
-            "description": "收到图片时先下载到本地再分发"
+            "description": "收到图片时先下载到本地再分发",
+            "x-i18n": {
+              "en": {
+                "description": "Download incoming images locally before dispatching them."
+              }
+            }
           },
           "verification": {
             "type": "object",
@@ -151,17 +251,32 @@
               "key": {
                 "type": "string",
                 "minLength": 1,
-                "description": "页面 TLS 私钥 PEM 文件路径"
+                "description": "页面 TLS 私钥 PEM 文件路径",
+                "x-i18n": {
+                  "en": {
+                    "description": "PEM file path of the page's TLS private key."
+                  }
+                }
               },
               "cert": {
                 "type": "string",
                 "minLength": 1,
-                "description": "页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin）"
+                "description": "页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin）",
+                "x-i18n": {
+                  "en": {
+                    "description": "PEM file path of the page's TLS certificate (its SAN must match publicOrigin)."
+                  }
+                }
               },
               "host": {
                 "type": "string",
                 "default": "127.0.0.1",
-                "description": "监听地址；手机访问时用 0.0.0.0"
+                "description": "监听地址；手机访问时用 0.0.0.0",
+                "x-i18n": {
+                  "en": {
+                    "description": "Listening address; use 0.0.0.0 to open the page from a phone."
+                  }
+                }
               },
               "port": {
                 "type": "integer",
@@ -171,13 +286,23 @@
               },
               "publicOrigin": {
                 "type": "string",
-                "description": "手机可访问的 https 源，如 https://192.168.1.10:8443"
+                "description": "手机可访问的 https 源，如 https://192.168.1.10:8443",
+                "x-i18n": {
+                  "en": {
+                    "description": "HTTPS origin reachable from the phone, e.g. https://192.168.1.10:8443."
+                  }
+                }
               },
               "timeoutMs": {
                 "type": "integer",
                 "minimum": 1,
                 "default": 600000,
-                "description": "等待完成验证的时长"
+                "description": "等待完成验证的时长",
+                "x-i18n": {
+                  "en": {
+                    "description": "How long to wait for the verification to finish."
+                  }
+                }
               }
             }
           },

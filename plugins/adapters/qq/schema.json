@@ -11,7 +11,12 @@
         "middleware"
       ],
       "default": "websocket",
-      "description": "WebSocket gateway (default). webhook/middleware use httpHostToken POST."
+      "description": "接入模式。websocket 使用 WebSocket 网关（默认）；webhook 和 middleware 由 HTTP 服务接收 POST",
+      "x-i18n": {
+        "en": {
+          "description": "WebSocket gateway (default). webhook/middleware use httpHostToken POST."
+        }
+      }
     },
     "sandbox": {
       "type": "boolean",
@@ -52,7 +57,12 @@
     "webhookPath": {
       "type": "string",
       "default": "/qq/webhook",
-      "description": "POST path on httpHostToken for webhook/middleware modes."
+      "description": "Webhook 回调路径（webhook / middleware 模式下 HTTP 服务接收 POST 的路径）",
+      "x-i18n": {
+        "en": {
+          "description": "POST path on httpHostToken for webhook/middleware modes."
+        }
+      }
     },
     "logLevel": {
       "type": "string",
@@ -83,11 +93,21 @@
         "properties": {
           "appid": {
             "type": "string",
-            "description": "QQ official bot app ID"
+            "description": "QQ 官方机器人 AppID",
+            "x-i18n": {
+              "en": {
+                "description": "QQ official bot app ID"
+              }
+            }
           },
           "secret": {
             "type": "string",
-            "description": "QQ official bot secret"
+            "description": "QQ 官方机器人 AppSecret",
+            "x-i18n": {
+              "en": {
+                "description": "QQ official bot secret"
+              }
+            }
           },
           "mode": {
             "type": "string",
@@ -158,7 +178,12 @@
           },
           "id": {
             "type": "string",
-            "description": "QQ bot name"
+            "description": "QQ 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "QQ bot name"
+              }
+            }
           },
           "streamProxy": {
             "type": "object",
@@ -178,7 +203,12 @@
                 "minLength": 1
               }
             },
-            "description": "Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName."
+            "description": "WSS 本机故障代理（可选，只转发 WSS，原网关的 TLS 身份须与 serverName 一致）",
+            "x-i18n": {
+              "en": {
+                "description": "Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName."
+              }
+            }
           },
           "notify": {
             "type": "object",
@@ -258,7 +288,12 @@
                   "kind",
                   "id"
                 ],
-                "description": "可选的父频道/群容器"
+                "description": "可选的父频道/群容器",
+                "x-i18n": {
+                  "en": {
+                    "description": "Optional parent channel or group container."
+                  }
+                }
               }
             },
             "required": [
@@ -348,7 +383,12 @@
           "minLength": 1
         }
       },
-      "description": "Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName."
+      "description": "WSS 本机故障代理（可选，只转发 WSS，原网关的 TLS 身份须与 serverName 一致）",
+      "x-i18n": {
+        "en": {
+          "description": "Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName."
+        }
+      }
     },
     "notify": {
       "type": "object",
@@ -428,7 +468,12 @@
             "kind",
             "id"
           ],
-          "description": "可选的父频道/群容器"
+          "description": "可选的父频道/群容器",
+          "x-i18n": {
+            "en": {
+              "description": "Optional parent channel or group container."
+            }
+          }
         }
       },
       "required": [

@@ -379,7 +379,7 @@ export function withFrameworkPluginConfigFields(schema: JsonSchema, options: { r
         uniqueItems: true,
         items: { type: 'string', minLength: 1, pattern: '^\\S+(?: \\S+)*$' },
         description: 'Commands to disable by local path (e.g. "fanyi", "netease login"); disabling a parent disables its subcommands.',
-        'x-descriptionZh': '禁用的命令列表（如 fanyi、netease login；禁用上级会连带子命令）',
+        'x-descriptionZh': '禁用的命令。填写命令路径，如 fanyi、netease login；禁用上级命令会连带子命令',
       },
       // ADR 0050: the reserved per adapter / endpoint override block. Since ADR 0057 §2 it is only
       // read by the one-time import into the database (the instance refuses it afterwards).

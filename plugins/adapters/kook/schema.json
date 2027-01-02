@@ -10,12 +10,22 @@
         "webhook"
       ],
       "default": "websocket",
-      "description": "WebSocket gateway (default). webhook requires httpHostToken, verify_token, and a public HTTPS callback URL."
+      "description": "连接方式。websocket 使用 WebSocket 网关（默认）；webhook 需要启用 HTTP 服务、填写 verify_token，并提供公网 HTTPS 回调地址",
+      "x-i18n": {
+        "en": {
+          "description": "WebSocket gateway (default). webhook requires httpHostToken, verify_token, and a public HTTPS callback URL."
+        }
+      }
     },
     "webhookPath": {
       "type": "string",
       "default": "/kook/webhook",
-      "description": "POST path registered via httpHostToken when connection is webhook."
+      "description": "Webhook 回调路径（webhook 模式下 HTTP 服务接收 POST 的路径）",
+      "x-i18n": {
+        "en": {
+          "description": "POST path registered via httpHostToken when connection is webhook."
+        }
+      }
     },
     "data_dir": {
       "type": "string"
@@ -65,7 +75,12 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "KOOK bot token"
+            "description": "KOOK 机器人 Token",
+            "x-i18n": {
+              "en": {
+                "description": "KOOK bot token"
+              }
+            }
           },
           "connection": {
             "type": "string",
@@ -79,11 +94,21 @@
           },
           "verify_token": {
             "type": "string",
-            "description": "KOOK developer console verify token (required for webhook mode)."
+            "description": "Verify Token（在 KOOK 开发者后台获取，webhook 模式必填）",
+            "x-i18n": {
+              "en": {
+                "description": "KOOK developer console verify token (required for webhook mode)."
+              }
+            }
           },
           "encrypt_key": {
             "type": "string",
-            "description": "Optional Encrypt Key when message encryption is enabled in KOOK console."
+            "description": "Encrypt Key（可选，在 KOOK 后台开启消息加密时填写）",
+            "x-i18n": {
+              "en": {
+                "description": "Optional Encrypt Key when message encryption is enabled in KOOK console."
+              }
+            }
           },
           "data_dir": {
             "type": "string"
@@ -125,7 +150,12 @@
           },
           "id": {
             "type": "string",
-            "description": "KOOK bot name"
+            "description": "KOOK 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "KOOK bot name"
+              }
+            }
           },
           "streamProxy": {
             "type": "object",
@@ -166,7 +196,12 @@
                 "maximum": 65535
               }
             },
-            "description": "Optional fixed loopback TCP route for www.kookapp.cn JSON API only; verified TLS remains enabled."
+            "description": "JSON API 本机回环代理（可选，只转发 www.kookapp.cn 的 JSON API，仍校验 TLS 证书）",
+            "x-i18n": {
+              "en": {
+                "description": "Optional fixed loopback TCP route for www.kookapp.cn JSON API only; verified TLS remains enabled."
+              }
+            }
           },
           "nickname": {
             "type": [

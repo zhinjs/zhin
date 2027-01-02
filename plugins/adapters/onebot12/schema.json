@@ -11,7 +11,12 @@
         "wss"
       ],
       "default": "ws",
-      "description": "ws (default), webhook (httpHostToken POST), or wss (reverse WS via httpHostToken)"
+      "description": "连接方式。ws 主动连接（默认）；webhook 由 HTTP 服务接收 POST；wss 反向 WebSocket，由 HTTP 服务接收",
+      "x-i18n": {
+        "en": {
+          "description": "ws (default), webhook (httpHostToken POST), or wss (reverse WS via httpHostToken)"
+        }
+      }
     },
     "reconnect_interval": {
       "type": "number",
@@ -38,19 +43,39 @@
           },
           "url": {
             "type": "string",
-            "description": "OneBot implementation WebSocket URL (required for connection: ws)"
+            "description": "OneBot 实现的 WebSocket 地址（ws 模式必填）",
+            "x-i18n": {
+              "en": {
+                "description": "OneBot implementation WebSocket URL (required for connection: ws)"
+              }
+            }
           },
           "path": {
             "type": "string",
-            "description": "HTTP/WS path for webhook or reverse-wss"
+            "description": "接收路径（webhook 或反向 WebSocket 使用）",
+            "x-i18n": {
+              "en": {
+                "description": "HTTP/WS path for webhook or reverse-wss"
+              }
+            }
           },
           "api_url": {
             "type": "string",
-            "description": "HTTP action endpoint for webhook outbound (required for connection: webhook send)"
+            "description": "HTTP 动作接口地址（webhook 模式发送消息时必填）",
+            "x-i18n": {
+              "en": {
+                "description": "HTTP action endpoint for webhook outbound (required for connection: webhook send)"
+              }
+            }
           },
           "access_token": {
             "type": "string",
-            "description": "OneBot access token"
+            "description": "OneBot 访问令牌",
+            "x-i18n": {
+              "en": {
+                "description": "OneBot access token"
+              }
+            }
           },
           "reconnect_interval": {
             "type": "number"
@@ -63,17 +88,32 @@
           },
           "id": {
             "type": "string",
-            "description": "OneBot12 bot name"
+            "description": "OneBot 12 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "OneBot12 bot name"
+              }
+            }
           },
           "platform": {
             "type": "string",
             "minLength": 1,
-            "description": "Selected OneBot12 bot platform"
+            "description": "选用的 OneBot 12 机器人平台",
+            "x-i18n": {
+              "en": {
+                "description": "Selected OneBot12 bot platform"
+              }
+            }
           },
           "userId": {
             "type": "string",
             "minLength": 1,
-            "description": "Selected OneBot12 bot user ID"
+            "description": "选用的 OneBot 12 机器人用户 ID",
+            "x-i18n": {
+              "en": {
+                "description": "Selected OneBot12 bot user ID"
+              }
+            }
           },
           "nickname": {
             "type": [

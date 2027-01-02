@@ -22,7 +22,12 @@
       "type": "string",
       "minLength": 1,
       "default": "data/weixin-ilink",
-      "description": "Endpoint state root for credentials, cursors, context tokens, and media"
+      "description": "账号状态根目录（存放凭据、游标、上下文令牌和媒体）",
+      "x-i18n": {
+        "en": {
+          "description": "Endpoint state root for credentials, cursors, context tokens, and media"
+        }
+      }
     },
     "logLevel": {
       "type": "string",
@@ -50,12 +55,22 @@
         "properties": {
           "botToken": {
             "type": "string",
-            "description": "iLink bot token; omit to load endpoint state or start QR login"
+            "description": "iLink 机器人 Token（不填则读取已保存的账号状态或扫码登录）",
+            "x-i18n": {
+              "en": {
+                "description": "iLink bot token; omit to load endpoint state or start QR login"
+              }
+            }
           },
           "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_.-]+$",
-            "description": "Weixin iLink bot name"
+            "description": "微信 iLink 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Weixin iLink bot name"
+              }
+            }
           },
           "botAgent": {
             "type": "string"
@@ -72,7 +87,12 @@
           "dataDir": {
             "type": "string",
             "minLength": 1,
-            "description": "Endpoint state root"
+            "description": "账号状态根目录",
+            "x-i18n": {
+              "en": {
+                "description": "Endpoint state root"
+              }
+            }
           },
           "logLevel": {
             "type": "string",

@@ -6,13 +6,23 @@
     "streaming": {
       "type": "boolean",
       "default": true,
-      "description": "Stream replies while generating (false sends only final replies)."
+      "description": "渐进流式发送回复（false 仅发送完整回复）",
+      "x-i18n": {
+        "en": {
+          "description": "Stream replies while generating (false sends only final replies)."
+        }
+      }
     },
     "streamingIntervalMs": {
       "type": "number",
       "minimum": 0,
       "default": 500,
-      "description": "Minimum interval between stream updates (ms)."
+      "description": "流式回复最小更新间隔（毫秒）",
+      "x-i18n": {
+        "en": {
+          "description": "Minimum interval between stream updates (ms)."
+        }
+      }
     },
     "endpoints": {
       "type": "array",
@@ -23,23 +33,43 @@
         "properties": {
           "owner": {
             "type": "string",
-            "description": "Sandbox owner user ID"
+            "description": "Sandbox 所有者用户 ID",
+            "x-i18n": {
+              "en": {
+                "description": "Sandbox owner user ID"
+              }
+            }
           },
           "streaming": {
             "type": "boolean",
-            "description": "Stream replies while generating (false sends only final replies)."
+            "description": "渐进流式发送回复（false 仅发送完整回复）",
+            "x-i18n": {
+              "en": {
+                "description": "Stream replies while generating (false sends only final replies)."
+              }
+            }
           },
           "streamingIntervalMs": {
             "type": "number",
             "minimum": 0,
-            "description": "Minimum interval between stream updates (ms)."
+            "description": "流式回复最小更新间隔（毫秒）",
+            "x-i18n": {
+              "en": {
+                "description": "Minimum interval between stream updates (ms)."
+              }
+            }
           },
           "commandPrefix": {
             "type": "string"
           },
           "id": {
             "type": "string",
-            "description": "Sandbox bot name"
+            "description": "Sandbox 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Sandbox bot name"
+              }
+            }
           },
           "nickname": {
             "type": [

@@ -140,7 +140,12 @@
           },
           "id": {
             "type": "string",
-            "description": "Email bot name"
+            "description": "邮箱机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Email bot name"
+              }
+            }
           },
           "logLevel": {
             "type": "string",
