@@ -108,28 +108,31 @@ describe('zhin status runtime state', () => {
   });
 
   it('shows an account switched off on purpose as disabled, not as a failure', async () => {
-    const off = { adapter: 'sandbox', status: 'offline', connected: false, phase: 'offline', transportState: 'stopped', transportLabel: '已停用' };
+    const off = { adapter: 'sandbox', status: 'offline', connected: false, admitted: false, phase: 'offline', transportState: 'stopped', transportLabel: '已停用' };
     const rows = [
-      { name: 'helper', adapter: 'kook', status: 'online', connected: true, admitted: true, phase: 'online', transportState: 'open' },
-      { ...off, name: 'sandbox-two', admitted: false },
-      // The adapter stopped by itself while the account is still switched on.
-      { ...off, name: 'self-stopped', admitted: true },
-      // Older instances report a failed start as `stopped`.
-      { ...off, name: 'broken', admitted: false, phase: 'failed', lastError: { category: 'auth', message: '登录失效', at: 1 } },
-      { ...off, name: 'dropped', admitted: true, transportState: 'closed' },
+      { name: 'helper', adapter: 'kook', status: 'online', connected: true, admitted: true, desiredEnabled: true, phase: 'online', transportState: 'open' },
+      { ...off, name: 'sandbox-two', desiredEnabled: false },
+      // After an instance restart the account was never started in this process.
+      { ...off, name: 'restarted', desiredEnabled: false, phase: 'pending', transportState: 'unknown', transportLabel: '状态未知' },
+      // Still switched on: the connection stopped by itself, or a failed start is being cleaned up.
+      { ...off, name: 'self-stopped', desiredEnabled: true },
+      { ...off, name: 'broken', desiredEnabled: true, phase: 'failed', lastError: { category: 'auth', message: '登录失效', at: 1 } },
+      // Older instances do not report the switch.
+      { ...off, name: 'legacy' },
     ];
     gateway.info = running;
     gateway.reply = (url, body) => (body?.type === 'endpoint.list' ? { status: 200, body: { success: true, data: { endpoints: rows } } } : healthy(url, body));
     const root = await project();
     const lines = (await status(root)).stdout.split('\n').map(line => line.trim());
-    expect(lines).toContain('适配器账号：1/5 在线，1 个已停用');
+    expect(lines).toContain('适配器账号：1/6 在线，2 个已停用');
     expect(lines).toContain('- sandbox/sandbox-two：已停用');
+    expect(lines).toContain('- sandbox/restarted：已停用');
     expect(lines).toContain('✗ sandbox/self-stopped：离线');
     expect(lines).toContain('✗ sandbox/broken：启动失败（登录失效）');
-    expect(lines).toContain('✗ sandbox/dropped：离线');
+    expect(lines).toContain('✗ sandbox/legacy：离线');
     const { items } = JSON.parse((await status(root, ['--json'])).stdout).endpoints;
-    expect(items[1]).toEqual({ adapter: 'sandbox', name: 'sandbox-two', status: 'offline', phase: 'offline', transport: '已停用', transportState: 'stopped', disabled: true });
-    expect(items.filter((row: { disabled?: true }) => row.disabled)).toHaveLength(1);
+    expect(items[1]).toEqual({ adapter: 'sandbox', name: 'sandbox-two', status: 'offline', phase: 'offline', transport: '已停用', disabled: true });
+    expect(items.filter((row: { disabled?: true }) => row.disabled)).toHaveLength(2);
   });
 
   it('degrades a failed read to 「无法读取」 and still exits 0', async () => {

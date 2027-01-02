@@ -71,7 +71,7 @@ zhin start --once --mode test
 
 ### 运行状态与网关版本 {#runtime-state}
 
-实例运行时，`zhin status` 经本地控制套接字（以本机所有者身份）读取 `endpoint.list`、`GET /api/introspection/mcp` 与 `attention.list`，显示每个适配器账号是否在线（离线时附阶段和最近的失败原因；手动停用的账号显示「已停用」，不算故障，`--json` 里带 `disabled: true`）、每个 MCP 服务的状态，以及 Console「需要你处理」的项数。每次读取最多等 5 秒；读不到（超时、旧版实例、权限不足）时该行显示「无法读取（原因）」，不改变退出码。`--json` 里对应 `endpoints`、`mcp`、`attention` 三个字段，形如 `{ "available": true, "items": [...] }`，读不到时为 `{ "available": false, "error": "…" }`；`attention` 另有 `unavailable`（暂时读不到的来源）。
+实例运行时，`zhin status` 经本地控制套接字（以本机所有者身份）读取 `endpoint.list`、`GET /api/introspection/mcp` 与 `attention.list`，显示每个适配器账号是否在线（离线时附阶段和最近的失败原因；停用的账号显示「已停用」，不算故障，`--json` 里带 `disabled: true`）、每个 MCP 服务的状态，以及 Console「需要你处理」的项数。每次读取最多等 5 秒；读不到（超时、旧版实例、权限不足）时该行显示「无法读取（原因）」，不改变退出码。`--json` 里对应 `endpoints`、`mcp`、`attention` 三个字段，形如 `{ "available": true, "items": [...] }`，读不到时为 `{ "available": false, "error": "…" }`；`attention` 另有 `unavailable`（暂时读不到的来源）。
 
 升级依赖后，运行中的网关仍是旧版本，直到它重启（`zhin restart` 只重启实例）。`zhin status` 与 `zhin doctor` 把运行中网关的版本和重启后会加载的 `@zhin.js/gateway`（项目里 `@zhin.js/cli` 旁边的那份）比较，不一致时给出确切的重启命令：后台网关 `zhin restart --gateway`，systemd / PM2 / launchd 托管时为上面对应的命令；`--json` 里是 `gateway.installedVersion` 与 `gateway.versionSkew`。`zhin update` 结束时，如果网关包的版本变了，也会打印同样的提示。
 

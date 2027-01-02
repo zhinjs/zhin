@@ -126,6 +126,8 @@ export interface AdapterDescriptor {
 /** Console / Host-facing endpoint row, with admission separate from transport. */
 export interface AdapterEndpointSummary extends AdapterDescriptor {
   readonly admitted: boolean;
+  /** Whether the operator wants the account running; false = switched off on purpose (survives restarts). */
+  readonly desiredEnabled: boolean;
   readonly transportState: EndpointTransportState | 'unknown';
   readonly eventDiagnostics: EndpointRuntime['eventDiagnostics'];
   readonly connected: boolean;
@@ -171,6 +173,7 @@ interface AdapterRecord extends AdapterDescriptor {
   readonly started: boolean;
   readonly open: boolean;
   readonly stopped: boolean;
+  readonly desiredEnabled: boolean;
   readonly startAttempted: boolean;
   readonly startAttempt: number;
   readonly startFailure?: EndpointStartFailure;
@@ -444,6 +447,7 @@ export class AdapterIndex {
         capabilities: record.capabilities,
         operations: record.operations,
         admitted: record.open && !record.stopped,
+        desiredEnabled: record.desiredEnabled,
         // A failed start leaves a stopped Endpoint behind, but nobody switched the account off.
         transportState: record.stopped ? (record.startPhase ? 'closed' : 'stopped') : (record.endpoint ? endpointRuntimeOf(record.endpoint).transportState : undefined) ?? 'unknown',
         eventDiagnostics: (record.endpoint ? endpointRuntimeOf(record.endpoint).eventDiagnostics : undefined) ?? Object.freeze({ buffered: 0, dropped: 0, dispatchFailures: 0 }),
@@ -1059,6 +1063,7 @@ function projectRecord(adapter: AdapterInstance, child: EndpointChildView): Adap
     capabilities: adapter.descriptor.capabilities, operations: child.operations,
     endpoint: child.endpoint, segments: adapter.descriptor.segments,
     started: child.started, open: child.open, stopped: child.stopped, startAttempted: child.startAttempted,
+    desiredEnabled: child.desired.desiredEnabled,
     startAttempt: child.startAttempt,
     ...(child.startFailure ? { startFailure: child.startFailure } : {}),
     ...(child.startPhase ? { startPhase: child.startPhase } : {}),
