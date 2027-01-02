@@ -45,11 +45,11 @@ export const calendarConfig = Schema.object({
     enabled: Schema.boolean().default(false).i18n({"zh-CN": {"title": "启用 Google 日历"}, "en": {"title": "Enable Google Calendar"}}),
     client_id: Schema.string()
       .default("")
-      .description("${GOOGLE_CALENDAR_CLIENT_ID}").i18n({"zh-CN": {"title": "Client ID"}, "en": {"title": "Client ID"}})
+      .description("Google Cloud 中创建的 OAuth 客户端 ID。建议写 ${GOOGLE_CALENDAR_CLIENT_ID}，值放 .env").i18n({"zh-CN": {"title": "Client ID"}, "en": {"title": "Client ID", "description": "OAuth client ID created in Google Cloud. Prefer ${GOOGLE_CALENDAR_CLIENT_ID} with the value in .env."}})
       .effect("reload"),
     client_secret: Schema.string()
       .default("")
-      .description("${GOOGLE_CALENDAR_CLIENT_SECRET}").i18n({"zh-CN": {"title": "Client Secret"}, "en": {"title": "Client secret"}})
+      .description("Google Cloud 中创建的 OAuth 客户端密钥。建议写 ${GOOGLE_CALENDAR_CLIENT_SECRET}，值放 .env").i18n({"zh-CN": {"title": "Client Secret"}, "en": {"title": "Client secret", "description": "OAuth client secret created in Google Cloud. Prefer ${GOOGLE_CALENDAR_CLIENT_SECRET} with the value in .env."}})
       .effect("reload"),
     refresh_token: Schema.string()
       .default("")
@@ -70,7 +70,7 @@ export const calendarConfig = Schema.object({
     enabled: Schema.boolean().default(false).i18n({"zh-CN": {"title": "启用 Microsoft 日历"}, "en": {"title": "Enable Microsoft Calendar"}}),
     client_id: Schema.string()
       .default("")
-      .description("${MS_GRAPH_CLIENT_ID}").i18n({"zh-CN": {"title": "Client ID"}, "en": {"title": "Client ID"}})
+      .description("Microsoft Entra（Azure）应用注册的客户端 ID。建议写 ${MS_GRAPH_CLIENT_ID}，值放 .env").i18n({"zh-CN": {"title": "Client ID"}, "en": {"title": "Client ID", "description": "Client ID of the Microsoft Entra (Azure) app registration. Prefer ${MS_GRAPH_CLIENT_ID} with the value in .env."}})
       .effect("reload"),
     client_secret: Schema.string()
       .default("")

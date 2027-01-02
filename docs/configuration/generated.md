@@ -2469,14 +2469,14 @@ _该 Schema 没有声明字段。_
 | `calendar.caldav.password` | string | 否 | `""` | 建议用环境变量引用 |
 | `calendar.google` | object | 否 | — | — |
 | `calendar.google.enabled` | boolean | 否 | `false` | — |
-| `calendar.google.client_id` | string | 否 | `""` | ${GOOGLE_CALENDAR_CLIENT_ID} |
-| `calendar.google.client_secret` | string | 否 | `""` | ${GOOGLE_CALENDAR_CLIENT_SECRET} |
+| `calendar.google.client_id` | string | 否 | `""` | Google Cloud 中创建的 OAuth 客户端 ID。建议写 ${GOOGLE_CALENDAR_CLIENT_ID}，值放 .env |
+| `calendar.google.client_secret` | string | 否 | `""` | Google Cloud 中创建的 OAuth 客户端密钥。建议写 ${GOOGLE_CALENDAR_CLIENT_SECRET}，值放 .env |
 | `calendar.google.refresh_token` | string | 否 | `""` | ${GOOGLE_CALENDAR_REFRESH_TOKEN}（经 auth google 获取） |
 | `calendar.google.calendar_id` | string | 否 | `"primary"` | 日历 ID（默认 primary） |
 | `calendar.google.token_file` | string | 否 | `""` | refresh_token 持久化 JSON 路径（可选） |
 | `calendar.microsoft` | object | 否 | — | — |
 | `calendar.microsoft.enabled` | boolean | 否 | `false` | — |
-| `calendar.microsoft.client_id` | string | 否 | `""` | ${MS_GRAPH_CLIENT_ID} |
+| `calendar.microsoft.client_id` | string | 否 | `""` | Microsoft Entra（Azure）应用注册的客户端 ID。建议写 ${MS_GRAPH_CLIENT_ID}，值放 .env |
 | `calendar.microsoft.client_secret` | string | 否 | `""` | 可选（公共客户端留空）；${MS_GRAPH_CLIENT_SECRET} |
 | `calendar.microsoft.refresh_token` | string | 否 | `""` | ${MS_GRAPH_REFRESH_TOKEN}（经 auth microsoft 获取） |
 | `calendar.microsoft.tenant` | string | 否 | `"common"` | Azure 租户（默认 common） |
