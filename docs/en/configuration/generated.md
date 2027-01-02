@@ -115,7 +115,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `database.socket.connectTimeout` | number \| string | no | — | 连接超时毫秒。 |
 | `database.socket.tls` | boolean \| string | no | — | 启用 TLS。 |
 | `database.socket.keepAlive` | number \| string | no | — | TCP keep-alive 毫秒。 |
-| `database.socket.noDelay` | boolean \| string | no | — | TCP noDelay。 |
+| `database.socket.noDelay` | boolean \| string | no | — | TCP noDelay. |
 | `database.ssl` | boolean \| string \| object | no | — | — |
 | `database.charset` | string | no | — | MySQL 字符集。 |
 | `database.timezone` | string | no | — | MySQL 时区。 |
@@ -338,7 +338,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.multimodal.video.maxFrames` | number \| string | no | — | — |
 | `ai.multimodal.outbound` | object | no | — | — |
 | `ai.multimodal.outbound.splitMessages` | string | no | — | — |
-| `ai.multimodal.perception` | object \| null | no | — | Perception pre-pass: when the turn's model cannot take an image / video / PDF, this media-capable model describes it and the description is injected as untrusted text (`[图片描述] …`). Unset = off (placeholders as before). |
+| `ai.multimodal.perception` | object \| null | no | — | Perception pre-pass: when the turn's model cannot take an image / video / PDF, the model selected for the `perception` purpose describes it and the description is injected as untrusted text (`[图片描述] …`). Without a selected model the placeholder is kept. |
 | `ai.multimodal.perception.kinds` | array&lt;string&gt; | no | — | Kinds to describe. Default `['image']`; `file` covers PDFs only. |
 | `ai.multimodal.perception.maxChars` | number \| string | no | — | Description length cap in characters. Default 800. |
 | `ai.multimodal.perception.timeoutMs` | number \| string | no | — | Per-attempt timeout in ms. Default 30000. |
@@ -359,9 +359,9 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.memory.budgets.daily` | number \| string | no | — | — |
 | `ai.knowledge` | object | no | — | 本地知识库（knowledge_search 工具数据源）。 放置 .md / .txt 文件到 baseDir，Agent 可通过 knowledge_search 工具检索。 |
 | `ai.knowledge.baseDir` | string | no | — | 项目根目录内的知识库目录路径。配置该段时必须显式声明。 |
-| `ai.githubMcp` | object | no | — | PAT for adapter-github auto-registered server-github MCP (overrides env when set). |
+| `ai.githubMcp` | object | no | — | GitHub MCP settings (no longer take effect). The automatic server-github MCP registration was removed; declare an MCP server under `mcps/` instead. |
 | `ai.githubMcp.token` | string | no | — | — |
-| `ai.githubMcp.enabled` | boolean \| string | no | — | 为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具 |
+| `ai.githubMcp.enabled` | boolean \| string | no | — | Enable the GitHub MCP (no longer takes effect). |
 | `ai.mcpServers` | array \| null | no | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
 | `ai.access` | object \| null | no | — | AI 访问控制（平台 AIGC 合规）；whitelist 模式下 users 与 groups 命中任一即放行 |
 | `ai.access.mode` | string | no | — | open \| closed \| whitelist，默认 open |

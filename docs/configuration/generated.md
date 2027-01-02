@@ -115,7 +115,7 @@ outline: [2, 3]
 | `database.socket.connectTimeout` | number \| string | 否 | — | 连接超时毫秒。 |
 | `database.socket.tls` | boolean \| string | 否 | — | 启用 TLS。 |
 | `database.socket.keepAlive` | number \| string | 否 | — | TCP keep-alive 毫秒。 |
-| `database.socket.noDelay` | boolean \| string | 否 | — | TCP noDelay。 |
+| `database.socket.noDelay` | boolean \| string | 否 | — | 禁用 Nagle 算法（TCP noDelay）。开启后小数据包立即发送 |
 | `database.ssl` | boolean \| string \| object | 否 | — | — |
 | `database.charset` | string | 否 | — | MySQL 字符集。 |
 | `database.timezone` | string | 否 | — | MySQL 时区。 |
@@ -237,7 +237,7 @@ outline: [2, 3]
 | `ai.agent.execAllowlist` | array&lt;string&gt; | 否 | — | allowlist 模式下允许的命令（支持正则字符串，如 "^ls "、"^cat "），与 preset 合并 |
 | `ai.agent.phaseTrace` | boolean \| string | 否 | — | 观测主回合阶段日志（或通过 ZHIN_AGENT_PHASE_TRACE=1 开启） |
 | `ai.agent.modelHarness` | object | 否 | — | 按模型 / provider 模式覆盖 model harness |
-| `ai.agent.modelHarness.services` | object | 否 | — | Exact runtime Service id; native-model entries override that Service default. |
+| `ai.agent.modelHarness.services` | object | 否 | — | 按服务覆盖。键为运行时 Service id（精确匹配）；其中按原生模型名写的条目优先于该服务的默认值 |
 | `ai.agent.modelHarness.services.<key>.defaults` | object | 否 | — | — |
 | `ai.agent.modelHarness.services.<key>.defaults.maxIterations` | number \| string | 否 | — | — |
 | `ai.agent.modelHarness.services.<key>.defaults.explorationBudget` | number \| string | 否 | — | 连续只读探索调用达到该次数时注入提示；0 关闭 |
@@ -255,13 +255,13 @@ outline: [2, 3]
 | `ai.agent.modelHarness.services.<key>.models.<key>.emptyReplyRetries` | number \| string | 否 | — | 空回复（无文本且无工具调用）时额外重试次数；默认 0 |
 | `ai.agent.modelHarness.services.<key>.models.<key>.requestTimeoutMs` | number \| string | 否 | — | 单次模型请求超时（毫秒）；0 关闭 |
 | `ai.agent.providerResilience` | object | 否 | — | 固定模型韧性：重试 / 退避 / 超时（见 ProviderResilienceConfig） |
-| `ai.agent.providerResilience.maxRetries` | number \| string | 否 | — | Retries per model after the first attempt. Default 2. `0` disables retry. |
-| `ai.agent.providerResilience.baseDelayMs` | number \| string | 否 | — | First backoff delay in ms; doubles each retry. Default 1000. |
-| `ai.agent.providerResilience.maxDelayMs` | number \| string | 否 | — | Upper bound for one backoff delay in ms. Default 10000. |
-| `ai.agent.providerResilience.maxRetryAfterMs` | number \| string | 否 | — | A `Retry-After` longer than this stops retry. Default 30000. |
-| `ai.agent.providerResilience.requestTimeoutMs` | number \| string | 否 | — | Per-attempt timeout in ms (whole streamed completion). Default 120000. `0` disables. |
-| `ai.agent.providerResilience.firstResponseTimeoutMs` | number \| string | 否 | — | Per-attempt wait in ms for the provider's first response (response headers or the first stream event). Default 30000. `0` disables. A service that does not answer in time is not re-asked on the same model: the attempt fails as `no_response`. |
-| `ai.agent.providerResilience.emptyReplyRetries` | number \| string | 否 | — | Extra attempts when the model returns neither text nor tool calls (or a tool call without a name). Default 0: the reply is passed through unchanged. Quirk presets (see model harness) raise this for models known to emit spurious empty replies. |
+| `ai.agent.providerResilience.maxRetries` | number \| string | 否 | — | 每个模型的重试次数。不含首次请求，默认 2；`0` 关闭重试 |
+| `ai.agent.providerResilience.baseDelayMs` | number \| string | 否 | — | 首次重试前的等待时间（毫秒）。之后每次重试翻倍，默认 1000 |
+| `ai.agent.providerResilience.maxDelayMs` | number \| string | 否 | — | 单次重试等待时间上限（毫秒）。默认 10000 |
+| `ai.agent.providerResilience.maxRetryAfterMs` | number \| string | 否 | — | 可接受的最长 Retry-After（毫秒）。服务商要求等待的时间超过该值时不再重试，默认 30000 |
+| `ai.agent.providerResilience.requestTimeoutMs` | number \| string | 否 | — | 单次请求超时（毫秒）。包含整个流式回复的时间，默认 120000；`0` 关闭 |
+| `ai.agent.providerResilience.firstResponseTimeoutMs` | number \| string | 否 | — | 单次请求的首次响应超时（毫秒）。等待服务商返回响应头或第一个流事件的时间，默认 30000；`0` 关闭。服务未按时响应时不再用同一模型重试，该次请求按 `no_response` 失败 |
+| `ai.agent.providerResilience.emptyReplyRetries` | number \| string | 否 | — | 空回复重试次数。模型既没有返回文字也没有工具调用（或工具调用缺少名称）时的额外请求次数。默认 0，原样返回该回复；对已知容易误发空回复的模型，内置的 model harness 预设会调高该值 |
 | `ai.agent.deferredTools` | object | 否 | — | 工具 schema 按需加载 |
 | `ai.agent.deferredTools.maxLoadedPerSession` | number \| string | 否 | — | — |
 | `ai.agent.deferredTools.discoverTopK` | number \| string | 否 | — | — |
@@ -285,7 +285,7 @@ outline: [2, 3]
 | `ai.agent.compaction.auto` | boolean \| string | 否 | — | — |
 | `ai.agent.compaction.keepRecentTokens` | number \| string | 否 | — | — |
 | `ai.agent.compaction.minKeepCount` | number \| string | 否 | — | — |
-| `ai.agent.compaction.thresholdRatio` | number \| string | 否 | — | Share of the model context window (system prompt and tools included) at which auto-compaction runs. Default 0.7 (#730). |
+| `ai.agent.compaction.thresholdRatio` | number \| string | 否 | — | 自动压缩阈值。已用上下文（含系统提示词和工具）占模型上下文窗口的比例达到该值时自动压缩，默认 0.7 |
 | `ai.agent.disabledTools` | array&lt;string&gt; | 否 | — | — |
 | `ai.agent.allowedTools` | array&lt;string&gt; | 否 | — | — |
 | `ai.agent.maxSubagentIterations` | number \| string | 否 | — | — |
@@ -301,9 +301,9 @@ outline: [2, 3]
 | `ai.agent.thinkingPreview` | boolean \| string | 否 | — | Activity feedback 展示 LLM 实际 thinking 内容（截断），而非静态 "思考中..."。 |
 | `ai.agent.thinkingPreviewMaxLength` | number \| string | 否 | — | thinkingPreview 展示的最大字符数。 |
 | `ai.enabled` | boolean \| string | 否 | — | — |
-| `ai.agents` | object \| null | 否 | — | Agent authority and display metadata. Model selection belongs to runtime Profile purposes. |
+| `ai.agents` | object \| null | 否 | — | Agent 的权限与显示信息。模型选择由运行时 Profile 的用途决定，不在这里配置 |
 | `ai.agents.<key>.mcpServers` | array \| null | 否 | — | 该 Agent 能用哪些 MCP 服务器的工具：填 ai.mcpServers 中的 name，或 { name, permit }（Agent 层权限只能收窄，ADR 0065）。不在这里列出的服务器即使已连接，这个 Agent 也用不了它的工具（例：ai.agents.zhin.mcpServers: [github]）。同一服务器只能出现一次。 |
-| `ai.agents.<key>.nickname` | string | 否 | — | Fallback nickname when the Endpoint does not provide account profile data. |
+| `ai.agents.<key>.nickname` | string | 否 | — | 备用昵称。Endpoint 没有提供账号资料时使用 |
 | `ai.sessions` | object \| null | 否 | — | — |
 | `ai.sessions.maxHistory` | number \| string | 否 | — | 最大历史消息数（数据库模式默认200，内存模式默认100） |
 | `ai.sessions.expireMs` | number \| string | 否 | — | 会话过期时间（毫秒，数据库模式默认7天，内存模式默认24小时） |
@@ -338,17 +338,17 @@ outline: [2, 3]
 | `ai.multimodal.video.maxFrames` | number \| string | 否 | — | — |
 | `ai.multimodal.outbound` | object | 否 | — | — |
 | `ai.multimodal.outbound.splitMessages` | string | 否 | — | — |
-| `ai.multimodal.perception` | object \| null | 否 | — | Perception pre-pass: when the turn's model cannot take an image / video / PDF, this media-capable model describes it and the description is injected as untrusted text (`[图片描述] …`). Unset = off (placeholders as before). |
-| `ai.multimodal.perception.kinds` | array&lt;string&gt; | 否 | — | Kinds to describe. Default `['image']`; `file` covers PDFs only. |
-| `ai.multimodal.perception.maxChars` | number \| string | 否 | — | Description length cap in characters. Default 800. |
-| `ai.multimodal.perception.timeoutMs` | number \| string | 否 | — | Per-attempt timeout in ms. Default 30000. |
-| `ai.multimodal.perception.maxItemsPerTurn` | number \| string | 否 | — | Media described per turn; the rest keep the placeholder. Default 4. |
+| `ai.multimodal.perception` | object \| null | 否 | — | 媒体识别预处理。本回合的模型不支持图片、视频或 PDF 时，由 `perception` 用途选定的模型先生成描述，再作为不可信文本（`[图片描述] …`）加入上下文。没有选定模型时保留占位文字 |
+| `ai.multimodal.perception.kinds` | array&lt;string&gt; | 否 | — | 需要描述的媒体类型。默认 `['image']`；`file` 仅支持 PDF |
+| `ai.multimodal.perception.maxChars` | number \| string | 否 | — | 描述长度上限（字符）。默认 800 |
+| `ai.multimodal.perception.timeoutMs` | number \| string | 否 | — | 单次请求超时（毫秒）。默认 30000 |
+| `ai.multimodal.perception.maxItemsPerTurn` | number \| string | 否 | — | 每回合最多描述的媒体数量。超出的保留占位文字，默认 4 |
 | `ai.memory` | object \| null | 否 | — | 三层 Markdown 文件记忆（global / platform / session）。 默认启用；设 enabled: false 可关闭注入。 |
 | `ai.memory.enabled` | boolean \| string | 否 | — | — |
 | `ai.memory.semantic` | object \| null | 否 | — | L4 语义记忆：memory_entries 表 + memory_search/upsert 工具 |
 | `ai.memory.semantic.enabled` | boolean \| string | 否 | — | — |
 | `ai.memory.semantic.autoConsolidate` | boolean \| string | 否 | — | — |
-| `ai.memory.semantic.recall` | object \| null | 否 | — | Per-turn recall (#734): BM25 top-k entries relevant to the current message are added to the turn context. Default on when semantic memory is enabled; topK 5, maxTokens 400. |
+| `ai.memory.semantic.recall` | object \| null | 否 | — | 每回合记忆召回。用 BM25 选出与当前消息最相关的 top-k 条记忆，加入本回合上下文。启用语义记忆后默认开启；topK 默认 5，maxTokens 默认 400 |
 | `ai.memory.semantic.recall.enabled` | boolean \| string | 否 | — | — |
 | `ai.memory.semantic.recall.topK` | number \| string \| null | 否 | — | — |
 | `ai.memory.semantic.recall.maxTokens` | number \| string \| null | 否 | — | — |
@@ -359,9 +359,9 @@ outline: [2, 3]
 | `ai.memory.budgets.daily` | number \| string | 否 | — | — |
 | `ai.knowledge` | object | 否 | — | 本地知识库（knowledge_search 工具数据源）。 放置 .md / .txt 文件到 baseDir，Agent 可通过 knowledge_search 工具检索。 |
 | `ai.knowledge.baseDir` | string | 否 | — | 项目根目录内的知识库目录路径。配置该段时必须显式声明。 |
-| `ai.githubMcp` | object | 否 | — | PAT for adapter-github auto-registered server-github MCP (overrides env when set). |
+| `ai.githubMcp` | object | 否 | — | GitHub MCP 设置（已不再生效）。自动注册 server-github MCP 的功能已移除；需要时请在 `mcps/` 目录自行声明 MCP 服务器 |
 | `ai.githubMcp.token` | string | 否 | — | — |
-| `ai.githubMcp.enabled` | boolean \| string | 否 | — | 为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具 |
+| `ai.githubMcp.enabled` | boolean \| string | 否 | — | 启用 GitHub MCP（已不再生效） |
 | `ai.mcpServers` | array \| null | 否 | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
 | `ai.access` | object \| null | 否 | — | AI 访问控制（平台 AIGC 合规）；whitelist 模式下 users 与 groups 命中任一即放行 |
 | `ai.access.mode` | string | 否 | — | open \| closed \| whitelist，默认 open |
@@ -415,14 +415,14 @@ outline: [2, 3]
 | `ai.budget.customers[].maxTokens` | integer \| string | 否 | `0` | 这个客户每个周期最多用多少 token；0 不限。 |
 | `ai.audit` | object \| null | 否 | — | 决策审计 ai_decision_events（ADR 0036）：每次进不进模型、说不说话、调不调工具都记一行，在 Console「机器人状态 → 决策回放」查看与导出；不保存正文、提示词或密钥。 |
 | `ai.audit.retentionDays` | integer \| string | 否 | `14` | 决策审计保留天数，正整数，默认 14 天；启动时与之后每小时按事件时间清理过期行。 |
-| `ai.imageStorage` | object | 否 | — | Optional public R2 storage for generated images. Bucket access and lifecycle are managed by the operator. |
+| `ai.imageStorage` | object | 否 | — | 生成图片的公开 R2 存储（可选）。存储桶的访问权限和生命周期由运维人员管理 |
 | `ai.imageStorage.accountId` | string | 是 | — | — |
 | `ai.imageStorage.bucket` | string | 是 | — | — |
 | `ai.imageStorage.accessKeyId` | string | 是 | — | — |
 | `ai.imageStorage.secretAccessKey` | string | 是 | — | — |
-| `ai.imageStorage.publicBaseUrl` | string | 是 | — | Public HTTPS base URL; not the S3 upload endpoint. |
-| `ai.imageStorage.prefix` | string | 是 | — | Object directory ending in /; must be covered by the bucket lifecycle. |
-| `ai.personalPrincipals` | object | 否 | — | Administrator mapping from authenticated Console principal ids to exact IM owners; never inferred from client input. |
+| `ai.imageStorage.publicBaseUrl` | string | 是 | — | 公开访问的 HTTPS 基础地址。不是 S3 上传接口地址 |
+| `ai.imageStorage.prefix` | string | 是 | — | 对象目录。以 / 结尾，且必须包含在存储桶的生命周期规则内 |
+| `ai.personalPrincipals` | object | 否 | — | Console 用户与 IM 账号的对应关系。由管理员配置，把已登录的 Console 用户 id 对应到确切的 IM 所有者；不会根据客户端输入推断 |
 | `menuKeyword` | string \| `false` | 否 | — | 内置指令菜单关键词；默认 菜单，false 或空字符串关闭菜单。 |
 | `commandSuggestion` | boolean \| object | 否 | — | 未命中但与已注册指令名/别名高度相似的消息（私聊、@机器人或带指令前缀）直接回复「没有这个指令，你是不是想用：…」，不交给 AI；false 关闭。 |
 | `menuStyle` | object | 否 | — | HTML 渲染可用时的指令菜单外观；始终保留纯文本降级。 |
@@ -443,7 +443,7 @@ outline: [2, 3]
 | `a2a.publicUrl` | string \| null | 否 | — | — |
 | `a2a.mailbox` | object \| null | 否 | — | 跨进程 A2A Mailbox 传输（携带签名 Mail、Authority 与 Budget，ADR 0048 §3.6）。 |
 | `a2a.mailbox.enabled` | boolean \| string | 否 | — | — |
-| `a2a.mailbox.path` | string | 否 | — | Inbound HTTP route path (defaults to `/a2a/mailbox`). |
+| `a2a.mailbox.path` | string | 否 | — | 接收请求的 HTTP 路径（默认 `/a2a/mailbox`） |
 | `a2a.mailbox.secret` | string | 否 | — | — |
 | `a2a.mailbox.maxBodyBytes` | number \| string | 否 | — | — |
 | `a2a.mailbox.peers` | array&lt;object&gt; | 否 | — | — |
@@ -466,12 +466,12 @@ outline: [2, 3]
 | `speech.tts.model` | string | 否 | — | — |
 | `speech.tts.host` | string | 否 | — | — |
 | `speech.tts.apiKey` | string | 否 | — | — |
-| `speech.tts.rate` | string | 否 | — | edge-tts |
+| `speech.tts.rate` | string | 否 | — | 语速（仅 edge 使用）。传给 edge-tts 的 --rate，如 +10%；默认 +0% |
 | `speech.tts.pitch` | string | 否 | — | — |
 | `speech.tts.edgeTtsCommand` | string | 否 | — | — |
-| `speech.tts.region` | string | 否 | — | azure |
+| `speech.tts.region` | string | 否 | — | Azure 语音服务区域（仅 azure 使用） |
 | `speech.tts.subscriptionKey` | string | 否 | — | — |
-| `speech.tts.baseUrl` | string | 否 | — | custom OpenAI-compatible |
+| `speech.tts.baseUrl` | string | 否 | — | 自定义 TTS 接口地址（仅 custom 使用）。填写兼容 OpenAI 的完整请求地址 |
 | `speech.tts.headers` | object | 否 | — | — |
 | `speech.tts.speed` | number \| string | 否 | — | — |
 | `htmlRenderer` | object | 否 | — | 基于 Shotium 的 HTML/图片渲染参数。 |

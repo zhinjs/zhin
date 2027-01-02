@@ -1051,7 +1051,8 @@
                 "boolean",
                 "string"
               ],
-              "description": "TCP noDelay。"
+              "description": "TCP noDelay.",
+              "x-descriptionZh": "禁用 Nagle 算法（TCP noDelay）。开启后小数据包立即发送"
             }
           }
         },
@@ -1147,7 +1148,8 @@
                 },
                 "servername": {
                   "type": "string",
-                  "description": "TLS server name。"
+                  "description": "TLS server name.",
+                  "x-descriptionZh": "TLS 服务器名（SNI）。同时用于校验证书主机名"
                 }
               }
             }
@@ -2152,6 +2154,7 @@
                 "services": {
                   "type": "object",
                   "description": "Exact runtime Service id; native-model entries override that Service default.",
+                  "x-descriptionZh": "按服务覆盖。键为运行时 Service id（精确匹配）；其中按原生模型名写的条目优先于该服务的默认值",
                   "additionalProperties": {
                     "type": "object",
                     "additionalProperties": false,
@@ -2282,49 +2285,56 @@
                     "number",
                     "string"
                   ],
-                  "description": "Retries per model after the first attempt. Default 2. `0` disables retry."
+                  "description": "Retries per model after the first attempt. Default 2. `0` disables retry.",
+                  "x-descriptionZh": "每个模型的重试次数。不含首次请求，默认 2；`0` 关闭重试"
                 },
                 "baseDelayMs": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "First backoff delay in ms; doubles each retry. Default 1000."
+                  "description": "First backoff delay in ms; doubles each retry. Default 1000.",
+                  "x-descriptionZh": "首次重试前的等待时间（毫秒）。之后每次重试翻倍，默认 1000"
                 },
                 "maxDelayMs": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Upper bound for one backoff delay in ms. Default 10000."
+                  "description": "Upper bound for one backoff delay in ms. Default 10000.",
+                  "x-descriptionZh": "单次重试等待时间上限（毫秒）。默认 10000"
                 },
                 "maxRetryAfterMs": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "A `Retry-After` longer than this stops retry. Default 30000."
+                  "description": "A `Retry-After` longer than this stops retry. Default 30000.",
+                  "x-descriptionZh": "可接受的最长 Retry-After（毫秒）。服务商要求等待的时间超过该值时不再重试，默认 30000"
                 },
                 "requestTimeoutMs": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Per-attempt timeout in ms (whole streamed completion). Default 120000. `0` disables."
+                  "description": "Per-attempt timeout in ms (whole streamed completion). Default 120000. `0` disables.",
+                  "x-descriptionZh": "单次请求超时（毫秒）。包含整个流式回复的时间，默认 120000；`0` 关闭"
                 },
                 "firstResponseTimeoutMs": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Per-attempt wait in ms for the provider's first response (response headers or the first\nstream event). Default 30000. `0` disables. A service that does not answer in time is not\nre-asked on the same model: the attempt fails as `no_response`."
+                  "description": "Per-attempt wait in ms for the provider's first response (response headers or the first\nstream event). Default 30000. `0` disables. A service that does not answer in time is not\nre-asked on the same model: the attempt fails as `no_response`.",
+                  "x-descriptionZh": "单次请求的首次响应超时（毫秒）。等待服务商返回响应头或第一个流事件的时间，默认 30000；`0` 关闭。服务未按时响应时不再用同一模型重试，该次请求按 `no_response` 失败"
                 },
                 "emptyReplyRetries": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Extra attempts when the model returns neither text nor tool calls (or a tool call\nwithout a name). Default 0: the reply is passed through unchanged. Quirk presets\n(see model harness) raise this for models known to emit spurious empty replies."
+                  "description": "Extra attempts when the model returns neither text nor tool calls (or a tool call\nwithout a name). Default 0: the reply is passed through unchanged. Quirk presets\n(see model harness) raise this for models known to emit spurious empty replies.",
+                  "x-descriptionZh": "空回复重试次数。模型既没有返回文字也没有工具调用（或工具调用缺少名称）时的额外请求次数。默认 0，原样返回该回复；对已知容易误发空回复的模型，内置的 model harness 预设会调高该值"
                 }
               },
               "description": "固定模型韧性：重试 / 退避 / 超时（见 ProviderResilienceConfig）"
@@ -2484,7 +2494,8 @@
                     "number",
                     "string"
                   ],
-                  "description": "Share of the model context window (system prompt and tools included) at\nwhich auto-compaction runs. Default 0.7 (#730)."
+                  "description": "Share of the model context window (system prompt and tools included) at\nwhich auto-compaction runs. Default 0.7 (#730).",
+                  "x-descriptionZh": "自动压缩阈值。已用上下文（含系统提示词和工具）占模型上下文窗口的比例达到该值时自动压缩，默认 0.7"
                 }
               }
             },
@@ -2687,11 +2698,13 @@
               },
               "nickname": {
                 "type": "string",
-                "description": "Fallback nickname when the Endpoint does not provide account profile data."
+                "description": "Fallback nickname when the Endpoint does not provide account profile data.",
+                "x-descriptionZh": "备用昵称。Endpoint 没有提供账号资料时使用"
               }
             }
           },
-          "description": "Agent authority and display metadata. Model selection belongs to runtime Profile purposes."
+          "description": "Agent authority and display metadata. Model selection belongs to runtime Profile purposes.",
+          "x-descriptionZh": "Agent 的权限与显示信息。模型选择由运行时 Profile 的用途决定，不在这里配置"
         },
         "sessions": {
           "type": [
@@ -2975,31 +2988,36 @@
                       ]
                     }
                   },
-                  "description": "Kinds to describe. Default `['image']`; `file` covers PDFs only."
+                  "description": "Kinds to describe. Default `['image']`; `file` covers PDFs only.",
+                  "x-descriptionZh": "需要描述的媒体类型。默认 `['image']`；`file` 仅支持 PDF"
                 },
                 "maxChars": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Description length cap in characters. Default 800."
+                  "description": "Description length cap in characters. Default 800.",
+                  "x-descriptionZh": "描述长度上限（字符）。默认 800"
                 },
                 "timeoutMs": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Per-attempt timeout in ms. Default 30000."
+                  "description": "Per-attempt timeout in ms. Default 30000.",
+                  "x-descriptionZh": "单次请求超时（毫秒）。默认 30000"
                 },
                 "maxItemsPerTurn": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Media described per turn; the rest keep the placeholder. Default 4."
+                  "description": "Media described per turn; the rest keep the placeholder. Default 4.",
+                  "x-descriptionZh": "每回合最多描述的媒体数量。超出的保留占位文字，默认 4"
                 }
               },
-              "description": "Perception pre-pass: when the turn's model cannot take an image / video / PDF,\nthis media-capable model describes it and the description is injected as\nuntrusted text (`[图片描述] …`). Unset = off (placeholders as before)."
+              "description": "Perception pre-pass: when the turn's model cannot take an image / video / PDF,\nthe model selected for the `perception` purpose describes it and the description is\ninjected as untrusted text (`[图片描述] …`). Without a selected model the placeholder is kept.",
+              "x-descriptionZh": "媒体识别预处理。本回合的模型不支持图片、视频或 PDF 时，由 `perception` 用途选定的模型先生成描述，再作为不可信文本（`[图片描述] …`）加入上下文。没有选定模型时保留占位文字"
             }
           },
           "description": "入站/出站多模态（base64 契约；平台 adapter 负责编解码与发送）"
@@ -3064,7 +3082,8 @@
                       ]
                     }
                   },
-                  "description": "Per-turn recall (#734): BM25 top-k entries relevant to the current\nmessage are added to the turn context. Default on when semantic memory\nis enabled; topK 5, maxTokens 400."
+                  "description": "Per-turn recall (#734): BM25 top-k entries relevant to the current\nmessage are added to the turn context. Default on when semantic memory\nis enabled; topK 5, maxTokens 400.",
+                  "x-descriptionZh": "每回合记忆召回。用 BM25 选出与当前消息最相关的 top-k 条记忆，加入本回合上下文。启用语义记忆后默认开启；topK 默认 5，maxTokens 默认 400"
                 }
               },
               "description": "L4 语义记忆：memory_entries 表 + memory_search/upsert 工具"
@@ -3130,10 +3149,12 @@
                 "boolean",
                 "string"
               ],
-              "description": "为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具"
+              "description": "Enable the GitHub MCP (no longer takes effect).",
+              "x-descriptionZh": "启用 GitHub MCP（已不再生效）"
             }
           },
-          "description": "PAT for adapter-github auto-registered server-github MCP (overrides env when set).",
+          "description": "GitHub MCP settings (no longer take effect). The automatic server-github MCP registration was removed; declare an MCP server under `mcps/` instead.",
+          "x-descriptionZh": "GitHub MCP 设置（已不再生效）。自动注册 server-github MCP 的功能已移除；需要时请在 `mcps/` 目录自行声明 MCP 服务器",
           "x-zhin-config": {
             "security": true
           }
@@ -3741,6 +3762,7 @@
           "type": "object",
           "additionalProperties": false,
           "description": "Optional public R2 storage for generated images. Bucket access and lifecycle are managed by the operator.",
+          "x-descriptionZh": "生成图片的公开 R2 存储（可选）。存储桶的访问权限和生命周期由运维人员管理",
           "required": [
             "accountId",
             "bucket",
@@ -3768,11 +3790,13 @@
             },
             "publicBaseUrl": {
               "type": "string",
-              "description": "Public HTTPS base URL; not the S3 upload endpoint."
+              "description": "Public HTTPS base URL; not the S3 upload endpoint.",
+              "x-descriptionZh": "公开访问的 HTTPS 基础地址。不是 S3 上传接口地址"
             },
             "prefix": {
               "type": "string",
-              "description": "Object directory ending in /; must be covered by the bucket lifecycle."
+              "description": "Object directory ending in /; must be covered by the bucket lifecycle.",
+              "x-descriptionZh": "对象目录。以 / 结尾，且必须包含在存储桶的生命周期规则内"
             }
           }
         },
@@ -3814,7 +3838,8 @@
               ]
             }
           },
-          "description": "Administrator mapping from authenticated Console principal ids to exact IM owners; never inferred from client input."
+          "description": "Administrator mapping from authenticated Console principal ids to exact IM owners; never inferred from client input.",
+          "x-descriptionZh": "Console 用户与 IM 账号的对应关系。由管理员配置，把已登录的 Console 用户 id 对应到确切的 IM 所有者；不会根据客户端输入推断"
         }
       }
     },
@@ -4011,7 +4036,8 @@
             },
             "path": {
               "type": "string",
-              "description": "Inbound HTTP route path (defaults to `/a2a/mailbox`)."
+              "description": "Inbound HTTP route path (defaults to `/a2a/mailbox`).",
+              "x-descriptionZh": "接收请求的 HTTP 路径（默认 `/a2a/mailbox`）"
             },
             "secret": {
               "type": "string",
@@ -4182,7 +4208,8 @@
             },
             "rate": {
               "type": "string",
-              "description": "edge-tts"
+              "description": "edge-tts",
+              "x-descriptionZh": "语速（仅 edge 使用）。传给 edge-tts 的 --rate，如 +10%；默认 +0%"
             },
             "pitch": {
               "type": "string"
@@ -4192,7 +4219,8 @@
             },
             "region": {
               "type": "string",
-              "description": "azure"
+              "description": "azure",
+              "x-descriptionZh": "Azure 语音服务区域（仅 azure 使用）"
             },
             "subscriptionKey": {
               "type": "string",
@@ -4204,7 +4232,8 @@
             },
             "baseUrl": {
               "type": "string",
-              "description": "custom OpenAI-compatible"
+              "description": "custom OpenAI-compatible",
+              "x-descriptionZh": "自定义 TTS 接口地址（仅 custom 使用）。填写兼容 OpenAI 的完整请求地址"
             },
             "headers": {
               "type": "object",
