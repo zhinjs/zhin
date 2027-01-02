@@ -245,3 +245,35 @@ it('declares only non-secret import inputs and validates actual target model con
     { version: 1, purposes: { scenes: { scene: { ambient: { profile: 'wrong-scope' } } } } },
   ]) expect(parsePluginConfigSchema(planSchema, plan).errors.length).toBeGreaterThan(0);
 });
+
+/** Field descriptions whose Chinese Console / documentation text (code spans removed) has no Chinese. */
+function descriptionsWithoutChinese(node: unknown, pointer = ''): string[] {
+  if (Array.isArray(node)) return node.flatMap((item, index) => descriptionsWithoutChinese(item, `${pointer}/${index}`));
+  if (!node || typeof node !== 'object') return [];
+  const schema = node as Schema;
+  const issues: string[] = [];
+  if (typeof schema.description === 'string') {
+    const translations = schema['x-i18n'] as Record<string, { description?: string }> | undefined;
+    const text = translations?.['zh-CN']?.description ?? schema['x-descriptionZh'] ?? schema.description;
+    if (!/\p{Script=Han}/u.test(String(text).replace(/`[^`]*`/gu, ''))) issues.push(pointer);
+  }
+  for (const [key, value] of Object.entries(schema)) {
+    if (['x-i18n', 'x-zhin-config', 'default', 'const', 'enum', 'examples'].includes(key)) continue;
+    // Names below these keywords are field names, which may equal a keyword such as `description`.
+    if (['properties', 'patternProperties', '$defs', 'definitions'].includes(key)) {
+      for (const [name, child] of Object.entries(value as Schema)) {
+        issues.push(...descriptionsWithoutChinese(child, `${pointer}/${key}/${name}`));
+      }
+    } else issues.push(...descriptionsWithoutChinese(value, `${pointer}/${key}`));
+  }
+  return issues;
+}
+
+it('gives every described Host field a Chinese description', () => {
+  expect(descriptionsWithoutChinese({ properties: {
+    english: { description: 'Uses `[图片描述]`' },
+    bilingual: { description: 'Port', 'x-descriptionZh': '端口' },
+    description: { anyOf: [{ description: 'Nested' }] },
+  } })).toEqual(['/properties/english', '/properties/description/anyOf/0']);
+  expect(descriptionsWithoutChinese(hostSchema)).toEqual([]);
+});
