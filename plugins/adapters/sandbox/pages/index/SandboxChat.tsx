@@ -6,7 +6,7 @@ import {
 } from '@zhin.js/client';
 import { renderSandboxSegments, type SandboxSegmentRenderContext } from './segments/index.js';
 import { buildSandboxWebSocketUrl, captureSandboxRequestContext, createSandboxMessageId, readSandboxWsPath, sandboxEndpointOptions, submitSandboxFrame, writeSandboxWsPath,
-  SANDBOX_DEFAULT_WS_PATH, SANDBOX_PATH_PROBE_AFTER_FAILURES, SANDBOX_SCOPED_PROTOCOL, type SandboxEndpointOption, type SandboxRequestContext } from './sandboxTransport.js';
+  SANDBOX_DEFAULT_WS_PATH, SANDBOX_PATH_PROBE_AFTER_FAILURES, SANDBOX_SCOPED_PROTOCOL, readSandboxSendAccess, type SandboxEndpointOption, type SandboxRequestContext, type SandboxSendDenial } from './sandboxTransport.js';
 import { createWorkspaceDirectoryController, type DirectoryStatus } from './workspaceDirectoryState.js';
 import type { SandboxWorkspaceScope } from './workspaceDirectory.js';
 import { isApprovalPrompt, readSandboxCommandHints, type SandboxCommandHints, type SandboxCommandItem } from './composerCommands.js';
@@ -104,6 +104,10 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const socketPathRef = useRef<string>(SANDBOX_DEFAULT_WS_PATH)
     const [connected, setConnected] = useState(false)
     const [canExecute, setCanExecute] = useState(false)
+    /** Set while the Host lets this identity look but not send; the composer is off and says why. */
+    const [sendDenial, setSendDenial] = useState<SandboxSendDenial | null>(null)
+    const [recheckingAccess, setRecheckingAccess] = useState(false)
+    const sendDenied = sendDenial !== null
     const [persistenceStatus, setPersistenceStatus] = useState<'saved' | 'error'>('saved')
     const [directoryStatus, setDirectoryStatus] = useState<DirectoryStatus>({ mode: 'loading', error: null })
     const [workspaceScope, setWorkspaceScope] = useState<SandboxWorkspaceScope | null>(null)
@@ -192,6 +196,8 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const readyIdentityRef = useRef<{ host: string; ownerId: string; endpoint?: string } | null>(null)
     /** Reconnects the page's socket now (set by the connection effect). */
     const reconnectRef = useRef<(() => void) | null>(null)
+    /** Reads the permissions again and reconnects unless they still refuse (set by the connection effect). */
+    const recheckAccessRef = useRef<(() => void) | null>(null)
     const socketRequestContextRef = useRef<SandboxRequestContext | null>(null)
     const directoryControllerRef = useRef<ReturnType<typeof createWorkspaceDirectoryController> | null>(null)
     if (!directoryControllerRef.current) directoryControllerRef.current = createWorkspaceDirectoryController({
@@ -361,7 +367,8 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             setReadyConnectionId(data.connectionId)
             setCanExecute(data.canExecute !== false)
             setConsoleUser(data.consoleUser === true)
-            setTransportNotice(data.canExecute === false ? sandboxText(locale, "当前 Token 只有演示权限，任务运行已禁用。") : null)
+            setSendDenial(data.canExecute === false ? { kind: 'unknown' } : null)
+            setTransportNotice(null)
             if (data.shellIsolation) {
                 setShellIsolation({
                     available: data.shellIsolation.available === true,
@@ -563,6 +570,44 @@ export default function Sandbox(props: SandboxPageProps = {}) {
          */
         let chosenFailures = 0
         let chosenFailureHost: string | undefined
+        let accessCheck: SandboxRequestContext | undefined
+
+        /** A socket opened with these credentials still speaks for the page. */
+        const sameIdentity = (context: SandboxRequestContext) => {
+            const now = captureSandboxRequestContext()
+            return now.apiBase === context.apiBase && now.headers.Authorization === context.headers.Authorization
+        }
+        /**
+         * Asks the Host whether this identity may use `/sandbox`. Refused: stop reconnecting (it would
+         * be refused forever) and say so. Anything else leaves the reconnect loop alone.
+         */
+        const checkAccess = async (context: SandboxRequestContext) => {
+            if (accessCheck && sameIdentity(accessCheck)) return undefined
+            accessCheck = context
+            const access = await readSandboxSendAccess(context)
+            if (accessCheck === context) accessCheck = undefined
+            // Credentials changed meanwhile, or the Host admitted a socket after all: not about this page any more.
+            if (closed || !sameIdentity(context) || connectionRef.current.canExecute) return undefined
+            // The Host refuses before the upgrade: a newer socket that is open was admitted (a grant made
+            // after this answer); its `ready` frame is on the way.
+            if (wsRef.current?.readyState === WebSocket.OPEN && connectionRef.current.ownerId === undefined) return undefined
+            if (access.status === 'allowed') setSendDenial(null)
+            if (access.status !== 'denied') return access.status
+            if (retryTimer) clearTimeout(retryTimer)
+            retryTimer = undefined
+            const refused = wsRef.current
+            wsRef.current = null
+            refused?.close()
+            setConnected(false)
+            // No `ready` frame will bring the Host language: use the Console's own.
+            const consoleLanguage = document.documentElement?.lang
+            if (consoleLanguage) {
+                localeRef.current = consoleLanguage.toLowerCase().startsWith('en') ? 'en' : 'zh-CN'
+                setLocale(localeRef.current)
+            }
+            setSendDenial(access.denial)
+            return access.status
+        }
 
         const connect = () => {
             if (closed) return
@@ -665,6 +710,8 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 const delay = Math.min(8_000, 500 * 2 ** attempt)
                 attempt += 1
                 retryTimer = setTimeout(connect, delay)
+                // A refused upgrade looks like a network failure here; only the Host can tell them apart.
+                if (!readyOnSocket) void checkAccess(requestContext)
             }
             ws.onerror = () => {
                 /* close handler reconnects */
@@ -687,10 +734,22 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 }
             }
             attempt = 0
+            setSendDenial(null)
             connect()
         }
 
         reconnectRef.current = () => { attempt = 0; connect() }
+        recheckAccessRef.current = () => {
+            setRecheckingAccess(true)
+            void checkAccess(captureSandboxRequestContext()).then((status) => {
+                if (closed) return
+                setRecheckingAccess(false)
+                if (status !== 'allowed' && status !== 'unknown') return
+                // Not refused any more, or nobody can say: the old reason no longer holds, so try the socket.
+                setSendDenial(null)
+                reconnectRef.current?.()
+            })
+        }
         connect()
         if (typeof window !== 'undefined') {
             window.addEventListener('storage', onAuthOrStorage)
@@ -702,6 +761,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         return () => {
             closed = true
             reconnectRef.current = null
+            recheckAccessRef.current = null
             retireTraceReads()
             directoryControllerRef.current?.retire()
             if (retryTimer) clearTimeout(retryTimer)
@@ -1119,7 +1179,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                     {currentTask.status === 'running' ? (
                         <Button type="button" size="sm" variant="destructive-outline" onClick={() => void stopActiveTask()} disabled={stoppingTask}><Square />{stoppingTask ? sandboxText(locale, "停止中") : sandboxText(locale, "停止")}</Button>
                     ) : currentTaskMessage ? (
-                        <Button type="button" size="sm" variant="outline" onClick={retryCurrentTask}><RotateCcw />{sandboxText(locale, "重试")}</Button>
+                        <Button type="button" size="sm" variant="outline" disabled={sendDenied} onClick={retryCurrentTask}><RotateCcw />{sandboxText(locale, "重试")}</Button>
                     ) : null}
                     <Button type="button" size="sm" variant="outline" onClick={exportCurrentRun} title={sandboxText(locale, "导出 Markdown 运行报告")}><FileDown />{sandboxText(locale, "导出")}</Button>
                 </div>
@@ -1159,7 +1219,9 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const narrowLayout = useMediaQuery(DRAWER_LAYOUT_QUERY)
     const openConversationDetails = () => setShowConversationDetails((visible) => !visible)
     const directoryLoading = directoryStatus.mode === 'loading'
-    const endpointStatusText = directoryLoading
+    const endpointStatusText = sendDenied && !connected
+        ? sandboxText(locale, "只能查看，未读取会话目录")
+        : directoryLoading
         ? sandboxText(locale, "正在读取会话目录")
         : directoryStatus.mode === 'server' && !directoryStatus.error
         ? sandboxText(locale, "Host 会话目录")
@@ -1208,10 +1270,11 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             observer?.disconnect()
         }
     }, [hosted])
+    const connectionText = connected ? sandboxText(locale, "Sandbox WebSocket 已连接")
+        : sendDenied ? sandboxText(locale, "没有发送权限，未连接 Sandbox") : sandboxText(locale, "正在重连 Sandbox WebSocket")
     const connectionDot = (
         <span className={cn("agent-playground-connection", connected && "is-online")} role="img"
-            aria-label={connected ? sandboxText(locale, "Sandbox WebSocket 已连接") : sandboxText(locale, "正在重连 Sandbox WebSocket")}
-            title={connected ? sandboxText(locale, "Sandbox WebSocket 已连接") : sandboxText(locale, "正在重连 Sandbox WebSocket")} />
+            aria-label={connectionText} title={connectionText} />
     )
     const notice = (key: string, options: { title?: string; message: React.ReactNode; tone?: 'default' | 'destructive'; role?: 'alert' | 'status'; action: React.ReactNode }) => (
         <Alert key={key} variant={options.tone ?? 'default'} role={options.role ?? 'status'} className="sandbox-alert">
@@ -1319,7 +1382,7 @@ ${sandboxStyles}`}</style>
                         {currentTask?.status === 'running' ? (
                             <Button type="button" size="sm" variant="destructive-outline" onClick={() => void stopActiveTask()} disabled={stoppingTask} aria-label={sandboxText(locale, "停止当前任务")}><Square />{stoppingTask ? sandboxText(locale, "停止中") : sandboxText(locale, "停止")}</Button>
                         ) : lastUserMessage ? (
-                            <Button type="button" size="icon" variant="outline" className="sandbox-runbar-icon-btn" onClick={retryLastTask} aria-label={sandboxText(locale, "重新运行上一个任务")} title={sandboxText(locale, "重新运行上一个任务")}><RotateCcw size={15} /></Button>
+                            <Button type="button" size="icon" variant="outline" className="sandbox-runbar-icon-btn" disabled={sendDenied} onClick={retryLastTask} aria-label={sandboxText(locale, "重新运行上一个任务")} title={sandboxText(locale, "重新运行上一个任务")}><RotateCcw size={15} /></Button>
                         ) : null}
                         {!hosted && (props.renderConversationDetails ? (
                             <Button
@@ -1394,6 +1457,12 @@ ${sandboxStyles}`}</style>
                     action: <Button type="button" size="sm" variant="outline" onClick={() => setSyntaxNotice(null)}>{sandboxText(locale, "知道了")}</Button>,
                 })}
 
+                {sendDenial && notice('send-denied', {
+                    title: sandboxText(locale, "当前身份只能查看"),
+                    message: sendDenialText(sendDenial, locale),
+                    action: <Button type="button" size="sm" variant="outline" disabled={recheckingAccess} onClick={() => recheckAccessRef.current?.()}>{recheckingAccess ? sandboxText(locale, "正在检查…") : sandboxText(locale, "重新检查权限")}</Button>,
+                })}
+
                 {transportNotice && notice('transport', {
                     title: sandboxText(locale, "运行暂不可用"),
                     message: transportNotice,
@@ -1448,11 +1517,11 @@ ${sandboxStyles}`}</style>
                         ) : channelMessages.length === 0 ? (
                             <div className="agent-playground-empty">
                                 <span className="agent-playground-empty-mark"><Sparkles size={24} /></span>
-                                <div><h2>{sandboxText(locale, "开始新对话")}</h2><p>{sandboxText(locale, "输入消息或点下方示例开始。")}</p></div>
+                                <div><h2>{sandboxText(locale, "开始新对话")}</h2>{!sendDenied && <p>{sandboxText(locale, "输入消息或点下方示例开始。")}</p>}</div>
                                 <div className="agent-playground-prompts">
-                                    <ListItemButton onClick={() => runPrompt(sandboxText(locale, "介绍当前 Agent 可以使用的能力，并给出三个具体示例。"))}>{sandboxText(locale, "探索可用能力")}</ListItemButton>
-                                    <ListItemButton onClick={() => runPrompt(sandboxText(locale, "用 Markdown 表格总结当前运行环境，并附上一段 TypeScript 示例代码。"))}>{sandboxText(locale, "测试富文本输出")}</ListItemButton>
-                                    <ListItemButton onClick={() => runPrompt(sandboxText(locale, "分析一个任务从推理、工具调用到最终回复的完整执行路径。"))}>{sandboxText(locale, "观察执行路径")}</ListItemButton>
+                                    <ListItemButton disabled={sendDenied} onClick={() => runPrompt(sandboxText(locale, "介绍当前 Agent 可以使用的能力，并给出三个具体示例。"))}>{sandboxText(locale, "探索可用能力")}</ListItemButton>
+                                    <ListItemButton disabled={sendDenied} onClick={() => runPrompt(sandboxText(locale, "用 Markdown 表格总结当前运行环境，并附上一段 TypeScript 示例代码。"))}>{sandboxText(locale, "测试富文本输出")}</ListItemButton>
+                                    <ListItemButton disabled={sendDenied} onClick={() => runPrompt(sandboxText(locale, "分析一个任务从推理、工具调用到最终回复的完整执行路径。"))}>{sandboxText(locale, "观察执行路径")}</ListItemButton>
                                 </div>
                             </div>
                         ) : (
@@ -1498,7 +1567,7 @@ ${sandboxStyles}`}</style>
                 {/* Input area: unified modern composer card (editor on top, action bar at bottom) */}
                 <section className="agent-playground-composer" hidden={showConversationDetails} aria-label={sandboxText(locale, "任务输入")}>
                     {/* Face picker */}
-                    {showFacePicker && (
+                    {showFacePicker && !sendDenied && (
                         <div className="sandbox-panel">
                             <Input value={faceSearchQuery} onChange={(e) => setFaceSearchQuery(e.target.value)}
                                 placeholder={sandboxText(locale, "搜索表情...")} aria-label={sandboxText(locale, "搜索表情...")} />
@@ -1519,7 +1588,7 @@ ${sandboxStyles}`}</style>
                         </div>
                     )}
 
-                    {mediaPanel && (
+                    {mediaPanel && !sendDenied && (
                         <div className="sandbox-panel">
                             <p className="sandbox-panel-hint">
                                 {mediaPanel === 'image' && sandboxText(locale, "支持 http(s) 图片链接或 data URL")}
@@ -1565,7 +1634,7 @@ ${sandboxStyles}`}</style>
                         onDragEnter={(event) => { if (canExecute && Array.from(event.dataTransfer.types ?? []).includes('Files')) setDragActive(true) }}
                         onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragActive(false) }}>
                         <div className="sandbox-editor-wrap">
-                            {commandPopoverOpen && (
+                            {commandPopoverOpen && !sendDenied && (
                                 <div className="sandbox-command-popover" role="listbox" aria-label={sandboxText(locale, "可用指令")}>
                                     <div className="sandbox-command-popover-header">
                                         <span className="sandbox-command-popover-title">
@@ -1608,14 +1677,15 @@ ${sandboxStyles}`}</style>
                             )}
                             <RichTextEditor
                                 locale={locale}
-                                ref={editorRef} placeholder={sandboxText(locale, "向 {0} 发送消息，支持 Markdown...", [activeChannel.name])}
+                                ref={editorRef} disabled={sendDenied}
+                                placeholder={sendDenied ? sandboxText(locale, "当前身份只能查看，不能发消息。") : sandboxText(locale, "向 {0} 发送消息，支持 Markdown...", [activeChannel.name])}
                                 commandPrefix={commandHints?.prefix}
                                 onSend={handleSendMessage} onChange={handleEditorChange} onAtTrigger={handleAtTrigger}
                                 onCommandTrigger={handleCommandTrigger} onCommandKeyDown={handleCommandKeyDown}
                                 onFiles={canExecute ? uploadFiles : undefined}
                                 minHeight="44px" maxHeight="200px"
                             />
-                            {atPopoverPosition && (
+                            {atPopoverPosition && !sendDenied && (
                                 <div className="sandbox-at-popover" role="listbox" aria-label={sandboxText(locale, "@ 机器人")}
                                     style={{ top: `${atPopoverPosition.top}px`, left: `${atPopoverPosition.left}px` }}>
                                     {filteredAtSuggestions.length > 0 ? filteredAtSuggestions.map((user) => (
@@ -1636,19 +1706,19 @@ ${sandboxStyles}`}</style>
 
                         <div className="sandbox-toolbar">
                             <div className="sandbox-toolbar-tools">
-                                <Button type="button" variant={showFacePicker ? 'secondary' : 'ghost'} size="icon" aria-pressed={showFacePicker}
+                                <Button type="button" variant={showFacePicker ? 'secondary' : 'ghost'} size="icon" disabled={sendDenied} aria-pressed={showFacePicker}
                                     onClick={() => { setShowFacePicker(!showFacePicker); setMediaPanel(null) }} aria-label={sandboxText(locale, "插入表情")} title={sandboxText(locale, "插入表情")}>
                                     <Smile size={16} />
                                 </Button>
-                                <Button type="button" variant={mediaPanel === 'image' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'image'}
+                                <Button type="button" variant={mediaPanel === 'image' ? 'secondary' : 'ghost'} size="icon" disabled={sendDenied} aria-pressed={mediaPanel === 'image'}
                                     onClick={() => { setMediaPanel((p) => (p === 'image' ? null : 'image')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入图片 URL")} title={sandboxText(locale, "插入图片 URL")}>
                                     <Image size={16} />
                                 </Button>
-                                <Button type="button" variant={mediaPanel === 'video' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'video'}
+                                <Button type="button" variant={mediaPanel === 'video' ? 'secondary' : 'ghost'} size="icon" disabled={sendDenied} aria-pressed={mediaPanel === 'video'}
                                     onClick={() => { setMediaPanel((p) => (p === 'video' ? null : 'video')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入视频 URL")} title={sandboxText(locale, "插入视频 URL")}>
                                     <Video size={16} />
                                 </Button>
-                                <Button type="button" variant={mediaPanel === 'audio' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'audio'}
+                                <Button type="button" variant={mediaPanel === 'audio' ? 'secondary' : 'ghost'} size="icon" disabled={sendDenied} aria-pressed={mediaPanel === 'audio'}
                                     onClick={() => { setMediaPanel((p) => (p === 'audio' ? null : 'audio')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入音频 URL")} title={sandboxText(locale, "插入音频 URL")}>
                                     <Music size={16} />
                                 </Button>
@@ -1666,7 +1736,7 @@ ${sandboxStyles}`}</style>
                                     onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
                                 <Input ref={voiceInputRef} type="file" accept="audio/*" hidden className="sandbox-file-input" tabIndex={-1} aria-hidden="true" data-testid="sandbox-voice-input"
                                     onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
-                                <Button type="button" variant="ghost" size="icon"
+                                <Button type="button" variant="ghost" size="icon" disabled={sendDenied}
                                     onClick={() => { editorRef.current?.insertAt(endpointId, endpointId); setShowFacePicker(false); setMediaPanel(null) }}
                                     title={sandboxText(locale, "@ 机器人（插入 [@{0}]）", [endpointId])} aria-label={sandboxText(locale, "@ 机器人")}>
                                     <AtSign size={16} />
@@ -1774,7 +1844,7 @@ ${sandboxStyles}`}</style>
                                     <div><dt>Approval</dt><dd>{activeChannel.runConfig.safetyMode === 'read-only' ? 'auto' : activeChannel.runConfig.safetyMode === 'danger-full-access' ? 'bypass' : activeChannel.runConfig.approvalMode}</dd></div>
                                     <div><dt>Network</dt><dd>{activeChannel.runConfig.networkAccess ? 'enabled' : 'disabled'}</dd></div>
                                     <div><dt>Isolation</dt><dd className={cn(shellIsolation?.available && 'is-online')}>{shellIsolation ? `${shellIsolation.provider}: ${shellIsolation.available ? 'ready' : 'unavailable'}` : 'checking'}</dd></div>
-                                    <div><dt>Transport</dt><dd className={cn(connected && 'is-online')}>{connected ? 'WebSocket online' : 'reconnecting'}</dd></div>
+                                    <div><dt>Transport</dt><dd className={cn(connected && 'is-online')}>{connected ? 'WebSocket online' : sendDenied ? 'not permitted' : 'reconnecting'}</dd></div>
                                 </dl>
                             </section>
 
@@ -2080,6 +2150,17 @@ function useMediaQuery(media: string): boolean {
         return () => query.removeEventListener('change', update)
     }, [media])
     return matches
+}
+
+/** Names the identity that may not send, and what it takes to change that. */
+function sendDenialText(denial: SandboxSendDenial, locale: ConsoleLocale): string {
+    // A token's permissions are fixed when it is created, and never exceed those of its user.
+    if (denial.kind === 'api-token') return `${sandboxText(locale, "当前使用的 API Token 只能查看，不能发消息。")}${sandboxText(locale, "发消息需要全局的 endpoint.operate 权限，请换用带这个权限的 Token，或用有权限的账号登录。")}`
+    // The Host gave no reason: do not blame a permission it never named.
+    if (denial.kind === 'unknown') return `${sandboxText(locale, "当前身份只能查看，不能发消息。")}${sandboxText(locale, "Host 没有说明原因，请联系所有者确认。")}`
+    const who = denial.name ? sandboxText(locale, "当前登录的账号「{0}」只能查看，不能发消息。", [denial.name])
+        : sandboxText(locale, "当前登录的账号只能查看，不能发消息。")
+    return `${who}${sandboxText(locale, "发消息需要全局的 endpoint.operate 权限（例如内置的「运营」角色），请联系所有者在「访问控制」里调整。")}`
 }
 
 function taskStatusLabel(status: 'running' | 'completed' | 'failed' | 'cancelled', locale: ConsoleLocale = 'zh-CN'): string {

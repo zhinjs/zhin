@@ -26,6 +26,8 @@ export interface RichTextEditorProps {
     onCommandKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => boolean
     /** Files pasted or dropped into the composer (ADR 0064 D13: uploaded, then inserted as hosted links). */
     onFiles?: (files: File[]) => void
+    /** Shows the box but takes no input (the identity may not send). */
+    disabled?: boolean
     minHeight?: string
     maxHeight?: string
 }
@@ -58,6 +60,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         onCommandTrigger,
         onCommandKeyDown,
         onFiles,
+        disabled = false,
         minHeight = '44px',
         maxHeight = '200px',
     }, ref) => {
@@ -667,6 +670,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         // 处理粘贴事件
         const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
             e.preventDefault()
+            if (disabled) return
             const clipboardData = e.clipboardData
 
             // 文件（图片、语音、任意文件）交给页面上传，再插入托管地址（ADR 0064 D13.4）
@@ -703,11 +707,18 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
         // 拖放文件
         const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+            if (disabled) {
+                // Otherwise the browser opens the dropped file and leaves the Console.
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'none'
+                return
+            }
             if (!onFiles || !Array.from(e.dataTransfer.types ?? []).includes('Files')) return
             e.preventDefault()
             e.dataTransfer.dropEffect = 'copy'
         }
         const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+            if (disabled) { e.preventDefault(); return }
             const dropped = onFiles ? filesOfTransfer(e.dataTransfer) : []
             if (!dropped.length) return
             e.preventDefault()
@@ -716,6 +727,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
         // 处理键盘事件
         const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+            if (disabled) return
             if (e.nativeEvent.isComposing || isComposingRef.current) return
             if (onCommandKeyDown?.(e)) {
                 e.preventDefault()
@@ -749,7 +761,8 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         return (
             <div
                 ref={editorRef}
-                contentEditable
+                contentEditable={!disabled}
+                aria-disabled={disabled || undefined}
                 role="textbox"
                 aria-label={placeholder}
                 aria-multiline="true"
