@@ -64,6 +64,8 @@ export interface EndpointRuntimeSummary {
   readonly owner: string;
   readonly connected: boolean;
   readonly admitted: boolean;
+  /** False when the operator switched the account off (survives restarts). */
+  readonly desiredEnabled: boolean;
   readonly transportState: EndpointTransportState | 'unknown';
   readonly eventDiagnostics: AdapterEndpointSummary['eventDiagnostics'];
   readonly status: 'online' | 'offline';
@@ -273,6 +275,7 @@ export class EndpointRuntime {
           owner: row.owner,
           connected: row.connected,
           admitted: row.admitted,
+          desiredEnabled: row.desiredEnabled,
           transportState: row.transportState,
           eventDiagnostics: row.eventDiagnostics,
           status: row.status,
@@ -318,6 +321,7 @@ export class EndpointRuntime {
         adapter: adapterTypeName(snapshot.tree.get(row.owner)?.packageName) ?? row.name,
         connected: row.connected,
         admitted: row.admitted,
+        desiredEnabled: row.desiredEnabled,
         transportState: row.transportState,
         eventDiagnostics: row.eventDiagnostics,
         status: row.status,
