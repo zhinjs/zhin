@@ -29,6 +29,11 @@ describe('adapter schema language', () => {
       .toEqual([expect.stringContaining('missing English')]);
   });
 
+  it('reports a field that only has an English translation', () => {
+    expect(adapterSchemaLanguageIssues({ properties: { id: { 'x-i18n': bilingual['x-i18n'] } } }))
+      .toEqual([expect.stringContaining('must be Chinese')]);
+  });
+
   it('treats a field named like a keyword as a field and ignores default values', () => {
     expect(adapterSchemaLanguageIssues({
       properties: { description: { type: 'string', ...bilingual }, default: { description: 'English' } },
