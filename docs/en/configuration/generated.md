@@ -1266,7 +1266,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | no | `"ws"` | ws (default), sse (EventSource client), webhook or wss (webhook/wss via httpHostToken) |
+| `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | no | `"ws"` | ws (default), sse (HTTP GET event stream), webhook or wss (webhook/wss via httpHostToken) |
 | `milky.reconnect_interval` | number | no | `5000` | — |
 | `milky.heartbeat_interval` | number | no | `30000` | — |
 | `milky.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |

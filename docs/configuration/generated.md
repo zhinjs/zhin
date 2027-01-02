@@ -1266,7 +1266,7 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | 否 | `"ws"` | 连接方式。ws 主动连接（默认）；sse 使用 EventSource 接收；webhook 和 wss（反向 WebSocket）由 HTTP 服务接收 |
+| `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | 否 | `"ws"` | 连接方式。ws 主动连接（默认）；sse 通过 HTTP GET 接收事件流；webhook 和 wss（反向 WebSocket）由 HTTP 服务接收 |
 | `milky.reconnect_interval` | number | 否 | `5000` | — |
 | `milky.heartbeat_interval` | number | 否 | `30000` | — |
 | `milky.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |

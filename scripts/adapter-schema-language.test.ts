@@ -20,10 +20,12 @@ describe('adapter schema language', () => {
       expect.stringContaining('#/properties/endpoints/items/properties/token:'),
       expect.stringContaining('#/$defs/media:'),
     ]);
+    expect(issues.filter(issue => issue.includes('missing English'))).toHaveLength(2);
   });
 
-  it('reports a Chinese description without English', () => {
-    expect(adapterSchemaLanguageIssues({ properties: { id: { description: '账号标识' } } }))
+  it.each([undefined, '', '  ', 1])('reports a Chinese description whose English is %j', (english) => {
+    const id = { description: '账号标识', 'x-i18n': { en: { description: english } } };
+    expect(adapterSchemaLanguageIssues({ properties: { id } }))
       .toEqual([expect.stringContaining('missing English')]);
   });
 

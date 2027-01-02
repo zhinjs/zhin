@@ -12,10 +12,10 @@
         "wss"
       ],
       "default": "ws",
-      "description": "连接方式。ws 主动连接（默认）；sse 使用 EventSource 接收；webhook 和 wss（反向 WebSocket）由 HTTP 服务接收",
+      "description": "连接方式。ws 主动连接（默认）；sse 通过 HTTP GET 接收事件流；webhook 和 wss（反向 WebSocket）由 HTTP 服务接收",
       "x-i18n": {
         "en": {
-          "description": "ws (default), sse (EventSource client), webhook or wss (webhook/wss via httpHostToken)"
+          "description": "ws (default), sse (HTTP GET event stream), webhook or wss (webhook/wss via httpHostToken)"
         }
       }
     },

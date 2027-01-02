@@ -25,7 +25,8 @@ export function adapterSchemaLanguageIssues(schema) {
       if (!CHINESE.test(node.description)) {
         issues.push(`schema.json#${pointer}: description must be Chinese; move the English text to x-i18n.en.description`);
       }
-      if (!node['x-i18n']?.en?.description) {
+      const english = node['x-i18n']?.en?.description;
+      if (typeof english !== 'string' || !english.trim()) {
         issues.push(`schema.json#${pointer}: missing English x-i18n.en.description`);
       }
     }
