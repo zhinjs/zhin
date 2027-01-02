@@ -32,6 +32,8 @@ export interface RuntimeEndpoint {
   readonly status: 'online' | 'offline';
   readonly phase?: string;
   readonly transport?: string;
+  /** Switched off by the operator, so being offline is expected; absent otherwise and on older instances. */
+  readonly disabled?: true;
   readonly lastError?: string;
 }
 
@@ -109,6 +111,7 @@ function endpointRow(row: Partial<ConsoleEndpointSummary>): RuntimeEndpoint | un
     status: row.status === 'online' ? 'online' : 'offline',
     ...(typeof row.phase === 'string' ? { phase: row.phase } : {}),
     ...(typeof row.transportLabel === 'string' ? { transport: row.transportLabel } : {}),
+    ...(row.desiredEnabled === false && row.status !== 'online' ? { disabled: true as const } : {}),
     ...(row.lastError && typeof row.lastError.message === 'string' ? { lastError: row.lastError.message } : {}),
   };
 }
@@ -227,8 +230,13 @@ export function renderRuntimeState(state: RuntimeState): string[] {
   else if (state.endpoints.items.length === 0) lines.push('适配器账号：无');
   else {
     const online = state.endpoints.items.filter(row => row.status === 'online').length;
-    lines.push(`适配器账号：${online}/${state.endpoints.items.length} 在线`);
+    const disabled = state.endpoints.items.filter(row => row.disabled).length;
+    lines.push(`适配器账号：${online}/${state.endpoints.items.length} 在线${disabled ? `，${disabled} 个已停用` : ''}`);
     for (const row of state.endpoints.items) {
+      if (row.disabled) {
+        lines.push(`  - ${row.adapter}/${row.name}：已停用`);
+        continue;
+      }
       const label = row.status === 'online' ? '在线' : PHASE_LABELS[row.phase ?? ''] ?? '离线';
       lines.push(`  ${row.status === 'online' ? '✓' : '✗'} ${row.adapter}/${row.name}：${label}${row.lastError ? `（${row.lastError}）` : ''}`);
     }

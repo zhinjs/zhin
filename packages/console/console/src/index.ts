@@ -554,6 +554,8 @@ export interface ConsoleEndpointSummary {
   readonly connected: boolean;
   readonly status: 'online' | 'offline';
   readonly admitted?: boolean;
+  /** False when the operator switched the account off (survives restarts); absent from older Hosts. */
+  readonly desiredEnabled?: boolean;
   readonly transportState?: ConsoleEndpointTransportState;
   /** Readable (Chinese) text of `transportState`, e.g. `已连接` for `open` (#1250); absent from older Hosts. */
   readonly transportLabel?: string;

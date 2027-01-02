@@ -81,7 +81,7 @@ afterEach(async () => {
   expect(unhandled).not.toHaveBeenCalled();
 });
 
-async function fixture(accounts: Record<string, Plan[]>, options: { login?: AdapterLoginDeclaration } = {}) {
+async function fixture(accounts: Record<string, Plan[]>, options: { login?: AdapterLoginDeclaration; disabled?: readonly string[] } = {}) {
   const root = rootPluginId(), owner = childPluginId(root, 'one');
   const adapter = new ScriptedAdapter();
   for (const [name, plans] of Object.entries(accounts)) adapter.plans.set(name, [...plans]);
@@ -89,7 +89,7 @@ async function fixture(accounts: Record<string, Plan[]>, options: { login?: Adap
     definition: defineAdapter({ capabilities: ['inbound', 'outbound'], ...(options.login ? { login: options.login } : {}), createAdapter: () => adapter }) });
   const repository = new Repository();
   repository.state.set(slot.id, { revision: 1, endpoints: Object.keys(accounts).map(name => ({
-    instanceId: name, canonicalId: `${slot.id}~${name}` as CapabilityId, endpointId: name, revision: 1, desiredEnabled: true, config: {},
+    instanceId: name, canonicalId: `${slot.id}~${name}` as CapabilityId, endpointId: name, revision: 1, desiredEnabled: !options.disabled?.includes(name), config: {},
   })) });
   const state: SnapshotState = { root, tree: new Map<PluginId, PluginNodeSnapshot>([
     [root, { id: root, instanceKey: 'root', packageName: 'fixture', packageRoot: '/fixture', children: [owner] }],
@@ -116,6 +116,20 @@ function attemptsOf(adapter: ScriptedAdapter, name: string): Attempt[] {
 }
 
 describe('Adapter background start supervision', () => {
+  it('reports an account switched off by the operator, also before it was ever started in this process', async () => {
+    const { adapter, index, row, activate } = await fixture({ good: [], off: [] });
+    await activate();
+    expect(row('good')).toMatchObject({ desiredEnabled: true, phase: 'online' });
+    await adapter.stop('off', adapter.revision);
+    expect(row('off')).toMatchObject({ desiredEnabled: false, phase: 'offline', transportState: 'stopped' });
+    await index.stop();
+
+    const next = await fixture({ good: [], off: [] }, { disabled: ['off'] });
+    await next.activate();
+    expect(next.row('good')).toMatchObject({ desiredEnabled: true, phase: 'online' });
+    expect(next.row('off')).toMatchObject({ desiredEnabled: false, phase: 'pending', transportState: 'unknown' });
+  });
+
   it('returns from activation within the grace period while a start never resolves, then opens it late', async () => {
     const { adapter, index, id, row, activate } = await fixture({ slow: ['hang'] });
     await activate();
