@@ -588,6 +588,9 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             if (accessCheck === context) accessCheck = undefined
             // Credentials changed meanwhile, or the Host admitted a socket after all: not about this page any more.
             if (closed || !sameIdentity(context) || connectionRef.current.canExecute) return undefined
+            // The Host refuses before the upgrade: a newer socket that is open was admitted (a grant made
+            // after this answer); its `ready` frame is on the way.
+            if (wsRef.current?.readyState === WebSocket.OPEN && connectionRef.current.ownerId === undefined) return undefined
             if (access.status === 'allowed') setSendDenial(null)
             if (access.status !== 'denied') return access.status
             if (retryTimer) clearTimeout(retryTimer)
@@ -2153,8 +2156,9 @@ function useMediaQuery(media: string): boolean {
 function sendDenialText(denial: SandboxSendDenial, locale: ConsoleLocale): string {
     // A token's permissions are fixed when it is created, and never exceed those of its user.
     if (denial.kind === 'api-token') return `${sandboxText(locale, "当前使用的 API Token 只能查看，不能发消息。")}${sandboxText(locale, "发消息需要全局的 endpoint.operate 权限，请换用带这个权限的 Token，或用有权限的账号登录。")}`
-    const who = denial.kind === 'unknown' ? sandboxText(locale, "当前身份只能查看，不能发消息。")
-        : denial.name ? sandboxText(locale, "当前登录的账号「{0}」只能查看，不能发消息。", [denial.name])
+    // The Host gave no reason: do not blame a permission it never named.
+    if (denial.kind === 'unknown') return `${sandboxText(locale, "当前身份只能查看，不能发消息。")}${sandboxText(locale, "Host 没有说明原因，请联系所有者确认。")}`
+    const who = denial.name ? sandboxText(locale, "当前登录的账号「{0}」只能查看，不能发消息。", [denial.name])
         : sandboxText(locale, "当前登录的账号只能查看，不能发消息。")
     return `${who}${sandboxText(locale, "发消息需要全局的 endpoint.operate 权限（例如内置的「运营」角色），请联系所有者在「访问控制」里调整。")}`
 }

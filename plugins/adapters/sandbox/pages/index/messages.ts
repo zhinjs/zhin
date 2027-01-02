@@ -33,6 +33,7 @@ export const sandboxEnglish: Readonly<Record<string, string>> = {
   "当前身份只能查看，不能发消息。": "You can view but not send messages with the current identity.",
   "发消息需要全局的 endpoint.operate 权限（例如内置的「运营」角色），请联系所有者在「访问控制」里调整。": " Sending needs the global endpoint.operate permission (for example the built-in Operator role). Ask an owner to change it in Access control.",
   "发消息需要全局的 endpoint.operate 权限，请换用带这个权限的 Token，或用有权限的账号登录。": " Sending needs the global endpoint.operate permission: use a token that has it, or sign in with an account that does.",
+  "Host 没有说明原因，请联系所有者确认。": " The Host gave no reason; ask an owner.",
   "重新检查权限": "Check again",
   "正在检查…": "Checking…",
   "没有发送权限，未连接 Sandbox": "Not connected to Sandbox: no permission to send",

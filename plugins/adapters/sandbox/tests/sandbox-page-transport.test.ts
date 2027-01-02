@@ -392,6 +392,34 @@ describe('Sandbox identity without endpoint.operate', () => {
     } finally { f.close(); }
   });
 
+  it('keeps a newer socket the Host admitted while an older refusal was being read', async () => {
+    const f = fixture();
+    try {
+      let answer!: (value: unknown) => void;
+      vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { answer = resolve; })));
+      f.socket().close();
+      await vi.advanceTimersByTimeAsync(600);
+      const admitted = f.socket(); admitted.open();
+      answer({ ok: true, json: async () => ({ data: viewer }) });
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(f.view.sendDenial).toBeNull();
+      expect(admitted.readyState).toBe(1);
+      f.ready();
+      expect(f.view.canExecute).toBe(true);
+    } finally { f.close(); }
+  });
+
+  it('a recheck during another check ends with it instead of staying busy', async () => {
+    const f = fixture();
+    try {
+      vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+      f.socket().close();
+      f.view.recheckAccessRef.current();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(f.view.recheckingAccess).toBe(false);
+    } finally { f.close(); }
+  });
+
   it('starts over when another account signs in', async () => {
     const f = fixture();
     try {
