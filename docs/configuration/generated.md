@@ -115,7 +115,7 @@ outline: [2, 3]
 | `database.socket.connectTimeout` | number \| string | 否 | — | 连接超时毫秒。 |
 | `database.socket.tls` | boolean \| string | 否 | — | 启用 TLS。 |
 | `database.socket.keepAlive` | number \| string | 否 | — | TCP keep-alive 毫秒。 |
-| `database.socket.noDelay` | boolean \| string | 否 | — | 禁用 Nagle 算法（TCP noDelay）。开启后小数据包立即发送 |
+| `database.socket.noDelay` | boolean \| string | 否 | — | 禁用 Nagle 算法（仅 Redis）。开启后小数据包立即发送，默认开启 |
 | `database.ssl` | boolean \| string \| object | 否 | — | — |
 | `database.charset` | string | 否 | — | MySQL 字符集。 |
 | `database.timezone` | string | 否 | — | MySQL 时区。 |
@@ -256,8 +256,8 @@ outline: [2, 3]
 | `ai.agent.modelHarness.services.<key>.models.<key>.requestTimeoutMs` | number \| string | 否 | — | 单次模型请求超时（毫秒）；0 关闭 |
 | `ai.agent.providerResilience` | object | 否 | — | 固定模型韧性：重试 / 退避 / 超时（见 ProviderResilienceConfig） |
 | `ai.agent.providerResilience.maxRetries` | number \| string | 否 | — | 每个模型的重试次数。不含首次请求，默认 2；`0` 关闭重试 |
-| `ai.agent.providerResilience.baseDelayMs` | number \| string | 否 | — | 首次重试前的等待时间（毫秒）。之后每次重试翻倍，默认 1000 |
-| `ai.agent.providerResilience.maxDelayMs` | number \| string | 否 | — | 单次重试等待时间上限（毫秒）。默认 10000 |
+| `ai.agent.providerResilience.baseDelayMs` | number \| string | 否 | — | 首次重试的等待时间基准（毫秒）。之后每次重试翻倍，实际等待为该值的 50%–100%，默认 1000 |
+| `ai.agent.providerResilience.maxDelayMs` | number \| string | 否 | — | 单次重试等待时间上限（毫秒）。默认 10000；服务商返回 Retry-After 时按其要求等待，不受此项限制 |
 | `ai.agent.providerResilience.maxRetryAfterMs` | number \| string | 否 | — | 可接受的最长 Retry-After（毫秒）。服务商要求等待的时间超过该值时不再重试，默认 30000 |
 | `ai.agent.providerResilience.requestTimeoutMs` | number \| string | 否 | — | 单次请求超时（毫秒）。包含整个流式回复的时间，默认 120000；`0` 关闭 |
 | `ai.agent.providerResilience.firstResponseTimeoutMs` | number \| string | 否 | — | 单次请求的首次响应超时（毫秒）。等待服务商返回响应头或第一个流事件的时间，默认 30000；`0` 关闭。服务未按时响应时不再用同一模型重试，该次请求按 `no_response` 失败 |
@@ -285,7 +285,7 @@ outline: [2, 3]
 | `ai.agent.compaction.auto` | boolean \| string | 否 | — | — |
 | `ai.agent.compaction.keepRecentTokens` | number \| string | 否 | — | — |
 | `ai.agent.compaction.minKeepCount` | number \| string | 否 | — | — |
-| `ai.agent.compaction.thresholdRatio` | number \| string | 否 | — | 自动压缩阈值。已用上下文（含系统提示词和工具）占模型上下文窗口的比例达到该值时自动压缩，默认 0.7 |
+| `ai.agent.compaction.thresholdRatio` | number \| string | 否 | — | 自动压缩阈值。已用上下文（含系统提示词和工具）占模型上下文窗口的比例达到该值时自动压缩，默认 0.7；历史消息预算（`ai.context.historyTokens`）快用满时可能更早压缩 |
 | `ai.agent.disabledTools` | array&lt;string&gt; | 否 | — | — |
 | `ai.agent.allowedTools` | array&lt;string&gt; | 否 | — | — |
 | `ai.agent.maxSubagentIterations` | number \| string | 否 | — | — |
@@ -359,7 +359,7 @@ outline: [2, 3]
 | `ai.memory.budgets.daily` | number \| string | 否 | — | — |
 | `ai.knowledge` | object | 否 | — | 本地知识库（knowledge_search 工具数据源）。 放置 .md / .txt 文件到 baseDir，Agent 可通过 knowledge_search 工具检索。 |
 | `ai.knowledge.baseDir` | string | 否 | — | 项目根目录内的知识库目录路径。配置该段时必须显式声明。 |
-| `ai.githubMcp` | object | 否 | — | GitHub MCP 设置（已不再生效）。自动注册 server-github MCP 的功能已移除；需要时请在 `mcps/` 目录自行声明 MCP 服务器 |
+| `ai.githubMcp` | object | 否 | — | GitHub MCP 设置（已不再生效）。自动注册 server-github MCP 的功能已移除；需要时请在 `ai.mcpServers` 中配置 MCP 服务器，并在 `ai.agents.&lt;name&gt;.mcpServers` 中绑定 |
 | `ai.githubMcp.token` | string | 否 | — | — |
 | `ai.githubMcp.enabled` | boolean \| string | 否 | — | 启用 GitHub MCP（已不再生效） |
 | `ai.mcpServers` | array \| null | 否 | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
@@ -422,7 +422,7 @@ outline: [2, 3]
 | `ai.imageStorage.secretAccessKey` | string | 是 | — | — |
 | `ai.imageStorage.publicBaseUrl` | string | 是 | — | 公开访问的 HTTPS 基础地址。不是 S3 上传接口地址 |
 | `ai.imageStorage.prefix` | string | 是 | — | 对象目录。以 / 结尾，且必须包含在存储桶的生命周期规则内 |
-| `ai.personalPrincipals` | object | 否 | — | Console 用户与 IM 账号的对应关系。由管理员配置，把已登录的 Console 用户 id 对应到确切的 IM 所有者；不会根据客户端输入推断 |
+| `ai.personalPrincipals` | object | 否 | — | Console 用户与 IM 账号的对应关系（仅用于导入）。键为 `user:&lt;Console 用户 id&gt;`；首次启动时导入项目数据库，之后以数据库为准，新增或修改的条目需在 Console 确认。不授予聊天角色 |
 | `menuKeyword` | string \| `false` | 否 | — | 内置指令菜单关键词；默认 菜单，false 或空字符串关闭菜单。 |
 | `commandSuggestion` | boolean \| object | 否 | — | 未命中但与已注册指令名/别名高度相似的消息（私聊、@机器人或带指令前缀）直接回复「没有这个指令，你是不是想用：…」，不交给 AI；false 关闭。 |
 | `menuStyle` | object | 否 | — | HTML 渲染可用时的指令菜单外观；始终保留纯文本降级。 |
@@ -466,10 +466,10 @@ outline: [2, 3]
 | `speech.tts.model` | string | 否 | — | — |
 | `speech.tts.host` | string | 否 | — | — |
 | `speech.tts.apiKey` | string | 否 | — | — |
-| `speech.tts.rate` | string | 否 | — | 语速（仅 edge 使用）。传给 edge-tts 的 --rate，如 +10%；默认 +0% |
+| `speech.tts.rate` | string | 否 | — | 语速（仅 edge 使用）。传给 edge-tts 的 `--rate`，如 +10%；默认 +0% |
 | `speech.tts.pitch` | string | 否 | — | — |
 | `speech.tts.edgeTtsCommand` | string | 否 | — | — |
-| `speech.tts.region` | string | 否 | — | Azure 语音服务区域（仅 azure 使用） |
+| `speech.tts.region` | string | 否 | — | Azure 语音服务区域（仅 azure 使用）。默认 eastasia |
 | `speech.tts.subscriptionKey` | string | 否 | — | — |
 | `speech.tts.baseUrl` | string | 否 | — | 自定义 TTS 接口地址（仅 custom 使用）。填写兼容 OpenAI 的完整请求地址 |
 | `speech.tts.headers` | object | 否 | — | — |

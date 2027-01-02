@@ -269,7 +269,7 @@ function descriptionsWithoutChinese(node: unknown, pointer = ''): string[] {
   return issues;
 }
 
-it('describes every Host field in Chinese (x-descriptionZh beside an English description)', () => {
+it('gives every described Host field a Chinese description', () => {
   expect(descriptionsWithoutChinese({ properties: {
     english: { description: 'Uses `[图片描述]`' },
     bilingual: { description: 'Port', 'x-descriptionZh': '端口' },

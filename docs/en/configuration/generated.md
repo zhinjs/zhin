@@ -115,7 +115,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `database.socket.connectTimeout` | number \| string | no | — | 连接超时毫秒。 |
 | `database.socket.tls` | boolean \| string | no | — | 启用 TLS。 |
 | `database.socket.keepAlive` | number \| string | no | — | TCP keep-alive 毫秒。 |
-| `database.socket.noDelay` | boolean \| string | no | — | TCP noDelay. |
+| `database.socket.noDelay` | boolean \| string | no | — | TCP noDelay (Redis only). On by default. |
 | `database.ssl` | boolean \| string \| object | no | — | — |
 | `database.charset` | string | no | — | MySQL 字符集。 |
 | `database.timezone` | string | no | — | MySQL 时区。 |
@@ -256,8 +256,8 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.agent.modelHarness.services.<key>.models.<key>.requestTimeoutMs` | number \| string | no | — | 单次模型请求超时（毫秒）；0 关闭 |
 | `ai.agent.providerResilience` | object | no | — | 固定模型韧性：重试 / 退避 / 超时（见 ProviderResilienceConfig） |
 | `ai.agent.providerResilience.maxRetries` | number \| string | no | — | Retries per model after the first attempt. Default 2. `0` disables retry. |
-| `ai.agent.providerResilience.baseDelayMs` | number \| string | no | — | First backoff delay in ms; doubles each retry. Default 1000. |
-| `ai.agent.providerResilience.maxDelayMs` | number \| string | no | — | Upper bound for one backoff delay in ms. Default 10000. |
+| `ai.agent.providerResilience.baseDelayMs` | number \| string | no | — | Backoff base for the first retry in ms; doubles each retry. The actual wait is 50–100% of it. Default 1000. |
+| `ai.agent.providerResilience.maxDelayMs` | number \| string | no | — | Upper bound for one backoff delay in ms. Default 10000. Does not cap a provider's `Retry-After`. |
 | `ai.agent.providerResilience.maxRetryAfterMs` | number \| string | no | — | A `Retry-After` longer than this stops retry. Default 30000. |
 | `ai.agent.providerResilience.requestTimeoutMs` | number \| string | no | — | Per-attempt timeout in ms (whole streamed completion). Default 120000. `0` disables. |
 | `ai.agent.providerResilience.firstResponseTimeoutMs` | number \| string | no | — | Per-attempt wait in ms for the provider's first response (response headers or the first stream event). Default 30000. `0` disables. A service that does not answer in time is not re-asked on the same model: the attempt fails as `no_response`. |
@@ -285,7 +285,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.agent.compaction.auto` | boolean \| string | no | — | — |
 | `ai.agent.compaction.keepRecentTokens` | number \| string | no | — | — |
 | `ai.agent.compaction.minKeepCount` | number \| string | no | — | — |
-| `ai.agent.compaction.thresholdRatio` | number \| string | no | — | Share of the model context window (system prompt and tools included) at which auto-compaction runs. Default 0.7 (#730). |
+| `ai.agent.compaction.thresholdRatio` | number \| string | no | — | Share of the model context window (system prompt and tools included) at which auto-compaction runs. Default 0.7 (#730). May run earlier when the history budget (`ai.context.historyTokens`) fills up. |
 | `ai.agent.disabledTools` | array&lt;string&gt; | no | — | — |
 | `ai.agent.allowedTools` | array&lt;string&gt; | no | — | — |
 | `ai.agent.maxSubagentIterations` | number \| string | no | — | — |
@@ -359,7 +359,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.memory.budgets.daily` | number \| string | no | — | — |
 | `ai.knowledge` | object | no | — | 本地知识库（knowledge_search 工具数据源）。 放置 .md / .txt 文件到 baseDir，Agent 可通过 knowledge_search 工具检索。 |
 | `ai.knowledge.baseDir` | string | no | — | 项目根目录内的知识库目录路径。配置该段时必须显式声明。 |
-| `ai.githubMcp` | object | no | — | GitHub MCP settings (no longer take effect). The automatic server-github MCP registration was removed; declare an MCP server under `mcps/` instead. |
+| `ai.githubMcp` | object | no | — | GitHub MCP settings (no longer take effect). The automatic server-github MCP registration was removed; configure the server in `ai.mcpServers` and bind it in `ai.agents.&lt;name&gt;.mcpServers` instead. |
 | `ai.githubMcp.token` | string | no | — | — |
 | `ai.githubMcp.enabled` | boolean \| string | no | — | Enable the GitHub MCP (no longer takes effect). |
 | `ai.mcpServers` | array \| null | no | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
@@ -422,7 +422,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.imageStorage.secretAccessKey` | string | yes | — | — |
 | `ai.imageStorage.publicBaseUrl` | string | yes | — | Public HTTPS base URL; not the S3 upload endpoint. |
 | `ai.imageStorage.prefix` | string | yes | — | Object directory ending in /; must be covered by the bucket lifecycle. |
-| `ai.personalPrincipals` | object | no | — | Administrator mapping from authenticated Console principal ids to exact IM owners; never inferred from client input. |
+| `ai.personalPrincipals` | object | no | — | Import source for links between Console users and IM accounts. Keys are `user:&lt;Console user id&gt;`. Imported into the project database on first start; afterwards the database is authoritative and new or changed entries wait for confirmation in the Console. Grants no chat role. |
 | `menuKeyword` | string \| `false` | no | — | Built-in command menu keyword. Defaults to 菜单; false or an empty string disables the menu. |
 | `commandSuggestion` | boolean \| object | no | — | Reply "no such command, did you mean …" instead of handing a near-miss command (private chat, @mention or prefixed message) to the AI. false disables it. |
 | `menuStyle` | object | no | — | Command menu appearance when an HTML renderer is available; plain text fallback remains available. |
@@ -466,12 +466,12 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `speech.tts.model` | string | no | — | — |
 | `speech.tts.host` | string | no | — | — |
 | `speech.tts.apiKey` | string | no | — | — |
-| `speech.tts.rate` | string | no | — | edge-tts |
+| `speech.tts.rate` | string | no | — | Speech rate (edge only), passed to edge-tts as `--rate`, e.g. +10%. Default +0%. |
 | `speech.tts.pitch` | string | no | — | — |
 | `speech.tts.edgeTtsCommand` | string | no | — | — |
-| `speech.tts.region` | string | no | — | azure |
+| `speech.tts.region` | string | no | — | Azure speech service region (azure only). Default eastasia. |
 | `speech.tts.subscriptionKey` | string | no | — | — |
-| `speech.tts.baseUrl` | string | no | — | custom OpenAI-compatible |
+| `speech.tts.baseUrl` | string | no | — | Custom TTS endpoint (custom only): the full OpenAI-compatible request URL. |
 | `speech.tts.headers` | object | no | — | — |
 | `speech.tts.speed` | number \| string | no | — | — |
 | `htmlRenderer` | object | no | — | HTML and image rendering options backed by Shotium. |

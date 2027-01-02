@@ -1051,8 +1051,8 @@
                 "boolean",
                 "string"
               ],
-              "description": "TCP noDelay.",
-              "x-descriptionZh": "禁用 Nagle 算法（TCP noDelay）。开启后小数据包立即发送"
+              "description": "TCP noDelay (Redis only). On by default.",
+              "x-descriptionZh": "禁用 Nagle 算法（仅 Redis）。开启后小数据包立即发送，默认开启"
             }
           }
         },
@@ -1148,8 +1148,8 @@
                 },
                 "servername": {
                   "type": "string",
-                  "description": "TLS server name.",
-                  "x-descriptionZh": "TLS 服务器名（SNI）。同时用于校验证书主机名"
+                  "description": "TLS server name (SNI). Only used by PostgreSQL when the host is an IP address; otherwise the host name is used. Ignored by MySQL.",
+                  "x-descriptionZh": "TLS 服务器名（SNI）。仅 PostgreSQL 的主机填 IP 地址时生效；主机填域名时直接使用该域名，MySQL 忽略此项"
                 }
               }
             }
@@ -2293,16 +2293,16 @@
                     "number",
                     "string"
                   ],
-                  "description": "First backoff delay in ms; doubles each retry. Default 1000.",
-                  "x-descriptionZh": "首次重试前的等待时间（毫秒）。之后每次重试翻倍，默认 1000"
+                  "description": "Backoff base for the first retry in ms; doubles each retry. The actual wait is 50–100% of it. Default 1000.",
+                  "x-descriptionZh": "首次重试的等待时间基准（毫秒）。之后每次重试翻倍，实际等待为该值的 50%–100%，默认 1000"
                 },
                 "maxDelayMs": {
                   "type": [
                     "number",
                     "string"
                   ],
-                  "description": "Upper bound for one backoff delay in ms. Default 10000.",
-                  "x-descriptionZh": "单次重试等待时间上限（毫秒）。默认 10000"
+                  "description": "Upper bound for one backoff delay in ms. Default 10000. Does not cap a provider's `Retry-After`.",
+                  "x-descriptionZh": "单次重试等待时间上限（毫秒）。默认 10000；服务商返回 Retry-After 时按其要求等待，不受此项限制"
                 },
                 "maxRetryAfterMs": {
                   "type": [
@@ -2494,8 +2494,8 @@
                     "number",
                     "string"
                   ],
-                  "description": "Share of the model context window (system prompt and tools included) at\nwhich auto-compaction runs. Default 0.7 (#730).",
-                  "x-descriptionZh": "自动压缩阈值。已用上下文（含系统提示词和工具）占模型上下文窗口的比例达到该值时自动压缩，默认 0.7"
+                  "description": "Share of the model context window (system prompt and tools included) at\nwhich auto-compaction runs. Default 0.7 (#730). May run earlier when the history budget (`ai.context.historyTokens`) fills up.",
+                  "x-descriptionZh": "自动压缩阈值。已用上下文（含系统提示词和工具）占模型上下文窗口的比例达到该值时自动压缩，默认 0.7；历史消息预算（`ai.context.historyTokens`）快用满时可能更早压缩"
                 }
               }
             },
@@ -3153,8 +3153,8 @@
               "x-descriptionZh": "启用 GitHub MCP（已不再生效）"
             }
           },
-          "description": "GitHub MCP settings (no longer take effect). The automatic server-github MCP registration was removed; declare an MCP server under `mcps/` instead.",
-          "x-descriptionZh": "GitHub MCP 设置（已不再生效）。自动注册 server-github MCP 的功能已移除；需要时请在 `mcps/` 目录自行声明 MCP 服务器",
+          "description": "GitHub MCP settings (no longer take effect). The automatic server-github MCP registration was removed; configure the server in `ai.mcpServers` and bind it in `ai.agents.<name>.mcpServers` instead.",
+          "x-descriptionZh": "GitHub MCP 设置（已不再生效）。自动注册 server-github MCP 的功能已移除；需要时请在 `ai.mcpServers` 中配置 MCP 服务器，并在 `ai.agents.<name>.mcpServers` 中绑定",
           "x-zhin-config": {
             "security": true
           }
@@ -3838,8 +3838,8 @@
               ]
             }
           },
-          "description": "Administrator mapping from authenticated Console principal ids to exact IM owners; never inferred from client input.",
-          "x-descriptionZh": "Console 用户与 IM 账号的对应关系。由管理员配置，把已登录的 Console 用户 id 对应到确切的 IM 所有者；不会根据客户端输入推断"
+          "description": "Import source for links between Console users and IM accounts. Keys are `user:<Console user id>`. Imported into the project database on first start; afterwards the database is authoritative and new or changed entries wait for confirmation in the Console. Grants no chat role.",
+          "x-descriptionZh": "Console 用户与 IM 账号的对应关系（仅用于导入）。键为 `user:<Console 用户 id>`；首次启动时导入项目数据库，之后以数据库为准，新增或修改的条目需在 Console 确认。不授予聊天角色"
         }
       }
     },
@@ -4208,8 +4208,8 @@
             },
             "rate": {
               "type": "string",
-              "description": "edge-tts",
-              "x-descriptionZh": "语速（仅 edge 使用）。传给 edge-tts 的 --rate，如 +10%；默认 +0%"
+              "description": "Speech rate (edge only), passed to edge-tts as `--rate`, e.g. +10%. Default +0%.",
+              "x-descriptionZh": "语速（仅 edge 使用）。传给 edge-tts 的 `--rate`，如 +10%；默认 +0%"
             },
             "pitch": {
               "type": "string"
@@ -4219,8 +4219,8 @@
             },
             "region": {
               "type": "string",
-              "description": "azure",
-              "x-descriptionZh": "Azure 语音服务区域（仅 azure 使用）"
+              "description": "Azure speech service region (azure only). Default eastasia.",
+              "x-descriptionZh": "Azure 语音服务区域（仅 azure 使用）。默认 eastasia"
             },
             "subscriptionKey": {
               "type": "string",
@@ -4232,7 +4232,7 @@
             },
             "baseUrl": {
               "type": "string",
-              "description": "custom OpenAI-compatible",
+              "description": "Custom TTS endpoint (custom only): the full OpenAI-compatible request URL.",
               "x-descriptionZh": "自定义 TTS 接口地址（仅 custom 使用）。填写兼容 OpenAI 的完整请求地址"
             },
             "headers": {
