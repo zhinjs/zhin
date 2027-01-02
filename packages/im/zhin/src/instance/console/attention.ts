@@ -53,6 +53,7 @@ import {
   type ConsoleScopeTarget,
 } from '@zhin.js/console';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
+import { hideServerPaths } from './server-paths.js';
 import { createTranslator, formatList, resolveLocale, type Locale } from '@zhin.js/kernel';
 import localeZhCN from '../../locales/zh-CN.json' with { type: 'json' };
 import localeEn from '../../locales/en.json' with { type: 'json' };
@@ -456,7 +457,10 @@ export function attentionFailureReason(error: unknown): string {
     .replace(/(?:\b[A-Za-z]:\\|\\\\)[^\s'"`]*/gu, path => `…\\${path.split(/[\\/]/u).filter(Boolean).pop() ?? ''}`)
     .replace(/(^|[\s'"`(=])((?:\/[^\s'"`/)]+)+\/?)/gu, (_match, before: string, path: string) => `${before}…/${path.split('/').filter(Boolean).pop() ?? ''}`)
     // Token-like: 24+ token characters with at least one digit (plain hyphenated codes stay readable).
-    .replace(/(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}/gu, '***');
+    // A project-relative path (`./plugins/…`) is checked one segment at a time, not as one long run.
+    .replace(/(?<![\w./])\.\/[\w@./-]+|(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}/gu, match => match.startsWith('./')
+      ? match.split('/').map(segment => segment.replace(/(?=[A-Za-z0-9_\-+=]*\d)[A-Za-z0-9_\-+=]{24,}/gu, '***')).join('/')
+      : '***');
   if (!text) return 'unknown error';
   return text.length > MAX_REASON ? `${text.slice(0, MAX_REASON - 1)}…` : text;
 }
@@ -970,8 +974,9 @@ export async function collectAttention(sources: AttentionSources, options: Colle
       const drafts: AttentionDraft[] = [];
       // The dependency graph is the project's: one item, not one per plugin.
       if (result.dependencies?.status === 'failed') {
-        drafts.push({ kind: 'plugin.dependencies', severity: 'danger', state: { error: result.dependencies.error },
-          title: t('plugin.dependencies.title'), detail: t('plugin.dependencies.detail', { reason: result.dependencies.error }),
+        const reason = hideServerPaths(result.dependencies.error);
+        drafts.push({ kind: 'plugin.dependencies', severity: 'danger', state: { error: reason },
+          title: t('plugin.dependencies.title'), detail: t('plugin.dependencies.detail', { reason }),
           action: { label: t('plugin.dependencies.action'), path: ATTENTION_PATHS.plugins } });
       }
       // A plugin whose state cannot be read is reported on its own; the others still are. When
@@ -1008,8 +1013,9 @@ export async function collectAttention(sources: AttentionSources, options: Colle
         const subject = { plugin: state.instanceKey };
         const action = { label: t('plugin.action'), path: ATTENTION_PATHS.plugin(state.instanceKey) };
         if (state.status === 'degraded') {
-          drafts.push({ kind: 'plugin.error', severity: 'danger', subject, state: { issues: state.issues },
-            title: t('plugin.error.title', { plugin: state.instanceKey }), detail: state.issues.join('; '), action });
+          const issues = state.issues.map(issue => hideServerPaths(issue));
+          drafts.push({ kind: 'plugin.error', severity: 'danger', subject, state: { issues },
+            title: t('plugin.error.title', { plugin: state.instanceKey }), detail: issues.join('; '), action });
         }
         const validation = state.validation;
         if (validation && (!validation.valid || validation.missingEnv.length > 0)) {

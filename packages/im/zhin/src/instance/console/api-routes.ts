@@ -32,8 +32,13 @@ import { registerMessageDiagnosticRoutes } from './message-diagnostic-routes.js'
 import { registerMessageSendRoutes } from './message-send-routes.js';
 import { registerPluginTaskRoutes } from './plugin-task-routes.js';
 import { registerPermissionExplanationRoutes } from './permission-explanation-routes.js';
+import { hideErrorPaths, hideManagementPaths } from './server-paths.js';
 
-/** Console uses the same installation authority as CLI; lazy-loads the workflow on first call. */
+/**
+ * Console uses the same installation authority as CLI; lazy-loads the workflow on first call.
+ * Answers and errors reach anyone with `feature.view`, so absolute server paths are removed here,
+ * for every Console surface at once (plugin pages, RPC, attention).
+ */
 export function createPluginManagementPort(projectRoot: string, options: PluginManagementOptions = {}): PluginManagementWorkflow {
   let workflowPromise: Promise<PluginManagementWorkflow> | undefined;
   const load = (): Promise<PluginManagementWorkflow> => {
@@ -49,10 +54,14 @@ export function createPluginManagementPort(projectRoot: string, options: PluginM
     get(_target, prop) {
       if (prop === 'then') return undefined;
       return async (...args: unknown[]) => {
-        const workflow = await load();
-        const member = (workflow as unknown as Record<PropertyKey, unknown>)[prop];
-        if (typeof member !== 'function') return member;
-        return (member as (...a: unknown[]) => unknown).apply(workflow, args);
+        try {
+          const workflow = await load();
+          const member = (workflow as unknown as Record<PropertyKey, unknown>)[prop];
+          if (typeof member !== 'function') return member;
+          return hideManagementPaths(await (member as (...a: unknown[]) => unknown).apply(workflow, args), projectRoot);
+        } catch (error) {
+          throw hideErrorPaths(error, projectRoot);
+        }
       };
     },
   });
