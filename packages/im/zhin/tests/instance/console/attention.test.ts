@@ -74,7 +74,7 @@ describe('attention.list sources', () => {
     expect(byKind('plugin.error')[0]).toMatchObject({ severity: 'danger', detail: 'Declared plugin package is not installed', action: { path: '/plugins/weather' } });
     // The project-wide dependency check is one item, linked to the plugin list.
     expect(byKind('plugin.dependencies')).toHaveLength(1);
-    expect(byKind('plugin.dependencies')[0]).toMatchObject({ id: 'plugin.dependencies', severity: 'danger', detail: 'Missing service: database', action: { path: '/plugins' } });
+    expect(byKind('plugin.dependencies')[0]).toMatchObject({ id: 'plugin.dependencies', severity: 'danger', detail: '项目的插件依赖检查没有通过。请在插件页检查相关插件，或在项目目录运行 `zhin runtime inspect` 复查，修正后刷新。原因：Missing service: database', action: { path: '/plugins' } });
     expect(byKind('plugin.dependencies')[0]!.subject).toBeUndefined();
     expect(byKind('plugin.config')[0]).toMatchObject({ severity: 'warning', subject: { plugin: 'news' } });
     expect(byKind('plugin.config')[0]!.detail).toBe('apiKey: required; 未设置的环境变量：NEWS_KEY');
@@ -134,6 +134,7 @@ describe('attention.list sources', () => {
     expect(find('login.pending').title).toBe('icqq / 10001 is waiting to sign in');
     expect(find('login.pending').action.label).toBe('Open sign-in');
     expect(find('plugin.error').detail).toBe('Declared plugin package is not installed');
+    expect(find('plugin.dependencies').detail).toBe("The project's plugin dependency check failed. Review the plugins on the plugins page, or run `zhin runtime inspect` in the project directory to check again, then refresh once fixed. Reason: Missing service: database");
     expect(find('config.literal-secrets').title).toBe('Secrets stored as plain text in the configuration: 2');
     expect(find('plugin.config').detail).toBe('apiKey: required; Unset environment variables: NEWS_KEY');
   });

@@ -171,7 +171,7 @@ describe('attention sources wired to the instance', () => {
     expect(dependencyChecks).toBe(1);
     expect(inspectOptions).toEqual(keys.map(() => ({ dependencies: 'skip' })));
     expect(list.items).toHaveLength(1);
-    expect(list.items[0]).toMatchObject({ kind: 'plugin.dependencies', id: 'plugin.dependencies', detail: 'Package dependency cycle detected at music-pkg', action: { path: '/plugins' } });
+    expect(list.items[0]).toMatchObject({ kind: 'plugin.dependencies', id: 'plugin.dependencies', detail: '项目的插件依赖检查没有通过。请在插件页检查相关插件，或在项目目录运行 `zhin runtime inspect` 复查，修正后刷新。原因：Package dependency cycle detected at music-pkg', action: { path: '/plugins' } });
   });
 
   it('counts error logs with a count query only, never by loading rows', async () => {
