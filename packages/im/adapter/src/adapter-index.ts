@@ -411,7 +411,7 @@ export class AdapterIndex {
 
   list(): readonly AdapterDescriptor[] {
     return this.#order.map(({ endpoint: _endpoint,
-      started: _started, open: _open, stopped: _stopped,
+      started: _started, open: _open, stopped: _stopped, desiredEnabled: _desiredEnabled,
       startAttempted: _startAttempted, startAttempt: _startAttempt, startFailure: _startFailure,
       startPhase: _startPhase, nextRetryAt: _nextRetryAt, connectedAt: _connectedAt,
       segments: _segments, adapterName: _adapterName,
