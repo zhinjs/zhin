@@ -5,7 +5,7 @@
   "properties": {
     "host": {
       "type": "string",
-      "description": "GitHub Enterprise 主机名（默认 github.com）",
+      "description": "GitHub Enterprise 主机名（留空使用 github.com）",
       "x-i18n": {
         "en": {
           "description": "GitHub Enterprise hostname (default github.com)"
@@ -33,7 +33,7 @@
     },
     "bot_login": {
       "type": "string",
-      "description": "覆盖 App 机器人登录名（默认 {slug}[bot]）",
+      "description": "覆盖 App 机器人登录名（留空使用 {slug}[bot]）",
       "x-i18n": {
         "en": {
           "description": "Override App bot login (default {slug}[bot])"
@@ -193,7 +193,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."

@@ -61,7 +61,7 @@
           },
           "api_url": {
             "type": "string",
-            "description": "HTTP 动作接口地址（webhook 模式发送消息时必填）",
+            "description": "HTTP 动作接口地址（webhook 模式必填，用于发送消息）",
             "x-i18n": {
               "en": {
                 "description": "HTTP action endpoint for webhook outbound (required for connection: webhook send)"
@@ -152,7 +152,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."

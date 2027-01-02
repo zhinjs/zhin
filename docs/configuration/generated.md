@@ -610,7 +610,7 @@ outline: [2, 3]
 | `bilibili.videos` | array&lt;string \| number&gt; | 否 | — | 白名单视频（BV / av 号） |
 | `bilibili.dynamics` | array&lt;string&gt; | 否 | — | 白名单动态 ID 列表（字符串） |
 | `bilibili.articles` | array&lt;string \| number&gt; | 否 | — | 白名单专栏（cv 号） |
-| `bilibili.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `bilibili.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `bilibili.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `bilibili.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `bilibili.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（建议 ${BILIBILI_SESSDATA}） |
@@ -663,7 +663,7 @@ outline: [2, 3]
 | `bilibili-live.minSendIntervalSec` | number | 否 | `5` | 两次回复最小间隔（秒，至少 2） |
 | `bilibili-live.apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
 | `bilibili-live.liveApiBaseUrl` | string | 否 | `"https://api.live.bilibili.com"` | — |
-| `bilibili-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `bilibili-live.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `bilibili-live.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `bilibili-live.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `bilibili-live.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（建议 ${BILIBILI_SESSDATA}，留空只读） |
@@ -676,7 +676,7 @@ outline: [2, 3]
 | `bilibili-live.endpoints[].minSendIntervalSec` | number | 否 | `5` | 两次回复最小间隔（秒，至少 2） |
 | `bilibili-live.endpoints[].apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
 | `bilibili-live.endpoints[].liveApiBaseUrl` | string | 否 | `"https://api.live.bilibili.com"` | — |
-| `bilibili-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `bilibili-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `bilibili-live.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `bilibili-live.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `bilibili-live.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -726,7 +726,7 @@ outline: [2, 3]
 | `dingtalk.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `dingtalk.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `dingtalk.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `dingtalk.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `dingtalk.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `dingtalk.mode` | string: `"webhook"`, `"stream"` | 否 | `"webhook"` | — |
 | `dingtalk.cardTemplateId` | string | 否 | — | 互动卡片模板 ID（Stream 模式） |
 | `dingtalk.cardButtonCount` | integer | 否 | `2` | 卡片模板中的固定按钮数量 |
@@ -788,7 +788,7 @@ outline: [2, 3]
 | `discord.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `discord.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `discord.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `discord.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `discord.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `discord.gatewayFaultProxyUrl` | string | 否 | — | Gateway 故障代理地址（仅隔离验收使用，只接受本机回环地址，不影响 REST） |
 | `discord.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `discord.profile` | object | 否 | — | 账号资料兜底 |
@@ -811,7 +811,7 @@ outline: [2, 3]
 | `douyin-live.maxChunks` | number | 否 | `2` | 一次回复最多拆成几条弹幕（默认 2） |
 | `douyin-live.minSendIntervalSec` | number | 否 | `5` | 两次回复的最小间隔（秒），最小 2 |
 | `douyin-live.signerUrl` | string | 否 | — | 外部签名服务 URL（可选） |
-| `douyin-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `douyin-live.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `douyin-live.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `douyin-live.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `douyin-live.endpoints[].cookie` | string | 否 | — | 浏览器 Cookie（建议 ${DOUYIN_LIVE_COOKIE}，留空游客连接） |
@@ -821,7 +821,7 @@ outline: [2, 3]
 | `douyin-live.endpoints[].maxChunks` | number | 否 | `2` | 一次回复最多拆成几条弹幕（默认 2） |
 | `douyin-live.endpoints[].minSendIntervalSec` | number | 否 | `5` | 两次回复的最小间隔（秒），最小 2 |
 | `douyin-live.endpoints[].signerUrl` | string | 否 | — | 外部签名服务 URL（可选） |
-| `douyin-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `douyin-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `douyin-live.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `douyin-live.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `douyin-live.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -884,7 +884,7 @@ outline: [2, 3]
 | `email.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `email.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `email.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `email.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `email.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `email.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"off"` | SMTP（Nodemailer）/ IMAP 传输日志级别（默认 off） |
 | `email.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `email.profile` | object | 否 | — | 账号资料兜底 |
@@ -902,10 +902,10 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `github.host` | string | 否 | — | GitHub Enterprise 主机名（默认 github.com） |
+| `github.host` | string | 否 | — | GitHub Enterprise 主机名（留空使用 github.com） |
 | `github.webhook_path` | string | 否 | `"/github/webhook"` | — |
 | `github.auto_reply_repos` | array \| string | 否 | — | 自动回复的仓库（其中的 Issue / PR 评论无需 @机器人 即触发 AI） |
-| `github.bot_login` | string | 否 | — | 覆盖 App 机器人登录名（默认 {slug}[bot]） |
+| `github.bot_login` | string | 否 | — | 覆盖 App 机器人登录名（留空使用 {slug}[bot]） |
 | `github.workspace_root` | string | 否 | — | 托管 Git 工作区的根目录 |
 | `github.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表 |
 | `github.endpoints[].app_id` | string \| number | 是 | — | GitHub App 的 ID |
@@ -927,7 +927,7 @@ outline: [2, 3]
 | `github.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `github.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `github.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `github.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `github.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `github.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `github.profile` | object | 否 | — | 账号资料兜底 |
 | `github.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -992,7 +992,7 @@ outline: [2, 3]
 | `icqq.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `icqq.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `icqq.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `icqq.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空；账号可覆盖） |
+| `icqq.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空；账号可覆盖 |
 | `icqq.notify` | object | 否 | — | 掉线或登录失败时的通知目标会话 |
 | `icqq.notify.adapter` | string | 是 | — | 通知使用的适配器类型，如 qq / icqq |
 | `icqq.notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
@@ -1057,7 +1057,7 @@ outline: [2, 3]
 | `ipad-wechat.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `ipad-wechat.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `ipad-wechat.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `ipad-wechat.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `ipad-wechat.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `ipad-wechat.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `ipad-wechat.profile` | object | 否 | — | 账号资料兜底 |
 | `ipad-wechat.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1085,7 +1085,7 @@ outline: [2, 3]
 | `juejin.notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型 |
 | `juejin.notify.id` | string \| number | 是 | — | 会话 ID（私聊填账号，群聊填群号） |
 | `juejin.articles` | array&lt;string&gt; | 否 | — | 白名单文章 ID 或链接（留空不轮询） |
-| `juejin.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `juejin.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `juejin.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `juejin.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `juejin.endpoints[].cookie` | string | 否 | — | 登录 Cookie（含 sessionid，建议 ${JUEJIN_COOKIE}） |
@@ -1160,7 +1160,7 @@ outline: [2, 3]
 | `kook.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `kook.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `kook.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `kook.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `kook.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `kook.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `kook.profile` | object | 否 | — | 账号资料兜底 |
 | `kook.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1209,7 +1209,7 @@ outline: [2, 3]
 | `lark.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `lark.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `lark.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `lark.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `lark.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `lark.mode` | string: `"webhook"`, `"websocket"` | 否 | `"webhook"` | — |
 | `lark.webApiProxy` | object | 否 | — | 飞书出站 API 故障验收代理（可选） |
 | `lark.webApiProxy.port` | integer | 是 | — | — |
@@ -1249,7 +1249,7 @@ outline: [2, 3]
 | `line.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `line.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `line.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `line.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `line.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `line.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `line.profile` | object | 否 | — | 账号资料兜底 |
 | `line.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1287,7 +1287,7 @@ outline: [2, 3]
 | `milky.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `milky.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `milky.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `milky.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `milky.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `milky.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `milky.profile` | object | 否 | — | 账号资料兜底 |
 | `milky.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1329,7 +1329,7 @@ outline: [2, 3]
 | `napcat.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `napcat.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `napcat.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `napcat.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `napcat.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `napcat.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `napcat.profile` | object | 否 | — | 账号资料兜底 |
 | `napcat.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1367,7 +1367,7 @@ outline: [2, 3]
 | `onebot11.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `onebot11.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `onebot11.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `onebot11.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `onebot11.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `onebot11.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `onebot11.profile` | object | 否 | — | 账号资料兜底 |
 | `onebot11.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1391,7 +1391,7 @@ outline: [2, 3]
 | `onebot12.endpoints[].connection` | string: `"ws"`, `"webhook"`, `"wss"` | 否 | — | — |
 | `onebot12.endpoints[].url` | string | 否 | — | OneBot 实现的 WebSocket 地址（ws 模式必填） |
 | `onebot12.endpoints[].path` | string | 否 | — | 接收路径（webhook 或反向 WebSocket 使用） |
-| `onebot12.endpoints[].api_url` | string | 否 | — | HTTP 动作接口地址（webhook 模式发送消息时必填） |
+| `onebot12.endpoints[].api_url` | string | 否 | — | HTTP 动作接口地址（webhook 模式必填，用于发送消息） |
 | `onebot12.endpoints[].access_token` | string | 否 | — | OneBot 访问令牌 |
 | `onebot12.endpoints[].reconnect_interval` | number | 否 | — | — |
 | `onebot12.endpoints[].heartbeat_interval` | number | 否 | — | — |
@@ -1408,7 +1408,7 @@ outline: [2, 3]
 | `onebot12.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `onebot12.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `onebot12.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `onebot12.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `onebot12.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `onebot12.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `onebot12.profile` | object | 否 | — | 账号资料兜底 |
 | `onebot12.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1468,7 +1468,7 @@ outline: [2, 3]
 | `qq.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `qq.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `qq.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `qq.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `qq.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `qq.streamProxy` | object | 否 | — | WSS 本机故障代理（可选，只转发 WSS，原网关的 TLS 身份须与 serverName 一致） |
 | `qq.streamProxy.port` | integer | 是 | — | — |
 | `qq.streamProxy.serverName` | string | 是 | — | — |
@@ -1525,7 +1525,7 @@ outline: [2, 3]
 | `sandbox.endpoints[].media.maxBytes.file` | integer | 否 | `33554432` | 其他文件 |
 | `sandbox.endpoints[].media.uploaderQuotaBytes` | integer | 否 | `209715200` | 单上传者占用配额（字节） |
 | `sandbox.endpoints[].media.quotaBytes` | integer | 否 | `524288000` | 本端点总存储配额（字节） |
-| `sandbox.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `sandbox.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `sandbox.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `sandbox.profile` | object | 否 | — | 账号资料兜底 |
 | `sandbox.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1573,7 +1573,7 @@ outline: [2, 3]
 | `satori.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `satori.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `satori.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `satori.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `satori.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `satori.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `satori.profile` | object | 否 | — | 账号资料兜底 |
 | `satori.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1620,7 +1620,7 @@ outline: [2, 3]
 | `slack.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `slack.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `slack.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `slack.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `slack.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `slack.streaming` | boolean | 否 | `true` | 渐进流式发送回复（目标支持时使用原生流式回复） |
 | `slack.streamingIntervalMs` | integer | 否 | `1000` | 流式回复更新间隔（毫秒） |
 | `slack.nickname` | string \| null | 否 | — | 账号昵称兜底 |
@@ -1668,7 +1668,7 @@ outline: [2, 3]
 | `telegram.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `telegram.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `telegram.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `telegram.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `telegram.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `telegram.streaming` | boolean | 否 | `true` | 渐进流式发送回复（false 仅发送完整回复） |
 | `telegram.streamingIntervalMs` | number | 否 | `500` | 流式回复最小更新间隔（毫秒） |
 | `telegram.nickname` | string \| null | 否 | — | 账号昵称兜底 |
@@ -1713,7 +1713,7 @@ outline: [2, 3]
 | `wechat-mp.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `wechat-mp.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `wechat-mp.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `wechat-mp.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `wechat-mp.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `wechat-mp.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `wechat-mp.profile` | object | 否 | — | 账号资料兜底 |
 | `wechat-mp.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1751,7 +1751,7 @@ outline: [2, 3]
 | `wecom.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `wecom.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `wecom.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `wecom.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `wecom.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `wecom.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `wecom.profile` | object | 否 | — | 账号资料兜底 |
 | `wecom.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1793,7 +1793,7 @@ outline: [2, 3]
 | `weixin-ilink.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `weixin-ilink.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `weixin-ilink.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `weixin-ilink.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `weixin-ilink.commandPrefix` | string | 否 | `""` | 命令前缀。默认为空，如 /；账号可覆盖 |
 | `weixin-ilink.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `weixin-ilink.profile` | object | 否 | — | 账号资料兜底 |
 | `weixin-ilink.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
