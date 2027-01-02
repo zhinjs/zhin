@@ -99,6 +99,7 @@
         "plugin.inspect.detail": "原因：{reason}",
         "plugin.inspect.hint": "运行 `{command}` 后刷新。",
         "plugin.dependencies.title": "插件依赖未满足",
+        "plugin.dependencies.detail": "项目的插件依赖检查没有通过。请在插件页检查相关插件，或在项目目录运行 `zhin runtime inspect` 复查，修正后刷新。原因：{reason}",
         "plugin.dependencies.action": "查看插件",
         "plugin.config.title": "插件 {plugin} 的配置需要修正",
         "plugin.missingEnv": "未设置的环境变量：{names}",

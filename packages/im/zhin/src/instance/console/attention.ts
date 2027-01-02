@@ -971,7 +971,7 @@ export async function collectAttention(sources: AttentionSources, options: Colle
       // The dependency graph is the project's: one item, not one per plugin.
       if (result.dependencies?.status === 'failed') {
         drafts.push({ kind: 'plugin.dependencies', severity: 'danger', state: { error: result.dependencies.error },
-          title: t('plugin.dependencies.title'), detail: result.dependencies.error,
+          title: t('plugin.dependencies.title'), detail: t('plugin.dependencies.detail', { reason: result.dependencies.error }),
           action: { label: t('plugin.dependencies.action'), path: ATTENTION_PATHS.plugins } });
       }
       // A plugin whose state cannot be read is reported on its own; the others still are. When

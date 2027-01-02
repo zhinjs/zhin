@@ -99,6 +99,7 @@
         "plugin.inspect.detail": "Reason: {reason}",
         "plugin.inspect.hint": "Run `{command}`, then refresh.",
         "plugin.dependencies.title": "Plugin dependencies are not met",
+        "plugin.dependencies.detail": "The project's plugin dependency check failed. Review the plugins on the plugins page, or run `zhin runtime inspect` in the project directory to check again, then refresh once fixed. Reason: {reason}",
         "plugin.dependencies.action": "Open plugins",
         "plugin.config.title": "Configuration of plugin {plugin} needs fixing",
         "plugin.missingEnv": "Unset environment variables: {names}",
