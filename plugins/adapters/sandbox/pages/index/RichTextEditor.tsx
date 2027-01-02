@@ -26,6 +26,8 @@ export interface RichTextEditorProps {
     onCommandKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => boolean
     /** Files pasted or dropped into the composer (ADR 0064 D13: uploaded, then inserted as hosted links). */
     onFiles?: (files: File[]) => void
+    /** Shows the box but takes no input (the identity may not send). */
+    disabled?: boolean
     minHeight?: string
     maxHeight?: string
 }
@@ -58,6 +60,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         onCommandTrigger,
         onCommandKeyDown,
         onFiles,
+        disabled = false,
         minHeight = '44px',
         maxHeight = '200px',
     }, ref) => {
@@ -667,6 +670,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         // 处理粘贴事件
         const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
             e.preventDefault()
+            if (disabled) return
             const clipboardData = e.clipboardData
 
             // 文件（图片、语音、任意文件）交给页面上传，再插入托管地址（ADR 0064 D13.4）
@@ -749,7 +753,8 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         return (
             <div
                 ref={editorRef}
-                contentEditable
+                contentEditable={!disabled}
+                aria-disabled={disabled || undefined}
                 role="textbox"
                 aria-label={placeholder}
                 aria-multiline="true"

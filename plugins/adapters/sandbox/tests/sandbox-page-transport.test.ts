@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
+import { CONSOLE_WS_PERMISSIONS } from '@zhin.js/console';
 import * as inboundSyntax from '../src/inbound-syntax.js';
 import { sandboxText } from '../pages/index/messages.js';
 import * as traces from '../pages/index/agentTrace.js';
@@ -24,7 +25,7 @@ const code = ts.transpileModule(prefix + `return {locale,endpointId,canExecute,c
   trace,traceNotice,cancellationFeedback,traceLoading,currentTask,stoppingTask,showInspector,sessionKey,loadTrace,stopActiveTask,
   handleInboundPayload,handleSendMessage,sendInteractiveAction,switchChannel,addSession,updateRunConfig,setInputText,setPreviewSegments,editorRef,uploadFiles,hostedMedia,uploads,
   senderId,setSenderId,senderName,setSenderName,senderRole,setSenderRole,commandHints,atSuggestions,
-  directoryStatus,workspaceScope,activeChannel,directoryControllerRef,pendingRefreshEpoch,serverRole,sandboxEndpoints,selectSandboxEndpoint};}`, {
+  directoryStatus,workspaceScope,activeChannel,directoryControllerRef,pendingRefreshEpoch,serverRole,sandboxEndpoints,selectSandboxEndpoint,sendDenial,recheckingAccess,recheckAccessRef};}`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, module: ts.ModuleKind.None },
 }).outputText;
 
@@ -254,6 +255,140 @@ describe('Sandbox server conversation directory handlers', () => {
       expect(save).toHaveBeenCalledTimes(1);
       expect(f.storage.has(playground.PLAYGROUND_STORAGE_KEY)).toBe(false);
     } finally { f.close(); }
+  });
+});
+
+describe('Sandbox identity without endpoint.operate', () => {
+  const viewer = { kind: 'user', user: { username: 'kan', displayName: '小看' }, permissions: ['endpoint.view', 'agent.view'] };
+  /** `/auth/me` answers what `me()` returns; everything else answers an empty list. */
+  const stubMe = (me: () => unknown, status = 200) => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => {
+      if (!String(url).endsWith('/auth/me')) return { ok: true, status: 200, json: async () => [] };
+      calls.push(String(url));
+      return { ok: status === 200, status, json: async () => ({ success: true, data: me() }) };
+    }));
+    return calls;
+  };
+  const sockets = () => FakeSocket.instances.length;
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('stops reconnecting, names the account and follows the Console language when the Host refuses the socket', async () => {
+    const f = fixture();
+    try {
+      const calls = stubMe(() => viewer);
+      (document as unknown as { documentElement: unknown }).documentElement = { lang: 'en' };
+      f.socket().close();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(calls).toEqual(['http://localhost/auth/me']);
+      expect(f.view.sendDenial).toEqual({ kind: 'user', name: '小看' });
+      expect(f.view.locale).toBe('en');
+      expect(f.view.canExecute).toBe(false);
+      const opened = sockets();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(sockets()).toBe(opened);
+      expect(calls).toHaveLength(1);
+    } finally { f.close(); }
+  });
+
+  it('ignores adapter-scoped grants: the Host needs the permission globally for this socket', async () => {
+    const f = fixture();
+    try {
+      stubMe(() => ({ ...viewer, kind: 'api-token', bindings: [{ scope: { kind: 'adapter', key: 'sandbox' }, permissions: ['endpoint.operate'] }] }));
+      f.socket().close();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(f.view.sendDenial).toEqual({ kind: 'api-token', name: '小看' });
+    } finally { f.close(); }
+  });
+
+  it.each([
+    ['an identity that may send', () => ({ ...viewer, permissions: ['endpoint.operate'] }), 200],
+    ['a signed-out visitor', () => ({ kind: 'anonymous', permissions: [] }), 200],
+    ['a Host before setup', () => ({ kind: 'bootstrap', open: false, permissions: [] }), 200],
+    ['a Host without /auth/me', () => ({}), 404],
+    ['a failing Host', () => ({}), 502],
+  ])('keeps reconnecting for %s', async (_label, me, status) => {
+    const f = fixture();
+    try {
+      stubMe(me, status);
+      f.socket().close();
+      const opened = sockets();
+      await vi.advanceTimersByTimeAsync(600); f.render();
+      expect(f.view.sendDenial).toBeNull();
+      expect(sockets()).toBe(opened + 1);
+    } finally { f.close(); }
+  });
+
+  it('does not ask after a socket that had been ready, and never overrides an admitted socket', async () => {
+    const f = fixture();
+    try {
+      let answer!: (value: unknown) => void;
+      const calls = stubMe(() => viewer);
+      f.ready(); f.socket().close();
+      expect(calls).toEqual([]);
+      await vi.advanceTimersByTimeAsync(500);
+      vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { answer = resolve; })));
+      f.socket().close();
+      await vi.advanceTimersByTimeAsync(1_000);
+      f.ready();
+      answer({ ok: true, json: async () => ({ data: viewer }) });
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(f.view.sendDenial).toBeNull();
+      expect(f.view.canExecute).toBe(true);
+    } finally { f.close(); }
+  });
+
+  it('checks again on request: stays off while refused, reconnects once granted', async () => {
+    const f = fixture();
+    try {
+      let permissions = ['endpoint.view'];
+      const calls = stubMe(() => ({ ...viewer, permissions }));
+      f.socket().close();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      const opened = sockets();
+      f.view.recheckAccessRef.current(); f.render();
+      expect(f.view.recheckingAccess).toBe(true);
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(f.view.recheckingAccess).toBe(false);
+      expect(f.view.sendDenial).not.toBeNull();
+      expect(sockets()).toBe(opened);
+      permissions = ['endpoint.view', 'endpoint.operate'];
+      f.view.recheckAccessRef.current();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      expect(calls).toHaveLength(3);
+      expect(sockets()).toBe(opened + 1);
+      f.ready();
+      expect(f.view.sendDenial).toBeNull();
+      expect(f.view.canExecute).toBe(true);
+    } finally { f.close(); }
+  });
+
+  it('starts over when another account signs in', async () => {
+    const f = fixture();
+    try {
+      stubMe(() => viewer);
+      f.socket().close();
+      await vi.advanceTimersByTimeAsync(0); f.render();
+      const opened = sockets();
+      f.storage.set('zhin_api_token', 'operator-token');
+      f.dispatch('zhin:auth-changed'); f.render();
+      expect(f.view.sendDenial).toBeNull();
+      expect(sockets()).toBe(opened + 1);
+    } finally { f.close(); }
+  });
+
+  it('a ready frame that refuses execution turns the composer off without blaming a token', () => {
+    const f = fixture();
+    try {
+      f.ready(undefined, false);
+      expect(f.view.sendDenial).toEqual({ kind: 'unknown' });
+      expect(f.view.transportNotice).toBeNull();
+    } finally { f.close(); }
+  });
+
+  it('the permission it explains is the one the Host checks', () => {
+    expect(CONSOLE_WS_PERMISSIONS['/sandbox']).toBe(transport.SANDBOX_SEND_PERMISSION);
   });
 });
 

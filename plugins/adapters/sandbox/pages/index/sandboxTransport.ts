@@ -200,6 +200,46 @@ export function buildSandboxWebSocketUrl(base?: string, path: string = SANDBOX_D
   return wsUrl.href;
 }
 
+/** The Console permission `/sandbox` needs (`CONSOLE_WS_PERMISSIONS` of `@zhin.js/console`), held globally. */
+export const SANDBOX_SEND_PERMISSION = 'endpoint.operate';
+
+/** Who the Host says may look but not send. `unknown`: the Host refused execution without naming the identity. */
+export type SandboxSendDenial =
+  | { readonly kind: 'user' | 'api-token'; readonly name?: string }
+  | { readonly kind: 'unknown' };
+
+export type SandboxSendAccess =
+  | { readonly status: 'allowed' }
+  | { readonly status: 'denied'; readonly denial: SandboxSendDenial }
+  /** Not told (old Host, signed out, setup, network error): never a reason to stop connecting. */
+  | { readonly status: 'unknown' };
+
+const SANDBOX_ACCESS_TIMEOUT_MS = 8_000;
+
+/**
+ * Why `/sandbox` refuses this identity, from `GET /auth/me`: a browser cannot tell a refused upgrade
+ * from a network failure. It only explains the Host's decision and never grants anything; the
+ * reported `permissions` are the global ones, which is what the Host checks for the socket.
+ */
+export async function readSandboxSendAccess(context: SandboxRequestContext): Promise<SandboxSendAccess> {
+  try {
+    const response = await fetch(resolveSandboxApiUrl('/auth/me', context.apiBase), {
+      headers: context.headers, cache: 'no-store', signal: AbortSignal.timeout(SANDBOX_ACCESS_TIMEOUT_MS),
+    });
+    if (!response.ok) return { status: 'unknown' };
+    const body = await response.json() as { data?: {
+      kind?: unknown; permissions?: unknown; user?: { username?: unknown; displayName?: unknown };
+    } } | null;
+    const me = body?.data;
+    if (!me || (me.kind !== 'user' && me.kind !== 'api-token') || !Array.isArray(me.permissions)) return { status: 'unknown' };
+    if (me.permissions.includes(SANDBOX_SEND_PERMISSION)) return { status: 'allowed' };
+    const name = [me.user?.displayName, me.user?.username].find((value) => typeof value === 'string' && value.trim()) as string | undefined;
+    return { status: 'denied', denial: { kind: me.kind, ...(name ? { name: name.trim() } : {}) } };
+  } catch {
+    return { status: 'unknown' };
+  }
+}
+
 export const SANDBOX_SCOPED_PROTOCOL = 'scoped-conversations-v1';
 
 /** A successful send means queued on this socket, never accepted by the Agent or an approval policy. */

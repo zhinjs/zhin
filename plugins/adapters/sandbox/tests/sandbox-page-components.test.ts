@@ -3,6 +3,7 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createPageChromeStore, PageChromeProvider } from '@zhin.js/ui';
 import { extractPageMetadata } from '@zhin.js/pagemanager/client-build';
+import RichTextEditor from '../pages/index/RichTextEditor.js';
 import SandboxPage from '../pages/index/index.js';
 import { workspaceStyles } from '../pages/index/workspaceStyles.js';
 import { sandboxStyles } from '../pages/index/styles.js';
@@ -61,6 +62,22 @@ describe('Sandbox page on @zhin.js/ui (ADR 0063 D13 step 2)', () => {
     const unmanaged = all.filter((attributes) => !/console-control|max-md:min-h-11|min-h-touch-min|role="tab"/u.test(attributes));
     expect(unmanaged).toEqual([]);
     expect(html).not.toMatch(/<select\b/u);
+  });
+
+  it('turns the editor and every control that leads to a message off for an identity that may not send', async () => {
+    const editor = renderToStaticMarkup(createElement(RichTextEditor, { disabled: true }));
+    expect(editor).toContain('contentEditable="false"');
+    expect(editor).toContain('aria-disabled="true"');
+    expect(renderToStaticMarkup(createElement(RichTextEditor))).toContain('contentEditable="true"');
+
+    const source = await readFile(new URL('SandboxChat.tsx', pagesDir), 'utf8');
+    const prompts = [...source.matchAll(/<ListItemButton([^>]*?)onClick=\{\(\) => runPrompt\(/gu)];
+    expect(prompts).toHaveLength(3);
+    for (const prompt of prompts) expect(prompt[1]).toContain('disabled={sendDenied}');
+    const tools = source.slice(source.indexOf('className="sandbox-toolbar-tools"'), source.indexOf('className="sandbox-toolbar-mode"'));
+    expect(tools.match(/<Button\b/gu)).toHaveLength(8);
+    // Five composing tools plus two uploads; only clearing the local view stays available.
+    expect(tools.match(/disabled=\{(?:sendDenied|!canExecute)\}/gu)).toHaveLength(7);
   });
 
   it('without a shell draws the run log toggle itself; inside a shell it hands it to the header', () => {
