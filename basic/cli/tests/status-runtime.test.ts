@@ -107,6 +107,31 @@ describe('zhin status runtime state', () => {
       unavailable: [{ source: 'logs', reason: 'store busy' }] });
   });
 
+  it('shows an account switched off on purpose as disabled, not as a failure', async () => {
+    const off = { adapter: 'sandbox', status: 'offline', connected: false, phase: 'offline', transportState: 'stopped', transportLabel: '已停用' };
+    const rows = [
+      { name: 'helper', adapter: 'kook', status: 'online', connected: true, admitted: true, phase: 'online', transportState: 'open' },
+      { ...off, name: 'sandbox-two', admitted: false },
+      // The adapter stopped by itself while the account is still switched on.
+      { ...off, name: 'self-stopped', admitted: true },
+      // Older instances report a failed start as `stopped`.
+      { ...off, name: 'broken', admitted: false, phase: 'failed', lastError: { category: 'auth', message: '登录失效', at: 1 } },
+      { ...off, name: 'dropped', admitted: true, transportState: 'closed' },
+    ];
+    gateway.info = running;
+    gateway.reply = (url, body) => (body?.type === 'endpoint.list' ? { status: 200, body: { success: true, data: { endpoints: rows } } } : healthy(url, body));
+    const root = await project();
+    const lines = (await status(root)).stdout.split('\n').map(line => line.trim());
+    expect(lines).toContain('适配器账号：1/5 在线，1 个已停用');
+    expect(lines).toContain('- sandbox/sandbox-two：已停用');
+    expect(lines).toContain('✗ sandbox/self-stopped：离线');
+    expect(lines).toContain('✗ sandbox/broken：启动失败（登录失效）');
+    expect(lines).toContain('✗ sandbox/dropped：离线');
+    const { items } = JSON.parse((await status(root, ['--json'])).stdout).endpoints;
+    expect(items[1]).toEqual({ adapter: 'sandbox', name: 'sandbox-two', status: 'offline', phase: 'offline', transport: '已停用', transportState: 'stopped', disabled: true });
+    expect(items.filter((row: { disabled?: true }) => row.disabled)).toHaveLength(1);
+  });
+
   it('degrades a failed read to 「无法读取」 and still exits 0', async () => {
     gateway.info = running;
     gateway.reply = (url, body) => (body?.type === 'endpoint.list' ? { status: 500, body: { success: false, error: 'boom' } } : healthy(url, body));
