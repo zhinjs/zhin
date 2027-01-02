@@ -12,7 +12,12 @@
         "wss"
       ],
       "default": "ws",
-      "description": "ws (default), sse (EventSource client), webhook or wss (webhook/wss via httpHostToken)"
+      "description": "连接方式。ws 主动连接（默认）；sse 通过 HTTP GET 接收事件流；webhook 和 wss（反向 WebSocket）由 HTTP 服务接收",
+      "x-i18n": {
+        "en": {
+          "description": "ws (default), sse (HTTP GET event stream), webhook or wss (webhook/wss via httpHostToken)"
+        }
+      }
     },
     "reconnect_interval": {
       "type": "number",
@@ -40,15 +45,30 @@
           },
           "baseUrl": {
             "type": "string",
-            "description": "Milky HTTP API base URL (required); WS event path is derived as ws(s)://host/event"
+            "description": "Milky HTTP API 基础地址。必填；事件 WebSocket 地址由它推导为 ws(s)://host/event",
+            "x-i18n": {
+              "en": {
+                "description": "Milky HTTP API base URL (required); WS event path is derived as ws(s)://host/event"
+              }
+            }
           },
           "path": {
             "type": "string",
-            "description": "Path for webhook / reverse-wss"
+            "description": "接收路径（webhook 或反向 WebSocket 使用）",
+            "x-i18n": {
+              "en": {
+                "description": "Path for webhook / reverse-wss"
+              }
+            }
           },
           "access_token": {
             "type": "string",
-            "description": "Milky access token"
+            "description": "Milky 访问令牌",
+            "x-i18n": {
+              "en": {
+                "description": "Milky access token"
+              }
+            }
           },
           "reconnect_interval": {
             "type": "number"
@@ -61,7 +81,12 @@
           },
           "id": {
             "type": "string",
-            "description": "Milky bot name"
+            "description": "Milky 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Milky bot name"
+              }
+            }
           },
           "nickname": {
             "type": [
@@ -99,7 +124,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."

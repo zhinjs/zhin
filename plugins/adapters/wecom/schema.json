@@ -20,19 +20,39 @@
         "properties": {
           "corpId": {
             "type": "string",
-            "description": "WeCom corp ID"
+            "description": "企业微信企业 ID",
+            "x-i18n": {
+              "en": {
+                "description": "WeCom corp ID"
+              }
+            }
           },
           "agentSecret": {
             "type": "string",
-            "description": "WeCom agent secret"
+            "description": "企业微信应用 Secret",
+            "x-i18n": {
+              "en": {
+                "description": "WeCom agent secret"
+              }
+            }
           },
           "token": {
             "type": "string",
-            "description": "WeCom callback token"
+            "description": "企业微信回调 Token",
+            "x-i18n": {
+              "en": {
+                "description": "WeCom callback token"
+              }
+            }
           },
           "encodingAESKey": {
             "type": "string",
-            "description": "WeCom encoding AES key"
+            "description": "企业微信消息加解密密钥（EncodingAESKey）",
+            "x-i18n": {
+              "en": {
+                "description": "WeCom encoding AES key"
+              }
+            }
           },
           "webhookPath": {
             "type": "string"
@@ -45,7 +65,12 @@
           },
           "id": {
             "type": "string",
-            "description": "WeCom bot name"
+            "description": "企业微信机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "WeCom bot name"
+              }
+            }
           },
           "agentId": {
             "type": "string",
@@ -97,7 +122,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."

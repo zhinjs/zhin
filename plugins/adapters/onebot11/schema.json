@@ -10,7 +10,12 @@
         "wss"
       ],
       "default": "ws",
-      "description": "connection: ws (forward WS client, default) or wss (reverse WS via httpHostToken)"
+      "description": "连接方式。ws 主动连接（默认）；wss 反向 WebSocket，由 HTTP 服务接收",
+      "x-i18n": {
+        "en": {
+          "description": "connection: ws (forward WS client, default) or wss (reverse WS via httpHostToken)"
+        }
+      }
     },
     "reconnect_interval": {
       "type": "number",
@@ -36,15 +41,30 @@
           },
           "url": {
             "type": "string",
-            "description": "OneBot implementation WebSocket URL (required for connection: ws)"
+            "description": "OneBot 实现的 WebSocket 地址（ws 模式必填）",
+            "x-i18n": {
+              "en": {
+                "description": "OneBot implementation WebSocket URL (required for connection: ws)"
+              }
+            }
           },
           "path": {
             "type": "string",
-            "description": "WS path for reverse-wss (connection: wss)"
+            "description": "反向 WebSocket 路径（wss 模式）",
+            "x-i18n": {
+              "en": {
+                "description": "WS path for reverse-wss (connection: wss)"
+              }
+            }
           },
           "access_token": {
             "type": "string",
-            "description": "OneBot access token"
+            "description": "OneBot 访问令牌",
+            "x-i18n": {
+              "en": {
+                "description": "OneBot access token"
+              }
+            }
           },
           "reconnect_interval": {
             "type": "number"
@@ -57,7 +77,12 @@
           },
           "id": {
             "type": "string",
-            "description": "OneBot11 bot name"
+            "description": "OneBot 11 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "OneBot11 bot name"
+              }
+            }
           },
           "nickname": {
             "type": [
@@ -94,7 +119,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."

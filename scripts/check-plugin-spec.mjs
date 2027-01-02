@@ -9,12 +9,14 @@
  *   author、有信息量的 keywords），插件市场直接展示这些字段
  * - plugins/ 下的插件必须在 plugin.ts 里明确声明 messageTemplates：回复里常带用户输入或外部接口的文字，
  *   默认会按消息模板展开（docs/reference/message-templates.md）
+ * - 适配器 schema.json 的字段说明：description 写中文，英文放 x-i18n.en.description（中文 Console 直接显示 description）
  * - 官方插件页面的 UI 门禁（ADR 0063 D19）：zhin plugin check 第 1–6 条，门禁名单
  *   scripts/plugin-ui-gate.json 中 gated 的插件违规即失败，pending 的只出报告；摘要列出所有豁免
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { adapterSchemaLanguageIssues } from './lib/adapter-schema-language.mjs';
 import {
   PLUGIN_CATEGORIES,
   informativeKeywords,
@@ -123,6 +125,13 @@ function checkPlugin(pluginPath, pluginName) {
   if (packageJson.zhin?.type === 'plugin' && relativePath.startsWith('plugins')) {
     const issue = messageTemplatesIssue(pluginPath);
     if (issue) violations.push({ plugin: relativePath, issue });
+  }
+
+  const schemaPath = path.join(pluginPath, 'schema.json');
+  if (path.dirname(relativePath) === path.join('plugins', 'adapters') && fs.existsSync(schemaPath)) {
+    for (const issue of adapterSchemaLanguageIssues(JSON.parse(fs.readFileSync(schemaPath, 'utf8')))) {
+      violations.push({ plugin: relativePath, issue });
+    }
   }
 
   // 检查是否有 main 或 exports 字段
