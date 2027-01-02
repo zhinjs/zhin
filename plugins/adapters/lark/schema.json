@@ -41,19 +41,39 @@
         "properties": {
           "appId": {
             "type": "string",
-            "description": "Lark app ID"
+            "description": "飞书 / Lark 应用 App ID",
+            "x-i18n": {
+              "en": {
+                "description": "Lark app ID"
+              }
+            }
           },
           "appSecret": {
             "type": "string",
-            "description": "Lark app secret"
+            "description": "飞书 / Lark 应用 App Secret",
+            "x-i18n": {
+              "en": {
+                "description": "Lark app secret"
+              }
+            }
           },
           "encryptKey": {
             "type": "string",
-            "description": "Lark encrypt key"
+            "description": "飞书 / Lark 事件加密密钥（Encrypt Key）",
+            "x-i18n": {
+              "en": {
+                "description": "Lark encrypt key"
+              }
+            }
           },
           "verificationToken": {
             "type": "string",
-            "description": "Lark verification token. Webhook mode needs this or encryptKey; without both, remote callbacks are rejected."
+            "description": "飞书 / Lark 验证令牌（Verification Token）。Webhook 模式需填写此项或 encryptKey，两者都没有时拒绝远程回调",
+            "x-i18n": {
+              "en": {
+                "description": "Lark verification token. Webhook mode needs this or encryptKey; without both, remote callbacks are rejected."
+              }
+            }
           },
           "webhookPath": {
             "type": "string"
@@ -69,7 +89,12 @@
           },
           "id": {
             "type": "string",
-            "description": "Lark bot name"
+            "description": "飞书 / Lark 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Lark bot name"
+              }
+            }
           },
           "mode": {
             "type": "string",
@@ -127,12 +152,22 @@
           },
           "streaming": {
             "type": "boolean",
-            "description": "Use native streaming cards for progressive replies."
+            "description": "渐进流式发送回复（使用原生流式卡片）",
+            "x-i18n": {
+              "en": {
+                "description": "Use native streaming cards for progressive replies."
+              }
+            }
           },
           "streamingIntervalMs": {
             "type": "integer",
             "minimum": 0,
-            "description": "Reply stream update interval in milliseconds."
+            "description": "流式回复更新间隔（毫秒）",
+            "x-i18n": {
+              "en": {
+                "description": "Reply stream update interval in milliseconds."
+              }
+            }
           },
           "logLevel": {
             "type": "string",
@@ -188,7 +223,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."
@@ -226,12 +261,22 @@
     "streaming": {
       "type": "boolean",
       "default": true,
-      "description": "Use native streaming cards for progressive replies."
+      "description": "渐进流式发送回复（使用原生流式卡片）",
+      "x-i18n": {
+        "en": {
+          "description": "Use native streaming cards for progressive replies."
+        }
+      }
     },
     "streamingIntervalMs": {
       "type": "integer",
       "minimum": 0,
-      "description": "Reply stream update interval in milliseconds.",
+      "description": "流式回复更新间隔（毫秒）",
+      "x-i18n": {
+        "en": {
+          "description": "Reply stream update interval in milliseconds."
+        }
+      },
       "default": 1000
     },
     "nickname": {

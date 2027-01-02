@@ -5,7 +5,12 @@
   "properties": {
     "host": {
       "type": "string",
-      "description": "GitHub Enterprise hostname (default github.com)"
+      "description": "GitHub Enterprise 主机名（留空使用 github.com）",
+      "x-i18n": {
+        "en": {
+          "description": "GitHub Enterprise hostname (default github.com)"
+        }
+      }
     },
     "webhook_path": {
       "type": "string",
@@ -19,15 +24,30 @@
       "items": {
         "type": "string"
       },
-      "description": "Repos whose Issue/PR comments auto-trigger AI without @bot"
+      "description": "自动回复的仓库（其中的 Issue / PR 评论无需 @机器人 即触发 AI）",
+      "x-i18n": {
+        "en": {
+          "description": "Repos whose Issue/PR comments auto-trigger AI without @bot"
+        }
+      }
     },
     "bot_login": {
       "type": "string",
-      "description": "Override App bot login (default {slug}[bot])"
+      "description": "覆盖 App 机器人登录名（留空使用 {slug}[bot]）",
+      "x-i18n": {
+        "en": {
+          "description": "Override App bot login (default {slug}[bot])"
+        }
+      }
     },
     "workspace_root": {
       "type": "string",
-      "description": "Managed git workspace root"
+      "description": "托管 Git 工作区的根目录",
+      "x-i18n": {
+        "en": {
+          "description": "Managed git workspace root"
+        }
+      }
     },
     "endpoints": {
       "type": "array",
@@ -41,28 +61,58 @@
               "string",
               "number"
             ],
-            "description": "GitHub App ID"
+            "description": "GitHub App 的 ID",
+            "x-i18n": {
+              "en": {
+                "description": "GitHub App ID"
+              }
+            }
           },
           "private_key": {
             "type": "string",
-            "description": "GitHub App private key (PEM content or file path)"
+            "description": "GitHub App 私钥（PEM 内容或文件路径）",
+            "x-i18n": {
+              "en": {
+                "description": "GitHub App private key (PEM content or file path)"
+              }
+            }
           },
           "webhook_secret": {
             "type": "string",
-            "description": "Webhook HMAC secret; enables httpHostToken POST route"
+            "description": "Webhook HMAC 密钥（填写后启用 HTTP 服务的 POST 回调路由）",
+            "x-i18n": {
+              "en": {
+                "description": "Webhook HMAC secret; enables httpHostToken POST route"
+              }
+            }
           },
           "id": {
             "type": "string",
             "minLength": 1,
-            "description": "GitHub App bot name"
+            "description": "GitHub App 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "GitHub App bot name"
+              }
+            }
           },
           "host": {
             "type": "string",
-            "description": "GitHub Enterprise hostname"
+            "description": "GitHub Enterprise 主机名",
+            "x-i18n": {
+              "en": {
+                "description": "GitHub Enterprise hostname"
+              }
+            }
           },
           "webhook_path": {
             "type": "string",
-            "description": "Webhook route path"
+            "description": "Webhook 路由路径",
+            "x-i18n": {
+              "en": {
+                "description": "Webhook route path"
+              }
+            }
           },
           "auto_reply_repos": {
             "type": [
@@ -72,15 +122,30 @@
             "items": {
               "type": "string"
             },
-            "description": "Repos whose comments auto-trigger AI"
+            "description": "自动回复的仓库（其中的评论自动触发 AI）",
+            "x-i18n": {
+              "en": {
+                "description": "Repos whose comments auto-trigger AI"
+              }
+            }
           },
           "bot_login": {
             "type": "string",
-            "description": "Override App bot login"
+            "description": "覆盖 App 机器人登录名",
+            "x-i18n": {
+              "en": {
+                "description": "Override App bot login"
+              }
+            }
           },
           "workspace_root": {
             "type": "string",
-            "description": "Managed git workspace root"
+            "description": "托管 Git 工作区的根目录",
+            "x-i18n": {
+              "en": {
+                "description": "Managed git workspace root"
+              }
+            }
           },
           "commandPrefix": {
             "type": "string",
@@ -128,7 +193,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."

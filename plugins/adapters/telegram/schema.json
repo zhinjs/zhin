@@ -6,12 +6,22 @@
     "polling": {
       "type": "boolean",
       "default": true,
-      "description": "Long-poll getUpdates (default). Set false for webhook via httpHostToken."
+      "description": "长轮询接收消息（默认开启，false 改由 HTTP 服务接收 Webhook）",
+      "x-i18n": {
+        "en": {
+          "description": "Long-poll getUpdates (default). Set false for webhook via httpHostToken."
+        }
+      }
     },
     "webhook": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Webhook settings when polling is false.",
+      "description": "Webhook 设置（polling 为 false 时生效）",
+      "x-i18n": {
+        "en": {
+          "description": "Webhook settings when polling is false."
+        }
+      },
       "properties": {
         "domain": {
           "type": "string"
@@ -22,7 +32,12 @@
         },
         "secretToken": {
           "type": "string",
-          "description": "Verified via X-Telegram-Bot-Api-Secret-Token. Derived from the bot token when omitted."
+          "description": "Webhook 校验密钥（与 X-Telegram-Bot-Api-Secret-Token 请求头比对，不填则由机器人 Token 派生）",
+          "x-i18n": {
+            "en": {
+              "description": "Verified via X-Telegram-Bot-Api-Secret-Token. Derived from the bot token when omitted."
+            }
+          }
         }
       }
     },
@@ -49,7 +64,12 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "Telegram bot token"
+            "description": "Telegram 机器人 Token",
+            "x-i18n": {
+              "en": {
+                "description": "Telegram bot token"
+              }
+            }
           },
           "polling": {
             "type": "boolean"
@@ -83,16 +103,31 @@
           },
           "id": {
             "type": "string",
-            "description": "Telegram bot name"
+            "description": "Telegram 机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Telegram bot name"
+              }
+            }
           },
           "streaming": {
             "type": "boolean",
-            "description": "Stream replies while generating (false sends only final replies)."
+            "description": "渐进流式发送回复（false 仅发送完整回复）",
+            "x-i18n": {
+              "en": {
+                "description": "Stream replies while generating (false sends only final replies)."
+              }
+            }
           },
           "streamingIntervalMs": {
             "type": "number",
             "minimum": 0,
-            "description": "Minimum interval between stream updates (ms)."
+            "description": "流式回复最小更新间隔（毫秒）",
+            "x-i18n": {
+              "en": {
+                "description": "Minimum interval between stream updates (ms)."
+              }
+            }
           },
           "nickname": {
             "type": [
@@ -130,7 +165,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."
@@ -140,13 +175,23 @@
     "streaming": {
       "type": "boolean",
       "default": true,
-      "description": "Stream replies while generating (false sends only final replies)."
+      "description": "渐进流式发送回复（false 仅发送完整回复）",
+      "x-i18n": {
+        "en": {
+          "description": "Stream replies while generating (false sends only final replies)."
+        }
+      }
     },
     "streamingIntervalMs": {
       "type": "number",
       "minimum": 0,
       "default": 500,
-      "description": "Minimum interval between stream updates (ms)."
+      "description": "流式回复最小更新间隔（毫秒）",
+      "x-i18n": {
+        "en": {
+          "description": "Minimum interval between stream updates (ms)."
+        }
+      }
     },
     "nickname": {
       "type": [

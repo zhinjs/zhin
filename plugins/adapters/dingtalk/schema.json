@@ -16,19 +16,39 @@
         "properties": {
           "appKey": {
             "type": "string",
-            "description": "Dingtalk app key"
+            "description": "钉钉应用 AppKey",
+            "x-i18n": {
+              "en": {
+                "description": "Dingtalk app key"
+              }
+            }
           },
           "appSecret": {
             "type": "string",
-            "description": "Dingtalk app secret"
+            "description": "钉钉应用 AppSecret",
+            "x-i18n": {
+              "en": {
+                "description": "Dingtalk app secret"
+              }
+            }
           },
           "webhookPath": {
             "type": "string",
-            "description": "Dingtalk webhook path"
+            "description": "钉钉 Webhook 路径",
+            "x-i18n": {
+              "en": {
+                "description": "Dingtalk webhook path"
+              }
+            }
           },
           "robotCode": {
             "type": "string",
-            "description": "Dingtalk robot code"
+            "description": "钉钉机器人编码（robotCode）",
+            "x-i18n": {
+              "en": {
+                "description": "Dingtalk robot code"
+              }
+            }
           },
           "apiBaseUrl": {
             "type": "string"
@@ -38,7 +58,12 @@
           },
           "id": {
             "type": "string",
-            "description": "Dingtalk bot name"
+            "description": "钉钉机器人名称（账号标识）",
+            "x-i18n": {
+              "en": {
+                "description": "Dingtalk bot name"
+              }
+            }
           },
           "mode": {
             "type": "string",
@@ -51,14 +76,24 @@
           "cardTemplateId": {
             "type": "string",
             "minLength": 1,
-            "description": "Stream interactive card template ID"
+            "description": "互动卡片模板 ID（Stream 模式）",
+            "x-i18n": {
+              "en": {
+                "description": "Stream interactive card template ID"
+              }
+            }
           },
           "cardButtonCount": {
             "type": "integer",
             "minimum": 1,
             "maximum": 5,
             "default": 2,
-            "description": "Fixed button count in the card template"
+            "description": "卡片模板中的固定按钮数量",
+            "x-i18n": {
+              "en": {
+                "description": "Fixed button count in the card template"
+              }
+            }
           },
           "streamProxy": {
             "type": "object",
@@ -123,7 +158,7 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
+      "description": "命令前缀。默认为空，如 /；账号可覆盖",
       "x-i18n": {
         "en": {
           "description": "Command prefix (empty by default, e.g. /; overridable per account)."
@@ -141,14 +176,24 @@
     "cardTemplateId": {
       "type": "string",
       "minLength": 1,
-      "description": "Stream interactive card template ID"
+      "description": "互动卡片模板 ID（Stream 模式）",
+      "x-i18n": {
+        "en": {
+          "description": "Stream interactive card template ID"
+        }
+      }
     },
     "cardButtonCount": {
       "type": "integer",
       "minimum": 1,
       "maximum": 5,
       "default": 2,
-      "description": "Fixed button count in the card template"
+      "description": "卡片模板中的固定按钮数量",
+      "x-i18n": {
+        "en": {
+          "description": "Fixed button count in the card template"
+        }
+      }
     },
     "nickname": {
       "type": [
