@@ -457,7 +457,10 @@ export function attentionFailureReason(error: unknown): string {
     .replace(/(?:\b[A-Za-z]:\\|\\\\)[^\s'"`]*/gu, path => `…\\${path.split(/[\\/]/u).filter(Boolean).pop() ?? ''}`)
     .replace(/(^|[\s'"`(=])((?:\/[^\s'"`/)]+)+\/?)/gu, (_match, before: string, path: string) => `${before}…/${path.split('/').filter(Boolean).pop() ?? ''}`)
     // Token-like: 24+ token characters with at least one digit (plain hyphenated codes stay readable).
-    .replace(/(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}/gu, '***');
+    // A project-relative path (`./plugins/…`) is checked one segment at a time, not as one long run.
+    .replace(/(?<![\w./])\.\/[^\s'"`]+|(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}/gu, match => match.startsWith('./')
+      ? match.split('/').map(segment => segment.replace(/(?=[A-Za-z0-9_\-+=]*\d)[A-Za-z0-9_\-+=]{24,}/gu, '***')).join('/')
+      : '***');
   if (!text) return 'unknown error';
   return text.length > MAX_REASON ? `${text.slice(0, MAX_REASON - 1)}…` : text;
 }

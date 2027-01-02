@@ -180,6 +180,8 @@ describe('attention.list sources', () => {
     expect(attentionFailureReason(new Error('ENOENT: no such file, stat C:\\Users\\me\\bot\\zhin.config.yml'))).toBe('ENOENT: no such file, stat …\\zhin.config.yml');
     expect(attentionFailureReason(new Error('fetch https://user:pa55@example.com/x failed: Authorization: Bearer abc.def'))).toBe('fetch https://***@example.com/x failed: Authorization: Bearer ***');
     expect(attentionFailureReason(new Error('bad config password: "hunter2" and apiKey=xyz'))).toBe('bad config password: *** and apiKey=***');
+    expect(attentionFailureReason(new Error("ELOOP, open './node_modules/@zhin.js/adapter-icqq2/package.json'"))).toBe("ELOOP, open './node_modules/@zhin.js/adapter-icqq2/package.json'");
+    expect(attentionFailureReason('at ./cache/a1b2c3d4e5f6a7b8c9d0e1f2a3b4/x')).toBe('at ./cache/***/x');
     expect(attentionFailureReason('plain text')).toBe('plain text');
     expect(attentionFailureReason(undefined)).toBe('unknown error');
     expect(attentionFailureReason(new Error('x'.repeat(500))).length).toBe(200);

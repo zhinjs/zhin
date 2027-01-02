@@ -7,8 +7,12 @@ import { realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+/** A quoted absolute path, up to its closing quote: directories may contain spaces, commas or apostrophes. */
+const QUOTED_PATH = /(['"`])((?:\/(?!\/)|[A-Za-z]:[\\/]|\\\\)[^\r\n]{1,1024}?)\1(?![\p{L}\p{N}])/gu;
+/** `<file>.json#<field>` of a manifest problem: everything before the file name is its directory. */
+const MANIFEST_PATH = /(?<![\p{L}\p{N}_.~…@<\]/\\])(?:\/(?!\/)|(?<![\p{L}\p{N}_])[A-Za-z]:[\\/](?![\\/])|\\\\(?=[^\s\\]))[^\r\n#'"`]{0,1024}?[^\s\\/#'"`]+\.json(?=#)/gu;
 /** Starts outside a longer path, a URL, a package name and an already shortened path. */
-const POSIX_PATH = /(?<![\p{L}\p{N}_.~…@<>/\\-])(?:\/[^\s'"`/\\()<>,;，；。：]+)+\/?/gu;
+const POSIX_PATH = /(?<![\p{L}\p{N}_.~…@<\]/\\])(?:\/(?:[^\s'"`/\\()<>,;，；。：]|\([^\s'"`/\\()]*\))+)+\/?/gu;
 const WINDOWS_PATH = /(?<![\p{L}\p{N}_])(?:[A-Za-z]:[\\/](?![\\/])|\\\\(?=[^\s\\]))[^\s'"`<>,;，；。：]*/gu;
 
 const lastSegment = (path: string) => path.split(/[\\/]/u).filter(Boolean).pop() ?? '';
@@ -33,11 +37,15 @@ export function hideServerPaths(text: string, projectRoot?: string): string {
   let out = text.replace(/\bfile:\/\/(?:\/(?=[A-Za-z]:)|(?=\/))/gu, '');
   for (const prefix of projectRoot === undefined ? [] : rootSpellings(projectRoot)) {
     // Matched as a whole, so a root with spaces is removed too; `/srv/bot-old` is not `/srv/bot`.
-    out = out.replace(new RegExp(`(?<![A-Za-z0-9_.~/\\\\-])${escapeRegExp(prefix)}(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])`, 'gu'), '.');
+    out = out.replace(new RegExp(`(?<![A-Za-z0-9_.~/\\\\-])${escapeRegExp(prefix)}(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])([\\\\/][^\\s'"\`]*)?`, 'gu'),
+      (_match, rest: string | undefined) => `.${(rest ?? '').replaceAll('\\', '/')}`);
   }
+  const shorten = (path: string) => `…${/^[/]/u.test(path) ? '/' : '\\'}${lastSegment(path)}`;
   return out
-    .replace(WINDOWS_PATH, path => `…\\${lastSegment(path)}`)
-    .replace(POSIX_PATH, path => `…/${lastSegment(path)}`);
+    .replace(QUOTED_PATH, (_match, quote: string, path: string) => `${quote}${shorten(path)}${quote}`)
+    .replace(MANIFEST_PATH, shorten)
+    .replace(WINDOWS_PATH, shorten)
+    .replace(POSIX_PATH, shorten);
 }
 
 /** The free text fields of a plugin management answer (state, install plan, dependency check, apply result). */
@@ -63,6 +71,8 @@ export function hideErrorPaths(error: unknown, projectRoot: string): unknown {
   return Object.create(Object.getPrototypeOf(error) as object, {
     ...Object.getOwnPropertyDescriptors(error),
     message: { value: message, configurable: true, writable: true },
+    // An accessor on native errors, which a copy does not answer.
+    stack: { value: error.stack, configurable: true, writable: true },
     ...(state === undefined ? {} : { state: { value: hideManagementPaths(state, projectRoot), configurable: true, enumerable: true } }),
   }) as Error;
 }

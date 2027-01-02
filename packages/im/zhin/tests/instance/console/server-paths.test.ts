@@ -14,6 +14,10 @@ describe('server paths in Console text', () => {
     ['at file:///opt/x/one.js:3:4', 'at …/one.js:3:4'],
     ['failed:/opt/x/one.js', 'failed:…/one.js'],
     ['/srv/my', '…/my'],
+    ["stat '/home/o'brien/Acme Corp, Inc/a.json' failed, '/opt/b c/d'", "stat '…/a.json' failed, '…/d'"],
+    ['Invalid manifest:\n- /opt/Acme Corp/客户：甲/x/package.json#zhin.entry must be a string\n- /opt/b c/package.json#name', 'Invalid manifest:\n- …/package.json#zhin.entry must be a string\n- …/package.json#name'],
+    ['a ->/opt/shared(old)/client/a.json', 'a ->…/a.json'],
+    [`${ROOT}/commands/hi/[name]/index.ts`, './commands/hi/[name]/index.ts'],
   ])('%s', (text, expected) => {
     expect(hideServerPaths(text, ROOT)).toBe(expected);
     expect(hideServerPaths(expected, ROOT)).toBe(expected);
@@ -26,12 +30,13 @@ describe('server paths in Console text', () => {
   it('hides Windows paths', () => {
     expect(hideServerPaths(String.raw`stat C:\Users\me\bot\package.json`)).toBe(String.raw`stat …\package.json`);
     expect(hideServerPaths(String.raw`stat \\host\share\package.json`)).toBe(String.raw`stat …\package.json`);
+    expect(hideServerPaths(String.raw`stat 'C:\Users\John Doe\bot\package.json'`)).toBe(String.raw`stat '…\package.json'`);
     expect(hideServerPaths('at file:///C:/Users/me/a.js')).toBe('at …\\a.js');
   });
 
   it.each([
     'Cannot resolve @zhin.js/command from my-plugin: it is declared but not installed; run pnpm install',
-    'see https://zhin.js.org/guide/plugins#migrate', './plugins/a', '…/a.json', 'remove commands/ or 插件/命令', '1/2',
+    'see https://zhin.js.org/guide/plugins#migrate', './plugins/a', '…/a.json', 'remove commands/ or 插件/命令', '1/2', 'commands/[name]/index.ts',
   ])('keeps %s', text => expect(hideServerPaths(text, '/srv/bot')).toBe(text));
 
   it.skipIf(process.platform === 'win32')('recognizes the project behind a symbolic link', async () => {
@@ -50,5 +55,6 @@ describe('server paths in Console text', () => {
     const hidden = hideErrorPaths(new OperationError('EACCES /opt/x/a.js'), '/srv/bot') as OperationError;
     expect(hidden).toBeInstanceOf(OperationError);
     expect(hidden).toMatchObject({ message: 'EACCES …/a.js', completedStages: ['installed'], state: { issues: ['…/a.js'] } });
+    expect(hidden.stack).toBeTypeOf('string');
   });
 });
