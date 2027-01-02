@@ -27,6 +27,7 @@ import { listPages } from './entry-projection.js';
 import { CONSOLE_SEND_CONTENT_ERROR, consoleSendContent } from './console-send-content.js';
 import { createExtendedConsoleRpcContext } from './rpc-extended-context.js';
 import { recordConsoleReaction } from './reactions.js';
+import { hideErrorPaths } from './server-paths.js';
 import type {
   ConsoleRpcComposition,
   ConsoleRpcRequestIdentity,
@@ -131,13 +132,16 @@ function createRpcContext(
     getSchema: (pluginName?: string) => configuration.readSchema(pluginName),
     getAllSchemas: () => configuration.readAllSchemas(),
     validatePluginConfig: (pluginName: string, data: unknown) =>
-      configuration.validatePluginConfig(pluginName, data),
+      configuration.validatePluginConfig(pluginName, data)
+        .catch((error: unknown) => { throw hideErrorPaths(error, projectRoot); }),
     diagnosePlugin: async (pluginName: string) => {
-      const target = resolveDiagnosticPlugin(pluginName, await readDeclaredPlugins(projectRoot));
-      const plan = await pluginManagement?.planInstall(target.packageName);
-      const config = await configuration.readDocument();
-      const validation = await configuration.validatePluginConfig(target.instanceKey, config[target.instanceKey]);
-      return { pluginName: target.instanceKey, packageName: target.packageName, planScope: 'package', plan: plan ?? null, validation, state: await pluginManagement?.inspect?.(target.instanceKey) ?? null };
+      try {
+        const target = resolveDiagnosticPlugin(pluginName, await readDeclaredPlugins(projectRoot));
+        const plan = await pluginManagement?.planInstall(target.packageName);
+        const config = await configuration.readDocument();
+        const validation = await configuration.validatePluginConfig(target.instanceKey, config[target.instanceKey]);
+        return { pluginName: target.instanceKey, packageName: target.packageName, planScope: 'package', plan: plan ?? null, validation, state: await pluginManagement?.inspect?.(target.instanceKey) ?? null };
+      } catch (error) { throw hideErrorPaths(error, projectRoot); }
     },
     listEndpoints: im
       ? async () => {

@@ -185,6 +185,20 @@ describe('attention.list sources', () => {
     expect(attentionFailureReason(new Error('x'.repeat(500))).length).toBe(200);
   });
 
+  it('shows plugin dependency failures and plugin issues without server paths', async () => {
+    const sources: AttentionSources = {
+      plugins: async () => ({
+        dependencies: { status: 'failed', error: 'Invalid Zhin package manifest:\n- /srv/customers/acme/plugins/a/package.json#zhin.entry must be a string' },
+        states: [{ status: 'fulfilled', value: plugin({ instanceKey: 'weather', status: 'degraded', issues: ["ENOENT: no such file or directory, access '/srv/customers/acme/plugins/weather/plugin.js'"] }) }],
+      }),
+    };
+    const { items } = await collectAttention(sources, { allows: owner, now: () => NOW });
+    expect(items.map(item => item.kind).sort()).toEqual(['plugin.dependencies', 'plugin.error']);
+    expect(JSON.stringify(items)).not.toContain('/srv');
+    expect(items.find(item => item.kind === 'plugin.dependencies')!.detail).toContain('…/package.json#zhin.entry must be a string');
+    expect(items.find(item => item.kind === 'plugin.error')!.detail).toContain("access '…/plugin.js'");
+  });
+
   it('keeps a source all or nothing: a read failing midway contributes no items and no observations', async () => {
     const observations = new AttentionObservations();
     let clock = NOW;
