@@ -23,6 +23,16 @@ afterEach(async () => {
 });
 
 describe('static Project Graph', () => {
+  it('names the plugins of a cycle instead of their directories', async () => {
+    const root = await project({
+      root: { name: '@test/root', zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts' } },
+      features: [], plugins: [],
+    });
+    const resolver = await NodePackageResolver.create(root);
+    await expect(new ProjectGraphService(resolver).inspect(root, { configVersion: 2, plugins: { self: '@test/root' } }))
+      .rejects.toThrow(/Plugin cycle detected: @test\/root -> @test\/root$/u);
+  });
+
   it('keeps the flat package graph separate from the recursive Plugin tree', async () => {
     const root = await project({
       root: {

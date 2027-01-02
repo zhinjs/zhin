@@ -239,6 +239,27 @@ describe('Shared CLI and Console plugin workflow', () => {
     expect(await workflow.inspect('reminder')).toMatchObject({ version: '2.0.0' });
   });
 
+  it('answers the Console without absolute server paths, in states, dependency checks and errors', async () => {
+    const root = await fixture();
+    await mounted(root);
+    const port = createPluginManagementPort(root);
+    // The workspace plugin's broken manifest fails the whole project graph with its file name.
+    await mkdir(join(root, 'plugins/broken'), { recursive: true });
+    await writeFile(join(root, 'plugins/broken/package.json'), JSON.stringify({ name: 'broken', zhin: { protocol: 1, type: 'plugin', entry: 7 } }));
+    const check = await port.checkDependencies();
+    expect(check).toMatchObject({ status: 'failed', error: expect.stringContaining('./plugins/broken/package.json#zhin') });
+    const state = await port.inspect('reminder');
+    expect(state.issues.join()).toContain('./plugins/broken/package.json#zhin');
+    const plan = await port.planInstall('reminder');
+    expect(JSON.stringify([check, state, plan])).not.toContain(root);
+
+    await writeFile(join(root, 'zhin.config.json'), '{');
+    const failure = await port.inspect('reminder').then(() => undefined, (error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain('zhin.config.json');
+    expect((failure as Error).message).not.toContain(root);
+  });
+
   it('does not equate a dependency declaration with an installed package', async () => {
     const root = await fixture();
     const file = join(root, 'package.json');
